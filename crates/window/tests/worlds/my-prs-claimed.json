@@ -203,9 +203,9 @@
         },
         "plan": [
           {
-            "text": "A event with ce_type `upload-retry.v1` caps retries at 3",
+            "text": "An event with ce_type `upload-retry.v1` caps retries at 3",
             "pieces": [
-              { "kind": "text", "text": "A event with ce_type " },
+              { "kind": "text", "text": "An event with ce_type " },
               { "kind": "code", "text": "upload-retry.v1" },
               { "kind": "text", "text": " caps retries at 3" }
             ],

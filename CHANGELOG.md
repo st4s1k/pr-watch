@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated the README, install guide, and event wording
+
+- **Changed** The README now uses a static screenshot, covers macOS, Linux, and Windows, and adds a collapsed preview of the Developer edition.
+- **Added** The install guide now covers Linux and Windows prebuilt archives and lists Antigravity (`agy`) as an optional provider.
+- **Fixed** Test fixtures and assertions now say "An event" instead of "A event".
+
 ### PR Watch opens its window right away and stops duplicate hidden restarts
 
 - **Fixed** PR Watch now opens its window right away instead of waiting for initial reads. Those reads now run in the background after the window opens.

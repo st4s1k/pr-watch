@@ -38,7 +38,7 @@ enum Source {
     Hand,
 }
 
-const ROWS: [Row; 41] = [
+const ROWS: [Row; 42] = [
     Row {
         path: "docs/configuration/advanced/settings-advanced.png",
         source: Source::Scene(|t| settings_at(t, Section::Advanced)),
@@ -90,6 +90,10 @@ const ROWS: [Row; 41] = [
     Row {
         path: "docs/configuration/usage/settings-usage.png",
         source: Source::Scene(usage),
+    },
+    Row {
+        path: "docs/development/devboard.png",
+        source: Source::Hand,
     },
     Row {
         path: "docs/how-it-works/ticket-states/states.svg",
@@ -616,7 +620,10 @@ fn every_docs_picture_has_a_row() {
 
 #[test]
 fn every_row_has_a_scene() {
-    let drawn_by_hand = ["docs/how-it-works/ticket-states/states.svg"];
+    let drawn_by_hand = [
+        "docs/development/devboard.png",
+        "docs/how-it-works/ticket-states/states.svg",
+    ];
     let without: Vec<&str> = ROWS
         .iter()
         .filter(|row| !matches!(row.source, Source::Scene(_)))

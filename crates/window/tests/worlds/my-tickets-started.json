@@ -43,9 +43,9 @@
             "term": { "id": "build-API-191", "name": "API-191: PR Watch's session on it" },
             "criteria": [
               {
-                "text": "A event with ce_type `a-b.v1` adds it",
+                "text": "An event with ce_type `a-b.v1` adds it",
                 "pieces": [
-                  { "kind": "text", "text": "A event with ce_type " },
+                  { "kind": "text", "text": "An event with ce_type " },
                   { "kind": "code", "text": "a-b.v1" },
                   { "kind": "text", "text": " adds it" }
                 ],

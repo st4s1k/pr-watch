@@ -1,17 +1,29 @@
 # Install, update, uninstall
 
-How to install PR watch (the app or a git checkout), what it needs, how it updates, and how to remove it.
+How to install PR Watch (the app or a git checkout), what it needs, how it updates, and how to remove it.
 Back to the [README](../../README.md).
 
 ## The app
 
-A small native Mac app: a window of its own, and the number of PRs waiting for you in the menu bar.
+A small native desktop app for macOS, Linux, and Windows.
+
+**macOS**
 
 1. Download **`PR-Watch-vX.Y.Z.dmg`** from the newest release. Its SHA-256 is next to it:
    `shasum -a 256 PR-Watch-*.dmg`.
 2. Open it, drag **PR Watch** onto **Applications**, and open it from Applications (not from the disk image).
 3. The first launch is blocked once, because the app is not signed: see [The app is not signed](#the-app-is-not-signed).
 4. While something is missing, the app opens on **Welcome**. **Help › Welcome** opens it again.
+
+**Linux**
+
+1. Download **`PR-Watch-vX.Y.Z-linux-x86_64.tar.gz`** from the newest release and verify it against its `.sha256` file.
+2. Extract the archive and run `pr-watch-app` inside the extracted folder.
+
+**Windows**
+
+1. Download **`PR-Watch-vX.Y.Z-windows-x86_64.zip`** from the newest release and verify it against its `.sha256` file.
+2. Extract the archive and run `pr-watch-app.exe` inside the extracted folder.
 
 Welcome has one row for each thing that is missing, with what to do:
 
@@ -108,12 +120,13 @@ runs at a time, with no local server or port.
 
 | Dependency | Needed for | How to set it up |
 |---|---|---|
-| **macOS** | the app and notifications | — |
+| **macOS, Linux, or Windows** | the app | — |
 | **A GitHub token** for every host you watch | reading PRs, posting reviews, clones, pushes | Settings › GitHub: **Create a token ↗**, paste it, **Save** |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
 | Jira API token *(optional)* | My tickets, Jira moves and worklogs, and the `jira-ticket` skill | `ticket-workflow jira login` |
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
-| Claude Code *(optional)* | automatic reviews | `brew install --cask claude-code` |
+| Claude Code *(optional)* | automatic reviews and sessions | `brew install --cask claude-code` |
+| Antigravity (`agy`) *(optional)* | automatic reviews and sessions | install `agy` and sign in |
 
 - The token needs the `repo`, `read:org` and `workflow` scopes. Settings › GitHub names a missing one when you save.
 - For its own clones, fetches and pushes, git signs in through PR Watch (`ticket-workflow git-credential`) with that token. Your `~/.gitconfig` stays unchanged.

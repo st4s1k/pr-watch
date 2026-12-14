@@ -2,63 +2,65 @@
 
 [![Sponsor](https://img.shields.io/badge/Sponsor-st4s1k-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/st4s1k)
 
-**PR Watch is a desktop app for macOS, Linux, and Windows. It watches your team's pull requests, shows whose move it is, and lets Claude Code or Antigravity review and fix them.**
+**PR Watch** is a native Rust desktop app for macOS, Linux, and Windows. It watches GitHub and GitHub Enterprise pull requests and sorts them by whose turn is next. With Claude Code or Antigravity, it also runs reviews, fixes, and optional Jira tickets.
 
-![PR Watch's window in the Spring Night theme: the My PRs cards on the left, the selected PR's details on the right](docs/using/dashboard-all.png)
+![PR Watch in the Spring Night theme showing My PRs on the left and PR details on the right](docs/using/dashboard-all.png)
 
-PR Watch checks your GitHub repos, every minute in the background, even with no window open. It puts your turn first.
-With Claude Code or Antigravity, it also reviews PRs, fixes yours and works on your Jira tickets.
+## Why PR Watch
+
+GitHub notifications treat every push and comment alike, while cloud review bots need org approval and post public style nitpicks. PR Watch runs on your own machine with your GitHub token and your existing AI CLI login.
+
+| Daily friction | How PR Watch handles it |
+|---|---|
+| GitHub emails bury PRs that need you | It polls every minute with conditional reads and sorts PRs by turn |
+| Cloud bots ask for org seats and server access | It runs locally with your GitHub token in keychain and your AI login |
+| Public AI comments expose unfinished work | It reviews and fixes your own PRs privately before teammates look |
+| Generic bots miss team rules and schemas | It reads your rules, skills, and reference repos before commenting |
 
 ## What it does
 
-**Watch**
-- Sorts PRs by who has the next move, each with its reason.
-- Tells you when a PR is opened, pushed or answered.
+**Watch and triage.** PR Watch polls your repos every minute in the background, even when the window is closed. It sorts every PR by who owns the next move, waits while an author pushes fixes, and updates from a menu-bar panel.
 
-**Review**
-- Reviews teammates' PRs with Claude Code or Antigravity in your working hours, each step shown live.
-- Holds the merge while it reviews, then leaves plain comments; a verdict only where a rule says full.
+**Team reviews.** Reviews run during your working hours with Claude Code or Antigravity. PR Watch places a temporary change request while a pass runs so a PR cannot merge mid-review, then clears it into plain comments. It approves or requests changes only where your repo rule asks for a full review, and auto-merge stays off by default.
 
-**My PRs**
-- Reviews your PRs in private first. GitHub never sees it.
-- Review, Fix, Push and Merge are switches. A session fixes the findings, and PR Watch merges once approved and
-  green.
-- Rebases on main, re-runs failed checks, and hands conflicts to a session.
+**Your own PRs.** Every PR shows four stages from review to merge. Automated reviews check your own PRs locally first, and fixes run in an isolated git worktree so your local checkout stays clean. Per-PR switches control `Auto-fix` and `Auto-push`, while `Auto-rebase` and `Auto-merge` stay explicit options in Settings.
 
-**My tickets**
-- Lists your Jira tickets by sprint, the last list at once.
-- **Start** opens a session that plans one test per acceptance criterion and asks only what blocks it. On
-  **Build it** it writes the code and opens the PR.
-
-**Optional extras**
-- A ticket-workflow skill for Claude Code.
-
-**Everywhere**
-- The menu bar shows your turn, and its panel acts without the dashboard.
-- **Errors** lists every problem once, with what to do.
-- 14 themes (8 dark, 6 light) and one-click updates.
+**Tickets, chat, and safety.** If you connect Jira, **My tickets** loads your sprint right away and refreshes in the background. **Start** plans one test per acceptance criterion, builds, and opens a draft PR, pausing when you must decide. Built-in chat quotes findings and drafts follow-up Jira tickets inline. Command guards block pushes to `main` and unapproved Jira edits. When both Claude Code and Antigravity are signed in, PR Watch switches automatically if one hits a usage cap.
 
 ## Install
 
-1. Download `PR-Watch-vX.Y.Z.dmg` from the release marked **Latest**.
-2. Open it, and drag **PR Watch** onto **Applications**.
-3. Open it from Applications. macOS blocks it once because it is not signed: click **Done**, then **Open Anyway** in
-   System Settings → Privacy & Security. [Step by step](docs/install/README.md#the-app-is-not-signed).
+PR Watch requires `git` and a GitHub personal access token with `repo`, `read:org`, and `workflow` scopes. Without Claude Code or Antigravity, it still tracks PR turns and CI checks. Jira credentials and Docker are optional.
 
-The first run checks what your Mac needs, then asks for your repos.
-Claude Code is optional. [More](docs/install/README.md).
+Download your platform archive and verify it with `shasum -a 256` against its `.sha256` file from the **Latest** release.
 
-## For developers
+**macOS**
+1. Open `PR-Watch-vX.Y.Z.dmg` and drag **PR Watch** into **Applications**.
+2. Open **PR Watch** once, then click **Done** when Gatekeeper warns that the app is unsigned.
+3. Open **System Settings**, choose **Privacy & Security**, and click **Open Anyway**.
 
-Clone this repo and read [Development](docs/development/README.md)
-and [How it works](docs/how-it-works/README.md).
+You can also run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`, or build from source with `bin/build-app.sh` using Rust.
 
-## Docs
+**Linux and Windows**
+1. Extract `PR-Watch-vX.Y.Z-linux-x86_64.tar.gz` or `PR-Watch-vX.Y.Z-windows-x86_64.zip`.
+2. Run `pr-watch-app` or `pr-watch-app.exe` inside the extracted folder.
 
-All in [docs](docs/README.md): [How do I…](docs/using/how-do-i/README.md) ·
-[Using the dashboard](docs/using/README.md) · [Configuration](docs/configuration/README.md) ·
-[Reviews](docs/reviews/README.md) · [Troubleshooting](docs/troubleshooting/README.md).
+The first launch opens **Welcome**, checks what is missing, and guides you through adding your first repo. See [Install, update, uninstall](docs/install/README.md).
 
-## License
+## Developer edition
 
-Free and open source: [MIT license](LICENSE-MIT) or [Apache License 2.0](LICENSE-APACHE).
+Contributors working on PR Watch itself can build `PR Watch (Dev)` from source. It docks build queues, runner lanes, and quota pace charts inside the window.
+
+<details>
+<summary>Preview the Developer edition workspace</summary>
+
+![PR Watch Developer edition showing usage pace charts and runner lanes](docs/development/devboard.png)
+
+Read [Development](docs/development/README.md) and [Dev tools](docs/development/dev-tools.md) to build and run it.
+
+</details>
+
+## Docs and license
+
+Read the full [docs](docs/README.md) for [How do I…](docs/using/how-do-i/README.md), [Using the dashboard](docs/using/README.md), [Configuration](docs/configuration/README.md), [Reviews](docs/reviews/README.md), and [Troubleshooting](docs/troubleshooting/README.md).
+
+Free and open source under the [MIT license](LICENSE-MIT) or [Apache License 2.0](LICENSE-APACHE).

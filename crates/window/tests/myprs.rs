@@ -1069,10 +1069,10 @@ fn opened_card() -> Card {
             ..Default::default()
         }),
         plan: vec![PlanCriterion {
-            text: "A event with ce_type `a-b.v1` adds it".into(),
+            text: "An event with ce_type `a-b.v1` adds it".into(),
             pieces: vec![
                 Piece::Text {
-                    text: "A event with ce_type ".into(),
+                    text: "An event with ce_type ".into(),
                 },
                 Piece::Code {
                     text: "a-b.v1".into(),
@@ -1623,7 +1623,7 @@ fn clicking_a_row_opens_fold_and_plan_code_pieces() {
     );
     assert!(
         harness
-            .query_by_label("A event with ce_type a-b.v1 adds it")
+            .query_by_label("An event with ce_type a-b.v1 adds it")
             .is_some(),
         "Plan row shows the criterion with its code piece"
     );
@@ -1673,7 +1673,7 @@ fn code_pill_bounds_y(width: f32, pieces: Vec<UiPiece>) -> Option<(u32, u32)> {
 #[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn code_piece_wraps_only_when_wider_than_pane() {
     let pieces = vec![
-        UiPiece::Text("A event with ce_type ".into()),
+        UiPiece::Text("An event with ce_type ".into()),
         UiPiece::Code("alpha-beta-gamma.v1".into()),
         UiPiece::Text(" adds it".into()),
     ];

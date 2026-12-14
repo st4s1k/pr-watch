@@ -574,7 +574,7 @@ fn a_started_ticket_opens_to_its_steps_plan_and_stop() {
         .click();
     harness.run_steps(3);
     harness.get_by_label(BUILD_STEPS);
-    harness.get_by_label("A event with ce_type a-b.v1 adds it");
+    harness.get_by_label("An event with ce_type a-b.v1 adds it");
     harness.get_by_label("A voided order is flagged");
     harness.get_by_role_and_label(egui::Role::Link, "Stop");
 
@@ -714,7 +714,7 @@ fn a_stopped_ticket_keeps_no_card_open_and_nothing_to_close() {
     );
     assert!(
         harness
-            .query_by_label("A event with ce_type a-b.v1 adds it")
+            .query_by_label("An event with ce_type a-b.v1 adds it")
             .is_none(),
         "the ticket is not started: its plan is not drawn under it"
     );

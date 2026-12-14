@@ -528,6 +528,12 @@ impl Board {
     }
 
     pub fn open_session(&mut self, at: &str, t: Target) {
+        if self.session.as_ref().is_some_and(|v| v.is_same(at, &t))
+            && !self.folded.contains(sessionview::KEY)
+        {
+            self.session = None;
+            return;
+        }
         if self.check.as_ref().is_some_and(|o| o.is_at(at)) {
             self.check = None;
         }

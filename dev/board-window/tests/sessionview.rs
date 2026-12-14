@@ -598,3 +598,39 @@ fn target_of_ended_carries_agy_live_path() {
     assert!(h.query_by_label("Session · build · ended").is_some());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn open_session_toggles_closed_on_repeat_and_switches_on_another_row() {
+    let mut board = Board::new(saved());
+    let first = || Target::of_ended("sid-1", "first", false, PathBuf::new());
+    let second = || Target::of_ended("sid-2", "second", false, PathBuf::new());
+
+    board.open_session("SESSIONS", first());
+    assert_eq!(
+        board.session.as_ref().map(|v| v.label.as_str()),
+        Some("first")
+    );
+
+    board.open_session("SESSIONS", first());
+    assert!(board.session.is_none());
+
+    board.open_session("SESSIONS", first());
+    assert_eq!(
+        board.session.as_ref().map(|v| v.label.as_str()),
+        Some("first")
+    );
+
+    board.open_session("SESSIONS", second());
+    assert_eq!(
+        board.session.as_ref().map(|v| v.label.as_str()),
+        Some("second")
+    );
+
+    board.folded.insert("SESSION".into());
+    board.open_session("SESSIONS", second());
+    assert_eq!(
+        board.session.as_ref().map(|v| v.label.as_str()),
+        Some("second")
+    );
+    assert!(!board.folded.contains("SESSION"));
+}

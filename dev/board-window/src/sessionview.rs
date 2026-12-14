@@ -33,6 +33,7 @@ const IDLE: f64 = 3.0;
 const NO_LIVE: &str = "No log for this session: the runner kept none.";
 const NONE: &str = "No transcript for this session: it ended, or it kept no log.";
 
+#[derive(Clone, PartialEq, Eq)]
 pub struct Target {
     pub pid: String,
     pub sid: String,
@@ -85,6 +86,7 @@ enum Msg {
 pub struct View {
     pub at: String,
     pub label: String,
+    target: Option<Target>,
     steps: Vec<Step>,
     open: HashSet<usize>,
     said: Option<String>,
@@ -98,6 +100,7 @@ impl View {
         View {
             at: at.into(),
             label: label.into(),
+            target: None,
             steps: vec![],
             open: HashSet::new(),
             said: None,
@@ -122,7 +125,7 @@ impl View {
         ctx: Arc<Mutex<Option<egui::Context>>>,
     ) -> View {
         let (tx, rx) = channel();
-        let (label, claude) = (t.label.clone(), claude.to_path_buf());
+        let (label, target, claude) = (t.label.clone(), t.clone(), claude.to_path_buf());
         std::thread::spawn(move || {
             let send = |m: Msg| {
                 let quiet = matches!(m, Msg::Tick);
@@ -140,7 +143,13 @@ impl View {
             };
             work(&claude, &t, &send);
         });
-        View::new(at, &label, rx)
+        let mut view = View::new(at, &label, rx);
+        view.target = Some(target);
+        view
+    }
+
+    pub fn is_same(&self, at: &str, t: &Target) -> bool {
+        self.at == at && self.target.as_ref() == Some(t)
     }
 
     fn poll(&mut self) {

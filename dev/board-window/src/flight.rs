@@ -356,17 +356,35 @@ impl FlightPart {
             row(ui, "Runs on", |ui| match &s.runs_on {
                 Ok(on) => {
                     let words = on.words(Timestamp::now(), &TimeZone::system());
-                    let hover = match &on.review {
+                    let mut hover = match &on.review {
                         Some((model, effort)) => format!(
                             "{words}\nThe review after this build runs on {model} at {effort}."
                         ),
                         None => words.clone(),
                     };
-                    ui.add(egui::Label::new(RichText::new(words).color(tok.faint)).truncate())
-                        .on_hover_text(hover);
-                    if let Some(link) = &on.link {
-                        crate::controls::web_link(ui, "Cloud session", link);
+                    if let Some(why) = &on.skip_why {
+                        hover = format!("{hover}\n{why}");
                     }
+                    ui.vertical(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.add(
+                                egui::Label::new(RichText::new(words).color(tok.faint)).truncate(),
+                            )
+                            .on_hover_text(&hover);
+                            if let Some(link) = &on.link {
+                                crate::controls::web_link(ui, "Cloud session", link);
+                            }
+                        });
+                        if let Some(why) = &on.skip_why {
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(why).font(regular(SMALL)).color(tok.faint),
+                                )
+                                .truncate(),
+                            )
+                            .on_hover_text(&hover);
+                        }
+                    });
                 }
                 Err(why) => {
                     ui.label(RichText::new("source unknown").color(tok.red))

@@ -96,13 +96,27 @@ impl Walk {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gated {
+    No,
+    Other,
+    Subscription,
+}
+
+impl Gated {
+    fn any(self) -> bool {
+        self != Self::No
+    }
+}
+
 struct QuotaPick {
     last: Option<Quota>,
     checked: bool,
     rested: Vec<bool>,
     asked: bool,
     room: Option<Step>,
-    gated: bool,
+    why: String,
+    gated: Gated,
 }
 
 impl QuotaPick {
@@ -113,14 +127,16 @@ impl QuotaPick {
             rested: vec![false; steps],
             asked: false,
             room: None,
-            gated: false,
+            why: String::new(),
+            gated: Gated::No,
         }
     }
 
     fn fresh_walk(&mut self) {
         self.asked = false;
         self.room = None;
-        self.gated = false;
+        self.why.clear();
+        self.gated = Gated::No;
     }
 }
 
@@ -298,6 +314,7 @@ impl<'a> Session<'a> {
         let mut at = 0;
         let mut tried = vec![false; steps.len()];
         let mut told = None;
+        let mut skip_told = false;
         let mut quota = QuotaPick::new(steps.len());
         let mut step;
         let mut step_s;
@@ -381,7 +398,7 @@ impl<'a> Session<'a> {
                     } else {
                         let back = self.refill(&steps);
                         let full = self.sources.week_full();
-                        self.sources.waits_for_room(label, back, full);
+                        self.sources.waits_for_room(label, back, full, &quota.why);
                     }
                     told = Some(SessionSpan::room_wait(label));
                 }
@@ -411,6 +428,32 @@ impl<'a> Session<'a> {
             on_agy = matches!(step, Step::Agy(..));
             agy_model = if on_agy {
                 step_s.model.clone()
+            } else {
+                String::new()
+            };
+            let skip_why = if quota.gated == Gated::Subscription && step != Step::Subscription {
+                let figs = crate::cmds::usage::gate::GateRun::figures(&quota.why);
+                if !skip_told {
+                    let taken = if on_agy && !agy_model.is_empty() {
+                        format!("{} {}", step.short_name(), Settings::shown(&agy_model))
+                    } else {
+                        step.short_name().to_string()
+                    };
+                    let detail = if figs.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({figs})")
+                    };
+                    self.state.say(&format!(
+                        "  {label} session: Claude subscription is skipped, the usage gate has no room{detail}, it runs on {taken}"
+                    ));
+                    skip_told = true;
+                }
+                if figs.is_empty() {
+                    "Claude subscription skipped: usage gate".to_string()
+                } else {
+                    format!("Claude subscription skipped: usage gate ({figs})")
+                }
             } else {
                 String::new()
             };
@@ -455,6 +498,7 @@ impl<'a> Session<'a> {
                     out_till,
                     step_review.as_ref(),
                     &listed,
+                    &skip_why,
                 ),
             );
             if !opts.item.is_empty() {
@@ -959,14 +1003,18 @@ impl<'a> Session<'a> {
             return false;
         }
         let rule = self.rule(walk);
-        let gated = quota.gated;
+        let gated = quota.gated.any();
         match rule.take(steps, step, gated, || {
             self.room_of(steps, tried, rule, quota)
         }) {
             Take::Yes => true,
             Take::Skip => false,
             Take::Gated => {
-                quota.gated = true;
+                if step == Step::Subscription {
+                    quota.gated = Gated::Subscription;
+                } else if quota.gated == Gated::No {
+                    quota.gated = Gated::Other;
+                }
                 false
             }
         }
@@ -1021,7 +1069,9 @@ impl<'a> Session<'a> {
                 })
                 .map(|(s, _)| *s)
                 .collect();
-            quota.room = self.sources.room_on(&pools);
+            let room = self.sources.room_on(&pools);
+            quota.room = room.step;
+            quota.why = room.why;
             quota.asked = true;
         }
         quota.room
@@ -1059,7 +1109,7 @@ impl<'a> Session<'a> {
         quota: &QuotaPick,
     ) -> bool {
         (walk.waits(masters) && !steps.iter().any(|s| self.sources.ready(s)))
-            || quota.gated
+            || quota.gated.any()
             || self.rule(walk).skips_subscription(steps)
     }
 

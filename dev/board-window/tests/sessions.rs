@@ -1067,3 +1067,41 @@ fn agy_runs_on_words_uses_step_short_name() {
         );
     }
 }
+
+#[test]
+fn in_flight_card_runs_on_shows_skip_why_when_present_and_none_when_absent() {
+    let why = "Claude subscription skipped: usage gate (31.3 % of the week is used, the calendar is at 11.4 %)";
+    let mut r = saved();
+    r["sessions"]["runner"][0]["runs_on"] = json!({
+        "Ok": {
+            "on": "Antigravity",
+            "model": "Gemini 4 Neon",
+            "effort": "high",
+            "out_till": null,
+            "step": "antigravity-gemini-subscription",
+            "skip_why": why
+        }
+    });
+    let mut h = drawn_from(Board::new(r.clone()), WIDE);
+    fold(&mut h, "Tools");
+    h.get_by_label("Runs on");
+    h.get_by_label("Antigravity Gemini · Gemini 4 Neon high");
+    h.get_by_label(why);
+
+    r["sessions"]["runner"][0]["runs_on"] = json!({
+        "Ok": {
+            "on": "Claude",
+            "model": "Opus 5.5",
+            "effort": "high",
+            "out_till": null,
+            "step": "subscription"
+        }
+    });
+    let mut h = drawn_from(Board::new(r), WIDE);
+    fold(&mut h, "Tools");
+    h.get_by_label("Runs on");
+    h.get_by_label("Claude subscription · Opus 5.5 high");
+    assert!(h
+        .query_by_label_contains("Claude subscription skipped")
+        .is_none());
+}

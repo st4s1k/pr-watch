@@ -232,7 +232,7 @@ impl GateAsk {
         settle(word, claim)
     }
 
-    fn log_wait(tools: &Path, why: &str) {
+    pub fn log_wait(tools: &Path, why: &str) {
         if let Ok(mut log) = fs::OpenOptions::new()
             .append(true)
             .create(true)
@@ -308,21 +308,32 @@ impl GateAsk {
         lane: &str,
         pools: &[Step],
         say: &mut dyn FnMut(&str),
-    ) -> Option<Step> {
-        Self::room_on(
-            &DevHome::of(tools).join("state"),
+    ) -> (Option<Step>, String) {
+        let mut world = Real {
+            tools,
             lane,
-            &mut Real {
+            say,
+            log: false,
+            refused: String::new(),
+            board: &crate::progress::Progress::read,
+            run_usage: &crate::cmds::usage::World::run,
+        };
+        let state = DevHome::of(tools).join("state");
+        let picked = Self::room_on(&state, lane, &mut world, pools);
+        if picked.is_some_and(|s| s != Step::Subscription) && pools.contains(&Step::Subscription) {
+            let mut sub_world = Real {
                 tools,
                 lane,
                 say,
-                log: true,
+                log: false,
                 refused: String::new(),
                 board: &crate::progress::Progress::read,
                 run_usage: &crate::cmds::usage::World::run,
-            },
-            pools,
-        )
+            };
+            let _ = Self::room_on(&state, lane, &mut sub_world, &[Step::Subscription]);
+            return (picked, sub_world.refused);
+        }
+        (picked, world.refused)
     }
 
     pub fn main(tools: &Path) -> i32 {

@@ -71,6 +71,8 @@ pub struct RunsOn {
     pub link: Option<String>,
     #[serde(default)]
     pub step: Option<String>,
+    #[serde(default)]
+    pub skip_why: Option<String>,
 }
 
 impl RunsOn {
@@ -412,6 +414,7 @@ fn handover_sessions(
                     review: None,
                     link: None,
                     step: None,
+                    skip_why: None,
                 }),
                 step: String::new(),
                 step_words: String::new(),
@@ -566,6 +569,10 @@ fn runs_on(answer: &Path, models: &[ModelRow]) -> Result<RunsOn, Error> {
         step: json["step"]
             .as_str()
             .filter(|s| *s == "antigravity" || super::sources::Step::parse(s).is_some())
+            .map(String::from),
+        skip_why: json["skip_why"]
+            .as_str()
+            .filter(|s| !s.is_empty())
             .map(String::from),
     })
 }

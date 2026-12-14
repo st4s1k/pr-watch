@@ -3793,3 +3793,155 @@ fn agy_build_source_resolves_agy_review_model() {
     assert_eq!(source["review"]["model"], "gemini-4-neon");
     assert_eq!(source["review"]["effort"], "high");
 }
+
+#[test]
+fn subscription_skip_for_gate_room_logs_why_and_writes_source_reason() {
+    let gate_why = "Build waits for room: 31.3 % of the week is used, the calendar is at 11.4 % (19.9 % ahead, 17 % allowed). Room about 06:00.";
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription, GEMINI_SUB]),
+        agy: true,
+        no_room: true,
+        no_room_why: gate_why,
+        cells: vec![(GEMINI_SUB, "gemini-4-neon high off")],
+        ..world(&[Run {
+            answer: READY,
+            tokens: 5,
+            ..Run::default()
+        }])
+    };
+    let end = run(&mut w, "Build it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["agy"])
+    );
+    assert_eq!(w.wait_whys, Vec::<String>::new());
+    assert!(!w.said.iter().any(|l| l.contains("Build waits for room")));
+    let skips: Vec<&String> = w
+        .said
+        .iter()
+        .filter(|l| l.contains("Claude subscription is skipped, the usage gate has no room"))
+        .collect();
+    assert_eq!(skips.len(), 1, "{:?}", w.said);
+    assert!(
+        skips[0].contains("31.3 % of the week is used, the calendar is at 11.4 %"),
+        "{}",
+        skips[0]
+    );
+    assert!(skips[0].contains("Antigravity Gemini"), "{}", skips[0]);
+    let source: Value = serde_json::from_str(&file(&w, &format!("{ANSWER}.source"))).unwrap();
+    assert_eq!(
+        source["skip_why"],
+        "Claude subscription skipped: usage gate (31.3 % of the week is used, the calendar is at 11.4 %)"
+    );
+}
+
+#[test]
+fn subscription_with_room_writes_no_skip_line_or_reason() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription, GEMINI_SUB]),
+        agy: true,
+        no_room: false,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Build it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["claude"])
+    );
+    assert_eq!(w.wait_whys, Vec::<String>::new());
+    assert!(!w
+        .said
+        .iter()
+        .any(|l| l.contains("Claude subscription is skipped")));
+    let source: Value = serde_json::from_str(&file(&w, &format!("{ANSWER}.source"))).unwrap();
+    assert!(source.get("skip_why").is_none());
+}
+
+#[test]
+fn subscription_with_no_room_and_no_ready_step_waits_with_gate_line_and_no_skip() {
+    let gate_why = "Build waits for room: 31.3 % of the week is used, the calendar is at 11.4 % (19.9 % ahead, 17 % allowed).";
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription, GEMINI_SUB]),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        no_room_looks: 1,
+        no_room_why: gate_why,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Build it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["claude"])
+    );
+    assert_eq!(w.wait_whys, vec![gate_why.to_string()]);
+    assert!(!w
+        .said
+        .iter()
+        .any(|l| l.contains("Claude subscription is skipped")));
+}
+
+#[test]
+fn urgent_walk_takes_subscription_past_gate_with_no_skip() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription, GEMINI_SUB]),
+        agy: true,
+        no_room: true,
+        no_room_why: "Build waits for room: 31.3 % of the week is used, the calendar is at 11.4 % (19.9 % ahead).",
+        item: ItemFlags { urgent: true },
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Build it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["claude"])
+    );
+    assert!(!w
+        .said
+        .iter()
+        .any(|l| l.contains("Claude subscription is skipped")));
+    let source: Value = serde_json::from_str(&file(&w, &format!("{ANSWER}.source"))).unwrap();
+    assert!(source.get("skip_why").is_none());
+}
+
+#[test]
+fn subscription_skip_is_logged_once_across_multiple_looks() {
+    let gate_why = "Build waits for room: 31.3 % of the week is used, the calendar is at 11.4 % (19.9 % ahead).";
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![
+            Step::Subscription,
+            GEMINI_SUB,
+            Step::Agy(Pool::Claude, Way::Subscription),
+        ]),
+        agy: true,
+        no_room: true,
+        no_room_why: gate_why,
+        cells: vec![
+            (GEMINI_SUB, "gemini-4-neon high off"),
+            (Step::Agy(Pool::Claude, Way::Subscription), "opus high off"),
+        ],
+        ..world(&[
+            failed(QUOTA, ""),
+            Run {
+                answer: READY,
+                tokens: 5,
+                ..Run::default()
+            },
+        ])
+    };
+    let end = run(&mut w, "Build it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    let skips: Vec<&String> = w
+        .said
+        .iter()
+        .filter(|l| l.contains("Claude subscription is skipped, the usage gate has no room"))
+        .collect();
+    assert_eq!(skips.len(), 1, "{:?}", w.said);
+}

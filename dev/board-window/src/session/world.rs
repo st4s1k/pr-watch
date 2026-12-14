@@ -13,7 +13,7 @@ use super::rampeak::RamPeak;
 use super::redact::Redact;
 use super::sessions::Sessions;
 use super::settingsline::SettingsLine;
-use super::sources::SessionSources;
+use super::sources::{Room, SessionSources};
 use super::state::SessionState;
 use super::texts::Texts;
 use super::{Session, Settings};
@@ -594,19 +594,23 @@ impl SessionSources for Real {
         }
     }
 
-    fn room_on(&self, pools: &[Step]) -> Option<Step> {
+    fn room_on(&self, pools: &[Step]) -> Room {
         let tools = self.tools().to_path_buf();
         let lane = Lane::state_of(&self.ship.lane.env).to_string();
-        GateAsk::room_on_at(&tools, &lane, pools, &mut |line| {
+        let (step, why) = GateAsk::room_on_at(&tools, &lane, pools, &mut |line| {
             Ship::line_out(&tools, &self.ship.lane.tag, line, self.ship.loud);
-        })
+        });
+        Room { step, why }
     }
 
     fn week_full(&self) -> bool {
         usage::World::real(self.tools()).week_full(Timestamp::now().as_millisecond())
     }
 
-    fn waits_for_room(&self, label: &str, back: Option<i64>, full: bool) {
+    fn waits_for_room(&self, label: &str, back: Option<i64>, full: bool, why: &str) {
+        if !why.is_empty() {
+            GateAsk::log_wait(self.tools(), why);
+        }
         let held = std::fs::read_to_string(self.state().join("gate-held.json"))
             .ok()
             .and_then(|text| serde_json::from_str::<crate::reader::gateheld::GateHeld>(&text).ok())

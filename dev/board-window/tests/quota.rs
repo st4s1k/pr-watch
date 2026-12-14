@@ -217,13 +217,17 @@ impl SessionSources for QuotaWorld {
             .filter_map(|s| map.get(s).copied().filter(|u| *u > now))
             .min()
     }
-    fn room_on(&self, pools: &[Step]) -> Option<Step> {
-        pools
+    fn room_on(&self, pools: &[Step]) -> prw_dev::session::sources::Room {
+        let step = pools
             .iter()
             .copied()
-            .find(|step| *step != Step::Subscription || self.no_room_sleeps.get() == 0)
+            .find(|step| *step != Step::Subscription || self.no_room_sleeps.get() == 0);
+        prw_dev::session::sources::Room {
+            step,
+            why: String::new(),
+        }
     }
-    fn waits_for_room(&self, _label: &str, back: Option<i64>, _full: bool) {
+    fn waits_for_room(&self, _label: &str, back: Option<i64>, _full: bool, _why: &str) {
         self.waits.borrow_mut().push(back);
     }
     fn agy_missed(&self, _step: &Step) -> u32 {

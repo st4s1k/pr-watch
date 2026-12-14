@@ -10,7 +10,7 @@ use prw_dev::session::cloudstart::{CloudStart, StartEnd};
 use prw_dev::session::config::SessionConfig;
 use prw_dev::session::masters::Masters;
 use prw_dev::session::sessions::Sessions;
-use prw_dev::session::sources::SessionSources;
+use prw_dev::session::sources::{Room, SessionSources};
 use prw_dev::session::state::SessionState;
 use prw_dev::session::waits::{Wait, Waits};
 use prw_dev::session::{End, Opts, Session, Settings};
@@ -104,9 +104,11 @@ pub struct Fake {
     pub cells: Vec<(Step, &'static str)>,
     pub catalog: Option<AgyCatalog>,
     pub no_room: bool,
+    pub no_room_why: &'static str,
     pub held_pools: Vec<Step>,
     pub no_room_looks: usize,
     pub full_waits: Vec<bool>,
+    pub wait_whys: Vec<String>,
     pub held: &'static str,
     pub week_full_looks: usize,
     pub refill: usize,
@@ -162,9 +164,11 @@ pub fn world(runs: &[Run]) -> Fake {
         cells: vec![],
         catalog: None,
         no_room: false,
+        no_room_why: "",
         held_pools: vec![],
         no_room_looks: 0,
         full_waits: vec![],
+        wait_whys: vec![],
         held: "",
         week_full_looks: 0,
         refill: usize::MAX,
@@ -451,21 +455,30 @@ impl SessionSources for Roles {
             .any(|step| matches!(step, Step::Agy(..)) && w.rests(*step))
             .then_some(1793000000)
     }
-    fn room_on(&self, pools: &[Step]) -> Option<Step> {
+    fn room_on(&self, pools: &[Step]) -> Room {
         let w = self.borrow();
         let gated = w.no_room || w.slept.len() < w.no_room_looks;
         let held =
             |step: &Step| gated && (*step == Step::Subscription || w.held_pools.contains(step));
-        pools.iter().copied().find(|step| !held(step))
+        let step = pools.iter().copied().find(|step| !held(step));
+        let why = if gated {
+            w.no_room_why.to_string()
+        } else {
+            String::new()
+        };
+        Room { step, why }
     }
     fn week_full(&self) -> bool {
         let w = self.borrow();
         w.slept.len() < w.week_full_looks
     }
-    fn waits_for_room(&self, _label: &str, back: Option<i64>, full: bool) {
+    fn waits_for_room(&self, _label: &str, back: Option<i64>, full: bool, why: &str) {
         let mut w = self.borrow_mut();
         w.full_waits.push(full);
         w.room_waits.push(back);
+        if !why.is_empty() {
+            w.wait_whys.push(why.to_string());
+        }
     }
     fn agy_missed(&self, _: &Step) -> u32 {
         let mut w = self.borrow_mut();

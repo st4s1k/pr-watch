@@ -17,6 +17,8 @@ pub struct SourceFile<'a> {
     link: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     review: Option<Review<'a>>,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    skip_why: &'a str,
 }
 
 #[derive(Serialize)]
@@ -35,6 +37,7 @@ impl SourceFile<'_> {
             out_till: 0,
             link: Some(link),
             review: None,
+            skip_why: "",
         };
         serde_json::to_string(&source).unwrap_or_default()
     }
@@ -46,6 +49,7 @@ impl SourceFile<'_> {
         out_till: i64,
         review: Option<&Settings>,
         cat: &AgyCatalog,
+        skip_why: &str,
     ) -> String {
         let review = review.map(|r| {
             let effort = if step.is_agy() {
@@ -67,6 +71,7 @@ impl SourceFile<'_> {
                 out_till: 0,
                 link: None,
                 review,
+                skip_why,
             }
         } else {
             SourceFile {
@@ -81,6 +86,7 @@ impl SourceFile<'_> {
                 out_till,
                 link: None,
                 review,
+                skip_why,
             }
         };
         serde_json::to_string(&source).unwrap_or_default()

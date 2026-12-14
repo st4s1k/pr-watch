@@ -3,6 +3,12 @@ use super::settings::Settings;
 use crate::reader::settings::Source;
 use crate::reader::sources::Step;
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Room {
+    pub step: Option<Step>,
+    pub why: String,
+}
+
 pub trait SessionSources {
     fn order(&self, stage: &str) -> Vec<Step>;
     fn settings_of(&self, _step: &Step, _stage: &str, _size: &str) -> Option<Settings> {
@@ -19,11 +25,11 @@ pub trait SessionSources {
         self.agy_refused(step, "quota exhausted", until);
     }
     fn agy_until(&self, steps: &[Step]) -> Option<i64>;
-    fn room_on(&self, pools: &[Step]) -> Option<Step>;
+    fn room_on(&self, pools: &[Step]) -> Room;
     fn week_full(&self) -> bool {
         false
     }
-    fn waits_for_room(&self, label: &str, back: Option<i64>, full: bool);
+    fn waits_for_room(&self, label: &str, back: Option<i64>, full: bool, why: &str);
     fn agy_missed(&self, step: &Step) -> u32;
     fn agy_ok(&self, step: &Step);
     fn read_quota(&self, _force: bool) -> Option<crate::reader::quota::Quota> {

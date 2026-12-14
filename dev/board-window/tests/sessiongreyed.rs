@@ -34,6 +34,7 @@ fn rust_session(minutes: u64) -> RunnerSession {
             review: None,
             link: None,
             step: None,
+            skip_why: None,
         }),
         step: String::new(),
         step_words: String::new(),
@@ -369,6 +370,7 @@ fn read_rust_in_build_on_antigravity() -> Value {
         review: None,
         link: None,
         step: None,
+        skip_why: None,
     });
     r["sessions"]["runner"] = json!([agy]);
     r

@@ -165,6 +165,14 @@ impl GateRun {
         format!("{:.0}", x + 0.0).replace("-0", "0")
     }
 
+    pub fn figures(why: &str) -> String {
+        let rest = why.trim().strip_prefix(WAITS).unwrap_or(why.trim());
+        let rest = rest.strip_prefix("Claude subscription: ").unwrap_or(rest);
+        let head = rest.split_once(" (").map_or(rest, |(before, _)| before);
+        let head = head.split_once(". ").map_or(head, |(before, _)| before);
+        head.trim().trim_end_matches('.').to_string()
+    }
+
     fn needs(cost: f64, running: f64) -> String {
         if cost == 0.0 && running == 0.0 {
             return String::new();

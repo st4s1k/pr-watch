@@ -47,6 +47,12 @@ impl Asked {
         self.calls.lock().unwrap().clone()
     }
 
+    fn begin_stop(&self) -> Receiver<String> {
+        let (send, receive) = channel();
+        *self.stop.lock().unwrap() = Some(send);
+        receive
+    }
+
     fn finish_stop(&self) {
         let stop = self.stop.lock().unwrap().take().expect("a stop began");
         stop.send("prw serve stopped".into()).unwrap();
@@ -58,17 +64,16 @@ struct FakeAround(Arc<Asked>);
 impl Around for FakeAround {
     fn stop_everything(&self, reason: &str) -> Receiver<String> {
         self.0.calls.lock().unwrap().push(format!("stop {reason}"));
-        let (send, receive) = channel();
-        *self.0.stop.lock().unwrap() = Some(send);
-        receive
+        self.0.begin_stop()
     }
 
-    fn leaving(&self, shown: bool, reason: &str) {
+    fn leaving(&self, shown: bool, reason: &str) -> Receiver<String> {
         self.0
             .calls
             .lock()
             .unwrap()
             .push(format!("leaving shown={shown} {reason}"));
+        self.0.begin_stop()
     }
 
     fn report(&self, message: &str, detail: &str) {
@@ -896,6 +901,12 @@ fn an_update_that_swapped_the_app_makes_it_say_it_leaves_and_end_with_no_stop() 
     run.swap.send(()).unwrap();
     run.step();
     assert_eq!(run.told.calls(), ["leaving shown=true update swap"]);
+    assert!(
+        !run.commands.contains(&ViewportCommand::Close),
+        "the app does not end, nor block a frame, before the leaving is done"
+    );
+    run.told.finish_stop();
+    run.step();
     assert!(run.commands.contains(&ViewportCommand::Close));
 }
 
@@ -919,7 +930,7 @@ fn an_update_that_swapped_a_hidden_app_says_its_window_was_hidden() {
 }
 
 #[test]
-fn a_hidden_window_posts_leaving_and_asks_to_exit_in_one_logic_pass_when_swapped() {
+fn a_hidden_window_leaves_and_exits_from_logic_passes_alone_when_swapped() {
     let mut run = running("swap-hidden-logic", WORLD, FakeLogin::new().0);
     run.harness
         .input_mut()
@@ -931,6 +942,10 @@ fn a_hidden_window_posts_leaving_and_asks_to_exit_in_one_logic_pass_when_swapped
     run.step();
     let ctx = run.harness.ctx.clone();
     run.swap.send(()).unwrap();
+    let _ = ctx.run_logic(&egui::RawInput::default(), |ctx| {
+        run.harness.state_mut().run_logic(ctx);
+    });
+    run.told.finish_stop();
     let out = ctx.run_logic(&egui::RawInput::default(), |ctx| {
         run.harness.state_mut().run_logic(ctx);
     });
@@ -946,6 +961,10 @@ fn a_shown_window_posts_leaving_once_in_logic_with_no_second_post_from_ui() {
     let mut run = running("swap-shown-logic", WORLD, FakeLogin::new().0);
     let ctx = run.harness.ctx.clone();
     run.swap.send(()).unwrap();
+    let _ = ctx.run_logic(&egui::RawInput::default(), |ctx| {
+        run.harness.state_mut().run_logic(ctx);
+    });
+    run.told.finish_stop();
     let out = ctx.run_logic(&egui::RawInput::default(), |ctx| {
         run.harness.state_mut().run_logic(ctx);
     });

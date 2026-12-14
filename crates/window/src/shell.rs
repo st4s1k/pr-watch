@@ -98,12 +98,13 @@ impl Shell {
 
     pub fn swapped(&mut self, shown: bool) -> bool {
         if self.swapped.try_recv().is_ok() {
-            self.around.leaving(shown, "update swap");
-            self.quit.leave_alone();
-            true
-        } else {
-            false
+            self.quit.leave(&*self.around, shown, "update swap");
         }
+        self.quit.left()
+    }
+
+    pub fn is_leaving(&self) -> bool {
+        self.quit.is_leaving()
     }
 
     pub fn poll(&mut self, now: f64) -> Vec<Told> {

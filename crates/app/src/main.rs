@@ -1,8 +1,8 @@
 use std::process::ExitCode;
 
 #[cfg(feature = "dev")]
-fn dev_path(path: &str, home: &str) -> String {
-    prw_dev::dockpath::DockPath::fixed(path, home)
+fn dev_path(path: &str, home: &str, nvm_bin: Option<&str>) -> String {
+    prw_dev::dockpath::DockPath::fixed(path, home, nvm_bin)
 }
 
 fn main() -> ExitCode {
@@ -10,7 +10,8 @@ fn main() -> ExitCode {
     {
         let path = std::env::var("PATH").unwrap_or_default();
         let home = std::env::var("HOME").unwrap_or_default();
-        std::env::set_var("PATH", dev_path(&path, &home));
+        let nvm_bin = std::env::var("NVM_BIN").ok();
+        std::env::set_var("PATH", dev_path(&path, &home, nvm_bin.as_deref()));
     }
     prw_app::runner::Runner::main()
 }

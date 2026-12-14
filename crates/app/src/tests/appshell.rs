@@ -75,7 +75,7 @@ fn leaving_releases_lock_and_relaunches_swapped_bundle() {
         tokio,
         runtime,
     );
-    around.leaving(false, "update swap");
+    around.leaving(false, "update swap").recv().unwrap();
     assert!(!AppLock::is_running(&state_dir));
     let logged = std::fs::read_to_string(&open_log).unwrap();
     assert!(logged.contains("PR Watch.app"), "{logged}");

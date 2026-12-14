@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window no longer freezes while an update restarts the app
+
+- **Fixed** PR Watch stays responsive while an update stops the old app and starts the new one.
+  It closes once the new one is started.
+
 ### Cut icons.rs::svg into smaller functions
 
 - **Changed** Nothing changes for you, only internal code. Moved the icon SVG strings in

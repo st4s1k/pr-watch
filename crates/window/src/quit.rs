@@ -6,6 +6,7 @@ const LONGEST: f64 = 120.0;
 enum State {
     Running,
     Stopping { since: f64, done: Receiver<String> },
+    Leaving { done: Receiver<String> },
     Stopped,
 }
 
@@ -31,17 +32,37 @@ impl Quit {
         }
     }
 
+    pub fn leave(&mut self, around: &dyn Around, shown: bool, reason: &str) {
+        self.state = State::Leaving {
+            done: around.leaving(shown, reason),
+        };
+    }
+
+    pub fn is_leaving(&self) -> bool {
+        matches!(self.state, State::Leaving { .. })
+    }
+
+    pub fn left(&mut self) -> bool {
+        let over = matches!(&self.state, State::Leaving { done } if Self::ended(done));
+        if over {
+            self.state = State::Stopped;
+        }
+        over
+    }
+
+    fn ended(done: &Receiver<String>) -> bool {
+        !matches!(done.try_recv(), Err(TryRecvError::Empty))
+    }
+
     pub fn is_stopping(&self) -> bool {
         matches!(self.state, State::Stopping { .. })
     }
 
     pub fn finished(&mut self, now: f64) -> bool {
         let over = match &self.state {
-            State::Stopping { since, done } => {
-                !matches!(done.try_recv(), Err(TryRecvError::Empty)) || now - since >= LONGEST
-            }
+            State::Stopping { since, done } => Self::ended(done) || now - since >= LONGEST,
             State::Stopped => return true,
-            State::Running => return false,
+            State::Running | State::Leaving { .. } => return false,
         };
         if over {
             self.state = State::Stopped;
@@ -54,7 +75,7 @@ impl Quit {
             State::Running => {
                 let _ = around.stop_everything("window close").recv();
             }
-            State::Stopping { done, .. } => {
+            State::Stopping { done, .. } | State::Leaving { done } => {
                 let _ = done.recv();
             }
             State::Stopped => {}

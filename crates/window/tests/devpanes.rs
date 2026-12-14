@@ -512,8 +512,9 @@ fn dev_restart_quits_without_stopping_watcher() {
             rx
         }
 
-        fn leaving(&self, _shown: bool, _reason: &str) {
+        fn leaving(&self, _shown: bool, _reason: &str) -> Receiver<String> {
             self.0.lock().unwrap().push("leaving");
+            channel().1
         }
 
         fn report(&self, _message: &str, _detail: &str) {

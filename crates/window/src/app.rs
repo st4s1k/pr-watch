@@ -731,12 +731,13 @@ impl App {
 
     fn poll_swap(&mut self, ctx: &Context) {
         let shown = !self.presence.is_hidden();
-        if self
-            .shell
-            .as_mut()
-            .is_some_and(|shell| shell.swapped(shown))
-        {
+        let Some(shell) = &mut self.shell else {
+            return;
+        };
+        if shell.swapped(shown) {
             self.presence.quit(ctx);
+        } else if shell.is_leaving() {
+            ctx.request_repaint_after(POLL_EVERY);
         }
     }
 

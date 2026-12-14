@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refused writes to read-only folders log as info
+
+- **Fixed** A refused `Write` to a session's read-only folder now logs as info instead of a warning in Errors.
+  The write stays refused, and Errors no longer treats it as a missing rule.
+
 ### Session prompt frames now name the right command
 
 - **Fixed** Background sessions no longer get refused for running `prw` commands. Their prompt frames now name

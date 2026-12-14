@@ -669,3 +669,27 @@ fn a_session_writes_its_findings_in_its_own_jobs_folder_only() {
         refused_write.err
     );
 }
+
+#[test]
+fn a_refused_write_to_a_read_only_folder_is_info() {
+    let (s, folder) = world();
+    let ticket_dir = "/x/.pr-watch/tickets/team-repo-7652";
+    let fix = json!({
+        "kind": "fix",
+        "folders": [folder],
+        "read": [ticket_dir],
+        "jira_keys": []
+    })
+    .to_string();
+
+    let target = format!("{ticket_dir}/run-golden.md");
+    let out = hook(
+        &s,
+        &fix,
+        &json!({"tool_name": "Write", "tool_input": {"file_path": target}, "cwd": folder}),
+    );
+    assert!(refused(&out), "{}", out.err);
+    assert!(out.err.contains("read-only"), "{}", out.err);
+    let hint = nothing_to_add(&s, "A fix session: a step was refused: Write");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}

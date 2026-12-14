@@ -154,6 +154,10 @@ impl<'a> ToolCall<'a> {
             || limits.is_own_memory(path, cwd)
         {
             Ok(())
+        } else if limits.may_read(path, cwd) {
+            Err(Error::KeptOff(format!(
+                "{path} is read-only for this session; write only inside your folders"
+            )))
         } else {
             Err(Error::Refused(format!(
                 "{path} is outside your folders; write only inside them"

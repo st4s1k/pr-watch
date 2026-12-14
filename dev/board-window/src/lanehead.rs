@@ -1,4 +1,5 @@
 use crate::cards::Head;
+use crate::gatewords::GateWords;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::read::{gate_wait, Lane};
@@ -468,6 +469,10 @@ impl LaneHead {
         }
         if runner.state == State::Running {
             return ("Running".into(), Tone::Green, true);
+        }
+        if runner.state == State::Paused {
+            let (words, tone) = GateWords::hold(&runner.paused.clone().unwrap_or_default());
+            return (words, tone, false);
         }
         match runner.bugs_wait {
             0 => (

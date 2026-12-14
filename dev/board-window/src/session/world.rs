@@ -412,6 +412,10 @@ impl SessionConfig for Real {
         self.ship.lane.env.clone()
     }
 
+    fn worker_key(&self) -> String {
+        self.ship.lane.marks.clone()
+    }
+
     fn pauses(&self) -> String {
         self.pauses.clone()
     }

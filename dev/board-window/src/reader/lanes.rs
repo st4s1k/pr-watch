@@ -234,10 +234,27 @@ fn said(kept: &mut Kept, path: &str) -> String {
 }
 
 pub fn stopped(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
-    let after16 = |l: &str| l.get(16..).unwrap_or("").to_string();
-    let at = lines
+    let last = lines.last()?;
+    let began = lines
         .iter()
-        .rposition(|l| stamped(l) && STOP.is_match(&after16(l)))?;
+        .rposition(|l| {
+            let t = text(l);
+            t.starts_with("started:") || t.contains("its code changed")
+        })
+        .map_or(0, |i| i + 1);
+    let lines = &lines[began..];
+    let after16 = |l: &str| l.get(16..).unwrap_or("").to_string();
+    let Some(at) = lines
+        .iter()
+        .rposition(|l| stamped(l) && STOP.is_match(&after16(l)))
+    else {
+        return Some(Stopped {
+            item: String::new(),
+            why: format!("it ended with no word of its own (last: {})", text(last)),
+            said: String::new(),
+            time: last.get(11..16).unwrap_or("").to_string(),
+        });
+    };
     let start = lines[..at].iter().rposition(|l| is_start(l));
     let item = start.map_or(String::new(), |i| start_item(&lines[i]));
     let from = start.map_or(0, |i| i + 1);

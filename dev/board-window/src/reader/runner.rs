@@ -175,25 +175,6 @@ fn tools_builds(kept: &mut Kept, state: &Path) -> bool {
         )
 }
 
-fn tools_stop(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
-    let last = lines.last()?;
-    let began = lines
-        .iter()
-        .rposition(|l| lanes::text(l).starts_with("started:"))
-        .map_or(0, |i| i + 1);
-    lanes::stopped(kept, &lines[began..]).or_else(|| {
-        Some(Stopped {
-            item: String::new(),
-            why: format!(
-                "it ended with no word of its own (last: {})",
-                lanes::text(last)
-            ),
-            said: String::new(),
-            time: last.get(11..16).unwrap_or("").to_string(),
-        })
-    })
-}
-
 fn one(
     kept: &mut Kept,
     w: &World,
@@ -208,10 +189,10 @@ fn one(
     let restarting =
         planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || row.n >= 2);
     let last = lines.last().map_or("", String::as_str);
-    let stopped = match (alive || restarting, tools) {
-        (true, _) => None,
-        (false, true) => tools_stop(kept, lines),
-        (false, false) => lanes::stopped(kept, lines),
+    let stopped = if alive || restarting {
+        None
+    } else {
+        lanes::stopped(kept, lines)
     };
     let building = building::of(lane, &w.sessions.runner, lines, w.table, w.now).or_else(|| {
         if alive && !tools {

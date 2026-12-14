@@ -47,7 +47,12 @@ impl Cloud {
             return (end, 0);
         };
         state.write(&format!("{answer}.source"), &SourceFile::cloud(&link));
-        let started = format!("{}\n", clock.seconds());
+        let worker = config.worker_key();
+        let started = if worker.is_empty() {
+            format!("{}\n", clock.seconds())
+        } else {
+            format!("{}\n{worker}\n", clock.seconds())
+        };
         state.write(&format!("{answer}.cloud"), &started);
         state.say(&format!("  build session: cloud {link} on {}", t.branch));
         let (mut waited, limit) = (0.0, t.wait_minutes * 60.0);

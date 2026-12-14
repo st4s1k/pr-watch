@@ -98,13 +98,15 @@ impl GateWait {
         }
         w.waiting("");
         let (result, said) = if w.came() {
-            ("came", STOP_WAIT)
+            ("came", Some(STOP_WAIT))
         } else if reads != was {
-            ("gate changed", "gate changed: going on")
+            ("gate changed", Some("gate changed: going on"))
         } else {
-            ("gate open", "gate open: going on")
+            ("gate open", None)
         };
         span.record("result", result);
-        w.say(said);
+        if let Some(said) = said {
+            w.say(said);
+        }
     }
 }

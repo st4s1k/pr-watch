@@ -4,6 +4,9 @@ use crate::ship::macwait::Hold;
 pub trait SessionConfig {
     fn charter(&self) -> String;
     fn lane(&self) -> String;
+    fn worker_key(&self) -> String {
+        String::new()
+    }
     fn pauses(&self) -> String;
     fn held(&self) -> String;
     fn guard(&self) -> String;

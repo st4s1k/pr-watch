@@ -60,20 +60,36 @@ pub fn of(
     })
 }
 
+fn build_result(l: &str) -> bool {
+    let Some((_, rest)) = l.split_once("build session: ") else {
+        return false;
+    };
+    [
+        "READY",
+        "PARKED",
+        "FAILED",
+        "no result",
+        "timed out",
+        "stopped",
+    ]
+    .iter()
+    .any(|w| rest.starts_with(w))
+}
+
 pub fn open_start(lines: &[String]) -> Option<usize> {
     let at = lines.iter().rposition(|l| is_start(l))?;
     let ends = |l: &String| {
-        [
-            "build session:",
-            "plan session:",
-            "  parked",
-            "stopp",
-            "no progress",
-            "pushed ",
-            " parses",
-        ]
-        .iter()
-        .any(|w| l.contains(w))
+        build_result(l)
+            || [
+                "plan session:",
+                "  parked",
+                "stopp",
+                "no progress",
+                "pushed ",
+                " parses",
+            ]
+            .iter()
+            .any(|w| l.contains(w))
     };
     if lines[at + 1..].iter().any(ends) {
         None
@@ -135,7 +151,7 @@ fn next_step(after: &[String]) -> String {
             let n: u32 = rest.split_whitespace().next()?.parse().ok()?;
             return (n > 0).then(|| format!("fix of {n} review finds"));
         }
-        if l.contains("build session:") || l.contains("fix session: READY") {
+        if l.contains("build session: READY") || l.contains("fix session: READY") {
             return Some("review".to_string());
         }
         l.contains("plan session: READY")

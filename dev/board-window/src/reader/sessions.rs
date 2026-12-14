@@ -456,10 +456,17 @@ fn cloud_sessions(
         .iter()
         .filter_map(|name| {
             let answer = folder.join(name.trim_end_matches(".cloud"));
-            let started: i64 = said(&answer, ".cloud").parse().ok()?;
+            let cloud = said(&answer, ".cloud");
+            let mut cloud_lines = cloud.lines();
+            let started: i64 = cloud_lines.next()?.trim().parse().ok()?;
+            let worker = cloud_lines.next().map_or("", str::trim);
             let label = name.trim_end_matches(".txt.cloud").rsplit('-').next()?;
             let how = said(&answer, ".how");
-            let lane = how.lines().nth(1).unwrap_or("");
+            let lane = if worker.is_empty() {
+                how.lines().nth(1).unwrap_or("")
+            } else {
+                worker
+            };
             let live = beside(&answer, ".live");
             let ran = how
                 .lines()
@@ -605,3 +612,7 @@ fn review_on(review: &Value, models: &[ModelRow]) -> Option<(String, String)> {
         )
     })
 }
+
+#[cfg(test)]
+#[path = "tests/sessions.rs"]
+mod tests;

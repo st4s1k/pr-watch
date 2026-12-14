@@ -611,13 +611,9 @@ fn a_high_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
             .position(|said| said.starts_with(words))
             .unwrap_or_else(|| panic!("not said: {words}"))
     };
-    let (paused, opened, start) = (
-        line("paused by the usage gate"),
-        line("gate open: going on"),
-        line("start: Asked."),
-    );
+    let (paused, start) = (line("paused by the usage gate"), line("start: Asked."));
     assert!(
-        paused < opened && opened < start,
+        paused < start && !w.said.iter().any(|s| s.contains("gate open")),
         "the high item waits for the gate like any other: {:?}",
         w.said
     );
@@ -744,14 +740,13 @@ fn a_shut_gate_waits() {
     };
     let w = shut("", &[]);
     assert_eq!(
-        w.said[1..4],
+        w.said[1..3],
         [
             "paused by the usage gate; looking again in 30 min, or as soon as the gate changes",
-            "gate open: going on",
             EMPTY
         ]
     );
-    assert_eq!(w.said.len(), 6);
+    assert_eq!(w.said.len(), 5);
     assert_eq!(w.slept, GATE_WAIT + 2 * IDLE_WAIT);
     assert_eq!(w.wait, "");
 

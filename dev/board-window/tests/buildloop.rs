@@ -1768,8 +1768,8 @@ fn a_high_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
             .unwrap_or_else(|| panic!("not said: {line}: {:?}", w.said))
     };
     assert!(
-        at("paused by the usage gate") < at("gate open: going on")
-            && at("gate open: going on") < at("start: C."),
+        at("paused by the usage gate") < at("start: C.")
+            && !w.said.iter().any(|s| s.contains("gate open")),
         "{:?}",
         w.said
     );

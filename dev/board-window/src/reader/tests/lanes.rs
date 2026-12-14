@@ -1,4 +1,33 @@
-use super::{in_release_suite, lock_wait_for, room_note, since_resume, split, stamp_at, watched};
+use super::{
+    in_release_suite, lock_wait_for, room_note, since_resume, split, stamp_at, stopped, watched,
+};
+
+#[test]
+fn stopped_ignores_stop_lines_before_restart_and_reports_silent_death() {
+    let mut kept = crate::reader::Kept::default();
+    let lines = [
+        "2026-12-09 21:02 stopping: could not park",
+        "2026-12-09 21:02 started: refactor runner",
+        "2026-12-09 21:05 start: Cut look.rs::draw",
+    ]
+    .map(String::from);
+    let s = stopped(&mut kept, &lines).expect("dead runner reports silent death");
+    assert!(
+        !s.why.contains("could not park") && s.why.contains("ended with no word of its own"),
+        "{s:?}"
+    );
+    let after_code_change = [
+        "2026-12-09 21:02 stopping: could not park",
+        "2026-12-09 21:03 its code changed: it starts again on the new files",
+        "2026-12-09 21:05 start: Fix X",
+    ]
+    .map(String::from);
+    let s2 = stopped(&mut kept, &after_code_change).expect("dead runner after code change");
+    assert!(
+        !s2.why.contains("could not park") && s2.why.contains("ended with no word of its own"),
+        "{s2:?}"
+    );
+}
 
 #[test]
 fn watched_keys_every_worker_by_its_mark() {

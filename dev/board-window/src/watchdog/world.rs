@@ -12,7 +12,7 @@ use crate::cmds::lanemark::LaneMark;
 use crate::cmds::survived::Survived;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::{files, groomcheck, healthcheck};
-use crate::control::holds::{Holds, Kind, Stop, ALL};
+use crate::control::holds::{Holds, Kind, Pause, Stop, ALL};
 use crate::control::runners::{LoopSessions, WATCHDOG};
 use crate::control::{RealTmux, Tmux, World};
 use crate::loops::cmd::LoopCmd;
@@ -184,6 +184,18 @@ impl WatchState for Real {
 
     fn keep_stop(&self, id: &str, stop: &Stop) {
         Holds::set(&self.state(), Kind::Stopped, id, &stop.value());
+    }
+
+    fn set_pause(&self, why: Option<&str>) {
+        let value = why.map_or(Value::Null, |why| {
+            let at = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
+            Pause {
+                at,
+                why: why.to_string(),
+            }
+            .value()
+        });
+        Holds::set(&self.state(), Kind::Paused, ALL, &value);
     }
 
     fn read_topic(&self, name: &str) -> String {

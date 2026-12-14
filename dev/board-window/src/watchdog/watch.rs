@@ -8,6 +8,7 @@ use super::health::Health;
 use super::healthlook::HealthLook;
 use super::lane::{Lane, HAND};
 use super::look::Look;
+use super::pressure::{self, RealPressure};
 use super::releases::Releases;
 use super::seen::Seen;
 use super::sessions::Sessions;
@@ -83,33 +84,14 @@ impl<'a> Watch<'a> {
                     .say("watchdog: its code changed: it starts again on the new files");
                 return self.releases.again();
             }
-            self.look_once();
-            self.guarded("cut or flow look", || {
-                Daily::cut_left(self.clock, self.state, self.sessions, self.releases);
-                FlowLook::run(self.clock, self.state, self.health);
+            self.guarded("process count", || {
+                let tools = self.state.tools();
+                let world = RealPressure::at(Path::new(&tools), self.sessions);
+                pressure::tick(self.state, &world);
             });
-            self.guarded("health look", || {
-                HealthLook::run(self.clock, self.state, self.health);
-            });
-            self.guarded("systems look", || {
-                Daily::systems_due(self.clock, self.state, self.sessions, self.releases);
-                Daily::finder_due(self.clock, self.state, self.sessions, self.releases);
-                Daily::optimizer_due(self.clock, self.state, self.sessions, self.releases);
-                Daily::docs_due(self.clock, self.state, self.sessions, self.releases);
-            });
-            self.guarded("groom look", || {
-                Daily::groom_look(self.state, self.sessions, self.releases);
-            });
-            self.guarded("dig look", || {
-                Daily::dig_look(self.state, self.sessions, self.releases);
-            });
-            self.guarded("dev chat handover", || {
-                Handover::look(self.state, self.sessions);
-            });
-            self.guarded("auto-scale workers", || {
-                let scale = RealAutoScale::at(Path::new(&self.state.tools()), self.sessions);
-                AutoScale::tick(&scale, &self.high_load_ticks);
-            });
+            if !pressure::held(self.state) {
+                self.work_looks();
+            }
             self.guarded("orphan net", || self.health.orphan_net());
             self.guarded("target net", || self.health.target_net());
             self.guarded("sonar net", || self.health.sonar_net());
@@ -119,6 +101,36 @@ impl<'a> Watch<'a> {
                 crate::spend::tick(Path::new(&self.state.tools()), now);
             });
         }
+    }
+
+    fn work_looks(&self) {
+        self.look_once();
+        self.guarded("cut or flow look", || {
+            Daily::cut_left(self.clock, self.state, self.sessions, self.releases);
+            FlowLook::run(self.clock, self.state, self.health);
+        });
+        self.guarded("health look", || {
+            HealthLook::run(self.clock, self.state, self.health);
+        });
+        self.guarded("systems look", || {
+            Daily::systems_due(self.clock, self.state, self.sessions, self.releases);
+            Daily::finder_due(self.clock, self.state, self.sessions, self.releases);
+            Daily::optimizer_due(self.clock, self.state, self.sessions, self.releases);
+            Daily::docs_due(self.clock, self.state, self.sessions, self.releases);
+        });
+        self.guarded("groom look", || {
+            Daily::groom_look(self.state, self.sessions, self.releases);
+        });
+        self.guarded("dig look", || {
+            Daily::dig_look(self.state, self.sessions, self.releases);
+        });
+        self.guarded("dev chat handover", || {
+            Handover::look(self.state, self.sessions);
+        });
+        self.guarded("auto-scale workers", || {
+            let scale = RealAutoScale::at(Path::new(&self.state.tools()), self.sessions);
+            AutoScale::tick(&scale, &self.high_load_ticks);
+        });
     }
 
     pub fn look_once(&self) -> bool {

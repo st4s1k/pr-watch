@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 use jiff::Timestamp;
+use prw_dev::buildsdisk::COMPACT_WAIT;
 use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::{Pool, Step, Way};
@@ -15,6 +16,7 @@ use prw_dev::session::state::SessionState;
 use prw_dev::session::waits::{Wait, Waits};
 use prw_dev::session::{End, Opts, Session, Settings};
 use prw_dev::ship::macwait::Hold;
+use prw_dev::watchdog::pressure::CROWDED_WHY;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 
@@ -59,6 +61,7 @@ pub struct Call {
 pub struct HoldFlags {
     pub paused: bool,
     pub resting: bool,
+    pub crowded: VecDeque<bool>,
 }
 
 #[derive(Default)]
@@ -278,8 +281,13 @@ impl SessionState for Roles {
         let default = w.hold.paused;
         w.looks.pop_front().unwrap_or(default)
     }
-    fn compact_wanted(&self) -> bool {
-        self.borrow_mut().compact_waits.pop_front().unwrap_or(false)
+    fn mac_wait(&self) -> Option<&'static str> {
+        let mut w = self.borrow_mut();
+        if w.hold.crowded.pop_front() == Some(true) {
+            return Some(CROWDED_WHY);
+        }
+        let compacting = w.compact_waits.pop_front().unwrap_or(false);
+        compacting.then_some(COMPACT_WAIT)
     }
     fn came(&self, stop: &str) -> bool {
         let w = self.borrow();

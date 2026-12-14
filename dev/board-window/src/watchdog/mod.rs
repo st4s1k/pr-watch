@@ -12,6 +12,7 @@ pub mod healthlook;
 pub mod lane;
 pub mod look;
 pub mod moves;
+pub mod pressure;
 pub mod releases;
 pub mod seen;
 pub mod sessions;

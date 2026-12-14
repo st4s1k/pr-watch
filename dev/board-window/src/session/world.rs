@@ -17,6 +17,7 @@ use super::sources::{Room, SessionSources};
 use super::state::SessionState;
 use super::texts::Texts;
 use super::{Session, Settings};
+use crate::buildsdisk::COMPACT_WAIT;
 use crate::buildsdisk::{BuildsDisk, COMPACT_WANT};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::object;
@@ -46,6 +47,7 @@ use crate::ship::leftovers::Leftovers;
 use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
+use crate::watchdog::pressure;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_core::cli::Cli;
@@ -314,8 +316,14 @@ impl SessionState for Real {
             || (!self.pauses.is_empty() && paused.contains_key(&id_of(&self.pauses)))
     }
 
-    fn compact_wanted(&self) -> bool {
-        !self.pauses.is_empty() && BuildsDisk::want_active(&self.state().join(COMPACT_WANT))
+    fn mac_wait(&self) -> Option<&'static str> {
+        if self.pauses.is_empty() {
+            None
+        } else if pressure::held_in(&self.state()) {
+            Some(pressure::CROWDED_WHY)
+        } else {
+            BuildsDisk::want_active(&self.state().join(COMPACT_WANT)).then_some(COMPACT_WAIT)
+        }
     }
 
     fn came(&self, stop: &str) -> bool {

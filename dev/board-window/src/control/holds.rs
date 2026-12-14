@@ -1,5 +1,6 @@
 use crate::cmds::files::update_record;
 use crate::reader::doctors::LANES;
+use crate::watchdog::pressure::PROC_WHY;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -180,7 +181,7 @@ impl Holds {
             .get(lane)
             .or_else(|| is_runner.then(|| self.paused.get(ALL)).flatten());
         if let Some(pause) = pause {
-            return held("paused", true, &pause.why);
+            return held("paused", pause.why != PROC_WHY, &pause.why);
         }
         match self.waiting.get(lane) {
             Some(why) => held("waiting", false, why),

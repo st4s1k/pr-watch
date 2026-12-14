@@ -54,6 +54,7 @@ use crate::session::{End, Opts, Texts};
 use crate::testsjob;
 use crate::testsjob::bugs::Failed;
 use crate::testsjob::bugworld::Bugs;
+use crate::watchdog::pressure;
 use crate::Error;
 use jiff::{Timestamp, Zoned};
 use serde_json::Value;
@@ -222,7 +223,22 @@ impl Real {
         next: &str,
         log: Option<&Path>,
     ) -> Slot {
+        self.wait_for_processes(what);
         Slot(self.take_any(&Cargo::slots_beside(first), "cargo-lock", what, next, log))
+    }
+
+    fn wait_for_processes(&self, what: &str) {
+        let state = DevHome::of(&self.q.tools).join("state");
+        let stopped = self.state(crate::control::start::STOPPED);
+        pressure::wait_for_room(
+            &|| pressure::held_in(&state),
+            &|| stopped.is_file(),
+            &|line| {
+                let line = format!("  {what} waits: {line}");
+                Self::line_out(&self.q.tools, &self.lane.tag, &line, self.loud);
+            },
+            &|seconds| std::thread::sleep(Duration::from_secs(seconds)),
+        );
     }
 
     fn take_any(

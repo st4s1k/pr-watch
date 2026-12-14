@@ -1,4 +1,5 @@
 use super::{hm_of, record, Kept};
+use crate::watchdog::pressure::PROC_WHY;
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -42,6 +43,7 @@ pub enum By {
     #[default]
     You,
     Network,
+    Watchdog,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -121,9 +123,19 @@ impl Holds {
         self.lanes.get(key).or_else(|| {
             self.pause
                 .as_ref()
-                .filter(|p| p.by == By::You)
+                .filter(|p| p.by != By::Network)
                 .map(|p| &p.since)
         })
+    }
+
+    pub fn who(&self, key: &str) -> &'static str {
+        let own = self.lanes.contains_key(key) || self.jobs.contains_key(key);
+        let watchdog = self.pause.as_ref().is_some_and(|p| p.by == By::Watchdog);
+        if watchdog && !own {
+            "the watchdog"
+        } else {
+            "you"
+        }
     }
 
     pub fn why_by_you(&self, key: &str) -> &str {
@@ -132,7 +144,7 @@ impl Holds {
         }
         self.pause
             .as_ref()
-            .filter(|p| p.by == By::You)
+            .filter(|p| p.by != By::Network)
             .map_or("", |p| p.why.as_str())
     }
 
@@ -145,7 +157,7 @@ impl Holds {
         }
         self.pause
             .as_ref()
-            .filter(|p| p.by == By::You)
+            .filter(|p| p.by != By::Network)
             .map_or("", |p| p.why.as_str())
     }
 
@@ -173,19 +185,28 @@ impl Holds {
             ("Tests", &["testfix"]),
             ("Tools", &["tools"]),
         ];
-        let held: Vec<(&str, &At)> = rows
+        let held: Vec<(&str, &At, &str)> = rows
             .iter()
-            .filter_map(|(name, keys)| Some((*name, keys.iter().find_map(|k| self.by_you(k))?)))
+            .filter_map(|(name, keys)| {
+                keys.iter()
+                    .find_map(|k| Some((*name, self.by_you(k)?, self.who(k))))
+            })
             .collect();
-        match held.as_slice() {
-            [] => None,
-            [(name, Ok(since))] => Some(format!("{name} paused by you since {since}")),
-            [(name, _)] => Some(format!("{name} paused by you")),
-            many => {
-                let names: Vec<&str> = many.iter().map(|(n, _)| *n).collect();
-                Some(format!("{} paused by you", names.join(", ")))
-            }
-        }
+        let lines: Vec<String> = ["the watchdog", "you"]
+            .iter()
+            .filter_map(|&who| {
+                let of: Vec<_> = held.iter().filter(|h| h.2 == who).collect();
+                match of.as_slice() {
+                    [] => None,
+                    [(name, Ok(since), _)] => Some(format!("{name} paused by {who} since {since}")),
+                    many => {
+                        let names: Vec<&str> = many.iter().map(|h| h.0).collect();
+                        Some(format!("{} paused by {who}", names.join(", ")))
+                    }
+                }
+            })
+            .collect();
+        (!lines.is_empty()).then(|| lines.join("; "))
     }
 
     pub fn wait_of(&self, key: &str) -> Option<&str> {
@@ -212,7 +233,7 @@ impl Holds {
         own.or_else(|| {
             self.pause
                 .as_ref()
-                .filter(|p| p.by == By::You)
+                .filter(|p| p.by != By::Network)
                 .map(|p| &p.since)
         })
     }
@@ -361,7 +382,11 @@ fn pause(kept: &mut Kept, state: &Path, paused: &Paused, now: &jiff::Zoned) -> O
     };
     if let Some(at) = paused.get(ALL) {
         return Some(Pause {
-            by: By::You,
+            by: if at.why == PROC_WHY {
+                By::Watchdog
+            } else {
+                By::You
+            },
             since: since(at, now).map_err(|why| why.to_string()),
             waiting_for: red,
             why: at.why.clone(),

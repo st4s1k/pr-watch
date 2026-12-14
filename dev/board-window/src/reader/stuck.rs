@@ -1,6 +1,7 @@
 use super::doctors::{LANES, MOST};
 use super::donegit::git;
 use super::flight::hm;
+use super::holds::By;
 use super::holds::Holds;
 use super::lanes::{calm, stamped};
 use super::procs::{self, Proc};
@@ -14,6 +15,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::targetsweep::{COMPACT_FAILED, NET_FAILED};
 use crate::control::worker::LaneWorker;
 use crate::ship::pictures::PICTURES_FAILED;
+use crate::watchdog::pressure::PROC_WHY;
 use crate::Error;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -113,6 +115,16 @@ const FAILED_MARKS: [(&str, &str, &str); 3] = [
         "docs pictures not redrawn",
     ),
 ];
+
+pub fn crowded(held: &Holds) -> Option<StuckRow> {
+    let pause = held.pause.as_ref().filter(|p| p.by == By::Watchdog)?;
+    Some(row(
+        "process-count".to_string(),
+        Tone::Error,
+        format!("{PROC_WHY}: runners are paused until it is below 50 %"),
+        &pause.since.clone().unwrap_or_default(),
+    ))
+}
 
 pub fn failed_marks(state: &Path) -> Vec<StuckRow> {
     FAILED_MARKS

@@ -63,6 +63,17 @@ pub const PRIORITY_LANES: [LaneInfo; 5] = [
     },
 ];
 
+impl LaneInfo {
+    pub fn workers(&self, settings: &Settings) -> u32 {
+        let own = if self.state == "queue" {
+            ""
+        } else {
+            self.state
+        };
+        settings.lanes.get(own).map_or(1, |s| s.workers)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaneSnapshot {
     pub info: LaneInfo,
@@ -367,12 +378,7 @@ impl ScaleWorld for RealAutoScale<'_> {
         let lanes = PRIORITY_LANES
             .iter()
             .map(|&info| {
-                let own = if info.state == "queue" {
-                    ""
-                } else {
-                    info.state
-                };
-                let workers = settings.lanes.get(own).map_or(1, |s| s.workers);
+                let workers = info.workers(&settings);
                 let found = board_lanes.iter().find(|l| l.key == info.state);
                 let running = found.is_some_and(|l| l.runner.as_ref().is_ok_and(|r| r.running));
                 let paused = RowState::paused_by_you(&board, info.state).is_some();

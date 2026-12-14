@@ -60,6 +60,7 @@ impl WatchState for RefCell<FakeWorld> {
         Holds::default()
     }
     fn keep_stop(&self, _id: &str, _stop: &Stop) {}
+    fn set_pause(&self, _why: Option<&str>) {}
     fn read_topic(&self, _name: &str) -> String {
         self.borrow().topic.clone()
     }

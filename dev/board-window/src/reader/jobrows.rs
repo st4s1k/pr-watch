@@ -133,15 +133,15 @@ pub fn defaults() -> Vec<Job> {
         .collect()
 }
 
-fn held_job(job: Job, at: &At, why: &str) -> Job {
+fn held_job(job: Job, at: &At, who: &str, why: &str) -> Job {
     let lead = if job.running {
-        "Running · paused by you"
+        format!("Running · paused by {who}")
     } else {
-        "Paused by you"
+        format!("Paused by {who}")
     };
     let state = match at {
         Ok(hm) => format!("{lead} · {hm}"),
-        Err(_) => lead.into(),
+        Err(_) => lead,
     };
     let state = if why.is_empty() {
         state
@@ -342,7 +342,8 @@ pub fn read(
         .map(|job| match held.job_paused(&job.key) {
             Some(at) => {
                 let why = held.job_why(&job.key).to_string();
-                held_job(job, at, &why)
+                let who = held.who(&job.key);
+                held_job(job, at, who, &why)
             }
             None => job,
         })

@@ -3,8 +3,8 @@ use crate::reader::sources::Step;
 pub trait SessionState {
     fn stopped(&self) -> String;
     fn paused(&self) -> bool;
-    fn compact_wanted(&self) -> bool {
-        false
+    fn mac_wait(&self) -> Option<&'static str> {
+        None
     }
     fn came(&self, stop: &str) -> bool;
     fn item_parked(&self, _item: &str) -> bool {

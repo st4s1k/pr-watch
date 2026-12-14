@@ -2,7 +2,7 @@ use crate::common;
 use common::saved;
 use common::Tools;
 use prw_dev::reader::holds::{self, By, Holds, How};
-use prw_dev::reader::Kept;
+use prw_dev::reader::{stuck, Kept};
 use serde_json::json;
 
 fn read_in(t: &Tools) -> Holds {
@@ -230,4 +230,30 @@ fn paused_and_here_reasons_and_old_bare_time() {
     assert_eq!(h.here_why("bugs"), "usage");
     assert_eq!(h.here["tools"], "tool-item");
     assert_eq!(h.here_why("tools"), "");
+}
+
+#[test]
+fn the_watchdogs_pause_holds_every_lane_and_is_not_said_as_yours() {
+    let t = Tools::new("holds-crowded");
+    t.file(
+        "state/holds.json",
+        r#"{"paused": {"all": {"at": "2026-10-30T05:30:00", "why": "process count high"}}}"#,
+    );
+    let h = read_in(&t);
+    assert_eq!(h.pause.as_ref().map(|p| p.by), Some(By::Watchdog));
+    assert!(h.by_you("bugs").is_some());
+    assert_eq!(h.who("bugs"), "the watchdog");
+    assert!(h
+        .paused_line()
+        .is_some_and(|line| line.contains("paused by the watchdog")));
+    let row = stuck::crowded(&h).expect("the board raises it");
+    assert_eq!(row.since, "10-30 05:30");
+    assert!(row.what.starts_with("process count high"), "{}", row.what);
+    t.file(
+        "state/holds.json",
+        r#"{"paused": {"all": {"at": "2026-10-30T05:30:00", "why": "mine"}}}"#,
+    );
+    let mine = read_in(&t);
+    assert_eq!(mine.who("bugs"), "you");
+    assert!(stuck::crowded(&mine).is_none());
 }

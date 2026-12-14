@@ -1539,14 +1539,14 @@ fn a_refused_spawn_backs_off_10_min_and_gives_its_try_back() {
             ago(9, "[tools] stopping: x"),
             ago(5, "[tools] the tools' queue is empty: waiting for an item"),
         ],
-        refused: true,
         ..world()
     };
+    w.fails.spawn = true;
     w.set(".watchdog-up", "pr-watch-tools-runner\n");
     w.set_mark("tools", "seen", "1\n");
     watchkit::look_once(&mut w);
     watchkit::look_once(&mut w);
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::<String>::new());
     assert_eq!(w.mark("tools", "tries"), "");
     assert_eq!(
         w.said,

@@ -3,7 +3,7 @@
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_dev::control::health::Problem;
-use prw_dev::control::holds::{Holds, Stop};
+use prw_dev::control::holds::{Holds, Pause, Stop, ALL};
 use prw_dev::reader::procs::Proc;
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
@@ -106,6 +106,7 @@ pub struct Dig {
 pub struct Fails {
     pub start: bool,
     pub tables: bool,
+    pub spawn: bool,
 }
 
 #[derive(Default)]
@@ -116,7 +117,6 @@ pub struct Mode {
 
 pub struct Made {
     pub files: BTreeMap<String, String>,
-    pub refused: bool,
     pub marks: BTreeMap<(String, String), String>,
     pub tmux: BTreeSet<String>,
     pub holds: Holds,
@@ -171,7 +171,6 @@ pub fn world() -> Made {
     .map(|(name, text)| (name.to_string(), text));
     Made {
         files: files.into(),
-        refused: false,
         marks: BTreeMap::new(),
         tmux: ["pr-watch-tests".to_string()].into(),
         holds: Holds::default(),
@@ -377,6 +376,21 @@ impl WatchState for Roles {
             .stopped
             .insert(id.into(), stop.clone());
     }
+    fn set_pause(&self, why: Option<&str>) {
+        let paused = &mut self.borrow_mut().holds.paused;
+        match why {
+            Some(why) => {
+                let pause = Pause {
+                    at: "now".into(),
+                    why: why.into(),
+                };
+                paused.insert(ALL.into(), pause);
+            }
+            None => {
+                paused.remove(ALL);
+            }
+        }
+    }
 }
 
 impl Sessions for Roles {
@@ -443,7 +457,7 @@ impl Sessions for Roles {
         self.borrow().panes.clone()
     }
     fn spawn_refused(&self) -> bool {
-        std::mem::take(&mut self.borrow_mut().refused)
+        std::mem::take(&mut self.borrow_mut().fails.spawn)
     }
 }
 

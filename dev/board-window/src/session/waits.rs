@@ -66,11 +66,11 @@ impl Waits {
         if StopAll::stops_now(&state.stopped()) && held.is_empty() {
             return STOP_WHY.to_string();
         }
+        if let Some(why) = state.mac_wait() {
+            return why.to_string();
+        }
         if state.paused() {
             return PAUSED_WHY.to_string();
-        }
-        if state.compact_wanted() {
-            return crate::buildsdisk::COMPACT_WAIT.to_string();
         }
         if let Some(red) = state.red() {
             return format!(

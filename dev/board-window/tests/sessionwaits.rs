@@ -4,6 +4,7 @@ use prw_dev::buildsdisk::COMPACT_WAIT;
 use prw_dev::reader::settings::Source;
 use prw_dev::session::waits::{PAUSED_WHY, STOP_WHY};
 use prw_dev::session::Opts;
+use prw_dev::watchdog::pressure::CROWDED_WHY;
 use sessionkit::{
     answered, neon_order, run_session, waits_login_why, waits_ready, waits_why_not, world, Fake,
     HoldFlags,
@@ -13,6 +14,19 @@ const RESUMED: &str = "resumed: nothing paused, the health check is green";
 
 fn starts(w: &mut Fake, stop: &str, wait_only: bool) -> bool {
     waits_ready(w, stop, "", "", wait_only, &mut || false)
+}
+
+#[test]
+fn a_crowded_mac_holds_a_start_under_its_own_words() {
+    let mut w = Fake {
+        hold: HoldFlags {
+            crowded: [true, true].into(),
+            ..HoldFlags::default()
+        },
+        ..world(&[])
+    };
+    assert!(starts(&mut w, "", false));
+    assert_eq!(w.said, [CROWDED_WHY, RESUMED]);
 }
 
 #[test]

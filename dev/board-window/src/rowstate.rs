@@ -13,7 +13,7 @@ pub struct RowState;
 
 impl RowState {
     pub fn top_paused(r: &Value) -> bool {
-        holds(r).pause.is_some_and(|p| p.by == By::You)
+        holds(r).pause.is_some_and(|p| p.by != By::Network)
     }
 
     pub fn paused_by_you(r: &Value, lane: &str) -> Option<At> {
@@ -60,7 +60,7 @@ impl RowState {
             .count();
         let paused = rows
             .iter()
-            .filter(|(words, ..)| words.starts_with("Paused by you"))
+            .filter(|(words, ..)| words.starts_with("Paused by "))
             .count();
         let stopped = rows
             .iter()
@@ -102,22 +102,19 @@ impl RowState {
             );
         }
         let why = held.why_by_you(lane);
+        let paused_by = format!("Paused by {}", held.who(lane));
         match Self::paused_in(&held, lane) {
             Some(Ok(since)) if since.is_empty() => {
-                return (
-                    Self::with_why("Paused by you".into(), why),
-                    Tone::Amber,
-                    false,
-                )
+                return (Self::with_why(paused_by, why), Tone::Amber, false)
             }
             Some(Ok(since)) => {
                 return (
-                    Self::with_why(format!("Paused by you · {since}"), why),
+                    Self::with_why(format!("{paused_by} · {since}"), why),
                     Tone::Amber,
                     false,
                 )
             }
-            Some(Err(why)) => return (format!("Paused by you · {why}"), Tone::Red, false),
+            Some(Err(why)) => return (format!("{paused_by} · {why}"), Tone::Red, false),
             None => {}
         }
         match runner.state {

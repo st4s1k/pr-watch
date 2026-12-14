@@ -83,7 +83,7 @@ impl Press {
                 if let Some((since, why)) = h
                     .pause
                     .as_ref()
-                    .filter(|p| p.by == By::You)
+                    .filter(|p| p.by != By::Network)
                     .map(|p| (p.since.clone(), p.why.clone()))
                 {
                     h.pause = None;

@@ -63,9 +63,10 @@ Each lane has at most 3 doctors (or starts) in 12 h (the lane's `tries` in `stat
 job: 3 of 3 doctors used, next free at 17:09" (its oldest try in the 12 h, plus 12 h), amber while that lane runs, red
 while the watchdog would see it gone (its tmux session ended, not turned off by you, not restarting, no step by hand
 running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes when a try ages out (the maintainer,
-2026-10-08: "yes, queue it"). queue.log says "left for the maintainer" once for each outage of a lane, and again only
-after the lane ran or restarted and then ran out of doctors again. If the Mac refuses a new process (os error 35), the
-watchdog gives the try back and does no restart for 10 min (`state/.spawn-refused`). A doctor has no usage gate: the account's limit only, then again once it resets, not counted; at most 30 min
+2026-10-08: "yes, queue it"). queue.log says "left for the maintainer" once for each outage of a lane. It says that
+again only after the lane ran or restarted and then ran out of doctors again. If the Mac refuses a new process (os error
+35), the watchdog gives the try back and does no restart for 10 min (`state/.spawn-refused`).
+A doctor has no usage gate: the account's limit only, then again once it resets, not counted; at most 30 min
 later, since the watchdog looks at no lane while it waits. A login failure (`state/login-failed`, `login.ts`) is the same, with no
 wait: the doctor is again, not counted, and its next session starts once the login works. A lane that stopped while it is there gets
 no doctor: it starts again and waits for the login.
@@ -86,6 +87,20 @@ queue.log says each step as "watchdog: <lane> <what went wrong>: <what the docto
     watchdog: the bug runner Check unstuck (it ran 4 h): ended the hung parse check (pid 4242)
     watchdog: the runner release v1.80.0 failed: bin/release.sh's tag step fixed; cut again
     watchdog: the tools runner stopped with no word of its own (last: start: x): started it again
+
+## The process count
+
+The Mac gives one user a limited number of processes (`kern.maxprocperuid`, 5,333 on the maintainer's Mac). When the
+table is full, nothing can start until a reboot. `pressure.rs` counts the user's processes at each look.
+
+- At 60 %, each runner with more than 1 worker goes to 1. The watchdog then starts no session, looks at no lane and
+  does no auto-scale. No runner starts a session or a cargo run of its own, and each says why it waits. A session that
+  already runs goes on. queue.log gets the 10 process names with the most processes, once. Each name has its count and
+  its main parent.
+- At 80 %, all runners pause (`process count high`), and test-sweep removes what dead tests left. The board says "Paused
+  by the watchdog" and shows 1 stuck row for it.
+- Below 50 %, the runners resume and get their workers back. The watchdog lifts only its own pause. A pause that you
+  made stays.
 
 ## The flow look
 

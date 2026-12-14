@@ -195,7 +195,7 @@ pub fn down(full: &mut [Full], d: &Down) {
             continue;
         };
         let (_, state_name, _, _, tmux, _) = LANES[at];
-        let top = at < RUNNERS && d.held.pause.as_ref().is_some_and(|p| p.by == By::You);
+        let top = at < RUNNERS && d.held.pause.as_ref().is_some_and(|p| p.by != By::Network);
         let off = d.held.off.iter().any(|o| o == LANES[at].0);
         if planned(d.state, tmux, d.now.into())
             || top

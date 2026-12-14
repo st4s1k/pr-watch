@@ -3900,3 +3900,64 @@ fn detail_of_a_waiting_pr_shows_its_what_once() {
         "wait mark's what should show once in Detail"
     );
 }
+
+#[test]
+fn fold_body_shows_your_go_wait_text_without_you_prefix() {
+    let mut card = stacked_card();
+    let what = "Press Chat on this card, paste the accounts rows, and confirm the rollout.";
+    card.fold = Some(CardFold {
+        rows: vec![FoldRow {
+            call: true,
+            id: "wait".into(),
+            kind: "wait".into(),
+            mark: RowMark::Act,
+            title: "Your go".into(),
+            body: true,
+            part: "row wait".into(),
+            opens: serde_json::json!({
+                "kind": "wait",
+                "mark": {
+                    "yours": true,
+                    "who": "you",
+                    "what": what,
+                    "by": "ops #310 · set by session, 11:00",
+                    "ticket": "API-12",
+                },
+            }),
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
+    let harness = detail_of(card, 470.0);
+    harness.get_by_label(what);
+    assert!(
+        harness.query_by_label_contains("you:").is_none(),
+        "Your go wait fold row omits redundant 'you:' prefix"
+    );
+}
+
+#[test]
+fn detail_header_shows_full_long_wait_text() {
+    let mut card = stacked_card();
+    let what = "Step 1: run the migration dry-run on staging.\nStep 2: verify the accounts rows and reply to QA.";
+    card.word = "Your go".into();
+    card.tip = None;
+    card.fact = Some(prw_window::myprs::Fact {
+        text: what.into(),
+        ..Default::default()
+    });
+    let harness = detail_of(card, 470.0);
+    harness.get_by_label(what);
+}
+
+#[test]
+fn hovering_your_go_stand_word_shows_wait_tip() {
+    let mut card = opened_card();
+    let tip = "Check the staging rollout and confirm with QA.\nops #310 waits for you. Merge holds them until it is cleared.";
+    card.word = "Your go".into();
+    card.tip = Some(tip.into());
+    let mut harness = list_of(card, 900.0);
+    harness.get_by_label("Your go").hover();
+    harness.run_steps(8);
+    harness.get_by_label(tip);
+}

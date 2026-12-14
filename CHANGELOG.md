@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Full wait steps in Your go rows, Detail header, and list tooltip
+
+- **Fixed** A "Your go" wait mark now shows its full text in the expanded wait row, Detail header, and list hover tooltip.
+  Before this fix, the header cut text at 60 characters, the wait row hid it, and the list row had no tooltip.
+
 ### Refused writes to read-only folders log as info
 
 - **Fixed** A refused `Write` to a session's read-only folder now logs as info instead of a warning in Errors.

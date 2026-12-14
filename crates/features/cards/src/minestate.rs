@@ -7,7 +7,6 @@ use crate::minequeue::Queue;
 use crate::minesteps::MineSteps;
 use crate::tag::Tag;
 
-const SHORT: usize = 60;
 const FIXES: [&str; 3] = ["findings", "local", "comments"];
 const STUCK: [&str; 2] = ["stuck", "review stuck"];
 
@@ -367,8 +366,7 @@ impl MineState {
         self.kind = Kind::Waiting;
         self.colour = Colour::Amber;
         self.icon = None;
-        self.line =
-            Some(json!({"text": brief(what), "link": mark["link"], "linkName": mark["linkName"]}));
+        self.line = Some(json!({"text": what, "link": mark["link"], "linkName": mark["linkName"]}));
         self.title = format!(
             "{what}\n{} for {}{}. Merge holds them until it is cleared.",
             holds(mark),
@@ -437,15 +435,6 @@ impl MineState {
 fn minutes(since: &Value, now: i64) -> i64 {
     let at = since.as_str().and_then(clock::parse);
     at.map_or(0, |at| ((now - at).max(0) + 30) / 60)
-}
-
-fn brief(what: &str) -> String {
-    let one = what.split('\n').next().unwrap_or_default();
-    if one.chars().count() <= SHORT && one == what {
-        return one.to_string();
-    }
-    let cut: String = one.chars().take(SHORT).collect();
-    format!("{}…", cut.trim_end())
 }
 
 fn holds(mark: &Value) -> String {

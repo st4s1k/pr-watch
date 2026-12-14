@@ -594,6 +594,20 @@ impl List<'_> {
                 .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.hover));
         }
 
+        if let (Some(stand_rect), Some(tip)) = (
+            drawn.stand_rect,
+            card.tip.as_deref().filter(|tip| !tip.is_empty()),
+        ) {
+            let stand = ui.interact(
+                stand_rect,
+                ui.scope_id().with(("stand-tip", &card.key)),
+                Sense::hover(),
+            );
+            stand.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), words)
+            });
+            stand.on_hover_text(tip);
+        }
         if drawn.title_cut {
             response.on_hover_text(card.title.as_str());
         }

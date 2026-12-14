@@ -42,6 +42,7 @@ impl RowStand<'_> {
 pub struct RowDrawn {
     pub link_hovered: bool,
     pub title_cut: bool,
+    pub stand_rect: Option<Rect>,
 }
 
 pub struct RowLines<'a> {
@@ -79,14 +80,21 @@ impl RowLines<'_> {
             Self::paint(ui, galley, x, self.cy, t.amber);
         }
 
-        if split.state.span() > 0.0 {
+        let stand_rect = if split.state.span() > 0.0 {
             let galley = Self::cut_to(ui, state_full, self.stand.colour, split.state.span());
-            let x = split.state.max - galley.size().x;
+            let size = galley.size();
+            let x = split.state.max - size.x;
             Self::paint(ui, galley, x, self.cy, self.stand.colour);
             if self.stand.spins {
                 self.stand.spin(ui, x - self.stand.spin_width(), self.cy);
             }
-        }
+            Some(Rect::from_min_size(
+                Pos2::new(x, self.cy - size.y / 2.0),
+                size,
+            ))
+        } else {
+            None
+        };
 
         let room = split.title.span();
         let half = theme::ROW / 2.0;
@@ -100,6 +108,7 @@ impl RowLines<'_> {
         RowDrawn {
             link_hovered,
             title_cut,
+            stand_rect,
         }
     }
 
@@ -118,15 +127,17 @@ impl RowLines<'_> {
         if let Some(full) = self.calls(ui) {
             run.put(ui, full, t.amber);
         }
-        if (!self.stand.words.is_empty() || self.stand.spins)
+        let stand_rect = if (!self.stand.words.is_empty() || self.stand.spins)
             && run.part(ui, self.stand.spin_width())
         {
             if self.stand.spins {
                 self.stand.spin(ui, run.x, run.cy);
                 run.x += self.stand.spin_width();
             }
-            run.put(ui, self.stand.full(ui), self.stand.colour);
-        }
+            Some(run.put(ui, self.stand.full(ui), self.stand.colour))
+        } else {
+            None
+        };
         let mut link_hovered = false;
         if run.fits(ui, Self::number_width(ui, self.card)) && run.part(ui, 0.0) {
             let (hovered, end) = self.number(ui, run.x, run.cy);
@@ -139,6 +150,7 @@ impl RowLines<'_> {
         RowDrawn {
             link_hovered,
             title_cut,
+            stand_rect,
         }
     }
 
@@ -247,10 +259,12 @@ impl Run {
         true
     }
 
-    fn put(&mut self, ui: &Ui, full: Arc<Galley>, colour: Color32) {
+    fn put(&mut self, ui: &Ui, full: Arc<Galley>, colour: Color32) -> Rect {
         let galley = RowLines::cut_to(ui, full, colour, self.room());
-        let width = galley.size().x;
+        let size = galley.size();
+        let rect = Rect::from_min_size(Pos2::new(self.x, self.cy - size.y / 2.0), size);
         RowLines::paint(ui, galley, self.x, self.cy, colour);
-        self.x += width;
+        self.x += size.x;
+        rect
     }
 }

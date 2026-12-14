@@ -744,12 +744,10 @@ fn a_wait_mark_goes_over_every_other_state() {
         )
     );
     assert_eq!(s["say"], format!("Yours: {long}"));
-    let cut = "Ask the architect whether a cancelled order settles as lost or i…";
     assert_eq!(
         s["line"],
-        json!({"text": cut, "link": null, "linkName": null})
+        json!({"text": long, "link": null, "linkName": null})
     );
-    assert_eq!(cut.chars().count(), 61, "60 characters and the mark");
     assert_eq!(
         s["title"],
         format!("{long}\nAPI-12 waits for you. Merge holds them until it is cleared.")
@@ -766,8 +764,8 @@ fn a_wait_mark_goes_over_every_other_state() {
     let two_lines = json!({"who": "Lena", "what": "short\nmore", "ticket": "API-12"});
     let s = state(&card(json!({"wait": {"mark": two_lines}})));
     assert_eq!(
-        s["line"]["text"], "short…",
-        "a second line is cut with the mark"
+        s["line"]["text"], "short\nmore",
+        "multi-line wait text is kept in full"
     );
     let whole = "x".repeat(60);
     let s = state(&card(
@@ -779,9 +777,8 @@ fn a_wait_mark_goes_over_every_other_state() {
         json!({"wait": {"mark": {"who": "Lena", "what": spaced}}}),
     ));
     assert_eq!(
-        s["line"]["text"],
-        format!("{}…", "x".repeat(59)),
-        "no space before the mark"
+        s["line"]["text"], spaced,
+        "long wait text is kept in full without cutting"
     );
 }
 

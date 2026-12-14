@@ -528,8 +528,12 @@ impl FoldBody {
                 .as_array()
                 .filter(|list| !list.is_empty());
             let first = what.lines().next().unwrap_or_default();
-            let head = (!yours && (!who.is_empty() || !what.is_empty()))
-                .then(|| format!("{who}: {}", conditions.map_or(what, |_| first)));
+            let text = conditions.map_or(what, |_| first);
+            let head = if yours {
+                (!text.is_empty()).then(|| text.to_string())
+            } else {
+                (!who.is_empty() || !what.is_empty()).then(|| format!("{who}: {text}"))
+            };
             if let (Some(list), head) = (conditions, &head) {
                 if let Some(head) = head {
                     ui.label(RichText::new(head).color(t.text));

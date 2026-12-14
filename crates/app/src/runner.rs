@@ -146,13 +146,24 @@ impl Runner {
         Ok(())
     }
 
-    fn open(state_dir: &StateDir, relaunched: Option<window::Window>) -> Reply {
-        prw_core::session::env::clear_marks();
-        Store::set_process_role(Role::App);
-        let Some(lock) = AppLock::acquire(state_dir, relaunched.is_some())? else {
+    pub(crate) fn acquire_lock(
+        state_dir: &StateDir,
+        relaunched: Option<window::Window>,
+    ) -> Result<Option<AppLock>, prw_types::failure::Failure> {
+        let wait_for_swap = relaunched == Some(window::Window::Shown);
+        let Some(lock) = AppLock::acquire(state_dir, wait_for_swap)? else {
             if relaunched != Some(window::Window::Hidden) {
                 Self::enqueue_show_window(state_dir)?;
             }
+            return Ok(None);
+        };
+        Ok(Some(lock))
+    }
+
+    fn open(state_dir: &StateDir, relaunched: Option<window::Window>) -> Reply {
+        prw_core::session::env::clear_marks();
+        Store::set_process_role(Role::App);
+        let Some(lock) = Self::acquire_lock(state_dir, relaunched)? else {
             return Ok(String::new());
         };
         Spans::over_budget_to(prw_errors::Report::over_budget);

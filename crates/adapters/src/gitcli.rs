@@ -26,6 +26,10 @@ const REBASE_STATES: [&str; 2] = ["rebase-merge", "rebase-apply"];
 
 const NO_EDITOR: (&str, &str) = ("GIT_EDITOR", "true");
 
+const REF_MOVED: &str = "cannot lock ref";
+
+const FETCH_TRIES: usize = 3;
+
 const CLEAR_ENV: [&str; 3] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
 
 const FETCH: [&str; 6] = [
@@ -149,6 +153,17 @@ impl GitCli {
 
     fn done_signed(&self, dir: &Path, args: &[&str]) -> Result<(), Failed> {
         self.run_signed(dir, args).map(drop)
+    }
+
+    fn fetched(&self, dir: &Path, args: &[&str]) -> Result<(), Failed> {
+        let mut done = self.done_signed(dir, args);
+        for _ in 1..FETCH_TRIES {
+            if !matches!(&done, Err(Failed::Said(why)) if why.contains(REF_MOVED)) {
+                break;
+            }
+            done = self.done_signed(dir, args);
+        }
+        done
     }
 
     fn ask(&self, dir: &Path, args: &[&str]) -> Option<String> {
@@ -568,12 +583,12 @@ impl Git for GitCli {
             .into_iter()
             .chain(refs.iter().map(String::as_str))
             .collect();
-        self.done_signed(dir, &args)
+        self.fetched(dir, &args)
     }
 
     fn fetch_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
         let remote = format!("refs/heads/{branch}");
-        self.done_signed(dir, &["fetch", "--quiet", "--no-tags", "origin", &remote])
+        self.fetched(dir, &["fetch", "--quiet", "--no-tags", "origin", &remote])
     }
 
     fn reset_keep(&self, dir: &Path, sha: &CommitSha) -> bool {
@@ -784,7 +799,7 @@ impl Git for GitCli {
             .into_iter()
             .chain(refs.iter().map(String::as_str))
             .collect();
-        self.done_signed(dir, &args)
+        self.fetched(dir, &args)
     }
 
     fn titles(
@@ -838,7 +853,7 @@ impl Git for GitCli {
         let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
         let mut args = FETCH.to_vec();
         args.extend(["origin", &spec]);
-        self.done_signed(dir, &args)
+        self.fetched(dir, &args)
     }
 
     fn ls_tree(&self, dir: &Path, tree: &str) -> Result<Vec<(String, bool)>, Failed> {
@@ -893,7 +908,7 @@ impl Git for GitCli {
     }
 
     fn fetch_prune(&self, dir: &Path) -> Result<(), Failed> {
-        self.done_signed(dir, &["fetch", "--quiet", "--prune", "origin"])
+        self.fetched(dir, &["fetch", "--quiet", "--prune", "origin"])
     }
 
     fn stash_tracked(&self, dir: &Path) -> Result<(), Failed> {

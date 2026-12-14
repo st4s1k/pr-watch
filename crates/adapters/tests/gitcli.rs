@@ -991,3 +991,31 @@ fn a_push_and_a_fetch_are_signed() {
         assert_eq!(call[4], verb, "{call:?}");
     }
 }
+
+#[test]
+fn two_fetches_of_one_clone_at_once_both_succeed() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let other = repos.clone_to("other");
+    let refs = ["+refs/heads/main:refs/remotes/origin/main".to_string()];
+    for round in 0..30 {
+        let moved = repos.commit(&other, "a.txt", &format!("round {round}"));
+        repos.run(
+            &other,
+            &["push", "--quiet", "origin", "HEAD:refs/heads/main"],
+        );
+        let together = std::sync::Barrier::new(2);
+        std::thread::scope(|scope| {
+            let fetch = || {
+                together.wait();
+                git.fetch(&work, &refs).expect("fetched");
+            };
+            scope.spawn(fetch);
+            scope.spawn(fetch);
+        });
+        assert_eq!(
+            git.resolve(&work, "refs/remotes/origin/main").as_ref(),
+            Some(&moved)
+        );
+    }
+}

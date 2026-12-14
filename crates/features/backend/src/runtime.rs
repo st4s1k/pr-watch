@@ -135,11 +135,6 @@ impl AppRuntime {
             stopped: AtomicBool::new(false),
         });
 
-        let initial_rt = Arc::clone(&runtime);
-        if let Ok(initial) = tokio::task::spawn_blocking(move || Sent::read(&initial_rt)).await {
-            Slices::update(&runtime.slices, &initial);
-        }
-
         let mut tasks = Tasks::new(cancel.clone()).with_state_dir(state_dir.clone());
         tasks.spawn("watcher", watcher.run(cancel.clone()));
 

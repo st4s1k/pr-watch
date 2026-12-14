@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch opens its window right away and stops duplicate hidden restarts
+
+- **Fixed** PR Watch now opens its window right away instead of waiting for initial reads. Those reads now run in the background after the window opens.
+- **Fixed** A hidden background launch (`--relaunched hidden`) now exits quietly when PR Watch is already running, instead of failing in a restart loop.
+- **Fixed** A press no longer fails with "cannot lock ref" when a background check fetches the same repo at that moment.
+
 ### Reviewing lock fix hint without a repo login
 
 - **Fixed** When a reviewing lock stays on and your repo login is unknown, the fix hint no longer ends with a broken ", as .".

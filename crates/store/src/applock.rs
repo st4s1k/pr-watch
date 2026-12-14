@@ -24,6 +24,13 @@ pub struct AppLock {
 
 impl AppLock {
     pub fn acquire(state_dir: &StateDir, restarted: bool) -> Result<Option<AppLock>, Failure> {
+        Self::acquire_with_wait(state_dir, restarted.then_some(RESTART_WAIT))
+    }
+
+    pub fn acquire_with_wait(
+        state_dir: &StateDir,
+        wait: Option<Duration>,
+    ) -> Result<Option<AppLock>, Failure> {
         let since = clock::now();
         create_private_dir(&state_dir.join("")).map_err(|why| usage(why.to_string()))?;
         let path = state_dir.app_lock();
@@ -33,7 +40,7 @@ impl AppLock {
         let lock_path = path.clone();
         let thread = std::thread::Builder::new()
             .name("prw-applock".into())
-            .spawn(move || Self::hold(&lock_path, pid, restarted, &ready_tx, &stop_rx))
+            .spawn(move || Self::hold(&lock_path, pid, wait, &ready_tx, &stop_rx))
             .map_err(|why| usage(format!("app lock thread failed: {why}")))?;
         let acquired = match ready_rx.recv() {
             Ok(Ok(acquired)) => acquired,
@@ -108,7 +115,7 @@ impl AppLock {
     fn hold(
         path: &Path,
         pid: u32,
-        restarted: bool,
+        wait: Option<Duration>,
         ready: &mpsc::SyncSender<Result<bool, Failure>>,
         stop: &mpsc::Receiver<()>,
     ) {
@@ -134,11 +141,11 @@ impl AppLock {
                     return;
                 }
                 Err(why) if why.kind() == ErrorKind::WouldBlock => {
-                    if !restarted {
+                    let Some(limit) = wait else {
                         let _ = ready.send(Ok(false));
                         return;
-                    }
-                    if began.elapsed() >= RESTART_WAIT {
+                    };
+                    if began.elapsed() >= limit {
                         let _ = ready.send(Err(usage(
                             "another PR Watch app holds this state folder and did not stop",
                         )));

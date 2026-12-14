@@ -118,3 +118,20 @@ fn tool_bin_uses_exe_suffix_for_refusal_check() {
 
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[test]
+fn relaunched_hidden_exits_quietly_when_app_lock_is_already_held() {
+    let folder = std::env::temp_dir().join(format!("prw-relaunched-hidden-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let state = StateDir::new(&folder);
+    let held = AppLock::acquire(&state, false)
+        .unwrap()
+        .expect("first lock");
+
+    let second = Runner::acquire_lock(&state, Some(window::Window::Hidden)).unwrap();
+    assert!(second.is_none());
+    assert!(!state.db().exists());
+
+    drop(held);
+    let _ = std::fs::remove_dir_all(&folder);
+}

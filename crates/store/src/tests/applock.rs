@@ -31,3 +31,30 @@ fn acquires_writes_pid_reports_running_and_releases_on_drop() {
     drop(again);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn acquire_with_wait_acquires_when_holder_drops_and_errors_on_timeout() {
+    let dir = std::env::temp_dir().join(format!("prw-applock-wait-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let state = StateDir::new(&dir);
+
+    let lock = AppLock::acquire(&state, false)
+        .unwrap()
+        .expect("first lock");
+
+    let err = AppLock::acquire_with_wait(&state, Some(Duration::from_millis(80)))
+        .err()
+        .expect("timeout error");
+    assert_eq!(err.code, 2);
+
+    let dropper = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(60));
+        drop(lock);
+    });
+    let next = AppLock::acquire_with_wait(&state, Some(Duration::from_secs(2)))
+        .unwrap()
+        .expect("acquired after drop");
+    dropper.join().unwrap();
+    drop(next);
+    let _ = std::fs::remove_dir_all(&dir);
+}

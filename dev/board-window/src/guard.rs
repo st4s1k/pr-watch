@@ -19,6 +19,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("pipe-exit", "a check piped into tail or head gives tail's exit, so the next step runs even when the check failed: run the check on its own and read its exit, or read $pipestatus[1]"),
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time more than 5 minutes later than the clock: take the time from `date` in the same command (notetime.rs)"),
     ("topic-time", "a line added to a file under ~/.pr-watch-dev/topics/ that starts with a time typed by hand, or an Edit or Write there with a time today later than the clock: take it from `date` (notetime.rs)"),
+    ("wait-loop", "an until or while loop with sleep and no timeout before it runs until the session ends: bound it with `timeout 170 zsh -c 'until <check>; do sleep 10; done'`"),
     ("session-message", "a message to a PR Watch session is held once when the session's own guard refuses a command or path in it (held.rs)"),
 ];
 
@@ -90,6 +91,9 @@ fn bash(cmd: &str) -> Option<String> {
     }
     if stdin_script(cmd) {
         return Some("stdin-script: a bare `python3 -` (or node, perl, ruby) with nothing fed in waits on stdin and hangs the line. Feed it a heredoc, or edit with Edit.".into());
+    }
+    if wait_loop(cmd) {
+        return Some("wait-loop: an until or while loop with sleep and no time limit runs until the session ends. Bound it with `timeout 170 zsh -c 'until <check>; do sleep 10; done'`.".into());
     }
     segments(cmd).iter().find_map(|words| {
         let first = words.iter().find(|w| !w.contains('='))?.as_str();
@@ -335,4 +339,28 @@ fn stdin_script(cmd: &str) -> bool {
     let re = lazy_regex::regex!(r"(?m)(?:^|[;&(])\s*(?:python3?|node|perl|ruby)\s+-(?:\s|$)(.*)$");
     let fed = re.captures_iter(cmd).all(|c| c[1].contains('<'));
     !fed
+}
+
+fn wait_loop(cmd: &str) -> bool {
+    let loop_re = lazy_regex::regex!(r#"(?:^|[;&|(\n\s'"])(?:until|while)\b"#);
+    let timeout_re = lazy_regex::regex!(r"\btimeout\s+\d+");
+    let do_re = lazy_regex::regex!(r"\bdo\b");
+    let done_re = lazy_regex::regex!(r"\bdone\b");
+    let sleep_re = lazy_regex::regex!(r"\bsleep\b");
+    loop_re.find_iter(cmd).any(|m| {
+        let before = &cmd[..m.start()];
+        let prefix = before.rsplit([';', '\n']).next().unwrap_or(before);
+        let prefix = prefix.rsplit("&&").next().unwrap_or(prefix);
+        let prefix = prefix.rsplit("||").next().unwrap_or(prefix);
+        if timeout_re.is_match(prefix) {
+            return false;
+        }
+        let after = &cmd[m.end()..];
+        let Some(do_m) = do_re.find(after) else {
+            return false;
+        };
+        let rest = &after[do_m.end()..];
+        let body = done_re.find(rest).map_or(rest, |d| &rest[..d.start()]);
+        sleep_re.is_match(body)
+    })
 }

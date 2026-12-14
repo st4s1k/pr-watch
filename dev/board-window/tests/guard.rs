@@ -385,3 +385,29 @@ fn a_hook_span_adds_under_2_ms_to_the_guard() {
     println!("a hook span adds {added:?}");
     assert!(added.as_micros() < 2000, "{added:?}");
 }
+
+#[test]
+fn a_wait_loop_without_a_time_limit_is_refused() {
+    let until = "until grep -q done push.log; do sleep 10; done";
+    let said = Guard::refusal(&bash(until)).unwrap();
+    assert!(
+        said.starts_with("wait-loop:")
+            && said.contains("timeout 170 zsh -c 'until <check>; do sleep 10; done'"),
+        "{said}"
+    );
+    assert!(Guard::refusal(&bash("while ! test -f done.flag; do sleep 5; done")).is_some());
+    assert!(Guard::refusal(&bash(
+        "timeout 170 zsh -c 'until grep -q done push.log; do sleep 10; done'"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash(
+        "timeout 170 zsh -c 'while ! test -f done.flag; do sleep 5; done'"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash("for i in {1..17}; do sleep 10; done")).is_none());
+    assert!(Guard::refusal(&bash("while read -r line; do echo \"$line\"; done")).is_none());
+    assert!(Guard::refusal(&bash(".claude/skills/mode/watch.sh 600")).is_none());
+    let bg =
+        json!({"tool_name": "Bash", "tool_input": {"command": until, "run_in_background": true}});
+    assert!(Guard::refusal(&bg).is_some_and(|why| why.starts_with("wait-loop:")));
+}

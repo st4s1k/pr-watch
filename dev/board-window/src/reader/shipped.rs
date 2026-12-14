@@ -8,7 +8,7 @@ use super::itemcosts;
 use super::items::{dots_off, Kind, Size};
 use super::lanes::stamp_at;
 use super::parts;
-use super::partsrow::{self, Where};
+use super::partsrow::{self, PartsItem, Where};
 use super::planstep;
 use super::procs;
 use super::runners::{self, Rerun};
@@ -318,7 +318,17 @@ pub(super) fn shipped(
     let mut row = if id.is_empty() {
         None
     } else {
-        partsrow::read(kept, &place, &id, &raw, &item, c.lines, "", c.now)
+        place.read(
+            kept,
+            &PartsItem {
+                id: &id,
+                md: &raw,
+                title: &item,
+            },
+            c.lines,
+            "",
+            c.now,
+        )
     };
     if let (Some(row), Some(line), StageState::Done) = (row.as_mut(), pushed_line, own.push) {
         partsrow::last_pushed(row, line);

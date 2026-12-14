@@ -2,7 +2,7 @@ use crate::common;
 use common::{ago, at, commit_at, commit_by, git, Tools};
 use jiff::tz::TimeZone;
 use prw_dev::reader::parts::{PartLine, PartMark};
-use prw_dev::reader::partsrow::{self, PartsRow, Where};
+use prw_dev::reader::partsrow::{PartsItem, PartsRow, Where};
 use prw_dev::reader::Kept;
 use std::fmt::Write;
 use std::path::Path;
@@ -21,12 +21,13 @@ fn read_since(t: &Tools, md: &str, title: &str, since: &str) -> PartsRow {
         tip: "",
         checks: false,
     };
-    partsrow::read(
+    w.read(
         &mut Kept::default(),
-        &w,
-        "oak-table",
-        md,
-        title,
+        &PartsItem {
+            id: "oak-table",
+            md,
+            title,
+        },
         &[],
         since,
         at("2026-10-30 14:30"),
@@ -175,17 +176,19 @@ fn a_failed_git_read_is_a_red_line() {
         checks: false,
     };
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
-    let p = partsrow::read(
-        &mut Kept::default(),
-        &w,
-        "oak-table",
-        md,
-        "The oak table",
-        &[],
-        "14:26",
-        at("2026-10-30 14:30"),
-    )
-    .unwrap();
+    let p = w
+        .read(
+            &mut Kept::default(),
+            &PartsItem {
+                id: "oak-table",
+                md,
+                title: "The oak table",
+            },
+            &[],
+            "14:26",
+            at("2026-10-30 14:30"),
+        )
+        .unwrap();
     assert!(
         p.unread
             .as_deref()
@@ -281,17 +284,19 @@ fn no_build_in_hand_reads_no_goal() {
         tip: "",
         checks: false,
     };
-    let p = partsrow::read(
-        &mut Kept::default(),
-        &w,
-        "oak-table",
-        md,
-        "The oak table: legs and top",
-        &[],
-        "",
-        at("2026-10-30 14:30"),
-    )
-    .unwrap();
+    let p = w
+        .read(
+            &mut Kept::default(),
+            &PartsItem {
+                id: "oak-table",
+                md,
+                title: "The oak table: legs and top",
+            },
+            &[],
+            "",
+            at("2026-10-30 14:30"),
+        )
+        .unwrap();
     assert_eq!(
         p.list[1].words, "the top",
         "a part not in hand read a plan's Goal"
@@ -322,17 +327,19 @@ fn another_item_s_push_between_two_parts_is_not_counted() {
         checks: false,
     };
     let md = "Built in 3 parts: (1) the legs; (2) the top; (3) the drawer.\nPart 1 built 2026-10-27: the legs.\nPart 2 built 2026-10-28: the top.\n";
-    let p = partsrow::read(
-        &mut Kept::default(),
-        &w,
-        "oak-table",
-        md,
-        "The oak table: legs, top and drawer",
-        &lines,
-        "14:26",
-        at("2026-10-30 14:30"),
-    )
-    .unwrap();
+    let p = w
+        .read(
+            &mut Kept::default(),
+            &PartsItem {
+                id: "oak-table",
+                md,
+                title: "The oak table: legs, top and drawer",
+            },
+            &lines,
+            "14:26",
+            at("2026-10-30 14:30"),
+        )
+        .unwrap();
     assert_eq!(p.pushes, 2);
     assert_eq!(
         p.last_push,
@@ -483,12 +490,13 @@ fn read_tip(t: &Tools, md: &str, tip: &str, checks: bool) -> PartsRow {
         tip,
         checks,
     };
-    partsrow::read(
+    w.read(
         &mut Kept::default(),
-        &w,
-        "oak-table",
-        md,
-        TITLE,
+        &PartsItem {
+            id: "oak-table",
+            md,
+            title: TITLE,
+        },
         &[],
         "03:31",
         at("2026-12-03 14:30"),

@@ -5,7 +5,7 @@ use egui_kittest::kittest::Queryable;
 use prw_dev::reader::items::{Kind, Priority, Size};
 use prw_dev::reader::laststep::LastStep;
 use prw_dev::reader::parts::{PartLine, PartMark};
-use prw_dev::reader::partsrow::{self, PartsRow, Where};
+use prw_dev::reader::partsrow::{self, PartsItem, PartsRow, Where};
 use prw_dev::reader::queue::QueueRow;
 use prw_dev::reader::runner::State;
 use prw_dev::reader::shipping::StageState;
@@ -326,17 +326,19 @@ fn idle_parts_after_check_and_earlier_build_are_not_in_hand() {
         tip: &p4,
         checks: true,
     };
-    let row = partsrow::read(
-        &mut Kept::default(),
-        &w,
-        "core-splits",
-        &md,
-        "The core splits by how often its parts change",
-        &lines,
-        "",
-        at("2026-12-08 02:55"),
-    )
-    .expect("14-part row");
+    let row = w
+        .read(
+            &mut Kept::default(),
+            &PartsItem {
+                id: "core-splits",
+                md: &md,
+                title: "The core splits by how often its parts change",
+            },
+            &lines,
+            "",
+            at("2026-12-08 02:55"),
+        )
+        .expect("14-part row");
     assert_eq!(row.list[3].mark, PartMark::Check);
     assert_eq!(row.list[4].mark, PartMark::Done);
     assert_eq!(row.list[4].commit, &p5[..7]);
@@ -378,17 +380,19 @@ fn running_build_session_marks_unbuilt_parts_in_hand_from_its_start() {
         tip: &p4,
         checks: true,
     };
-    let row = partsrow::read(
-        &mut Kept::default(),
-        &w,
-        "core-splits",
-        &md,
-        "The core splits by how often its parts change",
-        &lines,
-        "02:50",
-        at("2026-12-08 02:55"),
-    )
-    .expect("14-part row");
+    let row = w
+        .read(
+            &mut Kept::default(),
+            &PartsItem {
+                id: "core-splits",
+                md: &md,
+                title: "The core splits by how often its parts change",
+            },
+            &lines,
+            "02:50",
+            at("2026-12-08 02:55"),
+        )
+        .expect("14-part row");
     assert_eq!(row.list[3].mark, PartMark::Check);
     assert_eq!(row.list[4].mark, PartMark::Done);
     assert_eq!(row.list[4].commit, &p5[..7]);
@@ -413,17 +417,19 @@ fn earlier_built_part_waiting_for_check_is_never_in_hand() {
         tip: "",
         checks: false,
     };
-    let row = partsrow::read(
-        &mut Kept::default(),
-        &w,
-        "core-splits",
-        &md,
-        "The core splits by how often its parts change",
-        &lines,
-        "",
-        at("2026-12-08 02:55"),
-    )
-    .expect("14-part row");
+    let row = w
+        .read(
+            &mut Kept::default(),
+            &PartsItem {
+                id: "core-splits",
+                md: &md,
+                title: "The core splits by how often its parts change",
+            },
+            &lines,
+            "",
+            at("2026-12-08 02:55"),
+        )
+        .expect("14-part row");
     assert_eq!(row.list[4].mark, PartMark::Done);
     assert_eq!(row.list[4].commit, &p5[..7]);
     assert!(row.list.iter().all(|p| p.mark != PartMark::Hand));

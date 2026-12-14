@@ -21,6 +21,12 @@ pub struct Where<'a> {
     pub checks: bool,
 }
 
+pub struct PartsItem<'a> {
+    pub id: &'a str,
+    pub md: &'a str,
+    pub title: &'a str,
+}
+
 pub fn tip_of(tools: &Path, key: &str) -> String {
     let tree = super::sessions::work_of(tools).join(tree_of(key));
     donegit::git(
@@ -246,168 +252,162 @@ fn goal(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn read(
-    kept: &mut Kept,
-    at: &Where,
-    id: &str,
-    md: &str,
-    title: &str,
-    lines: &[String],
-    since: &str,
-    now: Timestamp,
-) -> Option<PartsRow> {
-    let parts = parts_of(md)?;
-    let mut list = parts::lines_of(md);
-    let planned = plan_parts(kept, at.plans, at.lane, title);
-    for p in &planned {
-        if !list.iter().any(|l| l.n == p.n) {
-            list.push(PartLine {
-                n: p.n,
-                mark: PartMark::ToCome,
-                when: String::new(),
-                commit: String::new(),
-                words: p.words.clone(),
-                size: p.size.clone(),
-                at: 0,
-            });
-        }
-    }
-    list.sort_by_key(|l| l.n);
-    let unbuilt = if since.is_empty() {
-        PartMark::ToCome
-    } else {
-        PartMark::Hand
-    };
-    for line in list
-        .iter_mut()
-        .filter(|l| matches!(l.mark, PartMark::Hand | PartMark::ToCome))
-    {
-        line.mark = unbuilt;
-    }
-    let (mut pushes, mut last_push) = (0, None::<(Timestamp, String)>);
-    let (unread, after) = match both_commits(kept, at, title) {
-        Ok(commits) => {
-            let mut newest: Option<Timestamp> = None;
-            for line in &mut list {
-                if let Some(PartCommit {
-                    sha,
-                    when,
-                    at: time,
-                }) = commits.get(&line.n)
-                {
-                    line.mark = if at.checks && !at.tip.is_empty() && at.tip.starts_with(sha) {
-                        PartMark::Check
-                    } else {
-                        PartMark::Done
-                    };
-                    line.commit = sha.clone();
-                    line.when = when.clone();
-                    line.at = time.as_second();
-                    newest = Some(newest.map_or(*time, |was| was.max(*time)));
-                }
+impl Where<'_> {
+    pub fn read(
+        &self,
+        kept: &mut Kept,
+        item: &PartsItem,
+        lines: &[String],
+        since: &str,
+        now: Timestamp,
+    ) -> Option<PartsRow> {
+        let &PartsItem { id, md, title } = item;
+        let parts = parts_of(md)?;
+        let mut list = parts::lines_of(md);
+        let planned = plan_parts(kept, self.plans, self.lane, title);
+        for p in &planned {
+            if !list.iter().any(|l| l.n == p.n) {
+                list.push(PartLine {
+                    n: p.n,
+                    mark: PartMark::ToCome,
+                    when: String::new(),
+                    commit: String::new(),
+                    words: p.words.clone(),
+                    size: p.size.clone(),
+                    at: 0,
+                });
             }
-            let day = |at: Timestamp| at.to_zoned(TimeZone::system()).date();
-            let ours: HashMap<&str, Timestamp> = commits
-                .values()
-                .map(|commit| (commit.sha.as_str(), commit.at))
-                .collect();
-            let mut seen: HashSet<&str> = HashSet::new();
-            for l in lines {
-                let Some(sha) =
-                    ShipTimes::pushed_sha(l).map(|c| c.chars().take(7).collect::<String>())
-                else {
-                    continue;
-                };
-                let (Some((&sha, &time)), Some(pushed)) =
-                    (ours.get_key_value(sha.as_str()), stamp_at(l))
-                else {
-                    continue;
-                };
-                if day(pushed) == day(now) && seen.insert(sha) {
-                    pushes += 1;
-                    if last_push.as_ref().is_none_or(|(was, _)| time >= *was) {
-                        last_push = Some((time, sha.to_string()));
+        }
+        list.sort_by_key(|l| l.n);
+        let unbuilt = if since.is_empty() {
+            PartMark::ToCome
+        } else {
+            PartMark::Hand
+        };
+        for line in list
+            .iter_mut()
+            .filter(|l| matches!(l.mark, PartMark::Hand | PartMark::ToCome))
+        {
+            line.mark = unbuilt;
+        }
+        let (mut pushes, mut last_push) = (0, None::<(Timestamp, String)>);
+        let (unread, after) = match both_commits(kept, self, title) {
+            Ok(commits) => {
+                let mut newest: Option<Timestamp> = None;
+                for line in &mut list {
+                    if let Some(PartCommit {
+                        sha,
+                        when,
+                        at: time,
+                    }) = commits.get(&line.n)
+                    {
+                        line.mark =
+                            if self.checks && !self.tip.is_empty() && self.tip.starts_with(sha) {
+                                PartMark::Check
+                            } else {
+                                PartMark::Done
+                            };
+                        line.commit = sha.clone();
+                        line.when = when.clone();
+                        line.at = time.as_second();
+                        newest = Some(newest.map_or(*time, |was| was.max(*time)));
                     }
                 }
+                let day = |at: Timestamp| at.to_zoned(TimeZone::system()).date();
+                let ours: HashMap<&str, Timestamp> = commits
+                    .values()
+                    .map(|commit| (commit.sha.as_str(), commit.at))
+                    .collect();
+                let mut seen: HashSet<&str> = HashSet::new();
+                for l in lines {
+                    let Some(sha) =
+                        ShipTimes::pushed_sha(l).map(|c| c.chars().take(7).collect::<String>())
+                    else {
+                        continue;
+                    };
+                    let (Some((&sha, &time)), Some(pushed)) =
+                        (ours.get_key_value(sha.as_str()), stamp_at(l))
+                    else {
+                        continue;
+                    };
+                    if day(pushed) == day(now) && seen.insert(sha) {
+                        pushes += 1;
+                        if last_push.as_ref().is_none_or(|(was, _)| time >= *was) {
+                            last_push = Some((time, sha.to_string()));
+                        }
+                    }
+                }
+                (None, newest)
             }
-            (None, newest)
+            Err(err) => (Some(err.to_string()), None),
+        };
+        let last_push = last_push.map(|(time, sha)| (hm(time), sha));
+        let sizes: HashMap<u32, &str> = planned
+            .iter()
+            .filter(|p| !p.size.is_empty())
+            .map(|p| (p.n, p.size.as_str()))
+            .collect();
+        for line in &mut list {
+            line.size = sizes.get(&line.n).copied().unwrap_or_default().to_string();
         }
-        Err(err) => (Some(err.to_string()), None),
-    };
-    let last_push = last_push.map(|(time, sha)| (hm(time), sha));
-    let sizes: HashMap<u32, &str> = planned
-        .iter()
-        .filter(|p| !p.size.is_empty())
-        .map(|p| (p.n, p.size.as_str()))
-        .collect();
-    for line in &mut list {
-        line.size = sizes.get(&line.n).copied().unwrap_or_default().to_string();
-    }
-    let old = after.is_none() && list.iter().any(|l| l.mark == PartMark::Done);
-    let goal = if since.is_empty() {
-        None
-    } else {
-        goal(kept, at.plans, at.lane, title, after)
-    };
-    if let Some(words) = goal.filter(|_| !old) {
-        let nameless = list
-            .iter_mut()
-            .find(|l| l.mark == PartMark::Hand)
-            .filter(|l| l.words.is_empty());
-        if let Some(hand) = nameless {
-            hand.words = words;
+        let old = after.is_none() && list.iter().any(|l| l.mark == PartMark::Done);
+        let goal = if since.is_empty() {
+            None
+        } else {
+            goal(kept, self.plans, self.lane, title, after)
+        };
+        if let Some(words) = goal.filter(|_| !old) {
+            let nameless = list
+                .iter_mut()
+                .find(|l| l.mark == PartMark::Hand)
+                .filter(|l| l.words.is_empty());
+            if let Some(hand) = nameless {
+                hand.words = words;
+            }
         }
+        let checking = list.iter().any(|l| l.mark == PartMark::Check);
+        let mut open = list
+            .iter()
+            .filter(|l| matches!(l.mark, PartMark::Hand | PartMark::Check))
+            .map(|l| l.n);
+        let first = open.next();
+        let last = if checking {
+            0
+        } else {
+            open.next_back().unwrap_or(0)
+        };
+        let part = first.unwrap_or_else(|| parts.hand_n());
+        let plan_total = planned.iter().map(|p| p.n).max();
+        let total = match (parts.total, plan_total) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
+        Some(PartsRow {
+            part,
+            last,
+            total,
+            pushes,
+            last_push,
+            id: id.to_string(),
+            since: since.to_string(),
+            list,
+            unread,
+            queued: false,
+            ended: vec![],
+        })
     }
-    let checking = list.iter().any(|l| l.mark == PartMark::Check);
-    let mut open = list
-        .iter()
-        .filter(|l| matches!(l.mark, PartMark::Hand | PartMark::Check))
-        .map(|l| l.n);
-    let first = open.next();
-    let last = if checking {
-        0
-    } else {
-        open.next_back().unwrap_or(0)
-    };
-    let part = first.unwrap_or_else(|| parts.hand_n());
-    let plan_total = planned.iter().map(|p| p.n).max();
-    let total = match (parts.total, plan_total) {
-        (Some(a), Some(b)) => Some(a.max(b)),
-        (a, b) => a.or(b),
-    };
-    Some(PartsRow {
-        part,
-        last,
-        total,
-        pushes,
-        last_push,
-        id: id.to_string(),
-        since: since.to_string(),
-        list,
-        unread,
-        queued: false,
-        ended: vec![],
-    })
-}
 
-pub fn queued(
-    kept: &mut Kept,
-    at: &Where,
-    id: &str,
-    md: &str,
-    title: &str,
-    now: Timestamp,
-) -> Option<PartsRow> {
-    let mut row = read(kept, at, id, md, title, &[], "", now)?;
-    row.queued = true;
-    row.last_push = row
-        .list
-        .iter()
-        .rev()
-        .find(|l| l.mark == PartMark::Done && !l.commit.is_empty())
-        .map(|l| (l.when.clone(), l.commit.clone()));
-    Some(row)
+    pub fn queued(&self, kept: &mut Kept, item: &PartsItem, now: Timestamp) -> Option<PartsRow> {
+        let mut row = self.read(kept, item, &[], "", now)?;
+        row.queued = true;
+        row.last_push = row
+            .list
+            .iter()
+            .rev()
+            .find(|l| l.mark == PartMark::Done && !l.commit.is_empty())
+            .map(|l| (l.when.clone(), l.commit.clone()));
+        Some(row)
+    }
 }
 
 pub fn last_pushed(row: &mut PartsRow, pushed: &str) {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleared the last shape guard stray on the devboard
+
+- **Changed** Nothing changes for you, only devboard code. The reader of an item's parts takes the item as one value.
+
 ### Removed the Title setting
 
 - **Changed** Settings, General no longer has a Title field. Notifications always say `PR Watch`.

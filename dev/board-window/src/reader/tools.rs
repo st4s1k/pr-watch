@@ -5,7 +5,7 @@ use super::holds::{iso, tools_paused_at};
 use super::itemcosts::Spent;
 use super::items::{self, dots_off, same_title, Kind, Priority, Size};
 use super::laststep::LastStep;
-use super::partsrow;
+use super::partsrow::{self, PartsItem};
 use super::planstep::{self, Plan};
 use super::priorityneeds;
 use super::sessions::{Cost, Sessions};
@@ -426,7 +426,17 @@ pub fn read(
         ""
     };
     let parts = file.as_ref().and_then(|(id, md, _)| {
-        partsrow::read(kept, &where_at, id, md, &r.item, lines, in_hand, now)
+        where_at.read(
+            kept,
+            &PartsItem {
+                id,
+                md,
+                title: &r.item,
+            },
+            lines,
+            in_hand,
+            now,
+        )
     });
     let source = if r.stage == StageName::Build {
         super::flight::building_source(sessions, "tools")

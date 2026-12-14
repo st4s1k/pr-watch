@@ -9,7 +9,7 @@ use super::items::{self, dots_off, Kind, Priority, Size};
 use super::lanes::{is_start, since_resume, stamp_at, start_item};
 use super::laststep::LastStep;
 use super::parts;
-use super::partsrow::{self, PartsRow, Where};
+use super::partsrow::{self, PartsItem, PartsRow, Where};
 use super::planstep::{self, Plan};
 use super::priorityneeds;
 use super::procs::{self, Proc};
@@ -698,7 +698,17 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
     let row = if id.is_empty() {
         None
     } else {
-        partsrow::read(kept, &at, &id, &raw, &item, c.lines, &in_hand, c.now)
+        at.read(
+            kept,
+            &PartsItem {
+                id: &id,
+                md: &raw,
+                title: &item,
+            },
+            c.lines,
+            &in_hand,
+            c.now,
+        )
     };
     let mut all: Vec<Stage> = plan
         .map(|p| stages::plan_stage(p, plan_expected, &now))

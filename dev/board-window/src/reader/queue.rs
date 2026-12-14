@@ -7,7 +7,7 @@ use super::items::{self, dots_off, same_title, Item, Kind, Listed, Priority, Siz
 use super::order::Order;
 use super::parked::waits_on_you;
 use super::parts::{self, Parts};
-use super::partsrow::{self, PartsRow, Where};
+use super::partsrow::{PartsItem, PartsRow, Where};
 use super::priorityneeds::{self, Lift, Lifter};
 use super::runner::Runner;
 use super::settings::{self, Settings};
@@ -417,18 +417,20 @@ fn lane(
             continue;
         }
         let mut r = row(item, md, tools, rows.len() + 1);
-        r.parts = partsrow::queued(
+        r.parts = Where {
+            repo: &tools.join(".."),
+            plans: &state.join("plans"),
+            lane: ids.0,
+            tip: "",
+            checks: false,
+        }
+        .queued(
             kept,
-            &Where {
-                repo: &tools.join(".."),
-                plans: &state.join("plans"),
-                lane: ids.0,
-                tip: "",
-                checks: false,
+            &PartsItem {
+                id: &item.id,
+                md,
+                title: &item.title,
             },
-            &item.id,
-            md,
-            &item.title,
             now,
         );
         if let Some(known) = known_of.as_ref() {

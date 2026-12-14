@@ -49,6 +49,15 @@ impl UsageCard {
         }
     }
 
+    pub fn source_heading(step: Step) -> String {
+        let name = match step {
+            Step::Subscription => "Claude subscription",
+            Step::Agy(pool, Way::Subscription) => Self::pool_name(pool),
+            other => other.short_name(),
+        };
+        format!("{name} · in use")
+    }
+
     pub fn head_facts(u: &Usage, step: Step, q: Option<&Quota>) -> Vec<crate::parts::Fact> {
         match step {
             Step::Subscription => Self::plan_fact(u),
@@ -150,6 +159,11 @@ impl UsageCard {
         let q = quota_of(&b.read);
         let step = Sources::in_use(&s);
         let pool = u.pool;
+        ui.label(
+            RichText::new(Self::source_heading(step))
+                .font(semibold(BODY))
+                .color(tok.text),
+        );
         if step.is_api() {
             Self::api_figures(ui, step, &claude);
             let mut rows = Vec::new();

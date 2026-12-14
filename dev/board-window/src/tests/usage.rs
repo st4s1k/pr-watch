@@ -1476,3 +1476,41 @@ fn spend_lane_eta_uses_agy_pool_quota_pct() {
     assert_eq!(count, 1);
     assert!(eta.is_some());
 }
+
+#[test]
+fn body_names_the_active_source_for_claude_and_antigravity_pools() {
+    use egui_kittest::kittest::Queryable;
+
+    let cases = [
+        (
+            Settings {
+                on: Masters::two(false, false),
+                ..Settings::default()
+            },
+            "Claude subscription · in use",
+        ),
+        (
+            pool_order(&[GEMINI_POOL, Step::Subscription]),
+            "Antigravity Gemini · in use",
+        ),
+        (
+            pool_order(&[CLAUDE_POOL, Step::Subscription]),
+            "Antigravity Claude · in use",
+        ),
+    ];
+
+    for (settings, expected) in cases {
+        let read = pool_card_read(&settings, Usage::default());
+        let mut board = Board::new(read);
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(vec2(900.0, 900.0))
+            .with_pixels_per_point(2.0)
+            .with_context_setup(crate::fonts::Fonts::install)
+            .build_ui(move |ui| UsageCard::body(ui, &mut board));
+        harness.run_ok();
+        assert!(
+            harness.query_by_label(expected).is_some(),
+            "missing heading {expected:?}"
+        );
+    }
+}

@@ -46,6 +46,7 @@ login):
   build runs `prw-dev run sonar-check` (`board-window/src/cmds/sonarcheck.rs`) before its commit; the tests job scans origin/main after each run
   (`board-window/src/testsjob/sonarlook.rs`), and the maintainer, 2026-10-24: "run sonar before every release". The first scan sets the baseline (`state/sonar-seen.json`);
   later, new reliability or security issues become one S · bug item per lane. Docker down is "skipped", never a failure.
+- The watchdog polls `st4s1k/pr-watch` once an hour for open code scanning, Dependabot, and secret scanning alerts (`board-window/src/watchdog/alerts.rs`). Code scanning alerts group by rule ID and top-level path into one `S · bug` item. Workflow and `dev/` alerts go to `tools`, while app and `Cargo.lock` alerts at moderate or higher severity go to `bugs`. State in `state/github-alerts.json` and open, parked, and done queue items stop duplicates. Secret scanning alerts never queue a fix; each records one devboard notification with its alert number and URL. On HTTP 403 or 404, the endpoint logs and notifies once and backs off for 24 hours.
 
 - Linux tests (the maintainer, 2026-10-31): `prw-dev run linux-test <folder>` is the one way a session tests on Linux.
   `board-window/src/cmds/linuxtest.rs` owns the container `prw-linux-test-<lane>-<folder>-<hash>`. It runs with `--rm` and a 60 minute

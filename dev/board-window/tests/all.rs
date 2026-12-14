@@ -68,6 +68,7 @@ mod foldindent;
 mod gateask;
 mod gatebox;
 mod githooks_install;
+mod github_alerts;
 mod githubrelease;
 mod goeson;
 mod groom;

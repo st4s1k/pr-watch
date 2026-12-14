@@ -152,6 +152,15 @@ worktree's `target/` idle 24 h. Under 30 GB free it deletes any that is not in u
 Each look stops the SonarQube container (`docker stop -t 60 sonarqube`) when prw-dev has not used it for 60 min, no scan runs, the tests job is not running, and every lane waits or has no work.
 It says `sonar: stopped idle` in queue.log; `sonar-up` starts it again.
 
+## GitHub security and quality alerts
+
+`alerts.rs` polls `st4s1k/pr-watch` once an hour for open alerts from code scanning, Dependabot, and secret scanning.
+Code scanning hits group by rule ID and top-level path so repeated workflow hits queue one `S · bug` item.
+Workflow and `dev/` alerts route to `tools`; app and `Cargo.lock` alerts at moderate or higher severity route to `bugs`.
+Dedupe checks `state/github-alerts.json` and open, parked, and done queue items.
+Secret scanning alerts never queue a fix; each records one devboard notification with its alert number and URL.
+On HTTP 403 or 404, the endpoint logs and notifies once and backs off for 24 hours instead of repeating every hour.
+
 ## Live at once
 
 The watchdog has no item to finish. Its code is the program's own file: at a new build of `prw-dev` it says so and

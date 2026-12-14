@@ -15,4 +15,5 @@ pub trait Releases {
     fn code(&self) -> String;
     fn again(&self);
     fn mtime(&self, path: &str) -> Option<i64>;
+    fn alerts_poll(&self) {}
 }

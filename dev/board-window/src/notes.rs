@@ -5,7 +5,9 @@ use crate::links::Links;
 use crate::nosession::{ActionFace, NoSession};
 use crate::parts::fact;
 use crate::queue::pictures;
-use crate::read::{errors as errors_of, health, holds, lanes, released, systems, tests_job};
+use crate::read::{
+    errors as errors_of, github_alerts, health, holds, lanes, released, systems, tests_job,
+};
 use crate::reader::errors::{ErrorRow, Errors, Kind as Decided, Outcome};
 use crate::reader::flight::InFlight;
 use crate::reader::queue::QueueRow;
@@ -176,6 +178,23 @@ fn notes(b: &Board) -> Vec<Note> {
             ),
             Tone::Amber,
         ));
+    }
+    for alert in github_alerts(r) {
+        let links = alert
+            .url
+            .into_iter()
+            .map(|url| NoteLink {
+                label: url.clone(),
+                url,
+            })
+            .collect();
+        all.push(Note {
+            key: alert.key,
+            words: alert.words,
+            tone: if alert.urgent { Tone::Red } else { Tone::Amber },
+            lines: vec![],
+            links,
+        });
     }
     all.retain(|n| !b.seen.has(&n.key));
     all

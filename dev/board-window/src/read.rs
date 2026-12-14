@@ -25,6 +25,7 @@ use crate::reader::usage::Usage;
 use crate::reader::waiting::Waiting;
 use crate::reader::watchdog::Watchdog;
 use crate::runners::{APP_BUGS, APP_FEATURES};
+use crate::watchdog::alerts::AlertNotice;
 use crate::watchdog::healthlook::Found;
 use crate::Error;
 use serde::de::DeserializeOwned;
@@ -120,6 +121,10 @@ pub fn released(r: &Value) -> Released {
 
 pub fn systems(r: &Value) -> Vec<RedSystem> {
     typed(r, "systems")
+}
+
+pub fn github_alerts(r: &Value) -> Vec<AlertNotice> {
+    typed(r, "github_alerts")
 }
 
 pub fn item_costs(r: &Value) -> Vec<SizeRow> {

@@ -12,6 +12,12 @@ use std::time::Duration;
 
 const PAGES: usize = 100;
 
+#[derive(Debug, PartialEq)]
+pub enum Pages {
+    Ok(Vec<Value>),
+    Denied(u16),
+}
+
 pub struct Github {
     api: GithubApi,
     client: Client,
@@ -154,6 +160,28 @@ impl Github {
         path: &str,
         timeout: Duration,
     ) -> Result<Vec<Value>, Error> {
+        match self.fetch_pages(host, path, timeout, false)? {
+            Pages::Ok(all) => Ok(all),
+            Pages::Denied(code) => Err(Error::Failed(format!("GitHub {path}: HTTP {code}"))),
+        }
+    }
+
+    pub fn get_pages_checked(
+        &self,
+        host: &str,
+        path: &str,
+        timeout: Duration,
+    ) -> Result<Pages, Error> {
+        self.fetch_pages(host, path, timeout, true)
+    }
+
+    fn fetch_pages(
+        &self,
+        host: &str,
+        path: &str,
+        timeout: Duration,
+        allow_denied: bool,
+    ) -> Result<Pages, Error> {
         let mut all = Vec::new();
         let mut current = Self::url(host, path);
         for _ in 0..PAGES {
@@ -162,6 +190,14 @@ impl Github {
                 .header("Accept", "application/vnd.github+json")
                 .send()
                 .map_err(|why| Error::Failed(format!("GitHub {current}: {why}")))?;
+            if allow_denied
+                && matches!(
+                    resp.status(),
+                    reqwest::StatusCode::FORBIDDEN | reqwest::StatusCode::NOT_FOUND
+                )
+            {
+                return Ok(Pages::Denied(resp.status().as_u16()));
+            }
             if !resp.status().is_success() {
                 return Err(Error::Failed(format!(
                     "GitHub {current}: HTTP {}",
@@ -182,7 +218,7 @@ impl Github {
             };
             current = next.into();
         }
-        Ok(all)
+        Ok(Pages::Ok(all))
     }
 
     pub fn write(

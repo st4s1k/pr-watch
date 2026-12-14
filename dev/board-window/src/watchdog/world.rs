@@ -1,3 +1,4 @@
+use super::alerts::{GithubAlerts, RealAlerts};
 use super::clock::Clock;
 use super::daily::Daily;
 use super::dark::Dark;
@@ -353,6 +354,11 @@ impl Releases for Real {
 
     fn mtime(&self, path: &str) -> Option<i64> {
         Real::file_mtime(path)
+    }
+
+    fn alerts_poll(&self) {
+        let mut alerts = RealAlerts::at(&self.tools);
+        GithubAlerts::poll(&mut alerts);
     }
 }
 

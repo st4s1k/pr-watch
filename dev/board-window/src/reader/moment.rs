@@ -340,6 +340,11 @@ impl Moment {
                     .map_err(|why| why.to_string())
             });
         read.insert("health".into(), json!(health));
+        let github_alerts = kept
+            .read(&state.join(crate::watchdog::alerts::FILE))
+            .map(|text| crate::watchdog::alerts::AlertState::of(&text).notices)
+            .unwrap_or_default();
+        read.insert("github_alerts".into(), json!(github_alerts));
         read.insert("sessions".into(), json!(people));
         read.insert("log".into(), json!(lines));
         let unit = used.week_unit;

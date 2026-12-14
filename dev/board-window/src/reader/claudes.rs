@@ -6,7 +6,7 @@ use crate::cmds::devhome::DevHome;
 use jiff::Timestamp;
 use prw_core::cli::{log::SessionLog, logwho::LogWho, Cli};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -66,12 +66,66 @@ impl Claudes<'_> {
             .map(|e| e.text.split_whitespace().collect::<Vec<_>>().join(" "))
             .find(|w| !w.is_empty() && !w.starts_with('<') && !w.starts_with("Caveat:"));
         match words {
-            Some(w) if w.chars().count() > MOST => format!(
-                "{}…",
-                w.chars().take(MOST - 1).collect::<String>().trim_end()
-            ),
-            Some(w) => w,
+            Some(w) => Self::trim_ask(&w),
             None => String::new(),
+        }
+    }
+
+    fn trim_ask(text: &str) -> String {
+        let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if collapsed.chars().count() > MOST {
+            format!(
+                "{}…",
+                collapsed
+                    .chars()
+                    .take(MOST - 1)
+                    .collect::<String>()
+                    .trim_end()
+            )
+        } else {
+            collapsed
+        }
+    }
+
+    fn is_interactive_agy(command: &str) -> bool {
+        let mut words = command.split_whitespace();
+        let Some(program) = words.next() else {
+            return false;
+        };
+        let agy = Cli::Agy.word();
+        let is_agy = program == agy || program.ends_with(&format!("/{agy}"));
+        if !is_agy {
+            return false;
+        }
+        if command.contains("agy-watchdog") || command.contains("pr-watch-session") {
+            return false;
+        }
+        !words.any(|w| w == "--hub" || w == "-p" || w == "--prompt")
+    }
+
+    fn agy_label(command: &str, cwd: &str) -> String {
+        if let Some((_, rest)) = command.split_once(" -i ") {
+            let prompt = Self::trim_ask(rest);
+            if !prompt.is_empty() {
+                return prompt;
+            }
+        }
+        let base = Path::new(cwd)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("");
+        if base.is_empty() {
+            Cli::Agy.word().to_string()
+        } else {
+            format!("{} ({base})", Cli::Agy.word())
+        }
+    }
+
+    fn format_folder(&self, cwd: &str) -> String {
+        if self.dirs.home.as_os_str().is_empty() {
+            cwd.to_string()
+        } else {
+            cwd.replace(&*self.dirs.home.to_string_lossy(), "~")
         }
     }
 
@@ -89,7 +143,6 @@ impl Claudes<'_> {
     }
 
     fn shown(&self, kept: &mut Kept, record: &Value) -> Own {
-        let dirs = self.dirs;
         let text = |key: &str| record[key].as_str().unwrap_or("").to_string();
         let (cwd, sid) = (text("cwd"), text("sessionId"));
         let made_up = text("nameSource") == "derived" || text("name").is_empty();
@@ -103,11 +156,7 @@ impl Claudes<'_> {
         } else {
             text("status")
         };
-        let folder = if dirs.home.as_os_str().is_empty() {
-            cwd.clone()
-        } else {
-            cwd.replace(&*dirs.home.to_string_lossy(), "~")
-        };
+        let folder = self.format_folder(&cwd);
         let now_ms = self.now.as_millisecond();
         let started = record["startedAt"].as_i64().unwrap_or(now_ms);
         Own {
@@ -144,7 +193,12 @@ impl Claudes<'_> {
             .map(|p| now_ms - p.secs.cast_signed() * 1000)
     }
 
-    pub(super) fn read(&self, kept: &mut Kept, runner_pids: &HashSet<&str>) -> Sessions {
+    pub(super) fn read(
+        &self,
+        kept: &mut Kept,
+        runner_pids: &HashSet<&str>,
+        cwds: &dyn Fn(&[&str]) -> BTreeMap<String, String>,
+    ) -> Sessions {
         let dirs = self.dirs;
         let folder = dirs.claude.join("sessions");
         let mut files: Vec<PathBuf> = fs::read_dir(&folder)
@@ -190,6 +244,7 @@ impl Claudes<'_> {
                 made.others.push(own);
             }
         }
+        self.add_agy(&mut made, runner_pids, cwds);
         made.cleanup = made
             .yours
             .iter()
@@ -203,5 +258,42 @@ impl Claudes<'_> {
             .cloned()
             .collect();
         made
+    }
+
+    fn add_agy(
+        &self,
+        made: &mut Sessions,
+        runner_pids: &HashSet<&str>,
+        cwds: &dyn Fn(&[&str]) -> BTreeMap<String, String>,
+    ) {
+        let agy_procs: Vec<&Proc> = self
+            .table
+            .iter()
+            .filter(|p| {
+                !runner_pids.contains(p.pid.as_str()) && Self::is_interactive_agy(&p.command)
+            })
+            .collect();
+        if agy_procs.is_empty() {
+            return;
+        }
+        let pids: Vec<&str> = agy_procs.iter().map(|p| p.pid.as_str()).collect();
+        let cwd_map = cwds(&pids);
+        for p in agy_procs {
+            let cwd = cwd_map.get(&p.pid).map_or("", String::as_str);
+            let own = Own {
+                name: Self::agy_label(&p.command, cwd),
+                folder: self.format_folder(cwd),
+                state: "live".to_string(),
+                pid: p.pid.clone(),
+                sid: String::new(),
+                minutes: i64::try_from(p.secs / 60).unwrap_or(0),
+                by_hand: false,
+            };
+            if self.related(cwd) {
+                made.yours.push(own);
+            } else {
+                made.others.push(own);
+            }
+        }
     }
 }

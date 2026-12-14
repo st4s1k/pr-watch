@@ -1105,3 +1105,81 @@ fn in_flight_card_runs_on_shows_skip_why_when_present_and_none_when_absent() {
         .query_by_label_contains("Claude subscription skipped")
         .is_none());
 }
+
+#[test]
+fn interactive_agy_in_pr_watch_appears_in_yours_while_non_interactive_and_runners_are_excluded() {
+    let w = World::new("sessions-agy-yours");
+    let answer = w.t.path().join("sessions/20261210-120000-build.txt");
+    w.answer(
+        "20261210-120000-build.txt",
+        "103",
+        &[
+            (
+                ".source",
+                r#"{"source":"antigravity","model":"claude-sonnet-5-5","effort":"high","out_till":0}"#,
+            ),
+            (".tokens", "100\n"),
+        ],
+    );
+    let table = format!(
+        "{}  201     1    05:00 /opt/homebrew/bin/agy -i Fix the   board\n  202     1    02:00 agy\n  203     1    02:00 agy --hub\n  204     1    02:00 agy-watchdog\n  205     1    02:00 agy -p non-interactive\n  206     1    02:00 agy --name pr-watch-session\n",
+        runner_table(&answer.to_string_lossy(), "agy -p # runner")
+    );
+    let cwd_map: std::collections::BTreeMap<String, String> = [
+        ("201", w.clone.to_string_lossy().into_owned()),
+        ("202", w.work.join("tools-1").to_string_lossy().into_owned()),
+        ("203", w.clone.to_string_lossy().into_owned()),
+        ("204", w.clone.to_string_lossy().into_owned()),
+        ("205", w.clone.to_string_lossy().into_owned()),
+        ("206", w.clone.to_string_lossy().into_owned()),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v))
+    .collect();
+    let got = sessions::read_with_cwds(
+        &mut Kept::default(),
+        &w.dirs(),
+        &Ok(ps_lines(&table)),
+        &[],
+        &rows(),
+        at(NOW),
+        &|_| cwd_map.clone(),
+    );
+    let yours: Vec<(&str, &str, i64)> = got
+        .yours
+        .iter()
+        .map(|s| (s.pid.as_str(), s.name.as_str(), s.minutes))
+        .collect();
+    assert_eq!(
+        yours,
+        vec![("201", "Fix the board", 5), ("202", "agy (tools-1)", 2)]
+    );
+    assert!(got.others.is_empty(), "{:?}", got.others);
+    assert!(got.cleanup.is_empty(), "{:?}", got.cleanup);
+}
+
+#[test]
+fn interactive_agy_in_another_folder_appears_in_others() {
+    let w = World::new("sessions-agy-others");
+    let other_dir = w.home.join("code/service-orders");
+    let table = "  301     1    03:00 agy\n";
+    let cwd_map: std::collections::BTreeMap<String, String> =
+        [("301".to_string(), other_dir.to_string_lossy().into_owned())]
+            .into_iter()
+            .collect();
+    let got = sessions::read_with_cwds(
+        &mut Kept::default(),
+        &w.dirs(),
+        &Ok(ps_lines(table)),
+        &[],
+        &rows(),
+        at(NOW),
+        &|_| cwd_map.clone(),
+    );
+    assert!(got.yours.is_empty(), "{:?}", got.yours);
+    assert_eq!(got.others.len(), 1);
+    assert_eq!(got.others[0].pid, "301");
+    assert_eq!(got.others[0].name, "agy (service-orders)");
+    assert_eq!(got.others[0].folder, "~/code/service-orders");
+    assert_eq!(got.others[0].minutes, 3);
+}

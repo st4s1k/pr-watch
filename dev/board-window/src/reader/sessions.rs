@@ -15,7 +15,7 @@ use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -255,6 +255,18 @@ pub fn read_in(
     models: &[ModelRow],
     now: Timestamp,
 ) -> Sessions {
+    read_with_cwds(kept, dirs, table, panes, models, now, &procs::cwds)
+}
+
+pub fn read_with_cwds(
+    kept: &mut Kept,
+    dirs: &Dirs,
+    table: &Result<Vec<Proc>, Error>,
+    panes: &[(String, String)],
+    models: &[ModelRow],
+    now: Timestamp,
+    cwds: &dyn Fn(&[&str]) -> BTreeMap<String, String>,
+) -> Sessions {
     let table = match table {
         Ok(t) => t,
         Err(why) => {
@@ -282,7 +294,7 @@ pub fn read_in(
         .map(|p| p.pid.as_str())
         .chain(runner.iter().map(|s| s.pid.as_str()))
         .collect();
-    let mut made = Claudes { dirs, table, now }.read(kept, &runner_pids);
+    let mut made = Claudes { dirs, table, now }.read(kept, &runner_pids, cwds);
     made.runner = runner;
     kept.places.save();
     made

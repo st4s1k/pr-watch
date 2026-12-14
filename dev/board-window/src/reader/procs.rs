@@ -1,7 +1,7 @@
 use super::shipping::ShipRun;
 use crate::error::IoAt;
 use crate::Error;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::BuildHasher;
 use std::process::Command;
 
@@ -288,6 +288,35 @@ fn suites_where(table: &[Proc], dir: &std::path::Path, of_job: bool) -> Result<V
         .filter(|p| here.contains(&p.pid))
         .cloned()
         .collect())
+}
+
+pub fn cwds(pids: &[&str]) -> BTreeMap<String, String> {
+    if pids.is_empty() {
+        return BTreeMap::new();
+    }
+    let joined = pids.join(",");
+    let Ok(out) = Command::new("lsof")
+        .args(["-a", "-d", "cwd", "-Fpn", "-p", &joined])
+        .output()
+    else {
+        return BTreeMap::new();
+    };
+    parse_lsof_cwds(&String::from_utf8_lossy(&out.stdout))
+}
+
+pub fn parse_lsof_cwds(text: &str) -> BTreeMap<String, String> {
+    let mut found = BTreeMap::new();
+    let mut pid = "";
+    for line in text.lines() {
+        match (line.strip_prefix('p'), line.strip_prefix('n')) {
+            (Some(p), _) => pid = p,
+            (_, Some(path)) if !pid.is_empty() && !path.is_empty() => {
+                found.insert(pid.to_string(), path.to_string());
+            }
+            _ => {}
+        }
+    }
+    found
 }
 
 #[cfg(test)]

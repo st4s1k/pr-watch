@@ -1,4 +1,5 @@
 use crate::cardouts::Outs;
+use crate::chatstate::ChatUse;
 use crate::folds::Folds;
 use crate::holdconditions::HoldConditions;
 use crate::inplace::InPlace;
@@ -7,6 +8,7 @@ use crate::myprs::{Card, FoldRow};
 use crate::pending::{Control, Intent, Pending};
 use crate::prw::CardAction;
 use crate::replies::Replies;
+use crate::rowactions::Show;
 use crate::sessions::Watch;
 use crate::toolparts;
 use eframe::egui::{IdSalt, Response, RichText, Role, Ui, WidgetInfo};
@@ -551,6 +553,13 @@ impl FoldBody {
                     ui.label(RichText::new(by).color(t.muted));
                 }
                 if !claimed {
+                    if yours && !what.trim().is_empty() {
+                        let tip = "Open this PR's chat with this instruction";
+                        if Self::button(ui, "Run in Chat", "Run in Chat", tip).clicked() {
+                            let using = ChatUse::pr(&card.key, card.ticket.as_deref());
+                            *outs.show = Some(Show::Ask(using, what.trim().to_string()));
+                        }
+                    }
                     let tip = "Its PRs wait for nobody: Merge may merge them again";
                     let ticket = mark["ticket"].as_str().unwrap_or("").to_string();
                     let go = Self::press(card, MinePress::WaitClear { ticket });

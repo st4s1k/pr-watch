@@ -1,6 +1,10 @@
 use prw_core::log;
+use prw_core::table::Who;
 use prw_pr::engine::Ctx;
+use prw_pr::fact::Fact;
 use prw_pr::met::Met;
+use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_pr::waits::{Held, Mark};
 use prw_types::binary::Binary;
 use prw_types::clock;
@@ -102,6 +106,7 @@ impl Waits {
         }
         had |= Mark::clear_after(ctx.conn, key)?;
         if had {
+            Self::resume_from_wait(ctx, key)?;
             log::action(&format!("{key}: waits for nobody now"));
         }
         Ok(if had {
@@ -109,6 +114,24 @@ impl Waits {
         } else {
             format!("{key} had no wait mark")
         })
+    }
+
+    fn resume_from_wait(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let Some(pr) = PullRequest::read(ctx, key)? else {
+            return Ok(());
+        };
+        if !pr.is_your_call() {
+            return Ok(());
+        }
+        let picture = pr.picture(ctx)?;
+        if picture.held.is_some() {
+            return Ok(());
+        }
+        let target = Fact::first(&picture).state();
+        if target != Pr::YourCall {
+            pr.enter(ctx, target, Who::You, "wait cleared")?;
+        }
+        Ok(())
     }
 
     pub fn unwait(ctx: &mut Ctx, pr: &PrKey) -> Result<String, Failure> {
@@ -233,3 +256,7 @@ impl Waits {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/waits.rs"]
+mod tests;

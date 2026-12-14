@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Run in Chat on Your go waits and automatic resume after Clear
+
+- **Added** A **Run in Chat** button now appears next to **Clear** inside a `Your go` wait block when it has instructions. Clicking it opens the PR's chat with that text ready to send.
+- **Changed** Clearing a wait mark now moves a wait-held PR out of Your call and triggers a check right away. Auto-rebase and Auto-fix resume on their own when turned on.
+
 ### Reference repos keep the real git error
 
 - **Fixed** A temporary `git` error on a reference repo now shows the real error instead of "not a git repository".

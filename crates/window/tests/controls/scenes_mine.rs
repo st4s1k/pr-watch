@@ -183,6 +183,9 @@ impl MineScenes {
             Scene::of("My PRs › Mark met", Pane::List, Worlds::conditioned)
                 .after(&[ROW, HELD])
                 .sends("POST /api/waits/met"),
+            Scene::of("My PRs › Run in Chat", Pane::List, Worlds::conditioned)
+                .after(&[ROW, HELD])
+                .sends("POST /api/chat/open"),
         ]
     }
 

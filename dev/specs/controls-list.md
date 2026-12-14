@@ -128,7 +128,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### Chats (side column)
 - Chat, read the thread (read) · `GET /api/chat` · rust-chat · test: chats · window: Chat › the thread · sends GET /api/chat?id=ab12cd34
-- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: Chat › New chat · window: My tickets › Chat about API-40 · window: My PRs › Chat about api#221 · window: Sidebar › Chat about api · window: My PRs › Ask ›
+- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: Chat › New chat · window: My tickets › Chat about API-40 · window: My PRs › Chat about api#221 · window: Sidebar › Chat about api · window: My PRs › Ask › · window: My PRs › Run in Chat
 - Chat, Send (input) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send
 - Chat, a chip of an empty thread, from the session's widget, sends its question (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Chip
 - Chat, a persistent quick-prompt chip near the composer sends its prompt even in active chats (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Stand-up

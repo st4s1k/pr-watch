@@ -108,6 +108,7 @@ mod usage;
 #[cfg(feature = "dev")]
 mod usageline;
 mod waitform;
+mod waitruninchat;
 mod wake;
 mod welcome;
 #[cfg(feature = "dev")]

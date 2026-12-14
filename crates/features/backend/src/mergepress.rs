@@ -58,7 +58,11 @@ impl MergePress {
 
     pub fn handle(runtime: &AppRuntime, path: &str, request: &Value) -> Option<(u16, Value)> {
         let (_, press) = PRESSES.iter().find(|(candidate, _)| *candidate == path)?;
-        Some(Self::run(runtime, request, *press))
+        let reply = Self::run(runtime, request, *press);
+        if path == "/api/waits/clear" && reply.0 == 200 && reply.1["ok"] == true {
+            runtime.wake_watcher();
+        }
+        Some(reply)
     }
 
     fn run(runtime: &AppRuntime, request: &Value, press: Press) -> (u16, Value) {

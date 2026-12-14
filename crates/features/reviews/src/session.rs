@@ -656,10 +656,21 @@ impl<'a> SessionWords<'a> {
             "critical",
             &format!("{what}: reviewing lock still on after one more try: {why}"),
         );
-        error.fix_hint = Some(format!(
-            "It blocks the merge: dismiss that review on the PR (the link), as {}.",
-            repo.me.as_ref().map_or("", prw_types::GitLogin::as_str)
-        ));
+        error.fix_hint = Some(
+            match repo
+                .me
+                .as_ref()
+                .map(prw_types::GitLogin::as_str)
+                .filter(|me| !me.is_empty())
+            {
+                Some(me) => {
+                    format!(
+                        "It blocks the merge: dismiss that review on the PR (the link), as {me}."
+                    )
+                }
+                None => "It blocks the merge: dismiss that review on the PR (the link).".into(),
+            },
+        );
         error.link = Some(format!("https://{}/{}/pull/{number}", repo.host, repo.repo));
         error.repo = Some(repo.name.to_string());
         error.pr = i64::try_from(number.get()).ok();

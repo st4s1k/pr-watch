@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Reviewing lock fix hint without a repo login
+
+- **Fixed** When a reviewing lock stays on and your repo login is unknown, the fix hint no longer ends with a broken ", as .".
+
 ### Run in Chat on Your go waits and automatic resume after Clear
 
 - **Added** A **Run in Chat** button now appears next to **Clear** inside a `Your go` wait block when it has instructions. Clicking it opens the PR's chat with that text ready to send.

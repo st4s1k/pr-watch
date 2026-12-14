@@ -516,3 +516,31 @@ fn threads_keep_each_shown_comment_for_the_pass_that_holds_the_pr() {
     let kept = keep::Keep::on(&w.conn).note_get("pass-words", KEY).unwrap();
     assert_eq!(kept.as_deref(), Some("[7,8]"));
 }
+
+#[test]
+fn lock_still_on_omits_login_clause_when_repo_login_is_unknown() {
+    let w = World::new();
+    let state_dir = StateDir::new(&w.dir);
+    let mut r = repo();
+    r.me = None;
+    SessionWords::lock_still_on(&state_dir, &r, &pr(), "HTTP 401");
+    let open = prw_errors::Record::list(&w.conn, false).unwrap();
+    assert_eq!(open.len(), 1);
+    assert_eq!(
+        open[0].fix_hint.as_deref(),
+        Some("It blocks the merge: dismiss that review on the PR (the link).")
+    );
+}
+
+#[test]
+fn lock_still_on_names_login_when_repo_login_is_known() {
+    let w = World::new();
+    let state_dir = StateDir::new(&w.dir);
+    SessionWords::lock_still_on(&state_dir, &repo(), &pr(), "HTTP 401");
+    let open = prw_errors::Record::list(&w.conn, false).unwrap();
+    assert_eq!(open.len(), 1);
+    assert_eq!(
+        open[0].fix_hint.as_deref(),
+        Some("It blocks the merge: dismiss that review on the PR (the link), as me.")
+    );
+}

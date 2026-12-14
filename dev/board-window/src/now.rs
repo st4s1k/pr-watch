@@ -212,6 +212,24 @@ impl Press {
                 }
                 read["jobs"] = json!(jobs);
             }
+            "set-setting"
+                if word(2) == "workers" && crate::cmds::setsetting::RUNNERS.contains(&lane) =>
+            {
+                if let Some(n) = word(3).parse::<u32>().ok().filter(|n| *n >= 1) {
+                    let key = if lane == "runner" { "" } else { lane };
+                    let mut s = crate::read::settings(read);
+                    let before_n = s.lanes.get(key).map_or(1, |l| l.workers);
+                    if before_n != n {
+                        s.lanes
+                            .entry(key.to_string())
+                            .or_insert_with(|| {
+                                crate::reader::settings::lane(&serde_json::Map::new(), key)
+                            })
+                            .workers = n;
+                        read["settings"] = json!(s);
+                    }
+                }
+            }
             _ => {}
         }
         (*read != before).then_some(before)

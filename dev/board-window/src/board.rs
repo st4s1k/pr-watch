@@ -138,7 +138,17 @@ impl Board {
                         id,
                         pick,
                         why,
-                    } => settler.settle(&id, &pick, &why).map(|()| String::new()),
+                    } => {
+                        let span = tracing::info_span!(
+                            "board:action",
+                            cmd = "settle-cut",
+                            result = tracing::field::Empty,
+                        );
+                        let _entered = span.enter();
+                        let out = settler.settle(&id, &pick, &why).map(|()| String::new());
+                        span.record("result", if out.is_ok() { "ok" } else { "err" });
+                        out
+                    }
                 };
                 let _ = done.send(Done { what, then, answer });
                 if let Some(ctx) = again

@@ -11,9 +11,14 @@ pub fn cmd(words: &[&str]) -> Cmd {
 }
 
 pub fn run_steps(runner: &dyn Runner, steps: &[Vec<String>]) -> Result<String, Error> {
-    steps
-        .iter()
-        .try_fold(String::new(), |_, args| runner.run(args))
+    steps.iter().try_fold(String::new(), |_, args| {
+        let cmd = args.first().map_or("", String::as_str);
+        let span = tracing::info_span!("board:action", cmd, result = tracing::field::Empty);
+        let _entered = span.enter();
+        let out = runner.run(args);
+        span.record("result", if out.is_ok() { "ok" } else { "err" });
+        out
+    })
 }
 
 pub fn now_iso() -> String {

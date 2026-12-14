@@ -770,6 +770,75 @@ fn add_a_worker_writes_the_count_and_starts_it() {
 }
 
 #[test]
+fn worker_buttons_update_optimistically_and_roll_back_on_error() {
+    let rec = Recorder::new();
+    let hold = rec.hold();
+    let mut h = workers_board("bugs", 2, true, &rec);
+    click(&mut h, "Add a worker", 1);
+    assert_eq!(
+        prw_dev::read::settings(&h.state().read).lanes["bugs"].workers,
+        3
+    );
+    drop(hold);
+    wait_for(&mut h, &rec, 2);
+
+    let mut read = saved();
+    read["settings"]["lanes"][""]["workers"] = 1.into();
+    let old = prw_dev::now::Press::apply(
+        &mut read,
+        &[
+            "set-setting".into(),
+            "runner".into(),
+            "workers".into(),
+            "2".into(),
+        ],
+    );
+    assert!(old.is_some());
+    assert_eq!(prw_dev::read::settings(&read).lanes[""].workers, 2);
+
+    let rec = Recorder::new();
+    rec.answers(Err("boom"));
+    let hold = rec.hold();
+    let mut h = workers_board("bugs", 2, true, &rec);
+    click(&mut h, "Add a worker", 1);
+    assert_eq!(
+        prw_dev::read::settings(&h.state().read).lanes["bugs"].workers,
+        3
+    );
+    drop(hold);
+    wait_for(&mut h, &rec, 1);
+    settle(&mut h);
+    assert_eq!(
+        prw_dev::read::settings(&h.state().read).lanes["bugs"].workers,
+        2
+    );
+}
+
+#[test]
+fn run_steps_emits_board_action_trace_span() {
+    let rec = Recorder::new();
+    let mut steps = prw_dev::run::cmd(&["set-setting", "bugs", "workers", "3"]);
+    steps.extend(prw_dev::run::cmd(&["start-bugs"]));
+    let (res, lines) =
+        crate::common::traced("board-action", || prw_dev::run::run_steps(&rec, &steps));
+    assert!(res.is_ok());
+    let actions: Vec<_> = lines.iter().filter(|l| l.name == "board:action").collect();
+    assert_eq!(actions.len(), 2);
+    assert_eq!(
+        actions[0].fields.get("cmd").and_then(|v| v.as_str()),
+        Some("set-setting")
+    );
+    assert_eq!(
+        actions[0].fields.get("result").and_then(|v| v.as_str()),
+        Some("ok")
+    );
+    assert_eq!(
+        actions[1].fields.get("cmd").and_then(|v| v.as_str()),
+        Some("start-bugs")
+    );
+}
+
+#[test]
 fn one_worker_greys_remove_and_every_lane_draws_the_same_stepper() {
     use egui_kittest::kittest::{NodeT, Queryable};
     let h = workers_board("bugs", 1, false, &Recorder::new());

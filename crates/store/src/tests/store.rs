@@ -70,6 +70,7 @@ fn a_read_connection_refuses_a_write() {
     assert_eq!(memories(&db), 0);
 }
 
+#[cfg(unix)]
 #[test]
 fn a_database_file_that_is_a_symlink_is_refused() {
     let folder = Folder::new("link");
@@ -91,6 +92,7 @@ fn a_database_file_that_is_a_symlink_is_refused() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn a_database_under_a_symlinked_folder_opens() {
     let folder = Folder::new("linked-folder");

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Guarded Unix symlink store tests on Windows
+
+- **Fixed** Nothing changes for you, only tests. Two symlink tests in `crates/store/src/tests/store.rs` used
+  `std::os::unix::fs::symlink` without `#[cfg(unix)]`, which broke the Windows build. They now run only on Unix.
+
 ### Ready drafts resume closed ticket sessions
 
 - **Fixed** When an app-opened draft PR becomes ready after its ticket session closed, PR Watch resumes that session to post the status comment.

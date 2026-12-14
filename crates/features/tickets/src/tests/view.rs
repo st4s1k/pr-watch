@@ -700,7 +700,7 @@ fn groups_of_reads_only_requested_pr_tickets_and_carded_stories() {
     assert_eq!(tickets["API-20"]["listed"], true);
     assert_eq!(tickets["API-20"]["version"], "1");
     assert_eq!(tickets["API-999"]["listed"], false);
-    assert_eq!(tickets["API-999"]["version"], "0.0");
+    assert_eq!(tickets["API-999"]["version"], "0");
     assert_eq!(tickets["API-999"]["url"], format!("{site}/browse/API-999"));
     assert!(!tickets.contains_key("API-100"));
 

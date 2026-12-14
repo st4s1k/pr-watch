@@ -540,7 +540,7 @@ impl TicketRow {
     }
 
     pub fn version_in<'a>(&self, versions: &'a BTreeMap<String, String>) -> &'a str {
-        versions.get(&self.key).map_or("0.0", String::as_str)
+        versions.get(&self.key).map_or("0", String::as_str)
     }
 
     fn find(&self, key: &str) -> Option<&TicketRow> {

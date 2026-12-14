@@ -929,7 +929,7 @@ impl Tab {
             for key in asked.iter().map(std::string::ToString::to_string) {
                 let group = json!({"key": key, "story": key, "title": "",
                     "url": format!("{site}/browse/{key}"), "now": Value::Null, "card": Value::Null,
-                    "running": carded.contains(&key), "version": "0.0", "listed": false});
+                    "running": carded.contains(&key), "version": "0", "listed": false});
                 tickets.insert(key, group);
             }
             return json!({"ok": true, "login": false, "tickets": tickets});
@@ -1045,7 +1045,7 @@ impl Tab {
             let version = all_steps
                 .get(&key)
                 .filter(|_| all_keys.contains(key.as_str()))
-                .map_or_else(|| "0.0".to_string(), |ticket| ticket.version().to_string());
+                .map_or_else(|| "0".to_string(), |ticket| ticket.version().to_string());
             let group = json!({"key": key, "story": story, "title": head["title"].as_str().unwrap_or(""),
                 "url": head["url"].as_str().map_or(format!("{site}/browse/{key}"), String::from),
                 "now": head["now"], "card": head["card"], "running": carded.contains(&key),

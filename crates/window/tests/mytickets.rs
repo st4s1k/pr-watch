@@ -549,7 +549,7 @@ fn a_started_ticket_parses_its_work_card_and_stop() {
     assert!(story.has_card(), "its card holds Stop");
     assert_eq!(
         story.version_in(&tickets.versions),
-        "0.0",
+        "0",
         "a story keeps no step"
     );
     assert!(

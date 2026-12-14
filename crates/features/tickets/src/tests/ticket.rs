@@ -104,6 +104,21 @@ fn the_merged_word_goes_to_the_build_session_and_never_to_the_plan() {
     assert!(hearer_of(&[]).is_none());
 }
 
+#[test]
+fn an_untouched_ticket_accepts_version_zero_and_refuses_stale_versions() {
+    let ticket = Ticket::from_kept("PRJ-1", None);
+    assert_eq!(ticket.version(), 0);
+    assert_eq!(ticket.pinned(&serde_json::json!("0")).unwrap(), Some(0));
+    assert!(matches!(
+        ticket.pinned(&serde_json::json!("1")),
+        Err(Error::Stale)
+    ));
+    assert!(matches!(
+        ticket.pinned(&serde_json::json!("0.0")),
+        Err(Error::Stale)
+    ));
+}
+
 mod door_guards {
     use prw_pr::engine::PR;
     use prw_pr::picture::Picture;

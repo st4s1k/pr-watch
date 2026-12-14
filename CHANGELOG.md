@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Untouched tickets can now be started
+
+- **Fixed** Clicking Start on a ticket you have not started before now works instead of failing with "This ticket changed: reload".
+  Untouched tickets now send version `"0"` instead of `"0.0"`, matching the integer version check.
+
 ### Upgraded tray-icon to remove unsound glib 0.18.5
 
 - **Fixed** Nothing changes for you on screen. Upgraded `tray-icon` from `0.21` to `0.28` so `Cargo.lock` no longer pulls unsound `glib 0.18.5` on Linux.

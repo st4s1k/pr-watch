@@ -1,4 +1,7 @@
 use crate::cards::{part, section, Column, Head};
+use crate::cmds::devhome::DevHome;
+use crate::controls::web_link;
+use crate::links::Links;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
@@ -8,6 +11,7 @@ use eframe::egui::{
     self, vec2, Align, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui, UiBuilder,
 };
 use prw_ui::theme::{self, regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH};
+use std::path::PathBuf;
 
 struct StateStyle {
     title: Option<Tone>,
@@ -209,13 +213,23 @@ impl TopicsCard {
                         Label::new(RichText::new(&t.line).font(regular(BODY)).color(tok.text))
                             .wrap(),
                     );
-                    ui.add(Label::new(
-                        RichText::new(format!("~/.pr-watch-dev/topics/{}.md", t.stem))
-                            .font(regular(BODY))
-                            .color(tok.faint),
-                    ));
+                    let label = format!("~/.pr-watch-dev/topics/{}.md", t.stem);
+                    let path = Self::topic_path(b, &t.stem);
+                    match Links::file(&path.to_string_lossy()) {
+                        Some(url) => web_link(ui, &label, &url),
+                        None => {
+                            ui.add(Label::new(
+                                RichText::new(label).font(regular(BODY)).color(tok.faint),
+                            ));
+                        }
+                    }
                 });
         }
+    }
+
+    fn topic_path(b: &Board, stem: &str) -> PathBuf {
+        let home = b.tools.as_deref().map_or_else(DevHome::mac, DevHome::of);
+        home.join("topics").join(format!("{stem}.md"))
     }
 }
 

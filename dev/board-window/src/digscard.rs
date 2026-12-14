@@ -67,6 +67,19 @@ impl DigsCard {
         Self::words(&all[at], ahead, running, gate)
     }
 
+    pub fn running_count(board: &Board) -> usize {
+        let all = board.digs.as_deref().unwrap_or(&[]);
+        let minutes = job_session(&board.read, "dig").map(|s| s.minutes);
+        let gate = usage(&board.read).held;
+        (0..all.len())
+            .filter(|&at| {
+                Self::word_of(all, at, minutes, gate.as_ref())
+                    .first()
+                    .is_some_and(|(word, _)| word.starts_with("Running"))
+            })
+            .count()
+    }
+
     fn heading_facts(all: &[Dig], running: Option<u64>, gate: Option<&GatePause>) -> Vec<Fact> {
         let mut counts: Vec<(&str, usize, Tone)> = vec![
             (RUNNING, 0, Tone::Plain),

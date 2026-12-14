@@ -95,3 +95,45 @@ fn group_head_of_a_topic_without_a_state_is_not_empty() {
     let key = last.key();
     assert_eq!(last.head(&key).key, "TOPICS ");
 }
+
+#[test]
+fn opened_topic_path_is_a_link_that_opens_the_file() {
+    use egui_kittest::{kittest::Queryable, Harness};
+    use serde_json::json;
+
+    let home = PathBuf::from("/fake/dev-home");
+    let mut board = Board::new(json!({}));
+    board.tools = Some(home.clone());
+    let topic = Topic {
+        stem: "my-topic".into(),
+        name: "My topic".into(),
+        line: "Summary".into(),
+        state: "open".into(),
+    };
+    board.opened = Some((TopicsCard::KEY.into(), "my-topic".into()));
+
+    let mut harness = Harness::new_ui_state(
+        move |ui, b: &mut Board| {
+            Board::set_up(ui.ctx());
+            TopicsCard::row(ui, b, &topic);
+        },
+        board,
+    );
+    harness.run();
+    harness
+        .get_by_label("~/.pr-watch-dev/topics/my-topic.md")
+        .click();
+    harness.step();
+
+    let want = Links::file(&home.join("topics/my-topic.md").to_string_lossy()).unwrap();
+    let opened = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .any(|cmd| match cmd {
+            egui::OutputCommand::OpenUrl(open) => open.url == want,
+            _ => false,
+        });
+    assert!(opened, "expected OpenUrl({want})");
+}

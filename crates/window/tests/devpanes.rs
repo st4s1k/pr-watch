@@ -1276,7 +1276,7 @@ fn seeded_badge_board() -> Board {
         "runner": [
             runner_session_row("build-1"),
             runner_session_row("build-2"),
-            runner_session_row("build-3")
+            runner_session_row("dig")
         ],
         "other": [],
         "away": [],
@@ -1383,7 +1383,7 @@ fn build_errors_badge_uses_open_count_and_worst_severity() {
 
     let mut app = app_with_board("badge-errors.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildErrors);
-    assert_eq!(label, "Build errors: 3 open");
+    assert_eq!(label, "Build errors open");
     assert_eq!(badge, Some(("3".into(), Tone::Red)));
 
     let mut warn_read = board_fixture();
@@ -1400,7 +1400,7 @@ fn build_errors_badge_uses_open_count_and_worst_severity() {
     });
     let mut warn_app = app_with_board("badge-errors-warn.json", Board::new(warn_read));
     let (label, badge) = Bars { app: &mut warn_app }.tool_label_and_badge(Tool::BuildErrors);
-    assert_eq!(label, "Build errors: 2 open");
+    assert_eq!(label, "Build errors open");
     assert_eq!(badge, Some(("2".into(), Tone::Amber)));
 
     let mut info_read = board_fixture();
@@ -1414,7 +1414,7 @@ fn build_errors_badge_uses_open_count_and_worst_severity() {
     });
     let mut info_app = app_with_board("badge-errors-info.json", Board::new(info_read));
     let (label, badge) = Bars { app: &mut info_app }.tool_label_and_badge(Tool::BuildErrors);
-    assert_eq!(label, "Build errors: 1 open");
+    assert_eq!(label, "Build errors open");
     assert_eq!(badge, Some(("1".into(), Tone::Muted)));
 }
 
@@ -1425,7 +1425,7 @@ fn runners_badge_counts_stopped_lanes() {
 
     let mut app = app_with_board("badge-runners.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Runners);
-    assert_eq!(label, "Runners: 2 stopped");
+    assert_eq!(label, "Runners stopped");
     assert_eq!(badge, Some(("2".into(), Tone::Red)));
 }
 
@@ -1437,7 +1437,7 @@ fn lanes_view_badge_counts_parked_items() {
 
     let mut app = app_with_board("badge-lanes.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.view_label_and_badge(MainView::Lanes);
-    assert_eq!(label, "Lanes: 4 parked");
+    assert_eq!(label, "Lanes parked");
     assert_eq!(badge, Some(("4".into(), Tone::Red)));
 }
 
@@ -1448,7 +1448,7 @@ fn topics_badge_counts_waiting_topics() {
 
     let mut app = app_with_board("badge-topics.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Topics);
-    assert_eq!(label, "Topics: 2 waiting");
+    assert_eq!(label, "Topics waiting");
     assert_eq!(badge, Some(("2".into(), Tone::Amber)));
 }
 
@@ -1459,7 +1459,7 @@ fn digs_badge_counts_running_digs() {
 
     let mut app = app_with_board("badge-digs.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Digs);
-    assert_eq!(label, "Digs: 1 running");
+    assert_eq!(label, "Digs running");
     assert_eq!(badge, Some(("1".into(), Tone::Muted)));
 }
 
@@ -1470,7 +1470,7 @@ fn build_sessions_badge_shows_running_muted_and_cleanup_or_bad_red() {
 
     let mut app = app_with_board("badge-sessions.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildSessions);
-    assert_eq!(label, "Build sessions: 3");
+    assert_eq!(label, "Build sessions");
     assert_eq!(badge, Some(("3".into(), Tone::Muted)));
 
     let mut bad_read = board_fixture();
@@ -1484,7 +1484,7 @@ fn build_sessions_badge_shows_running_muted_and_cleanup_or_bad_red() {
     });
     let mut bad_app = app_with_board("badge-sessions-bad.json", Board::new(bad_read));
     let (label, badge) = Bars { app: &mut bad_app }.tool_label_and_badge(Tool::BuildSessions);
-    assert_eq!(label, "Build sessions: 2");
+    assert_eq!(label, "Build sessions");
     assert_eq!(badge, Some(("2".into(), Tone::Red)));
 }
 
@@ -1496,7 +1496,7 @@ fn build_notifications_badge_drops_seen_items() {
     let mut board = seeded_badge_board();
     let mut app = app_with_board("badge-notes.json", board);
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildNotifications);
-    assert_eq!(label, "Build notifications: 2 unread");
+    assert_eq!(label, "Build notifications unread");
     assert_eq!(badge, Some(("2".into(), Tone::Amber)));
 
     board = seeded_badge_board();
@@ -1517,7 +1517,7 @@ fn jobs_badge_prefers_failed_over_running() {
 
     let mut app = app_with_board("badge-jobs-failed.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Jobs);
-    assert_eq!(label, "Jobs: 1 failed");
+    assert_eq!(label, "Jobs failed");
     assert_eq!(badge, Some(("1".into(), Tone::Red)));
 
     let mut run_read = board_fixture();
@@ -1527,7 +1527,7 @@ fn jobs_badge_prefers_failed_over_running() {
     ]);
     let mut run_app = app_with_board("badge-jobs-running.json", Board::new(run_read));
     let (label, badge) = Bars { app: &mut run_app }.tool_label_and_badge(Tool::Jobs);
-    assert_eq!(label, "Jobs: 2 running");
+    assert_eq!(label, "Jobs running");
     assert_eq!(badge, Some(("2".into(), Tone::Muted)));
 
     let mut idle_read = board_fixture();
@@ -1618,14 +1618,14 @@ fn open_stripe_renders_dev_badge_labels_and_counts() {
         })
         .collect();
     for expected in [
-        "Build errors: 3 open",
-        "Runners: 2 stopped",
-        "Lanes: 4 parked",
-        "Topics: 2 waiting",
-        "Digs: 1 running",
-        "Build sessions: 3",
-        "Build notifications: 2 unread",
-        "Jobs: 1 failed",
+        "Build errors open",
+        "Runners stopped",
+        "Lanes parked",
+        "Topics waiting",
+        "Digs running",
+        "Build sessions",
+        "Build notifications unread",
+        "Jobs failed",
     ] {
         assert!(
             texts.iter().any(|t| t == expected),

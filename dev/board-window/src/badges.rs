@@ -1,4 +1,4 @@
-use crate::loops::digs::Dig;
+use crate::digscard::DigsCard;
 use crate::notes;
 use crate::panes::DevCard;
 use crate::read;
@@ -51,7 +51,7 @@ impl TabBadge {
             2 => Tone::Amber,
             _ => Tone::Muted,
         };
-        Self::new(count, tone, format!("Build errors: {count} open"))
+        Self::new(count, tone, "Build errors open".into())
     }
 
     fn severity_rank(row: &ErrorRow) -> u8 {
@@ -71,7 +71,7 @@ impl TabBadge {
                     .is_ok_and(|runner| !runner.running && runner.stopped.is_some())
             })
             .count();
-        Self::new(count, Tone::Red, format!("Runners: {count} stopped"))
+        Self::new(count, Tone::Red, "Runners stopped".into())
     }
 
     fn lanes(board: &Board) -> Option<Self> {
@@ -79,7 +79,7 @@ impl TabBadge {
             .into_iter()
             .map(|lane| lane.parked.rows.len())
             .sum();
-        Self::new(count, Tone::Red, format!("Lanes: {count} parked"))
+        Self::new(count, Tone::Red, "Lanes parked".into())
     }
 
     fn topics(board: &Board) -> Option<Self> {
@@ -90,37 +90,27 @@ impl TabBadge {
             .iter()
             .filter(|topic| topics::state_word(&topic.state) == "waiting")
             .count();
-        Self::new(count, Tone::Amber, format!("Topics: {count} waiting"))
+        Self::new(count, Tone::Amber, "Topics waiting".into())
     }
 
     fn digs(board: &Board) -> Option<Self> {
-        let count = board
-            .digs
-            .as_deref()
-            .unwrap_or(&[])
-            .iter()
-            .filter(|dig| dig.state == Dig::RUNNING)
-            .count();
-        Self::new(count, Tone::Muted, format!("Digs: {count} running"))
+        let count = DigsCard::running_count(board);
+        Self::new(count, Tone::Muted, "Digs running".into())
     }
 
     fn sessions(board: &Board) -> Option<Self> {
         let sessions = read::sessions(&board.read);
         let bad = sessions.cleanup.len() + sessions.bad.len();
         if bad > 0 {
-            return Self::new(bad, Tone::Red, format!("Build sessions: {bad}"));
+            return Self::new(bad, Tone::Red, "Build sessions".into());
         }
         let running = sessions.runner.len();
-        Self::new(running, Tone::Muted, format!("Build sessions: {running}"))
+        Self::new(running, Tone::Muted, "Build sessions".into())
     }
 
     fn notifications(board: &Board) -> Option<Self> {
         let count = notes::unread_count(board);
-        Self::new(
-            count,
-            Tone::Amber,
-            format!("Build notifications: {count} unread"),
-        )
+        Self::new(count, Tone::Amber, "Build notifications unread".into())
     }
 
     fn jobs(board: &Board) -> Option<Self> {
@@ -130,9 +120,13 @@ impl TabBadge {
             .filter(|job| job.last_tone == LastTone::Bad)
             .count();
         if failed > 0 {
-            return Self::new(failed, Tone::Red, format!("Jobs: {failed} failed"));
+            return Self::new(failed, Tone::Red, "Jobs failed".into());
         }
         let running = jobs.iter().filter(|job| job.running).count();
-        Self::new(running, Tone::Muted, format!("Jobs: {running} running"))
+        Self::new(running, Tone::Muted, "Jobs running".into())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/badges.rs"]
+mod tests;

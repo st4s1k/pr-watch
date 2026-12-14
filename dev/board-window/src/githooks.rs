@@ -153,6 +153,10 @@ impl GitHooks {
     }
 
     pub fn pre_push(remote: &str, stdin: &str) -> i32 {
+        if let Err(e) = Self::check_push_commits(remote, stdin) {
+            eprintln!("{e}");
+            return 1;
+        }
         if !pushes_main(stdin) {
             return 0;
         }
@@ -195,6 +199,50 @@ impl GitHooks {
                 1
             }
         }
+    }
+
+    pub fn check_push_commits(remote: &str, stdin: &str) -> Result<(), Error> {
+        let expected = git_out(&["config", "user.email"]);
+        let expected = expected.as_deref().filter(|s| !s.is_empty());
+        for line in stdin.lines() {
+            let mut parts = line.split_whitespace();
+            let (_, Some(local_sha), Some(remote_ref), Some(remote_sha)) =
+                (parts.next(), parts.next(), parts.next(), parts.next())
+            else {
+                continue;
+            };
+            if !guarded_push_ref(remote_ref) || all_zeros(local_sha) {
+                continue;
+            }
+            let log = if all_zeros(remote_sha) {
+                git_out(&[
+                    "log",
+                    "--format=%H%x1f%ae%x1f%ce%x1f%B%x1e",
+                    local_sha,
+                    "--not",
+                    &format!("--remotes={remote}"),
+                ])
+            } else {
+                git_out(&[
+                    "log",
+                    "--format=%H%x1f%ae%x1f%ce%x1f%B%x1e",
+                    &format!("{remote_sha}..{local_sha}"),
+                ])
+                .or_else(|| {
+                    git_out(&[
+                        "log",
+                        "--format=%H%x1f%ae%x1f%ce%x1f%B%x1e",
+                        local_sha,
+                        "--not",
+                        &format!("--remotes={remote}"),
+                    ])
+                })
+            };
+            if let Some(log) = log {
+                check_commits_output(&log, expected)?;
+            }
+        }
+        Ok(())
     }
 
     pub fn post_merge() -> i32 {
@@ -430,6 +478,52 @@ fn formatted(root: &Path) -> bool {
         }
         _ => true,
     }
+}
+
+fn guarded_push_ref(remote_ref: &str) -> bool {
+    remote_ref == "refs/heads/main" || remote_ref.starts_with("refs/heads/ci/check/")
+}
+
+fn all_zeros(sha: &str) -> bool {
+    !sha.is_empty() && sha.chars().all(|c| c == '0')
+}
+
+fn check_commits_output(log: &str, expected_email: Option<&str>) -> Result<(), Error> {
+    for record in log.split('\x1e') {
+        let record = record.trim_start_matches('\n');
+        if record.is_empty() {
+            continue;
+        }
+        let mut fields = record.splitn(4, '\x1f');
+        let (Some(sha), Some(author), Some(committer), Some(body)) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        if let Some(expected) = expected_email {
+            if author.trim() != expected {
+                return Err(Error::Refused(format!(
+                    "Push refused: commit {} has author email {} (expected {expected}).",
+                    short(sha.trim()),
+                    author.trim()
+                )));
+            }
+            if committer.trim() != expected {
+                return Err(Error::Refused(format!(
+                    "Push refused: commit {} has committer email {} (expected {expected}).",
+                    short(sha.trim()),
+                    committer.trim()
+                )));
+            }
+        }
+        if body.lines().any(is_attribution) {
+            return Err(Error::Refused(format!(
+                "Push refused: commit {} has an AI attribution trailer.",
+                short(sha.trim())
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn main_line(stdin: &str) -> Option<&str> {

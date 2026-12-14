@@ -266,3 +266,209 @@ fn ship_lock_for_sets_the_holder_label_on_the_lock() {
         "the runner's release v1.3.0: push to main\n"
     );
 }
+
+fn git_in(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
+    let mut cmd = Command::new("git");
+    cmd.arg("-C").arg(dir).args(args);
+    for (name, _) in std::env::vars() {
+        if name.starts_with("GIT_") {
+            cmd.env_remove(name);
+        }
+    }
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let out = cmd.output().unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?} failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn hook_in(
+    dir: &Path,
+    lock: &Path,
+    local_sha: &str,
+    remote_ref: &str,
+    remote_sha: &str,
+) -> (Option<i32>, String) {
+    use std::io::Write;
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_dev-git-hook"));
+    cmd.arg0("pre-push")
+        .current_dir(dir)
+        .env("SHIP_LOCK", lock)
+        .env("SHIP_LOCK_LOOK", "0.2")
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (name, _) in std::env::vars() {
+        if name.starts_with("GIT_") {
+            cmd.env_remove(name);
+        }
+    }
+    let mut child = cmd.spawn().unwrap();
+    writeln!(
+        child.stdin.take().unwrap(),
+        "refs/heads/x {local_sha} {remote_ref} {remote_sha}"
+    )
+    .unwrap();
+    code_within(child, 5.0)
+}
+
+#[test]
+fn pre_push_rejects_foreign_author_committer_and_claude_trailer() {
+    let repo = home().join("author-check");
+    let _ = std::fs::remove_dir_all(&repo);
+    std::fs::create_dir_all(&repo).unwrap();
+    let expected = "16061794+st4s1k@users.noreply.github.com";
+    git_in(&repo, &["init", "-q", "-b", "main"], &[]);
+    git_in(&repo, &["config", "user.name", "st4s1k"], &[]);
+    git_in(&repo, &["config", "user.email", expected], &[]);
+    std::fs::write(repo.join("a.txt"), "base\n").unwrap();
+    git_in(&repo, &["add", "a.txt"], &[]);
+    git_in(&repo, &["commit", "-q", "-m", "base"], &[]);
+    let base = git_in(&repo, &["rev-parse", "HEAD"], &[]);
+    let lock = home().join("author-lock");
+
+    std::fs::write(repo.join("a.txt"), "foreign-author\n").unwrap();
+    git_in(&repo, &["add", "a.txt"], &[]);
+    git_in(
+        &repo,
+        &["commit", "-q", "-m", "foreign author"],
+        &[("GIT_AUTHOR_EMAIL", "other@work.example")],
+    );
+    let bad_author = git_in(&repo, &["rev-parse", "HEAD"], &[]);
+    let (code, said) = hook_in(&repo, &lock, &bad_author, "refs/heads/main", &base);
+    assert_eq!(code, Some(1), "{said}");
+    assert!(said.contains("author email other@work.example"), "{said}");
+    let (code, said) = hook_in(
+        &repo,
+        &lock,
+        &bad_author,
+        "refs/heads/ci/check/train",
+        &base,
+    );
+    assert_eq!(code, Some(1), "{said}");
+    let (code, _) = hook_in(&repo, &lock, &bad_author, "refs/heads/other", &base);
+    assert_eq!(code, Some(0));
+
+    git_in(&repo, &["reset", "-q", "--hard", &base], &[]);
+    std::fs::write(repo.join("a.txt"), "foreign-committer\n").unwrap();
+    git_in(&repo, &["add", "a.txt"], &[]);
+    git_in(
+        &repo,
+        &["commit", "-q", "-m", "foreign committer"],
+        &[("GIT_COMMITTER_EMAIL", "other@work.example")],
+    );
+    let bad_committer = git_in(&repo, &["rev-parse", "HEAD"], &[]);
+    let (code, said) = hook_in(&repo, &lock, &bad_committer, "refs/heads/main", &base);
+    assert_eq!(code, Some(1), "{said}");
+    assert!(
+        said.contains("committer email other@work.example"),
+        "{said}"
+    );
+
+    git_in(&repo, &["reset", "-q", "--hard", &base], &[]);
+    std::fs::write(repo.join("a.txt"), "claude-trailer\n").unwrap();
+    git_in(&repo, &["add", "a.txt"], &[]);
+    git_in(
+        &repo,
+        &[
+            "commit",
+            "-q",
+            "-m",
+            "change\n\nCo-Authored-By: Claude <noreply@anthropic.com>",
+        ],
+        &[],
+    );
+    let bad_trailer = git_in(&repo, &["rev-parse", "HEAD"], &[]);
+    let (code, said) = hook_in(
+        &repo,
+        &lock,
+        &bad_trailer,
+        "refs/heads/ci/check/ship",
+        &base,
+    );
+    assert_eq!(code, Some(1), "{said}");
+    assert!(said.contains("AI attribution trailer"), "{said}");
+
+    git_in(&repo, &["reset", "-q", "--hard", &base], &[]);
+    std::fs::write(repo.join("a.txt"), "clean\n").unwrap();
+    git_in(&repo, &["add", "a.txt"], &[]);
+    git_in(&repo, &["commit", "-q", "-m", "clean change"], &[]);
+    let clean = git_in(&repo, &["rev-parse", "HEAD"], &[]);
+    let (code, said) = hook_in(&repo, &lock, &clean, "refs/heads/ci/check/train", &base);
+    assert_eq!(code, Some(0), "{said}");
+    let _ = std::fs::remove_dir_all(&repo);
+}
+
+#[test]
+fn replay_and_cherry_pick_reset_foreign_author_to_repo_user() {
+    let repo = home().join("author-replay");
+    let _ = std::fs::remove_dir_all(&repo);
+    std::fs::create_dir_all(&repo).unwrap();
+    let expected = "16061794+st4s1k@users.noreply.github.com";
+    git_in(&repo, &["init", "-q", "-b", "main"], &[]);
+    git_in(&repo, &["config", "user.name", "st4s1k"], &[]);
+    git_in(&repo, &["config", "user.email", expected], &[]);
+    std::fs::write(repo.join("a.txt"), "base\n").unwrap();
+    git_in(&repo, &["add", "a.txt"], &[]);
+    git_in(&repo, &["commit", "-q", "-m", "base"], &[]);
+    let base = git_in(&repo, &["rev-parse", "HEAD"], &[]);
+
+    git_in(&repo, &["checkout", "-q", "-b", "parked"], &[]);
+    std::fs::write(repo.join("b.txt"), "parked\n").unwrap();
+    git_in(&repo, &["add", "b.txt"], &[]);
+    git_in(
+        &repo,
+        &["commit", "-q", "-m", "parked work"],
+        &[
+            ("GIT_AUTHOR_NAME", "Old Author"),
+            ("GIT_AUTHOR_EMAIL", "old@work.example"),
+        ],
+    );
+    let parked = git_in(&repo, &["rev-parse", "HEAD"], &[]);
+
+    git_in(&repo, &["checkout", "-q", "main"], &[]);
+    std::fs::write(repo.join("c.txt"), "main\n").unwrap();
+    git_in(&repo, &["add", "c.txt"], &[]);
+    git_in(&repo, &["commit", "-q", "-m", "main move"], &[]);
+
+    git_in(&repo, &["checkout", "-q", "--detach", &parked], &[]);
+    git_in(
+        &repo,
+        &[
+            "rebase",
+            "-q",
+            "-f",
+            "--exec",
+            "git commit --amend --no-edit --reset-author --no-verify",
+            "main",
+        ],
+        &[],
+    );
+    assert_eq!(
+        git_in(&repo, &["log", "-1", "--format=%an|%ae"], &[]),
+        format!("st4s1k|{expected}")
+    );
+
+    git_in(&repo, &["checkout", "-q", "--detach", &base], &[]);
+    git_in(&repo, &["cherry-pick", &parked], &[]);
+    git_in(
+        &repo,
+        &[
+            "commit",
+            "--amend",
+            "--no-edit",
+            "--reset-author",
+            "--no-verify",
+        ],
+        &[],
+    );
+    assert_eq!(
+        git_in(&repo, &["log", "-1", "--format=%an|%ae"], &[]),
+        format!("st4s1k|{expected}")
+    );
+    let _ = std::fs::remove_dir_all(&repo);
+}

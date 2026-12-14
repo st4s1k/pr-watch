@@ -156,7 +156,13 @@ impl RebaseWorld for Clash<'_> {
         let rebase: Vec<&str> = with
             .iter()
             .map(String::as_str)
-            .chain(["rebase", "-q"])
+            .chain([
+                "rebase",
+                "-q",
+                "-f",
+                "--exec",
+                "git commit --amend --no-edit --reset-author --no-verify",
+            ])
             .chain(moved.iter().copied())
             .collect();
         (q.branch

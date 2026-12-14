@@ -530,7 +530,15 @@ impl TrainWorld for TrainReal<'_> {
                 .filter(|l| !l.is_empty())
                 .map(String::from)
                 .collect();
-            if between == commits {
+            let expected = self.real.out(&["config", "user.email"]);
+            let authors_ok = expected.is_empty()
+                || self
+                    .real
+                    .out(&["log", "--format=%ae", &format!("{base}..{}", car.sha)])
+                    .lines()
+                    .filter(|l| !l.is_empty())
+                    .all(|e| e.trim() == expected.trim());
+            if between == commits && authors_ok {
                 return self.prepare_train_tree(&car.sha).then(|| car.sha.clone());
             }
         }
@@ -539,21 +547,36 @@ impl TrainWorld for TrainReal<'_> {
         }
         let dir = self.train_tree();
         let with = Clash::drivers(&self.real.q.tools);
-        let mut args: Vec<&str> = with.iter().map(String::as_str).collect();
-        args.push("cherry-pick");
-        args.extend(commits.iter().map(String::as_str));
         let branch = &self.real.q.branch;
-        if branch.run(&dir, &args, "").ok() {
-            let head = branch
-                .run(&dir, &["rev-parse", "HEAD"], "")
-                .stdout
-                .trim()
-                .to_string();
-            return (!head.is_empty()).then_some(head);
+        for commit in &commits {
+            let mut args: Vec<&str> = with.iter().map(String::as_str).collect();
+            args.extend(["cherry-pick", commit.as_str()]);
+            if !branch.run(&dir, &args, "").ok()
+                || !branch
+                    .run(
+                        &dir,
+                        &[
+                            "commit",
+                            "--amend",
+                            "--no-edit",
+                            "--reset-author",
+                            "--no-verify",
+                        ],
+                        "",
+                    )
+                    .ok()
+            {
+                branch.run(&dir, &["cherry-pick", "--abort"], "");
+                branch.run(&dir, &["reset", "-q", "--hard", base], "");
+                return None;
+            }
         }
-        branch.run(&dir, &["cherry-pick", "--abort"], "");
-        branch.run(&dir, &["reset", "-q", "--hard", base], "");
-        None
+        let head = branch
+            .run(&dir, &["rev-parse", "HEAD"], "")
+            .stdout
+            .trim()
+            .to_string();
+        (!head.is_empty()).then_some(head)
     }
 
     fn check_tip(&self, stacked: &[StackedCar]) -> TrainCheck {

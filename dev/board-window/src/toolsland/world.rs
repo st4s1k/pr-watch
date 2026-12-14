@@ -196,7 +196,17 @@ impl Real {
         ) {
             return false;
         }
-        if self.ok(&tree, &["rebase", "-q", MAIN]) {
+        if self.ok(
+            &tree,
+            &[
+                "rebase",
+                "-q",
+                "-f",
+                "--exec",
+                "git commit --amend --no-edit --reset-author --no-verify",
+                MAIN,
+            ],
+        ) {
             return true;
         }
         self.git(&tree, &["rebase", "--abort"]);
@@ -796,7 +806,18 @@ impl LandRebase for Real {
     }
 
     fn rebase_on_main(&self) -> Option<Vec<String>> {
-        (!self.ok(&self.tree(), &["rebase", "-q", MAIN])).then(|| self.conflicts())
+        (!self.ok(
+            &self.tree(),
+            &[
+                "rebase",
+                "-q",
+                "-f",
+                "--exec",
+                "git commit --amend --no-edit --reset-author --no-verify",
+                MAIN,
+            ],
+        ))
+        .then(|| self.conflicts())
     }
 
     fn stages(&self, path: &str) -> [String; 3] {

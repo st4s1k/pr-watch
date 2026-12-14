@@ -1598,22 +1598,26 @@ fn a_refusal_names_its_wait() {
         assert!(!Agy::refused(none), "{none}");
     }
 
-    let billing = include_str!("../fixtures/agy-refused-billing-stderr.txt");
-    let rate = include_str!("../fixtures/agy-refused-rate-stderr.txt");
+    let cap_err = include_str!("../fixtures/agy-refused-billing-stderr.txt");
+    let rate_err = include_str!("../fixtures/agy-refused-rate-stderr.txt");
     let why = [
-        (billing, "billing"),
-        (rate, "rate limit"),
+        (cap_err, "billing"),
+        (rate_err, "rate limit"),
         (real, "rate limit"),
         ("AGY_ERROR: {\"status\":\"UNAVAILABLE\"}", ""),
     ];
-    for (err, said) in why {
-        assert_eq!(Agy::refusal_why(&Agy::refusal_line(err)), said, "{err}");
+    for (idx, (err, said)) in why.into_iter().enumerate() {
+        assert_eq!(
+            Agy::refusal_why(&Agy::refusal_line(err)),
+            said,
+            "case {idx}"
+        );
     }
-    for err in [billing, rate] {
+    for (idx, err) in [cap_err, rate_err].into_iter().enumerate() {
         assert_eq!(
             Agy::refusal_until(&Agy::refusal_line(err), now),
             after(3600),
-            "{err}"
+            "case {idx}"
         );
     }
 

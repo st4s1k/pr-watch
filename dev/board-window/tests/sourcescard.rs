@@ -323,15 +323,15 @@ fn six_switches_in_source_order_each_runs_source_switch() {
         ]
     );
     let frame = card(&h, "SOURCES").frame;
-    let api = switch_named(&h, Step::Api.label()).rect();
-    let billing = h
+    let row = switch_named(&h, Step::Api.label()).rect();
+    let link = h
         .query_all(By::new().label("Billing"))
         .find(|n| frame.contains(n.rect().center()))
         .expect("a Billing link on the card")
         .rect();
     assert!(
-        api.y_range().contains(billing.center().y),
-        "{api:?} {billing:?}"
+        row.y_range().contains(link.center().y),
+        "Billing link not aligned with API row"
     );
 }
 

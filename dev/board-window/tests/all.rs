@@ -49,6 +49,7 @@ mod devhome;
 mod devmove;
 mod devsetup;
 mod digs;
+mod digwait;
 mod dockpath;
 mod docsweep;
 mod done;

@@ -6,6 +6,7 @@ pub mod devhome;
 pub mod devmove;
 pub mod devsetup;
 pub mod digadd;
+pub mod digwait;
 pub mod docsweep;
 pub mod eguiversion;
 pub mod endsession;
@@ -170,6 +171,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("queue-add", queueadd::ARGS, queueadd::HELP),
     ("queue-rename-content", queuerename::ARGS, queuerename::HELP),
     ("dig-add", "<topic> \"<brief>\"", "a waiting topic's dig queued in the queue's digs/ folder; the watchdog runs it as the Dig job"),
+    ("dig-wait", digwait::DigWait::ARGS, digwait::DigWait::HELP),
     ("dig", "[start]", "one queued dig, open topics first, in its own session on the Dig job's model, effort and source: the watchdog's call in tmux pr-watch-dig; start: the devboard's Run now, at once, none while one runs"),
     ("queue-propose", queuepropose::ARGS, queuepropose::HELP),
     ("unpark", unpark::ARGS, unpark::HELP),
@@ -361,6 +363,7 @@ pub fn main(args: &[String]) -> i32 {
         "queue-add" => return queueadd::main(&tools, &args[1..]),
         "queue-rename-content" => return queuerename::main(&tools, &args[1..]),
         "dig-add" => return digadd::DigAdd::main(&tools, &args[1..]),
+        "dig-wait" => return digwait::DigWait::main(&tools, &args[1..]),
         "dig" => return digs::main(&tools, &args[1..]),
         "unpark" => return Unpark::main(&tools, &args[1..]),
         "priority" => {

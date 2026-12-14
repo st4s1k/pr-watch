@@ -1,6 +1,6 @@
 ### The end: solved
 
-Run `prw conflicts-solved $REPO $PR` once every conflicted file is solved and staged. PR Watch continues the rebase
+Run `{bin} conflicts-solved $REPO $PR` once every conflicted file is solved and staged. PR Watch continues the rebase
 and pushes. Its answer:
 - `pushed <sha>: your job is done`: stop.
 - the next commit conflicts in some files: solve those, stage them, then run it again.
@@ -9,5 +9,5 @@ and pushes. Its answer:
 ### The end: not yours to settle
 
 When neither the code nor the PR's commit messages say which side should win, do not guess: run
-`prw conflicts-call $REPO $PR "<why, in a sentence or two>"` and stop. PR Watch abandons the rebase and asks your
+`{bin} conflicts-call $REPO $PR "<why, in a sentence or two>"` and stop. PR Watch abandons the rebase and asks your
 user.

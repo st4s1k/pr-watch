@@ -5,7 +5,7 @@ use prw_ui::icons::Icon;
 pub use prw_ui::parts::{
     code_job, cut, fill, grid, grid_least, grip, pill, pill_within, quiet, row, LOG_DEFAULT,
 };
-use prw_ui::theme::{self, regular, semibold, Tone, BODY, ICON_BOX};
+use prw_ui::theme::{self, regular, semibold, Tone, BODY, ICON_BOX, ROW_GAP};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fact {
@@ -30,7 +30,7 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
     let t = theme::tokens(ui.ctx());
     for (i, f) in all.iter().enumerate() {
         if i > 0 {
-            ui.add_space(4.0);
+            ui.add_space(ROW_GAP);
         }
         let zero = f.value == "0";
         let colour = if zero {

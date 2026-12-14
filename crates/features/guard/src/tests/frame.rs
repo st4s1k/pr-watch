@@ -1,12 +1,36 @@
 use super::*;
 use crate::kinds::spec;
 
-fn words_in(text: &str) -> Vec<String> {
-    text.split("`prw ")
+fn words_in(text: &str, binary: &str) -> Vec<String> {
+    let prefix = format!("`{binary} ");
+    text.split(&prefix)
         .skip(1)
         .filter_map(|rest| rest.split([' ', '`']).next())
         .map(String::from)
         .collect()
+}
+
+#[test]
+fn every_frame_names_its_kinds_binary_never_prw() {
+    for kind in Kind::ALL {
+        for private in [true, false] {
+            let Some(step) = StepKind::of(kind, private) else {
+                continue;
+            };
+            let text = Frame { step, kind }.text("own");
+            assert!(
+                !text.contains("`prw "),
+                "{kind:?} {step:?} still names `prw `"
+            );
+            if !text.is_empty() {
+                assert!(
+                    !words_in(&text, kind.binary()).is_empty(),
+                    "{kind:?} {step:?} does not name `{}`",
+                    kind.binary()
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -21,10 +45,11 @@ fn every_word_a_frame_names_is_a_word_of_the_kind_that_loads_it() {
                 .iter()
                 .map(|word| word.name.as_str())
                 .collect();
-            for word in words_in(&Frame { step, kind }.text("own")) {
+            for word in words_in(&Frame { step, kind }.text("own"), kind.binary()) {
                 assert!(
                     words.contains(&word.as_str()),
-                    "{kind:?} {step:?}: prw {word}"
+                    "{kind:?} {step:?}: {} {word}",
+                    kind.binary()
                 );
             }
         }

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Session prompt frames now name the right command
+
+- **Fixed** Background sessions no longer get refused for running `prw` commands. Their prompt frames now name
+  `ticket-workflow` or `pr-watch` to match the guard.
+
 ### The window no longer freezes while an update restarts the app
 
 - **Fixed** PR Watch stays responsive while an update stops the old app and starts the new one.

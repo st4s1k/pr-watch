@@ -302,14 +302,17 @@ fn the_picked_skill_is_the_pages_last_append() {
 fn your_own_sessions_page_holds_no_word_its_claim_refuses_and_no_limit_of_pr_watchs_sessions() {
     let (_, page) = opened("own", &[]);
     for refused in [
-        "`prw step",
-        "`prw pr-staged",
+        "`ticket-workflow step",
+        "`ticket-workflow pr-staged",
         "$WORK",
         "the person's checkout",
     ] {
         assert!(!page.contains(refused), "{refused}: {page}");
     }
-    assert!(page.contains("`prw jira transition <key>`"), "{page}");
+    assert!(
+        page.contains("`ticket-workflow jira transition <key>`"),
+        "{page}"
+    );
     assert!(page.contains("## Skill: prw-ticket-workflow"), "{page}");
 }
 

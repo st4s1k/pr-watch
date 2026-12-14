@@ -224,7 +224,7 @@ fn the_start_and_end_stand_with_the_default_main_and_with_a_users_main_alike() {
             &[
                 "# Your step's page",
                 "## PR Watch's start and end of this step",
-                "`prw step $KEY",
+                "`ticket-workflow step $KEY",
             ],
         );
         assert!(at.windows(2).all(|pair| pair[0] < pair[1]), "{page}");

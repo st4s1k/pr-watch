@@ -25,10 +25,10 @@ impl Frame {
         (
             StepKind::Build,
             &[
-                "prw step",
-                "prw pr-staged",
-                "prw jira comment",
-                "prw jira transition",
+                "ticket-workflow step",
+                "ticket-workflow pr-staged",
+                "ticket-workflow jira comment",
+                "ticket-workflow jira transition",
             ],
         ),
         (StepKind::Review, &["self-start", "self-end"]),
@@ -36,12 +36,21 @@ impl Frame {
             StepKind::Others,
             &["start-pass", "end-pass", "review claim", "review release"],
         ),
-        (StepKind::Fix, &["prw fixes-staged", "prw settled"]),
+        (
+            StepKind::Fix,
+            &["ticket-workflow fixes-staged", "ticket-workflow settled"],
+        ),
         (
             StepKind::Conflict,
-            &["prw conflicts-solved", "prw conflicts-call"],
+            &[
+                "ticket-workflow conflicts-solved",
+                "ticket-workflow conflicts-call",
+            ],
         ),
-        (StepKind::Check, &["prw check-staged", "prw check-call"]),
+        (
+            StepKind::Check,
+            &["ticket-workflow check-staged", "ticket-workflow check-call"],
+        ),
     ];
 
     fn parts(&self) -> &'static [&'static str] {
@@ -60,7 +69,10 @@ impl Frame {
     }
 
     pub fn text(&self, own: &str) -> String {
-        self.parts().join("\n").replace("{own}", own)
+        self.parts()
+            .join("\n")
+            .replace("{own}", own)
+            .replace("{bin}", self.kind.binary())
     }
 
     pub fn text_in(&self, state_dir: &StateDir) -> String {

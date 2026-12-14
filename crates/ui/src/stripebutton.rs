@@ -22,12 +22,24 @@ impl StripeColours {
     }
 
     pub fn violet(t: &Palette) -> Self {
+        let dark = theme::is_dark(t);
+        let ink = t.muted.lerp_to_gamma(t.violet, 0.45);
         StripeColours {
-            ink: t.violet,
+            ink,
             picked_ink: t.violet,
-            hover_fill: t.violet_wash,
-            picked_fill: t.violet_press,
+            hover_fill: Self::violet_fill(t, ink, if dark { 14 } else { 12 }),
+            picked_fill: Self::violet_fill(t, t.violet, if dark { 24 } else { 20 }),
         }
+    }
+
+    fn violet_fill(t: &Palette, ink: Color32, target_pct: u8) -> Color32 {
+        for pct in (1..=target_pct).rev() {
+            let fill = t.violet.gamma_multiply(f32::from(pct) / 100.0);
+            if theme::contrast(ink, theme::over(fill, t.side)) >= 4.5 {
+                return fill;
+            }
+        }
+        Color32::TRANSPARENT
     }
 }
 

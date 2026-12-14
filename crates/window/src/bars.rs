@@ -33,6 +33,9 @@ pub struct Bars<'a> {
 #[cfg(feature = "dev")]
 const DEV_CHAT: &str = "Dev chat";
 
+#[cfg(feature = "dev")]
+const DEV_ZONE_PAD: f32 = 8.0;
+
 impl Bars<'_> {
     fn scope_chrome(ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
@@ -691,6 +694,53 @@ impl Bars<'_> {
         }
     }
 
+    #[cfg(feature = "dev")]
+    fn begin_dev_zone(ui: &mut Ui) -> (egui::layers::ShapeIdx, f32) {
+        let bg = ui.painter().add(egui::Shape::Noop);
+        let top = ui.cursor().top();
+        ui.add_space(DEV_ZONE_PAD);
+        (bg, top)
+    }
+
+    #[cfg(feature = "dev")]
+    fn end_dev_zone(ui: &mut Ui, bg: egui::layers::ShapeIdx, top: f32) {
+        let last_bottom = (ui.cursor().top() - ui.spacing().item_spacing.y).max(top + DEV_ZONE_PAD);
+        let bottom = last_bottom + DEV_ZONE_PAD;
+        let advance = (bottom - ui.cursor().top()).max(0.0);
+        if advance > 0.0 {
+            ui.add_space(advance);
+        }
+        let t = theme::tokens(ui.ctx());
+        let dark = theme::is_dark(t);
+        let pad_x = f32::from(theme::ICON_BAR_PAD_X);
+        let bounds = ui.ctx().content_rect();
+        let left = (ui.max_rect().left() - pad_x).max(bounds.left());
+        let right = (ui.max_rect().right() + pad_x).min(bounds.right());
+        let top_fill = t.violet.gamma_multiply(if dark { 0.16 } else { 0.12 });
+        let bot_fill = t.violet.gamma_multiply(if dark { 0.06 } else { 0.05 });
+        let line_colour = t.violet.gamma_multiply(if dark { 0.35 } else { 0.28 });
+        let mut mesh = egui::Mesh::default();
+        for (pos, color) in [
+            (Pos2::new(left, top), top_fill),
+            (Pos2::new(right, top), top_fill),
+            (Pos2::new(right, bottom), bot_fill),
+            (Pos2::new(left, bottom), bot_fill),
+        ] {
+            mesh.vertices.push(egui::epaint::Vertex {
+                pos,
+                uv: egui::epaint::WHITE_UV,
+                color,
+            });
+        }
+        mesh.indices.extend_from_slice(&[0, 1, 2, 0, 2, 3]);
+        let stroke = Stroke::new(1.0, line_colour);
+        ui.painter().set(bg, egui::Shape::mesh(mesh));
+        ui.painter()
+            .line_segment([Pos2::new(left, top), Pos2::new(right, top)], stroke);
+        ui.painter()
+            .line_segment([Pos2::new(left, bottom), Pos2::new(right, bottom)], stroke);
+    }
+
     fn tool_groups(
         &mut self,
         ui: &mut Ui,
@@ -698,23 +748,26 @@ impl Bars<'_> {
         bottom: Slot,
         labels: bool,
         button_width: f32,
+        #[cfg(feature = "dev")] mut dev_zone: Option<(egui::layers::ShapeIdx, f32)>,
     ) {
         crate::profile_fn!();
         let top_tools = self.resting_tools(top);
         #[cfg(feature = "dev")]
-        let mut dev_started = false;
+        let mut dev_started = dev_zone.is_some();
         for (at, &tool) in top_tools.iter().enumerate() {
             #[cfg(feature = "dev")]
-            if top == Slot::RightTop
-                && self.app.frame.dev_tools_on()
-                && !dev_started
-                && tool.is_dev()
-            {
-                if at > 0 {
-                    ui.separator();
+            if self.app.frame.dev_tools_on() && !dev_started && tool.is_dev() {
+                dev_zone = Some(Self::begin_dev_zone(ui));
+                if top == Slot::RightTop {
+                    self.dev_chat_button(ui, labels, button_width);
                 }
-                self.dev_chat_button(ui, labels, button_width);
                 dev_started = true;
+            }
+            #[cfg(feature = "dev")]
+            if !tool.is_dev() {
+                if let Some((bg, ztop)) = dev_zone.take() {
+                    Self::end_dev_zone(ui, bg, ztop);
+                }
             }
             self.app.tool_drag.gap(ui, top, at, false);
             self.tool_button(ui, top, tool, labels, button_width);
@@ -722,10 +775,12 @@ impl Bars<'_> {
         self.app.tool_drag.gap(ui, top, top_tools.len(), false);
         #[cfg(feature = "dev")]
         if top == Slot::RightTop && self.app.frame.dev_tools_on() && !dev_started {
-            if !top_tools.is_empty() {
-                ui.separator();
-            }
+            dev_zone = Some(Self::begin_dev_zone(ui));
             self.dev_chat_button(ui, labels, button_width);
+        }
+        #[cfg(feature = "dev")]
+        if let Some((bg, ztop)) = dev_zone.take() {
+            Self::end_dev_zone(ui, bg, ztop);
         }
         let bottom_tools = self.resting_tools(bottom);
         ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
@@ -786,17 +841,39 @@ impl Bars<'_> {
                     self.app.frame.left_labels = !labels;
                 }
                 ui.add_space(theme::SMALL_GAP);
+                #[cfg(feature = "dev")]
+                let mut dev_zone = None;
                 for view in views {
                     #[cfg(feature = "dev")]
-                    if dev_tools && *view == MainView::Lanes {
-                        ui.separator();
+                    if dev_tools && dev_zone.is_none() && view.is_dev() {
+                        dev_zone = Some(Self::begin_dev_zone(ui));
                     }
                     self.view_button(ui, *view, labels, button_width);
                 }
+                #[cfg(feature = "dev")]
+                let next_is_dev = left_top.first().is_some_and(|tool| tool.is_dev());
+                #[cfg(feature = "dev")]
+                if !next_is_dev {
+                    if let Some((bg, ztop)) = dev_zone.take() {
+                        Self::end_dev_zone(ui, bg, ztop);
+                    }
+                    if !left_top.is_empty() && !dev_tools {
+                        ui.separator();
+                    }
+                }
+                #[cfg(not(feature = "dev"))]
                 if !left_top.is_empty() {
                     ui.separator();
                 }
-                self.tool_groups(ui, Slot::LeftTop, Slot::LeftBottom, labels, button_width);
+                self.tool_groups(
+                    ui,
+                    Slot::LeftTop,
+                    Slot::LeftBottom,
+                    labels,
+                    button_width,
+                    #[cfg(feature = "dev")]
+                    dev_zone,
+                );
             });
         self.app
             .tool_drag
@@ -834,7 +911,15 @@ impl Bars<'_> {
                     self.app.frame.right_labels = !labels;
                 }
                 ui.add_space(theme::SMALL_GAP);
-                self.tool_groups(ui, Slot::RightTop, Slot::RightBottom, labels, button_width);
+                self.tool_groups(
+                    ui,
+                    Slot::RightTop,
+                    Slot::RightBottom,
+                    labels,
+                    button_width,
+                    #[cfg(feature = "dev")]
+                    None,
+                );
             });
         self.app
             .tool_drag
@@ -865,13 +950,18 @@ impl Bars<'_> {
         } else {
             view.pane().title()
         };
+        let t = theme::tokens(ui.ctx());
         let button = StripeButton {
             icon: view.icon(),
             name: &name,
             label: labels.then_some(stripe_label),
             width: button_width,
             badge,
-            colours: StripeColours::plain(theme::tokens(ui.ctx())),
+            colours: if view.is_dev() {
+                StripeColours::violet(t)
+            } else {
+                StripeColours::plain(t)
+            },
         };
         if button.show(ui, picked, Sense::click()).clicked() {
             self.app.set_view(view);
@@ -945,13 +1035,18 @@ impl Bars<'_> {
         } else {
             tool.pane().title()
         };
+        let t = theme::tokens(ui.ctx());
         let response = StripeButton {
             icon: tool.icon(),
             name: &name,
             label: labels.then_some(stripe_label),
             width: button_width,
             badge,
-            colours: StripeColours::plain(theme::tokens(ui.ctx())),
+            colours: if tool.is_dev() {
+                StripeColours::violet(t)
+            } else {
+                StripeColours::plain(t)
+            },
         }
         .show(ui, picked, Sense::click_and_drag());
         self.app.tool_drag.saw_button(slot, tool, &response);

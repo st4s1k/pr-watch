@@ -1,4 +1,5 @@
 use egui::{Color32, Theme};
+use prw_ui::stripebutton::StripeColours;
 use prw_ui::theme::{self, Palette, Tone, SPRING_NIGHT};
 use prw_ui::themes::{Mode, Scheme};
 use std::collections::BTreeSet;
@@ -309,6 +310,36 @@ fn each_palettes_violet_side_bar_button_reads_at_rest_hover_and_pressed() {
                 "{name}: violet on {ground_name} is {got:.2}:1 (< 4.5:1)"
             );
         }
+    }
+}
+
+#[test]
+fn stripe_colours_violet_holds_contrast_in_every_theme() {
+    for scheme in Scheme::ALL {
+        let (name, p) = (scheme.name, scheme.palette);
+        let colours = StripeColours::violet(p);
+        assert!(colours.hover_fill.a() > 0, "{name}: hover_fill alpha == 0");
+        assert!(
+            colours.picked_fill.a() > colours.hover_fill.a(),
+            "{name}: picked_fill alpha ({}) <= hover_fill alpha ({})",
+            colours.picked_fill.a(),
+            colours.hover_fill.a()
+        );
+        let rest = theme::contrast(colours.ink, p.side);
+        assert!(
+            rest >= 4.5,
+            "{name}: resting ink on side is {rest:.2}:1 (< 4.5:1)"
+        );
+        let hover = theme::contrast(colours.ink, theme::over(colours.hover_fill, p.side));
+        assert!(
+            hover >= 4.5,
+            "{name}: hover ink on hover_fill is {hover:.2}:1 (< 4.5:1)"
+        );
+        let picked = theme::contrast(colours.picked_ink, theme::over(colours.picked_fill, p.side));
+        assert!(
+            picked >= 4.5,
+            "{name}: picked_ink on picked_fill is {picked:.2}:1 (< 4.5:1)"
+        );
     }
 }
 

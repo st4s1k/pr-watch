@@ -84,7 +84,7 @@ pub struct Head<'a> {
     pub facts: Vec<Fact>,
     pub icon: Option<Icon>,
     pub title_colour: Option<Color32>,
-    pub column: Option<Column>,
+    pub column: Column,
     pub nested: bool,
     pub pinned: bool,
     pub boxed: bool,
@@ -103,7 +103,7 @@ impl<'a> Head<'a> {
             facts: vec![],
             icon: None,
             title_colour: None,
-            column: None,
+            column: Column::Full,
             nested: false,
             pinned: false,
             boxed: false,
@@ -136,7 +136,7 @@ impl<'a> Head<'a> {
 
     #[must_use]
     pub fn column(mut self, c: Column) -> Self {
-        self.column = Some(c);
+        self.column = c;
         self
     }
 
@@ -324,35 +324,29 @@ fn fold(
             CollapsingState::load_with_default_open(ui.ctx(), Id::unique(("fold", head.key)), true);
         state.show_body_unindented(ui, |ui| {
             let before = ui.cursor().top();
-            if let Some(column) = head.column {
-                let wide = match column {
-                    Column::Full => chevron.width(),
-                    Column::Half => chevron.width() / 2.0,
-                };
-                let inside = Frame::new()
-                    .inner_margin(Margin {
-                        left: (wide + GAP).to_i8().unwrap_or(i8::MAX),
-                        ..Margin::ZERO
-                    })
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        body(ui, b);
-                        let r = ui.min_rect();
-                        content = Rect::from_min_max(egui::pos2(r.left(), before), r.max);
-                    })
-                    .response
-                    .rect;
-                let t = theme::tokens(ui.ctx());
-                ui.painter().vline(
-                    chevron.center().x,
-                    chevron.bottom()..=inside.bottom(),
-                    Stroke::new(1.0, t.hair),
-                );
-            } else {
-                body(ui, b);
-                let r = ui.min_rect();
-                content = Rect::from_min_max(egui::pos2(r.left(), before), r.max);
-            }
+            let wide = match head.column {
+                Column::Full => chevron.width(),
+                Column::Half => chevron.width() / 2.0,
+            };
+            let inside = Frame::new()
+                .inner_margin(Margin {
+                    left: (wide + GAP).to_i8().unwrap_or(i8::MAX),
+                    ..Margin::ZERO
+                })
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    body(ui, b);
+                    let r = ui.min_rect();
+                    content = Rect::from_min_max(egui::pos2(r.left(), before), r.max);
+                })
+                .response
+                .rect;
+            let t = theme::tokens(ui.ctx());
+            ui.painter().vline(
+                chevron.center().x,
+                chevron.bottom()..=inside.bottom(),
+                Stroke::new(1.0, t.hair),
+            );
         });
     }
     (title, content)

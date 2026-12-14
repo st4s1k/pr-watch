@@ -1,4 +1,4 @@
-use crate::cards::{Column, Head};
+use crate::cards::Head;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::read::{gate_wait, Lane};
@@ -335,7 +335,6 @@ impl LaneHead {
             .priority_pill(urgent_flight)
             .facts(facts)
             .icon(Some(Self::icon(l.key)))
-            .column(Column::Full)
             .nested()
     }
 

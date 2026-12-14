@@ -127,7 +127,7 @@ fn settings_step(width: f32) -> f32 {
 
 #[test]
 fn settings_is_one_row_for_each_runner_when_it_fits_and_two_when_it_does_not() {
-    let wide = settings_step(860.0);
+    let wide = settings_step(WIDE);
     assert!(
         (wide - (ROW + GAP)).abs() <= 0.5,
         "on a wide card a runner's settings are not one {ROW} high row: {wide}"

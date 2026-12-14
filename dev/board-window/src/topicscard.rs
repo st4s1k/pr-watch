@@ -46,9 +46,11 @@ impl StateGroup {
     }
 
     fn head<'a>(&'a self, key: &'a str) -> Head<'a> {
-        Head::new(key, state_label(&self.word))
-            .column(Column::Full)
-            .facts(vec![fact(self.topics.len(), "", Tone::Plain)])
+        Head::new(key, state_label(&self.word)).facts(vec![fact(
+            self.topics.len(),
+            "",
+            Tone::Plain,
+        )])
     }
 }
 

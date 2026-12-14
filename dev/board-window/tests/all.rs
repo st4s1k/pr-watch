@@ -62,6 +62,7 @@ mod flightcmd;
 mod flightfiles;
 mod flowlook;
 mod fmtcheck;
+mod foldindent;
 mod gateask;
 mod gatebox;
 mod githooks_install;

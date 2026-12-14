@@ -1,4 +1,4 @@
-use crate::cards::{part, section, Column, Head};
+use crate::cards::{part, section, Head};
 use crate::controls::{Controls, Kind};
 use crate::lane::Lanes;
 use crate::links::Links;
@@ -180,7 +180,7 @@ impl Side {
             ui,
             b,
             true,
-            &Head::new(AWAY, &words).column(Column::Full),
+            &Head::new(AWAY, &words),
             |_, _| {},
             |ui, b| {
                 egui::ScrollArea::vertical()

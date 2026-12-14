@@ -1,12 +1,59 @@
 use std::time::Duration;
 
-use prw_action::action::Read;
+use prw_action::action::{Read, REFS_USAGE};
 use prw_core::session::Tool;
 use prw_reads::github::GitHubRead;
 use prw_types::failure::Reply;
 use prw_types::statedir::StateDir;
 
 use crate::adapters::Adapters;
+
+const REFS_FORMS: &str = REFS_USAGE.split_at("usage: {bin} read ".len()).1;
+
+const READ_FORMS: [(&str, &str); 18] = [
+    ("list", "list"),
+    ("/api/", "<address>"),
+    ("repo", "repo [<name>]"),
+    (
+        "pr",
+        "pr <repo> <n> [diff [<from-line>] | range <old> <new> | file <path> | grep <pattern>]",
+    ),
+    (
+        "prs",
+        "prs [all|<repo>] [--state open|merged|all] [--search <q>]",
+    ),
+    ("checks", "checks <repo> <n> [--required] [--watch]"),
+    (
+        "runs",
+        "runs <repo> [<run-id> [--attempt <n>] | [--branch <b>] [--workflow <w>] [--head <sha>]]",
+    ),
+    ("run-log", "run-log <repo> <run-id> <file>"),
+    ("comments", "comments <repo> [<n> | --page <p>]"),
+    ("ticket", "ticket <KEY>"),
+    ("board", "board [open|<words>]"),
+    ("log", "log <repo> [<path>]"),
+    (
+        "code",
+        "code <repo> <pattern> [<path>] | code <repo> show <path>",
+    ),
+    ("job", "job <repo> <job-id> <file>"),
+    ("save", "save <repo> <pr> <path> <file>"),
+    ("session", "session <id> [--last <n>]"),
+    ("card", "card <KEY|repo#n>"),
+    ("refs", REFS_FORMS),
+];
+
+pub fn read_usage(bin: &str, allowed: Option<&[&str]>) -> String {
+    let calls: Vec<String> = READ_FORMS
+        .iter()
+        .filter(|(form, _)| allowed.is_none_or(|forms| forms.contains(form)))
+        .map(|(form, call)| match *form {
+            "refs" => call.replace(" | ", " | refs "),
+            _ => (*call).to_string(),
+        })
+        .collect();
+    format!("usage: {bin} read {}", calls.join(" | "))
+}
 
 pub struct SharedRead<'a> {
     pub state_dir: &'a StateDir,

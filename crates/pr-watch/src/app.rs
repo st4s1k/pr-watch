@@ -295,9 +295,13 @@ impl ReviewApp {
                 |repo, n, words| self.pass_read(repo, n, words),
             )
             .unwrap_or_else(|| Err(usage("only review read forms run in pr-watch"))),
-            None => Err(usage(
-                "usage: pr-watch read refs|repo|pr|prs|checks|runs|run-log|comments|log|code|job|save ...",
-            )),
+            None => Err(usage(prw_cli::read::read_usage(
+                "pr-watch",
+                Some(&[
+                    "refs", "repo", "pr", "prs", "checks", "runs", "run-log", "comments", "log",
+                    "code", "job", "save",
+                ]),
+            ))),
         }
     }
 }

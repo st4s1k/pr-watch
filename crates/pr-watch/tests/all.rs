@@ -128,3 +128,15 @@ fn pr_watch_handles_git_credential_while_keeping_it_unlisted() {
         assert_eq!(run.out, "");
     }
 }
+
+#[test]
+fn pr_watch_read_usage_names_form_arguments() {
+    let sandbox = Sandbox::new(PR_WATCH);
+    let out = sandbox.prw(&["read", "pr", "ops", "333", "range"]);
+    assert_eq!(out.code, 2, "stderr: {}", out.err);
+    assert!(
+        out.err.contains("range <old> <new>"),
+        "stderr missing range arguments:\n{}",
+        out.err
+    );
+}

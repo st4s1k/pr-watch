@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `pr-watch read` usage names each form's arguments
+
+- **Fixed** An incomplete `pr-watch read` command now prints the arguments for each read form. Before, it printed only the bare subcommand names.
+
 ### Added GitHub community files, issue forms, and PR template
 
 - **Added** Nothing changes for you in the app. The repository now has `CODE_OF_CONDUCT.md`,

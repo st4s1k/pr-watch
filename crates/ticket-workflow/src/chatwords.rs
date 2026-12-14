@@ -1,9 +1,9 @@
-use prw_action::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word, REFS_USAGE};
+use prw_action::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word};
 use prw_action::wire::Args;
 use prw_backend::cardsources::CardSources;
 use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
-use prw_cli::read::SharedRead;
+use prw_cli::read::{read_usage, SharedRead};
 use prw_reads::addresses::Address;
 use prw_reads::cardtext::CardText;
 use prw_reads::jira::JiraRead;
@@ -16,41 +16,6 @@ use prw_types::prkey::PrKey;
 
 use crate::app::App;
 use prw_cli::help::KIND_VAR;
-
-const REFS_FORMS: &str = REFS_USAGE.split_at("usage: {bin} read ".len()).1;
-
-const READS: [(&str, &str); 18] = [
-    ("list", "list"),
-    ("/api/", "<address>"),
-    ("repo", "repo [<name>]"),
-    (
-        "pr",
-        "pr <repo> <n> [diff [<from-line>] | range <old> <new> | file <path> | grep <pattern>]",
-    ),
-    (
-        "prs",
-        "prs [all|<repo>] [--state open|merged|all] [--search <q>]",
-    ),
-    ("checks", "checks <repo> <n> [--required] [--watch]"),
-    (
-        "runs",
-        "runs <repo> [<run-id> [--attempt <n>] | [--branch <b>] [--workflow <w>] [--head <sha>]]",
-    ),
-    ("run-log", "run-log <repo> <run-id> <file>"),
-    ("comments", "comments <repo> [<n> | --page <p>]"),
-    ("ticket", "ticket <KEY>"),
-    ("board", "board [open|<words>]"),
-    ("log", "log <repo> [<path>]"),
-    (
-        "code",
-        "code <repo> <pattern> [<path>] | code <repo> show <path>",
-    ),
-    ("job", "job <repo> <job-id> <file>"),
-    ("save", "save <repo> <pr> <path> <file>"),
-    ("session", "session <id> [--last <n>]"),
-    ("card", "card <KEY|repo#n>"),
-    ("refs", REFS_FORMS),
-];
 
 pub struct ChatWords<'a> {
     pub(crate) app: &'a App,
@@ -109,15 +74,7 @@ impl ChatWords<'_> {
                     .find(|word| word.name == Word::Read)
             })
             .map(|word| word.forms);
-        let calls: Vec<String> = READS
-            .iter()
-            .filter(|(form, _)| forms.is_none_or(|forms| forms.contains(form)))
-            .map(|(form, call)| match *form {
-                "refs" => call.replace(" | ", " | refs "),
-                _ => call.to_string(),
-            })
-            .collect();
-        let line = format!("usage: ticket-workflow read {}", calls.join(" | "));
+        let line = read_usage("ticket-workflow", forms);
         let lacks: Vec<&str> = ["pr", "code"]
             .into_iter()
             .filter(|read| forms.is_some_and(|forms| !forms.contains(read)))

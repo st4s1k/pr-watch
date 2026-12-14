@@ -12,7 +12,8 @@ fn refuse_other(word: Option<&String>) {
 fn main() {
     let path = std::env::var("PATH").unwrap_or_default();
     let home = std::env::var("HOME").unwrap_or_default();
-    std::env::set_var("PATH", DockPath::fixed(&path, &home));
+    let nvm_bin = std::env::var("NVM_BIN").ok();
+    std::env::set_var("PATH", DockPath::fixed(&path, &home, nvm_bin.as_deref()));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let word = args.first().map(String::as_str);
     let code = match word {

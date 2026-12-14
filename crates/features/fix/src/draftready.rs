@@ -1,13 +1,16 @@
 use prw_cards::Card;
 use prw_core::config::Settings;
 use prw_core::log;
+use prw_core::session::Kind;
 use prw_errors::{Record as Errors, Report};
 use prw_pr::engine::{Ctx, APP_DRAFT, APP_READY};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
 use prw_store::keep::Keep;
+use prw_store::story::Story;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 
@@ -86,21 +89,51 @@ impl DraftReady {
     }
 
     fn unsent(ctx: &Ctx, fixes: Fixes, key: &str, pic: &Picture) -> Option<String> {
-        let Some(session) = Open::answers_to(ctx, key, pic, Some(fixes.git)).and_then(|id| {
-            let id = id.parse().ok()?;
-            Record::get(ctx.conn, &id).ok().flatten()
-        }) else {
-            return Some(format!(
-                "{key}: no session heard that the PR is ready, so no status comment is owed to the story"
-            ));
-        };
         let text = format!(
             "PR Watch: {key} is ready for review on GitHub. Post the story's status comment now (\"The status comment\")."
         );
-        Sender::new(fixes.state_dir, fixes.sessions)
-            .send(&session, &text)
+        if let Some(session) = Open::answers_to(ctx, key, pic, Some(fixes.git)).and_then(|id| {
+            let id = id.parse().ok()?;
+            Record::get(ctx.conn, &id).ok().flatten()
+        }) {
+            return Sender::new(fixes.state_dir, fixes.sessions)
+                .send(&session, &text)
+                .err()
+                .map(|why| format!("{key}: the ready word was not sent: {why}"));
+        }
+        if let Some(session) = Self::ended_session(ctx, key, pic) {
+            return Launcher::resume_only(
+                fixes.state_dir,
+                fixes.sessions,
+                fixes.programs,
+                fixes.jira,
+                &session.id,
+                &text,
+            )
             .err()
-            .map(|why| format!("{key}: the ready word was not sent: {why}"))
+            .map(|why| format!("{key}: the ready word was not sent: {why}"));
+        }
+        Some(format!(
+            "{key}: no session heard that the PR is ready, so no status comment is owed to the story"
+        ))
+    }
+
+    fn ended_session(ctx: &Ctx, key: &str, pic: &Picture) -> Option<Record> {
+        let own = pic.ticket.as_ref()?;
+        let story = Story::of(ctx.conn, own).key;
+        let repo = key.parse::<PrKey>().ok().and_then(|pr| pr.repo_name());
+        Record::all(ctx.conn).ok()?.into_iter().find(|session| {
+            session.state == "ended"
+                && (session.kind.on_ticket() || session.kind == Kind::Chat)
+                && session
+                    .key
+                    .ticket()
+                    .is_some_and(|ticket| ticket == own || ticket == &story)
+                && session
+                    .key
+                    .part_repo()
+                    .is_none_or(|part| repo.as_ref() == Some(part))
+        })
     }
 }
 

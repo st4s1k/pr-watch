@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ready drafts resume closed ticket sessions
+
+- **Fixed** When an app-opened draft PR becomes ready after its ticket session closed, PR Watch resumes that session to post the status comment.
+
 ### Refused reads of disallowed skills now log as info
 
 - **Fixed** Background sessions that try to read a disallowed skill under `~/.claude/skills/` no longer log a warning in Errors. The guard still refuses the read, and now logs it as info.

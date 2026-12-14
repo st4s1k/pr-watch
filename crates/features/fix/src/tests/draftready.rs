@@ -144,3 +144,50 @@ fn a_mark_that_ended_by_hand_still_sends_the_ready_word() {
         .unwrap()
         .is_none());
 }
+
+#[test]
+fn an_ended_ticket_session_is_resumed_with_the_ready_word() {
+    let mut pic = picture();
+    pic.ticket = Some("ORD-5".parse().unwrap());
+    let mut world = world("ended-session", Pr::WaitsForGitHub, true, pic);
+    let mut record = prw_sessions::record::Record::new("ORD-5-orders-ticket-chat".parse().unwrap());
+    record.kind = prw_core::session::Kind::Chat;
+    record.key = prw_sessions::sessionkey::SessionKey::part(
+        "ORD-5".parse().unwrap(),
+        "orders".parse().unwrap(),
+    );
+    record.state = "idle".into();
+    record.folder = world.folder.to_string_lossy().into();
+    record.conversation = Some("conv-1".parse().unwrap());
+    prw_sessions::record::Record::claim(&mut world.conn, &record, false).unwrap();
+    prw_sessions::record::Record::end_as(&mut world.conn, &record.id, "idle too long").unwrap();
+
+    let mut mocks = mocks_with_ready(1);
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    mocks
+        .sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    mocks.sessions.expect_send().returning(|_, _| Ok(()));
+
+    run(&mut world, &mocks);
+
+    let errors = Errors::list(&world.conn, true).unwrap();
+    assert!(
+        !errors
+            .iter()
+            .any(|error| error.source == format!("ready-word:{KEY}")),
+        "unexpected errors: {errors:?}"
+    );
+    let resumed = prw_sessions::record::Record::get(
+        &world.conn,
+        &"ORD-5-orders-ticket-chat".parse().unwrap(),
+    )
+    .unwrap()
+    .unwrap();
+    assert_ne!(resumed.state, "ended");
+}

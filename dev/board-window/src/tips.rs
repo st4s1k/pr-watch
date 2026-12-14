@@ -40,6 +40,8 @@ impl Tips {
         ("Running", "dig", "A dig runs now (tmux pr-watch-dig). The next starts when it ends."),
         ("Running", "docsweep", "A docs sweep runs now (tmux pr-watch-docs-sweep). Another cannot start until it ends."),
         ("Running", "docsfull", "A docs sweep runs now (tmux pr-watch-docs-sweep). Another cannot start until it ends."),
+        ("Run now", "optimizer", "Starts the Optimizer pass now, in its own tmux session. It updates the 30-day scorecard and digs the top bottleneck."),
+        ("Running", "optimizer", "An optimizer pass runs now (tmux pr-watch-optimizer). Another cannot start until it ends."),
         ("Pause", "", ""),
         ("Resume", "", ""),
         ("Start", "", ""),

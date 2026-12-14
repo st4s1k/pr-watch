@@ -284,6 +284,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
         ("", "triage"),
         ("bugs", "doctor"),
         ("refactor", "finder"),
+        ("tools", "optimizer"),
     ]
     .iter()
     .map(|(lane, label)| Session::name(lane, label))
@@ -300,7 +301,8 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
             "pr-watch-docs",
             "pr-watch-triage",
             "pr-watch-doctor",
-            "pr-watch-finder"
+            "pr-watch-finder",
+            "pr-watch-optimizer",
         ]
     );
     assert_eq!(

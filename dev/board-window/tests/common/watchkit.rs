@@ -165,6 +165,7 @@ pub fn world() -> Made {
     let files = [
         (".watchdog-systems", format!("{NOW}\n")),
         (".watchdog-finder", format!("{NOW}\n")),
+        (".watchdog-optimizer", format!("{NOW}\n")),
     ]
     .map(|(name, text)| (name.to_string(), text));
     Made {
@@ -295,6 +296,10 @@ pub fn systems_due(w: &mut Made) {
 
 pub fn finder_due(w: &mut Made) {
     with_cell(w, |c| Daily::finder_due(c, c, c, c));
+}
+
+pub fn optimizer_due(w: &mut Made) {
+    with_cell(w, |c| Daily::optimizer_due(c, c, c, c));
 }
 
 pub fn docs_due(w: &mut Made) {

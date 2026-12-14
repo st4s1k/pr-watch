@@ -175,7 +175,7 @@ impl<'a> TraceViews<'a> {
         Ok(text.lines().filter_map(Line::parse).collect())
     }
 
-    fn archived(archive: &Path, day: &str) -> Result<String, Error> {
+    pub(crate) fn archived(archive: &Path, day: &str) -> Result<String, Error> {
         let plain = archive.join(format!("trace-{day}.log"));
         let zipped = archive.join(format!("trace-{day}.log.gz"));
         if !plain.is_file() && !zipped.is_file() {

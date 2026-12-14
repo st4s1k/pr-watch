@@ -377,8 +377,8 @@ fn the_jobs_settings_have_no_when_field() {
     );
     assert_eq!(
         h.query_all_by_label("once a day").count(),
-        3,
-        "the Refactor finder and the full docs sweep have no time: their When cells, and the full sweep's Next run"
+        4,
+        "the Refactor finder, the Optimizer, and the full docs sweep have no time: their When cells, and the full sweep's Next run"
     );
     assert_eq!(
         h.query_all_by_label("after each release").count(),

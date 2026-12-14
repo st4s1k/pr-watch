@@ -1,10 +1,9 @@
 use prw_dev::cmds::refactorfind::{
-    find_item, finder_pass, functions_of, lints_of, read_answer, shape_of, slow_of, spans_of,
-    unused_of, worst_crates, worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS, MOST_ITEMS,
+    find_item, finder_pass, functions_of, lints_of, read_answer, shape_of, unused_of, worst_crates,
+    worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS, MOST_ITEMS,
 };
 use prw_dev::reader::jobclock::{DAY, WEEK};
 use prw_dev::session::End;
-use prw_dev::ship::prw::Prw;
 
 struct Made {
     queued: usize,
@@ -50,7 +49,7 @@ fn fixture() -> Vec<Measure> {
     vec![
         measure(Kind::Lint, "clippy::too_many_lines", 14),
         measure(Kind::File, "crates/core/src/big.rs", 1800),
-        measure(Kind::Slow, "cargo nextest", 0),
+        measure(Kind::Unused, "prw-unused", 0),
         measure(Kind::Function, "run_all", 210),
         measure(Kind::Lint, "clippy::must_use_candidate", 9),
     ]
@@ -145,14 +144,14 @@ fn an_empty_lane_gets_the_first_three_measures_with_a_number() {
     );
     assert_eq!(w.said.len(), 3);
 
-    assert!(find_item(&measure(Kind::Slow, "cargo nextest", 0), "2026-11-08 04:12").is_none());
-    let (_, title, text) = find_item(
-        &measure(Kind::Slow, "cargo nextest", 40),
-        "2026-11-08 04:12",
-    )
-    .unwrap();
-    assert_eq!(title, "Make the check cargo nextest faster.");
-    assert!(text.contains("Gain: 40 s saved;"), "{text}");
+    assert!(find_item(&measure(Kind::Unused, "prw-unused", 0), "2026-11-08 04:12").is_none());
+    let (_, title, text) =
+        find_item(&measure(Kind::Unused, "prw-unused", 4), "2026-11-08 04:12").unwrap();
+    assert_eq!(title, "Remove the unused dependencies of prw-unused.");
+    assert!(
+        text.contains("Gain: 4 unused dependencies removed;"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -319,25 +318,6 @@ fn long_and_complex_functions_are_read_from_clippy_s_lines() {
 }
 
 #[test]
-fn the_slowest_tests_are_read_from_nextest_s_pass_lines() {
-    let log = "        PASS [   1.459s] (   1/2057) prw::testsuite a::b\n        PASS [   9.600s] (   2/2057) prw::testsuite c::d\n\
-               SETUP PASS [   0.342s] fakes: cargo build\n        PASS [   3.200s] (   3/2057) prw::testsuite e::f\n        PASS [   0.100s] (   4/2057) prw::testsuite g::h\n";
-    let got: Vec<(String, u64)> = slow_of(log)
-        .into_iter()
-        .map(|m| (m.what, m.number))
-        .collect();
-    assert_eq!(
-        got,
-        [
-            ("prw::testsuite c::d".to_string(), 10),
-            ("prw::testsuite e::f".to_string(), 3),
-            ("prw::testsuite a::b".to_string(), 1)
-        ]
-    );
-    assert_eq!(slow_of("nothing here"), []);
-}
-
-#[test]
 fn each_crate_s_strays_come_from_the_shape_counts() {
     let json = r#"{"a": {"x": 1, "y": 2}, "b": {"x": 0, "y": 0}, "c": {"x": 5}, "d": {"x": 1}, "e": {"x": 1, "y": 1}}"#;
     let got: Vec<(Kind, String, u64)> = shape_of(json)
@@ -383,58 +363,13 @@ fn the_measures_take_turns_by_kind() {
         vec![],
         vec![measure(Kind::Shape, "s1", 1)],
         vec![
-            measure(Kind::Slow, "t1", 4),
-            measure(Kind::Slow, "t2", 3),
-            measure(Kind::Slow, "t3", 2),
+            measure(Kind::Unused, "t1", 4),
+            measure(Kind::Unused, "t2", 3),
+            measure(Kind::Unused, "t3", 2),
         ],
     ]);
     let names: Vec<&str> = got.iter().map(|m| m.what.as_str()).collect();
     assert_eq!(names, ["f1", "s1", "t1", "f2", "t2", "t3"]);
-}
-
-fn kept_day() -> serde_json::Value {
-    serde_json::json!({
-        "day": "2026-12-08",
-        "spans": [
-            {"span": "check.round", "p95_ms": 175900.0, "budget_ms": 120000.0},
-            {"span": "github.call", "p95_ms": 900.0, "budget_ms": 10000.0},
-            {"span": "window.lag", "p95_ms": 3000.0, "budget_ms": null},
-            {"span": "queue.step", "p95_ms": 9000.0, "budget_ms": 5000.0}
-        ],
-        "slowest": []
-    })
-}
-
-#[test]
-fn spans_of_gives_the_ms_over_budget_at_p95() {
-    let got: Vec<(String, u64)> = spans_of(&kept_day(), "2026-12-07")
-        .into_iter()
-        .map(|m| (m.what, m.number))
-        .collect();
-    assert_eq!(
-        got,
-        [
-            ("check.round".to_string(), 55900),
-            ("queue.step".to_string(), 4000)
-        ],
-        "a span under its budget and a span with none give nothing"
-    );
-}
-
-#[test]
-fn spans_of_skips_a_day_already_read() {
-    assert_eq!(spans_of(&kept_day(), "2026-12-08"), []);
-    let none = serde_json::json!({"day": null, "spans": [], "slowest": []});
-    assert_eq!(spans_of(&none, ""), []);
-}
-
-#[test]
-fn a_span_item_names_its_ms() {
-    let found = measure(Kind::Span, "check.round", 55900);
-    let (name, title, text) = find_item(&found, "2026-12-09").unwrap();
-    assert_eq!(name, "refactor-find-span-check-round");
-    assert_eq!(title, "Make the span check.round faster.");
-    assert!(text.contains("55900 ms saved at p95"), "{text}");
 }
 
 fn block(lane: &str, name: &str, gain: &str) -> String {
@@ -560,7 +495,7 @@ fn the_worst_crates_are_the_ones_the_measures_name_most() {
         measure(Kind::Function, "crates/a/src/z.rs::g", 10),
         measure(Kind::Shape, "c", 5),
         measure(Kind::Unused, "prw-d", 0),
-        measure(Kind::Slow, "cargo nextest", 30),
+        measure(Kind::Lint, "clippy::pedantic", 30),
         measure(Kind::Complex, "crates/c/src/w.rs::h", 7),
         measure(Kind::Unused, "prw-b", 1),
     ];
@@ -649,18 +584,4 @@ fn the_finder_turns_on_each_function_lint_it_measures() {
             "{lint} is not turned on: {CLIPPY_ARGS:?}"
         );
     }
-}
-
-#[test]
-fn what_prw_logs_spans_prints_is_read_by_the_finder() {
-    let printed = r#"{"version":1,"day":"2026-12-08","spans":[{"span":"check.round","count":268,"p95_ms":175900.0,"max_ms":1883000.0,"over":200,"budget_ms":120000.0}],"slowest":[]}"#;
-    let day = Prw::read_of("prw logs spans --json", Some(0), &[0], printed, "").expect("read");
-    let got: Vec<(String, u64)> = spans_of(&day, "2026-12-07")
-        .into_iter()
-        .map(|m| (m.what, m.number))
-        .collect();
-    assert_eq!(got, [("check.round".to_string(), 55900)]);
-
-    let bare = printed.replacen("\"version\":1,", "", 1);
-    assert!(Prw::read_of("prw logs spans --json", Some(0), &[0], &bare, "").is_err());
 }

@@ -1,0 +1,757 @@
+use crate::queueworld;
+use prw_core::trace::Line;
+use prw_dev::cmds::optimizer::analyze::{Analyzer, FindingKind};
+use prw_dev::cmds::optimizer::engine::{
+    AddResult, OptimizerEngine, OptimizerWorld, Places, ProposedItem, DECISION,
+};
+use prw_dev::cmds::optimizer::scorecard::{
+    BudgetRule, Budgets, DayMetrics, Percentile, Scorecard, TrackedFix,
+};
+use prw_dev::cmds::optimizer::{
+    add_item, existing_ids_in, open_topic, open_trace_keys_in, run_rotation, shipped_ids_in, start,
+};
+use prw_dev::control::Tmux;
+use prw_dev::queue::devbug::DevBug;
+use prw_dev::queue::pairs::Pairs;
+use prw_dev::reader::items::{Item, Kind as ItemKind, Size};
+use serde_json::json;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+#[derive(Default)]
+struct FakeWorld {
+    paused: bool,
+    today: String,
+    card: Scorecard,
+    saved: Option<Scorecard>,
+    existing: Vec<String>,
+    shipped: Vec<String>,
+    open_keys: Vec<String>,
+    decisions: String,
+    dig_reply: Option<String>,
+    prompts: Vec<String>,
+    added: Vec<(String, bool)>,
+    topics: Vec<(String, String, String)>,
+    closed: Vec<(String, String)>,
+    said: Vec<String>,
+}
+
+impl FakeWorld {
+    fn base() -> Self {
+        Self {
+            decisions: format!("- **{DECISION}**\n"),
+            today: "2027-01-01".into(),
+            ..Self::default()
+        }
+    }
+}
+
+impl OptimizerWorld for FakeWorld {
+    fn today(&mut self) -> String {
+        self.today.clone()
+    }
+    fn paused(&mut self) -> bool {
+        self.paused
+    }
+    fn read_scorecard(&mut self) -> Scorecard {
+        self.card.clone()
+    }
+    fn save_scorecard(&mut self, card: &Scorecard) {
+        self.saved = Some(card.clone());
+        self.card = card.clone();
+    }
+    fn existing_ids(&mut self) -> Vec<String> {
+        self.existing.clone()
+    }
+    fn shipped_ids(&mut self) -> Vec<String> {
+        self.shipped.clone()
+    }
+    fn open_trace_keys(&mut self) -> Vec<String> {
+        self.open_keys.clone()
+    }
+    fn decisions(&mut self) -> String {
+        self.decisions.clone()
+    }
+    fn places(&mut self) -> Places {
+        Places {
+            tools: "/t/dev".into(),
+            repo: "/t".into(),
+        }
+    }
+    fn dig_bottleneck(&mut self, prompt: &str) -> Option<String> {
+        self.prompts.push(prompt.to_string());
+        self.dig_reply.clone()
+    }
+    fn add_tools_item(&mut self, text: &str, high_priority: bool) -> AddResult {
+        let title = text.split("**").nth(1).unwrap_or("item");
+        let id = title
+            .to_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect::<String>()
+            .trim_matches('-')
+            .to_string();
+        self.added.push((text.to_string(), high_priority));
+        AddResult {
+            ok: true,
+            id,
+            said: "tools place 1 of 1".into(),
+        }
+    }
+    fn open_waiting_topic(&mut self, topic: &str, text: &str, brief: &str) -> AddResult {
+        self.topics
+            .push((topic.to_string(), text.to_string(), brief.to_string()));
+        AddResult {
+            ok: true,
+            id: topic.to_string(),
+            said: format!("opened topic {topic} and queued dig"),
+        }
+    }
+    fn close_topic(&mut self, topic: &str, note: &str) {
+        self.closed.push((topic.to_string(), note.to_string()));
+    }
+    fn say(&mut self, line: &str) {
+        self.said.push(line.to_string());
+    }
+}
+
+#[test]
+fn scorecard_tracks_30_days_and_prunes_older() {
+    let mut card = Scorecard::default();
+    for i in 1..=35u64 {
+        let day = if i <= 30 {
+            format!("2026-11-{i:02}")
+        } else {
+            format!("2026-12-{:02}", i - 30)
+        };
+        card.record_day(DayMetrics {
+            day,
+            pushes: i,
+            active: true,
+            ..DayMetrics::default()
+        });
+    }
+    assert_eq!(card.days.len(), 30);
+    assert_eq!(card.days[0].day, "2026-11-06");
+    assert_eq!(card.days[29].day, "2026-12-05");
+}
+
+#[test]
+fn budgets_tighten_by_20_percent_after_3_active_days_down_to_floor() {
+    let mut rule = BudgetRule::new(25, 18);
+    assert!(!rule.record_day(10, false));
+    assert_eq!(rule.streak, 0);
+    assert!(!rule.record_day(20, true));
+    assert!(!rule.record_day(21, true));
+    assert!(rule.record_day(25, true));
+    assert_eq!(rule.limit, 20);
+    assert_eq!(rule.streak, 0);
+
+    assert!(!rule.record_day(19, true));
+    assert!(!rule.record_day(21, true));
+    assert_eq!(rule.streak, 0);
+
+    assert!(!rule.record_day(15, true));
+    assert!(!rule.record_day(16, true));
+    assert!(rule.record_day(17, true));
+    assert_eq!(rule.limit, 18);
+
+    assert!(!rule.record_day(10, true));
+    assert!(!rule.record_day(10, true));
+    assert!(!rule.record_day(10, true));
+    assert_eq!(rule.limit, 18);
+}
+
+#[test]
+fn wait_train_uses_per_wait_p95_not_concurrent_sum() {
+    let budgets = Budgets::default();
+    let normal_busy = [
+        r#"2026-12-14T08:00:00Z {"name":"wait","ms":900000,"id":"1.1","for":"train","lane":"app"}"#,
+        r#"2026-12-14T08:01:00Z {"name":"wait","ms":900000,"id":"1.2","for":"train","lane":"bugs"}"#,
+        r#"2026-12-14T08:02:00Z {"name":"wait","ms":900000,"id":"1.3","for":"train","lane":"tests"}"#,
+        r#"2026-12-14T08:03:00Z {"name":"wait","ms":900000,"id":"1.4","for":"train","lane":"refactor"}"#,
+    ]
+    .join("\n");
+    let lines: Vec<Line> = normal_busy.lines().filter_map(Line::parse).collect();
+    let analysis = Analyzer::analyze(&lines, "2026-12-14", &budgets, None, "", "");
+    assert_eq!(
+        analysis.metrics.wait_train_min,
+        Percentile { p50: 15, p95: 15 }
+    );
+    assert!(!analysis.findings.iter().any(|f| f.key == "step:wait:train"));
+
+    let stalled = [
+        r#"2026-12-14T08:00:00Z {"name":"wait","ms":900000,"id":"1.1","for":"train","lane":"app"}"#,
+        r#"2026-12-14T09:00:00Z {"name":"wait","ms":2520000,"id":"1.2","for":"train","lane":"bugs"}"#,
+    ]
+    .join("\n");
+    let lines: Vec<Line> = stalled.lines().filter_map(Line::parse).collect();
+    let analysis = Analyzer::analyze(&lines, "2026-12-14", &budgets, None, "", "");
+    assert_eq!(analysis.metrics.wait_train_min.p95, 42);
+    let finding = analysis
+        .findings
+        .iter()
+        .find(|f| f.key == "step:wait:train")
+        .unwrap();
+    assert_eq!((finding.number, finding.budget), (42, 25));
+}
+
+#[test]
+fn split_lock_spans_tracked_separately_and_gate_or_paused_skipped() {
+    let trace = [
+        r#"2026-12-14T08:00:00Z {"name":"ship","ms":3600000,"id":"1.1","lane":"bugs","result":"shipped"}"#,
+        r#"2026-12-14T08:00:01Z {"name":"cargo","ms":2400000,"id":"1.2","parent":"1.1","lane":"bugs","result":"pass"}"#,
+        r#"2026-12-14T08:00:02Z {"name":"wait","ms":1500000,"id":"1.3","parent":"1.2","for":"cargo-lock","lane":"bugs"}"#,
+        r#"2026-12-14T08:30:00Z {"name":"wait","ms":1320000,"id":"1.4","for":"ship-lock","lane":"app"}"#,
+        r#"2026-12-14T09:00:00Z {"name":"wait","ms":600000,"id":"1.5","for":"tools-land-lock","lane":"tools"}"#,
+        r#"2026-12-14T09:15:00Z {"name":"wait","ms":300000,"id":"1.6","for":"lock","lane":"refactor"}"#,
+        r#"2026-12-14T09:30:00Z {"name":"wait","ms":7200000,"id":"1.7","for":"gate"}"#,
+        r#"2026-12-14T09:31:00Z {"name":"wait","ms":7200000,"id":"1.8","for":"paused"}"#,
+    ]
+    .join("\n");
+    let lines: Vec<Line> = trace.lines().filter_map(Line::parse).collect();
+    let analysis = Analyzer::analyze(&lines, "2026-12-14", &Budgets::default(), None, "", "");
+    assert_eq!(analysis.metrics.pushes, 1);
+    assert_eq!(analysis.metrics.locks.cargo_lock_min, 25);
+    assert_eq!(analysis.metrics.locks.ship_lock_min, 22);
+    assert_eq!(analysis.metrics.locks.tools_land_lock_min, 10);
+    assert_eq!(analysis.metrics.locks.legacy_lock_min, 5);
+    assert_eq!(analysis.metrics.ship_min.p95, 20);
+    assert_eq!(analysis.metrics.cargo_min.p95, 15);
+    let keys: Vec<&str> = analysis.findings.iter().map(|f| f.key.as_str()).collect();
+    assert_eq!(keys, ["step:wait:cargo-lock", "step:wait:ship-lock"]);
+}
+
+#[test]
+fn overhead_and_retry_rate_and_app_spans_and_slow_tests_analyzed() {
+    let trace = [
+        r#"2026-12-14T08:00:00Z {"name":"session","ms":600000,"id":"1.1","stage":"build","lane":"app","session":"20261214-080000-build","result":"FAILED"}"#,
+        r#"2026-12-14T08:00:01Z {"name":"stream","ms":600000,"id":"1.2","session":"20261214-080000-build","tokens":1000000}"#,
+        r#"2026-12-14T08:10:00Z {"name":"session","ms":600000,"id":"1.3","stage":"groom","lane":"app","session":"20261214-081000-groom","result":"READY"}"#,
+        r#"2026-12-14T08:10:01Z {"name":"stream","ms":600000,"id":"1.4","session":"20261214-081000-groom","tokens":1000000}"#,
+        r#"2026-12-14T08:20:00Z {"name":"ship","ms":300000,"id":"1.5","lane":"app","result":"shipped"}"#,
+    ]
+    .join("\n");
+    let app_spans = json!({
+        "version": 1,
+        "day": "2026-12-14",
+        "spans": [
+            {"span": "check.round", "p95_ms": 180000.0, "budget_ms": 120000.0},
+            {"span": "github.call", "p95_ms": 500.0, "budget_ms": 10000.0}
+        ]
+    });
+    let cargo_log = "        PASS [  14.200s] (   1/100) prw::suite slow_one\n        PASS [   2.100s] (   2/100) prw::suite fast_one\n";
+    let lines: Vec<Line> = trace.lines().filter_map(Line::parse).collect();
+    let analysis = Analyzer::analyze(
+        &lines,
+        "2026-12-14",
+        &Budgets::default(),
+        Some(&app_spans),
+        "2026-12-13",
+        cargo_log,
+    );
+    assert_eq!(analysis.metrics.overhead_pct, 50);
+    assert_eq!(analysis.metrics.retry_park_pct, 50);
+    assert_eq!(analysis.metrics.tokens_per_shipped_k, 2000);
+    assert_eq!(analysis.spans_day.as_deref(), Some("2026-12-14"));
+    assert_eq!(
+        analysis.metrics.app_spans_p95_ms.get("check.round"),
+        Some(&180000)
+    );
+    assert_eq!(
+        analysis.metrics.slow_tests_s.get("prw::suite slow_one"),
+        Some(&14)
+    );
+    assert!(analysis
+        .findings
+        .iter()
+        .any(|f| f.kind == FindingKind::Overhead && f.number == 50));
+    assert!(analysis
+        .findings
+        .iter()
+        .any(|f| f.kind == FindingKind::Retries && f.number == 50));
+    assert!(analysis
+        .findings
+        .iter()
+        .any(|f| f.kind == FindingKind::AppSpan && f.what == "check.round" && f.number == 180000));
+    assert!(analysis
+        .findings
+        .iter()
+        .any(|f| f.kind == FindingKind::SlowTest
+            && f.what == "prw::suite slow_one"
+            && f.number == 14));
+}
+
+#[test]
+fn fails_and_refusals_queue_direct_bug_items() {
+    let trace = [
+        r#"2026-12-14T10:10:00Z {"name":"cargo","ms":60000,"id":"1.1","lane":"tools","item":"Dev tabs","result":"fail"}"#,
+        r#"2026-12-14T10:15:00Z {"name":"cargo","ms":60000,"id":"1.2","lane":"tools","item":"Dev tabs","result":"fail"}"#,
+        r#"2026-12-14T10:20:00Z {"name":"hook","ms":10,"id":"1.3","hook":"guard","verdict":"deny","rule":"stash"}"#,
+        r#"2026-12-14T10:21:00Z {"name":"hook","ms":10,"id":"1.4","hook":"guard","verdict":"deny","rule":"stash"}"#,
+        r#"2026-12-14T10:22:00Z {"name":"hook","ms":10,"id":"1.5","hook":"guard","verdict":"deny","rule":"stash"}"#,
+        r#"2026-12-14T10:23:00Z {"name":"hook","ms":10,"id":"1.6","hook":"guard","verdict":"deny","rule":"stash"}"#,
+        r#"2026-12-14T10:24:00Z {"name":"hook","ms":10,"id":"1.7","hook":"guard","verdict":"deny","rule":"stash"}"#,
+    ]
+    .join("\n");
+    let mut w = FakeWorld::base();
+    OptimizerEngine::pass(&mut w, &trace, "2026-12-14", None, "");
+    assert_eq!(w.added.len(), 2);
+    assert!(w
+        .added
+        .iter()
+        .all(|(text, high)| !high && text.contains("*(S · bug)*")));
+    assert_eq!(w.card.tracked.len(), 2);
+}
+
+#[test]
+fn dev_only_dig_auto_queues_high_priority_up_to_2_per_day_and_closes_topic() {
+    let trace = [
+        r#"2026-12-14T08:00:00Z {"name":"wait","ms":2400000,"id":"1.1","for":"ship-lock","lane":"tools"}"#,
+    ]
+    .join("\n");
+    let mut w = FakeWorld::base();
+    w.dig_reply = Some(format!(
+        "SCOPE: dev-only\n\
+         ITEM tools fix-one\n**First speed fix** *(S · behaviour)* Cuts ship lock.\nFiles: dev/board-window/src/ship/mod.rs\nGain: 15 min saved\nFollows: DECISIONS \"{DECISION}\"\nEND ITEM\n\
+         ITEM tools fix-two\n**Second speed fix** *(S · behaviour)* Cuts lock again.\nFiles: dev/board-window/src/cmds/ship.rs\nGain: 10 min saved\nFollows: DECISIONS \"{DECISION}\"\nEND ITEM\n\
+         ITEM tools fix-three\n**Third speed fix** *(S · behaviour)* Exceeds cap.\nFiles: dev/board-window/src/cmds/other.rs\nGain: 5 min saved\nFollows: DECISIONS \"{DECISION}\"\nEND ITEM\n\
+         READY optimizer\n"
+    ));
+    OptimizerEngine::pass(&mut w, &trace, "2026-12-14", None, "");
+    assert_eq!(w.prompts.len(), 1);
+    assert_eq!(w.added.len(), 2);
+    assert!(w.added.iter().all(|(_, high)| *high));
+    assert_eq!(w.topics.len(), 0);
+    assert_eq!(w.closed.len(), 1);
+    assert_eq!(w.closed[0].0, "trace-step-wait-ship-lock");
+    assert_eq!(w.card.auto_queued_count, 2);
+}
+
+#[test]
+fn app_or_decisions_or_needs_maintainer_dig_opens_waiting_topic_instead_of_auto_queue() {
+    let trace = [
+        r#"2026-12-14T08:00:00Z {"name":"wait","ms":2400000,"id":"1.1","for":"ship-lock","lane":"app"}"#,
+    ]
+    .join("\n");
+    let mut w = FakeWorld::base();
+    w.dig_reply = Some(format!(
+        "SCOPE: dev-only\n\
+         ITEM tools sneaky-app\n**Change app** *(M · behaviour)* Touches app and decisions.\nFiles: crates/prw/src/lib.rs, DECISIONS.md\nGain: 10 min saved\nFollows: DECISIONS \"{DECISION}\"\nEND ITEM\n"
+    ));
+    OptimizerEngine::pass(&mut w, &trace, "2026-12-14", None, "");
+    assert_eq!(w.added.len(), 0);
+    assert_eq!(w.topics.len(), 1);
+    assert_eq!(w.topics[0].0, "trace-step-wait-ship-lock");
+    assert!(w.topics[0].1.contains("State: waiting. Opened: 2026-12-14"));
+
+    let mut w2 = FakeWorld::base();
+    w2.dig_reply = Some("SCOPE: needs-maintainer\nNeed UI decision.\nREADY optimizer\n".into());
+    OptimizerEngine::pass(&mut w2, &trace, "2026-12-14", None, "");
+    assert_eq!(w2.added.len(), 0);
+    assert_eq!(w2.topics.len(), 1);
+    assert!(w2.topics[0].1.contains("Dig scope: needs maintainer"));
+}
+
+fn ship_lock_wait(day: &str, minutes: u64) -> String {
+    format!(
+        r#"{day}T08:00:00Z {{"name":"wait","ms":{},"id":"1.1","for":"ship-lock","lane":"tools"}}"#,
+        minutes * 60_000
+    )
+}
+
+fn dev_only_reply(title: &str) -> String {
+    format!(
+        "SCOPE: dev-only\n\
+         ITEM tools fix\n**{title}** *(S · behaviour)* Cuts ship lock.\nFiles: dev/board-window/src/ship/mod.rs\nGain: 20 min saved\nFollows: DECISIONS \"{DECISION}\"\nEND ITEM\n"
+    )
+}
+
+fn pass_on(w: &mut FakeWorld, trace: &str, day: &str, today: &str) {
+    w.today = today.into();
+    OptimizerEngine::pass(w, trace, day, None, "");
+}
+
+fn with_one_queued_fix() -> FakeWorld {
+    let mut w = FakeWorld::base();
+    w.dig_reply = Some(dev_only_reply("Cut ship lock"));
+    pass_on(
+        &mut w,
+        &ship_lock_wait("2026-12-14", 40),
+        "2026-12-14",
+        "2026-12-15",
+    );
+    assert_eq!(w.card.tracked.len(), 1);
+    assert_eq!(w.card.tracked[0].item_id, "cut-ship-lock");
+    w
+}
+
+#[test]
+fn shipped_fix_verifies_on_a_later_day_and_reopens_if_still_over_budget() {
+    let mut w = with_one_queued_fix();
+    w.shipped = vec!["cut-ship-lock".into()];
+    w.dig_reply = Some("SCOPE: needs-maintainer\n".into());
+    pass_on(
+        &mut w,
+        &ship_lock_wait("2026-12-15", 35),
+        "2026-12-15",
+        "2026-12-16",
+    );
+    assert_eq!(w.card.tracked[0].shipped_day.as_deref(), Some("2026-12-16"));
+    assert_eq!(
+        w.card.tracked[0].after, None,
+        "that day ran without the fix"
+    );
+    assert_eq!(w.topics.len(), 0, "unverified -> not asked again");
+
+    pass_on(
+        &mut w,
+        &ship_lock_wait("2026-12-17", 35),
+        "2026-12-17",
+        "2026-12-17",
+    );
+    assert_eq!(w.card.tracked[0].after, None, "a day still running");
+
+    pass_on(
+        &mut w,
+        &ship_lock_wait("2026-12-17", 35),
+        "2026-12-17",
+        "2026-12-18",
+    );
+    assert_eq!(w.card.tracked[0].baseline, 40);
+    assert_eq!(w.card.tracked[0].after, Some(35));
+    assert!(w.card.tracked[0].reopened);
+    assert_eq!(
+        w.topics.len(),
+        1,
+        "still over budget -> immediately reopened"
+    );
+}
+
+#[test]
+fn a_key_the_day_never_measured_is_not_verified_as_zero() {
+    let mut card = Scorecard::default();
+    card.budgets.ensure_defaults();
+    let fix = |key: &str, allowed: u64| TrackedFix {
+        key: key.into(),
+        item_id: key.into(),
+        queued_day: "2026-12-10".into(),
+        baseline: 50,
+        allowed,
+        shipped_day: Some("2026-12-11".into()),
+        after: None,
+        reopened: false,
+    };
+    card.tracked = vec![
+        fix("step:cargo", 15),
+        fix("span:check.round", 120_000),
+        fix("slow:prw::suite slow_one", 10),
+        fix("fails:cargo", 1),
+        fix("refusals:guard stash", 4),
+        fix("step:wait:ship-lock", 20),
+    ];
+    let shipped: Vec<String> = card.tracked.iter().map(|f| f.item_id.clone()).collect();
+    let day = DayMetrics {
+        day: "2026-12-14".into(),
+        active: true,
+        ..DayMetrics::default()
+    };
+    let observed = BTreeMap::from([
+        ("span:check.round".to_string(), 180_000),
+        ("fails:cargo".to_string(), 3),
+    ]);
+    let got: Vec<(String, u64, bool)> = card
+        .verify_shipped("2026-12-15", &day, &observed, &shipped)
+        .into_iter()
+        .map(|v| (v.key, v.after, v.still_over))
+        .collect();
+    let want = |key: &str, after: u64, over: bool| (key.to_string(), after, over);
+    assert_eq!(
+        got,
+        [
+            want("span:check.round", 180_000, true),
+            want("fails:cargo", 3, true),
+            want("refusals:guard stash", 0, false),
+            want("step:wait:ship-lock", 0, false),
+        ]
+    );
+}
+
+#[test]
+fn every_fail_and_refusal_count_is_observed() {
+    let trace = r#"2026-12-14T10:10:00Z {"name":"cargo","ms":60000,"id":"1.1","lane":"tools","result":"fail"}"#;
+    let lines: Vec<Line> = trace.lines().filter_map(Line::parse).collect();
+    let analysis = Analyzer::analyze(&lines, "2026-12-14", &Budgets::default(), None, "", "");
+    assert_eq!(analysis.observed.get("fails:cargo"), Some(&1));
+    assert_eq!(analysis.findings, []);
+}
+
+#[test]
+fn a_second_pass_over_a_day_counts_it_once_and_a_day_still_running_not_at_all() {
+    let trace = ship_lock_wait("2026-12-14", 1);
+    let mut w = FakeWorld::base();
+    let streak = |w: &FakeWorld| w.card.budgets.rules["step:wait:ship-lock"].streak;
+    pass_on(&mut w, &trace, "2026-12-14", "2026-12-14");
+    assert_eq!(streak(&w), 0);
+    for _ in 0..3 {
+        pass_on(&mut w, &trace, "2026-12-14", "2026-12-15");
+    }
+    assert_eq!(streak(&w), 1);
+    assert_eq!(w.card.budgets.limit_for("step:wait:ship-lock"), Some(20));
+}
+
+#[test]
+fn an_active_day_without_a_step_leaves_its_budget_alone() {
+    let mut w = FakeWorld::base();
+    let trace = ship_lock_wait("2026-12-14", 1);
+    pass_on(&mut w, &trace, "2026-12-14", "2026-12-15");
+    for key in [
+        "step:cargo",
+        "step:ship",
+        "step:session:build",
+        "tokens:session:build",
+    ] {
+        assert_eq!(w.card.budgets.rules[key].streak, 0, "{key}");
+    }
+    assert_eq!(w.card.budgets.rules["step:wait:train"].streak, 1);
+}
+
+#[test]
+fn a_fix_that_left_the_queue_unshipped_frees_its_key() {
+    let mut w = with_one_queued_fix();
+    w.prompts.clear();
+    w.existing = vec!["cut-ship-lock".into()];
+    pass_on(
+        &mut w,
+        &ship_lock_wait("2026-12-15", 40),
+        "2026-12-15",
+        "2026-12-16",
+    );
+    assert_eq!(w.prompts.len(), 0, "still queued");
+
+    w.existing.clear();
+    pass_on(
+        &mut w,
+        &ship_lock_wait("2026-12-16", 40),
+        "2026-12-16",
+        "2026-12-17",
+    );
+    assert_eq!(w.prompts.len(), 1, "deleted unshipped -> dug again");
+}
+
+#[test]
+fn slashes_in_gain_and_follows_lines_are_not_files() {
+    let text = "**Cut waits** *(S · behaviour)* Faster.\nFiles:\n- dev/board-window/src/ship/mod.rs\nGain: 20 min/day, 3 tokens/item\nFollows: DECISIONS \"Waits of 2 s/run\"\n";
+    let item = ProposedItem {
+        lane: "tools".into(),
+        slug: "cut-waits".into(),
+        text: text.into(),
+    };
+    assert!(OptimizerEngine::is_dev_only_item(
+        &item,
+        "- **Waits of 2 s/run**\n"
+    ));
+    assert!(DevBug::is(
+        "**Waits** *(S · bug)* Slow.\nFiles: dev/a.rs\nGain: 5 min/day\n"
+    ));
+}
+
+#[test]
+fn an_unconfirmed_dev_only_item_is_queued_high() {
+    let w = queueworld::ready("optimizer-add");
+    let text =
+        "**Cut ship lock** *(S · behaviour)* Cuts it.\nFiles: dev/work.md\nGain: 20 min saved\n";
+    let added = add_item(&w.q, text, true);
+    assert!(added.ok, "{}", added.said);
+    let json = queueworld::json_of(&w.q, &format!("tools/{}.json", added.id));
+    assert_eq!(json["priority"], "high");
+}
+
+#[test]
+fn a_closed_topic_reopens_as_waiting_with_its_history() {
+    let tools = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("optimizer-reopen-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tools);
+    let file = tools.join("topics/trace-step-cargo.md");
+    let new = "# trace-step-cargo\n\nSecond.\nState: waiting. Opened: 2026-12-20\nTrace: step:cargo\n\n## Facts\n\n- the second time\n";
+    open_topic(&tools, "trace-step-cargo", new).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), new);
+
+    fs::write(
+        &file,
+        "# trace-step-cargo\n\nFirst.\nState: closed. Opened: 2026-12-14\nTrace: step:cargo\n\n## Facts\n\n- the first time\n",
+    )
+    .unwrap();
+    open_topic(&tools, "trace-step-cargo", new).unwrap();
+    let got = fs::read_to_string(&file).unwrap();
+    assert!(got.contains("State: waiting. Opened: 2026-12-20"), "{got}");
+    assert!(!got.contains("State: closed"), "{got}");
+    assert!(got.contains("- the first time") && got.contains("- the second time"));
+    assert_eq!(open_trace_keys_in(&tools), ["step:cargo"]);
+    let _ = fs::remove_dir_all(&tools);
+}
+
+#[test]
+fn paused_optimizer_records_scorecard_but_queues_and_digs_nothing() {
+    let trace = [
+        r#"2026-12-14T08:00:00Z {"name":"wait","ms":2400000,"id":"1.1","for":"ship-lock","lane":"tools"}"#,
+        r#"2026-12-14T10:10:00Z {"name":"cargo","ms":60000,"id":"1.2","lane":"tools","item":"X","result":"fail"}"#,
+        r#"2026-12-14T10:15:00Z {"name":"cargo","ms":60000,"id":"1.3","lane":"tools","item":"X","result":"fail"}"#,
+    ]
+    .join("\n");
+    let mut w = FakeWorld::base();
+    w.paused = true;
+    OptimizerEngine::pass(&mut w, &trace, "2026-12-14", None, "");
+    assert_eq!(w.card.days.len(), 1);
+    assert_eq!(w.added.len(), 0);
+    assert_eq!(w.topics.len(), 0);
+    assert_eq!(w.prompts.len(), 0);
+    assert_eq!(
+        w.said,
+        ["optimizer: paused, no items queued or digs started"]
+    );
+}
+
+#[derive(Default)]
+struct Panes(RefCell<Vec<(String, String)>>);
+
+impl Tmux for Panes {
+    fn has(&self, name: &str) -> bool {
+        self.0.borrow().iter().any(|(pane, _)| pane == name)
+    }
+    fn start(&self, name: &str, command: &str) {
+        self.0.borrow_mut().push((name.into(), command.into()));
+    }
+    fn kill(&self, _: &str) {}
+    fn list(&self) -> Vec<String> {
+        self.0
+            .borrow()
+            .iter()
+            .map(|(pane, _)| pane.clone())
+            .collect()
+    }
+}
+
+const RUN: &str = "LANE=tools /t/dev/board-window/target/release/prw-dev run optimizer";
+
+#[test]
+fn start_spawns_once_and_skips_when_running() {
+    let panes = Panes::default();
+    let tools = Path::new("/t/dev");
+    let said = start(tools, None, &panes).unwrap();
+    assert_eq!(said, "optimizer started: tmux attach -t pr-watch-optimizer");
+    assert_eq!(
+        start(tools, None, &panes).unwrap(),
+        "an optimizer pass already runs"
+    );
+    assert_eq!(
+        *panes.0.borrow(),
+        [("pr-watch-optimizer".to_string(), RUN.to_string())]
+    );
+}
+
+#[test]
+fn rotation_only_spawns_the_pass_so_the_health_loop_goes_on() {
+    let tools = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("optimizer-rotation-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tools);
+    fs::create_dir_all(tools.join("state")).unwrap();
+    let panes = Panes::default();
+    run_rotation(&tools, "2026-12-13", &panes);
+    let started = panes.0.borrow();
+    assert_eq!(started.len(), 1);
+    assert_eq!(started[0].0, "pr-watch-optimizer");
+    assert!(
+        started[0].1.ends_with("run optimizer --day 2026-12-13"),
+        "{}",
+        started[0].1
+    );
+    assert!(!tools.join("state/perf-scorecard.json").exists());
+    assert!(!tools.join("state/.watchdog-optimizer").exists());
+    let _ = fs::remove_dir_all(&tools);
+}
+
+fn sample_item(id: &str) -> Item {
+    Item {
+        id: id.into(),
+        title: format!("Title for {id}"),
+        size: Size::S,
+        kind: ItemKind::Bug,
+        lane: "tools".into(),
+        queued: Some("2026-12-14 00:00".into()),
+        retry: None,
+        confirmed: vec![],
+        waits: vec![],
+        needs: vec![],
+        group: None,
+        steps: vec![],
+        valuable: None,
+        later_by: None,
+        parked: None,
+        cut: None,
+        done: None,
+        priority: None,
+        priority_by: None,
+        vip: None,
+        legacy_content: vec![],
+    }
+}
+
+#[test]
+fn real_helpers_read_open_topics_existing_shipped_and_roundtrip_scorecard() {
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("optimizer-real-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    let pairs = Pairs::at(base.join("queue"));
+    pairs
+        .write_pair("queued", &sample_item("queued-one"), "body\n")
+        .unwrap();
+    pairs
+        .write_pair("parked", &sample_item("parked-one"), "body\n")
+        .unwrap();
+    pairs
+        .write_pair("later", &sample_item("later-one"), "body\n")
+        .unwrap();
+    pairs
+        .write_pair("done", &sample_item("done-one"), "body\n")
+        .unwrap();
+
+    let existing = existing_ids_in(&pairs, "tools");
+    assert!(existing.contains(&"queued-one".to_string()));
+    assert!(existing.contains(&"parked-one".to_string()));
+    assert!(existing.contains(&"later-one".to_string()));
+    assert!(!existing.contains(&"done-one".to_string()));
+    assert_eq!(shipped_ids_in(&pairs, "tools"), ["done-one"]);
+
+    let tools = base.join("dev");
+    let topics_dir = tools.join("topics");
+    fs::create_dir_all(&topics_dir).unwrap();
+    fs::write(
+        topics_dir.join("ship-lock-waits.md"),
+        "# ship-lock-waits\n\nSummary.\nState: waiting. Opened: 2026-12-10\nTrace: step:wait:ship-lock\n",
+    )
+    .unwrap();
+    fs::write(
+        topics_dir.join("closed-one.md"),
+        "# closed-one\n\nSummary.\nState: closed. Opened: 2026-12-01\nTrace: step:cargo\n",
+    )
+    .unwrap();
+    assert_eq!(open_trace_keys_in(&tools), ["step:wait:ship-lock"]);
+
+    let card_path = base.join("state/perf-scorecard.json");
+    let mut card = Scorecard::default();
+    card.budgets.ensure_defaults();
+    card.record_day(DayMetrics {
+        day: "2026-12-14".into(),
+        pushes: 3,
+        active: true,
+        ..DayMetrics::default()
+    });
+    card.write(&card_path);
+    let read = Scorecard::read(&card_path);
+    assert_eq!(read.days.len(), 1);
+    assert_eq!(read.budgets.limit_for("step:wait:train"), Some(25));
+    let _ = fs::remove_dir_all(&base);
+}

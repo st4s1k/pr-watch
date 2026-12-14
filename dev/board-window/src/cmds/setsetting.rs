@@ -30,8 +30,8 @@ const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
 <plan.model|plan.effort|build.model|build.effort|workflows|source|runs_on|cache-ttl> [value] | \
 <runner|bugs|testfix|tools|refactor> workers <1 or more> | \
-<groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <model|effort|source> <value> | \
-<groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <source word> <model|effort> <value> | \
+<groom|dig|docsweep|docsfull|doctor|triage|finder|optimizer|retry|queue-add> <model|effort|source> <value> | \
+<groom|dig|docsweep|docsfull|doctor|triage|finder|optimizer|retry|queue-add> <source word> <model|effort> <value> | \
 keep-logs-days <7 to 365> | \
 by-size <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> \
 <plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off> | autoScaleWorkers <true|false>";

@@ -175,13 +175,13 @@ in queue.log, and the watchdog tries again in 2 min.
 The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder`
 (the maintainer, 2026-11-08 00:32, "go!" to the rename item that names it). `board-window/src/cmds/refactorfind.rs` does nothing while the
 Refactor lane holds 3 items. Under 3, it fills the lane to 3 S items (a lane with 2 gets 1). Each item names its gain as a number.
-It reads eight measures and they take turns, the worst of each first.
-- The spans over their budget at p95, from `prw logs spans --json`: the day the daily rotation kept from `logs/spans.log`, read once (`state/.finder-spans-day` keeps which), never the archive. The number is the ms over the budget. A span with no budget gives no item, and the pass opens no bug.
+It reads six code-health measures and they take turns, the worst of each first.
 - Long functions and complex functions, from clippy.
 - The shape guard's strays per crate, from `code_shape.json`.
 - Unused dependencies per crate, from cargo machete.
-- The slowest tests, from the newest cargo log in `sessions/`.
 - Clippy pedantic lints counted by name, and the biggest `.rs` files under `crates/`.
+
+The `Optimizer` job handles dev traces, app spans from `prw logs spans --json`, and slow cargo tests (`board-window/src/cmds/optimizer/`, tmux `pr-watch-optimizer`, `.watchdog-optimizer`). It runs once a day and at log rotation, each time in that tmux session.
 
 Once a week, after the measures, one model session reads the three worst crates. They are the crates the readings name most. A function,
 file or strays reading names the crate it lies in. A slow check or a lint names none. The session finds what counts miss and writes at

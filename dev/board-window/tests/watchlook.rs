@@ -1453,6 +1453,20 @@ fn the_refactor_finder_pass_starts_in_a_session_of_its_own_once_a_day() {
 }
 
 #[test]
+fn the_optimizer_pass_starts_in_a_session_of_its_own_once_a_day() {
+    let mut w = world();
+    w.set(".watchdog-optimizer", &format!("{}\n", NOW - 25 * 3600));
+    pass(&mut w);
+    assert_eq!(
+        w.started,
+        ["pr-watch-optimizer LANE=tools /t/board-window/target/release/prw-dev run optimizer"]
+    );
+    assert_eq!(w.file(".watchdog-optimizer"), format!("{NOW}\n"));
+    pass(&mut w);
+    assert_eq!(w.started.len(), 1);
+}
+
+#[test]
 fn the_lanes_it_saw_running_are_kept_and_a_planned_restart_is_left_to_start_itself() {
     let mut w = Made {
         log: vec![ago(2, "[bugs] start: x")],

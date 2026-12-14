@@ -266,7 +266,13 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     done.code
 }
 
-pub fn add_job(q: &Queue, text: &str, lane: &str, force: bool) -> (bool, String) {
+pub struct AddedJob {
+    pub ok: bool,
+    pub id: String,
+    pub said: String,
+}
+
+pub fn add_job_with_id(q: &Queue, text: &str, lane: &str, force: bool) -> AddedJob {
     let name = crate::queue::text::slug(&crate::queue::text::title_of_text(text));
     let path = DevHome::of(&q.tools)
         .join("sessions")
@@ -274,7 +280,11 @@ pub fn add_job(q: &Queue, text: &str, lane: &str, force: bool) -> (bool, String)
     if let Err(e) = std::fs::create_dir_all(DevHome::of(&q.tools).join("sessions"))
         .and_then(|()| std::fs::write(&path, text))
     {
-        return (false, format!("{}: {e}", path.display()));
+        return AddedJob {
+            ok: false,
+            id: name,
+            said: format!("{}: {e}", path.display()),
+        };
     }
     let mut words = vec![
         path.display().to_string(),
@@ -290,10 +300,17 @@ pub fn add_job(q: &Queue, text: &str, lane: &str, force: bool) -> (bool, String)
             .find(|l| !l.is_empty())
             .map(String::from)
     };
-    (
-        told.code == 0,
-        first(&told.out)
+    let id = told.added.map_or(name, |(_, id)| id);
+    AddedJob {
+        ok: told.code == 0,
+        id,
+        said: first(&told.out)
             .or_else(|| first(&told.err))
             .unwrap_or_default(),
-    )
+    }
+}
+
+pub fn add_job(q: &Queue, text: &str, lane: &str, force: bool) -> (bool, String) {
+    let added = add_job_with_id(q, text, lane, force);
+    (added.ok, added.said)
 }

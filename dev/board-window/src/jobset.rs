@@ -118,7 +118,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                             RichText::new("on a waiting topic").color(t.faint),
                                         ));
                                     }
-                                    "docsfull" | "finder" => {
+                                    "docsfull" | "finder" | "optimizer" => {
                                         drop(ui.label(RichText::new("once a day").color(t.faint)));
                                     }
                                     "retry" => {

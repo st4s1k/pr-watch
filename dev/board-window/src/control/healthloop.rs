@@ -4,7 +4,7 @@ use super::runners::HEALTH;
 use super::worker::LaneWorker;
 use super::{RealTmux, Tmux, World};
 use crate::cmds::files;
-use crate::cmds::tracefind;
+use crate::cmds::optimizer;
 use crate::loops::pass::Pass;
 use crate::loops::passworld::NEW_CODE;
 use crate::program::Program;
@@ -47,7 +47,7 @@ impl HealthLoop<'_> {
         }
         .rotate();
         match rotated {
-            Ok(Some(spans)) => tracefind::run(self.tools, &spans),
+            Ok(Some(day)) => optimizer::run_rotation(self.tools, &day, &RealTmux),
             Ok(None) => {}
             Err(why) => files::say(self.tools, &format!("logs: the daily step failed: {why}")),
         }

@@ -197,10 +197,11 @@ impl Press {
                     }
                 });
             }
-            "groom-check" | "docsweep" | "dig" if word(1) == "start" => {
+            "groom-check" | "docsweep" | "dig" | "optimizer" if word(1) == "start" => {
                 let key = match word(0) {
                     "groom-check" => "groom",
                     "dig" => "dig",
+                    "optimizer" => "optimizer",
                     _ if word(2) == "--full" => "docsfull",
                     _ => "docsweep",
                 };

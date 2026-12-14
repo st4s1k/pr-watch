@@ -22,6 +22,8 @@ pub const SYSTEMS: &str = "pr-watch-systems";
 const SYSTEMS_TRIED: &str = ".watchdog-systems";
 pub const FINDER: &str = "pr-watch-finder";
 pub const FINDER_TRIED: &str = ".watchdog-finder";
+pub const OPTIMIZER: &str = "pr-watch-optimizer";
+pub const OPTIMIZER_TRIED: &str = ".watchdog-optimizer";
 
 pub struct Daily;
 
@@ -182,6 +184,30 @@ impl Daily {
             FINDER,
             FINDER_TRIED,
             "refactor-find",
+        );
+    }
+
+    pub fn optimizer_due(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        releases: &dyn Releases,
+    ) {
+        if sessions.has(OPTIMIZER)
+            || Daily::paused(state, "optimizer")
+            || releases.held()
+            || Daily::tried(state, OPTIMIZER_TRIED) + DAY > clock.seconds()
+        {
+            return;
+        }
+        let now = clock.seconds();
+        state.write(OPTIMIZER_TRIED, &format!("{now}\n"));
+        sessions.start(
+            OPTIMIZER,
+            &format!(
+                "LANE=tools {} optimizer",
+                Program::run_line(Path::new(&state.tools()))
+            ),
         );
     }
 

@@ -7,16 +7,14 @@ use crate::reader::jobclock::WEEK;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::{End, Opts};
-use crate::ship::prw::Prw;
 use crate::ship::release::ShipRelease as _;
 use crate::ship::warning::Warning;
 use crate::ship::world::Real as Ship;
-use crate::whole::Whole;
 use serde_json::Value;
 use std::cmp::Reverse;
 use std::fmt::Write as _;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -27,23 +25,15 @@ const MACHETE_LIMIT: Duration = Duration::from_secs(120);
 const SHAPE: &str = "crates/ticket-workflow/tests/testsuite/code_shape.json";
 const LANE: &str = "refactor";
 pub const READ_STAMP: &str = ".finder-read";
-const SPANS_STAMP: &str = ".finder-spans-day";
-const PRW_LIMIT: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
     Lint,
-    Slow,
     File,
     Function,
     Complex,
     Shape,
     Unused,
-    Span,
-    Step,
-    Tokens,
-    Fails,
-    Refusals,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -69,18 +59,13 @@ pub trait FinderWorld {
     fn say(&mut self, line: &str);
 }
 
-pub(super) fn ask(m: &Measure) -> (&'static str, String, String) {
+fn ask(m: &Measure) -> (&'static str, String, String) {
     let (what, n) = (&m.what, m.number);
     match m.kind {
         Kind::Lint => (
             "lint",
             format!("Clear the clippy pedantic lint {what}."),
             format!("{n} lints cleared"),
-        ),
-        Kind::Slow => (
-            "slow",
-            format!("Make the check {what} faster."),
-            format!("{n} s saved"),
         ),
         Kind::File => (
             "file",
@@ -106,35 +91,6 @@ pub(super) fn ask(m: &Measure) -> (&'static str, String, String) {
             "unused",
             format!("Remove the unused dependencies of {what}."),
             format!("{n} unused dependencies removed"),
-        ),
-        Kind::Span => (
-            "span",
-            format!("Make the span {what} faster."),
-            format!("{n} ms saved at p95"),
-        ),
-        Kind::Step => (
-            "step",
-            format!("Make the {what} step faster"),
-            if what.starts_with("wait:") {
-                format!("{n} min a day")
-            } else {
-                format!("{n} min at p95")
-            },
-        ),
-        Kind::Tokens => (
-            "tokens",
-            format!("Cut the tokens of {what}"),
-            format!("{n} k tokens at p95"),
-        ),
-        Kind::Fails => (
-            "fails",
-            format!("Find why {what} fails again and again"),
-            format!("{n} fails a day"),
-        ),
-        Kind::Refusals => (
-            "refusals",
-            format!("Check why {what} refuses so often"),
-            format!("{n} refusals a day"),
         ),
     }
 }
@@ -202,13 +158,7 @@ fn crate_of(m: &Measure) -> Option<String> {
             .rsplit('/')
             .next()
             .map(str::to_string),
-        Kind::Slow
-        | Kind::Lint
-        | Kind::Span
-        | Kind::Step
-        | Kind::Tokens
-        | Kind::Fails
-        | Kind::Refusals => None,
+        Kind::Lint => None,
     }
 }
 
@@ -419,42 +369,6 @@ fn leading_number(text: &str) -> u64 {
         .unwrap_or(0)
 }
 
-pub fn slow_of(log: &str) -> Vec<Measure> {
-    let all = log.lines().filter_map(|line| {
-        let timed = line.trim_start().strip_prefix("PASS [")?;
-        let (secs, rest) = timed.split_once("s]")?;
-        let what = rest.split_once(')')?.1.trim();
-        Some(Measure {
-            kind: Kind::Slow,
-            what: what.to_string(),
-            number: Whole::unsigned(secs.trim().parse::<f64>().ok()?.round()),
-        })
-    });
-    worst(all.collect())
-}
-
-pub fn spans_of(day: &Value, read_day: &str) -> Vec<Measure> {
-    if day["day"].as_str().is_none_or(|kept| kept == read_day) {
-        return vec![];
-    }
-    let over = |row: &Value| {
-        let over = row["p95_ms"].as_f64()? - row["budget_ms"].as_f64()?;
-        Some(Measure {
-            kind: Kind::Span,
-            what: row["span"].as_str()?.to_string(),
-            number: Whole::unsigned(over.round().max(0.0)),
-        })
-    };
-    worst(
-        day["spans"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(over)
-            .collect(),
-    )
-}
-
 pub fn shape_of(json: &str) -> Vec<Measure> {
     let Ok(Value::Object(crates)) = serde_json::from_str::<Value>(json) else {
         return vec![];
@@ -550,29 +464,6 @@ impl Real {
         ended.log
     }
 
-    fn spans(&mut self) -> Vec<Measure> {
-        let stamp = DevHome::of(&self.w.q.tools).join("state").join(SPANS_STAMP);
-        let read_day = fs::read_to_string(&stamp).unwrap_or_default();
-        let asked = Prw::ask(
-            &Prw::path(&self.w.q.tools),
-            &["logs", "spans", "--json"],
-            PRW_LIMIT,
-        );
-        match asked {
-            Ok(day) => {
-                let found = spans_of(&day, read_day.trim());
-                if let Some(kept) = day["day"].as_str() {
-                    drop(fs::write(&stamp, format!("{kept}\n")));
-                }
-                found
-            }
-            Err(why) => {
-                self.unread.push(format!("prw logs spans: {why}"));
-                vec![]
-            }
-        }
-    }
-
     fn unused(&mut self) -> Vec<Measure> {
         let mut machete = Command::new(crate::program::Program::cargo());
         machete
@@ -580,26 +471,6 @@ impl Real {
             .current_dir(&self.w.q.branch.repo)
             .stdin(Stdio::null());
         unused_of(&self.ran("cargo machete", &mut machete, MACHETE_LIMIT, &[0, 1]))
-    }
-
-    fn slow(&self) -> Vec<Measure> {
-        let Ok(dir) = fs::read_dir(DevHome::of(&self.w.q.tools).join("sessions")) else {
-            return vec![];
-        };
-        let mut logs: Vec<(std::time::SystemTime, PathBuf)> = dir
-            .flatten()
-            .filter(|e| {
-                e.file_name().to_string_lossy().starts_with("cargo-")
-                    && e.file_name().to_string_lossy().ends_with(".log")
-            })
-            .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-            .collect();
-        logs.sort_by_key(|l| Reverse(l.0));
-        logs.iter()
-            .find_map(|(_, path)| {
-                Some(slow_of(&fs::read_to_string(path).ok()?)).filter(|m| !m.is_empty())
-            })
-            .unwrap_or_default()
     }
 
     fn files(&self) -> Vec<Measure> {
@@ -643,12 +514,10 @@ impl FinderWorld for Real {
         );
         let unused = self.unused();
         worst_first(vec![
-            self.spans(),
             functions,
             complex,
             shape,
             unused,
-            self.slow(),
             lints_of(&clippy),
             self.files(),
         ])

@@ -20,7 +20,7 @@ pub(crate) const LANES: [(&str, &str); 5] = [
     ("tools", "tools"),
     ("refactor", "refactor"),
 ];
-pub const JOBS: [(&str, &str, &str); 7] = [
+pub const JOBS: [(&str, &str, &str); 8] = [
     ("groom", "Groom", "plan"),
     ("dig", "Dig", "plan"),
     ("docsweep", "Docs sweep, release", "build"),
@@ -28,8 +28,9 @@ pub const JOBS: [(&str, &str, &str); 7] = [
     ("doctor", "Doctors", "plan"),
     ("triage", "Errors triage", "plan"),
     ("finder", "Refactor finder", "plan"),
+    ("optimizer", "Optimizer", "plan"),
 ];
-pub const JOB_SETTINGS: [(&str, &str, &str); 9] = [
+pub const JOB_SETTINGS: [(&str, &str, &str); 10] = [
     ("groom", "Groom", "plan"),
     ("dig", "Dig", "plan"),
     ("docsweep", "Docs sweep, release", "build"),
@@ -37,6 +38,7 @@ pub const JOB_SETTINGS: [(&str, &str, &str); 9] = [
     ("doctor", "Doctors", "plan"),
     ("triage", "Errors triage", "plan"),
     ("finder", "Refactor finder", "plan"),
+    ("optimizer", "Optimizer", "plan"),
     ("retry", "Retry", "build"),
     ("queue-add", "Queue proposal", "plan"),
 ];
@@ -909,7 +911,7 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
     let (stage_model, stage_effort) =
         app.resolved(&sizes, Step::Subscription.word(), stage_name, "M");
     let (default_model, default_effort) = match key {
-        "groom" | "finder" => FABLE_HIGH,
+        "groom" | "finder" | "optimizer" => FABLE_HIGH,
         "dig" | "retry" => ("opus", "high"),
         "queue-add" => ("sonnet", "low"),
         _ => (stage_model.as_str(), stage_effort.as_str()),

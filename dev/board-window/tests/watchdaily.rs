@@ -294,6 +294,20 @@ fn a_paused_finder_starts_nothing() {
 }
 
 #[test]
+fn a_paused_optimizer_starts_nothing() {
+    let mut w = paused("optimizer", world());
+    w.set(
+        ".watchdog-optimizer",
+        &format!("{}\n", NOW - 3 * DAY.cast_signed()),
+    );
+    watchkit::optimizer_due(&mut w);
+    assert_eq!(w.started, Vec::<String>::new());
+    w.holds.paused.clear();
+    watchkit::optimizer_due(&mut w);
+    assert_eq!(w.started.len(), 1);
+}
+
+#[test]
 fn a_paused_systems_check_waits_for_resume() {
     let mut w = paused(
         "systems",

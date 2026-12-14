@@ -24,6 +24,7 @@ pub mod linuxtest;
 pub mod livestream;
 pub mod mergedrivers;
 pub mod mode;
+pub mod optimizer;
 pub mod overlap;
 pub mod partbuilt;
 pub mod queueadd;
@@ -55,7 +56,6 @@ pub mod testsweep;
 pub mod told;
 pub mod toolsflight;
 pub mod trace;
-pub mod tracefind;
 pub mod tracetally;
 pub mod unpark;
 pub mod usage;
@@ -96,7 +96,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("mode", "[normal|away]", "the dev chat's mode in ~/.pr-watch/dev-mode.json: away takes no quiz and no push to the phone, a blocker becomes a topic raised at normal. No word prints the mode and, when away, the notes file ~/.pr-watch-dev/topics/away.md."),
     ("lane-mark", "<lane> <kind> <text>", "the devboard's Mark all seen: that lane's mark of that kind kept in state/lane-<lane>.json."),
     ("endsession", "<pid> <session id|runner> [<pid> <session id|runner> ...]", "the devboard's End and Clean up on its Sessions card: each pid ended only while it is still that session."),
-    ("set-setting", "<runner|bugs|testfix|tools|refactor> <part> [value] | <groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <model|effort|source> <value> | <groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <source word> <model|effort> <value> | keep-logs-days <7 to 365> | by-size <source word> <plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off> | autoScaleWorkers <true|false>", "one runner or job setting changed in state/sessions.json (the devboard's presses run it); workflows takes true or false; cache-ttl takes 5m, 1h or default (the lane's Claude sessions' prompt cache time). The source words of by-size and job cells are the six of set-order."),
+    ("set-setting", "<runner|bugs|testfix|tools|refactor> <part> [value] | <groom|dig|docsweep|docsfull|doctor|triage|finder|optimizer|retry|queue-add> <model|effort|source> <value> | <groom|dig|docsweep|docsfull|doctor|triage|finder|optimizer|retry|queue-add> <source word> <model|effort> <value> | keep-logs-days <7 to 365> | by-size <source word> <plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off> | autoScaleWorkers <true|false>", "one runner or job setting changed in state/sessions.json (the devboard's presses run it); workflows takes true or false; cache-ttl takes 5m, 1h or default (the lane's Claude sessions' prompt cache time). The source words of by-size and job cells are the six of set-order."),
     ("source-switch", "<source word> on|off", "one source's switch on the devboard's Sources card, kept in state/sources-on.json; Claude API credit on starts the dollar count."),
     ("dev-edition", devedition::ARGS, devedition::HELP),
     ("overlap", "<item id | title start>", "each queued or later item, in any lane, that names a file the item names, with the shared files (the dev chat folds them by hand)."),
@@ -106,7 +106,8 @@ const HELP: &[(&str, &str, &str)] = &[
     ("sonar-check", "<worktree>", "the SonarQube look of a build, on its worktree: one line per new issue, then a last line that starts with Sonar:.\nAlways exit 0."),
     ("linux-test", "<worktree>", "cargo test of the folder's Rust workspace on Linux in one named Docker container (prw-linux-test-<lane>-<folder>-<hash>), always removed: at the end, on a failure, past its limit, or when the run is stopped.\nThe run goes in the tmux session prw-linux-test-<lane>-<folder>-<hash>. A call waits up to 8 minutes.\nLast line: Linux: green, fails, timed out, skipped or still running. Exit 0 green, 1 not, 3 still running: run the same line again.\nThe whole output of the last run is in state/prw-linux-test-<lane>-<folder>-<hash>.out."),
     ("systems-day", "", "the three systems' run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a devboard notification (and a fix item in the App bugs lane when QUEUE_FIX_ITEMS in cmds/systemsday.rs is on),\none that is silent a line in the log. The watchdog starts it after each release (a new tag), in tmux pr-watch-systems."),
-    ("refactor-find", "", "the Refactor lane's finder pass: with under 3 Refactor items queued, the worst measures (long and complex functions, the shape guard's strays, unused dependencies, the slowest tests, clippy pedantic lints, biggest files, and the spans over budget at p95) fill the lane to 3, each item with its gain as a number, and once a week a session reads the three worst crates (Refactor finder in Jobs).\nThe watchdog starts it once a day, in tmux pr-watch-finder."),
+    ("refactor-find", "", "the Refactor lane's finder pass: with under 3 Refactor items queued, the worst code-health measures (long and complex functions, the shape guard's strays, unused dependencies, clippy pedantic lints, and biggest files) fill the lane to 3, each item with its gain as a number, and once a week a session reads the three worst crates (Refactor finder in Jobs).\nThe watchdog starts it once a day, in tmux pr-watch-finder."),
+    ("optimizer", "[start]", "the daily Optimizer pass: updates state/perf-scorecard.json, checks shipped fixes, opens S-bug tools items for failing steps and hook refusals, digs the top bottleneck, and auto-queues up to 2 dev-only tools items at high priority (Optimizer in Jobs). start: the devboard's Run now in tmux pr-watch-optimizer."),
     ("tests", "", "the tests job: each new release tested beside the builds, one at a time; what still fails in the rerun is queued for the tests runner.\nIts state is in state/tests-job.json. start starts it."),
     ("watch", "", "the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md). start starts it."),
     ("errors", "", "the errors loop: PR Watch's new error records triaged by one short session per batch (state/errors.json). start starts it."),
@@ -137,10 +138,10 @@ const HELP: &[(&str, &str, &str)] = &[
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
     ("target-sweep", "stamp <folder> | used <folder> | drop <folder> | drop --hook | net", "cargo's build files deleted once their use is over: stamp before a runner's build and used after it (cargo-sweep deletes what the build did not read, and the incremental files); drop: an ended worktree's target/ folders, unless in use (--hook: the SubagentStop hook's agent worktree); net: the watchdog's, at most hourly, a work folder's or agent worktree's target/ idle 24 h, or any not in use under 30 GB free. Each delete says its GB in queue.log; always exit 0 but a cargo-sweep error."),
     ("test-sweep", "<folder>", "what dead test processes left in the temp folder goes (prw-sandbox-<pid>-<n> and prw-alone-<pid> folders, and the session hosts they started): runs <folder>/target/debug/sweep-leftovers, the testkit's sweep, at the end of a session, a cargo check and a tests job run; says nothing when <folder> never built it."),
-    ("pause", "[all|queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors] [reason]", "the sessions stop now and go on at resume; suites and pushes go on. An optional reason is saved and logged.\nWith a runner: that runner only. tests: the suite running now ends, the newest release is tested at resume.\nWith a job (groom, dig, docsweep, docsfull, doctor, errors): A job's next start waits, and a running session finishes."),
+    ("pause", "[all|queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors|optimizer] [reason]", "the sessions stop now and go on at resume; suites and pushes go on. An optional reason is saved and logged.\nWith a runner: that runner only. tests: the suite running now ends, the newest release is tested at resume.\nWith a job (groom, dig, docsweep, docsfull, doctor, errors, optimizer): A job's next start waits, and a running session finishes."),
     ("say", "<lane> [--by <name>] \"<line>\"", "writes a step line for a lane worked by hand to queue.log and live.log."),
     ("plan", "<id> <folder> [--wrong <why>]", "plans a queued item built by hand, on its lane's plan model and effort for its size, and holds it from the runners for 12 hours at most: READY <plan file>, its lane, then the part's plan. Exit 1: no plan."),
-    ("resume", "[queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors]", "pause undone: the sessions go on where they were. A runner paused on its own stays so until its own resume."),
+    ("resume", "[queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors|optimizer]", "pause undone: the sessions go on where they were. A runner paused on its own stays so until its own resume."),
     ("pause-at", "<queue|bugs|testfix|tools|refactor> [<title> [reason]]", "that runner pauses before the item <title>, keeping an optional reason; no title takes the mark away (the board's ‖)."),
     ("status", "", "what runs, the tests job's state, who holds the lock on origin, and the log's last lines."),
     ("start-queue", "", "the feature runner alone runs (the board's Start on its row); the others stay as they are."),
@@ -322,6 +323,7 @@ pub fn main(args: &[String]) -> i32 {
         "linux-test" => return linuxtest::main(&tools, &args[1..]),
         "systems-day" => return systemsday::main(&tools),
         "refactor-find" => return refactorfind::main(&tools),
+        "optimizer" => return optimizer::main(&tools, &args[1..]),
         "tests" => return crate::testsjob::TestsJob::main(&tools),
         "watch" => return crate::watchdog::watch::Watch::main(&tools),
         "errors" => return crate::errors::ErrorsLoop::main(&tools),

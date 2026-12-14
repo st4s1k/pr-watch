@@ -1,7 +1,7 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use prw_dev::control::logs::{DaySpans, LogDay};
+use prw_dev::control::logs::LogDay;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -205,7 +205,7 @@ fn old_session_files_go_and_a_txt_sid_stays_28_days() {
 }
 
 #[test]
-fn the_trace_moves_with_the_logs_and_its_text_is_handed_over() {
+fn the_trace_moves_with_the_logs_and_its_day_is_handed_over() {
     let t = tools("trace");
     aged(&t.join("state/trace.log"), "a span\n", 1);
     let rotate = || {
@@ -216,13 +216,7 @@ fn the_trace_moves_with_the_logs_and_its_text_is_handed_over() {
         .rotate()
         .unwrap()
     };
-    assert_eq!(
-        rotate(),
-        Some(DaySpans {
-            day: "2026-10-28".into(),
-            text: "a span\n".into()
-        })
-    );
+    assert_eq!(rotate().as_deref(), Some("2026-10-28"));
     assert_eq!(names(&t.join("state/archive")), ["trace-2026-10-28.log"]);
     assert_eq!(
         fs::read_to_string(t.join("state/trace.log")).unwrap(),

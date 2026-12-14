@@ -16,7 +16,7 @@ use std::path::Path;
 pub const DAY: i64 = 24 * 3600;
 pub const WEEK: i64 = 7 * DAY;
 
-pub const EVENT: [(&str, &str); 10] = [
+pub const EVENT: [(&str, &str); 11] = [
     ("groom", "after an add · DECISIONS news · weekly"),
     ("dig", "when a topic waits"),
     ("docsweep", "after each release · blocks nothing"),
@@ -27,6 +27,7 @@ pub const EVENT: [(&str, &str); 10] = [
         "finder",
         "once a day when the Refactor lane holds under 3 items · the model read weekly",
     ),
+    ("optimizer", "once a day · after log rotation"),
     ("release", "on a feature, or a fix 24 h old"),
     ("tests", "in each release cut, before the tag"),
     (

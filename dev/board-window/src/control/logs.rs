@@ -25,12 +25,6 @@ const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
 const SID_DAYS: i64 = 28;
 
-#[derive(Debug, PartialEq, Eq)]
-pub struct DaySpans {
-    pub day: String,
-    pub text: String,
-}
-
 #[derive(Clone, Copy)]
 pub struct LogDay<'a> {
     pub tools: &'a Path,
@@ -145,7 +139,7 @@ impl LogDay<'_> {
             .at(name)
     }
 
-    pub fn rotate(&self) -> Result<Option<DaySpans>, Error> {
+    pub fn rotate(&self) -> Result<Option<String>, Error> {
         let LogDay { tools, now } = *self;
         let (state, archive) = (
             DevHome::of(tools).join("state"),
@@ -171,7 +165,7 @@ impl LogDay<'_> {
                 Self::compress(&archive, file)?;
             }
             let mut moved = 0;
-            let mut spans = None;
+            let mut traced = None;
             for name in STATE_LOGS {
                 let Ok(m) = fs::metadata(state.join(name)) else {
                     continue;
@@ -186,11 +180,7 @@ impl LogDay<'_> {
                     yesterday.clone()
                 };
                 if name == TRACE {
-                    spans = Some(DaySpans {
-                        text: String::from_utf8_lossy(&fs::read(state.join(name)).at(name)?)
-                            .into_owned(),
-                        day: day.clone(),
-                    });
+                    traced = Some(day.clone());
                 }
                 Self::move_log(
                     &state,
@@ -241,7 +231,7 @@ impl LogDay<'_> {
                 tools,
                 &format!("logs: moved {moved} to archive, removed {removed} old files"),
             );
-            Ok(spans)
+            Ok(traced)
         })?
     }
 }

@@ -1,0 +1,341 @@
+use crate::cmds::files::put_beside;
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+pub const SCORECARD_FILE: &str = "perf-scorecard.json";
+pub const WINDOW_DAYS: usize = 30;
+pub const RATCHET_STREAK: u32 = 3;
+pub const MAX_AUTO_QUEUE_PER_DAY: usize = 2;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Percentile {
+    pub p50: u64,
+    pub p95: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LockSums {
+    pub cargo_lock_min: u64,
+    pub ship_lock_min: u64,
+    pub tools_land_lock_min: u64,
+    pub legacy_lock_min: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayMetrics {
+    pub day: String,
+    pub pushes: u64,
+    pub ship_min: Percentile,
+    pub cargo_min: Percentile,
+    pub wait_train_min: Percentile,
+    pub session_build_min: Percentile,
+    pub session_build_k: Percentile,
+    pub locks: LockSums,
+    pub tokens_per_shipped_k: u64,
+    pub retry_park_pct: u64,
+    pub overhead_pct: u64,
+    pub app_spans_p95_ms: BTreeMap<String, u64>,
+    pub slow_tests_s: BTreeMap<String, u64>,
+    pub active: bool,
+}
+
+fn zero_when_absent(key: &str) -> bool {
+    ["step:wait:", "fails:", "refusals:"]
+        .iter()
+        .any(|prefix| key.starts_with(prefix))
+        || key == "overhead:pct"
+        || key == "retries:pct"
+}
+
+fn measured(key: &str, observed: &BTreeMap<String, u64>, active: bool) -> Option<u64> {
+    observed
+        .get(key)
+        .copied()
+        .or_else(|| (active && zero_when_absent(key)).then_some(0))
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BudgetRule {
+    pub limit: u64,
+    pub floor: u64,
+    pub streak: u32,
+}
+
+impl BudgetRule {
+    pub fn new(limit: u64, floor: u64) -> Self {
+        Self {
+            limit,
+            floor,
+            streak: 0,
+        }
+    }
+
+    pub fn record_day(&mut self, value: u64, active: bool) -> bool {
+        if !active {
+            return false;
+        }
+        if value <= self.limit {
+            self.streak += 1;
+            if self.streak >= RATCHET_STREAK {
+                self.streak = 0;
+                let next = (self.limit * 4 / 5).max(self.floor);
+                let tightened = next < self.limit;
+                self.limit = next;
+                return tightened;
+            }
+        } else {
+            self.streak = 0;
+        }
+        false
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Budgets {
+    pub rules: BTreeMap<String, BudgetRule>,
+}
+
+impl Default for Budgets {
+    fn default() -> Self {
+        let mut rules = BTreeMap::new();
+        for (key, limit, floor) in [
+            ("step:session:build", 30, 10),
+            ("step:session:plan", 20, 5),
+            ("step:session:*", 30, 10),
+            ("step:cargo", 15, 3),
+            ("step:ship", 20, 5),
+            ("step:wait:train", 25, 5),
+            ("step:wait:cargo-lock", 20, 5),
+            ("step:wait:ship-lock", 20, 5),
+            ("step:wait:tools-land-lock", 20, 5),
+            ("step:wait:lock", 20, 5),
+            ("tokens:session:build", 3_000, 1_000),
+            ("tokens:session:plan", 5_000, 1_500),
+            ("tokens:session:*", 8_000, 2_000),
+            ("tokens:reply", 2_000, 500),
+            ("tokens:agent:*", 3_000, 800),
+            ("overhead:pct", 20, 5),
+            ("retries:pct", 10, 2),
+        ] {
+            rules.insert(key.to_string(), BudgetRule::new(limit, floor));
+        }
+        Self { rules }
+    }
+}
+
+impl Budgets {
+    pub fn ensure_defaults(&mut self) {
+        for (key, rule) in Self::default().rules {
+            self.rules.entry(key).or_insert(rule);
+        }
+    }
+
+    pub fn limit_for(&self, key: &str) -> Option<u64> {
+        if let Some(rule) = self.rules.get(key) {
+            return Some(rule.limit);
+        }
+        let fallback = if key.starts_with("step:session:") {
+            "step:session:*"
+        } else if key.starts_with("tokens:session:") {
+            "tokens:session:*"
+        } else if key.starts_with("tokens:agent:") {
+            "tokens:agent:*"
+        } else if key.starts_with("step:wait:") {
+            "step:wait:lock"
+        } else {
+            return None;
+        };
+        self.rules.get(fallback).map(|rule| rule.limit)
+    }
+
+    pub fn apply_day(&mut self, day: &DayMetrics, observed: &BTreeMap<String, u64>) -> Vec<String> {
+        if !day.active {
+            return Vec::new();
+        }
+        let mut tightened = Vec::new();
+        for (key, rule) in &mut self.rules {
+            if key.ends_with(":*") {
+                continue;
+            }
+            if let Some(val) = measured(key, observed, true) {
+                if rule.record_day(val, true) {
+                    tightened.push(format!("{key} -> {}", rule.limit));
+                }
+            }
+        }
+        tightened
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrackedFix {
+    pub key: String,
+    pub item_id: String,
+    pub queued_day: String,
+    pub baseline: u64,
+    pub allowed: u64,
+    pub shipped_day: Option<String>,
+    pub after: Option<u64>,
+    pub reopened: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VerifiedFix {
+    pub key: String,
+    pub item_id: String,
+    pub baseline: u64,
+    pub after: u64,
+    pub still_over: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Scorecard {
+    #[serde(default)]
+    pub days: Vec<DayMetrics>,
+    #[serde(default)]
+    pub budgets: Budgets,
+    #[serde(default)]
+    pub tracked: Vec<TrackedFix>,
+    #[serde(default)]
+    pub last_spans_day: String,
+    #[serde(default)]
+    pub auto_queued_day: String,
+    #[serde(default)]
+    pub auto_queued_count: usize,
+    #[serde(default)]
+    pub judged_day: String,
+}
+
+impl Scorecard {
+    pub fn read(path: &Path) -> Self {
+        let mut card: Self = fs::read_to_string(path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        card.budgets.ensure_defaults();
+        card
+    }
+
+    pub fn write(&self, path: &Path) {
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self) {
+            let _ = put_beside(path, &format!("{json}\n"));
+        }
+    }
+
+    pub fn judge_day(&mut self, day: &DayMetrics, observed: &BTreeMap<String, u64>) -> Vec<String> {
+        if day.day <= self.judged_day {
+            return Vec::new();
+        }
+        self.judged_day.clone_from(&day.day);
+        self.budgets.apply_day(day, observed)
+    }
+
+    pub fn record_day(&mut self, day: DayMetrics) {
+        if let Some(pos) = self.days.iter().position(|d| d.day == day.day) {
+            self.days[pos] = day;
+        } else {
+            self.days.push(day);
+        }
+        self.days.sort_by(|a, b| a.day.cmp(&b.day));
+        if let Some(newest) = self.days.last().and_then(|d| d.day.parse::<Date>().ok()) {
+            let window = i64::try_from(WINDOW_DAYS).unwrap_or(30);
+            self.days.retain(|d| {
+                d.day.parse::<Date>().is_ok_and(|date| {
+                    newest
+                        .since(date)
+                        .is_ok_and(|span| i64::from(span.get_days()) < window)
+                })
+            });
+        }
+        if self.days.len() > WINDOW_DAYS {
+            let drop_count = self.days.len() - WINDOW_DAYS;
+            self.days.drain(..drop_count);
+        }
+    }
+
+    pub fn drop_closed(&mut self, existing_ids: &[String], shipped_ids: &[String]) {
+        self.tracked.retain(|fix| {
+            fix.after.is_some()
+                || existing_ids.contains(&fix.item_id)
+                || shipped_ids.contains(&fix.item_id)
+        });
+    }
+
+    pub fn verify_shipped(
+        &mut self,
+        today: &str,
+        metrics: &DayMetrics,
+        observed: &BTreeMap<String, u64>,
+        shipped_ids: &[String],
+    ) -> Vec<VerifiedFix> {
+        let day = metrics.day.as_str();
+        let mut verified = Vec::new();
+        for fix in &mut self.tracked {
+            if fix.after.is_some() {
+                continue;
+            }
+            if fix.shipped_day.is_none() && shipped_ids.contains(&fix.item_id) {
+                fix.shipped_day = Some(today.to_string());
+            }
+            let after_the_fix = fix.shipped_day.as_deref().is_some_and(|s| day > s);
+            if !after_the_fix || day >= today {
+                continue;
+            }
+            let Some(after) = measured(&fix.key, observed, metrics.active) else {
+                continue;
+            };
+            let limit = self.budgets.limit_for(&fix.key).unwrap_or(fix.allowed);
+            fix.after = Some(after);
+            fix.reopened = after > limit;
+            verified.push(VerifiedFix {
+                key: fix.key.clone(),
+                item_id: fix.item_id.clone(),
+                baseline: fix.baseline,
+                after,
+                still_over: fix.reopened,
+            });
+        }
+        verified
+    }
+
+    pub fn is_tracked_open(&self, key: &str) -> bool {
+        self.tracked
+            .iter()
+            .any(|fix| fix.key == key && fix.after.is_none())
+    }
+
+    pub fn can_auto_queue(&self, day: &str) -> bool {
+        self.auto_queued_day != day || self.auto_queued_count < MAX_AUTO_QUEUE_PER_DAY
+    }
+
+    pub fn note_auto_queued(&mut self, day: &str) {
+        if self.auto_queued_day == day {
+            self.auto_queued_count += 1;
+        } else {
+            self.auto_queued_day = day.to_string();
+            self.auto_queued_count = 1;
+        }
+    }
+
+    pub fn summary_tip(&self) -> String {
+        let Some(last) = self.days.last() else {
+            return "Scorecard: no days recorded yet.".to_string();
+        };
+        let open = self.tracked.iter().filter(|t| t.after.is_none()).count();
+        format!(
+            "Scorecard ({}d): {} · {} pushes · build p95 {}m/{}k · {} open fixes.",
+            self.days.len(),
+            last.day,
+            last.pushes,
+            last.session_build_min.p95,
+            last.session_build_k.p95,
+            open
+        )
+    }
+}

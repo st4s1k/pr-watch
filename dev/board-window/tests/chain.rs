@@ -164,11 +164,12 @@ fn a_job_on_order_follows_its_stage() {
             "doctor",
             "triage",
             "finder",
+            "optimizer",
             "retry",
             "queue-add"
         ]
         .map(Chain::stage),
-        ["build", "plan", "plan", "plan", "plan", "build", "plan"]
+        ["build", "plan", "plan", "plan", "plan", "plan", "build", "plan"]
     );
     assert_eq!(
         ["plan", "review", "build", "fix", "rebase", "retry"].map(Chain::stage),

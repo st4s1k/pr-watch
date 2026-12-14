@@ -14,6 +14,7 @@ use crate::loops::digs::DIG;
 use crate::program::Program;
 use crate::reader::doctors::{LANES, RUNNERS};
 use crate::ship::lane::Lane;
+use crate::watchdog::daily::OPTIMIZER;
 use jiff::Zoned;
 use serde_json::{json, Value};
 use std::io::Write;
@@ -271,7 +272,7 @@ impl StopAll<'_> {
         for (name, _) in self.more_workers() {
             w.tmux.kill(&name);
         }
-        for name in [SWEEP, DOCS_SWEEP, DIG] {
+        for name in [SWEEP, DOCS_SWEEP, DIG, OPTIMIZER] {
             w.tmux.kill(name);
         }
         self.end_sessions();

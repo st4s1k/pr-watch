@@ -1393,6 +1393,7 @@ fn the_jobs_source_dropdown_has_six_sources_nine_rows_and_no_excluded_table() {
         "doctor",
         "triage",
         "finder",
+        "optimizer",
         "retry",
         "queue-add",
     ] {

@@ -131,6 +131,7 @@ pub(crate) fn ran(text: &str) -> (String, String) {
             | "doctor"
             | "triage"
             | "finder"
+            | "optimizer"
     ) {
         parts.next().unwrap_or("")
     } else {

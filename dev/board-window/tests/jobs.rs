@@ -44,6 +44,7 @@ fn there_is_a_row_for_each_job() {
             ("doctor", "Doctors"),
             ("triage", "Errors triage"),
             ("finder", "Refactor finder"),
+            ("optimizer", "Optimizer"),
             ("release", "Release cut"),
             ("tests", "Full suite"),
             ("systems", "Windows and Linux check"),
@@ -58,6 +59,7 @@ fn there_is_a_row_for_each_job() {
         "Docs sweep, full",
         "Doctors",
         "Errors triage",
+        "Optimizer",
         "Release cut",
         "Full suite",
         "Windows and Linux check",
@@ -154,8 +156,8 @@ fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
         );
         assert_eq!(
             button.accesskit_node().is_disabled(),
-            !["groom", "dig", "docsweep", "docsfull"].contains(&job.key.as_str()),
-            "{}: Groom, Dig and Docs sweep start by hand, the others do not",
+            !["groom", "dig", "docsweep", "docsfull", "optimizer"].contains(&job.key.as_str()),
+            "{}: Groom, Dig, Docs sweep, and Optimizer start by hand, the others do not",
             job.name
         );
     }
@@ -455,7 +457,7 @@ fn no_next_run_has_a_clock_time() {
     );
     let clock = regex::Regex::new(r"\b\d\d:\d\d\b").unwrap();
     for job in jobs_of(&t, "2026-11-06T14:00:00", vec![]) {
-        if job.key == "finder" {
+        if job.key == "finder" || job.key == "optimizer" {
             continue;
         }
         assert!(!clock.is_match(&job.next), "{}: {}", job.key, job.next);

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Upgraded tray-icon to remove unsound glib 0.18.5
+
+- **Fixed** Nothing changes for you on screen. Upgraded `tray-icon` from `0.21` to `0.28` so `Cargo.lock` no longer pulls unsound `glib 0.18.5` on Linux.
+
 ### `pr-watch read` usage names each form's arguments
 
 - **Fixed** An incomplete `pr-watch read` command now prints the arguments for each read form. Before, it printed only the bare subcommand names.

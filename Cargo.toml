@@ -100,7 +100,7 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "io-util"] }
 tokio-util = "0.7"
 tracing = "0.1.44"
-tray-icon = { version = "0.21", default-features = false }
+tray-icon = { version = "0.28", default-features = false }
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["registry"] }
 vt100 = "0.18.1"
 which = "8.0.6"

@@ -66,7 +66,7 @@ winit = "0.30" # the tray's event loop; the one eframe brings
 resvg = "0.45" # draws the icons from the SVGs
 
 [target.'cfg(target_os = "macos")'.dependencies]
-tray-icon = "0.21" # the menu bar icon (src/tray/)
+tray-icon = "0.28" # the menu bar icon (src/tray/)
 objc2 = "0.6" # `prw-dev run` keeps itself out of the Dock (src/nowindow.rs); the one winit brings
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSStatusItem"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }

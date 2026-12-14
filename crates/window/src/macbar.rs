@@ -7,6 +7,7 @@ use objc2::MainThreadMarker;
 use objc2_app_kit::NSApplication;
 use objc2_foundation::NSString;
 use std::cell::RefCell;
+use std::sync::Arc;
 use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -45,7 +46,7 @@ impl Bar for MacBar {
             ));
             wake.request_repaint();
         }));
-        MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+        MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
             if let Some(choice) = Choice::named(event.id.as_ref()) {
                 let _ = choices.send(choice);
                 wake_menu.request_repaint();
@@ -53,12 +54,11 @@ impl Bar for MacBar {
                 let _ = menu_actions.send(action);
                 wake_menu.request_repaint();
             }
-        }));
+        })));
         let plain = MenuIcon::rgba(&IconLook::default(), Ink::Dark, MenuIcon::SIDE).ok()?;
         let icon = Icon::from_rgba(plain, MenuIcon::SIDE, MenuIcon::SIDE).ok()?;
         let made = TrayIconBuilder::new()
-            .with_icon(icon)
-            .with_icon_as_template(true)
+            .with_icon_templated(icon)
             .with_menu_on_left_click(false)
             .build()
             .ok()?;
@@ -75,7 +75,11 @@ impl Bar for MacBar {
 impl Item for MacItem {
     fn set_icon(&self, rgba: Vec<u8>, side: u32, template: bool) {
         if let Ok(icon) = Icon::from_rgba(rgba, side, side) {
-            let _ = self.icon.set_icon_with_as_template(Some(icon), template);
+            let _ = if template {
+                self.icon.set_icon_templated(Some(icon))
+            } else {
+                self.icon.set_icon(Some(icon))
+            };
         }
     }
 
@@ -124,7 +128,7 @@ impl Item for MacItem {
 
     fn set_app_menu(&self, menu: &AppMenu) {
         let app = Submenu::new("PR Watch", true);
-        let settings_key = Accelerator::new(Some(Modifiers::SUPER), Code::Comma);
+        let settings_key = Accelerator::new(Modifiers::META, Code::Comma);
         let _ = app.append_items(&[
             &PredefinedMenuItem::about(None, None),
             &PredefinedMenuItem::separator(),

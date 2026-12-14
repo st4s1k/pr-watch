@@ -4,6 +4,7 @@ use crate::reader::Kept;
 use objc2_foundation::NSString;
 use serde_json::Value;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{TrayIcon, TrayIconBuilder};
@@ -26,11 +27,11 @@ pub fn run(tools: PathBuf) -> i32 {
         return 1;
     };
     let proxy = event_loop.create_proxy();
-    MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+    MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
         if let Some(press) = Press::from_id(e.id.as_ref()) {
             let _ = proxy.send_event(press);
         }
-    }));
+    })));
     let mut app = App {
         tools,
         kept: Kept::default(),
@@ -77,8 +78,7 @@ impl App {
         }
         if let Some(tray) = &self.tray {
             tray.set_menu(Some(Box::new(Self::menu(&now))));
-            tray.set_icon_with_as_template(icon::MenuIcon::of(now.look), true)
-                .ok();
+            tray.set_icon_templated(icon::MenuIcon::of(now.look)).ok();
         }
         self.shown = Some(now);
     }
@@ -157,8 +157,7 @@ impl ApplicationHandler<Press> for App {
             let look = Look::Dim;
             self.tray = icon::MenuIcon::of(look).and_then(|icon| {
                 let tray = TrayIconBuilder::new()
-                    .with_icon_as_template(true)
-                    .with_icon(icon)
+                    .with_icon_templated(icon)
                     .with_tooltip("PR Watch devboard")
                     .build()
                     .map_err(|e| eprintln!("the menu bar icon could not be made: {e}"))

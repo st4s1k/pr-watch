@@ -1504,3 +1504,55 @@ fn a_step_by_hand_is_the_program_s_and_a_loop_s_own_ship_is_none() {
         assert!(!hand.is_match(line), "{line}");
     }
 }
+
+#[test]
+fn a_loop_left_for_the_maintainer_is_said_once_until_it_runs_again() {
+    let left = |w: &Made| {
+        w.said
+            .iter()
+            .filter(|line| line.contains("left for the maintainer"))
+            .count()
+    };
+    let mut w = world();
+    w.alive(&[]);
+    w.set_mark(
+        "tests",
+        "tries",
+        &format!("{}\n{}\n{}\n{}\n", NOW - 60, NOW - 30, NOW - 10, NOW - 50),
+    );
+    for _ in 0..3 {
+        watchkit::look_once(&mut w);
+    }
+    assert_eq!(left(&w), 1);
+    w.alive(&["pr-watch-tests"]);
+    watchkit::look_once(&mut w);
+    w.alive(&[]);
+    watchkit::look_once(&mut w);
+    watchkit::look_once(&mut w);
+    assert_eq!(left(&w), 2);
+}
+
+#[test]
+fn a_refused_spawn_backs_off_10_min_and_gives_its_try_back() {
+    let mut w = Made {
+        log: vec![
+            ago(9, "[tools] stopping: x"),
+            ago(5, "[tools] the tools' queue is empty: waiting for an item"),
+        ],
+        refused: true,
+        ..world()
+    };
+    w.set(".watchdog-up", "pr-watch-tools-runner\n");
+    w.set_mark("tools", "seen", "1\n");
+    watchkit::look_once(&mut w);
+    watchkit::look_once(&mut w);
+    assert!(w.started.is_empty());
+    assert_eq!(w.mark("tools", "tries"), "");
+    assert_eq!(
+        w.said,
+        ["watchdog: the Mac refused a new process (os error 35): no restarts for 10 min"]
+    );
+    w.now += 601;
+    watchkit::look_once(&mut w);
+    assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
+}

@@ -1,6 +1,7 @@
 use super::autoscale::{AutoScale, RealAutoScale};
 use super::clock::Clock;
 use super::daily::Daily;
+use super::doctor::Doctor;
 use super::flowlook::FlowLook;
 use super::handover::Handover;
 use super::health::Health;
@@ -22,6 +23,8 @@ use std::path::Path;
 pub const LOOK: u64 = 60;
 const UP: &str = ".watchdog-up";
 const NAP: u64 = 120;
+const REFUSED: &str = ".spawn-refused";
+const BACK_OFF: i64 = 600;
 
 pub struct Watch<'a> {
     clock: &'a dyn Clock,
@@ -119,6 +122,10 @@ impl<'a> Watch<'a> {
     }
 
     pub fn look_once(&self) -> bool {
+        let until = self.state.read(REFUSED).trim().parse().unwrap_or(0);
+        if self.clock.seconds() < until {
+            return false;
+        }
         let now = Seen::now(
             self.clock,
             self.state,
@@ -126,6 +133,10 @@ impl<'a> Watch<'a> {
             self.releases,
             self.health,
         );
+        if self.sessions.spawn_refused() {
+            self.back_off();
+            return false;
+        }
         let mut up: Vec<String> = self
             .state
             .read(UP)
@@ -137,7 +148,11 @@ impl<'a> Watch<'a> {
             if self.state.stopped() {
                 return false;
             }
-            if self.state.there(&format!(".restart-{}", l.tmux)) || l.paused_by_you(self.state) {
+            if self.state.there(&format!(".restart-{}", l.tmux)) {
+                Doctor::back_again(self.state, &l);
+                continue;
+            }
+            if l.paused_by_you(self.state) {
                 continue;
             }
             let k = Look::at(self.state, self.releases, self.health, &l, &now);
@@ -149,6 +164,7 @@ impl<'a> Watch<'a> {
             up.retain(|name| name != l.tmux || running);
             if running && !was_up {
                 up.push(l.tmux.to_string());
+                Doctor::back_again(self.state, &l);
             }
             self.state.write(
                 UP,
@@ -173,10 +189,21 @@ impl<'a> Watch<'a> {
                         &k,
                     ));
             if acted {
+                if self.sessions.spawn_refused() {
+                    Doctor::give_back(self.state, &l);
+                    self.back_off();
+                }
                 return true;
             }
         }
         false
+    }
+
+    fn back_off(&self) {
+        let until = self.clock.seconds() + BACK_OFF;
+        self.state.write(REFUSED, &until.to_string());
+        self.state
+            .say("watchdog: the Mac refused a new process (os error 35): no restarts for 10 min");
     }
 
     pub fn first_marks(&self) {

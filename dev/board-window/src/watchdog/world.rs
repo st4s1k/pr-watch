@@ -244,6 +244,10 @@ impl Sessions for Real {
         (self.panes)()
     }
 
+    fn spawn_refused(&self) -> bool {
+        RealTmux::take_refused()
+    }
+
     fn away_mode(&self) -> bool {
         crate::away::Away::here().mode().is_some()
     }

@@ -20,6 +20,9 @@ pub trait Sessions {
     fn agy_has_room(&self) -> bool {
         false
     }
+    fn spawn_refused(&self) -> bool {
+        false
+    }
     fn dev_chat_provider(&self) -> Option<Cli> {
         None
     }

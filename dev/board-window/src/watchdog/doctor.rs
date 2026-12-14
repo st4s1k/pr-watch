@@ -9,6 +9,8 @@ use crate::program::PROGRAM;
 use crate::reader::doctors::{recent_tries, tries_in, MOST};
 use crate::session::limitwait::{LimitWait, LIMIT_WAIT};
 
+const LEFT: &str = "left";
+
 pub struct Doctor;
 
 impl Doctor {
@@ -25,6 +27,10 @@ impl Doctor {
         let mark = state.lane_mark(lane.key, "tries");
         let mut tries = tries_in(&mark);
         if recent_tries(&mark, now).len() >= MOST {
+            if Doctor::said_left(state, lane) {
+                return false;
+            }
+            state.set_lane_mark(lane.key, LEFT, &now.to_string());
             state.say(&format!(
                 "watchdog: {} {what}: left for the maintainer (the {}th in 12 h)",
                 lane.name,
@@ -32,9 +38,20 @@ impl Doctor {
             ));
             return false;
         }
+        Doctor::back_again(state, lane);
         tries.push(now);
         state.set_lane_mark(lane.key, "tries", &Doctor::tries_text(&tries));
         true
+    }
+
+    fn said_left(state: &dyn WatchState, lane: &Lane) -> bool {
+        !state.lane_mark(lane.key, LEFT).trim().is_empty()
+    }
+
+    pub fn back_again(state: &dyn WatchState, lane: &Lane) {
+        if Doctor::said_left(state, lane) {
+            state.set_lane_mark(lane.key, LEFT, "");
+        }
     }
 
     pub fn give_back(state: &dyn WatchState, lane: &Lane) {

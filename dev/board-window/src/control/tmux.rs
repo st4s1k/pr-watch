@@ -1,4 +1,13 @@
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static REFUSED: AtomicBool = AtomicBool::new(false);
+
+pub fn note_refusal(why: &std::io::Error) {
+    if why.raw_os_error() == Some(libc::EAGAIN) {
+        REFUSED.store(true, Ordering::Relaxed);
+    }
+}
 
 pub trait Tmux {
     fn has(&self, name: &str) -> bool;
@@ -13,6 +22,10 @@ pub trait Tmux {
 pub struct RealTmux;
 
 impl RealTmux {
+    pub fn take_refused() -> bool {
+        REFUSED.swap(false, Ordering::Relaxed)
+    }
+
     fn ask(args: &[&str]) -> bool {
         Command::new("tmux")
             .args(args)
@@ -20,6 +33,7 @@ impl RealTmux {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
+            .inspect_err(note_refusal)
             .is_ok_and(|s| s.success())
     }
 
@@ -57,7 +71,8 @@ impl Tmux for RealTmux {
             .args(["list-sessions", "-F", "#{session_name}"])
             .stdin(Stdio::null())
             .stderr(Stdio::null())
-            .output();
+            .output()
+            .inspect_err(note_refusal);
         out.ok()
             .filter(|o| o.status.success())
             .map(|o| {

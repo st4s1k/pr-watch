@@ -116,6 +116,7 @@ pub struct Mode {
 
 pub struct Made {
     pub files: BTreeMap<String, String>,
+    pub refused: bool,
     pub marks: BTreeMap<(String, String), String>,
     pub tmux: BTreeSet<String>,
     pub holds: Holds,
@@ -170,6 +171,7 @@ pub fn world() -> Made {
     .map(|(name, text)| (name.to_string(), text));
     Made {
         files: files.into(),
+        refused: false,
         marks: BTreeMap::new(),
         tmux: ["pr-watch-tests".to_string()].into(),
         holds: Holds::default(),
@@ -439,6 +441,9 @@ impl Sessions for Roles {
     }
     fn panes(&self) -> Vec<(String, String)> {
         self.borrow().panes.clone()
+    }
+    fn spawn_refused(&self) -> bool {
+        std::mem::take(&mut self.borrow_mut().refused)
     }
 }
 

@@ -1,4 +1,5 @@
 use super::shipping::ShipRun;
+use crate::control::note_refusal;
 use crate::error::IoAt;
 use crate::Error;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -29,6 +30,7 @@ pub fn run_of(pid: &str) -> Option<(u64, String)> {
     let out = Command::new("/bin/ps")
         .args(["-o", "etime=,command=", "-p", pid])
         .output()
+        .inspect_err(note_refusal)
         .ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     let (etime, command) = text.trim().split_once(char::is_whitespace)?;
@@ -63,7 +65,11 @@ pub fn ps() -> Result<Vec<Proc>, Error> {
 }
 
 pub fn ps_by(program: &str) -> Result<Vec<Proc>, Error> {
-    let out = Command::new(program).args(PS).output().at("ps")?;
+    let out = Command::new(program)
+        .args(PS)
+        .output()
+        .inspect_err(note_refusal)
+        .at("ps")?;
     if !out.status.success() {
         let code = out
             .status

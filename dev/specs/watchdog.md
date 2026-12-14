@@ -63,7 +63,9 @@ Each lane has at most 3 doctors (or starts) in 12 h (the lane's `tries` in `stat
 job: 3 of 3 doctors used, next free at 17:09" (its oldest try in the 12 h, plus 12 h), amber while that lane runs, red
 while the watchdog would see it gone (its tmux session ended, not turned off by you, not restarting, no step by hand
 running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes when a try ages out (the maintainer,
-2026-10-08: "yes, queue it"). A doctor has no usage gate: the account's limit only, then again once it resets, not counted; at most 30 min
+2026-10-08: "yes, queue it"). queue.log says "left for the maintainer" once for each outage of a lane, and again only
+after the lane ran or restarted and then ran out of doctors again. If the Mac refuses a new process (os error 35), the
+watchdog gives the try back and does no restart for 10 min (`state/.spawn-refused`). A doctor has no usage gate: the account's limit only, then again once it resets, not counted; at most 30 min
 later, since the watchdog looks at no lane while it waits. A login failure (`state/login-failed`, `login.ts`) is the same, with no
 wait: the doctor is again, not counted, and its next session starts once the login works. A lane that stopped while it is there gets
 no doctor: it starts again and waits for the login.

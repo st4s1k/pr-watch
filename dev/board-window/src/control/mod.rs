@@ -24,7 +24,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 pub use stopworld::Ends;
-pub use tmux::{RealTmux, Tmux};
+pub use tmux::{note_refusal, RealTmux, Tmux};
 
 pub const NAMES: [&str; 26] = [
     "pause",

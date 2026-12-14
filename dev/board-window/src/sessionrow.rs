@@ -7,7 +7,6 @@ use eframe::egui::{
     self, containers::Sides, vec2, Align, Color32, Context, FontId, Label, Layout, RichText,
     TextStyle, Ui,
 };
-use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, SMALL};
 use std::cell::RefCell;
 
@@ -58,15 +57,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
             .show(
                 ui,
                 |ui| {
-                    if Controls::quiet_why(
-                        ui,
-                        &mut b.borrow_mut(),
-                        Icon::Sessions,
-                        "Session",
-                        owner,
-                        None,
-                        vec![],
-                    ) {
+                    if Controls::session(ui, &mut b.borrow_mut(), owner, None, false) {
                         if let Some(t) = open.take() {
                             b.borrow_mut().open_session("SESSIONS", t);
                         }

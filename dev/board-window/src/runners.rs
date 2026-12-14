@@ -462,7 +462,7 @@ fn row_buttons(
             ),
         );
     }
-    if Controls::quiet_why(ui, b, Icon::Sessions, "Session", owner, why, vec![]) {
+    if Controls::session(ui, b, owner, why, false) {
         if let Some(s) = runner_session(&b.read, lane) {
             b.open_session("runners", Target::of_runner(&s));
         }

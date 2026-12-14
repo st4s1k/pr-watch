@@ -30,7 +30,7 @@ impl LaneCmd {
             Err(_) => (false, false, String::new()),
         };
         let held = holds(&b.read).lanes.contains_key("tests");
-        if failed && Controls::action(ui, b, Icon::Logs, "Log", "tests job", Kind::Plain, vec![]) {
+        if failed && Controls::log(ui, b, "tests job", false) {
             b.read_suite(&tag);
         }
         match (off, held) {

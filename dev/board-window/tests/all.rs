@@ -192,6 +192,7 @@ mod toolsland;
 mod toolslandreal;
 mod toolsloop;
 mod toolsloopreal;
+mod tooltipclick;
 mod top;
 mod topics;
 mod topicscard;

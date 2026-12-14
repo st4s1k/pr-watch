@@ -170,15 +170,10 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             Controls::quiet(ui, b, Icon::Cross, "Close", id, l == Look::Normal, vec![]);
         });
         part(ui, b, "quiet_why", NORMAL, |ui, b, _, id| {
-            Controls::quiet_why(
-                ui,
-                b,
-                Icon::Sessions,
-                "Session",
-                id,
-                Some("No session runs"),
-                vec![],
-            );
+            Controls::session(ui, b, id, Some("No session runs"), false);
+        });
+        part(ui, b, "log", NORMAL, |ui, b, _, id| {
+            Controls::log(ui, b, id, false);
         });
         part(ui, b, "quiet_tip", NORMAL, |ui, b, _, id| {
             Controls::quiet_tip(

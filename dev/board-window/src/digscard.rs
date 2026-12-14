@@ -1,5 +1,5 @@
 use crate::cards::{section, Head};
-use crate::controls::{Controls, Kind};
+use crate::controls::Controls;
 use crate::loops::digs::{Dig, Real};
 use crate::parts::{fact, Fact};
 use crate::read::{job_session, usage};
@@ -191,26 +191,10 @@ impl DigsCard {
             );
         }
         if let Some(s) = live {
-            if Controls::action(
-                &mut inner,
-                b,
-                Icon::Sessions,
-                "Session",
-                &d.topic,
-                Kind::Plain,
-                vec![],
-            ) {
+            if Controls::session(&mut inner, b, &d.topic, None, true) {
                 b.open_session("digs", Target::of_runner(s));
             }
-            if Controls::action(
-                &mut inner,
-                b,
-                Icon::Logs,
-                "Log",
-                &d.topic,
-                Kind::Plain,
-                vec![],
-            ) {
+            if Controls::log(&mut inner, b, &d.topic, false) {
                 b.log = true;
             }
         }

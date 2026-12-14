@@ -11,6 +11,33 @@ const ICON: f32 = ICON_BOX;
 pub struct Controls;
 
 impl Controls {
+    fn dismissed_click_tip_id() -> egui::Id {
+        egui::Id::unique("prw dev dismissed click tooltip")
+    }
+
+    fn button_tip(res: Response, tip: &str) -> Response {
+        let ctx = res.ctx.clone();
+        let dismissed = ctx
+            .data(|d| d.get_temp::<Option<egui::Id>>(Self::dismissed_click_tip_id()))
+            .flatten();
+        if res.clicked() {
+            ctx.data_mut(|d| d.insert_temp(Self::dismissed_click_tip_id(), Some(res.id)));
+            return res;
+        }
+        if !res.hovered() {
+            if dismissed == Some(res.id) {
+                ctx.data_mut(|d| d.remove::<Option<egui::Id>>(Self::dismissed_click_tip_id()));
+            }
+        } else if dismissed == Some(res.id) {
+            return res;
+        }
+        if tip.is_empty() {
+            res
+        } else {
+            prw_ui::widgets::tooltip(res, tip)
+        }
+    }
+
     pub(crate) fn action_button(
         ui: &mut Ui,
         icon: Icon,
@@ -19,10 +46,7 @@ impl Controls {
         kind: Kind,
     ) -> Response {
         let res = Self::plain_button(ui, icon, words, kind);
-        match Tips::tip(words, owner) {
-            "" => res,
-            tip => res.on_hover_text(tip),
-        }
+        Self::button_tip(res, Tips::tip(words, owner))
     }
 
     pub(crate) fn plain_button(ui: &mut Ui, icon: Icon, words: &str, kind: Kind) -> Response {
@@ -51,6 +75,31 @@ impl Controls {
             b.press(what.trim_end(), cmd);
         }
         pressed
+    }
+
+    pub fn session(
+        ui: &mut Ui,
+        b: &mut Board,
+        owner: &str,
+        why: Option<&str>,
+        worded: bool,
+    ) -> bool {
+        if worded {
+            Self::action(ui, b, Icon::Sessions, "Session", owner, Kind::Plain, vec![])
+        } else {
+            let tip = QuietTip {
+                icon: Icon::Sessions,
+                name: "Session",
+                owner,
+                tip: Tips::tip("Session", owner),
+            };
+            Self::quiet_tip(ui, b, &tip, why, vec![])
+        }
+    }
+
+    pub fn log(ui: &mut Ui, b: &mut Board, owner: &str, open: bool) -> bool {
+        let words = if open { "Close log" } else { "Log" };
+        Self::action(ui, b, Icon::Logs, words, owner, Kind::Plain, vec![])
     }
 
     pub fn menu_action(
@@ -170,7 +219,8 @@ impl Controls {
             tip,
         } = *face;
         let enabled = why.is_none() && !b.busy(ui.ctx(), format!("{name} {owner}").trim());
-        let res = prw_ui::controls::quiet_button(ui, icon.image(ICON), name, tip, enabled, why);
+        let res = prw_ui::controls::quiet_button(ui, icon.image(ICON), name, "", enabled, why);
+        let res = Self::button_tip(res, tip);
         let pressed = res.clicked();
         if pressed {
             b.press(format!("{name} {owner}").trim(), cmd);

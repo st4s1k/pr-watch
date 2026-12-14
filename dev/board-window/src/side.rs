@@ -31,8 +31,7 @@ impl Side {
 
     fn sessions_actions(ui: &mut Ui, b: &mut Board) {
         let s = sessions_of(&b.read);
-        let words = if b.log { "Close log" } else { "Log" };
-        if Controls::action(ui, b, Icon::Logs, words, "", Kind::Plain, vec![]) {
+        if Controls::log(ui, b, "", b.log) {
             b.log = !b.log;
         }
         let mut ends = vec!["endsession"];

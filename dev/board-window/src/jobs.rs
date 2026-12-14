@@ -114,15 +114,7 @@ impl Jobs {
                     .or_else(|| Some("No session runs now.".into())),
             },
         };
-        if Controls::quiet_why(
-            ui,
-            b,
-            Icon::Sessions,
-            "Session",
-            key,
-            why.as_deref(),
-            vec![],
-        ) {
+        if Controls::session(ui, b, key, why.as_deref(), false) {
             match (key, live) {
                 ("tests", _) => b.read_suite(&tag),
                 (_, Some(live)) => b.open_session("jobs", Target::of_runner(&live)),

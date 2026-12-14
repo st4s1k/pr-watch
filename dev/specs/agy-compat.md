@@ -1084,8 +1084,8 @@ After two failed tries, park the item with `prw-dev run queuedir park <lane> <id
 | The same, on a Mac without `claude` | `./dev/board-window/target/release/prw-dev run check types readers window strings` |
 | A test you wrote in the devboard | `cargo nextest run --manifest-path dev/board-window/Cargo.toml -E 'test(<name>)'` |
 | A test you wrote in the app | `cargo nextest run -p <crate> -E 'test(<name>)'` |
-| A new `prw` word in a prompt or a skill | `PRW_SURFACE_WRITE=1 cargo nextest run -p prw -E 'test(session_surface)'` |
-| Before every push | `cargo fmt --check`, `prw-dev run lints <changed workspace folder>`, `cargo nextest run -p prw code::` |
+| A new `prw` word in a prompt or a skill | `PRW_SURFACE_WRITE=1 cargo nextest run -p ticket-workflow -E 'test(session_surface)'` |
+| Before every push | `cargo fmt --check`, `prw-dev run lints <changed workspace folder>`, `cargo nextest run -p ticket-workflow code::` |
 | After the tests pass | `prw-dev run sonar-check <your folder>`, with a time limit of 240 seconds. The commit's last line says `Sonar: clean`, `Sonar: N fixed` or `Sonar: skipped, <why>`. |
 
 Never run the whole suite by hand. The runner's check runs it.

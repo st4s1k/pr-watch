@@ -20,9 +20,14 @@ enum Live {
     Connected,
 }
 
+struct Connected {
+    tools: PathBuf,
+    board: Board,
+}
+
 pub struct DevPanes {
     board: Option<Board>,
-    connecting: Option<Receiver<Board>>,
+    connecting: Option<Receiver<Option<Connected>>>,
     tools: Option<PathBuf>,
     live: Live,
     last_revive: Option<f64>,
@@ -171,31 +176,34 @@ impl DevPanes {
     pub fn tick(&mut self, ctx: &egui::Context) {
         if let Some(rx) = self.connecting.take() {
             match rx.try_recv() {
-                Ok(board) => {
-                    self.board = Some(board);
+                Ok(Some(connected)) => {
+                    self.tools = Some(connected.tools);
+                    if self.board.is_none() {
+                        self.board = Some(connected.board);
+                    }
                     ctx.request_repaint();
                 }
+                Ok(None) | Err(TryRecvError::Disconnected) => {}
                 Err(TryRecvError::Empty) => self.connecting = Some(rx),
-                Err(TryRecvError::Disconnected) => {}
             }
         }
         if self.live == Live::Ready {
             self.live = Live::Connected;
-            self.tools = Self::tools_dir();
-            if let Some(tools) = self.tools.clone() {
-                if self.board.is_none() && self.connecting.is_none() {
-                    let (tx, rx) = std::sync::mpsc::channel();
-                    let bg_tools = tools.clone();
-                    let bg_ctx = ctx.clone();
+            let (tx, rx) = std::sync::mpsc::channel();
+            let bg_ctx = ctx.clone();
+            std::thread::spawn(move || {
+                let connected = Self::tools_dir().map(|tools| {
+                    let boot_tools = tools.clone();
                     std::thread::spawn(move || {
-                        let _ = tx.send(Board::connect_live(&bg_tools, &bg_ctx));
+                        let _ = prw_dev::control::World::main(&boot_tools, &["boot".into()], false);
                     });
-                    self.connecting = Some(rx);
-                }
-                std::thread::spawn(move || {
-                    let _ = prw_dev::control::World::main(&tools, &["boot".into()], false);
+                    let board = Board::connect_live(&tools, &bg_ctx);
+                    Connected { tools, board }
                 });
-            }
+                let _ = tx.send(connected);
+                bg_ctx.request_repaint();
+            });
+            self.connecting = Some(rx);
         }
         if self.live != Live::Off {
             if let Some(tools) = &self.tools {

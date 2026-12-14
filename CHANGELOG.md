@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed slow window frames in dev panes
+
+- **Fixed** Window frames no longer stall in dev panes after wake or startup.
+  Dev panes now look up the tools folder in the background, skip stale queued readings, and avoid recomputing charts that were already built.
+
 ### Full wait steps in Your go rows, Detail header, and list tooltip
 
 - **Fixed** A "Your go" wait mark now shows its full text in the expanded wait row, Detail header, and list hover tooltip.

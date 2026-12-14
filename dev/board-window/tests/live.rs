@@ -321,3 +321,45 @@ fn board_reading_does_no_disk_reads_and_live_read_populates_topics_digs_chart() 
         "Board::reading must not read topics from disk"
     );
 }
+
+#[test]
+fn board_reading_keeps_prefilled_chart_when_settings_differ_from_previous() {
+    let mut read = common::saved();
+    read["usage"]["chart"] = json!({"sentinel": true});
+    let mut board = Board::new(serde_json::Value::Null);
+    board.reading(Ok(read));
+    assert_eq!(
+        board.read["usage"]["chart"],
+        json!({"sentinel": true}),
+        "Board::reading must not recompute a chart that live::read already filled"
+    );
+}
+
+#[test]
+fn board_take_skips_stale_queued_readings() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (wake, _woken) = std::sync::mpsc::channel();
+    let mut stale = common::saved();
+    stale["usage"]["chart"] = json!({"from": "stale"});
+    stale["topics"] = json!([]);
+    let mut latest = common::saved();
+    latest["usage"]["chart"] = json!({"from": "latest"});
+
+    tx.send(Ok(stale)).unwrap();
+    tx.send(Ok(latest)).unwrap();
+
+    let mut board = Board::new(serde_json::Value::Null);
+    board.tools = Some(std::path::PathBuf::from("/nonexistent"));
+    board.follow(live::Live {
+        rx,
+        wake,
+        slow: None,
+        took: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+    });
+    board.take();
+    assert_eq!(board.read["usage"]["chart"], json!({"from": "latest"}));
+    assert!(
+        board.topics.is_none(),
+        "Board::take must skip stale queued readings instead of applying each one"
+    );
+}

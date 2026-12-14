@@ -298,13 +298,17 @@ impl Board {
     pub fn reading(&mut self, reading: live::Reading) {
         match reading {
             Ok(mut read) => {
-                let usage_before = read.get("usage").cloned();
-                let settings_before = read.get("settings").cloned();
-                self.holds.over(&mut read);
+                let held_changed = if self.holds.any() {
+                    let usage_before = read.get("usage").cloned();
+                    let settings_before = read.get("settings").cloned();
+                    self.holds.over(&mut read);
+                    read.get("usage") != usage_before.as_ref()
+                        || read.get("settings") != settings_before.as_ref()
+                } else {
+                    false
+                };
                 if read["usage"]["chart"].is_null()
-                    || read.get("usage") != usage_before.as_ref()
-                    || read.get("settings") != settings_before.as_ref()
-                    || read.get("settings") != self.read.get("settings")
+                    || held_changed
                     || (read["pace"].is_null()
                         && crate::usage::UsageCard::active_pool(&read::settings(&read)).is_some())
                 {
@@ -348,7 +352,11 @@ impl Board {
         while let Ok(log) = self.logs.1.try_recv() {
             self.suite = Some(log);
         }
+        let mut latest = None;
         while let Some(reading) = self.live.as_ref().and_then(|l| l.rx.try_recv().ok()) {
+            latest = Some(reading);
+        }
+        if let Some(reading) = latest {
             self.reading(reading);
         }
         self.read_ms = self

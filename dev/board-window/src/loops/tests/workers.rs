@@ -39,3 +39,31 @@ fn taken_by_other_ignores_own_shipping() {
     assert!(!worker.taken_by_other("Free."));
     let _ = std::fs::remove_file(&file);
 }
+
+#[test]
+fn shrinking_workers_keeps_claims_of_draining_workers_with_active_flight() {
+    let dir = std::env::temp_dir().join(format!("prw-workers-drain-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let claims = dir.join("workers-tools.json");
+    std::fs::write(&claims, r#"{"1":[],"2":[],"3":["Draining item."]}"#).unwrap();
+    std::fs::write(
+        dir.join("tools-flight-3.json"),
+        r#"{"item":"Draining item.","stage":"build"}"#,
+    )
+    .unwrap();
+
+    let mut worker_one = Worker::new(Some((claims.clone(), "1".into())), 1);
+    let mut worker_two = Worker::new(Some((claims.clone(), "2".into())), 1);
+
+    assert!(worker_one.taken_by_other("Draining item."));
+    assert!(!worker_one.claim("Draining item."));
+    assert!(worker_two.taken_by_other("Draining item."));
+    assert!(!worker_two.claim("Draining item."));
+
+    let record: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&claims).unwrap()).unwrap();
+    assert_eq!(record["3"], json!(["Draining item."]));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

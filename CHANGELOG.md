@@ -30,29 +30,9 @@ no line, or a file whose first heading differs from its line.
 - **Changed** Nothing changes in the app, only the docs and `prw-ticket-workflow`.
   Updated 21 documentation pages to match PR Watch today, using `ticket-workflow` and `pr-watch` commands and the current window layout.
 
-### Unified markdown rendering across chat, drafts and tickets
-
-- **Changed** Chat messages, draft folds, and ticket descriptions and comments now share one markdown renderer.
-  Headings add top space, blocks keep clear gaps, and inline code uses a softer padded tint.
-  Tables wrap cells to fit the available width, and fenced code blocks show a square Copy code icon button.
-
-### Cleaner open ticket trees and questions in My tickets
-
-- **Fixed** Open tickets in My tickets no longer draw full-width horizontal lines across their tree stems, cards, or PR rows.
-- **Fixed** A ticket question with a matching round question now shows its text once instead of repeating it.
-
-### Fixed slow window frames during appearance updates
-
-- **Fixed** Window frames no longer freeze for up to three seconds while connecting dev panes.
-  Dev panes now connect in the background and record their own frame time.
-
-### Updated drifted docs for the top bar, references and releases
-
-- **Fixed** Nothing changes for you, only the docs. Updated the header, checking, repos and rules, and development pages
-  to match the app since `v1.426.0`.
-
 ## 2026-12
 
+- [v1.429.0](changelog/v1.429.0.md) · 2026-12-14 · Unified markdown rendering across chat, drafts and tickets; Cleaner open ticket trees and questions in My tickets; Fixed slow window frames during appearance updates; Updated drifted docs for the top bar, references and releases
 - [v1.428.0](changelog/v1.428.0.md) · 2026-12-13 · Persistent quick-prompt chips in chat
 - [v1.427.0](changelog/v1.427.0.md) · 2026-12-13 · History shows cached rows right away; GitHub Sponsors link
 - [v1.426.0](changelog/v1.426.0.md) · 2026-12-13 · Draft fold renders formatted markdown in a recessed box; Cleaned up the tickets feature; Scope hint under the GitHub token link; Each step of a ticket's flow loads one page: PR Watch's start and end, one main piece, then your appends; PR Watch logs the exact quit trigger in actions.log and dashboard.log; Three repeats removed from My PRs, My tickets and Usage; Status popup scrolls inside the window; Faster reference repo syncs during check rounds; Usage's gap, last 12 hours and 168-hour week written in one place; My tickets' Jira step sends you to Settings for the Jira token; Top-bar interval pill shows after-hours mode and working-hours menu; A finished review pass no longer starts again for comments it already read; A slow window frame now says where its time went; The tickets code passes its outside parts as one bundle; Updated AI provider and usage docs; Confluence pages as reference sources

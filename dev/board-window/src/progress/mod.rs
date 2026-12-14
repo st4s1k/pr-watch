@@ -162,6 +162,7 @@ impl Progress {
             "tools": self.tools(),
             "not_applied": self.more.not_applied,
             "cloud_blocked": self.more.cloud_blocked,
+            "ci_unavailable": self.more.ci_unavailable,
             "stuck": self.stuck(),
         })
     }

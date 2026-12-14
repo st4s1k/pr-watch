@@ -1,8 +1,9 @@
 use prw_dev::cmds::systemsrun::COPY;
+use prw_dev::errors::runner::RunnerErrors;
 use prw_dev::ship::cargo::Cargo;
 use prw_dev::ship::cicheck::{
-    CiCheck, CiOutcome, CiRunStatus, CiWorld, FIND_POLL_SECS, FIND_SECS, POLL_SECS, SHIP_BRANCH,
-    TRAIN_BRANCH,
+    CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, FIND_POLL_SECS, FIND_SECS, POLL_SECS,
+    SHIP_BRANCH, TRAIN_BRANCH,
 };
 use prw_dev::ship::ciworld::RealCi;
 use prw_dev::ship::world::Real;
@@ -25,6 +26,7 @@ struct FakeCi {
     recorded: RefCell<Vec<(String, String)>>,
     said: RefCell<Vec<String>>,
     slept: RefCell<Vec<u64>>,
+    unavailable: RefCell<Option<CiUnavailable>>,
 }
 
 impl FakeCi {
@@ -41,6 +43,7 @@ impl FakeCi {
             recorded: RefCell::new(vec![]),
             said: RefCell::new(vec![]),
             slept: RefCell::new(vec![]),
+            unavailable: RefCell::new(None),
         }
     }
 }
@@ -93,10 +96,23 @@ impl CiWorld for FakeCi {
     fn train_in_flight(&self) -> bool {
         self.in_flight
     }
+    fn unavailable_streak(&self) -> u32 {
+        self.unavailable.borrow().as_ref().map_or(0, |u| u.streak)
+    }
+    fn record_unavailable(&self, streak: u32, why: &str) {
+        *self.unavailable.borrow_mut() = Some(CiUnavailable {
+            streak,
+            why: why.to_string(),
+            time: jiff::Zoned::now().strftime("%Y-%m-%d %H:%M").to_string(),
+        });
+    }
+    fn clear_unavailable(&self) {
+        *self.unavailable.borrow_mut() = None;
+    }
 }
 
 #[test]
-fn an_unavailable_ci_is_an_errors_row_and_a_train_in_flight_keeps_its_branch() {
+fn an_unavailable_ci_logs_why_and_a_train_in_flight_keeps_its_branch() {
     let w = FakeCi {
         in_flight: true,
         push_ok: false,
@@ -109,14 +125,87 @@ fn an_unavailable_ci_is_an_errors_row_and_a_train_in_flight_keeps_its_branch() {
     ));
     assert_eq!(w.pushed.borrow()[0].1, SHIP_BRANCH);
     let said = w.said.borrow().last().cloned().unwrap();
+    assert!(
+        said.contains("Linux CI unavailable: could not push ci/check/ship"),
+        "{said}"
+    );
     let now = jiff::Zoned::now();
     let log = [format!(
         "{} [refactor] {said}",
         now.strftime("%Y-%m-%d %H:%M")
     )];
-    let rows = prw_dev::reader::lanes::not_applied(&log, now.timestamp());
-    assert_eq!(rows.len(), 1, "{said}");
-    assert!(rows[0].text.starts_with("Linux CI unavailable: "), "{said}");
+    assert_eq!(
+        prw_dev::reader::lanes::not_applied(&log, now.timestamp()),
+        []
+    );
+}
+
+#[test]
+fn ci_unavailable_reports_error_on_second_consecutive_and_resets_on_green_or_red() {
+    let w = FakeCi {
+        push_ok: false,
+        ..FakeCi::new(Some("tree1"))
+    };
+    *w.runs.borrow_mut() = vec![Some(vec![])];
+    let errors_now = |w: &FakeCi| {
+        let data = serde_json::json!({ "ci_unavailable": *w.unavailable.borrow() });
+        RunnerErrors::of(&data, &jiff::Zoned::now())
+    };
+
+    assert!(matches!(
+        CiCheck::run(&w, "aaa1111"),
+        CiOutcome::Unavailable(_)
+    ));
+    assert_eq!(w.unavailable_streak(), 1);
+    assert_eq!(errors_now(&w), Vec::<serde_json::Value>::new());
+
+    assert!(matches!(
+        CiCheck::run(&w, "bbb2222"),
+        CiOutcome::Unavailable(_)
+    ));
+    assert_eq!(w.unavailable_streak(), 2);
+    let rows = errors_now(&w);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert!(
+        rows[0]["message"]
+            .as_str()
+            .unwrap_or("")
+            .contains("Linux CI unavailable (2x): could not push ci/check/train"),
+        "{rows:?}"
+    );
+
+    let mut w = w;
+    w.push_ok = true;
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["10".into()])];
+    *w.statuses.borrow_mut() = vec![CiRunStatus::Green];
+    assert!(matches!(
+        CiCheck::run(&w, "ccc3333"),
+        CiOutcome::Green { .. }
+    ));
+    assert_eq!(w.unavailable_streak(), 0);
+    assert_eq!(errors_now(&w), Vec::<serde_json::Value>::new());
+
+    w.push_ok = false;
+    *w.runs.borrow_mut() = vec![Some(vec![])];
+    assert!(matches!(
+        CiCheck::run(&w, "ddd4444"),
+        CiOutcome::Unavailable(_)
+    ));
+    assert!(matches!(
+        CiCheck::run(&w, "eee5555"),
+        CiOutcome::Unavailable(_)
+    ));
+    assert_eq!(errors_now(&w).len(), 1);
+
+    w.push_ok = true;
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
+    *w.statuses.borrow_mut() = vec![CiRunStatus::Red {
+        bad: vec!["x".into()],
+        log: "/t/ci.log".into(),
+    }];
+    assert!(matches!(CiCheck::run(&w, "fff6666"), CiOutcome::Red { .. }));
+    assert_eq!(w.unavailable_streak(), 0);
+    assert_eq!(errors_now(&w), Vec::<serde_json::Value>::new());
 }
 
 #[test]

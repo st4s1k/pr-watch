@@ -46,6 +46,20 @@ impl RunnerErrors {
                 &Self::since(&time, now),
             ));
         }
+        if let Some(u) = data["ci_unavailable"].as_object() {
+            let streak = u.get("streak").and_then(Value::as_u64).unwrap_or(0);
+            if streak >= u64::from(crate::ship::cicheck::UNAVAILABLE_LIMIT) {
+                let time = text(&data["ci_unavailable"], "time");
+                let why = text(&data["ci_unavailable"], "why");
+                out.push(Self::record(
+                    &format!("ci-unavailable:{why}"),
+                    "error",
+                    "Runner",
+                    &format!("Linux CI unavailable ({streak}x): {why}"),
+                    &Self::since(&time, now),
+                ));
+            }
+        }
         for x in data["stuck"].as_array().into_iter().flatten() {
             let (key, down) = (text(x, "key"), x["tone"] == "error");
             if OWN.is_match(&key) || (key.starts_with("doctors:") && !down) {

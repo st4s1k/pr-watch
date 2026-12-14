@@ -6,6 +6,7 @@ use crate::reader::lanes::{self, stamp_at, NotApplied};
 use crate::reader::releases::{self, Release};
 use crate::reader::tools::{self, Record};
 use crate::reader::{ship::ShipTimes, stuck, Kept, Moment};
+use crate::ship::cicheck::{CiUnavailable, UNAVAILABLE_FILE, UNAVAILABLE_LIMIT};
 use crate::{read, Error};
 use serde_json::Value;
 use std::path::Path;
@@ -18,6 +19,7 @@ pub struct Extra {
     pub failing: Vec<(String, String)>,
     pub not_applied: Vec<NotApplied>,
     pub cloud_blocked: Vec<NotApplied>,
+    pub ci_unavailable: Option<CiUnavailable>,
     pub last: String,
     waiting: Vec<(&'static str, Option<String>)>,
     pub watchdog_since: Vec<String>,
@@ -77,6 +79,10 @@ impl Extra {
             failing: stuck::failing(own),
             not_applied: lanes::not_applied(log, at.zoned.timestamp()),
             cloud_blocked: lanes::cloud_blocked(log, at.zoned.timestamp()),
+            ci_unavailable: kept
+                .read(&DevHome::of(tools).join("state").join(UNAVAILABLE_FILE))
+                .and_then(|raw| serde_json::from_str::<CiUnavailable>(&raw).ok())
+                .filter(|u| u.streak >= UNAVAILABLE_LIMIT),
             last: own
                 .last()
                 .map_or(String::new(), |l| l.get(11..).unwrap_or("").to_string()),

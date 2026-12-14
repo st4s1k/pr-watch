@@ -7,6 +7,15 @@ pub const FIND_SECS: u64 = 120;
 pub const WAIT_SECS: u64 = 35 * 60;
 pub const POLL_SECS: u64 = 15;
 pub const FIND_POLL_SECS: u64 = 10;
+pub const UNAVAILABLE_FILE: &str = "ci-unavailable.json";
+pub const UNAVAILABLE_LIMIT: u32 = 2;
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CiUnavailable {
+    pub streak: u32,
+    pub why: String,
+    pub time: String,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CiOutcome {
@@ -36,6 +45,11 @@ pub trait CiWorld {
     fn train_in_flight(&self) -> bool {
         false
     }
+    fn unavailable_streak(&self) -> u32 {
+        0
+    }
+    fn record_unavailable(&self, _streak: u32, _why: &str) {}
+    fn clear_unavailable(&self) {}
 }
 
 pub struct CiCheck;
@@ -54,11 +68,16 @@ impl CiCheck {
             CiOutcome::Unavailable(_) => "unavailable",
         };
         span.record("result", result);
-        if let CiOutcome::Unavailable(why) = &outcome {
-            w.say(&format!(
-                "  Linux CI unavailable: {why} ({} is checked on this Mac)",
-                short(sha)
-            ));
+        match &outcome {
+            CiOutcome::Unavailable(why) => {
+                w.say(&format!(
+                    "  Linux CI unavailable: {why} ({} is checked on this Mac)",
+                    short(sha)
+                ));
+                let streak = w.unavailable_streak().saturating_add(1);
+                w.record_unavailable(streak, why);
+            }
+            CiOutcome::Green { .. } | CiOutcome::Red { .. } => w.clear_unavailable(),
         }
         outcome
     }

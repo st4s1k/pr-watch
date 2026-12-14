@@ -485,6 +485,14 @@ impl ToolsLand<'_> {
     }
 
     pub fn land(&self, item: &str, branch: &str) {
+        let span = tracing::info_span!("ship", lane = "tools", item = tracing::field::Empty);
+        if !item.is_empty() {
+            span.record("item", item);
+        }
+        span.in_scope(|| self.land_in_span(item, branch));
+    }
+
+    fn land_in_span(&self, item: &str, branch: &str) {
         let (t, wt) = (self.run.t(), self.git.wt());
         let log = format!(
             "{}/sessions/tools-check-{}.log",

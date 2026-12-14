@@ -1,5 +1,5 @@
 use super::cargo::Cargo;
-use super::cicheck::{CiCheck, CiRunStatus, CiWorld, WORKFLOW};
+use super::cicheck::{CiCheck, CiRunStatus, CiUnavailable, CiWorld, UNAVAILABLE_FILE, WORKFLOW};
 use super::cloudcheck::CloudCheck;
 use super::release::ShipRelease;
 use super::short;
@@ -231,5 +231,29 @@ impl CiWorld for RealCi<'_> {
 
     fn train_in_flight(&self) -> bool {
         TrainReal::led_by_other(self.real)
+    }
+
+    fn unavailable_streak(&self) -> u32 {
+        fs::read_to_string(self.real.state(UNAVAILABLE_FILE))
+            .ok()
+            .and_then(|raw| serde_json::from_str::<CiUnavailable>(&raw).ok())
+            .map_or(0, |u| u.streak)
+    }
+
+    fn record_unavailable(&self, streak: u32, why: &str) {
+        let path = self.real.state(UNAVAILABLE_FILE);
+        let _ = path.parent().map(fs::create_dir_all);
+        let row = CiUnavailable {
+            streak,
+            why: why.to_string(),
+            time: jiff::Zoned::now().strftime("%Y-%m-%d %H:%M").to_string(),
+        };
+        if let Ok(raw) = serde_json::to_string(&row) {
+            let _ = fs::write(&path, raw);
+        }
+    }
+
+    fn clear_unavailable(&self) {
+        let _ = fs::remove_file(self.real.state(UNAVAILABLE_FILE));
     }
 }

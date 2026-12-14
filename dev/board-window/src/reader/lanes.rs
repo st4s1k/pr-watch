@@ -289,9 +289,8 @@ pub struct NotApplied {
     pub text: String,
 }
 
-static NOT_APPLIED: LazyLock<&'static Regex> = LazyLock::new(|| {
-    lazy_regex::regex!(r"^(\[[a-z]+(?: \d+)?\] )?  ((?:not queued|Linux CI unavailable): .+)$")
-});
+static NOT_APPLIED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(\[[a-z]+(?: \d+)?\] )?  (not queued: .+)$"));
 
 static CLOUD_BLOCKED: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^(\[[a-z]+(?: \d+)?\] )?  cloud blocked: (.+)$"));

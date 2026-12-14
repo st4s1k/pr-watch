@@ -2042,7 +2042,7 @@ fn a_cargo_check_writes_its_lock_wait_as_a_child() {
     assert_eq!((wait.name.as_str(), check.name.as_str()), ("wait", "cargo"));
     assert_eq!(wait.parent.as_ref(), Some(&check.id));
     assert!(wait.ms <= check.ms, "{} {}", wait.ms, check.ms);
-    assert_eq!(wait.fields["for"], "lock");
+    assert_eq!(wait.fields["for"], "ship-lock");
     assert_eq!(wait.fields["what"], "cargo of abc1234");
     assert_eq!(wait.fields["item"], TITLE);
     assert_eq!(check.fields["item"], TITLE);

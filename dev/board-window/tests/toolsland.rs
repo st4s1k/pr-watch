@@ -1423,3 +1423,23 @@ fn train_land_closes_joins_before_train_and_holds_lock_for_goes_live() {
     );
     assert!(joined.joined.is_none());
 }
+
+#[test]
+fn land_wraps_work_in_a_ship_span_for_tools_lane() {
+    let mut w = kit();
+    w.branch = BRANCH.into();
+    w.train = vec![TrainResult::Shipped {
+        sha: "pushed123".into(),
+    }];
+    let ((), lines) = crate::common::traced("toolsland-ship-span", || {
+        land(&mut w, ITEM, BRANCH);
+    });
+    let ship = lines.iter().find(|line| line.name == "ship");
+    assert!(ship.is_some(), "expected ship span in {lines:?}");
+    let ship = ship.unwrap();
+    assert_eq!(
+        ship.fields.get("lane").and_then(|v| v.as_str()),
+        Some("tools")
+    );
+    assert_eq!(ship.fields.get("item").and_then(|v| v.as_str()), Some(ITEM));
+}

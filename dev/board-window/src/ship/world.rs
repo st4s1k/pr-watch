@@ -197,8 +197,22 @@ impl Real {
         self.q.branch.quiet(&self.q.branch.repo, args, self.loud)
     }
 
+    fn lock_kind(lock: &Path) -> &'static str {
+        match lock.file_name().and_then(|n| n.to_str()) {
+            Some(LOCK) => "ship-lock",
+            Some(".tools-land.lock") => "tools-land-lock",
+            _ => "lock",
+        }
+    }
+
     pub(crate) fn take_lock(&self, lock: &Path, what: &str, next: &str, log: Option<&Path>) {
-        self.take_any(&[lock.to_path_buf()], what, next, log);
+        self.take_any(
+            &[lock.to_path_buf()],
+            Self::lock_kind(lock),
+            what,
+            next,
+            log,
+        );
     }
 
     pub(crate) fn take_slot(
@@ -208,11 +222,18 @@ impl Real {
         next: &str,
         log: Option<&Path>,
     ) -> Slot {
-        Slot(self.take_any(&Cargo::slots_beside(first), what, next, log))
+        Slot(self.take_any(&Cargo::slots_beside(first), "cargo-lock", what, next, log))
     }
 
-    fn take_any(&self, locks: &[PathBuf], what: &str, next: &str, log: Option<&Path>) -> PathBuf {
-        let _wait = tracing::info_span!("wait", "for" = "lock", what).entered();
+    fn take_any(
+        &self,
+        locks: &[PathBuf],
+        kind: &str,
+        what: &str,
+        next: &str,
+        log: Option<&Path>,
+    ) -> PathBuf {
+        let _wait = tracing::info_span!("wait", "for" = kind, what).entered();
         let _ = locks[0].parent().map(fs::create_dir_all);
         let stopped = self.state(crate::control::start::STOPPED);
         let (tools, tag, loud) = (&self.q.tools, &self.lane.tag, self.loud);

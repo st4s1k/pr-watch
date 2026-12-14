@@ -22,6 +22,7 @@ pub const BRANCH: &str = "main";
 
 const CI: &str = "main-ci";
 const TURN: &str = "main-turn";
+const TIP_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub struct Main<'a> {
     repo: &'a str,
@@ -73,38 +74,39 @@ pub fn run_of(reads: &dyn GitHost, repo: &Repo, sha: &str, at: &str) -> Value {
     Ci::at(None, at).read(reads, repo, sha)
 }
 
-fn unchanged(
+fn read_one(
     reads: &dyn GitHost,
     repo: &Repo,
     before: Option<&Value>,
     known: Option<&CommitSha>,
     at: &str,
-) -> Option<Value> {
-    let before = before?;
-    if !before["error"].is_null() {
-        return None;
-    }
-    let state = before["state"].as_str()?;
-    if matches!(state, "running" | "unknown") {
-        return None;
-    }
-    let commit = before["commit"].as_str().filter(|sha| !sha.is_empty())?;
-    let tip = match known {
-        Some(sha) => sha.clone(),
-        None => reads
-            .branch_tips(repo, &[BRANCH.into()], Duration::from_secs(30))
-            .ok()?
-            .into_iter()
-            .find(|one| one.key == BRANCH)?
-            .result
-            .ok()??,
+) -> Value {
+    let ci = Ci::at(before, at);
+    let Some(before) = before.filter(|one| {
+        one["error"].is_null()
+            && !matches!(one["state"].as_str(), None | Some("running" | "unknown"))
+    }) else {
+        return ci.read(reads, repo, BRANCH);
     };
-    if tip.as_str() != commit {
-        return None;
+    let Some(commit) = before["commit"].as_str().filter(|sha| !sha.is_empty()) else {
+        return ci.read(reads, repo, BRANCH);
+    };
+    let tip = match known {
+        Some(sha) => Some(sha.clone()),
+        None => match reads.branch_tips(repo, &[BRANCH.into()], TIP_TIMEOUT) {
+            Ok(tips) => tips
+                .into_iter()
+                .find(|one| one.key == BRANCH)
+                .and_then(|one| one.result.ok().flatten()),
+            Err(why) => return ci.failed(&why.to_string()),
+        },
+    };
+    if tip.as_ref().map(CommitSha::as_str) == Some(commit) {
+        let mut kept = before.clone();
+        kept["readAt"] = json!(at);
+        return kept;
     }
-    let mut kept = before.clone();
-    kept["readAt"] = json!(at);
-    Some(kept)
+    ci.read(reads, repo, BRANCH)
 }
 
 pub fn check<S: std::hash::BuildHasher>(
@@ -126,10 +128,7 @@ pub fn check<S: std::hash::BuildHasher>(
             .zip(&before)
             .map(|(repo, before)| {
                 let known = main_shas.get(repo.name.as_str());
-                scope.spawn(move || {
-                    unchanged(reads, repo, before.as_ref(), known, at)
-                        .unwrap_or_else(|| Ci::at(before.as_ref(), at).read(reads, repo, BRANCH))
-                })
+                scope.spawn(move || read_one(reads, repo, before.as_ref(), known, at))
             })
             .collect();
         tasks

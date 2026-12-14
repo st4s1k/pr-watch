@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster main-branch checks when GitHub is slow
+
+- **Fixed** A check round now times out stalled `main` branch lookups after 10 seconds instead of 30. It also skips the extra check-runs call when that lookup fails.
+
 ### Fixed slow window frames in dev panes
 
 - **Fixed** Window frames no longer stall in dev panes after wake or startup.

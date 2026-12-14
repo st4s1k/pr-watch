@@ -167,3 +167,25 @@ fn unchanged_main_sha_skips_check_runs_unless_running() {
     assert_eq!(check(&recheck, &mut conn, &[repo()], &shas, now + 180), []);
     assert_eq!(Main::of("orders").ci(&conn).unwrap()["state"], "green");
 }
+
+#[test]
+fn branch_tips_error_skips_check_runs_and_uses_ten_second_limit() {
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let now = clock::parse(AT).unwrap();
+    let shas = HashMap::new();
+
+    let green = runs_of(vec![run("build", "success", RED_AT)]);
+    assert_eq!(check(&green, &mut conn, &[repo()], &shas, now), []);
+
+    let mut slow = prw_core::githost::MockGitHost::new();
+    slow.expect_branch_tips()
+        .times(1)
+        .withf(|_, branches, limit| branches == [BRANCH] && *limit <= Duration::from_secs(10))
+        .returning(|_, _, _| Err(prw_core::HostError::TimedOut));
+    slow.expect_check_runs().times(0);
+
+    assert_eq!(check(&slow, &mut conn, &[repo()], &shas, now + 60), []);
+    let kept = Main::of("orders").ci(&conn).unwrap();
+    assert_eq!(kept["state"], "green");
+    assert!(kept["error"].as_str().is_some(), "{kept}");
+}

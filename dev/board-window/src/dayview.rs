@@ -144,7 +144,7 @@ impl DayView {
             UsageCard::chart_pick(ui, b, has_5h);
             UsageCard::mode_pick(ui, b, u);
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let short = |d: &Value| {
                 WeekChart::day_name(u, d)
                     .chars()
@@ -351,6 +351,7 @@ impl DayView {
         ui.visuals_mut().override_text_color = Some(t.faint);
         let shown = Plot::new("day chart")
             .id(egui::Id::unique(("day chart", Self::start(d))))
+            .width(ui.available_width().max(1.0))
             .height(CHART_HIGH)
             .show_background(false)
             .allow_drag(false)

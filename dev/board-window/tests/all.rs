@@ -40,6 +40,7 @@ mod control;
 mod costly;
 mod costtable;
 mod dayfixture;
+mod daynav;
 mod decisions_writing_hook;
 mod devchat;
 mod devedition;

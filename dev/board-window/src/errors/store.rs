@@ -162,10 +162,18 @@ impl Store {
     pub fn clear_shown(&mut self, ids: &[String]) -> usize {
         let before = self.0.len();
         self.0.retain(|e| {
-            !(e.get("id")
+            let entry_id = e.get("id").and_then(Value::as_str);
+            let since = e
+                .get("failingSince")
                 .and_then(Value::as_str)
-                .is_some_and(|id| ids.iter().any(|i| i == id))
-                && truthy(e.get("outcome")))
+                .unwrap_or_default();
+            let matched = entry_id.is_some_and(|id| {
+                ids.iter().any(|arg| match arg.split_once('@') {
+                    Some((want_id, want_since)) => id == want_id && since == want_since,
+                    None => id == arg,
+                })
+            });
+            !(matched && truthy(e.get("outcome")))
         });
         before - self.0.len()
     }

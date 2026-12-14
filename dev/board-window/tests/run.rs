@@ -263,7 +263,7 @@ fn clear_done_clears_the_errors_that_are_done() {
             .enumerate()
             .for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued });
     });
-    let id = common::errors_of(&r).unwrap().rows[0].id.clone();
+    let id = common::errors_of(&r).unwrap().rows[0].clear_key();
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Errors");
     click(&mut h, "Clear done", 0);
@@ -1215,7 +1215,7 @@ fn clear_on_a_finished_error_and_none_on_an_unfinished_one() {
     });
     let rows = common::errors_of(&r).unwrap().rows;
     let (id, shown, open) = (
-        rows[0].id.clone(),
+        rows[0].clear_key(),
         rows[0].message.clone(),
         rows[1].message.clone(),
     );

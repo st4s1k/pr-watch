@@ -413,6 +413,31 @@ fn clear_shown_takes_out_what_the_board_saw_finished() {
 }
 
 #[test]
+fn clear_shown_with_failing_since_keeps_open_entry_with_same_id() {
+    let mut k = Made::new();
+    k.store = [
+        json!({
+            "id": "dup",
+            "failingSince": "2026-10-06T17:00:00Z",
+            "taken": "2026-10-06T17:01:00Z",
+            "outcome": {"kind": "bug", "text": TITLE, "title": TITLE, "at": "2026-10-06T17:02:00Z"}
+        }),
+        json!({
+            "id": "dup",
+            "failingSince": "2026-10-06T21:00:00Z",
+            "taken": "2026-10-06T21:01:00Z",
+            "outcome": {"kind": "already", "text": "Already fixed", "title": null, "at": "2026-10-06T21:02:00Z"}
+        }),
+    ]
+    .into_iter()
+    .map(|v| v.as_object().unwrap().clone())
+    .collect();
+    assert_eq!(k.cli(&["--clear-shown", "dup@2026-10-06T21:00:00Z"]), "1");
+    assert_eq!(k.store.len(), 1);
+    assert_eq!(k.store[0]["failingSince"], json!("2026-10-06T17:00:00Z"));
+}
+
+#[test]
 fn each_record_taken_keeps_the_version_pr_watch_wrote_on_it_else_none() {
     let mut k = Made::new();
     k.take(-30);

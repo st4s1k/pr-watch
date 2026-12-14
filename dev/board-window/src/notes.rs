@@ -417,7 +417,7 @@ fn errors_rows(ui: &mut Ui, b: &mut Board, found: &Result<Errors, Error>, done: 
                 x.message.clone(),
                 state(x),
             ],
-            title: x.id.clone(),
+            title: x.clear_key(),
             under: x.outcome.as_ref().map(decided).unwrap_or_default(),
             more: reported(&x.source),
             md: String::new(),

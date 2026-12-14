@@ -105,6 +105,8 @@ impl Status {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct ErrorRow {
     pub id: String,
+    #[serde(default)]
+    pub failing_since: String,
     pub when: String,
     pub severity: String,
     pub source: String,
@@ -113,6 +115,16 @@ pub struct ErrorRow {
     pub lane: String,
     pub outcome: Option<Outcome>,
     pub status: Status,
+}
+
+impl ErrorRow {
+    pub fn clear_key(&self) -> String {
+        if self.failing_since.is_empty() {
+            self.id.clone()
+        } else {
+            format!("{}@{}", self.id, self.failing_since)
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -357,6 +369,7 @@ fn flow_rows(kept: &mut Kept, tools: &Path, now: &Zoned) -> Vec<ErrorRow> {
         .into_iter()
         .map(|s| ErrorRow {
             id: format!("flow:{}", s.id),
+            failing_since: String::new(),
             when: local(&s.first, now),
             severity: "flow".into(),
             source: "flow look".into(),
@@ -493,10 +506,12 @@ pub fn read(
                     "Error {id}: kind \"{word}\" is not one the triage gives"
                 ));
             }
+            let failing_since = text_of(e, "failingSince");
             ErrorRow {
-                when: Some(local(&text_of(e, "failingSince"), now))
+                when: Some(local(&failing_since, now))
                     .filter(|w| !w.is_empty())
                     .unwrap_or_else(|| local(&text_of(e, "taken"), now)),
+                failing_since,
                 severity: text_of(e, "severity"),
                 source: text_of(e, "source"),
                 message: text_of(e, "message"),
@@ -541,28 +556,24 @@ fn counts_of(rows: &[ErrorRow], now: &Zoned) -> Counts {
 
 impl Errors {
     pub fn clear(&mut self, ids: &[String], now: &Zoned) {
-        self.rows.retain(|r| !ids.contains(&r.id));
+        self.rows.retain(|r| {
+            !ids.iter().any(|arg| match arg.split_once('@') {
+                Some((id, since)) => r.id == id && r.failing_since == since,
+                None => r.id == *arg,
+            })
+        });
         self.counts = counts_of(&self.rows, now);
     }
 
     pub fn finished(&self) -> Vec<String> {
-        let going: Vec<&str> = self
-            .rows
-            .iter()
-            .filter(|r| !r.status.finished())
-            .map(|r| r.id.as_str())
-            .collect();
-        let mut ids: Vec<String> = vec![];
-        for r in self
-            .rows
-            .iter()
-            .filter(|r| r.status.finished() && !going.contains(&r.id.as_str()))
-        {
-            if !ids.contains(&r.id) {
-                ids.push(r.id.clone());
+        let mut keys: Vec<String> = vec![];
+        for r in self.rows.iter().filter(|r| r.status.finished()) {
+            let key = r.clear_key();
+            if !keys.contains(&key) {
+                keys.push(key);
             }
         }
-        ids
+        keys
     }
 }
 

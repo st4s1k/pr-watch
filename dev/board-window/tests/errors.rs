@@ -439,19 +439,25 @@ fn a_git_that_fails_and_a_log_that_is_gone_are_said_and_the_rows_stay() {
 }
 
 #[test]
-fn clear_done_leaves_an_id_that_failed_again_and_goes_on() {
+fn clear_done_clears_finished_rows_even_when_same_id_is_still_open() {
     let t = Tools::new("again");
-    let mut first = record(ID, "network", "Network drop", "2026-10-30T09:00:10");
+    let mut first = record(ID, "already", "Already fixed", "2026-10-30T09:00:10");
     first["failingSince"] = json!("2026-10-30T08:00:00");
     let newer = record(ID, "bug", "Fix the thing.", TAKEN);
     let other = record("bbbbbbbbbbbb", "known", "Known", "2026-10-30T10:00:10");
-    let got = read(&t, &[first, newer, other], &[]).unwrap();
-    assert_eq!(got.finished(), ["bbbbbbbbbbbb"]);
-    let twice = [
-        record("cccccccccccc", "network", "a", TAKEN),
-        record("cccccccccccc", "known", "b", "2026-10-30T09:00:10"),
-    ];
-    assert_eq!(read(&t, &twice, &[]).unwrap().finished(), ["cccccccccccc"]);
+    let mut got = read(&t, &[first, newer, other], &[]).unwrap();
+    let done = got.finished();
+    assert_eq!(
+        done,
+        [
+            "bbbbbbbbbbbb@2026-10-31T08:00:00".to_string(),
+            format!("{ID}@2026-10-30T08:00:00"),
+        ]
+    );
+    got.clear(&done, &now());
+    assert_eq!(got.rows.len(), 1);
+    assert_eq!(got.rows[0].id, ID);
+    assert!(!got.rows[0].status.finished());
 }
 
 #[test]

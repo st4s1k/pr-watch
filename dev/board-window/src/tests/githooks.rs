@@ -73,3 +73,35 @@ fn a_staged_devboard_file_rustfmt_would_change_is_not_formatted() {
     assert!(formatted(&root));
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn merge_parts_combines_live_after_and_changed_safe_setup_files() {
+    assert_eq!(
+        merge_parts(
+            "plain commit",
+            &["dev/board-window/src/cmds/devsetup/agent.rs"]
+        ),
+        ["agent"]
+    );
+    assert_eq!(
+        merge_parts(
+            "plain commit",
+            &[
+                "dev/board-window/src/cmds/devsetup/folders.rs",
+                "dev/board-window/src/cmds/devsetup/tests/agent.rs",
+                "dev/board-window/src/panes.rs",
+            ]
+        ),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        merge_parts(
+            "Live after prw-dev run setup state agent",
+            &[
+                "dev/board-window/src/cmds/devsetup/agent.rs",
+                "dev/board-window/src/cmds/devsetup/hooks.rs",
+            ]
+        ),
+        ["state", "agent", "hooks"]
+    );
+}

@@ -186,6 +186,58 @@ fn a_window_change_with_no_line_builds() {
 }
 
 #[test]
+fn a_setup_part_change_with_no_line_runs_that_part() {
+    let c = Clone::new("setup-part");
+    c.pull_files(
+        &[(
+            "update launch agent",
+            "dev/board-window/src/cmds/devsetup/agent.rs",
+        )],
+        &c.repo,
+    );
+    assert_eq!(c.ran(), [format!("run live-after {} agent", c.short())]);
+}
+
+#[test]
+fn an_unsafe_or_test_devsetup_change_with_no_line_runs_no_part() {
+    let c = Clone::new("unsafe-setup");
+    c.pull_files(
+        &[
+            (
+                "state change",
+                "dev/board-window/src/cmds/devsetup/folders.rs",
+            ),
+            (
+                "agent test",
+                "dev/board-window/src/cmds/devsetup/tests/agent.rs",
+            ),
+        ],
+        &c.repo,
+    );
+    assert_eq!(
+        c.ran(),
+        [format!("run live-after {}", c.short())],
+        "unsafe state part and test files do not auto-run setup"
+    );
+}
+
+#[test]
+fn a_live_after_line_and_changed_part_run_each_part_once() {
+    let c = Clone::new("live-after-and-part");
+    c.pull_files(
+        &[(
+            "update agent\n\nLive after prw-dev run setup hooks agent",
+            "dev/board-window/src/cmds/devsetup/agent.rs",
+        )],
+        &c.repo,
+    );
+    assert_eq!(
+        c.ran(),
+        [format!("run live-after {} hooks agent", c.short())]
+    );
+}
+
+#[test]
 fn a_worktree_runs_nothing() {
     let c = Clone::new("worktree");
     let wt = c.repo.join(".git/other-work");

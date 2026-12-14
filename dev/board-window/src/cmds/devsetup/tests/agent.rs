@@ -182,3 +182,204 @@ fn kick_spawns_detached_tray_again_child_process() {
     let _ = fs::remove_dir_all(&root);
     assert_eq!(said, want);
 }
+
+#[test]
+fn loaded_program_reads_program_line_from_launchctl_print() {
+    let out = "gui/1/local.pr-watch-runner = {\n\
+        \tstate = running\n\
+        \tprogram = /t/dev/board-window/target/release/prw-dev\n\
+        \targuments = {\n\
+        \t\t/t/dev/board-window/target/release/prw-dev\n\
+        \t\ttray\n\
+        \t}\n\
+        }\n";
+    assert_eq!(
+        LaunchAgent::loaded_program(out),
+        Some("/t/dev/board-window/target/release/prw-dev")
+    );
+    assert_eq!(LaunchAgent::loaded_program("state = running\n"), None);
+}
+
+#[test]
+fn program_running_checks_only_the_wanted_program() {
+    let proc = |pid: &str, command: &str| Proc {
+        pid: pid.into(),
+        ppid: "1".into(),
+        secs: 1,
+        command: command.into(),
+    };
+    let only_tray = [proc("9", "/t/prw-dev tray")];
+    assert!(LaunchAgent::program_running(
+        &only_tray,
+        "/t/prw-dev",
+        DEV_APP_EXE,
+        false
+    ));
+    assert!(!LaunchAgent::program_running(
+        &only_tray,
+        "/t/prw-dev",
+        DEV_APP_EXE,
+        true
+    ));
+    let with_dev_app = [
+        proc("9", "/t/prw-dev tray"),
+        proc(
+            "10",
+            "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)",
+        ),
+    ];
+    assert!(LaunchAgent::program_running(
+        &with_dev_app,
+        "/t/prw-dev",
+        DEV_APP_EXE,
+        true
+    ));
+    let only_helper = [proc(
+        "12",
+        "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev) --again",
+    )];
+    assert!(!LaunchAgent::program_running(
+        &only_helper,
+        "/t/prw-dev",
+        DEV_APP_EXE,
+        true
+    ));
+}
+
+#[test]
+fn ensure_switches_loaded_job_when_program_changes() {
+    let root = std::env::temp_dir().join(format!("agent-ensure-switch-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let file = root.join("local.pr-watch-runner.plist");
+    let want = LaunchAgent::plist_for(LABEL, "/t/dev", "/bin", true);
+    fs::write(&file, &want).unwrap();
+    let print_out = "\tprogram = /t/dev/board-window/target/release/prw-dev\n";
+    let mut calls = Vec::new();
+    let outcome = LaunchAgent::ensure_with(
+        &EnsureSpec {
+            file: &file,
+            want: &want,
+            want_program: DEV_APP_EXE,
+            boot: "PR Watch (Dev) --relaunched hidden",
+            domain: "gui/1",
+            print_out: Some(print_out),
+            already_running: false,
+        },
+        |args| {
+            calls.push(
+                args.iter()
+                    .map(std::string::ToString::to_string)
+                    .collect::<Vec<_>>(),
+            );
+            true
+        },
+    );
+    let file_str = file.to_string_lossy().into_owned();
+    let _ = fs::remove_dir_all(&root);
+    assert_eq!(
+        calls,
+        vec![
+            vec!["bootout", "gui/1/local.pr-watch-runner"],
+            vec!["bootstrap", "gui/1", &file_str],
+        ]
+    );
+    assert!(outcome.said.contains("switched"), "{}", outcome.said);
+    assert!(outcome.need.is_none());
+}
+
+#[test]
+fn ensure_starts_no_second_copy_when_wanted_program_already_runs() {
+    let root = std::env::temp_dir().join(format!("agent-ensure-nocopy-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let file = root.join("local.pr-watch-runner.plist");
+    let want = LaunchAgent::plist_for(LABEL, "/t/dev", "/bin", true);
+    let print_out = "\tprogram = /t/dev/board-window/target/release/prw-dev\n";
+
+    let mut calls_loaded = Vec::new();
+    let outcome_loaded = LaunchAgent::ensure_with(
+        &EnsureSpec {
+            file: &file,
+            want: &want,
+            want_program: DEV_APP_EXE,
+            boot: "PR Watch (Dev) --relaunched hidden",
+            domain: "gui/1",
+            print_out: Some(print_out),
+            already_running: true,
+        },
+        |args| {
+            calls_loaded.push(
+                args.iter()
+                    .map(std::string::ToString::to_string)
+                    .collect::<Vec<_>>(),
+            );
+            true
+        },
+    );
+    assert_eq!(
+        calls_loaded,
+        vec![vec!["bootout", "gui/1/local.pr-watch-runner"]],
+        "boots out old job and does not bootstrap a second copy"
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), want);
+    assert!(outcome_loaded.need.is_none());
+
+    let mut calls_unloaded = Vec::new();
+    let outcome_unloaded = LaunchAgent::ensure_with(
+        &EnsureSpec {
+            file: &file,
+            want: &want,
+            want_program: DEV_APP_EXE,
+            boot: "PR Watch (Dev) --relaunched hidden",
+            domain: "gui/1",
+            print_out: None,
+            already_running: true,
+        },
+        |args| {
+            calls_unloaded.push(
+                args.iter()
+                    .map(std::string::ToString::to_string)
+                    .collect::<Vec<_>>(),
+            );
+            true
+        },
+    );
+    let _ = fs::remove_dir_all(&root);
+    assert_eq!(calls_unloaded, Vec::<Vec<String>>::new());
+    assert!(outcome_unloaded.need.is_none());
+}
+
+#[test]
+fn ensure_keeps_loaded_job_when_program_matches() {
+    let root = std::env::temp_dir().join(format!("agent-ensure-same-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let file = root.join("local.pr-watch-runner.plist");
+    let want = LaunchAgent::plist_for(LABEL, "/t/dev", "/bin", true);
+    fs::write(&file, &want).unwrap();
+    let print_out = format!("\tprogram = {DEV_APP_EXE}\n");
+    let mut calls = Vec::new();
+    let outcome = LaunchAgent::ensure_with(
+        &EnsureSpec {
+            file: &file,
+            want: &want,
+            want_program: DEV_APP_EXE,
+            boot: "PR Watch (Dev) --relaunched hidden",
+            domain: "gui/1",
+            print_out: Some(&print_out),
+            already_running: true,
+        },
+        |args| {
+            calls.push(
+                args.iter()
+                    .map(std::string::ToString::to_string)
+                    .collect::<Vec<_>>(),
+            );
+            true
+        },
+    );
+    let _ = fs::remove_dir_all(&root);
+    assert_eq!(calls, Vec::<Vec<String>>::new());
+    assert!(outcome.said.starts_with("there, runs "), "{}", outcome.said);
+}

@@ -44,6 +44,24 @@ const PARTS: [(&str, &str); 15] = [
     ("check", "GitHub token in the Keychain for origin's host, Claude Code or Antigravity logged in, the strings check's words file there (~/.pr-watch-dev/strings.txt, copied by hand from another Mac); for each one missing, the one command that fixes it"),
 ];
 
+const AUTO_PARTS: [(&str, &[&str]); 6] = [
+    ("builds", &["dev/board-window/src/cmds/devsetup/builds.rs"]),
+    ("agent", &["dev/board-window/src/cmds/devsetup/agent.rs"]),
+    ("board", &["dev/board-window/src/cmds/devsetup/board.rs"]),
+    ("hooks", &["dev/board-window/src/cmds/devsetup/hooks.rs"]),
+    (
+        "ticketboard",
+        &["dev/board-window/src/cmds/devsetup/ticketboard.rs"],
+    ),
+    (
+        "githooks",
+        &[
+            "dev/board-window/src/cmds/devsetup/board.rs",
+            "dev/board-window/src/githooks.rs",
+        ],
+    ),
+];
+
 pub struct Setup {
     pub t: PathBuf,
     pub repo: PathBuf,
@@ -53,6 +71,14 @@ pub struct Setup {
 }
 
 impl Setup {
+    pub fn parts_for_files(files: &[&str]) -> Vec<String> {
+        AUTO_PARTS
+            .iter()
+            .filter(|(_, paths)| files.iter().any(|file| paths.contains(file)))
+            .map(|(name, _)| (*name).to_string())
+            .collect()
+    }
+
     pub fn say(&self, line: impl AsRef<str>) {
         println!("  {}", line.as_ref());
     }

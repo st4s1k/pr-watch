@@ -212,21 +212,13 @@ impl GitHooks {
         else {
             return 0;
         };
-        let parts = live_after_parts(&messages);
-        let window_changed = || {
-            Command::new("git")
-                .args([
-                    "diff",
-                    "--quiet",
-                    "ORIG_HEAD",
-                    "HEAD",
-                    "--",
-                    "dev/board-window",
-                ])
-                .status()
-                .is_ok_and(|s| s.code() == Some(1))
-        };
-        if parts.is_empty() && !window_changed() {
+        let changed = git_out(&["diff", "--name-only", "ORIG_HEAD", "HEAD"]).unwrap_or_default();
+        let changed_files: Vec<&str> = changed.lines().filter(|l| !l.is_empty()).collect();
+        let parts = merge_parts(&messages, &changed_files);
+        let window_changed = changed_files
+            .iter()
+            .any(|f| *f == "dev/board-window" || f.starts_with("dev/board-window/"));
+        if parts.is_empty() && !window_changed {
             return 0;
         }
         let tools = Path::new(&common)
@@ -521,6 +513,16 @@ fn live_after_parts(message: &str) -> Vec<String> {
             if name != word {
                 break;
             }
+        }
+    }
+    parts
+}
+
+fn merge_parts(messages: &str, changed_files: &[&str]) -> Vec<String> {
+    let mut parts = live_after_parts(messages);
+    for part in crate::cmds::devsetup::Setup::parts_for_files(changed_files) {
+        if !parts.iter().any(|p| p == &part) {
+            parts.push(part);
         }
     }
     parts

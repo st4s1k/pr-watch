@@ -10,6 +10,21 @@ use std::process::{Command, Stdio};
 const LABEL: &str = "local.pr-watch-runner";
 const DEV_APP_EXE: &str = "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)";
 
+pub struct EnsureSpec<'a> {
+    pub file: &'a Path,
+    pub want: &'a str,
+    pub want_program: &'a str,
+    pub boot: &'a str,
+    pub domain: &'a str,
+    pub print_out: Option<&'a str>,
+    pub already_running: bool,
+}
+
+pub struct EnsureOutcome {
+    pub said: String,
+    pub need: Option<String>,
+}
+
 pub struct LaunchAgent;
 
 impl LaunchAgent {
@@ -158,46 +173,170 @@ impl LaunchAgent {
         }
     }
 
+    pub fn loaded_program(print_out: &str) -> Option<&str> {
+        print_out
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("program = "))
+            .map(str::trim)
+            .filter(|program| !program.is_empty())
+    }
+
+    pub fn program_running(
+        table: &[Proc],
+        prw_dev: &str,
+        dev_app: &str,
+        dev_app_installed: bool,
+    ) -> bool {
+        let wanted = if dev_app_installed {
+            dev_app.to_string()
+        } else {
+            format!("{prw_dev} tray")
+        };
+        table
+            .iter()
+            .any(|p| p.command.starts_with(&wanted) && !p.command.contains("--again"))
+    }
+
+    fn bootstrap_after_bootout(
+        domain: &str,
+        path: &str,
+        run: &mut impl FnMut(&[&str]) -> bool,
+    ) -> bool {
+        for _ in 0..20 {
+            if run(&["bootstrap", domain, path]) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        false
+    }
+
+    pub fn ensure_with(
+        spec: &EnsureSpec<'_>,
+        mut run: impl FnMut(&[&str]) -> bool,
+    ) -> EnsureOutcome {
+        let loaded = spec.print_out.is_some();
+        let loaded_prog = spec.print_out.and_then(Self::loaded_program);
+        let program_changed = loaded && loaded_prog != Some(spec.want_program);
+        let plist_matches = fs::read(spec.file).is_ok_and(|have| have == spec.want.as_bytes());
+        if loaded && !program_changed && plist_matches {
+            return EnsureOutcome {
+                said: format!("there, runs {}", spec.boot),
+                need: None,
+            };
+        }
+        if !plist_matches {
+            let _ = fs::create_dir_all(spec.file.parent().unwrap_or(spec.file));
+            let tmp = spec.file.with_extension("plist.tmp");
+            if fs::write(&tmp, spec.want)
+                .and_then(|()| fs::rename(&tmp, spec.file))
+                .is_err()
+            {
+                return EnsureOutcome {
+                    said: format!("not written to {}", spec.file.display()),
+                    need: None,
+                };
+            }
+        }
+        if loaded && !program_changed {
+            return EnsureOutcome {
+                said: format!("written: runs {} at the next login", spec.boot),
+                need: None,
+            };
+        }
+        let path = spec.file.to_string_lossy().into_owned();
+        if loaded && program_changed {
+            let target = format!("{}/{LABEL}", spec.domain);
+            run(&["bootout", &target]);
+            if spec.already_running {
+                return EnsureOutcome {
+                    said: format!(
+                        "switched: stopped old job; runs {} at the next login (already runs)",
+                        spec.boot
+                    ),
+                    need: None,
+                };
+            }
+            if Self::bootstrap_after_bootout(spec.domain, &path, &mut run) {
+                return EnsureOutcome {
+                    said: format!("switched: runs {} at login, and now", spec.boot),
+                    need: None,
+                };
+            }
+            return EnsureOutcome {
+                said: format!("written to {}, not loaded", spec.file.display()),
+                need: Some(format!(
+                    "launchctl bootstrap {} {}",
+                    spec.domain,
+                    spec.file.display()
+                )),
+            };
+        }
+        if spec.already_running {
+            return EnsureOutcome {
+                said: format!(
+                    "written: runs {} at the next login (already runs)",
+                    spec.boot
+                ),
+                need: None,
+            };
+        }
+        if run(&["bootstrap", spec.domain, &path]) {
+            EnsureOutcome {
+                said: format!("loaded: runs {} at login, and now", spec.boot),
+                need: None,
+            }
+        } else {
+            EnsureOutcome {
+                said: format!("written to {}, not loaded", spec.file.display()),
+                need: Some(format!(
+                    "launchctl bootstrap {} {}",
+                    spec.domain,
+                    spec.file.display()
+                )),
+            }
+        }
+    }
+
     pub fn ensure(s: &mut Setup) {
         println!("LaunchAgent {LABEL}");
         let tools = s.t.to_string_lossy().into_owned();
-        let want = Self::wanted(&tools);
+        let dev_app_installed = Path::new(DEV_APP_EXE).is_file();
+        let want = Self::plist_for(
+            LABEL,
+            &tools,
+            &std::env::var("PATH").unwrap_or_default(),
+            dev_app_installed,
+        );
         let file = Self::plist_file();
         let domain = format!("gui/{}", unsafe { libc::getuid() });
-        let loaded =
-            Setup::quiet(Command::new("launchctl").args(["print", &format!("{domain}/{LABEL}")]));
-        let boot = if Path::new(DEV_APP_EXE).is_file() {
-            format!("{DEV_APP_EXE} --relaunched hidden")
+        let target = format!("{domain}/{LABEL}");
+        let print_out = Setup::output(Command::new("launchctl").args(["print", &target]));
+        let prw_dev = format!("{tools}/{PROGRAM}");
+        let (want_program, boot) = if dev_app_installed {
+            (DEV_APP_EXE, format!("{DEV_APP_EXE} --relaunched hidden"))
         } else {
-            format!("{tools}/{PROGRAM} tray")
+            (prw_dev.as_str(), format!("{prw_dev} tray"))
         };
-        if fs::read(&file).is_ok_and(|have| have == want.as_bytes()) && loaded {
-            s.say(format!("there, runs {boot}"));
-            return;
-        }
-        let _ = fs::create_dir_all(file.parent().unwrap_or(&file));
+        let already_running = ps().is_ok_and(|table| {
+            Self::program_running(&table, &prw_dev, DEV_APP_EXE, dev_app_installed)
+        });
         let _ = fs::create_dir_all(DevHome::of(&s.t).join("state"));
-        let tmp = file.with_extension("plist.tmp");
-        if fs::write(&tmp, &want)
-            .and_then(|()| fs::rename(&tmp, &file))
-            .is_err()
-        {
-            s.say(format!("not written to {}", file.display()));
-            return;
-        }
-        if loaded {
-            s.say(format!("written: runs {boot} at the next login"));
-            return;
-        }
-        if Setup::quiet(
-            Command::new("launchctl")
-                .args(["bootstrap", &domain])
-                .arg(&file),
-        ) {
-            s.say(format!("loaded: runs {boot} at login, and now"));
-        } else {
-            s.say(format!("written to {}, not loaded", file.display()));
-            s.need(format!("launchctl bootstrap {domain} {}", file.display()));
+        let outcome = Self::ensure_with(
+            &EnsureSpec {
+                file: &file,
+                want: &want,
+                want_program,
+                boot: &boot,
+                domain: &domain,
+                print_out: print_out.as_deref(),
+                already_running,
+            },
+            |args| Setup::quiet(Command::new("launchctl").args(args)),
+        );
+        s.say(outcome.said);
+        if let Some(command) = outcome.need {
+            s.need(command);
         }
     }
 }

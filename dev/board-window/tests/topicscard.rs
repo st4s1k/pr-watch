@@ -263,3 +263,15 @@ fn the_queues_title_folds_the_group_and_each_lane_keeps_its_own_fold() {
     );
     assert!(!h.state().folded.contains("QUEUES"));
 }
+
+#[test]
+fn a_board_read_with_the_same_topics_does_not_parse_them_again() {
+    let w = World::new("same-topics");
+    let mut h = board(&w);
+    let mut next = saved();
+    next["topics"] = serde_json::to_value(prw_dev::topics::open(&w.0)).unwrap();
+    h.state_mut().reading(Ok(next.clone()));
+    h.state_mut().topics = Some(Vec::new());
+    h.state_mut().reading(Ok(next));
+    assert_eq!(h.state().topics, Some(Vec::new()));
+}

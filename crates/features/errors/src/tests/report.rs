@@ -68,6 +68,7 @@ fn an_over_budget_span_keeps_one_quiet_slow_row() {
         words: "A GitHub call",
         limit: "10 s",
         ms,
+        step: None,
     };
     let keep = |conn: &mut Db, ms, at| {
         let report = Report::slow(&over(ms));
@@ -85,4 +86,18 @@ fn an_over_budget_span_keeps_one_quiet_slow_row() {
     assert_eq!(record.severity, "warning");
     assert_eq!(record.message, "A GitHub call took longer than 10 s");
     assert_eq!(record.detail.as_deref(), Some("It took 15000 ms."));
+}
+
+#[test]
+fn a_slow_frame_names_its_slowest_step_in_the_detail() {
+    let over = Over {
+        words: "A window frame",
+        limit: "0.1 s",
+        ms: 312.4,
+        step: Some(("dev_panes".into(), 307.0)),
+    };
+    assert_eq!(
+        Report::slow(&over).detail.as_deref(),
+        Some("It took 312 ms. Slowest step: dev_panes, 307 ms.")
+    );
 }

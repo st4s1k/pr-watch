@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A slow window frame names its slowest step
+
+- **Fixed** The dev tools board no longer rebuilds its topics and digs lists on
+  every refresh. It skips them when they have not changed. This was the step that
+  made window frames take over 0.1 s.
+- **Changed** The slow-frame error record now names the slowest step and its time
+  in its detail. The next slow frame shows its cause.
+
 ### Consolidated the right-rail dev buttons into six panels
 
 - **Changed** Replaced the 11 right-rail dev panels with five panels plus Dev chat. They are Build usage, Build activity, Build alerts, Topics, and Build settings.

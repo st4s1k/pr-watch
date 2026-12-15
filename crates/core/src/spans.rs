@@ -127,18 +127,24 @@ impl Spans {
     fn write(&self, fields: Map<String, Value>) {
         let name = fields.get("span").and_then(Value::as_str).map(String::from);
         let ms = fields.get("ms").and_then(Value::as_f64);
+        let step = fields
+            .get("step")
+            .and_then(Value::as_str)
+            .zip(fields.get("step_ms").and_then(Value::as_f64))
+            .map(|(name, ms)| (name.to_string(), ms));
         let dir = self.state_dir();
         Logs::new(&dir).line(SPANS, &Value::Object(fields).to_string());
         if let (Some(name), Some(ms)) = (name, ms) {
-            self.check(&dir, &name, ms);
+            self.check(&dir, &name, ms, step);
         }
     }
 
-    fn check(&self, dir: &StateDir, name: &str, ms: f64) {
-        let Some(over) = Budget::of(self.budgets, name).and_then(|budget| budget.passed_by(ms))
+    fn check(&self, dir: &StateDir, name: &str, ms: f64, step: Option<(String, f64)>) {
+        let Some(mut over) = Budget::of(self.budgets, name).and_then(|budget| budget.passed_by(ms))
         else {
             return;
         };
+        over.step = step;
         let Some(hook) = self.hook else { return };
         let due = self
             .overs

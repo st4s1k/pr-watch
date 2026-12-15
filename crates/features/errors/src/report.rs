@@ -59,7 +59,12 @@ impl Report {
             "warning",
             &format!("{} took longer than {}", over.words, over.limit),
         );
-        report.detail = Some(format!("It took {:.0} ms.", over.ms));
+        let step = over
+            .step
+            .as_ref()
+            .map(|(name, ms)| format!(" Slowest step: {name}, {ms:.0} ms."))
+            .unwrap_or_default();
+        report.detail = Some(format!("It took {:.0} ms.{step}", over.ms));
         report.reporter = "PR Watch".into();
         report.quiet = true;
         report

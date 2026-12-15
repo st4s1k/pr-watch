@@ -103,3 +103,22 @@ fn a_written_span_costs_under_1_ms() {
     assert_eq!(lines.len(), 1000);
     assert!(each <= 1.0, "a written span cost {each} ms");
 }
+
+fn step_hook(state: &StateDir, over: &Over) {
+    let step = over.step.as_ref().map(|(name, ms)| format!("{name} {ms}"));
+    Logs::new(state).line("hooked", &step.unwrap_or_default());
+}
+
+#[test]
+fn an_over_budget_span_hands_its_slowest_step_to_the_hook() {
+    let state = state("step");
+    let layer = Spans::new(&state)
+        .with_budgets(TEST_BUDGETS)
+        .with_hook(step_hook)
+        .layer();
+    tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), || {
+        tracing::info!(target: "spans", span = "slow.thing", ms = 5.0, step = "bars", step_ms = 4.0);
+    });
+    let text = std::fs::read_to_string(state.log("hooked")).unwrap();
+    assert!(text.trim_end().ends_with("bars 4"), "{text}");
+}

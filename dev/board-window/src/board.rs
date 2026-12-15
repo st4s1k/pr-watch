@@ -329,12 +329,18 @@ impl Board {
                     chart::Chart::fill(&mut read);
                 }
                 if self.tools.is_some() {
-                    if let Some(v) = read.get("topics") {
+                    if let Some(v) = read
+                        .get("topics")
+                        .filter(|v| self.topics.is_none() || self.read.get("topics") != Some(*v))
+                    {
                         if let Ok(t) = serde::Deserialize::deserialize(v) {
                             self.topics = Some(t);
                         }
                     }
-                    if let Some(v) = read.get("digs") {
+                    if let Some(v) = read
+                        .get("digs")
+                        .filter(|v| self.digs.is_none() || self.read.get("digs") != Some(*v))
+                    {
                         if let Ok(d) = serde::Deserialize::deserialize(v) {
                             self.digs = Some(d);
                         }

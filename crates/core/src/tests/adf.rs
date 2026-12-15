@@ -24,3 +24,31 @@ fn a_web_address_used_as_its_own_label_has_one_link_mark() {
     assert_eq!(node["text"], "https://example.com/x");
     assert_eq!(node["marks"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn unmatched_inline_delimiters_stay_plain_text_without_panicking() {
+    assert_eq!(first_text("`")["text"], "`");
+    assert_eq!(first_text("*")["text"], "*");
+    assert_eq!(first_text("**")["text"], "**");
+    assert_eq!(first_text("`unclosed")["text"], "`unclosed");
+}
+
+#[test]
+fn a_fenced_code_block_inside_a_numbered_list_item_becomes_a_code_block() {
+    let md = "1. Run the check:\n   ```bash\n   echo hello\n   echo world\n   ```\n2. Done";
+    let doc = to_adf(md);
+    let list = &doc["content"][0];
+    assert_eq!(list["type"], "orderedList");
+    let first_item = &list["content"][0]["content"];
+    assert_eq!(first_item[0]["type"], "paragraph");
+    assert_eq!(first_item[1]["type"], "codeBlock");
+    assert_eq!(first_item[1]["attrs"]["language"], "bash");
+    assert_eq!(
+        first_item[1]["content"][0]["text"],
+        "echo hello\necho world"
+    );
+    assert_eq!(
+        list["content"][1]["content"][0]["content"][0]["text"],
+        "Done"
+    );
+}

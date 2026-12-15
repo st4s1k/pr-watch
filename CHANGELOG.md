@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed a crash in `prw jira qa` on fenced code blocks in lists
+- **Fixed** `prw jira qa` no longer crashes when a markdown file puts a fenced code block inside a numbered list item.
+- **Fixed** Unmatched inline markers like a lone backtick now stay plain text instead of crashing.
+
 ### Refused wrong-binary calls log as info instead of a warning
 
 - **Fixed** When a background session runs the wrong binary name, such as `prw` instead of `ticket-workflow`, Errors now logs it as info.

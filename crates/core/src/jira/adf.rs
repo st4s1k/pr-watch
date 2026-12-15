@@ -101,7 +101,7 @@ fn inline(text: &str, marks: &[Value]) -> Vec<Value> {
         match token(&text[at..]) {
             Some(len) => {
                 if plain < at {
-                    piece(&text[plain..at], marks, &mut out);
+                    out.push(text_node(&text[plain..at], marks));
                 }
                 piece(&text[at..at + len], marks, &mut out);
                 at += len;
@@ -111,7 +111,7 @@ fn inline(text: &str, marks: &[Value]) -> Vec<Value> {
         }
     }
     if plain < text.len() {
-        piece(&text[plain..], marks, &mut out);
+        out.push(text_node(&text[plain..], marks));
     }
     out
 }
@@ -221,6 +221,13 @@ impl Markdown<'_> {
                 && !self.lines[self.at].trim().is_empty()
             {
                 let more = self.lines[self.at].trim_start();
+                if more.starts_with("```") {
+                    if !parts.is_empty() {
+                        content.push(paragraph(&trimmed(&mut parts)));
+                    }
+                    content.push(self.code());
+                    continue;
+                }
                 if more.starts_with('|') {
                     if !parts.is_empty() {
                         content.push(paragraph(&trimmed(&mut parts)));
@@ -260,14 +267,24 @@ impl Markdown<'_> {
     }
 
     fn code(&mut self) -> Value {
-        let language = self.lines[self.at][3..].trim();
+        let line = self.lines[self.at];
+        let more = line.trim_start();
+        let indent = line.len() - more.len();
+        let language = more[3..].trim();
         self.at += 1;
         let mut body = Vec::new();
-        while self.at < self.lines.len() && !self.lines[self.at].starts_with("```") {
-            body.push(self.lines[self.at]);
+        while self.at < self.lines.len() && !self.lines[self.at].trim_start().starts_with("```") {
+            let text = self.lines[self.at];
+            let stripped = text
+                .get(..indent)
+                .filter(|prefix| prefix.trim().is_empty())
+                .map_or(text, |_| &text[indent..]);
+            body.push(stripped);
             self.at += 1;
         }
-        self.at += 1;
+        if self.at < self.lines.len() {
+            self.at += 1;
+        }
         let mut block =
             json!({"type": "codeBlock", "content": [{"type": "text", "text": body.join("\n")}]});
         if !language.is_empty() {

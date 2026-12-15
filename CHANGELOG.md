@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Check steps timeline bar no longer overlaps long error lines
+
+- **Fixed** Long error lines in the Check steps popup now stop before the timeline bar instead of running behind it. Hover over a shortened line to read the full text.
+
 ### Double-click or row Detail button opens Detail across My PRs, My tickets, and PR reviews
 
 - **Added** Every row in My PRs, My tickets, and PR reviews now has a Detail icon button. Clicking it selects the row and opens Detail in one click without toggling a ticket fold.

@@ -1,5 +1,5 @@
 use crate::panel::{PanelCheck, PanelSpan, PanelStep};
-use eframe::egui::{self, Align, Layout, Rect, RichText, Sense, Ui};
+use eframe::egui::{self, Align, Label, Layout, Rect, RichText, Sense, Ui};
 use prw_ui::controls;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
@@ -77,11 +77,20 @@ impl CheckSteps<'_> {
             let colour = if line.amber { t.amber } else { t.muted };
             ui.horizontal(|ui| {
                 ui.add_space(theme::ICON);
-                ui.label(RichText::new(&line.text).color(colour));
                 if let Some(span) = line.bar {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         Self::timeline(ui, span, line.amber);
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                            let label = ui.add(
+                                Label::new(RichText::new(&line.text).color(colour)).truncate(),
+                            );
+                            if !line.text.is_empty() {
+                                label.on_hover_text(&line.text);
+                            }
+                        });
                     });
+                } else {
+                    ui.label(RichText::new(&line.text).color(colour));
                 }
             });
         }

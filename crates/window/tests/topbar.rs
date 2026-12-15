@@ -689,3 +689,27 @@ fn interval_menu_changes_both_intervals_and_working_hours() {
         ]
     );
 }
+
+#[test]
+fn check_steps_timeline_bar_does_not_overlap_long_error_lines() {
+    let long_error = "billing: failed to fetch pull requests from GitHub API because the upstream server returned 502 Bad Gateway after retrying";
+    let world = changed(|world| {
+        world["check"]["steps"][0]["lines"] = serde_json::json!([{
+            "amber": true,
+            "bar": {"from": 0.1, "to": 0.9, "slow": true},
+            "text": long_error,
+        }]);
+    });
+    let (mut harness, _) = open("steps-overlap.json", &world);
+    harness.get_by_label_contains("2 min ago").click();
+    harness.run_steps(3);
+    let label_rect = harness.get_by_label(long_error).rect();
+    let check_now_rect = button(&harness, "Check now", false).rect();
+    let timeline_left = check_now_rect.max.x - theme::TIMELINE_WIDTH;
+    assert!(
+        label_rect.max.x <= timeline_left,
+        "label right ({}) must not overlap timeline track left ({})",
+        label_rect.max.x,
+        timeline_left
+    );
+}

@@ -231,6 +231,121 @@ pub(crate) fn watchdog_look_of(w: &World) -> Option<Timestamp> {
     modified.ok().and_then(|t| Timestamp::try_from(t).ok())
 }
 
+struct WatchdogLeft {
+    lane_key: String,
+    lane_name: String,
+    kind: String,
+}
+
+impl WatchdogLeft {
+    fn parse(said: &str) -> Option<WatchdogLeft> {
+        let rest = said.strip_prefix("watchdog: ")?;
+        let (before, _) = rest
+            .split_once(": left for the maintainer")
+            .or_else(|| rest.split_once(", left for the maintainer"))?;
+        let (worker, after_worker) = if let Some(after) = before.strip_prefix("worker ") {
+            let (num, tail) = after.split_once(" of ")?;
+            (Some(num.parse::<u32>().ok()?), tail)
+        } else {
+            (None, before)
+        };
+        let lane = LANES.iter().find(|l| {
+            after_worker
+                .strip_prefix(l.3)
+                .is_some_and(|r| r.starts_with(' '))
+        })?;
+        let what = after_worker[lane.3.len() + 1..].trim();
+        let lane_key = match worker {
+            Some(n) if n >= 2 => LaneWorker::marks("", lane.1, n),
+            _ => lane.1.to_string(),
+        };
+        let lane_name = match worker {
+            Some(n) if n >= 2 => LaneWorker::name(lane.3, n),
+            _ => lane.3.to_string(),
+        };
+        let kind = if let Some((prefix, _)) = what.split_once(" stuck ") {
+            format!("{prefix} stuck")
+        } else if what.starts_with("stuck ") {
+            "stuck".to_string()
+        } else {
+            what.to_string()
+        };
+        Some(WatchdogLeft {
+            lane_key,
+            lane_name,
+            kind,
+        })
+    }
+
+    fn key(&self) -> String {
+        format!("watchdog {} {}", self.lane_key, self.kind)
+    }
+
+    fn recovered_in(&self, after: &[String]) -> bool {
+        after
+            .iter()
+            .any(|line| self.lane_progressed(line) || self.watchdog_recovered(line))
+    }
+
+    fn lane_progressed(&self, line: &str) -> bool {
+        let words = said(line);
+        let rest = if self.lane_key == "queue" {
+            if words.starts_with('[')
+                || words.starts_with("errors: ")
+                || words.starts_with("watchdog: ")
+                || words.starts_with("groom: ")
+                || words.starts_with("docs sweep: ")
+            {
+                return false;
+            }
+            words
+        } else if self.lane_key == "errors" {
+            let Some(r) = words.strip_prefix("errors: ") else {
+                return false;
+            };
+            r
+        } else if let Some((state, n)) = self
+            .lane_key
+            .rsplit_once('-')
+            .filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        {
+            let tag = format!("[{state} {n}] ");
+            let Some(r) = words.strip_prefix(&tag) else {
+                return false;
+            };
+            r
+        } else {
+            let tag = format!("[{}] ", self.lane_key);
+            let Some(r) = words.strip_prefix(&tag) else {
+                return false;
+            };
+            r
+        };
+        let trimmed = rest.trim_start();
+        trimmed.starts_with("start: ")
+            || trimmed.starts_with("pushed ")
+            || trimmed.starts_with("READY ")
+            || rest.contains(" pushed ")
+            || rest.contains(" READY ")
+    }
+
+    fn watchdog_recovered(&self, line: &str) -> bool {
+        let Some(rest) = said(line)
+            .strip_prefix("watchdog: ")
+            .and_then(|r| r.strip_prefix(&self.lane_name))
+            .and_then(|r| r.strip_prefix(' '))
+        else {
+            return false;
+        };
+        !rest.contains("left for the maintainer")
+            && (rest.contains("unstuck")
+                || rest.contains("since released")
+                || rest.contains("started it again")
+                || rest.contains("it goes on with")
+                || rest.contains("recovered"))
+    }
+}
+
 impl Facts {
     fn hm(&self, at: Timestamp) -> String {
         at.to_zoned(self.now.time_zone().clone())
@@ -381,7 +496,7 @@ impl Facts {
             .collect()
     }
 
-    fn still_true(&self, said: &str) -> bool {
+    fn still_true(&self, said: &str, after: &[String]) -> bool {
         if let Some(m) = PARKED.captures(said) {
             let title = crate::queue::text::no_dots(&m[2]);
             return self
@@ -390,10 +505,17 @@ impl Facts {
                 .any(|(lane, t)| lane == &m[1] && crate::queue::text::no_dots(t) == title);
         }
         if let Some(m) = STOPPED.captures(said) {
-            return !self.worker_runs(
+            if self.worker_runs(
                 m.get(1).map_or(1, |n| n.as_str().parse().unwrap_or(1)),
                 &m[2],
-            );
+            ) {
+                return false;
+            }
+        }
+        if let Some(left) = WatchdogLeft::parse(said) {
+            if left.recovered_in(after) {
+                return false;
+            }
         }
         !said.contains("the clone takes it later") || self.clone_behind
     }
@@ -414,16 +536,24 @@ impl Facts {
             .last_look
             .unwrap_or_else(|| self.now.timestamp() - jiff::SignedDuration::from_mins(120));
         let mut out: Vec<(String, Problem)> = vec![];
-        for line in &self.lines {
+        for (idx, line) in self.lines.iter().enumerate() {
             let Some(at) = stamp_at(line) else { continue };
             let said = said(line);
-            let key = match PARKED.captures(said) {
-                Some(m) => format!("parked {} {}", &m[1], crate::queue::text::no_dots(&m[2])),
-                None if said.contains("the clone takes it later") => "clone".to_string(),
-                None => said.to_string(),
+            let (key, state) = match PARKED.captures(said) {
+                Some(m) => (
+                    format!("parked {} {}", &m[1], crate::queue::text::no_dots(&m[2])),
+                    true,
+                ),
+                None if said.contains("the clone takes it later") => ("clone".to_string(), true),
+                None => match WatchdogLeft::parse(said) {
+                    Some(left) => (left.key(), false),
+                    None => (said.to_string(), false),
+                },
             };
-            let state = key != said;
-            if !((state || at > from) && LEFT.is_match(said) && self.still_true(said)) {
+            if !((state || at > from)
+                && LEFT.is_match(said)
+                && self.still_true(said, &self.lines[idx + 1..]))
+            {
                 continue;
             }
             let p = Problem::new("left", said.to_string(), "maintainer", self.hm(at)).began(at);

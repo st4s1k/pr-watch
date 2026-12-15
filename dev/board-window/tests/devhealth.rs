@@ -368,6 +368,82 @@ fn left_for_the_maintainer_after_the_last_look() {
 }
 
 #[test]
+fn left_for_the_maintainer_clears_after_lane_recovery() {
+    let stuck = at(
+        40,
+        "watchdog: the tools runner Push stuck 15 min: left for the maintainer (the 4th in 12 h)",
+    );
+    for recovery in [
+        at(20, "[tools] pushed abc1234"),
+        at(20, "[tools] start: Next item"),
+        at(20, "[tools] READY abc1234 Next item"),
+        at(
+            20,
+            "watchdog: the tools runner Push unstuck (it ran 20 min): pushed",
+        ),
+    ] {
+        let f = Facts {
+            lines: vec![stuck.clone(), recovery],
+            ..world()
+        };
+        assert_eq!(lines(Facts::left_for_you, &f), none());
+    }
+    let other_lane = Facts {
+        lines: vec![stuck.clone(), at(20, "[bugs] pushed abc1234")],
+        ..world()
+    };
+    assert_eq!(
+        lines(Facts::left_for_you, &other_lane),
+        [format!(
+            "watchdog: the tools runner Push stuck 15 min: left for the maintainer (the 4th in 12 h) since {} · maintainer",
+            hm(40)
+        )]
+    );
+}
+
+#[test]
+fn left_for_the_maintainer_deduplicates_repeated_stuck_lines() {
+    let first = at(
+        45,
+        "watchdog: the tools runner Push stuck 15 min: left for the maintainer (the 4th in 12 h)",
+    );
+    let second = at(
+        31,
+        "watchdog: the tools runner Push stuck 29 min: left for the maintainer (the 4th in 12 h)",
+    );
+    let f = Facts {
+        lines: vec![first, second],
+        ..world()
+    };
+    assert_eq!(
+        lines(Facts::left_for_you, &f),
+        [format!(
+            "watchdog: the tools runner Push stuck 29 min: left for the maintainer (the 4th in 12 h) since {} · maintainer",
+            hm(31)
+        )]
+    );
+}
+
+#[test]
+fn left_for_the_maintainer_unrecovered_stays() {
+    let stuck = at(
+        25,
+        "watchdog: the bug runner Build stuck 1 h (usually 13 min): left for the maintainer (the 4th in 12 h)",
+    );
+    let f = Facts {
+        lines: vec![stuck],
+        ..world()
+    };
+    assert_eq!(
+        lines(Facts::left_for_you, &f),
+        [format!(
+            "watchdog: the bug runner Build stuck 1 h (usually 13 min): left for the maintainer (the 4th in 12 h) since {} · maintainer",
+            hm(25)
+        )]
+    );
+}
+
+#[test]
 fn the_clone_waiting_is_left_for_you() {
     let found = Facts {
         lines: vec![at(

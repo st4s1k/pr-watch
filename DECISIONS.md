@@ -267,6 +267,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Three DMGs ship per release, base for PR reviews, Plus for full workflow, and dev for dev tools (2026-12-15).](decisions/pr-watch-lite-is-a-separate-dmg-for-pr-reviews.md)** — 2026-12-15
 - **[Settings has 8 sections in Plus and 6 in base PR Watch (2026-12-15).](decisions/settings-has-8-sections-in-plus-and-6-in-base.md)** — 2026-12-15
 - **[Lists stay calm by default and Detail opens on demand with folded sections (2026-12-15).](decisions/calm-lists-and-detail-on-demand-across-the-app.md)** — 2026-12-15
+- **[PR waiting states split by owner into checks running, waits for approval, and ready to merge (2026-12-15).](decisions/split-waits-for-github-into-checks-running-waits.md)** — 2026-12-15
 
 ## How we build
 

@@ -2,6 +2,7 @@ use crate::autoreview::AutoReviewLine;
 use crate::blockedline::BlockedLine;
 use crate::did::DidPanel;
 use crate::handsteps::HandSteps;
+use crate::mainci::MainCi;
 use crate::reviewersrow::Reviewers;
 use crate::reviewfold::{ReviewFacts, ReviewFixed, ReviewSettled};
 use crate::sessions::Watch;
@@ -54,13 +55,18 @@ pub struct Watched {
     #[serde(deserialize_with = "null_default")]
     pub name: String,
     #[serde(deserialize_with = "null_default")]
+    pub host: String,
+    #[serde(deserialize_with = "null_default")]
     pub repo: String,
+    #[serde(deserialize_with = "null_default")]
+    pub branch: String,
     #[serde(deserialize_with = "null_default")]
     pub auto_review: bool,
     #[serde(deserialize_with = "null_default")]
     pub waiting: bool,
     #[serde(deserialize_with = "null_default")]
     pub error: String,
+    pub main_ci: Option<MainCi>,
 }
 
 impl MyPrs {

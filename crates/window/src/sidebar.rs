@@ -1,5 +1,6 @@
 use crate::addrepo::AddRepo;
 use crate::chatstate::ChatUse;
+use crate::mainci::CiDot;
 use crate::pending::{Control, Intent};
 use crate::prw::CardAction;
 use crate::rowactions::Show;
@@ -86,12 +87,15 @@ impl Sidebar<'_> {
                 repo_filter.as_deref() == Some(repo.name.as_str()),
                 keep,
             );
-            let dot = match (repo.error.is_empty(), repo.waiting) {
-                (false, _) => t.red,
-                (true, true) => t.amber,
-                (true, false) => t.green,
-            };
-            widgets::dot(ui, Pos2::new(rect.left() + 16.0, rect.center().y), dot);
+            let dot_rect = Rect::from_center_size(
+                Pos2::new(rect.left() + 16.0, rect.center().y),
+                theme::SIDEBAR_DOT_BOX,
+            );
+            let dot_clicked = ui
+                .scope_builder(UiBuilder::new().max_rect(dot_rect), |ui| {
+                    CiDot::of(repo).show(ui)
+                })
+                .inner;
             let switch_rect = Rect::from_center_size(
                 Pos2::new(rect.right() - 22.0, rect.center().y),
                 egui::vec2(28.0, 16.0),
@@ -141,7 +145,7 @@ impl Sidebar<'_> {
                     repo: repo.repo.clone(),
                     on,
                 });
-            } else if response.clicked() && !chatted {
+            } else if response.clicked() && !chatted && !dot_clicked {
                 *repo_filter = Some(repo.name.clone());
             }
             if !repo.error.is_empty() {

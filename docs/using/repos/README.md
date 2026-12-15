@@ -8,7 +8,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 **Repos**, a button on the right bar, opens it, with **Add repo** and **All repos**.
 
 - **The name**: a click filters by that repo; **All repos** shows every repo.
-- **The status dot**: green when the repo reads well, amber before its first read, red on a read error.
+- **The status dot** shows `main`'s checks. Green means passed, blue means running, red means failed or a read error, and a grey ring means not read yet or no checks. Hover to see what happened, or click a coloured dot to open its checks on GitHub.
 - **Auto review** on the **Repos** heading: automatic review for all repos, in the same column and words as each
   repo's own. Claude reviews new PRs and pushes in the background. Off: no review starts by itself, and each
   repo's switch below is greyed and disabled, keeping its own position; on again, they are as they were. Settings →

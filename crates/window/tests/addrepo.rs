@@ -528,6 +528,7 @@ fn watched(name: &str, waiting: bool, error: &str) -> Watched {
         auto_review: true,
         waiting,
         error: error.into(),
+        ..Watched::default()
     }
 }
 
@@ -544,6 +545,7 @@ fn the_watched_answer_parses() {
             auto_review: false,
             waiting: true,
             error: String::new(),
+            ..Watched::default()
         }]
     );
     let old = MyPrs::parse(r#"{"band": {}}"#).expect("an older prw serve says no repos");

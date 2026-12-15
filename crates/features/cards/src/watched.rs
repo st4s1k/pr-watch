@@ -11,10 +11,13 @@ impl Watched {
             .map(|repo| {
                 json!({
                     "name": text(&repo["name"]),
+                    "host": text(&repo["host"]),
                     "repo": text(&repo["repo"]),
+                    "branch": text(&repo["branch"]),
                     "autoReview": truthy(&repo["autoReview"]),
                     "waiting": truthy(&repo["waiting"]),
                     "error": text(&repo["error"]),
+                    "mainCi": repo["mainCi"],
                 })
             })
             .collect()

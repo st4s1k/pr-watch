@@ -98,6 +98,7 @@ pub mod longlist;
 pub mod look;
 #[cfg(target_os = "macos")]
 pub mod macbar;
+pub mod mainci;
 pub mod mainview;
 pub mod menuaction;
 pub mod menubaritem;

@@ -62,6 +62,7 @@ mod logdays;
 mod logs;
 mod longlist;
 mod look;
+mod mainci;
 mod menubar;
 mod merged;
 mod minepictures;

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Repos list shows main CI on each dot
+
+- **Added** Each repo dot in the Repos list now shows the status of `main` checks. Green means passed, blue means
+  running, red means failed or a read error, and a grey ring means not read yet or no checks.
+- **Added** Hover a repo dot to read the failing checks, running checks, passed commit, or read error. Click a coloured
+  dot to open the check or commit checks on GitHub without changing the repo filter.
+
 ### Clicking Dev chat rail button closes the panel when already open
 
 - **Fixed** Clicking the **Dev chat** button on the right rail now closes the Chat panel when Dev chat is already open in front.

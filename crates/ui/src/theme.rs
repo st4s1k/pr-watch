@@ -520,6 +520,7 @@ pub const CLOSE_MARK: f32 = 14.0;
 pub const CARET: f32 = 16.0;
 pub const PAD: f32 = 8.0;
 pub const SIDEBAR_INDENT: f32 = 30.0;
+pub const SIDEBAR_DOT_BOX: egui::Vec2 = egui::vec2(20.0, ROW);
 pub const NO_GAP: f32 = 0.0;
 pub const NO_MARGIN: i8 = 0;
 pub const PANE_TIGHT_PAD: egui::Margin = egui::Margin::symmetric(8, 2);

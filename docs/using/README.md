@@ -87,8 +87,10 @@ subtask in two lines: its key, title and status; then where it is, or who acts. 
 in Detail. A Jira move asked of you shows **Move** and **Not now** right after its words. The chat icon is on every ticket and subtask row, at rest. It opens the ticket's chat, and your message starts its session. A blue dot on it says the chat wrote since you last opened the row. A ticket with
 nothing in its card (no subtasks, no session of PR Watch's before the handover) has no chevron, and a click shows it in
 Detail. The card of a ticket shows its session's question with **Chat**, which opens the ticket's chat: you
-answer there, in words. A round of questions shows each one with its recommended answer; you answer the round in
-its session. A question that names a draft, such as a `jira-comment-*.md` in the ticket's folder, names it by its file
+answer there, in words. Replying in the chat answers it, in a story's chat the newest one; it also clears once the session moves on. A round of
+questions shows each one with its recommended answer: **Accept**, **Accept all** or a one-line answer per question
+sends it, and the round folds to a short summary once answered. A reply typed in the chat takes the answers you
+already accepted with it. A question that names a draft, such as a `jira-comment-*.md` in the ticket's folder, names it by its file
 name and shows it in a fold under it, *"Draft · <name>"*: open, its text and **Copy**. A story's session that works its subtasks asks under each subtask's key: the
 card shows each question under its key with its own **Chat**, and the row says *"You: answer its 2 questions."* in amber. When
 the session asks in Claude Code's own question dialog,

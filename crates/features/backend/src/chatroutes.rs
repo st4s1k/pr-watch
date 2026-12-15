@@ -12,7 +12,7 @@ use prw_store::chat::Chat;
 use prw_store::registry::Registry;
 use prw_store::store::{Db, Store};
 use prw_tickets::question::Question;
-use prw_tickets::{CommentSeen, Others};
+use prw_tickets::{CommentSeen, Others, TicketRun};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -212,7 +212,8 @@ impl ChatRoutes {
                 .with_card(&card)
                 .send(&body);
             if answer.0 == 200 {
-                Self::reply_answers(&registry, conn, &chat_id, &body);
+                let run = parts.ticket_run(&state_dir, None);
+                Self::reply_answers(&registry, &run, conn, &chat_id, &body);
             }
             (answer, typing, card)
         });
@@ -227,13 +228,13 @@ impl ChatRoutes {
         }
     }
 
-    fn reply_answers(reg: &Registry, conn: &mut Db, id: &str, body: &Value) {
+    fn reply_answers(reg: &Registry, run: &TicketRun<'_>, conn: &mut Db, id: &str, body: &Value) {
         let text = body["text"].as_str().unwrap_or("").trim();
         let replies = !text.is_empty() && !text.starts_with('/');
         if !replies || Chat::get(conn, id).is_none_or(|chat| chat.ticket().is_none()) {
             return;
         }
-        if let Err(why) = Question::replied_in(reg, conn, id, clock::now()) {
+        if let Err(why) = Question::replied_in(reg, conn, run, id, clock::now()) {
             log::action(&format!("chat {id}: {why}"));
         }
     }

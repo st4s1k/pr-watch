@@ -3,8 +3,10 @@ use prw_core::cli::Cli;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
+use prw_types::clock;
 use serde_json::{json, Value};
 
+use crate::mirror::Mirror;
 use crate::others::Others;
 use crate::question::Question;
 use crate::ticket::Ticket;
@@ -48,8 +50,15 @@ pub fn lines(asked: &[One]) -> Result<(String, Vec<Value>), Error> {
     Ok((text, kept))
 }
 
-fn kept_round(question: &str, questions: &[Value], marks: &[Value]) -> String {
-    json!({"question": question, "questions": questions, "marks": marks}).to_string()
+struct Kept {
+    question: String,
+    questions: Vec<Value>,
+    marks: Vec<Value>,
+    sent: bool,
+}
+
+fn kept_round(question: &str, questions: &[Value], marks: &[Value]) -> Value {
+    json!({"question": question, "questions": questions, "marks": marks})
 }
 
 fn marked(questions: &[Value], kept: &[Value], asked: &[Value]) -> Result<Vec<Value>, Error> {
@@ -88,6 +97,7 @@ fn composed(questions: &[Value], marks: &[Value]) -> String {
         .iter()
         .zip(marks)
         .enumerate()
+        .filter(|(_, (_, mark))| !mark.is_null())
         .map(|(n, (one, mark))| {
             let text = mark["text"].as_str().unwrap_or("");
             let said = if mark["accepted"] == true {
@@ -109,32 +119,59 @@ pub struct Round;
 
 impl Round {
     pub fn keep(conn: &mut Db, key: &str, text: &str, questions: &[Value]) -> Result<(), Error> {
-        let kept = kept_round(text, questions, &vec![Value::Null; questions.len()]);
+        let kept = kept_round(text, questions, &vec![Value::Null; questions.len()]).to_string();
         keep::Keep::on(conn)
             .note_put(ROUND, key, &kept)
             .map_err(Error::from)
     }
 
-    fn open(conn: &Db, key: &str) -> Option<(Vec<Value>, Vec<Value>)> {
+    pub(crate) fn send_marked(conn: &mut Db, run: &TicketRun<'_>, key: &str) -> Result<(), Error> {
+        let Some((questions, marks)) = Self::open(conn, key) else {
+            return Ok(());
+        };
+        if marks.iter().all(Value::is_null) {
+            return Ok(());
+        }
+        let text = Question::asked(conn, key).unwrap_or_default();
+        run.tell(conn, key, &reply_word(key, &composed(&questions, &marks)))?;
+        let mut kept = kept_round(&text, &questions, &marks);
+        kept["sent"] = json!(true);
+        keep::Keep::on(conn)
+            .note_put(ROUND, key, &kept.to_string())
+            .map_err(Error::from)
+    }
+
+    fn kept(conn: &Db, key: &str) -> Option<Kept> {
         let kept: Value =
             serde_json::from_str(&keep::Keep::on(conn).note_get(ROUND, key).ok().flatten()?)
                 .ok()?;
         let questions = kept["questions"].as_array().filter(|all| !all.is_empty())?;
-        if Question::asked(conn, key)? != kept["question"].as_str()? {
-            return None;
-        }
         let marks = match kept["marks"].as_array() {
             Some(marks) if marks.len() == questions.len() => marks.clone(),
             _ => vec![Value::Null; questions.len()],
         };
-        Some((questions.clone(), marks))
+        Some(Kept {
+            question: kept["question"].as_str()?.to_string(),
+            questions: questions.clone(),
+            marks,
+            sent: kept["sent"] == true,
+        })
     }
 
-    pub fn shown(conn: &Db, key: &str) -> Option<Value> {
-        let (questions, marks) = Self::open(conn, key)?;
-        let listed: Vec<Value> = questions
+    fn open(conn: &Db, key: &str) -> Option<(Vec<Value>, Vec<Value>)> {
+        let Kept {
+            question,
+            questions,
+            marks,
+            ..
+        } = Self::kept(conn, key)?;
+        (Question::asked(conn, key)? == question).then_some((questions, marks))
+    }
+
+    fn listed(questions: &[Value], marks: &[Value]) -> Vec<Value> {
+        questions
             .iter()
-            .zip(&marks)
+            .zip(marks)
             .enumerate()
             .map(|(n, (one, mark))| {
                 let said = if mark.is_null() {
@@ -143,12 +180,41 @@ impl Round {
                     let label = if mark["accepted"] == true { "Accepted" } else { "Your answer" };
                     format!("{label}: {}", mark["text"].as_str().unwrap_or(""))
                 };
-                json!({"n": n, "text": one["question"], "recommended": one["recommended"], "why": one["why"], "said": said})
+                json!({"n": n, "text": one["question"], "recommended": one["recommended"], "why": one["why"],
+                    "said": said, "accepted": mark["accepted"] == true})
             })
-            .collect();
+            .collect()
+    }
+
+    pub fn shown(conn: &Db, key: &str) -> Option<Value> {
+        let (questions, marks) = Self::open(conn, key)?;
+        let listed = Self::listed(&questions, &marks);
         let open_ones: Vec<&Value> = listed.iter().filter(|one| one["said"] == "").collect();
         Some(json!({"round": listed, "left": open_ones.len(),
             "acceptAll": open_ones.iter().any(|one| one["recommended"] != "")}))
+    }
+
+    pub fn mirror(conn: &mut Db, key: &str, now: i64) {
+        let Some(Kept {
+            questions,
+            mut marks,
+            sent,
+            ..
+        }) = Self::kept(conn, key)
+        else {
+            return;
+        };
+        let open = Self::open(conn, key).is_some();
+        if !open && !sent && marks.iter().any(Value::is_null) {
+            marks.fill(Value::Null);
+        }
+        let at = if open {
+            String::new()
+        } else {
+            clock::stamp(now)
+        };
+        let card = json!({"items": Self::listed(&questions, &marks), "open": open, "at": at});
+        Mirror { key, now }.round(conn, &card);
     }
 
     pub fn press(
@@ -164,13 +230,22 @@ impl Round {
         let marks = marked(&questions, &kept, asked)?;
         let text = Question::asked(conn, key).unwrap_or_default();
         if marks.iter().any(Value::is_null) {
-            keep::Keep::on(conn).note_put(ROUND, key, &kept_round(&text, &questions, &marks))?;
+            keep::Keep::on(conn).note_put(
+                ROUND,
+                key,
+                &kept_round(&text, &questions, &marks).to_string(),
+            )?;
+            Self::mirror(conn, key, now);
             return Ok(String::new());
         }
         let cli = Ticket::of(conn, key).tell_cli(conn);
         let told = answer_word(key, &composed(&questions, &marks), cli);
         run.tell(conn, key, &told)?;
-        keep::Keep::on(conn).note_put(ROUND, key, &kept_round(&text, &questions, &marks))?;
+        keep::Keep::on(conn).note_put(
+            ROUND,
+            key,
+            &kept_round(&text, &questions, &marks).to_string(),
+        )?;
         Question::answered(reg, conn, key, now)?;
         Ok(String::new())
     }
@@ -180,6 +255,12 @@ pub(crate) fn answer_word(key: &str, answers: &str, cli: Cli) -> String {
     format!(
         "Your user answered your round of questions on My tickets.\n{answers}\nGo on with {key} by the {} skill.",
         cli.skill_name("prw-pr-implement")
+    )
+}
+
+fn reply_word(key: &str, answers: &str) -> String {
+    format!(
+        "Your user answered part of your round on {key} in PR Watch's chat, then replied there.\n{answers}\nTheir reply in the chat covers the rest."
     )
 }
 

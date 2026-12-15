@@ -1,5 +1,6 @@
 use crate::chatlinks::ChatLinks;
 use crate::chatmodel::ChatModel;
+use crate::chatround::RoundCard;
 use crate::chattext::{Block, ChatText};
 use crate::myprs::null_default;
 use crate::picturedialog::PictureDialog;
@@ -107,6 +108,7 @@ pub struct Fields {
     pub acted: Vec<String>,
     #[serde(deserialize_with = "null_default")]
     pub closed: bool,
+    pub round: Option<RoundCard>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

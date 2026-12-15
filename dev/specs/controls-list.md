@@ -135,6 +135,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Chat, Send again and Start the session and send (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send again · window: Chat › Start the session and send
 - Chat, a widget's button (button) · `POST /api/chat/widget` · rust-chat · test: chat · window: Chat › Post the note
 - Chat, Chat about this and Dismiss close a widget (button) · `POST /api/chat/widget/close` · rust-chat · test: chat · window: Chat › Chat about this · window: Chat › Dismiss
+- Chat, a question round's Accept recommended, Accept, Accept all, Undo and Send (button) · `POST /api/tickets/mark` · rust-chat · test: chatround · window: Chat › Accept recommended · window: Chat › Accept · window: Chat › Accept all (2) · window: Chat › Undo · window: Chat › Send
 - Chat, Undo a message (button) · `POST /api/chat/undo` · rust-chat · test: newticket · window: Chat › Undo
 - Chat, mark seen (read) · `POST /api/chat/seen` · rust-chat · test: newticket · window: Chat › the end of the thread
 - Chat, model and effort (menu) · `POST /api/chat/model` · rust-chat · test: chats · window: Chat › Sonnet · sends POST /api/chat/model

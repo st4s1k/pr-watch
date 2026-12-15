@@ -28,6 +28,7 @@ mod chatentries;
 mod chathead;
 mod chatnohead;
 mod chatpictures;
+mod chatround;
 mod chattabs;
 mod chattext;
 mod chatwidgets;

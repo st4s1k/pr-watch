@@ -7,6 +7,7 @@ use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
 use prw_sessions::record::Record;
+use prw_store::chat::Chat;
 use prw_store::store;
 use prw_types::statedir::StateDir;
 
@@ -234,6 +235,178 @@ fn a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again() {
     .unwrap_err()
     .to_string();
     assert!(again_err.contains("no session"), "{again_err}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+fn card(conn: &Db) -> Value {
+    let chat = Chat::find_open(conn, &json!({"key": KEY})).unwrap();
+    Chat::newest(conn, &chat.id, "ask").unwrap()["fields"]["round"].clone()
+}
+
+#[test]
+fn a_round_ask_mirrors_its_questions_on_the_chat_message() {
+    let (path, _, conn, _) = world("mirrored", true);
+    let card = card(&conn);
+    assert_eq!(card["open"], true);
+    assert_eq!(card["items"][0]["recommended"], "A nullable one");
+    assert_eq!(card["items"][0]["why"], "Orders may have none");
+    assert_eq!(card["items"][1]["text"], "Where is it stored?");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn presses_mark_the_chat_message_and_the_last_one_settles_it() {
+    let (path, dir, mut conn, reg) = world("settles", true);
+    let mut sessions = MockSessions::new();
+    sessions.expect_send().times(1).returning(|_, _| Ok(()));
+    let programs = MockPrograms::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let accept = [json!({"n": 0, "accept": true})];
+    Round::press(&reg, &mut conn, &run, KEY, &accept, 120).unwrap();
+    let partial = card(&conn);
+    assert_eq!(partial["items"][0]["said"], "Accepted: A nullable one");
+    assert_eq!(partial["items"][0]["accepted"], true);
+    assert_eq!(partial["open"], true);
+
+    let typed = [json!({"n": 1, "text": "In the orders table"})];
+    Round::press(&reg, &mut conn, &run, KEY, &typed, 130).unwrap();
+    let settled = card(&conn);
+    assert_eq!(Question::asked(&conn, KEY), None);
+    assert_eq!(settled["open"], false);
+    assert_eq!(settled["at"], prw_types::clock::stamp(130));
+    assert_eq!(
+        settled["items"][1]["said"],
+        "Your answer: In the orders table"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn asking_again_reopens_the_round_message() {
+    let (path, _, mut conn, reg) = world("again", true);
+    Question::answered(&reg, &mut conn, KEY, 120).unwrap();
+    assert_eq!(card(&conn)["open"], false);
+    Words {
+        session: SESSION,
+        key: KEY,
+    }
+    .ask_again(&reg, &mut conn, "It is another ticket", 130)
+    .unwrap();
+    assert_eq!(card(&conn)["open"], true);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_chat_reply_sends_the_accepted_answers_before_it_clears_the_round() {
+    let (path, dir, mut conn, reg) = world("reply-partial", true);
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .times(1)
+        .with(
+            mockall::predicate::always(),
+            function(|text: &str| {
+                text.contains("1. Which flag?")
+                    && text.contains("Accepted your recommended answer: A nullable one")
+                    && !text.contains("Where is it stored?")
+            }),
+        )
+        .returning(|_, _| Ok(()));
+    let programs = MockPrograms::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let accept = [json!({"n": 0, "accept": true})];
+    Round::press(&reg, &mut conn, &run, KEY, &accept, 120).unwrap();
+    let chat = Chat::find_open(&conn, &json!({"key": KEY})).unwrap();
+    Question::replied_in(&reg, &mut conn, &run, &chat.id, 130).unwrap();
+    assert_eq!(Question::asked(&conn, KEY), None);
+    let settled = card(&conn);
+    assert_eq!(settled["open"], false);
+    assert_eq!(settled["items"][0]["said"], "Accepted: A nullable one");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_reply_whose_accepted_answers_cannot_be_sent_keeps_the_round_open() {
+    let (path, dir, mut conn, reg) = world("reply-refused", false);
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let accept = [json!({"n": 0, "accept": true})];
+    Round::press(&reg, &mut conn, &run, KEY, &accept, 120).unwrap();
+    let chat = Chat::find_open(&conn, &json!({"key": KEY})).unwrap();
+    assert!(Question::replied_in(&reg, &mut conn, &run, &chat.id, 130).is_err());
+    assert!(Question::asked(&conn, KEY).is_some());
+    assert_eq!(card(&conn)["open"], true);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_round_cleared_without_sending_shows_no_answer_as_given() {
+    let (path, dir, mut conn, reg) = world("unsent", true);
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let accept = [json!({"n": 0, "accept": true})];
+    Round::press(&reg, &mut conn, &run, KEY, &accept, 120).unwrap();
+    Question::answered(&reg, &mut conn, KEY, 130).unwrap();
+    let settled = card(&conn);
+    assert_eq!(settled["open"], false);
+    assert_eq!(settled["items"][0]["said"], "");
+    assert_eq!(settled["items"][0]["accepted"], false);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

@@ -26,6 +26,7 @@ pub enum ChatGo {
     Widget(i64, String),
     WidgetWrite(i64, String, Held),
     CloseWidget(i64),
+    Round(String, serde_json::Value),
     Terminal(Watch),
     Draft(DraftGo),
     Files,

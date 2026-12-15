@@ -1,0 +1,131 @@
+use crate::common;
+
+use common::watching::{window, Seen, Watching};
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use prw_window::app::App;
+use prw_window::chatstate::ChatUse;
+use prw_window::pane::Pane;
+use prw_window::prw::Told;
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
+
+const ROUND: &str = include_str!("worlds/chat-round.json");
+const SINGLE: &str = include_str!("worlds/chat-round-single.json");
+const PARTIAL: &str = include_str!("worlds/chat-round-partial.json");
+
+fn opened(name: &str, body: &str, change: impl FnOnce(&mut Value)) -> Chat {
+    let (prw, seen) = Watching::new();
+    let mut body: Value = serde_json::from_str(body).unwrap();
+    change(&mut body);
+    let answers = vec![Told { ok: true, body }];
+    let mut harness = window(name, prw.tool_read_answers("/api/chat", answers));
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::clean());
+    harness.run_steps(10);
+    Chat { harness, seen }
+}
+
+struct Chat {
+    harness: Harness<'static, App>,
+    seen: Arc<Mutex<Seen>>,
+}
+
+impl Chat {
+    fn press(&mut self, label: &str) {
+        self.harness
+            .query_all_by_label(label)
+            .next()
+            .unwrap_or_else(|| panic!("no {label}"))
+            .click();
+        self.harness.run_steps(6);
+    }
+
+    fn shows(&self, label: &str) -> bool {
+        self.harness.query_all_by_label(label).next().is_some()
+    }
+
+    fn marked(&self) -> Vec<Value> {
+        self.seen
+            .lock()
+            .unwrap()
+            .tool_posts
+            .iter()
+            .filter(|(at, _)| at == "/api/tickets/mark")
+            .map(|(_, body)| body["marks"].clone())
+            .collect()
+    }
+}
+
+#[test]
+fn accept_recommended_sends_one_accept() {
+    let mut chat = opened("chat-round-single.json", SINGLE, |_| {});
+    chat.press("Accept recommended");
+    assert_eq!(chat.marked(), vec![json!([{"n": 0, "accept": true}])]);
+}
+
+#[test]
+fn accept_sends_only_its_own_question() {
+    let mut chat = opened("chat-round-accept.json", ROUND, |_| {});
+    chat.press("Accept");
+    assert_eq!(chat.marked(), vec![json!([{"n": 0, "accept": true}])]);
+}
+
+#[test]
+fn accept_all_sends_every_open_recommended() {
+    let mut chat = opened("chat-round-all.json", ROUND, |_| {});
+    chat.press("Accept all (2)");
+    assert_eq!(
+        chat.marked(),
+        vec![json!([{"n": 0, "accept": true}, {"n": 1, "accept": true}])]
+    );
+}
+
+#[test]
+fn undo_sends_clear() {
+    let mut chat = opened("chat-round-undo.json", PARTIAL, |_| {});
+    chat.press("Undo");
+    assert_eq!(chat.marked(), vec![json!([{"n": 0, "clear": true}])]);
+}
+
+#[test]
+fn inline_send_sends_text() {
+    let mut chat = opened("chat-round-send.json", PARTIAL, |_| {});
+    chat.harness
+        .get_by_label("Or type another answer\u{2026}")
+        .click();
+    chat.harness.run_steps(4);
+    chat.harness
+        .get_by_label("Or type another answer\u{2026}")
+        .type_text("Keep both");
+    chat.harness.run_steps(4);
+    chat.harness
+        .query_all_by_label("Send")
+        .last()
+        .expect("the inline Send")
+        .click();
+    chat.harness.run_steps(6);
+    assert_eq!(chat.marked(), vec![json!([{"n": 1, "text": "Keep both"}])]);
+}
+
+#[test]
+fn settled_round_has_no_buttons() {
+    let chat = opened("chat-round-settled.json", PARTIAL, |body| {
+        let card = &mut body["messages"][0]["fields"]["round"];
+        card["open"] = json!(false);
+        card["at"] = json!("2026-11-23T12:06:00Z");
+    });
+    assert!(chat.shows("Answered \u{b7} 1 of 2 accepted"));
+    for label in ["Accept", "Undo", "Reply in chat"] {
+        assert!(!chat.shows(label), "{label}");
+    }
+}
+
+#[test]
+fn a_round_without_recommended_is_a_plain_bubble() {
+    let chat = opened("chat-round-plain.json", SINGLE, |body| {
+        body["messages"][0]["fields"]["round"]["items"][0]["recommended"] = json!("");
+    });
+    assert!(!chat.shows("Reply in chat"));
+}

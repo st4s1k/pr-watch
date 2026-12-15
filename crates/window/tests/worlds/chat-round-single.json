@@ -1,0 +1,49 @@
+{
+ "ok": true,
+ "chat": {
+  "id": "ab12cd34",
+  "spec": "Chat",
+  "state": "started",
+  "hold": "",
+  "view": "",
+  "buttons": {},
+  "settles": [],
+  "borrowed": false
+ },
+ "messages": [
+  {
+   "n": 1,
+   "at": "2026-11-23T14:31:00Z",
+   "who": "session",
+   "kind": "ask",
+   "run": false,
+   "settled": false,
+   "buttons": [],
+   "text": "1. Which rows? 2. Which route?",
+   "fields": {
+    "key": "PRJ-42",
+    "round": {
+     "items": [
+      {
+       "n": 0,
+       "text": "Backfill rows or start from now?",
+       "recommended": "Start from now.",
+       "why": "Older rows are archived nightly.",
+       "said": "",
+       "accepted": false
+      }
+     ],
+     "open": true,
+     "at": ""
+    }
+   }
+  }
+ ],
+ "live": null,
+ "busy": false,
+ "now": "",
+ "nowSince": "",
+ "noAnswer": false,
+ "seen": 3,
+ "working": ""
+}

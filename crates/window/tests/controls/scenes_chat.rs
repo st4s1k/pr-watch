@@ -10,6 +10,9 @@ const EDIT: &str = include_str!("../worlds/chat-draft-edit.json");
 const WIDGET: &str = include_str!("../worlds/chat-widget.json");
 const SENT_PICTURE: &str = include_str!("../worlds/chat-sent-picture.json");
 const CHIPS: &str = include_str!("../worlds/chat-chips.json");
+const ROUND: &str = include_str!("../worlds/chat-round.json");
+const ROUND_SINGLE: &str = include_str!("../worlds/chat-round-single.json");
+const ROUND_PARTIAL: &str = include_str!("../worlds/chat-round-partial.json");
 
 const OPEN: Target = Target::label("New chat");
 const TWO_CHATS: &[Target] = &[OPEN, OPEN];
@@ -89,6 +92,33 @@ impl ChatScenes {
             })
             .after(&[OPEN])
             .sends("POST /api/chat/widget/close"),
+            Scene::of("Chat › Accept recommended", Pane::Chat, || {
+                Worlds::prs().answering("/api/chat", ROUND_SINGLE)
+            })
+            .after(&[OPEN])
+            .sends("POST /api/tickets/mark"),
+            Scene::of("Chat › Accept", Pane::Chat, || {
+                Worlds::prs().answering("/api/chat", ROUND)
+            })
+            .after(&[OPEN])
+            .sends("POST /api/tickets/mark"),
+            Scene::of("Chat › Accept all (2)", Pane::Chat, || {
+                Worlds::prs().answering("/api/chat", ROUND)
+            })
+            .after(&[OPEN])
+            .sends("POST /api/tickets/mark"),
+            Scene::of("Chat › Undo", Pane::Chat, || {
+                Worlds::prs().answering("/api/chat", ROUND_PARTIAL)
+            })
+            .after(&[OPEN])
+            .sends("POST /api/tickets/mark"),
+            Scene::of("Chat › Send", Pane::Chat, || {
+                Worlds::prs().answering("/api/chat", ROUND_PARTIAL)
+            })
+            .after(&[OPEN])
+            .typing("Or type another answer\u{2026}", "Keep both")
+            .pressing(Target::last("Send"))
+            .sends("POST /api/tickets/mark"),
             Scene::of("Chat › Undo", Pane::Chat, Worlds::prs)
                 .after(&[OPEN])
                 .sends("POST /api/chat/undo"),

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ticket questions clear once answered, and a round of questions takes 1-click answers
+
+- **Added** A round of questions in a ticket's chat takes **Accept**, **Accept all**, **Undo** and a one-line
+  answer. The round folds to a short summary once answered.
+- **Fixed** A ticket's question clears once you answer it in its chat or its session moves on. My PRs no longer
+  asks you about it.
+
 ### `refs` read commands split into smaller functions
 - **Changed** Nothing changes for you. The code behind `ticket-workflow read refs` now has one function
   for each command.

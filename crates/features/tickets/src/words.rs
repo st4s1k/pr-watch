@@ -194,6 +194,7 @@ impl Words<'_> {
         keep::Keep::on(conn).note_del(Question::REPLY, key)?;
         crate::round::Round::keep(conn, key, text.trim(), questions)?;
         Mirror { key, now }.show(conn, "ask", text.trim(), "session", json!({}));
+        crate::round::Round::mirror(conn, key, now);
         Ok(format!(
             "{key}: asked; wait for the answer, PR Watch brings it"
         ))
@@ -236,6 +237,7 @@ impl Words<'_> {
         Question::advance(reg, conn, key, QuestionEvent::Ask, self.by(), now)?;
         keep::Keep::on(conn).note_put(Question::REPLY, key, reply)?;
         Mirror { key, now }.show(conn, "say", reply, "session", json!({}));
+        crate::round::Round::mirror(conn, key, now);
         Ok(format!(
             "{key}: answered and asked again; wait for the answer, PR Watch brings it"
         ))

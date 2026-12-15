@@ -11,8 +11,9 @@ use prw_ui::surface::Held;
 use prw_ui::surfaceview::{SurfaceGo, SurfaceView};
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
+use serde_json::Value;
 
-const BUBBLE_SHARE: f32 = 0.88;
+pub(crate) const BUBBLE_SHARE: f32 = 0.88;
 
 #[derive(Clone, Debug, Default)]
 struct ChatSelection {
@@ -70,6 +71,8 @@ pub enum MessageGo {
     WidgetWrite(String, Held),
     CloseWidget,
     Picture(usize),
+    Round(Value),
+    Reply,
 }
 
 pub struct MessageView<'a> {
@@ -98,7 +101,11 @@ impl MessageView<'_> {
             Form::Compacted => self.compacted(ui),
             Form::Working => None,
             Form::Surface => widget.and_then(|shown| self.surface(ui, shown)),
-            Form::Says | Form::Asks | Form::Card => self.bubble(ui),
+            Form::Asks => match self.message.fields.round.as_ref().filter(|one| one.drawn()) {
+                Some(round) => round.show(ui, &self.message.fields.key),
+                None => self.bubble(ui),
+            },
+            Form::Says | Form::Card => self.bubble(ui),
         }
     }
 

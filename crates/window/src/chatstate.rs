@@ -406,6 +406,13 @@ impl ChatState {
             Some(ChatGo::Widget(n, id)) => return self.widget(prw, n, &id),
             Some(ChatGo::WidgetWrite(n, id, held)) => self.write_widget(n, &id, held),
             Some(ChatGo::CloseWidget(n)) => self.close_widget(prw, n),
+            Some(ChatGo::Round(key, marks)) => {
+                self.act(
+                    prw,
+                    "/api/tickets/mark",
+                    &json!({"key": key, "marks": marks}),
+                );
+            }
             Some(ChatGo::Files) => self.pick(desk.pick_files()),
             Some(ChatGo::Model(model, effort)) => self.pick_model(prw, &model, &effort),
             _ => {}

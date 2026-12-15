@@ -1,5 +1,9 @@
 use std::path::PathBuf;
 
+use prw_core::cli::provider::MockProvider;
+use prw_core::notifier::MockNotifier;
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::MockSessions;
 use prw_store::claimed::Claims;
 use prw_store::store;
 use prw_types::statedir::StateDir;
@@ -8,6 +12,7 @@ use serde_json::json;
 use super::*;
 use crate::event::StepEvent;
 use crate::say::OwnerLine;
+use crate::ticketrun::TicketRun;
 use crate::words::Words;
 
 #[test]
@@ -37,6 +42,26 @@ impl World {
         world.stepped("written", "session:S");
         world.stepped("build_it", "you");
         world
+    }
+
+    fn reply(&mut self, chat: &str) {
+        let dir = StateDir::new(&self.path);
+        let sessions = MockSessions::new();
+        let programs = MockPrograms::new();
+        let claude = MockProvider::new();
+        let notifier = MockNotifier::new();
+        let run = TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+        Question::replied_in(&self.reg, &mut self.conn, &run, chat, 200).unwrap();
     }
 
     fn stepped(&mut self, event: &str, by: &str) {
@@ -93,7 +118,7 @@ fn a_session_step_clears_its_question() {
     ] {
         let mut world = World::at_build(name);
         world.ask();
-        keep::Keep::on(&mut world.conn)
+        keep::Keep::on(&world.conn)
             .note_put(Question::REPLY, KEY, "a reply")
             .unwrap();
         for event in events {
@@ -140,7 +165,7 @@ fn a_reply_in_the_ticket_chat_clears_its_question() {
     let mut world = World::at_build("reply");
     world.ask();
     let chat = Chat::find_open(&world.conn, &json!({"key": KEY})).unwrap();
-    Question::replied_in(&world.reg, &mut world.conn, &chat.id, 200).unwrap();
+    world.reply(&chat.id);
     assert_eq!(Question::asked(&world.conn, KEY), None);
 }
 
@@ -152,7 +177,7 @@ fn a_reply_in_the_story_chat_clears_its_subtask_question() {
         .unwrap();
     world.ask();
     let chat = Chat::find_open(&world.conn, &json!({"key": "PRJ-3000"})).unwrap();
-    Question::replied_in(&world.reg, &mut world.conn, &chat.id, 200).unwrap();
+    world.reply(&chat.id);
     assert_eq!(Question::asked(&world.conn, KEY), None);
 }
 
@@ -174,7 +199,7 @@ fn a_reply_in_a_story_chat_clears_only_the_latest_open_question() {
     .ask(&world.reg, &mut world.conn, "Which table?", &[], 150)
     .unwrap();
     let chat = Chat::find_open(&world.conn, &parent).unwrap();
-    Question::replied_in(&world.reg, &mut world.conn, &chat.id, 200).unwrap();
+    world.reply(&chat.id);
     assert_eq!(Question::asked(&world.conn, "PRJ-7199"), None);
     assert!(Question::asked(&world.conn, KEY).is_some());
 }

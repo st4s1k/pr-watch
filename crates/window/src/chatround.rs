@@ -1,0 +1,250 @@
+use crate::chatmessage::{MessageGo, BUBBLE_SHARE};
+use eframe::egui::{
+    Align, CornerRadius, Frame, Id, Layout, Margin, RichText, Stroke, TextEdit, Ui,
+};
+use prw_types::clock;
+use prw_ui::controls;
+use prw_ui::theme::{self, Palette};
+use prw_ui::widgets;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+const RULE: f32 = 3.0;
+const SEND_ROOM: f32 = 64.0;
+const ANOTHER: &str = "Or type another answer\u{2026}";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct RoundItem {
+    pub n: usize,
+    pub text: String,
+    pub recommended: String,
+    pub why: String,
+    pub said: String,
+    pub accepted: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct RoundCard {
+    pub items: Vec<RoundItem>,
+    pub open: bool,
+    pub at: String,
+}
+
+impl RoundCard {
+    pub fn drawn(&self) -> bool {
+        self.items.iter().any(|item| !item.recommended.is_empty())
+    }
+
+    pub fn show(&self, ui: &mut Ui, key: &str) -> Option<MessageGo> {
+        let t = theme::tokens(ui.ctx());
+        let wide = (ui.available_width() - theme::SMALL_GAP * 2.0).max(0.0) * BUBBLE_SHARE;
+        let (fill, edge) = if self.open {
+            (t.raised, t.amber)
+        } else {
+            (t.bg, t.edge)
+        };
+        Frame::new()
+            .fill(fill)
+            .stroke(Stroke::new(theme::KIT_STROKE, edge))
+            .corner_radius(CornerRadius::same(theme::CARD_CORNER))
+            .inner_margin(Margin::symmetric(
+                theme::SMALL_MARGIN,
+                theme::TIGHT_MARGIN * 2,
+            ))
+            .show(ui, |ui| {
+                ui.set_width(wide);
+                if self.open {
+                    self.asking(ui, t, key)
+                } else {
+                    self.settled(ui, t);
+                    None
+                }
+            })
+            .inner
+    }
+
+    fn head(&self, key: &str, left: usize) -> String {
+        let all = self.items.len();
+        if left < all {
+            format!("{key} asks \u{b7} {left} of {all} left")
+        } else if all == 1 {
+            format!("{key} asks \u{b7} 1 question")
+        } else {
+            format!("{key} asks \u{b7} {all} questions")
+        }
+    }
+
+    fn asking(&self, ui: &mut Ui, t: &Palette, key: &str) -> Option<MessageGo> {
+        let open: Vec<&RoundItem> = self
+            .items
+            .iter()
+            .filter(|one| one.said.is_empty())
+            .collect();
+        let untouched = open.len() == self.items.len();
+        let single = self.items.len() == 1;
+        let mut go = None;
+        ui.label(RichText::new(self.head(key, open.len())).color(t.amber));
+        for (at, item) in self.items.iter().enumerate() {
+            if at > 0 {
+                ui.separator();
+            }
+            if !item.said.is_empty() {
+                Self::answered(ui, t, item, &mut go);
+                continue;
+            }
+            let words = if single {
+                item.text.clone()
+            } else {
+                format!("{}. {}", item.n + 1, item.text)
+            };
+            ui.label(
+                RichText::new(words)
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            );
+            if !item.recommended.is_empty() {
+                Self::recommended(ui, t, item);
+            }
+            if !untouched {
+                Self::another(ui, item, &mut go);
+            } else if !single && !item.recommended.is_empty() {
+                Self::accept(ui, item, &mut go);
+            }
+        }
+        let offered: Vec<Value> = open
+            .iter()
+            .filter(|one| !one.recommended.is_empty())
+            .map(|one| json!({"n": one.n, "accept": true}))
+            .collect();
+        if !single && untouched {
+            ui.separator();
+        }
+        ui.horizontal(|ui| {
+            if single && untouched {
+                if widgets::main_button(ui, "Accept recommended").clicked() {
+                    go = Some(MessageGo::Round(json!(offered)));
+                }
+            } else if offered.len() > 1 {
+                let words = format!("Accept all ({})", offered.len());
+                if widgets::main_button(ui, &words).clicked() {
+                    go = Some(MessageGo::Round(json!(offered)));
+                }
+            }
+            if widgets::link(ui, "Reply in chat", false).clicked() {
+                go = Some(MessageGo::Reply);
+            }
+        });
+        go
+    }
+
+    fn recommended(ui: &mut Ui, t: &Palette, item: &RoundItem) {
+        let shown = Frame::new()
+            .fill(t.well)
+            .corner_radius(CornerRadius::same(theme::CARD_CORNER))
+            .inner_margin(Margin::symmetric(
+                theme::SMALL_MARGIN,
+                theme::TIGHT_MARGIN * 2,
+            ))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
+                    ui.label(
+                        RichText::new("Recommended:")
+                            .font(theme::semibold(theme::BODY))
+                            .color(t.muted),
+                    );
+                    ui.label(
+                        RichText::new(&item.recommended)
+                            .font(theme::semibold(theme::BODY))
+                            .color(t.text),
+                    );
+                });
+                if !item.why.is_empty() {
+                    ui.label(RichText::new(&item.why).color(t.muted));
+                }
+            });
+        let rect = shown.response.rect;
+        ui.painter().vline(
+            rect.left() + RULE / 2.0,
+            rect.y_range(),
+            Stroke::new(RULE, t.green_edge),
+        );
+    }
+
+    fn accept(ui: &mut Ui, item: &RoundItem, go: &mut Option<MessageGo>) {
+        if controls::hand_button(ui, "Accept".into()).clicked() {
+            *go = Some(MessageGo::Round(json!([{"n": item.n, "accept": true}])));
+        }
+    }
+
+    fn another(ui: &mut Ui, item: &RoundItem, go: &mut Option<MessageGo>) {
+        let id = Id::unique(("round", item.n, &item.text));
+        let mut typed = ui
+            .data_mut(|data| data.get_temp::<String>(id))
+            .unwrap_or_default();
+        ui.horizontal(|ui| {
+            if !item.recommended.is_empty() {
+                Self::accept(ui, item, go);
+            }
+            let room = (ui.available_width() - SEND_ROOM).max(0.0);
+            ui.add(
+                TextEdit::singleline(&mut typed)
+                    .hint_text(ANOTHER)
+                    .desired_width(room),
+            )
+            .accessible_name(ANOTHER);
+            let ready = !typed.trim().is_empty();
+            let sent = ui
+                .add_enabled_ui(ready, |ui| widgets::main_button(ui, "Send"))
+                .inner;
+            if sent.clicked() {
+                *go = Some(MessageGo::Round(
+                    json!([{"n": item.n, "text": typed.trim()}]),
+                ));
+                typed.clear();
+            }
+        });
+        ui.data_mut(|data| data.insert_temp(id, typed));
+    }
+
+    fn answered(ui: &mut Ui, t: &Palette, item: &RoundItem, go: &mut Option<MessageGo>) {
+        ui.horizontal(|ui| {
+            controls::dot(ui, t.green, true);
+            ui.label(RichText::new(format!("{}. {}", item.n + 1, item.said)).color(t.green));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if widgets::link(ui, "Undo", false).clicked() {
+                    *go = Some(MessageGo::Round(json!([{"n": item.n, "clear": true}])));
+                }
+            });
+        });
+    }
+
+    fn settled(&self, ui: &mut Ui, t: &Palette) {
+        let accepted = self.items.iter().filter(|one| one.accepted).count();
+        let time = clock::parse(&self.at).map_or_else(String::new, clock::local_time);
+        ui.horizontal(|ui| {
+            controls::dot(ui, t.green, true);
+            ui.label(
+                RichText::new(format!(
+                    "Answered \u{b7} {accepted} of {} accepted",
+                    self.items.len()
+                ))
+                .font(theme::semibold(theme::BODY))
+                .color(t.text),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(RichText::new(time).color(t.faint).small());
+            });
+        });
+        for item in &self.items {
+            let said = item
+                .said
+                .split_once(": ")
+                .map_or("Answered in chat", |(_, text)| text);
+            ui.label(RichText::new(format!("{}. {said}", item.n + 1)).color(t.muted));
+        }
+    }
+}

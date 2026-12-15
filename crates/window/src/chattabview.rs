@@ -304,6 +304,12 @@ impl ChatTabView<'_> {
                     })
                 });
             }
+            Some(MessageGo::Round(marks)) => {
+                *go = Some(ChatGo::Round(message.fields.key.clone(), marks));
+            }
+            Some(MessageGo::Reply) => {
+                ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));
+            }
             Some(MessageGo::Quote(words)) => {
                 self.state.input.quote(&words);
                 ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));

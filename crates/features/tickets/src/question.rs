@@ -1,4 +1,5 @@
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 use crate::Error;
 use prw_core::events;
 use prw_core::state::{link, table_of, Event, Link, State};
@@ -144,10 +145,17 @@ impl Question {
     ) -> Result<(), Error> {
         Self::advance(reg, conn, key, QuestionEvent::Answer, who, now)?;
         keep::Keep::on(conn).note_del(Self::REPLY, key)?;
+        crate::round::Round::mirror(conn, key, now);
         Ok(())
     }
 
-    pub fn replied_in(reg: &Registry, conn: &mut Db, chat: &str, now: i64) -> Result<(), Error> {
+    pub fn replied_in(
+        reg: &Registry,
+        conn: &mut Db,
+        run: &TicketRun<'_>,
+        chat: &str,
+        now: i64,
+    ) -> Result<(), Error> {
         let latest = Chat::messages(conn, chat, 0)
             .iter()
             .filter(|message| message["kind"] == "ask")
@@ -160,7 +168,10 @@ impl Question {
                     .map(|asked| asked.id)
             });
         match latest {
-            Some(key) => Self::answered(reg, conn, &key, now),
+            Some(key) => {
+                crate::round::Round::send_marked(conn, run, &key)?;
+                Self::answered(reg, conn, &key, now)
+            }
             None => Ok(()),
         }
     }

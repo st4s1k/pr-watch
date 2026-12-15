@@ -245,7 +245,7 @@ impl<'a> MineFold<'a> {
         };
         let item = Item {
             reference: reference.to_string(),
-            call: kind == SESSION_CALL,
+            call: kind == SESSION_CALL || (kind == "go" && owner == "you"),
             ..Item::new(kind, id, mark, title)
         };
         Line {

@@ -749,6 +749,10 @@ pub fn selectable(text: impl Into<egui::WidgetText>) -> egui::Label {
     egui::Label::new(text).selectable(true).truncate()
 }
 
+pub fn selectable_wrap(text: impl Into<egui::WidgetText>) -> egui::Label {
+    egui::Label::new(text).selectable(true).wrap()
+}
+
 pub fn pending(ui: &mut Ui, waits: bool, draw: impl FnOnce(&mut Ui) -> Response) -> Response {
     let response = busy_faded(ui, waits, draw);
     if waits {

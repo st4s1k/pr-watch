@@ -417,3 +417,17 @@ fn the_ready_fold_skips_a_finding_already_there() {
     let items = json!([point(1, "findings", "1 finding · you", "you")]);
     assert_eq!(ids(&fold(&card(findings, items, json!({})))), ["f1"]);
 }
+
+#[test]
+fn your_go_wait_row_starts_open_and_other_wait_starts_closed() {
+    let items = json!([
+        point(4, "go", "Your go", "you"),
+        point(4, "wait", "Waits for Lena", "Lena"),
+    ]);
+    let drawn = fold(&card(json!([]), items, json!({})));
+    let rows = drawn["rows"].as_array().unwrap();
+    let go = rows.iter().find(|row| row["kind"] == "go").unwrap();
+    let wait = rows.iter().find(|row| row["kind"] == "wait").unwrap();
+    assert_eq!(go["call"], true);
+    assert_eq!(wait["call"], false);
+}

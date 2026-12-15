@@ -195,15 +195,17 @@ impl Detail<'_> {
         }
         if let Some(tip) = card.tip.as_deref().filter(|tip| !tip.is_empty()) {
             ui.add_space(theme::TIGHT_GAP);
-            ui.add(selectable(RichText::new(tip).color(t.muted)));
+            ui.add(widgets::selectable_wrap(RichText::new(tip).color(t.muted)));
         } else if let Some(fact) = card.fact_words() {
             ui.add_space(theme::TIGHT_GAP);
-            ui.add(selectable(RichText::new(fact).color(t.muted)));
+            ui.add(widgets::selectable_wrap(RichText::new(fact).color(t.muted)));
         }
         if let Some(stopped) = &card.stopped {
             if !stopped.stays.is_empty() {
                 ui.add_space(theme::TIGHT_GAP);
-                ui.add(selectable(RichText::new(&stopped.stays).color(t.muted)));
+                ui.add(widgets::selectable_wrap(
+                    RichText::new(&stopped.stays).color(t.muted),
+                ));
             }
             if let Some(why) = pending.reason(&Control::Word("pr-resume".into()), &card.key) {
                 ui.add_space(theme::TIGHT_GAP);

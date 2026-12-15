@@ -69,6 +69,7 @@ Batch git show and git grep calls per turn (parallel calls or grouped commands, 
 {which} \
 Scope: {pages}. \
 Drift = words != app (button/setting/step/name gone, renamed, moved); verify vs origin/main code, never memory. \
+Ignore pixel sizes, animation trivia, and internal flags omitted on purpose to keep user docs scannable. \
 Record each: {t}/{PROGRAM} run docsweep drift <page> \"<old, few words>\" \"<now, few words>\" <vX.Y.Z> (<page> = repo-root path). \
 Skip drifts already in {home}/queue/app/*.json. \
 Read-only: never edit, commit, push, or queue (runner queues after). \

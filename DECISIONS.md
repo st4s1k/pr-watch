@@ -572,6 +572,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Text that only sessions read is written in programmer shorthand, and every rule keeps its why (2026-12-09).](decisions/text-between-sessions-is-programmer-shorthand.md)** — 2026-12-09
 - **[Only the installed app moves the database's schema; any other build that opens it stops on a mismatch (2026-12-09).](decisions/only-the-installed-app-moves-the-databases-schema.md)** — 2026-12-09
 - **[Topics use two fixed buckets, `Needs you` and `Open`, and settled topics are deleted once saved (2026-12-12).](decisions/topics-use-two-fixed-buckets-and-delete-settled.md)** — 2026-12-12
+- **[User docs stay scannable, under 250 lines visible, with tables instead of bullet walls and no pixel or internal trivia.](decisions/user-docs-stay-scannable-under-250-lines-visible.md)** — 2026-12-15
 
 ## Retired
 

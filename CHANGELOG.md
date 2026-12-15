@@ -15,42 +15,9 @@ no line, or a file whose first heading differs from its line.
 - **Changed** Nothing changes for you. The code behind `ticket-workflow read refs` now has one function
   for each command.
 
-### Cleared the last shape guard stray on the devboard
-
-- **Changed** Nothing changes for you, only devboard code. The reader of an item's parts takes the item as one value.
-
-### Removed the Title setting
-
-- **Changed** Settings, General no longer has a Title field. Notifications always say `PR Watch`.
-- **Changed** A `title` key left in your `config.json` is ignored. You do not have to delete it.
-
-### Updated the README, install guide, and event wording
-
-- **Changed** The README now uses a static screenshot, covers macOS, Linux, and Windows, and adds a collapsed preview of the Developer edition.
-- **Added** The install guide now covers Linux and Windows prebuilt archives and lists Antigravity (`agy`) as an optional provider.
-- **Fixed** Test fixtures and assertions now say "An event" instead of "A event".
-
-### PR Watch opens its window right away and stops duplicate hidden restarts
-
-- **Fixed** PR Watch now opens its window right away instead of waiting for initial reads. Those reads now run in the background after the window opens.
-- **Fixed** A hidden background launch (`--relaunched hidden`) now exits quietly when PR Watch is already running, instead of failing in a restart loop.
-- **Fixed** A press no longer fails with "cannot lock ref" when a background check fetches the same repo at that moment.
-
-### Reviewing lock fix hint without a repo login
-
-- **Fixed** When a reviewing lock stays on and your repo login is unknown, the fix hint no longer ends with a broken ", as .".
-
-### Run in Chat on Your go waits and automatic resume after Clear
-
-- **Added** A **Run in Chat** button now appears next to **Clear** inside a `Your go` wait block when it has instructions. Clicking it opens the PR's chat with that text ready to send.
-- **Changed** Clearing a wait mark now moves a wait-held PR out of Your call and triggers a check right away. Auto-rebase and Auto-fix resume on their own when turned on.
-
-### Reference repos keep the real git error
-
-- **Fixed** A temporary `git` error on a reference repo now shows the real error instead of "not a git repository".
-
 ## 2026-12
 
+- [v1.431.0](changelog/v1.431.0.md) · 2026-12-15 · Cleared the last shape guard stray on the devboard; Removed the Title setting; Updated the README, install guide, and event wording; PR Watch opens its window right away and stops duplicate hidden restarts; Reviewing lock fix hint without a repo login; Run in Chat on Your go waits and automatic resume after Clear; Reference repos keep the real git error
 - [v1.430.1](changelog/v1.430.1.md) · 2026-12-15 · Cleared nine CodeQL alerts on UI ID names; Clear CodeQL cleartext-logging alerts in crates; Guarded Unix symlink store tests on Windows; Ready drafts resume closed ticket sessions; Refused reads of disallowed skills now log as info; Untouched tickets can now be started; Upgraded tray-icon to remove unsound glib 0.18.5; `pr-watch read` usage names each form's arguments
 - [v1.430.0](changelog/v1.430.0.md) · 2026-12-14 · Added GitHub community files, issue forms, and PR template; Faster main-branch checks when GitHub is slow; Fixed slow window frames in dev panes; Full wait steps in Your go rows, Detail header, and list tooltip; Refused writes to read-only folders log as info; Session prompt frames now name the right command; The window no longer freezes while an update restarts the app; Cut icons.rs::svg into smaller functions; Stand-up chat chip asks for a short daily update; Simpler types in the usage code; Updated drifted docs and ticket-workflow skill
 - [v1.429.0](changelog/v1.429.0.md) · 2026-12-14 · Unified markdown rendering across chat, drafts and tickets; Cleaner open ticket trees and questions in My tickets; Fixed slow window frames during appearance updates; Updated drifted docs for the top bar, references and releases

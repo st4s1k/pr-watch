@@ -868,3 +868,140 @@ fn histories_split_by_source_with_each_sources_unit() {
     assert_eq!(tok.median.map(f64::round), Some(20.0));
     assert_eq!(tok.last10.map(f64::round), Some(20.0));
 }
+
+fn agy_reading(at: i64, left: f64, refill: &str) -> quota::QuotaReading {
+    quota::QuotaReading {
+        at,
+        limits: vec![quota::Limit {
+            family: "Gemini".into(),
+            span: quota::Span::Week,
+            left: Some(left),
+            refill: refill.into(),
+        }],
+    }
+}
+
+#[test]
+fn three_small_agy_builds_across_one_percent_boundary_get_proportional_quota_pct() {
+    let dir = std::env::temp_dir().join(format!("prw-itemcosts-agy-unit-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let tools = dir.join("tools");
+    let home = DevHome::of(&tools);
+    let state = home.join("state");
+    let sessions = home.join("sessions");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::create_dir_all(&sessions).unwrap();
+
+    let agy = Step::Agy(Pool::Gemini, Way::Subscription);
+    let weight = super::super::transcripts::AGY_WEIGHT;
+    let builds = [
+        ("b1", "20261210-100100-build.txt", 0.2, 60),
+        ("b2", "20261210-100300-build.txt", 0.3, 60),
+        ("b3", "20261210-100500-build.txt", 0.5, 60),
+    ];
+    let mut t0 = i64::MAX;
+    let mut rec = Costs::new();
+    for (id, name, u, dur) in builds {
+        let answer = sessions.join(name);
+        std::fs::write(&answer, "READY abc1234 item\n").unwrap();
+        std::fs::write(sessions.join(format!("{name}.sid")), format!("sid-{id}\n")).unwrap();
+        std::fs::write(
+            sessions.join(format!("{name}.source")),
+            r#"{"source":"antigravity","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"low"}"#,
+        )
+        .unwrap();
+        let raw_tokens = (u * 1e6 / weight).round();
+        std::fs::write(
+            sessions.join(format!("{name}.tokens")),
+            format!("{raw_tokens}\n"),
+        )
+        .unwrap();
+        let began = buildcosts::began_of(name).unwrap().as_second();
+        t0 = t0.min(began);
+        let ended = Timestamp::from_second(began + dur).unwrap();
+        let file = std::fs::File::options().write(true).open(&answer).unwrap();
+        file.set_modified(ended.into()).unwrap();
+        rec.insert(
+            id.into(),
+            ItemCost {
+                source: agy.word().into(),
+                size: "S".into(),
+                kind: "bug".into(),
+                shipped: ended.to_string(),
+                estimate_units: Some(u),
+                real_units: Some(u),
+                real_quota_pct: Some(0.0),
+                quota_version: 1,
+                sessions: vec![name.into()],
+                ..ItemCost::default()
+            },
+        );
+    }
+    save(&tools, &rec);
+
+    let history = vec![
+        agy_reading(t0 - 60, 69.0, "2026-12-17"),
+        agy_reading(t0 + 90, 69.0, "2026-12-17"),
+        agy_reading(t0 + 210, 69.0, "2026-12-17"),
+        agy_reading(t0 + 360, 68.0, "2026-12-17"),
+    ];
+    std::fs::write(
+        state.join(quota::HISTORY_FILE),
+        serde_json::to_string(&history).unwrap(),
+    )
+    .unwrap();
+
+    backfill_quota_now(&mut Kept::default(), &tools, &mut rec);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(rec["b1"].real_quota_pct, Some(0.2));
+    assert_eq!(rec["b2"].real_quota_pct, Some(0.3));
+    assert_eq!(rec["b3"].real_quota_pct, Some(0.5));
+    assert_eq!(rec["b1"].estimate_quota_pct, Some(0.2));
+    assert_eq!(rec["b2"].estimate_quota_pct, Some(0.3));
+    assert_eq!(rec["b3"].estimate_quota_pct, Some(0.5));
+
+    let hist = history_for(&rec, agy, None);
+    assert_eq!(hist.unit, CostUnit::QuotaPct);
+    assert_eq!(hist.rows.len(), 3);
+    assert!(hist.rows.iter().all(|r| r.real.is_some()));
+    assert_eq!(hist.rows[0].real, Some(0.2));
+    assert_eq!(hist.rows[1].real, Some(0.3));
+    assert_eq!(hist.rows[2].real, Some(0.5));
+}
+
+#[test]
+fn pool_unit_ignores_downward_api_jitter_and_resets() {
+    let history = vec![
+        agy_reading(1000, 69.0, "2026-12-10"),
+        agy_reading(1100, 67.0, "2026-12-10"),
+        agy_reading(1200, 69.0, "2026-12-10"),
+        agy_reading(1300, 68.0, "2026-12-10"),
+        agy_reading(2000, 100.0, "2026-12-17"),
+        agy_reading(2300, 98.0, "2026-12-17"),
+    ];
+    let spans = vec![
+        quota::WeightedSpan {
+            began: 1010,
+            ended: 1090,
+            weight: 0.2,
+        },
+        quota::WeightedSpan {
+            began: 1110,
+            ended: 1190,
+            weight: 0.3,
+        },
+        quota::WeightedSpan {
+            began: 1210,
+            ended: 1290,
+            weight: 0.5,
+        },
+        quota::WeightedSpan {
+            began: 2050,
+            ended: 2250,
+            weight: 2.0,
+        },
+    ];
+    let unit = quota::pool_unit(&history, Pool::Gemini, &spans);
+    assert_eq!(unit.map(|u| buildcosts::round(u, 4)), Some(1.0));
+}

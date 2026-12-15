@@ -611,19 +611,32 @@ fn started(
                 )
             })
             .flatten();
-        let est_quota = source
-            .is_agy_signin()
-            .then(|| {
-                estimate_quota_pct(
-                    &rec,
-                    &built,
-                    source,
-                    item.size.word(),
-                    item.kind.word(),
-                    (&model, &effort),
-                )
-            })
-            .flatten();
+        let est_quota = match source {
+            Step::Agy(pool, Way::Subscription) => {
+                let state = DevHome::of(tools).join("state");
+                let answers = DevHome::of(tools).join("sessions");
+                let history = quota::read_history_kept(&mut kept, &state);
+                let pu = buildcosts::history_window(&history).and_then(|win| {
+                    let all = buildcosts::pool_spans_in(&mut kept, &answers, source, win);
+                    let weighted: Vec<quota::WeightedSpan> =
+                        all.iter().map(SessionSpan::weighted).collect();
+                    quota::pool_unit(&history, pool, &weighted)
+                });
+                est.zip(pu)
+                    .map(|(e, u)| buildcosts::round(e / u, 2))
+                    .or_else(|| {
+                        estimate_quota_pct(
+                            &rec,
+                            &built,
+                            source,
+                            item.size.word(),
+                            item.kind.word(),
+                            (&model, &effort),
+                        )
+                    })
+            }
+            _ => None,
+        };
         let unit = (source == Step::Subscription)
             .then(|| week_unit(&mut kept, tools))
             .flatten();
@@ -879,12 +892,30 @@ fn backfill_quota(kept: &mut Kept, tools: &Path, rec: &mut Costs) -> bool {
         brain: &brain,
     };
     let (by_source, mut changed) = collect_item_brackets(kept, &dirs, &history, max_hist, rec);
+    let hist_win = buildcosts::history_window(&history);
     for (source, group) in by_source {
-        let all = buildcosts::pool_spans_in(kept, &answers, source, group.window);
+        let mut win = group.window;
+        if let Some(hw) = hist_win {
+            win.include(hw);
+        }
+        let all = buildcosts::pool_spans_in(kept, &answers, source, win);
+        let all_weighted: Vec<quota::WeightedSpan> =
+            all.iter().map(SessionSpan::weighted).collect();
+        let pool_unit = match source {
+            Step::Agy(pool, Way::Subscription) => quota::pool_unit(&history, pool, &all_weighted),
+            _ => None,
+        };
         for item in group.items {
             if let Some(row) = rec.get_mut(&item.id) {
-                if let Some(pct) = item_quota_pct(&history, &all, item.pool, &item.own) {
+                let real_pct = match (measured(row.real_units), pool_unit) {
+                    (Some(u), Some(pu)) => Some(buildcosts::round(u / pu, 2)),
+                    _ => item_quota_pct(&history, &all, item.pool, &item.own),
+                };
+                if let Some(pct) = real_pct {
                     row.real_quota_pct = Some(pct);
+                }
+                if let (Some(eu), Some(pu)) = (measured(row.estimate_units), pool_unit) {
+                    row.estimate_quota_pct = Some(buildcosts::round(eu / pu, 2));
                 }
                 row.quota_checked_at = Some(max_hist);
                 row.quota_version = buildcosts::QUOTA_VERSION;
@@ -1086,9 +1117,26 @@ fn shipped(tools: &Path, id: &str) {
                 .map(|r| r.at)
                 .max();
             let own = item_spans_of(&mut kept, &answers, &sessions, source);
-            let pct = bracket_window(&history, &own, None).and_then(|win| {
+            let win = match (
+                buildcosts::history_window(&history),
+                bracket_window(&history, &own, None),
+            ) {
+                (Some(mut hw), Some(bw)) => {
+                    hw.include(bw);
+                    Some(hw)
+                }
+                (Some(w), None) | (None, Some(w)) => Some(w),
+                (None, None) => None,
+            };
+            let pct = win.and_then(|win| {
                 let all = buildcosts::pool_spans_in(&mut kept, &answers, source, win);
-                item_quota_pct(&history, &all, pool, &own)
+                let all_weighted: Vec<quota::WeightedSpan> =
+                    all.iter().map(SessionSpan::weighted).collect();
+                let pu = quota::pool_unit(&history, pool, &all_weighted);
+                match (measured(cost.units), pu) {
+                    (Some(u), Some(pu)) => Some(buildcosts::round(u / pu, 2)),
+                    _ => item_quota_pct(&history, &all, pool, &own),
+                }
             });
             (pct, max_hist)
         }

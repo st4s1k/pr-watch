@@ -38,7 +38,7 @@ pub(crate) fn quota_span_reads() -> usize {
 }
 
 pub const OLD_CUTOFF: &str = "20261204-141500";
-pub(super) const QUOTA_VERSION: u8 = 1;
+pub(super) const QUOTA_VERSION: u8 = 2;
 const KEPT: usize = 60;
 const NEW: usize = 2;
 const ENDED: i64 = 12 * 3600;
@@ -476,6 +476,33 @@ pub(super) fn read_tokens(kept: &mut Kept, answer: &Path) -> f64 {
         .unwrap_or(0.0)
 }
 
+pub(super) fn agy_session_units(kept: &mut Kept, answer: &Path, brain: &Path) -> f64 {
+    let sid = last_line(&kept.read(&beside(answer, ".sid")).unwrap_or_default());
+    if let Some(log) = agy_log_of(brain, &sid) {
+        let mut place = Place::default();
+        read_agy_on(&log, &mut place);
+        if fs::metadata(&log).is_ok_and(|m| place.at == m.len()) {
+            return place.units / 1e6;
+        }
+    }
+    let tokens = read_tokens(kept, answer);
+    if tokens > 0.0 {
+        tokens * transcripts::AGY_WEIGHT / 1e6
+    } else {
+        0.0
+    }
+}
+
+pub(super) fn history_window(history: &[super::quota::QuotaReading]) -> Option<TimeWindow> {
+    let mut start = i64::MAX;
+    let mut end = i64::MIN;
+    for r in history.iter().filter(|r| !r.limits.is_empty()) {
+        start = start.min(r.at);
+        end = end.max(r.at);
+    }
+    (start <= end).then_some(TimeWindow { start, end })
+}
+
 pub(super) fn pool_spans_in(
     kept: &mut Kept,
     answers: &Path,
@@ -485,6 +512,7 @@ pub(super) fn pool_spans_in(
     if window.end < window.start {
         return Vec::new();
     }
+    let brain = brain_dir();
     let candidates = collect_session_candidates(answers, window);
     let mut out = Vec::new();
     for (name, began) in candidates {
@@ -496,7 +524,11 @@ pub(super) fn pool_spans_in(
         if infer_source_of(kept, &name, &answer) != source {
             continue;
         }
-        let tokens = read_tokens(kept, &answer);
+        let tokens = if matches!(source, Step::Agy(..)) {
+            agy_session_units(kept, &answer, &brain)
+        } else {
+            read_tokens(kept, &answer)
+        };
         out.push(SessionSpan {
             name,
             began,
@@ -994,22 +1026,33 @@ fn backfill_build_quota(
     };
     let (by_pool, mut changed) =
         collect_build_brackets(kept, answers, claude, names, &history, max_hist, store);
+    let hist_win = history_window(&history);
     for (pool, group) in by_pool {
-        let all = pool_spans_in(
-            kept,
-            answers,
-            Step::Agy(pool, Way::Subscription),
-            group.window,
-        );
+        let mut win = group.window;
+        if let Some(hw) = hist_win {
+            win.include(hw);
+        }
+        let all = pool_spans_in(kept, answers, Step::Agy(pool, Way::Subscription), win);
+        let all_weighted: Vec<super::quota::WeightedSpan> =
+            all.iter().map(SessionSpan::weighted).collect();
+        let unit = super::quota::pool_unit(&history, pool, &all_weighted);
         for cand in &group.items {
-            let own = cand.weighted();
-            let mut spans: Vec<super::quota::WeightedSpan> = all
-                .iter()
-                .filter(|s| s.name != cand.name)
-                .map(SessionSpan::weighted)
-                .collect();
-            spans.push(own);
-            let pct = super::quota::share_pct(&history, pool, own, &spans).map(|p| round(p, 2));
+            let entry_units = store
+                .get(&cand.name)
+                .and_then(|e| e.units)
+                .filter(|u| *u > 0.0);
+            let pct = if let (Some(u), Some(pu)) = (entry_units, unit) {
+                Some(round(u / pu, 2))
+            } else {
+                let own = cand.weighted();
+                let mut spans: Vec<super::quota::WeightedSpan> = all
+                    .iter()
+                    .filter(|s| s.name != cand.name)
+                    .map(SessionSpan::weighted)
+                    .collect();
+                spans.push(own);
+                super::quota::share_pct(&history, pool, own, &spans).map(|p| round(p, 2))
+            };
             if let Some(entry) = store.get_mut(&cand.name) {
                 if let Some(p) = pct {
                     entry.quota_pct = Some(p);

@@ -613,6 +613,6 @@ fn agy_upgrade_keeps_named_helper_session_units() {
     )
     .unwrap();
     let entry = &kept["20261206-100000-build.txt"];
-    assert_eq!(entry["quota_version"], json!(1));
+    assert_eq!(entry["quota_version"], json!(2));
     assert!((entry["units"].as_f64().unwrap() - 0.75).abs() < 1e-9);
 }

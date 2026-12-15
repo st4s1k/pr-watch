@@ -287,6 +287,81 @@ pub fn share_pct(
     Some(drop * (own_w / total_w).min(1.0))
 }
 
+struct PoolPoint<'a> {
+    at: i64,
+    left: f64,
+    refill: &'a str,
+}
+
+fn epoch_unit(points: &[PoolPoint<'_>], spans: &[WeightedSpan]) -> Option<f64> {
+    if points.len() < 2 {
+        return None;
+    }
+    let mut total_drop = 0.0;
+    let mut total_units = 0.0;
+    let mut start = 0;
+    while start < points.len() {
+        let mut end = start;
+        while end + 1 < points.len() {
+            let prev = &points[end];
+            let next = &points[end + 1];
+            let reset = prev.refill != next.refill
+                || (next.refill.is_empty() && next.left > prev.left + 5.0)
+                || next.left > prev.left + 10.0;
+            if reset {
+                break;
+            }
+            end += 1;
+        }
+        let first = &points[start];
+        let last = &points[end];
+        if last.at > first.at && first.left > last.left {
+            let drop = first.left - last.left;
+            let overlapping: Vec<&WeightedSpan> = spans
+                .iter()
+                .filter(|s| s.began < last.at && s.ended > first.at)
+                .collect();
+            if !overlapping.is_empty() && overlapping.iter().all(|s| s.weight > 0.0) {
+                let units: f64 = overlapping
+                    .iter()
+                    .map(|s| span_weight(**s, first.at, last.at, true))
+                    .sum();
+                if units > 0.0 {
+                    total_drop += drop;
+                    total_units += units;
+                }
+            }
+        }
+        start = end + 1;
+    }
+    (total_drop > 0.0 && total_units > 0.0).then(|| total_units / total_drop)
+}
+
+pub fn pool_unit(history: &[QuotaReading], pool: Pool, spans: &[WeightedSpan]) -> Option<f64> {
+    for span in [Span::Week, Span::FiveHours] {
+        let mut points: Vec<PoolPoint<'_>> = history
+            .iter()
+            .filter_map(|r| {
+                let lim = r
+                    .limits
+                    .iter()
+                    .find(|l| l.matches_pool(pool) && l.span == span)?;
+                let left = lim.left?;
+                Some(PoolPoint {
+                    at: r.at,
+                    left,
+                    refill: lim.refill.as_str(),
+                })
+            })
+            .collect();
+        points.sort_by_key(|p| p.at);
+        if let Some(unit) = epoch_unit(&points, spans) {
+            return Some(unit);
+        }
+    }
+    None
+}
+
 pub fn bracket_pct(
     history: &[QuotaReading],
     pool: Pool,

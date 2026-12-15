@@ -875,6 +875,7 @@ fn resting_pool_hands_the_card_to_the_next_step() {
 fn held_pool_hands_the_card_to_the_next_step() {
     use egui_kittest::kittest::Queryable;
     let mut settings = pool_order(&[CLAUDE_POOL, Step::Subscription]);
+    settings.orders.gate_fallback = true;
     let mut usage = Usage::default();
     hold(&mut settings, &mut usage, CLAUDE_POOL);
     let harness = card_harness(pool_card_read(&settings, usage));

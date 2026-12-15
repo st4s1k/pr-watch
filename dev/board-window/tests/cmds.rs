@@ -1486,6 +1486,24 @@ fn set_order_build_mirror_writes_the_flag_and_guards_build() {
 }
 
 #[test]
+fn set_order_gate_fallback_toggles_independent_of_mirror() {
+    use prw_dev::reader::sources::Orders;
+    let t = tools("setorder-gate-fallback");
+    let state = t.join("state");
+    assert!(Orders::read(&state).0.mirror);
+    assert!(!Orders::read(&state).0.gate_fallback);
+    press(&t, &["set-order", "gate-fallback", "on"]).unwrap();
+    assert!(Orders::read(&state).0.gate_fallback);
+    assert_eq!(json_of(&state.join("sources.json"))["gate_fallback"], true);
+    press(&t, &["set-order", "gate-fallback", "off"]).unwrap();
+    assert!(!Orders::read(&state).0.gate_fallback);
+    assert_eq!(json_of(&state.join("sources.json"))["gate_fallback"], false);
+    assert!(why(&t, &["set-order", "gate-fallback", "maybe"])
+        .to_string()
+        .starts_with("usage: set-order"));
+}
+
+#[test]
 fn set_order_add_refuses_a_source_already_in_the_order() {
     let t = tools("setorder-add-twice");
     let said = why(&t, &["set-order", "plan", "add", "api"]).to_string();

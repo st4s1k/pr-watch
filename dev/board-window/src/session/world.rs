@@ -615,6 +615,10 @@ impl SessionSources for Real {
         Room { step, why }
     }
 
+    fn gate_fallback(&self) -> bool {
+        Orders::read(&self.state()).0.gate_fallback
+    }
+
     fn week_full(&self) -> bool {
         usage::World::real(self.tools()).week_full(Timestamp::now().as_millisecond())
     }

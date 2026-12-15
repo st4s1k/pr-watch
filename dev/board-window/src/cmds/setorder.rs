@@ -4,7 +4,7 @@ use crate::reader::sources::{Orders, Step};
 use crate::Error;
 use std::path::Path;
 
-pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | build mirror on|off";
+pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | build mirror on|off | gate-fallback on|off";
 
 const MIRROR_ON: &str = "set-order: Mirror Plan is on, so Build follows the Plan order; run set-order build mirror off first";
 
@@ -70,6 +70,19 @@ impl SetOrder {
     pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let state = DevHome::of(tools).join("state");
+        if let ["gate-fallback", way @ ("on" | "off")] = words.as_slice() {
+            with_lock(&state.join("sources.json.lock"), || -> Result<(), Error> {
+                let (mut orders, _) = Orders::read(&state);
+                orders.gate_fallback = *way == "on";
+                orders.write(&state)?;
+                Ok(())
+            })??;
+            say(
+                tools,
+                &format!("setting: gate fallback: {way}, {}", who(board)),
+            );
+            return Ok(String::new());
+        }
         let [stage @ ("plan" | "build"), rest @ ..] = words.as_slice() else {
             return Err(Error::Usage(USAGE.into()));
         };

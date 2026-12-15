@@ -66,11 +66,16 @@ impl GateAsk {
         steps
     }
 
-    fn paced(chain: Vec<Step>) -> Vec<Step> {
+    fn paced(chain: Vec<Step>, gate_fallback: bool) -> Vec<Step> {
         if chain.first().is_some_and(|first| !first.paced()) {
             return vec![];
         }
-        chain.into_iter().filter(Step::paced).collect()
+        let iter = chain.into_iter().filter(Step::paced);
+        if gate_fallback {
+            iter.collect()
+        } else {
+            iter.take(1).collect()
+        }
     }
 
     pub fn room(
@@ -206,10 +211,12 @@ impl GateAsk {
                     || Self::chain(&board, lane, next.as_ref().map(|(row, _)| row), now),
                     <[Step]>::to_vec,
                 );
+                let gate_fallback = !board["settings"].is_null()
+                    && crate::read::settings(&board).orders.gate_fallback;
                 let paced = if pools.is_some() {
                     chain.into_iter().filter(Step::paced).collect()
                 } else {
-                    Self::paced(chain)
+                    Self::paced(chain, gate_fallback)
                 };
                 let (figures, claim) = if paced.contains(&Step::Subscription) {
                     Self::room(&board, lane, &recorded, now)

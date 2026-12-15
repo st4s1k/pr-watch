@@ -345,8 +345,13 @@ impl<'a> Session<'a> {
             walk.urgent = self.config.urgent(&opts.item);
             let mut sub_passed = false;
             while at < steps.len() {
-                if self.take_step(&steps, &tried, at, walk, &mut quota) {
-                    break;
+                match self.take_step(&steps, &tried, at, walk, &mut quota) {
+                    Take::Yes => break,
+                    Take::Wait => {
+                        at = steps.len();
+                        break;
+                    }
+                    Take::Skip | Take::Gated => {}
                 }
                 sub_passed |= steps[at] == Step::Subscription;
                 at += 1;
@@ -978,8 +983,10 @@ impl<'a> Session<'a> {
             if was_tried {
                 continue;
             }
-            if self.take_step(steps, tried, at, walk, quota) {
-                return Some(at);
+            match self.take_step(steps, tried, at, walk, quota) {
+                Take::Yes => return Some(at),
+                Take::Wait => return None,
+                Take::Skip | Take::Gated => {}
             }
         }
         None
@@ -992,7 +999,7 @@ impl<'a> Session<'a> {
         idx: usize,
         walk: Walk,
         quota: &mut QuotaPick,
-    ) -> bool {
+    ) -> Take {
         let step = steps[idx];
         let open = if step.is_agy_signin() {
             self.pool_open(step, idx, quota)
@@ -1000,24 +1007,21 @@ impl<'a> Session<'a> {
             self.sources.ready(&step)
         };
         if !open {
-            return false;
+            return Take::Skip;
         }
         let rule = self.rule(walk);
         let gated = quota.gated.any();
-        match rule.take(steps, step, gated, || {
-            self.room_of(steps, tried, rule, quota)
-        }) {
-            Take::Yes => true,
-            Take::Skip => false,
-            Take::Gated => {
-                if step == Step::Subscription {
-                    quota.gated = Gated::Subscription;
-                } else if quota.gated == Gated::No {
-                    quota.gated = Gated::Other;
-                }
-                false
+        let took = rule.take(steps, step, gated, || {
+            self.room_of(steps, tried, step, rule, quota)
+        });
+        if matches!(took, Take::Gated | Take::Wait) {
+            if step == Step::Subscription {
+                quota.gated = Gated::Subscription;
+            } else if quota.gated == Gated::No {
+                quota.gated = Gated::Other;
             }
         }
+        took
     }
 
     fn pool_open(&self, step: Step, idx: usize, quota: &mut QuotaPick) -> bool {
@@ -1047,6 +1051,7 @@ impl<'a> Session<'a> {
             week_full: self.sources.week_full(),
             job_waits: walk.job_waits,
             urgent: walk.urgent,
+            gate_fallback: self.sources.gate_fallback(),
         }
     }
 
@@ -1054,21 +1059,26 @@ impl<'a> Session<'a> {
         &self,
         steps: &[Step],
         tried: &[bool],
+        step: Step,
         rule: WalkRule,
         quota: &mut QuotaPick,
     ) -> Option<Step> {
         if !quota.asked {
-            let pools: Vec<Step> = steps
-                .iter()
-                .zip(tried)
-                .filter(|(s, was_tried)| {
-                    !**was_tried
-                        && s.paced()
-                        && self.sources.ready(s)
-                        && (**s != Step::Subscription || !rule.skips_subscription(steps))
-                })
-                .map(|(s, _)| *s)
-                .collect();
+            let pools: Vec<Step> = if !rule.gate_fallback {
+                vec![step]
+            } else {
+                steps
+                    .iter()
+                    .zip(tried)
+                    .filter(|(s, was_tried)| {
+                        !**was_tried
+                            && s.paced()
+                            && self.sources.ready(s)
+                            && (**s != Step::Subscription || !rule.skips_subscription(steps))
+                    })
+                    .map(|(s, _)| *s)
+                    .collect()
+            };
             let room = self.sources.room_on(&pools);
             quota.room = room.step;
             quota.why = room.why;

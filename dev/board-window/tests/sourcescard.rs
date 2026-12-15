@@ -292,7 +292,7 @@ fn switches_in(h: &H) -> Vec<(f32, String)> {
                 n.accesskit_node().label().unwrap_or_default(),
             )
         })
-        .filter(|(_, name)| name != "Mirror Plan")
+        .filter(|(_, name)| name != "Mirror Plan" && name != "Fall back on usage gate")
         .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
     found
@@ -408,4 +408,15 @@ fn the_mirror_switch_keeps_its_rect_when_it_flips() {
         switch_named(&h, "Mirror Plan").rect()
     };
     assert_eq!(at(saved()), at(unmirrored()));
+}
+
+#[test]
+fn gate_fallback_toggle_and_info_circle_wire_set_order() {
+    let rec = Recorder::new();
+    let mut h = open(saved(), &rec);
+    h.get_by_label("About Fall back on usage gate");
+    let sw = switch_named(&h, "Fall back on usage gate");
+    sw.click();
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["set-order gate-fallback on"]);
 }

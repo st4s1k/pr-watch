@@ -24,6 +24,7 @@ pub struct WalkRule {
     pub week_full: bool,
     pub job_waits: bool,
     pub urgent: bool,
+    pub gate_fallback: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +32,7 @@ pub enum Take {
     Yes,
     Skip,
     Gated,
+    Wait,
 }
 
 impl WalkRule {
@@ -56,8 +58,10 @@ impl WalkRule {
         }
         if room() == Some(step) {
             Take::Yes
-        } else {
+        } else if self.gate_fallback {
             Take::Gated
+        } else {
+            Take::Wait
         }
     }
 }

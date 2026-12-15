@@ -447,6 +447,7 @@ fn the_source_in_use_is_the_one_that_runs_when_the_claude_week_is_full() {
 #[test]
 fn the_source_in_use_is_the_one_that_runs_when_the_gate_has_no_room() {
     let mut s = order_with_gemini();
+    s.orders.gate_fallback = true;
     s.held.pools = vec![Step::Subscription];
     assert_eq!(Sources::in_use(&s), GEMINI);
     assert!(
@@ -468,9 +469,25 @@ fn a_pool_over_its_line_is_not_the_source_in_use() {
         on: Masters::two(false, true),
         ..Settings::default()
     };
+    s.orders.gate_fallback = true;
     with_orders(&mut s, &[agy_claude, GEMINI, Step::Subscription]);
     assert_eq!(Sources::in_use(&s), agy_claude);
     s.held.pools = vec![agy_claude];
+    assert_eq!(Sources::in_use(&s), GEMINI);
+}
+
+#[test]
+fn first_step_for_waits_on_paused_source_unless_gate_fallback_is_on() {
+    let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let mut s = Settings {
+        on: Masters::two(false, true),
+        ..Settings::default()
+    };
+    with_orders(&mut s, &[agy_claude, GEMINI, Step::Subscription]);
+    s.held.pools = vec![agy_claude];
+    assert!(!s.orders.gate_fallback);
+    assert_eq!(Sources::in_use(&s), agy_claude);
+    s.orders.gate_fallback = true;
     assert_eq!(Sources::in_use(&s), GEMINI);
 }
 

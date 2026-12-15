@@ -619,3 +619,30 @@ fn an_order_chain_ends_on_the_subscription_only_while_it_is_on() {
     assert_eq!(chain(Masters::NONE), Vec::<Step>::new());
     assert_eq!(chain(Masters::ALL.with(GSUB, false)), [SUB]);
 }
+
+#[test]
+fn walk_rule_waits_by_default_and_gates_when_fallback_on() {
+    use prw_dev::session::chain::{Take, WalkRule};
+
+    let steps = [CSUB, GSUB, SUB];
+    let default_rule = WalkRule::default();
+    assert!(!default_rule.gate_fallback);
+    assert_eq!(default_rule.take(&steps, CSUB, false, || None), Take::Wait);
+    assert_eq!(
+        default_rule.take(&steps, CSUB, false, || Some(CSUB)),
+        Take::Yes
+    );
+
+    let fallback_rule = WalkRule {
+        gate_fallback: true,
+        ..WalkRule::default()
+    };
+    assert_eq!(
+        fallback_rule.take(&steps, CSUB, false, || Some(GSUB)),
+        Take::Gated
+    );
+    assert_eq!(
+        fallback_rule.take(&steps, GSUB, true, || Some(GSUB)),
+        Take::Yes
+    );
+}

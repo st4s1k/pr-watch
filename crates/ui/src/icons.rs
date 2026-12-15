@@ -114,6 +114,8 @@ const PENDING: &str = svg!(
 );
 const FAILED: &str =
     svg!(r#"<circle cx="8" cy="8" r="6.5"/><path d="M8 5.3V8"/><path d="M8 10.7h.01"/>"#);
+const INFO: &str =
+    svg!(r#"<circle cx="8" cy="8" r="6.5"/><path d="M8 7.3v3.4"/><path d="M8 5.3h.01"/>"#);
 const APP_WINDOW: &str = svg!(
     r#"<rect x="1.5" y="2.7" width="13" height="10.6" rx="1.4"/><path d="M6.7 2.7v2.6"/><path d="M1.5 5.3h13"/><path d="M4 2.7v2.6"/>"#
 );
@@ -192,6 +194,7 @@ pub enum Icon {
     Release,
     Pending,
     Failed,
+    Info,
     AppWindow,
     Bug,
     Flask,
@@ -258,6 +261,7 @@ impl Icon {
             Icon::Release => RELEASE,
             Icon::Pending => PENDING,
             Icon::Failed => FAILED,
+            Icon::Info => INFO,
             Icon::AppWindow => APP_WINDOW,
             Icon::Bug => BUG,
             Icon::Flask => FLASK,

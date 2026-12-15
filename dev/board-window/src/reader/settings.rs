@@ -1310,6 +1310,7 @@ impl Settings {
     fn walk_rule(&self) -> WalkRule {
         WalkRule {
             week_full: self.held.week_full,
+            gate_fallback: self.orders.gate_fallback,
             ..WalkRule::default()
         }
     }
@@ -1333,6 +1334,7 @@ impl Settings {
                 Take::Yes => return Some(step),
                 Take::Skip => {}
                 Take::Gated => gated = true,
+                Take::Wait => return None,
             }
         }
         None

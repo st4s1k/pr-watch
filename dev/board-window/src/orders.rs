@@ -8,7 +8,7 @@ use crate::tables::{head_cell, inset, Table, HEAD_HIGH};
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::accesskit::Role;
-use eframe::egui::{vec2, Align2, Label, RichText, Sense, Ui};
+use eframe::egui::{vec2, Align2, Label, RichText, Sense, Ui, WidgetInfo};
 use egui_extras::Column;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
@@ -19,6 +19,7 @@ const ACTIONS_WIDE: f32 = CONTROL_HIGH * 3.0 + ICON_GAP * 2.0;
 pub(crate) const TABLE_GAP: f32 = 10.0;
 const FOOT_GAP: f32 = 4.0;
 const CHEVRON_WIDE: f32 = 20.0;
+const INFO_ICON: f32 = 14.0;
 
 pub(crate) struct Cols {
     pub(crate) source: f32,
@@ -57,6 +58,7 @@ impl OrdersTable {
             Self::table(ui, b, "plan", &cols, s);
             ui.add_space(TABLE_GAP);
             Self::build_line(ui, b, s);
+            Self::gate_fallback_line(ui, b, s);
             if !s.orders.mirror {
                 Self::table(ui, b, "build", &cols, s);
             }
@@ -106,6 +108,38 @@ impl OrdersTable {
                 ui.label(RichText::new("Builds follow the Plan order.").color(t.faint));
             });
         }
+    }
+
+    fn gate_fallback_line(ui: &mut Ui, b: &mut Board, s: &Settings) {
+        let t = theme::tokens(ui.ctx());
+        ui.horizontal(|ui| {
+            ui.add_space(STEP_WIDE);
+            Controls::flip(
+                ui,
+                b,
+                "Fall back on usage gate",
+                s.orders.gate_fallback,
+                |on| {
+                    cmd(&[
+                        "set-order",
+                        "gate-fallback",
+                        if on { "on" } else { "off" },
+                    ])
+                },
+            );
+            ui.label("Fall back on usage gate");
+            let info = ui
+                .add(
+                    Icon::Info
+                        .image(INFO_ICON)
+                        .tint(t.muted)
+                        .sense(Sense::hover()),
+                )
+                .on_hover_text("Off: a source paused by the usage gate waits for room; only unavailable, off, or exhausted sources fall back. On: a gate-paused source moves to the next subscription in order (never to a paid API).");
+            info.widget_info(|| {
+                WidgetInfo::labeled(Role::Image, true, "About Fall back on usage gate")
+            });
+        });
     }
 
     pub(crate) fn widths(ui: &Ui) -> Cols {

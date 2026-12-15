@@ -26,6 +26,9 @@ pub trait SessionSources {
     }
     fn agy_until(&self, steps: &[Step]) -> Option<i64>;
     fn room_on(&self, pools: &[Step]) -> Room;
+    fn gate_fallback(&self) -> bool {
+        false
+    }
     fn week_full(&self) -> bool {
         false
     }

@@ -250,6 +250,7 @@ fn written_orders_read_back() {
             Step::Api,
         ],
         mirror: false,
+        gate_fallback: false,
     };
     own.write(&state).unwrap();
     let text: Value =
@@ -261,7 +262,8 @@ fn written_orders_read_back() {
             "plan": ["subscription"],
             "order_version": 2,
             "build": ["antigravity-gemini-subscription", "antigravity-gemini-api", "api"],
-            "mirror": false
+            "mirror": false,
+            "gate_fallback": false
         })
     );
     assert_eq!(Orders::read(&state), (own, None));
@@ -273,11 +275,34 @@ fn written_orders_read_back() {
     assert_eq!(why, None);
     assert_eq!(ignored.plan, [Step::Api]);
     assert_eq!(ignored.build, [Step::Subscription]);
+    assert!(!ignored.gate_fallback);
     ignored.write(&state).unwrap();
     let rewritten: Value =
         serde_json::from_str(&std::fs::read_to_string(state.join("sources.json")).unwrap())
             .unwrap();
     assert!(rewritten.get("excluded").is_none());
+}
+
+#[test]
+fn gate_fallback_defaults_to_false_and_reads_back() {
+    let t = Tools::new("src-gate-fallback");
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    assert!(!Orders::defaults().gate_fallback);
+    t.file(
+        "state/sources.json",
+        r#"{"plan":["subscription"],"build":["subscription"]}"#,
+    );
+    let (missing, why) = Orders::read(&state);
+    assert_eq!(why, None);
+    assert!(!missing.gate_fallback);
+
+    let mut on = Orders::defaults();
+    on.gate_fallback = true;
+    on.write(&state).unwrap();
+    let (back, why) = Orders::read(&state);
+    assert_eq!(why, None);
+    assert!(back.gate_fallback);
 }
 
 #[test]

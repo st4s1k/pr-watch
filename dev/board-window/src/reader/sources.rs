@@ -216,6 +216,8 @@ pub struct Orders {
     pub build: Vec<Step>,
     #[serde(default = "yes")]
     pub mirror: bool,
+    #[serde(default)]
+    pub gate_fallback: bool,
 }
 
 fn yes() -> bool {
@@ -228,6 +230,7 @@ impl Orders {
             plan: Step::ALL.to_vec(),
             build: Step::ALL.to_vec(),
             mirror: true,
+            gate_fallback: false,
         }
     }
 
@@ -249,7 +252,13 @@ impl Orders {
 
     fn json(&self) -> Value {
         let texts = |steps: &[Step]| steps.iter().map(Step::text).collect::<Vec<_>>();
-        json!({"order_version": ORDER_VERSION, "plan": texts(&self.plan), "build": texts(&self.build), "mirror": self.mirror})
+        json!({
+            "order_version": ORDER_VERSION,
+            "plan": texts(&self.plan),
+            "build": texts(&self.build),
+            "mirror": self.mirror,
+            "gate_fallback": self.gate_fallback,
+        })
     }
 
     pub fn of_text(text: Option<&str>) -> (Orders, Option<String>) {
@@ -277,11 +286,16 @@ impl Orders {
         match (order("plan"), order("build")) {
             (Ok(plan), Ok(build)) => {
                 let mirror = all.get("mirror").and_then(Value::as_bool).unwrap_or(true);
+                let gate_fallback = all
+                    .get("gate_fallback")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
                 (
                     Orders {
                         plan,
                         build,
                         mirror,
+                        gate_fallback,
                     },
                     None,
                 )

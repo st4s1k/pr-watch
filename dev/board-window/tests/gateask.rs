@@ -528,6 +528,7 @@ fn gate_claims_room_only_for_claude_subscription_builds() {
     set.orders.plan = vec![agy_gemini, Step::Subscription];
     set.orders.build = vec![agy_gemini, Step::Subscription];
     set.orders.mirror = false;
+    set.orders.gate_fallback = true;
     agy_board["settings"] = json!(set);
     let mut w = Fake::new(Ok(agy_board), true);
     assert!(GateAsk::ask(&state, "queue", &mut w));
@@ -564,6 +565,7 @@ fn has_room_and_mixed_stage_ask_still_check_claude_gate() {
     set_all_agy.orders.plan = vec![agy_gemini, Step::Subscription];
     set_all_agy.orders.build = vec![agy_gemini, Step::Subscription];
     set_all_agy.orders.mirror = false;
+    set_all_agy.orders.gate_fallback = true;
     set_all_agy.lanes.get_mut("bugs").unwrap().source = Ok(Source::Subscription);
 
     let mut has_room_board = held_board();
@@ -589,6 +591,7 @@ fn has_room_and_mixed_stage_ask_still_check_claude_gate() {
     set_mixed.orders.plan = vec![Step::Subscription];
     set_mixed.orders.build = vec![agy_gemini, Step::Subscription];
     set_mixed.orders.mirror = false;
+    set_mixed.orders.gate_fallback = true;
     set_mixed.lanes.get_mut("bugs").unwrap().source = Ok(Source::Subscription);
 
     let mut mixed_board = held_board();
@@ -627,6 +630,7 @@ fn a_lane_on_a_pool_asks_the_gate_for_its_pools() {
     };
     set.orders.build = vec![claude, gemini, Step::Subscription];
     set.orders.mirror = false;
+    set.orders.gate_fallback = true;
     let mut order = held_board();
     order["settings"] = json!(set);
     let mut w = Fake::new(Ok(order.clone()), true);
@@ -661,4 +665,41 @@ fn a_lane_on_a_pool_asks_the_gate_for_its_pools() {
         GateAsk::ask(&state("api-first"), "queue", &mut w) && w.asked.is_empty(),
         "an unpaced first step opens with no ask"
     );
+}
+
+#[test]
+fn gate_ask_checks_first_ready_paced_step_when_fallback_off() {
+    use prw_dev::reader::sources::{Pool, Way};
+
+    let claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let mut set = Settings {
+        on: Masters::two(false, true),
+        ..Settings::default()
+    };
+    set.orders.build = vec![claude, gemini, Step::Subscription];
+    set.orders.mirror = false;
+    assert!(!set.orders.gate_fallback);
+
+    let mut board = held_board();
+    board["settings"] = json!(set);
+    let mut w = Fake::new(Ok(board), true);
+    assert!(GateAsk::ask(&state("fallback-off-first"), "queue", &mut w));
+    assert_eq!(w.asked, [pool_figures(&[claude])]);
+
+    let mut set_off = Settings {
+        on: Masters::two(false, true).with(claude, false),
+        ..Settings::default()
+    };
+    set_off.orders.build = vec![claude, gemini, Step::Subscription];
+    set_off.orders.mirror = false;
+    let mut board_off = held_board();
+    board_off["settings"] = json!(set_off);
+    let mut w2 = Fake::new(Ok(board_off), true);
+    assert!(GateAsk::ask(
+        &state("fallback-off-unavail"),
+        "queue",
+        &mut w2
+    ));
+    assert_eq!(w2.asked, [pool_figures(&[gemini])]);
 }

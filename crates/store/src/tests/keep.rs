@@ -161,3 +161,29 @@ fn one_change_reads_one_more_note_and_no_other() {
     assert_eq!(keep.notes("did").unwrap().len(), 500);
     assert_eq!(stepped_over(&conn), 0);
 }
+
+#[test]
+fn note_append_orders_same_prefix_entries_without_overwriting() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let keep = Keep::on(&conn);
+    keep.note_append("session-did", "s1/000000000100/", "first")
+        .unwrap();
+    keep.note_append("session-did", "s1/000000000100/", "second")
+        .unwrap();
+    keep.note_append("session-did", "s1/000000000100/", "third")
+        .unwrap();
+    keep.note_append("session-did", "s1/000000000101/", "fourth")
+        .unwrap();
+    let values: Vec<String> = keep
+        .notes_under("session-did", "s1/")
+        .unwrap()
+        .into_iter()
+        .map(|(_, value)| value)
+        .collect();
+    assert_eq!(values, ["first", "second", "third", "fourth"]);
+    keep.note_del_under("session-did", "s1/").unwrap();
+    assert_eq!(keep.notes_under("session-did", "s1/").unwrap(), []);
+    keep.note_append("session-did", "s1/000000000100/", "again")
+        .unwrap();
+    assert_eq!(keep.notes_under("session-did", "s1/").unwrap().len(), 1);
+}

@@ -926,3 +926,68 @@ fn chat_tool_events_record_done_entries_with_category_target_and_failure() {
     assert_eq!(Done::of(&conn, "orders-9-chat").unwrap(), []);
     assert!(Done::turn_began(&conn, "orders-9-chat").is_none());
 }
+
+#[test]
+fn done_keep_preserves_insertion_order_within_the_same_second() {
+    let dir = Dir::new("done-keep-order");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    Done::keep(
+        &mut conn,
+        "orders-10-chat",
+        Kind::Chat,
+        &json!({
+            "tool_name": "Bash",
+            "tool_input": {"command": "git status"}
+        }),
+        100,
+    )
+    .unwrap();
+    Done::keep(
+        &mut conn,
+        "orders-10-chat",
+        Kind::Chat,
+        &json!({
+            "tool_name": "Read",
+            "tool_input": {"file_path": "/work/a.rs"}
+        }),
+        100,
+    )
+    .unwrap();
+    Done::keep(
+        &mut conn,
+        "orders-10-chat",
+        Kind::Chat,
+        &json!({
+            "tool_name": "Edit",
+            "tool_input": {"file_path": "/work/b.rs"}
+        }),
+        100,
+    )
+    .unwrap();
+    Done::keep(
+        &mut conn,
+        "orders-10-chat",
+        Kind::Chat,
+        &json!({
+            "tool_name": "Read",
+            "tool_input": {"file_path": "/work/c.rs"}
+        }),
+        101,
+    )
+    .unwrap();
+    let kinds: Vec<DoneKind> = Done::of(&conn, "orders-10-chat")
+        .unwrap()
+        .into_iter()
+        .map(|row| row.kind)
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            DoneKind::Command,
+            DoneKind::Read,
+            DoneKind::Edit,
+            DoneKind::Read
+        ]
+    );
+}

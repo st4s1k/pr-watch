@@ -33,6 +33,8 @@ pub const NAMES_KEPT: i64 = 7 * clock::DAY;
 
 const NOTES_UNDER: &str =
     "SELECT name, value FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111) ORDER BY name";
+const NOTE_LAST_UNDER: &str =
+    "SELECT name FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111) ORDER BY name DESC LIMIT 1";
 const NOTE_DEL_UNDER: &str = "DELETE FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111)";
 
 fn note_name(kind: &str, key: &str) -> String {
@@ -480,6 +482,21 @@ impl Keep<'_, Db> {
 
     pub fn note_put(&self, kind: &str, key: &str, value: &str) -> Result<(), Failure> {
         self.serve_put(&note_name(kind, key), value)
+    }
+
+    pub fn note_append(&self, kind: &str, prefix: &str, value: &str) -> Result<(), Failure> {
+        let base = note_name(kind, prefix);
+        self.write(|tx| {
+            let last: Option<String> = tx
+                .query_opt(NOTE_LAST_UNDER, [&base], |row| row.get(0))
+                .map_err(broken)?;
+            let next = last
+                .as_deref()
+                .and_then(|name| name.strip_prefix(&base))
+                .and_then(|tail| tail.parse::<u64>().ok())
+                .map_or(0, |n| n + 1);
+            put_serve(tx, &format!("{base}{next:09}"), value)
+        })
     }
 
     pub fn note_claim(

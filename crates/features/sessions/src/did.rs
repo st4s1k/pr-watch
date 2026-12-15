@@ -176,8 +176,6 @@ impl Done {
         let Some(done) = Self::keeps(kind).then(|| Self::row(hook, at)).flatten() else {
             return Ok(());
         };
-        let micros = prw_types::clock::subsec_micros();
-        let key = format!("{id}/{at:012}{micros:06}{:07}", std::process::id());
         let note = json!({
             "at": done.at,
             "what": done.what,
@@ -188,7 +186,7 @@ impl Done {
             "failed": done.failed,
         });
         keep::Keep::on(conn)
-            .note_put(KIND, &key, &note.to_string())
+            .note_append(KIND, &format!("{id}/{:012}/", at.max(0)), &note.to_string())
             .map_err(Error::from)
     }
 

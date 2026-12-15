@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refresh cached PR picture and card after automatic rebase or push
+
+- **Fixed** Detail and My PRs now clear `Behind main` right after an automatic rebase or push finishes, instead of waiting for the next check.
+
 ### Updated row click docs for Detail
 
 - **Changed** Nothing changes in the app. `docs/using/README.md` and `docs/using/cards/README.md` now explain that

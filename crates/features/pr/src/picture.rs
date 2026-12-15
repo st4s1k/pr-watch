@@ -581,6 +581,7 @@ impl Picture {
             if level {
                 picture.main_diff.behind_main = false;
                 picture.main_diff.conflicts = false;
+                picture.behind_by = 0;
                 picture.merge_state.clear();
             }
             Ok(true)
@@ -837,11 +838,13 @@ impl Picture {
             Outcome::Rebased => {
                 p.main_diff.conflicts = false;
                 p.main_diff.behind_main = false;
+                p.behind_by = 0;
                 p.reviewed_now = None;
             }
             Outcome::Solved => {
                 p.main_diff.conflicts = false;
                 p.main_diff.behind_main = false;
+                p.behind_by = 0;
                 p.reviewed_now = Some(false);
             }
             Outcome::PushRefused

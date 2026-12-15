@@ -143,15 +143,16 @@ impl Rebase<'_> {
             let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
             return Self::parked(ctx, key, job, "no start head", why);
         };
-        if kind == "rebase"
-            && git
-                .head(folder)
-                .is_ok_and(|head| head.as_str() == from.head)
-        {
-            log::action(&format!("{key}: already on its base"));
-            Start::clear(ctx, key)?;
-            let answer = PullRequest::done(ctx, key, "rebased", job)?;
-            return Ok(Ran::Done(answer, "already on its base"));
+        if kind == "rebase" {
+            if let Ok(head) = git.head(folder) {
+                if head.as_str() == from.head {
+                    log::action(&format!("{key}: already on its base"));
+                    Picture::moved(ctx, key, &head, true)?;
+                    Start::clear(ctx, key)?;
+                    let answer = PullRequest::done(ctx, key, "rebased", job)?;
+                    return Ok(Ran::Done(answer, "already on its base"));
+                }
+            }
         }
         if from.base_moved(git, folder) {
             let why = "the base moved while the conflict was solved; the next check rebases again";

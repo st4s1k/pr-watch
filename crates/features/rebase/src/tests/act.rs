@@ -50,6 +50,25 @@ fn nothing_is_rebased_outside_the_working_hours_and_inside_it_is() {
 }
 
 #[test]
+fn auto_rebase_clears_cached_behind_main_and_behind_by() {
+    let mut world = World::new("clears-behind");
+    let mut card = picture("0000111");
+    card.main_diff.behind_main = true;
+    card.behind_by = 3;
+    world.pr(KEY, Pr::BehindMain, card);
+    world.worktree();
+    auto_rebasing(&world);
+    let mut mocks = Mocks::default();
+    mocks.rebases_and_lands(None, "Rebased on main");
+    acted(&mut world, &mocks, NOW);
+    assert_eq!(world.state(KEY), Pr::InReview);
+    let kept = prw_pr::picture::Picture::kept(&world.conn, KEY).unwrap();
+    assert!(!kept.main_diff.behind_main);
+    assert_eq!(kept.behind_by, 0);
+    assert_ne!(kept.head_str(), "0000111");
+}
+
+#[test]
 fn behind_main_waits_for_its_switch() {
     let mut world = behind("switch-off", Pr::BehindMain);
     let mocks = pushes_nothing();

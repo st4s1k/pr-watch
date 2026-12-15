@@ -349,6 +349,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
             head: "0000111".parse().ok(),
             ..Review::default()
         }],
+        behind_by: 3,
         ..mine()
     };
     keep::Keep::on(&conn)
@@ -378,7 +379,17 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
     assert_eq!(after.checks, Checks::default());
     assert!(after.stale_main.is_none());
     assert_eq!(after.missing_checks, Vec::<String>::new());
+    assert!(!after.main_diff.behind_main);
+    assert!(!after.main_diff.conflicts);
+    assert_eq!(after.behind_by, 0);
     assert!(!after.ready_to_merge());
+
+    let rebased = approved_green.after(Outcome::Rebased);
+    assert!(!rebased.main_diff.behind_main);
+    assert_eq!(rebased.behind_by, 0);
+    let solved = approved_green.after(Outcome::Solved);
+    assert!(!solved.main_diff.behind_main);
+    assert_eq!(solved.behind_by, 0);
 
     let kept_same = approved_green.after(Outcome::FixNothing);
     assert_eq!(kept_same.approvals, 1);

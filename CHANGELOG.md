@@ -35,30 +35,9 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** Detail and My PRs now clear `Behind main` right after an automatic rebase or push finishes, instead of waiting for the next check.
 
-### Updated row click docs for Detail
-
-- **Changed** Nothing changes in the app. `docs/using/README.md` and `docs/using/cards/README.md` now explain that
-  single-click selects a row, while double-click or the row's **Detail** button opens Detail.
-
-### Faster paging in Recent
-
-- **Fixed** Clicking `Older` or `Newer` in Recent now answers from the cached timeline instead of rebuilding the full app state. It also replaces any earlier in-flight Recent read right away so paging no longer waits behind it.
-
-### A slow window frame names its slowest step
-
-- **Fixed** The dev tools board no longer rebuilds its topics and digs lists on
-  every refresh. It skips them when they have not changed. This was the step that
-  made window frames take over 0.1 s.
-- **Changed** The slow-frame error record now names the slowest step and its time
-  in its detail. The next slow frame shows its cause.
-
-### Consolidated the right-rail dev buttons into six panels
-
-- **Changed** Replaced the 11 right-rail dev panels with five panels plus Dev chat. They are Build usage, Build activity, Build alerts, Topics, and Build settings.
-- **Changed** Saved layouts migrate old dev tabs to the matching panels.
-
 ## 2026-12
 
+- [v1.434.0](changelog/v1.434.0.md) · 2026-12-15 · Updated row click docs for Detail; Faster paging in Recent; A slow window frame names its slowest step; Consolidated the right-rail dev buttons into six panels
 - [v1.433.0](changelog/v1.433.0.md) · 2026-12-15 · Kept dev panes frame ticks off blocking work; Guarded Unix-only test helpers so Windows Clippy passes; Cleared CodeQL log-injection alert in test suite; Review retries no longer loop refused on the same head; Updated six documentation pages to match the app; Tightened the review, fix, implement and ticket workflow skills; Fixed Windows build errors in Unix-only tests; GitHub client fails fast on unreachable hosts; Live session line under the My PRs stepper; Check steps timeline bar no longer overlaps long error lines; Double-click or row Detail button opens Detail across My PRs, My tickets, and PR reviews; Your go wait marks wrap in detail and post to chat; Live and collapsible turn activity in Chat and Dev chat; Remove duplicate plain skill symlinks and stale unprefixed skill folders on install; Removed two unused dependencies of `ticket-workflow`
 - [v1.432.0](changelog/v1.432.0.md) · 2026-12-15 · Refused steps that are off on purpose log as info; Ticket questions clear once answered, and a round of questions takes 1-click answers; `refs` read commands split into smaller functions
 - [v1.431.0](changelog/v1.431.0.md) · 2026-12-15 · Cleared the last shape guard stray on the devboard; Removed the Title setting; Updated the README, install guide, and event wording; PR Watch opens its window right away and stops duplicate hidden restarts; Reviewing lock fix hint without a repo login; Run in Chat on Your go waits and automatic resume after Clear; Reference repos keep the real git error

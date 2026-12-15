@@ -180,12 +180,13 @@ Read `references/other-repo.md` when a part is in another repo.
    Read the CI workflow too: a test it does not run either (it needs Docker the CI lacks, say) goes in the line
    `Not run by CI: <the tests, why>` in `plan.md`, and under the heading "Not run by CI" in the PR's description.
    Someone runs those tests first: say so in the PR.
-6. **PR.** The title is `[$KEY] <summary>`, or the shape the repo's merged PRs use. The description: what, why, how
-   it was tested, the ticket's link. Where your user's instructions give the title and description a shape, use that
-   instead. No Claude or AI line, footer or trailer in the commit message or the
-   description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default.
-   Check the last line of both files before you open the PR. The same in each reply and push note. PR Watch's start and end of this step says how
-   the PR is opened.
+6. **PR.** The title is `[$KEY] <summary>`, or the shape the repo's merged PRs use. Write the description in the five
+   parts from the `writing-std` skill (`Why`, `What changed`, `Scope`, `Blast radius`, `Verification`), plus the ticket
+   link. Keep `Scope` and `Blast radius` to one short line on small PRs. Where your user's instructions give the title
+   and description a shape, use that instead. Put no Claude or AI line, footer or trailer in the commit message or the
+   description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"). This wins over Claude Code's own default.
+   Check the last line of both files before you open the PR, and do the same in each reply and push note. PR Watch's
+   start and end of this step says how the PR is opened.
 7. **Then the private review.** PR Watch reviews your PR on My PRs as any PR of your user's. While My tickets'
    Build by itself is on, each PR gets a fix session of its own, "<KEY>-<repo>-<PR>-fix": its findings, comments and
    failing checks go there, never to you. You hear one line when it pushes; go on building ("Who you work with"). A

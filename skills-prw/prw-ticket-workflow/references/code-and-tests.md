@@ -69,9 +69,9 @@ the table in check 2 gets a test.
 3. **When a new condition covers an old one, prove the old one can still run, or delete it in the same
    commit.** Unreachable code kept "for now" is not accepted.
 
-Before the PR, run an adversarial review of the subtask: several reviewers by angle, and skeptics that
-try to refute each finding. Include one reviewer whose only angle is "stop at each step and retry":
-crash points and stale statuses are what human review otherwise finds.
+Before the PR, run one focused crash-point review pass of the subtask. Walk each step, stop after it, and check what
+a retry finds, because crash points and stale statuses are what human review otherwise finds. Use at most one skeptic,
+and only for a claim reading cannot settle. Never spin up a swarm of reviewers or skeptics.
 
 ## 10. Verify
 

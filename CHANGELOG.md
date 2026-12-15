@@ -11,6 +11,18 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Tightened the review, fix, implement and ticket workflow skills
+
+- **Changed** Your PRs opened by `prw-pr-implement` now use the five-part description from `prw-writing-std` (`Why`,
+  `What changed`, `Scope`, `Blast radius`, `Verification`) plus the ticket link. `Scope` and `Blast radius` stay to one
+  short line on small PRs.
+- **Changed** Trimmed repeated wording and long examples across `prw-pr-review/references/` to cut review token use by
+  about 40 percent. Every rule, checklist item, check split and blast-radius step stays intact.
+- **Changed** Replaced the multi-reviewer swarm in `prw-ticket-workflow/references/code-and-tests.md` with one focused
+  crash-point review pass and at most one skeptic.
+- **Changed** Removed duplicate `wait`, `unwait`, `now --waits` and reference-repo instructions from
+  `prw-pr-fix/SKILL.md` by pointing to `prw-pr-implement/references/parts-and-gotchas.md`.
+
 ### Fixed Windows build errors in Unix-only tests
 
 - **Fixed** Nothing changes for you, only tests. Tests in `tickets`, `chat`, and `reviews` now guard `std::os::unix` with `#[cfg(unix)]` so Windows builds pass.

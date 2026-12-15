@@ -57,32 +57,18 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    a sleep loop are refused. Why: the fix session on a PR, 2026-10-21, could not wait for CI to fill the description's line.
    Why: the maintainer, 2026-10-16, on a session that missed their answer while it waited: "implementation just has
    to delegate better".
-7. **A question to someone outside GitHub sets the wait mark.** Ask the architect, or anyone on Slack or Jira: run
-   `ticket-workflow wait <repo> <pr> "<who>" "<what>"` at once, and `ticket-workflow unwait <repo> <pr>` when the answer is in. PR Watch's
-   ready check reads it. Why: the maintainer, 2026-10-19: "nothing to discuss with architector" before a PR is ready.
-   A wait on your user passes who "you", and what as their move: where, what to do, then what happens, under 25
-   words: `ticket-workflow wait <repo> <pr> "you" "Press Chat on this card, paste the accounts rows. The fix session then fixes the record."`.
-   Their card says "Your go" and shows that move once. Why: the maintainer, 2026-10-22, on a card that waited for
-   their own name: "what should I do I DON'T UNDERSTAND".
-   A hold with several things to check lists each on its own line after the first: `- <what> | <how to check> |
-   <repo#n>`. The check is a command or a link, and the last two parts are optional. A condition with a PR is met
-   once that PR merges. The card counts them and shows each one's state. Why: the maintainer, 2026-12-01, picked a
-   hold that lists its conditions under the row.
+7. **A question to someone outside GitHub sets the wait mark.** Run `ticket-workflow wait <repo> <pr> "<who>" "<what>"`
+   at once, and `ticket-workflow unwait <repo> <pr>` when the answer arrives. See `../prw-pr-implement/references/parts-and-gotchas.md`
+   for the `"you"` move format and multi-condition holds.
 8. **A GitHub step that fails on the network is reported, not waited on.** Your reply posts or a description
    edit that times out or cannot connect (timeout, DNS, refused or reset connection): run `ticket-workflow net-failed <repo> <pr>
    replies|description "<the error text>"`, set no wait mark, and end the turn. PR Watch pauses, and tells you once
    when GitHub answers again; then finish the step. An error that is not the network (GitHub refused it, no access)
    goes to your user as before. Why: the maintainer, 2026-10-27, after a step that timed out on the VPN set a wait
    mark and six staged fixes sat unpushed all night.
-9. **A turn that ends with work going or waiting says so.** A run, another session, a push, an answer, a lock:
-   `ticket-workflow now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"` before you end the turn (`--waits` and `--on`
-   go together; leave both out when nothing waits), and `ticket-workflow now <KEY or repo pr> --clear` when it is over. Your
-   card shows the line. A hook sends a turn back once that ends with a background run going and no line. Why: the
-   maintainer, 2026-10-19, on a session whose window said it waited for another session's build and the page said
-   nothing: "should be a generalized fix".
-   A wait on PR Watch is no wait: say your result with your `ticket-workflow` word and end the turn; `--waits` is for a person or a
-   run of your own. Why: the maintainer, 2026-11-12: a session that ended its turn to wait for PR Watch sat idle, and PR Watch
-   waited for its result.
+9. **A turn that ends with work going or waiting says so.** Run `ticket-workflow now <KEY or repo pr> "<doing>"` with
+   `--waits "<what>" --on "<who>"` when waiting on a person or your own run, and `--clear` when done. Never wait on PR
+   Watch. See `../prw-pr-implement/references/parts-and-gotchas.md` for the full rules.
 
 ## Who you work with
 
@@ -129,17 +115,12 @@ another way, or say in your reply why it waits.
    one in the title. Then print its parent the same way, the story PR Watch's first prompt names. Give the fetch the
    key alone: it prints, and writes nothing. None found: say so in the reply. Read only: never a status, a comment or
    a field.
-3. **The reference docs, every fix.** Run `ticket-workflow read refs sync` once, at your first fix. Then read them only
-   through `ticket-workflow read refs` (`ls`, `grep`, `show`, `permalink`), never the folders' own files: your user's work may be
-   there. Search them for the names your fix touches (the class, the event, the endpoint, the table). The ticket
-   wins over the reviewer's wording, and so does a decision record or a contract that speaks to it: the reply says
-   so, with its permalink. Where the record differs from the ticket, the ticket wins, flagged ("What a rule
-   settles").
-   They rule on contracts and on what the shared library does; sibling services show the house convention. The
-   version the service pins: read its files with `ticket-workflow libfile <path> [<entry>]`; to find the
-   package or file first, `libfile <cache or folder> --find <name>` (jar entries too) or `--grep <text> [--include <glob>]`. A failed fetch: go on, and
-   the reply names the date read. None set (`ticket-workflow config reference_repos` prints nothing): the reply
-   says none were read.
+3. **The reference docs, every fix.** Run `ticket-workflow read refs sync` once at your first fix, then read reference
+   repos only through `ticket-workflow read refs` and pinned libraries through `ticket-workflow libfile`
+   (`../prw-pr-implement/references/parts-and-gotchas.md`). Search for the names your fix touches. The ticket, a
+   decision record, or a contract wins over the reviewer's wording, so cite its permalink in the reply. Where a record
+   differs from the ticket, the ticket wins and you flag it ("What a rule settles"). If a fetch fails, go on and name
+   the date read in the reply. If `ticket-workflow config reference_repos` prints nothing, say none were read.
 4. **Where to look.** The changed files, their tests, the callers of what changed, `git log` and `git blame` of them,
    and the full clones of the job repos in `~/Workspace` (read only; `cd` there first). Find the same pattern elsewhere
    in the repo, and make the fix follow it. A reviewer's question is answered from these facts before it is "your call".
@@ -180,8 +161,6 @@ Read `references/parts.md` when you work with another PR Watch part.
   reply as written, due, posted (with its time) or unsure, and the staged push and the kept note. Why: on 2026-11-09 a
   session called a reply stuck twice, 12 and 40 minutes after it was posted, because nothing said "posted".
 - **A thread resolved with no reply hides why.** Keep open, with a reply, every thread you did not fix.
-- **The reference repos' folders hold your user's own branch and edits.** Read them only through `ticket-workflow read refs`, never with
-  Read, Grep or cat.
 - **A reply says what is done, never what you will do.** "Fixed in the next push" and "gets reworded before merge" are refused when nothing is staged, because nobody owns the later work. Say what you did, or stage the change first. For a reviewer's ask about the commit message, stage the true message with `--message-file <file>` in the same word. *Why:* on 2026-12-02 an accounts reply promised a reword, closed the thread, and nobody did it.
 - **A command off your list is refused, not asked.** Nobody is there to approve it. Report it, then find another
   way; never retry it in another spelling.

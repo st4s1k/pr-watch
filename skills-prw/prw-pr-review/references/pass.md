@@ -4,103 +4,65 @@ Read before step 1 of SKILL.md.
 
 ## 1. Gates: before reading a line of the diff
 
-*Check that the PR may be reviewed at all before reading its diff.*
-
 ```bash
 pr-watch read pr <repo> <pr>
 ```
 
-**Author.** `$ME` (the reviewer) → stop. The reviewer reviews their own work; PR Watch posts from their
-account, so anything posted there reads as them leaving notes for themselves. Their corrections go in the PR
-**description**; measurements go in one "Measurements" comment
-naming the commit. Replying inside a thread someone else opened is fine.
+**Author.** `$ME` (the reviewer) → stop. Their corrections go in the PR description; measurements go in one
+"Measurements" comment naming the commit. Replying in a thread someone else opened is fine.
 
-**State.** `MERGED` / `CLOSED` → stop. Findings that are real go into the ticket folder as a
-follow-up; say they are on `main` now. A PR can merge *while* you review it — that is what the
-re-check before posting is for. If you already left comments on a PR that then merged, resolve their threads
-(§7) and keep the findings in the record.
+**State.** `MERGED` / `CLOSED` → stop. Record real findings in the ticket folder as a follow-up on `main`. If you already
+left comments on a PR that then merged, resolve their threads (§7) and keep the findings in `WORK.md`.
 
-**Another pass already running or done.** Two sessions can still meet on one PR (a pass asked for by
-hand while another pass reviews it). The claim comes first (§2, "How a pass runs"); this
-check is the second guard. `start-pass` (§5) checks the live lock itself, after its claim. Look for a record of this
-head before it: `grep -rn "PR <pr>" <tickets_dir> --include=WORK.md`. A live `reviewing` lock of your account on the
-current head means another session holds the pass; a record of the same head means it is done, unless
-`pass: a full review`: the person pressed Review now for the whole PR again (§5). Why: two sessions once claimed the same PR twenty seconds apart; the second lock sat on a PR the first had already approved and had to be dismissed by hand.
-If you find this only after claiming, end the pass with `--no-mark` (below): the lock comes off with its final body,
-and check `reviewDecision` is unchanged.
+**Another pass already running or done.** Check `grep -rn "PR <pr>" <tickets_dir> --include=WORK.md` and `start-pass`
+(§5). A live `reviewing` lock of your account on this head means another session holds it; a record of the same head
+means it is done unless `pass: a full review` (Review now). If found after claiming, end with `--no-mark` and verify
+`reviewDecision` is unchanged.
 
-**Every stop after the claim releases it.** A gate above, the re-check before a post, an error: once
-`pr-watch review start-pass` (or `claim`) said yes, end the pass before you stop: `pr-watch review end-pass <repo> <pr> --head <head>
---no-mark` (the lock off, the claim released), or `pr-watch review release <repo> <pr>` when no lock went up. Why: a claim left behind blocks every pass on that head, also one the person asks for, for 3
-hours.
+**Every stop after the claim releases it.** On any gate, re-check failure or error after claiming, run
+`pr-watch review end-pass <repo> <pr> --head <head> --no-mark` (lock up) or `pr-watch review release <repo> <pr>` (no
+lock). An unreleased claim blocks all passes for 3 hours.
 
 ## 2. Pick one PR: the smallest, unless a stack says otherwise
 
-Review one PR at a time: take it to posted comments, its verdict and a written `WORK.md` before
-opening the next. Never mix findings of two PRs in one pass.
-
-When the ask covers several PRs ("review all open PRs"), go through them one after another in the
-same run **without stopping to ask** between them, and report once at the end. Why:
-"I said review all means sequentially but without me in the loop" — stopping for a "go" after each PR
-was the wrong reading. Stop only when the ask names a single PR.
+Review one PR to completion (comments, verdict, `WORK.md`) before starting the next. Never mix findings of two PRs in
+one pass. When asked to review several PRs, run them sequentially **without stopping to ask**, and report once at the
+end.
 
 ```bash
 pr-watch read prs <repo>
 ```
 
-Smallest first is what gets the most PRs reviewed before usage runs out. Two overrides: **a stack's
-base before its children** (a base finding often deletes a child finding, and the child may rebase
-away from under you), and **re-measure after a base merges** — the child was probably rewritten.
+Smallest first is what gets the most PRs reviewed before usage runs out. Two overrides: **a stack's base before its
+children**, and **re-measure after a base merges** (the child was likely rewritten).
 
-When a base merges, GitHub retargets the child to `main` and **dismisses its approvals** ("The base
-branch was changed"), even with the head unchanged. On a recheck, read `reviewDecision`, not just the
-head SHA, and re-approve by the approval rules in §5 (seen once). The retarget
-does not start the checks either, so a child that was pushed while stacked has still never been
-tested by CI; run it locally or wait for the next push.
+When a base merges, GitHub retargets the child to `main` and dismisses its approvals. On a recheck, read
+`reviewDecision`, not just the head SHA, and re-approve per §5. Retargeting does not trigger CI, so a stacked child has
+still never been tested by CI; run it locally or wait for the next push.
 
 ### How a pass runs
 
-PR Watch starts a session of its own for each PR that needs a pass: one session, one PR, one pass at a time,
-smallest first, in its working hours. Its first prompt names the repo and the PR, and the commands it may run are its
-list: a tool off the list is refused, and nobody is there to answer. Review only that PR. Why: "reviews run in the
-background" was chosen over a session the person opens and keeps open, which uses usage while it waits. A session you
-open yourself reviews only on request. After the pass, say it is done in one line and wait for questions; a pass over
-its time limit is stopped, its claim freed and its lock taken off.
+PR Watch starts one background session per PR, smallest first, during working hours, with a fixed command allowlist.
+After the pass, report done in one line and wait for questions; a pass over its time limit is stopped and its lock and
+claim are cleared.
 
-**One session per review pass.** Why: two sessions once reviewed the same PR 20 s apart. `start-pass` (§5) takes the
-claim before it posts the lock and refuses (exit 1, one line naming the holder) when another session holds the PR or a
-live lock of yours is on this head: skip it and post nothing; a pass the person asked for: tell them who holds it and
-stop. Any other non-zero exit (a wrong call, something broken): stop and say why, never read it as "skip". A claim
-lasts 3 hours and is then taken over. Release it at the end of the pass, after `mark` (`end-pass` does both), **and on
-every stop after the claim** (the second guard, MERGED / CLOSED, an error): `pr-watch review release <repo> <pr>`, or
-`end-pass` with `--no-mark` when the lock is up. Only the holder can.
+**One session per review pass.** `start-pass` (§5) claims and locks the PR. Exit 1 means another session holds it or a
+live lock is already up: skip and post nothing (for a manual ask, name the holder and stop). Any other non-zero exit:
+stop and say why, never read it as "skip". Claims expire after 3 hours; release at end (`end-pass`) or on early stop
+(`end-pass --no-mark` or `review release`).
 
-**One plain command per Bash call.** The session runs in don't-ask mode: a Bash call that is not on its list is refused,
-and nobody is there to allow it. A compound command never matches the list: `;`, `&&`, a pipe into another command,
-`$(...)`, a `VAR=value` in front, a heredoc. Why: on one pass six steps were refused this way; the session found
-another way for five, but its finished lock stayed on the PR in full. A backslash before a space is refused whatever
-the list says (seen live: `git blame -L /a\ ==\ b/,+1`): quote that argument (`-L '/a == b/,+1'`). So each call is one
-command with its values written in: `<owner/repo>` and `<pr>` from the prompt, `<repo>` its short name there, and what an
-earlier call printed (`<head>`, `<lock>`).
-**Text arguments go in single quotes** (a detail, a finding): a `$`, a backtick or `!` from the code is then plain text. In
-double quotes Bash reads `${GIFT_NOTE_ENABLED:false}` as a variable and the call is refused. A single quote inside the
-text is written as `'\''`, or left out. Its exit code shows in the result: no `echo $?`. Write files with the Write tool,
-in the folder the session starts in: a review or a note to post is a file you write there first. Search with `grep` or
-`rg` in Bash (or the Grep tool); look for files and folders with `find`, `ls` or the Glob tool (a pattern like
-`<tickets_dir>/<service>/*/*/WORK.md`). `find` only reads (no `-exec`, `-delete` or
-`-fprint`), and `grep` or `rg` takes no `--pre` or `--filter`: they run a command, refused. The pass, step by step
-(§1 to §7 say why):
+**One plain command per Bash call.** Background sessions run in don't-ask mode; compound commands (`;`, `&&`, `|`,
+`$(...)`, `VAR=value`, heredocs) are refused. A backslash before a space is refused: quote the argument
+(`-L '/a == b/,+1'`). Write concrete values in every call. **Text arguments go in single quotes** so `$`, backticks and
+`!` stay literal (escape inner `'` as `'\''`). Do not run `echo $?`. Write files with the Write tool in your session
+folder. Search with `grep`/`rg`/Grep and find files with `find`/`ls`/Glob; `find` only reads (no `-exec`, `-delete`,
+`-fprint`) and `grep`/`rg` take no `--pre` or `--filter`.
 
-The start, in one call. First a record of this head: `grep -rn "PR <pr>" <tickets_dir> --include=WORK.md` (or the
-Grep tool, pattern `PR <pr>`, path `<tickets_dir>`, glob `**/WORK.md`). Then `start-pass`: the gates (not open, your
-own: exit 1), the claim (exit 1: another session holds it), the second guard (your live lock at this head: exit 1),
-the lock. It prints what the pass needs: `head:` (the whole value, for `end-pass`), `base:`, `author:`, `lock:`, the
-`review level:` and `verdict:` it may end with, and `pass:`. With `pass: a full review` (Review now: the prompt's
-call has `--full`) review the whole PR and its ticket as a first review, also at a head reviewed before, and keep §7
-for the earlier threads: a resolved one is never raised again, each old comment kept honest. Why: the maintainer, "I
-want a review button everywhere, so that I could manually trigger a full review, for others' and mine PRs, on the PR
-card". The re-check before every post is a call of its own; post only after it printed `OPEN`. Then the reference
-repos and the ticket.
+Start in one call after checking `WORK.md`: `start-pass` checks gates, claims, locks and prints `head:`, `base:`,
+`author:`, `lock:`, `review level:`, `verdict:` and `pass:`. With `pass: a full review` (`--full`), review the whole PR
+and ticket as a first review while keeping §7 for earlier threads. Re-check `pr-watch read pr <repo> <pr>` before every
+post and post only on `OPEN`.
+
 <!-- one plain command per Bash call -->
 ```bash
 pr-watch review start-pass <repo> <pr>
@@ -109,11 +71,9 @@ pr-watch read refs sync
 pr-watch jira fetch <ticket-key>
 ```
 
-Reading and finding (§3, §4): the diff and its `@@` anchors, the repo's history of review comments (page by page),
-a job's attempts; then the findings, a JSON file you wrote (`{"body": "", "comments": [...]}`); then main and the
-checks (only to read why one is red; never to wait for one). A job's log too big to print: save it with `pr-watch read job`,
-then read parts with `sed -n`. A picture the PR adds (a screenshot): save it with `pr-watch read save`, then read the
-file; `curl` is refused.
+Reading and finding (§3, §4): if a job's log is too big, save it with `pr-watch read job` (read with `sed -n`), and save
+PR images with `pr-watch read save` (`curl` is refused).
+
 <!-- one plain command per Bash call -->
 ```bash
 pr-watch read job <repo> <job-id> <scratchpad>/<job-id>.log
@@ -128,7 +88,7 @@ pr-watch read checks <repo> <pr> --required
 pr-watch review post <repo> <pr> <review-file>
 ```
 
-A next round: the threads, a resolve, a round's review folded away.
+Next round (§7):
 <!-- one plain command per Bash call -->
 ```bash
 pr-watch review threads <repo> <pr>
@@ -136,15 +96,11 @@ pr-watch review resolve <repo> <thread-id>
 pr-watch review hide <repo> <pr> <review-id>
 ```
 
-The end, in one call, after the findings' review is up: `end-pass` pushes the finished body, dismisses the lock (kept
-shown: the record of what the review did), posts the verdict and the triage note (a file you wrote; it goes up last
-and your older notes are deleted), marks `<head>` and frees the claim (§5, "The verdict").
-A push during the pass does not change what you read: `--head` is always the head `start-pass` printed (in private
-mode, `self-start`), and your comment links name that head too. `end-pass` refuses another head. The new head gets its
-own pass. Why: a mark for a head the pass did not read says its lines were checked there when they were not.
+End (§5): `end-pass` updates and dismisses the lock, posts the verdict and triage note, marks `<head>` and frees the
+claim. `--head` is always the head `start-pass` (or `self-start`) printed, and comment links use it too. A push during
+the pass gets its own pass.
 
-**The tools PR Watch gives a pass are its words.** `pr-watch report "<what went wrong>" --pr <repo> <number>` reports a
-problem you cannot solve. `pr-watch read refs` reads reference repos, and `pr-watch read` (`code`, `pr`, `prs`, `log`, `job`,
-`save`) reads code, PRs and logs. `pr-watch libfile` reads a pinned library, `pr-watch config` reads settings, and
-`pr-watch writing check` checks prose. `pr-watch waiting` checks pending replies, read-only `pr-watch jira` reads tickets, and
-`pr-watch review ...` is the pass itself. Nothing else of PR Watch's is on the list.
+**The tools PR Watch gives a pass are its words.** `pr-watch report "<what went wrong>" --pr <repo> <number>`,
+`pr-watch read refs`, `pr-watch read` (`code`, `pr`, `prs`, `log`, `job`, `save`), `pr-watch libfile`, `pr-watch config`,
+`pr-watch writing check`, `pr-watch waiting`, read-only `pr-watch jira`, and `pr-watch review ...`. Nothing else of PR
+Watch's is on the list.

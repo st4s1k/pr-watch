@@ -197,3 +197,23 @@ fn both_installed_stays_green_when_one_is_healthy_and_fails_when_neither_is_inst
     );
     assert_eq!(evaluate(true, &[]), vec!["no provider"]);
 }
+
+#[test]
+fn a_green_login_is_not_probed_again_for_ten_minutes() {
+    use prw_dev::cmds::healthcheck::green_login;
+
+    let unprobed = || panic!("probed a login that was green");
+    assert_eq!(green_login(Some(1000), 1000, unprobed), Some(1000));
+    assert_eq!(green_login(Some(1000), 1599, unprobed), Some(1000));
+}
+
+#[test]
+fn a_red_uncached_or_expired_login_is_probed_at_once() {
+    use prw_dev::cmds::healthcheck::green_login;
+
+    assert_eq!(green_login(None, 1000, || true), Some(1000));
+    assert_eq!(green_login(None, 1030, || false), None);
+    assert_eq!(green_login(Some(1000), 1600, || true), Some(1600));
+    assert_eq!(green_login(Some(1000), 1600, || false), None);
+    assert_eq!(green_login(Some(1000), 999, || false), None);
+}

@@ -331,7 +331,9 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   health check is red or Pause is on, and `prw-dev run health-check` only checks installed providers; a cut-off session goes on in the same session. Suites, parse checks and git
   steps go on. Each runner pauses on its own (2026-10-09: "I wish I could choose which runners to leave going
   overnight", "pause not stop"); so does the tests job (2026-10-15: "I want to be able to pause the test job, full
-  suite on each release, I assume it may load the mac").
+  suite on each release, I assume it may load the mac"). A green login is kept 10 minutes
+  (`state/health-logins.json`), so `agy models` does not run every 30 s. A failing login is probed at each check.
+  GitHub and the servers are checked every time.
 - Held (2026-10-27, the maintainer: "one writer keeps it all, one reader answers held, by whom, why"): a runner is
   paused (by you, stops now, goes on at Resume), stopped (by you after its item, or by a rule: a restart on new code)
   or waiting (by a rule, with its words: the usage gate, the health check, Bugs first, the Mac asleep, the login, a loop

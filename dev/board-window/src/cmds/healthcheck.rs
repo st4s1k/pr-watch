@@ -26,6 +26,13 @@ pub struct ProviderHealth {
 }
 
 const TIME: &str = "%Y-%m-%dT%H:%M:%S";
+const LOGINS: &str = "health-logins.json";
+const GREEN_LOGIN_SECONDS: i64 = 600;
+
+pub fn green_login(kept: Option<i64>, now: i64, probe: impl FnOnce() -> bool) -> Option<i64> {
+    kept.filter(|at| (0..GREEN_LOGIN_SECONDS).contains(&(now - at)))
+        .or_else(|| probe().then_some(now))
+}
 
 pub fn evaluate(github_ok: bool, providers: &[ProviderHealth]) -> Vec<String> {
     let mut failing = Vec::new();
@@ -158,12 +165,15 @@ fn check(tools: &Path, file: &Path) -> Health {
     );
     let state_dir = DevHome::of(tools).join("state");
     let _ = std::fs::create_dir_all(&state_dir);
+    let logins = load(&state_dir.join(LOGINS));
+    let now = jiff::Timestamp::now().as_second();
     let (github_ok, providers) = std::thread::scope(|s| {
         let g = s.spawn(|| github(&repo));
         let p: Vec<_> = Cli::ALL
             .into_iter()
             .map(|cli| {
                 let state_dir = &state_dir;
+                let logins = &logins;
                 s.spawn(move || {
                     let name = if cli == Cli::Claude {
                         "Claude"
@@ -171,31 +181,36 @@ fn check(tools: &Path, file: &Path) -> Health {
                         cli.name()
                     };
                     if cli.program().is_err() {
-                        return ProviderHealth {
+                        let absent = ProviderHealth {
                             name,
                             installed: false,
                             network_ok: true,
                             logged_in: true,
                         };
+                        return (absent, None);
                     }
                     let provider = cli.provider();
-                    let (network_ok, logged_in) = std::thread::scope(|inner| {
+                    let (network_ok, green_at) = std::thread::scope(|inner| {
                         let net = inner
                             .spawn(|| !provider.info().needs_network_probe() || claude_servers());
                         let login = inner.spawn(|| {
-                            provider
-                                .login_status(&StateDir::new(state_dir.clone()))
-                                .problem()
-                                .is_none()
+                            let kept = logins.get(name).and_then(Value::as_i64);
+                            green_login(kept, now, || {
+                                provider
+                                    .login_status(&StateDir::new(state_dir.clone()))
+                                    .problem()
+                                    .is_none()
+                            })
                         });
-                        (net.join().unwrap_or(false), login.join().unwrap_or(false))
+                        (net.join().unwrap_or(false), login.join().ok().flatten())
                     });
-                    ProviderHealth {
+                    let health = ProviderHealth {
                         name,
                         installed: true,
                         network_ok,
-                        logged_in,
-                    }
+                        logged_in: green_at.is_some(),
+                    };
+                    (health, green_at)
                 })
             })
             .collect();
@@ -206,6 +221,12 @@ fn check(tools: &Path, file: &Path) -> Health {
                 .collect::<Vec<_>>(),
         )
     });
+    let green: Map<String, Value> = providers
+        .iter()
+        .filter_map(|(provider, at)| at.map(|at| (provider.name.to_string(), at.into())))
+        .collect();
+    slow::keep(tools, LOGINS, &Value::Object(green).to_string());
+    let providers: Vec<ProviderHealth> = providers.into_iter().map(|(health, _)| health).collect();
     let failing = evaluate(github_ok, &providers);
     let refs: Vec<&str> = failing.iter().map(String::as_str).collect();
     let h = next_health(&refs, &load(file), &jiff::Zoned::now());

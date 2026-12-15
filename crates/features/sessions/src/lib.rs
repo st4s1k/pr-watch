@@ -17,6 +17,7 @@ pub mod keepgoing;
 pub mod keys;
 pub mod launch;
 pub mod listed;
+pub mod live;
 pub mod messenger;
 mod messengererror;
 pub mod mine;

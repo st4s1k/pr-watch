@@ -55,6 +55,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("controls.rs::pick_inked", "dropdown"),
     ("controls.rs::web_link", "web-link"),
     ("controls.rs::dot", "status-dot"),
+    ("controls.rs::breathing_dot", "status-dot"),
     ("icons.rs::paint", "icon"),
     ("icons.rs::image", "icon"),
     ("inline.rs::draw", "inline-pieces"),
@@ -127,6 +128,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
 
 const NON_VISUAL_HELPERS: &[&str] = &[
     "chatbutton.rs::name",
+    "controls.rs::breath_alpha",
     "controls.rs::colour",
     "controls.rs::face_width",
     "controls.rs::widest_face",

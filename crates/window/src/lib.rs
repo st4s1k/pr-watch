@@ -86,6 +86,7 @@ pub mod keys;
 pub mod keysettings;
 pub mod layout;
 pub mod list;
+pub mod liveline;
 pub mod logdays;
 pub mod loginitem;
 #[cfg(target_os = "macos")]

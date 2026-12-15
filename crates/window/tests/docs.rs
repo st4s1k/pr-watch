@@ -38,7 +38,7 @@ enum Source {
     Hand,
 }
 
-const ROWS: [Row; 42] = [
+const ROWS: [Row; 44] = [
     Row {
         path: "docs/configuration/advanced/settings-advanced.png",
         source: Source::Scene(|t| settings_at(t, Section::Advanced)),
@@ -154,6 +154,14 @@ const ROWS: [Row; 42] = [
     Row {
         path: "docs/using/my-prs/my-prs-chat.png",
         source: Source::Scene(my_prs_chat),
+    },
+    Row {
+        path: "docs/using/my-prs/my-prs-live-line-hover.png",
+        source: Source::Scene(my_prs_live_line_hover),
+    },
+    Row {
+        path: "docs/using/my-prs/my-prs-live-line.png",
+        source: Source::Scene(my_prs_live_line),
     },
     Row {
         path: "docs/using/my-prs/my-prs-map.png",
@@ -321,6 +329,46 @@ fn my_prs(target: Option<&Path>) {
 fn my_prs_chat(target: Option<&Path>) {
     let mut harness = finding_open();
     harness.get_by_label_contains("Ask \u{203a}").click();
+    keep(&mut harness, target);
+}
+
+fn live_line_open() -> Harness<'static, App> {
+    let mut data = world();
+    data.band.cards[0].steps[1] = prw_window::myprs::CardStep {
+        name: "Fix".into(),
+        state: "run".into(),
+        word: "running".into(),
+        fact: "on it · 6 min".into(),
+        lead: "on it · ".into(),
+        clock: "6 min".into(),
+        since: "2026-11-23T14:40:00Z".into(),
+        life: "active".into(),
+        doing: "Running the upload tests".into(),
+        doing_since: "2026-11-23T14:45:20Z".into(),
+        doing_clock: "40 s".into(),
+        said: "The retry cap holds on 504 now; next I check that the…".into(),
+        session: "API-12-api-221-fix".into(),
+        session_name: "Fixing".into(),
+        url: String::new(),
+        label: String::new(),
+    };
+    let first = data.band.cards.first().map(|card| card.key.clone());
+    let feed = unversioned(window_served(data));
+    let mut harness = drawn_window(feed, first);
+    spring_night(&mut harness);
+    harness
+}
+
+fn my_prs_live_line(target: Option<&Path>) {
+    keep(&mut live_line_open(), target);
+}
+
+fn my_prs_live_line_hover(target: Option<&Path>) {
+    let mut harness = live_line_open();
+    harness
+        .get_by_role_and_label(Role::Link, "Running the upload tests")
+        .hover();
+    harness.run_steps(4);
     keep(&mut harness, target);
 }
 

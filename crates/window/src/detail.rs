@@ -6,6 +6,7 @@ use crate::foldbody::FoldBody;
 use crate::folds::Folds;
 use crate::handsteps::HandView;
 use crate::inplace::InPlace;
+use crate::liveline::LiveLine;
 use crate::mainview::MainView;
 use crate::myprs::{
     parts, Card, CardFold, CardReview, CardStep, FoldLine, FoldRow, Piece, PlanCriterion,
@@ -103,7 +104,7 @@ impl Detail<'_> {
                         }
                         if !card.steps.is_empty() {
                             ui.add_space(theme::SECTION_GAP);
-                            Self::steps(ui, &card.steps);
+                            Self::steps(ui, &card.steps, &mut outs);
                         }
                         if let Some(hand) = &card.hand {
                             ui.add_space(theme::SECTION_GAP);
@@ -214,7 +215,7 @@ impl Detail<'_> {
         }
     }
 
-    fn steps(ui: &mut Ui, steps: &[CardStep]) {
+    fn steps(ui: &mut Ui, steps: &[CardStep], outs: &mut Outs) {
         let t = theme::tokens(ui.ctx());
         Frame::new()
             .fill(t.head)
@@ -227,25 +228,26 @@ impl Detail<'_> {
                         if at > 0 {
                             ui.add_space(theme::ROW_GAP);
                         }
-                        Self::step_row(ui, chunk, 2);
+                        Self::step_row(ui, chunk, 2, outs);
                     }
                 } else {
-                    Self::step_row(ui, steps, steps.len());
+                    Self::step_row(ui, steps, steps.len(), outs);
                 }
             });
+        LiveLine::show(ui, steps, outs);
     }
 
-    fn step_row(ui: &mut Ui, steps: &[CardStep], columns: usize) {
+    fn step_row(ui: &mut Ui, steps: &[CardStep], columns: usize, outs: &mut Outs) {
         ui.columns(columns, |cols| {
             for (col, step) in cols.iter_mut().zip(steps) {
                 col.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
-                    Self::step_cell(ui, step);
+                    Self::step_cell(ui, step, outs);
                 });
             }
         });
     }
 
-    fn step_cell(ui: &mut Ui, step: &CardStep) {
+    fn step_cell(ui: &mut Ui, step: &CardStep, outs: &mut Outs) {
         let t = theme::tokens(ui.ctx());
         let (dot_colour, filled) = match step.state.as_str() {
             "done" => (t.green, true),
@@ -256,19 +258,14 @@ impl Detail<'_> {
             _ => (t.muted, false),
         };
         ui.horizontal(|ui| {
-            controls::dot(ui, dot_colour, filled);
+            if step.is_active() {
+                controls::breathing_dot(ui, dot_colour);
+            } else {
+                controls::dot(ui, dot_colour, filled);
+            }
             ui.label(RichText::new(&step.name).font(theme::semibold(theme::BODY)));
         });
-        if !step.fact.is_empty() {
-            if step.url.is_empty() {
-                ui.label(RichText::new(&step.fact).color(t.muted));
-            } else {
-                controls::web_link(ui, &step.fact, &step.url);
-            }
-        }
-        if !step.doing.is_empty() {
-            ui.label(RichText::new(&step.doing).color(t.faint));
-        }
+        LiveLine::step_fact(ui, step, outs);
     }
 
     fn fold(ui: &mut Ui, card: &Card, fold: &CardFold, outs: &mut Outs) -> Option<CardAction> {

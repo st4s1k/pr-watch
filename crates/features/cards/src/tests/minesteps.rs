@@ -282,7 +282,8 @@ fn a_fix_session_at_work_breathes_with_its_words() {
         reviewed(
             two_open(),
             json!({"thread": {"owners": {"f1": {"kind": "on it", "since": REVIEWED}}},
-                "live": [{"fix": true, "busy": busy, "now": "running tests",
+                "live": [{"fix": true, "who": "API-12-api-221-fix", "name": "Fixing",
+                "busy": busy, "now": "running tests", "said": "The retry cap holds on 504 now.",
                 "nowSince": "2026-11-02T09:58:00Z"}]}),
         )
     };
@@ -293,13 +294,17 @@ fn a_fix_session_at_work_breathes_with_its_words() {
             &fix["life"],
             &fix["doing"],
             &fix["doingSince"],
-            &fix["doingClock"]
+            &fix["doingClock"],
+            &fix["said"],
+            &fix["session"],
         ),
         (
             &json!("active"),
             &json!("running tests"),
             &json!("2026-11-02T09:58:00Z"),
-            &json!("2 min")
+            &json!("2 min"),
+            &json!("The retry cap holds on 504 now."),
+            &json!("API-12-api-221-fix"),
         )
     );
     assert!(fix["label"]
@@ -308,8 +313,13 @@ fn a_fix_session_at_work_breathes_with_its_words() {
         .ends_with(", running tests · 2 min"));
     let idle = steps(&at_work(false));
     assert_eq!(
-        (&step(&idle, "Fix")["life"], &step(&idle, "Fix")["doing"]),
-        (&json!(""), &json!(""))
+        (
+            &step(&idle, "Fix")["life"],
+            &step(&idle, "Fix")["doing"],
+            &step(&idle, "Fix")["said"],
+            &step(&idle, "Fix")["session"],
+        ),
+        (&json!(""), &json!(""), &json!(""), &json!(""))
     );
 }
 

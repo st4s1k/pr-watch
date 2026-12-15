@@ -57,6 +57,7 @@ mod holdconditions;
 mod icon;
 mod iconbar;
 mod keys;
+mod liveline;
 mod logdays;
 mod logs;
 mod longlist;

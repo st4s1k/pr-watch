@@ -99,6 +99,16 @@ impl MineScenes {
                 .after(&[ROW])
                 .sends("GET /api/did?repo=api&pr=221"),
             Scene::of("My PRs › Open Detail for api#221", Pane::List, Worlds::prs).shows("Stages"),
+            Scene::of(
+                "My PRs › Running the upload tests",
+                Pane::List,
+                Worlds::live_fix,
+            )
+            .after(&[ROW])
+            .sends("GET /api/sessions/screen"),
+            Scene::of("My PRs › on it · 6 min", Pane::List, Worlds::live_fix)
+                .after(&[ROW])
+                .sends("GET /api/sessions/screen"),
         ]
     }
 

@@ -274,11 +274,86 @@ pub struct CardStep {
     #[serde(deserialize_with = "null_default")]
     pub fact: String,
     #[serde(deserialize_with = "null_default")]
+    pub lead: String,
+    #[serde(deserialize_with = "null_default")]
+    pub clock: String,
+    #[serde(deserialize_with = "null_default")]
+    pub since: String,
+    #[serde(deserialize_with = "null_default")]
+    pub life: String,
+    #[serde(deserialize_with = "null_default")]
     pub doing: String,
+    #[serde(deserialize_with = "null_default")]
+    pub doing_since: String,
+    #[serde(deserialize_with = "null_default")]
+    pub doing_clock: String,
+    #[serde(deserialize_with = "null_default")]
+    pub said: String,
+    #[serde(deserialize_with = "null_default")]
+    pub session: String,
+    #[serde(deserialize_with = "null_default")]
+    pub session_name: String,
     #[serde(deserialize_with = "null_default")]
     pub url: String,
     #[serde(deserialize_with = "null_default")]
     pub label: String,
+}
+
+impl CardStep {
+    pub fn is_active(&self) -> bool {
+        self.life == "active"
+    }
+
+    pub fn watch(&self) -> Option<crate::sessions::Watch> {
+        if !self.is_active() || self.session.is_empty() {
+            return None;
+        }
+        let name = if self.session_name.is_empty() {
+            self.session.clone()
+        } else {
+            format!("{}: {}", self.session, self.session_name)
+        };
+        Some(crate::sessions::Watch {
+            id: self.session.clone(),
+            name,
+        })
+    }
+
+    pub fn shown_fact(&self, now: i64) -> (String, bool) {
+        if !self.since.is_empty() && !self.lead.is_empty() {
+            if let Some(began) = prw_types::clock::parse(&self.since) {
+                return (
+                    format!("{}{}", self.lead, prw_types::clock::span(now - began)),
+                    true,
+                );
+            }
+        }
+        (self.fact.clone(), false)
+    }
+
+    pub fn shown_doing_age(&self, now: i64) -> (String, bool) {
+        if !self.doing_since.is_empty() {
+            if let Some(began) = prw_types::clock::parse(&self.doing_since) {
+                return (prw_types::clock::span(now - began), true);
+            }
+        }
+        (self.doing_clock.clone(), false)
+    }
+
+    pub fn shown_said(&self) -> Option<&str> {
+        let said = self.said.trim();
+        if said.is_empty() {
+            return None;
+        }
+        let clean = |text: &str| {
+            text.trim()
+                .trim_end_matches('…')
+                .trim_end_matches("...")
+                .trim()
+                .to_lowercase()
+        };
+        (clean(said) != clean(&self.doing)).then_some(said)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Live session line under the My PRs stepper
+
+- **Added** While a session works on a My PRs step, one live line appears under the stepper. It shows a breathing blue
+  dot, the newest action with its age, and the newest sentence faint underneath when it adds new words.
+- **Added** Click the live line or the step's blue words to open that session's screen in the Sessions pane, view only.
+  Closing the viewer leaves the session running.
+- **Changed** The active step dot and live dot stay still under reduced motion, while the elapsed times still tick.
+
 ### Check steps timeline bar no longer overlaps long error lines
 
 - **Fixed** Long error lines in the Check steps popup now stop before the timeline bar instead of running behind it. Hover over a shortened line to read the full text.

@@ -60,6 +60,29 @@ impl Worlds {
         })
     }
 
+    pub fn live_fix() -> Fixed {
+        Self::mine(|card| {
+            card.steps[1] = prw_window::myprs::CardStep {
+                name: "Fix".into(),
+                state: "run".into(),
+                word: "running".into(),
+                fact: "on it · 6 min".into(),
+                lead: "on it · ".into(),
+                clock: "6 min".into(),
+                since: String::new(),
+                life: "active".into(),
+                doing: "Running the upload tests".into(),
+                doing_since: String::new(),
+                doing_clock: "40 s".into(),
+                said: "The retry cap holds on 504 now; next I check that the…".into(),
+                session: "API-12-api-221-fix".into(),
+                session_name: "Fixing".into(),
+                url: String::new(),
+                label: String::new(),
+            };
+        })
+    }
+
     pub fn nobody_asked() -> Fixed {
         Self::mine(|card| {
             card.reviewers = serde_json::from_value(json!({

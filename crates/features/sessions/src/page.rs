@@ -19,6 +19,7 @@ use serde_json::{json, Value};
 
 use crate::event::Event;
 use crate::listed::Listed;
+use crate::live::Live;
 use crate::record::Record;
 use crate::view::View;
 use crate::watchlog::WatchLog;
@@ -491,7 +492,7 @@ impl Page {
         }))
     }
 
-    fn line(record: &Record) -> Value {
+    pub(crate) fn line(record: &Record) -> Value {
         let role = Self::words(record.kind).1;
         let busy = ["starting", "working"].contains(&record.state.as_str());
         let state = if busy { "working" } else { "idle" };
@@ -502,10 +503,28 @@ impl Page {
             .copied()
             .collect::<Vec<_>>()
             .join(" · ");
+        let live = if busy {
+            Live::of(record)
+        } else {
+            Live::default()
+        };
+        let (now, now_at) =
+            if !live.now.is_empty() && (live.now_at >= record.tool_at || record.tool.is_empty()) {
+                (
+                    Event::cut(&live.now, SHOWN),
+                    if live.now_at > 0 {
+                        live.now_at
+                    } else {
+                        record.tool_at
+                    },
+                )
+            } else {
+                (Event::cut(&record.tool, SHOWN), record.tool_at)
+            };
         json!({
             "fix": record.kind != Kind::Review, "who": record.id, "name": role, "doing": said_short, "waits": record.line.waits, "on": record.line.on,
             "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_types::SessionId::as_str),
-            "busy": busy, "now": Event::cut(&record.tool, SHOWN), "nowSince": View::stamp(record.tool_at), "text": text, "title": Self::doing(record),
+            "busy": busy, "now": now, "nowSince": View::stamp(now_at), "said": live.said, "text": text, "title": Self::doing(record),
         })
     }
 

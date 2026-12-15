@@ -193,11 +193,19 @@ never before.
   A row that is yours says what you do after "you": *Send to my session*, *Push*, *Re-run*, *Rebase now* or *Mark it
   ready on GitHub*. A criterion whose findings are all fixed reads *"AC 9 fixed in aa8e194 ·
   the next review confirms"*, grey: it is nobody's move.
-- **Stop telling** and **Tell again** are links. Each step in the strip shows its name, its fact, and what it is doing.
-- Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a static dot each (no connectors) with one fact under it
-  (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"0 of 2 · idle 12 min"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; red is stuck; blue is running; amber is waiting (on you, on a teammate, on checks); a hollow ring is ahead. Under the fact a muted line says
-  what it does now (*"running tests · 2 min"*, *"waits for a build slot"*, *"pushing"*, *"rebasing"*, *"editing
-  notes.md"*, *"reading the code"*).
+- **Stop telling** and **Tell again** are links. Each step in the strip shows its name and its fact.
+- Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each (no connectors) with one fact under it
+  (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"0 of 2 · idle 12 min"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; red is stuck; blue is running; amber is waiting (on you, on a teammate, on checks); a hollow ring is ahead. While
+  a session works on a step, its dot breathes and one live line appears under the stepper. It shows a breathing blue
+  dot, the newest action with its age (*"Running the upload tests · 40 s"*), and the newest sentence faint underneath
+  when it adds new words. Click the live line or the step's blue words to watch that session in the Sessions pane,
+  view only. Closing the viewer leaves the session running. A session that is idle leaves the step still. A step that waits on a teammate
+  (an approval, changes asked) is a still hollow amber dot. The "on it" times tick each second, with no redraw. With
+  reduced motion on, nothing moves and the times still tick.
+
+  ![A My PRs card with a live line under the stepper showing the newest action, its age, and the newest sentence](my-prs-live-line.png)
+
+  ![Pointer on the live line under the stepper showing its underline and tooltip](my-prs-live-line-hover.png)
   A PR in Your call reads *"3 of 4 · your call"* in **Fix**; its Not ready row says *"2 fix sessions ended, 1 comment
   still open"* once, opens to the comment, and carries **Start a fix session** beside the ›. While your own session
   holds the ticket, **Fix** reads *"3 of 5 · with ORD-712-orders"*, your session's full name; hover on it names the fix

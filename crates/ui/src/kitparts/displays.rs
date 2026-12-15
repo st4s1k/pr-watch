@@ -330,7 +330,7 @@ impl Part for StatusDotPart {
             normal: StateEntry::Shown,
             hover: StateEntry::Lacks("None. A status dot has no hover fill."),
             disabled: StateEntry::Shown,
-            busy: StateEntry::Lacks("None. A status dot is static."),
+            busy: StateEntry::Shown,
             error: StateEntry::Shown,
         }
     }
@@ -343,7 +343,11 @@ impl Part for StatusDotPart {
         } else {
             Choices::tone(fixture.choice("tone"))
         };
-        controls::dot(ui, tone.colour(t), filled);
+        if state == PartState::Busy {
+            controls::breathing_dot(ui, tone.colour(t));
+        } else {
+            controls::dot(ui, tone.colour(t), filled);
+        }
     }
 }
 

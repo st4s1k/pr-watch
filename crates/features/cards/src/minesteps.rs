@@ -57,6 +57,9 @@ pub(crate) struct Step {
     doing: String,
     doing_since: String,
     doing_clock: String,
+    said: String,
+    session: String,
+    session_name: String,
 }
 
 impl Step {
@@ -76,6 +79,9 @@ impl Step {
             doing: String::new(),
             doing_since: String::new(),
             doing_clock: String::new(),
+            said: String::new(),
+            session: String::new(),
+            session_name: String::new(),
         }
     }
 
@@ -114,7 +120,8 @@ impl Step {
             "lead": self.lead(), "clock": self.clock, "since": self.since, "link": link, "hint": self.hint,
             "url": self.url,
             "push": self.push, "person": self.person, "life": self.life, "doing": self.doing,
-            "doingClock": self.doing_clock, "doingSince": self.doing_since, "label": self.label(),
+            "doingClock": self.doing_clock, "doingSince": self.doing_since, "said": self.said,
+            "session": self.session, "sessionName": self.session_name, "label": self.label(),
         })
     }
 }
@@ -546,6 +553,9 @@ impl<'a> MineSteps<'a> {
                 doing: doing.to_string(),
                 doing_since: since.to_string(),
                 doing_clock: clock,
+                said: text(&line["said"]).to_string(),
+                session: text(&line["who"]).to_string(),
+                session_name: text(&line["name"]).to_string(),
                 ..step
             };
         }

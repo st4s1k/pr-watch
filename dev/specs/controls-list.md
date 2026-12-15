@@ -79,6 +79,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Claim a claimed ticket back for PR Watch (button) · `POST /api/tickets/unclaim` · rust-tickets · test: claims · window: My PRs › Claim · asks first · at once: Claiming…
 - The tickets of the PRs, their cards (read) · `GET /api/tickets/groups` · rust-tickets · test: tickets_jira · window: My PRs › [API-5] Cancel an order · sends GET /api/my-prs
 - Open terminal of the fix, review or ticket session (button) · `GET /api/sessions/screen` · rust-sessions · test: session_page · window: My PRs › Open terminal · sends GET /api/sessions/screen
+- Live line and active step words under the stepper (link) · `GET /api/sessions/screen` · rust-sessions · test: session_page · window: My PRs › Running the upload tests · sends GET /api/sessions/screen · window: My PRs › on it · 6 min · sends GET /api/sessions/screen
 - Stages, the map (link) · `GET /api/map` `GET /api/map/diagram` · rust-serve · test: serve · window: My PRs › Stages · sends GET /api/stages
 - What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: My PRs › What it did · sends GET /api/did?repo=api&pr=221
 - History fold (header) · `GET /api/history` · rust-cards · test: history · window: My PRs › History

@@ -5,6 +5,7 @@ use egui::{
     self, accesskit::Role, pos2, vec2, AtomExt, Color32, Context, CursorIcon, Id, IdSalt, Image,
     Rect, Response, RichText, Sense, Stroke, Ui, WidgetInfo,
 };
+use num_traits::ToPrimitive;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -612,10 +613,30 @@ pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
 }
 
 pub fn dot(ui: &mut Ui, colour: Color32, filled: bool) {
-    let (r, _) = ui.allocate_exact_size(vec2(8.0, 10.0), Sense::hover());
+    let (r, _) = ui.allocate_exact_size(theme::DOT_BOX, Sense::hover());
     if filled {
         ui.painter().circle_filled(r.center(), 3.0, colour);
     } else {
         ui.painter().circle_stroke(r.center(), 2.5, (1.2, colour));
+    }
+}
+
+pub fn breath_alpha(time: f64, reduced: bool) -> f32 {
+    if reduced {
+        return 1.0;
+    }
+    let wave = (time * std::f64::consts::PI).cos() * 0.5 + 0.5;
+    (0.45 + 0.55 * wave).to_f32().unwrap_or(1.0)
+}
+
+pub fn breathing_dot(ui: &mut Ui, colour: Color32) {
+    let (r, _) = ui.allocate_exact_size(theme::DOT_BOX, Sense::hover());
+    let reduced = theme::reduced_motion(ui.ctx());
+    let alpha = breath_alpha(ui.input(|i| i.time), reduced);
+    ui.painter()
+        .circle_filled(r.center(), 3.0, colour.gamma_multiply(alpha));
+    if !reduced && ui.is_rect_visible(r) {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(80));
     }
 }

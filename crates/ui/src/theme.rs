@@ -483,6 +483,7 @@ pub const BAR: f32 = 34.0;
 pub const STATUS: f32 = 24.0;
 pub const STATUS_TEXT: f32 = 12.0;
 pub const STATUS_DOT_BOX: f32 = 8.0;
+pub const DOT_BOX: egui::Vec2 = egui::vec2(8.0, 10.0);
 pub const STATUS_DOT_GAP: f32 = 5.0;
 pub const ACTS: f32 = 40.0;
 pub const SIDE_LEFT: f32 = 220.0;
@@ -726,6 +727,19 @@ fn palette_id() -> Id {
 
 fn forced_hover_id() -> Id {
     Id::unique("prw forced hover")
+}
+
+fn reduced_motion_id() -> Id {
+    Id::unique("prw reduced motion")
+}
+
+pub fn reduced_motion(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(reduced_motion_id()))
+        .unwrap_or(false)
+}
+
+pub fn set_reduced_motion(ctx: &Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(reduced_motion_id(), on));
 }
 
 pub fn forced_hover(ctx: &Context) -> bool {

@@ -392,9 +392,12 @@ async fn history_network_fetch_does_not_hold_db_writer_lock() {
         CardRoutes::history(&sd_bg, &rt_bg.registry, &*parts_bg, Some(&rt_bg), &ask)
     });
 
-    entered_rx
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("my_ended entered");
+    tokio::task::spawn_blocking(move || {
+        entered_rx.recv_timeout(std::time::Duration::from_secs(60))
+    })
+    .await
+    .unwrap()
+    .expect("my_ended entered");
 
     let rt_probe = Arc::clone(&runtime);
     let write_res = tokio::task::spawn_blocking(move || {

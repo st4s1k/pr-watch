@@ -8,7 +8,10 @@ use eframe::egui::{
 use prw_ui::icons::Icon;
 use prw_ui::parts::pill_width;
 use prw_ui::stepbar::{step_bar, Seg};
-use prw_ui::theme::{self, regular, semibold, Palette, Tone, BODY, ROW};
+use prw_ui::theme::{
+    self, regular, semibold, Palette, Tone, BODY, KIT_CARD_PAD, ROW, ROW_GAP, ROW_MARGIN,
+    SMALL_GAP, SMALL_MARGIN, TIGHT_GAP,
+};
 use std::f32::consts::FRAC_PI_2;
 
 pub const FOLD: &str = "NEXT RELEASE";
@@ -16,6 +19,7 @@ pub const FOLD: &str = "NEXT RELEASE";
 const COL_GAP: f32 = 16.0;
 const CHEVRON_SIZE: f32 = 12.0;
 const TAG_SIZE: f32 = 14.0;
+const PIVOT: f32 = 0.5;
 
 pub struct NextReleaseStrip;
 
@@ -27,9 +31,9 @@ impl NextReleaseStrip {
         let t = theme::tokens(ui.ctx());
         let up_to_date = nr.is_up_to_date();
         let margin = if up_to_date {
-            Margin::symmetric(10, 4)
+            Margin::symmetric(KIT_CARD_PAD, ROW_MARGIN)
         } else {
-            Margin::symmetric(10, 6)
+            Margin::symmetric(KIT_CARD_PAD, SMALL_MARGIN)
         };
         let frame = Frame::new()
             .fill(t.panel)
@@ -56,7 +60,7 @@ impl NextReleaseStrip {
                 .max_rect(rect)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        inner.spacing_mut().item_spacing.x = 6.0;
+        inner.spacing_mut().item_spacing.x = SMALL_GAP;
         let chevron_rect = Self::icon_rect(&mut inner, CHEVRON_SIZE);
         Icon::Right
             .image(CHEVRON_SIZE)
@@ -96,7 +100,7 @@ impl NextReleaseStrip {
         if Self::header_row(ui, nr, segs, openness, t) {
             b.fold(FOLD);
         }
-        ui.add_space(4.0);
+        ui.add_space(ROW_GAP);
         step_bar(ui, "Next release", &segs);
         if open {
             Self::drawer(ui, nr, t);
@@ -118,13 +122,13 @@ impl NextReleaseStrip {
                 .max_rect(rect)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        inner.spacing_mut().item_spacing.x = 6.0;
+        inner.spacing_mut().item_spacing.x = SMALL_GAP;
         let chevron_colour = if row.hovered() { t.text } else { t.faint };
         let chevron_rect = Self::icon_rect(&mut inner, CHEVRON_SIZE);
         Icon::Right
             .image(CHEVRON_SIZE)
             .tint(chevron_colour)
-            .rotate(openness * FRAC_PI_2, vec2(0.5, 0.5))
+            .rotate(openness * FRAC_PI_2, vec2(PIVOT, PIVOT))
             .paint_at(&inner, chevron_rect);
         inner.add(Icon::Release.image(TAG_SIZE).tint(t.muted));
         inner.add(
@@ -156,7 +160,7 @@ impl NextReleaseStrip {
             .extend(),
         );
         inner.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
+            ui.spacing_mut().item_spacing.x = SMALL_GAP;
             let markers = Self::markers(nr, segs, t);
             for (i, (label, colour, bold)) in markers.into_iter().rev().enumerate() {
                 if i > 0 {
@@ -172,10 +176,10 @@ impl NextReleaseStrip {
     }
 
     fn drawer(ui: &mut Ui, nr: &NextRelease, t: &Palette) {
-        ui.add_space(6.0);
+        ui.add_space(SMALL_GAP);
         let (sep, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
         ui.painter().rect_filled(sep, CornerRadius::ZERO, t.hair);
-        ui.add_space(6.0);
+        ui.add_space(SMALL_GAP);
         let total = ui.available_width();
         let col_w = ((total - COL_GAP) / 2.0).max(80.0);
         ui.horizontal_top(|ui| {
@@ -197,7 +201,7 @@ impl NextReleaseStrip {
                 .font(semibold(BODY))
                 .color(t.text),
         );
-        ui.add_space(2.0);
+        ui.add_space(TIGHT_GAP);
         if nr.changes.is_empty() {
             ui.label(
                 RichText::new("No unreleased entries.")
@@ -209,7 +213,7 @@ impl NextReleaseStrip {
         let green = Tone::Green.colour(t);
         for title in &nr.changes {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.spacing_mut().item_spacing.x = SMALL_GAP;
                 ui.add(Label::new(RichText::new("✓").font(regular(BODY)).color(green)).extend());
                 let (res, elided) = cut(ui, title, regular(BODY), t.text);
                 if elided {
@@ -232,7 +236,7 @@ impl NextReleaseStrip {
                 )
             };
             ui.label(RichText::new(head).font(semibold(BODY)).color(amber));
-            ui.add_space(2.0);
+            ui.add_space(TIGHT_GAP);
             for bug in &nr.bugs {
                 Self::blocker_row(ui, bug, t);
             }
@@ -244,7 +248,7 @@ impl NextReleaseStrip {
                 nr.suite_blockers.len()
             );
             ui.label(RichText::new(head).font(semibold(BODY)).color(amber));
-            ui.add_space(2.0);
+            ui.add_space(TIGHT_GAP);
             for item in &nr.suite_blockers {
                 Self::blocker_row(ui, item, t);
             }
@@ -256,7 +260,7 @@ impl NextReleaseStrip {
                     .font(semibold(BODY))
                     .color(amber),
             );
-            ui.add_space(2.0);
+            ui.add_space(TIGHT_GAP);
             let (res, elided) = cut(ui, log, regular(BODY), t.muted);
             if elided {
                 res.on_hover_text(log);
@@ -269,7 +273,7 @@ impl NextReleaseStrip {
                     .font(semibold(BODY))
                     .color(Tone::Blue.colour(t)),
             );
-            ui.add_space(2.0);
+            ui.add_space(TIGHT_GAP);
             ui.label(
                 RichText::new(format!("Cutting DMG · {mins} min"))
                     .font(regular(BODY))
@@ -283,7 +287,7 @@ impl NextReleaseStrip {
                     .font(semibold(BODY))
                     .color(Tone::Blue.colour(t)),
             );
-            ui.add_space(2.0);
+            ui.add_space(TIGHT_GAP);
             ui.label(
                 RichText::new(format!("Running · {mins} min"))
                     .font(regular(BODY))
@@ -296,7 +300,7 @@ impl NextReleaseStrip {
                 .font(semibold(BODY))
                 .color(t.muted),
         );
-        ui.add_space(2.0);
+        ui.add_space(TIGHT_GAP);
         ui.label(
             RichText::new("None · ready for release")
                 .font(regular(BODY))
@@ -315,7 +319,7 @@ impl NextReleaseStrip {
                 .max_rect(left_rect)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        left.spacing_mut().item_spacing.x = 6.0;
+        left.spacing_mut().item_spacing.x = SMALL_GAP;
         left.add(
             Label::new(
                 RichText::new("●")

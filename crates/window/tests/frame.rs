@@ -1625,13 +1625,16 @@ fn pr_reviews_swaps_detail_and_the_queue() {
         "the queue opens first"
     );
 
-    let row = reviews_world().band.bands[0].rows[0].label();
-    harness.get_by_label(&row).click();
+    let detail = format!(
+        "Open Detail for {}",
+        reviews_world().band.bands[0].rows[0].key
+    );
+    harness.get_by_label(&detail).click();
     harness.run_steps(4);
     assert_eq!(
         shown(&harness),
         [false, true, false],
-        "a pick brings Detail"
+        "opening Detail brings Detail"
     );
 
     harness.state_mut().focus_pane(Pane::Queue);
@@ -1645,7 +1648,7 @@ fn pr_reviews_swaps_detail_and_the_queue() {
         [false, false, true],
         "Repos takes the place"
     );
-    harness.get_by_label(&row).click();
+    harness.get_by_label(&detail).click();
     harness.run_steps(4);
     assert_eq!(shown(&harness), [false, true, false]);
 }

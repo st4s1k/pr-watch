@@ -181,6 +181,12 @@ impl TicketScenes {
             .after(&[STEPS_ROW])
             .pressing(Target::role(Role::Button, "Done"))
             .sends("POST /api/tickets/steps"),
+            Scene::of(
+                "My tickets › Open Detail for API-212",
+                Pane::Tickets,
+                || Worlds::tickets(STAGES_TICKETS_WORLD),
+            )
+            .shows("Expand ticket"),
         ]
     }
 }

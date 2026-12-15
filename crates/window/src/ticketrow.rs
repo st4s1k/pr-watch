@@ -1,6 +1,6 @@
 use crate::blockedline::BlockedLine;
 use crate::pending::Pending;
-use crate::rowactions::RowAction;
+use crate::rowactions::{detail_button, RowAction, Weight};
 use crate::ticketbranch::Kid;
 use crate::ticketcolumns::Columns;
 use crate::tickets::{JiraLine, Note, OwnerLine, TicketRow};
@@ -68,6 +68,7 @@ pub struct RowView<'a> {
 pub struct Painted {
     pub response: Response,
     pub pressed: Option<usize>,
+    pub detail: bool,
     pub sub_kids: Vec<Kid>,
 }
 
@@ -121,7 +122,7 @@ impl RowView<'_> {
                 self.look.flags.open,
             );
         }
-        let (pressed, cut) = self.first_line(ui, rect, left, first);
+        let (pressed, detail, cut) = self.first_line(ui, rect, left, first);
         let mut top = rect.top() + theme::TICKET_ROW;
         let mut sub_kids = Vec::with_capacity(under.len());
         for (line, rows) in under {
@@ -138,11 +139,18 @@ impl RowView<'_> {
         Painted {
             response,
             pressed,
+            detail,
             sub_kids,
         }
     }
 
-    fn first_line(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> (Option<usize>, bool) {
+    fn first_line(
+        &self,
+        ui: &mut Ui,
+        rect: Rect,
+        left: f32,
+        cy: f32,
+    ) -> (Option<usize>, bool, bool) {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
@@ -178,7 +186,7 @@ impl RowView<'_> {
             let colour = tint(ink(&STATUS, &row.tone, t).unwrap_or(t.muted));
             widgets::status_in(ui, spot, &row.status, colour, calm || row.tone == "done");
         }
-        let (pressed, right) = self.buttons(ui, left, right, cy);
+        let (pressed, detail, right) = self.buttons(ui, left, right, cy);
         let key = format!("{} ↗", row.key);
         let size = ui
             .painter()
@@ -208,7 +216,7 @@ impl RowView<'_> {
         let cut = title.elided;
         ui.painter()
             .galley(Pos2::new(x, cy - title.size().y / 2.0), title, colour);
-        (pressed, cut)
+        (pressed, detail, cut)
     }
 
     fn word(ui: &Ui, spot: Rect, words: &str, colour: Color32) {
@@ -228,10 +236,7 @@ impl RowView<'_> {
         widgets::tooltip(response, words);
     }
 
-    fn buttons(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (Option<usize>, f32) {
-        if self.actions.is_empty() || (self.look.flags.open && self.row.has_card()) {
-            return (None, right);
-        }
+    fn buttons(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (Option<usize>, bool, f32) {
         let half = theme::ROW / 2.0;
         let strip = Rect::from_min_max(Pos2::new(left, cy - half), Pos2::new(right, cy + half));
         let mut child = ui.new_child(
@@ -240,14 +245,33 @@ impl RowView<'_> {
                 .layout(Layout::right_to_left(Align::Center))
                 .id_salt(("ticket-actions", &self.row.key)),
         );
-        child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
         let mut pressed = None;
-        for (n, action) in self.actions.iter().enumerate().rev() {
-            if action.show(&mut child, self.pending) {
-                pressed = Some(n);
+        let mut detail = false;
+        let mut drew_detail = false;
+        let show_actions =
+            !self.actions.is_empty() && (!self.look.flags.open || !self.row.has_card());
+        if show_actions {
+            for (n, action) in self.actions.iter().enumerate().rev() {
+                let is_chat = matches!(action.weight, Weight::Chat { .. });
+                child.spacing_mut().item_spacing.x = if is_chat {
+                    theme::ICON_BAR_GAP
+                } else {
+                    theme::WIDE_GAP
+                };
+                if action.show(&mut child, self.pending) {
+                    pressed = Some(n);
+                }
+                if is_chat && !drew_detail {
+                    child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+                    detail = detail_button(&mut child, &self.row.key).clicked();
+                    drew_detail = true;
+                }
             }
         }
-        (pressed, child.min_rect().left() - theme::WIDE_GAP)
+        if !drew_detail {
+            detail = detail_button(&mut child, &self.row.key).clicked();
+        }
+        (pressed, detail, child.min_rect().left() - theme::WIDE_GAP)
     }
 
     fn title_look(&self, t: &Palette) -> (FontId, Color32) {

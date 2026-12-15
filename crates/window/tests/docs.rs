@@ -500,10 +500,7 @@ fn cards_map(target: Option<&Path>) {
     let feed = feed(TICKETS_WORLD, REVIEWS_CARDS_WORLD);
     let mut harness = opened(Pane::Reviews, WINDOW, feed, look::middle_closed);
     harness
-        .get_by_role_and_label(
-            Role::Button,
-            "Cap the daily orders per customer, #209, Checks failed · Inês fixes them",
-        )
+        .get_by_role_and_label(Role::Button, "Open Detail for api#209")
         .click();
     harness.run_steps(4);
     harness

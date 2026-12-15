@@ -8,7 +8,7 @@ use crate::mergedview::{MergedGo, MergedView};
 use crate::myprs::{Band, Card, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
-use crate::rowactions::Show;
+use crate::rowactions::{detail_button, Show};
 use crate::rowlines::{RowLines, RowStand};
 use crate::state::State;
 use crate::ticketbranch::{Branch, Kid};
@@ -55,6 +55,18 @@ impl Picks<'_> {
         );
         if button.show(&mut child).clicked() {
             *self.show = Some(Show::Chat(using()));
+        }
+    }
+
+    fn detail(&mut self, ui: &mut Ui, cell: Rect, key: &str) {
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(cell)
+                .id_salt(("detail-cell", key)),
+        );
+        if detail_button(&mut child, key).clicked() {
+            *self.selected = Some(key.to_string());
+            *self.show = Some(Show::Detail);
         }
     }
 
@@ -546,6 +558,10 @@ impl List<'_> {
         if response.clicked() {
             *picks.selected = Some(card.key.clone());
         }
+        if response.double_clicked() {
+            *picks.selected = Some(card.key.clone());
+            *picks.show = Some(Show::Detail);
+        }
         let bg_slot = ui.painter().add(egui::Shape::Noop);
         ui.painter().hline(
             rect.x_range(),
@@ -559,10 +575,12 @@ impl List<'_> {
             rect.left() + theme::PAD + f32::from(level) * theme::TREE_STEP + theme::CARET / 2.0;
         widgets::mark(ui, Pos2::new(mark_x, cy), card.mark());
 
-        let cell = Picks::cell(rect.right() - theme::PAD, cy);
-        picks.chat(ui, cell, &card.key, || {
+        let chat_cell = Picks::cell(rect.right() - theme::PAD, cy);
+        picks.chat(ui, chat_cell, &card.key, || {
             ChatUse::pr(&card.key, card.ticket.as_deref())
         });
+        let detail_cell = Picks::cell(chat_cell.left() - theme::ICON_BAR_GAP, cy);
+        picks.detail(ui, detail_cell, &card.key);
         let rebase = InPlace::at(pending, Control::Rebase, card.key.as_str());
         let (words, colour) = match rebase.words() {
             Some(words) if rebase.waits() => (words, t.blue.gamma_multiply(theme::BUSY_OPACITY)),
@@ -577,7 +595,7 @@ impl List<'_> {
                 spins: card.icon.as_deref() == Some("spinner"),
             },
             left: rect.left() + Self::text_left() + f32::from(level) * theme::TREE_STEP,
-            right: cell.left() - theme::WIDE_GAP,
+            right: detail_cell.left() - theme::WIDE_GAP,
             cy,
             in_group: level > 0,
         };

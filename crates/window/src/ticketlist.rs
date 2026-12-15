@@ -561,15 +561,23 @@ impl Opening<'_> {
         if let Some(n) = painted.pressed {
             self.run(ui, row, row.version_in(self.versions), &actions[n]);
         }
+        if painted.detail {
+            *self.picked = Some(row.key.clone());
+            *self.show = Some(Show::Detail);
+        }
         if painted.response.clicked() {
             *self.picked = Some(row.key.clone());
             if row.opens() {
                 let open = self.folds.open(fold, false);
                 self.folds.keep(fold, !open);
-                if !open {
+                if !open && !painted.response.double_clicked() {
                     self.chats.look(&row.key);
                 }
             }
+        }
+        if painted.response.double_clicked() {
+            *self.picked = Some(row.key.clone());
+            *self.show = Some(Show::Detail);
         }
         (painted.response.rect, painted.sub_kids)
     }

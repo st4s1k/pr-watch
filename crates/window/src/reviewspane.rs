@@ -24,6 +24,9 @@ pub enum ReviewsGo {
     Pick {
         key: String,
     },
+    OpenDetail {
+        key: String,
+    },
     Checks {
         key: String,
     },
@@ -188,12 +191,20 @@ impl ReviewsPane<'_> {
             now,
             picked: self.state.picked() == Some(row.key.as_str()),
         };
-        let response = view.show(ui);
+        let drawn = view.show(ui);
         if scroll {
-            response.scroll_to_me(Some(Align::TOP));
+            drawn.response.scroll_to_me(Some(Align::TOP));
         }
-        response.clicked().then(|| ReviewsGo::Pick {
-            key: row.key.clone(),
-        })
+        if drawn.detail || drawn.response.double_clicked() {
+            Some(ReviewsGo::OpenDetail {
+                key: row.key.clone(),
+            })
+        } else if drawn.response.clicked() {
+            Some(ReviewsGo::Pick {
+                key: row.key.clone(),
+            })
+        } else {
+            None
+        }
     }
 }

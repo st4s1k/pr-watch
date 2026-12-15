@@ -911,6 +911,9 @@ impl App {
             Some(ReviewsGo::CheckNow) => self.act(Act::CheckNow),
             Some(ReviewsGo::Pick { key }) => {
                 self.state.reviews.pick(&key);
+            }
+            Some(ReviewsGo::OpenDetail { key }) => {
+                self.state.reviews.pick(&key);
                 self.focus_pane(Pane::Detail);
             }
             Some(ReviewsGo::Checks { key }) => self.state.reviews.flip_checks(&key),
@@ -1110,6 +1113,7 @@ impl App {
                 }
             }
             Show::Mine(key) => self.show_mine(key),
+            Show::Detail => self.focus_pane(Pane::Detail),
         }
     }
 

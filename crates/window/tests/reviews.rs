@@ -508,8 +508,6 @@ fn cards_window(name: &str, prw: Watching) -> Harness<'static, App> {
 }
 
 const AUTHOR_ROW: &str = "Cap the daily orders per customer, #209, Checks failed · Inês fixes them";
-const RUNNING_ROW: &str = "Rework the lock around the review, #81, Reviewing";
-const READY_ROW: &str = "Round the refunds to cents, #220, Nothing outstanding at 5baf4e2";
 const HEAD: &str = "5baf4e2c0a1b2c3d4e5f60718293a4b5c6d7e8f9";
 
 fn approve_press() -> CardAction {
@@ -670,6 +668,13 @@ fn pick(harness: &mut Harness<'static, App>, row: &str) {
     harness.run_steps(4);
 }
 
+fn open_detail(harness: &mut Harness<'static, App>, key: &str) {
+    harness
+        .get_by_label(&format!("Open Detail for {key}"))
+        .click();
+    harness.run_steps(4);
+}
+
 fn top(harness: &Harness<'static, App>, words: &str) -> f32 {
     harness.get_by_label(words).rect().top()
 }
@@ -689,6 +694,12 @@ fn a_click_on_a_row_picks_it_and_opens_no_card() {
     pick(&mut harness, AUTHOR_ROW);
     assert_eq!(picked(&harness), Some("api#209"));
     assert_eq!(toggled(&harness, AUTHOR_ROW), Some(Toggled::True));
+    assert!(
+        !harness.state().on_screen(Pane::Detail),
+        "single-click selects without opening a closed Detail"
+    );
+
+    open_detail(&mut harness, "api#209");
     assert!(harness.state().on_screen(Pane::Detail));
     let detail = harness.state().pane_rect(Pane::Detail).unwrap();
     for words in ["Conflicts", "Approve again", "What it did", "Stages"] {
@@ -773,7 +784,8 @@ fn detail_holds_every_part_of_the_card_in_order() {
         prw.review_answers(vec![Ok(every_part())]),
     );
     harness.set_size(egui::vec2(1600.0, 1400.0));
-    pick(&mut harness, AUTHOR_ROW);
+    harness.step();
+    open_detail(&mut harness, "api#209");
     let order = [
         "Cap the daily orders per customer",
         "api #209 ↗",
@@ -817,7 +829,8 @@ fn detail_of_a_pr_with_only_a_title_and_an_author_draws_no_other_line() {
     let row = bare.band.bands[0].rows[0].label();
     let (prw, _) = Watching::new();
     let mut harness = reviews_window("reviews-bare.json", prw.review_answers(vec![Ok(bare)]));
-    pick(&mut harness, &row);
+    let _ = row;
+    open_detail(&mut harness, "api#7");
     harness.get_by_label("Bare");
     harness.get_by_label("api #7 ↗");
     let by = harness.get_by_label("by lena").rect();
@@ -847,7 +860,7 @@ fn detail_follows_the_picked_pr_and_empties_when_it_leaves() {
         "reviews-follow.json",
         prw.review_answers(vec![Ok(cards_world()), Ok(changed), Ok(gone)]),
     );
-    pick(&mut harness, AUTHOR_ROW);
+    open_detail(&mut harness, "api#209");
     assert!(harness.query_by_label("a fresh note").is_none());
 
     harness.get_by_label("Refresh PR reviews").click();
@@ -864,9 +877,7 @@ fn detail_follows_the_picked_pr_and_empties_when_it_leaves() {
 fn a_queued_card_says_what_it_waits_for() {
     let (prw, _) = Watching::new();
     let mut harness = cards_window("reviews-queued.json", prw);
-    let row = "Keep the customer's basket across sessions, #216, Review queued · waits for its author";
-    harness.get_by_label(row).click();
-    harness.run_steps(4);
+    open_detail(&mut harness, "api#216");
     harness.get_by_label("waits: 2 of your 3 comments unanswered · starts by 15:10 at the latest");
 }
 
@@ -883,7 +894,7 @@ fn the_pr_number_opens_its_page_and_picks_nothing() {
 fn approve_is_sent_once_with_its_head() {
     let (prw, seen) = Watching::new();
     let mut harness = cards_window("reviews-approve.json", prw.holding_presses());
-    pick(&mut harness, READY_ROW);
+    open_detail(&mut harness, "api#220");
     harness
         .get_by_role_and_label(egui::Role::Link, "Approve")
         .click();
@@ -904,7 +915,7 @@ fn approve_is_sent_once_with_its_head() {
 fn a_refused_approve_puts_the_link_back_with_its_reason() {
     let (prw, seen) = Watching::new();
     let mut harness = cards_window("reviews-approve-refused.json", prw.holding_presses());
-    pick(&mut harness, READY_ROW);
+    open_detail(&mut harness, "api#220");
     harness
         .get_by_role_and_label(egui::Role::Link, "Approve")
         .click();
@@ -925,8 +936,7 @@ fn a_refused_approve_puts_the_link_back_with_its_reason() {
 fn approve_again_is_the_same_press_on_its_own_pr() {
     let (prw, seen) = Watching::new();
     let mut harness = cards_window("reviews-approve-again.json", prw.holding_presses());
-    harness.get_by_label(AUTHOR_ROW).click();
-    harness.run_steps(4);
+    open_detail(&mut harness, "api#209");
     harness.get_by_label("Your approval of 9f8e7d6 was dropped by this review: its findings stand");
     harness
         .get_by_role_and_label(egui::Role::Link, "Approve again")
@@ -947,7 +957,7 @@ fn approve_again_is_the_same_press_on_its_own_pr() {
 fn a_finished_approve_reads_reviews_again() {
     let (prw, seen) = Watching::new();
     let mut harness = cards_window("reviews-approved.json", prw.holding_presses());
-    pick(&mut harness, READY_ROW);
+    open_detail(&mut harness, "api#220");
     harness
         .get_by_role_and_label(egui::Role::Link, "Approve")
         .click();
@@ -969,8 +979,7 @@ fn a_finished_approve_reads_reviews_again() {
 fn more_shows_every_check_and_show_less_folds_them() {
     let (prw, _) = Watching::new();
     let mut harness = cards_window("reviews-more.json", prw);
-    harness.get_by_label(AUTHOR_ROW).click();
-    harness.run_steps(4);
+    open_detail(&mut harness, "api#209");
     harness.get_by_label("build");
     assert!(
         harness.query_by_label("e2e").is_none(),
@@ -996,8 +1005,7 @@ fn more_shows_every_check_and_show_less_folds_them() {
 fn a_running_card_pauses_and_stop_asks_first() {
     let (prw, seen) = Watching::new();
     let mut harness = cards_window("reviews-running.json", prw.holding_presses());
-    harness.get_by_label(RUNNING_ROW).click();
-    harness.run_steps(4);
+    open_detail(&mut harness, "web#81");
     harness.get_by_label("12 actions");
     harness.get_by_label("reading 4 files · working");
 
@@ -1054,8 +1062,7 @@ fn a_running_card_pauses_and_stop_asks_first() {
 fn open_terminal_on_a_running_card_shows_its_screen() {
     let (prw, seen) = Watching::new();
     let mut harness = cards_window("reviews-terminal.json", prw);
-    harness.get_by_label(RUNNING_ROW).click();
-    harness.run_steps(4);
+    open_detail(&mut harness, "web#81");
     assert!(
         seen.lock().unwrap().screens.is_empty(),
         "nothing is read before the press"
@@ -1087,7 +1094,7 @@ fn a_row_with_no_card_shows_its_head_in_detail() {
     let mut harness = cards_window("reviews-no-card.json", prw);
     harness.get_by_label("Approved").click();
     harness.run_steps(4);
-    pick(&mut harness, "Pay refunds in one pass, #201, Approved");
+    open_detail(&mut harness, "api#201");
     assert_eq!(picked(&harness), Some("api#201"));
     harness.get_by_label("api #201 ↗");
 }
@@ -1338,16 +1345,13 @@ fn panels_two_and_three_draw_in_dark_and_light() {
         harness.get_by_label("Reviewing");
         harness.get_by_label("Queued");
         harness.get_by_label("Changes asked");
-        pick(&mut harness, AUTHOR_ROW);
+        open_detail(&mut harness, "api#209");
         harness.get_by_label("Move to Not reviewed");
         let _ = harness.render().expect("render panel 2");
         harness.get_by_label("Refresh PR reviews").click();
         harness.run_steps(4);
         harness.get_by_label("Stopped");
-        pick(
-            &mut harness,
-            "Cancel an order once its refund clears, #212, 2 tries · no verdict",
-        );
+        open_detail(&mut harness, "api#212");
         harness.get_by_label("Try 1 stopped");
         harness.get_by_label("Try 2 stopped");
         harness.get_by_label("Resume");

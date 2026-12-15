@@ -44,6 +44,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Export of a session (button) · `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › Export · at once: Exporting…
 - What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: Detail › What it did · sends GET /api/did?repo=api&pr=209
 - Stages, the map (link) · `GET /api/map/review` `GET /api/map/review/diagram` · rust-serve · test: serve · window: Detail › Stages · sends GET /api/stages
+- Row Detail icon button, opens Detail for that PR (button) · no request · rust-reviews · test: reviews · window: PR reviews › Open Detail for api#209
 - page only: Copy as prompt, the folds, the sort.
 
 ### My PRs
@@ -85,6 +86,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - History story fold (header) · reads the kept layout, no request · rust-cards · test: history · window: My PRs › KIT-140 Export job retries
 - History ticket link (link) · opens Jira, no request · rust-cards · test: history · window: My PRs › KIT-143 ↗
 - History PR link (link) · opens GitHub, no request · rust-cards · test: history · window: My PRs › harbor #214 ↗
+- Row Detail icon button, opens Detail for that PR (button) · no request · rust-cards · test: myprs · window: My PRs › Open Detail for api#221
 - page only: Copy as prompt, the folds, the fold of Ready.
 
 ### Merged (PRs and My PRs)
@@ -124,6 +126,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Tick a step, in the picked ticket's Detail (switch) · `POST /api/tickets/steps` · rust-tickets · test: steps · window: My tickets › Tick a step
 - Give a step to the other owner, its Agent or You word in the picked ticket's Detail (button) · `POST /api/tickets/steps` · rust-tickets · test: steps · window: My tickets › Give a step
 - Done, on once every step of yours is ticked, in the picked ticket's Detail (button) · `POST /api/tickets/steps` · rust-tickets · test: steps · window: My tickets › Done
+- Row Detail icon button, opens Detail for that ticket (button) · no request · rust-tickets · test: ticketdetail · window: My tickets › Open Detail for API-212
 - page only: the sprint folds, the sort, Copy.
 
 ### Chats (side column)

@@ -20,7 +20,6 @@ use prw_window::reviews::Reviews;
 use prw_window::state::State;
 use std::sync::{Arc, Mutex};
 
-const FIRST_ROW: &str = "Cancel an order once its refund clears, #212, Lena asked you for a review";
 const QUEUED_ROW: &str =
     "Keep the customer's basket across sessions, #216, Review queued · starts after web #81";
 const RETRY_ROW: &str = "Retry the settle job, #217, Review queued · next in the background";
@@ -40,7 +39,7 @@ fn go_window_reading(
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().focus_pane(Pane::Reviews);
     harness.run_steps(6);
-    harness.get_by_label(FIRST_ROW).click();
+    harness.get_by_label("Open Detail for api#212").click();
     harness.run_steps(4);
     harness
 }

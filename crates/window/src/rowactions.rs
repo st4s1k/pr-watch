@@ -4,10 +4,24 @@ use crate::pending::Pending;
 use crate::prw::{CardAction, TicketPress};
 use crate::sessions::Watch;
 use crate::tickets::{MoveAsk, RowButton, TicketRow};
-use eframe::egui::{self, Response, Sense, Ui};
+use eframe::egui::{self, Rect, Response, Role, Sense, Ui, Vec2, WidgetInfo};
 use prw_ui::chatbutton::ChatButton;
+use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
+
+pub fn detail_button(ui: &mut Ui, key: &str) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let name = format!("Open Detail for {key}");
+    let (rect, response) = ui.allocate_exact_size(theme::ICON_BUTTON, Sense::click());
+    if response.hovered() || theme::forced_hover(ui.ctx()) {
+        ui.painter().rect_filled(rect, theme::corner(), t.hover);
+    }
+    let icon = Rect::from_center_size(rect.center(), Vec2::splat(theme::ICON));
+    Icon::Detail.paint(ui, icon, t.muted);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &name));
+    response.on_hover_text(name)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {
@@ -25,6 +39,7 @@ pub enum Show {
     Chat(ChatUse),
     Ask(ChatUse, String),
     Mine(String),
+    Detail,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

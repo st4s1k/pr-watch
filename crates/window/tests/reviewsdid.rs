@@ -12,6 +12,7 @@ const AUTHOR_ROW: &str = "Cap the daily orders per customer, #209, Checks failed
 const RUNNING_ROW: &str = "Rework the lock around the review, #81, Reviewing";
 
 fn open(harness: &mut Harness<'static, App>, row: &str) {
+    harness.state_mut().focus_pane(Pane::Detail);
     harness.get_by_role_and_label(Role::Button, row).click();
     harness.run_steps(4);
 }

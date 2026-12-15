@@ -1,4 +1,5 @@
 use crate::reviews::{Checks, ReviewRow, Said};
+use crate::rowactions::detail_button;
 use eframe::egui::{
     self, Align, Color32, FontId, Galley, Layout, Pos2, Rect, Response, Role, Sense, Stroke,
     TextWrapMode, Ui, UiBuilder, Vec2, WidgetInfo,
@@ -15,12 +16,17 @@ pub struct ReviewRowView<'a> {
     pub picked: bool,
 }
 
+pub struct ReviewRowDrawn {
+    pub response: Response,
+    pub detail: bool,
+}
+
 impl ReviewRowView<'_> {
     pub fn text_left() -> f32 {
         theme::PAD + theme::CARET + theme::CARET + theme::SMALL_GAP
     }
 
-    pub fn show(&self, ui: &mut Ui) -> Response {
+    pub fn show(&self, ui: &mut Ui) -> ReviewRowDrawn {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
@@ -43,7 +49,20 @@ impl ReviewRowView<'_> {
         let mark_at = rect.left() + theme::PAD + theme::CARET + theme::CARET / 2.0;
         widgets::mark(ui, Pos2::new(mark_at, first), row.mark.mark());
         let left = rect.left() + Self::text_left();
-        let right = rect.right() - theme::PAD;
+        let detail_cell = Rect::from_center_size(
+            Pos2::new(
+                rect.right() - theme::PAD - theme::ICON_BUTTON.x / 2.0,
+                rect.center().y,
+            ),
+            theme::ICON_BUTTON,
+        );
+        let mut child = ui.new_child(
+            UiBuilder::new()
+                .max_rect(detail_cell)
+                .id_salt(("review-detail", &row.key)),
+        );
+        let detail = detail_button(&mut child, &row.key).clicked();
+        let right = detail_cell.left() - theme::WIDE_GAP;
         let title_right = self.tag_strip(ui, left, right, first);
         let title_cut = self.title(ui, left, title_right, first);
         let words_cut = self.details(ui, left, right, second);
@@ -51,11 +70,12 @@ impl ReviewRowView<'_> {
             .into_iter()
             .filter_map(|(cut, text)| cut.then_some(text.as_str()))
             .collect();
-        if cut.is_empty() {
+        let response = if cut.is_empty() {
             response
         } else {
             response.on_hover_ui(|ui| cut.iter().for_each(|text| _ = ui.label(*text)))
-        }
+        };
+        ReviewRowDrawn { response, detail }
     }
 
     pub(crate) fn tag(row: &ReviewRow) -> Option<&Said> {

@@ -80,6 +80,7 @@ mod recent;
 mod reviewgo;
 mod reviews;
 mod reviewsdid;
+mod rowdetail;
 mod rulelists;
 mod rulestable;
 mod said;

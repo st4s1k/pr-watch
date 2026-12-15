@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Double-click or row Detail button opens Detail across My PRs, My tickets, and PR reviews
+
+- **Added** Every row in My PRs, My tickets, and PR reviews now has a Detail icon button. Clicking it selects the row and opens Detail in one click without toggling a ticket fold.
+- **Changed** Double-clicking any row in My PRs, My tickets, or PR reviews now opens Detail. Single-clicking a PR reviews row now selects it without popping open a closed Detail panel.
+
 ### Your go wait marks wrap in detail and post to chat
 
 - **Fixed** Long `Your go` instructions now wrap in the PR detail pane instead of cutting off.

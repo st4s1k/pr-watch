@@ -98,6 +98,7 @@ impl MineScenes {
             Scene::of("My PRs › What it did", Pane::List, Worlds::reviewed)
                 .after(&[ROW])
                 .sends("GET /api/did?repo=api&pr=221"),
+            Scene::of("My PRs › Open Detail for api#221", Pane::List, Worlds::prs).shows("Stages"),
         ]
     }
 

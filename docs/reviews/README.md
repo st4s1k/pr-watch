@@ -3,8 +3,7 @@
 Automatic reviews (optional): the skills, background sessions, a session you open, the limits and the permission rules.
 Pick Claude Code or Antigravity in **Settings → AI provider** (`Sessions run on`). Back to the [README](../../README.md).
 
-**Run `ticket-workflow install` in your own terminal**, not from inside a coding-agent session: in auto mode Claude Code refuses
-to install background jobs ("Unauthorized Persistence").
+`ticket-workflow install` sets up your config, skills and waiting-PRs hook. It creates no background job.
 
 ## The skills
 
@@ -531,10 +530,9 @@ rules on its repo and its author, set in ⚙ Settings → Repos & rules:
 
 ## Permission rules
 
-If you do want a session to run the installer, the rules go in `permissions.allow` in `~/.claude/settings.json`:
-`launchctl`, `plutil`, this install's plist, `ticket-workflow install`, `pr-watch` and `ticket-workflow`.
+The rules go in `permissions.allow` in `~/.claude/settings.json` for `pr-watch` and `ticket-workflow`.
 
-- **Add them for me** in ⚙ Settings → Permission rules puts them there: each rule once, the rest of the file as it
+- **Add them for me** in ⚙ Settings → AI provider → **Permission rules** puts them there: each rule once, the rest of the file as it
   was, the old file kept in `<state_dir>/backups/`.
 - A file that is not valid JSON is left alone; the page and **Errors** say why.
 - Or copy the ones `ticket-workflow rules` prints.

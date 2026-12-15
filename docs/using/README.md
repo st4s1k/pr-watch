@@ -27,7 +27,7 @@ plans the build."*, *"Nothing for you now: it builds the change, 1 of 3 criteria
 in a **Waiting for you** section above the first sprint, in sprint order, and leave their sprint, whose count drops. With none
 waiting there is no such section. Who is on a
 ticket without a PR Watch session is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder,
-a teammate's PR or a branch on origin with the key; a ticket with none says *"No session on it"*.
+a teammate's PR or a branch on origin with the key. When no session is on it, only a teammate's PR, a branch on origin or a Queued place shows.
 A ticket with an open **is blocked by** or **depends on** link in Jira gets one grey line under its state line,
 such as *"Jira: blocked by ABC-7043 · Blocked"*. The blocker's key opens it in Jira; its Jira status follows. With
 several, the line reads *"Jira: blocked by ABC-8205 and 3 more"*, and its hover lists each with its status. A Done
@@ -82,8 +82,7 @@ ticket's PRs, each a link that opens that PR's map in the same window, with **�
 each with its step and since when (*"not started"* when it has none); a tap opens that subtask's map. The picture puts each
 subtask's key under the step it is in.
 ![A ticket's Stages: Reading, Planning, Building and Testing done, PR open now, two steps to go](my-tickets-map.png)
-The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged"*, then a box per
-subtask in two lines: its key, title and status; then where it is, or who acts. A subtask never opens: a click shows it
+Subtasks sit as tree rows under the story row, not in a separate card section. A subtask never opens: a click shows it
 in Detail. A Jira move asked of you shows **Move** and **Not now** right after its words. The chat icon is on every ticket and subtask row, at rest. It opens the ticket's chat, and your message starts its session. A blue dot on it says the chat wrote since you last opened the row. A ticket with
 nothing in its card (no subtasks, no session of PR Watch's before the handover) has no chevron, and a click shows it in
 Detail. The card of a ticket shows its session's question with **Chat**, which opens the ticket's chat: you
@@ -98,9 +97,9 @@ in its window, the card shows that question with a button per choice, and a clic
 shows the steps, the repo and why, and the criteria; each part has its name as a small muted heading above it.
 Detail ends with **Comments · N**, open: everyone's comments on the ticket you picked (a subtask's when you
 pick a subtask) as a thread, newest last, scrolling with the pane: who wrote it, how long ago (the time is a link to the comment in Jira; hover for the day and time, and the
-edit's day), and the text as Jira shows it, with lists, tables, code and links. A comment past 8 lines has **Show all**.
+edit's day), and the text as Jira shows it, with lists, tables, code and links. Every comment shows whole.
 A reply sits under its thread's first comment, indented with a thin line at the left, oldest reply first; a reply whose first
-comment was deleted shows as a comment of its own. Each subtask says *"· 2 comments"* on its line. With none, it says *"No comments yet."*; when Jira cannot be read,
+comment was deleted shows as a comment of its own. With none, it says *"No comments yet."*; when Jira cannot be read,
 *"Can't read Jira comments: …"* and why. It reads Jira when you open a ticket and writes nothing there.
 A running ticket's card has **Stop** and **Open terminal** (on the Mac).
 Stop (it asks first) keeps the branch, the worktree and the plan for **Resume**. The card keeps **Resume** or **Build it**, and
@@ -165,8 +164,7 @@ A tab opened by a question is amber while the question is open.
 Each answer is kept as a **decision** of the story, with its link when it has one. The ticket's Detail lists them under
 **Decisions**, newest first, each with its date and link. The private review of each PR of the story reads every
 decision as it reads the ticket, and a new one starts a recheck. When the ticket, the architecture and a decision
-disagree, the newest wins. A decision newer than the architecture keeps the PR ready, with a heads-up on its Ready
-line: *"architecture not yet updated for …"*. An architecture change newer than a decision and against it makes the PR
+disagree, the newest wins. A decision newer than the architecture keeps the PR ready. An architecture change newer than a decision and against it makes the PR
 not ready, and asks the architect here which holds.
 
 A session of yours keeps a decision with `ticket-workflow decision <KEY> "<decision>" [--link <url>]`; one with no link shows without ↗.
@@ -187,7 +185,7 @@ and the session asks. Your answer steers it. A PR comment your answer asks for, 
 the ticket's folder for you to post: PR Watch writes nothing to Jira but its moves. Name another repo PR
 Watch watches in your answer, and the session moves there. When the plan needs a change in a second repo PR Watch
 watches (its `Also in:` line), PR Watch starts its own session there too, same ticket, named *"ABC-12-web-plan"* (its build, *"ABC-12-web-build"*); Build it, Stop and Resume act on both. PR Watch ends
-it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Nothing for you now: it writes the plan."*, *"You: answer its question before it plans the build."* in amber, then *"You: its plan is ready, 4 criteria. Build it starts the build."* with
+it and starts a new one in that repo, with its notes, and answers *"Moved to web: its session starts there."*. Its row says where it is: *"Nothing for you now: it writes the plan."*, *"You: answer its question before it plans the build."* in amber, then *"You: its plan is ready, 4 criteria. Build it starts the build."* with
 **Build it**. PR Watch moves the ticket in Jira at each point Settings › Tickets › **Jira moves** names (its session started, its PR
 opened, its PR merged, a story's last subtask merged), by itself or asked first; with **Fully automatic** on, no move
 is asked and each is made by itself. After the last merge the ticket stands at *"Moving in Jira"* until Jira is at its
@@ -197,8 +195,7 @@ base itself, never asking you: an open PR's branch whose code the work needs, el
 PR as a draft, *"Nothing for you now: PR #201 is open, on My PRs."*, and My PRs takes over. PR Watch reviews it privately, marks it ready once nothing is left, and asks reviewers then. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per
 kind of session, **Planning a ticket**; at Build it it goes on in the same conversation on **Building a ticket**'s model
-(its window starts again when the two differ). It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a
-step still needs your yes, its row says *"Approve in its session"* in amber: press **Open terminal** on its card.
+(its window starts again when the two differ). It runs in Claude Code's auto mode, so it does not stop to ask at each step.
 
 A story of yours that nobody has worked on gets its subtasks with no assignee sorted at once, by one look at each, kept: a subtask for you is assigned to you in Jira (its status stays), one for someone else says *"For devops"*, and one PR Watch is unsure of says *"Unsure if yours: assign it in Jira if it is"*; until then it says *"Sorting · yours or someone else's"*. Your Instructions give the team's rules for this. A subtask with an assignee, or a story with a PR, claim or branch, is left alone.
 

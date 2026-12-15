@@ -99,16 +99,13 @@ make a rule more or less specific, change its repo or its author: it moves to it
 The approval shows only where a review can approve. × removes a rule; **+ Add rule** adds a row, which waits until it
 names a repo or an author.
 
-**The switches are the defaults: the lowest line of their kind**, with a lock: they cannot be removed or moved.
-Each repo's Auto review is the last line of Each repo: on, "In platform, PRs get Comments only"; off, "In storage,
-PRs are reviewed only when you ask". The Automatic review switch (in Automation) and What a review may do (in Reviews) are one line, the very
-last of Everyone: by default "PRs get Comments only · …"; picking Only when you ask there turns the switch off.
-Picking Full review there lets reviews approve every PR no rule above answers.
-A locked line only shows what its switches give. Change a repo's line at its Auto review, and the last line in
-Automation and Reviews. Every rule you write wins over them:
-with platform's Auto review off, "In platform, PRs by anyone get Full review" still reviews its PRs by themselves;
-with it on, "In platform, PRs by anyone are Not reviewed" stops them. A locked line that never decides says so in
-amber: "the rule above wins for every platform PR". While Automatic review is off, the repos' switches are greyed
+**The switches are the defaults: the lowest rows of their kind.** They show as read-only tables that cannot be removed
+or moved. Each repo's row under Each repo lists **Repo**, **Review**, **Auto review** and **From**. The **Everyone**
+row lists **Review**, **Approval**, **Conflicts**, **Checks** and **From**. Change them in Settings › Automation,
+Reviews and Repos. Every rule you write wins over them:
+with platform's Auto review off, a rule on platform with Full review still reviews its PRs by themselves;
+with it on, a rule on platform with Not reviewed stops them. Built-in rows carry no amber warning when a rule above
+wins over them. While Automatic review is off, the repos' switches are greyed
 and every PR no rule answers is reviewed only when you ask. To stop every review, use Shut down or Manual.
 
 **A PR's own setting beats every rule.** Each PR has an **Auto review** switch in **Detail** ([Cards](../../using/cards/README.md#in-the-new-window)).

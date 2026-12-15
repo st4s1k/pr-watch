@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated six documentation pages to match the app
+
+- **Fixed** Nothing changes for you in the app, only the docs. Updated six pages under `docs/` so they match what PR
+  Watch shows today.
+- **Changed** Removed outdated text on My tickets, My PRs, Cards, Repos & rules, Tickets, and Reviews to match current
+  screens and rules.
+
 ### Tightened the review, fix, implement and ticket workflow skills
 
 - **Changed** Your PRs opened by `prw-pr-implement` now use the five-part description from `prw-writing-std` (`Why`,

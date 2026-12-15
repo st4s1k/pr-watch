@@ -4,11 +4,11 @@ The Jira moves, testing statuses and how many sessions work at once. The ticket 
 Also here: **Open groups up to**, **Remind after**, the skill of **Start in my session** and the tickets folder.
 **Your instructions** are in [Settings → AI provider](../ai-provider/README.md#your-instructions).
 Back to [Configuration](../README.md) or the [README](../../../README.md).
-They are **Plan**, **Build**, Fully automatic and Finish in Jira ([Automation](../automation/README.md)).
+They are **Plan by itself**, **Build by itself**, Fully automatic and Finish in Jira ([Automation](../automation/README.md)).
 Their switches are in Settings › Automation. A ticket's card on **My tickets** has its own **Fully automatic**
 ([Using PR Watch → My tickets](../../using/README.md)).
 
-While **Build** (`tickets.auto_build`) is on, each PR of a story PR Watch builds gets a fix session of its own, named
+While **Build by itself** (`tickets.auto_build`) is on, each PR of a story PR Watch builds gets a fix session of its own, named
 by its ticket, repo, PR and job, like `ABC-121-api-199-fix` (a second one for the same PR adds `-2`). The PR's findings, teammates' comments and failing checks go there, never to the story's
 implementing session, which only builds and hears one line on each push. The PR's merge ends its fix session.
 
@@ -109,7 +109,7 @@ Key `tickets.testing_statuses`, default `""`.
 ### Sessions at once
 
 How many of PR Watch's sessions on your tickets may plan or build at the same time, 1 to 4. A session counts from its
-start until its PR. The tickets **Plan** starts next wait their turn: their line says *"Queued · 1st"*. Each
+start until its PR. The tickets **Plan by itself** starts next wait their turn: their line says *"Queued · 1st"*. Each
 session uses your Claude Code or Antigravity plan.
 
 Key `tickets.at_once`, default `1`. Rule: a whole number from 1 to 4.

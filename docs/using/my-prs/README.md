@@ -95,8 +95,8 @@ The chat opens as a tab of the Chat panel. A second press on the same thing sele
   button PR Watch refuses says why under the chat.
 - **Ask ›** on a row of the Not ready fold, or on a review row, opens the chat with that row quoted
   above your words. **×** removes the quote. It goes with your message.
-- In a chat, point at the session's message for **Copy** and **Quote**. A right click on a message gives **Copy message**,
-  **Quote message** and **Select message**; on words you selected, **Copy** and **Quote** of just those words.
+- In a chat, point at the session's message for **Copy** and **Quote**. A right click on a message gives **Copy message**
+  and **Quote message**; on words you selected, **Copy** and **Quote** of just those words.
 
 #### Widgets in the chat
 
@@ -191,8 +191,7 @@ never before.
   your call. The **Approval** row waits for a teammate until one approves; a push that dismisses an approval is
   not a missing point.
   A row that is yours says what you do after "you": *Send to my session*, *Push*, *Re-run*, *Rebase now* or *Mark it
-  ready on GitHub*. A criterion whose findings are all fixed reads *"AC 9 fixed in aa8e194 ·
-  the next review confirms"*, grey: it is nobody's move.
+  ready on GitHub*.
 - **Stop telling** and **Tell again** are links. Each step in the strip shows its name and its fact.
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each (no connectors) with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"0 of 2 · idle 12 min"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; red is stuck; blue is running; amber is waiting (on you, on a teammate, on checks); a hollow ring is ahead. While
@@ -306,11 +305,11 @@ never before.
   the findings it fixed are Done at the push. One more change after the read, or a fix to a teammate's comment alone,
   gets its recheck as before.
 - The review keeps what it read of the ticket and its story. An edit of either, or a new Jira comment on either,
-  makes the review out of date. The card says *"Changed since its private review: ABC-123 edited"*. A recheck then
+  makes the review out of date. The card says *"ABC-123 edited since the review of 984cff9"*. A recheck then
   starts by itself, with no wait for your pushes. It reads the ticket again first and checks each criterion again.
   This needs My tickets' Jira login.
 - The review also keeps which files of your reference repos it read. A change on their main to one of those files makes
-  the review out of date. The card says *"Changed since its private review: architecture changed"*. A short pass then
+  the review out of date. The card says *"architecture changed since the review of 984cff9"*. A short pass then
   checks only that change against the PR. A change to other files changes nothing. With no reference repos, nothing is
   kept.
 - A rebase of yours that changes no patch needs no new review, as after **Auto-rebase**: when `git range-diff` finds
@@ -349,13 +348,10 @@ never before.
 - Each: what is wrong, where (a link to the line on GitHub), and the suggested fix shown directly.
 - The critical ones come first, each with the word **critical**.
 - Under them, folded, the ticket's criteria, counted *"6 of 7 met · 1 out of scope"*, whatever the ticket calls its
-  list. Each row is in the ticket's own words, with its verdict
-  on the right (amber when partly or missed), and under it the file's name and line in blue (the full path on hover)
-  and the test's name, cut where its line ends. The ticket's numbers show only when it has
-  them, else a bullet. Criteria out of scope are rows of their own at the end of the list, in full, with
-  *"out of scope"* at the right in the muted tone; then where the criteria came from: *"From ABC-12 · Acceptance criteria"*.
-- A ticket with no criteria, nor its parent: *"ABC-12 has no acceptance criteria · checked against the
-  description"*. The review never makes some up.
+  list. Each row shows its number (or a bullet when the ticket has none), the ticket's own words, and its verdict
+  on the right (amber when partly or missed). Criteria out of scope are rows of their own at the end of the list, in full, with
+  *"out of scope"* at the right in the muted tone.
+- When neither the ticket nor its parent has criteria, the review checks against the description and never makes criteria up.
 - One about the PR's own text says *"description"* (or *"title"*) where a file would be, its fold the suggested text.
   Edit it on GitHub: the edit gets the next review, as a push does. In a message to your session it names the PR description in place of a
   file and line.
@@ -366,8 +362,8 @@ never before.
   goes to the PR's ticket's Claude session (below) at once, each by its id, with the place, the problem, the
   suggested fix and the command that answers it (below); also with the PR's Auto-fix off, as a press is yours. The toast says who is told
   (*"api #199: f1 to your session; telling API-12"*). With the PR's Auto-fix on, a finding told by itself shows
-  *"sent to API-12 at 20:58"*, muted, in place of Send, until your session answers it; a press meanwhile sends nothing
-  (*"Already with your session since 20:58"*), and **Send all to my session** is gone while every open finding waits
+  *"sent to API-12 at 20:58"*, muted, in place of Send, until your session answers it; a press meanwhile sends nothing,
+  and **Send all to my session** is gone while every open finding waits
   so. Only on the Mac itself.
 - Under each finding, what your session and the review said about it, one plain line each: *"API-12 · 22:31 ·
   fixed locally"*, *"review · 22:33 · read it: f1 fixed locally against 3ecfc7d"*, newest last; past 3 the older ones fold
@@ -536,16 +532,12 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   A session you open on the ticket first is used instead, and with Auto-fix off nothing starts.
 - **Your session is gone or silent.** With the PR's Auto-fix on, PR Watch's own session can take the PR from the
   ticket's session of yours. It does so when findings or comments wait and yours has not answered what it was told
-  for 10 min.
-  The row says *"PR Watch's own session fixes this: no session of yours answered in 10 min"* (or *"API-12 ended"*),
-  with **Open terminal**. It gets what yours was told and has not answered: findings, failing checks and teammates'
+  for 10 min. It gets what yours was told and has not answered: findings, failing checks and teammates'
   comments, on every PR of the ticket. Your session, if it claims or answers for the PR later, is told it is taken. A session PR Watch started is never taken from. A fix
   session that ended with work waiting is started once more, a third never.
 - **Your own work comes first.** When the repo has a **Local folder** and your branch there has commits not on
-  GitHub, or its checkout has uncommitted changes, PR Watch's own session does not start and does not push. This
-  holds for every PR of the ticket. The card needs your call: *"Not fixed by PR Watch: your local branch … has
-  commits not on GitHub. Its own session starts once that is cleared"*. Push it or put it away, and it starts at the
-  next check. A branch that is only behind, after a force-push, holds nothing.
+  GitHub, or its checkout has uncommitted changes, PR Watch holds the push and rebase until that is cleared.
+  A branch that is only behind, after a force-push, holds nothing.
 - **After its push.** A session of yours that opens on the branch later hears once: *"PR Watch pushed 4a1b2c3 on
   feature/…: pull before you work"*. PR Watch's own session ends once nothing is left for it: no finding, comment or
   failing check, no fix waiting for its push, and its replies posted. It closes when it next pauses (10 min at most).

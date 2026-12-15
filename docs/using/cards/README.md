@@ -42,7 +42,7 @@ In **Detail**, a PR in **Review requested** or **In review** shows one surface, 
 |---|---|---|
 | **Next check** | none: the stages start once a check has seen the PR | *"seen 15:10"* |
 | **Queue** | where it waits: *"2nd · 2 workers, both busy"*, *"starts next"*, *"starts at 08:00"* | *"waited 3 min"* |
-| **Get code** | *"cloning the repo"*, *"fetching bf77e3a"*, then *"starting the reviewer"*, until its Lock step | the head it read |
+| **Get code** | *"starting the reviewer"*, until its Lock step | the head it read |
 | **Lock** to **Verdict** | the running step and what it does | done, or skipped with why |
 
 ## A card
@@ -114,8 +114,8 @@ Off.
 
 Each fact is a few plain words in **Detail**. One with ↗ opens what GitHub opens for it.
 
-- **A failing check**, named as on GitHub (**test**, **PR Size Labeler**). Only failing checks GitHub requires are read and listed, all red: they block the
-  merge, and the card says *"Author must fix: test red"*. A check that is not required is skipped. A click
+- **A failing check**, named as on GitHub (**test**, **PR Size Labeler**). Only failing checks GitHub requires are read and listed, each as its own red pill: they block the
+  merge. A check that is not required is skipped. A click
   opens what GitHub's **Details** opens. Past 3: **+2 more**: a click shows them all, **Show less** folds them back.
   A short pass investigates each failing check GitHub requires and puts what failed, why and a suggested fix in the PR's triage note (a "Failing
   checks" section). On a card of yours, a check that is a GitHub Actions run has **Re-run**: it runs that run's

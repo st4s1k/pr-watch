@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated row click docs for Detail
+
+- **Changed** Nothing changes in the app. `docs/using/README.md` and `docs/using/cards/README.md` now explain that
+  single-click selects a row, while double-click or the row's **Detail** button opens Detail.
+
 ### Faster paging in Recent
 
 - **Fixed** Clicking `Older` or `Newer` in Recent now answers from the cached timeline instead of rebuilding the full app state. It also replaces any earlier in-flight Recent read right away so paging no longer waits behind it.

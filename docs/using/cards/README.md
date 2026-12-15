@@ -13,7 +13,7 @@ Each section folds at its heading. Click the heading, with its caret, to close i
 
 A teammate's PR sits in the first section it matches:
 
-- **Review requested**: GitHub asks you or your team for a review. An **Auto review** tag marks PRs queued for automatic review. A click on a row shows its **Detail** pane.
+- **Review requested**: GitHub asks you or your team for a review. An **Auto review** tag marks PRs queued for automatic review. Single-click selects a row; double-click or the row's **Detail** button opens its **Detail** pane.
 - **In review**: a PR Watch review pass or a review by you exists. **Asks you**, **Stopped**, and **Ready to approve** cards need you. Other tags are **Reviewing**, **Queued**, **Asked again**, **New commits**, **Changes asked**, **All handled** (every finding is handled), and **Nothing found**.
 - **Approved**, folded at first: your last own review on GitHub (`DISMISSED` ignored) is an approval.
 - **Draft**, folded at first: the PR is a draft on GitHub.
@@ -181,7 +181,7 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - The mark says whose move it is. An amber ring needs you. A blue ring runs a review. A red diamond waits on a fix or a stopped review. A hollow ring waits.
 - A running review says *"Reviewing"*. After 5 quiet minutes it says *"Reviewing · no update 6 min"* in amber. After 10 it says *"Lock stuck: no update for 12 min"* in red. A paused one says *"Paused · goes on next"* in amber.
 - When PR Watch cannot reach GitHub, a red cover with **Retry** sits over the list, as on My PRs. The last rows stay underneath.
-- A click on a row tints it and shows its PR in the **Detail** panel on the right. Nothing opens under a row, also for a PR that needs you.
+- Single-click on a row selects and tints it. Double-click or the row's **Detail** button shows its PR in the **Detail** panel on the right. Nothing opens under a row, also for a PR that needs you.
 - **Detail** takes the place of the **Review queue** panel. The **Review queue** button on the right bar brings the queue back. With nothing picked, **Detail** says *"Pick a pull request in PR reviews"*.
 - **Detail** shows the title, the repo and number link, the author, the size and the row's tag. Under them come what the background does next, the pills and the review session's facts. Then come how the last review ended, stop reasons and action links.
 - The pills are **Stale main**, **Changes requested**, **Conflicts**, each failing check, **Checks running**, the base branch, and the level. Past three checks, **+N more** shows all and **Show less** folds them back.

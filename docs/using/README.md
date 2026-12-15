@@ -60,7 +60,7 @@ opens the ticket in Jira. The card of a To Do ticket in a future sprint starts w
 when Sprint 22 begins, Wed 28 Oct. Start does it now, the sprint stays."* **Start** on a story starts it now and leaves its
 sprint as it is: the sprint is never moved.
 ![My tickets: a story with its subtasks and their PRs](my-tickets.png)
-Clicking a row or a subtask shows its ticket in the **Detail** pane, and its row turns light blue (a row that is open keeps its look).
+Single-click on a row or subtask selects it (or toggles its fold), and its row turns light blue (a row that is open keeps its look). Double-click or the row's **Detail** button opens its ticket in the **Detail** pane.
 Detail shows the key, title, status and priority, then **Stages** (when a step is kept) and **Chat**.
 **Expand** sits in its top-right corner. Under them come the assignee, type, sprint, points, parent, decisions, description and comments, newest last.
 Headings, lists and tables in the description and comments draw as headings, lists and tables.
@@ -82,9 +82,9 @@ ticket's PRs, each a link that opens that PR's map in the same window, with **â€
 each with its step and since when (*"not started"* when it has none); a tap opens that subtask's map. The picture puts each
 subtask's key under the step it is in.
 ![A ticket's Stages: Reading, Planning, Building and Testing done, PR open now, two steps to go](my-tickets-map.png)
-Subtasks sit as tree rows under the story row, not in a separate card section. A subtask never opens: a click shows it
+Subtasks sit as tree rows under the story row, not in a separate card section. A subtask never opens: double-click or its **Detail** button shows it
 in Detail. A Jira move asked of you shows **Move** and **Not now** right after its words. The chat icon is on every ticket and subtask row, at rest. It opens the ticket's chat, and your message starts its session. A blue dot on it says the chat wrote since you last opened the row. A ticket with
-nothing in its card (no subtasks, no session of PR Watch's before the handover) has no chevron, and a click shows it in
+nothing in its card (no subtasks, no session of PR Watch's before the handover) has no chevron, and double-click or its **Detail** button shows it in
 Detail. The card of a ticket shows its session's question with **Chat**, which opens the ticket's chat: you
 answer there, in words. Replying in the chat answers it, in a story's chat the newest one; it also clears once the session moves on. A round of
 questions shows each one with its recommended answer: **Accept**, **Accept all** or a one-line answer per question

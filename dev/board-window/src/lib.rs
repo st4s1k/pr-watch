@@ -62,6 +62,7 @@ pub use prw_ui::loadpanel;
 pub use prw_ui::loadreading;
 mod markdown;
 pub use prw_ui::memory;
+pub mod nextrelease;
 pub mod node;
 mod nosession;
 pub mod notes;

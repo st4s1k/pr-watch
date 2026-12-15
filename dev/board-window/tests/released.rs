@@ -4,10 +4,15 @@ use common::{
     ago, at, commit_at, commit_files, drawn_from, git, tag_head, texts_and_dots, Tools, WIDE,
 };
 use jiff::tz::TimeZone;
-use prw_dev::reader::releases::{self, Made, Released};
+use prw_dev::reader::items::Listed;
+use prw_dev::reader::parked::ParkedRow;
+use prw_dev::reader::procs::ps_lines;
+use prw_dev::reader::queue::QueueRow;
+use prw_dev::reader::releases::{self, Blocker, BlockerState, Made, NextInputs, Released};
 use prw_dev::reader::systems;
 use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
+use prw_ui::stepbar::Seg;
 use serde_json::{json, Value};
 
 const TICKETBOARD: &str = "dev/ticketboard/ticketboard/.claude-plugin/plugin.json";
@@ -437,4 +442,264 @@ fn every_release_of_today_stays_even_past_ten() {
     assert_eq!((many.rows.len(), many.today), (13, 13));
     let few = run(older(20), new(4));
     assert_eq!((few.rows.len(), few.today), (10, 4));
+}
+
+fn next_row(id: &str, title: &str, building: bool) -> QueueRow {
+    QueueRow {
+        id: id.into(),
+        title: title.into(),
+        building,
+        ..QueueRow::default()
+    }
+}
+
+fn next_parked(id: &str, title: &str) -> ParkedRow {
+    ParkedRow {
+        title: title.into(),
+        day: "12-14 10:00".into(),
+        why: "waits".into(),
+        file: format!("parked/bugs/{id}.json"),
+        md: String::new(),
+        cut: None,
+        size: None,
+        kind: None,
+        model: None,
+        effort: None,
+        estimate: None,
+        unknown_why: None,
+    }
+}
+
+#[test]
+fn next_release_up_to_date_when_unreleased_has_no_titles() {
+    let t = Tools::new("next-up-to-date");
+    commit_files(
+        &t,
+        "Release v1.429.1",
+        &[(
+            "CHANGELOG.md",
+            "# Changelog\n\n## Unreleased\n\n## 2026-12\n- [v1.429.1](changelog/v1.429.1.md)\n",
+        )],
+    );
+    tag_head(&t, "v1.429.1");
+    push(&t);
+    let got = releases::read_next(
+        &mut Kept::default(),
+        &NextInputs {
+            tools: t.path(),
+            log: &[],
+            procs: &[],
+            queues: &[],
+            parked: &[],
+            now: at("2026-12-14 15:00"),
+        },
+    );
+    assert_eq!(got.changes, Vec::<String>::new());
+    assert_eq!(got.latest_tag, "v1.429.1");
+    assert_eq!(got.next_tag, "");
+    assert!(got.is_up_to_date());
+}
+
+#[test]
+fn next_release_waiting_on_frozen_bugs_and_red_suite_tests() {
+    let t = Tools::new("next-frozen");
+    commit_files(&t, "Release v1.429.0", &[("a.txt", "a")]);
+    tag_head(&t, "v1.429.0");
+    commit_files(
+        &t,
+        "Add changes",
+        &[(
+            "CHANGELOG.md",
+            "# Changelog\n\n## Unreleased\n\n### Fixed slow window frames\n\n- **Fixed** Faster frames.\n\n### Refused writes log as info\n\n- **Fixed** Quieter logs.\n",
+        )],
+    );
+    push(&t);
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(state.join(".release-kind"), "patch\n").unwrap();
+    std::fs::write(
+        state.join("lane-bugs.json"),
+        r#"{"freeze":["bug-a","bug-b","bug-c","bug-done"]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        state.join("lane-suite.json"),
+        r#"{"freeze":["suite-a","suite-done"]}"#,
+    )
+    .unwrap();
+    let queues = vec![
+        (
+            "bugs",
+            Listed {
+                rows: vec![
+                    next_row("bug-a", "Retry backoff skips stale lock", true),
+                    next_row("bug-b", "Table column drag drops focus", false),
+                ],
+                bad: vec![],
+            },
+        ),
+        (
+            "testfix",
+            Listed {
+                rows: vec![next_row("suite-a", "Fix red suite timeout", false)],
+                bad: vec![],
+            },
+        ),
+    ];
+    let parked = vec![(
+        "bugs",
+        Listed {
+            rows: vec![next_parked("bug-c", "Needs decision on lock")],
+            bad: vec![],
+        },
+    )];
+    let got = releases::read_next(
+        &mut Kept::default(),
+        &NextInputs {
+            tools: t.path(),
+            log: &[],
+            procs: &[],
+            queues: &queues,
+            parked: &parked,
+            now: at("2026-12-14 15:00"),
+        },
+    );
+    assert_eq!(got.latest_tag, "v1.429.0");
+    assert_eq!(got.next_tag, "v1.429.1");
+    assert_eq!(
+        got.changes,
+        vec!["Fixed slow window frames", "Refused writes log as info"]
+    );
+    assert_eq!(
+        got.bugs,
+        vec![
+            Blocker {
+                id: "bug-a".into(),
+                title: "Retry backoff skips stale lock".into(),
+                state: BlockerState::Building,
+            },
+            Blocker {
+                id: "bug-b".into(),
+                title: "Table column drag drops focus".into(),
+                state: BlockerState::Queued,
+            },
+            Blocker {
+                id: "bug-c".into(),
+                title: "Needs decision on lock".into(),
+                state: BlockerState::Parked,
+            },
+        ]
+    );
+    assert_eq!(
+        got.suite_blockers,
+        vec![Blocker {
+            id: "suite-a".into(),
+            title: "Fix red suite timeout".into(),
+            state: BlockerState::Queued,
+        }]
+    );
+    assert_eq!(got.steps(), [Seg::Done, Seg::Held, Seg::Held, Seg::Wait]);
+}
+
+#[test]
+fn next_release_suite_running_sets_suite_step_now() {
+    let t = Tools::new("next-suite-running");
+    commit_files(&t, "Release v1.429.0", &[("a.txt", "a")]);
+    tag_head(&t, "v1.429.0");
+    commit_files(
+        &t,
+        "Add change",
+        &[(
+            "CHANGELOG.md",
+            "# Changelog\n\n## Unreleased\n\n### One fix\n\n- **Fixed** Done.\n",
+        )],
+    );
+    push(&t);
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    let since = at("2026-12-14 14:55").to_string();
+    std::fs::write(
+        state.join("tests-job.json"),
+        json!({"state": "running", "since": since}).to_string(),
+    )
+    .unwrap();
+    let got = releases::read_next(
+        &mut Kept::default(),
+        &NextInputs {
+            tools: t.path(),
+            log: &[],
+            procs: &[],
+            queues: &[],
+            parked: &[],
+            now: at("2026-12-14 15:00"),
+        },
+    );
+    assert_eq!(got.suite_running, Some(5));
+    assert_eq!(got.steps(), [Seg::Done, Seg::Done, Seg::Now, Seg::Wait]);
+}
+
+#[test]
+fn next_release_cutting_dmg_sets_publish_step_now() {
+    let t = Tools::new("next-cutting");
+    commit_files(&t, "Release v1.429.0", &[("a.txt", "a")]);
+    tag_head(&t, "v1.429.0");
+    commit_files(
+        &t,
+        "Add change",
+        &[(
+            "CHANGELOG.md",
+            "# Changelog\n\n## Unreleased\n\n### One fix\n\n- **Fixed** Done.\n",
+        )],
+    );
+    push(&t);
+    let procs = ps_lines("200 1 04:15 bash bin/release.sh v1.429.1\n");
+    let got = releases::read_next(
+        &mut Kept::default(),
+        &NextInputs {
+            tools: t.path(),
+            log: &[],
+            procs: &procs,
+            queues: &[],
+            parked: &[],
+            now: at("2026-12-14 15:00"),
+        },
+    );
+    assert_eq!(got.cutting_minutes, Some(4));
+    assert_eq!(got.steps(), [Seg::Done, Seg::Done, Seg::Done, Seg::Now]);
+}
+
+#[test]
+fn next_release_failed_cut_sets_publish_step_held_with_log() {
+    let t = Tools::new("next-failed");
+    commit_files(&t, "Release v1.429.0", &[("a.txt", "a")]);
+    tag_head(&t, "v1.429.0");
+    commit_files(
+        &t,
+        "Add change",
+        &[(
+            "CHANGELOG.md",
+            "# Changelog\n\n## Unreleased\n\n### One fix\n\n- **Fixed** Done.\n",
+        )],
+    );
+    push(&t);
+    let log = vec![
+        "2026-12-14 14:50   release v1.429.1 failed (see /tmp/release-v1.429.1-failed.log)"
+            .to_string(),
+    ];
+    let got = releases::read_next(
+        &mut Kept::default(),
+        &NextInputs {
+            tools: t.path(),
+            log: &log,
+            procs: &[],
+            queues: &[],
+            parked: &[],
+            now: at("2026-12-14 15:00"),
+        },
+    );
+    assert_eq!(
+        got.failed_log.as_deref(),
+        Some("/tmp/release-v1.429.1-failed.log")
+    );
+    assert_eq!(got.steps(), [Seg::Done, Seg::Done, Seg::Done, Seg::Held]);
 }

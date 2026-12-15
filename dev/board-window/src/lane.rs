@@ -7,9 +7,10 @@ use crate::flight::FlightPart;
 use crate::lanecmd::LaneCmd;
 use crate::lanehead::LaneHead;
 use crate::later::LaterPart;
+use crate::nextrelease::NextReleaseStrip;
 use crate::parts::{fact, Fact};
 use crate::queuecard::QueueCard;
-use crate::read::{item_costs, item_history, lanes, usage, workers, Lane};
+use crate::read::{item_costs, item_history, lanes, next_release, usage, workers, Lane};
 use crate::reader::estimate::Estimate;
 use crate::reader::flight::InFlight;
 use crate::run::Then;
@@ -57,6 +58,9 @@ impl Lanes {
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let r = Arc::clone(&b.read);
         let unit = usage(&r).week_unit;
+        if NextReleaseStrip::show(ui, b, &next_release(&r)) {
+            ui.add_space(LANE_GAP);
+        }
         CostTable::show(ui, b, &item_costs(&r), &item_history(&r));
         ui.add_space(LANE_GAP);
         for (i, l) in lanes(&r).iter().enumerate() {

@@ -640,6 +640,7 @@ The maintainer, 2026-12-03, from a picture of the In flight card: "cause this is
 - The watchdog does not call a lane stuck while the network is down (`state/health.json` red and fresh). It saves the last red second in `state/.watchdog-net`, and that counts as a sign of life, so the paused minutes stay out of the stuck time.
 - A lane the Mac holds shows "Held · <who> uses the Mac since <time>" and keeps its item in flight, with its Build step held. It shows only when the lane's log has an open `holds:` line and `ticket-workflow mac-waits` names who waits.
 - The card keeps the item's priority, size, kind, build time and text (folded shut) from the Queue row (`flightfacts.rs`). After a rebase the check follows the new commit (`<old> rebased onto main: <new>` before the check, `<old> replayed over main: <new>` at the push). A build that ended early says so under the Parts table. It names where it ended, the parts it built and where the next build starts.
+- A collapsible Next release strip sits at the top of Lanes above Estimates (`nextrelease.rs`, `reader/releases.rs`). When `CHANGELOG.md` has unreleased titles, it shows the next tag, four step markers (Changes, Bugs, Suite, Publish), and a four-segment step bar. Clicking the strip opens a two-column drawer with unreleased titles on the left and frozen bugs, red-suite blockers, or cut failure details on the right. With no unreleased changes it collapses to one quiet line.
 
 ## The tools runner (2026-10-07)
 

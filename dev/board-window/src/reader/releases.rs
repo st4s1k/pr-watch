@@ -1,16 +1,27 @@
 use super::boards::Boards;
 use super::donegit::{git, kept_git, MAIN};
+use super::holds::iso;
+use super::items::Listed;
+use super::jobs::{walk, Ran};
 use super::kept::save;
-use super::lanes::stamp_at;
+use super::lanes::{stamp_at, stamped, text as log_text};
+use super::parked::ParkedRow;
+use super::procs::Proc;
+use super::queue::QueueRow;
+use super::runners::releasing;
 use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
+use crate::cmds::lanemark::LaneMark;
+use crate::ship::release::ReleaseCut;
+use crate::ship::world::KIND;
 use crate::Error;
-use jiff::Zoned;
+use jiff::{Timestamp, Zoned};
+use prw_ui::stepbar::Seg;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 const SHOWN: usize = 10;
@@ -279,5 +290,300 @@ pub fn read(kept: &mut Kept, tools: &Path, log: &[String], now: &Zoned) -> Relea
         rows: all,
         today,
         bad,
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum BlockerState {
+    Building,
+    Queued,
+    Parked,
+}
+
+impl BlockerState {
+    pub fn word(self) -> &'static str {
+        match self {
+            BlockerState::Building => "building",
+            BlockerState::Queued => "queued",
+            BlockerState::Parked => "parked",
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Blocker {
+    pub id: String,
+    pub title: String,
+    pub state: BlockerState,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(default)]
+pub struct NextRelease {
+    pub latest_tag: String,
+    pub next_tag: String,
+    pub changes: Vec<String>,
+    pub bugs: Vec<Blocker>,
+    pub suite_blockers: Vec<Blocker>,
+    pub suite_running: Option<u64>,
+    pub suite_passed: bool,
+    pub cutting_minutes: Option<u64>,
+    pub failed_log: Option<String>,
+}
+
+impl NextRelease {
+    pub fn is_up_to_date(&self) -> bool {
+        self.changes.is_empty() && self.cutting_minutes.is_none()
+    }
+
+    pub fn has_content(&self) -> bool {
+        !self.latest_tag.is_empty() || !self.changes.is_empty() || self.cutting_minutes.is_some()
+    }
+
+    pub fn steps(&self) -> [Seg; 4] {
+        let changes = if self.is_up_to_date() {
+            Seg::Wait
+        } else {
+            Seg::Done
+        };
+        let bugs = if self.cutting_minutes.is_some() || self.failed_log.is_some() {
+            Seg::Done
+        } else if !self.bugs.is_empty() {
+            Seg::Held
+        } else {
+            Seg::Done
+        };
+        let suite = if self.cutting_minutes.is_some() || self.failed_log.is_some() {
+            Seg::Done
+        } else if !self.suite_blockers.is_empty() {
+            Seg::Held
+        } else if self.suite_running.is_some() {
+            Seg::Now
+        } else if self.bugs.is_empty() && self.suite_passed {
+            Seg::Done
+        } else {
+            Seg::Wait
+        };
+        let publish = if self.cutting_minutes.is_some() {
+            Seg::Now
+        } else if self.failed_log.is_some() {
+            Seg::Held
+        } else {
+            Seg::Wait
+        };
+        [changes, bugs, suite, publish]
+    }
+
+    pub fn unreleased_titles(changelog: &str) -> Vec<String> {
+        let mut sections = changelog.lines().skip_while(|l| !l.starts_with("## "));
+        if !sections
+            .next()
+            .is_some_and(|top| top.starts_with("## Unreleased"))
+        {
+            return vec![];
+        }
+        sections
+            .take_while(|l| !l.starts_with("## "))
+            .filter_map(|l| l.strip_prefix("### "))
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty())
+            .collect()
+    }
+
+    pub fn failed_cut(log: &[String]) -> Option<(String, String)> {
+        for line in log.iter().rev() {
+            let words = if stamped(line) {
+                log_text(line)
+            } else {
+                line.as_str()
+            };
+            let trimmed = words.trim_start();
+            if trimmed.starts_with("released ") {
+                return None;
+            }
+            if let Some(rest) = trimmed.strip_prefix("release ") {
+                if let Some((tag, after)) = rest.split_once(" failed (see ") {
+                    if let Some(path) = after.trim_end().strip_suffix(')') {
+                        return Some((tag.trim().to_string(), path.trim().to_string()));
+                    }
+                }
+            }
+        }
+        None
+    }
+}
+
+pub struct NextInputs<'a> {
+    pub tools: &'a Path,
+    pub log: &'a [String],
+    pub procs: &'a [Proc],
+    pub queues: &'a [(&'static str, Listed<QueueRow>)],
+    pub parked: &'a [(&'static str, Listed<ParkedRow>)],
+    pub now: Timestamp,
+}
+
+fn item_id(file: &str) -> String {
+    let name = file.rsplit('/').next().unwrap_or_default();
+    name.strip_suffix(".json")
+        .or_else(|| name.strip_suffix(".md"))
+        .unwrap_or(name)
+        .to_string()
+}
+
+fn freeze_ids(
+    kept: &mut Kept,
+    state: &Path,
+    lane: &str,
+    fallback_file: Option<&str>,
+) -> Vec<String> {
+    let primary = state.join(LaneMark::file_name(state, lane));
+    let json = kept
+        .json(&primary)
+        .filter(|v| v.get("freeze").and_then(Value::as_array).is_some())
+        .or_else(|| fallback_file.and_then(|f| kept.json(&state.join(f))));
+    json.and_then(|v| v.get("freeze").and_then(Value::as_array).cloned())
+        .map(|arr| {
+            arr.into_iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn resolve_blockers(
+    ids: &[String],
+    lane_key: &str,
+    queues: &[(&'static str, Listed<QueueRow>)],
+    parked: &[(&'static str, Listed<ParkedRow>)],
+) -> Vec<Blocker> {
+    let q_rows = queues
+        .iter()
+        .find(|(k, _)| *k == lane_key)
+        .map_or(&[][..], |(_, l)| l.rows.as_slice());
+    let p_rows = parked
+        .iter()
+        .find(|(k, _)| *k == lane_key)
+        .map_or(&[][..], |(_, l)| l.rows.as_slice());
+    let mut out = vec![];
+    for id in ids {
+        if let Some(row) = q_rows.iter().find(|r| r.id == *id) {
+            let state = if row.building {
+                BlockerState::Building
+            } else {
+                BlockerState::Queued
+            };
+            out.push(Blocker {
+                id: id.clone(),
+                title: row.title.clone(),
+                state,
+            });
+        } else if let Some(row) = p_rows.iter().find(|r| item_id(&r.file) == *id) {
+            out.push(Blocker {
+                id: id.clone(),
+                title: row.title.clone(),
+                state: BlockerState::Parked,
+            });
+        }
+    }
+    out
+}
+
+fn newest_tag(kept: &mut Kept, repo: &Path) -> String {
+    let tags =
+        kept_git(kept, repo, MAIN, &["tag", "--sort=-v:refname"], "git tag").unwrap_or_else(|_| {
+            git(repo, &["tag", "--sort=-v:refname"], "git tag").unwrap_or_default()
+        });
+    tags.lines()
+        .find(|t| super::shipping::RELEASE.is_match(t))
+        .unwrap_or("")
+        .to_string()
+}
+
+fn elapsed_minutes(began: Option<Timestamp>, now: Timestamp) -> u64 {
+    began.map_or(0, |at| {
+        ((now.as_second() - at.as_second()).max(0) / 60).cast_unsigned()
+    })
+}
+
+fn suite_status(
+    kept: &mut Kept,
+    state: &Path,
+    log: &[String],
+    now: Timestamp,
+) -> (Option<u64>, bool) {
+    let file = kept.json(&state.join("tests-job.json"));
+    let state_word = file
+        .as_ref()
+        .and_then(|v| v.get("state").and_then(Value::as_str))
+        .unwrap_or("");
+    let (runs, _) = walk(log);
+    let last_run = runs.last();
+    if state_word == "running" {
+        let since = file
+            .as_ref()
+            .and_then(|v| v.get("since").and_then(Value::as_str))
+            .and_then(iso)
+            .or_else(|| last_run.and_then(|r| r.start));
+        return (Some(elapsed_minutes(since, now)), false);
+    }
+    if state_word.is_empty() && last_run.is_some_and(|r| r.is_open() && r.state == Ran::Running) {
+        return (
+            Some(elapsed_minutes(last_run.and_then(|r| r.start), now)),
+            false,
+        );
+    }
+    let passed = state_word == "passed"
+        || (state_word != "failed"
+            && last_run.is_some_and(|r| !r.is_open() && r.state == Ran::Passed));
+    (None, passed)
+}
+
+pub fn read_next(kept: &mut Kept, inputs: &NextInputs<'_>) -> NextRelease {
+    let repo = inputs.tools.parent().unwrap_or(inputs.tools);
+    let state = DevHome::of(inputs.tools).join("state");
+    let latest_tag = newest_tag(kept, repo);
+    let changelog = kept.read(&repo.join("CHANGELOG.md")).unwrap_or_default();
+    let changes = NextRelease::unreleased_titles(&changelog);
+    let kind_left = kept
+        .read(&state.join(KIND))
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    let mut next_tag = if changes.is_empty() {
+        String::new()
+    } else {
+        ReleaseCut::next_version(&latest_tag, &changelog, &kind_left)
+    };
+    let bug_ids = freeze_ids(kept, &state, "bugs", None);
+    let bugs = resolve_blockers(&bug_ids, "bugs", inputs.queues, inputs.parked);
+    let suite_ids = freeze_ids(kept, &state, "tests", Some("lane-suite.json"));
+    let suite_blockers = resolve_blockers(&suite_ids, "testfix", inputs.queues, inputs.parked);
+    let (suite_running, suite_passed) = suite_status(kept, &state, inputs.log, inputs.now);
+    let empty: HashSet<String> = HashSet::new();
+    let cutting = releasing(inputs.procs, &empty, false, &empty);
+    let cutting_minutes = cutting.as_ref().map(|r| r.minutes);
+    if next_tag.is_empty() {
+        if let Some(rel) = &cutting {
+            next_tag.clone_from(&rel.version);
+        }
+    }
+    let failed_log = if cutting_minutes.is_some() {
+        None
+    } else {
+        NextRelease::failed_cut(inputs.log)
+            .filter(|(tag, _)| next_tag.is_empty() || *tag == next_tag)
+            .map(|(_, path)| path)
+    };
+    NextRelease {
+        latest_tag,
+        next_tag,
+        changes,
+        bugs,
+        suite_blockers,
+        suite_running,
+        suite_passed,
+        cutting_minutes,
+        failed_log,
     }
 }

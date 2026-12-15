@@ -12,7 +12,7 @@ use crate::reader::later::LaterRow;
 use crate::reader::originlock::BuildLock;
 use crate::reader::parked::ParkedRow;
 use crate::reader::queue::QueueRow;
-use crate::reader::releases::Released;
+use crate::reader::releases::{NextRelease, Released};
 use crate::reader::runner::Runner;
 use crate::reader::sessions::{RunnerSession, Sessions};
 use crate::reader::settings::Settings;
@@ -117,6 +117,10 @@ pub fn health(r: &Value) -> Result<Option<Vec<Found>>, Error> {
 
 pub fn released(r: &Value) -> Released {
     typed(r, "releases")
+}
+
+pub fn next_release(r: &Value) -> NextRelease {
+    typed(r, "next_release")
 }
 
 pub fn systems(r: &Value) -> Vec<RedSystem> {

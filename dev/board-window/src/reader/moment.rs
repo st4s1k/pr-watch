@@ -408,6 +408,17 @@ impl Moment {
         );
         let (mut parked, later) = (parked::read(kept, tools), later::read(kept, tools));
         parked::price(&mut parked, &prices, now);
+        let next_release = releases::read_next(
+            kept,
+            &releases::NextInputs {
+                tools,
+                log: &log,
+                procs: still,
+                queues: &queues,
+                parked: &parked,
+                now,
+            },
+        );
         let waiting = waiting::read(&parked);
         let job_rows = jobrows::read(kept, tools, zoned, panes, &dog, &people.runner, &held);
         let q = quota::read(kept, &state);
@@ -486,6 +497,7 @@ impl Moment {
         read.insert("errors".into(), json!(found));
         read.remove("errors_counts");
         read.insert("releases".into(), json!(released));
+        read.insert("next_release".into(), json!(next_release));
         read.insert("systems".into(), json!(red));
         read.insert("usage".into(), json!(used));
         read.insert("quota".into(), json!(q));

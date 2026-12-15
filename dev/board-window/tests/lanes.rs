@@ -1103,3 +1103,191 @@ fn auto_scale_on_shows_auto_count_and_draining_and_off_shows_quiet_stepper() {
     assert!(!plus.accesskit_node().is_disabled());
     assert_eq!(plus.rect().size(), minus.rect().size());
 }
+
+#[test]
+fn next_release_strip_collapsed_above_estimates() {
+    let mut r = saved();
+    r["next_release"] = json!({
+        "latest_tag": "v1.429.0",
+        "next_tag": "v1.429.1",
+        "changes": [
+            "Fixed slow window frames in dev panes",
+            "Full wait steps in Your go rows",
+            "Refused writes log as info",
+        ],
+        "bugs": [
+            {"id": "b1", "title": "Retry backoff skips stale lock", "state": "building"},
+            {"id": "b2", "title": "Table column drag drops focus", "state": "queued"},
+        ],
+        "suite_blockers": [],
+        "suite_running": null,
+        "suite_passed": false,
+        "cutting_minutes": null,
+        "failed_log": null,
+    });
+    let h = common::drawn_from(Board::new(r), common::WIDE);
+    let strip = card(&h, "NEXT RELEASE").frame;
+    let estimates = card(&h, "ESTIMATES").frame;
+    assert!(
+        strip.max.y <= estimates.min.y,
+        "Next release strip should sit above Estimates: {} vs {}",
+        strip.max.y,
+        estimates.min.y
+    );
+    for text in [
+        "Next release",
+        "v1.429.1",
+        "3 changes",
+        "✓ Changes",
+        "● 2 bugs left",
+        "○ Suite",
+        "○ Publish",
+    ] {
+        assert!(
+            words(&h, text)
+                .iter()
+                .any(|t| strip.contains(t.rect.center())),
+            "missing {text} in NEXT RELEASE strip"
+        );
+    }
+    assert!(
+        h.query_by_label("Next release: 1 of 4 done").is_some(),
+        "missing 4-segment step_bar"
+    );
+}
+
+#[test]
+fn next_release_strip_active_cut_state() {
+    let mut r = saved();
+    r["next_release"] = json!({
+        "latest_tag": "v1.429.0",
+        "next_tag": "v1.429.1",
+        "changes": ["One fix"],
+        "bugs": [],
+        "suite_blockers": [],
+        "suite_running": null,
+        "suite_passed": true,
+        "cutting_minutes": 4,
+        "failed_log": null,
+    });
+    let h = common::drawn_from(Board::new(r), common::WIDE);
+    let strip = card(&h, "NEXT RELEASE").frame;
+    for text in [
+        "Next release",
+        "v1.429.1",
+        "Cutting DMG · 4 min",
+        "✓ Changes",
+        "✓ Bugs",
+        "✓ Suite",
+        "↻ Publish 4 min",
+    ] {
+        assert!(
+            words(&h, text)
+                .iter()
+                .any(|t| strip.contains(t.rect.center())),
+            "missing {text} in active cut strip"
+        );
+    }
+    assert!(
+        h.query_by_label("Next release: 3 of 4 done").is_some(),
+        "expected step_bar Done/Done/Done/Now"
+    );
+}
+
+#[test]
+fn next_release_strip_up_to_date_single_line() {
+    let mut r = saved();
+    r["next_release"] = json!({
+        "latest_tag": "v1.429.1",
+        "next_tag": "",
+        "changes": [],
+        "bugs": [],
+        "suite_blockers": [],
+        "suite_running": null,
+        "suite_passed": false,
+        "cutting_minutes": null,
+        "failed_log": null,
+    });
+    let h = common::drawn_from(Board::new(r), common::WIDE);
+    let strip = card(&h, "NEXT RELEASE").frame;
+    assert!(
+        strip.height() <= 36.0,
+        "up-to-date strip should be 1 quiet line, got {} pt",
+        strip.height()
+    );
+    for text in ["Release", "v1.429.1", "Up to date · no unreleased changes"] {
+        assert!(
+            words(&h, text)
+                .iter()
+                .any(|t| strip.contains(t.rect.center())),
+            "missing {text} in up-to-date strip"
+        );
+    }
+    assert!(
+        h.query_all_by_label_contains("Next release:").count() == 0,
+        "up-to-date strip should have no step_bar"
+    );
+}
+
+#[test]
+fn next_release_strip_click_expands_two_column_drawer() {
+    let mut r = saved();
+    r["next_release"] = json!({
+        "latest_tag": "v1.429.0",
+        "next_tag": "v1.429.1",
+        "changes": [
+            "Fixed slow window frames in dev panes",
+            "Full wait steps in Your go rows",
+            "Refused writes log as info",
+        ],
+        "bugs": [
+            {"id": "b1", "title": "Retry backoff skips stale lock", "state": "building"},
+            {"id": "b2", "title": "Table column drag drops focus", "state": "queued"},
+            {"id": "b3", "title": "Parked lock choice", "state": "parked"},
+        ],
+        "suite_blockers": [],
+        "suite_running": null,
+        "suite_passed": false,
+        "cutting_minutes": null,
+        "failed_log": null,
+    });
+    let mut h = common::drawn_from(Board::new(r), common::WIDE);
+    h.get(
+        By::new()
+            .label("Next release")
+            .role(egui::accesskit::Role::Button),
+    )
+    .click();
+    settle(&mut h);
+    let strip = card(&h, "NEXT RELEASE").frame;
+    let changes_head = words(&h, "Changes (3)")
+        .into_iter()
+        .find(|t| strip.contains(t.rect.center()))
+        .expect("Changes (3) header in drawer");
+    let bugs_head = words(&h, "Blocking bugs (3 frozen from v1.429.0)")
+        .into_iter()
+        .find(|t| strip.contains(t.rect.center()))
+        .expect("Blocking bugs header in drawer");
+    assert!(
+        changes_head.rect.center().x < bugs_head.rect.center().x,
+        "drawer should be two columns side by side"
+    );
+    for text in [
+        "Fixed slow window frames in dev panes",
+        "Full wait steps in Your go rows",
+        "Refused writes log as info",
+        "Retry backoff skips stale lock",
+        "Table column drag drops focus",
+        "Parked lock choice",
+        "building",
+        "queued",
+        "parked",
+    ] {
+        assert!(
+            words(&h, text)
+                .iter()
+                .any(|t| strip.contains(t.rect.center())),
+            "missing {text} in expanded drawer"
+        );
+    }
+}

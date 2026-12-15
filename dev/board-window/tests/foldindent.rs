@@ -123,7 +123,7 @@ fn has_guide(lines: &[([Pos2; 2], f32)], chevron: Rect, body_bottom: f32) -> boo
 fn check_folds(h: &H, label: &str) -> usize {
     let cards: Vec<Drawn> = drawn(&h.ctx)
         .into_iter()
-        .filter(|d| !d.key.ends_with(" CHART"))
+        .filter(|d| !d.key.ends_with(" CHART") && d.key != "NEXT RELEASE")
         .collect();
     let marks = chevrons(h);
     let (_, lines) = painted(h);

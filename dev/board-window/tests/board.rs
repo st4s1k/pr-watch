@@ -17,7 +17,7 @@ use common::{next, saved};
 use prw_dev::Recorder;
 use std::time::Duration;
 
-const CARDS: [&str; 39] = [
+const CARDS: [&str; 40] = [
     "USAGE",
     "WEEK CHART",
     "RUNNERS",
@@ -30,6 +30,7 @@ const CARDS: [&str; 39] = [
     "SESSIONS",
     "RELEASED",
     "QUEUES",
+    "NEXT RELEASE",
     "ESTIMATES",
     "FEATURES",
     "FEATURES IN FLIGHT",

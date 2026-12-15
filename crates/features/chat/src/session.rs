@@ -209,8 +209,9 @@ impl<'a> ChatSession<'a> {
             return then.to_string();
         }
         let messages = Chat::messages(conn, &self.chat.id, 0);
-        let context =
-            Context::of(self.state_dir, self.chat).text(&origin.first, self.card, &messages);
+        let wait = Context::active_wait(conn, self.chat);
+        let extra = format!("{}{wait}", origin.first);
+        let context = Context::of(self.state_dir, self.chat).text(&extra, self.card, &messages);
         if quiet {
             format!("{context}{NO_REPLY}")
         } else if then.is_empty() {

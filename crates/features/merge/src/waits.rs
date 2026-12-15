@@ -3,9 +3,11 @@ use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::fact::Fact;
 use prw_pr::met::Met;
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_pr::waits::{Held, Mark};
+use prw_store::chat::Chat;
 use prw_types::binary::Binary;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
@@ -54,6 +56,7 @@ impl Waits {
             at: clock::stamp(ctx.now),
         };
         mark.put(ctx.conn, &at)?;
+        Self::post_to_chat(ctx, key, &at, &mark, story);
         log::action(&format!("{key}: waits for {}: {}", mark.who, mark.what));
         Ok(if story {
             format!(
@@ -66,6 +69,72 @@ impl Waits {
                 mark.who
             )
         })
+    }
+
+    fn post_to_chat(ctx: &mut Ctx, key: &str, at: &str, mark: &Mark, story: bool) {
+        let targets: Vec<Picture> = if story {
+            let open = at
+                .parse::<prw_types::TicketKey>()
+                .ok()
+                .and_then(|story_key| Mark::story_open_prs(ctx.conn, &story_key).ok())
+                .unwrap_or_default();
+            if open.is_empty() {
+                ctx.picture(key).ok().into_iter().collect()
+            } else {
+                open
+            }
+        } else {
+            ctx.picture(key).ok().into_iter().collect()
+        };
+        let trimmed = mark.what.trim();
+        let base = if trimmed.is_empty() {
+            "Your go"
+        } else {
+            trimmed
+        };
+        let text = if mark.link.is_empty() {
+            base.to_string()
+        } else {
+            format!("{base} ({})", mark.link)
+        };
+        let from = if mark.by.is_empty() {
+            "PR Watch"
+        } else {
+            mark.by.as_str()
+        };
+        for picture in targets {
+            if !mark.is_you(ctx.conn, &picture) {
+                continue;
+            }
+            let mut args = json!({"pr": picture.key});
+            if let Some(ticket) = &picture.ticket {
+                args["key"] = json!(ticket.as_str());
+            }
+            let chat = match Chat::find_open_pr(ctx.conn, &picture.key) {
+                Some(chat) => chat,
+                None => match Chat::open_record(ctx.conn, &args, ctx.now) {
+                    Ok(chat) => chat,
+                    Err(_) => continue,
+                },
+            };
+            let duplicate = Chat::newest(ctx.conn, &chat.id, "ask").is_some_and(|last| {
+                last["fields"]["wait"].as_str() == Some(at)
+                    && last["fields"]["from"].as_str() == Some(from)
+                    && last["text"].as_str() == Some(text.as_str())
+            });
+            if duplicate {
+                continue;
+            }
+            let _ = Chat::add(
+                ctx.conn,
+                &chat.id,
+                "session",
+                "ask",
+                &text,
+                &json!({"from": from, "wait": at}),
+                ctx.now,
+            );
+        }
     }
 
     pub fn word(

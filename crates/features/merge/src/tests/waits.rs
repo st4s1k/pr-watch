@@ -1,5 +1,6 @@
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_store::chat::Chat;
 
 use crate::waits::{Said, Waits};
 use crate::world::World;
@@ -60,4 +61,86 @@ fn clear_leaves_pr_unchanged_when_no_wait_mark_existed() {
     let message = Waits::clear(&mut world.ctx(NOW), KEY, "").unwrap();
     assert_eq!(message, format!("{KEY} had no wait mark"));
     assert_eq!(world.state(KEY), Pr::YourCall);
+}
+
+#[test]
+fn user_wait_mark_posts_visible_unread_ask_to_pr_chat() {
+    let mut world = World::new("wait-chat-user");
+    world.pr(KEY, Pr::YourCall, behind_picture());
+    let said = Said {
+        who: "you",
+        what: "Run the smoke check in Chat",
+        link: "https://example.test/runbook",
+    };
+    Waits::set(&mut world.ctx(NOW), KEY, &said, false).unwrap();
+
+    let chats = Chat::all(&world.conn);
+    assert_eq!(chats.len(), 1);
+    let chat = &chats[0];
+    assert_eq!(chat.args["pr"], KEY);
+    let messages = Chat::messages(&world.conn, &chat.id, 0);
+    assert_eq!(messages.len(), 1);
+    let msg = &messages[0];
+    assert_eq!(msg["who"], "session");
+    assert_eq!(msg["kind"], "ask");
+    assert!(msg["text"]
+        .as_str()
+        .unwrap()
+        .contains("Run the smoke check in Chat"));
+    assert!(msg["text"]
+        .as_str()
+        .unwrap()
+        .contains("https://example.test/runbook"));
+    assert_ne!(msg["fields"]["from"].as_str().unwrap_or(""), "");
+    assert!(msg["n"].as_i64().unwrap() > chat.seen);
+
+    Waits::set(&mut world.ctx(NOW + 10), KEY, &said, false).unwrap();
+    assert_eq!(Chat::messages(&world.conn, &chat.id, 0).len(), 1);
+
+    Waits::clear(&mut world.ctx(NOW + 20), KEY, "").unwrap();
+    assert_eq!(Chat::messages(&world.conn, &chat.id, 0).len(), 1);
+}
+
+#[test]
+fn non_user_wait_mark_does_not_post_to_pr_chat() {
+    let mut world = World::new("wait-chat-other");
+    world.pr(KEY, Pr::YourCall, behind_picture());
+    let said = Said {
+        who: "Lena",
+        what: "Confirm the API schema",
+        link: "",
+    };
+    Waits::set(&mut world.ctx(NOW), KEY, &said, false).unwrap();
+    assert!(Chat::all(&world.conn).is_empty());
+}
+
+#[test]
+fn story_user_wait_mark_posts_to_each_open_story_pr_chat() {
+    let mut world = World::new("wait-chat-story");
+    let ticket: prw_types::TicketKey = "API-42".parse().unwrap();
+    let pr_picture = || Picture {
+        ticket: Some(ticket.clone()),
+        ..behind_picture()
+    };
+    world.pr("orders#42", Pr::YourCall, pr_picture());
+    world.pr("orders#43", Pr::YourCall, pr_picture());
+    let said = Said {
+        who: "you",
+        what: "Check both services before merge",
+        link: "",
+    };
+    Waits::set(&mut world.ctx(NOW), "orders#42", &said, true).unwrap();
+
+    let chats = Chat::all(&world.conn);
+    assert_eq!(chats.len(), 2);
+    for pr_key in ["orders#42", "orders#43"] {
+        let chat = chats
+            .iter()
+            .find(|chat| chat.args["pr"] == pr_key)
+            .unwrap_or_else(|| panic!("missing chat for {pr_key}"));
+        let messages = Chat::messages(&world.conn, &chat.id, 0);
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0]["kind"], "ask");
+        assert_eq!(messages[0]["text"], "Check both services before merge");
+    }
 }

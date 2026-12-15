@@ -115,6 +115,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("widgets.rs::story_band", "story-head"),
     ("widgets.rs::story_header", "story-head"),
     ("widgets.rs::selectable", "selectable-text"),
+    ("widgets.rs::selectable_wrap", "selectable-text"),
     ("widgets.rs::status_in", "status"),
     ("widgets.rs::status", "status"),
     ("widgets.rs::tooltip", "tooltip"),

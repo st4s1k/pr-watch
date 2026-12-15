@@ -500,3 +500,27 @@ fn the_first_prompt_hands_finding_fixes_to_the_fix_session_and_ties_pushed_to_af
         assert!(first.contains(words), "{words}: {first}");
     }
 }
+
+#[test]
+fn active_wait_mark_included_when_pr_chat_wakes() {
+    let dir = std::env::temp_dir().join(format!("prw-chat-active-wait-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let state_dir = StateDir::new(&dir);
+    let conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mark = serde_json::json!({
+        "who": "you",
+        "by": "fix-session",
+        "what": "Run the smoke check",
+        "link": "https://example.test/check",
+    });
+    Keep::on(&conn)
+        .note_put("wait", "orders#42", &mark.to_string())
+        .unwrap();
+    let chat = chat_with(serde_json::json!({"pr": "orders#42"}));
+    let wait = Context::active_wait(&conn, &chat);
+    assert!(wait.contains("for you"), "{wait}");
+    assert!(wait.contains("set by fix-session"), "{wait}");
+    assert!(wait.contains("Run the smoke check"), "{wait}");
+    assert!(wait.contains("https://example.test/check"), "{wait}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -3,7 +3,11 @@ use prw_core::cli::pick::Pick;
 use prw_core::config::Settings;
 use prw_core::session::Kind;
 use prw_store::chat::Chat;
+use prw_store::claimed::Claims;
+use prw_store::keep::Keep;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
 use serde_json::Value;
 
 use crate::attach::Offered;
@@ -47,6 +51,42 @@ pub(crate) struct Context<'a> {
 impl<'a> Context<'a> {
     pub(crate) fn of(state_dir: &'a StateDir, chat: &'a Chat) -> Self {
         Self { state_dir, chat }
+    }
+
+    pub(crate) fn active_wait(conn: &Db, chat: &Chat) -> String {
+        let mut keys: Vec<String> = Vec::new();
+        if let Some(pr) = chat.args["pr"].as_str().filter(|s| !s.is_empty()) {
+            keys.push(pr.to_string());
+        }
+        if let Some(ticket) = chat.args["key"].as_str().filter(|s| !s.is_empty()) {
+            keys.push(ticket.to_string());
+            if let Ok(parsed) = ticket.parse::<TicketKey>() {
+                if let Some(story) = Claims(conn).story_of(&parsed) {
+                    if story.as_str() != ticket {
+                        keys.push(story.to_string());
+                    }
+                }
+            }
+        }
+        for key in keys {
+            let Ok(Some(raw)) = Keep::on(conn).note_get("wait", &key) else {
+                continue;
+            };
+            let Ok(mark) = serde_json::from_str::<Value>(&raw) else {
+                continue;
+            };
+            let who = mark["who"].as_str().unwrap_or("");
+            let by = mark["by"].as_str().unwrap_or("");
+            let what = mark["what"].as_str().unwrap_or("");
+            let link = mark["link"].as_str().unwrap_or("");
+            let tail = if link.is_empty() {
+                String::new()
+            } else {
+                format!(" ({link})")
+            };
+            return format!("Active wait mark (for {who}, set by {by}): {what}{tail}\n");
+        }
+        String::new()
     }
 
     pub(crate) fn so_far(messages: &[Value]) -> String {

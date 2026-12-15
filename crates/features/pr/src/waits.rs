@@ -71,7 +71,7 @@ impl Mark {
         Ok(had)
     }
 
-    fn is_you(&self, conn: &Db, picture: &Picture) -> bool {
+    pub fn is_you(&self, conn: &Db, picture: &Picture) -> bool {
         let who = self.who.trim();
         if who.eq_ignore_ascii_case("you") {
             return true;
@@ -99,6 +99,24 @@ impl Mark {
         }
     }
 
+    pub fn story_open_prs(
+        conn: &Db,
+        story: &prw_types::TicketKey,
+    ) -> Result<Vec<Picture>, Failure> {
+        let in_story = |other: &prw_types::TicketKey| {
+            other == story
+                || prw_store::claimed::Claims(conn).story_of(other).as_ref() == Some(story)
+        };
+        Ok(keep::Keep::on(conn)
+            .picture_keys(PR)?
+            .into_iter()
+            .filter_map(|key| Picture::kept(conn, &key))
+            .filter(|other| {
+                !(other.merged || other.closed) && other.ticket.as_ref().is_some_and(in_story)
+            })
+            .collect())
+    }
+
     pub fn clear_closed(conn: &mut Db, picture: &Picture) -> Result<(), Failure> {
         if !(picture.merged || picture.closed) {
             return Ok(());
@@ -112,18 +130,7 @@ impl Mark {
         let story = prw_store::claimed::Claims(conn)
             .story_of(ticket)
             .unwrap_or_else(|| ticket.clone());
-        let in_story = |other: &prw_types::TicketKey| {
-            other == &story
-                || prw_store::claimed::Claims(conn).story_of(other).as_ref() == Some(&story)
-        };
-        let still_open = keep::Keep::on(conn)
-            .picture_keys(PR)?
-            .into_iter()
-            .filter_map(|key| Picture::kept(conn, &key))
-            .any(|other| {
-                !(other.merged || other.closed) && other.ticket.as_ref().is_some_and(in_story)
-            });
-        if !still_open {
+        if Self::story_open_prs(conn, &story)?.is_empty() {
             Self::clear(conn, story.as_str())?;
             Self::clear(conn, ticket.as_str())?;
         }

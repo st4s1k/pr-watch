@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your go wait marks wrap in detail and post to chat
+
+- **Fixed** Long `Your go` instructions now wrap in the PR detail pane instead of cutting off.
+- **Fixed** The `Your go` row under `Not ready` now starts open so you see the full text and `Clear` at once.
+- **Fixed** Setting a `Your go` wait mark now posts the ask into the PR chat as an unread message. Waking that chat also includes the active wait mark.
+
 ### Live and collapsible turn activity in Chat and Dev chat
 
 - **Added** Chat and Dev chat now show a live turn summary while a session works, with commands, files, and elapsed time.

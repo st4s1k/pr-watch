@@ -90,6 +90,15 @@ impl Chat {
             .find(|chat| chat.args == *args && chat.state != ENDED)
     }
 
+    pub fn find_open_pr(conn: &impl AsRx, pr: &str) -> Option<Chat> {
+        if pr.is_empty() {
+            return None;
+        }
+        Self::all(conn)
+            .into_iter()
+            .find(|chat| chat.args["pr"].as_str() == Some(pr) && chat.state != ENDED)
+    }
+
     pub fn for_session(conn: &impl AsRx, session: &str) -> Option<Chat> {
         if session.is_empty() {
             return None;

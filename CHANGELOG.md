@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed Windows build errors in Unix-only tests
+
+- **Fixed** Nothing changes for you, only tests. Tests in `tickets`, `chat`, and `reviews` now guard `std::os::unix` with `#[cfg(unix)]` so Windows builds pass.
+
 ### GitHub client fails fast on unreachable hosts
 
 - **Fixed** An unreachable GitHub host now fails in 10 seconds instead of hanging for 75 seconds.

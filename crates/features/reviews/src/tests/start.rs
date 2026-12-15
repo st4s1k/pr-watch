@@ -369,6 +369,7 @@ mod parts {
         assert_eq!(lines[0]["span"], "queue.step");
     }
 
+    #[cfg(unix)]
     #[test]
     fn holds_for_checks_plan_limit_for_only_signed_in_provider() {
         use std::os::unix::fs::PermissionsExt;
@@ -421,6 +422,7 @@ mod parts {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn holds_for_puts_plan_hold_when_agy_5h_bucket_is_zero_and_blocks_fallback_to_exhausted_agy() {
         use std::os::unix::fs::PermissionsExt;

@@ -99,9 +99,13 @@ impl<'a> Ask<'a> {
     fn failed(&self, error: HostError) -> Error {
         let repo = self.repo.name.to_string();
         match error {
-            HostError::TimedOut => Error::TimedOut {
+            HostError::TimedOut if self.began.elapsed() >= self.limit => Error::TimedOut {
                 repo,
                 limit: limit_text(self.limit),
+            },
+            HostError::TimedOut => Error::Failed {
+                repo,
+                why: HostError::TimedOut.to_string(),
             },
             HostError::Garbled { why, .. } => Error::NoJson { repo, why },
             other @ (HostError::NoProgram

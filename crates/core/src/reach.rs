@@ -28,8 +28,9 @@ const LOST: [&str; 11] = [
     "no answer from",
 ];
 
-const OFFLINE: [&str; 10] = [
+const OFFLINE: [&str; 11] = [
     "error connecting",
+    "could not reach",
     "dial tcp",
     "no such host",
     "could not resolve host",

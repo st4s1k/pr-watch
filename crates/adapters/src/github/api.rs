@@ -10,6 +10,7 @@ use prw_core::process::{self, Failed};
 
 const REASON: usize = 300;
 const PAGES: usize = 100;
+const CONNECT_LIMIT: Duration = Duration::from_secs(10);
 
 pub(super) struct Api {
     client: Client,
@@ -77,8 +78,13 @@ impl Answer {
 
 impl Api {
     pub fn new() -> Result<Api, Failed> {
+        Self::with_connect_timeout(CONNECT_LIMIT)
+    }
+
+    pub(super) fn with_connect_timeout(limit: Duration) -> Result<Api, Failed> {
         let client = Client::builder()
             .user_agent("prw")
+            .connect_timeout(limit)
             .build()
             .map_err(|why| Failed::Said(format!("the HTTPS client cannot start: {why}")))?;
         Ok(Api { client })
@@ -343,16 +349,17 @@ impl Api {
     }
 
     fn failed(host: &str, why: &reqwest::Error) -> Failed {
-        if why.is_timeout() {
+        let host = if host.is_empty() { "github.com" } else { host };
+        if why.is_connect() {
+            if why.is_timeout() {
+                Failed::Said(format!("could not reach {host}"))
+            } else {
+                Failed::Said(format!("error connecting to {host}: {why}"))
+            }
+        } else if why.is_timeout() {
             Failed::TimedOut
         } else {
-            let host = if host.is_empty() { "github.com" } else { host };
-            let prefix = if why.is_connect() {
-                "error connecting to"
-            } else {
-                "no answer from"
-            };
-            Failed::Said(format!("{prefix} {host}: {why}"))
+            Failed::Said(format!("no answer from {host}: {why}"))
         }
     }
 }

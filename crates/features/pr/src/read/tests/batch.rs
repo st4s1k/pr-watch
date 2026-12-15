@@ -157,14 +157,31 @@ mod read {
         host.expect_open_numbers()
             .returning(|_, _| Err(HostError::TimedOut));
         let repo = orders("ann");
-        let (_, got) = Repo::new(&host, &repo, LIMIT).read(&[]);
+        let (_, got) = Repo::new(&host, &repo, Duration::ZERO).read(&[]);
         let timed_out = Error::TimedOut {
             repo: "orders".into(),
-            limit: "4 min".into(),
+            limit: "0 min".into(),
         };
         assert_eq!(
             got.err().map(|why| why.to_string()),
             Some(timed_out.to_string())
+        );
+    }
+
+    #[test]
+    fn a_timeout_before_the_repo_limit_reports_the_real_reason() {
+        let mut host = MockGitHost::new();
+        host.expect_open_numbers()
+            .returning(|_, _| Err(HostError::TimedOut));
+        let repo = orders("ann");
+        let (_, got) = Repo::new(&host, &repo, LIMIT).read(&[]);
+        let failed = Error::Failed {
+            repo: "orders".into(),
+            why: "GitHub did not answer in time".into(),
+        };
+        assert_eq!(
+            got.err().map(|why| why.to_string()),
+            Some(failed.to_string())
         );
     }
 

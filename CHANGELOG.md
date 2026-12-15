@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### GitHub client fails fast on unreachable hosts
+
+- **Fixed** An unreachable GitHub host now fails in 10 seconds instead of hanging for 75 seconds.
+  Connect timeouts now say the host could not be reached, and shorter timeouts no longer blame the 4-minute repo limit.
+
 ### Live session line under the My PRs stepper
 
 - **Added** While a session works on a My PRs step, one live line appears under the stepper. It shows a breathing blue

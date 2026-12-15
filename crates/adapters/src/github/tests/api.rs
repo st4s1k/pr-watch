@@ -89,6 +89,29 @@ fn a_slow_answer_times_out() {
 }
 
 #[test]
+fn an_unreachable_host_fails_fast_as_offline() {
+    let _s = testkit::Sandbox::answering(&json!([]));
+    std::env::set_var("PRW_GITHUB_API", "http://192.0.2.1:81");
+    let started = std::time::Instant::now();
+    let result = Api::with_connect_timeout(Duration::from_millis(50))
+        .expect("the client")
+        .read("ghe.example.com", "user", Duration::from_secs(5));
+    let elapsed = started.elapsed();
+    let err = result.expect_err("unreachable");
+    assert!(elapsed < Duration::from_secs(2), "took {elapsed:?}");
+    assert!(err.is_network(), "{err:?}");
+    assert_eq!(err.reach(), prw_core::reach::Reach::Offline, "{err:?}");
+    let Failed::Said(said) = err else {
+        panic!("expected connect failure, got {err:?}");
+    };
+    assert!(
+        said.contains("could not reach ghe.example.com")
+            || said.contains("error connecting to ghe.example.com"),
+        "{said}"
+    );
+}
+
+#[test]
 fn graphql_address_per_host() {
     assert_eq!(
         Api::graphql_url("github.com"),

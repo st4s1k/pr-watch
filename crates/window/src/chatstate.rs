@@ -123,6 +123,7 @@ struct Pressing {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChatEvent {
     Needed(String),
+    Seen,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -829,7 +830,16 @@ impl ChatState {
                 self.read(prw);
                 None
             }
-            Doing::Seen => None,
+            Doing::Seen => {
+                if told.ok {
+                    if let Some(thread) = self.thread.as_mut() {
+                        Arc::make_mut(thread).marks.unread = false;
+                    }
+                    Some(ChatEvent::Seen)
+                } else {
+                    None
+                }
+            }
         }
     }
 }

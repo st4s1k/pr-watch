@@ -1009,6 +1009,7 @@ impl App {
         let (chat, draft) = (self.on_screen(Pane::Chat), self.on_screen(Pane::Draft));
         match self.state.chats.poll(&*self.prw, now, chat, draft) {
             Some(ChatEvent::Needed(ask)) => self.state.tickets.asks.open_chat(ask),
+            Some(ChatEvent::Seen) => self.state.tickets.chats.refresh(),
             None => {}
         }
         for ask in self.state.tickets.asks.take_opened() {
@@ -1105,10 +1106,16 @@ impl App {
                 self.state.expand = Some(ExpandView::open(&*self.prw, key));
             }
             Show::Chat(using) => {
+                if let Some(key) = using.args["key"].as_str() {
+                    self.state.tickets.chats.look(key);
+                }
                 self.state.tickets.chats.refresh();
                 self.open_chat(using);
             }
             Show::Ask(using, row) => {
+                if let Some(key) = using.args["key"].as_str() {
+                    self.state.tickets.chats.look(key);
+                }
                 self.state.tickets.chats.refresh();
                 self.open_chat(using);
                 if let Some(chat) = self.state.chats.current_mut() {

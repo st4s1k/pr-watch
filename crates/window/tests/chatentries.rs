@@ -215,6 +215,30 @@ fn a_closed_row_with_an_unread_chat_marks_its_chat_icon_and_opening_the_row_clea
     );
 }
 
+#[test]
+fn clicking_a_chat_icon_with_an_unread_bubble_clears_it_on_the_first_click() {
+    let (mut harness, calls) = entries("chat-entries-unread-click.json", WORLD, TICKETS_WORLD);
+    tickets_only(&mut harness);
+    assert!(shown(&harness, "Chat about API-31, new messages"));
+    press_last(&mut harness, "Chat about API-31, new messages");
+    assert!(
+        !shown(&harness, "Chat about API-31, new messages"),
+        "the unread bubble clears on the first click"
+    );
+    assert!(shown(&harness, "Chat about API-31"));
+    let log = calls.lock().unwrap();
+    let seen_at = log
+        .iter()
+        .position(|call| call.starts_with("POST /api/chat/seen"))
+        .expect("POST /api/chat/seen sent");
+    assert!(
+        log[seen_at + 1..]
+            .iter()
+            .any(|call| call.starts_with("GET /api/ticketchat")),
+        "POST /api/chat/seen refreshes TicketChats: {log:?}"
+    );
+}
+
 const CHIP_ITEMS: [(&str, &str); 3] = [
     ("Check blockers", "What blocks this right now?"),
     ("Open PRs", "Which open PRs wait on me?"),

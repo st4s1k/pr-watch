@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Chat unread bubble clears on the first click
+
+- **Fixed** Clicking a ticket's Chat icon with a blue unread bubble now clears the bubble on the first click. Ticket chats also refresh after the thread is marked seen.
+
 ### Calm PR and ticket lists with Detail on demand
 
 - **Changed** Fresh installs open to full-width PR and ticket lists with **Detail** closed and an icon-only right bar.

@@ -36,40 +36,9 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** Dev panes no longer reparse usage data or clone settings JSON on every live reading during a window frame tick.
   `Board::reading` now reads `usage.gate.spend` and `usage.series` directly, and `read::typed` deserializes without cloning.
 
-### Narrow panes wrap tight rows without overlap
-
-- **Fixed** Narrow app panes no longer paint right controls over left text or past the left edge.
-  Tight toolbars, filter bars, notices, chat headers, and draft controls now wrap onto two lines or
-  truncate cleanly.
-- **Fixed** Ticket rows switch to a two-line layout below 560 px. A narrow chat tab bar also
-  truncates a long active tab name instead of clipping its buttons.
-
-### Review sessions can run read-only date commands
-- **Fixed** A review session can now format timestamps with read-only `date` flags (`-u`, `-j`, `-r <epoch>`, and
-  `+<format>`). Clock-setting flags and bare time values stay blocked.
-
-### Repos list shows main CI on each dot
-
-- **Added** Each repo dot in the Repos list now shows the status of `main` checks. Green means passed, blue means
-  running, red means failed or a read error, and a grey ring means not read yet or no checks.
-- **Added** Hover a repo dot to read the failing checks, running checks, passed commit, or read error. Click a coloured
-  dot to open the check or commit checks on GitHub without changing the repo filter.
-
-### Clicking Dev chat rail button closes the panel when already open
-
-- **Fixed** Clicking the **Dev chat** button on the right rail now closes the Chat panel when Dev chat is already open in front.
-
-### Docs now say how a click selects and opens Detail
-
-- **Changed** The guides now say a single click selects a row. A double click or the row's **Detail** button opens
-  **Detail**. This has been true since v1.432.0.
-
-### Refresh cached PR picture and card after automatic rebase or push
-
-- **Fixed** Detail and My PRs now clear `Behind main` right after an automatic rebase or push finishes, instead of waiting for the next check.
-
 ## 2026-12
 
+- [v1.435.0](changelog/v1.435.0.md) · 2026-12-15 · Narrow panes wrap tight rows without overlap; Review sessions can run read-only date commands; Repos list shows main CI on each dot; Clicking Dev chat rail button closes the panel when already open; Docs now say how a click selects and opens Detail; Refresh cached PR picture and card after automatic rebase or push
 - [v1.434.0](changelog/v1.434.0.md) · 2026-12-15 · Updated row click docs for Detail; Faster paging in Recent; A slow window frame names its slowest step; Consolidated the right-rail dev buttons into six panels
 - [v1.433.0](changelog/v1.433.0.md) · 2026-12-15 · Kept dev panes frame ticks off blocking work; Guarded Unix-only test helpers so Windows Clippy passes; Cleared CodeQL log-injection alert in test suite; Review retries no longer loop refused on the same head; Updated six documentation pages to match the app; Tightened the review, fix, implement and ticket workflow skills; Fixed Windows build errors in Unix-only tests; GitHub client fails fast on unreachable hosts; Live session line under the My PRs stepper; Check steps timeline bar no longer overlaps long error lines; Double-click or row Detail button opens Detail across My PRs, My tickets, and PR reviews; Your go wait marks wrap in detail and post to chat; Live and collapsible turn activity in Chat and Dev chat; Remove duplicate plain skill symlinks and stale unprefixed skill folders on install; Removed two unused dependencies of `ticket-workflow`
 - [v1.432.0](changelog/v1.432.0.md) · 2026-12-15 · Refused steps that are off on purpose log as info; Ticket questions clear once answered, and a round of questions takes 1-click answers; `refs` read commands split into smaller functions

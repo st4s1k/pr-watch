@@ -9,13 +9,21 @@ use prw_core::process::Failed;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_core::turn::Turn;
 use prw_core::{PlanError, TurnError};
+#[cfg(unix)]
 use std::ffi::OsString;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
+#[cfg(unix)]
+use std::sync::MutexGuard;
+use std::sync::{Arc, Mutex};
 
+#[cfg(unix)]
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 
+#[cfg(unix)]
 struct FakeAgy {
     _guard: MutexGuard<'static, ()>,
     dir: PathBuf,
@@ -23,6 +31,7 @@ struct FakeAgy {
     prev_places: Option<OsString>,
 }
 
+#[cfg(unix)]
 impl FakeAgy {
     fn new(name: &str, remaining_fraction: f64) -> Self {
         let guard = ENV_LOCK
@@ -52,6 +61,7 @@ impl FakeAgy {
     }
 }
 
+#[cfg(unix)]
 impl Drop for FakeAgy {
     fn drop(&mut self) {
         match &self.prev_path {
@@ -196,25 +206,28 @@ fn empty_app_chat_keeps_chips_on_smallest_model() {
     assert_eq!(read["unread"], json!(false));
     assert_eq!(Context::so_far(&thread), "");
 
-    let _agy = FakeAgy::new("chips-agy-smallest", 0.5);
-    let mut w_agy = World::new("chips-agy-smallest");
-    std::fs::write(w_agy.state_dir.config(), r#"{"sessions":{"cli":"agy"}}"#).unwrap();
-    let (agy_provider, agy_calls) = FakeProvider::returning(&reply);
-    let kept_agy = Chips::ask(
-        &w_agy.state_dir,
-        &mut w_agy.conn,
-        &w_agy.chat,
-        "",
-        NOW,
-        &agy_provider,
-        &MockNotifier::new(),
-    );
-    assert!(kept_agy);
-    let agy_recorded = agy_calls.lock().unwrap();
-    assert_eq!(agy_recorded.len(), 1);
-    assert_eq!(agy_recorded[0].cli, Cli::Agy);
-    assert_eq!(agy_recorded[0].model, "gemini-4-hydrogen");
-    assert_eq!(agy_recorded[0].effort, "low");
+    #[cfg(unix)]
+    {
+        let _agy = FakeAgy::new("chips-agy-smallest", 0.5);
+        let mut w_agy = World::new("chips-agy-smallest");
+        std::fs::write(w_agy.state_dir.config(), r#"{"sessions":{"cli":"agy"}}"#).unwrap();
+        let (agy_provider, agy_calls) = FakeProvider::returning(&reply);
+        let kept_agy = Chips::ask(
+            &w_agy.state_dir,
+            &mut w_agy.conn,
+            &w_agy.chat,
+            "",
+            NOW,
+            &agy_provider,
+            &MockNotifier::new(),
+        );
+        assert!(kept_agy);
+        let agy_recorded = agy_calls.lock().unwrap();
+        assert_eq!(agy_recorded.len(), 1);
+        assert_eq!(agy_recorded[0].cli, Cli::Agy);
+        assert_eq!(agy_recorded[0].model, "gemini-4-hydrogen");
+        assert_eq!(agy_recorded[0].effort, "low");
+    }
 }
 
 #[test]
@@ -440,6 +453,7 @@ fn accepts_pretty_printed_and_multi_object_replies() {
     assert_eq!(w3.thread().len(), 1);
 }
 
+#[cfg(unix)]
 #[test]
 fn respects_agy_quota_hold_and_falls_back_on_claude_hold() {
     let reply = chip_line(3, "chips", "say");

@@ -339,6 +339,7 @@ fn the_chat_prompt_names_the_picked_cli() {
     assert!(agy_text.contains("your user's own Antigravity session here"));
 }
 
+#[cfg(unix)]
 #[test]
 fn the_chat_prompt_uses_only_signed_in_provider_when_cli_is_unset() {
     use std::os::unix::fs::PermissionsExt;
@@ -380,6 +381,7 @@ fn the_chat_prompt_uses_only_signed_in_provider_when_cli_is_unset() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn the_chat_prompt_follows_a_chat_provider_rule() {
     use std::os::unix::fs::PermissionsExt;

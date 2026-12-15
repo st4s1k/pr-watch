@@ -237,6 +237,7 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
     let _ = fs::remove_dir_all(&state_dir);
 }
 
+#[cfg(unix)]
 #[test]
 fn triage_sort_uses_only_signed_in_provider_when_cli_is_unset() {
     use std::os::unix::fs::PermissionsExt;
@@ -293,6 +294,7 @@ fn triage_sort_uses_only_signed_in_provider_when_cli_is_unset() {
     let _ = fs::remove_dir_all(&state_dir);
 }
 
+#[cfg(unix)]
 #[test]
 fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
     use std::os::unix::fs::PermissionsExt;

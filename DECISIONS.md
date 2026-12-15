@@ -261,6 +261,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Dev tool buttons sit below app buttons on both icon rails (2026-12-12).](decisions/dev-tool-buttons-sit-below-app-buttons.md)** — 2026-12-12
 - **[Dev tools right rail has six panels (2026-12-12).](decisions/dev-tools-right-rail-has-six-panels.md)** — 2026-12-12
 - **[A long list draws only the rows in view, and no row ever pops in or out (2026-11-24).](decisions/a-long-list-draws-only-the-rows-in-view-and-never.md)** — 2026-11-24
+- **[PR Watch auto-saves and adapts learned rules from teammate PR comments into Your instructions.](decisions/pr-watch-learns-and-adapts-rules-from-teammate-pr.md)** — 2026-12-15
 
 ## How we build
 

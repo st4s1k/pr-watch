@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated troubleshooting note for the sidebar red dot
+
+- **Changed** `docs/troubleshooting/README.md` now notes that a red dot in the sidebar means checks on `main` failed or
+  GitHub cannot read that repo.
+
 ### Fold rail labels under 1100 px, keep center at 320 px, and keep bars clear
 
 - **Changed** When the window is under 1100 px wide, the left and right icon rails fold their labels. Widening the window restores your saved label setting.

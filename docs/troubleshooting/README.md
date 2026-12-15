@@ -20,8 +20,9 @@ PR Watch rereads it at every use, `check_interval` too. Settings in the window s
 button.
 
 **The banner says "Can't reach <host> from this Mac" or "GitHub error in <repo>", or a repo shows a red dot in the sidebar.**
-GitHub cannot read that repo: check the name, your access, and your token in ⚙ Settings → GitHub. The cards are not
-greyed; a line over the list says why and when they were last read.
+A red dot in the sidebar means checks on `main` failed or GitHub cannot read that repo. If GitHub cannot read it, check
+the name, your access, and your token in ⚙ Settings → GitHub. The cards are not greyed; a line over the list says why
+and when they were last read.
 
 **No notifications appear.**
 Check the bell in the header (a slash: notifications are off), and allow notifications for *PR Watch* (only the app posts them) in System Settings → Notifications. `ticket-workflow notify-test` sends one.

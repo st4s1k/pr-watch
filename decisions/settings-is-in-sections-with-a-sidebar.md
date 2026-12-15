@@ -87,3 +87,5 @@ underneath, if checkbox is off, content is grayed out, for example for read my p
 "B, hint stays bright (Recommended)". Was: only the controls were dimmed, by the browser. The figures, the names,
 "From" and "to" stayed bright. Resume's Gap and Outside the hours were never gated. Then (2026-11-22): the window adds
 Credentials, the logins beside GitHub and Jira, which today is Claude Code's. Then (2026-12-02): Credentials goes and its provider sign-ins sit at the top of AI provider. Keys is called Shortcuts. Why, the maintainer, 2026-12-02, "some good point" and "yes on all", after Gemini said Credentials is a leftover of the API-token days and Keys reads like API keys.
+
+Then (2026-12-15): Settings consolidates from 14 sections into 8 in Plus and 6 in base PR Watch (`General`, `Accounts`, `Repos & rules`, `Reviews`, `My PRs`, `Tickets`, `AI provider`, `Shortcuts`), moving the 13 model rows into a collapsed fold under `AI provider` and folding `Automation`, `Appearance`, `Checking`, `Updates`, `GitHub`, `Jira`, and `Advanced` into their logical owners (`decisions/settings-has-8-sections-in-plus-and-6-in-base.md`).

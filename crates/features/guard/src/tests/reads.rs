@@ -249,3 +249,44 @@ fn a_session_reads_a_class_from_a_maven_jar_with_javap() {
         assert!(refused(&out), "{command}");
     }
 }
+
+#[test]
+fn a_session_formats_dates_with_read_only_date_only() {
+    let (s, folder) = world();
+    for kind in ["review", "build"] {
+        let limits = limits(kind, &folder, &[]);
+        let run = |command: &str| bash(&s, &limits, &folder, command);
+        let before = refusal_records(&s);
+        for command in [
+            "date",
+            "date -u",
+            "date -u -r 1796909407 +%Y-%m-%dT%H:%M:%SZ",
+            "date -j -u -r 0 +%s",
+            "date -ju -r -100 +%Y-%m-%d",
+            "date +%Y-%m-%d",
+            "date --utc +%Y-%m-%dT%H:%M:%SZ",
+        ] {
+            let out = run(command);
+            assert_eq!(out.code, 0, "{kind}: {command}: {}", out.err);
+        }
+        assert_eq!(
+            refusal_records(&s),
+            before,
+            "an allowed step leaves no record"
+        );
+        for command in [
+            "date -s 2026-01-01",
+            "date --set=2026-01-01",
+            "date -n",
+            "date -t 60",
+            "date 121515002026",
+            "date -r /etc/passwd",
+            "date -r",
+            "date -f /etc/passwd",
+            "date +%Y +%m",
+        ] {
+            let out = run(command);
+            assert!(refused(&out), "{kind}: {command}");
+        }
+    }
+}

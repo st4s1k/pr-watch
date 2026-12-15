@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Review sessions can run read-only date commands
+- **Fixed** A review session can now format timestamps with read-only `date` flags (`-u`, `-j`, `-r <epoch>`, and
+  `+<format>`). Clock-setting flags and bare time values stay blocked.
+
 ### Repos list shows main CI on each dot
 
 - **Added** Each repo dot in the Repos list now shows the status of `main` checks. Green means passed, blue means

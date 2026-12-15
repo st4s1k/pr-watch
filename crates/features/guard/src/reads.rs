@@ -25,14 +25,22 @@ const DENIED: [&str; 14] = [
     "-fls",
 ];
 
-pub const CHECKS: [&str; 6] = [
+pub const CHECKS: [&str; 7] = [
     "pgrep",
     "ps",
     "bash -n",
     "sed -n",
     "kubectl kustomize",
     "javap",
+    "date",
 ];
+
+const DATE_ONLY: &str = "date runs only with -u, -j, -r <epoch>, and +<format>";
+
+fn date_epoch(value: &str) -> bool {
+    let digits = value.strip_prefix('-').unwrap_or(value);
+    !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+}
 
 const JAVAP_ONLY: &str = "javap runs only with read flags, -cp <jar under ~/.m2>, and class names";
 
@@ -267,6 +275,31 @@ impl ReadCall<'_> {
         }
         if classes == 0 {
             return Err(JAVAP_ONLY.into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn date(&self) -> Result<(), Error> {
+        let mut args = self.args.iter();
+        let mut format = false;
+        while let Some(arg) = args.next() {
+            if arg.starts_with('+') {
+                if format {
+                    return Err(DATE_ONLY.into());
+                }
+                format = true;
+                continue;
+            }
+            let ok = match arg.as_str() {
+                "-r" => args.next().is_some_and(|epoch| date_epoch(epoch)),
+                "--utc" | "--universal" => true,
+                flags => flags
+                    .strip_prefix('-')
+                    .is_some_and(|f| !f.is_empty() && f.chars().all(|c| "uj".contains(c))),
+            };
+            if !ok {
+                return Err(DATE_ONLY.into());
+            }
         }
         Ok(())
     }

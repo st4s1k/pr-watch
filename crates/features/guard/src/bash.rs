@@ -30,7 +30,7 @@ impl BashCall<'_> {
             _ => String::new(),
         };
         format!(
-            "{program} is not one of this session's commands.{instead} Use `{}` with the words of your list, {git}, grep, rg, find, ls, cat, pwd, pgrep -fl, ps -o <fields> -p <pid>, bash -n, sed -n, kubectl kustomize or kustomize build (one flag: --load-restrictor LoadRestrictionsNone), rm of a file git tracks in a plan session, javap{}.",
+            "{program} is not one of this session's commands.{instead} Use `{}` with the words of your list, {git}, grep, rg, find, ls, cat, pwd, pgrep -fl, ps -o <fields> -p <pid>, bash -n, sed -n, kubectl kustomize or kustomize build (one flag: --load-restrictor LoadRestrictionsNone), rm of a file git tracks in a plan session, javap, date{}.",
             self.call.limits.kind.binary(),
             if spec.builds {
                 " and the repo's own build and test commands"
@@ -121,6 +121,7 @@ impl BashCall<'_> {
             "bash" => reading("bash", args).syntax().map(|()| Pass::Plain),
             "kubectl" | "kustomize" => reading(name, args).kustomize().map(|()| Pass::Plain),
             "javap" => reading("javap", args).javap().map(|()| Pass::Plain),
+            "date" => reading("date", args).date().map(|()| Pass::Plain),
             "pwd" if args.is_empty() => Ok(Pass::Plain),
             _ if reads::is_read(name) => reading(name, args).check().map(|()| Pass::Plain),
             _ if limits.spec.builds => build

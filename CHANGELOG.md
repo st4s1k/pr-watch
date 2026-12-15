@@ -39,26 +39,9 @@ no line, or a file whose first heading differs from its line.
 - **Changed** Nothing changes for you. `ticket-workflow` no longer declares `tracing` and `prw-firstrun`,
   which it did not use.
 
-### Refused steps that are off on purpose log as info
-
-- **Fixed** A background session reading Claude's shared temp folder, `/tmp/claude-…`, is now logged as info, not
-  a warning. It may still read its own scratchpad.
-- **Fixed** A refused `gh` command is logged as info too. The refusal tells the session to read GitHub with
-  PR Watch's read words.
-
-### Ticket questions clear once answered, and a round of questions takes 1-click answers
-
-- **Added** A round of questions in a ticket's chat takes **Accept**, **Accept all**, **Undo** and a one-line
-  answer. The round folds to a short summary once answered.
-- **Fixed** A ticket's question clears once you answer it in its chat or its session moves on. My PRs no longer
-  asks you about it.
-
-### `refs` read commands split into smaller functions
-- **Changed** Nothing changes for you. The code behind `ticket-workflow read refs` now has one function
-  for each command.
-
 ## 2026-12
 
+- [v1.432.0](changelog/v1.432.0.md) · 2026-12-15 · Refused steps that are off on purpose log as info; Ticket questions clear once answered, and a round of questions takes 1-click answers; `refs` read commands split into smaller functions
 - [v1.431.0](changelog/v1.431.0.md) · 2026-12-15 · Cleared the last shape guard stray on the devboard; Removed the Title setting; Updated the README, install guide, and event wording; PR Watch opens its window right away and stops duplicate hidden restarts; Reviewing lock fix hint without a repo login; Run in Chat on Your go waits and automatic resume after Clear; Reference repos keep the real git error
 - [v1.430.1](changelog/v1.430.1.md) · 2026-12-15 · Cleared nine CodeQL alerts on UI ID names; Clear CodeQL cleartext-logging alerts in crates; Guarded Unix symlink store tests on Windows; Ready drafts resume closed ticket sessions; Refused reads of disallowed skills now log as info; Untouched tickets can now be started; Upgraded tray-icon to remove unsound glib 0.18.5; `pr-watch read` usage names each form's arguments
 - [v1.430.0](changelog/v1.430.0.md) · 2026-12-14 · Added GitHub community files, issue forms, and PR template; Faster main-branch checks when GitHub is slow; Fixed slow window frames in dev panes; Full wait steps in Your go rows, Detail header, and list tooltip; Refused writes to read-only folders log as info; Session prompt frames now name the right command; The window no longer freezes while an update restarts the app; Cut icons.rs::svg into smaller functions; Stand-up chat chip asks for a short daily update; Simpler types in the usage code; Updated drifted docs and ticket-workflow skill

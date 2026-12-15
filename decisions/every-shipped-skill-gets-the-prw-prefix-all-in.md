@@ -23,3 +23,6 @@ shipped skill by its plain name. The guard allows both names of a shipped skill.
 Then (2026-11-16): an update points the six plain links and the old copies at the current skill text. The six are
 `check-reference`, `diagnose`, `jira-ticket`, `pr-review`, `tests` and `writing-std`. Why: the same skip left them on the
 text of 2026-11-10. The maintainer, 2026-11-16: "Queue it (Recommended)" on [fix-skill-denied-3].
+Then (2026-12-15): a PR Watch link at a plain name goes once `prw-<name>` is linked, replacing the 2026-11-16 Then for
+those links (plain links point at the current text). Yours at a plain name (real folder, own link) stays. Why: both
+names load, wasting ~1.3k description characters every turn; the maintainer, 2026-12-15: "go".

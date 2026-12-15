@@ -80,14 +80,13 @@ impl<'a> Skills<'a> {
             lines.extend(Skill::new(self.state_dir, name).retire(into, dry)?);
         }
         lines.extend(self.unlink_session_only(dry));
-        lines.extend(self.follow_current(dry)?);
+        lines.extend(self.retire_prefixed(dry)?);
         Ok(lines)
     }
 
-    fn follow_current(&self, dry: bool) -> Result<Vec<String>, SkillsError> {
-        let Some(folder) = claude::skills_folder() else {
-            return Ok(Vec::new());
-        };
+    fn retire_prefixed(&self, dry: bool) -> Result<Vec<String>, SkillsError> {
+        let copies = self.state_dir.join("skills");
+        let folder = claude::skills_folder();
         let mut lines = Vec::new();
         for plain in PREFIXED {
             let current = format!("prw-{plain}");
@@ -96,16 +95,37 @@ impl<'a> Skills<'a> {
                 was.copy_dir(),
                 Skill::new(self.state_dir, &current).copy_dir(),
             );
-            let pointed = fs::read_link(folder.join(plain)).ok().as_deref() == Some(old.as_path());
-            let real = fs::symlink_metadata(&old).is_ok_and(|meta| meta.is_dir());
-            if !pointed || !real || !new.is_dir() {
+            if let Some(folder) = &folder {
+                let at = folder.join(plain);
+                let duplicate = fs::read_link(&at).is_ok_and(|to| to.starts_with(&copies))
+                    && fs::symlink_metadata(folder.join(&current)).is_ok();
+                if duplicate {
+                    if !dry {
+                        Skill::unlink(&at)
+                            .map_err(was.error("the duplicate link is not removed"))?;
+                    }
+                    lines.push(format!(
+                        "skill {plain}: duplicate link removed (use {current})"
+                    ));
+                }
+            }
+            if !new.is_dir() {
                 continue;
             }
-            if !dry {
-                was.move_aside(&old)?;
-                Skill::link(&new, &old).map_err(was.error("not linked to the current copy"))?;
+            let Ok(meta) = fs::symlink_metadata(&old) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() {
+                if !dry {
+                    Skill::unlink(&old).map_err(was.error("the forwarding link is not removed"))?;
+                }
+                lines.push(format!("skill {plain}: forwarding link removed"));
+            } else if meta.is_dir() {
+                if !dry {
+                    was.move_aside(&old)?;
+                }
+                lines.push(format!("skill {plain}: stale copy moved aside"));
             }
-            lines.push(format!("skill {plain}: follows prw-{plain}"));
         }
         Ok(lines)
     }

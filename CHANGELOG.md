@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Remove duplicate plain skill symlinks and stale unprefixed skill folders on install
+
+- **Fixed** PR Watch now removes duplicate plain skill links in `~/.claude/skills/` when the matching `prw-` link exists.
+  Your own skill folders and links stay untouched.
+- **Fixed** PR Watch now removes old forwarding links and moves stale unprefixed skill copies in `~/.pr-watch/skills/` to
+  `~/.claude/skill-backups/` once the `prw-` copy exists.
+
 ### Removed two unused dependencies of `ticket-workflow`
 - **Changed** Nothing changes for you. `ticket-workflow` no longer declares `tracing` and `prw-firstrun`,
   which it did not use.

@@ -130,25 +130,75 @@ fn the_plugin_folder_keeps_only_session_only_links() {
 }
 
 #[test]
-fn an_old_copy_at_a_plain_name_follows_the_current_text() {
-    let (home, state, _one) = home("follow_current");
-    for (name, text) in [("diagnose", "old\n"), ("prw-diagnose", "current\n")] {
+fn duplicate_plain_symlink_is_unlinked_while_own_folder_stays() {
+    let (home, state, _one) = home("duplicate_plain");
+    let current = state.join("skills/prw-diagnose");
+    fs::create_dir_all(&current).unwrap();
+    fs::write(current.join("SKILL.md"), "current\n").unwrap();
+    let forwarding = state.join("skills/diagnose");
+    Skill::link(&current, &forwarding).unwrap();
+    let plain = home.join(".claude/skills/diagnose");
+    Skill::link(&forwarding, &plain).unwrap();
+    let prefixed = home.join(".claude/skills/prw-diagnose");
+    Skill::link(&current, &prefixed).unwrap();
+    for own in ["ticket-workflow", "verify-changes", "tests"] {
+        let dir = home.join(".claude/skills").join(own);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("SKILL.md"), "mine\n").unwrap();
+    }
+    let elsewhere = home.join("mine");
+    fs::create_dir_all(&elsewhere).unwrap();
+    let own_link = home.join(".claude/skills/pr-review");
+    Skill::link(&elsewhere, &own_link).unwrap();
+
+    let lines = Skills::new(&state).retire(false).unwrap();
+    assert_eq!(
+        lines,
+        [
+            "skill diagnose: duplicate link removed (use prw-diagnose)",
+            "skill diagnose: forwarding link removed",
+        ]
+    );
+    assert!(fs::symlink_metadata(&plain).is_err());
+    assert!(fs::symlink_metadata(&forwarding).is_err());
+    assert!(fs::symlink_metadata(&prefixed).is_ok());
+    for own in ["ticket-workflow", "verify-changes", "tests"] {
+        let dir = home.join(".claude/skills").join(own);
+        assert!(dir.is_dir(), "{own} stays");
+        assert_eq!(fs::read_to_string(dir.join("SKILL.md")).unwrap(), "mine\n");
+    }
+    assert!(
+        fs::symlink_metadata(&own_link).is_ok(),
+        "a link of yours stays"
+    );
+    assert_eq!(
+        Skills::new(&state).retire(false).unwrap(),
+        Vec::<String>::new()
+    );
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn stale_unprefixed_copy_is_moved_aside_when_prw_copy_exists() {
+    let (home, state, _one) = home("stale_unprefixed");
+    for (name, text) in [("pr-fix", "old\n"), ("prw-pr-fix", "current\n")] {
         fs::create_dir_all(state.join("skills").join(name)).unwrap();
         fs::write(state.join("skills").join(name).join("SKILL.md"), text).unwrap();
     }
-    let plain = home.join(".claude/skills/diagnose");
-    Skill::link(&state.join("skills/diagnose"), &plain).unwrap();
+
     let lines = Skills::new(&state).retire(false).unwrap();
-    assert_eq!(lines, ["skill diagnose: follows prw-diagnose"]);
-    assert_eq!(
-        fs::read_to_string(plain.join("SKILL.md")).unwrap(),
-        "current\n"
-    );
+    assert_eq!(lines, ["skill pr-fix: stale copy moved aside"]);
+    assert!(!state.join("skills/pr-fix").exists());
+    assert!(state.join("skills/prw-pr-fix").is_dir());
     let kept: Vec<_> = fs::read_dir(home.join(".claude/skill-backups"))
         .unwrap()
         .flatten()
         .collect();
-    assert_eq!(kept.len(), 1, "the old text is kept");
+    assert_eq!(kept.len(), 1, "the old copy is kept");
+    assert_eq!(
+        fs::read_to_string(kept[0].path().join("SKILL.md")).unwrap(),
+        "old\n"
+    );
     assert_eq!(
         Skills::new(&state).retire(false).unwrap(),
         Vec::<String>::new()

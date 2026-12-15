@@ -1,5 +1,6 @@
 use crate::autoreview::AutoReviewRow;
 use crate::detail::pick_text;
+use crate::folds::Folds;
 use crate::inplace::InPlace;
 use crate::pending::{Control, Listed, Pending};
 use crate::prw::CardAction;
@@ -10,9 +11,12 @@ use crate::reviews::{
     CardPill, CardTone, MorePill, PillItem, QueuedLine, ReviewCard, ReviewRow, Said,
 };
 use crate::reviewspane::ReviewsGo;
+use crate::reviewstages::ReviewStages;
 use crate::rowactions::RowAction;
 use crate::running::{PrOf, Running};
-use eframe::egui::{self, containers::Sides, Frame, Margin, OpenUrl, RichText, ScrollArea, Ui};
+use eframe::egui::{
+    self, containers::Sides, Frame, Margin, OpenUrl, RichText, ScrollArea, Stroke, Ui,
+};
 use prw_ui::spin::Spin;
 use prw_ui::widgets::{self, selectable};
 use prw_ui::{controls, parts, theme};
@@ -23,6 +27,7 @@ pub struct ReviewDetail<'a> {
     pub all_checks: bool,
     pub refused: Option<&'a str>,
     pub pending: &'a Pending,
+    pub folds: &'a mut Folds,
 }
 
 impl ReviewDetail<'_> {
@@ -30,7 +35,7 @@ impl ReviewDetail<'_> {
         pick_text(ui, "Pick a pull request in PR reviews");
     }
 
-    pub fn show(&self, ui: &mut Ui) -> Option<ReviewsGo> {
+    pub fn show(&mut self, ui: &mut Ui) -> Option<ReviewsGo> {
         crate::profile_fn!();
         let mut go = None;
         let margin = Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y);
@@ -68,7 +73,11 @@ impl ReviewDetail<'_> {
         }
         let by = row.by().map(|by| format!("by {by}"));
         let pieces: Vec<String> = [by, row.size()].into_iter().flatten().collect();
-        let tag = ReviewRowView::tag(row);
+        let tag = self
+            .card
+            .is_none()
+            .then(|| ReviewRowView::tag(row))
+            .flatten();
         if pieces.is_empty() && tag.is_none() {
             return;
         }
@@ -88,29 +97,14 @@ impl ReviewDetail<'_> {
         );
     }
 
-    fn body(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
+    fn body(&mut self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
-        if !card.notes.is_empty() {
-            ui.label(RichText::new(&card.notes).color(t.muted));
-        }
+        ReviewStages { row, card }.show(ui);
+        self.bar(ui, card, go);
+        self.open_blockers(ui, card, go);
         if let Some(run) = &card.run {
             Self::said_line(ui, &run.meta);
-        }
-        self.pills(ui, card, go);
-        self.waits(ui, card, go);
-        Self::said_line(ui, &card.session);
-        if !card.gone.is_empty() {
-            ui.label(RichText::new(&card.gone).color(t.amber));
-        }
-        if let Some(line) = &card.merge_after {
-            line.show(ui, t.amber);
-        }
-        Self::said_line(ui, &card.line);
-        Self::stops(ui, &card.stops);
-        self.auto_review(ui, card, go);
-        self.bar(ui, card, go);
-        if let Some(run) = &card.run {
             let (mut asking, mut watch) = (None, None);
             let on = PrOf {
                 key: &row.key,
@@ -127,6 +121,120 @@ impl ReviewDetail<'_> {
             }
             if let Some(shown) = watch {
                 *go = Some(ReviewsGo::Watch(shown));
+            }
+        }
+        self.secondary_folds(ui, card, go, t);
+    }
+
+    fn open_blockers(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
+        let count = card.pills.len()
+            + card.stops.len()
+            + usize::from(!card.gone.is_empty())
+            + usize::from(card.merge_after.is_some())
+            + usize::from(card.queued.is_some())
+            + usize::from(self.refused.is_some());
+        if count == 0 {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        Frame::new()
+            .fill(t.head)
+            .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
+            .corner_radius(theme::corner())
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("Open blockers")
+                            .font(theme::semibold(theme::BODY))
+                            .color(t.text),
+                    );
+                    ui.label(RichText::new(count.to_string()).color(t.muted));
+                });
+                self.pills(ui, card, go);
+                self.waits(ui, card, go);
+                if !card.gone.is_empty() {
+                    ui.label(RichText::new(&card.gone).color(t.amber));
+                }
+                if let Some(line) = &card.merge_after {
+                    line.show(ui, t.amber);
+                }
+                Self::stops(ui, &card.stops);
+            });
+    }
+
+    fn secondary_folds(
+        &mut self,
+        ui: &mut Ui,
+        card: &ReviewCard,
+        go: &mut Option<ReviewsGo>,
+        t: &theme::Palette,
+    ) {
+        let row = self.row;
+        if !card.notes.is_empty() || !row.words.is_empty() {
+            let fold_key = Folds::review_part(&row.key, "description");
+            let mut open = self.folds.open(&fold_key, false);
+            if widgets::summary_fold(ui, "Description", "", "PR summary & notes", &mut open)
+                .clicked()
+            {
+                self.folds.keep(&fold_key, open);
+            }
+            if open {
+                if !card.notes.is_empty() {
+                    ui.label(RichText::new(&card.notes).color(t.muted));
+                }
+                if !row.words.is_empty() {
+                    ui.label(RichText::new(&row.words).color(t.muted));
+                }
+            }
+        }
+        if row.by().is_some() || !card.session.is_empty() {
+            let fold_key = Folds::review_part(&row.key, "reviewers");
+            let mut open = self.folds.open(&fold_key, false);
+            let hint = row.by().unwrap_or("");
+            if widgets::summary_fold(ui, "Reviewers", "", hint, &mut open).clicked() {
+                self.folds.keep(&fold_key, open);
+            }
+            if open {
+                if let Some(by) = row.by() {
+                    ui.label(RichText::new(format!("by {by}")).color(t.muted));
+                }
+                Self::said_line(ui, &card.session);
+            }
+        }
+        if !card.line.is_empty() {
+            let fold_key = Folds::review_part(&row.key, "settled");
+            let mut open = self.folds.open(&fold_key, false);
+            let hint: String = card
+                .line
+                .iter()
+                .filter(|said| !said.words.is_empty())
+                .map(|said| said.words.as_str())
+                .collect::<Vec<_>>()
+                .join(" \u{b7} ");
+            if widgets::summary_fold(ui, "Settled", "", &hint, &mut open).clicked() {
+                self.folds.keep(&fold_key, open);
+            }
+            if open {
+                Self::said_line(ui, &card.line);
+            }
+        }
+        if let Some(line) = &card.auto_review {
+            let fold_key = Folds::review_part(&row.key, "auto_review");
+            let mut open = self.folds.open(&fold_key, false);
+            let state = if line.on { "On" } else { "Off" };
+            let hint = if line.words.is_empty() {
+                state.to_string()
+            } else {
+                format!("{state} \u{b7} {}", line.words)
+            };
+            if widgets::summary_fold(ui, "Auto review", "", &hint, &mut open).clicked() {
+                self.folds.keep(&fold_key, open);
+            }
+            if open {
+                self.auto_review(ui, card, go);
             }
         }
     }

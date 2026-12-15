@@ -58,6 +58,7 @@ impl Stages {
                 acts: const {
                     &[
                         Act::Click(RETRY),
+                        Act::Click("Automation"),
                         Act::Cut(Cut {
                             id: "card-bar",
                             anchors: &[

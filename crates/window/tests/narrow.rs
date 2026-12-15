@@ -75,7 +75,7 @@ impl ReviewsFixture {
         .ui(ui);
     }
 
-    fn detail(&self, ui: &mut egui::Ui) {
+    fn detail(&mut self, ui: &mut egui::Ui) {
         let row = self.reviews.picked_row().expect("a picked row");
         ReviewDetail {
             row,
@@ -83,6 +83,7 @@ impl ReviewsFixture {
             all_checks: false,
             refused: None,
             pending: &self.pending,
+            folds: &mut self.folds,
         }
         .show(ui);
     }
@@ -722,6 +723,10 @@ fn detail_switches_align_vertically_in_narrow_panel() {
             state,
         );
     harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Automation")
+        .click();
+    harness.run_steps(4);
 
     let fix = harness
         .get_by_role_and_label(Role::CheckBox, "Auto-fix")

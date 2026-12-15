@@ -39,7 +39,7 @@ impl ReviewScenes {
             Scene::of("Detail › Auto review", Pane::Reviews, || {
                 Worlds::switched_reviews(false)
             })
-            .after(&[FIRST_DETAIL])
+            .after(&[FIRST_DETAIL, Target::role(Role::Button, "Auto review")])
             .pressing(Target::role(Role::CheckBox, "Auto review"))
             .sends("POST /api/action pr-auto-review"),
             Scene::of(

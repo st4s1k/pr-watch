@@ -687,6 +687,8 @@ pub mod parts {
     pub const REVIEW: &str = "review";
     pub const PLAN: &str = "plan";
     pub const SETTLED: &str = "settled";
+    pub const REVIEWERS: &str = "reviewers";
+    pub const AUTO: &str = "auto";
 }
 
 impl Card {

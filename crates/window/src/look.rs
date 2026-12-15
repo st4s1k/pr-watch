@@ -376,12 +376,13 @@ impl Look<'_> {
             return ReviewDetail::empty(ui);
         };
         let card = row.card.as_ref();
-        let detail = ReviewDetail {
+        let mut detail = ReviewDetail {
             row,
             card,
             all_checks: reviews.shows_all_checks(&row.key),
             refused: card.and_then(|card| reviews.now.refused(&row.key, &card.stamp)),
             pending: &self.state.pending,
+            folds: &mut self.state.folds,
         };
         if let Some(go) = detail.show(ui) {
             self.asked.reviews_go = Some(go);

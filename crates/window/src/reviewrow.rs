@@ -5,7 +5,8 @@ use eframe::egui::{
     TextWrapMode, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use prw_ui::icons::Icon;
-use prw_ui::{controls, parts, theme, widgets};
+use prw_ui::theme::{self, Tone};
+use prw_ui::{controls, parts, widgets};
 use std::sync::Arc;
 
 const LINES: f32 = 2.0;
@@ -26,11 +27,27 @@ impl ReviewRowView<'_> {
         theme::PAD + theme::CARET + theme::CARET + theme::SMALL_GAP
     }
 
+    pub fn blocker(row: &ReviewRow) -> Option<&'static str> {
+        let has_conflict = row.words.to_ascii_lowercase().contains("conflict")
+            || row.card.as_ref().is_some_and(|card| {
+                card.pills
+                    .iter()
+                    .any(|pill| pill.words.to_ascii_lowercase().contains("conflict"))
+            });
+        if has_conflict {
+            Some("Conflict")
+        } else if row.checks == Checks::Red {
+            Some("CI failed")
+        } else {
+            None
+        }
+    }
+
     pub fn show(&self, ui: &mut Ui) -> ReviewRowDrawn {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
-        let high = theme::ROW * LINES;
+        let high = theme::REVIEW_ROW;
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, self.picked, row.label()));
@@ -44,7 +61,8 @@ impl ReviewRowView<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
-        let first = rect.top() + theme::ROW / 2.0;
+        let pad_y = (high - theme::ROW * LINES) / 2.0;
+        let first = rect.top() + pad_y + theme::ROW / 2.0;
         let second = first + theme::ROW;
         let mark_at = rect.left() + theme::PAD + theme::CARET + theme::CARET / 2.0;
         widgets::mark(ui, Pos2::new(mark_at, first), row.mark.mark());
@@ -65,15 +83,21 @@ impl ReviewRowView<'_> {
         let right = detail_cell.left() - theme::WIDE_GAP;
         let title_right = self.tag_strip(ui, left, right, first);
         let title_cut = self.title(ui, left, title_right, first);
-        let words_cut = self.details(ui, left, right, second);
-        let cut: Vec<&str> = [(title_cut, &row.title), (words_cut, &row.words)]
-            .into_iter()
-            .filter_map(|(cut, text)| cut.then_some(text.as_str()))
-            .collect();
-        let response = if cut.is_empty() {
+        self.details(ui, left, right, second);
+        let mut hover_lines: Vec<String> = Vec::new();
+        if title_cut {
+            hover_lines.push(row.title.clone());
+        }
+        if let Some(size) = row.size() {
+            hover_lines.push(size);
+        }
+        if !row.words.is_empty() {
+            hover_lines.push(row.words.clone());
+        }
+        let response = if hover_lines.is_empty() {
             response
         } else {
-            response.on_hover_ui(|ui| cut.iter().for_each(|text| _ = ui.label(*text)))
+            response.on_hover_ui(|ui| hover_lines.iter().for_each(|text| _ = ui.label(text)))
         };
         ReviewRowDrawn { response, detail }
     }
@@ -141,35 +165,27 @@ impl ReviewRowView<'_> {
         cut
     }
 
-    fn details(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {
+    fn details(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let mut line = Line::of(ui, left, right, cy);
-        line.put(&row.repo, theme::regular(theme::BODY), t.muted);
-        line.dot();
-        line.link(format!("#{} ↗", row.number), &row.url, &row.key);
-        if let Some(size) = row.size() {
-            line.dot_put(size, theme::regular(theme::BODY), t.muted);
-        }
+        line.put(
+            format!("{} ", row.repo),
+            theme::regular(theme::BODY),
+            t.muted,
+        );
+        line.link(format!("#{} \u{2197}", row.number), &row.url, &row.key);
         if let Some(by) = row.by() {
             let tip = (!row.author.is_empty()).then_some(row.author.as_str());
-            line.dot_hover(
-                format!("by {by}"),
-                theme::regular(theme::BODY),
-                t.muted,
-                tip,
-            );
+            line.dot_hover(by, theme::regular(theme::BODY), t.muted, tip);
         }
         if let Some(age) = row.age(self.now) {
             let colour = if row.old { t.amber } else { t.muted };
             line.dot_put(age, theme::regular(theme::BODY), colour);
         }
-        if row.words.is_empty() {
-            return false;
+        if let Some(badge) = Self::blocker(row) {
+            line.pill(badge, Tone::Red, &row.key);
         }
-        line.dot();
-        let colour = row.words_tone().colour(t);
-        line.fit(&row.words, theme::semibold(theme::BODY), colour)
     }
 }
 
@@ -288,15 +304,24 @@ impl<'a> Line<'a> {
         }
     }
 
-    fn fit(&mut self, words: &str, font: FontId, colour: Color32) -> bool {
-        let room = (self.right - self.x).max(0.0);
-        if room <= 0.0 {
-            return !words.is_empty();
+    fn pill(&mut self, words: &str, tone: Tone, key: &str) {
+        let start = self.x + theme::SMALL_GAP;
+        if start >= self.right {
+            return;
         }
-        let galley = widgets::truncated(self.ui, words, font, colour, room);
-        let cut = galley.elided;
-        let at = Pos2::new(self.x, self.cy - galley.size().y / 2.0);
-        self.ui.painter().galley(at, galley, colour);
-        cut
+        let half = theme::ROW / 2.0;
+        let strip = Rect::from_min_max(
+            Pos2::new(start, self.cy - half),
+            Pos2::new(self.right, self.cy + half),
+        );
+        let mut child = self.ui.new_child(
+            UiBuilder::new()
+                .max_rect(strip)
+                .layout(Layout::left_to_right(Align::Center))
+                .id_salt(("review-blocker", key)),
+        );
+        child.set_clip_rect(strip.intersect(self.ui.clip_rect()));
+        parts::pill(&mut child, words, tone, false);
+        self.x = child.min_rect().right();
     }
 }

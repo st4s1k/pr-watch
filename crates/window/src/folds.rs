@@ -19,6 +19,14 @@ impl Folds {
         Fold::of(["mine ", card, " ", part])
     }
 
+    pub fn review_part<'a>(key: &'a str, part: &'a str) -> Fold<'a> {
+        Fold::of(["review ", key, " ", part])
+    }
+
+    pub fn ticket_part<'a>(key: &'a str, part: &'a str) -> Fold<'a> {
+        Fold::of(["ticket ", key, " ", part])
+    }
+
     pub fn group(key: &str) -> Fold<'_> {
         Fold::of(["group ", key, "", ""])
     }

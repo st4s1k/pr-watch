@@ -99,17 +99,12 @@ impl Detail<'_> {
                             ui.add(selectable(RichText::new(&claim.line).color(t.muted)));
                             ui.add_space(theme::ROW_GAP);
                         }
-                        if let Some(pressed) = CardBar::show(ui, card, &mut outs) {
-                            action = Some(pressed);
-                        }
                         if !card.steps.is_empty() {
-                            ui.add_space(theme::SECTION_GAP);
                             Self::steps(ui, &card.steps, &mut outs);
+                            ui.add_space(theme::ROW_GAP);
                         }
-                        if let Some(hand) = &card.hand {
-                            ui.add_space(theme::SECTION_GAP);
-                            let key = &card.key;
-                            HandView { key, hand }.ui(ui, outs.folds);
+                        if let Some(pressed) = CardBar::offers(ui, card, &mut outs) {
+                            action = Some(pressed);
                         }
                         if let Some(fold) = &card.fold {
                             ui.add_space(theme::SECTION_GAP);
@@ -117,10 +112,31 @@ impl Detail<'_> {
                                 action = Some(pressed);
                             }
                         }
+                        if let Some(hand) = &card.hand {
+                            ui.add_space(theme::SECTION_GAP);
+                            let key = &card.key;
+                            HandView { key, hand }.ui(ui, outs.folds);
+                        }
                         if let Some(reviewers) = &card.reviewers {
                             ui.add_space(theme::SECTION_GAP);
-                            let row = ReviewersRow { card, reviewers };
-                            action = row.show(ui, &mut outs).or(action.take());
+                            let key = Folds::part(&card.key, parts::REVIEWERS);
+                            let count = if reviewers.people.is_empty() {
+                                String::new()
+                            } else {
+                                reviewers.people.len().to_string()
+                            };
+                            let approved = reviewers.people.iter().filter(|p| p.approved).count();
+                            let hint = if reviewers.people.is_empty() {
+                                "Nobody asked".to_string()
+                            } else {
+                                format!("{approved} approved")
+                            };
+                            if Self::summary_fold(ui, outs.folds, &key, "Reviewers", &count, &hint)
+                            {
+                                ui.add_space(theme::ROW_GAP);
+                                let row = ReviewersRow { card, reviewers };
+                                action = row.show(ui, &mut outs).or(action.take());
+                            }
                         }
                         if !card.plan.is_empty() {
                             ui.add_space(theme::SECTION_GAP);
@@ -129,6 +145,22 @@ impl Detail<'_> {
                         if let Some(review) = &card.review {
                             ui.add_space(theme::SECTION_GAP);
                             if let Some(pressed) = Self::review(ui, card, review, &mut outs) {
+                                action = Some(pressed);
+                            }
+                        }
+                        ui.add_space(theme::SECTION_GAP);
+                        let auto_key = Folds::part(&card.key, parts::AUTO);
+                        let auto_hint = Self::auto_hint(card);
+                        if Self::summary_fold(
+                            ui,
+                            outs.folds,
+                            &auto_key,
+                            "Automation",
+                            "",
+                            &auto_hint,
+                        ) {
+                            ui.add_space(theme::ROW_GAP);
+                            if let Some(pressed) = CardBar::switches(ui, card, outs.pending) {
                                 action = Some(pressed);
                             }
                         }
@@ -488,7 +520,7 @@ impl Detail<'_> {
         let count = card.plan.len().to_string();
         let note = card.ticket.as_deref().unwrap_or("");
         let key = Folds::part(&card.key, parts::PLAN);
-        if !Self::fold_header(ui, folds, &key, true, "Plan", &count, note) {
+        if !Self::summary_fold(ui, folds, &key, "Plan", &count, note) {
             return;
         }
         ui.add_space(theme::ROW_GAP);
@@ -510,7 +542,14 @@ impl Detail<'_> {
         }
         let t = theme::tokens(ui.ctx());
         let key = Folds::part(&card.key, parts::REVIEW);
-        if !Self::fold_header(ui, outs.folds, &key, false, "Review", &review.count, "") {
+        if !Self::summary_fold(
+            ui,
+            outs.folds,
+            &key,
+            "Review",
+            &review.count,
+            &review.summary,
+        ) {
             return None;
         }
         ui.add_space(theme::ROW_GAP);
@@ -566,7 +605,7 @@ impl Detail<'_> {
         let t = theme::tokens(ui.ctx());
         let key = Folds::part(&card.key, parts::SETTLED);
         let count = settled.count.to_string();
-        if !Self::fold_header(ui, outs.folds, &key, false, &settled.summary, &count, "") {
+        if !Self::summary_fold(ui, outs.folds, &key, &settled.summary, &count, "") {
             return None;
         }
         let mut action = None;
@@ -577,6 +616,32 @@ impl Detail<'_> {
             }
         }
         action
+    }
+
+    fn summary_fold(
+        ui: &mut Ui,
+        folds: &mut Folds,
+        key: &Fold<'_>,
+        title: &str,
+        count: &str,
+        hint: &str,
+    ) -> bool {
+        let kept = folds.open(key, false);
+        let mut open = kept;
+        widgets::summary_fold(ui, title, count, hint, &mut open);
+        if open != kept {
+            folds.keep(key, open);
+        }
+        open
+    }
+
+    fn auto_hint(card: &Card) -> String {
+        let state = |on: bool| if on { "On" } else { "Off" };
+        format!(
+            "Fix: {} \u{b7} Push: {}",
+            state(card.auto.auto_fix),
+            state(card.auto.auto_push)
+        )
     }
 
     fn fold_header(

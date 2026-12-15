@@ -1,9 +1,11 @@
 use super::scene::{Scene, Target};
 use super::worlds::{Worlds, GROUPED};
+use eframe::egui::Role;
 use prw_window::pane::Pane;
 
 const ROW: Target = Target::label("Open Detail for api#221");
 const RUNNING_ROW: Target = Target::label("Open Detail for api#230");
+const AUTOMATION: Target = Target::role(Role::Button, "Automation");
 
 pub struct PrScenes;
 
@@ -11,10 +13,10 @@ impl PrScenes {
     pub fn all() -> Vec<Scene> {
         vec![
             Scene::of("My PRs › Auto-fix", Pane::List, Worlds::prs)
-                .after(&[ROW])
+                .after(&[ROW, AUTOMATION])
                 .sends("POST /api/action thread-autofix"),
             Scene::of("My PRs › Auto-push", Pane::List, Worlds::prs_fixing)
-                .after(&[ROW])
+                .after(&[ROW, AUTOMATION])
                 .sends("POST /api/action thread-autopush"),
             Scene::of("My PRs › Try the merge again", Pane::List, || {
                 Worlds::prs_offering("merge-again", "Try the merge again")

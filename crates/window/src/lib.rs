@@ -160,6 +160,7 @@ pub mod reviewnow;
 pub mod reviewrow;
 pub mod reviews;
 pub mod reviewspane;
+pub mod reviewstages;
 pub mod rowactions;
 pub mod rowlines;
 pub mod rowroom;

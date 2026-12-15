@@ -648,6 +648,10 @@ fn the_pr_switch_sends_its_press_and_shows_pending() {
         vec![Ok(switched(false))],
     );
     harness
+        .get_by_role_and_label(egui::Role::Button, "Auto review")
+        .click();
+    harness.run_steps(4);
+    harness
         .get_by_role_and_label(egui::Role::CheckBox, "Auto review")
         .click();
     harness.run_steps(4);

@@ -27,22 +27,23 @@ impl MineScenes {
     }
 
     fn reviewers() -> Vec<Scene> {
+        let reviewers = Target::role(Role::Button, "Reviewers");
         vec![
             Scene::of(
                 "My PRs › Take mira-k off",
                 Pane::List,
                 Worlds::reviewers_asked,
             )
-            .after(&[ROW])
+            .after(&[ROW, reviewers])
             .sends("POST /api/action pr-reviewers"),
             Scene::of("My PRs › Undo", Pane::List, Worlds::reviewers_asked)
-                .after(&[ROW])
+                .after(&[ROW, reviewers])
                 .sends("POST /api/action pr-reviewers"),
             Scene::of("My PRs › + Add", Pane::List, Worlds::reviewers_asked)
-                .after(&[ROW])
+                .after(&[ROW, reviewers])
                 .shows("Type a login or a group"),
             Scene::of("My PRs › Ask team-api", Pane::List, Worlds::nobody_asked)
-                .after(&[ROW])
+                .after(&[ROW, reviewers])
                 .sends("POST /api/action pr-reviewers"),
         ]
     }
@@ -54,7 +55,7 @@ impl MineScenes {
                 .sends("POST /api/action review-mine")
                 .asks(Target::label("Review once")),
             Scene::of("My PRs › Auto review", Pane::List, Worlds::asking_mine)
-                .after(&[ROW])
+                .after(&[ROW, Target::role(Role::Button, "Automation")])
                 .pressing(Target::role(Role::CheckBox, "Auto review"))
                 .sends("POST /api/action pr-auto-review"),
             Scene::of("My PRs › Go first", Pane::List, || {

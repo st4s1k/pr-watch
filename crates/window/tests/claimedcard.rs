@@ -56,6 +56,10 @@ fn claimed_card_disables_switches_hides_acts_and_asks_on_claim() {
     harness.run_steps(4);
 
     harness.get_by_label("Claimed by ORD-734-orders · idle since 01:22");
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Automation")
+        .click();
+    harness.run_steps(4);
 
     let fix = harness.get_by_role_and_label(egui::Role::CheckBox, "Auto-fix");
     assert!(fix.accesskit_node().is_disabled());

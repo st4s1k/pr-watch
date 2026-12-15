@@ -675,10 +675,6 @@ fn open_detail(harness: &mut Harness<'static, App>, key: &str) {
     harness.run_steps(4);
 }
 
-fn top(harness: &Harness<'static, App>, words: &str) -> f32 {
-    harness.get_by_label(words).rect().top()
-}
-
 #[test]
 fn a_click_on_a_row_picks_it_and_opens_no_card() {
     use egui::accesskit::Toggled;
@@ -786,23 +782,30 @@ fn detail_holds_every_part_of_the_card_in_order() {
     harness.set_size(egui::vec2(1600.0, 1400.0));
     harness.step();
     open_detail(&mut harness, "api#209");
+    let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+    let top_in_detail = |words: &str| {
+        harness
+            .query_all_by_label(words)
+            .find(|node| detail.contains_rect(node.rect()))
+            .unwrap_or_else(|| panic!("{words} not in Detail"))
+            .rect()
+            .top()
+    };
     let order = [
         "Cap the daily orders per customer",
         "api #209 ↗",
         "by Inês Duarte · 64 lines",
-        "stopped before its verdict",
-        "12 actions",
+        "Queued",
+        "Approve again",
+        "Open blockers",
         "Conflicts",
         "Queued for a third try",
-        "open for questions",
-        "Your approval of 9f8e7d6 was dropped by this review: its findings stand",
-        "2 findings",
         "Try 1 stopped",
-        "Approve again",
+        "12 actions",
         "reading 4 files · working",
         "Open terminal",
     ];
-    let tops: Vec<(&str, f32)> = order.map(|words| (words, top(&harness, words))).to_vec();
+    let tops: Vec<(&str, f32)> = order.map(|words| (words, top_in_detail(words))).to_vec();
     for pair in tops.windows(2) {
         assert!(pair[0].1 < pair[1].1, "{:?} above {:?}", pair[0], pair[1]);
     }
@@ -817,6 +820,20 @@ fn detail_holds_every_part_of_the_card_in_order() {
         "Stop",
     ] {
         harness.get_by_label(words);
+    }
+    for fold in ["Description", "Reviewers", "Settled"] {
+        harness
+            .get_by_role_and_label(egui::Role::Button, fold)
+            .click();
+        harness.run_steps(2);
+    }
+    for hidden_in_folds in [
+        "stopped before its verdict",
+        "open for questions",
+        "Your approval of 9f8e7d6 was dropped by this review: its findings stand",
+        "2 findings",
+    ] {
+        harness.get_by_label(hidden_in_folds);
     }
 }
 
@@ -861,6 +878,10 @@ fn detail_follows_the_picked_pr_and_empties_when_it_leaves() {
         prw.review_answers(vec![Ok(cards_world()), Ok(changed), Ok(gone)]),
     );
     open_detail(&mut harness, "api#209");
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Description")
+        .click();
+    harness.run_steps(2);
     assert!(harness.query_by_label("a fresh note").is_none());
 
     harness.get_by_label("Refresh PR reviews").click();
@@ -878,6 +899,10 @@ fn a_queued_card_says_what_it_waits_for() {
     let (prw, _) = Watching::new();
     let mut harness = cards_window("reviews-queued.json", prw);
     open_detail(&mut harness, "api#216");
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Description")
+        .click();
+    harness.run_steps(2);
     harness.get_by_label("waits: 2 of your 3 comments unanswered · starts by 15:10 at the latest");
 }
 
@@ -1296,7 +1321,11 @@ fn a_review_row_hover_does_not_repeat_the_row() {
         let words = harness.query_all_by_label(&first.words).count();
         (title, words)
     };
-    assert_eq!(hover(1600.0), (0, 0), "words that fit have no tooltip");
+    assert_eq!(
+        hover(1600.0),
+        (0, 1),
+        "wide row keeps title off tooltip while prose moves to hover"
+    );
     assert_eq!(hover(300.0), (1, 1), "the cut title and words show in full");
 }
 
@@ -1385,4 +1414,146 @@ fn a_review_picked_out_of_view_is_scrolled_in() {
     harness.state_mut().state.reviews.show(&row.key);
     harness.run_steps(8);
     harness.get_by_label(&row.label());
+}
+
+#[test]
+fn calm_review_row_is_52px_with_four_fields_max_one_blocker_and_hover_details() {
+    use prw_ui::themes::Scheme;
+    let world = cards_world();
+    let row_conflict = &world.band.bands[1].rows[3];
+    let mut red_ci_only = world.band.bands[0].rows[0].clone();
+    red_ci_only.checks = Checks::Red;
+    for dark in [true, false] {
+        let mut only_ci = Reviews::parse("{}").unwrap();
+        only_ci.band.bands.push(prw_window::reviews::ReviewBand {
+            name: "in_review".into(),
+            title: "In review".into(),
+            count: 2,
+            rows: vec![row_conflict.clone(), red_ci_only.clone()],
+            ..Default::default()
+        });
+        let (prw, _) = Watching::new();
+        let mut harness = reviews_window(
+            &format!("calm-review-row-{dark}.json"),
+            prw.review_answers(vec![Ok(only_ci)]),
+        );
+        theme::install(&harness.ctx, Scheme::default_for(dark).palette);
+        harness.run_steps(4);
+
+        let rect = harness.get_by_label(&row_conflict.label()).rect();
+        assert!(
+            (rect.height() - 52.0).abs() <= 0.5,
+            "calm review row height should be 52 px, got {}",
+            rect.height()
+        );
+        assert!(
+            harness.query_by_label("Conflict").is_some(),
+            "conflict badge shows when Conflicts pill exists"
+        );
+        assert!(
+            harness.query_by_label("CI failed").is_some(),
+            "CI failed badge shows when checks fail without conflict"
+        );
+        assert!(
+            harness.query_by_label_contains("64 lines").is_none(),
+            "line count must not clutter line 2"
+        );
+        assert!(
+            harness.query_by_label(&row_conflict.words).is_none(),
+            "prose words must not clutter line 2"
+        );
+
+        harness.hover_at(rect.center());
+        harness.run_steps(6);
+        assert!(
+            harness.query_by_label("64 lines").is_some(),
+            "hover tooltip surfaces line count"
+        );
+        assert!(
+            harness.query_by_label(&row_conflict.words).is_some(),
+            "hover tooltip surfaces prose words"
+        );
+    }
+}
+
+#[test]
+fn review_detail_shows_others_pr_stages_open_blockers_and_collapsed_secondary_folds() {
+    use prw_ui::themes::Scheme;
+    for dark in [true, false] {
+        let (prw, _) = Watching::new();
+        let mut harness = reviews_window(
+            &format!("calm-review-detail-{dark}.json"),
+            prw.review_answers(vec![Ok(cards_world())]),
+        );
+        theme::install(&harness.ctx, Scheme::default_for(dark).palette);
+        harness.run_steps(4);
+
+        open_detail(&mut harness, "api#209");
+        let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+        for stage in ["Queued", "Review", "Changes asked", "Merge"] {
+            assert!(
+                harness
+                    .query_all_by_label(stage)
+                    .any(|n| detail.contains_rect(n.rect())),
+                "others'-PR stage {stage} in Detail"
+            );
+        }
+        assert!(
+            !harness
+                .query_all_by_label("Approved")
+                .any(|n| detail.contains_rect(n.rect())),
+            "Approve again with active findings must not show Approved in stage strip"
+        );
+        assert_eq!(
+            harness
+                .query_all_by_label("Changes asked")
+                .filter(|n| detail.contains_rect(n.rect()))
+                .count(),
+            2,
+            "Changes asked renders once as stage 3 and once as verdict pill"
+        );
+        assert!(
+            !harness
+                .query_all_by_label("Fix")
+                .any(|n| detail.contains_rect(n.rect())),
+            "others'-PR Detail must not show Fix stage"
+        );
+        assert!(
+            !harness
+                .query_all_by_label("Push")
+                .any(|n| detail.contains_rect(n.rect())),
+            "others'-PR Detail must not show Push stage"
+        );
+        assert!(
+            harness
+                .query_all_by_label("Open blockers")
+                .any(|n| detail.contains_rect(n.rect())),
+            "Open blockers surfaced at top"
+        );
+        for fold in ["Reviewers", "Settled", "Auto review"] {
+            harness.get_by_role_and_label(egui::Role::Button, fold);
+        }
+        assert!(
+            harness
+                .query_by_role_and_label(egui::Role::CheckBox, "Auto review")
+                .is_none(),
+            "Auto review switch starts folded"
+        );
+        harness
+            .get_by_role_and_label(egui::Role::Button, "Auto review")
+            .click();
+        harness.run_steps(4);
+        harness.get_by_role_and_label(egui::Role::CheckBox, "Auto review");
+
+        open_detail(&mut harness, "api#220");
+        let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+        assert_eq!(
+            harness
+                .query_all_by_label("Ready to approve")
+                .filter(|n| detail.contains_rect(n.rect()))
+                .count(),
+            1,
+            "verdict pill shows once in ReviewStages, not duplicated in head"
+        );
+    }
 }

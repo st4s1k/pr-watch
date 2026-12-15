@@ -29,13 +29,7 @@ struct OfferOuts<'a> {
 pub struct CardBar;
 
 impl CardBar {
-    pub fn show(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
-        let switches = Self::switches(ui, card, outs.pending);
-        let offers = Self::offers(ui, card, outs);
-        switches.or(offers)
-    }
-
-    fn switches(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
+    pub(crate) fn switches(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let shown = |control: &Control, now: bool| match pending.intent(control, &card.key) {
             Some(Intent::On(on)) => on,
@@ -144,7 +138,7 @@ impl CardBar {
         action
     }
 
-    fn offers(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
+    pub(crate) fn offers(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
         ui.add_space(theme::ROW_GAP);
         let mut action = None;
         let pending = outs.pending;

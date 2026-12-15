@@ -1,5 +1,6 @@
 use crate::controls;
 use crate::icons::Icon;
+pub use crate::summaryfold::summary_fold;
 use crate::theme::{self, Palette, Tone};
 use egui::{
     self, Align2, Color32, Id, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,

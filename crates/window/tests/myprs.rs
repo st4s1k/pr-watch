@@ -1105,6 +1105,10 @@ fn auto_push_is_disabled_while_auto_fix_is_off() {
 
     harness.get_by_label("Retry upload on timeout").click();
     harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Automation")
+        .click();
+    harness.run_steps(3);
 
     let auto_push = harness.get_by_label("Auto-push");
     assert!(
@@ -1624,6 +1628,10 @@ fn clicking_a_row_opens_fold_and_plan_code_pieces() {
         harness.query_by_label("Plan").is_some(),
         "opened card shows Plan row"
     );
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan")
+        .click();
+    harness.run_steps(2);
     assert!(
         harness
             .query_by_label("An event with ce_type a-b.v1 adds it")
@@ -1867,6 +1875,10 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
 
     harness.get_by_label("Retry upload on timeout").click();
     harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Automation")
+        .click();
+    harness.run_steps(3);
 
     harness.get_by_label("Auto-fix").click();
     harness.run_steps(4);
@@ -1899,6 +1911,10 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
     harness2.state_mut().focus_pane(Pane::Detail);
 
     harness2.get_by_label("Retry upload on timeout").click();
+    harness2.run_steps(3);
+    harness2
+        .get_by_role_and_label(egui::Role::Button, "Automation")
+        .click();
     harness2.run_steps(3);
 
     harness2.get_by_label("Auto-push").click();
@@ -2928,7 +2944,7 @@ const PARTS: [Part; 6] = [
         role: egui::Role::Button,
         button: "Plan",
         probe: "Retry is capped",
-        starts_open: true,
+        starts_open: false,
     },
     Part {
         role: egui::Role::Link,
@@ -3125,8 +3141,8 @@ fn a_card_part_never_pressed_starts_by_its_rule() {
         "Review starts closed"
     );
     assert!(
-        harness.query_by_label("Retry is capped").is_some(),
-        "Plan starts open"
+        harness.query_by_label("Retry is capped").is_none(),
+        "Plan starts closed"
     );
 }
 
@@ -3222,13 +3238,22 @@ fn a_click_on_a_card_shows_its_details_in_detail_and_no_body_under_its_row() {
         harness.query_by_label("Opened in the list").is_none(),
         "Detail draws the body itself"
     );
-    for words in ["Not ready", "Plan", "Auto-fix"] {
+    for words in ["Not ready", "Plan", "Automation"] {
         assert_eq!(
             harness.query_all_by_label(words).count(),
             1,
             "{words:?} is drawn once, in Detail"
         );
     }
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Automation")
+        .click();
+    harness.run_steps(3);
+    assert_eq!(
+        harness.query_all_by_label("Auto-fix").count(),
+        1,
+        "\"Auto-fix\" is drawn once, in Detail"
+    );
 }
 
 #[test]
@@ -3850,7 +3875,11 @@ fn top_of(harness: &Harness<'_, State>, text: &str) -> f32 {
 
 #[test]
 fn each_reviewer_login_sits_on_its_own_row_under_the_title() {
-    let harness = detail_of(stacked_card(), 470.0);
+    let mut harness = detail_of(stacked_card(), 470.0);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Reviewers")
+        .click();
+    harness.run_steps(2);
     let logins = [
         "oswin-larkspur-hallow",
         "pia-thornquist",
@@ -3874,7 +3903,11 @@ fn each_reviewer_login_sits_on_its_own_row_under_the_title() {
 
 #[test]
 fn below_the_logins_come_add_then_undo_then_the_asked_line() {
-    let harness = detail_of(stacked_card(), 470.0);
+    let mut harness = detail_of(stacked_card(), 470.0);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Reviewers")
+        .click();
+    harness.run_steps(2);
     let last_login = top_of(&harness, "ottoline-brackwell");
     let add = top_of(&harness, "+ Add");
     let undo = top_of(&harness, "Undo");
@@ -3977,4 +4010,80 @@ fn hovering_your_go_stand_word_shows_wait_tip() {
     harness.get_by_label("Your go").hover();
     harness.run_steps(8);
     harness.get_by_label(tip);
+}
+
+#[test]
+fn my_pr_detail_leads_with_stages_and_blockers_and_folds_secondary_sections() {
+    use prw_ui::themes::Scheme;
+    let mut card = opened_card();
+    card.steps.push(CardStep {
+        name: "Merge".into(),
+        state: "wait".into(),
+        ..Default::default()
+    });
+    card.reviewers = Some(prw_window::reviewersrow::Reviewers {
+        people: vec![prw_window::reviewersrow::Person {
+            login: "mira-k".into(),
+            approved: true,
+        }],
+        ..Default::default()
+    });
+    for dark in [true, false] {
+        let (prw, _, _, _) = FakePrw::recording(vec![], Ok(world_with(card.clone())));
+        let mut harness = harness(&format!("calm-mypr-detail-{dark}.json"), prw);
+        theme::install(&harness.ctx, Scheme::default_for(dark).palette);
+        harness.get_by_label("Retry upload on timeout").click();
+        harness.run_steps(4);
+
+        let review_y = harness
+            .get_by_role_and_label(egui::Role::Label, "Review")
+            .rect()
+            .top();
+        let fix_y = harness
+            .get_by_role_and_label(egui::Role::Label, "Fix")
+            .rect()
+            .top();
+        let push_y = harness
+            .get_by_role_and_label(egui::Role::Label, "Push")
+            .rect()
+            .top();
+        let merge_y = harness
+            .get_by_role_and_label(egui::Role::Label, "Merge")
+            .rect()
+            .top();
+        let blockers_y = harness.get_by_label("Not ready").rect().top();
+        assert!(
+            review_y < blockers_y
+                && fix_y < blockers_y
+                && push_y < blockers_y
+                && merge_y < blockers_y,
+            "My PR stages sit above Not ready blockers"
+        );
+
+        for fold in ["Reviewers", "Plan", "Review", "Automation"] {
+            harness.get_by_role_and_label(egui::Role::Button, fold);
+        }
+        assert!(
+            harness
+                .query_by_role_and_label(egui::Role::CheckBox, "Auto-fix")
+                .is_none(),
+            "Automation starts collapsed"
+        );
+        assert!(
+            harness.query_by_label("mira-k").is_none(),
+            "Reviewers starts collapsed"
+        );
+        assert!(
+            harness
+                .query_by_label("An event with ce_type a-b.v1 adds it")
+                .is_none(),
+            "Plan starts collapsed"
+        );
+
+        harness
+            .get_by_role_and_label(egui::Role::Button, "Automation")
+            .click();
+        harness.run_steps(4);
+        harness.get_by_role_and_label(egui::Role::CheckBox, "Auto-fix");
+    }
 }

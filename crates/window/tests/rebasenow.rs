@@ -144,6 +144,10 @@ fn auto_fix_on(harness: &Harness<'static, App>) -> bool {
 #[test]
 fn a_switch_pressed_twice_before_its_answer_is_sent_once() {
     let (mut harness, held) = window("rebasenow-twice.json");
+    harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Automation")
+        .click();
+    harness.run_steps(4);
     let before = auto_fix_on(&harness);
     harness.get_by_label("Auto-fix").click();
     harness.run_steps(2);
@@ -198,6 +202,10 @@ fn a_succeeded_switch_keeps_its_new_state_when_follow_up_read_fails() {
     harness.run_steps(2);
     prs_held.lock().unwrap()[0].send(Ok(data)).unwrap();
     harness.run_steps(8);
+    harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Automation")
+        .click();
+    harness.run_steps(4);
 
     let before = auto_fix_on(&harness);
     assert!(!before);

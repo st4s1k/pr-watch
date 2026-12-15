@@ -263,6 +263,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A long list draws only the rows in view, and no row ever pops in or out (2026-11-24).](decisions/a-long-list-draws-only-the-rows-in-view-and-never.md)** — 2026-11-24
 - **[PR Watch auto-saves and adapts learned rules from teammate PR comments into Your instructions.](decisions/pr-watch-learns-and-adapts-rules-from-teammate-pr.md)** — 2026-12-15
 - **[Narrow windows fold icon rails, keep the center pane at least 320 px, and wrap tight rows onto two lines.](decisions/narrow-windows-fold-rails-keep-center-readable-and.md)** — 2026-12-15
+- **[The app usage pane has the week, day and 5h chart and pace gate across all editions (2026-12-15).](decisions/app-usage-has-the-week-day-5h-chart-and-pace-gate.md)** — 2026-12-15
 
 ## How we build
 

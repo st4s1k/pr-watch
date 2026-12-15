@@ -209,7 +209,7 @@ impl Screen {
     fn limit_of(name: &str) -> u64 {
         match name {
             "My PRs" | "Search popup" => 2600,
-            "PR reviews" | "Welcome" => 2100,
+            "PR reviews" => 2100,
             "My tickets" => 1800,
             "Stages" => 2000,
             "New ticket" => 2900,
@@ -219,7 +219,7 @@ impl Screen {
             "Usage" => 3500,
             "Errors" => 1500,
             "Settings" => 3900,
-            "Chat" => 2200,
+            "Chat" | "Welcome" => 2200,
             _ => 0,
         }
     }

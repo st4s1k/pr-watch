@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Avoided reparsing usage and settings on dev pane frame ticks
+
+- **Fixed** Dev panes no longer reparse usage data or clone settings JSON on every live reading during a window frame tick.
+  `Board::reading` now reads `usage.gate.spend` and `usage.series` directly, and `read::typed` deserializes without cloning.
+
 ### Narrow panes wrap tight rows without overlap
 
 - **Fixed** Narrow app panes no longer paint right controls over left text or past the left edge.

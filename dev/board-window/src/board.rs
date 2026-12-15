@@ -322,7 +322,8 @@ impl Board {
                     false
                 };
                 if held_changed
-                    || (read["usage"]["chart"].is_null() && read::usage(&read).series().is_some())
+                    || (read["usage"]["chart"].is_null()
+                        && !read["usage"]["series"]["Ok"].is_null())
                     || (read["pace"].is_null()
                         && crate::usage::UsageCard::active_pool(&read::settings(&read)).is_some())
                 {
@@ -354,7 +355,8 @@ impl Board {
                 self.read_failed = false;
                 if !self.holds.any() {
                     self.switches.clear();
-                    let draft_spend = read::usage(&self.read).gate.spend <= 0.0;
+                    let draft_spend =
+                        self.read["usage"]["gate"]["spend"].as_f64().unwrap_or(0.0) <= 0.0;
                     self.picks.retain(|k, _| {
                         k == "chart"
                             || k == crate::settings::BY_SIZE_SOURCE

@@ -194,7 +194,7 @@ pub fn jobs(r: &Value) -> Vec<Job> {
 fn typed<T: DeserializeOwned + Default>(r: &Value, key: &str) -> T {
     match &r[key] {
         Value::Null => T::default(),
-        v => serde_json::from_value(v.clone()).unwrap_or_default(),
+        v => T::deserialize(v).unwrap_or_default(),
     }
 }
 

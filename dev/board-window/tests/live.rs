@@ -378,3 +378,24 @@ fn board_reading_skips_chart_fill_when_series_is_absent() {
         "Board::reading must not rerun Chart::fill when usage.series is absent"
     );
 }
+
+#[test]
+fn board_reading_checks_draft_spend_without_deserializing_usage() {
+    let mut read = common::saved();
+    read["usage"]["series"] = json!({"Err": "offline"});
+    read["usage"]["chart"] = serde_json::Value::Null;
+    read["usage"]["gate"]["spend"] = json!(0.0);
+    read["pace"] = json!({"sentinel": true});
+    let mut board = Board::new(serde_json::Value::Null);
+    board.picks.insert("spend until".into(), "tomorrow".into());
+    board.reading(Ok(read.clone()));
+    assert_eq!(board.read["pace"], json!({"sentinel": true}));
+    assert_eq!(
+        board.picks.get("spend until").map(String::as_str),
+        Some("tomorrow")
+    );
+
+    read["usage"]["gate"]["spend"] = json!(5.0);
+    board.reading(Ok(read));
+    assert!(!board.picks.contains_key("spend until"));
+}

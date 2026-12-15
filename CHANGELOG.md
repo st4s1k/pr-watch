@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refused steps that are off on purpose log as info
+
+- **Fixed** A background session reading Claude's shared temp folder, `/tmp/claude-…`, is now logged as info, not
+  a warning. It may still read its own scratchpad.
+- **Fixed** A refused `gh` command is logged as info too. The refusal tells the session to read GitHub with
+  PR Watch's read words.
+
 ### Ticket questions clear once answered, and a round of questions takes 1-click answers
 
 - **Added** A round of questions in a ticket's chat takes **Accept**, **Accept all**, **Undo** and a one-line

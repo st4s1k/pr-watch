@@ -7,7 +7,7 @@ pub(crate) struct KeptOff {
     line: &'static str,
 }
 
-const STEPS: [KeptOff; 12] = [
+const STEPS: [KeptOff; 13] = [
     KeptOff {
         step: "cd",
         line: "cd stays off. Put the full path in the command, or run git on a folder of your session with \
@@ -51,6 +51,10 @@ const STEPS: [KeptOff; 12] = [
         step: "curl",
         line: "curl stays off, because nobody watches what this session sends to other addresses. Read GitHub with PR Watch's \
                read words. For any other address, write in your notes what still needs checking",
+    },
+    KeptOff {
+        step: "gh",
+        line: "gh stays off. Read GitHub with PR Watch's read words",
     },
     KeptOff {
         step: "mkdir",

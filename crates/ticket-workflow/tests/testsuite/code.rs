@@ -4974,6 +4974,7 @@ mod no_gh {
                 || rel.contains("/tests/")
                 || rel.starts_with("crates/testkit/")
                 || rel == "crates/features/switch/src/old_files/names.rs"
+                || rel == "crates/features/guard/src/keptoff.rs"
             {
                 continue;
             }

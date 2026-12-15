@@ -134,6 +134,7 @@ impl Limits {
         if resolved
             .components()
             .any(|part| part.as_os_str() == "session-agents")
+            || Claude::is_temp_root(&resolved)
         {
             return false;
         }
@@ -237,7 +238,8 @@ impl Limits {
 
     pub fn may_read(&self, path: &str, cwd: &Path) -> bool {
         let path = resolve(&expand(path), cwd);
-        path == Path::new("/dev/null") || inside(&path, &self.readable)
+        path == Path::new("/dev/null")
+            || (!Claude::is_temp_root(&path) && inside(&path, &self.readable))
     }
 }
 

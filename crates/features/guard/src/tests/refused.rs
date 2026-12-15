@@ -41,9 +41,11 @@ fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
 #[test]
 fn a_refused_read_of_claudes_shared_temp_folder_is_info() {
     let (s, folder) = world();
-    let fix = limits("fix", &folder, &[]);
+    let fix = json!({"kind": "fix", "folders": [folder, "/tmp"], "jira_keys": []}).to_string();
+    let real = std::fs::canonicalize("/tmp").unwrap();
+    let find = format!("find {}/claude-502", real.display());
     for command in [
-        "find /private/tmp/claude-502 -maxdepth 4 -name '*.md'",
+        &format!("{find} -maxdepth 4 -name '*.md'"),
         "ls /tmp/claude-502/other/scratchpad",
     ] {
         let read = bash(&s, &fix, &folder, command);
@@ -54,22 +56,27 @@ fn a_refused_read_of_claudes_shared_temp_folder_is_info() {
             read.err
         );
     }
-    let hint = nothing_to_add(&s, "find /private/tmp/claude-502");
+    let hint = nothing_to_add(&s, &find);
     assert!(hint.contains("kept off on purpose"), "{hint}");
 }
 
 #[test]
-fn a_typed_gh_command_is_not_one_of_this_sessions_commands() {
+fn a_refused_gh_is_info_and_names_pr_watch_read_words() {
     let (s, folder) = world();
-    let fix = limits("fix", &folder, &[]);
-
-    let edit = bash(&s, &fix, &folder, "gh pr view 12");
-    assert!(refused(&edit), "{}", edit.err);
-    assert!(
-        edit.err.contains("is not one of this session's commands"),
-        "{}",
-        edit.err
-    );
+    for kind in ["build", "fix"] {
+        let view = bash(&s, &limits(kind, &folder, &[]), &folder, "gh pr view 12");
+        assert!(refused(&view), "{kind}: {}", view.err);
+        assert!(
+            view.err
+                .contains("gh stays off. Read GitHub with PR Watch's read words"),
+            "{kind}: {}",
+            view.err
+        );
+    }
+    let hint = nothing_to_add(&s, "gh pr view 12");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+    assert!(hint.contains("read words"), "{hint}");
+    assert_eq!(refusal_records(&s), 2);
 }
 
 #[test]

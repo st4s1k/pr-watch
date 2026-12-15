@@ -101,11 +101,7 @@ fn the_guard_keeps_a_session_inside_its_kind() {
             "gh pr edit 12 --title x",
         );
         assert!(refused(&edit), "{kind}");
-        assert!(
-            edit.err.contains("is not one of this session's commands"),
-            "{kind}: {}",
-            edit.err
-        );
+        assert!(edit.err.contains("gh stays off"), "{kind}: {}", edit.err);
     }
     assert!(refused(&bash(
         &s,

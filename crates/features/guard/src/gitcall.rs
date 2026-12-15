@@ -4,7 +4,7 @@ use prw_action::action::Word;
 use prw_core::lent::Lent;
 
 use crate::keptoff::KeptOff;
-use crate::kinds::{PutBack, MAIN};
+use crate::kinds::PutBack;
 use crate::pass::Pass;
 use crate::tools::ToolCall;
 use crate::Error;
@@ -190,23 +190,20 @@ impl<'a> GitCall<'a> {
                 rest = tail;
                 continue;
             }
-            if first == "--source" {
+            let source_and_next = if first == "--source" {
                 let Some((source, after)) = tail.split_first() else {
                     return Err(line.into());
                 };
-                if saw_source || source != MAIN || !put_back.takes(source) {
+                Some((source.as_str(), after))
+            } else {
+                first.strip_prefix("--source=").map(|source| (source, tail))
+            };
+            if let Some((source, next)) = source_and_next {
+                if saw_source || source.starts_with('-') || !put_back.takes(source) {
                     return Err(line.into());
                 }
                 saw_source = true;
-                rest = after;
-                continue;
-            }
-            if let Some(source) = first.strip_prefix("--source=") {
-                if saw_source || source != MAIN || !put_back.takes(source) {
-                    return Err(line.into());
-                }
-                saw_source = true;
-                rest = tail;
+                rest = next;
                 continue;
             }
             if first.starts_with('-') {

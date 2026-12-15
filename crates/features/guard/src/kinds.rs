@@ -110,7 +110,11 @@ const fn word(name: Word, forms: &'static [&'static str], says: &'static str) ->
     Allowed { name, forms, says }
 }
 
-pub(crate) const MAIN: &str = "origin/main";
+const MAIN: &str = "origin/main";
+
+fn is_commit_sha(source: &str) -> bool {
+    (7..=40).contains(&source.len()) && source.bytes().all(|b| b.is_ascii_hexdigit())
+}
 
 #[derive(Clone, Copy)]
 pub enum PutBack {
@@ -121,16 +125,17 @@ pub enum PutBack {
 
 impl PutBack {
     pub fn takes(self, source: &str) -> bool {
-        matches!(
-            (self, source),
-            (_, "HEAD") | (Self::HeadOrMain, MAIN) | (Self::HeadOrASide, "--ours" | "--theirs")
-        )
+        match (self, source) {
+            (_, "HEAD") | (Self::HeadOrASide, "--ours" | "--theirs") => true,
+            (Self::HeadOrMain, s) => s == MAIN || is_commit_sha(s),
+            _ => false,
+        }
     }
 
     pub fn line(self) -> &'static str {
         match self {
             Self::Head => "git checkout runs only as `git checkout HEAD -- <path>` and git restore only as `git restore [--staged] [--worktree] <path>`, each path in your folder",
-            Self::HeadOrMain => "git checkout runs only as `git checkout HEAD -- <path>` or `git checkout origin/main -- <path>`, and git restore only as `git restore [--staged] [--worktree] [--source origin/main] <path>`, each path in your folder",
+            Self::HeadOrMain => "git checkout runs only as `git checkout HEAD -- <path>` or `git checkout origin/main -- <path>`, and git restore only as `git restore [--staged] [--worktree] [--source origin/main|<sha>] <path>`, each path in your folder",
             Self::HeadOrASide => "git checkout runs only as `git checkout HEAD -- <path>`, `git checkout --ours -- <path>` or `git checkout --theirs -- <path>`, and git restore only as `git restore [--staged] [--worktree] <path>`, each path in your folder",
         }
     }

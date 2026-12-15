@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Allow git restore flags and commit hashes in build and fix sessions
+
+- **Fixed** Build and fix sessions can now run `git restore` with `--staged`, `--worktree`, `origin/main`, or a commit hash.
+  Paths outside the session folder and other refs stay refused.
+
 ### Avoided reparsing usage and settings on dev pane frame ticks
 
 - **Fixed** Dev panes no longer reparse usage data or clone settings JSON on every live reading during a window frame tick.

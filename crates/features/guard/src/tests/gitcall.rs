@@ -177,6 +177,51 @@ fn a_conflict_session_takes_one_side_of_a_file_and_a_build_session_does_not() {
 }
 
 #[test]
+fn a_fix_session_restores_a_file_from_a_commit_sha_and_refuses_other_refs() {
+    let (s, folder) = world();
+    for kind in ["fix", "build"] {
+        let session = limits(kind, &folder, &[]);
+        let run = |command: &str| bash(&s, &session, &folder, command);
+        for command in [
+            "git restore --source=1d250e7 a.java b.java",
+            "git restore --source 1d250e7 -- a.java",
+            "git restore --source=0123456789abcdef0123456789abcdef01234567 --staged --worktree a.java",
+        ] {
+            let out = run(command);
+            assert_eq!(out.code, 0, "{kind} {command}: {}", out.err);
+        }
+    }
+    let fix = limits("fix", &folder, &[]);
+    let run = |command: &str| bash(&s, &fix, &folder, command);
+    for command in [
+        "git restore --source=37089e a.java",
+        "git restore --source=0123456789abcdef0123456789abcdef012345678 a.java",
+        "git restore --source=37089eg a.java",
+        "git restore --source=main a.java",
+        "git restore --source=origin/other a.java",
+        "git restore --source=1d250e7 ../x.java",
+        "git restore --source=1d250e7 /etc/hosts",
+        "git restore --source=1d250e7",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+    let check = limits("check", &folder, &[]);
+    assert!(refused(&bash(
+        &s,
+        &check,
+        &folder,
+        "git restore --source=1d250e7 a.java"
+    )));
+    let conflict = limits("conflict", &folder, &[]);
+    for command in [
+        "git restore --source=--ours a.java",
+        "git restore --source=1d250e7 a.java",
+    ] {
+        assert!(refused(&bash(&s, &conflict, &folder, command)), "{command}");
+    }
+}
+
+#[test]
 fn a_lent_rebase_passes_in_its_folder_and_no_other_command_does() {
     let (s, folder) = world();
     let guard = limits("fix", &folder, &[]);

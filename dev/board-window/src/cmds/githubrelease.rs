@@ -10,6 +10,12 @@ use std::time::Duration;
 
 const API_TIMEOUT: Duration = Duration::from_mins(1);
 const ASSET_TIMEOUT: Duration = Duration::from_mins(15);
+const DRAFT_RETRY_DELAYS: [Duration; 4] = [
+    Duration::from_secs(1),
+    Duration::from_secs(2),
+    Duration::from_secs(4),
+    Duration::from_secs(8),
+];
 
 pub const ARGS: &str = "auth [--host <host>] | view <tag> [--host <host>] [--repo <owner/repo>] | create <tag> [--title <title>] [--notes-file <file>] [--draft] [--prerelease] [--host <host>] [--repo <owner/repo>] | upload <tag> [--clobber] [--host <host>] [--repo <owner/repo>] <file>... | edit <tag> [--draft=true|false] [--prerelease=true|false] [--latest] [--host <host>] [--repo <owner/repo>]";
 pub const HELP: &str = "checks the Keychain GitHub token and views, creates, uploads assets to, or edits a GitHub release via the REST API (used by bin/release.sh).";
@@ -160,7 +166,7 @@ impl GithubRelease {
             )
         })?;
         let target = resolve_repo(host, repo)?;
-        let _ = find_release(gh, &target, &tag)?;
+        let _ = find_release_once(gh, &target, &tag)?;
         Ok(tag)
     }
 
@@ -390,23 +396,61 @@ impl GithubRelease {
 }
 
 fn find_release(gh: &Github, repo: &Repo, tag: &str) -> Result<Value, Error> {
-    if let Some(raw) = gh.get_optional(
+    find_release_with_sleep(gh, repo, tag, std::thread::sleep)
+}
+
+fn find_release_once(gh: &Github, repo: &Repo, tag: &str) -> Result<Value, Error> {
+    if let Some(found) = lookup_release_by_tag(gh, repo, tag)? {
+        return Ok(found);
+    }
+    let path = format!("repos/{}/releases?per_page=100", repo.slug);
+    gh.find_in_pages(&repo.host, &path, API_TIMEOUT, |item| {
+        item["tag_name"].as_str() == Some(tag)
+    })?
+    .ok_or_else(|| Error::Failed(format!("release {tag} not found")))
+}
+
+pub fn find_release_with_sleep<F>(
+    gh: &Github,
+    repo: &Repo,
+    tag: &str,
+    mut sleep: F,
+) -> Result<Value, Error>
+where
+    F: FnMut(Duration),
+{
+    if let Some(found) = lookup_release_by_tag(gh, repo, tag)? {
+        return Ok(found);
+    }
+    let path = format!("repos/{}/releases?per_page=100", repo.slug);
+    for delay in DRAFT_RETRY_DELAYS
+        .into_iter()
+        .map(Some)
+        .chain(std::iter::once(None))
+    {
+        if let Some(found) = gh.find_in_pages(&repo.host, &path, API_TIMEOUT, |item| {
+            item["tag_name"].as_str() == Some(tag)
+        })? {
+            return Ok(found);
+        }
+        if let Some(wait) = delay {
+            sleep(wait);
+        }
+    }
+    Err(Error::Failed(format!("release {tag} not found")))
+}
+
+fn lookup_release_by_tag(gh: &Github, repo: &Repo, tag: &str) -> Result<Option<Value>, Error> {
+    match gh.get_optional(
         &repo.host,
         &format!("repos/{}/releases/tags/{tag}", repo.slug),
         API_TIMEOUT,
     )? {
-        return serde_json::from_str::<Value>(&raw)
-            .map_err(|why| Error::Unread(format!("release {tag}: {why}")));
+        Some(raw) => serde_json::from_str::<Value>(&raw)
+            .map(Some)
+            .map_err(|why| Error::Unread(format!("release {tag}: {why}"))),
+        None => Ok(None),
     }
-    let pages = gh.get_pages(
-        &repo.host,
-        &format!("repos/{}/releases?per_page=100", repo.slug),
-        API_TIMEOUT,
-    )?;
-    pages
-        .into_iter()
-        .find(|item| item["tag_name"].as_str() == Some(tag))
-        .ok_or_else(|| Error::Failed(format!("release {tag} not found")))
 }
 
 fn resolve_repo(host: Option<String>, repo: Option<String>) -> Result<Repo, Error> {

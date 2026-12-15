@@ -1,4 +1,5 @@
-use prw_dev::cmds::githubrelease::Repo;
+use prw_dev::cmds::githubrelease::{find_release_with_sleep, Repo};
+use prw_dev::github::Github;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::fs;
@@ -9,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Duration;
 
 struct Recorded {
     method: String,
@@ -21,6 +23,7 @@ struct Recorded {
 struct MockReply {
     status: u16,
     body: String,
+    link: Option<String>,
 }
 
 impl MockReply {
@@ -28,6 +31,15 @@ impl MockReply {
         Self {
             status,
             body: value.to_string(),
+            link: None,
+        }
+    }
+
+    fn json_with_link(status: u16, value: &Value, link: &str) -> Self {
+        Self {
+            status,
+            body: value.to_string(),
+            link: Some(link.to_string()),
         }
     }
 
@@ -35,6 +47,7 @@ impl MockReply {
         Self {
             status,
             body: String::new(),
+            link: None,
         }
     }
 }
@@ -111,8 +124,13 @@ fn spawn_mock(
                 500 => "Internal Server Error",
                 _ => "Status",
             };
+            let link_header = reply
+                .link
+                .as_deref()
+                .map(|l| format!("Link: {l}\r\n"))
+                .unwrap_or_default();
             let response = format!(
-                "HTTP/1.1 {} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                "HTTP/1.1 {} {reason}\r\nContent-Type: application/json\r\n{link_header}Content-Length: {}\r\nConnection: close\r\n\r\n{}",
                 reply.status,
                 reply.body.len(),
                 reply.body
@@ -491,4 +509,78 @@ fn view_and_error_paths_return_non_zero_on_missing_release_or_http_failure() {
 
     server.join().unwrap();
     assert_eq!(seen.lock().unwrap().len(), 4);
+}
+
+#[test]
+fn find_release_retries_missing_draft_with_backoff_and_stops_paging() {
+    let dir = temp_dir("retry-draft");
+    let security = fake_security(&dir, Some("tok-retry"));
+    let (base, seen, server) = spawn_mock(vec![
+        MockReply::json(404, &json!({"message": "Not Found"})),
+        MockReply::json(200, &json!([{"id": 10, "tag_name": "v1.433.0"}])),
+        MockReply::json_with_link(
+            200,
+            &json!([{"id": 11, "tag_name": "v1.434.0", "draft": true}]),
+            "</repos/o/r/releases?per_page=100&page=2>; rel=\"next\"",
+        ),
+    ]);
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", &security);
+    let gh = Github::new();
+    let repo = Repo {
+        host: "github.com".to_string(),
+        slug: "o/r".to_string(),
+    };
+    let mut sleeps = Vec::new();
+    let found = find_release_with_sleep(&gh, &repo, "v1.434.0", |d| sleeps.push(d)).unwrap();
+
+    assert_eq!(found["id"], 11);
+    assert_eq!(found["tag_name"], "v1.434.0");
+    assert_eq!(sleeps, vec![Duration::from_secs(1)]);
+
+    server.join().unwrap();
+    let reqs = seen.lock().unwrap();
+    assert_eq!(reqs.len(), 3);
+    assert_eq!(reqs[0].target, "/repos/o/r/releases/tags/v1.434.0");
+    assert_eq!(reqs[1].target, "/repos/o/r/releases?per_page=100");
+    assert_eq!(reqs[2].target, "/repos/o/r/releases?per_page=100");
+}
+
+#[test]
+fn find_release_exhausts_backoff_when_draft_never_appears() {
+    let dir = temp_dir("retry-exhausted");
+    let security = fake_security(&dir, Some("tok-exhausted"));
+    let (base, seen, server) = spawn_mock(vec![
+        MockReply::json(404, &json!({"message": "Not Found"})),
+        MockReply::json(200, &json!([])),
+        MockReply::json(200, &json!([])),
+        MockReply::json(200, &json!([])),
+        MockReply::json(200, &json!([])),
+        MockReply::json(200, &json!([])),
+    ]);
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", &security);
+    let gh = Github::new();
+    let repo = Repo {
+        host: "github.com".to_string(),
+        slug: "o/r".to_string(),
+    };
+    let mut sleeps = Vec::new();
+    let err = find_release_with_sleep(&gh, &repo, "v1.434.0", |d| sleeps.push(d)).unwrap_err();
+
+    assert!(err.to_string().contains("release v1.434.0 not found"));
+    assert_eq!(
+        sleeps,
+        vec![
+            Duration::from_secs(1),
+            Duration::from_secs(2),
+            Duration::from_secs(4),
+            Duration::from_secs(8),
+        ]
+    );
+
+    server.join().unwrap();
+    assert_eq!(seen.lock().unwrap().len(), 6);
 }

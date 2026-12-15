@@ -175,6 +175,48 @@ impl Github {
         self.fetch_pages(host, path, timeout, true)
     }
 
+    pub fn find_in_pages<F>(
+        &self,
+        host: &str,
+        path: &str,
+        timeout: Duration,
+        mut matches: F,
+    ) -> Result<Option<Value>, Error>
+    where
+        F: FnMut(&Value) -> bool,
+    {
+        let mut current = Self::url(host, path);
+        for _ in 0..PAGES {
+            let resp = self
+                .request(host, Method::GET, &current, timeout)
+                .header("Accept", "application/vnd.github+json")
+                .send()
+                .map_err(|why| Error::Failed(format!("GitHub {current}: {why}")))?;
+            if !resp.status().is_success() {
+                return Err(Error::Failed(format!(
+                    "GitHub {current}: HTTP {}",
+                    resp.status().as_u16()
+                )));
+            }
+            let next = next_link(resp.headers());
+            let body = resp
+                .text()
+                .map_err(|why| Error::Failed(format!("GitHub {current}: {why}")))?;
+            let page: Vec<Value> = serde_json::from_str(&body)
+                .map_err(|why| Error::Unread(format!("GitHub {current}: {why}")))?;
+            if let Some(found) = page.into_iter().find(&mut matches) {
+                return Ok(Some(found));
+            }
+            let Some(next) =
+                next.and_then(|link| reqwest::Url::parse(&current).ok()?.join(&link).ok())
+            else {
+                break;
+            };
+            current = next.into();
+        }
+        Ok(None)
+    }
+
     fn fetch_pages(
         &self,
         host: &str,

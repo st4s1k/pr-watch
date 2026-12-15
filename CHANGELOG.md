@@ -20,26 +20,9 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** Clicking a ticket's Chat icon with a blue unread bubble now clears the bubble on the first click. Ticket chats also refresh after the thread is marked seen.
 
-### Calm PR and ticket lists with Detail on demand
-
-- **Changed** Fresh installs open to full-width PR and ticket lists with **Detail** closed and an icon-only right bar.
-  Your existing saved layouts stay as you left them.
-- **Changed** **PR reviews** rows show four scannable fields with at most one blocker badge (`Conflict` or `CI failed`).
-  Line counts and status notes move to hover and **Detail**.
-- **Changed** **Detail** on **PR reviews** leads with review stages (`Queued` to `Merge`), actions, and open blockers.
-  **Description**, **Reviewers**, **Settled**, and **Auto review** start folded.
-- **Changed** **Detail** on **My PRs** leads with your four stages (`Review` to `Merge`), actions, and **Not ready** items.
-  Its secondary sections start folded.
-- **Changed** Started stories on **My tickets** fold their inline plan into one clickable **Plan · N items** line above subtasks.
-  Ticket **Detail** surfaces **Needs your answer** first and folds secondary sections.
-
-### Updated troubleshooting note for the sidebar red dot
-
-- **Changed** `docs/troubleshooting/README.md` now notes that a red dot in the sidebar means checks on `main` failed or
-  GitHub cannot read that repo.
-
 ## 2026-12
 
+- [v1.437.0](changelog/v1.437.0.md) · 2026-12-16 · Calm PR and ticket lists with Detail on demand; Updated troubleshooting note for the sidebar red dot
 - [v1.436.0](changelog/v1.436.0.md) · 2026-12-15 · Fold rail labels under 1100 px, keep center at 320 px, and keep bars clear; Fixed a crash in `prw jira qa` on fenced code blocks in lists; Refused wrong-binary calls log as info instead of a warning; Report a bug and Documentation links in Help menu and Errors pane; Fixed Windows build of settings accounts test; Allow git restore flags and commit hashes in build and fix sessions; Avoided reparsing usage and settings on dev pane frame ticks
 - [v1.435.0](changelog/v1.435.0.md) · 2026-12-15 · Narrow panes wrap tight rows without overlap; Review sessions can run read-only date commands; Repos list shows main CI on each dot; Clicking Dev chat rail button closes the panel when already open; Docs now say how a click selects and opens Detail; Refresh cached PR picture and card after automatic rebase or push
 - [v1.434.0](changelog/v1.434.0.md) · 2026-12-15 · Updated row click docs for Detail; Faster paging in Recent; A slow window frame names its slowest step; Consolidated the right-rail dev buttons into six panels

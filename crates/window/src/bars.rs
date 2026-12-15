@@ -1095,16 +1095,10 @@ impl Bars<'_> {
             | Tool::Recent => (plain, None),
             #[cfg(feature = "dev")]
             Tool::BuildUsage
-            | Tool::Runners
-            | Tool::BuildSettings
-            | Tool::Jobs
-            | Tool::Sources
-            | Tool::BuildNotifications
-            | Tool::BuildErrors
-            | Tool::BuildSessions
-            | Tool::Released
+            | Tool::BuildActivity
+            | Tool::BuildAlerts
             | Tool::Topics
-            | Tool::Digs => self.dev_badge(tool.pane().dev_card(), plain),
+            | Tool::BuildSettings => self.dev_badge(tool.pane().dev_card(), plain),
         }
     }
 

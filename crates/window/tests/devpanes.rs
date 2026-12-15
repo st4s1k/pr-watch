@@ -17,33 +17,21 @@ use prw_window::tool::Tool;
 use serde_json::json;
 use std::path::Path;
 
-const DEV_PANES: [Pane; 12] = [
+const DEV_PANES: [Pane; 6] = [
     Pane::BuildUsage,
-    Pane::Runners,
-    Pane::BuildSettings,
-    Pane::Jobs,
-    Pane::Sources,
-    Pane::BuildNotifications,
-    Pane::BuildErrors,
-    Pane::BuildSessions,
-    Pane::Released,
+    Pane::BuildActivity,
+    Pane::BuildAlerts,
     Pane::Lanes,
     Pane::Topics,
-    Pane::Digs,
+    Pane::BuildSettings,
 ];
 
-const DEV_TOOLS: [Tool; 11] = [
+const DEV_TOOLS: [Tool; 5] = [
     Tool::BuildUsage,
-    Tool::Runners,
-    Tool::BuildSettings,
-    Tool::Jobs,
-    Tool::Sources,
-    Tool::BuildNotifications,
-    Tool::BuildErrors,
-    Tool::BuildSessions,
-    Tool::Released,
+    Tool::BuildActivity,
+    Tool::BuildAlerts,
     Tool::Topics,
-    Tool::Digs,
+    Tool::BuildSettings,
 ];
 
 fn board_fixture() -> serde_json::Value {
@@ -162,7 +150,8 @@ fn dev_view_menu_lists_dev_group_and_every_pane_draws() {
             .query_all_by_label(title)
             .filter(|node| node.accesskit_node().toggled().is_none())
             .count();
-        assert_eq!(count, 1, "{tool:?} shows {title} once");
+        let expected = if tool == Tool::Topics { 2 } else { 1 };
+        assert_eq!(count, expected, "{tool:?} shows {title} {expected} time(s)");
     }
 }
 
@@ -251,7 +240,7 @@ fn dev_edition_pictures() {
 
         let mut h1 = open_with_board(&format!("after-state1-{suffix}.json"));
         set_theme(&mut h1, dark);
-        h1.state_mut().focus_pane(Pane::Runners);
+        h1.state_mut().focus_pane(Pane::BuildActivity);
         h1.run_steps(6);
         let s1 = h1.render().expect("render state 1");
         s1.save(dir.join(format!("window-on-after-{suffix}.png")))
@@ -586,7 +575,7 @@ fn dev_tools_default_to_right_top_after_standard_tools_and_omit_lanes() {
     for tool in DEV_TOOLS {
         assert_eq!(tool.default_slot(), Slot::RightTop, "{tool:?}");
     }
-    assert_eq!(Tool::ALL.len(), 20);
+    assert_eq!(Tool::ALL.len(), 14);
     assert!(Tool::ALL.iter().all(|t| t.pane() != Pane::Lanes));
 
     let frame = FrameLayout::default();
@@ -709,13 +698,13 @@ fn dev_layout_v2_keeps_user_moved_dev_tool_on_reload() {
 
     let file = common::watching::fresh("dev-v2-moved.json");
     let mut frame = FrameLayout::default();
-    frame.move_tool(Tool::Runners, Slot::LeftTop, 0);
+    frame.move_tool(Tool::BuildActivity, Slot::LeftTop, 0);
     frame.move_tool(Tool::BuildUsage, Slot::RightBottom, 0);
     std::fs::write(&file, serde_json::to_string(&frame).unwrap()).unwrap();
 
     let (prw1, _) = Watching::new();
     let app1 = App::new(file.clone(), Box::new(prw1));
-    assert_eq!(app1.frame.slot_of(Tool::Runners), Some(Slot::LeftTop));
+    assert_eq!(app1.frame.slot_of(Tool::BuildActivity), Some(Slot::LeftTop));
     assert_eq!(
         app1.frame.slot_of(Tool::BuildUsage),
         Some(Slot::RightBottom)
@@ -723,10 +712,90 @@ fn dev_layout_v2_keeps_user_moved_dev_tool_on_reload() {
 
     let (prw2, _) = Watching::new();
     let app2 = App::new(file, Box::new(prw2));
-    assert_eq!(app2.frame.slot_of(Tool::Runners), Some(Slot::LeftTop));
+    assert_eq!(app2.frame.slot_of(Tool::BuildActivity), Some(Slot::LeftTop));
     assert_eq!(
         app2.frame.slot_of(Tool::BuildUsage),
         Some(Slot::RightBottom)
+    );
+}
+
+#[test]
+fn dev_layout_v3_migrates_to_v4_with_aliases_dedup_canonical_order_and_open() {
+    use prw_window::slot::Slot;
+
+    let cases = [
+        ("Jobs", Tool::BuildActivity),
+        ("BuildErrors", Tool::BuildAlerts),
+        ("Digs", Tool::Topics),
+        ("Sources", Tool::BuildSettings),
+    ];
+    for (old_open, want_open) in cases {
+        let file = common::watching::fresh(&format!("dev-migrate-v3-v4-{old_open}.json"));
+        let v3 = json!({
+            "version": 3,
+            "view": "MyPrs",
+            "left_top": {"tools": [], "open": null},
+            "right_top": {
+                "tools": [
+                    "Repos", "Detail", "ReviewQueue", "Chat",
+                    "BuildUsage", "Runners", "BuildSettings", "Jobs", "Sources",
+                    "BuildNotifications", "BuildErrors", "BuildSessions", "Released",
+                    "Topics", "Digs"
+                ],
+                "open": old_open
+            },
+            "left_bottom": {"tools": ["Sessions", "Logs", "Activity", "Errors", "Recent"], "open": null},
+            "right_bottom": {"tools": [], "open": null}
+        });
+        std::fs::write(&file, v3.to_string()).unwrap();
+
+        let (prw, _) = Watching::new();
+        let app = App::new(file, Box::new(prw));
+        let expected: Vec<Tool> = [Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat]
+            .into_iter()
+            .chain(DEV_TOOLS)
+            .collect();
+        assert_eq!(app.frame.right_top.tools, expected);
+        assert_eq!(app.frame.right_top.open, Some(want_open));
+        assert_eq!(app.frame.version, FrameLayout::VERSION);
+    }
+
+    let moved_file = common::watching::fresh("dev-migrate-v3-v4-moved.json");
+    let moved_v3 = json!({
+        "version": 3,
+        "view": "MyPrs",
+        "left_top": {"tools": ["Sources"], "open": "Sources"},
+        "right_top": {
+            "tools": [
+                "Repos", "Detail", "ReviewQueue", "Chat",
+                "BuildUsage", "Runners", "Jobs",
+                "BuildNotifications", "BuildErrors", "BuildSessions", "Released",
+                "Topics", "Digs"
+            ],
+            "open": "BuildNotifications"
+        },
+        "left_bottom": {"tools": ["Sessions", "Logs", "Activity", "Errors", "Recent"], "open": null},
+        "right_bottom": {"tools": [], "open": null}
+    });
+    std::fs::write(&moved_file, moved_v3.to_string()).unwrap();
+
+    let (prw, _) = Watching::new();
+    let app = App::new(moved_file, Box::new(prw));
+    assert_eq!(app.frame.slot_of(Tool::BuildSettings), Some(Slot::LeftTop));
+    assert_eq!(app.frame.left_top.open, Some(Tool::BuildSettings));
+    assert_eq!(app.frame.right_top.open, Some(Tool::BuildAlerts));
+    assert_eq!(
+        app.frame.right_top.tools,
+        vec![
+            Tool::Repos,
+            Tool::Detail,
+            Tool::ReviewQueue,
+            Tool::Chat,
+            Tool::BuildUsage,
+            Tool::BuildActivity,
+            Tool::BuildAlerts,
+            Tool::Topics,
+        ]
     );
 }
 
@@ -855,25 +924,25 @@ fn dev_chrome_shows_lanes_uikit_separators_strip_and_switch_toggles_them() {
         .is_some());
 
     harness
-        .query_all_by_label("Runners")
+        .query_all_by_label("Build activity")
         .find(|n| n.accesskit_node().toggled().is_some())
         .unwrap()
         .click();
     harness.run_steps(4);
-    let runners_rect = harness
+    let activity_rect = harness
         .state()
-        .pane_rect(Pane::Runners)
-        .expect("Runners opened");
+        .pane_rect(Pane::BuildActivity)
+        .expect("Build activity opened");
     assert!(
-        runners_rect.center().x > 700.0,
-        "Runners opens in right panel"
+        activity_rect.center().x > 700.0,
+        "Build activity opens in right panel"
     );
     harness.get_by_label("Pause all");
     assert!(
         harness
             .query_all_by_label("Load")
-            .all(|n| !runners_rect.contains(n.rect().center())),
-        "Load is not inside Runners pane"
+            .all(|n| !activity_rect.contains(n.rect().center())),
+        "Load is not inside Build activity pane"
     );
 
     harness
@@ -1032,14 +1101,14 @@ fn dev_focus_and_menu_keep_dev_panes_closed_while_dev_tools_is_off() {
     assert_eq!(frame.view, MainView::MyPrs);
     assert_eq!(frame.middle_pane(), Pane::List);
 
-    frame.focus_pane(Pane::Runners);
+    frame.focus_pane(Pane::BuildActivity);
     assert_eq!(frame.right_top.open, Some(Tool::Detail));
     assert_eq!(frame.open_in(Slot::RightTop), Some(Tool::Detail));
-    assert!(!frame.on_screen(Pane::Runners));
+    assert!(!frame.on_screen(Pane::BuildActivity));
 
     frame.set_view(MainView::Lanes);
     frame.open_tool(Tool::BuildUsage);
-    frame.toggle_tool(Tool::Runners);
+    frame.toggle_tool(Tool::BuildActivity);
     assert_eq!(frame.view, MainView::MyPrs);
     assert_eq!(frame.right_top.open, Some(Tool::Detail));
 
@@ -1051,12 +1120,12 @@ fn dev_focus_and_menu_keep_dev_panes_closed_while_dev_tools_is_off() {
         .menu_action(MenuAction::Show(Pane::Lanes));
     harness
         .state_mut()
-        .menu_action(MenuAction::Show(Pane::Runners));
+        .menu_action(MenuAction::Show(Pane::BuildActivity));
     harness.run_steps(4);
     assert_eq!(harness.state().frame.middle_pane(), Pane::List);
     assert!(harness.state().on_screen(Pane::Detail));
     assert!(!harness.state().on_screen(Pane::Lanes));
-    assert!(!harness.state().on_screen(Pane::Runners));
+    assert!(!harness.state().on_screen(Pane::BuildActivity));
 }
 
 fn board_with_antigravity_claude() -> serde_json::Value {
@@ -1380,13 +1449,13 @@ fn app_with_board(name: &str, board: Board) -> App {
 }
 
 #[test]
-fn build_errors_badge_uses_open_count_and_worst_severity() {
+fn build_alerts_badge_prefers_open_errors_red_then_unread_notifications_amber() {
     use prw_ui::theme::Tone;
     use prw_window::bars::Bars;
 
-    let mut app = app_with_board("badge-errors.json", seeded_badge_board());
-    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildErrors);
-    assert_eq!(label, "Build errors open");
+    let mut app = app_with_board("badge-alerts-errors.json", seeded_badge_board());
+    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildAlerts);
+    assert_eq!(label, "Build alerts");
     assert_eq!(badge, Some(("3".into(), Tone::Red)));
 
     let mut warn_read = board_fixture();
@@ -1401,35 +1470,91 @@ fn build_errors_badge_uses_open_count_and_worst_severity() {
             "counts": { "came_back": 0, "handled_today": 0, "in_progress": 2, "done": 0, "flow": 0 }
         }
     });
-    let mut warn_app = app_with_board("badge-errors-warn.json", Board::new(warn_read));
-    let (label, badge) = Bars { app: &mut warn_app }.tool_label_and_badge(Tool::BuildErrors);
-    assert_eq!(label, "Build errors open");
+    let mut warn_app = app_with_board("badge-alerts-warn.json", Board::new(warn_read));
+    let (label, badge) = Bars { app: &mut warn_app }.tool_label_and_badge(Tool::BuildAlerts);
+    assert_eq!(label, "Build alerts");
+    assert_eq!(badge, Some(("2".into(), Tone::Red)));
+
+    let mut notes_board = Board::new(board_fixture());
+    notes_board.fail("Build failed once", 1);
+    notes_board.fail("Ship failed once", 2);
+    let mut notes_app = app_with_board("badge-alerts-notes.json", notes_board);
+    let (label, badge) = Bars {
+        app: &mut notes_app,
+    }
+    .tool_label_and_badge(Tool::BuildAlerts);
+    assert_eq!(label, "Build alerts");
     assert_eq!(badge, Some(("2".into(), Tone::Amber)));
 
-    let mut info_read = board_fixture();
-    info_read["errors"] = json!({
-        "Ok": {
-            "none_yet": false,
-            "rows": [error_row("e1", "info", "Queued")],
-            "bad": [],
-            "counts": { "came_back": 0, "handled_today": 0, "in_progress": 1, "done": 0, "flow": 0 }
-        }
-    });
-    let mut info_app = app_with_board("badge-errors-info.json", Board::new(info_read));
-    let (label, badge) = Bars { app: &mut info_app }.tool_label_and_badge(Tool::BuildErrors);
-    assert_eq!(label, "Build errors open");
-    assert_eq!(badge, Some(("1".into(), Tone::Muted)));
+    let mut seen_board = Board::new(board_fixture());
+    seen_board.fail("Build failed once", 1);
+    seen_board
+        .seen
+        .mark(["failed:1:Build failed once".to_string()]);
+    let mut seen_app = app_with_board("badge-alerts-seen.json", seen_board);
+    let (label, badge) = Bars { app: &mut seen_app }.tool_label_and_badge(Tool::BuildAlerts);
+    assert_eq!(label, "Build alerts");
+    assert_eq!(badge, None);
 }
 
 #[test]
-fn runners_badge_counts_stopped_lanes() {
+fn build_activity_badge_prefers_faults_over_running_sessions_and_jobs() {
     use prw_ui::theme::Tone;
     use prw_window::bars::Bars;
 
-    let mut app = app_with_board("badge-runners.json", seeded_badge_board());
-    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Runners);
-    assert_eq!(label, "Runners stopped");
+    let mut app = app_with_board("badge-activity.json", seeded_badge_board());
+    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildActivity);
+    assert_eq!(label, "Build activity");
+    assert_eq!(badge, Some(("3".into(), Tone::Red)));
+
+    let mut bad_read = board_fixture();
+    bad_read["sessions"] = json!({
+        "runner": [runner_session_row("build-1")],
+        "other": [],
+        "away": [],
+        "cleanup": [{ "name": "rogue", "folder": "", "state": "", "pid": "1", "sid": "", "minutes": 1, "byHand": false }],
+        "bad": ["unreadable"],
+        "ps": null
+    });
+    let mut bad_app = app_with_board("badge-activity-bad-session.json", Board::new(bad_read));
+    let (label, badge) = Bars { app: &mut bad_app }.tool_label_and_badge(Tool::BuildActivity);
+    assert_eq!(label, "Build activity");
     assert_eq!(badge, Some(("2".into(), Tone::Red)));
+
+    let mut run_sess_read = board_fixture();
+    run_sess_read["sessions"] = json!({
+        "runner": [
+            runner_session_row("build-1"),
+            runner_session_row("build-2"),
+            runner_session_row("dig")
+        ],
+        "other": [],
+        "away": [],
+        "cleanup": [],
+        "bad": [],
+        "ps": null
+    });
+    let mut run_sess_app =
+        app_with_board("badge-activity-sessions.json", Board::new(run_sess_read));
+    let (label, badge) = Bars {
+        app: &mut run_sess_app,
+    }
+    .tool_label_and_badge(Tool::BuildActivity);
+    assert_eq!(label, "Build activity");
+    assert_eq!(badge, Some(("3".into(), Tone::Muted)));
+
+    let mut run_job_read = board_fixture();
+    run_job_read["jobs"] = json!([
+        job_row("groom", true, "Plain"),
+        job_row("dig", true, "Good")
+    ]);
+    let mut run_job_app = app_with_board("badge-activity-jobs.json", Board::new(run_job_read));
+    let (label, badge) = Bars {
+        app: &mut run_job_app,
+    }
+    .tool_label_and_badge(Tool::BuildActivity);
+    assert_eq!(label, "Build activity");
+    assert_eq!(badge, Some(("2".into(), Tone::Muted)));
 }
 
 #[test]
@@ -1445,7 +1570,7 @@ fn lanes_view_badge_counts_parked_items() {
 }
 
 #[test]
-fn topics_badge_counts_waiting_topics() {
+fn topics_badge_prefers_waiting_topics_over_running_digs() {
     use prw_ui::theme::Tone;
     use prw_window::bars::Bars;
 
@@ -1453,92 +1578,13 @@ fn topics_badge_counts_waiting_topics() {
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Topics);
     assert_eq!(label, "Topics waiting");
     assert_eq!(badge, Some(("2".into(), Tone::Amber)));
-}
 
-#[test]
-fn digs_badge_counts_running_digs() {
-    use prw_ui::theme::Tone;
-    use prw_window::bars::Bars;
-
-    let mut app = app_with_board("badge-digs.json", seeded_badge_board());
-    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Digs);
+    let mut digs_only = seeded_badge_board();
+    digs_only.topics = Some(vec![]);
+    let mut digs_app = app_with_board("badge-topics-digs.json", digs_only);
+    let (label, badge) = Bars { app: &mut digs_app }.tool_label_and_badge(Tool::Topics);
     assert_eq!(label, "Digs running");
     assert_eq!(badge, Some(("1".into(), Tone::Muted)));
-}
-
-#[test]
-fn build_sessions_badge_shows_running_muted_and_cleanup_or_bad_red() {
-    use prw_ui::theme::Tone;
-    use prw_window::bars::Bars;
-
-    let mut app = app_with_board("badge-sessions.json", seeded_badge_board());
-    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildSessions);
-    assert_eq!(label, "Build sessions");
-    assert_eq!(badge, Some(("3".into(), Tone::Muted)));
-
-    let mut bad_read = board_fixture();
-    bad_read["sessions"] = json!({
-        "runner": [runner_session_row("build-1")],
-        "other": [],
-        "away": [],
-        "cleanup": [{ "name": "rogue", "folder": "", "state": "", "pid": "1", "sid": "", "minutes": 1, "byHand": false }],
-        "bad": ["unreadable"],
-        "ps": null
-    });
-    let mut bad_app = app_with_board("badge-sessions-bad.json", Board::new(bad_read));
-    let (label, badge) = Bars { app: &mut bad_app }.tool_label_and_badge(Tool::BuildSessions);
-    assert_eq!(label, "Build sessions");
-    assert_eq!(badge, Some(("2".into(), Tone::Red)));
-}
-
-#[test]
-fn build_notifications_badge_drops_seen_items() {
-    use prw_ui::theme::Tone;
-    use prw_window::bars::Bars;
-
-    let mut board = seeded_badge_board();
-    let mut app = app_with_board("badge-notes.json", board);
-    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildNotifications);
-    assert_eq!(label, "Build notifications unread");
-    assert_eq!(badge, Some(("2".into(), Tone::Amber)));
-
-    board = seeded_badge_board();
-    board.seen.mark([
-        "failed:1:Build failed once".to_string(),
-        "failed:2:Ship failed once".to_string(),
-    ]);
-    let mut seen_app = app_with_board("badge-notes-seen.json", board);
-    let (label, badge) = Bars { app: &mut seen_app }.tool_label_and_badge(Tool::BuildNotifications);
-    assert_eq!(label, "Build notifications");
-    assert_eq!(badge, None);
-}
-
-#[test]
-fn jobs_badge_prefers_failed_over_running() {
-    use prw_ui::theme::Tone;
-    use prw_window::bars::Bars;
-
-    let mut app = app_with_board("badge-jobs-failed.json", seeded_badge_board());
-    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Jobs);
-    assert_eq!(label, "Jobs failed");
-    assert_eq!(badge, Some(("1".into(), Tone::Red)));
-
-    let mut run_read = board_fixture();
-    run_read["jobs"] = json!([
-        job_row("groom", true, "Plain"),
-        job_row("dig", true, "Good")
-    ]);
-    let mut run_app = app_with_board("badge-jobs-running.json", Board::new(run_read));
-    let (label, badge) = Bars { app: &mut run_app }.tool_label_and_badge(Tool::Jobs);
-    assert_eq!(label, "Jobs running");
-    assert_eq!(badge, Some(("2".into(), Tone::Muted)));
-
-    let mut idle_read = board_fixture();
-    idle_read["jobs"] = json!([job_row("groom", false, "Good")]);
-    let mut idle_app = app_with_board("badge-jobs-idle.json", Board::new(idle_read));
-    let (label, badge) = Bars { app: &mut idle_app }.tool_label_and_badge(Tool::Jobs);
-    assert_eq!(label, "Jobs");
-    assert_eq!(badge, None);
 }
 
 #[test]
@@ -1547,12 +1593,7 @@ fn unbadged_dev_tabs_never_show_a_badge() {
     use prw_window::mainview::MainView;
 
     let mut app = app_with_board("badge-none.json", seeded_badge_board());
-    for tool in [
-        Tool::BuildUsage,
-        Tool::BuildSettings,
-        Tool::Sources,
-        Tool::Released,
-    ] {
+    for tool in [Tool::BuildUsage, Tool::BuildSettings] {
         let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(tool);
         assert_eq!(label, tool.pane().title(), "{tool:?}");
         assert_eq!(badge, None, "{tool:?}");
@@ -1621,14 +1662,12 @@ fn open_stripe_renders_dev_badge_labels_and_counts() {
         })
         .collect();
     for expected in [
-        "Build errors open",
-        "Runners stopped",
+        "Build alerts",
+        "Build activity",
         "Lanes parked",
         "Topics waiting",
-        "Digs running",
-        "Build sessions",
-        "Build notifications unread",
-        "Jobs failed",
+        "Build usage",
+        "Build settings",
     ] {
         assert!(
             texts.iter().any(|t| t == expected),
@@ -2085,19 +2124,13 @@ fn every_dev_pane_follows_light_and_dark_app_themes() {
     }
 }
 
-const WIDGET_PANE_SLUGS: [(Pane, &str); 12] = [
+const WIDGET_PANE_SLUGS: [(Pane, &str); 6] = [
     (Pane::BuildUsage, "build-usage"),
-    (Pane::Runners, "runners"),
-    (Pane::BuildSettings, "build-settings"),
-    (Pane::Jobs, "jobs"),
-    (Pane::Sources, "sources"),
-    (Pane::BuildNotifications, "build-notifications"),
-    (Pane::BuildErrors, "build-errors"),
-    (Pane::BuildSessions, "build-sessions"),
-    (Pane::Released, "released"),
+    (Pane::BuildActivity, "build-activity"),
+    (Pane::BuildAlerts, "build-alerts"),
     (Pane::Lanes, "lanes"),
     (Pane::Topics, "topics"),
-    (Pane::Digs, "digs"),
+    (Pane::BuildSettings, "build-settings"),
 ];
 
 #[test]
@@ -2165,22 +2198,22 @@ fn digs_session_and_log_open_inside_digs_pane() {
 
     let mut harness = open_with_board("dev-digs-controls.json");
     harness.state_mut().state.dev_panes.set_board(board);
-    harness.state_mut().focus_pane(Pane::Digs);
+    harness.state_mut().focus_pane(Pane::Topics);
     harness.run_steps(6);
 
-    let digs_rect = harness.state().pane_rect(Pane::Digs).unwrap();
+    let topics_rect = harness.state().pane_rect(Pane::Topics).unwrap();
     harness
         .query_all_by_label("Session")
-        .find(|n| digs_rect.contains(n.rect().center()))
-        .expect("Session button inside Digs pane")
+        .find(|n| topics_rect.contains(n.rect().center()))
+        .expect("Session button inside Topics pane")
         .click();
     harness.run_steps(6);
     let close_rect = harness
         .query_all_by_label("Close")
-        .find(|n| digs_rect.contains(n.rect().center()))
-        .expect("Digs Session button must open the session view inside Digs")
+        .find(|n| topics_rect.contains(n.rect().center()))
+        .expect("Digs Session button must open the session view inside Topics")
         .rect();
-    assert!(digs_rect.contains(close_rect.center()));
+    assert!(topics_rect.contains(close_rect.center()));
     if let Some(folder) = std::env::var_os("PRW_PICTURES") {
         let dir = Path::new(&folder);
         std::fs::create_dir_all(dir).unwrap();
@@ -2193,15 +2226,15 @@ fn digs_session_and_log_open_inside_digs_pane() {
 
     harness
         .query_all_by_label("Log")
-        .find(|n| digs_rect.contains(n.rect().center()))
-        .expect("Log button inside Digs pane")
+        .find(|n| topics_rect.contains(n.rect().center()))
+        .expect("Log button inside Topics pane")
         .click();
     harness.run_steps(6);
     assert!(
         harness
             .query_all_by_label("12:00 dig started")
-            .any(|n| digs_rect.contains(n.rect().center())),
-        "Digs Log button must open the log fold inside Digs"
+            .any(|n| topics_rect.contains(n.rect().center())),
+        "Digs Log button must open the log fold inside Topics"
     );
     if let Some(folder) = std::env::var_os("PRW_PICTURES") {
         let dir = Path::new(&folder);
@@ -2263,25 +2296,213 @@ fn runners_session_opens_inside_runners_pane() {
         .state
         .dev_panes
         .set_board(Board::new(read));
-    harness.state_mut().focus_pane(Pane::Runners);
+    harness.state_mut().focus_pane(Pane::BuildActivity);
     harness.run_steps(6);
 
-    let runners_rect = harness.state().pane_rect(Pane::Runners).unwrap();
+    let activity_rect = harness.state().pane_rect(Pane::BuildActivity).unwrap();
     let session_btn = harness
         .query_all_by_label("Session")
-        .find(|n| runners_rect.contains(n.rect().center()) && !n.accesskit_node().is_disabled())
-        .expect("enabled Session button inside Runners pane");
+        .find(|n| activity_rect.contains(n.rect().center()) && !n.accesskit_node().is_disabled())
+        .expect("enabled Session button inside Build activity pane");
     session_btn.click();
     harness.run_steps(6);
     let close_rect = harness
         .query_all_by_label("Close")
-        .find(|n| runners_rect.contains(n.rect().center()))
-        .expect("Runners Session view must draw inside Runners pane")
+        .find(|n| activity_rect.contains(n.rect().center()))
+        .expect("Runners Session view must draw inside Build activity pane")
         .rect();
     assert!(
-        runners_rect.contains(close_rect.center()),
-        "Runners Session view ({close_rect:?}) must draw inside Runners pane ({runners_rect:?})"
+        activity_rect.contains(close_rect.center()),
+        "Runners Session view ({close_rect:?}) must draw inside Build activity pane ({activity_rect:?})"
     );
+}
+
+#[test]
+fn build_activity_tabs_switch_between_runners_jobs_sessions_and_released() {
+    let mut harness = open_populated_board("dev-activity-tabs.json");
+    harness.state_mut().focus_pane(Pane::BuildActivity);
+    harness.run_steps(6);
+
+    let rect = harness.state().pane_rect(Pane::BuildActivity).unwrap();
+    assert!(
+        harness
+            .query_all_by_label("Pause all")
+            .any(|n| rect.contains(n.rect().center())),
+        "Runners tab should render Pause all"
+    );
+
+    harness
+        .query_all_by_label("Jobs")
+        .find(|n| rect.contains(n.rect().center()))
+        .expect("Jobs tab")
+        .click();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("Groom")
+            .any(|n| rect.contains(n.rect().center())),
+        "Jobs tab should render Groom"
+    );
+    assert!(
+        harness
+            .query_all_by_label("Jobs settings")
+            .all(|n| !rect.contains(n.rect().center())),
+        "Jobs tab must not draw Jobs settings"
+    );
+
+    harness
+        .query_all_by_label("Sessions")
+        .find(|n| rect.contains(n.rect().center()))
+        .expect("Sessions tab")
+        .click();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("Clean up")
+            .any(|n| rect.contains(n.rect().center())),
+        "Sessions tab should render Clean up"
+    );
+
+    harness
+        .query_all_by_label("Released")
+        .find(|n| rect.contains(n.rect().center()))
+        .expect("Released tab")
+        .click();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("v1.408.0")
+            .any(|n| rect.contains(n.rect().center())),
+        "Released tab should render release tag"
+    );
+}
+
+#[test]
+fn build_alerts_shows_errors_and_notifications_sections_and_empty_state() {
+    let mut read = populated_board_value();
+    read["errors"] = json!({
+        "Ok": {
+            "none_yet": false,
+            "rows": [error_row("err-01", "warning", "Queued")],
+            "bad": [],
+            "counts": {
+                "came_back": 0,
+                "handled_today": 2,
+                "in_progress": 1,
+                "done": 0,
+                "flow": 0
+            }
+        }
+    });
+    let mut harness = open_with_board("dev-alerts-pane.json");
+    harness
+        .state_mut()
+        .state
+        .dev_panes
+        .set_board(Board::new(read));
+    harness.state_mut().focus_pane(Pane::BuildAlerts);
+    harness.run_steps(6);
+
+    let rect = harness.state().pane_rect(Pane::BuildAlerts).unwrap();
+    for label in [
+        "Errors",
+        "Check now",
+        "Clear done",
+        "error err-01",
+        "Notifications",
+        "No new notifications.",
+    ] {
+        assert!(
+            harness
+                .query_all_by_label(label)
+                .any(|n| rect.contains(n.rect().center())),
+            "Build alerts missing {label:?}"
+        );
+    }
+
+    harness
+        .state_mut()
+        .state
+        .dev_panes
+        .board_mut()
+        .unwrap()
+        .fail("Tools runner failed", 1);
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("Mark all seen")
+            .any(|n| rect.contains(n.rect().center())),
+        "Build alerts should show Mark all seen when notifications exist"
+    );
+}
+
+#[test]
+fn topics_pane_draws_topics_and_digs_without_tools_dir() {
+    let mut board = Board::new(populated_board_value());
+    board.topics = Some(vec![prw_dev::topics::Topic {
+        stem: "t1".into(),
+        name: "Topic one".into(),
+        line: "Needs review".into(),
+        state: "asking".into(),
+        picture: None,
+    }]);
+    board.digs = Some(vec![prw_dev::loops::digs::Dig {
+        topic: "t1".into(),
+        brief: "Find".into(),
+        queued: "2026-12-08".into(),
+        tries: 0,
+        state: prw_dev::loops::digs::Dig::QUEUED.into(),
+    }]);
+    let mut harness = open_with_board("dev-topics-no-tools.json");
+    harness.state_mut().state.dev_panes.set_board(board);
+    harness.state_mut().focus_pane(Pane::Topics);
+    harness.run_steps(6);
+
+    let rect = harness.state().pane_rect(Pane::Topics).unwrap();
+    for label in ["Topics", "Needs you", "Topic one", "Digs", "t1"] {
+        assert!(
+            harness
+                .query_all_by_label(label)
+                .any(|n| rect.contains(n.rect().center())),
+            "Topics pane missing {label:?}"
+        );
+    }
+}
+
+#[test]
+fn build_settings_shows_four_open_sections() {
+    let mut harness = open_populated_board("dev-settings-pane.json");
+    harness.state_mut().focus_pane(Pane::BuildSettings);
+    harness.run_steps(6);
+
+    let rect = harness.state().pane_rect(Pane::BuildSettings).unwrap();
+    for label in ["Sources", "Runners", "By size", "Jobs settings"] {
+        assert!(
+            harness
+                .query_all_by_label(label)
+                .any(|n| n.rect().center().x >= rect.left() && n.rect().center().x <= rect.right()),
+            "Build settings missing {label:?}"
+        );
+    }
+    harness
+        .query_all_by_label("Sources")
+        .find(|n| rect.contains(n.rect().center()))
+        .expect("Sources section header")
+        .click();
+    harness
+        .query_all_by_label("Runners")
+        .find(|n| rect.contains(n.rect().center()))
+        .expect("Runners section header")
+        .click();
+    harness.run_steps(6);
+    for label in ["By size", "Jobs settings"] {
+        assert!(
+            harness
+                .query_all_by_label(label)
+                .any(|n| rect.contains(n.rect().center())),
+            "Build settings missing visible {label:?} after folding upper sections"
+        );
+    }
 }
 
 #[test]

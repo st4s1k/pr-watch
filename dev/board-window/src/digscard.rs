@@ -7,11 +7,9 @@ use crate::reader::gateheld::GatePause;
 use crate::sessionview::{Target, View};
 use crate::side::Side;
 use crate::Board;
-use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextWrapMode, Ui, UiBuilder};
+use eframe::egui::{Label, RichText, TextWrapMode, Ui};
 use prw_ui::icons::Icon;
-use prw_ui::theme::{
-    self, regular, semibold, Tone, BAR_GAP, BODY, CONTROL_HIGH, NO_GAP, SMALL_GAP,
-};
+use prw_ui::theme::{self, regular, semibold, Tone, BAR_GAP, BODY, CONTROL_HIGH, PAD, SMALL_GAP};
 
 pub struct DigsCard;
 
@@ -80,7 +78,11 @@ impl DigsCard {
             .count()
     }
 
-    fn heading_facts(all: &[Dig], running: Option<u64>, gate: Option<&GatePause>) -> Vec<Fact> {
+    pub(crate) fn heading_facts(
+        all: &[Dig],
+        running: Option<u64>,
+        gate: Option<&GatePause>,
+    ) -> Vec<Fact> {
         let mut counts: Vec<(&str, usize, Tone)> = vec![
             (RUNNING, 0, Tone::Plain),
             (GATED, 0, Tone::Amber),
@@ -110,18 +112,14 @@ impl DigsCard {
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
-        let Some(tools) = b.tools.clone() else {
-            ui.add(Label::new(
-                RichText::new("No digs waiting.")
-                    .font(regular(BODY))
-                    .color(t.faint),
-            ));
-            return;
+        let all = match (&b.digs, &b.tools) {
+            (Some(cached), _) => cached.clone(),
+            (None, Some(tools)) => b
+                .digs
+                .get_or_insert_with(|| Real::at(tools).in_order())
+                .clone(),
+            (None, None) => vec![],
         };
-        let all = b
-            .digs
-            .get_or_insert_with(|| Real::at(&tools).in_order())
-            .clone();
         let live = job_session(&b.read, "dig");
         let minutes = live.as_ref().map(|s| s.minutes);
         let gate = usage(&b.read).held;
@@ -167,36 +165,68 @@ impl DigsCard {
         live: Option<&crate::reader::sessions::RunnerSession>,
     ) {
         let t = theme::tokens(ui.ctx());
-        let (rect, _) =
-            ui.allocate_exact_size(vec2(ui.available_width(), CONTROL_HIGH), Sense::hover());
-        let mut inner = ui.new_child(
-            UiBuilder::new()
-                .max_rect(rect.shrink2(vec2(SMALL_GAP, NO_GAP)))
-                .layout(Layout::left_to_right(Align::Center)),
-        );
-        inner.spacing_mut().item_spacing.x = BAR_GAP;
-        inner.add(
-            Label::new(RichText::new(&d.topic).font(semibold(BODY)).color(t.text))
-                .wrap_mode(TextWrapMode::Extend),
-        );
-        for (word, tone) in words {
-            let colour = if *tone == Tone::Plain {
-                t.faint
-            } else {
-                tone.colour(t)
-            };
-            inner.add(
-                Label::new(RichText::new(word).font(regular(BODY)).color(colour))
+        let draw_text = |ui: &mut Ui| {
+            ui.spacing_mut().item_spacing.x = BAR_GAP;
+            ui.add(
+                Label::new(RichText::new(&d.topic).font(semibold(BODY)).color(t.text))
                     .wrap_mode(TextWrapMode::Extend),
             );
-        }
-        if let Some(s) = live {
-            if Controls::session(&mut inner, b, &d.topic, None, true) {
+            for (word, tone) in words {
+                let colour = if *tone == Tone::Plain {
+                    t.faint
+                } else {
+                    tone.colour(t)
+                };
+                ui.add(
+                    Label::new(RichText::new(word).font(regular(BODY)).color(colour))
+                        .wrap_mode(TextWrapMode::Extend),
+                );
+            }
+        };
+        let mut draw_actions = |ui: &mut Ui, s: &crate::reader::sessions::RunnerSession| {
+            ui.spacing_mut().item_spacing.x = BAR_GAP;
+            if Controls::session(ui, b, &d.topic, None, true) {
                 b.open_session("digs", Target::of_runner(s));
             }
-            if Controls::log(&mut inner, b, &d.topic, false) {
+            if Controls::log(ui, b, &d.topic, false) {
                 b.log = true;
             }
+        };
+        let Some(s) = live else {
+            ui.horizontal(draw_text);
+            return;
+        };
+        let topic_w = ui
+            .painter()
+            .layout_no_wrap(d.topic.clone(), semibold(BODY), t.text)
+            .size()
+            .x;
+        let words_w: f32 = words
+            .iter()
+            .map(|(w, _)| {
+                ui.painter()
+                    .layout_no_wrap(w.clone(), regular(BODY), t.text)
+                    .size()
+                    .x
+                    + BAR_GAP
+            })
+            .sum();
+        let actions_w = prw_ui::parts::text_width(ui.ctx(), "Session", regular(BODY))
+            + prw_ui::parts::text_width(ui.ctx(), "Log", regular(BODY))
+            + CONTROL_HIGH
+            + CONTROL_HIGH
+            + PAD * 4.0
+            + BAR_GAP * 2.0;
+        if topic_w + words_w + actions_w <= ui.available_width() {
+            ui.horizontal(|ui| {
+                draw_text(ui);
+                draw_actions(ui, s);
+            });
+        } else {
+            ui.horizontal(draw_text);
+            ui.horizontal(|ui| {
+                draw_actions(ui, s);
+            });
         }
     }
 }

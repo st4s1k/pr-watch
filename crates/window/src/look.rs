@@ -51,16 +51,10 @@ impl Look<'_> {
             | Tool::Recent => Cow::Borrowed(pane.title()),
             #[cfg(feature = "dev")]
             Tool::BuildUsage
-            | Tool::Runners
-            | Tool::BuildSettings
-            | Tool::Jobs
-            | Tool::Sources
-            | Tool::BuildNotifications
-            | Tool::BuildErrors
-            | Tool::BuildSessions
-            | Tool::Released
+            | Tool::BuildActivity
+            | Tool::BuildAlerts
             | Tool::Topics
-            | Tool::Digs => Cow::Borrowed(pane.title()),
+            | Tool::BuildSettings => Cow::Borrowed(pane.title()),
         };
         if Self::panel_title(ui, pane, &title, |ui| self.title_controls(ui, tool)) {
             self.asked.close_tool = Some(tool);
@@ -103,16 +97,10 @@ impl Look<'_> {
             Tool::Repos | Tool::Detail | Tool::Logs | Tool::Errors | Tool::Recent => {}
             #[cfg(feature = "dev")]
             Tool::BuildUsage
-            | Tool::Runners
-            | Tool::BuildSettings
-            | Tool::Jobs
-            | Tool::Sources
-            | Tool::BuildNotifications
-            | Tool::BuildErrors
-            | Tool::BuildSessions
-            | Tool::Released
+            | Tool::BuildActivity
+            | Tool::BuildAlerts
             | Tool::Topics
-            | Tool::Digs => {}
+            | Tool::BuildSettings => {}
         }
     }
 
@@ -189,17 +177,11 @@ impl Look<'_> {
             .ui(ui),
             #[cfg(feature = "dev")]
             Pane::BuildUsage
-            | Pane::Runners
-            | Pane::BuildSettings
-            | Pane::Jobs
-            | Pane::Sources
-            | Pane::BuildNotifications
-            | Pane::BuildErrors
-            | Pane::BuildSessions
-            | Pane::Released
+            | Pane::BuildActivity
+            | Pane::BuildAlerts
             | Pane::Lanes
             | Pane::Topics
-            | Pane::Digs => self.dev_card(ui, pane),
+            | Pane::BuildSettings => self.dev_card(ui, pane),
             Pane::Settings => self.settings(ui),
             Pane::Welcome => self.welcome(ui),
             Pane::Errors => self.errors(ui),

@@ -2,7 +2,7 @@ use crate::digscard::DigsCard;
 use crate::notes;
 use crate::panes::DevCard;
 use crate::read;
-use crate::reader::errors::{ErrorRow, Status};
+use crate::reader::errors::Status;
 use crate::reader::jobclock::LastTone;
 use crate::topics;
 use crate::Board;
@@ -22,52 +22,32 @@ impl TabBadge {
 
     pub fn of(card: DevCard, board: &Board) -> Option<Self> {
         match card {
-            DevCard::BuildErrors => Self::errors(board),
-            DevCard::Runners => Self::runners(board),
-            DevCard::Lanes => Self::lanes(board),
+            DevCard::BuildAlerts => Self::alerts(board),
+            DevCard::BuildActivity => Self::activity(board),
             DevCard::Topics => Self::topics(board),
-            DevCard::Digs => Self::digs(board),
-            DevCard::BuildSessions => Self::sessions(board),
-            DevCard::BuildNotifications => Self::notifications(board),
-            DevCard::Jobs => Self::jobs(board),
-            DevCard::BuildUsage | DevCard::BuildSettings | DevCard::Sources | DevCard::Released => {
-                None
-            }
+            DevCard::Lanes => Self::lanes(board),
+            DevCard::BuildUsage | DevCard::BuildSettings => None,
         }
     }
 
-    fn errors(board: &Board) -> Option<Self> {
-        let errors = read::errors(&board.read).ok()?;
-        let mut count = 0usize;
-        let mut worst = 0u8;
-        for row in &errors.rows {
-            if !row.status.finished() && row.status != Status::Watching {
-                count += 1;
-                worst = worst.max(Self::severity_rank(row));
-            }
+    fn alerts(board: &Board) -> Option<Self> {
+        let open_errors = read::errors(&board.read).ok().map_or(0, |errors| {
+            errors
+                .rows
+                .iter()
+                .filter(|row| !row.status.finished() && row.status != Status::Watching)
+                .count()
+                + errors.bad.len()
+        });
+        if open_errors > 0 {
+            return Self::new(open_errors, Tone::Red, "Build alerts".into());
         }
-        if !errors.bad.is_empty() {
-            count += errors.bad.len();
-            worst = worst.max(3);
-        }
-        let tone = match worst {
-            3 => Tone::Red,
-            2 => Tone::Amber,
-            _ => Tone::Muted,
-        };
-        Self::new(count, tone, "Build errors open".into())
+        let unread = notes::unread_count(board);
+        Self::new(unread, Tone::Amber, "Build alerts".into())
     }
 
-    fn severity_rank(row: &ErrorRow) -> u8 {
-        match row.severity.to_ascii_lowercase().as_str() {
-            "critical" | "error" => 3,
-            "warning" => 2,
-            _ => 1,
-        }
-    }
-
-    fn runners(board: &Board) -> Option<Self> {
-        let count = read::lanes(&board.read)
+    fn activity(board: &Board) -> Option<Self> {
+        let stopped_runners = read::lanes(&board.read)
             .into_iter()
             .filter(|lane| {
                 lane.runner
@@ -75,7 +55,22 @@ impl TabBadge {
                     .is_ok_and(|runner| !runner.running && runner.stopped.is_some())
             })
             .count();
-        Self::new(count, Tone::Red, "Runners stopped".into())
+        let jobs = read::jobs(&board.read);
+        let failed_jobs = jobs
+            .iter()
+            .filter(|job| job.last_tone == LastTone::Bad)
+            .count();
+        let sessions = read::sessions(&board.read);
+        let bad_sessions = sessions.cleanup.len() + sessions.bad.len();
+        let faults = stopped_runners + failed_jobs + bad_sessions;
+        if faults > 0 {
+            return Self::new(faults, Tone::Red, "Build activity".into());
+        }
+        if !sessions.runner.is_empty() {
+            return Self::new(sessions.runner.len(), Tone::Muted, "Build activity".into());
+        }
+        let running_jobs = jobs.iter().filter(|job| job.running).count();
+        Self::new(running_jobs, Tone::Muted, "Build activity".into())
     }
 
     fn lanes(board: &Board) -> Option<Self> {
@@ -87,47 +82,18 @@ impl TabBadge {
     }
 
     fn topics(board: &Board) -> Option<Self> {
-        let count = board
+        let waiting = board
             .topics
             .as_deref()
             .unwrap_or(&[])
             .iter()
             .filter(|topic| matches!(topics::state_word(&topic.state), "asking" | "waiting"))
             .count();
-        Self::new(count, Tone::Amber, "Topics waiting".into())
-    }
-
-    fn digs(board: &Board) -> Option<Self> {
-        let count = DigsCard::running_count(board);
-        Self::new(count, Tone::Muted, "Digs running".into())
-    }
-
-    fn sessions(board: &Board) -> Option<Self> {
-        let sessions = read::sessions(&board.read);
-        let bad = sessions.cleanup.len() + sessions.bad.len();
-        if bad > 0 {
-            return Self::new(bad, Tone::Red, "Build sessions".into());
+        if waiting > 0 {
+            return Self::new(waiting, Tone::Amber, "Topics waiting".into());
         }
-        let running = sessions.runner.len();
-        Self::new(running, Tone::Muted, "Build sessions".into())
-    }
-
-    fn notifications(board: &Board) -> Option<Self> {
-        let count = notes::unread_count(board);
-        Self::new(count, Tone::Amber, "Build notifications unread".into())
-    }
-
-    fn jobs(board: &Board) -> Option<Self> {
-        let jobs = read::jobs(&board.read);
-        let failed = jobs
-            .iter()
-            .filter(|job| job.last_tone == LastTone::Bad)
-            .count();
-        if failed > 0 {
-            return Self::new(failed, Tone::Red, "Jobs failed".into());
-        }
-        let running = jobs.iter().filter(|job| job.running).count();
-        Self::new(running, Tone::Muted, "Jobs running".into())
+        let digs = DigsCard::running_count(board);
+        Self::new(digs, Tone::Muted, "Digs running".into())
     }
 }
 

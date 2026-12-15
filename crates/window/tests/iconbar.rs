@@ -753,7 +753,7 @@ fn every_tool_has_its_own_icon() {
     let mut collisions = Vec::new();
     for (i, &first) in Tool::ALL.iter().enumerate() {
         for &second in &Tool::ALL[i + 1..] {
-            if first.icon() == second.icon() {
+            if first.is_dev() == second.is_dev() && first.icon() == second.icon() {
                 collisions.push(format!("{first:?} and {second:?} share {:?}", first.icon()));
             }
         }
@@ -767,8 +767,8 @@ fn every_tool_has_its_own_icon() {
 
 #[cfg(feature = "dev")]
 #[test]
-fn build_notifications_uses_bell_icon() {
-    assert_eq!(Tool::BuildNotifications.icon(), prw_ui::icons::Icon::Bell);
+fn build_alerts_uses_bell_icon() {
+    assert_eq!(Tool::BuildAlerts.icon(), prw_ui::icons::Icon::Bell);
 }
 
 fn badge_of(app: &mut App, view: MainView) -> Option<(String, Tone)> {

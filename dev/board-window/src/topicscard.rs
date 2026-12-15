@@ -94,15 +94,11 @@ impl TopicsCard {
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
-        let Some(tools) = b.tools.clone() else {
-            ui.add(Label::new(
-                RichText::new("No open topics.")
-                    .font(regular(BODY))
-                    .color(t.faint),
-            ));
-            return;
+        let all = match (&b.topics, &b.tools) {
+            (Some(cached), _) => cached.clone(),
+            (None, Some(tools)) => b.topics.get_or_insert_with(|| open(tools)).clone(),
+            (None, None) => vec![],
         };
-        let all = b.topics.get_or_insert_with(|| open(&tools)).clone();
         let groups = Self::groups(all);
         ui.add_space(6.0);
         if groups.is_empty() {
@@ -135,6 +131,41 @@ impl TopicsCard {
                 },
             );
         }
+    }
+
+    pub fn pane_body(ui: &mut Ui, b: &mut Board) {
+        let topics = match (&b.topics, &b.tools) {
+            (Some(cached), _) => cached.clone(),
+            (None, Some(tools)) => b.topics.get_or_insert_with(|| open(tools)).clone(),
+            (None, None) => vec![],
+        };
+        let digs = match (&b.digs, &b.tools) {
+            (Some(cached), _) => cached.clone(),
+            (None, Some(tools)) => b
+                .digs
+                .get_or_insert_with(|| crate::loops::digs::Real::at(tools).in_order())
+                .clone(),
+            (None, None) => vec![],
+        };
+        let minutes = crate::read::job_session(&b.read, "dig").map(|s| s.minutes);
+        let gate = crate::read::usage(&b.read).held;
+        let topics_head = Head::new("PANE TOPICS", "Topics").facts(Self::heading_facts(&topics));
+        section(ui, b, true, &topics_head, |_, _| {}, Self::body);
+        let digs_head = Head::new("PANE DIGS", "Digs")
+            .facts(crate::digscard::DigsCard::heading_facts(
+                &digs,
+                minutes,
+                gate.as_ref(),
+            ))
+            .icon(Some(prw_ui::icons::Icon::Logs));
+        section(
+            ui,
+            b,
+            false,
+            &digs_head,
+            |_, _| {},
+            crate::digscard::DigsCard::body,
+        );
     }
 
     pub fn show(ui: &mut Ui, b: &mut Board) {

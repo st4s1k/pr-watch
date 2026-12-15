@@ -17,25 +17,22 @@ pub enum Tool {
     #[cfg(feature = "dev")]
     BuildUsage,
     #[cfg(feature = "dev")]
-    Runners,
+    #[serde(
+        alias = "Runners",
+        alias = "Jobs",
+        alias = "BuildSessions",
+        alias = "Released"
+    )]
+    BuildActivity,
     #[cfg(feature = "dev")]
-    BuildSettings,
+    #[serde(alias = "BuildErrors", alias = "BuildNotifications")]
+    BuildAlerts,
     #[cfg(feature = "dev")]
-    Jobs,
-    #[cfg(feature = "dev")]
-    Sources,
-    #[cfg(feature = "dev")]
-    BuildNotifications,
-    #[cfg(feature = "dev")]
-    BuildErrors,
-    #[cfg(feature = "dev")]
-    BuildSessions,
-    #[cfg(feature = "dev")]
-    Released,
-    #[cfg(feature = "dev")]
+    #[serde(alias = "Digs")]
     Topics,
     #[cfg(feature = "dev")]
-    Digs,
+    #[serde(alias = "Sources")]
+    BuildSettings,
 }
 
 impl Tool {
@@ -53,7 +50,7 @@ impl Tool {
     ];
 
     #[cfg(feature = "dev")]
-    pub const ALL: [Tool; 20] = [
+    pub const ALL: [Tool; 14] = [
         Tool::Repos,
         Tool::Detail,
         Tool::ReviewQueue,
@@ -64,23 +61,17 @@ impl Tool {
         Tool::Errors,
         Tool::Recent,
         Tool::BuildUsage,
-        Tool::Runners,
-        Tool::BuildSettings,
-        Tool::Jobs,
-        Tool::Sources,
-        Tool::BuildNotifications,
-        Tool::BuildErrors,
-        Tool::BuildSessions,
-        Tool::Released,
+        Tool::BuildActivity,
+        Tool::BuildAlerts,
         Tool::Topics,
-        Tool::Digs,
+        Tool::BuildSettings,
     ];
 
     #[cfg(not(feature = "dev"))]
     pub const DEFAULT_ORDER: [Tool; 9] = Self::ALL;
 
     #[cfg(feature = "dev")]
-    pub const DEFAULT_ORDER: [Tool; 20] = Self::ALL;
+    pub const DEFAULT_ORDER: [Tool; 14] = Self::ALL;
 
     pub fn is_dev(self) -> bool {
         match self {
@@ -95,16 +86,10 @@ impl Tool {
             | Tool::Recent => false,
             #[cfg(feature = "dev")]
             Tool::BuildUsage
-            | Tool::Runners
-            | Tool::BuildSettings
-            | Tool::Jobs
-            | Tool::Sources
-            | Tool::BuildNotifications
-            | Tool::BuildErrors
-            | Tool::BuildSessions
-            | Tool::Released
+            | Tool::BuildActivity
+            | Tool::BuildAlerts
             | Tool::Topics
-            | Tool::Digs => true,
+            | Tool::BuildSettings => true,
         }
     }
 
@@ -122,25 +107,13 @@ impl Tool {
             #[cfg(feature = "dev")]
             Tool::BuildUsage => Pane::BuildUsage,
             #[cfg(feature = "dev")]
-            Tool::Runners => Pane::Runners,
+            Tool::BuildActivity => Pane::BuildActivity,
             #[cfg(feature = "dev")]
-            Tool::BuildSettings => Pane::BuildSettings,
-            #[cfg(feature = "dev")]
-            Tool::Jobs => Pane::Jobs,
-            #[cfg(feature = "dev")]
-            Tool::Sources => Pane::Sources,
-            #[cfg(feature = "dev")]
-            Tool::BuildNotifications => Pane::BuildNotifications,
-            #[cfg(feature = "dev")]
-            Tool::BuildErrors => Pane::BuildErrors,
-            #[cfg(feature = "dev")]
-            Tool::BuildSessions => Pane::BuildSessions,
-            #[cfg(feature = "dev")]
-            Tool::Released => Pane::Released,
+            Tool::BuildAlerts => Pane::BuildAlerts,
             #[cfg(feature = "dev")]
             Tool::Topics => Pane::Topics,
             #[cfg(feature = "dev")]
-            Tool::Digs => Pane::Digs,
+            Tool::BuildSettings => Pane::BuildSettings,
         }
     }
 
@@ -158,25 +131,13 @@ impl Tool {
             #[cfg(feature = "dev")]
             Tool::BuildUsage => Icon::Gauge,
             #[cfg(feature = "dev")]
-            Tool::Runners => Icon::Review,
+            Tool::BuildActivity => Icon::Activity,
             #[cfg(feature = "dev")]
-            Tool::BuildSettings => Icon::Gear,
-            #[cfg(feature = "dev")]
-            Tool::Jobs => Icon::List,
-            #[cfg(feature = "dev")]
-            Tool::Sources => Icon::Commit,
-            #[cfg(feature = "dev")]
-            Tool::BuildNotifications => Icon::Bell,
-            #[cfg(feature = "dev")]
-            Tool::BuildErrors => Icon::Bug,
-            #[cfg(feature = "dev")]
-            Tool::BuildSessions => Icon::Terminal,
-            #[cfg(feature = "dev")]
-            Tool::Released => Icon::Check,
+            Tool::BuildAlerts => Icon::Bell,
             #[cfg(feature = "dev")]
             Tool::Topics => Icon::Notebook,
             #[cfg(feature = "dev")]
-            Tool::Digs => Icon::Magnifier,
+            Tool::BuildSettings => Icon::Gear,
         }
     }
 
@@ -192,16 +153,10 @@ impl Tool {
             }
             #[cfg(feature = "dev")]
             Tool::BuildUsage
-            | Tool::Runners
-            | Tool::BuildSettings
-            | Tool::Jobs
-            | Tool::Sources
-            | Tool::BuildNotifications
-            | Tool::BuildErrors
-            | Tool::BuildSessions
-            | Tool::Released
+            | Tool::BuildActivity
+            | Tool::BuildAlerts
             | Tool::Topics
-            | Tool::Digs => Slot::RightTop,
+            | Tool::BuildSettings => Slot::RightTop,
         }
     }
 }

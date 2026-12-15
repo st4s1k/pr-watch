@@ -48,14 +48,6 @@ impl Jobs {
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
         Self::table(ui, b);
-        part(
-            ui,
-            b,
-            false,
-            &Head::new("JOBSET", "Jobs settings").named("Jobs settings"),
-            |_, _| {},
-            crate::jobset::settings,
-        );
     }
 
     pub fn counts(rows: &[Job]) -> Vec<Fact> {

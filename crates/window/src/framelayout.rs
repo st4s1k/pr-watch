@@ -69,7 +69,7 @@ impl Default for FrameLayout {
 }
 
 impl FrameLayout {
-    pub const VERSION: u32 = 3;
+    pub const VERSION: u32 = 4;
 
     fn default_true() -> bool {
         true
@@ -321,6 +321,38 @@ impl FrameLayout {
                 self.right_top.tools.drain(..).partition(|t| t.is_dev());
             self.right_top.tools = app;
             self.right_top.tools.extend(dev);
+        }
+        #[cfg(feature = "dev")]
+        if self.version < 4 {
+            let mut dedup = HashSet::new();
+            for slot in Slot::ALL {
+                let state = self.slot_mut(slot);
+                state.tools.retain(|tool| dedup.insert(*tool));
+                if let Some(open) = state.open {
+                    if !state.tools.contains(&open) {
+                        state.open = None;
+                    }
+                }
+            }
+            let present_dev: HashSet<Tool> = self
+                .right_top
+                .tools
+                .iter()
+                .copied()
+                .filter(|tool| tool.is_dev())
+                .collect();
+            let app: Vec<Tool> = self
+                .right_top
+                .tools
+                .iter()
+                .copied()
+                .filter(|tool| !tool.is_dev())
+                .collect();
+            let ordered_dev = Tool::DEFAULT_ORDER
+                .into_iter()
+                .filter(|tool| tool.is_dev() && present_dev.contains(tool));
+            self.right_top.tools = app;
+            self.right_top.tools.extend(ordered_dev);
         }
         let mut seen = HashSet::new();
         for slot in Slot::ALL {

@@ -19,33 +19,93 @@ use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
 
 const INSET: f32 = 6.0;
 
+struct LayoutPick {
+    set: Settings,
+    by_size_step: Step,
+    any_runs_on: bool,
+    any_workflows: bool,
+    need: Option<f32>,
+    room: f32,
+    one: bool,
+}
+
+impl LayoutPick {
+    fn of(ui: &Ui, b: &Board) -> Self {
+        let set = settings_of(&b.read);
+        let by_size_step = picked_source(b, &set, BY_SIZE_SOURCE);
+        let any_runs_on = RUNNERS.iter().any(|(k, _)| show_runs_on(&set, k));
+        let any_workflows = RUNNERS.iter().any(|(k, _)| show_workflows(&set, k));
+        let need = one_row_width(ui, &set, by_size_step, any_runs_on, any_workflows);
+        let room = ui.available_width();
+        let one = need.is_some_and(|need| need + INSET <= room);
+        Self {
+            set,
+            by_size_step,
+            any_runs_on,
+            any_workflows,
+            need,
+            room,
+            one,
+        }
+    }
+}
+
 pub fn settings(ui: &mut Ui, b: &mut Board) {
-    let set = settings_of(&b.read);
-    let by_size_step = picked_source(b, &set, BY_SIZE_SOURCE);
-    let any_runs_on = RUNNERS.iter().any(|(k, _)| show_runs_on(&set, k));
-    let any_workflows = RUNNERS.iter().any(|(k, _)| show_workflows(&set, k));
-    let need = one_row_width(ui, &set, by_size_step, any_runs_on, any_workflows);
-    let room = ui.available_width();
-    let one = need.is_some_and(|need| need + INSET <= room);
-    let why = two_rows_why(need, room);
+    let pick = LayoutPick::of(ui, b);
+    let why = two_rows_why(pick.need, pick.room);
     egui::ScrollArea::horizontal()
-        .id_salt(("settings scroll", one))
+        .id_salt(("settings scroll", pick.one))
         .show(ui, |ui| {
-            ui.set_max_width(room);
+            ui.set_max_width(pick.room);
             inset(ui, |ui| {
-                let w = wide(ui, &set, by_size_step, any_runs_on);
-                if one {
-                    one_row(ui, b, &set, w.as_ref(), any_runs_on, any_workflows);
-                } else {
-                    two_rows(ui, b, &set, w.as_ref(), any_runs_on, any_workflows);
-                }
-                by_size(ui, b, &set, w.as_ref(), one);
+                let w = wide(ui, &pick.set, pick.by_size_step, pick.any_runs_on);
+                draw_runners(ui, b, &pick, w.as_ref());
+                by_size(ui, b, &pick.set, w.as_ref(), pick.one);
                 if let Some(why) = why {
                     let t = theme::tokens(ui.ctx());
                     ui.label(RichText::new(why).color(t.faint));
                 }
             });
         });
+}
+
+pub fn runners_body(ui: &mut Ui, b: &mut Board) {
+    let pick = LayoutPick::of(ui, b);
+    let why = two_rows_why(pick.need, pick.room);
+    egui::ScrollArea::horizontal()
+        .id_salt(("settings runners scroll", pick.one))
+        .show(ui, |ui| {
+            ui.set_max_width(pick.room);
+            inset(ui, |ui| {
+                let w = wide(ui, &pick.set, pick.by_size_step, pick.any_runs_on);
+                draw_runners(ui, b, &pick, w.as_ref());
+                if let Some(why) = why {
+                    let t = theme::tokens(ui.ctx());
+                    ui.label(RichText::new(why).color(t.faint));
+                }
+            });
+        });
+}
+
+pub fn by_size_body(ui: &mut Ui, b: &mut Board) {
+    let pick = LayoutPick::of(ui, b);
+    egui::ScrollArea::horizontal()
+        .id_salt(("settings by size scroll", pick.one))
+        .show(ui, |ui| {
+            ui.set_max_width(pick.room);
+            inset(ui, |ui| {
+                let w = wide(ui, &pick.set, pick.by_size_step, pick.any_runs_on);
+                by_size_table(ui, b, &pick.set, w.as_ref(), pick.one);
+            });
+        });
+}
+
+fn draw_runners(ui: &mut Ui, b: &mut Board, pick: &LayoutPick, w: Option<&Wide>) {
+    if pick.one {
+        one_row(ui, b, &pick.set, w, pick.any_runs_on, pick.any_workflows);
+    } else {
+        two_rows(ui, b, &pick.set, w, pick.any_runs_on, pick.any_workflows);
+    }
 }
 
 pub fn two_rows_why(need: Option<f32>, room: f32) -> Option<String> {
@@ -453,6 +513,11 @@ pub(crate) fn source_pick(
 }
 
 fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool) {
+    ui.add_space(BY_SIZE_GAP);
+    by_size_table(ui, b, s, w, one);
+}
+
+fn by_size_table(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool) {
     ui.add_space(BY_SIZE_GAP);
     let step = picked_source(b, s, BY_SIZE_SOURCE);
     source_pick(ui, b, s, BY_SIZE_SOURCE, "by size ", step);

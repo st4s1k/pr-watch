@@ -23,27 +23,15 @@ pub enum Pane {
     #[cfg(feature = "dev")]
     BuildUsage,
     #[cfg(feature = "dev")]
-    Runners,
+    BuildActivity,
     #[cfg(feature = "dev")]
-    BuildSettings,
-    #[cfg(feature = "dev")]
-    Jobs,
-    #[cfg(feature = "dev")]
-    Sources,
-    #[cfg(feature = "dev")]
-    BuildNotifications,
-    #[cfg(feature = "dev")]
-    BuildErrors,
-    #[cfg(feature = "dev")]
-    BuildSessions,
-    #[cfg(feature = "dev")]
-    Released,
+    BuildAlerts,
     #[cfg(feature = "dev")]
     Lanes,
     #[cfg(feature = "dev")]
     Topics,
     #[cfg(feature = "dev")]
-    Digs,
+    BuildSettings,
     Settings,
     Welcome,
     Tickets,
@@ -75,27 +63,15 @@ impl Pane {
         #[cfg(feature = "dev")]
         Pane::BuildUsage,
         #[cfg(feature = "dev")]
-        Pane::Runners,
+        Pane::BuildActivity,
         #[cfg(feature = "dev")]
-        Pane::BuildSettings,
-        #[cfg(feature = "dev")]
-        Pane::Jobs,
-        #[cfg(feature = "dev")]
-        Pane::Sources,
-        #[cfg(feature = "dev")]
-        Pane::BuildNotifications,
-        #[cfg(feature = "dev")]
-        Pane::BuildErrors,
-        #[cfg(feature = "dev")]
-        Pane::BuildSessions,
-        #[cfg(feature = "dev")]
-        Pane::Released,
+        Pane::BuildAlerts,
         #[cfg(feature = "dev")]
         Pane::Lanes,
         #[cfg(feature = "dev")]
         Pane::Topics,
         #[cfg(feature = "dev")]
-        Pane::Digs,
+        Pane::BuildSettings,
         Pane::Settings,
         Pane::Welcome,
     ];
@@ -123,16 +99,10 @@ impl Pane {
             #[cfg(feature = "dev")]
             Pane::UiKit
             | Pane::BuildUsage
-            | Pane::Runners
-            | Pane::BuildSettings
-            | Pane::Jobs
-            | Pane::Sources
-            | Pane::BuildNotifications
-            | Pane::BuildErrors
-            | Pane::BuildSessions
-            | Pane::Released
+            | Pane::BuildActivity
+            | Pane::BuildAlerts
             | Pane::Topics
-            | Pane::Digs => None,
+            | Pane::BuildSettings => None,
         }
     }
 
@@ -150,25 +120,13 @@ impl Pane {
             #[cfg(feature = "dev")]
             Pane::BuildUsage => Some(Tool::BuildUsage),
             #[cfg(feature = "dev")]
-            Pane::Runners => Some(Tool::Runners),
+            Pane::BuildActivity => Some(Tool::BuildActivity),
             #[cfg(feature = "dev")]
-            Pane::BuildSettings => Some(Tool::BuildSettings),
-            #[cfg(feature = "dev")]
-            Pane::Jobs => Some(Tool::Jobs),
-            #[cfg(feature = "dev")]
-            Pane::Sources => Some(Tool::Sources),
-            #[cfg(feature = "dev")]
-            Pane::BuildNotifications => Some(Tool::BuildNotifications),
-            #[cfg(feature = "dev")]
-            Pane::BuildErrors => Some(Tool::BuildErrors),
-            #[cfg(feature = "dev")]
-            Pane::BuildSessions => Some(Tool::BuildSessions),
-            #[cfg(feature = "dev")]
-            Pane::Released => Some(Tool::Released),
+            Pane::BuildAlerts => Some(Tool::BuildAlerts),
             #[cfg(feature = "dev")]
             Pane::Topics => Some(Tool::Topics),
             #[cfg(feature = "dev")]
-            Pane::Digs => Some(Tool::Digs),
+            Pane::BuildSettings => Some(Tool::BuildSettings),
             Pane::List
             | Pane::Reviews
             | Pane::Tickets
@@ -202,17 +160,11 @@ impl Pane {
             #[cfg(feature = "dev")]
             Pane::UiKit
             | Pane::BuildUsage
-            | Pane::Runners
-            | Pane::BuildSettings
-            | Pane::Jobs
-            | Pane::Sources
-            | Pane::BuildNotifications
-            | Pane::BuildErrors
-            | Pane::BuildSessions
-            | Pane::Released
+            | Pane::BuildActivity
+            | Pane::BuildAlerts
             | Pane::Lanes
             | Pane::Topics
-            | Pane::Digs => None,
+            | Pane::BuildSettings => None,
         }
     }
 
@@ -237,17 +189,11 @@ impl Pane {
             | Pane::Chat
             | Pane::Draft
             | Pane::BuildUsage
-            | Pane::Runners
-            | Pane::BuildSettings
-            | Pane::Jobs
-            | Pane::Sources
-            | Pane::BuildNotifications
-            | Pane::BuildErrors
-            | Pane::BuildSessions
-            | Pane::Released
+            | Pane::BuildActivity
+            | Pane::BuildAlerts
             | Pane::Lanes
             | Pane::Topics
-            | Pane::Digs => None,
+            | Pane::BuildSettings => None,
         }
     }
 
@@ -255,17 +201,11 @@ impl Pane {
     pub fn dev_card(self) -> Option<DevCard> {
         match self {
             Pane::BuildUsage => Some(DevCard::BuildUsage),
-            Pane::Runners => Some(DevCard::Runners),
-            Pane::BuildSettings => Some(DevCard::BuildSettings),
-            Pane::Jobs => Some(DevCard::Jobs),
-            Pane::Sources => Some(DevCard::Sources),
-            Pane::BuildNotifications => Some(DevCard::BuildNotifications),
-            Pane::BuildErrors => Some(DevCard::BuildErrors),
-            Pane::BuildSessions => Some(DevCard::BuildSessions),
-            Pane::Released => Some(DevCard::Released),
+            Pane::BuildActivity => Some(DevCard::BuildActivity),
+            Pane::BuildAlerts => Some(DevCard::BuildAlerts),
             Pane::Lanes => Some(DevCard::Lanes),
             Pane::Topics => Some(DevCard::Topics),
-            Pane::Digs => Some(DevCard::Digs),
+            Pane::BuildSettings => Some(DevCard::BuildSettings),
             Pane::Sidebar
             | Pane::List
             | Pane::Reviews
@@ -307,17 +247,11 @@ impl Pane {
             Pane::UiKit => true,
             #[cfg(feature = "dev")]
             Pane::BuildUsage
-            | Pane::Runners
-            | Pane::BuildSettings
-            | Pane::Jobs
-            | Pane::Sources
-            | Pane::BuildNotifications
-            | Pane::BuildErrors
-            | Pane::BuildSessions
-            | Pane::Released
+            | Pane::BuildActivity
+            | Pane::BuildAlerts
             | Pane::Lanes
             | Pane::Topics
-            | Pane::Digs => false,
+            | Pane::BuildSettings => false,
         }
     }
 
@@ -336,27 +270,15 @@ impl Pane {
             #[cfg(feature = "dev")]
             Pane::BuildUsage => "Build usage",
             #[cfg(feature = "dev")]
-            Pane::Runners => "Runners",
+            Pane::BuildActivity => "Build activity",
             #[cfg(feature = "dev")]
-            Pane::BuildSettings => "Build settings",
-            #[cfg(feature = "dev")]
-            Pane::Jobs => "Jobs",
-            #[cfg(feature = "dev")]
-            Pane::Sources => "Sources",
-            #[cfg(feature = "dev")]
-            Pane::BuildNotifications => "Build notifications",
-            #[cfg(feature = "dev")]
-            Pane::BuildErrors => "Build errors",
-            #[cfg(feature = "dev")]
-            Pane::BuildSessions => "Build sessions",
-            #[cfg(feature = "dev")]
-            Pane::Released => "Released",
+            Pane::BuildAlerts => "Build alerts",
             #[cfg(feature = "dev")]
             Pane::Lanes => "Lanes",
             #[cfg(feature = "dev")]
             Pane::Topics => "Topics",
             #[cfg(feature = "dev")]
-            Pane::Digs => "Digs",
+            Pane::BuildSettings => "Build settings",
             Pane::Settings => "Settings",
             Pane::Welcome => "Welcome",
             Pane::Tickets => "My tickets",

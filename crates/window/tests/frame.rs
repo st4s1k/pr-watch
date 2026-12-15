@@ -551,7 +551,7 @@ fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
             Some(Pane::Queue),
             Some(Pane::Chat),
             Some(Pane::BuildUsage),
-            Some(Pane::Runners)
+            Some(Pane::BuildActivity)
         ],
     );
 }

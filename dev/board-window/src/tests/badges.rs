@@ -31,11 +31,30 @@ fn runner_session(label: &str) -> serde_json::Value {
     })
 }
 
+fn stopped_runner() -> serde_json::Value {
+    json!({
+        "Ok": {
+            "running": false,
+            "state": "Stopped",
+            "paused": null,
+            "stopped": {
+                "item": "item",
+                "why": "stopped",
+                "said": "stopped",
+                "time": "12:00"
+            },
+            "bugs_wait": 0,
+            "building": null,
+            "ship": null
+        }
+    })
+}
+
 #[test]
-fn digs_badge_matches_pane_when_digs_are_queued() {
+fn topics_badge_prefers_waiting_topics_over_running_digs() {
     let mut board = Board::new(json!({}));
     board.digs = Some(vec![dig("first", Dig::RUNNING), dig("second", Dig::QUEUED)]);
-    assert_eq!(TabBadge::of(DevCard::Digs, &board), None);
+    assert_eq!(TabBadge::of(DevCard::Topics, &board), None);
 
     let mut live = Board::new(json!({
         "sessions": {
@@ -49,11 +68,27 @@ fn digs_badge_matches_pane_when_digs_are_queued() {
     }));
     live.digs = board.digs.clone();
     assert_eq!(
-        TabBadge::of(DevCard::Digs, &live),
+        TabBadge::of(DevCard::Topics, &live),
         Some(TabBadge {
             count: 1,
             tone: Tone::Muted,
             label: "Digs running".into(),
+        })
+    );
+
+    live.topics = Some(vec![Topic {
+        stem: "t1".into(),
+        name: "T1".into(),
+        line: "L1".into(),
+        state: "waiting".into(),
+        picture: None,
+    }]);
+    assert_eq!(
+        TabBadge::of(DevCard::Topics, &live),
+        Some(TabBadge {
+            count: 1,
+            tone: Tone::Amber,
+            label: "Topics waiting".into(),
         })
     );
 }
@@ -80,22 +115,7 @@ fn dev_tab_labels_have_no_digits_while_badges_keep_count_and_tone() {
             }
         },
         "runners": {
-            "queue": {
-                "Ok": {
-                    "running": false,
-                    "state": "Stopped",
-                    "paused": null,
-                    "stopped": {
-                        "item": "item",
-                        "why": "stopped",
-                        "said": "stopped",
-                        "time": "12:00"
-                    },
-                    "bugs_wait": 0,
-                    "building": null,
-                    "ship": null
-                }
-            }
+            "queue": stopped_runner()
         },
         "parked": {
             "queue": { "rows": [{ "title": "p", "day": "2026-12-08", "why": "w" }], "bad": [] }
@@ -130,19 +150,10 @@ fn dev_tab_labels_have_no_digits_while_badges_keep_count_and_tone() {
     board.fail("Build failed", 1);
 
     let expected = [
-        (DevCard::BuildErrors, 1, Tone::Red, "Build errors open"),
-        (DevCard::Runners, 1, Tone::Red, "Runners stopped"),
+        (DevCard::BuildAlerts, 1, Tone::Red, "Build alerts"),
+        (DevCard::BuildActivity, 2, Tone::Red, "Build activity"),
         (DevCard::Lanes, 1, Tone::Red, "Lanes parked"),
         (DevCard::Topics, 1, Tone::Amber, "Topics waiting"),
-        (DevCard::Digs, 1, Tone::Muted, "Digs running"),
-        (DevCard::BuildSessions, 1, Tone::Muted, "Build sessions"),
-        (
-            DevCard::BuildNotifications,
-            1,
-            Tone::Amber,
-            "Build notifications unread",
-        ),
-        (DevCard::Jobs, 1, Tone::Red, "Jobs failed"),
     ];
     for (card, count, tone, label) in expected {
         let badge =
@@ -156,11 +167,13 @@ fn dev_tab_labels_have_no_digits_while_badges_keep_count_and_tone() {
             badge.label
         );
     }
+    assert_eq!(TabBadge::of(DevCard::BuildUsage, &board), None);
+    assert_eq!(TabBadge::of(DevCard::BuildSettings, &board), None);
 }
 
 #[test]
-fn build_errors_badge_counts_invalid_topic_states_in_bad() {
-    let board = Board::new(json!({
+fn build_alerts_badge_prefers_open_errors_over_notifications_and_counts_bad_rows() {
+    let mut board = Board::new(json!({
         "errors": {
             "Ok": {
                 "none_yet": true,
@@ -170,12 +183,78 @@ fn build_errors_badge_counts_invalid_topic_states_in_bad() {
             }
         }
     }));
+    board.fail("Build failed", 1);
     assert_eq!(
-        TabBadge::of(DevCard::BuildErrors, &board),
+        TabBadge::of(DevCard::BuildAlerts, &board),
         Some(TabBadge {
             count: 1,
             tone: Tone::Red,
-            label: "Build errors open".into(),
+            label: "Build alerts".into(),
+        })
+    );
+
+    let mut notes_only = Board::new(json!({}));
+    notes_only.fail("Build failed", 1);
+    notes_only.fail("Ship failed", 2);
+    assert_eq!(
+        TabBadge::of(DevCard::BuildAlerts, &notes_only),
+        Some(TabBadge {
+            count: 2,
+            tone: Tone::Amber,
+            label: "Build alerts".into(),
+        })
+    );
+}
+
+#[test]
+fn build_activity_badge_falls_back_from_faults_to_running_sessions_then_jobs() {
+    let running_sessions = Board::new(json!({
+        "sessions": {
+            "runner": [runner_session("build-1"), runner_session("dig")],
+            "other": [],
+            "away": [],
+            "cleanup": [],
+            "bad": [],
+            "ps": null
+        },
+        "jobs": [{
+            "key": "groom",
+            "name": "groom",
+            "state": "Running",
+            "running": true,
+            "last": "1m ago",
+            "last_tone": "Good",
+            "next": "10m",
+            "tip": ""
+        }]
+    }));
+    assert_eq!(
+        TabBadge::of(DevCard::BuildActivity, &running_sessions),
+        Some(TabBadge {
+            count: 2,
+            tone: Tone::Muted,
+            label: "Build activity".into(),
+        })
+    );
+
+    let running_jobs = Board::new(json!({
+        "jobs": [{
+            "key": "groom",
+            "name": "groom",
+            "state": "Running",
+            "running": true,
+            "last": "1m ago",
+            "last_tone": "Good",
+            "next": "10m",
+            "tip": ""
+        }]
+    }));
+    assert_eq!(
+        TabBadge::of(DevCard::BuildActivity, &running_jobs),
+        Some(TabBadge {
+            count: 1,
+            tone: Tone::Muted,
+            label: "Build activity".into(),
         })
     );
 }

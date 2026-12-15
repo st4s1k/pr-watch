@@ -1,5 +1,4 @@
-use crate::cards::{SIDE, TOP};
-use crate::digscard::DigsCard;
+use crate::cards::{section, Head, SIDE, TOP};
 use crate::jobs::Jobs;
 use crate::lane::Lanes;
 use crate::notes;
@@ -12,53 +11,63 @@ use crate::topicscard::TopicsCard;
 use crate::usage::UsageCard;
 use crate::Board;
 use eframe::egui::{self, Ui};
+use prw_ui::theme;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Hash)]
+pub enum ActivityTab {
+    #[default]
+    Runners,
+    Jobs,
+    Sessions,
+    Released,
+}
+
+impl ActivityTab {
+    pub const ALL: [ActivityTab; 4] = [
+        ActivityTab::Runners,
+        ActivityTab::Jobs,
+        ActivityTab::Sessions,
+        ActivityTab::Released,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            ActivityTab::Runners => "Runners",
+            ActivityTab::Jobs => "Jobs",
+            ActivityTab::Sessions => "Sessions",
+            ActivityTab::Released => "Released",
+        }
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum DevCard {
     BuildUsage,
-    Runners,
-    BuildSettings,
-    Jobs,
-    Sources,
-    BuildNotifications,
-    BuildErrors,
-    BuildSessions,
-    Released,
+    BuildActivity,
+    BuildAlerts,
     Lanes,
     Topics,
-    Digs,
+    BuildSettings,
 }
 
 impl DevCard {
-    pub const ALL: [DevCard; 12] = [
+    pub const ALL: [DevCard; 6] = [
         DevCard::BuildUsage,
-        DevCard::Runners,
-        DevCard::BuildSettings,
-        DevCard::Jobs,
-        DevCard::Sources,
-        DevCard::BuildNotifications,
-        DevCard::BuildErrors,
-        DevCard::BuildSessions,
-        DevCard::Released,
+        DevCard::BuildActivity,
+        DevCard::BuildAlerts,
         DevCard::Lanes,
         DevCard::Topics,
-        DevCard::Digs,
+        DevCard::BuildSettings,
     ];
 
     pub fn title(self) -> &'static str {
         match self {
             DevCard::BuildUsage => "Build usage",
-            DevCard::Runners => "Runners",
-            DevCard::BuildSettings => "Build settings",
-            DevCard::Jobs => "Jobs",
-            DevCard::Sources => "Sources",
-            DevCard::BuildNotifications => "Build notifications",
-            DevCard::BuildErrors => "Build errors",
-            DevCard::BuildSessions => "Build sessions",
-            DevCard::Released => "Released",
+            DevCard::BuildActivity => "Build activity",
+            DevCard::BuildAlerts => "Build alerts",
             DevCard::Lanes => "Lanes",
             DevCard::Topics => "Topics",
-            DevCard::Digs => "Digs",
+            DevCard::BuildSettings => "Build settings",
         }
     }
 
@@ -70,23 +79,114 @@ impl DevCard {
                 egui::Frame::new()
                     .inner_margin(egui::Margin::symmetric(SIDE, TOP))
                     .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = prw_ui::theme::SMALL_GAP;
+                        ui.spacing_mut().item_spacing.y = theme::SMALL_GAP;
                         match self {
                             DevCard::BuildUsage => UsageCard::body(ui, board),
-                            DevCard::Runners => runners::body(ui, board),
-                            DevCard::BuildSettings => settings::settings(ui, board),
-                            DevCard::Jobs => Jobs::body(ui, board),
-                            DevCard::Sources => Sources::body(ui, board),
-                            DevCard::BuildNotifications => notes::notifications_body(ui, board),
-                            DevCard::BuildErrors => notes::errors_body(ui, board),
-                            DevCard::BuildSessions => Side::sessions_body(ui, board),
-                            DevCard::Released => Side::released_body(ui, board),
+                            DevCard::BuildActivity => activity_body(ui, board),
+                            DevCard::BuildAlerts => notes::alerts_body(ui, board),
                             DevCard::Lanes => Lanes::body(ui, board),
-                            DevCard::Topics => TopicsCard::body(ui, board),
-                            DevCard::Digs => DigsCard::body(ui, board),
+                            DevCard::Topics => TopicsCard::pane_body(ui, board),
+                            DevCard::BuildSettings => build_settings_body(ui, board),
                         }
                     });
                 pin::pinned(ui, board);
             });
     }
+}
+
+fn activity_body(ui: &mut Ui, board: &mut Board) {
+    let t = theme::tokens(ui.ctx());
+    let full_x = ui.available_rect_before_wrap().x_range();
+    let bar = ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+        let mut active_rect = None;
+        for tab in ActivityTab::ALL {
+            let active = board.activity_tab == tab;
+            let font = if active {
+                theme::semibold(theme::BODY)
+            } else {
+                theme::regular(theme::BODY)
+            };
+            let galley =
+                ui.painter()
+                    .layout_no_wrap(tab.title().to_string(), font, theme::INHERITED);
+            let size = egui::vec2(
+                galley.size().x + theme::PAD + theme::PAD,
+                theme::CONTROL_HIGH + theme::TIGHT_GAP,
+            );
+            let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+            response.widget_info(|| {
+                egui::WidgetInfo::selected(egui::accesskit::Role::Tab, true, active, tab.title())
+            });
+            let colour = if active || response.hovered() {
+                t.text
+            } else {
+                t.muted
+            };
+            let text_pos = egui::pos2(
+                rect.left() + theme::PAD,
+                rect.center().y - galley.size().y / 2.0,
+            );
+            ui.painter().galley(text_pos, galley, colour);
+            if response.clicked() {
+                board.activity_tab = tab;
+            }
+            if board.activity_tab == tab {
+                active_rect = Some(rect);
+            }
+        }
+        active_rect
+    });
+    let y = bar.response.rect.bottom();
+    ui.painter()
+        .hline(full_x, y, egui::Stroke::new(theme::TAB_EDGE, t.hair));
+    if let Some(rect) = bar.inner {
+        ui.painter().hline(
+            rect.x_range(),
+            y,
+            egui::Stroke::new(theme::TIGHT_GAP, t.blue),
+        );
+    }
+    ui.add_space(theme::SMALL_GAP);
+    match board.activity_tab {
+        ActivityTab::Runners => runners::body(ui, board),
+        ActivityTab::Jobs => Jobs::body(ui, board),
+        ActivityTab::Sessions => Side::sessions_body(ui, board),
+        ActivityTab::Released => Side::released_body(ui, board),
+    }
+}
+
+fn build_settings_body(ui: &mut Ui, board: &mut Board) {
+    section(
+        ui,
+        board,
+        true,
+        &Head::new("BUILD SETTINGS SOURCES", "Sources"),
+        |_, _| {},
+        Sources::body,
+    );
+    section(
+        ui,
+        board,
+        false,
+        &Head::new("BUILD SETTINGS RUNNERS", "Runners"),
+        |_, _| {},
+        settings::runners_body,
+    );
+    section(
+        ui,
+        board,
+        false,
+        &Head::new("BUILD SETTINGS BY SIZE", "By size"),
+        |_, _| {},
+        settings::by_size_body,
+    );
+    section(
+        ui,
+        board,
+        false,
+        &Head::new("BUILD SETTINGS JOBS", "Jobs settings"),
+        |_, _| {},
+        crate::jobset::settings,
+    );
 }

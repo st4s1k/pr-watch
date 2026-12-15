@@ -246,30 +246,6 @@ fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
         .collect()
 }
 
-pub fn notifications_body(ui: &mut Ui, b: &mut Board) {
-    let t = theme::tokens(ui.ctx());
-    let all = notes(b);
-    if all.is_empty() {
-        ui.label(RichText::new("No new notifications.").color(t.faint));
-        return;
-    }
-    let seen: Vec<String> = all.iter().map(|n| n.key.clone()).collect();
-    ui.horizontal(|ui| {
-        if Controls::action(
-            ui,
-            b,
-            Icon::AllSeen,
-            "Mark all seen",
-            "notifications",
-            Kind::Plain,
-            vec![],
-        ) {
-            b.seen.mark(seen);
-        }
-    });
-    notifications_rows(ui, b, all);
-}
-
 fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
     let t = theme::tokens(ui.ctx());
     let lift = (CONTROL_HIGH - ui.text_style_height(&TextStyle::Body)) / 2.0;
@@ -513,11 +489,63 @@ fn errors_rows(ui: &mut Ui, b: &mut Board, found: &Result<Errors, Error>, done: 
     Lanes::unread_lines(ui, &e.bad);
 }
 
-pub fn errors_body(ui: &mut Ui, b: &mut Board) {
+pub fn alerts_body(ui: &mut Ui, b: &mut Board) {
     let found = errors_of(&b.read);
     let done = found.as_ref().map(Errors::finished).unwrap_or_default();
-    ui.horizontal(|ui| errors_clear_action(ui, b, &done));
-    errors_rows(ui, b, &found, &done);
+    let errors_open = !b.folded.contains("ALERTS ERRORS");
+    let errors_head = Head::new("ALERTS ERRORS", "Errors").facts(facts(&found));
+    section(
+        ui,
+        b,
+        true,
+        &errors_head,
+        |ui, b| {
+            if errors_open {
+                errors_check_action(ui, b, &found);
+                errors_clear_action(ui, b, &done);
+            }
+        },
+        |ui, b| errors_rows(ui, b, &found, &done),
+    );
+
+    let all = notes(b);
+    let empty = all.is_empty();
+    let notes_open = !b.folded.contains("ALERTS NOTIFICATIONS");
+    let seen: Vec<String> = all.iter().map(|n| n.key.clone()).collect();
+    let mut notes_head = Head::new("ALERTS NOTIFICATIONS", "Notifications");
+    if !empty {
+        notes_head = notes_head.facts(vec![fact(all.len(), "new", Tone::Blue)]);
+    }
+    section(
+        ui,
+        b,
+        false,
+        &notes_head,
+        |ui, b| {
+            if notes_open
+                && !empty
+                && Controls::action(
+                    ui,
+                    b,
+                    Icon::AllSeen,
+                    "Mark all seen",
+                    "notifications",
+                    Kind::Plain,
+                    vec![],
+                )
+            {
+                b.seen.mark(seen);
+            }
+        },
+        |ui, b| {
+            if all.is_empty() {
+                let t = theme::tokens(ui.ctx());
+                ui.label(RichText::new("No new notifications.").color(t.faint));
+            } else {
+                notifications_rows(ui, b, all);
+            }
+        },
+    );
 }
 
 pub fn errors(ui: &mut Ui, b: &mut Board) {

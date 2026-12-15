@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Consolidated the right-rail dev buttons into six panels
+
+- **Changed** Replaced the 11 right-rail dev panels with five panels plus Dev chat. They are Build usage, Build activity, Build alerts, Topics, and Build settings.
+- **Changed** Saved layouts migrate old dev tabs to the matching panels.
+
 ### Kept dev panes frame ticks off blocking work
 
 - **Fixed** Window frames no longer stall in dev panes when usage series data is empty or background threads request repaints.

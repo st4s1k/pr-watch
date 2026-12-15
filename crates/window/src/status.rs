@@ -24,12 +24,21 @@ pub struct Problem {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct StripWidths {
     pub fixed: f32,
+    pub strip_sep: f32,
     pub status: f32,
+    pub dev_switch: f32,
+    pub dev_label: f32,
     pub load_text: f32,
     pub load_cells: f32,
     pub load_cores: f32,
     pub done: f32,
     pub update: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DevFit {
+    pub switch: bool,
+    pub label: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -42,6 +51,7 @@ pub struct LoadFit {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StripFit {
     pub status: bool,
+    pub dev: DevFit,
     pub load: LoadFit,
     pub done: bool,
     pub update: bool,
@@ -51,17 +61,33 @@ impl StripFit {
     pub fn fit(room: f32, w: StripWidths) -> Self {
         let mut out = Self::default();
         let mut used = w.fixed;
-        if used + w.status <= room {
-            used += w.status;
+        if used + w.strip_sep + w.status <= room {
+            used += w.strip_sep + w.status;
             out.status = true;
         } else {
             return out;
+        }
+        if w.dev_switch > 0.0 {
+            if used + w.dev_switch <= room {
+                used += w.dev_switch;
+                out.dev.switch = true;
+            } else {
+                return out;
+            }
         }
         if used + w.load_text <= room {
             used += w.load_text;
             out.load.text = true;
         } else {
             return out;
+        }
+        if w.dev_label > 0.0 {
+            if used + w.dev_label <= room {
+                used += w.dev_label;
+                out.dev.label = true;
+            } else {
+                return out;
+            }
         }
         if used + w.load_cells <= room {
             used += w.load_cells;

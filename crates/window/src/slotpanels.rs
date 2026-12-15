@@ -60,14 +60,16 @@ impl SlotPanels<'_, '_> {
         let sizes = self.frame.sizes;
         let t = theme::tokens(ui.ctx());
         let max_half = PanelSizes::half_limit(ui.available_width());
-        let least = Look::title_need(ui.ctx(), left.pane()).max(theme::SIDE_MIN);
+        let least = Look::title_need(ui.ctx(), left.pane())
+            .max(theme::SIDE_MIN)
+            .min(max_half);
         let wanted = sizes.half_fit(ui.available_width());
         let grip = PanelGrip::wide(ui, "slot_left_bottom", wanted);
         grip.hold(ui);
         let half = Panel::left("slot_left_bottom")
             .resizable(true)
-            .default_size(wanted.max(least))
-            .size_range(least..=max_half.max(least))
+            .default_size(wanted.clamp(least, max_half))
+            .size_range(least..=max_half)
             .frame(Frame::new().fill(t.panel))
             .show(ui, |ui| self.look.tool_slot(ui, left));
         egui::CentralPanel::default()
@@ -79,10 +81,26 @@ impl SlotPanels<'_, '_> {
     fn sides(&mut self, ui: &mut Ui, seen: &mut PanelSizes) {
         let sizes = self.frame.sizes;
         let width = ui.available_width();
-        let left_max = PanelSizes::side_limit(width);
-        let left_width = if let Some(tool) = self.frame.open_in(Slot::LeftTop) {
+        let mut left_tool = self.frame.open_in(Slot::LeftTop);
+        let mut right_tool = self.frame.open_in(Slot::RightTop);
+        let both_fit = width >= theme::CENTER_MIN + 2.0 * theme::SIDE_MIN;
+        if left_tool.is_some() && right_tool.is_some() && !both_fit {
+            if self.frame.last_opened_side == Some(Slot::LeftTop) {
+                right_tool = None;
+            } else {
+                left_tool = None;
+            }
+        }
+        let both_shown = left_tool.is_some() && right_tool.is_some();
+        let left_max = if both_shown {
+            PanelSizes::side_limit(width)
+                .min((width - theme::CENTER_MIN - theme::SIDE_MIN).max(0.0))
+        } else {
+            PanelSizes::side_limit(width)
+        };
+        let left_width = if let Some(tool) = left_tool.filter(|_| left_max >= 1.0) {
             let name = "slot_left_top";
-            let wanted = sizes.left_fit(width);
+            let wanted = sizes.left.clamp(theme::SIDE_MIN.min(left_max), left_max);
             let grip = PanelGrip::wide(ui, name, wanted);
             grip.hold(ui);
             let drawn = self.side(ui, Panel::left(name), tool, wanted, left_max);
@@ -91,9 +109,9 @@ impl SlotPanels<'_, '_> {
         } else {
             0.0
         };
-        if let Some(tool) = self.frame.open_in(Slot::RightTop) {
+        let right_max = PanelSizes::right_limit(width, left_width);
+        if let Some(tool) = right_tool.filter(|_| right_max >= 1.0) {
             let name = "slot_right_top";
-            let right_max = PanelSizes::right_limit(width, left_width);
             let wanted = sizes.right_fit(width, left_width);
             let grip = PanelGrip::wide(ui, name, wanted);
             grip.hold(ui);
@@ -105,11 +123,13 @@ impl SlotPanels<'_, '_> {
     fn side(&mut self, ui: &mut Ui, panel: Panel, tool: Tool, wanted: f32, max: f32) -> f32 {
         let t = theme::tokens(ui.ctx());
         let fill = if tool == Tool::Repos { t.side } else { t.panel };
-        let least = Look::title_need(ui.ctx(), tool.pane()).max(theme::SIDE_MIN);
+        let least = Look::title_need(ui.ctx(), tool.pane())
+            .max(theme::SIDE_MIN)
+            .min(max);
         panel
             .resizable(true)
-            .default_size(wanted.max(least))
-            .size_range(least..=max.max(least))
+            .default_size(wanted.clamp(least, max))
+            .size_range(least..=max)
             .frame(Frame::new().fill(fill))
             .show(ui, |ui| self.clip_slot(ui, tool))
             .response

@@ -12,7 +12,7 @@ use prw_window::pane::Pane;
 use prw_window::sessions::SessionsAnswer;
 use prw_window::state::State;
 use prw_window::status::{
-    count_and_tone, problems, LoadFit, Problem, StatusButton, StripFit, StripWidths,
+    count_and_tone, problems, DevFit, LoadFit, Problem, StatusButton, StripFit, StripWidths,
 };
 use prw_window::tickets::Tickets;
 
@@ -181,7 +181,10 @@ fn info_guard_refusals_do_not_inflate_status_but_stay_visible_in_errors() {
 fn strip_fit_drops_update_cores_done_cells_load_then_status() {
     let w = StripWidths {
         fixed: 500.0,
+        strip_sep: 12.0,
         status: 80.0,
+        dev_switch: 34.0,
+        dev_label: 60.0,
         load_text: 70.0,
         load_cells: 40.0,
         load_cores: 70.0,
@@ -189,9 +192,13 @@ fn strip_fit_drops_update_cores_done_cells_load_then_status() {
         update: 120.0,
     };
     assert_eq!(
-        StripFit::fit(940.0, w),
+        StripFit::fit(1046.0, w),
         StripFit {
             status: true,
+            dev: DevFit {
+                switch: true,
+                label: true,
+            },
             load: LoadFit {
                 text: true,
                 cells: true,
@@ -202,9 +209,13 @@ fn strip_fit_drops_update_cores_done_cells_load_then_status() {
         }
     );
     assert_eq!(
-        StripFit::fit(900.0, w),
+        StripFit::fit(1000.0, w),
         StripFit {
             status: true,
+            dev: DevFit {
+                switch: true,
+                label: true,
+            },
             load: LoadFit {
                 text: true,
                 cells: true,
@@ -215,9 +226,13 @@ fn strip_fit_drops_update_cores_done_cells_load_then_status() {
         }
     );
     assert_eq!(
-        StripFit::fit(800.0, w),
+        StripFit::fit(900.0, w),
         StripFit {
             status: true,
+            dev: DevFit {
+                switch: true,
+                label: true,
+            },
             load: LoadFit {
                 text: true,
                 cells: true,
@@ -228,9 +243,13 @@ fn strip_fit_drops_update_cores_done_cells_load_then_status() {
         }
     );
     assert_eq!(
-        StripFit::fit(730.0, w),
+        StripFit::fit(820.0, w),
         StripFit {
             status: true,
+            dev: DevFit {
+                switch: true,
+                label: true,
+            },
             load: LoadFit {
                 text: true,
                 cells: true,
@@ -241,9 +260,13 @@ fn strip_fit_drops_update_cores_done_cells_load_then_status() {
         }
     );
     assert_eq!(
-        StripFit::fit(680.0, w),
+        StripFit::fit(760.0, w),
         StripFit {
             status: true,
+            dev: DevFit {
+                switch: true,
+                label: true,
+            },
             load: LoadFit {
                 text: true,
                 cells: false,
@@ -254,15 +277,46 @@ fn strip_fit_drops_update_cores_done_cells_load_then_status() {
         }
     );
     assert_eq!(
-        StripFit::fit(600.0, w),
+        StripFit::fit(700.0, w),
         StripFit {
             status: true,
+            dev: DevFit {
+                switch: true,
+                label: false,
+            },
+            load: LoadFit {
+                text: true,
+                cells: false,
+                cores: false,
+            },
+            done: false,
+            update: false,
+        }
+    );
+    assert_eq!(
+        StripFit::fit(640.0, w),
+        StripFit {
+            status: true,
+            dev: DevFit {
+                switch: true,
+                label: false,
+            },
             load: LoadFit::default(),
             done: false,
             update: false,
         }
     );
-    assert_eq!(StripFit::fit(540.0, w), StripFit::default());
+    assert_eq!(
+        StripFit::fit(600.0, w),
+        StripFit {
+            status: true,
+            dev: DevFit::default(),
+            load: LoadFit::default(),
+            done: false,
+            update: false,
+        }
+    );
+    assert_eq!(StripFit::fit(590.0, w), StripFit::default());
 }
 
 fn open_with_problems(name: &str, width: f32) -> Harness<'static, App> {

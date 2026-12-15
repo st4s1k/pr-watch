@@ -805,7 +805,7 @@ fn a_smaller_window_cuts_the_panels_without_changing_their_kept_sizes() {
     let (app, _) = app_at(&file);
     let mut harness = harness(app);
     harness.run_steps(4);
-    harness.set_size(eframe::egui::vec2(800.0, 500.0));
+    harness.set_size(eframe::egui::vec2(700.0, 500.0));
     settle(&mut harness);
 
     let state = harness.state();
@@ -1505,13 +1505,13 @@ fn a_side_tint_is_as_wide_as_the_side_panel_opens() {
     };
     assert_eq!(
         wide_right.zone(Slot::RightTop, area, shown).width(),
-        1190.0 - theme::SIDE_MIN
+        1190.0 - theme::CENTER_MIN
     );
     assert_eq!(
         wide_right
             .zone(Slot::RightTop, area, |slot| slot == Slot::LeftTop)
             .width(),
-        1190.0 - 300.0 - theme::SIDE_MIN
+        1190.0 - 300.0 - theme::CENTER_MIN
     );
 }
 
@@ -1524,7 +1524,7 @@ fn right_sidebar_can_expand_past_45_percent_when_left_is_closed() {
         ..PanelSizes::default()
     };
     let right = wide.zone(Slot::RightTop, area, |slot| slot == Slot::RightTop);
-    assert_eq!(right.width(), 750.0);
+    assert_eq!(right.width(), 1000.0 - theme::CENTER_MIN);
     assert!(right.width() > area.width() * 0.45);
 }
 
@@ -1651,4 +1651,231 @@ fn pr_reviews_swaps_detail_and_the_queue() {
     harness.get_by_label(&detail).click();
     harness.run_steps(4);
     assert_eq!(shown(&harness), [false, true, false]);
+}
+
+fn bar_text_rects(
+    shapes: &[eframe::egui::epaint::ClippedShape],
+    band: eframe::egui::Rect,
+) -> Vec<(String, eframe::egui::Rect)> {
+    fn walk(
+        shape: &eframe::egui::Shape,
+        clip: eframe::egui::Rect,
+        band: eframe::egui::Rect,
+        out: &mut Vec<(String, eframe::egui::Rect)>,
+    ) {
+        match shape {
+            eframe::egui::Shape::Text(text) => {
+                if text.galley.text().trim().is_empty() {
+                    return;
+                }
+                let vis = text.visual_bounding_rect().intersect(clip);
+                if vis.is_positive()
+                    && vis.width() > 0.5
+                    && vis.height() > 0.5
+                    && vis.center().y >= band.top()
+                    && vis.center().y <= band.bottom()
+                {
+                    out.push((text.galley.text().to_owned(), vis));
+                }
+            }
+            eframe::egui::Shape::Vec(items) => {
+                for one in items {
+                    walk(one, clip, band, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for clipped in shapes {
+        walk(&clipped.shape, clipped.clip_rect, band, &mut out);
+    }
+    out
+}
+
+fn assert_bar_clear(
+    harness: &Harness<'static, App>,
+    label: &str,
+    band: eframe::egui::Rect,
+    width: f32,
+) {
+    let boxes = bar_text_rects(&harness.output().shapes, band);
+    assert!(!boxes.is_empty(), "{label} at {width}: no text painted");
+    for (text, rect) in &boxes {
+        assert!(
+            rect.left() >= -1.0 && rect.right() <= width + 1.0,
+            "{label} at {width}: '{text}' {rect:?} overflows [0, {width}]"
+        );
+    }
+    for (i, (a_text, a_rect)) in boxes.iter().enumerate() {
+        for (b_text, b_rect) in &boxes[i + 1..] {
+            let cut = a_rect.intersect(*b_rect);
+            assert!(
+                !(cut.width() > 1.0 && cut.height() > 1.0),
+                "{label} at {width}: '{a_text}' {a_rect:?} overlaps '{b_text}' {b_rect:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn rail_labels_auto_fold_under_1100_without_changing_saved_flags() {
+    use eframe::egui::vec2;
+    let asked = Arc::new(AtomicUsize::new(0));
+    let prw = Counting::with_bars(asked);
+    let mut narrow = Harness::builder()
+        .with_size(vec2(1099.0, 700.0))
+        .with_context_setup(crate::common::setup)
+        .build_eframe(move |_cc| App::new(fresh("rail-auto-fold-narrow.json"), Box::new(prw)));
+    narrow.run_steps(4);
+
+    assert!(narrow.state().frame.left_labels);
+    assert!(narrow.state().frame.right_labels);
+    assert_eq!(
+        narrow
+            .query_all_by_role_and_label(Role::Button, "Hide labels")
+            .count(),
+        0,
+        "labels fold visually under 1100 px"
+    );
+    assert_eq!(
+        narrow
+            .query_all_by_role_and_label(Role::Button, "Show labels")
+            .count(),
+        2,
+        "both rails show folded Show labels button under 1100 px"
+    );
+
+    let asked = Arc::new(AtomicUsize::new(0));
+    let prw = Counting::with_bars(asked);
+    let mut wide = Harness::builder()
+        .with_size(vec2(1100.0, 700.0))
+        .with_context_setup(crate::common::setup)
+        .build_eframe(move |_cc| App::new(fresh("rail-auto-fold-wide.json"), Box::new(prw)));
+    wide.run_steps(4);
+    assert_eq!(
+        wide.query_all_by_role_and_label(Role::Button, "Hide labels")
+            .count(),
+        2,
+        "labels restore automatically at 1100 px"
+    );
+}
+
+#[test]
+fn center_keeps_320_px_floor_and_clamps_side_title_need() {
+    use eframe::egui::vec2;
+    let asked = Arc::new(AtomicUsize::new(0));
+    let prw = Counting::with_bars(asked);
+    let mut h = Harness::builder()
+        .with_size(vec2(560.0, 700.0))
+        .with_context_setup(crate::common::setup)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(fresh("center-floor.json"), Box::new(prw));
+            app.frame.sizes.right = 500.0;
+            app
+        });
+    h.run_steps(4);
+
+    let center = h
+        .state()
+        .pane_rect(h.state().frame.middle_pane())
+        .expect("center pane drawn");
+    assert!(
+        center.width() >= 319.0,
+        "center width {} must stay at least 320 px",
+        center.width()
+    );
+    assert_eq!(h.state().frame.sizes.right, 500.0);
+}
+
+#[test]
+fn narrow_window_hides_older_side_dock_and_keeps_saved_sizes() {
+    use eframe::egui::vec2;
+    let asked = Arc::new(AtomicUsize::new(0));
+    let prw = Counting::with_bars(asked);
+    let mut h = Harness::builder()
+        .with_size(vec2(700.0, 700.0))
+        .with_context_setup(crate::common::setup)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(fresh("exclusive-sides.json"), Box::new(prw));
+            app.frame.sizes.left = 260.0;
+            app.frame.sizes.right = 380.0;
+            app.frame.move_tool(Tool::Repos, Slot::LeftTop, 0);
+            app.frame.open_tool(Tool::Detail);
+            app.frame.open_tool(Tool::Repos);
+            app
+        });
+    h.run_steps(4);
+
+    assert!(h.state().pane_rect(Pane::Sidebar).is_some());
+    assert!(h.state().pane_rect(Pane::Detail).is_none());
+    assert_eq!(h.state().frame.open_in(Slot::RightTop), Some(Tool::Detail));
+    assert_eq!(h.state().frame.sizes.left, 260.0);
+    assert_eq!(h.state().frame.sizes.right, 380.0);
+    let center = h
+        .state()
+        .pane_rect(h.state().frame.middle_pane())
+        .expect("center pane drawn");
+    assert!(
+        center.width() >= 319.0,
+        "center width {} must stay at least 320 px",
+        center.width()
+    );
+
+    h.state_mut().frame.open_tool(Tool::Detail);
+    h.run_steps(4);
+    assert!(h.state().pane_rect(Pane::Detail).is_some());
+    assert!(h.state().pane_rect(Pane::Sidebar).is_none());
+    assert_eq!(h.state().frame.open_in(Slot::LeftTop), Some(Tool::Repos));
+    assert_eq!(h.state().frame.sizes.left, 260.0);
+    assert_eq!(h.state().frame.sizes.right, 380.0);
+}
+
+#[test]
+fn top_bar_and_status_bar_have_no_text_overlap_at_800_and_600() {
+    use eframe::egui::{pos2, vec2, Rect};
+    for width in [800.0_f32, 600.0] {
+        let height = 700.0_f32;
+        let asked = Arc::new(AtomicUsize::new(0));
+        let mut prw = Counting::with_bars(asked);
+        if let Some(panel) = prw.panel.as_mut() {
+            panel.cli_source = prw_window::panel::PanelCliSource {
+                label: "Claude Code + Antigravity".into(),
+                hover: vec![],
+            };
+        }
+        let mut h = Harness::builder()
+            .with_size(vec2(width, height))
+            .with_context_setup(crate::common::setup)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(fresh(&format!("bars-clear-{width}.json")), Box::new(prw));
+                app.said.failed(
+                    prw_window::said::Press::Check,
+                    "Merge refused: the branch is behind main by 14 commits and needs a manual rebase before pushing".into(),
+                );
+                app
+            });
+        h.run_steps(4);
+
+        let top_band = Rect::from_min_max(pos2(0.0, 0.0), pos2(width, theme::BAR + 2.0));
+        let bottom_band =
+            Rect::from_min_max(pos2(0.0, height - theme::STATUS - 2.0), pos2(width, height));
+        assert_bar_clear(&h, "top_bar", top_band, width);
+        assert_bar_clear(&h, "status_bar", bottom_band, width);
+
+        let asked = Arc::new(AtomicUsize::new(0));
+        let prw = Counting::plain(asked);
+        let mut lost = Harness::builder()
+            .with_size(vec2(width, height))
+            .with_context_setup(crate::common::setup)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(fresh(&format!("bars-lost-{width}.json")), Box::new(prw));
+                app.state.panel.lost = Some(
+                    "GitHub API request failed with HTTP 502 Bad Gateway after 3 retries while fetching pull request review threads".into(),
+                );
+                app
+            });
+        lost.run_steps(4);
+        assert_bar_clear(&lost, "top_bar (lost)", top_band, width);
+    }
 }

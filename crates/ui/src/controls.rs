@@ -74,7 +74,7 @@ pub fn green_chrome_button(ui: &mut Ui, words: RichText, enabled: bool) -> Respo
     .inner
 }
 
-pub fn hand_button(ui: &mut Ui, words: RichText) -> Response {
+pub fn hand_button<'a>(ui: &mut Ui, words: impl egui::IntoAtoms<'a>) -> Response {
     ui.add(button(words))
         .on_hover_cursor(CursorIcon::PointingHand)
 }

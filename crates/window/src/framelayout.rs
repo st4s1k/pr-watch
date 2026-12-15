@@ -41,6 +41,8 @@ pub struct FrameLayout {
     pub modal: Option<Pane>,
     #[serde(skip)]
     pub draft: DraftState,
+    #[serde(skip)]
+    pub last_opened_side: Option<Slot>,
 }
 
 impl Default for FrameLayout {
@@ -61,6 +63,7 @@ impl Default for FrameLayout {
             windows: Vec::new(),
             modal: None,
             draft: DraftState::Closed,
+            last_opened_side: Some(Slot::RightTop),
         };
         frame.normalize();
         frame.right_top.open = Some(Tool::Detail);
@@ -159,8 +162,17 @@ impl FrameLayout {
         }
         home.open = Some(own);
         let home = self.slot_of(own);
+        if let Some(slot) = home {
+            self.record_side(slot);
+        }
         if Some(from) != home {
             self.slot_mut(from).open = None;
+        }
+    }
+
+    fn record_side(&mut self, slot: Slot) {
+        if matches!(slot, Slot::LeftTop | Slot::RightTop) {
+            self.last_opened_side = Some(slot);
         }
     }
 
@@ -177,12 +189,21 @@ impl FrameLayout {
         if !self.dev_tools_on() && tool.is_dev() {
             return;
         }
-        let state = self.slot_for(tool);
-        state.open = if state.open == Some(tool) {
-            None
-        } else {
-            Some(tool)
+        let opened = {
+            let state = self.slot_for(tool);
+            if state.open == Some(tool) {
+                state.open = None;
+                false
+            } else {
+                state.open = Some(tool);
+                true
+            }
         };
+        if opened {
+            if let Some(slot) = self.slot_of(tool) {
+                self.record_side(slot);
+            }
+        }
     }
 
     pub fn move_tool(&mut self, tool: Tool, to: Slot, at: usize) {
@@ -217,6 +238,7 @@ impl FrameLayout {
         state.tools.insert(raw_at, tool);
         if was_open {
             state.open = Some(tool);
+            self.record_side(to);
         }
     }
 
@@ -225,6 +247,9 @@ impl FrameLayout {
             return;
         }
         self.slot_for(tool).open = Some(tool);
+        if let Some(slot) = self.slot_of(tool) {
+            self.record_side(slot);
+        }
     }
 
     pub fn focus_pane(&mut self, pane: Pane) {

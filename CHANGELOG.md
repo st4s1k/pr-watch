@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fold rail labels under 1100 px, keep center at 320 px, and keep bars clear
+
+- **Changed** When the window is under 1100 px wide, the left and right icon rails fold their labels. Widening the window restores your saved label setting.
+- **Changed** The center pane now keeps at least 320 px of width. If both side docks cannot fit beside it, the older dock hides until the window widens, and both keep their saved widths.
+- **Fixed** Top and bottom bars now shorten long error text and drop lower-priority items before labels overlap at 800 px and 600 px.
+
 ### Fixed a crash in `prw jira qa` on fenced code blocks in lists
 - **Fixed** `prw jira qa` no longer crashes when a markdown file puts a fenced code block inside a numbered list item.
 - **Fixed** Unmatched inline markers like a lone backtick now stay plain text instead of crashing.

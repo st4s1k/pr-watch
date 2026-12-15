@@ -174,7 +174,7 @@ impl RoundCard {
     }
 
     fn accept(ui: &mut Ui, item: &RoundItem, go: &mut Option<MessageGo>) {
-        if controls::hand_button(ui, "Accept".into()).clicked() {
+        if controls::hand_button(ui, "Accept").clicked() {
             *go = Some(MessageGo::Round(json!([{"n": item.n, "accept": true}])));
         }
     }

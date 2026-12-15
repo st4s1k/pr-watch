@@ -99,16 +99,22 @@ impl UsageLine {
     }
 
     pub fn draw(&self, ui: &mut Ui) -> Option<Response> {
-        let free = ui.available_width();
-        let font = theme::regular(theme::STATUS_TEXT);
-        let fit = self.fit_with(free, |words| {
-            prw_ui::parts::text_width(ui.ctx(), words, font.clone())
+        self.draw_within(ui, ui.available_width())
+    }
+
+    pub fn draw_within(&self, ui: &mut Ui, max_width: f32) -> Option<Response> {
+        let free = ui.available_width().min(max_width);
+        let t = theme::tokens(ui.ctx());
+        let fit = self.fit_exact(free, |candidate| {
+            ui.painter()
+                .layout_job(self.layout_job(candidate, t, false))
+                .size()
+                .x
         });
         if fit == UsageFit::None {
             return None;
         }
         let label = self.text(fit);
-        let t = theme::tokens(ui.ctx());
         let job = self.layout_job(fit, t, false);
         let galley = ui.painter().layout_job(job);
         let width = galley.size().x;
@@ -121,6 +127,22 @@ impl UsageLine {
         ui.painter().galley(at, galley, t.on_chrome);
         let response = prw_ui::widgets::tooltip(response, &self.tooltip());
         Some(response.on_hover_cursor(CursorIcon::PointingHand))
+    }
+
+    fn fit_exact(&self, free_width: f32, measure: impl Fn(UsageFit) -> f32) -> UsageFit {
+        if free_width <= 0.0 {
+            return UsageFit::None;
+        }
+        if self.window.is_some() && measure(UsageFit::Full) <= free_width {
+            return UsageFit::Full;
+        }
+        if !self.left_time.is_empty() && measure(UsageFit::NoFable) <= free_width {
+            return UsageFit::NoFable;
+        }
+        if measure(UsageFit::WeekOnly) <= free_width {
+            return UsageFit::WeekOnly;
+        }
+        UsageFit::None
     }
 
     fn layout_job(&self, fit: UsageFit, t: &theme::Palette, hovered: bool) -> LayoutJob {

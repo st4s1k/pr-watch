@@ -42,20 +42,21 @@ impl PanelSizes {
     }
 
     pub fn side_limit(width: f32) -> f32 {
-        (width * 0.45).max(theme::SIDE_MIN)
+        (width * 0.45).min((width - theme::CENTER_MIN).max(0.0))
     }
 
     pub fn right_limit(width: f32, left_width: f32) -> f32 {
-        (width - left_width - theme::SIDE_MIN).max(theme::SIDE_MIN)
+        (width - left_width - theme::CENTER_MIN).max(0.0)
     }
 
     pub fn left_fit(self, width: f32) -> f32 {
-        self.left.clamp(theme::SIDE_MIN, Self::side_limit(width))
+        let max = Self::side_limit(width);
+        self.left.clamp(theme::SIDE_MIN.min(max), max)
     }
 
     pub fn right_fit(self, width: f32, left_width: f32) -> f32 {
-        self.right
-            .clamp(theme::SIDE_MIN, Self::right_limit(width, left_width))
+        let max = Self::right_limit(width, left_width);
+        self.right.clamp(theme::SIDE_MIN.min(max), max)
     }
 
     pub fn zone(self, slot: Slot, area: Rect, shown: impl Fn(Slot) -> bool) -> Rect {

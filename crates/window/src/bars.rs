@@ -13,6 +13,7 @@ use crate::slot::Slot;
 use crate::thememenu::ThemeMenu;
 use crate::tool::Tool;
 use crate::updateline::UpdateSpot;
+use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
     self, Align, Color32, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response, RichText,
     Role, Sense, Stroke, Ui, Vec2,
@@ -82,7 +83,7 @@ impl Bars<'_> {
                         (None, Some(why)) => (why.clone(), t.on_chrome_tone(Tone::Red)),
                         (None, None) => ("Starting\u{2026}".to_string(), t.on_chrome_muted),
                     };
-                let fit = self.strip_fit(ui, &chip_text, count);
+                let (fit, chip_max_w) = self.strip_fit(ui, &chip_text, count);
                 let app = std::cell::RefCell::new(&mut *self.app);
                 let mut chip_text = Some(chip_text);
                 let mut open_pane = None;
@@ -99,6 +100,7 @@ impl Bars<'_> {
                                 now,
                                 chip_text.take().unwrap_or_default(),
                                 chip_colour,
+                                chip_max_w,
                             );
                             bars.interval(ui);
                             bars.check_now(ui);
@@ -118,7 +120,14 @@ impl Bars<'_> {
             });
     }
 
-    fn status_chip(&mut self, ui: &mut Ui, now: i64, text: String, colour: Color32) {
+    fn status_chip(
+        &mut self,
+        ui: &mut Ui,
+        now: i64,
+        text: String,
+        colour: Color32,
+        max_text_width: f32,
+    ) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let panel = &self.app.state.panel;
@@ -130,11 +139,35 @@ impl Bars<'_> {
             ui.ctx().request_repaint_after(wait);
         }
         controls::dot(ui, colour, true);
-        let words = RichText::new(text)
-            .font(theme::semibold(theme::BODY))
-            .color(t.on_chrome);
+        let raw_w = Self::cached_text_width(
+            ui.ctx(),
+            egui::Id::unique("top-bar-chip-w"),
+            &text,
+            theme::semibold(theme::BODY),
+        );
+        let truncated = raw_w > max_text_width;
+        let chip = if truncated {
+            let mut job = LayoutJob::simple_singleline(
+                text.clone(),
+                theme::semibold(theme::BODY),
+                t.on_chrome,
+            );
+            job.wrap = TextWrapping {
+                max_width: max_text_width,
+                max_rows: 1,
+                break_anywhere: true,
+                overflow_character: Some('\u{2026}'),
+            };
+            let galley = ui.painter().layout_job(job);
+            let button = controls::hand_button(ui, galley);
+            widgets::tooltip(button, &text)
+        } else {
+            let words = RichText::new(text)
+                .font(theme::semibold(theme::BODY))
+                .color(t.on_chrome);
+            controls::hand_button(ui, words)
+        };
         let checking = self.app.is_checking();
-        let chip = controls::hand_button(ui, words);
         let menu = Popup::menu(&chip).show(|ui| {
             let answer = self.app.state.panel.answer.as_ref()?;
             Some(
@@ -234,15 +267,15 @@ impl Bars<'_> {
     }
 
     #[cfg(feature = "dev")]
-    fn usage_line(&mut self, ui: &mut Ui) {
-        if !self.app.frame.dev_tools_on() {
+    fn usage_line(&mut self, ui: &mut Ui, max_width: f32) {
+        if !self.app.frame.dev_tools_on() || max_width <= 0.0 {
             return;
         }
         let read_on = self.app.state.usage.answer.as_ref().is_none_or(|a| a.read);
         let Some(line) = self.app.state.dev_panes.claude_usage_line(read_on) else {
             return;
         };
-        if line.draw(ui).is_some_and(|r| r.clicked()) {
+        if line.draw_within(ui, max_width).is_some_and(|r| r.clicked()) {
             self.app.focus_pane(Pane::Usage);
         }
     }
@@ -326,7 +359,7 @@ impl Bars<'_> {
         self.bell(ui);
         self.theme_button(ui);
         #[cfg(feature = "dev")]
-        self.dev_switch(ui);
+        self.dev_switch(ui, fit.dev);
         #[cfg(feature = "dev")]
         let dev = self
             .app
@@ -378,20 +411,22 @@ impl Bars<'_> {
             )
     }
 
-    fn strip_fit(&self, ui: &Ui, chip_words: &str, status_count: usize) -> crate::status::StripFit {
+    fn strip_fit(
+        &self,
+        ui: &Ui,
+        chip_words: &str,
+        status_count: usize,
+    ) -> (crate::status::StripFit, f32) {
         let gap = ui.spacing().item_spacing.x;
         let btn_pad = 2.0 * ui.spacing().button_padding.x;
-        let chip_w = theme::STATUS_DOT_BOX
-            + gap
-            + Self::cached_text_width(
-                ui.ctx(),
-                egui::Id::unique("top-bar-chip-w"),
-                chip_words,
-                theme::semibold(theme::BODY),
-            )
-            + btn_pad
-            + theme::CARET
-            + gap;
+        let sep_w = theme::SMALL_GAP + gap;
+        let raw_chip_w = Self::cached_text_width(
+            ui.ctx(),
+            egui::Id::unique("top-bar-chip-w"),
+            chip_words,
+            theme::semibold(theme::BODY),
+        );
+        let chip_overhead = theme::STATUS_DOT_BOX + gap + btn_pad + theme::CARET + gap;
         let interval_w = self
             .app
             .state
@@ -431,9 +466,9 @@ impl Bars<'_> {
             })
             + btn_pad
             + gap;
-        let icons_w = 4.0 * theme::ICON_BUTTON.x + 5.0 * gap + theme::BAR_GAP;
+        let icons_w = 4.0 * theme::ICON_BUTTON.x + 5.0 * gap + sep_w + theme::BAR_GAP;
         #[cfg(feature = "dev")]
-        let dev_switch_w = {
+        let (dev_switch_w, dev_label_w) = {
             let dev_id = egui::Id::unique("top-bar-dev-w");
             let w = ui
                 .ctx()
@@ -447,11 +482,15 @@ impl Bars<'_> {
                     ui.ctx().data_mut(|d| d.insert_temp(dev_id, w));
                     w
                 });
-            theme::ICON_BUTTON.x + gap + w + gap
+            (theme::SWITCH_WIDTH + gap, w + gap)
         };
         #[cfg(not(feature = "dev"))]
-        let dev_switch_w = 0.0;
+        let (dev_switch_w, dev_label_w) = (0.0, 0.0);
         let margins = 2.0 * f32::from(theme::BAR_PAD_X);
+        let room = ui.available_width();
+        let chip_max_w =
+            (room - margins - interval_w - check_w - icons_w - chip_overhead).max(80.0);
+        let chip_w = raw_chip_w.min(chip_max_w) + chip_overhead;
         #[cfg(feature = "dev")]
         let done_w = if self.app.frame.dev_tools_on() && self.app.state.dev_panes.has_board_read() {
             self.app.state.dev_panes.done_width(ui) + theme::WIDE_GAP
@@ -468,24 +507,35 @@ impl Bars<'_> {
             .as_ref()
             .map_or(0.0, |line| UpdateSpot { line }.min_width(ui) + gap);
         let widths = crate::status::StripWidths {
-            fixed: margins + chip_w + interval_w + check_w + icons_w + dev_switch_w,
+            fixed: margins + chip_w + interval_w + check_w + icons_w,
+            strip_sep: sep_w,
             status: crate::status::StatusButton::width(ui, status_count) + gap,
+            dev_switch: dev_switch_w,
+            dev_label: dev_label_w,
             load_text: prw_ui::loadmeter::text_width(ui.ctx()) + theme::WIDE_GAP,
             load_cells: prw_ui::loadmeter::cells_width() + gap,
             load_cores: prw_ui::loadmeter::cores_width(ui.ctx()),
             done: done_w,
             update: update_w,
         };
-        crate::status::StripFit::fit(ui.available_width(), widths)
+        (crate::status::StripFit::fit(room, widths), chip_max_w)
     }
 
     #[cfg(feature = "dev")]
-    fn dev_switch(&mut self, ui: &mut Ui) {
+    fn dev_switch(&mut self, ui: &mut Ui, dev: crate::status::DevFit) {
+        if !dev.switch {
+            return;
+        }
         let t = theme::tokens(ui.ctx());
         let mut on = self.app.frame.dev_tools_on();
         let sw = widgets::switch_on_chrome(ui, &mut on, "Dev tools");
-        let label = ui.label(RichText::new("Dev tools").color(t.on_chrome));
-        if sw.labelled_by(label.id).changed() {
+        let response = if dev.label {
+            let label = ui.label(RichText::new("Dev tools").color(t.on_chrome));
+            sw.labelled_by(label.id)
+        } else {
+            widgets::tooltip(sw, "Dev tools")
+        };
+        if response.changed() {
             self.app.frame.set_dev_tools(on);
         }
     }
@@ -822,7 +872,8 @@ impl Bars<'_> {
 
     pub fn left_icons(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
-        let labels = self.app.frame.left_labels;
+        let narrow = ui.ctx().content_rect().width() < theme::RAIL_FOLD;
+        let labels = self.app.frame.left_labels && !narrow;
         let dev_tools = self.app.frame.dev_tools_on();
         let views = MainView::shown(self.app.state.jira_signed_in, dev_tools);
         let left_top = self.visible_tools(Slot::LeftTop);
@@ -841,8 +892,8 @@ impl Bars<'_> {
             .resizable(false)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = theme::ICON_BAR_GAP;
-                if Self::draw_fold_button(ui, true, labels, button_width) {
-                    self.app.frame.left_labels = !labels;
+                if Self::draw_fold_button(ui, true, labels, button_width) && !narrow {
+                    self.app.frame.left_labels = !self.app.frame.left_labels;
                 }
                 ui.add_space(theme::SMALL_GAP);
                 #[cfg(feature = "dev")]
@@ -886,7 +937,8 @@ impl Bars<'_> {
 
     pub fn right_icons(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
-        let labels = self.app.frame.right_labels;
+        let narrow = ui.ctx().content_rect().width() < theme::RAIL_FOLD;
+        let labels = self.app.frame.right_labels && !narrow;
         let right_top = self.visible_tools(Slot::RightTop);
         let right_bottom = self.visible_tools(Slot::RightBottom);
         #[cfg_attr(not(feature = "dev"), allow(unused_mut))]
@@ -911,8 +963,8 @@ impl Bars<'_> {
             .resizable(false)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = theme::ICON_BAR_GAP;
-                if Self::draw_fold_button(ui, false, labels, button_width) {
-                    self.app.frame.right_labels = !labels;
+                if Self::draw_fold_button(ui, false, labels, button_width) && !narrow {
+                    self.app.frame.right_labels = !self.app.frame.right_labels;
                 }
                 ui.add_space(theme::SMALL_GAP);
                 self.tool_groups(
@@ -1118,16 +1170,24 @@ impl Bars<'_> {
             .show_separator_line(true)
             .show(ui, |ui| {
                 Self::scope_chrome(ui);
+                let plan = self.status_bar_plan(ui);
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = theme::STATUS_GAP;
-                    self.failure(ui);
+                    self.failure(ui, plan.left_max_text);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         self.version(ui);
-                        self.cli_source(ui);
+                        if plan.show_cli {
+                            self.cli_source(ui);
+                        }
                         #[cfg(feature = "dev")]
-                        self.dev_source(ui);
+                        if plan.show_dev {
+                            self.dev_source(ui);
+                        }
                         let answer = self.app.state.queue.answer.as_ref();
-                        let bars = answer.into_iter().flat_map(|a| a.queues.iter().rev());
+                        let bars = answer
+                            .into_iter()
+                            .flat_map(|a| a.queues.iter().rev())
+                            .take(plan.queues_shown);
                         let mut pressed = false;
                         for queue in bars {
                             pressed |= Self::queue_item(ui, &queue.bar).clicked();
@@ -1137,30 +1197,175 @@ impl Bars<'_> {
                             self.app.focus_pane(Pane::Queue);
                         }
                         #[cfg(feature = "dev")]
-                        self.usage_line(ui);
+                        self.usage_line(ui, plan.usage_free);
                     });
                 });
             });
     }
 
-    fn failure(&mut self, ui: &mut Ui) {
+    fn status_bar_plan(&self, ui: &Ui) -> StatusBarPlan {
+        let room = ui.available_width();
+        let gap = theme::STATUS_GAP;
+        let status_font = theme::regular(theme::STATUS_TEXT);
+        let version_w = self
+            .app
+            .state
+            .panel
+            .answer
+            .as_ref()
+            .map(|a| a.version.as_str())
+            .filter(|v| !v.is_empty())
+            .map_or(0.0, |version| {
+                prw_ui::parts::text_width(
+                    ui.ctx(),
+                    version,
+                    egui::FontId::monospace(theme::CODE_SIZE),
+                ) + 2.0 * ui.spacing().button_padding.x
+            });
+        let right_reserve = version_w + if version_w > 0.0 { gap } else { 0.0 };
+        let (left_max_text, left_total) = if let Some(words) = self.app.said.words() {
+            let close_w = theme::ICON_BUTTON.x + gap;
+            let max_text = (room - right_reserve - close_w).max(0.0);
+            let raw = prw_ui::parts::text_width(ui.ctx(), words, status_font.clone());
+            (max_text, raw.min(max_text) + close_w)
+        } else if let Some(waiting) = self.app.said.waiting() {
+            let max_text = (room - right_reserve).max(0.0);
+            let raw = prw_ui::parts::text_width(ui.ctx(), waiting, status_font.clone());
+            (max_text, raw.min(max_text))
+        } else {
+            (0.0, 0.0)
+        };
+        let mut free = (room - version_w).max(0.0);
+        if left_total > 0.0 {
+            let sep = if version_w > 0.0 { gap } else { 0.0 };
+            free = (free - left_total - sep).max(0.0);
+        }
+        let mut right_count = usize::from(version_w > 0.0);
+        let mut take = |w: f32| -> bool {
+            let need = w
+                + if right_count > 0 { gap } else { 0.0 }
+                + if left_total > 0.0 && right_count == 0 {
+                    gap
+                } else {
+                    0.0
+                };
+            if need <= free {
+                free -= need;
+                right_count += 1;
+                true
+            } else {
+                false
+            }
+        };
+        let mut queues_shown = 0;
+        if let Some(answer) = self.app.state.queue.answer.as_ref() {
+            for queue in answer.queues.iter().rev() {
+                if take(Self::queue_item_width(ui, &queue.bar)) {
+                    queues_shown += 1;
+                } else {
+                    break;
+                }
+            }
+        }
+        let show_cli = self
+            .app
+            .state
+            .panel
+            .answer
+            .as_ref()
+            .map(|a| a.cli_source.label.as_str())
+            .filter(|label| !label.is_empty())
+            .is_some_and(|label| {
+                take(prw_ui::parts::text_width(
+                    ui.ctx(),
+                    label,
+                    status_font.clone(),
+                ))
+            });
+        #[cfg(feature = "dev")]
+        let show_dev = if self.app.frame.dev_tools_on() {
+            self.app
+                .state
+                .dev_panes
+                .builds_source()
+                .is_some_and(|builds| {
+                    take(prw_ui::parts::text_width(
+                        ui.ctx(),
+                        &builds.label,
+                        status_font.clone(),
+                    ))
+                })
+        } else {
+            false
+        };
+        #[cfg(feature = "dev")]
+        let usage_free = {
+            let extra = if right_count > 0 { gap } else { 0.0 }
+                + if left_total > 0.0 && right_count == 0 {
+                    gap
+                } else {
+                    0.0
+                };
+            (free - extra).max(0.0)
+        };
+        StatusBarPlan {
+            left_max_text,
+            queues_shown,
+            show_cli,
+            #[cfg(feature = "dev")]
+            show_dev,
+            #[cfg(feature = "dev")]
+            usage_free,
+        }
+    }
+
+    fn failure(&mut self, ui: &mut Ui, max_text_width: f32) {
         let t = theme::tokens(ui.ctx());
         let red = t.on_chrome_tone(Tone::Red);
         let Some(words) = self.app.said.words() else {
             if let Some(waiting) = self.app.said.waiting() {
-                ui.label(
-                    RichText::new(waiting)
-                        .size(theme::STATUS_TEXT)
-                        .color(t.on_chrome_muted),
-                );
+                Self::status_left_text(ui, waiting, t.on_chrome_muted, max_text_width);
             }
             return;
         };
-        let words = RichText::new(words).size(theme::STATUS_TEXT).color(red);
-        ui.label(words);
+        Self::status_left_text(ui, words, red, max_text_width);
         if controls::close_mark_in(ui, "Close the failure", red).clicked() {
             self.app.said.close();
         }
+    }
+
+    fn status_left_text(ui: &mut Ui, words: &str, colour: Color32, max_text_width: f32) {
+        if max_text_width <= 0.0 {
+            return;
+        }
+        let font = theme::regular(theme::STATUS_TEXT);
+        let raw_w = prw_ui::parts::text_width(ui.ctx(), words, font.clone());
+        if raw_w > max_text_width {
+            let mut job = LayoutJob::simple_singleline(words.to_owned(), font, colour);
+            job.wrap = TextWrapping {
+                max_width: max_text_width,
+                max_rows: 1,
+                break_anywhere: true,
+                overflow_character: Some('\u{2026}'),
+            };
+            let galley = ui.painter().layout_job(job);
+            let width = galley.size().x.min(max_text_width);
+            let (rect, response) =
+                ui.allocate_exact_size(egui::vec2(width, theme::STATUS), Sense::hover());
+            response.widget_info(|| egui::WidgetInfo::labeled(Role::Label, true, words));
+            let at = Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0);
+            ui.painter().galley(at, galley, colour);
+            widgets::tooltip(response, words);
+        } else {
+            ui.label(RichText::new(words).size(theme::STATUS_TEXT).color(colour));
+        }
+    }
+
+    fn queue_item_width(ui: &Ui, bar: &QueueBar) -> f32 {
+        let font = theme::regular(theme::STATUS_TEXT);
+        let text_w = prw_ui::parts::text_width(ui.ctx(), &bar.words, font);
+        let dot_box = theme::MARK_BOX / 2.0;
+        text_w + theme::SMALL_GAP + dot_box
     }
 
     fn queue_item(ui: &mut Ui, bar: &QueueBar) -> Response {
@@ -1185,4 +1390,14 @@ impl Bars<'_> {
         widgets::dot(ui, dot, t.on_chrome_tone(bar.tone.tone()));
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     }
+}
+
+struct StatusBarPlan {
+    left_max_text: f32,
+    queues_shown: usize,
+    show_cli: bool,
+    #[cfg(feature = "dev")]
+    show_dev: bool,
+    #[cfg(feature = "dev")]
+    usage_free: f32,
 }

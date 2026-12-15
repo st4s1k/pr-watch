@@ -11,6 +11,7 @@ use prw_reads::cardtext::CardText;
 use prw_store::chat::Chat;
 use prw_store::registry::Registry;
 use prw_store::store::{Db, Store};
+use prw_tickets::question::Question;
 use prw_tickets::{CommentSeen, Others};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -204,10 +205,15 @@ impl ChatRoutes {
         let parts = Arc::clone(&runtime.parts);
         let body = request.clone();
         let rt = Arc::clone(runtime);
+        let registry: Arc<Registry> = Arc::clone(&runtime.registry);
+        let chat_id = id.clone();
         let sent = runtime.write_blocking(move |conn| {
             let (answer, typing) = Self::api(&state_dir, &*parts, conn, clock::now())
                 .with_card(&card)
                 .send(&body);
+            if answer.0 == 200 {
+                Self::reply_answers(&registry, conn, &chat_id, &body);
+            }
             (answer, typing, card)
         });
         match sent {
@@ -218,6 +224,17 @@ impl ChatRoutes {
                 answer
             }
             Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
+        }
+    }
+
+    fn reply_answers(reg: &Registry, conn: &mut Db, id: &str, body: &Value) {
+        let text = body["text"].as_str().unwrap_or("").trim();
+        let replies = !text.is_empty() && !text.starts_with('/');
+        if !replies || Chat::get(conn, id).is_none_or(|chat| chat.ticket().is_none()) {
+            return;
+        }
+        if let Err(why) = Question::replied_in(reg, conn, id, clock::now()) {
+            log::action(&format!("chat {id}: {why}"));
         }
     }
 

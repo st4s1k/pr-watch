@@ -37,10 +37,11 @@ impl OwnerLine<'_> {
         }
     }
 
-    fn when(step: Option<&str>) -> &'static str {
+    pub(crate) fn when(step: Option<&str>) -> &'static str {
         match step {
             None | Some("read" | "plan" | "waits") => "before it plans the build",
             Some("plan_ready") => "before the build",
+            Some("pr") => "while its PR is open",
             Some(_) => "while it builds",
         }
     }

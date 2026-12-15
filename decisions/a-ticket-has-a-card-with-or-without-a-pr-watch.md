@@ -62,3 +62,8 @@ stays blank. Build it stays in the head. Why: an ended ticket's opened card show
 foot. The foot's copy came from the maintainer's ask of 2026-10-21 to find Resume where
 Stop was, with no long move of the mouse. On 2026-11-17 the maintainer picked one at a time from a picture of four ways.
 Then (2026-11-22) a card's question has no answer box. Its row opens the chat with the question as plain text, and you answer in words. The chat's session passes the answer to the session that asked. Was: the card's box sent the answer, from the Mac or the phone. Why: the maintainer, 2026-11-22 02:58, "not a widget, a question is text, we don't need to overengineer questions". A work session's question opens the chat like any question.
+Then (2026-12-15): a question clears once you reply in its chat, its session moves its step on, or the ticket ends. In a
+story's chat a reply answers only the newest open question. A
+move of PR Watch's own (stop, wait, resume) keeps it. This replaces "A step never clears a question" of 2026-10-16.
+Why: a question was answered in the chat and the step moved to pr, yet "answer its question" stayed for good. The
+maintainer picked "go item 2" on 2026-12-15.

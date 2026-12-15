@@ -186,6 +186,9 @@ impl Words<'_> {
                 "{key} has a question open: take it back with `ticket-workflow unask` first"
             )));
         }
+        if Question::of(conn, key).state() == Some(Question::Asked) {
+            Question::close(reg, conn, key, Who::App, now)?;
+        }
         Question::advance(reg, conn, key, QuestionEvent::Ask, self.by(), now)?;
         keep::Keep::on(conn).note_put(Question::ASKED, key, text.trim())?;
         keep::Keep::on(conn).note_del(Question::REPLY, key)?;
@@ -252,8 +255,7 @@ impl Words<'_> {
         if Question::asked(conn, key).is_none() {
             return Err(Error::Refused(format!("{key} has no open question")));
         }
-        Question::advance(reg, conn, key, QuestionEvent::Answer, self.by(), now)?;
-        keep::Keep::on(conn).note_del(Question::REPLY, key)?;
+        Question::close(reg, conn, key, self.by(), now)?;
         Mirror { key, now }.show(
             conn,
             "status",

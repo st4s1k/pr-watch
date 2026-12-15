@@ -49,7 +49,9 @@ folder.
    `ticket-workflow ask $KEY --again "<reply>"`, then stop: your question opens again as it was. **Look up facts, never ask them:** what the
    ticket, the code and the reference repos can answer. Your base is never a
    question: the Branch step's rule picks it. A question answered elsewhere (your user did it another way, or said
-   it in the session): take it back with `ticket-workflow unask $KEY "<why>"`. A step never clears it.
+   it in the session): take it back with `ticket-workflow unask $KEY "<why>"`. A step you report clears it too, so report
+   none while you still need the answer. So does your user's reply in the ticket's chat. A cleared question needs no
+   `unask`.
 4. **Say where you are**, with the words PR Watch's start and end of this step gives.
    **The plan is a list of steps**, the `## Steps` section of plan.md, one line each: `- Agent: <what>` or
    `- You: <what>`. Read the ticket's text first. Open code only when a step needs it, so a ticket with nothing to

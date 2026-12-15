@@ -1,9 +1,11 @@
+use crate::ticket::Ticket;
 use crate::Error;
 use prw_core::events;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
 use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
 use prw_pr::engine::QUESTIONS;
+use prw_store::chat::Chat;
 use prw_store::door::{self, Machine};
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -40,7 +42,7 @@ fn def(state: Question) -> StateDef {
 }
 
 const SESSION: &[Who] = &[Who::ANY_SESSION];
-const YOU_OR_SESSION: &[Who] = &[Who::You, Who::ANY_SESSION];
+const YOU_SESSION_OR_APP: &[Who] = &[Who::You, Who::ANY_SESSION, Who::App];
 
 impl State for Question {
     type Event = QuestionEvent;
@@ -58,7 +60,7 @@ impl State for Question {
                     &[link(
                         QuestionEvent::Answer,
                         Question::Answered,
-                        YOU_OR_SESSION,
+                        YOU_SESSION_OR_APP,
                     )]
                 }
             }
@@ -102,8 +104,24 @@ impl Question {
             .flatten()
     }
 
+    fn stale(conn: &Db, key: &str) -> bool {
+        let last = |table| door::MoveRow::last(conn, table, key).ok().flatten();
+        let stepped_on = last(crate::flow::TABLE).is_some_and(|step| {
+            step.by.starts_with("session")
+                && last(Self::TABLE).is_some_and(|asked| step.id > asked.id)
+        });
+        stepped_on || Self::ticket_ended(conn, key)
+    }
+
+    pub(crate) fn ticket_ended(conn: &Db, key: &str) -> bool {
+        matches!(
+            Ticket::of(conn, key).kept_state(),
+            Some("done" | "over" | "not_yours")
+        )
+    }
+
     pub fn asked(conn: &Db, key: &str) -> Option<String> {
-        let open = Self::of(conn, key).state() == Some(Question::Asked);
+        let open = Self::of(conn, key).state() == Some(Question::Asked) && !Self::stale(conn, key);
         open.then(|| {
             keep::Keep::on(conn)
                 .note_get(Self::ASKED, key)
@@ -114,9 +132,37 @@ impl Question {
     }
 
     pub fn answered(reg: &Registry, conn: &mut Db, key: &str, now: i64) -> Result<(), Error> {
-        Self::advance(reg, conn, key, QuestionEvent::Answer, Who::You, now)?;
+        Self::close(reg, conn, key, Who::You, now)
+    }
+
+    pub(crate) fn close(
+        reg: &Registry,
+        conn: &mut Db,
+        key: &str,
+        who: Who,
+        now: i64,
+    ) -> Result<(), Error> {
+        Self::advance(reg, conn, key, QuestionEvent::Answer, who, now)?;
         keep::Keep::on(conn).note_del(Self::REPLY, key)?;
         Ok(())
+    }
+
+    pub fn replied_in(reg: &Registry, conn: &mut Db, chat: &str, now: i64) -> Result<(), Error> {
+        let latest = Chat::messages(conn, chat, 0)
+            .iter()
+            .filter(|message| message["kind"] == "ask")
+            .filter_map(|message| message["fields"]["key"].as_str().map(String::from))
+            .filter(|key| Self::asked(conn, key).is_some())
+            .max_by_key(|key| {
+                door::MoveRow::last(conn, Self::TABLE, key)
+                    .ok()
+                    .flatten()
+                    .map(|asked| asked.id)
+            });
+        match latest {
+            Some(key) => Self::answered(reg, conn, &key, now),
+            None => Ok(()),
+        }
     }
 
     pub fn advance(

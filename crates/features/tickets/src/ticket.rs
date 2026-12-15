@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
+use prw_core::log;
 use prw_core::session::Kind;
 use prw_core::table::{Owner, Who};
 use prw_pr::reread::Found;
@@ -24,6 +25,7 @@ use crate::flow::TABLE;
 use crate::onbase::OnBase;
 use crate::points::Story as StoryRows;
 use crate::prs::{self, Pr};
+use crate::question::Question;
 use crate::reopen::Reopen;
 use crate::step::Step;
 use crate::who::OnTicket;
@@ -192,7 +194,20 @@ impl Ticket {
             }
             .built(conn, who);
         }
+        self.close_passed_question(conn, reg, who, now);
         Ok(moved)
+    }
+
+    fn close_passed_question(&self, conn: &mut Db, reg: &Registry, who: Who, now: i64) {
+        let key = self.key();
+        let passed = Question::of(conn, key).state() == Some(Question::Asked)
+            && (matches!(who, Who::Session(_)) || Question::ticket_ended(conn, key));
+        if !passed {
+            return;
+        }
+        if let Err(why) = Question::close(reg, conn, key, Who::App, now) {
+            log::action(&format!("tickets: {key}: question not closed: {why}"));
+        }
     }
 
     pub fn takes(&self, reg: &Registry, event: StepEvent, who: Who) -> bool {

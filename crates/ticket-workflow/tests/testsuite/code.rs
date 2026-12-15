@@ -1375,15 +1375,20 @@ mod crates_layout {
 
 mod fakes_build {
 
+    #[cfg(unix)]
     use std::env;
     use std::fs;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
+    #[cfg(unix)]
     use std::path::PathBuf;
+    #[cfg(unix)]
     use testkit::build_fakes;
     use testkit::Sandbox;
 
     use crate::common::PRW;
 
+    #[cfg(unix)]
     #[test]
     fn nextest_has_built_the_fakes_already_so_no_test_runs_cargo() {
         let folder = env::temp_dir().join(format!("prw-fakes-build-{}", std::process::id()));
@@ -1417,7 +1422,9 @@ mod nothing_real {
     use crate::common::server::Server;
     use crate::common::PRW;
 
+    #[cfg(unix)]
     use std::process::{Command, Stdio};
+    #[cfg(unix)]
     use std::time::{Duration, Instant};
 
     use serde_json::json;

@@ -1386,6 +1386,7 @@ mod leftovers_guard {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_review_reads_the_step_files_of_a_skill_it_lists_through_the_link_and_the_copy_and_nothing_else_of_the_config(
     ) {

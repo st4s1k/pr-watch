@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Guarded Unix-only test helpers so Windows Clippy passes
+
+- **Fixed** Nothing changes for you, only tests. Several tests in `prw-firstrun` and `ticket-workflow` used `std::os::unix` or Unix-only imports without `#[cfg(unix)]`, which broke Windows Clippy. They are now guarded for Unix.
+
 ### Cleared CodeQL log-injection alert in test suite
 
 - **Fixed** Nothing changes for you, only a test. `the_ground_and_the_door` in `crates/ticket-workflow/tests/testsuite/serve.rs` no longer prints raw socket bytes in its assertion message.

@@ -841,6 +841,7 @@ mod refs {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn two_syncs_of_the_reference_repos_never_run_at_once() {
         use std::os::unix::fs::PermissionsExt;

@@ -1246,6 +1246,7 @@ mod pushes {
             );
         }
 
+        #[cfg(unix)]
         fn slow_rebase(s: &Sandbox) -> std::path::PathBuf {
             use std::os::unix::fs::PermissionsExt;
             let trace = s.home().join("rebase-trace.log");
@@ -1259,6 +1260,7 @@ mod pushes {
             trace
         }
 
+        #[cfg(unix)]
         fn most_at_once(trace: &Path) -> i32 {
             let (mut open, mut most) = (0, 0);
             for line in std::fs::read_to_string(trace).unwrap_or_default().lines() {
@@ -1268,6 +1270,7 @@ mod pushes {
             most
         }
 
+        #[cfg(unix)]
         #[test]
         fn a_rebase_now_press_waits_while_the_watchers_rebase_runs() {
             let s = Sandbox::new(PRW);

@@ -1,14 +1,24 @@
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
 use std::path::PathBuf;
+#[cfg(unix)]
 use std::process::{Command, Stdio};
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
+#[cfg(unix)]
 use mockall::predicate::eq;
+#[cfg(unix)]
 use prw_core::programs::MockPrograms;
+#[cfg(unix)]
 use serde_json::Value;
 
-use super::{CliLogin, Target};
+#[cfg(unix)]
+use super::CliLogin;
+use super::Target;
 
+#[cfg(unix)]
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("firstrun-login-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -16,6 +26,7 @@ fn temp_dir(name: &str) -> PathBuf {
     dir
 }
 
+#[cfg(unix)]
 #[allow(clippy::disallowed_methods)]
 fn wait_for(login: &CliLogin, what: &str, ready: impl Fn(&Value) -> bool) -> Value {
     let deadline = Instant::now() + Duration::from_secs(30);
@@ -41,6 +52,7 @@ fn target_parse_takes_claude_and_agy_and_no_gh() {
     assert_eq!(Target::parse(""), None);
 }
 
+#[cfg(unix)]
 #[test]
 #[allow(clippy::disallowed_methods)]
 fn claude_recipe_reads_link_and_sends_pasted_code() {
@@ -92,6 +104,7 @@ fn claude_recipe_reads_link_and_sends_pasted_code() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[cfg(unix)]
 #[test]
 #[allow(clippy::disallowed_methods)]
 fn agy_pty_recipe_reads_url_and_sends_code() {

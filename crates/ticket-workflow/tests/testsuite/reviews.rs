@@ -3819,6 +3819,7 @@ mod reviews_private {
         server.stop();
     }
 
+    #[cfg(unix)]
     #[test]
     fn self_start_prints_the_staged_work_after_github_refused_its_push() {
         use std::os::unix::fs::PermissionsExt;

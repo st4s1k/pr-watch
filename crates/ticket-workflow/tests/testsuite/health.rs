@@ -358,6 +358,7 @@ mod health_red_rows {
         assert_eq!(background(&health), None, "{health} {}", run.err);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_check_that_fails_with_no_answer_gives_open_logs_and_a_logout_still_gives_the_login() {
         let s = setup();

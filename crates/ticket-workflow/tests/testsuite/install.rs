@@ -135,6 +135,7 @@ fn skill_link(w: &World, name: &str) -> std::path::PathBuf {
     w.s.home().join(".claude").join("skills").join(name)
 }
 
+#[cfg(unix)]
 #[test]
 fn an_earlier_link_of_a_session_only_skill_moves_to_its_prw_name_once_and_its_edit_goes_along() {
     let w = World::new(&signed_in());

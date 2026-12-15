@@ -216,6 +216,7 @@ impl Setup {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn an_update_installs_the_skills_new_in_its_release_and_removes_the_retired() {
     let up = Setup::new(CONFIG);
@@ -524,6 +525,7 @@ fn the_old_server_s_restart_word_opens_the_app_with_its_window() {
     );
 }
 
+#[cfg(unix)]
 fn old_install(s: &Sandbox, plain: &str, link: &Path) {
     let old = |name: &str| {
         format!("---\nname: {name}\n---\nline one\nline two\nline three\nline four\nline five\nline six\nline seven\nline eight\n")
@@ -562,6 +564,7 @@ fn prw_release(up: &Setup, plain: &str, small: bool) {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn an_update_moves_an_installed_skill_to_its_prw_name_with_your_edits() {
     let up = Setup::new(CONFIG);
@@ -654,6 +657,7 @@ fn an_update_leaves_your_own_ticket_workflow_and_plain_folders_alone() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn an_update_keeps_a_switched_off_skill_off_and_links_the_one_a_folder_of_yours_stood_in_for() {
     let up = Setup::new(CONFIG);

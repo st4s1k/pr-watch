@@ -39,14 +39,12 @@ prw-switch.workspace = true
 prw-tickets.workspace = true
 prw-updates.workspace = true
 serde_json.workspace = true
-tracing.workspace = true
 
 [dev-dependencies]
 num-traits.workspace = true
 portable-pty.workspace = true
 prw-activity.workspace = true
 prw-core.workspace = true
-prw-firstrun.workspace = true
 prw-window.workspace = true
 regex.workspace = true
 testkit = { path = "../testkit" }

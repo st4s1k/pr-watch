@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed two unused dependencies of `ticket-workflow`
+- **Changed** Nothing changes for you. `ticket-workflow` no longer declares `tracing` and `prw-firstrun`,
+  which it did not use.
+
 ### Refused steps that are off on purpose log as info
 
 - **Fixed** A background session reading Claude's shared temp folder, `/tmp/claude-…`, is now logged as info, not

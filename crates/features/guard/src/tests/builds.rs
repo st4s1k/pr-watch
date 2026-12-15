@@ -99,3 +99,33 @@ fn a_build_session_rm_of_a_tracked_file_stays_refused() {
     assert_eq!(run("rm -rf target/x").code, 0);
     assert!(refused(&run("rm tracked.txt")));
 }
+
+#[test]
+fn a_build_session_runs_mvnw_or_gradlew_inside_a_subfolder_and_refuses_escapes() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let run = |command: &str| bash(&s, &build, &folder, command);
+    for command in [
+        "./mvnw test",
+        "./gradlew test",
+        "svc/mvnw -f svc/pom.xml test",
+        "./svc/mvnw test",
+        "a/b/gradlew check",
+    ] {
+        let said = run(command);
+        assert_eq!(said.code, 0, "{command}: {}", said.err);
+    }
+    for command in [
+        "../mvnw test",
+        "svc/../mvnw test",
+        "/tmp/mvnw test",
+        "~/mvnw test",
+        "svc//mvnw test",
+        "svc/mvnw deploy",
+        "svc/other test",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+    let review = limits("review", &folder, &[]);
+    assert!(refused(&bash(&s, &review, &folder, "svc/mvnw test")));
+}

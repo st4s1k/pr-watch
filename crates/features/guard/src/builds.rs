@@ -24,13 +24,31 @@ const BUILDS: [(&str, &[&str]); 15] = [
 const NEVER: [&str; 3] = ["deploy", "publish", "release"];
 
 pub fn own_script(program: &str) -> bool {
+    if !program.contains('/')
+        || program.starts_with('/')
+        || program.starts_with('~')
+        || program.contains('\\')
+    {
+        return false;
+    }
+    let mut parts = program.split('/');
+    let Some(file) = parts.next_back() else {
+        return false;
+    };
+    if parts.any(|part| part.is_empty() || part == "..") {
+        return false;
+    }
     BUILDS
         .iter()
-        .any(|(name, _)| *name == program && name.starts_with("./"))
+        .any(|(name, _)| name.strip_prefix("./") == Some(file))
 }
 
 pub fn starts_build<S: AsRef<str>>(program: &str, args: &[S]) -> bool {
-    let Some((_, starts)) = BUILDS.iter().find(|(name, _)| *name == program) else {
+    let starts = if own_script(program) {
+        &[][..]
+    } else if let Some((_, starts)) = BUILDS.iter().find(|(name, _)| *name == program) {
+        starts
+    } else {
         return false;
     };
     let word = |at: usize| args.get(at).map_or("", AsRef::as_ref);
@@ -168,7 +186,8 @@ impl BuildCall<'_> {
                 "{step} ships the build; PR Watch does that"
             ))));
         }
-        if !self.call.limits.may_write(".", &self.call.cwd) {
+        let target = if own_script(program) { program } else { "." };
+        if !self.call.limits.may_write(target, &self.call.cwd) {
             return Err(Some(Error::Refused(format!(
                 "{program} runs only in your own folder"
             ))));

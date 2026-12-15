@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Allow mvnw and gradlew inside subfolders in build sessions
+
+- **Fixed** Build sessions can now run `./mvnw`, `./gradlew`, or a repo's wrapper inside a subfolder such as `sub/mvnw`.
+  Paths outside the session folder stay refused.
+
 ### Clickable Waits on ticket keys show as links in ticket rows
 
 - **Fixed** Clickable `Waits on` ticket keys under a ticket's title now show as blue links with `↗`,

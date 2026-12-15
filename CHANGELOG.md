@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `refs` read commands split into smaller functions
+- **Changed** Nothing changes for you. The code behind `ticket-workflow read refs` now has one function
+  for each command.
+
 ### Cleared the last shape guard stray on the devboard
 
 - **Changed** Nothing changes for you, only devboard code. The reader of an item's parts takes the item as one value.

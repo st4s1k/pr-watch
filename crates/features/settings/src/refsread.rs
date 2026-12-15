@@ -121,7 +121,7 @@ impl<'a> RefRead<'a> {
                 )
             }
         };
-        let who = record["name"].as_str().unwrap_or("");
+        let who = Self::who(&record);
         if let Some(error) = record["error"].as_str() {
             eprintln!("note: {who}: {error}; {reading}");
         } else if record["fetchedAt"].is_null() {
@@ -146,7 +146,7 @@ impl<'a> RefRead<'a> {
         records
             .iter()
             .map(|record| {
-                let who = record["name"].as_str().unwrap_or("");
+                let who = Self::who(record);
                 match (syncing, record["error"].is_null()) {
                     (true, true) => format!("{who}: {}\n", label(record).unwrap_or_default()),
                     (false, _) => format!(
@@ -161,156 +161,162 @@ impl<'a> RefRead<'a> {
     }
 
     pub fn run(&self, json: bool, said: &Refs<'_>) -> Said {
-        let state_dir = self.state_dir;
         match *said {
-            Refs::Sync | Refs::Status => {
-                let (syncing, now) = (*said == Refs::Sync, clock::now());
-                let records = if syncing {
-                    RefCommits::of(state_dir, self.git)
-                        .with_board(self.board)
-                        .sync()
-                } else {
-                    RefRepos::of(state_dir).status()
-                };
-                let failed = syncing && records.iter().any(|r| !r["error"].is_null());
-                let out = if json {
-                    prw_action::wire::json(serde_json::json!({"repos": records}))
-                } else {
-                    Self::told(syncing, &records, now)
-                };
-                if failed {
-                    Err((1, out.trim_end().to_string()))
-                } else {
-                    Ok(out)
-                }
-            }
-            Refs::Show {
-                repo: key,
-                path: target,
-            } => {
-                let (path, record, commit) = self.reading(key)?;
-                let clean = target.trim_matches('/');
-                let (out, commit, noted_path) = match Kind::of(&record) {
-                    Kind::Git => (
-                        self.git()?
-                            .show(Path::new(&path), &commit, clean)
-                            .map_err(|failed| Self::fail(git::said(failed)))?,
-                        commit,
-                        clean.to_string(),
-                    ),
-                    Kind::Docs => (
-                        RefDocs::of(&path).show(clean).map_err(Self::fail)?,
-                        RefDocs::of(&path).file_hash(clean),
-                        clean.to_string(),
-                    ),
-                    Kind::Confluence => {
-                        let id = Self::page_id(&record, &path)?;
-                        let text = RefConfluence::of(self.state_dir)
-                            .read_text(&id)
-                            .map_err(Self::fail)?;
-                        (text, commit, refconfluence::PAGE_FILE.to_string())
-                    }
-                };
-                self.noted(
-                    record["name"].as_str().unwrap_or(""),
-                    &commit,
-                    &[noted_path],
-                );
-                Ok(out)
-            }
-            Refs::Ls { repo: key, dir } => {
-                let folder = dir.map_or("", |f| f.trim_matches('/'));
-                let (path, record, commit) = self.reading(key)?;
-                if Kind::of(&record) == Kind::Docs {
-                    return RefDocs::of(&path).ls(folder).map_err(Self::fail);
-                }
-                if Kind::of(&record) == Kind::Confluence {
-                    if !folder.is_empty() {
-                        return Err(Self::fail(format!("{folder}: not a folder in this page")));
-                    }
-                    return Ok(format!("{}\n", refconfluence::PAGE_FILE));
-                }
-                let tree = if folder.is_empty() {
-                    commit
-                } else {
-                    format!("{commit}:{folder}")
-                };
-                let entries = self
-                    .git()?
-                    .ls_tree(Path::new(&path), &tree)
-                    .map_err(|failed| Self::fail(git::said(failed)))?;
-                Ok(entries
-                    .into_iter()
-                    .fold(String::new(), |mut out, (name, is_dir)| {
-                        let _ = writeln!(out, "{name}{}", if is_dir { "/" } else { "" });
-                        out
-                    }))
-            }
-            Refs::Diff {
-                repo: key,
-                from: since,
-                paths,
-            } => {
-                let (path, record, commit) = self.reading(key)?;
-                if Kind::of(&record) == Kind::Docs {
-                    eprintln!(
-                        "note: {} is a docs folder with no history: the files whole as they are now",
-                        record["name"].as_str().unwrap_or("")
-                    );
-                    return Ok(paths.iter().fold(String::new(), |mut out, one| {
-                        let _ = write!(
-                            out,
-                            "== {one}\n{}",
-                            RefDocs::of(&path)
-                                .show(one)
-                                .unwrap_or_else(|_| "(not there)\n".into())
-                        );
-                        out
-                    }));
-                }
-                if Kind::of(&record) == Kind::Confluence {
-                    eprintln!(
-                        "note: {} is a Confluence page with no history: the page whole as it is now",
-                        record["name"].as_str().unwrap_or("")
-                    );
-                    let id = Self::page_id(&record, &path)?;
-                    let text = RefConfluence::of(self.state_dir)
-                        .read_text(&id)
-                        .unwrap_or_else(|_| "(not there)\n".into());
-                    let listed: Vec<&str> = if paths.is_empty() {
-                        vec![refconfluence::PAGE_FILE]
-                    } else {
-                        paths.to_vec()
-                    };
-                    return Ok(listed.iter().fold(String::new(), |mut out, one| {
-                        let _ = write!(out, "== {one}\n{text}");
-                        out
-                    }));
-                }
-                let git = self.git()?;
-                let dir = Path::new(&path);
-                if !since.parse().is_ok_and(|sha| git.has_commit(dir, &sha)) {
-                    eprintln!(
-                        "note: {} is not in the folder (main was rewritten): the files whole at {}",
-                        &since[..7.min(since.len())],
-                        &commit[..7.min(commit.len())]
-                    );
-                    let mut out = String::new();
-                    for one in paths {
-                        let shown = git
-                            .show(dir, &commit, one.trim_matches('/'))
-                            .unwrap_or_default();
-                        let _ = write!(out, "== {one}\n{shown}");
-                    }
-                    return Ok(out);
-                }
-                let list: Vec<String> = paths.iter().map(|one| (*one).to_string()).collect();
-                git.diff_paths(dir, since, &commit, &list)
-                    .map_err(|failed| Self::fail(git::said(failed)))
-            }
+            Refs::Sync => self.repos(json, true),
+            Refs::Status => self.repos(json, false),
+            Refs::Show { repo, path } => self.show(repo, path),
+            Refs::Ls { repo, dir } => self.ls(repo, dir),
+            Refs::Diff { repo, from, paths } => self.diff(repo, from, paths),
             Refs::Permalink { repo, path, lines } => self.permalink(repo, path, lines),
             Refs::Grep(args) => self.grep(args),
         }
+    }
+
+    fn repos(&self, json: bool, syncing: bool) -> Said {
+        let now = clock::now();
+        let records = if syncing {
+            RefCommits::of(self.state_dir, self.git)
+                .with_board(self.board)
+                .sync()
+        } else {
+            RefRepos::of(self.state_dir).status()
+        };
+        let failed = syncing && records.iter().any(|r| !r["error"].is_null());
+        let out = if json {
+            prw_action::wire::json(serde_json::json!({"repos": records}))
+        } else {
+            Self::told(syncing, &records, now)
+        };
+        if failed {
+            Err((1, out.trim_end().to_string()))
+        } else {
+            Ok(out)
+        }
+    }
+
+    fn show(&self, key: &str, target: &str) -> Said {
+        let (path, record, commit) = self.reading(key)?;
+        let clean = target.trim_matches('/');
+        let (out, commit, noted_path) = match Kind::of(&record) {
+            Kind::Git => (
+                self.git()?
+                    .show(Path::new(&path), &commit, clean)
+                    .map_err(|failed| Self::fail(git::said(failed)))?,
+                commit,
+                clean.to_string(),
+            ),
+            Kind::Docs => (
+                RefDocs::of(&path).show(clean).map_err(Self::fail)?,
+                RefDocs::of(&path).file_hash(clean),
+                clean.to_string(),
+            ),
+            Kind::Confluence => {
+                let id = Self::page_id(&record, &path)?;
+                let text = RefConfluence::of(self.state_dir)
+                    .read_text(&id)
+                    .map_err(Self::fail)?;
+                (text, commit, refconfluence::PAGE_FILE.to_string())
+            }
+        };
+        self.noted(Self::who(&record), &commit, &[noted_path]);
+        Ok(out)
+    }
+
+    fn ls(&self, key: &str, dir: Option<&str>) -> Said {
+        let folder = dir.map_or("", |f| f.trim_matches('/'));
+        let (path, record, commit) = self.reading(key)?;
+        match Kind::of(&record) {
+            Kind::Docs => RefDocs::of(&path).ls(folder).map_err(Self::fail),
+            Kind::Confluence if folder.is_empty() => Ok(format!("{}\n", refconfluence::PAGE_FILE)),
+            Kind::Confluence => Err(Self::fail(format!("{folder}: not a folder in this page"))),
+            Kind::Git => self.ls_git(&path, &commit, folder),
+        }
+    }
+
+    fn ls_git(&self, path: &str, commit: &str, folder: &str) -> Said {
+        let tree = if folder.is_empty() {
+            commit.to_string()
+        } else {
+            format!("{commit}:{folder}")
+        };
+        let entries = self
+            .git()?
+            .ls_tree(Path::new(path), &tree)
+            .map_err(|failed| Self::fail(git::said(failed)))?;
+        Ok(entries
+            .into_iter()
+            .fold(String::new(), |mut out, (name, is_dir)| {
+                let _ = writeln!(out, "{name}{}", if is_dir { "/" } else { "" });
+                out
+            }))
+    }
+
+    fn diff(&self, key: &str, since: &str, paths: &[&str]) -> Said {
+        let (path, record, commit) = self.reading(key)?;
+        match Kind::of(&record) {
+            Kind::Docs => Ok(Self::whole_docs(&record, &path, paths)),
+            Kind::Confluence => self.whole_page(&record, &path, paths),
+            Kind::Git => self.diff_git(&path, since, &commit, paths),
+        }
+    }
+
+    fn whole_docs(record: &Value, path: &str, paths: &[&str]) -> String {
+        eprintln!(
+            "note: {} is a docs folder with no history: the files whole as they are now",
+            Self::who(record)
+        );
+        Self::headed(paths, |one| {
+            RefDocs::of(path)
+                .show(one)
+                .unwrap_or_else(|_| "(not there)\n".into())
+        })
+    }
+
+    fn whole_page(&self, record: &Value, path: &str, paths: &[&str]) -> Said {
+        eprintln!(
+            "note: {} is a Confluence page with no history: the page whole as it is now",
+            Self::who(record)
+        );
+        let id = Self::page_id(record, path)?;
+        let text = RefConfluence::of(self.state_dir)
+            .read_text(&id)
+            .unwrap_or_else(|_| "(not there)\n".into());
+        let listed = if paths.is_empty() {
+            &[refconfluence::PAGE_FILE]
+        } else {
+            paths
+        };
+        Ok(Self::headed(listed, |_| text.clone()))
+    }
+
+    fn diff_git(&self, path: &str, since: &str, commit: &str, paths: &[&str]) -> Said {
+        let git = self.git()?;
+        let dir = Path::new(path);
+        if !since.parse().is_ok_and(|sha| git.has_commit(dir, &sha)) {
+            eprintln!(
+                "note: {} is not in the folder (main was rewritten): the files whole at {}",
+                &since[..7.min(since.len())],
+                &commit[..7.min(commit.len())]
+            );
+            return Ok(Self::headed(paths, |one| {
+                git.show(dir, commit, one.trim_matches('/'))
+                    .unwrap_or_default()
+            }));
+        }
+        let list: Vec<String> = paths.iter().map(|one| (*one).to_string()).collect();
+        git.diff_paths(dir, since, commit, &list)
+            .map_err(|failed| Self::fail(git::said(failed)))
+    }
+
+    fn headed(paths: &[&str], text: impl Fn(&str) -> String) -> String {
+        paths.iter().fold(String::new(), |mut out, one| {
+            let _ = write!(out, "== {one}\n{}", text(one));
+            out
+        })
+    }
+
+    fn who(record: &Value) -> &str {
+        record["name"].as_str().unwrap_or("")
     }
 
     fn grep(&self, args: &[&str]) -> Said {
@@ -372,7 +378,7 @@ impl<'a> RefRead<'a> {
             let (hit, found) = git
                 .grep_at(dir, &words, rev, &targets)
                 .map_err(|failed| Self::fail(git::said(failed)))?;
-            let who = record["name"].as_str().unwrap_or("");
+            let who = Self::who(&record);
             let prefix = match kind {
                 Kind::Git => format!("{commit}:"),
                 Kind::Docs | Kind::Confluence => String::new(),
@@ -511,7 +517,7 @@ impl<'a> RefRead<'a> {
     fn permalink(&self, key: &str, target: &str, lines: Option<&str>) -> Said {
         let (path, record, commit) = self.reading(key)?;
         if Kind::of(&record) == Kind::Docs {
-            let who = record["name"].as_str().unwrap_or("");
+            let who = Self::who(&record);
             return Ok(format!("{who}/{}\n", target.trim_matches('/')));
         }
         if Kind::of(&record) == Kind::Confluence {
@@ -521,7 +527,7 @@ impl<'a> RefRead<'a> {
         let git = self.git()?;
         let dir = Path::new(&path);
         let remote = git.remote_url(dir).unwrap_or_default();
-        let who = record["name"].as_str().unwrap_or("");
+        let who = Self::who(&record);
         let base = Self::web_url(&remote).ok_or_else(|| {
             Self::fail(format!(
                 "{who}: origin ({}) is not a GitHub URL",

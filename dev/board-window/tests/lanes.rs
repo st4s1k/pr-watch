@@ -1062,9 +1062,17 @@ fn auto_scale_on_shows_auto_count_and_draining_and_off_shows_quiet_stepper() {
     r["runners"]["bugs2"] = up.clone();
     r["runners"]["bugs3"] = up;
     let h = common::drawn_from(Board::new(r), common::WIDE);
-    assert_eq!(h.query_all_by_label("Add a worker").count(), 0);
-    assert_eq!(h.query_all_by_label("Remove a worker").count(), 0);
     let bugs = card(&h, "BUGS").frame;
+    let auto_plus = h
+        .query_all_by_label("Add a worker")
+        .find(|n| bugs.contains(n.rect().center()))
+        .expect("Add a worker in BUGS while Auto-scale is on");
+    let auto_minus = h
+        .query_all_by_label("Remove a worker")
+        .find(|n| bugs.contains(n.rect().center()))
+        .expect("Remove a worker in BUGS while Auto-scale is on");
+    assert!(!auto_plus.accesskit_node().is_disabled());
+    assert!(!auto_minus.accesskit_node().is_disabled());
     assert!(
         words(&h, "Workers Auto · 2")
             .iter()

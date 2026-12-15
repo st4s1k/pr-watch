@@ -70,6 +70,16 @@ fn set_setting_auto_scale_workers_and_settings_read() {
         false
     )
     .is_err());
+
+    SetSetting::run(t.path(), &["autoScaleWorkers".into(), "true".into()], false).unwrap();
+    assert!(read().auto_scale_workers);
+    SetSetting::run(
+        t.path(),
+        &["bugs".into(), "workers".into(), "2".into()],
+        false,
+    )
+    .unwrap();
+    assert!(!read().auto_scale_workers);
 }
 
 #[test]
@@ -339,6 +349,8 @@ fn runners_header_toggle_flips_auto_scale_setting() {
 
 #[test]
 fn manual_worker_plus_and_minus_disable_auto_scale() {
+    use egui_kittest::kittest::NodeT;
+
     let rec = Recorder::new();
     let mut r = saved();
     r["settings"]["auto_scale_workers"] = json!(true);
@@ -347,24 +359,15 @@ fn manual_worker_plus_and_minus_disable_auto_scale() {
     let mut h = running(r, &rec, WIDE);
     settle(&mut h);
 
-    assert_eq!(h.query_all_by_label("Add a worker").count(), 0);
-    assert_eq!(h.query_all_by_label("Remove a worker").count(), 0);
-
-    h.query_all(By::new().label("Auto-scale workers").role(Role::Switch))
-        .next()
-        .expect("Auto-scale switch")
-        .click();
-    wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["set-setting autoScaleWorkers false"]);
-
     click(&mut h, "Add a worker", 1);
-    wait_for(&mut h, &rec, 3);
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls(), ["set-setting bugs workers 3", "start-bugs"]);
     assert_eq!(
-        rec.calls(),
-        [
-            "set-setting autoScaleWorkers false",
-            "set-setting bugs workers 3",
-            "start-bugs",
-        ]
+        h.query_all(By::new().label("Auto-scale workers").role(Role::Switch))
+            .next()
+            .expect("Auto-scale switch")
+            .accesskit_node()
+            .toggled(),
+        Some(eframe::egui::accesskit::Toggled::False)
     );
 }

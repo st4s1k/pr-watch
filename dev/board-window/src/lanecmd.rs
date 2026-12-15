@@ -200,23 +200,13 @@ impl LaneCmd {
             .get(crate::runners::AUTO_SCALE)
             .copied()
             .unwrap_or(settings.auto_scale_workers);
-        if auto_scale {
-            let running = LaneHead::running_workers(&b.read, l);
-            if running > count {
-                ui.label(
-                    RichText::new(format!("· {running} running")).color(Tone::Amber.colour(tokens)),
-                );
-            }
-            ui.label(RichText::new(format!("Workers Auto · {count}")).color(tokens.muted));
-            return;
-        }
         let runner = crate::settings::owner(own);
         let set = |workers: u32| cmd(&["set-setting", runner, "workers", &workers.to_string()]);
         let mut steps = set(count + 1);
         if l.runner.as_ref().is_ok_and(|r| r.running) {
             steps.extend(cmd(&[&format!("start-{}", l.key)]));
         }
-        Controls::quiet_tip(
+        let added = Controls::quiet_tip(
             ui,
             b,
             &QuietTip {
@@ -228,8 +218,10 @@ impl LaneCmd {
             None,
             steps,
         );
-        ui.label(RichText::new(count.to_string()).color(tokens.muted));
-        Controls::quiet_tip(
+        if !auto_scale {
+            ui.label(RichText::new(count.to_string()).color(tokens.muted));
+        }
+        let removed = Controls::quiet_tip(
             ui,
             b,
             &QuietTip {
@@ -241,9 +233,22 @@ impl LaneCmd {
             (count < 2).then_some("One worker is the least."),
             set(count.saturating_sub(1).max(1)),
         );
-        ui.label(RichText::new("Workers").color(tokens.muted));
-        if let Some(words) = LaneHead::short_workers(&b.read, l) {
-            ui.label(RichText::new(words).color(Tone::Amber.colour(tokens)));
+        if auto_scale && (added || removed) {
+            b.switches.insert(crate::runners::AUTO_SCALE.into(), false);
+        }
+        if auto_scale {
+            let running = LaneHead::running_workers(&b.read, l);
+            if running > count {
+                ui.label(
+                    RichText::new(format!("· {running} running")).color(Tone::Amber.colour(tokens)),
+                );
+            }
+            ui.label(RichText::new(format!("Workers Auto · {count}")).color(tokens.muted));
+        } else {
+            ui.label(RichText::new("Workers").color(tokens.muted));
+            if let Some(words) = LaneHead::short_workers(&b.read, l) {
+                ui.label(RichText::new(words).color(Tone::Amber.colour(tokens)));
+            }
         }
     }
 }

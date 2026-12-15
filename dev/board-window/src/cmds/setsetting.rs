@@ -357,6 +357,9 @@ impl SetSetting {
                 all.remove(key);
             }
             all.insert(id.into(), now);
+            if part == "workers" {
+                all.insert("autoScaleWorkers".into(), json!(false));
+            }
             Some((format!("{runner} {part}"), was, after))
         })
     }

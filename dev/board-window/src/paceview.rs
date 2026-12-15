@@ -52,6 +52,10 @@ pub(crate) fn week_end(pool: Pool, quota: Option<&Quota>, history: &[QuotaReadin
     })
 }
 
+fn same_week(limit: &Limit, end: i64) -> bool {
+    refill(limit).is_none_or(|r| (r - end).abs() <= 60)
+}
+
 pub(crate) fn raw_week_points(
     pool: Pool,
     quota: Option<&Quota>,
@@ -62,11 +66,17 @@ pub(crate) fn raw_week_points(
     let mut raw: Vec<(i64, f64)> = history
         .iter()
         .filter(|r| r.at >= start && r.at <= end)
-        .filter_map(|r| Some((r.at, used_of(week_of(&r.limits, pool)?)?)))
+        .filter_map(|r| {
+            let limit = week_of(&r.limits, pool)?;
+            same_week(limit, end).then_some((r.at, used_of(limit)?))
+        })
         .collect();
     raw.sort_by_key(|(at, _)| *at);
     if let Some(q) = quota.filter(|q| q.error.is_none() && q.at >= start && q.at <= end) {
-        if let Some(used) = week_of(&q.limits, pool).and_then(used_of) {
+        if let Some(used) = week_of(&q.limits, pool)
+            .filter(|l| same_week(l, end))
+            .and_then(used_of)
+        {
             if raw.last().is_none_or(|(at, _)| q.at > *at) {
                 raw.push((q.at, used));
             }

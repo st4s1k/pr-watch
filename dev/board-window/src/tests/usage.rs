@@ -1518,3 +1518,79 @@ fn body_names_the_active_source_for_claude_and_antigravity_pools() {
         );
     }
 }
+
+#[test]
+fn agy_split_ignores_downward_jitter_without_cliff() {
+    use crate::reader::series::{agy_split, AgyRow, Caller};
+    let start = 0;
+    let end = 7 * 24 * 3600;
+    let raw = vec![(300, 23.0), (600, 21.0), (900, 22.0), (1200, 24.0)];
+    let rows = vec![
+        AgyRow {
+            at: 100,
+            units: 300.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+        AgyRow {
+            at: 200,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::PrWatch,
+        },
+        AgyRow {
+            at: 1000,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+    ];
+    let split = agy_split(&raw, &rows, start, end).unwrap();
+    for pair in split.points.windows(2) {
+        assert!(
+            pair[1][1] >= pair[0][1],
+            "non-monotonic points: {:?}",
+            split.points
+        );
+    }
+    assert_eq!(split.points.last().unwrap()[1], 24.0);
+    assert_eq!(split.builds.last().unwrap()[1], 18.25);
+    assert_eq!(split.prwatch.last().unwrap()[1], 5.75);
+}
+
+#[test]
+fn raw_week_points_excludes_prior_refill_window() {
+    use crate::paceview::raw_week_points;
+    use crate::reader::quota::{Limit, Quota, QuotaReading, Span};
+
+    let start = 1_700_000_000;
+    let end = start + 7 * 24 * 3600;
+    let ts = |s: i64| Timestamp::from_second(s).unwrap().to_string();
+    let limit = |left: f64, refill: String| Limit {
+        family: "Gemini".into(),
+        span: Span::Week,
+        left: Some(left),
+        refill,
+    };
+    let history = vec![
+        QuotaReading {
+            at: start + 100,
+            limits: vec![limit(40.0, ts(end - 120))],
+        },
+        QuotaReading {
+            at: start + 200,
+            limits: vec![limit(90.0, ts(end + 30))],
+        },
+        QuotaReading {
+            at: start + 300,
+            limits: vec![limit(85.0, String::new())],
+        },
+    ];
+    let stale_quota = Quota {
+        at: start + 400,
+        limits: vec![limit(50.0, ts(end - 3600))],
+        error: None,
+    };
+    let got = raw_week_points(Pool::Gemini, Some(&stale_quota), &history, start, end);
+    assert_eq!(got, vec![(start + 200, 10.0), (start + 300, 15.0)]);
+}

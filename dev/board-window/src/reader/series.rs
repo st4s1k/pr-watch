@@ -307,7 +307,6 @@ fn quota_spans(quota: &[(i64, f64)], start: i64) -> Vec<QuotaSpan> {
     } else {
         quota[0]
     };
-    let mut prev_t = anchor_t;
     for &(t, u) in quota {
         if t <= anchor_t {
             continue;
@@ -321,25 +320,7 @@ fn quota_spans(quota: &[(i64, f64)], start: i64) -> Vec<QuotaSpan> {
             });
             anchor_t = t;
             anchor_u = u;
-        } else if u < anchor_u - 1.0 {
-            if prev_t > anchor_t {
-                spans.push(QuotaSpan {
-                    from: anchor_t,
-                    to: prev_t,
-                    from_u: anchor_u,
-                    to_u: anchor_u,
-                });
-            }
-            spans.push(QuotaSpan {
-                from: prev_t,
-                to: t,
-                from_u: anchor_u,
-                to_u: u,
-            });
-            anchor_t = t;
-            anchor_u = u;
         }
-        prev_t = t;
     }
     if let Some(&(last_t, _)) = quota.last() {
         if last_t > anchor_t {
@@ -378,30 +359,6 @@ pub fn agy_split(
     let mut level_prwatch = 0.0_f64;
     for (idx, span) in spans.iter().enumerate() {
         let delta = span.to_u - span.from_u;
-        if delta < 0.0 {
-            let keep = if span.from_u > 0.0 {
-                (span.to_u / span.from_u).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            push_split_point(
-                &mut out,
-                x_of(span.from),
-                span.from_u,
-                level_builds,
-                level_prwatch,
-            );
-            level_builds *= keep;
-            level_prwatch *= keep;
-            push_split_point(
-                &mut out,
-                x_of(span.to),
-                span.to_u,
-                level_builds,
-                level_prwatch,
-            );
-            continue;
-        }
         let in_span: Vec<&AgyRow> = sorted_rows
             .iter()
             .filter(|r| {

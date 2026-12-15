@@ -48,7 +48,7 @@ The first launch opens **Welcome**, checks what is missing, and guides you throu
 
 ## Developer edition
 
-Contributors working on PR Watch itself can build `PR Watch (Dev)` from source. It docks build queues, runner lanes, and quota pace charts inside the window.
+Contributors working on PR Watch itself can build `PR Watch (Dev)` from source against their own clone or fork. It docks build queues, runner lanes, and quota pace charts inside the window. Report bugs or suggest features in [GitHub Issues](https://github.com/st4s1k/pr-watch/issues), and send code changes through pull requests ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 <details>
 <summary>Preview the Developer edition workspace</summary>

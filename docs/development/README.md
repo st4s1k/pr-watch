@@ -4,6 +4,7 @@ The tests, how the code is laid out, building the app, and releases.
 Back to the [README](../../README.md).
 > Working on pr-watch itself? Start with [`BUILDING.md`](../../BUILDING.md), the rules for building, and `~/.pr-watch-dev/topics/`, so any session can
 > pick up. The tools under `dev/` (the queue runner, the dev board): [Dev tools](dev-tools.md); how the code is laid out: [Architecture](architecture.md).
+> Developer edition runs against your own clone or fork. Report bugs or suggest features in [GitHub Issues](https://github.com/st4s1k/pr-watch/issues), and send code changes as pull requests ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ![PR Watch Developer edition in Spring Night showing runner lanes, violet dev rails, and usage pace charts](devboard.png)
 

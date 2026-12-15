@@ -675,7 +675,11 @@ mod ground_and_door {
             .unwrap();
         let mut reply = String::new();
         std::io::Read::read_to_string(&mut stream, &mut reply).unwrap();
-        assert!(reply.contains("ABC-1"), "{reply}");
+        assert!(
+            reply.contains("ABC-1"),
+            "fake jira reply missing ABC-1 (len={})",
+            reply.len()
+        );
         let seen = jira.seen();
         assert_eq!(seen.len(), 1);
         assert_eq!(

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleared CodeQL log-injection alert in test suite
+
+- **Fixed** Nothing changes for you, only a test. `the_ground_and_the_door` in `crates/ticket-workflow/tests/testsuite/serve.rs` no longer prints raw socket bytes in its assertion message.
+
 ### Review retries no longer loop refused on the same head
 
 - **Fixed** A timed-out follow-up or by-hand review pass now keeps its new-activity mark and by-hand flag when retried. Same-head retries and out-of-date passes can now start instead of looping refused.

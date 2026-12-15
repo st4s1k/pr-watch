@@ -58,8 +58,9 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    Why: the maintainer, 2026-10-16, on a session that missed their answer while it waited: "implementation just has
    to delegate better".
 7. **A question to someone outside GitHub sets the wait mark.** Run `ticket-workflow wait <repo> <pr> "<who>" "<what>"`
-   at once, and `ticket-workflow unwait <repo> <pr>` when the answer arrives. See `../prw-pr-implement/references/parts-and-gotchas.md`
-   for the `"you"` move format and multi-condition holds.
+   at once, and `ticket-workflow unwait <repo> <pr>` when the answer arrives. A wait on your user passes who `"you"`,
+   and what as their move under 25 words: `ticket-workflow wait <repo> <pr> "you" "Press Chat on this card, paste the accounts rows. The fix session then fixes the record."`.
+   See `../prw-pr-implement/references/parts-and-gotchas.md` for multi-condition holds.
 8. **A GitHub step that fails on the network is reported, not waited on.** Your reply posts or a description
    edit that times out or cannot connect (timeout, DNS, refused or reset connection): run `ticket-workflow net-failed <repo> <pr>
    replies|description "<the error text>"`, set no wait mark, and end the turn. PR Watch pauses, and tells you once

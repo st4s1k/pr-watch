@@ -9,7 +9,7 @@ use prw_ui::themes::Scheme;
 use prw_window::app::App;
 use prw_window::blockedline::BlockedLine;
 use prw_window::myprs::MyPrs;
-use prw_window::tickets::Tickets;
+use prw_window::tickets::{Note, TicketGroup, TicketRow, Tickets};
 use std::path::{Path, PathBuf};
 
 const BLOCKED_WORLD: &str = include_str!("worlds/my-tickets-blocked.json");
@@ -126,4 +126,91 @@ fn a_pr_cards_merge_after_line_links_its_ticket_and_lists_each_on_hover() {
     harness.get_by_label_contains("and 1 more").hover();
     harness.run_steps(8);
     harness.get_by_label_contains("Merge after PRJ-10 · status unknown");
+}
+
+#[test]
+fn a_waits_on_stage_key_renders_as_a_link_with_arrow_and_opens_on_click() {
+    let url = "https://jira.example/browse/TEAM-109";
+    let tickets = Tickets {
+        count: 1,
+        groups: vec![TicketGroup {
+            id: "active".into(),
+            title: "Active".into(),
+            open: true,
+            rows: vec![TicketRow {
+                key: "TEAM-110".into(),
+                title: "Ship checkout fix".into(),
+                status: "In Progress".into(),
+                tone: "prog".into(),
+                stage: Some(Note {
+                    text: "Waits on TEAM-109".into(),
+                    href: url.into(),
+                    ..Note::default()
+                }),
+                ..TicketRow::default()
+            }],
+            ..TicketGroup::default()
+        }],
+        ..Tickets::default()
+    };
+    let (mut harness, _, _) = window_with("waits-on-link.json", vec![Ok(tickets)]);
+    harness.get_by_label("Waits on ");
+    harness
+        .get_by_role_and_label(egui::Role::Link, "TEAM-109 ↗")
+        .click();
+    harness.step();
+    let opened: Vec<String> = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|cmd| match cmd {
+            egui::OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(opened, vec![url.to_string()]);
+}
+
+#[test]
+fn a_hover_link_without_an_inline_key_still_renders_as_a_link_with_arrow() {
+    let url = "https://jira.example/board";
+    let tickets = Tickets {
+        count: 1,
+        groups: vec![TicketGroup {
+            id: "active".into(),
+            title: "Active".into(),
+            open: true,
+            rows: vec![TicketRow {
+                key: "TEAM-111".into(),
+                title: "Follow up on review".into(),
+                status: "In Progress".into(),
+                tone: "prog".into(),
+                stage: Some(Note {
+                    text: "Waits on review".into(),
+                    href: url.into(),
+                    ..Note::default()
+                }),
+                ..TicketRow::default()
+            }],
+            ..TicketGroup::default()
+        }],
+        ..Tickets::default()
+    };
+    let (mut harness, _, _) = window_with("waits-on-fallback-link.json", vec![Ok(tickets)]);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Waits on review ↗")
+        .click();
+    harness.step();
+    let opened: Vec<String> = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|cmd| match cmd {
+            egui::OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(opened, vec![url.to_string()]);
 }

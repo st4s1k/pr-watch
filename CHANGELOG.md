@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Clickable Waits on ticket keys show as links in ticket rows
+
+- **Fixed** Clickable `Waits on` ticket keys under a ticket's title now show as blue links with `↗`,
+  underline on hover, and a pointing-hand cursor. Before this change, they looked like plain muted text.
+
 ### Chat unread bubble clears on the first click
 
 - **Fixed** Clicking a ticket's Chat icon with a blue unread bubble now clears the bubble on the first click. Ticket chats also refresh after the thread is marked seen.

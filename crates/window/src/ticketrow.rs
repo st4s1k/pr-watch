@@ -553,27 +553,42 @@ impl<'a> Under<'a> {
             controls::web_link(&mut child, &self.words.text, url);
             return;
         }
+        if let Some(url) = self.hover_link {
+            let mut child = Self::line_ui(ui, spot, "ticket-wait-link", key);
+            child.style_mut().override_font_id = Some(theme::regular(theme::SUB_TEXT));
+            let colour = theme::tokens(ui.ctx()).muted;
+            let text = self.words.text.as_str();
+            let line = child.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+                if let Some((lead, linked, rest)) = split_inline_link(text, &url) {
+                    if !lead.is_empty() {
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(lead).color(colour))
+                                .selectable(false),
+                        );
+                    }
+                    controls::web_link(ui, &format!("{linked} ↗"), &url);
+                    if !rest.is_empty() {
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(rest).color(colour))
+                                .selectable(false)
+                                .truncate(),
+                        );
+                    }
+                } else {
+                    let label = if text.is_empty() { url.as_str() } else { text };
+                    controls::web_link(ui, &format!("{label} ↗"), &url);
+                }
+            });
+            widgets::tooltip(line.response.interact(Sense::hover()), &url);
+            return;
+        }
         let galley = self.galley(ui, room);
         let rows = galley.rows.len().max(1).to_f32().unwrap_or(1.0);
         let unset = theme::tokens(ui.ctx()).text;
         let size = galley.size();
         ui.painter()
             .galley(Pos2::new(x, cy - size.y / rows / 2.0), galley, unset);
-        if let Some(url) = self.hover_link {
-            let hit = Rect::from_min_size(
-                Pos2::new(x, cy - theme::SUB_ROW / 2.0),
-                egui::vec2(size.x.min(room.max(0.0)), theme::SUB_ROW * rows),
-            );
-            let response = ui.interact(
-                hit,
-                ui.make_persistent_id(("ticket-wait-link", key, url.as_str())),
-                Sense::click(),
-            );
-            let response = widgets::tooltip(response, &url);
-            if response.clicked() {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-            }
-        }
     }
 
     fn line_ui(ui: &mut Ui, spot: Rect, kind: &str, key: &str) -> Ui {
@@ -609,6 +624,17 @@ impl<'a> Under<'a> {
         words.wrap.break_anywhere = true;
         ui.painter().layout_job(words)
     }
+}
+
+fn split_inline_link<'a>(text: &'a str, url: &str) -> Option<(&'a str, &'a str, &'a str)> {
+    let trimmed = url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or(url)
+        .trim_end_matches('/');
+    let key = trimmed.rsplit('/').next().filter(|part| !part.is_empty())?;
+    let (lead, rest) = text.split_once(key)?;
+    Some((lead, &text[lead.len()..lead.len() + key.len()], rest))
 }
 
 pub struct PrRow<'a> {

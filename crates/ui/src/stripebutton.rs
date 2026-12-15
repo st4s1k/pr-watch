@@ -1,7 +1,8 @@
+use crate::collision;
 use crate::icons::Icon;
 use crate::theme::{self, Palette, Tone};
 use crate::widgets;
-use egui::{Color32, Pos2, Rect, Response, Role, Sense, Ui, Vec2};
+use egui::{Color32, Id, LayerId, Pos2, Rect, Response, Role, Sense, Ui, Vec2};
 
 #[derive(Clone, Copy)]
 pub struct StripeColours {
@@ -91,7 +92,12 @@ impl StripeButton<'_> {
         );
         if let Some((text, tone)) = self.badge {
             let badge_rect = Self::badge_rect(ui, icon_box, &text);
-            widgets::badge(ui, badge_rect, &text, tone);
+            let badge_layer = LayerId::new(ui.layer_id().order, Id::unique(collision::BADGE_LAYER));
+            let painter = ui
+                .ctx()
+                .layer_painter(badge_layer)
+                .with_clip_rect(ui.clip_rect());
+            widgets::badge_on(&painter, ui.ctx(), badge_rect, &text, tone);
         }
         if let Some(text) = self.label {
             let galley =

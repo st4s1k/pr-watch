@@ -124,21 +124,25 @@ pub fn badge_width(ui: &Ui, text: &str) -> f32 {
 }
 
 pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
-    let t = theme::tokens(ui.ctx());
+    badge_on(ui.painter(), ui.ctx(), rect, text, tone);
+}
+
+pub fn badge_on(painter: &egui::Painter, ctx: &egui::Context, rect: Rect, text: &str, tone: Tone) {
+    let t = theme::tokens(ctx);
     let colours = badge_colours(t, tone);
     let stroke = if colours.edge == Color32::TRANSPARENT {
         Stroke::NONE
     } else {
         Stroke::new(1.0, colours.edge)
     };
-    ui.painter().rect(
+    painter.rect(
         rect,
         theme::corner(),
         colours.fill,
         stroke,
         egui::StrokeKind::Inside,
     );
-    ui.painter().text(
+    painter.text(
         rect.center(),
         Align2::CENTER_CENTER,
         text,
@@ -813,9 +817,8 @@ pub fn status_in(ui: &mut Ui, rect: Rect, text: &str, dot_colour: Color32, muted
         radius,
         dot_colour,
     );
-    let galley = ui
-        .painter()
-        .layout_no_wrap(text.to_owned(), theme::regular(theme::BODY), ink);
+    let room = (rect.width() - theme::STATUS_DOT_BOX - theme::STATUS_DOT_GAP).max(0.0);
+    let galley = truncated(ui, text, theme::regular(theme::BODY), ink, room);
     let x = rect.left() + theme::STATUS_DOT_BOX + theme::STATUS_DOT_GAP;
     ui.painter().galley(
         Pos2::new(x, rect.center().y - galley.size().y / 2.0),

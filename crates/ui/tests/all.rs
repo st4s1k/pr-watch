@@ -1,6 +1,7 @@
 #![allow(clippy::disallowed_methods)]
 
 mod chatbutton;
+mod collision;
 mod controls;
 mod foldhead;
 mod icons;
@@ -13,6 +14,7 @@ mod procs;
 mod question;
 mod rules;
 mod spin;
+mod splitrow;
 mod stepbar;
 mod surface;
 mod tabadd;

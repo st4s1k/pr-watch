@@ -1,7 +1,9 @@
 pub mod area;
 pub mod chatbutton;
 pub mod codeblock;
+pub mod collision;
 pub mod controls;
+pub mod density;
 pub mod dialogfoot;
 pub mod draftrow;
 pub mod fonts;
@@ -18,6 +20,7 @@ pub mod procs;
 pub mod question;
 pub mod space;
 pub mod spin;
+pub mod splitrow;
 pub mod stepbar;
 pub mod stripebutton;
 pub mod surface;

@@ -15,6 +15,7 @@ use prw_types::statedir::StateDir;
 use serde_json::Value;
 use std::fmt::Write as _;
 
+use crate::act::Act;
 use crate::claim::Claim;
 use crate::closes::Close;
 use crate::endpass::EndPass;
@@ -28,6 +29,7 @@ use crate::newslines::NewsLines;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::posting::Posting;
+use crate::queue::Entry;
 use crate::rebaseline::RebaseLine;
 use crate::runs::Runs;
 use crate::standing::Standing;
@@ -191,6 +193,9 @@ impl<'a> SessionWords<'a> {
         let facts = self.reviewable(repo, pr, full)?;
         let since = ReviewPass::of(&key).news(ctx)?;
         let news = since.is_some();
+        let retry = Entry::get(ctx.conn, &key)?.is_some_and(|e| e.retry);
+        let picture = ctx.picture(&key).ok();
+        let out_of_date = Act::out_of_date(ctx, &key, picture.as_ref());
         let level = Level::of(self.state_dir, repo.name.as_str(), facts.author.as_str());
         let existing = match Claim::held(ctx.conn, &key, ctx.now)? {
             Some(claim) if claim.session == session && claim.head == facts.head.as_str() => {
@@ -209,7 +214,7 @@ impl<'a> SessionWords<'a> {
                 ctx.conn,
                 &key,
                 &Claim::new(session, facts.head.as_str(), facts.author.as_str(), ctx.now),
-                full || news,
+                full || news || retry || out_of_date,
             )?;
             if let Some(stale) = Lock::get(ctx.conn, &key)? {
                 let cause = Self::stop_cause(ctx.conn, &key, &stale);

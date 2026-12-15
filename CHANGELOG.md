@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Review retries no longer loop refused on the same head
+
+- **Fixed** A timed-out follow-up or by-hand review pass now keeps its new-activity mark and by-hand flag when retried. Same-head retries and out-of-date passes can now start instead of looping refused.
+
 ### Updated six documentation pages to match the app
 
 - **Fixed** Nothing changes for you in the app, only the docs. Updated six pages under `docs/` so they match what PR

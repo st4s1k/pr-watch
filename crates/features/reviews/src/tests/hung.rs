@@ -325,3 +325,34 @@ fn a_pr_stopped_twice_waits() {
         );
     });
 }
+
+#[test]
+fn retry_preserves_news_and_by_hand_for_same_head_pass() {
+    let mut w = World::new("retry-preserves-news-by-hand");
+    w.watched();
+    w.running(ID);
+    w.live(ID, SessionKind::Review, "working", NOW - 60);
+    let since = prw_pr::picture::Mark {
+        at: "2026-12-15T00:00:00Z".into(),
+        ..prw_pr::picture::Mark::default()
+    };
+    w.ctx(|_, _, _, ctx| {
+        let pass = ReviewPass::of(KEY);
+        pass.started(ctx, ID, true).unwrap();
+        pass.news_put(ctx, &since).unwrap();
+    });
+    w.gone_on_end();
+    w.ends(ID, 1);
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        let retried = Hung::of(state_dir, sessions, programs)
+            .end_running(ctx, KEY, PassEvent::Hung, Who::App, StopCause::NoAnswer)
+            .unwrap();
+        assert!(retried);
+        let pass = ReviewPass::of(KEY);
+        assert_eq!(pass.state(ctx).unwrap().as_deref(), Some("queued"));
+        assert_eq!(pass.news(ctx).unwrap(), Some(since));
+        let entry = crate::queue::Entry::get(ctx.conn, KEY).unwrap().unwrap();
+        assert!(entry.retry);
+        assert!(entry.asked.is_some());
+    });
+}

@@ -307,6 +307,15 @@ impl Act {
             || TextPass::marked(ctx.conn, key).is_some()
     }
 
+    pub(crate) fn out_of_date(
+        ctx: &Ctx,
+        key: &str,
+        picture: Option<&prw_pr::picture::Picture>,
+    ) -> bool {
+        Self::text_or_sources_changed(ctx, key)
+            || picture.is_some_and(|p| p.staged.unread || p.talk.debate_unread)
+    }
+
     pub(crate) fn queue_if_needed(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -326,9 +335,7 @@ impl Act {
         if Stops::waits(ctx.conn, key, picture.head_str())? {
             return Ok(());
         }
-        let out_of_date = Self::text_or_sources_changed(ctx, key)
-            || picture.staged.unread
-            || picture.talk.debate_unread;
+        let out_of_date = Self::out_of_date(ctx, key, Some(&picture));
         let told = picture.told();
         let news = told.names();
         if !out_of_date

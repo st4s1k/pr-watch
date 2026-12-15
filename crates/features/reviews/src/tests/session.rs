@@ -544,3 +544,54 @@ fn lock_still_on_names_login_when_repo_login_is_known() {
         Some("It blocks the merge: dismiss that review on the PR (the link), as me.")
     );
 }
+
+#[test]
+fn start_pass_claims_same_head_when_entry_is_retry() {
+    let mut w = World::new();
+    w.facts("ann");
+    keep::Keep::on(&w.conn)
+        .note_put("review-done", KEY, "a000301")
+        .unwrap();
+    crate::queue::Entry {
+        retry: true,
+        ..crate::queue::Entry::default()
+    }
+    .put(&mut w.conn, KEY)
+    .unwrap();
+    w.writes
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("9001".into()));
+    w.writes
+        .expect_fold_old_reviews()
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    let said = w
+        .run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", false))
+        .unwrap();
+    assert!(said.contains("lock: 9001"), "{said}");
+}
+
+#[test]
+fn start_pass_claims_same_head_when_out_of_date() {
+    let mut w = World::new();
+    w.facts("ann");
+    keep::Keep::on(&w.conn)
+        .note_put("review-done", KEY, "a000301")
+        .unwrap();
+    keep::Keep::on(&w.conn)
+        .note_put(crate::textpass::CHANGED, KEY, "title or description edited")
+        .unwrap();
+    w.writes
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("9001".into()));
+    w.writes
+        .expect_fold_old_reviews()
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    let said = w
+        .run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", false))
+        .unwrap();
+    assert!(said.contains("lock: 9001"), "{said}");
+}

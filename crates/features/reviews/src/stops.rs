@@ -46,13 +46,23 @@ impl Stops {
             .as_deref()
             == Some(head.as_str());
         if cause.retries() && !already && Act::reviewable(ctx, key) {
+            let by_hand = pass.by_hand(ctx)?;
+            let news = pass.news(ctx)?;
             keep::Keep::on(ctx.conn).note_put(LIMIT_STOP, key, &head)?;
             keep::Keep::on(ctx.conn).note_del(STOP_WAITS, key)?;
             pass.queue(ctx)?;
+            if let Some(since) = &news {
+                pass.news_put(ctx, since)?;
+            }
             let lines = picture.map_or(0, |p| p.size);
             Entry {
                 at: ctx.now,
                 lines,
+                asked: if by_hand {
+                    Some(Entry::next_ask(ctx.conn)?)
+                } else {
+                    None
+                },
                 retry: true,
                 ..Entry::default()
             }

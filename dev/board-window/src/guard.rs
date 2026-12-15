@@ -156,6 +156,8 @@ fn is_read_only_pipe(before: &str) -> bool {
             | "tr"
             | "echo"
             | "printf"
+            | "jq"
+            | "lsof"
     ) {
         return true;
     }
@@ -177,10 +179,32 @@ fn is_read_only_pipe(before: &str) -> bool {
                     | "branch"
                     | "ls-tree"
                     | "ls-files"
+                    | "ls-remote"
                     | "rev-list"
                     | "shortlog"
             )
         );
+    }
+    if cmd == "tmux" {
+        let rest: Vec<&str> = iter.map(String::as_str).collect();
+        let mut i = 0;
+        while i < rest.len() && rest[i].starts_with('-') {
+            i += if matches!(rest[i], "-L" | "-S" | "-f") {
+                2
+            } else {
+                1
+            };
+        }
+        return matches!(
+            rest.get(i).copied(),
+            Some("capture-pane" | "list-sessions" | "list-panes" | "list-windows" | "ls")
+        );
+    }
+    if cmd == "prw-dev" || cmd.ends_with("/prw-dev") {
+        let rest: Vec<&str> = iter.map(String::as_str).collect();
+        if rest.first().copied() == Some("run") {
+            return matches!(rest.get(1).copied(), Some("status" | "progress"));
+        }
     }
     false
 }

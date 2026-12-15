@@ -220,6 +220,27 @@ fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
     ))
     .is_none());
     assert!(Guard::refusal(&bash("grep -rn foo . | head -n 30 || echo none")).is_none());
+    assert!(Guard::refusal(&bash(
+        "jq -r '.[]' a.json 2>/dev/null | head -n 60 || head -c 800 a.json"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash(
+        "lsof +D /tmp/dir 2>/dev/null | head -n 40 && echo ok"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash("git ls-remote origin | head -n 30 && echo ok")).is_none());
+    assert!(Guard::refusal(&bash(
+        "tmux has-session -t s 2>/dev/null && tmux capture-pane -pt s | tail -n 12 || echo done"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash(
+        "dev/board-window/target/release/prw-dev run progress --json | head -c 2000 && echo ok"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash(
+        "dev/board-window/target/release/prw-dev run status | tail -n 15 && echo ok"
+    ))
+    .is_none());
 }
 
 #[test]

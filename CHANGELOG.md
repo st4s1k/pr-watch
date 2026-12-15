@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Clicking Dev chat rail button closes the panel when already open
+
+- **Fixed** Clicking the **Dev chat** button on the right rail now closes the Chat panel when Dev chat is already open in front.
+
 ### Docs now say how a click selects and opens Detail
 
 - **Changed** The guides now say a single click selects a row. A double click or the row's **Detail** button opens

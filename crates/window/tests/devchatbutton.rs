@@ -140,6 +140,20 @@ mod developer {
     }
 
     #[test]
+    fn a_press_with_dev_chat_in_front_closes_the_pane() {
+        let (prw, seen) = Watching::new();
+        let mut harness = window("devchatbutton-close.json", prw);
+        press(&mut harness);
+        assert!(harness.state().on_screen(Pane::Chat));
+        assert!(dev_in_front(&harness));
+        assert!(pressed(&harness));
+        press(&mut harness);
+        assert!(!harness.state().on_screen(Pane::Chat));
+        assert!(!pressed(&harness));
+        assert_eq!(dev_opens(&seen), 1);
+    }
+
+    #[test]
     fn the_menu_bar_opens_no_second_dev_chat() {
         let (prw, seen) = Watching::new();
         let mut harness = window("devchatbutton-menubar.json", prw);

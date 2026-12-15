@@ -812,7 +812,11 @@ impl Bars<'_> {
             colours: StripeColours::violet(theme::tokens(ui.ctx())),
         };
         if button.show(ui, front, Sense::click()).clicked() {
-            self.app.open_dev_chat();
+            if front {
+                self.app.close_pane(Pane::Chat);
+            } else {
+                self.app.open_dev_chat();
+            }
         }
     }
 

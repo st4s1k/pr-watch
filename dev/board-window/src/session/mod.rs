@@ -46,7 +46,7 @@ use crate::reader::settings::{Source, JOBS, JOB_SETTINGS};
 use crate::reader::sources::{Pool, Step};
 use crate::reader::when::When;
 use agy::{Agy, AGY_GOES_ON};
-use chain::{Chain, ChainSources, Take, WalkRule};
+use chain::{Chain, ChainSources, OnGate, Take, WalkRule};
 use clock::Clock;
 use cloud::{Cloud, CloudEnd, BLOCKER};
 use config::SessionConfig;
@@ -1051,7 +1051,7 @@ impl<'a> Session<'a> {
             week_full: self.sources.week_full(),
             job_waits: walk.job_waits,
             urgent: walk.urgent,
-            gate_fallback: self.sources.gate_fallback(),
+            on_gate: OnGate::of(self.config.gate_fallback()),
         }
     }
 
@@ -1064,10 +1064,8 @@ impl<'a> Session<'a> {
         quota: &mut QuotaPick,
     ) -> Option<Step> {
         if !quota.asked {
-            let pools: Vec<Step> = if !rule.gate_fallback {
-                vec![step]
-            } else {
-                steps
+            let pools: Vec<Step> = match rule.on_gate {
+                OnGate::Fallback => steps
                     .iter()
                     .zip(tried)
                     .filter(|(s, was_tried)| {
@@ -1077,7 +1075,8 @@ impl<'a> Session<'a> {
                             && (**s != Step::Subscription || !rule.skips_subscription(steps))
                     })
                     .map(|(s, _)| *s)
-                    .collect()
+                    .collect(),
+                OnGate::Wait => vec![step],
             };
             let room = self.sources.room_on(&pools);
             quota.room = room.step;

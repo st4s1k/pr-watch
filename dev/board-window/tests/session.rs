@@ -1925,7 +1925,7 @@ fn a_pool_over_its_line_is_skipped_for_the_next_pool() {
         agy: true,
         no_room: true,
         held_pools: vec![CLAUDE_SUB],
-        gate_fallback: true,
+        on_gate: prw_dev::session::chain::OnGate::Fallback,
         ..world(&[answered(READY)])
     };
     let end = run(&mut w, "Do it.", "build");
@@ -1968,7 +1968,7 @@ fn gate_paused_source_waits_when_fallback_off() {
         ("READY abc1234 build", vec!["agy"])
     );
     assert_eq!(after(&unavail.calls[0], "--model"), Some("gemini-4-neon"));
-    assert!(unavail.slept.is_empty());
+    assert!(unavail.slept.is_empty() && unavail.room_waits.is_empty());
 }
 
 #[test]
@@ -3253,7 +3253,7 @@ fn subscription_pick_falls_back_on_no_room_and_waits_on_full_week_when_agy_rests
         order: Some(sessionkit::neon_order()),
         agy: true,
         no_room: true,
-        gate_fallback: true,
+        on_gate: prw_dev::session::chain::OnGate::Fallback,
         ..world(&[answered(READY)])
     };
     let end = run(&mut fallback, "Do it.", "build");
@@ -3843,7 +3843,7 @@ fn subscription_skip_for_gate_room_logs_why_and_writes_source_reason() {
         agy: true,
         no_room: true,
         no_room_why: gate_why,
-        gate_fallback: true,
+        on_gate: prw_dev::session::chain::OnGate::Fallback,
         cells: vec![(GEMINI_SUB, "gemini-4-neon high off")],
         ..world(&[Run {
             answer: READY,
@@ -3964,7 +3964,7 @@ fn subscription_skip_is_logged_once_across_multiple_looks() {
         agy: true,
         no_room: true,
         no_room_why: gate_why,
-        gate_fallback: true,
+        on_gate: prw_dev::session::chain::OnGate::Fallback,
         cells: vec![
             (GEMINI_SUB, "gemini-4-neon high off"),
             (Step::Agy(Pool::Claude, Way::Subscription), "opus high off"),

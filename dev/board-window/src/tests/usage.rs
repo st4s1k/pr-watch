@@ -774,7 +774,10 @@ fn pool_order(order: &[Step]) -> Settings {
 }
 
 fn hold(s: &mut Settings, usage: &mut Usage, pool: Step) {
-    s.held.pools.push(pool);
+    s.held.pools.push(crate::reader::settings::HeldPool {
+        step: pool,
+        goes_on: None,
+    });
     usage.pools.insert(
         pool.word().into(),
         GatePause {

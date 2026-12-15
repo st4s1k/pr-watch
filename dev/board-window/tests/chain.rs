@@ -622,11 +622,11 @@ fn an_order_chain_ends_on_the_subscription_only_while_it_is_on() {
 
 #[test]
 fn walk_rule_waits_by_default_and_gates_when_fallback_on() {
-    use prw_dev::session::chain::{Take, WalkRule};
+    use prw_dev::session::chain::{OnGate, Take, WalkRule};
 
     let steps = [CSUB, GSUB, SUB];
     let default_rule = WalkRule::default();
-    assert!(!default_rule.gate_fallback);
+    assert_eq!(default_rule.on_gate, OnGate::Wait);
     assert_eq!(default_rule.take(&steps, CSUB, false, || None), Take::Wait);
     assert_eq!(
         default_rule.take(&steps, CSUB, false, || Some(CSUB)),
@@ -634,7 +634,7 @@ fn walk_rule_waits_by_default_and_gates_when_fallback_on() {
     );
 
     let fallback_rule = WalkRule {
-        gate_fallback: true,
+        on_gate: OnGate::Fallback,
         ..WalkRule::default()
     };
     assert_eq!(

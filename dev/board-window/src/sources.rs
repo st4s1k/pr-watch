@@ -108,9 +108,20 @@ impl Sources {
         lines
     }
 
+    fn gate_pause_note(goes_on: Option<i64>) -> String {
+        let (now, zone) = (Timestamp::now(), TimeZone::system());
+        match goes_on.and_then(|at| When::back(at, now, &zone, "")) {
+            Some(when) => format!("gate paused, back {when}"),
+            None => "gate paused".into(),
+        }
+    }
+
     pub fn note_of(s: &Settings, step: Step) -> Option<String> {
         if !s.on.is_on(step) {
             return Some("off".into());
+        }
+        if let Some(goes_on) = s.held.paused(step) {
+            return Some(Self::gate_pause_note(goes_on));
         }
         if step == Self::in_use(s) {
             return Some("in use".into());

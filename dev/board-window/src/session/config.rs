@@ -22,4 +22,7 @@ pub trait SessionConfig {
     fn urgent(&self, _item: &str) -> bool {
         false
     }
+    fn gate_fallback(&self) -> bool {
+        false
+    }
 }

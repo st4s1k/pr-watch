@@ -389,7 +389,13 @@ fn usage_card_case(f: &str, name: &str, wait: Wait) {
                 .to_zoned(jiff::tz::TimeZone::system());
             let until = back.strftime("%a %H:%M").to_string();
             settings.held.week_full = true;
-            settings.held.pools.push(pool);
+            settings
+                .held
+                .pools
+                .push(prw_dev::reader::settings::HeldPool {
+                    step: pool,
+                    goes_on: None,
+                });
             held.insert(
                 pool.word().into(),
                 serde_json::json!({ "until": until, "next_look": "" }),

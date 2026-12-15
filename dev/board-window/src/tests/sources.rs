@@ -446,9 +446,13 @@ fn the_source_in_use_is_the_one_that_runs_when_the_claude_week_is_full() {
 
 #[test]
 fn the_source_in_use_is_the_one_that_runs_when_the_gate_has_no_room() {
+    use crate::reader::settings::HeldPool;
     let mut s = order_with_gemini();
     s.orders.gate_fallback = true;
-    s.held.pools = vec![Step::Subscription];
+    s.held.pools = vec![HeldPool {
+        step: Step::Subscription,
+        goes_on: None,
+    }];
     assert_eq!(Sources::in_use(&s), GEMINI);
     assert!(
         !Sources::off_subscription(&s, "bugs"),
@@ -464,6 +468,7 @@ fn the_source_in_use_is_the_one_that_runs_when_the_gate_has_no_room() {
 
 #[test]
 fn a_pool_over_its_line_is_not_the_source_in_use() {
+    use crate::reader::settings::HeldPool;
     let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
     let mut s = Settings {
         on: Masters::two(false, true),
@@ -472,19 +477,26 @@ fn a_pool_over_its_line_is_not_the_source_in_use() {
     s.orders.gate_fallback = true;
     with_orders(&mut s, &[agy_claude, GEMINI, Step::Subscription]);
     assert_eq!(Sources::in_use(&s), agy_claude);
-    s.held.pools = vec![agy_claude];
+    s.held.pools = vec![HeldPool {
+        step: agy_claude,
+        goes_on: None,
+    }];
     assert_eq!(Sources::in_use(&s), GEMINI);
 }
 
 #[test]
 fn first_step_for_waits_on_paused_source_unless_gate_fallback_is_on() {
+    use crate::reader::settings::HeldPool;
     let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
     let mut s = Settings {
         on: Masters::two(false, true),
         ..Settings::default()
     };
     with_orders(&mut s, &[agy_claude, GEMINI, Step::Subscription]);
-    s.held.pools = vec![agy_claude];
+    s.held.pools = vec![HeldPool {
+        step: agy_claude,
+        goes_on: None,
+    }];
     assert!(!s.orders.gate_fallback);
     assert_eq!(Sources::in_use(&s), agy_claude);
     s.orders.gate_fallback = true;
@@ -492,13 +504,56 @@ fn first_step_for_waits_on_paused_source_unless_gate_fallback_is_on() {
 }
 
 #[test]
+fn gate_paused_note_shows_with_and_without_fallback() {
+    use crate::reader::settings::HeldPool;
+    let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let future = Timestamp::now().as_second() + 3600;
+    let mut s = Settings {
+        on: Masters::two(false, true),
+        ..Settings::default()
+    };
+    with_orders(&mut s, &[agy_claude, GEMINI, Step::Subscription]);
+
+    s.held.pools = vec![HeldPool {
+        step: agy_claude,
+        goes_on: Some(future),
+    }];
+    assert_eq!(Sources::in_use(&s), agy_claude);
+    let note = Sources::note_of(&s, agy_claude).expect("paused note");
+    assert!(note.starts_with("gate paused, back "), "{note}");
+    assert_eq!(Sources::note_of(&s, GEMINI), None);
+
+    s.held.pools = vec![HeldPool {
+        step: agy_claude,
+        goes_on: None,
+    }];
+    assert_eq!(
+        Sources::note_of(&s, agy_claude).as_deref(),
+        Some("gate paused")
+    );
+
+    s.orders.gate_fallback = true;
+    s.held.pools = vec![HeldPool {
+        step: agy_claude,
+        goes_on: Some(future),
+    }];
+    let note = Sources::note_of(&s, agy_claude).expect("paused note with fallback");
+    assert!(note.starts_with("gate paused, back "), "{note}");
+    assert_eq!(Sources::note_of(&s, GEMINI).as_deref(), Some("in use"));
+}
+
+#[test]
 fn a_gate_wait_names_the_step_it_waits_on_never_the_api() {
+    use crate::reader::settings::HeldPool;
     let mut s = Settings {
         on: Masters::two(true, false),
         ..Settings::default()
     };
     with_orders(&mut s, &[Step::Subscription, Step::Api]);
-    s.held.pools = vec![Step::Subscription];
+    s.held.pools = vec![HeldPool {
+        step: Step::Subscription,
+        goes_on: None,
+    }];
     assert_eq!(Sources::in_use(&s), Step::Subscription);
     s.held.pools.clear();
     s.held.week_full = true;

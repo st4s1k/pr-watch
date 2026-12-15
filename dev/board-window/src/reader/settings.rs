@@ -3,7 +3,7 @@ use super::models::{self, ModelRow};
 use super::sources::{default_equal, through_equal, EqualPair, Orders, Pool, Step, Way, NEON};
 use super::{record, Kept};
 use crate::cmds::files::{object, pretty, put_beside, with_lock};
-use crate::session::chain::{Chain, ChainSources, Take, WalkRule};
+use crate::session::chain::{Chain, ChainSources, OnGate, Take, WalkRule};
 use crate::session::masters::{self, Masters};
 use crate::session::pool::KeyRest;
 use crate::session::Settings as SessionSettings;
@@ -573,10 +573,30 @@ pub struct Settings {
     pub held: Held,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct HeldPool {
+    pub step: Step,
+    #[serde(default)]
+    pub goes_on: Option<i64>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Held {
     pub week_full: bool,
-    pub pools: Vec<Step>,
+    pub pools: Vec<HeldPool>,
+}
+
+impl Held {
+    pub fn holds(&self, step: Step) -> bool {
+        self.pools.iter().any(|p| p.step == step)
+    }
+
+    pub fn paused(&self, step: Step) -> Option<Option<i64>> {
+        self.pools
+            .iter()
+            .find(|p| p.step == step)
+            .map(|p| p.goes_on)
+    }
 }
 
 impl Default for Settings {
@@ -1127,7 +1147,7 @@ fn week_full(kept: &mut Kept, state: &Path) -> bool {
         .is_some_and(|line| line.week_used.unwrap_or(line.week) >= 100.0)
 }
 
-fn gate_pools(kept: &mut Kept, state: &Path) -> Vec<Step> {
+fn gate_pools(kept: &mut Kept, state: &Path) -> Vec<HeldPool> {
     let now = jiff::Zoned::now();
     kept.json(&state.join("gate-pools.json"))
         .and_then(|v| v.as_object().cloned())
@@ -1135,7 +1155,15 @@ fn gate_pools(kept: &mut Kept, state: &Path) -> Vec<Step> {
             pools
                 .iter()
                 .filter(|(_, held)| super::gateheld::GateHeld::lasts(held, &now))
-                .filter_map(|(word, _)| Step::parse(word))
+                .filter_map(|(word, held)| {
+                    let step = Step::parse(word)?;
+                    let goes_on = held
+                        .get("goes_on")
+                        .and_then(Value::as_str)
+                        .and_then(super::holds::iso)
+                        .map(jiff::Timestamp::as_second);
+                    Some(HeldPool { step, goes_on })
+                })
                 .collect()
         })
         .unwrap_or_default()
@@ -1310,7 +1338,7 @@ impl Settings {
     fn walk_rule(&self) -> WalkRule {
         WalkRule {
             week_full: self.held.week_full,
-            gate_fallback: self.orders.gate_fallback,
+            on_gate: OnGate::of(self.orders.gate_fallback),
             ..WalkRule::default()
         }
     }
@@ -1322,7 +1350,7 @@ impl Settings {
                 s.paced()
                     && self.step_ready(*s, now)
                     && !self.week_skipped(steps, *s)
-                    && !self.held.pools.contains(s)
+                    && !self.held.holds(*s)
             })
         };
         let mut gated = false;

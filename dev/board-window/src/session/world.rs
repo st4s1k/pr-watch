@@ -501,6 +501,10 @@ impl SessionConfig for Real {
     fn urgent(&self, item: &str) -> bool {
         LaneQueue(&self.ship).is_urgent(item)
     }
+
+    fn gate_fallback(&self) -> bool {
+        Orders::read(&self.state()).0.gate_fallback
+    }
 }
 
 impl SessionSources for Real {
@@ -613,10 +617,6 @@ impl SessionSources for Real {
             Ship::line_out(&tools, &self.ship.lane.tag, line, self.ship.loud);
         });
         Room { step, why }
-    }
-
-    fn gate_fallback(&self) -> bool {
-        Orders::read(&self.state()).0.gate_fallback
     }
 
     fn week_full(&self) -> bool {

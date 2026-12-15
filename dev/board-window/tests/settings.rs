@@ -896,7 +896,10 @@ fn held_pools_are_read_while_they_last() {
         })
         .to_string(),
     );
-    assert_eq!(read_in(&t).held.pools, vec![CLAUDE_SUB]);
+    let pools = read_in(&t).held.pools;
+    assert_eq!(pools.len(), 1);
+    assert_eq!(pools[0].step, CLAUDE_SUB);
+    assert!(pools[0].goes_on.is_some());
 }
 
 #[test]

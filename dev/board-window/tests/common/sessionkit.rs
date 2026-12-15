@@ -109,7 +109,7 @@ pub struct Fake {
     pub no_room: bool,
     pub no_room_why: &'static str,
     pub held_pools: Vec<Step>,
-    pub gate_fallback: bool,
+    pub on_gate: prw_dev::session::chain::OnGate,
     pub no_room_looks: usize,
     pub full_waits: Vec<bool>,
     pub wait_whys: Vec<String>,
@@ -170,7 +170,7 @@ pub fn world(runs: &[Run]) -> Fake {
         no_room: false,
         no_room_why: "",
         held_pools: vec![],
-        gate_fallback: false,
+        on_gate: prw_dev::session::chain::OnGate::Wait,
         no_room_looks: 0,
         full_waits: vec![],
         wait_whys: vec![],
@@ -379,6 +379,9 @@ impl SessionConfig for Roles {
     fn urgent(&self, _item: &str) -> bool {
         self.borrow().item.urgent
     }
+    fn gate_fallback(&self) -> bool {
+        self.borrow().on_gate == prw_dev::session::chain::OnGate::Fallback
+    }
 }
 
 impl SessionSources for Roles {
@@ -477,9 +480,6 @@ impl SessionSources for Roles {
             String::new()
         };
         Room { step, why }
-    }
-    fn gate_fallback(&self) -> bool {
-        self.borrow().gate_fallback
     }
     fn week_full(&self) -> bool {
         let w = self.borrow();

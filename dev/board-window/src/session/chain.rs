@@ -19,12 +19,29 @@ pub struct ChainSources<'a> {
 
 pub struct Chain;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OnGate {
+    #[default]
+    Wait,
+    Fallback,
+}
+
+impl OnGate {
+    pub fn of(fallback: bool) -> Self {
+        if fallback {
+            Self::Fallback
+        } else {
+            Self::Wait
+        }
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 pub struct WalkRule {
     pub week_full: bool,
     pub job_waits: bool,
     pub urgent: bool,
-    pub gate_fallback: bool,
+    pub on_gate: OnGate,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,10 +75,11 @@ impl WalkRule {
         }
         if room() == Some(step) {
             Take::Yes
-        } else if self.gate_fallback {
-            Take::Gated
         } else {
-            Take::Wait
+            match self.on_gate {
+                OnGate::Fallback => Take::Gated,
+                OnGate::Wait => Take::Wait,
+            }
         }
     }
 }

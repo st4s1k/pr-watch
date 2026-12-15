@@ -740,3 +740,35 @@ fn a_refused_read_of_a_disallowed_skill_is_info() {
     let hint = nothing_to_add(&s, "A review session: a step was refused: Read");
     assert!(hint.contains("kept off on purpose"), "{hint}");
 }
+
+#[test]
+fn a_refused_wrong_binary_call_is_info_with_nothing_to_add() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let review = limits("review", &folder, &[]);
+
+    let prw_in_build = bash(&s, &build, &folder, "prw jira text team-repo-7519");
+    assert!(refused(&prw_in_build), "{}", prw_in_build.err);
+    assert!(
+        prw_in_build
+            .err
+            .contains("run `ticket-workflow`, not `prw`, in a build session"),
+        "{}",
+        prw_in_build.err
+    );
+    let hint = nothing_to_add(&s, "prw jira text");
+    assert!(hint.contains("has a prw command to use instead"), "{hint}");
+
+    let tw_in_review = bash(&s, &review, &folder, "ticket-workflow --help");
+    assert!(refused(&tw_in_review), "{}", tw_in_review.err);
+    assert!(
+        tw_in_review
+            .err
+            .contains("run `pr-watch`, not `ticket-workflow`, in a review session"),
+        "{}",
+        tw_in_review.err
+    );
+    let hint = nothing_to_add(&s, "ticket-workflow --help");
+    assert!(hint.contains("has a prw command to use instead"), "{hint}");
+    assert_eq!(refusal_records(&s), 2);
+}

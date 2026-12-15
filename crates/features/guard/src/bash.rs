@@ -58,7 +58,7 @@ impl BashCall<'_> {
             .map(|()| Pass::Plain);
         }
         if Tool::parse(base).is_some() || base == "prw" {
-            return Err(Error::Refused(format!(
+            return Err(Error::NoGap(format!(
                 "run `{}`, not `{base}`, in a {} session",
                 limits.kind.binary(),
                 limits.kind.word()

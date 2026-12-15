@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refused wrong-binary calls log as info instead of a warning
+
+- **Fixed** When a background session runs the wrong binary name, such as `prw` instead of `ticket-workflow`, Errors now logs it as info.
+
 ### Report a bug and Documentation links in Help menu and Errors pane
 - **Added** The **Help** menu now has **Documentation** and **Report a bug…** items.
 - **Added** The **Errors** pane now has a **Report a bug** link beside **Support bundle**.

@@ -48,14 +48,14 @@ When **Not ready** reaches zero, the card turns green and reads **Ready to merge
 <summary>Card controls, ready checks, failing checks, and stopped sessions</summary>
 
 - **Seven ready checks.** A PR is ready when its latest commit passed private review, teammate comments are answered, and ticket criteria are met. Nothing may wait on people or another PR, block on a ticket question, fail checks, fall behind main, or wait for **Your call**.
-- **Card switches and actions.** An opened card stacks **Auto-fix**, **Auto-push**, and **Auto review**. Beside them sit **Review now**, **Go first**, **Pause**, **Resume**, and **Stop**. You also get **Send all to my session**, **Wait for someone**, **What it did**, **Stages**, and **Open terminal**.
+- **Card switches and actions.** An opened card stacks **Auto-fix**, **Auto-push**, and **Auto review**. Beside them sit **Review now**, **Go first**, **Pause**, **Resume**, and **Stop**. You also get **Send all to my session** (across every open finding on the card), **Wait for someone**, **What it did**, **Stages**, and **Open terminal**.
 - **Hovering the live line.** Point at the live action line under the steps to read the full action and open **Sessions** in view-only mode.
 
 ![Pointer hovering the live progress line under the step strip](my-prs-live-line-hover.png)
 
-- **Failing checks.** PR Watch reruns a failing required check once per commit. If it fails again, a check investigation summarizes why in **Checks**. With Check pass enabled, PR Watch starts a check session to fix it. If that session cannot fix it, the card goes to **Your call** with **Try the fix again**.
+- **Failing checks.** PR Watch reruns a failing required check once per commit. If it fails again, a check investigation summarizes why in **Checks**. With **Look into failing checks** enabled, PR Watch starts a check session to fix it. If that session cannot fix it, the card goes to **Your call** with **Try the fix again**.
 - **Multi-commit warning.** If a PR has more than one commit, **Branch** warns you to fold them into one.
-- **Paused or stopped work.** Stopping a fix, conflict, or check session moves the PR to **Stopped** and pauses **Auto-fix** until you press **Resume**. Settled items fold into **Settled** at the bottom of **Review**.
+- **Paused or stopped work.** Stopping a fix, conflict, or check session moves the PR to **Stopped by you** and pauses **Auto-fix** until you press **Resume**. Settled items fold into **Settled** at the bottom of **Review**.
 - **Failing network.** If GitHub is unreachable, a red cover with **Retry** sits over the list while stale rows stay visible underneath.
 
 </details>
@@ -121,7 +121,7 @@ PR Watch routes open findings and teammate comments directly to one session per 
 
 | Mode | What happens |
 |---|---|
-| **Auto-fix** off | New PRs start here so you review findings first and mark **Not relevant** before using **Send to my session**. |
+| **Auto-fix** off | New PRs start here so you review findings first and mark **Not relevant** before using row-level **Send to my session**. |
 | **Auto-fix** on | PR Watch sends open findings right away, settles fixes with the review, stages them locally, and stops before committing unless **Auto-push** is on. |
 | **Fully automatic** | Tickets started from **My tickets** with **Fully automatic** turn both **Auto-fix** and **Auto-push** on for every PR they open. |
 

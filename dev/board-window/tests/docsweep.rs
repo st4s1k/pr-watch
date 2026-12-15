@@ -832,3 +832,29 @@ fn a_named_point_one_commit_after_the_last_sweep_is_not_the_same_point() {
     let said = sweep(&w, &["begin", &child]);
     assert_eq!(said, format!(r#"{{"from": "{sha}", "upto": "{child}"}}"#));
 }
+
+#[test]
+fn rewrite_item_skips_duplicate_sweep_and_item_keeps_scannable_rule() {
+    let w = sweeping("rewrite-skip");
+    let rewrite = "**Rewrite docs/using/README.md into a scannable <250-line page** *(M · docs)*\nConfirmed: the maintainer, 2026-12-15: \"go\"\n";
+    queued(
+        &w,
+        "rewrite-docs-using-readme-md-into-a-scan",
+        rewrite,
+        false,
+    );
+    sweep(&w, &["begin"]);
+    drift(&w, "docs/using/README.md", "old", "new");
+    drift(&w, CARDS_PAGE, "Press Check", "Check now");
+    assert_eq!(
+        sweep(&w, &["queue"]),
+        format!("1 queued: {CARDS_PAGE} · 1 already queued: docs/using/README.md")
+    );
+    let text = std::fs::read_to_string(
+        w.q.pairs
+            .root
+            .join("items/docs-sweep-docs-using-cards-readme-md.md"),
+    )
+    .unwrap();
+    assert!(text.contains("under 250 visible lines"), "{text}");
+}

@@ -20,3 +20,5 @@ Compose loads these rules for Plan and build, Private review, and Fix. Private r
 If a reviewer comments on a rule you already saved, PR Watch marks the repeat in Activity so you can tighten it.
 
 Why: On 2026-12-15, the maintainer asked PR Watch to stop making the same mistakes so reviewers do not repeat themselves. They picked auto-save with active edits, short merged rules, edge cases, and dropping old rules.
+
+Then (2026-12-15): Only approved team members' comments reach this pass. It runs with zero tools (`--tools ""`) and strict data tags. Code checks block URLs, shell commands, paths, env vars, and guard skips. Moving a repo rule to all repos asks you first.

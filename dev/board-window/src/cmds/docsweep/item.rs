@@ -79,7 +79,7 @@ pub fn item(pages: &[PageLines], day: &str, extra: &[String]) -> String {
         ),
     ];
     lines.extend(pages.iter().flat_map(|(_, lines)| lines.iter().cloned()));
-    lines.push("Change only what drifted; the page's other words stay.".to_string());
+    lines.push("Change only what drifted; keep user docs under 250 visible lines (tables and collapsible <details> blocks), and leave accurate words alone.".to_string());
     lines.push(CONFIRMED.to_string());
     lines.extend(extra.iter().cloned());
     lines.join("\n") + "\n"
@@ -150,9 +150,10 @@ pub fn pages_of(title: &str) -> Vec<&str> {
 }
 
 pub fn still_queued(page: &str, titles: &[&str]) -> bool {
-    titles
-        .iter()
-        .any(|t| is_sweep(t) && pages_of(t).contains(&page))
+    titles.iter().any(|t| {
+        (is_sweep(t) && pages_of(t).contains(&page))
+            || (t.starts_with("Rewrite ") && t.contains(page))
+    })
 }
 
 pub fn summary(queued: &[String], waiting: &[String], failed: &[(String, String)]) -> String {

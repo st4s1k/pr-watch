@@ -129,9 +129,9 @@ impl PutBack {
 
     pub fn line(self) -> &'static str {
         match self {
-            Self::Head => "git checkout runs only as `git checkout HEAD -- <path>` and git restore only as `git restore <path>`, each path in your folder",
-            Self::HeadOrMain => "git checkout runs only as `git checkout HEAD -- <path>` or `git checkout origin/main -- <path>`, and git restore only as `git restore <path>` or `git restore --source origin/main <path>`, each path in your folder",
-            Self::HeadOrASide => "git checkout runs only as `git checkout HEAD -- <path>`, `git checkout --ours -- <path>` or `git checkout --theirs -- <path>`, and git restore only as `git restore <path>`, each path in your folder",
+            Self::Head => "git checkout runs only as `git checkout HEAD -- <path>` and git restore only as `git restore [--staged] [--worktree] <path>`, each path in your folder",
+            Self::HeadOrMain => "git checkout runs only as `git checkout HEAD -- <path>` or `git checkout origin/main -- <path>`, and git restore only as `git restore [--staged] [--worktree] [--source origin/main] <path>`, each path in your folder",
+            Self::HeadOrASide => "git checkout runs only as `git checkout HEAD -- <path>`, `git checkout --ours -- <path>` or `git checkout --theirs -- <path>`, and git restore only as `git restore [--staged] [--worktree] <path>`, each path in your folder",
         }
     }
 }
@@ -690,7 +690,7 @@ const BUILD: Spec = Spec {
         "prw-writing-std",
     ],
     git_writes: &["add", "rm", "mv", "update-index", "checkout", "restore"],
-    put_back: PutBack::Head,
+    put_back: PutBack::HeadOrMain,
     builds: true,
     scripts: true,
     web: &[],

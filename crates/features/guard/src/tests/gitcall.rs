@@ -75,6 +75,7 @@ fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else(
         0
     );
     assert_eq!(run("git restore a.sh").code, 0);
+    assert_eq!(run("git restore --staged a.sh").code, 0);
     for command in [
         "git checkout main",
         "git checkout -b other",
@@ -85,7 +86,7 @@ fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else(
         "git -C /etc checkout HEAD -- a.sh",
         "git restore",
         "git restore --source=main a.sh",
-        "git restore --staged a.sh",
+        "git restore --patch a.sh",
         "git restore ../x.sh",
     ] {
         assert!(refused(&run(command)), "{command}");
@@ -100,46 +101,56 @@ fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else(
 }
 
 #[test]
-fn a_fix_session_takes_a_file_as_origin_main_has_it_and_a_build_session_does_not() {
+fn a_fix_and_build_session_take_a_file_as_origin_main_has_it_and_a_check_session_does_not() {
     let (s, folder) = world();
-    let fix = limits("fix", &folder, &[]);
-    let run = |command: &str| bash(&s, &fix, &folder, command);
+    for kind in ["fix", "build"] {
+        let session = limits(kind, &folder, &[]);
+        let run = |command: &str| bash(&s, &session, &folder, command);
+        for command in [
+            "git checkout origin/main -- a.sh",
+            "git restore --source origin/main a.sh",
+            "git restore -- a.sh",
+            "git restore --source=origin/main a.sh",
+            "git restore --source=origin/main -- a.sh",
+            "git restore --source origin/main -- a.sh",
+            "git restore --source origin/main --staged --worktree a.sh b.sh",
+            "git restore -S -W --source=origin/main -- a.sh",
+            "git restore --staged --source origin/main a.sh",
+        ] {
+            let out = run(command);
+            assert_eq!(out.code, 0, "{kind} {command}: {}", out.err);
+        }
+        for command in [
+            "git checkout origin/main",
+            "git checkout origin/main --",
+            "git checkout origin/main -- ../x.sh",
+            "git checkout origin/main -- /etc/hosts",
+            "git restore --",
+            "git restore --staged --worktree",
+            "git restore --source origin/main",
+            "git restore --source origin/main ../x.sh",
+            "git restore --source main a.sh",
+            "git restore --source=origin/main",
+            "git restore --source=origin/main --",
+            "git restore --source=main -- a.sh",
+            "git restore --source=origin/main -- ../x.sh",
+            "git restore --source=origin/main -- /etc/hosts",
+            "git restore --source origin/main --source origin/main a.sh",
+            "git restore --source=origin/main --source=origin/main a.sh",
+            "git restore --source",
+            "git restore --patch a.sh",
+        ] {
+            assert!(refused(&run(command)), "{kind} {command}");
+        }
+    }
+    let check = limits("check", &folder, &[]);
     for command in [
         "git checkout origin/main -- a.sh",
         "git restore --source origin/main a.sh",
-        "git restore -- a.sh",
-        "git restore --source=origin/main a.sh",
-        "git restore --source=origin/main -- a.sh",
-        "git restore --source origin/main -- a.sh",
-    ] {
-        let out = run(command);
-        assert_eq!(out.code, 0, "{command}: {}", out.err);
-    }
-    for command in [
-        "git checkout origin/main",
-        "git checkout origin/main --",
-        "git checkout origin/main -- ../x.sh",
-        "git checkout origin/main -- /etc/hosts",
-        "git restore --",
-        "git restore --source origin/main",
-        "git restore --source origin/main ../x.sh",
-        "git restore --source main a.sh",
-        "git restore --source=origin/main",
-        "git restore --source=origin/main --",
-        "git restore --source=main -- a.sh",
-        "git restore --source=origin/main -- ../x.sh",
-        "git restore --source=origin/main -- /etc/hosts",
-    ] {
-        assert!(refused(&run(command)), "{command}");
-    }
-    let build = limits("build", &folder, &[]);
-    for command in [
-        "git checkout origin/main -- a.sh",
-        "git restore --source origin/main a.sh",
         "git restore --source=origin/main -- a.sh",
         "git restore --source=origin/main a.sh",
     ] {
-        assert!(refused(&bash(&s, &build, &folder, command)), "{command}");
+        assert!(refused(&bash(&s, &check, &folder, command)), "{command}");
     }
 }
 

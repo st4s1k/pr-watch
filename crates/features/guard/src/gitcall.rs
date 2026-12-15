@@ -4,7 +4,7 @@ use prw_action::action::Word;
 use prw_core::lent::Lent;
 
 use crate::keptoff::KeptOff;
-use crate::kinds::MAIN;
+use crate::kinds::{PutBack, MAIN};
 use crate::pass::Pass;
 use crate::tools::ToolCall;
 use crate::Error;
@@ -169,27 +169,52 @@ impl<'a> GitCall<'a> {
                 self.inside(paths, line)
             }
             [sub, rest @ ..] if sub == "restore" => {
-                let paths = match rest {
-                    [flag, source, tail @ ..]
-                        if flag == "--source" && source == MAIN && put_back.takes(source) =>
-                    {
-                        tail
-                    }
-                    [flag, tail @ ..]
-                        if flag.strip_prefix("--source=") == Some(MAIN) && put_back.takes(MAIN) =>
-                    {
-                        tail
-                    }
-                    _ => rest,
-                };
-                let paths = match paths {
-                    [dashes, tail @ ..] if dashes == "--" => tail,
-                    _ => paths,
-                };
+                let paths = Self::restore_paths(rest, put_back, line)?;
                 self.inside(paths, line)
             }
             _ => Err(line.into()),
         }
+    }
+
+    fn restore_paths(
+        mut rest: &'a [String],
+        put_back: PutBack,
+        line: &str,
+    ) -> Result<&'a [String], Error> {
+        let mut saw_source = false;
+        while let Some((first, tail)) = rest.split_first() {
+            if first == "--" {
+                return Ok(tail);
+            }
+            if matches!(first.as_str(), "--staged" | "-S" | "--worktree" | "-W") {
+                rest = tail;
+                continue;
+            }
+            if first == "--source" {
+                let Some((source, after)) = tail.split_first() else {
+                    return Err(line.into());
+                };
+                if saw_source || source != MAIN || !put_back.takes(source) {
+                    return Err(line.into());
+                }
+                saw_source = true;
+                rest = after;
+                continue;
+            }
+            if let Some(source) = first.strip_prefix("--source=") {
+                if saw_source || source != MAIN || !put_back.takes(source) {
+                    return Err(line.into());
+                }
+                saw_source = true;
+                rest = tail;
+                continue;
+            }
+            if first.starts_with('-') {
+                return Err(line.into());
+            }
+            return Ok(rest);
+        }
+        Ok(rest)
     }
 
     fn inside(&self, paths: &[String], refused: &str) -> Result<(), Error> {

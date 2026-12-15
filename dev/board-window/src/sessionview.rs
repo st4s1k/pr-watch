@@ -131,11 +131,11 @@ impl View {
                 let quiet = matches!(m, Msg::Tick);
                 let sent = tx.send(m).is_ok();
                 if sent && !quiet {
-                    if let Some(ctx) = ctx
+                    let wakeup = ctx
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .as_ref()
-                    {
+                        .clone();
+                    if let Some(ctx) = wakeup {
                         ctx.request_repaint();
                     }
                 }

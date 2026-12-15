@@ -67,6 +67,7 @@ pub struct Board {
     holds: hold::Holds,
     live: Option<live::Live>,
     pub(crate) ctx: Arc<Mutex<Option<egui::Context>>>,
+    ctx_set: bool,
 }
 
 type SuiteLogChannel = (
@@ -152,11 +153,11 @@ impl Board {
                     }
                 };
                 let _ = done.send(Done { what, then, answer });
-                if let Some(ctx) = again
+                let wakeup = again
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .as_ref()
-                {
+                    .clone();
+                if let Some(ctx) = wakeup {
                     ctx.request_repaint();
                 }
             }
@@ -206,6 +207,7 @@ impl Board {
             holds: hold::Holds::default(),
             live: None,
             ctx,
+            ctx_set: false,
         }
     }
 
@@ -317,8 +319,8 @@ impl Board {
                 } else {
                     false
                 };
-                if read["usage"]["chart"].is_null()
-                    || held_changed
+                if held_changed
+                    || (read["usage"]["chart"].is_null() && read::usage(&read).series().is_some())
                     || (read["pace"].is_null()
                         && crate::usage::UsageCard::active_pool(&read::settings(&read)).is_some())
                 {
@@ -326,12 +328,12 @@ impl Board {
                 }
                 if self.tools.is_some() {
                     if let Some(v) = read.get("topics") {
-                        if let Ok(t) = serde_json::from_value(v.clone()) {
+                        if let Ok(t) = serde::Deserialize::deserialize(v) {
                             self.topics = Some(t);
                         }
                     }
                     if let Some(v) = read.get("digs") {
-                        if let Ok(d) = serde_json::from_value(v.clone()) {
+                        if let Ok(d) = serde::Deserialize::deserialize(v) {
                             self.digs = Some(d);
                         }
                     }
@@ -451,14 +453,22 @@ impl Board {
             live.wake.clone(),
         ));
         board.follow(live);
+        board.remember_ctx(ctx);
         board
     }
 
+    fn remember_ctx(&mut self, ctx: &egui::Context) {
+        if !self.ctx_set {
+            *self
+                .ctx
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(ctx.clone());
+            self.ctx_set = true;
+        }
+    }
+
     pub fn tick(&mut self, ctx: &egui::Context) {
-        *self
-            .ctx
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(ctx.clone());
+        self.remember_ctx(ctx);
         self.take();
         self.logic(ctx);
         parts::start(ctx);
@@ -488,10 +498,7 @@ impl Board {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
-        *self
-            .ctx
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(ui.ctx().clone());
+        self.remember_ctx(ui.ctx());
         self.take();
         Self::set_up(ui.ctx());
         let t = prw_ui::theme::tokens(ui.ctx());
@@ -534,11 +541,11 @@ impl Board {
         let (tag, send, again) = (tag.to_string(), self.logs.0.clone(), Arc::clone(&self.ctx));
         std::thread::spawn(move || {
             let _ = send.send(suitelog::read(&tools, &tag));
-            if let Some(ctx) = again
+            let wakeup = again
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .as_ref()
-            {
+                .clone();
+            if let Some(ctx) = wakeup {
                 ctx.request_repaint();
             }
         });

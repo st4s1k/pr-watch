@@ -363,3 +363,18 @@ fn board_take_skips_stale_queued_readings() {
         "Board::take must skip stale queued readings instead of applying each one"
     );
 }
+
+#[test]
+fn board_reading_skips_chart_fill_when_series_is_absent() {
+    let mut read = common::saved();
+    read["usage"]["series"] = serde_json::Value::Null;
+    read["usage"]["chart"] = serde_json::Value::Null;
+    read["pace"] = json!({"sentinel": true});
+    let mut board = Board::new(serde_json::Value::Null);
+    board.reading(Ok(read));
+    assert_eq!(
+        board.read["pace"],
+        json!({"sentinel": true}),
+        "Board::reading must not rerun Chart::fill when usage.series is absent"
+    );
+}

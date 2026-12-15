@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Kept dev panes frame ticks off blocking work
+
+- **Fixed** Window frames no longer stall in dev panes when usage series data is empty or background threads request repaints.
+  Dev panes now cache the UI context once, release the mutex before repaints, skip redundant chart fills, and deserialize topics and digs without cloning.
+
 ### Guarded Unix-only test helpers so Windows Clippy passes
 
 - **Fixed** Nothing changes for you, only tests. Several tests in `prw-firstrun` and `ticket-workflow` used `std::os::unix` or Unix-only imports without `#[cfg(unix)]`, which broke Windows Clippy. They are now guarded for Unix.

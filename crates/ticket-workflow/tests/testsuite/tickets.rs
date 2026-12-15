@@ -1574,6 +1574,7 @@ mod tickets_flow {
     }
 }
 
+#[cfg(unix)]
 mod tickets_folders {
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1621,7 +1622,6 @@ mod tickets_folders {
         child.wait().unwrap().code() == Some(0)
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_plan_session_writes_its_ticket_folder_and_reads_the_skills_and_nothing_else() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);

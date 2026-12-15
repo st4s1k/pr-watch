@@ -1072,19 +1072,23 @@ mod pushes {
     mod rebase {
         use crate::common;
 
+        #[cfg(unix)]
         use std::path::Path;
         use std::time::Duration;
 
         use common::ghworld::{base_tip, mine, open_prs, open_prs_with};
         use common::gitworld::{git, kept, remote, Remote, BRANCH};
         use common::server::Server;
-        use common::{wait, World, PRW};
+        #[cfg(unix)]
+        use common::wait;
+        use common::{World, PRW};
         use serde_json::{json, Value};
         use testkit::Sandbox;
 
         const OFF: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
         const ON: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
+        #[cfg(unix)]
         const SERVING: &str = r#"{"me": "me", "check_interval": 60, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
         const OTHER: &str = "feature/z-169";

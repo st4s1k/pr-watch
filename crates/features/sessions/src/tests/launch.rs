@@ -818,6 +818,7 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
         .any(|w| w == ["--conversation", "conv-agy-1"]));
 }
 
+#[cfg(unix)]
 #[test]
 fn start_resolves_provider_from_signed_in_state_and_records_signed_out_rule_reason() {
     use std::os::unix::fs::PermissionsExt;
@@ -969,6 +970,7 @@ fn continue_from_returns_existing_live_session_without_relaunching_or_removing()
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
     use std::os::unix::fs::PermissionsExt;
@@ -1081,6 +1083,7 @@ fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
     prw_core::cli::providers::Providers::clear_cache();
 }
 
+#[cfg(unix)]
 #[test]
 fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
     use std::os::unix::fs::PermissionsExt;

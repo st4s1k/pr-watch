@@ -262,6 +262,7 @@ fn an_agy_transcript_gives_its_turns_calls_and_results() {
     assert_eq!(entries[5].text, "Done reviewing a.txt.");
 }
 
+#[cfg(unix)]
 #[test]
 fn claude_net_uses_only_signed_in_provider_when_cli_is_unset() {
     use std::os::unix::fs::PermissionsExt;
@@ -382,6 +383,7 @@ fn claude_parse_account_label_formats_email_and_plan() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn claude_login_status_caches_account_label_without_respawning() {
     use std::os::unix::fs::PermissionsExt;
@@ -745,6 +747,7 @@ fn env_marks_include_inherited_antigravity_vars() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn agy_deliver_message_ignores_inherited_ls_address() {
     use std::os::unix::fs::PermissionsExt;

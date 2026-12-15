@@ -806,7 +806,9 @@ mod refs {
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
-    use common::loopworld::{get, lines, open_errors, serve, CONFIG};
+    #[cfg(unix)]
+    use common::loopworld::lines;
+    use common::loopworld::{get, open_errors, serve, CONFIG};
 
     fn refs_config(folder: &std::path::Path) -> String {
         json!({"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],

@@ -4,7 +4,7 @@ use crate::queue::pictures;
 use crate::Board;
 use eframe::egui::{self, Ui};
 use prw_ui::icons::Icon;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const LABEL: &str = "Discuss";
 pub const OPEN_PICTURE: &str = "Open picture";
@@ -35,6 +35,20 @@ impl Discuss {
             Some(path) => format!("{head}\nMockup: {path}"),
             None => head,
         }
+    }
+
+    pub fn chip_name(&self) -> &str {
+        if self.id.is_empty() {
+            &self.title
+        } else {
+            &self.id
+        }
+    }
+
+    pub fn picture_path(&self, home: &Path) -> Option<PathBuf> {
+        let written = self.picture.as_deref().filter(|p| !p.is_empty())?;
+        let full = pictures::placed(written, home);
+        full.is_file().then_some(full)
     }
 
     pub fn picture_url(written: &str, home: &Path) -> Option<String> {

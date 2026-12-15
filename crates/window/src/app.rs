@@ -997,10 +997,22 @@ impl App {
     }
 
     #[cfg(feature = "dev")]
-    pub fn open_dev_chat_with(&mut self, prefill: &str) {
+    pub fn open_dev_chat_with(&mut self, discuss: &prw_dev::discuss::Discuss) {
         self.open_dev_chat();
         if let Some(chat) = self.state.chats.current_mut() {
-            chat.input.text = prefill.to_string();
+            chat.input
+                .attach_context(discuss.chip_name(), &discuss.prefill());
+            if let Some(home) = std::env::var_os("HOME") {
+                if let Some(path) = discuss.picture_path(std::path::Path::new(&home)) {
+                    if let Ok(bytes) = std::fs::read(&path) {
+                        let name = path
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("mockup.png");
+                        chat.input.attach_file_once(name, &bytes);
+                    }
+                }
+            }
             chat.focus = true;
         }
     }
@@ -1640,7 +1652,7 @@ impl App {
         self.follow_claim();
         #[cfg(feature = "dev")]
         if let Some(discuss) = self.state.dev_panes.take_discuss() {
-            self.open_dev_chat_with(&discuss.prefill());
+            self.open_dev_chat_with(&discuss);
         }
     }
 

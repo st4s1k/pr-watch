@@ -226,6 +226,45 @@ impl ChatInput {
         }
     }
 
+    pub fn attach_context(&mut self, name: &str, text: &str) {
+        let name = name.trim();
+        let duplicate = self.rows.iter().any(|row| {
+            matches!(
+                row,
+                Row::Text {
+                    name: existing_name,
+                    text: existing_text,
+                    ..
+                } if existing_name == name && existing_text == text
+            )
+        });
+        if duplicate {
+            return;
+        }
+        self.rows.push(Row::Text {
+            name: name.to_string(),
+            text: text.to_string(),
+            pasted: false,
+            shown: false,
+        });
+    }
+
+    pub fn attach_file_once(&mut self, name: &str, bytes: &[u8]) {
+        let duplicate = self.rows.iter().any(|row| {
+            matches!(
+                row,
+                Row::File {
+                    name: existing_name,
+                    bytes: existing_bytes,
+                    ..
+                } if existing_name == name && existing_bytes.as_ref() == bytes
+            )
+        });
+        if !duplicate {
+            self.attach_file(name, bytes);
+        }
+    }
+
     pub fn attach_file(&mut self, name: &str, bytes: &[u8]) {
         self.why.clear();
         if bytes.len() > BIGGEST {

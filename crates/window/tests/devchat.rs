@@ -434,7 +434,16 @@ fn dev_chat_keeps_persistent_quick_chips_across_active_turns_and_clear() {
 }
 
 #[test]
-fn discuss_button_on_waiting_topic_opens_dev_chat_prefilled_and_focused_without_sending() {
+fn discuss_button_on_waiting_topic_attaches_context_and_mockup_chips_without_overwriting_draft() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("devchat-discuss-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let pic_path = dir.join("shot.png");
+    let png_bytes = vec![137, 80, 78, 71, 13, 10, 26, 10];
+    fs::write(&pic_path, &png_bytes).unwrap();
+    let pic = pic_path.to_string_lossy().to_string();
+
     let (base_prw, seen) = Watching::new();
     let prw = base_prw
         .tool_post_answers(
@@ -461,7 +470,6 @@ fn discuss_button_on_waiting_topic_opens_dev_chat_prefilled_and_focused_without_
         );
 
     let mut harness = window("devchat-discuss.json", prw);
-    let pic = "~/.pr-watch-dev/mockups/my-topic/shot.png";
     let mut board = prw_dev::Board::new(json!({}));
     board.tools = Some(PathBuf::from("/fake/dev"));
     board.topics = Some(vec![prw_dev::topics::Topic {
@@ -469,7 +477,7 @@ fn discuss_button_on_waiting_topic_opens_dev_chat_prefilled_and_focused_without_
         name: "My waiting topic".into(),
         line: "Needs your decision.".into(),
         state: "asking (needs a yes)".into(),
-        picture: Some(pic.into()),
+        picture: Some(pic.clone()),
     }]);
     harness.state_mut().state.dev_panes.set_board(board);
     harness.state_mut().close_pane(Pane::List);
@@ -490,10 +498,36 @@ fn discuss_button_on_waiting_topic_opens_dev_chat_prefilled_and_focused_without_
         .using
         .as_ref()
         .is_some_and(prw_window::chatstate::ChatUse::is_dev_chat));
-    assert_eq!(
-        chat.input.text,
-        format!("Discuss my-topic \u{2014} My waiting topic\nMockup: {pic}")
+    assert!(
+        chat.input.text.is_empty(),
+        "Discuss must leave input text empty"
     );
+    assert!(
+        chat.input.ready(false, false),
+        "attached chips make empty input ready to send"
+    );
+    assert_eq!(chat.input.rows.len(), 2, "{:?}", chat.input.rows);
+    assert_eq!(
+        chat.input.rows[0],
+        prw_window::chatinput::Row::Text {
+            name: "my-topic".into(),
+            text: format!("Discuss my-topic \u{2014} My waiting topic\nMockup: {pic}"),
+            pasted: false,
+            shown: false,
+        }
+    );
+    let prw_window::chatinput::Row::File {
+        name,
+        bytes,
+        picture,
+        ..
+    } = &chat.input.rows[1]
+    else {
+        panic!("expected Row::File, got {:?}", chat.input.rows[1]);
+    };
+    assert_eq!(name, "shot.png");
+    assert_eq!(bytes.as_ref(), png_bytes.as_slice());
+    assert!(*picture);
     assert!(
         posted(&seen, "/api/chat/send").is_empty(),
         "Discuss must not auto-send"
@@ -508,4 +542,27 @@ fn discuss_button_on_waiting_topic_opens_dev_chat_prefilled_and_focused_without_
             .memory(|memory| memory.has_focus(prw_window::chatbox::ChatBox::id())),
         "Dev chat composer should be focused"
     );
+
+    harness
+        .state_mut()
+        .state
+        .chats
+        .current_mut()
+        .unwrap()
+        .input
+        .text = "keep this draft".into();
+    harness.state_mut().focus_pane(Pane::Topics);
+    harness.run_steps(6);
+    harness.get_by_label(prw_dev::discuss::LABEL).click();
+    harness.run_steps(10);
+
+    let chat = harness.state().state.chats.current().unwrap();
+    assert_eq!(chat.input.text, "keep this draft");
+    assert_eq!(
+        chat.input.rows.len(),
+        2,
+        "repeat Discuss must deduplicate attached chips"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
 }

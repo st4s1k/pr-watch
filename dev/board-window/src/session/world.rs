@@ -721,7 +721,10 @@ impl Sessions for Real {
         }
         run.env("CARGO_INCREMENTAL", "0")
             .env("WHO", &self.ship.lane.who)
-            .env("QUEUE_NO_FOLD", "1");
+            .env("QUEUE_NO_FOLD", "1")
+            .env("PAGER", "cat")
+            .env("GIT_PAGER", "cat")
+            .env("NEXTEST_PAGER", "cat");
         let disk = BuildsDisk::here();
         if disk.mounted() {
             if let Some(target) = disk.session_target(

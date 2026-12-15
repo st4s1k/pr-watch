@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed Windows build of settings accounts test
+
+- **Fixed** Nothing changes for you, only a test. `accounts_caches_claude_account_label_across_polls`
+  used Unix file permissions without a `#[cfg(unix)]` guard, which broke Clippy on Windows. It now
+  runs only on Unix.
+
 ### Allow git restore flags and commit hashes in build and fix sessions
 
 - **Fixed** Build and fix sessions can now run `git restore` with `--staged`, `--worktree`, `origin/main`, or a commit hash.

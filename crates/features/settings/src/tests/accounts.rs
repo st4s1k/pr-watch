@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 
 use prw_core::cli::providers::Providers;
 use prw_core::githost::MockGitHost;
@@ -92,8 +91,10 @@ fn github_lists_one_row_per_repo_host() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[cfg(unix)]
 #[test]
 fn accounts_caches_claude_account_label_across_polls() {
+    use std::os::unix::fs::PermissionsExt;
     let dir = std::env::temp_dir().join(format!("prw-accounts-claude-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     let bin = dir.join("bin");

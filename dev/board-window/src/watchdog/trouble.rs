@@ -220,7 +220,9 @@ impl Trouble {
         let own_agy = k.table.iter().find(|p| {
             k.tree.contains(&p.pid) && named.contains_key(&p.ppid) && agy.is_match(&p.command)
         });
-        if let Some(session) = own_agy.filter(|_| matches!(s.stage, "Build" | "triage")) {
+        if let Some(session) =
+            own_agy.filter(|_| matches!(s.stage, "Build" | "triage" | "Fix" | "Check"))
+        {
             sessions.end(&session.pid);
             state.say(&format!(
                 "watchdog: {} {} Antigravity session stuck: ended, it goes on with the next source",

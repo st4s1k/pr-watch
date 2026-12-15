@@ -99,7 +99,10 @@ impl<'a> Look<'a> {
         );
         let mut steps: HashMap<String, Option<Timestamp>> = HashMap::new();
         for (answer, label) in procs::sessions_in(&s.table, &tree) {
-            let step = Look::last_step(&steps_of(&answer), s.now);
+            let step = hang::newest(
+                Look::last_step(&steps_of(&answer), s.now),
+                mtime_of(&format!("{answer}.live")).and_then(Look::at_ms),
+            );
             let newest = hang::newest(steps.get(&label).copied().flatten(), step);
             steps.insert(label, newest);
         }
@@ -300,6 +303,15 @@ impl<'a> Look<'a> {
         })
     }
 
+    fn session_stage(label: &str) -> Option<&'static str> {
+        match label {
+            "fix" => Some("Fix"),
+            "plan" => Some("Plan"),
+            "review" => Some("Review"),
+            _ => None,
+        }
+    }
+
     pub fn is_health_check(command: &str) -> bool {
         HEALTH_CHECK.is_match(command)
     }
@@ -382,7 +394,35 @@ impl<'a> Look<'a> {
                         self.step_of("build"),
                     )
                 });
-                self.shipping(lane).into_iter().chain(build).collect()
+                let sessions = (!self.held)
+                    .then(|| {
+                        self.table
+                            .iter()
+                            .filter(|p| self.tree.contains(&p.pid))
+                            .filter_map(|p| {
+                                let (_, label) = procs::live_of(&p.command)?;
+                                let stage = Look::session_stage(label)?;
+                                let usual = match label {
+                                    "fix" => hang::usuals(self.lines, self.log).fix,
+                                    _ => hang::session_minutes(self.lines, label, 10.0),
+                                };
+                                Some(Stuck {
+                                    stage,
+                                    since: hang::since(self.now, p.secs),
+                                    usual,
+                                    sha: String::new(),
+                                    id: p.pid.clone(),
+                                    step: self.step_of(label),
+                                })
+                            })
+                    })
+                    .into_iter()
+                    .flatten();
+                self.shipping(lane)
+                    .into_iter()
+                    .chain(build)
+                    .chain(sessions)
+                    .collect()
             }
         }
     }
@@ -390,12 +430,15 @@ impl<'a> Look<'a> {
     pub fn life_of(&self, s: &Stuck) -> Option<Timestamp> {
         let when =
             |stages: &[&str], at: Option<Timestamp>| at.filter(|_| stages.contains(&s.stage));
+        let lane_line = (!matches!(s.stage, "Fix" | "Plan" | "Review"))
+            .then(|| hang::last_at(self.lines))
+            .flatten();
         let signs = [
-            hang::last_at(self.lines),
+            lane_line,
             s.step,
             when(&["suite", "Tests", "Push"], self.report),
             when(&["Push", "Check"], self.born),
-            when(&["triage", "Build"], self.held_at),
+            when(&["triage", "Build", "Fix", "Plan", "Review"], self.held_at),
             when(&["Check", "Tests", "Push", "Release"], self.waited_at),
             self.net_at,
         ];
@@ -411,3 +454,7 @@ impl<'a> Look<'a> {
             .find(|r| hang::stuck(self.now, r.since, self.life_of(r), r.usual, self.asleep))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/look.rs"]
+mod tests;

@@ -1124,6 +1124,45 @@ fn an_antigravity_session_whose_steps_stopped_is_ended_with_no_doctor() {
 }
 
 #[test]
+fn a_hung_antigravity_fix_session_is_ended_with_no_doctor() {
+    let answer = "/t/s/fix-1.txt";
+    let mut w = Made {
+        log: vec![
+            ago(90, "[tools] start: Fix A"),
+            ago(1, "[tools] start: Other worker item"),
+        ],
+        procs: vec![
+            proc("100", "1", 120, "zsh"),
+            proc(
+                "101",
+                "100",
+                90,
+                "/t/board-window/target/release/prw-dev run loop",
+            ),
+            proc(
+                "102",
+                "101",
+                70,
+                &format!("/t/board-window/target/release/prw-dev run live {answer} fix"),
+            ),
+            proc("103", "101", 70, "agy -p # Who does what"),
+        ],
+        ..world()
+    };
+    w.alive(&["pr-watch-tools-runner"]);
+    w.pane("pr-watch-tools-runner", "100");
+    w.mtimes
+        .insert(format!("{answer}.live"), (NOW - 65 * 60) * 1000);
+    assert!(watchkit::look_once(&mut w));
+    assert_eq!(w.tasks, Vec::<String>::new());
+    assert_eq!(w.ended, ["103"]);
+    assert_eq!(
+        w.said,
+        ["watchdog: the tools runner Fix Antigravity session stuck: ended, it goes on with the next source"]
+    );
+}
+
+#[test]
 fn a_build_whose_steps_went_on_after_its_doctor_gets_a_doctor_again_when_they_stop_again_and_never_a_restart(
 ) {
     let helps = || {

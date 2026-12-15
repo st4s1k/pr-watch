@@ -198,7 +198,7 @@ pub fn under_job(pid: &str, table: &[Proc]) -> bool {
     false
 }
 
-fn live_of(command: &str) -> Option<(&str, &str)> {
+pub fn live_of(command: &str) -> Option<(&str, &str)> {
     let (_, tail) = command.rsplit_once("prw-dev run live ")?;
     let mut w = tail.split(' ');
     match (w.next(), w.next(), w.next()) {

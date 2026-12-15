@@ -898,3 +898,123 @@ fn slash_exit_and_clear_stop_or_clear_without_sending() {
     assert_eq!(posted(&seen, "/api/chat/send").len(), 1);
     assert_eq!(posted(&seen, "/api/chat/send")[0]["text"], "/other");
 }
+
+#[test]
+fn live_turn_activity_shows_collapsed_summary_with_stop_and_expands_on_click() {
+    let (prw, seen) = Watching::new();
+    let working = thread(|body| {
+        body["busy"] = json!(true);
+        body["working"] = json!("Running git grep \"notify\" crates/");
+        body["activity"] = json!({
+            "durationSecs": 12,
+            "thinking": "Checking runtime callers of the title setting.",
+            "commands": [
+                {"command": "rg \"title\" crates/", "failed": true},
+                {"command": "git grep \"title\" crates/", "failed": false}
+            ],
+            "files": [
+                {"path": "/work/window.rs", "name": "window.rs", "edited": false},
+                {"path": "/work/table.rs", "name": "table.rs", "edited": false}
+            ]
+        });
+    });
+    let mut harness = chat_window(
+        "chat-live-activity.json",
+        prw.tool_read_answers("/api/chat", vec![working]),
+    );
+    let summary = "Thought 12s \u{b7} 2 commands \u{b7} 2 files";
+    let fold_rect = harness.get_by_label(summary).rect();
+    let stop_rect = harness.get_by_label("Stop").rect();
+    assert!(
+        stop_rect.left() > fold_rect.right(),
+        "Stop ({stop_rect:?}) stays right-aligned beside summary ({fold_rect:?})"
+    );
+    assert!(shown(&harness, "Running git grep \"notify\" crates/"));
+    assert!(!shown(&harness, "Ran 2 commands"));
+
+    harness.get_by_label(summary).click();
+    harness.run_steps(4);
+    assert!(shown(
+        &harness,
+        "Thought 12s \u{2014} Checking runtime callers of the title setting."
+    ));
+    assert!(shown(&harness, "Ran 2 commands"));
+    assert!(shown(&harness, "1 failed"));
+    assert!(shown(&harness, "rg \"title\" crates/"));
+    assert!(shown(&harness, "failed"));
+    assert!(shown(&harness, "Read 2 files:"));
+    assert!(shown(&harness, "window.rs"));
+    assert!(shown(&harness, "table.rs"));
+    assert!(shown(&harness, "Running git grep \"notify\" crates/"));
+
+    harness.get_by_label("Stop").click();
+    harness.run_steps(6);
+    assert_eq!(
+        posted(&seen, "/api/chat/stop"),
+        vec![json!({"id": "ab12cd34"})]
+    );
+}
+
+#[test]
+fn completed_reply_shows_done_fold_above_bubble_and_toggles_trace_on_click() {
+    let (prw, _) = Watching::new();
+    let done = thread(|body| {
+        body["busy"] = json!(false);
+        body["messages"] = json!([
+            {
+                "n": 1,
+                "at": "2026-12-15T12:03:00Z",
+                "who": "you",
+                "kind": "say",
+                "text": "Check if the Title setting is used."
+            },
+            {
+                "n": 2,
+                "at": "2026-12-15T12:04:00Z",
+                "who": "session",
+                "kind": "say",
+                "text": "Remove it. Window title is hardcoded.",
+                "fields": {
+                    "activity": {
+                        "durationSecs": 16,
+                        "thinking": "Verified window.rs hardcodes the app name.",
+                        "commands": [
+                            {"command": "rg \"title\" crates/", "failed": true}
+                        ],
+                        "files": [
+                            {"path": "/work/window.rs", "name": "window.rs", "edited": false}
+                        ]
+                    }
+                }
+            }
+        ]);
+    });
+    let mut harness = chat_window(
+        "chat-done-activity.json",
+        prw.tool_read_answers("/api/chat", vec![done]),
+    );
+    let summary = "Thought 16s \u{b7} 1 command \u{b7} 1 file";
+    let fold_rect = harness.get_by_label(summary).rect();
+    let reply_rect = harness
+        .get_by_label("Remove it. Window title is hardcoded.")
+        .rect();
+    assert!(
+        fold_rect.bottom() <= reply_rect.top() + 1.0,
+        "done fold ({fold_rect:?}) sits above the reply bubble ({reply_rect:?})"
+    );
+    assert!(!shown(&harness, "Stop"));
+    assert!(!shown(&harness, "Ran 1 command"));
+
+    harness.get_by_label(summary).click();
+    harness.run_steps(4);
+    assert!(shown(
+        &harness,
+        "Thought 16s \u{2014} Verified window.rs hardcodes the app name."
+    ));
+    assert!(shown(&harness, "Ran 1 command"));
+    assert!(shown(&harness, "window.rs"));
+
+    harness.get_by_label(summary).click();
+    harness.run_steps(4);
+    assert!(!shown(&harness, "Ran 1 command"));
+}

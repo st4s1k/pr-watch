@@ -44,6 +44,21 @@ impl<'a> Transcript<'a> {
         SessionLog::at(self.cli, self.path).last_answer()
     }
 
+    pub fn latest_thinking(&self) -> Option<String> {
+        let entries = SessionLog::at(self.cli, self.path).tail_entries(256 * 1024);
+        let start = entries
+            .iter()
+            .rposition(|entry| entry.who == LogWho::User)
+            .map_or(0, |at| at + 1);
+        entries[start..]
+            .iter()
+            .rev()
+            .filter(|entry| entry.who == LogWho::Model)
+            .flat_map(|entry| entry.thoughts.iter().rev())
+            .map(|text| crate::event::Event::one_line(text))
+            .find(|text| !text.is_empty())
+    }
+
     pub fn runs_in_background(&self, since: i64) -> bool {
         self.latest_turn()
             .is_some_and(|(began, background)| background && began.is_none_or(|at| at >= since))

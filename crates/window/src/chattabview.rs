@@ -1,4 +1,5 @@
 use crate::chat::{Message, Thread};
+use crate::chatactivity::ActivityView;
 use crate::chatbox::{BoxGo, ChatBox};
 use crate::chatchips::Chips;
 use crate::chatmessage::{MessageGo, MessageView, NewDivider};
@@ -215,6 +216,7 @@ impl ChatTabView<'_> {
                 last: true,
                 run: false,
                 widget: None,
+                trace_open: false,
             };
             let _ = view.show(ui);
         }
@@ -286,6 +288,7 @@ impl ChatTabView<'_> {
             message,
             last: last == Some(message.n),
             run: message.run && !fresh,
+            trace_open: self.state.open_traces.contains(&message.n),
         };
         match view.show(ui) {
             Some(MessageGo::Undo(n)) => *go = Some(ChatGo::Undo(n)),
@@ -314,11 +317,12 @@ impl ChatTabView<'_> {
                 self.state.input.quote(&words);
                 ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));
             }
+            Some(MessageGo::ToggleTrace) => self.state.toggle_trace(message.n),
             None => {}
         }
     }
 
-    fn tail(&self, ui: &mut Ui, thread: &Thread, go: &mut Option<ChatGo>) {
+    fn tail(&mut self, ui: &mut Ui, thread: &Thread, go: &mut Option<ChatGo>) {
         let t = theme::tokens(ui.ctx());
         let ended = thread.chat.is_ended();
         if thread.busy && !ended {
@@ -345,7 +349,21 @@ impl ChatTabView<'_> {
         }
     }
 
-    fn working_row(&self, ui: &mut Ui, thread: &Thread) -> bool {
+    fn working_row(&mut self, ui: &mut Ui, thread: &Thread) -> bool {
+        if let Some(activity) = thread.activity.as_ref() {
+            let secs = activity.live_secs(clock::now());
+            if !activity.summary(secs).is_empty() {
+                let stopping = self.state.is_stopping();
+                return ActivityView { activity }.working_row(
+                    ui,
+                    &mut self.state.live_trace_open,
+                    &thread.working,
+                    &thread.now_since,
+                    !thread.chat.borrowed,
+                    |ui| Self::stop_button(ui, stopping),
+                );
+            }
+        }
         let t = theme::tokens(ui.ctx());
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
@@ -364,7 +382,8 @@ impl ChatTabView<'_> {
                 None => thread.working.clone(),
             };
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let stopped = !thread.chat.borrowed && self.stop(ui);
+                let stopped =
+                    !thread.chat.borrowed && Self::stop_button(ui, self.state.is_stopping());
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     ui.add(Label::new(RichText::new(words).color(t.muted)).truncate());
                 });
@@ -375,8 +394,7 @@ impl ChatTabView<'_> {
         .inner
     }
 
-    fn stop(&self, ui: &mut Ui) -> bool {
-        let stopping = self.state.is_stopping();
+    fn stop_button(ui: &mut Ui, stopping: bool) -> bool {
         let words = if stopping { "Stopping\u{2026}" } else { "Stop" };
         widgets::pending(ui, stopping, |ui| {
             ui.add_enabled_ui(!stopping, |ui| widgets::stop_link(ui, words))

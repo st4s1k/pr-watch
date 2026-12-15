@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Live and collapsible turn activity in Chat and Dev chat
+
+- **Added** Chat and Dev chat now show a live turn summary while a session works, with commands, files, and elapsed time.
+- **Added** Click the summary row to expand the trace of thinking notes, commands with failure badges, and clickable file links.
+- **Added** Finished replies keep their turn trace in a collapsed row right above the reply bubble, so you can inspect it later.
+
 ### Remove duplicate plain skill symlinks and stale unprefixed skill folders on install
 
 - **Fixed** PR Watch now removes duplicate plain skill links in `~/.claude/skills/` when the matching `prw-` link exists.

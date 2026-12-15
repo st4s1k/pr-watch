@@ -367,6 +367,7 @@ fn sized_bubble_harness(
                     last: true,
                     run: false,
                     widget: None,
+                    trace_open: false,
                 };
                 if let Some(go) = view.show(ui) {
                     *last = Some(go);
@@ -852,6 +853,7 @@ fn compacted_message_draws_line_with_time() {
                 last: true,
                 run: false,
                 widget: None,
+                trace_open: false,
             };
             view.show(ui);
         });

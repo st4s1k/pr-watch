@@ -5,6 +5,7 @@ use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use serde_json::{json, Map, Value};
 
+use crate::activity::TurnActivity;
 use crate::after_push::AFTER_PUSH;
 use crate::ask::Ask;
 use crate::widget::Widget;
@@ -163,6 +164,18 @@ impl<'a> ChatWord<'a> {
             } else {
                 open.replied(conn);
             }
+        } else if !chat.session.is_empty() && matches!(kind, ChatTool::Say | ChatTool::Ask) {
+            let record = chat
+                .session
+                .parse()
+                .ok()
+                .and_then(|sid| prw_sessions::record::Record::get(conn, &sid).ok().flatten());
+            if let Some(activity) =
+                TurnActivity::collect(conn, &chat.session, record.as_ref(), now, false)
+            {
+                fields.insert("activity".into(), activity);
+            }
+            let _ = prw_sessions::did::Done::clear(conn, &chat.session);
         }
         let n = Chat::add(
             conn,

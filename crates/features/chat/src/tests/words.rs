@@ -163,3 +163,70 @@ fn after_push_goes_only_with_say_and_a_pr_key() {
         json!({"pr": "orders#167", "since": NOW})
     );
 }
+
+#[test]
+fn session_reply_snapshots_turn_activity_and_clears_done_for_next_turn() {
+    let mut w = World::new("words-activity");
+    w.live("chat", "working");
+    let sid = w.chat.session.clone();
+    prw_sessions::did::Done::start_turn(&mut w.conn, &sid, NOW - 16).unwrap();
+    prw_sessions::did::Done::keep(
+        &mut w.conn,
+        &sid,
+        prw_core::session::Kind::Chat,
+        &json!({
+            "tool_name": "Bash",
+            "tool_input": {"command": "git grep \"title\" crates/"},
+            "tool_response": {"exit_code": 0}
+        }),
+        NOW - 10,
+    )
+    .unwrap();
+    prw_sessions::did::Done::keep(
+        &mut w.conn,
+        &sid,
+        prw_core::session::Kind::Chat,
+        &json!({
+            "tool_name": "Read",
+            "tool_input": {"file_path": "/work/window.rs"}
+        }),
+        NOW - 5,
+    )
+    .unwrap();
+    prw_sessions::did::Done::keep(
+        &mut w.conn,
+        &sid,
+        prw_core::session::Kind::Chat,
+        &json!({
+            "tool_name": "Bash",
+            "tool_input": {"command": "prw chat c1 say \"Remove it.\""}
+        }),
+        NOW - 1,
+    )
+    .unwrap();
+
+    let id = w.chat.id.clone();
+    let said = Ok(ChatPost {
+        chat: &id,
+        kind: Ok(ChatTool::Say),
+        text: Some("Remove it."),
+    });
+    ChatWord::new(flags(), &sid, NOW)
+        .run(&mut w.conn, said)
+        .unwrap();
+
+    let thread = w.thread();
+    assert_eq!(thread.len(), 1);
+    let activity = &thread[0]["fields"]["activity"];
+    assert_eq!(activity["durationSecs"], json!(16));
+    assert_eq!(
+        activity["commands"],
+        json!([{"command": "git grep \"title\" crates/", "failed": false}])
+    );
+    assert_eq!(
+        activity["files"],
+        json!([{"path": "/work/window.rs", "name": "window.rs", "edited": false}])
+    );
+    assert_eq!(prw_sessions::did::Done::of(&w.conn, &sid).unwrap(), []);
+    assert!(prw_sessions::did::Done::turn_began(&w.conn, &sid).is_none());
+}

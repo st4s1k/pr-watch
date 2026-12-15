@@ -76,6 +76,88 @@ impl Attached {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
+pub struct CommandTrace {
+    #[serde(deserialize_with = "null_default")]
+    pub command: String,
+    #[serde(deserialize_with = "null_default")]
+    pub failed: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct FileTrace {
+    #[serde(deserialize_with = "null_default")]
+    pub path: String,
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub edited: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Activity {
+    #[serde(deserialize_with = "null_default")]
+    pub started_at: String,
+    #[serde(deserialize_with = "null_default")]
+    pub duration_secs: i64,
+    #[serde(deserialize_with = "null_default")]
+    pub thinking: String,
+    #[serde(deserialize_with = "null_default")]
+    pub commands: Vec<CommandTrace>,
+    #[serde(deserialize_with = "null_default")]
+    pub files: Vec<FileTrace>,
+}
+
+impl Activity {
+    pub fn compact_duration(secs: i64) -> String {
+        let secs = secs.max(0);
+        let (minutes, hours) = (secs / 60, secs / 3600);
+        if hours > 0 {
+            format!("{hours}h {:02}m", minutes % 60)
+        } else if minutes > 0 {
+            format!("{minutes}m {:02}s", secs % 60)
+        } else {
+            format!("{secs}s")
+        }
+    }
+
+    pub fn live_secs(&self, now: i64) -> i64 {
+        prw_types::clock::parse(&self.started_at)
+            .map_or(self.duration_secs, |began| {
+                (now - began).max(self.duration_secs)
+            })
+            .max(0)
+    }
+
+    pub fn failed_commands(&self) -> usize {
+        self.commands.iter().filter(|cmd| cmd.failed).count()
+    }
+
+    pub fn summary(&self, secs: i64) -> String {
+        let mut parts = Vec::new();
+        if secs > 0 {
+            parts.push(format!("Thought {}", Self::compact_duration(secs)));
+        }
+        if !self.commands.is_empty() {
+            let n = self.commands.len();
+            let word = if n == 1 { "command" } else { "commands" };
+            parts.push(format!("{n} {word}"));
+        }
+        if !self.files.is_empty() {
+            let n = self.files.len();
+            let word = if n == 1 { "file" } else { "files" };
+            parts.push(format!("{n} {word}"));
+        }
+        if parts.is_empty() && !self.thinking.is_empty() {
+            return "Thought".into();
+        }
+        parts.join(" \u{b7} ")
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
 pub struct Fields {
     #[serde(deserialize_with = "null_default")]
     pub label: String,
@@ -109,6 +191,7 @@ pub struct Fields {
     #[serde(deserialize_with = "null_default")]
     pub closed: bool,
     pub round: Option<RoundCard>,
+    pub activity: Option<Activity>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -214,6 +297,7 @@ pub struct Thread {
     pub working: String,
     #[serde(deserialize_with = "null_default")]
     pub now_since: String,
+    pub activity: Option<Activity>,
     #[serde(deserialize_with = "null_default")]
     pub no_answer: bool,
     pub seen: Option<i64>,

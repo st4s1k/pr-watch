@@ -1,4 +1,5 @@
 use crate::chat::{Attached, Form, Message, Source};
+use crate::chatactivity::ActivityView;
 use crate::chatsurface::ChatSurface;
 use crate::chattext::{ChatText, ChatView};
 use eframe::egui::text_selection::LabelSelectionState;
@@ -73,6 +74,7 @@ pub enum MessageGo {
     Picture(usize),
     Round(Value),
     Reply,
+    ToggleTrace,
 }
 
 pub struct MessageView<'a> {
@@ -80,6 +82,7 @@ pub struct MessageView<'a> {
     pub last: bool,
     pub run: bool,
     pub widget: Option<&'a ChatSurface>,
+    pub trace_open: bool,
 }
 
 impl MessageView<'_> {
@@ -103,9 +106,29 @@ impl MessageView<'_> {
             Form::Surface => widget.and_then(|shown| self.surface(ui, shown)),
             Form::Asks => match self.message.fields.round.as_ref().filter(|one| one.drawn()) {
                 Some(round) => round.show(ui, &self.message.fields.key),
-                None => self.bubble(ui),
+                None => self.traced_bubble(ui),
             },
-            Form::Says | Form::Card => self.bubble(ui),
+            Form::Says | Form::Card => self.traced_bubble(ui),
+        }
+    }
+
+    fn traced_bubble(&self, ui: &mut Ui) -> Option<MessageGo> {
+        let toggled = self
+            .message
+            .is_the_sessions()
+            .then_some(self.message.fields.activity.as_ref())
+            .flatten()
+            .filter(|activity| !activity.summary(activity.duration_secs).is_empty())
+            .is_some_and(|activity| {
+                let toggled = ActivityView { activity }.done_fold(ui, self.trace_open);
+                ui.add_space(theme::TIGHT_GAP);
+                toggled
+            });
+        let bubble = self.bubble(ui);
+        if toggled {
+            Some(MessageGo::ToggleTrace)
+        } else {
+            bubble
         }
     }
 

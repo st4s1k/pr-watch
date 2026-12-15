@@ -9,7 +9,7 @@ use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use crate::did::Done;
+use crate::did::{Done, DoneKind};
 use crate::event::{Event, ASKING};
 use crate::record::Record;
 
@@ -858,4 +858,71 @@ fn session_start_with_other_source_or_other_session_adds_nothing() {
         .unwrap();
     let conn = store::open(&state_dir.db()).unwrap();
     assert_eq!(prw_store::chat::Chat::messages(&conn, &chat_id, 0).len(), 0);
+}
+
+#[test]
+fn chat_tool_events_record_done_entries_with_category_target_and_failure() {
+    let dir = Dir::new("chat-tool-done");
+    let state_dir = StateDir::new(&dir.0);
+    {
+        let mut conn = store::open(&state_dir.db()).unwrap();
+        let rec = Record {
+            kind: Kind::Chat,
+            cli: Cli::Claude,
+            ..Record::new("orders-9-chat".parse().unwrap())
+        };
+        Record::claim(&mut conn, &rec, false).unwrap();
+    }
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-9-chat");
+    event.apply("prompt", "{}").unwrap();
+    event
+        .apply(
+            "tool",
+            &json!({
+                "tool_name": "Bash",
+                "tool_input": {"command": "rg \"title\" crates/"},
+                "tool_response": {"exit_code": 1}
+            })
+            .to_string(),
+        )
+        .unwrap();
+    event
+        .apply(
+            "tool",
+            &json!({
+                "tool_name": "Read",
+                "tool_input": {"file_path": "/work/crates/window/src/window.rs"}
+            })
+            .to_string(),
+        )
+        .unwrap();
+    event
+        .apply(
+            "tool",
+            &json!({
+                "tool_name": "Edit",
+                "tool_input": {"file_path": "/work/crates/window/src/table.rs"}
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    assert!(Done::keeps(Kind::Chat));
+    assert!(Done::turn_began(&conn, "orders-9-chat").is_some());
+    let did = Done::of(&conn, "orders-9-chat").unwrap();
+    assert_eq!(did.len(), 3);
+    assert_eq!(did[0].kind, DoneKind::Command);
+    assert_eq!(did[0].target, "rg \"title\" crates/");
+    assert!(did[0].failed);
+    assert_eq!(did[1].kind, DoneKind::Read);
+    assert_eq!(did[1].target, "/work/crates/window/src/window.rs");
+    assert!(!did[1].failed);
+    assert_eq!(did[2].kind, DoneKind::Edit);
+    assert_eq!(did[2].target, "/work/crates/window/src/table.rs");
+
+    Done::clear(&mut conn, "orders-9-chat").unwrap();
+    assert_eq!(Done::of(&conn, "orders-9-chat").unwrap(), []);
+    assert!(Done::turn_began(&conn, "orders-9-chat").is_none());
 }

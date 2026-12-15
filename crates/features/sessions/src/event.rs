@@ -212,6 +212,9 @@ impl<'a> Event<'a> {
             ..Change::default()
         };
         Record::change(conn, &session.id, &started, at)?;
+        if !session.first.is_empty() && Done::keeps(session.kind) {
+            Done::start_turn(conn, self.id, at)?;
+        }
         if payload.source.as_deref() == Some("compact") {
             if let Some(chat) = prw_store::chat::Chat::for_session(conn, session.id.as_str()) {
                 let _ = prw_store::chat::Chat::add(
@@ -360,6 +363,9 @@ impl<'a> Event<'a> {
             }
         }
         if word == "prompt" {
+            if Done::keeps(session.kind) {
+                Done::start_turn(conn, id, at)?;
+            }
             let story = StoryLine::of(state_dir).block(session);
             return Ok(provider
                 .hook_reply(&HookReply::Prompt { story: &story })

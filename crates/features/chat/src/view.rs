@@ -8,6 +8,7 @@ use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::activity::TurnActivity;
 use crate::ask::Ask;
 use crate::chips::Chips;
 use crate::session::ChatSession;
@@ -137,6 +138,13 @@ impl<'a> View<'a> {
             Value::Null,
             |record| json!({"id": record.id, "name": "The chat's session"}),
         );
+        let activity = doing
+            .as_ref()
+            .filter(|record| record.state == "working")
+            .and_then(|record| {
+                TurnActivity::collect(self.conn, record.id.as_str(), Some(record), now, true)
+            })
+            .unwrap_or(Value::Null);
         let (live, busy, doing_now, since_tool) = doing.map_or(
             (Value::Null, false, String::new(), String::new()),
             |record| {
@@ -159,7 +167,7 @@ impl<'a> View<'a> {
         (
             200,
             json!({"ok": true, "chat": public, "messages": messages, "live": live, "busy": busy,
-                "now": doing_now, "nowSince": since_tool, "noAnswer": unanswered, "seen": chat.seen, "working": working,
+                "now": doing_now, "nowSince": since_tool, "activity": activity, "noAnswer": unanswered, "seen": chat.seen, "working": working,
                 "terminal": terminal, "waits": waits, "unread": unread, "session": session, "links": self.links(),
                 "model": model}),
         )

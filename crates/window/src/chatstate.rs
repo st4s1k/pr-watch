@@ -186,6 +186,8 @@ pub struct ChatState {
     pub away: bool,
     pub surfaces: BTreeMap<i64, ChatSurface>,
     pub closing: BTreeSet<i64>,
+    pub open_traces: BTreeSet<i64>,
+    pub live_trace_open: bool,
     pub picture: Option<PictureDialog>,
     pub focus: bool,
     picking: Option<Receiver<Vec<PathBuf>>>,
@@ -218,6 +220,8 @@ impl Default for ChatState {
             away: false,
             surfaces: BTreeMap::new(),
             closing: BTreeSet::new(),
+            open_traces: BTreeSet::new(),
+            live_trace_open: false,
             picture: None,
             focus: false,
             picking: None,
@@ -235,6 +239,12 @@ impl Default for ChatState {
 }
 
 impl ChatState {
+    pub fn toggle_trace(&mut self, n: i64) {
+        if !self.open_traces.remove(&n) {
+            self.open_traces.insert(n);
+        }
+    }
+
     pub fn is_opening(&self) -> bool {
         self.pressing
             .iter()
@@ -626,6 +636,9 @@ impl ChatState {
             .is_some_and(|stored| last >= stored)
         {
             self.drop_sending();
+        }
+        if !thread.busy {
+            self.live_trace_open = false;
         }
         self.thread = Some(Arc::new(thread));
     }

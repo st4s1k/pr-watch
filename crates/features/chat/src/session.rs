@@ -605,6 +605,7 @@ impl<'a> ChatSession<'a> {
             ..Change::default()
         };
         let _ = Record::change(conn, session_id, &change, now);
+        let _ = prw_sessions::did::Done::start_turn(conn, session_id.as_str(), now);
     }
 
     fn prepare_type_in(
@@ -656,6 +657,7 @@ impl<'a> ChatSession<'a> {
         let chat = self.chat;
         if let Some(record) = Self::live(conn, chat) {
             Record::set_state(conn, &record.id, Session::Ended)?;
+            let _ = prw_sessions::did::Done::clear(conn, record.id.as_str());
         }
         Chat::set(conn, &chat.id, None, "stopped", "")?;
         Ask::close_all(conn, &chat.id)?;
@@ -749,6 +751,7 @@ impl<'a> ChatSession<'a> {
             return Ok(());
         };
         Record::set_state(conn, &record.id, Session::Ended)?;
+        let _ = prw_sessions::did::Done::clear(conn, record.id.as_str());
         Chat::set(conn, &chat.id, None, "stopped", "")?;
         Chat::status(
             conn,

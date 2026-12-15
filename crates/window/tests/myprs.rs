@@ -16,6 +16,7 @@ use prw_window::myprs::{
     Card, CardColour, CardFold, CardMark, CardReview, CardStep, Cover, FoldLine, FoldOwner,
     FoldPress, FoldRow, MyPrs, Piece, PlanCriterion, RowMark, RunState, SoftFold, Watched,
 };
+use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::state::State;
 use prw_window::ticketbranch::{Branch, Kid};
@@ -331,6 +332,8 @@ fn harness(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {
         .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.run_steps(2);
     harness
 }
 
@@ -1860,6 +1863,7 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
         .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
+    harness.state_mut().focus_pane(Pane::Detail);
 
     harness.get_by_label("Retry upload on timeout").click();
     harness.run_steps(3);
@@ -1892,6 +1896,7 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
         .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| App::new(layout2, Box::new(prw2)));
     harness2.run_steps(3);
+    harness2.state_mut().focus_pane(Pane::Detail);
 
     harness2.get_by_label("Retry upload on timeout").click();
     harness2.run_steps(3);
@@ -2510,6 +2515,8 @@ fn a_running_review_with_no_session_yet_has_no_open_terminal() {
     let mut harness = harness("running-no-terminal.json", prw);
     harness.get_by_label("Cache the ledger totals").click();
     harness.run_steps(3);
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.run_steps(2);
     harness.get_by_role_and_label(egui::Role::Link, "Pause");
     assert!(harness
         .query_by_role_and_label(egui::Role::Link, "Open terminal")
@@ -2528,6 +2535,8 @@ fn stop_asks_first_and_cancel_sends_nothing() {
         .get_by_role_and_label(egui::Role::Link, "Stop")
         .click();
     harness.run_steps(3);
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.run_steps(2);
     harness.get_by_label(question);
     harness.get_by_label(
         "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review.",
@@ -2549,6 +2558,8 @@ fn stop_asks_first_and_cancel_sends_nothing() {
         .get_by_role_and_label(egui::Role::Link, "Stop")
         .click();
     harness.run_steps(3);
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.run_steps(2);
     harness
         .get_by_role_and_label(egui::Role::Button, "Stop")
         .click();
@@ -2570,6 +2581,8 @@ fn pause_and_stop_are_pressed_while_github_is_out_of_reach() {
     let mut harness = harness("running-offline.json", prw);
     harness.state_mut().state.selected = Some("api#230".into());
     harness.run_steps(3);
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.run_steps(2);
     harness.get_by_label("Can't reach github.com · VPN or network?");
 
     harness
@@ -2580,6 +2593,8 @@ fn pause_and_stop_are_pressed_while_github_is_out_of_reach() {
         .get_by_role_and_label(egui::Role::Link, "Stop")
         .click();
     harness.run_steps(3);
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.run_steps(2);
     harness
         .get_by_role_and_label(egui::Role::Button, "Stop")
         .click();
@@ -2997,6 +3012,8 @@ fn a_press_on_a_part_of_one_card_leaves_the_same_part_of_another_closed() {
     let mut harness = harness("two-cards.json", prw);
     harness.get_by_label("Retry upload on timeout").click();
     harness.run_steps(3);
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.run_steps(2);
     harness
         .get_by_role_and_label(egui::Role::Button, "Review")
         .click();

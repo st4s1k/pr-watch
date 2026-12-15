@@ -496,6 +496,11 @@ fn repos_list_and_detail_paint_distinct_surfaces_in_light_and_dark_themes() {
             .state_mut()
             .frame
             .open_tool(prw_window::tool::Tool::Repos);
+        window
+            .harness
+            .state_mut()
+            .frame
+            .open_tool(prw_window::tool::Tool::Detail);
         window.harness.run_steps(4);
         assert_eq!(
             panel_fill(&window.harness, Pane::Sidebar),

@@ -358,7 +358,7 @@ fn a_kept_layout_naming_a_tool_this_build_lacks_drops_that_tool() {
 
     let (app, _) = app_at(&file);
     assert_eq!(value(&app.frame), value(&FrameLayout::default()));
-    assert!(app.on_screen(Pane::Detail));
+    assert!(!app.on_screen(Pane::Detail));
 }
 
 #[cfg(not(feature = "dev"))]
@@ -640,7 +640,7 @@ fn status_queue_click_switches_to_reviews_and_opens_queue() {
     let mut harness = harness(app);
     harness.run_steps(4);
     assert_eq!(harness.state().frame.view, MainView::MyPrs);
-    assert!(harness.state().on_screen(Pane::Detail));
+    assert!(!harness.state().on_screen(Pane::Detail));
     assert!(!harness.state().on_screen(Pane::Queue));
 
     harness
@@ -655,6 +655,8 @@ fn status_queue_click_switches_to_reviews_and_opens_queue() {
 #[test]
 fn each_view_opens_its_own_right_panel_and_a_hidden_one_stays_hidden() {
     let mut frame = FrameLayout::default();
+    assert_eq!(frame.right_top.open, None);
+    frame.open_tool(Tool::Detail);
     assert_eq!(frame.right_top.open, Some(Tool::Detail));
 
     frame.set_view(MainView::Reviews);
@@ -697,6 +699,7 @@ fn with_repos_open_on_the_left() -> FrameLayout {
     let mut frame = FrameLayout::default();
     frame.move_tool(Tool::Repos, Slot::LeftTop, 0);
     frame.open_tool(Tool::Repos);
+    frame.open_tool(Tool::Detail);
     frame
 }
 
@@ -746,6 +749,7 @@ fn a_dragged_panel_edge_is_written_when_it_is_let_go() {
     let file = fresh("drag-written.json");
     let (app, _) = app_at(&file);
     let mut harness = harness(app);
+    harness.state_mut().focus_pane(Pane::Detail);
     harness.run_steps(4);
     let edge = harness.state().pane_rect(Pane::Detail).unwrap();
     let (from, to, y) = (edge.left(), edge.left() - 80.0, 300.0);
@@ -776,6 +780,7 @@ fn a_dragged_panel_edge_is_written_when_it_is_let_go() {
 fn a_dragged_panel_keeps_its_new_width_and_reset_layout_gives_the_default_back() {
     let (app, _) = app_at(&fresh("drag-reset.json"));
     let mut harness = harness(app);
+    harness.state_mut().focus_pane(Pane::Detail);
     harness.run_steps(4);
     let edge = harness.state().pane_rect(Pane::Detail).unwrap();
     drag_edge(&mut harness, edge.left(), edge.left() - 80.0, 300.0);
@@ -788,18 +793,22 @@ fn a_dragged_panel_keeps_its_new_width_and_reset_layout_gives_the_default_back()
 
     harness.state_mut().menu_action(MenuAction::ResetLayout);
     settle(&mut harness);
+    assert!(!harness.state().on_screen(Pane::Detail));
+    assert_eq!(harness.state().frame.sizes, PanelSizes::default());
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.run_steps(4);
     let after = harness.state().pane_rect(Pane::Detail).unwrap().width();
     assert!(
         (after - theme::SIDE_RIGHT).abs() < 2.0,
         "Reset layout draws Detail at its default again, now {after}"
     );
-    assert_eq!(harness.state().frame.sizes, PanelSizes::default());
 }
 
 #[test]
 fn a_smaller_window_cuts_the_panels_without_changing_their_kept_sizes() {
     let file = fresh("small-window.json");
     let mut frame = FrameLayout::default();
+    frame.open_tool(Tool::Detail);
     frame.left_bottom.open = Some(Tool::Logs);
     std::fs::write(&file, serde_json::to_string(&frame).unwrap()).unwrap();
     let (app, _) = app_at(&file);
@@ -1410,6 +1419,7 @@ fn a_moved_tool_sits_once_in_its_new_slot_at_the_place_given() {
 #[test]
 fn an_open_tool_moves_open_and_a_closed_one_stays_closed() {
     let mut frame = FrameLayout::default();
+    frame.open_tool(Tool::Detail);
     frame.move_tool(Tool::Detail, Slot::RightBottom, 0);
     assert_eq!(frame.right_bottom.open, Some(Tool::Detail));
     assert_eq!(frame.right_top.open, None);
@@ -1435,6 +1445,7 @@ fn a_moved_tool_button_is_kept_across_relaunch() {
 #[test]
 fn a_view_switch_after_a_move_still_opens_that_views_own_panel() {
     let mut frame = FrameLayout::default();
+    frame.open_tool(Tool::Detail);
     frame.move_tool(Tool::ReviewQueue, Slot::RightBottom, 0);
     frame.set_view(MainView::Reviews);
     assert_eq!(frame.right_top.open, None);
@@ -1617,6 +1628,7 @@ fn pr_reviews_swaps_detail_and_the_queue() {
     let shown = |harness: &Harness<'static, App>| {
         [Pane::Queue, Pane::Detail, Pane::Sidebar].map(|pane| harness.state().on_screen(pane))
     };
+    harness.state_mut().focus_pane(Pane::Detail);
     harness.state_mut().focus_pane(Pane::Reviews);
     harness.run_steps(4);
     assert_eq!(
@@ -1726,7 +1738,11 @@ fn rail_labels_auto_fold_under_1100_without_changing_saved_flags() {
     let mut narrow = Harness::builder()
         .with_size(vec2(1099.0, 700.0))
         .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(fresh("rail-auto-fold-narrow.json"), Box::new(prw)));
+        .build_eframe(move |_cc| {
+            let mut app = App::new(fresh("rail-auto-fold-narrow.json"), Box::new(prw));
+            app.frame.right_labels = true;
+            app
+        });
     narrow.run_steps(4);
 
     assert!(narrow.state().frame.left_labels);
@@ -1751,7 +1767,11 @@ fn rail_labels_auto_fold_under_1100_without_changing_saved_flags() {
     let mut wide = Harness::builder()
         .with_size(vec2(1100.0, 700.0))
         .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(fresh("rail-auto-fold-wide.json"), Box::new(prw)));
+        .build_eframe(move |_cc| {
+            let mut app = App::new(fresh("rail-auto-fold-wide.json"), Box::new(prw));
+            app.frame.right_labels = true;
+            app
+        });
     wide.run_steps(4);
     assert_eq!(
         wide.query_all_by_role_and_label(Role::Button, "Hide labels")
@@ -1771,6 +1791,7 @@ fn center_keeps_320_px_floor_and_clamps_side_title_need() {
         .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(fresh("center-floor.json"), Box::new(prw));
+            app.frame.open_tool(Tool::Detail);
             app.frame.sizes.right = 500.0;
             app
         });
@@ -1878,4 +1899,40 @@ fn top_bar_and_status_bar_have_no_text_overlap_at_800_and_600() {
         lost.run_steps(4);
         assert_bar_clear(&lost, "top_bar (lost)", top_band, width);
     }
+}
+
+#[test]
+fn fresh_default_starts_calm_while_saved_layout_is_kept() {
+    let default_frame = FrameLayout::default();
+    assert_eq!(default_frame.right_top.open, None);
+    assert!(!default_frame.right_labels);
+
+    let fresh_file = fresh("calm-fresh.json");
+    let (fresh_app, _) = app_at(&fresh_file);
+    assert!(!fresh_app.on_screen(Pane::Detail));
+    assert!(!fresh_app.frame.right_labels);
+
+    let kept_file = fresh("calm-kept.json");
+    let mut saved = FrameLayout::default();
+    saved.right_top.open = Some(Tool::Detail);
+    saved.right_labels = true;
+    std::fs::write(&kept_file, serde_json::to_string(&saved).unwrap()).unwrap();
+    let (kept_app, _) = app_at(&kept_file);
+    assert!(kept_app.on_screen(Pane::Detail));
+    assert!(kept_app.frame.right_labels);
+
+    let legacy_file = fresh("calm-legacy.json");
+    let legacy = serde_json::json!({
+        "version": FrameLayout::VERSION,
+        "view": "MyPrs",
+        "left_labels": true,
+        "left_top": {"tools": ["Repos"], "open": null},
+        "right_top": {"tools": ["Detail", "ReviewQueue", "Chat"], "open": "Detail"},
+        "left_bottom": {"tools": ["Sessions", "Logs", "Activity", "Errors", "Recent"], "open": null},
+        "right_bottom": {"tools": [], "open": null}
+    });
+    std::fs::write(&legacy_file, legacy.to_string()).unwrap();
+    let (legacy_app, _) = app_at(&legacy_file);
+    assert!(legacy_app.on_screen(Pane::Detail));
+    assert!(legacy_app.frame.right_labels);
 }

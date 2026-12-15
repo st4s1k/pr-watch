@@ -68,9 +68,17 @@ fn prs_window(name: &str, pane: Pane) -> Harness<'static, App> {
         });
     harness.run_steps(3);
     harness.state_mut().focus_pane(pane);
+    harness.state_mut().focus_pane(Pane::Detail);
     harness.state_mut().state.selected = Some("api#221".into());
     harness.run_steps(8);
     harness
+}
+
+fn window_answering(name: &str, answers: Vec<Answer>) -> (Harness<'static, App>, Reads, Handles) {
+    let (mut harness, reads, handles) = common::window_answering(name, answers);
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.run_steps(4);
+    (harness, reads, handles)
 }
 
 fn doc(content: &Value) -> Value {

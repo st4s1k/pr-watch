@@ -52,7 +52,7 @@ impl Default for FrameLayout {
             view: MainView::MyPrs,
             sizes: PanelSizes::default(),
             left_labels: true,
-            right_labels: true,
+            right_labels: false,
             #[cfg(feature = "dev")]
             dev_tools: true,
             left_top: SlotState::default(),
@@ -66,7 +66,6 @@ impl Default for FrameLayout {
             last_opened_side: Some(Slot::RightTop),
         };
         frame.normalize();
-        frame.right_top.open = Some(Tool::Detail);
         frame
     }
 }

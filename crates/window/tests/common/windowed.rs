@@ -26,6 +26,9 @@ pub fn drawn_window(feed: Fixed, selected: Option<String>) -> Harness<'static, A
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(feed));
+            if selected.is_some() {
+                app.frame.open_tool(prw_window::tool::Tool::Detail);
+            }
             app.state.selected = selected;
             app
         });

@@ -162,6 +162,9 @@ fn left_icon_click_switches_main_view_with_no_tab_strip() {
 #[test]
 fn right_icon_click_hides_and_shows_side_panel() {
     let mut harness = open();
+    assert!(!shown(&harness, Pane::Detail));
+
+    press(&mut harness, "Detail");
     assert!(shown(&harness, Pane::Detail));
 
     press(&mut harness, "Detail");
@@ -206,9 +209,12 @@ fn a_saved_layout_keeps_repos_in_the_left_icon_bar() {
 #[test]
 fn repos_swaps_the_views_panel_out_and_detail_swaps_it_back() {
     let mut harness = open();
-    assert!(shown(&harness, Pane::Detail));
+    assert!(!shown(&harness, Pane::Detail));
     assert!(!shown(&harness, Pane::Sidebar));
     assert!(harness.query_by_label("All repos").is_none());
+
+    press(&mut harness, "Detail");
+    assert!(shown(&harness, Pane::Detail));
 
     press(&mut harness, "Repos");
     assert!(shown(&harness, Pane::Sidebar));
@@ -522,6 +528,11 @@ fn painted_on(harness: &Harness<'static, App>, name: &str) -> Vec<String> {
 #[test]
 fn the_repos_button_has_no_badge() {
     let mut harness = open();
+    assert_eq!(painted_on(&harness, "Repos"), Vec::<String>::new());
+    harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Show labels")
+        .click();
+    harness.run_steps(4);
     assert_eq!(painted_on(&harness, "Repos"), vec!["Repos".to_string()]);
     harness
         .get_all_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
@@ -594,21 +605,34 @@ fn stripe_labels_show_by_default_fold_independently_and_persist() {
     let (prw, _) = Watching::new();
     let mut harness = window_on(file.clone(), prw, vec2(1400.0, 900.0));
 
-    let fold_buttons: Vec<_> = harness
-        .get_all_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
-        .collect();
-    assert_eq!(fold_buttons.len(), 2, "both stripes show Hide labels");
+    assert_eq!(
+        harness
+            .get_all_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
+            .count(),
+        1,
+        "left stripe starts with Hide labels"
+    );
+    assert_eq!(
+        harness
+            .get_all_by_role_and_label(eframe::egui::Role::Button, "Show labels")
+            .count(),
+        1,
+        "right stripe starts icon-only with Show labels"
+    );
     assert_eq!(
         painted_on(&harness, "My PRs"),
         vec!["My PRs".to_string()],
         "My PRs label is painted by default"
     );
+    assert_eq!(
+        painted_on(&harness, "Repos"),
+        Vec::<String>::new(),
+        "right rail starts icon-only"
+    );
 
-    let left_fold = fold_buttons
-        .into_iter()
-        .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
-        .unwrap();
-    left_fold.click();
+    harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
+        .click();
     harness.run_steps(4);
 
     assert_eq!(
@@ -616,7 +640,10 @@ fn stripe_labels_show_by_default_fold_independently_and_persist() {
         Vec::<String>::new(),
         "My PRs label is hidden after folding left stripe"
     );
-    let show_btn = harness.get_by_role_and_label(eframe::egui::Role::Button, "Show labels");
+    let show_btn = harness
+        .get_all_by_role_and_label(eframe::egui::Role::Button, "Show labels")
+        .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .unwrap();
     show_btn.hover();
     harness.run_steps(4);
     assert!(
@@ -627,10 +654,22 @@ fn stripe_labels_show_by_default_fold_independently_and_persist() {
     );
     assert_eq!(
         harness
-            .get_all_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
+            .get_all_by_role_and_label(eframe::egui::Role::Button, "Show labels")
             .count(),
-        1,
-        "right stripe remains open"
+        2,
+        "both stripes now show Show labels"
+    );
+
+    let right_show = harness
+        .get_all_by_role_and_label(eframe::egui::Role::Button, "Show labels")
+        .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .unwrap();
+    right_show.click();
+    harness.run_steps(4);
+    assert_eq!(
+        painted_on(&harness, "Repos"),
+        vec!["Repos".to_string()],
+        "right rail shows labels after click"
     );
 
     let (prw2, _) = Watching::new();
@@ -641,10 +680,8 @@ fn stripe_labels_show_by_default_fold_independently_and_persist() {
         "left stripe remains folded after reload"
     );
     assert_eq!(
-        again
-            .get_all_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
-            .count(),
-        1,
+        painted_on(&again, "Repos"),
+        vec!["Repos".to_string()],
         "right stripe remains open after reload"
     );
 }

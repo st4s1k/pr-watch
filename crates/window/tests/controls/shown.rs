@@ -68,9 +68,6 @@ impl Shown {
             .with_context_setup(crate::common::setup)
             .build_eframe(|_cc| App::new(layout, Box::new(prw)));
         harness.run_steps(3);
-        if !matches!(pane, Pane::List | Pane::Detail | Pane::Tickets) {
-            harness.state_mut().close_pane(Pane::Detail);
-        }
         harness.state_mut().focus_pane(pane);
         harness.run_steps(8);
         Shown::Window(Box::new(harness))

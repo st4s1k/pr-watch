@@ -110,7 +110,12 @@ fn a_pr_cards_merge_after_line_links_its_ticket_and_lists_each_on_hover() {
                 layout,
                 Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
             );
-            app.state.selected = Some(key.clone());
+            if key.is_empty() {
+                app.state.selected = None;
+            } else {
+                app.frame.open_tool(prw_window::tool::Tool::Detail);
+                app.state.selected = Some(key.clone());
+            }
             app
         });
     harness.run_steps(8);

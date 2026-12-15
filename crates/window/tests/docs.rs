@@ -309,6 +309,7 @@ fn dashboard_all(target: Option<&Path>) {
 fn first_card_open() -> Harness<'static, App> {
     let first = first_card();
     opened(Pane::List, WINDOW, plain(), move |app| {
+        app.frame.open_tool(Tool::Detail);
         app.state.selected = first;
     })
 }

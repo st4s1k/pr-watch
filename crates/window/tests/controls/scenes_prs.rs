@@ -2,8 +2,8 @@ use super::scene::{Scene, Target};
 use super::worlds::{Worlds, GROUPED};
 use prw_window::pane::Pane;
 
-const ROW: Target = Target::row("Retry upload on timeout");
-const RUNNING_ROW: Target = Target::row("Cache the ledger totals");
+const ROW: Target = Target::label("Open Detail for api#221");
+const RUNNING_ROW: Target = Target::label("Open Detail for api#230");
 
 pub struct PrScenes;
 

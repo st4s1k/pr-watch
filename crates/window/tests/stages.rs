@@ -9,7 +9,14 @@ use prw_window::stages::{ArrowMark, BoxMark, StagesAnswer};
 use prw_window::tickets::Tickets;
 
 fn window(name: &str) -> (Harness<'static, App>, Handles) {
-    let (harness, _, handles) = window_answering(name, vec![Ok(stages_world())]);
+    let (mut harness, _, handles) = window_answering(name, vec![Ok(stages_world())]);
+    harness
+        .state_mut()
+        .focus_pane(prw_window::pane::Pane::Detail);
+    harness
+        .state_mut()
+        .focus_pane(prw_window::pane::Pane::Tickets);
+    harness.run_steps(4);
     (harness, handles)
 }
 
@@ -309,7 +316,13 @@ fn expand_shows_the_status_and_priority_the_row_leaves_out() {
     story.quiet.status = true;
     story.quiet.priority = true;
     let (mut harness, _, _) = window_answering("expand-quiet.json", vec![Ok(world)]);
-    harness.run_steps(3);
+    harness
+        .state_mut()
+        .focus_pane(prw_window::pane::Pane::Detail);
+    harness
+        .state_mut()
+        .focus_pane(prw_window::pane::Pane::Tickets);
+    harness.run_steps(4);
     assert!(!has(&harness, "\u{2191} High"), "the row leaves it out");
     expand_on(&mut harness, "Refunds for lost parcels");
     for words in ["In Progress", "\u{2191} High"] {

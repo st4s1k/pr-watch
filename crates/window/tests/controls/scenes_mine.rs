@@ -3,7 +3,7 @@ use super::worlds::Worlds;
 use eframe::egui::Role;
 use prw_window::pane::Pane;
 
-const ROW: Target = Target::row("Retry upload on timeout");
+const ROW: Target = Target::label("Open Detail for api#221");
 const FINDING: Target = Target::row("Retry cap is never enforced on 504");
 const BEHIND: Target = Target::row("Behind main");
 const CHANGE: Target = Target::row("Use the new name");

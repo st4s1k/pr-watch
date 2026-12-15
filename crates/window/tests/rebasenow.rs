@@ -40,6 +40,7 @@ fn window(name: &str) -> (Harness<'static, App>, Held) {
         .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw));
+            app.focus_pane(prw_window::pane::Pane::Detail);
             app.state.selected = Some(key.clone());
             app.state
                 .folds
@@ -190,6 +191,7 @@ fn a_succeeded_switch_keeps_its_new_state_when_follow_up_read_fails() {
         .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw));
+            app.focus_pane(prw_window::pane::Pane::Detail);
             app.state.selected = Some(key.clone());
             app
         });
@@ -227,6 +229,7 @@ fn a_failed_rebase_ask_repaints_at_once_with_its_reason() {
         .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw));
+            app.focus_pane(prw_window::pane::Pane::Detail);
             app.state.selected = Some(key.clone());
             app.state
                 .folds

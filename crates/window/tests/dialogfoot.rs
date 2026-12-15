@@ -196,7 +196,11 @@ fn modal_close_mark_closes() {
         );
         let under: Vec<String> = harness
             .query_all_by(|node| matches!(node.role(), Role::Button | Role::Link | Role::ComboBox))
-            .filter(|node| node.rect() != mark && node.rect().intersects(mark.shrink(1.0)))
+            .filter(|node| {
+                node.rect() != mark
+                    && modal.expand(1.0).contains_rect(node.rect())
+                    && node.rect().intersects(mark.shrink(1.0))
+            })
             .map(|node| format!("{:?}", node.rect()))
             .collect();
         assert!(under.is_empty(), "{pane:?}: the mark covers {under:?}");

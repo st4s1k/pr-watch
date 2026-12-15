@@ -1102,15 +1102,15 @@ fn dev_focus_and_menu_keep_dev_panes_closed_while_dev_tools_is_off() {
     assert_eq!(frame.middle_pane(), Pane::List);
 
     frame.focus_pane(Pane::BuildActivity);
-    assert_eq!(frame.right_top.open, Some(Tool::Detail));
-    assert_eq!(frame.open_in(Slot::RightTop), Some(Tool::Detail));
+    assert_eq!(frame.right_top.open, None);
+    assert_eq!(frame.open_in(Slot::RightTop), None);
     assert!(!frame.on_screen(Pane::BuildActivity));
 
     frame.set_view(MainView::Lanes);
     frame.open_tool(Tool::BuildUsage);
     frame.toggle_tool(Tool::BuildActivity);
     assert_eq!(frame.view, MainView::MyPrs);
-    assert_eq!(frame.right_top.open, Some(Tool::Detail));
+    assert_eq!(frame.right_top.open, None);
 
     let mut harness = open_with_board("dev-menu-off.json");
     harness.state_mut().frame.set_dev_tools(false);
@@ -1123,7 +1123,7 @@ fn dev_focus_and_menu_keep_dev_panes_closed_while_dev_tools_is_off() {
         .menu_action(MenuAction::Show(Pane::BuildActivity));
     harness.run_steps(4);
     assert_eq!(harness.state().frame.middle_pane(), Pane::List);
-    assert!(harness.state().on_screen(Pane::Detail));
+    assert!(!harness.state().on_screen(Pane::Detail));
     assert!(!harness.state().on_screen(Pane::Lanes));
     assert!(!harness.state().on_screen(Pane::BuildActivity));
 }
@@ -1645,6 +1645,7 @@ fn open_stripe_renders_dev_badge_labels_and_counts() {
         prw,
         vec2(1400.0, 900.0),
     );
+    harness.state_mut().frame.right_labels = true;
     harness
         .state_mut()
         .state

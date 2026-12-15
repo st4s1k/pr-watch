@@ -47,8 +47,8 @@ const NOTE_WORLD: &str = r#"{
 
 const STARTED_ROW: Target = Target::row("Cancel the order state");
 const ASKING_ROW: Target = Target::row("Refund after check-in");
-const STAGES_ROW: Target = Target::row("Refunds for lost parcels");
-const STEPS_ROW: Target = Target::row("Answer the bank");
+const STAGES_DETAIL: Target = Target::label("Open Detail for API-212");
+const STEPS_DETAIL: Target = Target::label("Open Detail for API-230");
 
 pub struct TicketScenes;
 
@@ -104,12 +104,12 @@ impl TicketScenes {
             Scene::of("My tickets › Stages", Pane::Tickets, || {
                 Worlds::tickets(STAGES_TICKETS_WORLD)
             })
-            .after(&[STAGES_ROW])
+            .after(&[STAGES_DETAIL])
             .sends("GET /api/stages"),
             Scene::of("My tickets › Expand ticket", Pane::Tickets, || {
                 Worlds::tickets(STAGES_TICKETS_WORLD)
             })
-            .after(&[STAGES_ROW])
+            .after(&[STAGES_DETAIL])
             .sends("GET /api/tickets/comments"),
             Scene::of("My tickets › Questions", Pane::Tickets, Worlds::asks)
                 .hides("A booking cancelled after check-in: refund the price, or keep the fee?"),
@@ -166,19 +166,19 @@ impl TicketScenes {
             Scene::of("My tickets › Tick a step", Pane::Tickets, || {
                 Worlds::tickets(STEPS_TICKETS_WORLD)
             })
-            .after(&[STEPS_ROW])
+            .after(&[STEPS_DETAIL])
             .pressing(Target::role(Role::CheckBox, "Tell support about the cap"))
             .sends("POST /api/tickets/steps"),
             Scene::of("My tickets › Give a step", Pane::Tickets, || {
                 Worlds::tickets(STEPS_TICKETS_WORLD)
             })
-            .after(&[STEPS_ROW])
+            .after(&[STEPS_DETAIL])
             .pressing(Target::role(Role::Button, "Agent"))
             .sends("POST /api/tickets/steps"),
             Scene::of("My tickets › Done", Pane::Tickets, || {
                 Worlds::tickets(STEPS_TICKETS_WORLD)
             })
-            .after(&[STEPS_ROW])
+            .after(&[STEPS_DETAIL])
             .pressing(Target::role(Role::Button, "Done"))
             .sends("POST /api/tickets/steps"),
             Scene::of(

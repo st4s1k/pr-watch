@@ -32,6 +32,9 @@ fn window(
         .with_context_setup(crate::common::setup)
         .with_accessibility_check(true)
         .build_eframe(move |_cc| App::new(layout, Box::new(feed)));
+    harness
+        .state_mut()
+        .focus_pane(prw_window::pane::Pane::Detail);
     harness.run_steps(4);
     (harness, calls, hold)
 }

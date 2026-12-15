@@ -165,7 +165,7 @@ fn each_entry_point_opens_one_tab_with_its_context_and_a_second_press_selects_it
 #[test]
 fn ask_on_a_not_ready_row_opens_the_prs_chat_with_the_row_quoted() {
     let (mut harness, _) = entries("chat-entries-ask.json", WORLD, TICKETS_WORLD);
-    harness.get_by_label("Retry upload on timeout").click();
+    harness.get_by_label("Open Detail for api#221").click();
     harness.run_steps(10);
     harness.get_by_label("Teammate's approval").hover();
     harness.run_steps(3);

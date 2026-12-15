@@ -824,6 +824,7 @@ fn a_click_on_a_row_makes_its_pane_the_one_find_looks_through() {
 #[test]
 fn a_click_in_a_pane_takes_the_focus_from_the_pane_focused_before() {
     let mut world = window("focus-pane.json", false);
+    world.harness.state_mut().focus_pane(Pane::Detail);
     world.harness.state_mut().focus_pane(Pane::Logs);
     world.harness.run_steps(3);
     let app = world.harness.state();

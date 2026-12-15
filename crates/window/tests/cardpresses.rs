@@ -46,6 +46,7 @@ fn window(name: &str) -> (Harness<'static, App>, Held) {
         .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw));
+            app.focus_pane(prw_window::pane::Pane::Detail);
             app.state.selected = Some(key.clone());
             for part in ["row f1", "row behind-1"] {
                 app.state.folds.keep(&Folds::part(&key, part), true);

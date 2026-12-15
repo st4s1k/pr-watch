@@ -308,18 +308,32 @@ impl CardRoutes {
         runtime: Option<&AppRuntime>,
         ask: &HashMap<String, String>,
     ) -> (u16, Value) {
-        let read = Self::read_state(state_dir, registry, parts, runtime).map(|(_, answer)| {
-            let repo = ask
-                .get("repo")
-                .map(String::as_str)
-                .filter(|repo| !repo.is_empty());
-            let page = ask
-                .get("page")
-                .and_then(|page| page.parse().ok())
-                .unwrap_or(1);
-            Recent::page(&answer["timeline"], repo, page)
-        });
+        let repo = ask
+            .get("repo")
+            .map(String::as_str)
+            .filter(|repo| !repo.is_empty());
+        let page = ask
+            .get("page")
+            .and_then(|page| page.parse().ok())
+            .unwrap_or(1);
+        if let Some(timeline) = runtime.and_then(Self::cached_timeline) {
+            return (200, Recent::page(&timeline, repo, page));
+        }
+        let read = Self::read_state(state_dir, registry, parts, runtime)
+            .map(|(_, answer)| Recent::page(&answer["timeline"], repo, page));
         Self::answered(read)
+    }
+
+    fn cached_timeline(runtime: &AppRuntime) -> Option<Value> {
+        let slices = runtime.slices.load();
+        if slices.status["timeline"].is_array() {
+            return Some(slices.status["timeline"].clone());
+        }
+        runtime
+            .last
+            .recent()
+            .filter(|answer| answer["timeline"].is_array())
+            .map(|answer| answer["timeline"].clone())
     }
 
     pub fn summary(

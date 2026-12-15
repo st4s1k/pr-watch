@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster paging in Recent
+
+- **Fixed** Clicking `Older` or `Newer` in Recent now answers from the cached timeline instead of rebuilding the full app state. It also replaces any earlier in-flight Recent read right away so paging no longer waits behind it.
+
 ### A slow window frame names its slowest step
 
 - **Fixed** The dev tools board no longer rebuilds its topics and digs lists on

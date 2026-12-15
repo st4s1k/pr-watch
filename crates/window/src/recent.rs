@@ -187,7 +187,8 @@ impl RecentState {
 
     pub fn page(&mut self, prw: &dyn Prw, page: usize) {
         self.ask.page = page.max(1);
-        self.read(prw);
+        self.again = false;
+        self.reading = Some(prw.recent(self.ask.clone()));
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {

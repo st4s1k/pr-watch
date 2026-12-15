@@ -413,3 +413,47 @@ async fn history_network_fetch_does_not_hold_db_writer_lock() {
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn recent_reads_cached_timeline_without_reading_state() {
+    let dir = std::env::temp_dir().join(format!("prw-recent-cache-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    fs::write(state_dir.config(), "{}").unwrap();
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = AppRuntime::start(state_dir.clone(), Arc::clone(&parts), lock, None, None)
+        .await
+        .unwrap();
+
+    let timeline: Vec<Value> = (1..=7)
+        .map(|i| {
+            json!({
+                "at": format!("2026-12-15T10:0{i}:00Z"),
+                "kind": "new",
+                "repo": "acme/harbor",
+                "what": format!("harbor#{i}: new")
+            })
+        })
+        .collect();
+    crate::slices::Slices::update(
+        &runtime.slices,
+        &[("status", json!({"timeline": timeline}))],
+    );
+
+    let missing = StateDir::new(dir.join("missing-db"));
+    let mut ask = std::collections::HashMap::new();
+    ask.insert("page".into(), "2".into());
+    let (code, body) =
+        CardRoutes::recent(&missing, &runtime.registry, &*parts, Some(&runtime), &ask);
+
+    assert_eq!(code, 200);
+    assert_eq!(body["page"].as_u64(), Some(2));
+    assert_eq!(body["pages"].as_u64(), Some(2));
+    assert_eq!(body["total"].as_u64(), Some(7));
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(2));
+
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&dir);
+}

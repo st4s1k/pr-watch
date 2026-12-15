@@ -258,3 +258,55 @@ fn with_world() -> (Watching, Arc<Mutex<Seen>>) {
     let (prw, seen) = Watching::new();
     (prw.recent_answers(vec![]), seen)
 }
+
+type RecentReply = std::sync::mpsc::Sender<Result<RecentAnswer, String>>;
+
+struct HoldRecent {
+    asks: Mutex<Vec<(RecentAsk, RecentReply)>>,
+}
+
+impl HoldRecent {
+    fn new() -> Self {
+        Self {
+            asks: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl prw_window::prw::Prw for HoldRecent {
+    fn recent(&self, ask: RecentAsk) -> std::sync::mpsc::Receiver<Result<RecentAnswer, String>> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.asks.lock().unwrap().push((ask, tx));
+        rx
+    }
+}
+
+#[test]
+fn page_replaces_an_in_flight_read_immediately_and_applies_the_new_page() {
+    let prw = HoldRecent::new();
+    let mut state = prw_window::recent::RecentState::default();
+
+    state.read(&prw);
+    assert_eq!(prw.asks.lock().unwrap().len(), 1);
+
+    state.page(&prw, 2);
+    let asks = prw.asks.lock().unwrap();
+    assert_eq!(asks.len(), 2, "page starts a new read immediately");
+    assert_eq!(asks[1].0.page, 2);
+    let page2_tx = asks[1].1.clone();
+    drop(asks);
+
+    page2_tx
+        .send(Ok(RecentAnswer {
+            items: vec![],
+            page: 2,
+            pages: 3,
+            total: 12,
+        }))
+        .unwrap();
+    state.poll(&prw);
+
+    assert_eq!(state.answer.as_ref().map(|a| a.page), Some(2));
+    assert_eq!(state.ask.page, 2);
+    assert_eq!(prw.asks.lock().unwrap().len(), 2);
+}

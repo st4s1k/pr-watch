@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs now say how a click selects and opens Detail
+
+- **Changed** The guides now say a single click selects a row. A double click or the row's **Detail** button opens
+  **Detail**. This has been true since v1.432.0.
+
 ### Refresh cached PR picture and card after automatic rebase or push
 
 - **Fixed** Detail and My PRs now clear `Behind main` right after an automatic rebase or push finishes, instead of waiting for the next check.

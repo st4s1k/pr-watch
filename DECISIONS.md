@@ -575,6 +575,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Only the installed app moves the database's schema; any other build that opens it stops on a mismatch (2026-12-09).](decisions/only-the-installed-app-moves-the-databases-schema.md)** — 2026-12-09
 - **[Topics use two fixed buckets, `Needs you` and `Open`, and settled topics are deleted once saved (2026-12-12).](decisions/topics-use-two-fixed-buckets-and-delete-settled.md)** — 2026-12-12
 - **[User docs stay scannable, under 250 lines visible, with tables instead of bullet walls and no pixel or internal trivia.](decisions/user-docs-stay-scannable-under-250-lines-visible.md)** — 2026-12-15
+- **[Dev tools supervise runners with pr-watch-session instead of tmux.](decisions/dev-tools-supervise-runners-with-pr-watch-session.md)** — 2026-12-15
 
 ## Retired
 

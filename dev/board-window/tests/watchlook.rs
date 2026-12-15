@@ -1040,6 +1040,7 @@ fn the_doctors_task_is_nodes_but_for_where_the_commands_run() {
     assert!(task.contains(
         "Read /t/../docs/development/dev-tools.md, the commands' code (/t/board-window/src/)"
     ));
+    assert!(task.contains("skills-prw/prw-diagnose/SKILL.md"));
     assert!(task.ends_with("or FAILED doctor · <why, for the maintainer>."));
 }
 

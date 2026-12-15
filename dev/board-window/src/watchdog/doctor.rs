@@ -68,7 +68,8 @@ impl Doctor {
              session started by the runners' watchdog. Nobody is watching: the maintainer wants the flow to go on by itself \
              (\"I want to be out of the loop if possible\"; charter.md above). Read \
              {t}/../docs/development/dev-tools.md, the commands' code ({t}/board-window/src/) and BUILDING.md's Rules for building, \
-             then find why and settle it the way the maintainer would. You may: end a hung process (kill <pid>); rebase a \
+             then find why and settle it the way the maintainer would. Follow skills-prw/prw-diagnose/SKILL.md: failing command \
+             first, root cause in code, test the shared assumption after two failed fixes. You may: end a hung process (kill <pid>); rebase a \
              built commit onto main in ../pr-watch-work/fix (keep both sides' intent; where both changed the same words for the \
              same reason keep main's; CHANGELOG.md: the item's '### ' section under '## Unreleased'); run tests only in \
              ../pr-watch-work/fix (TEST_JOBS=4, foreground; ../pr-watch-work/test belongs to the tests job, which tests each \

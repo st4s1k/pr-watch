@@ -35,7 +35,6 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   after a crash or a timeout finds the work done and goes on; it never posts, pushes or adds a thing twice.
 - Two writers on one piece of saved state: split it first (one file or key per writer), then lock only what is still
   shared.
-- A build that touches a card's CSS turns that card's raw padding, margin and gap px into `var(--space-*)` tokens.
 - PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
 - A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page
   follows it. Pictures: the egui window drawn headless by egui_kittest (the egui skill, rule 4), never a visible
@@ -58,12 +57,10 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   through `Job::name()`, never as typed text.
 - A feature (lane app) ships fully covered (the maintainer, 2026-10-26: "no feature build goes untested (fully)"):
   each behaviour and each "What you'll see" and "Expected" line gets a test: one test per behaviour, at the lowest
-  layer that shows it (the type, with its parts mocked through their traits); no test for words, markup or CSS; a page
-  test only where a control is pressed. The runner refuses the commit (a fix session follows) when it
-  changes no test file, or when no changed test names a dashboard/ui component you changed by its file name.
+  layer that shows it (the type, with its parts mocked through their traits); no test for words or looks. The runner
+  refuses the commit (a fix session follows) when it changes no test file.
 - A bug fix: a test that fails without the change, only for PR Watch's pushes, merges, replies and state; none for
-  looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.
-  The runner refuses a bug or tools commit that adds or changes a page test (a test file using `browser::`).
+  looks.
 - Run the tests you wrote alone (`cargo nextest run -p <crate> -E 'test(name)'`; `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run check` for the dev
   board), never the whole suite: the runner's check runs it. The dev board's tests build into one binary,
   `dev/board-window/tests/all.rs`: a new test file needs its `mod name;` line there (a test fails naming a missing one), and a file's tests run alone by

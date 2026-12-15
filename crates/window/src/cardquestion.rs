@@ -132,7 +132,7 @@ impl CardQuestions<'_> {
             .then(|| Pressed::Show(Show::Chat(ChatUse::ticket(key))))
     }
 
-    fn round(ui: &mut Ui, one: &crate::tickets::RoundQuestion, lead: &str) {
+    pub(crate) fn round(ui: &mut Ui, one: &crate::tickets::RoundQuestion, lead: &str) {
         let t = theme::tokens(ui.ctx());
         if !one.text.is_empty() && one.text.trim() != lead.trim() {
             ui.label(RichText::new(&one.text).color(t.text));

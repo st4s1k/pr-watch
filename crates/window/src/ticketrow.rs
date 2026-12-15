@@ -50,6 +50,7 @@ pub fn status_ink(kind: &str, t: &Palette) -> Color32 {
 pub struct RowFlags {
     pub open: bool,
     pub picked: bool,
+    pub foot_shown: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -330,8 +331,7 @@ impl RowView<'_> {
         let mut pressed = None;
         let mut detail = false;
         let mut drew_detail = false;
-        let show_actions =
-            !self.actions.is_empty() && (!self.look.flags.open || !self.row.has_card());
+        let show_actions = !self.actions.is_empty() && !self.look.flags.foot_shown;
         if show_actions {
             for (n, action) in self.actions.iter().enumerate().rev() {
                 let is_chat = matches!(action.weight, Weight::Chat { .. });

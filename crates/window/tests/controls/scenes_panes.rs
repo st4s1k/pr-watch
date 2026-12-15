@@ -35,7 +35,9 @@ impl PaneScenes {
             .shows("Refresh Sessions"),
             Scene::of("Icon bar › Repos", Pane::List, Worlds::prs).shows("All repos"),
             Scene::of("Repos › Close Repos", Pane::Sidebar, Worlds::prs).hides("All repos"),
-            Scene::of("Icon bar › Hide labels", Pane::List, Worlds::prs).shows("Show labels"),
+            Scene::of("Icon bar › Hide labels", Pane::List, Worlds::prs)
+                .after(&[Target::label("Show labels")])
+                .shows("Show labels"),
             Scene::of("Icon bar › Errors: 2 open", Pane::List, Worlds::prs)
                 .pressing(Target::label("Errors: 2 open"))
                 .shows("Acknowledge all"),

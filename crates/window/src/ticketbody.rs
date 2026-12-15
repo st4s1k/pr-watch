@@ -1,5 +1,6 @@
 use crate::chattext::{ChatText, ChatView};
 use crate::expand::{Comment, Comments, ExpandView};
+use crate::folds::Folds;
 use crate::ticketrow::status_ink;
 use crate::tickets::{Decision, Side, TicketRow};
 use eframe::egui::{
@@ -81,6 +82,115 @@ impl TicketBody<'_> {
             }
         }
         Self::comments(ui, t, view);
+    }
+
+    pub fn description_fold(&mut self, ui: &mut Ui, folds: &mut Folds) {
+        let Some(side) = &self.row.side else {
+            return;
+        };
+        if side.doc.is_null() {
+            if let Some(parent) = &side.parent {
+                let t = theme::tokens(ui.ctx());
+                Self::parent_row(ui, t, parent);
+            }
+            return;
+        }
+        let fold_key = Folds::ticket_part(&self.row.key, "description");
+        let mut open = folds.open(&fold_key, false);
+        let hint = if side.doc.to_string().contains("\"table\"") {
+            "spec & table"
+        } else {
+            "Jira description"
+        };
+        if widgets::summary_fold(ui, "Description", "", hint, &mut open).clicked() {
+            folds.keep(&fold_key, open);
+        }
+        if !open {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        ui.add_space(theme::ROW_GAP);
+        if let Some(parent) = &side.parent {
+            Self::parent_row(ui, t, parent);
+        }
+        let blocks = self.view.description(&side.doc);
+        let _ = ChatView { blocks }.show(ui);
+    }
+
+    fn parent_row(ui: &mut Ui, t: &Palette, parent: &crate::tickets::Parent) {
+        ui.horizontal_top(|ui| {
+            ui.label(RichText::new("Parent").color(t.muted));
+            controls::web_link(ui, &format!("{} \u{2197}", parent.key), &parent.url);
+            ui.add(Label::new(RichText::new(parent.title.as_str()).color(t.text)).wrap());
+        });
+    }
+
+    pub fn decisions_fold(&self, ui: &mut Ui, folds: &mut Folds) {
+        let Some(side) = &self.row.side else {
+            return;
+        };
+        if side.decisions.is_empty() {
+            return;
+        }
+        let fold_key = Folds::ticket_part(&self.row.key, "decisions");
+        let mut open = folds.open(&fold_key, false);
+        let count = side.decisions.len().to_string();
+        let hint = side
+            .decisions
+            .first()
+            .and_then(|one| one.at.get(..10))
+            .unwrap_or("");
+        if widgets::summary_fold(ui, "Decisions", &count, hint, &mut open).clicked() {
+            folds.keep(&fold_key, open);
+        }
+        if !open {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        ui.add_space(theme::ROW_GAP);
+        Self::decision_rows(ui, t, &side.decisions);
+    }
+
+    pub fn comments_fold(&mut self, ui: &mut Ui, folds: &mut Folds) {
+        let fold_key = Folds::ticket_part(&self.row.key, "comments");
+        let mut open = folds.open(&fold_key, false);
+        let (count, hint) = Self::comments_meta(self.view);
+        if widgets::summary_fold(ui, "Comments", &count, &hint, &mut open).clicked() {
+            folds.keep(&fold_key, open);
+        }
+        if !open {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        ui.add_space(theme::ROW_GAP);
+        Self::comments_body(ui, t, self.view);
+    }
+
+    fn comments_meta(view: &ExpandView) -> (String, String) {
+        match &view.comments {
+            None => (String::new(), "Reading Jira\u{2026}".to_string()),
+            Some(Err(_)) => (String::new(), "error".to_string()),
+            Some(Ok(all)) if all.failure().is_some() => (String::new(), "error".to_string()),
+            Some(Ok(all)) => {
+                let count = all.count_of(&view.key);
+                let mut authors: Vec<&str> = Vec::new();
+                for (first, replies) in all.threads_of(&view.key) {
+                    for who in std::iter::once(first.who.as_str())
+                        .chain(replies.iter().map(|r| r.who.as_str()))
+                    {
+                        if !who.is_empty() && !authors.contains(&who) {
+                            authors.push(who);
+                        }
+                    }
+                }
+                let hint = if authors.is_empty() {
+                    "none".to_string()
+                } else {
+                    authors.into_iter().take(2).collect::<Vec<_>>().join(", ")
+                };
+                (count.to_string(), hint)
+            }
+        }
     }
 
     pub(crate) fn body_padding() -> Margin {
@@ -183,6 +293,10 @@ impl TicketBody<'_> {
             return;
         }
         Self::heading(ui, t, &format!("Decisions \u{b7} {}", list.len()));
+        Self::decision_rows(ui, t, list);
+    }
+
+    fn decision_rows(ui: &mut Ui, t: &Palette, list: &[Decision]) {
         for one in list {
             ui.horizontal_top(|ui| {
                 ui.add(
@@ -210,6 +324,11 @@ impl TicketBody<'_> {
             _ => String::new(),
         };
         Self::heading(ui, t, &format!("Comments{count}"));
+        Self::comments_body(ui, t, view);
+    }
+
+    fn comments_body(ui: &mut Ui, t: &Palette, view: &mut ExpandView) {
+        let ExpandView { key, comments, .. } = view;
         match comments {
             None => {
                 ui.label(RichText::new("Reading Jira\u{2026}").color(t.muted));

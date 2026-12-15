@@ -462,7 +462,14 @@ impl Opening<'_> {
                     actions: &actions,
                     pending: self.pending,
                 };
-                match card.show(ui, self.asking, self.folds, self.asks) {
+                let drawn = card.show(ui, self.asking, self.folds, self.asks);
+                if let Some(plan_rect) = drawn.plan_rect {
+                    kids.push(Kid {
+                        cy: plan_rect.center().y,
+                        end: plan_rect.left(),
+                    });
+                }
+                match drawn.pressed {
                     Some(Pressed::Action(n)) => self.run(ui, row, version, &actions[n]),
                     Some(Pressed::Ticket(press)) => *self.pressed = Some(press),
                     Some(Pressed::Watch(session)) => *self.watch = Some(session),
@@ -539,12 +546,18 @@ impl Opening<'_> {
     ) -> (Rect, Vec<Kid>) {
         crate::profile_fn!();
         let picked = self.picked.as_deref() == Some(row.key.as_str());
+        let open = row.opens() && self.folds.open(fold, false);
+        let plan_open = self
+            .folds
+            .open(&Folds::ticket_part(&row.key, "plan"), false);
+        let foot_shown = open && row.has_card() && (row.card.is_none() || plan_open);
         let look = RowLook {
             columns: self.columns,
             depth,
             flags: RowFlags {
-                open: row.opens() && self.folds.open(fold, false),
+                open,
                 picked,
+                foot_shown,
             },
             stale: self.stale,
         };

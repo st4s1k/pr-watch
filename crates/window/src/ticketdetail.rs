@@ -1,23 +1,55 @@
+use crate::ask::Ask;
+use crate::cardquestion::CardQuestions;
 use crate::chatstate::ChatUse;
-use crate::prw::CardAction;
-use crate::rowactions::{RowAction, Show};
+use crate::claimask::ClaimTarget;
+use crate::detail::criterion;
+use crate::draftfold::DraftFold;
+use crate::expand::ExpandView;
+use crate::folds::Folds;
+use crate::inplace::InPlace;
+use crate::openterminal::OpenTerminal;
+use crate::pending::{Control, Intent, Pending};
+use crate::prw::{CardAction, TicketPress};
+use crate::rowactions::{Does, RowAction, RowActions, Show};
+use crate::sessions::Watch;
+use crate::startask::StartAsk;
+use crate::ticketasks::TicketAsks;
 use crate::ticketbody::TicketBody;
+use crate::ticketcard::TicketCardView;
+use crate::ticketchats::TicketChats;
 use crate::ticketlist::TicketsState;
-use crate::tickets::TicketRow;
+use crate::tickets::{CardDialog, CardQuestion, OtherQuestion, OwnerLine, TicketRow, Tickets};
 use crate::ticketsteps::TicketSteps;
-use eframe::egui::{containers::Sides, Frame, Margin, RichText, ScrollArea, Ui};
-use prw_ui::chatbutton::ChatButton;
+use eframe::egui::{containers::Sides, Frame, Margin, RichText, ScrollArea, Stroke, Ui};
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets::{self, selectable};
 
 pub const NONE_PICKED: &str = "Pick a ticket in My tickets";
+const REPLY_IN_CHAT: &str = "Reply in Chat \u{203a}";
 
 pub struct TicketDetail<'a> {
     pub tickets: &'a mut TicketsState,
+    pub folds: &'a mut Folds,
+    pub pending: &'a Pending,
+    pub asking: &'a mut Option<Ask>,
+    pub starting: &'a mut Option<StartAsk>,
+    pub claim_wanted: &'a mut Option<ClaimTarget>,
+    pub watch: &'a mut Option<Watch>,
     pub show: &'a mut Option<Show>,
     pub pressed: &'a mut Option<CardAction>,
+}
+
+struct DetailOuts<'a> {
+    folds: &'a mut Folds,
+    pending: &'a Pending,
+    asking: &'a mut Option<Ask>,
+    starting: &'a mut Option<StartAsk>,
+    claim_wanted: &'a mut Option<ClaimTarget>,
+    watch: &'a mut Option<Watch>,
+    show: &'a mut Option<Show>,
+    pressed: &'a mut Option<CardAction>,
 }
 
 impl TicketDetail<'_> {
@@ -27,6 +59,7 @@ impl TicketDetail<'_> {
             picked,
             chats,
             shown,
+            asks,
             ..
         } = &mut *self.tickets;
         let row = answer
@@ -39,13 +72,22 @@ impl TicketDetail<'_> {
             ui.vertical_centered(|ui| ui.label(RichText::new(NONE_PICKED).color(t.muted)));
             return;
         };
-        let unread = chats.unread(&row.key);
+        let start_full = answer.as_ref().is_some_and(|a| a.start_full);
         let version = answer
             .as_ref()
             .map(|answer| row.version_in(&answer.versions).to_string())
             .unwrap_or_default();
-        let show = &mut *self.show;
-        let pressed = &mut *self.pressed;
+        let questions = answer.as_ref();
+        let mut outs = DetailOuts {
+            folds: self.folds,
+            pending: self.pending,
+            asking: self.asking,
+            starting: self.starting,
+            claim_wanted: self.claim_wanted,
+            watch: self.watch,
+            show: self.show,
+            pressed: self.pressed,
+        };
         ScrollArea::vertical()
             .id_salt("ticket-detail-scroll")
             .auto_shrink([false, false])
@@ -54,65 +96,407 @@ impl TicketDetail<'_> {
                     .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y))
                     .show(ui, |ui| {
                         ui.set_max_width(ui.available_width());
-                        Self::head(ui, row, unread, show);
-                        if let Some(steps) = &row.steps {
-                            ui.add_space(theme::SECTION_GAP);
-                            if let Some(press) = (TicketSteps { steps }).ui(ui) {
-                                *pressed = Some(CardAction::Ticket {
-                                    key: row.key.clone(),
-                                    version: version.clone(),
-                                    press,
-                                });
-                            }
-                        }
-                        if let Some(view) = shown.as_mut().filter(|view| view.key == row.key) {
-                            ui.add_space(theme::SECTION_GAP);
-                            TicketBody { row, view }.show(ui);
-                        }
+                        ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+                        Self::head(ui, row, &mut outs);
+                        Self::actions(ui, row, &version, start_full, chats, &mut outs);
+                        Self::needs_answer(ui, row, &version, questions, asks, &mut outs);
+                        Self::pipeline(ui, row, &version, &mut outs);
+                        Self::secondary_folds(ui, row, &version, shown, &mut outs);
                     });
             });
     }
 
-    fn head(ui: &mut Ui, row: &TicketRow, unread: bool, show: &mut Option<Show>) {
+    fn head(ui: &mut Ui, row: &TicketRow, outs: &mut DetailOuts<'_>) {
+        let t = theme::tokens(ui.ctx());
         Sides::new().shrink_left().truncate().show(
             ui,
             |ui| {
                 TicketBody::key_link(ui, row);
+                if let Some(side) = &row.side {
+                    if !side.kind.is_empty() {
+                        ui.label(RichText::new("\u{b7}").color(t.faint));
+                        ui.label(RichText::new(&side.kind).color(t.muted));
+                    }
+                }
+                if !row.points.is_empty() {
+                    ui.label(RichText::new("\u{b7}").color(t.faint));
+                    ui.label(RichText::new(&row.points).color(t.muted));
+                }
                 if let Some(pr) = row.steps.as_ref().and_then(|steps| steps.pr.as_ref()) {
                     controls::web_link(ui, &pr.text, &pr.url);
                 }
-                ui.add(selectable(
-                    RichText::new(row.title.as_str()).font(theme::semibold(theme::TITLE)),
-                ));
             },
             |ui| {
                 if widgets::icon_button(ui, Icon::Expand, "Expand ticket", false).clicked() {
-                    *show = Some(Show::Expand(row.key.clone()));
+                    *outs.show = Some(Show::Expand(row.key.clone()));
                 }
             },
         );
-        ui.add_space(theme::TIGHT_GAP);
-        TicketBody::status(ui, row);
-        ui.add_space(theme::TIGHT_GAP);
-        ui.horizontal(|ui| {
+        ui.add(selectable(
+            RichText::new(row.title.as_str()).font(theme::semibold(theme::TITLE)),
+        ));
+        ui.horizontal_wrapped(|ui| {
+            TicketBody::status(ui, row);
+            if let Some(side) = &row.side {
+                for value in [&side.assignee, &side.sprint] {
+                    if !value.is_empty() {
+                        ui.label(RichText::new("\u{b7}").color(t.faint));
+                        ui.add(selectable(RichText::new(value.as_str()).color(t.muted)));
+                    }
+                }
+            }
+        });
+    }
+
+    fn actions(
+        ui: &mut Ui,
+        row: &TicketRow,
+        version: &str,
+        start_full: bool,
+        chats: &TicketChats,
+        outs: &mut DetailOuts<'_>,
+    ) {
+        let mut actions = RowActions::of(row, version);
+        chats.mark(&mut actions, &row.key);
+        ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+            for action in &actions {
+                if action.worded().show(ui, outs.pending) {
+                    Self::run(ui, row, version, start_full, action, outs);
+                }
+            }
             if row.map
-                && prw_ui::widgets::tooltip(
+                && widgets::tooltip(
                     RowAction::chip(ui, "Stages"),
                     "Where this ticket is: its steps, Reading to Done",
                 )
                 .clicked()
             {
-                *show = Some(Show::Stages(row.key.clone()));
+                *outs.show = Some(Show::Stages(row.key.clone()));
             }
-            let chat = ChatButton {
-                about: &row.key,
-                words: true,
-                unread,
-            };
-            if chat.show(ui).clicked() {
-                *show = Some(Show::Chat(ChatUse::ticket(&row.key)));
+            if row.stop {
+                if let Some(ask) = &row.stop_ask {
+                    let action = CardAction::Ticket {
+                        key: row.key.clone(),
+                        version: version.to_string(),
+                        press: TicketPress::Stop,
+                    };
+                    let place = InPlace::of(outs.pending, &action);
+                    if !place.draw(ui) && widgets::stop_link(ui, "Stop").clicked() {
+                        *outs.asking = Some(Ask::new(&ask.title, &ask.sub, "Stop", action));
+                    }
+                    place.reason(ui);
+                }
+            }
+            if let Some(session) = row.card.as_ref().and_then(|card| card.term.as_ref()) {
+                if let Some(shown) = (OpenTerminal { session }).show(ui) {
+                    *outs.watch = Some(shown);
+                }
             }
         });
+    }
+
+    fn run(
+        ui: &Ui,
+        row: &TicketRow,
+        version: &str,
+        start_full: bool,
+        action: &RowAction,
+        outs: &mut DetailOuts<'_>,
+    ) {
+        match action.does() {
+            Does::Send(press) => *outs.pressed = Some(press),
+            Does::AskStart => {
+                *outs.starting = Some(StartAsk::new(&row.key, &row.title, version, start_full));
+            }
+            Does::AskClaim => {
+                *outs.claim_wanted = Some(ClaimTarget {
+                    key: row.key.clone(),
+                    version: version.to_string(),
+                });
+            }
+            Does::Open(url) => ui.ctx().open_url(eframe::egui::OpenUrl::new_tab(url)),
+            Does::Watch(session) => *outs.watch = Some(session),
+            Does::Show(show) => *outs.show = Some(show),
+        }
+    }
+
+    fn needs_answer(
+        ui: &mut Ui,
+        row: &TicketRow,
+        version: &str,
+        tickets: Option<&Tickets>,
+        asks: &mut TicketAsks,
+        outs: &mut DetailOuts<'_>,
+    ) {
+        let dialog = row.card.as_ref().and_then(|card| card.dialog.as_ref());
+        let card_qs: Vec<&CardQuestion> = row
+            .card
+            .as_ref()
+            .map(|card| {
+                card.questions
+                    .iter()
+                    .filter(|q| q.answer.is_none())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let other_qs: Vec<&OtherQuestion> = tickets
+            .map(|t| {
+                t.questions
+                    .iter()
+                    .filter(|q| q.key == row.key && q.answer.is_none())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if dialog.is_none() && card_qs.is_empty() && other_qs.is_empty() {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        ui.add_space(theme::ROW_GAP);
+        Frame::new()
+            .fill(t.amber.gamma_multiply(theme::PILL_WASH))
+            .stroke(Stroke::new(theme::KIT_STROKE, t.amber))
+            .corner_radius(theme::CARD_CORNER)
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+                ui.horizontal(|ui| {
+                    controls::dot(ui, t.amber, true);
+                    ui.label(
+                        RichText::new("Needs your answer")
+                            .font(theme::semibold(theme::BODY))
+                            .color(t.amber),
+                    );
+                });
+                if let Some(dialog) = dialog {
+                    Self::dialog_body(ui, row, version, dialog, outs);
+                }
+                let keyed = card_qs.len() > 1 || card_qs.iter().any(|q| q.key != row.key);
+                for q in &card_qs {
+                    Self::card_question_body(ui, q, keyed, asks, outs);
+                }
+                if dialog.is_none() && card_qs.is_empty() {
+                    for q in &other_qs {
+                        ui.label(RichText::new(&q.title).color(t.text));
+                        if widgets::link(ui, REPLY_IN_CHAT, false).clicked() {
+                            *outs.show = Some(Show::Chat(ChatUse::ticket(&row.key)));
+                        }
+                    }
+                }
+            });
+    }
+
+    fn dialog_body(
+        ui: &mut Ui,
+        row: &TicketRow,
+        version: &str,
+        dialog: &CardDialog,
+        outs: &mut DetailOuts<'_>,
+    ) {
+        let t = theme::tokens(ui.ctx());
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(&dialog.text).color(t.text));
+            if dialog.of > 1 {
+                ui.label(
+                    RichText::new(format!("\u{b7} {} of {}", dialog.n + 1, dialog.of))
+                        .color(t.muted),
+                );
+            }
+        });
+        if dialog.multi {
+            ui.label(RichText::new(dialog.choices.join(" \u{b7} ")).color(t.muted));
+            if widgets::link(ui, REPLY_IN_CHAT, false).clicked() {
+                *outs.show = Some(Show::Chat(ChatUse::ticket(&row.key)));
+            }
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+            for (n, choice) in dialog.choices.iter().enumerate() {
+                let action = CardAction::Ticket {
+                    key: row.key.clone(),
+                    version: version.to_string(),
+                    press: TicketPress::Choose {
+                        id: dialog.id.clone(),
+                        question: dialog.n,
+                        choice: n,
+                    },
+                };
+                let place = InPlace::of(outs.pending, &action);
+                if !place.draw(ui) && widgets::link(ui, choice, false).clicked() {
+                    *outs.pressed = Some(action);
+                }
+                place.reason(ui);
+            }
+            if widgets::link(ui, REPLY_IN_CHAT, false).clicked() {
+                *outs.show = Some(Show::Chat(ChatUse::ticket(&row.key)));
+            }
+        });
+    }
+
+    fn card_question_body(
+        ui: &mut Ui,
+        q: &CardQuestion,
+        keyed: bool,
+        asks: &mut TicketAsks,
+        outs: &mut DetailOuts<'_>,
+    ) {
+        let t = theme::tokens(ui.ctx());
+        if keyed {
+            ui.label(RichText::new(&q.key).color(t.muted));
+        }
+        if let Some(reply) = &q.reply {
+            ui.label(RichText::new(reply).color(t.muted));
+        }
+        ui.label(RichText::new(&q.text).color(t.text));
+        for draft in &q.drafts {
+            DraftFold { draft }.show(ui, outs.folds, asks);
+        }
+        for one in &q.round {
+            CardQuestions::round(ui, one, &q.text);
+        }
+        if widgets::link(ui, REPLY_IN_CHAT, false).clicked() {
+            *outs.show = Some(Show::Chat(ChatUse::ticket(&q.key)));
+        }
+    }
+
+    fn pipeline(ui: &mut Ui, row: &TicketRow, version: &str, outs: &mut DetailOuts<'_>) {
+        if let Some(work) = &row.work {
+            ui.add_space(theme::ROW_GAP);
+            TicketCardView::steps(ui, work);
+        }
+        if let Some(steps) = &row.steps {
+            ui.add_space(theme::ROW_GAP);
+            if let Some(press) = (TicketSteps { steps }).ui(ui) {
+                *outs.pressed = Some(CardAction::Ticket {
+                    key: row.key.clone(),
+                    version: version.to_string(),
+                    press,
+                });
+            }
+        }
+    }
+
+    fn secondary_folds(
+        ui: &mut Ui,
+        row: &TicketRow,
+        version: &str,
+        shown: &mut Option<ExpandView>,
+        outs: &mut DetailOuts<'_>,
+    ) {
+        ui.add_space(theme::ROW_GAP);
+        let mut body = shown.as_mut().filter(|view| view.key == row.key);
+        if let Some(view) = body.as_mut() {
+            TicketBody { row, view }.description_fold(ui, outs.folds);
+        }
+        Self::plan_fold(ui, row, outs.folds);
+        Self::prs_fold(ui, row, outs.folds);
+        if let Some(view) = body {
+            TicketBody { row, view }.decisions_fold(ui, outs.folds);
+            TicketBody { row, view }.comments_fold(ui, outs.folds);
+        }
+        Self::automation_fold(ui, row, version, outs);
+    }
+
+    fn plan_fold(ui: &mut Ui, row: &TicketRow, folds: &mut Folds) {
+        let Some(card) = &row.card else {
+            return;
+        };
+        if card.criteria.is_empty() && card.empty.is_empty() {
+            return;
+        }
+        let fold_key = Folds::ticket_part(&row.key, "detail_plan");
+        let mut open = folds.open(&fold_key, false);
+        let count = match card.criteria.len() {
+            0 => String::new(),
+            1 => "1 item".to_string(),
+            n => format!("{n} items"),
+        };
+        let hint = if card.criteria.is_empty() {
+            card.empty.clone()
+        } else {
+            TicketCardView::progress_summary(&card.criteria, row.work.as_ref())
+        };
+        if widgets::summary_fold(ui, "Plan", &count, &hint, &mut open).clicked() {
+            folds.keep(&fold_key, open);
+        }
+        if !open {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        ui.add_space(theme::ROW_GAP);
+        for item in &card.criteria {
+            criterion(ui, item);
+        }
+        if card.criteria.is_empty() && !card.empty.is_empty() {
+            ui.label(RichText::new(&card.empty).color(t.muted));
+        }
+    }
+
+    fn prs_fold(ui: &mut Ui, row: &TicketRow, folds: &mut Folds) {
+        let prs: Vec<&OwnerLine> = row
+            .prs
+            .iter()
+            .chain(row.subtasks.iter().flat_map(|sub| sub.prs.iter()))
+            .collect();
+        if prs.is_empty() {
+            return;
+        }
+        let fold_key = Folds::ticket_part(&row.key, "prs");
+        let mut open = folds.open(&fold_key, false);
+        let count = prs.len().to_string();
+        let hint: String = prs
+            .iter()
+            .take(2)
+            .map(|pr| pr.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" \u{b7} ");
+        if widgets::summary_fold(ui, "Linked PRs", &count, &hint, &mut open).clicked() {
+            folds.keep(&fold_key, open);
+        }
+        if !open {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        ui.add_space(theme::ROW_GAP);
+        for pr in prs {
+            if pr.href.is_empty() {
+                ui.label(RichText::new(&pr.text).color(t.text));
+            } else {
+                controls::web_link(ui, &pr.text, &pr.href);
+            }
+        }
+    }
+
+    fn automation_fold(ui: &mut Ui, row: &TicketRow, version: &str, outs: &mut DetailOuts<'_>) {
+        let Some(card) = &row.card else {
+            return;
+        };
+        let fold_key = Folds::ticket_part(&row.key, "automation");
+        let mut open = outs.folds.open(&fold_key, false);
+        let on = match outs.pending.intent(&Control::TicketAuto, &row.key) {
+            Some(Intent::On(on)) => on,
+            _ => card.prs.full,
+        };
+        let hint = if on {
+            "Fully automatic: On"
+        } else {
+            "Fully automatic: Off"
+        };
+        if widgets::summary_fold(ui, "Automation", "", hint, &mut open).clicked() {
+            outs.folds.keep(&fold_key, open);
+        }
+        if !open {
+            return;
+        }
+        ui.add_space(theme::ROW_GAP);
+        if let Some(on) = TicketCardView::auto_switch(ui, &row.key, card.prs.full, outs.pending) {
+            *outs.pressed = Some(CardAction::Ticket {
+                key: row.key.clone(),
+                version: version.to_string(),
+                press: TicketPress::Auto { on },
+            });
+        }
     }
 }

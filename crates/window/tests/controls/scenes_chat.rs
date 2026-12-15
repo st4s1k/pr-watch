@@ -176,7 +176,7 @@ impl ChatScenes {
             Scene::of("Sidebar › Chat about api", Pane::Sidebar, Worlds::prs)
                 .sends("POST /api/chat/open"),
             Scene::of("My PRs › Ask \u{203a}", Pane::List, Worlds::prs)
-                .after(&[Target::row("Retry upload on timeout")])
+                .after(&[Target::label("Open Detail for api#221")])
                 .hovering(Target::label("Teammate's approval"))
                 .sends("POST /api/chat/open"),
         ]

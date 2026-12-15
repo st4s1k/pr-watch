@@ -3,6 +3,7 @@ use crate::cardquestion::CardQuestions;
 use crate::detail::criterion;
 use crate::folds::Folds;
 use crate::inplace::InPlace;
+use crate::myprs::PlanCriterion;
 use crate::openterminal::OpenTerminal;
 use crate::pending::{Control, Intent, Pending};
 use crate::prw::{CardAction, TicketPress};
@@ -10,7 +11,7 @@ use crate::rowactions::{RowAction, Show};
 use crate::sessions::Watch;
 use crate::ticketasks::TicketAsks;
 use crate::tickets::{TicketRow, Work, WorkPart};
-use eframe::egui::{Color32, RichText, Sense, Ui};
+use eframe::egui::{Color32, Pos2, Rect, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo};
 use prw_ui::controls;
 use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme::{self, Palette};
@@ -21,6 +22,8 @@ type Ink = fn(&Palette) -> Color32;
 const BAR: &str = "Ticket steps";
 
 const AUTO: &str = "Fully automatic";
+const MARK_W: f32 = 8.0;
+const MARK_H: f32 = 4.0;
 
 const PARTS: [(&str, Seg, Ink, bool); 3] = [
     ("done", Seg::Done, |t| t.green, false),
@@ -63,6 +66,11 @@ pub enum Pressed {
     Show(Show),
 }
 
+pub struct CardDrawn {
+    pub pressed: Option<Pressed>,
+    pub plan_rect: Option<Rect>,
+}
+
 pub struct TicketCardView<'a> {
     pub row: &'a TicketRow,
     pub version: &'a str,
@@ -78,9 +86,10 @@ impl TicketCardView<'_> {
         asking: &mut Option<Ask>,
         folds: &mut Folds,
         asks: &mut TicketAsks,
-    ) -> Option<Pressed> {
+    ) -> CardDrawn {
         crate::profile_fn!();
         let mut pressed = None;
+        let mut plan_rect = None;
         ui.add_space(theme::ROW_GAP);
         ui.horizontal_top(|ui| {
             ui.add_space(theme::PAD + f32::from(self.depth + 1) * theme::TREE_STEP);
@@ -96,17 +105,159 @@ impl TicketCardView<'_> {
                     questions.show(ui, card, folds, asks)
                 });
                 self.wait_line(ui);
-                if let Some(work) = &self.row.work {
-                    Self::steps(ui, work);
+                if self.row.card.is_some() {
+                    let fold_key = Folds::ticket_part(&self.row.key, "plan");
+                    let mut open = folds.open(&fold_key, false);
+                    let (rect, response) = Self::plan_line(ui, self.row, &mut open);
+                    if response.clicked() {
+                        folds.keep(&fold_key, open);
+                    }
+                    plan_rect = Some(rect);
+                    if open {
+                        if let Some(work) = &self.row.work {
+                            Self::steps(ui, work);
+                        }
+                        self.plan(ui);
+                        let auto = self.flow(ui);
+                        let foot = self.foot(ui, asking);
+                        pressed = asked.or(auto.map(Pressed::Auto)).or(foot);
+                    } else {
+                        pressed = asked;
+                    }
+                } else {
+                    if let Some(work) = &self.row.work {
+                        Self::steps(ui, work);
+                    }
+                    let foot = self.foot(ui, asking);
+                    pressed = asked.or(foot);
                 }
-                self.plan(ui);
-                let auto = self.flow(ui);
-                let foot = self.foot(ui, asking);
-                pressed = asked.or(auto.map(Pressed::Auto)).or(foot);
             });
         });
         ui.add_space(theme::ROW_GAP);
-        pressed
+        CardDrawn { pressed, plan_rect }
+    }
+
+    fn plan_line(ui: &mut Ui, row: &TicketRow, open: &mut bool) -> (Rect, Response) {
+        let t = theme::tokens(ui.ctx());
+        let criteria = row
+            .card
+            .as_ref()
+            .map_or(&[][..], |card| card.criteria.as_slice());
+        let label = match criteria.len() {
+            0 => "Plan".to_string(),
+            1 => "Plan \u{b7} 1 item".to_string(),
+            n => format!("Plan \u{b7} {n} items"),
+        };
+        let (rect, response) = ui.allocate_exact_size(
+            eframe::egui::vec2(ui.available_width(), theme::SUB_ROW),
+            Sense::click(),
+        );
+        if response.clicked() {
+            *open = !*open;
+        }
+        response.widget_info(|| WidgetInfo::selected(Role::Button, true, *open, &label));
+        if response.hovered() || theme::forced_hover(ui.ctx()) {
+            ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
+        }
+        widgets::caret(
+            ui,
+            Pos2::new(rect.left() + theme::CARET / 2.0, rect.center().y),
+            *open,
+        );
+        let mut x = rect.left() + theme::CARET + theme::TIGHT_GAP;
+        let label_galley =
+            ui.painter()
+                .layout_no_wrap(label, theme::semibold(theme::SUB_TEXT), t.text);
+        let label_w = label_galley.size().x;
+        ui.painter().galley(
+            Pos2::new(x, rect.center().y - label_galley.size().y / 2.0),
+            label_galley,
+            t.text,
+        );
+        x += label_w + theme::SMALL_GAP;
+        let summary = Self::progress_summary(criteria, row.work.as_ref());
+        if !summary.is_empty() && x < rect.right() {
+            let room = (rect.right() - x).max(theme::NO_GAP);
+            let sum_galley =
+                widgets::truncated(ui, summary, theme::regular(theme::SUB_TEXT), t.muted, room);
+            let sum_w = sum_galley.size().x;
+            ui.painter().galley(
+                Pos2::new(x, rect.center().y - sum_galley.size().y / 2.0),
+                sum_galley,
+                t.muted,
+            );
+            x += sum_w + theme::SMALL_GAP;
+        }
+        let marks = Self::progress_marks(criteria, row.work.as_ref(), t);
+        for colour in marks {
+            if x + MARK_W > rect.right() {
+                break;
+            }
+            let pill = Rect::from_min_size(
+                Pos2::new(x, rect.center().y - MARK_H / 2.0),
+                Vec2::new(MARK_W, MARK_H),
+            );
+            ui.painter()
+                .rect_filled(pill, theme::STEP_BAR_CORNER, colour);
+            x += MARK_W + theme::STEP_BAR_GAP;
+        }
+        (rect, response)
+    }
+
+    pub(crate) fn progress_summary(criteria: &[PlanCriterion], work: Option<&Work>) -> String {
+        if !criteria.is_empty() {
+            let done = criteria.iter().filter(|c| c.status == "done").count();
+            let testing = criteria
+                .iter()
+                .filter(|c| c.status == "test written")
+                .count();
+            let mut parts = Vec::new();
+            if done > 0 {
+                parts.push(format!("{done} done"));
+            }
+            if testing > 0 {
+                parts.push(format!("{testing} testing"));
+            }
+            return parts.join(" \u{b7} ");
+        }
+        let Some(work) = work else {
+            return String::new();
+        };
+        let done = work.parts.iter().filter(|p| p.state == "done").count();
+        if done > 0 {
+            format!("{done} of {} steps", work.parts.len())
+        } else {
+            String::new()
+        }
+    }
+
+    fn progress_marks(
+        criteria: &[PlanCriterion],
+        work: Option<&Work>,
+        t: &Palette,
+    ) -> Vec<Color32> {
+        if !criteria.is_empty() {
+            return criteria
+                .iter()
+                .map(|c| match c.status.as_str() {
+                    "done" => t.green,
+                    "test written" => t.blue,
+                    _ => t.edge,
+                })
+                .collect();
+        }
+        work.map(|w| {
+            w.parts
+                .iter()
+                .map(|part| match part.state.as_str() {
+                    "done" => t.green,
+                    "run" => t.blue,
+                    "you" => t.amber,
+                    _ => t.edge,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
     }
 
     fn wait_line(&self, ui: &mut Ui) {
@@ -138,7 +289,7 @@ impl TicketCardView<'_> {
         });
     }
 
-    fn steps(ui: &mut Ui, work: &Work) {
+    pub(crate) fn steps(ui: &mut Ui, work: &Work) {
         let t = theme::tokens(ui.ctx());
         let segs: Vec<Seg> = work.parts.iter().map(seg_of).collect();
         step_bar(ui, BAR, &segs);
@@ -166,13 +317,21 @@ impl TicketCardView<'_> {
 
     fn flow(&self, ui: &mut Ui) -> Option<bool> {
         let card = self.row.card.as_ref()?;
+        Self::auto_switch(ui, &self.row.key, card.prs.full, self.pending)
+    }
+
+    pub(crate) fn auto_switch(
+        ui: &mut Ui,
+        key: &str,
+        full: bool,
+        pending: &Pending,
+    ) -> Option<bool> {
         let t = theme::tokens(ui.ctx());
-        let key = &self.row.key;
-        let mut on = match self.pending.intent(&Control::TicketAuto, key) {
+        let mut on = match pending.intent(&Control::TicketAuto, key) {
             Some(Intent::On(on)) => on,
-            _ => card.prs.full,
+            _ => full,
         };
-        let waits = self.pending.waits(&Control::TicketAuto, key);
+        let waits = pending.waits(&Control::TicketAuto, key);
         let mut pressed = None;
         ui.horizontal(|ui| {
             let label = ui.label(RichText::new(AUTO).color(t.muted));
@@ -183,7 +342,7 @@ impl TicketCardView<'_> {
                 pressed = Some(on);
             }
         });
-        if let Some(why) = self.pending.reason(&Control::TicketAuto, key) {
+        if let Some(why) = pending.reason(&Control::TicketAuto, key) {
             widgets::refused(ui, why);
         }
         pressed

@@ -208,7 +208,7 @@ mod walk {
         let why = walked(
             "- Stop (button) · `POST /api/action review-stop` · window: My PRs › Stop",
             &Scene::of("My PRs › Stop", Pane::List, Worlds::running_prs)
-                .after(&[Target::row("Cache the ledger totals")])
+                .after(&[Target::label("Open Detail for api#230")])
                 .sends("POST /api/action review-stop")
                 .asks(Target::last("Stop")),
         )
@@ -221,7 +221,7 @@ mod walk {
         walked(
             "- Stop (button) · `POST /api/action review-stop` · window: My PRs › Stop · asks first",
             &Scene::of("My PRs › Stop", Pane::List, Worlds::running_prs)
-                .after(&[Target::row("Cache the ledger totals")])
+                .after(&[Target::label("Open Detail for api#230")])
                 .sends("POST /api/action review-stop")
                 .asks(Target::last("Stop")),
         )
@@ -340,7 +340,10 @@ mod walk {
         walked(
             "- Auto-fix of one PR (switch) · `POST /api/action thread-autofix` · window: My PRs › Auto-fix · at once: flipped",
             &Scene::of("My PRs › Auto-fix", Pane::List, Worlds::prs)
-                .after(&[Target::row("Retry upload on timeout")])
+                .after(&[
+                    Target::label("Open Detail for api#221"),
+                    Target::role(eframe::egui::Role::Button, "Automation"),
+                ])
                 .sends("POST /api/action thread-autofix"),
         )
         .expect("Auto-fix flips and goes dim before any answer");

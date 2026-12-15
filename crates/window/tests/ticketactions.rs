@@ -254,6 +254,10 @@ fn an_opened_row_shows_its_buttons_at_its_foot_only() {
         .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
         .click();
     harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 1 item")
+        .click();
+    harness.run_steps(3);
     let row = harness
         .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
         .rect();
@@ -568,6 +572,10 @@ fn the_fully_automatic_switch_sends_auto_and_shows_at_once() {
         .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
         .click();
     harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 1 item")
+        .click();
+    harness.run_steps(3);
     assert!(!full_of(&harness));
     harness.get_by_label("Fully automatic").click();
     harness.run_steps(3);
@@ -600,6 +608,10 @@ fn the_fully_automatic_switch_keeps_what_prw_kept() {
         .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
         .click();
     harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 1 item")
+        .click();
+    harness.run_steps(3);
     harness.get_by_label("Fully automatic").click();
     harness.run_steps(6);
     assert_eq!(handles.actions.lock().unwrap().len(), 1);
@@ -616,6 +628,10 @@ fn the_fully_automatic_switch_keeps_its_new_state_when_follow_up_read_fails() {
     let (mut harness, _, _) = window_answering("action-auto-read-fail.json", answers);
     harness
         .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 1 item")
         .click();
     harness.run_steps(3);
     assert!(!full_of(&harness));
@@ -638,6 +654,10 @@ fn open_terminal_shows_its_session_once() {
         window_answering("open-terminal.json", vec![Ok(started_world())]);
     harness
         .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 2 items")
         .click();
     harness.run_steps(3);
     assert!(
@@ -677,6 +697,10 @@ fn a_ticket_with_no_session_has_no_open_terminal_on_its_card() {
     let (mut harness, _, _) = window_on("open-terminal-none.json", tickets);
     harness
         .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 2 items")
         .click();
     harness.run_steps(3);
     harness.get_by_role_and_label(egui::Role::Link, "Stop");

@@ -48,9 +48,7 @@ opens to a row per PR, open ones first, such as *"storage #194"* and *"storage #
 in columns at the right: the priority as its mark, its word on hover; the points as a number in a small tag; the status only
 when it differs from its fold. A line PR Watch's session holds
 also has a small line under the owner line: working or idle, what the session waits for, and its runs
-(*"Implementing · idle · waits for Fixing #108's test run"*), and *"reminded 17:05"* once a wait for you ran long. While its session asks you, the row says *"You: answer its question …"*. The card of a ticket PR Watch's session
-runs on has the question, the plan with **Build it**, the steps, the **Fully automatic** switch, **Open terminal** and
-**Stop**. A question Claude Code opens in the session's window shows on that card, with a button for each choice. A ticket
+(*"Implementing · idle · waits for Fixing #108's test run"*), and *"reminded 17:05"* once a wait for you ran long. While its session asks you, the row says *"You: answer its question …"*. The card of a ticket PR Watch's session runs on keeps active questions visible and folds its steps, plan, **Build it**, **Fully automatic** switch, **Open terminal**, and **Stop** behind one clickable **Plan · N items** line above subtasks. A question Claude Code opens in the session's window shows on that card, with a button for each choice. A ticket
 whose delivery is done sits in its sprint's **Done** fold, and the fold counts the
 rows it shows. A ticket Jira reopens after its PR merged goes back to Plan and shows **Start**; its Ticket chat reopens a
 ticket in Jira, starts its fix, moves its status or edits its story's status comment when you ask. You can also ask the chat for what a row's button does,
@@ -60,9 +58,8 @@ opens the ticket in Jira. The card of a To Do ticket in a future sprint starts w
 when Sprint 22 begins, Wed 28 Oct. Start does it now, the sprint stays."* **Start** on a story starts it now and leaves its
 sprint as it is: the sprint is never moved.
 ![My tickets: a story with its subtasks and their PRs](my-tickets.png)
-Single-click on a row or subtask selects it (or toggles its fold), and its row turns light blue (a row that is open keeps its look). Double-click or the row's **Detail** button opens its ticket in the **Detail** pane.
-Detail shows the key, title, status and priority, then **Stages** (when a step is kept) and **Chat**.
-**Expand** sits in its top-right corner. Under them come the assignee, type, sprint, points, parent, decisions, description and comments, newest last.
+Fresh installs open with **Detail** closed and the right bar icon-only; saved layouts stay as left. Single-click on a row or subtask selects it (or toggles its fold), and its row turns light blue (a row that is open keeps its look). Double-click or the row's **Detail** button opens its ticket in the **Detail** pane.
+Detail leads with the key, title, status, priority, assignee, sprint, primary actions, **Needs your answer**, and pipeline steps. **Expand** sits in its top-right corner, and **Description**, **Plan**, **Linked PRs**, **Decisions**, **Comments**, and **Automation** start folded below.
 Headings, lists and tables in the description and comments draw as headings, lists and tables.
 Until you click a ticket, Detail says *"Pick a ticket in My tickets"*. On My tickets it never shows a PR.
 **Steps.** A ticket's plan is a list of steps, each Agent or You. Detail lists them under the head, and the head holds

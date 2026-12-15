@@ -573,6 +573,10 @@ fn a_started_ticket_opens_to_its_steps_plan_and_stop() {
         .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
         .click();
     harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 2 items")
+        .click();
+    harness.run_steps(3);
     harness.get_by_label(BUILD_STEPS);
     harness.get_by_label("An event with ce_type a-b.v1 adds it");
     harness.get_by_label("A voided order is flagged");
@@ -596,6 +600,10 @@ fn stop_asks_first_and_sends_once() {
     let (mut harness, reads, actions) = started_window("started-stop.json");
     harness
         .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 2 items")
         .click();
     harness.run_steps(3);
     harness
@@ -650,6 +658,10 @@ fn stop_says_stopping_after_its_yes_until_the_answer() {
         .click();
     harness.run_steps(3);
     harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 2 items")
+        .click();
+    harness.run_steps(3);
+    harness
         .get_by_role_and_label(egui::Role::Link, "Stop")
         .click();
     harness.run_steps(3);
@@ -697,6 +709,10 @@ fn a_stopped_ticket_keeps_no_card_open_and_nothing_to_close() {
         .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
         .click();
     harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 2 items")
+        .click();
+    harness.run_steps(3);
     harness.get_by_label(BUILD_STEPS);
     harness
         .get_by_role_and_label(egui::Role::Link, "Stop")
@@ -741,6 +757,10 @@ fn a_started_story_shows_no_bar_and_its_worked_subtask_shows_its_own() {
     );
     harness
         .get_by_role_and_label(egui::Role::Button, "Show the gift flag on the page")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan")
         .click();
     harness.run_steps(3);
     let bar = harness.get_by_label(BUILD_STEPS).rect();
@@ -1894,4 +1914,55 @@ fn a_ticket_waiting_on_a_teammate_subtask_shows_wait_text_and_link() {
         .keep(&Folds::ticket("PRJ-10"), true);
     harness.run_steps(4);
     harness.get_by_label("Waits on Alex Doe: PRJ-12, Open");
+}
+
+#[test]
+fn started_story_shows_one_line_folded_plan_above_subtasks_and_expands_on_click() {
+    use prw_ui::themes::Scheme;
+    let mut tickets = started_world();
+    let card = tickets.groups[0].rows[0].card.clone();
+    let work = tickets.groups[0].rows[0].work.clone();
+    let story = &mut tickets.groups[0].rows[1];
+    story.work = work;
+    story.card = card;
+
+    for dark in [true, false] {
+        let (mut harness, _, _) = window_with(
+            &format!("calm-folded-plan-{dark}.json"),
+            vec![Ok(tickets.clone())],
+        );
+        theme::install(&harness.ctx, Scheme::default_for(dark).palette);
+        harness
+            .get_by_role_and_label(egui::Role::Button, "Cancel the order")
+            .click();
+        harness.run_steps(4);
+
+        let plan_btn = harness
+            .get_by_role_and_label(egui::Role::Button, "Plan · 2 items")
+            .rect();
+        let subtask_rect = harness
+            .get_by_role_and_label(egui::Role::Button, "Keep the gift flag in the order")
+            .rect();
+        assert!(
+            plan_btn.bottom() <= subtask_rect.top() + 0.5,
+            "1-line Plan fold sits above subtasks"
+        );
+        assert!(
+            harness
+                .query_by_label("An event with ce_type a-b.v1 adds it")
+                .is_none(),
+            "plan criteria stay hidden until clicked"
+        );
+        assert!(
+            harness.query_by_label("Fully automatic").is_none(),
+            "Fully automatic switch stays hidden until clicked"
+        );
+
+        harness
+            .get_by_role_and_label(egui::Role::Button, "Plan · 2 items")
+            .click();
+        harness.run_steps(4);
+        harness.get_by_label("An event with ce_type a-b.v1 adds it");
+        harness.get_by_label("Fully automatic");
+    }
 }

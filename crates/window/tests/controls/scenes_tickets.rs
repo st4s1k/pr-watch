@@ -72,7 +72,10 @@ impl TicketScenes {
             Scene::of("My tickets › Stop", Pane::Tickets, || {
                 Worlds::tickets(STARTED_WORLD)
             })
-            .after(&[STARTED_ROW])
+            .after(&[
+                STARTED_ROW,
+                Target::role(Role::Button, "Plan \u{b7} 2 items"),
+            ])
             .sends("POST /api/tickets/stop")
             .asks(Target::last("Stop")),
             Scene::of("My tickets › Claim", Pane::Tickets, || {
@@ -83,7 +86,10 @@ impl TicketScenes {
             Scene::of("My tickets › Fully automatic", Pane::Tickets, || {
                 Worlds::tickets(STARTED_WORLD)
             })
-            .after(&[STARTED_ROW])
+            .after(&[
+                STARTED_ROW,
+                Target::role(Role::Button, "Plan \u{b7} 2 items"),
+            ])
             .sends("POST /api/tickets/auto"),
             Scene::of("My tickets › Move", Pane::Tickets, || {
                 Worlds::tickets(ACTIONS_WORLD)

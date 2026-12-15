@@ -114,6 +114,11 @@ fn a_row_click_shows_that_ticket_in_detail() {
     let rect = detail(&harness);
     assert!(in_rect(&harness, STORY, rect), "its title");
     assert!(in_rect(&harness, "Description", rect), "its body");
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Description")
+        .click();
+    harness.run_steps(3);
+    let rect = detail(&harness);
     assert!(
         in_rect(&harness, "A refund never exceeds the amount captured", rect),
         "its description's words"
@@ -205,6 +210,10 @@ fn a_table_and_a_heading_draw_as_a_table_and_a_heading() {
         .doc = heading_and_table();
     let (mut harness, _, _) = window_answering("td-table.json", vec![Ok(world)]);
     pick(&mut harness, STORY);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Description")
+        .click();
+    harness.run_steps(3);
     let at = |words: &str| harness.get_by_label(words).rect();
     let (a1, b1) = (at("Cell A1"), at("Cell B1"));
     assert!((a1.center().y - b1.center().y).abs() < 1.0, "one row");
@@ -377,6 +386,10 @@ fn typed_markdown_characters_draw_as_typed() {
         .doc = doc(&json!([text("a *b* c")]));
     let (mut harness, _, _) = window_answering("td-typed.json", vec![Ok(world)]);
     pick(&mut harness, STORY);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Description")
+        .click();
+    harness.run_steps(3);
     let stars = harness.query_all_by_label_contains("*").count();
     assert!(stars > 0, "the stars are drawn as typed");
 }
@@ -441,6 +454,10 @@ fn ordered_list_with_code_block_keeps_four_items_and_numbers() {
         .ctx
         .set_missing_glyph_policy(egui::epaint::text::MissingGlyphPolicy::Tofu);
     pick(&mut harness, STORY);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Description")
+        .click();
+    harness.run_steps(3);
     let texts = painted_texts(&harness);
     for num in ["1.", "2.", "3.", "4."] {
         assert!(
@@ -635,6 +652,10 @@ fn a_decision_row_keeps_its_date_words_and_link_apart() {
     }];
     let (mut harness, _, _) = window_answering("td-decisions.json", vec![Ok(world)]);
     pick(&mut harness, STORY);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Decisions")
+        .click();
+    harness.run_steps(3);
     let rect = detail(&harness);
     let date = harness.get_by_label("2026-12-06").rect();
     let words = harness.get_by_label(says).rect();
@@ -678,6 +699,10 @@ fn detail_wraps_steps_parent_and_description_inside_the_pane() {
     side.doc = doc(&json!([text(long_context)]));
     let (mut harness, _, _) = window_answering("td-wrap.json", vec![Ok(world)]);
     pick(&mut harness, STORY);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Description")
+        .click();
+    harness.run_steps(3);
     let rect = detail(&harness);
     for (name, words) in [
         ("step", long_step),
@@ -973,4 +998,145 @@ fn ticket_description_wraps_wide_table_inside_box() {
         "wide table cell should wrap across lines, height={}",
         last_cell.height()
     );
+}
+
+#[test]
+fn calm_ticket_detail_surfaces_needs_your_answer_first_and_folds_secondary_sections() {
+    use prw_ui::themes::Scheme;
+    let mut world =
+        prw_window::tickets::Tickets::parse(common::ASKS_WORLD).expect("valid asks world");
+    let row = world.row_mut("API-303").expect("API-303 row");
+    row.prs = vec![prw_window::tickets::OwnerLine {
+        kind: "pr".into(),
+        tone: "run".into(),
+        label: String::new(),
+        text: "api #194".into(),
+        href: "https://github.example/acme/api/pull/194".into(),
+    }];
+    row.side = Some(Side {
+        kind: "Story".into(),
+        sprint: "Sprint 24".into(),
+        points: "2".into(),
+        assignee: "Sam Ortiz".into(),
+        doc: doc(&json!([text("Keep the gateway backwards compatible.")])),
+        decisions: vec![prw_window::tickets::Decision {
+            id: "d1".into(),
+            at: "2026-10-12T10:00:00Z".into(),
+            says: "Keep dual-key verification".into(),
+            link: "https://example.invalid/d/1".into(),
+        }],
+        ..Default::default()
+    });
+    if let Some(card) = row.card.as_mut() {
+        card.criteria = vec![prw_window::myprs::PlanCriterion {
+            text: "Verify active signing keys".into(),
+            status: "done".into(),
+            ..Default::default()
+        }];
+    }
+
+    for dark in [true, false] {
+        let (mut harness, _, _) =
+            window_answering(&format!("calm-td-{dark}.json"), vec![Ok(world.clone())]);
+        theme::install(&harness.ctx, Scheme::default_for(dark).palette);
+        harness.get_by_label("Open Detail for API-303").click();
+        harness.run_steps(4);
+
+        let rect = detail(&harness);
+        assert!(in_rect(&harness, "Needs your answer", rect));
+        assert!(in_rect(&harness, "Reply in Chat \u{203a}", rect));
+        let answer_y = harness
+            .query_all_by_label("Needs your answer")
+            .find(|n| rect.contains_rect(n.rect()))
+            .unwrap()
+            .rect()
+            .top();
+        let read_y = harness
+            .query_all_by_label("Read \u{2713}")
+            .find(|n| rect.contains_rect(n.rect()))
+            .unwrap()
+            .rect()
+            .top();
+        assert!(
+            answer_y < read_y,
+            "Needs your answer ({answer_y}) sits above pipeline strip ({read_y})"
+        );
+
+        for fold in [
+            "Description",
+            "Plan",
+            "Linked PRs",
+            "Decisions",
+            "Comments",
+            "Automation",
+        ] {
+            harness.get_by_role_and_label(egui::Role::Button, fold);
+        }
+        assert!(
+            !in_rect(&harness, "Keep the gateway backwards compatible.", rect),
+            "Description starts collapsed in Detail"
+        );
+        assert!(
+            !in_rect(&harness, "Verify active signing keys", rect),
+            "Plan starts collapsed in Detail"
+        );
+        assert!(
+            !in_rect(&harness, "api #194", rect),
+            "Linked PRs starts collapsed in Detail"
+        );
+        assert!(
+            !in_rect(&harness, "Keep dual-key verification", rect),
+            "Decisions starts collapsed in Detail"
+        );
+        assert!(
+            !in_rect(&harness, "Fully automatic", rect),
+            "Automation starts collapsed in Detail"
+        );
+
+        harness.get_by_label("Expand ticket").click();
+        harness.run_steps(4);
+        harness.get_by_label("Keep the gateway backwards compatible.");
+        harness.get_by_label("Close the ticket").click();
+        harness.run_steps(4);
+    }
+}
+
+#[test]
+fn needs_your_answer_shows_multi_choices_and_question_reply_and_round() {
+    let mut world =
+        prw_window::tickets::Tickets::parse(common::ASKS_WORLD).expect("valid asks world");
+    let row = world.row_mut("API-303").expect("API-303 row");
+    if let Some(card) = row.card.as_mut() {
+        card.dialog = Some(prw_window::tickets::CardDialog {
+            id: "d-multi".into(),
+            n: 0,
+            of: 1,
+            text: "Pick any target services".into(),
+            choices: vec!["Option A".into(), "Option B".into()],
+            multi: true,
+        });
+        card.questions = vec![prw_window::tickets::CardQuestion {
+            key: "API-303".into(),
+            text: "Confirm the fallback path".into(),
+            answer: None,
+            reply: Some("Previous reply".into()),
+            version: "1".into(),
+            drafts: Vec::new(),
+            round: vec![prw_window::tickets::RoundQuestion {
+                text: "Sub-question?".into(),
+                recommended: "Keep it".into(),
+                said: String::new(),
+            }],
+        }];
+    }
+    let (mut harness, _, _) = window_answering("td-multi-round.json", vec![Ok(world)]);
+    harness.get_by_label("Open Detail for API-303").click();
+    harness.run_steps(4);
+
+    let rect = detail(&harness);
+    assert!(in_rect(&harness, "Option A \u{b7} Option B", rect));
+    assert!(in_rect(&harness, "Reply in Chat \u{203a}", rect));
+    assert!(in_rect(&harness, "Previous reply", rect));
+    assert!(in_rect(&harness, "Sub-question?", rect));
+    assert!(in_rect(&harness, "Recommended: Keep it", rect));
 }

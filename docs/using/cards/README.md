@@ -26,13 +26,10 @@ Each row has one state tag at most on the right of its title line. **Reviewing**
 
 ## The review's stages
 
-No PR row draws them. They show in **Detail**, as one bar of nine parts under the step written large, with the
-steps listed: **Next check**, **Queue**, **Get code**, **Lock**, **Ticket**, **Code**, **Find**, **Comments** and
-**Verdict**. A row of your own PRs shows them while its review runs ([My PRs](../my-prs/README.md#a-card)). A part
-fills once its step is done, green; the running step is blue, the rest grey. The words of the stages below are on the
-card's line of facts, not under the bar.
+No PR row draws them. They show in **Detail**, starting with review stages (**Queued**, **Review**, **Changes asked** or **Approved**, and **Merge**) and any running nine-step progress bar. A row of your own PRs shows its four steps (**Review**, **Fix**, **Push**, **Merge**) in **Detail** ([My PRs](../my-prs/README.md#a-card)). A part
+fills once its step is done, green; the running step is blue, the rest grey.
 
-In **Detail**, a PR in **Review requested** or **In review** shows one surface, its tags and pills, its result line, and one row of links.
+In **Detail**, a PR in **Review requested** or **In review** leads with its review stages, verdict pill, action links, and open blockers. **Description**, **Reviewers**, **Settled**, and **Auto review** start folded until you expand them.
 
 - The result line says how the last review ended: *"Approved · c75bcf5 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. Findings are amber, *"Nothing found"* and *"Approved"* green, and a stopped review is red, *"Stopped early"*.
 - A Comments-only PR says *"comments only"* here once with its rule on hover. With no review yet it reads *"Not reviewed yet · comments only"*.
@@ -47,13 +44,11 @@ In **Detail**, a PR in **Review requested** or **In review** shows one surface, 
 
 ## A card
 
-- Line 1: a mark, the title, and a green tick or a red cross when its checks passed or failed. An amber dot needs you,
+- Line 1: a mark, the title, a green tick or red cross when checks pass or fail, one status pill, and a **Detail** button. An amber dot needs you,
   a blue one is being reviewed, a red diamond waits for the author to fix, a hollow ring waits.
 - Line 2, grey: the repo, the number (a click opens the PR on GitHub), the author, how long ago it last moved ("48
-  min"), then the sentence that says why it is here ("James Okafor replied"), or "as of 14:01" when GitHub could not
-  be read.
-- In **Detail**: the review's state ("review: auto", "review: next in the background") and its facts
-  in plain words (below).
+  min"), and at most one blocker badge (**Conflict** or **CI failed**). Line counts and status notes sit on hover and in **Detail**.
+- In **Detail**: open blockers first, plus folded sections for description, reviewers, settled history, and auto-review.
 
 ## Stages
 

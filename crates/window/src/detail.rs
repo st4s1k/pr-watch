@@ -69,6 +69,12 @@ impl Detail<'_> {
             let mut pressed = None;
             TicketDetail {
                 tickets: &mut self.state.tickets,
+                folds: &mut self.state.folds,
+                pending: &self.state.pending,
+                asking: &mut self.state.asking,
+                starting: &mut self.state.starting,
+                claim_wanted: &mut self.state.claim_wanted,
+                watch: &mut self.state.watch,
                 show: &mut self.state.show,
                 pressed: &mut pressed,
             }

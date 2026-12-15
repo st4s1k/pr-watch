@@ -11,7 +11,7 @@ Review your own open PRs before your team sees them. Nothing here posts to GitHu
 | Left bar **My PRs** | Opens your PRs. An amber count shows how many need you. |
 | **Refresh My PRs** | Reloads your open PRs from GitHub. |
 | **Rebase all behind** | Appears when two or more PRs are behind main. Rebases them one by one after you confirm. |
-| Click, double-click, **Detail** | Single-click selects a row or toggles a group fold. Double-click or press **Detail** to open the **Detail** pane. |
+| Click, double-click, **Detail** | Fresh installs start with **Detail** closed and an icon-only right bar; saved layouts stay as left. Double-click or press **Detail** to open the **Detail** pane. |
 | Settings › **Automation** | Holds the global **Private review**, **Auto-fix**, **Auto-push**, **Auto-rebase**, and **Auto-merge** switches. |
 
 ## Grouped by ticket
@@ -22,7 +22,7 @@ PRs group under the first Jira ticket key found in their branch or title. Groups
 
 ## A card
 
-Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for test** with a still blue dot. Open a card in **Detail** to see its switches, four steps, **Not ready** items, **Plan**, **Review**, and **Reviewers** fold.
+Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for test** with a still blue dot. Open a card in **Detail** to see its four steps and open **Not ready** items first; **Reviewers**, **Plan**, **Review**, and **Automation** start folded.
 
 | Mark and color | Meaning |
 |---|---|

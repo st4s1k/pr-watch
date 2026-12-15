@@ -12,6 +12,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(DropdownPart),
         Box::new(FoldHeaderPart),
         Box::new(GroupFoldPart),
+        Box::new(SummaryFoldPart),
         Box::new(CaretPart),
         Box::new(SwitchPart),
         Box::new(BoardSwitchPart),
@@ -208,6 +209,62 @@ impl Part for GroupFoldPart {
         let note = fixture.text("note").to_string();
         let mut open = fixture.bool("open");
         widgets::group_fold(ui, &title, &count, &note, &mut open);
+        fixture.set_bool("open", open);
+    }
+}
+
+pub struct SummaryFoldPart;
+
+impl Part for SummaryFoldPart {
+    fn id(&self) -> &'static str {
+        "summary-fold"
+    }
+
+    fn title(&self) -> &'static str {
+        "Summary fold"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Fold
+    }
+
+    fn note(&self) -> &'static str {
+        "One-line collapsible section header with caret, title, optional count, right-aligned hint and bottom hairline."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["caret"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("title", "Reviewers", "Section name."),
+            Setting::text("count", "3", "Optional count after the title."),
+            Setting::text(
+                "hint",
+                "2 pending",
+                "Faint summary aligned to the right edge.",
+            ),
+            Setting::bool("open", false, "Whether the fold arrow points down."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A summary fold only opens or closes its section."),
+            error: StateEntry::Lacks("None. A summary fold carries no error colour."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let title = fixture.text("title").to_string();
+        let count = fixture.text("count").to_string();
+        let hint = fixture.text("hint").to_string();
+        let mut open = fixture.bool("open");
+        widgets::summary_fold(ui, &title, &count, &hint, &mut open);
         fixture.set_bool("open", open);
     }
 }

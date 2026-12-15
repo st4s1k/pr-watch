@@ -7,7 +7,7 @@ state: in force
 
 # The app usage pane has the week, day and 5h chart and pace gate across all editions (2026-12-15).
 
-PR Watch's own Usage pane shows the same interactive chart and pace gate as the devboard. It ships in Lite, Standard, and Developer editions.
+PR Watch's own Usage pane shows the same interactive chart and pace gate as the devboard. It ships in PR Watch, PR Watch Plus, and PR Watch (Dev).
 
 It works for every active subscription source (Claude Code, Antigravity Claude, and Antigravity Gemini). The gate pauses only PR Watch's own background passes. It never holds your own sessions.
 

@@ -264,7 +264,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[PR Watch auto-saves and adapts learned rules from teammate PR comments into Your instructions.](decisions/pr-watch-learns-and-adapts-rules-from-teammate-pr.md)** — 2026-12-15
 - **[Narrow windows fold icon rails, keep the center pane at least 320 px, and wrap tight rows onto two lines.](decisions/narrow-windows-fold-rails-keep-center-readable-and.md)** — 2026-12-15
 - **[The app usage pane has the week, day and 5h chart and pace gate across all editions (2026-12-15).](decisions/app-usage-has-the-week-day-5h-chart-and-pace-gate.md)** — 2026-12-15
-- **[PR Watch Lite is a separate DMG for PR reviews only (2026-12-15).](decisions/pr-watch-lite-is-a-separate-dmg-for-pr-reviews.md)** — 2026-12-15
+- **[Three DMGs ship per release, base for PR reviews, Plus for full workflow, and dev for dev tools (2026-12-15).](decisions/pr-watch-lite-is-a-separate-dmg-for-pr-reviews.md)** — 2026-12-15
 
 ## How we build
 

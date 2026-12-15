@@ -5,14 +5,18 @@ section: product
 state: in force
 ---
 
-# PR Watch Lite is a separate DMG for PR reviews only (2026-12-15).
+# Three DMGs ship per release, base for PR reviews, Plus for full workflow, and dev for dev tools (2026-12-15).
 
-PR Watch ships a third edition named `PR Watch Lite`. It builds with the cargo feature `lite`. Each release attaches `PR-Watch-Lite-vX.Y.Z.dmg` and `PR-Watch-Lite-vX.Y.Z.zip` beside the standard and developer builds.
+Was: PR Watch Lite is a separate DMG for PR reviews only (2026-12-15).
 
-Lite uses bundle ID `dev.prwatch.lite` and installs as `PR Watch Lite.app`. Its updater reads `PR-Watch-Lite-<tag>.zip` and `.dmg`. Cargo features `lite` and `dev` cannot be enabled together.
+Each release builds three DMGs and ZIPs side by side.
 
-Lite keeps only PR reviews for others. It includes `Reviews`, `Review queue`, `Repos`, `Detail`, `Chat`, `Sessions`, `Logs`, `Activity`, `Errors`, `Recent`, and the full `Usage` pane with its chart and pace gate.
+- `PR Watch` (`PR Watch.app`, `PR-Watch-vX.Y.Z.dmg`, `dev.prwatch.app`) is the base edition for PR reviews on others' PRs only. It builds with default `plus` off (`--no-default-features`).
+- `PR Watch Plus` (`PR Watch Plus.app`, `PR-Watch-Plus-vX.Y.Z.dmg`, `dev.prwatch.plus`) adds `My PRs`, `My tickets`, Jira sign-in and settings, Auto-fix, Auto-push, and ticket auto-implementation. It builds with the default `plus` feature.
+- `PR Watch (Dev)` (`PR Watch (Dev).app`, `PR-Watch-Dev-vX.Y.Z.dmg`, `local.pr-watch.dev-edition`) builds with `dev` (which includes `plus`).
 
-Lite hides and disables `My PRs`, `My tickets`, Jira sign-in and settings, Auto-fix, Auto-push, and ticket auto-implementation. Those background loops do not run in Lite.
+Base `PR Watch` keeps `Reviews`, `Review queue`, `Repos`, `Detail`, `Chat`, `Sessions`, `Logs`, `Activity`, `Errors`, `Recent`, and the full `Usage` pane with its chart and pace gate. It hides and skips `My PRs`, `My tickets`, Jira, Auto-fix, Auto-push, and ticket automation.
 
-Why: On 2026-12-15, the maintainer asked for a Lite edition without ticket automation and only for PR reviews on others' PRs. They picked "different DMG and only PR reviews".
+Each edition updates from its own asset (`Edition::App`, `Edition::Plus`, `Edition::Dev`). Keeping `plus` as a default Cargo feature keeps existing tests and `--all-features` green.
+
+Why: On 2026-12-15, the maintainer wanted a clean reviews-only edition. They picked `PR Watch` for reviews and `PR Watch Plus` for the full workflow. That gives new users the calm reviews app first without a paid-sounding "Pro" label.

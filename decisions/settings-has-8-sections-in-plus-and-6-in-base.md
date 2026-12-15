@@ -21,3 +21,5 @@ Settings shrinks from 14 sidebar sections to 8 in `PR Watch Plus` and 6 in base 
 Old section jumps (`automation`, `checking`, `updates`, `appearance`, `github`, `jira`, `advanced`) map to their new section so no link breaks. This updates `Settings is in sections with a sidebar`.
 
 Why: On 2026-12-15, the maintainer asked whether Settings is too complex. They agreed to group 14 tabs into 8 clear ones, remove 1-field tabs, and fold the 13 model pickers under AI provider.
+
+Then (2026-12-15, inner layout): Each setting uses a two-column row. The label and one short subtitle sit on the left, and the control lines up on the right. Extra caveats move into an info hover tooltip. `Repos & rules` splits into a `Repos | Rules | Groups & presets` sub-strip and drops repeated `Auto review` text on every repo row. `Tickets` puts everyday switches first and folds `Jira moves` below; `AI provider` puts Sign-in, provider choice, and `Your instructions` on top and folds `Model per kind` and `Skills & hooks` below.

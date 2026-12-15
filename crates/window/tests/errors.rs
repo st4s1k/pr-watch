@@ -887,3 +887,84 @@ fn health_sign_in_opens_tab_and_starts_flow() {
 fn errors_draws_fewer_rows_than_it_holds() {
     crate::screen::Screen::named("Errors").draws_fewer_rows_than_it_holds();
 }
+
+#[test]
+fn bug_report_url_formats_version_and_os_without_private_fields() {
+    for os in ["macOS", "Windows", "Linux"] {
+        let url = prw_window::helplinks::HelpLinks::bug_report_url("1.2.3", os);
+        assert_eq!(
+            url,
+            format!(
+                "https://github.com/st4s1k/pr-watch/issues/new?template=bug_report.yml&version=1.2.3&os={os}"
+            )
+        );
+        assert!(!url.contains("user="));
+        assert!(!url.contains("repo="));
+    }
+}
+
+#[test]
+fn report_a_bug_renders_beside_support_bundle_and_opens_bug_report_url() {
+    let (mut harness, _) = errors_window("report-bug.json");
+    let bundle = harness
+        .get_by_role_and_label(egui::Role::Link, "Support bundle")
+        .rect();
+    let report = harness
+        .get_by_role_and_label(egui::Role::Link, "Report a bug")
+        .rect();
+    assert!(
+        report.min.x >= bundle.max.x,
+        "Report a bug should sit right beside Support bundle"
+    );
+    assert!(
+        (report.center().y - bundle.center().y).abs() < 4.0,
+        "Report a bug and Support bundle should share a row"
+    );
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Report a bug")
+        .click();
+    harness.step();
+
+    let opened: Vec<String> = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|cmd| match cmd {
+            OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        opened,
+        vec![prw_window::helplinks::HelpLinks::current_bug_report_url()]
+    );
+}
+
+#[test]
+fn help_menu_actions_round_trip_and_return_expected_urls() {
+    use prw_window::menuaction::MenuAction;
+
+    assert_eq!(
+        MenuAction::from_id(MenuAction::Documentation.id()),
+        Some(MenuAction::Documentation)
+    );
+    assert_eq!(
+        MenuAction::from_id(MenuAction::ReportBug.id()),
+        Some(MenuAction::ReportBug)
+    );
+
+    let (mut harness, _) = errors_window("help-menu.json");
+    assert_eq!(
+        harness
+            .state_mut()
+            .menu_action(MenuAction::Documentation)
+            .as_deref(),
+        Some(prw_window::helplinks::HelpLinks::DOCS_URL)
+    );
+    assert_eq!(
+        harness.state_mut().menu_action(MenuAction::ReportBug),
+        Some(prw_window::helplinks::HelpLinks::current_bug_report_url())
+    );
+}

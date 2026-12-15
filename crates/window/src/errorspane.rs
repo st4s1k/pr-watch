@@ -3,6 +3,7 @@ use crate::errors::{
     Acknowledge, ErrorRow, ErrorsAnswer, ErrorsAsk, ErrorsState, Filter, Reveal, Severity,
 };
 use crate::health::{Check, Said};
+use crate::helplinks::HelpLinks;
 use crate::logrow;
 use crate::longlist::LongList;
 use eframe::egui::{
@@ -78,6 +79,13 @@ impl ErrorsPane<'_> {
                 {
                     *ask = Some(ErrorsAsk::Reveal(reveal));
                 }
+            }
+            if widgets::link(ui, "Report a bug", true)
+                .on_hover_text(HelpLinks::BUG_REPORT_HOVER)
+                .clicked()
+            {
+                ui.ctx()
+                    .open_url(egui::OpenUrl::new_tab(HelpLinks::current_bug_report_url()));
             }
         });
     }

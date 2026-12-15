@@ -186,6 +186,18 @@ impl Item for MacItem {
             true,
             None,
         ));
+        let _ = help.append(&MenuItem::with_id(
+            MenuAction::Documentation.id(),
+            "Documentation",
+            true,
+            None,
+        ));
+        let _ = help.append(&MenuItem::with_id(
+            MenuAction::ReportBug.id(),
+            "Report a bug\u{2026}",
+            true,
+            None,
+        ));
 
         let bar = Menu::new();
         let _ = bar.append_items(&[&app, &view, &help]);

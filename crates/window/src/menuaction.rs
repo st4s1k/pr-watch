@@ -8,6 +8,8 @@ pub enum MenuAction {
     #[cfg(feature = "dev")]
     DevChat,
     Welcome,
+    Documentation,
+    ReportBug,
 }
 
 impl MenuAction {
@@ -19,6 +21,8 @@ impl MenuAction {
             #[cfg(feature = "dev")]
             MenuAction::DevChat => "view:dev-chat",
             MenuAction::Welcome => "help:welcome",
+            MenuAction::Documentation => "help:documentation",
+            MenuAction::ReportBug => "help:report-bug",
         }
     }
 
@@ -29,6 +33,8 @@ impl MenuAction {
             #[cfg(feature = "dev")]
             "view:dev-chat" => Some(MenuAction::DevChat),
             "help:welcome" => Some(MenuAction::Welcome),
+            "help:documentation" => Some(MenuAction::Documentation),
+            "help:report-bug" => Some(MenuAction::ReportBug),
             other => Pane::ALL
                 .iter()
                 .copied()

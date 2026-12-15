@@ -186,6 +186,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Acknowledge one, Acknowledge all (button) · `POST /api/errors/acknowledge` · rust-check-loop · test: errors_health · window: Errors › Acknowledge: GitHub rejected the token · window: Errors › Acknowledge all
 - Logs folder (button) · `POST /api/action reveal-logs` · rust-check-loop · test: controls_own · window: Errors › Logs folder
 - Support bundle (button) · `POST /api/action support-bundle` · rust-check-loop · test: errors_health · window: Errors › Support bundle
+- Report a bug (link) · opens GitHub, no request · rust-check-loop · test: errors · window: Errors › Report a bug
 - page only: Copy details, the severity and source filters.
 
 ### Health

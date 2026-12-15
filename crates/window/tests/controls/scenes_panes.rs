@@ -1,5 +1,6 @@
 use super::scene::{Scene, Target};
 use super::worlds::Worlds;
+use prw_window::helplinks::HelpLinks;
 use prw_window::pane::Pane;
 
 pub struct PaneScenes;
@@ -19,6 +20,8 @@ impl PaneScenes {
                 .sends("POST /api/action reveal-logs"),
             Scene::of("Errors › Support bundle", Pane::Errors, Worlds::prs)
                 .sends("POST /api/action support-bundle"),
+            Scene::of("Errors › Report a bug", Pane::Errors, Worlds::prs)
+                .opens(HelpLinks::CURRENT_BUG_REPORT_URL),
             Scene::of("Errors › Check again", Pane::Errors, Worlds::prs)
                 .sends("GET /api/health?fresh=1"),
             Scene::of("Errors › Sign in…", Pane::Errors, Worlds::health_sign_in)

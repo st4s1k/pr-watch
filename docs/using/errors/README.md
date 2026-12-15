@@ -16,7 +16,7 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 - **Acknowledge** (one, **Acknowledge all**, or the ones a filter shows) takes it off the count.
 - An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo, an update
   check or a background review that worked in between; any other error after an hour without it.
-- **Logs folder** opens the folder in Finder; **Support bundle** makes a file to send when asking for help.
+- **Logs folder** opens the folder in Finder; **Support bundle** makes a file to send when asking for help; **Report a bug** opens GitHub's bug report form with only the app version and OS filled in.
 - In a terminal: `ticket-workflow errors` lists the open ones, newest first (`--all`: every one; `--json`: one
   list for a script, its fields only added to, never renamed).
 - `ticket-workflow errors-ack <id> ...` (or `--all`) acknowledges them, as **Acknowledge** does, and prints how
@@ -74,5 +74,5 @@ The menu-bar panel's **Errors** row opens the window's **Errors**: see [The menu
 - **Severity** and **Source** filter the list. **Acknowledge all** reads **Acknowledge shown** under a filter, and never takes the rows the filter hides.
 - Each open error shows how bad it is, where it is from, how often and when, its fix and its link. **Copy details**, **Acknowledge** and **Details** are on its row.
 - Acknowledged errors, and errors that work again, fold under **Resolved (N)**.
-- **Logs folder** and **Support bundle** sit under the title, as on the page.
+- **Logs folder**, **Support bundle** and **Report a bug** sit under the title.
 - One press runs at a time. While **Acknowledge**, **Logs folder** or **Support bundle** waits for PR Watch, those buttons are off.

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Report a bug and Documentation links in Help menu and Errors pane
+- **Added** The **Help** menu now has **Documentation** and **Report a bug…** items.
+- **Added** The **Errors** pane now has a **Report a bug** link beside **Support bundle**.
+  It opens GitHub's bug report form with only the app version and OS filled in.
+
 ### Fixed Windows build of settings accounts test
 
 - **Fixed** Nothing changes for you, only a test. `accounts_caches_claude_account_label_across_polls`

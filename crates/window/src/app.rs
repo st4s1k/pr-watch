@@ -663,8 +663,11 @@ impl App {
             return;
         }
         for action in actions {
-            self.presence.show(ctx);
-            self.menu_action(action);
+            if let Some(url) = self.menu_action(action) {
+                ctx.open_url(egui::OpenUrl::new_tab(url));
+            } else {
+                self.presence.show(ctx);
+            }
         }
         ctx.request_repaint();
     }
@@ -1395,7 +1398,7 @@ impl App {
         self.layout.keep(&self.frame, &self.state.folds);
     }
 
-    pub fn menu_action(&mut self, action: MenuAction) {
+    pub fn menu_action(&mut self, action: MenuAction) -> Option<String> {
         match action {
             MenuAction::Settings => self.focus_pane(Pane::Settings),
             MenuAction::ResetLayout => self.reset_layout(),
@@ -1403,7 +1406,14 @@ impl App {
             #[cfg(feature = "dev")]
             MenuAction::DevChat => self.open_dev_chat(),
             MenuAction::Welcome => self.show_welcome(),
+            MenuAction::Documentation => {
+                return Some(crate::helplinks::HelpLinks::DOCS_URL.to_string());
+            }
+            MenuAction::ReportBug => {
+                return Some(crate::helplinks::HelpLinks::current_bug_report_url());
+            }
         }
+        None
     }
 
     pub fn focus_pane(&mut self, pane: Pane) {

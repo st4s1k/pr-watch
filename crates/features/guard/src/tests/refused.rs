@@ -39,6 +39,26 @@ fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
 }
 
 #[test]
+fn a_refused_read_of_claudes_shared_temp_folder_is_info() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    for command in [
+        "find /private/tmp/claude-502 -maxdepth 4 -name '*.md'",
+        "ls /tmp/claude-502/other/scratchpad",
+    ] {
+        let read = bash(&s, &fix, &folder, command);
+        assert!(refused(&read), "{command}: {}", read.err);
+        assert!(
+            read.err.contains("read only your own scratchpad"),
+            "{command}: {}",
+            read.err
+        );
+    }
+    let hint = nothing_to_add(&s, "find /private/tmp/claude-502");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}
+
+#[test]
 fn a_typed_gh_command_is_not_one_of_this_sessions_commands() {
     let (s, folder) = world();
     let fix = limits("fix", &folder, &[]);

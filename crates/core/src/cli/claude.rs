@@ -180,19 +180,25 @@ impl Claude {
     }
 
     fn in_claude_temp(resolved: &Path, session: &ConversationId, folder: &str) -> bool {
+        Self::under_temp_root(resolved).is_some_and(|rest| {
+            let parts: Vec<_> = rest.components().collect();
+            parts.len() > 3
+                && parts[1].as_os_str() == session.as_str()
+                && parts[2].as_os_str() == folder
+        })
+    }
+
+    pub fn is_temp_root(resolved: &Path) -> bool {
+        Self::under_temp_root(resolved).is_some()
+    }
+
+    fn under_temp_root(resolved: &Path) -> Option<&Path> {
         let raw = PathBuf::from("/tmp");
         let real = std::fs::canonicalize(&raw).unwrap_or_else(|_| raw.clone());
-        [raw, real].into_iter().any(|root| {
-            resolved.strip_prefix(&root).is_ok_and(|rest| {
-                let parts: Vec<_> = rest.components().collect();
-                parts.len() > 4
-                    && parts[0]
-                        .as_os_str()
-                        .to_string_lossy()
-                        .starts_with("claude-")
-                    && parts[2].as_os_str() == session.as_str()
-                    && parts[3].as_os_str() == folder
-            })
+        [raw, real].into_iter().find_map(|root| {
+            let mut rest = resolved.strip_prefix(&root).ok()?.components();
+            let user = rest.next()?.as_os_str().to_string_lossy();
+            user.starts_with("claude-").then_some(rest.as_path())
         })
     }
 

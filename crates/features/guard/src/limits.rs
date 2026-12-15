@@ -5,6 +5,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::Deserialize;
 
 use prw_action::action::Word;
+use prw_core::cli::claude::Claude;
 use prw_core::cli::ownpath::OwnPath;
 use prw_core::cli::Cli;
 use prw_core::session::Kind;
@@ -198,6 +199,11 @@ impl Limits {
         }
         if is_under_skills(&expanded, &resolved, cwd) {
             return Error::KeptOff(line);
+        }
+        if Claude::is_temp_root(&resolved) {
+            return Error::KeptOff(format!(
+                "{path} is outside your folders; it holds every session's temporary files: read only your own scratchpad"
+            ));
         }
         match (self.locate)(&resolved) {
             Some(Place::Ref(_)) => {

@@ -88,19 +88,19 @@ const END: &str = "Never end your reply while something of yours runs. End with 
 
 pub fn fold_rules(t: &str, repo: &str, scope: &str) -> String {
     let tools = scope == "tools";
-    let lane = if tools {
-        "--lane tools"
+    let fold_lane = if tools {
+        "tools"
     } else {
-        "[--lane bugs for a Bugs item, --lane refactor for a Refactor item]"
+        "<app|bugs|refactor>"
     };
-    let drop = if tools {
+    let words_lane = if tools {
         "tools"
     } else {
         "<queue|bugs|refactor>"
     };
     let how = format!(
-        "To fold: put the merged item in a file and run {t}/{PROGRAM} run queue-add <file> {lane} --force, then for each part still queued \
-{t}/{PROGRAM} run groom drop {drop} \"<part title start>\" \"folded into <the merged title>\"."
+        "To fold: run {t}/{PROGRAM} run queuedir fold {fold_lane} <size> \"<title>\" <id> <id>... \
+(refuses if any part is already gone), then {t}/{PROGRAM} run groom words {words_lane} \"<title>\" <file> for the merged text."
     );
     format!(
         "Then carry out these rules yourself. \

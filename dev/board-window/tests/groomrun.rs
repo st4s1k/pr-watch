@@ -443,19 +443,22 @@ fn the_prompts_name_their_lists_and_never_ask() {
         "git -C /r log -5 -p origin/main -- DECISIONS.md decisions/",
         "later/refactor/",
         "/t/board-window/target/release/prw-dev run groom move <queue|bugs|refactor> \"<title start>\" done \"<sha>",
-        "folded into",
-        "/t/board-window/target/release/prw-dev run queue-add <file> [--lane bugs for a Bugs item, --lane refactor for a Refactor item] --force",
+        "/t/board-window/target/release/prw-dev run queuedir fold <app|bugs|refactor> <size> \"<title>\" <id> <id>...",
+        "/t/board-window/target/release/prw-dev run groom words <queue|bugs|refactor> \"<title>\" <file>",
     ] {
         assert!(q.contains(words), "{words}");
     }
+    assert!(!q.contains("queue-add") && !q.contains("groom drop"));
     let tools = groom_prompt("/t", "/r", "tools", &titles(&["A tool."]));
     for words in [
         "the item files in /t/queue/tools/",
         "/t/board-window/target/release/prw-dev run groom move tools \"<title start>\" done \"<sha>",
-        "/t/board-window/target/release/prw-dev run queue-add <file> --lane tools --force, then for each part still queued /t/board-window/target/release/prw-dev run groom drop tools ",
+        "/t/board-window/target/release/prw-dev run queuedir fold tools <size> \"<title>\" <id> <id>...",
+        "/t/board-window/target/release/prw-dev run groom words tools \"<title>\" <file>",
     ] {
         assert!(tools.contains(words), "{words}");
     }
+    assert!(!tools.contains("queue-add") && !tools.contains("groom drop"));
     assert!(!tools.contains("inbox") && !tools.contains("work.md"));
 
     let mut w = world("tools");

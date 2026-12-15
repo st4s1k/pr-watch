@@ -1,6 +1,7 @@
 use crate::panel::{PanelCheck, PanelSpan, PanelStep};
 use eframe::egui::{self, Align, Label, Layout, Rect, RichText, Sense, Ui};
 use prw_ui::controls;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
 
@@ -21,7 +22,7 @@ impl CheckSteps<'_> {
 
     pub fn ui(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
-        ui.set_min_width(theme::DIALOG_WIDTH);
+        ui.set_min_width(theme::DIALOG_WIDTH.min(ui.available_width()));
         ui.label(RichText::new("Check steps").color(t.muted));
         let head = |at: usize| self.check.head.get(at).map_or("", String::as_str);
         ui.horizontal_wrapped(|ui| {
@@ -36,15 +37,19 @@ impl CheckSteps<'_> {
             ui.separator();
         }
         let mut now = false;
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(&self.check.foot).color(t.muted));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        let right_w = SplitRow::main_button_w(ui, "Check now");
+        SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(
+            ui,
+            |ui| {
+                ui.label(RichText::new(&self.check.foot).color(t.muted));
+            },
+            |ui| {
                 now = ui
                     .add_enabled_ui(!self.checking, |ui| widgets::main_button(ui, "Check now"))
                     .inner
                     .clicked();
-            });
-        });
+            },
+        );
         now
     }
 
@@ -52,27 +57,40 @@ impl CheckSteps<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let tone = Self::tone(&step.state);
-        ui.horizontal(|ui| {
-            controls::dot(ui, tone.colour(t), step.state != "waiting");
-            ui.label(RichText::new(&step.name).font(theme::semibold(theme::BODY)));
-            if !step.summary.is_empty() {
-                let colour = if step.state == "failed" {
-                    t.red
-                } else {
-                    t.muted
-                };
-                ui.label(RichText::new(format!("· {}", step.summary)).color(colour));
-            }
-            if let Some(at_once) = step.at_once {
-                ui.label(RichText::new(format!("· {at_once}\u{a0}at\u{a0}once")).color(t.muted));
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if !matches!(step.state.as_str(), "waiting" | "skipped") {
-                    let seconds = (step.seconds * 10.0).round() / 10.0;
-                    ui.label(RichText::new(format!("{seconds}\u{a0}s")).color(t.muted));
+        let secs = if matches!(step.state.as_str(), "waiting" | "skipped") {
+            None
+        } else {
+            let seconds = (step.seconds * 10.0).round() / 10.0;
+            Some(format!("{seconds}\u{a0}s"))
+        };
+        let right_w = secs.as_deref().map_or(0.0, |s| SplitRow::label_w(ui, s));
+        SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(
+            ui,
+            |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    controls::dot(ui, tone.colour(t), step.state != "waiting");
+                    ui.label(RichText::new(&step.name).font(theme::semibold(theme::BODY)));
+                    if !step.summary.is_empty() {
+                        let colour = if step.state == "failed" {
+                            t.red
+                        } else {
+                            t.muted
+                        };
+                        ui.label(RichText::new(format!("· {}", step.summary)).color(colour));
+                    }
+                    if let Some(at_once) = step.at_once {
+                        ui.label(
+                            RichText::new(format!("· {at_once}\u{a0}at\u{a0}once")).color(t.muted),
+                        );
+                    }
+                });
+            },
+            |ui| {
+                if let Some(secs) = &secs {
+                    ui.label(RichText::new(secs).color(t.muted));
                 }
-            });
-        });
+            },
+        );
         for line in &step.lines {
             let colour = if line.amber { t.amber } else { t.muted };
             ui.horizontal(|ui| {

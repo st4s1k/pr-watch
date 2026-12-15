@@ -69,7 +69,10 @@ jobs:
 
       - name: Deps
         run: |
-          sudo apt-get update
+          for f in /etc/apt/sources.list.d/*; do
+            [ -f "$f" ] && grep -q 'packages\.microsoft\.com' "$f" && sudo rm -f "$f" || true
+          done
+          sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld zsh rsync lsof procps
           sudo mkdir -p /opt/claude-stub/bin
           printf '#!/bin/sh\nexit 0\n' | sudo tee /opt/claude-stub/bin/claude > /dev/null
@@ -133,7 +136,10 @@ jobs:
 
       - name: Deps
         run: |
-          sudo apt-get update
+          for f in /etc/apt/sources.list.d/*; do
+            [ -f "$f" ] && grep -q 'packages\.microsoft\.com' "$f" && sudo rm -f "$f" || true
+          done
+          sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld zsh rsync lsof procps
           sudo mkdir -p /opt/claude-stub/bin
           printf '#!/bin/sh\nexit 0\n' | sudo tee /opt/claude-stub/bin/claude > /dev/null

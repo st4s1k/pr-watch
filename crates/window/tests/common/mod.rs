@@ -28,6 +28,7 @@ use std::sync::{Arc, Mutex};
 pub fn setup(ctx: &egui::Context) {
     Window::setup(ctx);
     prw_ui::loadmeter::fix(ctx, fixed_load);
+    prw_ui::collision::watch(ctx);
 }
 
 fn fixed_load() -> prw_ui::loadreading::Reading {

@@ -115,5 +115,6 @@ mod waitform;
 mod waitruninchat;
 mod wake;
 mod welcome;
+mod widthmatrix;
 #[cfg(feature = "dev")]
 mod windowhosts;

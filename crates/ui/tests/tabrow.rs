@@ -1,7 +1,8 @@
-use egui::Vec2;
+use egui::{Pos2, Rect, Vec2};
 use egui_kittest::{kittest::Queryable, Harness};
+use prw_ui::collision;
 use prw_ui::tabs::{TabGo, TabMark, TabStrip};
-use prw_ui::theme;
+use prw_ui::theme::{self, SPRING_NIGHT};
 
 const NAMES: [&str; 7] = [
     "ABC-101", "ABC-202", "shop#12", "ABC-303", "ABC-404", "shop#31", "ABC-505",
@@ -149,4 +150,45 @@ fn the_picked_tab_stays_in_view_when_the_strip_narrows() {
     harness.get_by_label("More chats");
     let picked = harness.get_by_label("Hide shop#31").rect();
     assert!(picked.right() <= 260.0, "{picked:?}");
+}
+
+#[test]
+fn narrow_tab_strip_truncates_single_active_tab_without_collision() {
+    let width = 180.0;
+    let long_name = "Very long chat tab title that overflows";
+    for tabs in [
+        vec![(long_name.to_owned(), TabMark::None)],
+        vec![
+            ("First tab".to_owned(), TabMark::Unread),
+            (long_name.to_owned(), TabMark::Waits),
+        ],
+    ] {
+        let picked = tabs.len() - 1;
+        let mut harness = Harness::builder()
+            .with_size(Vec2::new(width, 80.0))
+            .with_context_setup(|ctx| {
+                theme::install(ctx, &SPRING_NIGHT);
+                egui_extras::install_image_loaders(ctx);
+                collision::watch(ctx);
+            })
+            .build_ui(move |ui| {
+                let _ = TabStrip {
+                    tabs: &tabs,
+                    picked,
+                    dot: None,
+                }
+                .show(ui);
+            });
+        harness.run();
+        assert!(harness.get_by_label("New chat").rect().right() <= width);
+        if let Some(more) = harness.query_by_label("More chats") {
+            assert!(more.rect().right() <= width);
+            assert!(more.rect().left() >= 0.0);
+        }
+        collision::assert_no_collisions(
+            &harness.ctx,
+            &harness.output().shapes,
+            Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 80.0)),
+        );
+    }
 }

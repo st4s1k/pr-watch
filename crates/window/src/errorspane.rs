@@ -11,6 +11,7 @@ use eframe::egui::{
 use prw_ui::controls::{self, Barred};
 use prw_ui::parts;
 use prw_ui::spin::Spin;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, FoldNote};
 
@@ -57,7 +58,7 @@ impl ErrorsPane<'_> {
         if let Some(why) = &self.state.failed {
             ui.label(RichText::new(why).color(t.red));
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let links = [
                 (
                     Reveal::Logs,
@@ -209,7 +210,13 @@ impl ErrorsPane<'_> {
     }
 
     fn press_link(ui: &mut Ui, words: &str, free: bool) -> Response {
-        ui.add_enabled_ui(free, |ui| widgets::link(ui, words, false))
+        if free {
+            return widgets::link(ui, words, false);
+        }
+        if ui.available_width() < SplitRow::link_w(ui, words, false) {
+            ui.end_row();
+        }
+        ui.add_enabled_ui(false, |ui| widgets::link(ui, words, false))
             .inner
             .on_disabled_hover_text(PRESS_RUNS)
     }
@@ -264,31 +271,43 @@ impl ErrorsPane<'_> {
         let t = theme::tokens(ui.ctx());
         let barred = Barred::default();
         let can_acknowledge = filter.has_open(&answer.errors);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Severity").color(t.muted));
-            let severities: Vec<&str> = std::iter::once(ALL)
-                .chain(Severity::ALL.map(Severity::word))
-                .collect();
-            let shown = filter.severity.map_or(ALL, Severity::word);
-            if let Some(picked) =
-                controls::dropdown_with(ui, "Severity", shown, &severities, &[], None, &barred)
-            {
-                filter.severity = Severity::ALL.into_iter().find(|s| s.word() == picked);
-            }
-            ui.label(RichText::new("Source").color(t.muted));
-            let sources: Vec<&str> = std::iter::once(ALL).chain(answer.sources()).collect();
-            let shown = filter.source.as_deref().unwrap_or(ALL);
-            if let Some(picked) =
-                controls::dropdown_with(ui, "Source", shown, &sources, &[], None, &barred)
-            {
-                filter.source = (picked != ALL).then_some(picked);
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let words = if filter.is_set() {
-                    "Acknowledge shown"
-                } else {
-                    "Acknowledge all"
-                };
+        let words = if filter.is_set() {
+            "Acknowledge shown"
+        } else {
+            "Acknowledge all"
+        };
+        let right_w = SplitRow::main_button_w(ui, words);
+        let ((), ack_clicked) = SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(
+            ui,
+            |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new("Severity").color(t.muted));
+                    let severities: Vec<&str> = std::iter::once(ALL)
+                        .chain(Severity::ALL.map(Severity::word))
+                        .collect();
+                    let shown = filter.severity.map_or(ALL, Severity::word);
+                    if let Some(picked) = controls::dropdown_with(
+                        ui,
+                        "Severity",
+                        shown,
+                        &severities,
+                        &[],
+                        None,
+                        &barred,
+                    ) {
+                        filter.severity = Severity::ALL.into_iter().find(|s| s.word() == picked);
+                    }
+                    ui.label(RichText::new("Source").color(t.muted));
+                    let sources: Vec<&str> = std::iter::once(ALL).chain(answer.sources()).collect();
+                    let shown = filter.source.as_deref().unwrap_or(ALL);
+                    if let Some(picked) =
+                        controls::dropdown_with(ui, "Source", shown, &sources, &[], None, &barred)
+                    {
+                        filter.source = (picked != ALL).then_some(picked);
+                    }
+                });
+            },
+            |ui| {
                 let button = ui
                     .add_enabled_ui(can_acknowledge && free, |ui| {
                         widgets::main_button(ui, words)
@@ -299,11 +318,12 @@ impl ErrorsPane<'_> {
                 } else {
                     button
                 };
-                if button.clicked() {
-                    *ask = Some(ErrorsAsk::Acknowledge(filter.acknowledge(&answer.errors)));
-                }
-            });
-        });
+                button.clicked()
+            },
+        );
+        if ack_clicked {
+            *ask = Some(ErrorsAsk::Acknowledge(filter.acknowledge(&answer.errors)));
+        }
     }
 
     fn rows(
@@ -379,7 +399,7 @@ impl ErrorsPane<'_> {
     }
 
     fn buttons(ui: &mut Ui, row: &ErrorRow, free: bool, ask: &mut Option<ErrorsAsk>) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if let Some(words) = row.link_words() {
                 let url = row.link.as_deref().unwrap_or_default();
                 if widgets::link(ui, words, true).clicked() {

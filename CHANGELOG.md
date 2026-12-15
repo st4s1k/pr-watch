@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Narrow panes wrap tight rows without overlap
+
+- **Fixed** Narrow app panes no longer paint right controls over left text or past the left edge.
+  Tight toolbars, filter bars, notices, chat headers, and draft controls now wrap onto two lines or
+  truncate cleanly.
+- **Fixed** Ticket rows switch to a two-line layout below 560 px. A narrow chat tab bar also
+  truncates a long active tab name instead of clipping its buttons.
+
 ### Review sessions can run read-only date commands
 - **Fixed** A review session can now format timestamps with read-only `date` flags (`-u`, `-j`, `-r <epoch>`, and
   `+<format>`). Clock-setting flags and bare time values stay blocked.

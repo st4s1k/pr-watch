@@ -57,7 +57,7 @@ impl LogsPane<'_> {
         let t = theme::tokens(ui.ctx());
         let barred = Barred::default();
         let mut changed = false;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Log").color(t.muted));
             let names: Vec<&str> = LogName::ALL.map(LogName::word).to_vec();
             let picked = self.state.picked.word();
@@ -98,10 +98,12 @@ impl LogsPane<'_> {
             self.state.filter.repo = repo;
         }
         let words = self.state.filter.words.clone();
+        let filter_w =
+            theme::LOG_FILTER_WIDTH.min(ui.available_width().max(theme::MIN_FILTER_WIDTH));
         ui.add(
             TextEdit::singleline(&mut self.state.filter.words)
                 .hint_text("Filter: a PR number, a person, a word")
-                .desired_width(theme::LOG_FILTER_WIDTH),
+                .desired_width(filter_w),
         );
         changed || self.state.filter.words != words
     }
@@ -325,7 +327,7 @@ impl DayList<'_> {
     fn day(&self, ui: &mut Ui, day: &Day, details: &mut HashSet<i64>) {
         let t = theme::tokens(ui.ctx());
         ui.add_space(theme::ROW_GAP);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.add_space(theme::PAD);
             ui.label(
                 RichText::new(&day.name)

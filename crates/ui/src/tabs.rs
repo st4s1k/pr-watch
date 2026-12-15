@@ -1,11 +1,12 @@
 use crate::controls;
 use crate::icons::Icon;
+use crate::splitrow::SplitRow;
 use crate::tablist::TabList;
 use crate::theme;
 use crate::widgets;
 use egui::{
-    Align, Align2, Color32, Frame, Layout, Pos2, Response, Role, Sense, Stroke, TextStyle, Ui,
-    Vec2, Visuals, WidgetInfo,
+    Align, Color32, Frame, Layout, Pos2, Response, Role, Sense, Stroke, TextStyle, Ui, Vec2,
+    Visuals, WidgetInfo,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,30 +121,58 @@ pub struct TabStrip<'a> {
 
 impl TabStrip<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<TabGo> {
+        let avail = ui.available_width().max(0.0);
         let widths: Vec<f32> = self
             .tabs
             .iter()
             .map(|(title, _)| Self::box_width(ui, title))
             .collect();
-        let shown = self.shown(&widths, ui.available_width());
-        let mut go = None;
-        ui.horizontal(|ui| {
-            ui.set_min_height(theme::ICON_BUTTON.y + 2.0 * theme::TAB_EDGE);
-            ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
-            for &at in &shown {
-                go = self.tab_box(ui, at).or(go);
-            }
-            if widgets::icon_button(ui, Icon::Plus, "New chat", false).clicked() {
-                go = Some(TabGo::Add);
-            }
-            if shown.len() < self.tabs.len() {
-                let news = self.hidden_news(&shown);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    go = TabList { strip: self, news }.show(ui).or(go);
-                });
-            }
-        });
-        go
+        let shown = self.shown(&widths, avail);
+        let has_more = shown.len() < self.tabs.len();
+        let right_w = if has_more {
+            SplitRow::icon_button_w()
+        } else {
+            0.0
+        };
+        let gap = if has_more {
+            theme::TIGHT_GAP
+        } else {
+            theme::NO_GAP
+        };
+        let left_avail = if has_more {
+            (avail - right_w - gap).max(0.0)
+        } else {
+            avail
+        };
+        let chrome = 2.0 * theme::TAB_EDGE + theme::MARK_BOX + theme::ICON_BUTTON.x;
+        let single_cap = (shown.len() == 1)
+            .then(|| (left_avail - theme::ICON_BUTTON.x - theme::TIGHT_GAP - chrome).max(0.0));
+        let (left_go, right_go) = SplitRow::single(right_w)
+            .gap(gap)
+            .min_height(theme::ICON_BUTTON.y + 2.0 * theme::TAB_EDGE)
+            .show(
+                ui,
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
+                    let mut go = None;
+                    for &at in &shown {
+                        go = self.tab_box(ui, at, single_cap).or(go);
+                    }
+                    if widgets::icon_button(ui, Icon::Plus, "New chat", false).clicked() {
+                        go = Some(TabGo::Add);
+                    }
+                    go
+                },
+                |ui| {
+                    if has_more {
+                        let news = self.hidden_news(&shown);
+                        TabList { strip: self, news }.show(ui)
+                    } else {
+                        None
+                    }
+                },
+            );
+        right_go.or(left_go)
     }
 
     pub fn shown(&self, widths: &[f32], room: f32) -> Vec<usize> {
@@ -193,9 +222,10 @@ impl TabStrip<'_> {
         2.0 * theme::TAB_EDGE + theme::MARK_BOX + Self::name_width(ui, title) + theme::ICON_BUTTON.x
     }
 
-    fn tab_box(&self, ui: &mut Ui, at: usize) -> Option<TabGo> {
+    fn tab_box(&self, ui: &mut Ui, at: usize, cap: Option<f32>) -> Option<TabGo> {
         let title = &self.tabs[at].0;
-        let width = Self::name_width(ui, title);
+        let natural = Self::name_width(ui, title);
+        let width = cap.map_or(natural, |max| natural.min(max));
         let washes = Washes::of_tab(ui.visuals());
         self.entry(ui, at, title, width, washes)
     }
@@ -261,8 +291,18 @@ impl TabStrip<'_> {
         let (rect, response) = ui.allocate_exact_size(size, Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), on, label));
         let font = TextStyle::Button.resolve(ui.style());
-        ui.painter()
-            .text(rect.left_center(), Align2::LEFT_CENTER, title, font, ink);
-        response
+        let galley = widgets::truncated(ui, title, font, ink, width);
+        let cut = galley.elided;
+        let painter = ui.painter_at(rect.intersect(ui.clip_rect()));
+        painter.galley(
+            Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0),
+            galley,
+            ink,
+        );
+        if cut {
+            response.on_hover_text(title)
+        } else {
+            response
+        }
     }
 }

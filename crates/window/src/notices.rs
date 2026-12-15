@@ -1,7 +1,8 @@
 use crate::pane::Pane;
 use crate::panel::{BannerButton, PanelAnswer, PanelTone};
 use crate::panelstate::PanelGo;
-use eframe::egui::{Align, Frame, Layout, Margin, RichText, Ui};
+use eframe::egui::{Frame, Margin, RichText, Ui};
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -21,31 +22,53 @@ impl Notices<'_> {
         let mut go = None;
         ui.spacing_mut().item_spacing.y = 0.0;
         if let Some(note) = &self.answer.pause_note {
-            Self::strip(ui, t.raised, |ui| {
-                ui.label(RichText::new(&note.text).color(t.text));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if widgets::link(ui, "Got it", false).clicked() {
-                        go = Some(PanelGo::NoteSeen);
-                    }
-                    if let Some(back) = &note.back {
-                        if widgets::link(ui, &back.text, false).clicked() {
-                            go = Some(PanelGo::Back(back.seconds));
+            Self::strip_frame(ui, t.raised, |ui| {
+                let back_w = note
+                    .back
+                    .as_ref()
+                    .map_or(0.0, |back| SplitRow::link_w(ui, &back.text, false));
+                let right_w = SplitRow::sum_w(ui, &[back_w, SplitRow::link_w(ui, "Got it", false)]);
+                SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(
+                    ui,
+                    |ui| {
+                        ui.label(RichText::new(&note.text).color(t.text));
+                    },
+                    |ui| {
+                        if let Some(back) = &note.back {
+                            if widgets::link(ui, &back.text, false).clicked() {
+                                go = Some(PanelGo::Back(back.seconds));
+                            }
                         }
-                    }
-                });
+                        if widgets::link(ui, "Got it", false).clicked() {
+                            go = Some(PanelGo::NoteSeen);
+                        }
+                    },
+                );
             });
         }
         if let Some(note) = &self.answer.provider_note {
-            Self::strip(ui, t.raised, |ui| {
-                ui.label(RichText::new(&note.text).color(t.text));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if widgets::link(ui, "Got it", false).clicked() {
-                        go = Some(PanelGo::ProviderNoteSeen);
-                    }
-                    if widgets::link(ui, "AI provider settings", false).clicked() {
-                        go = Some(PanelGo::ProviderSettings);
-                    }
-                });
+            Self::strip_frame(ui, t.raised, |ui| {
+                let right_w = SplitRow::sum_w(
+                    ui,
+                    &[
+                        SplitRow::link_w(ui, "AI provider settings", false),
+                        SplitRow::link_w(ui, "Got it", false),
+                    ],
+                );
+                SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(
+                    ui,
+                    |ui| {
+                        ui.label(RichText::new(&note.text).color(t.text));
+                    },
+                    |ui| {
+                        if widgets::link(ui, "AI provider settings", false).clicked() {
+                            go = Some(PanelGo::ProviderSettings);
+                        }
+                        if widgets::link(ui, "Got it", false).clicked() {
+                            go = Some(PanelGo::ProviderNoteSeen);
+                        }
+                    },
+                );
             });
         }
         if let Some(banner) = &self.answer.banner {
@@ -82,12 +105,18 @@ impl Notices<'_> {
     }
 
     fn strip(ui: &mut Ui, fill: eframe::egui::Color32, add: impl FnOnce(&mut Ui)) {
+        Self::strip_frame(ui, fill, |ui| {
+            ui.horizontal_wrapped(add);
+        });
+    }
+
+    fn strip_frame(ui: &mut Ui, fill: eframe::egui::Color32, add: impl FnOnce(&mut Ui)) {
         Frame::new()
             .fill(fill)
             .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::SMALL_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.horizontal_wrapped(add);
+                add(ui);
             });
     }
 }

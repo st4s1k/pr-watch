@@ -5,9 +5,10 @@ use crate::chattext::{ChatText, ChatView};
 use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
     Align, Color32, Context, CornerRadius, Frame, Image, Layout, Margin, OpenUrl, OutputCommand,
-    Plugin, Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
+    Plugin, Rect, Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
 };
 use prw_ui::controls;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::surface::Held;
 use prw_ui::surfaceview::{SurfaceGo, SurfaceView};
 use prw_ui::theme::{self, Palette};
@@ -398,18 +399,45 @@ impl MessageView<'_> {
         let message = self.message;
         let says = matches!(message.form(), Form::Says | Form::Asks) && message.is_the_sessions();
         let waits = message.form() == Form::Asks && self.last;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
-            if says && ui.rect_contains_pointer(ui.max_rect().expand(theme::SMALL_GAP)) {
-                if widgets::link(ui, "Copy", false).clicked() {
-                    ui.ctx().copy_text(message.text.clone());
+        let hover_rect = Rect::from_min_size(
+            ui.cursor().min,
+            Vec2::new(ui.available_width().max(0.0), theme::ROW),
+        )
+        .expand(theme::SMALL_GAP);
+        let show_actions = says && ui.rect_contains_pointer(hover_rect);
+        let waits_w = if waits {
+            SplitRow::small_w(ui, "Waits for you")
+        } else {
+            0.0
+        };
+        let time_w = SplitRow::small_w(ui, &message.time);
+        let right_w = SplitRow::sum_w(ui, &[waits_w, time_w]);
+        let left_min = if show_actions {
+            SplitRow::sum_w(
+                ui,
+                &[
+                    SplitRow::link_w(ui, "Copy", false),
+                    SplitRow::link_w(ui, "Quote", false),
+                ],
+            )
+        } else {
+            0.0
+        };
+        SplitRow::wrap(right_w, left_min).show(
+            ui,
+            |ui| {
+                ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
+                if show_actions {
+                    if widgets::link(ui, "Copy", false).clicked() {
+                        ui.ctx().copy_text(message.text.clone());
+                    }
+                    if widgets::link(ui, "Quote", false).clicked() {
+                        *go = Some(MessageGo::Quote(message.text.clone()));
+                    }
                 }
-                if widgets::link(ui, "Quote", false).clicked() {
-                    *go = Some(MessageGo::Quote(message.text.clone()));
-                }
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new(&message.time).color(t.faint).small());
+            },
+            |ui| {
+                ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
                 if waits {
                     ui.label(
                         RichText::new("Waits for you")
@@ -418,8 +446,9 @@ impl MessageView<'_> {
                             .italics(),
                     );
                 }
-            });
-        });
+                ui.label(RichText::new(&message.time).color(t.faint).small());
+            },
+        );
     }
 }
 

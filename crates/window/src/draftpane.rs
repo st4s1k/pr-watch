@@ -3,11 +3,13 @@ use crate::draft::Draft;
 use crate::draftrow::{DraftGo, WriteButton};
 use crate::draftstate::DraftState;
 use eframe::egui::{
-    Align, Frame, Layout, Margin, OpenUrl, Panel, RichText, ScrollArea, TextEdit, Ui,
+    Align, Frame, Label, Margin, OpenUrl, Panel, RichText, ScrollArea, TextEdit, Ui,
 };
 use egui_extras::{Size, StripBuilder};
 use prw_ui::controls;
+use prw_ui::density::Density;
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -42,13 +44,27 @@ impl DraftPane<'_> {
                 .frame(Frame::new().fill(t.bg))
                 .show_separator_line(false)
                 .show(ui, |ui| self.foot(ui, &draft, &mut go));
-            StripBuilder::new(ui)
-                .size(Size::exact(FIELDS))
-                .size(Size::remainder())
-                .horizontal(|mut strip| {
-                    strip.cell(|ui| self.fields(ui, &draft, &mut go));
-                    strip.cell(|ui| self.read(ui, &draft, &mut go));
-                });
+            if Density::of_ui(ui).is_wide() {
+                StripBuilder::new(ui)
+                    .size(Size::exact(FIELDS))
+                    .size(Size::remainder())
+                    .horizontal(|mut strip| {
+                        strip.cell(|ui| self.fields(ui, &draft, &mut go));
+                        strip.cell(|ui| self.read(ui, &draft, &mut go));
+                    });
+            } else {
+                ScrollArea::vertical()
+                    .id_salt("draft_narrow")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        self.fields_content(ui, &draft, &mut go);
+                        ui.add_space(theme::SMALL_GAP);
+                        ui.separator();
+                        ui.add_space(theme::SMALL_GAP);
+                        self.read_content(ui, &draft, &mut go);
+                    });
+            }
         });
         go
     }
@@ -56,21 +72,31 @@ impl DraftPane<'_> {
     fn head(ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(
-                    RichText::new(draft.heading())
-                        .font(theme::semibold(theme::TITLE))
-                        .color(t.text),
-                );
-                ui.label(RichText::new(&draft.words.under).color(t.muted));
-            });
-            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                if controls::close_mark(ui, "Close the draft").clicked() {
-                    *go = Some(DraftGo::Close);
-                }
-            });
-        });
+        SplitRow::single(SplitRow::icon_button_w())
+            .align(Align::Min)
+            .show(
+                ui,
+                |ui| {
+                    ui.vertical(|ui| {
+                        ui.add(
+                            Label::new(
+                                RichText::new(draft.heading())
+                                    .font(theme::semibold(theme::TITLE))
+                                    .color(t.text),
+                            )
+                            .truncate(),
+                        );
+                        ui.add(
+                            Label::new(RichText::new(&draft.words.under).color(t.muted)).truncate(),
+                        );
+                    });
+                },
+                |ui| {
+                    if controls::close_mark(ui, "Close the draft").clicked() {
+                        *go = Some(DraftGo::Close);
+                    }
+                },
+            );
     }
 
     fn foot(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
@@ -93,20 +119,29 @@ impl DraftPane<'_> {
             });
             return;
         }
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Nothing goes to Jira before Create it.").color(t.muted));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                *go = WriteButton {
-                    draft,
-                    state: &*self.state,
-                }
-                .show(ui)
-                .or(go.take());
+        let write = WriteButton {
+            draft,
+            state: &*self.state,
+        };
+        let right_w = SplitRow::sum_w(
+            ui,
+            &[
+                SplitRow::link_w(ui, "Close", false),
+                SplitRow::main_button_w(ui, write.word()),
+            ],
+        );
+        SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(
+            ui,
+            |ui| {
+                ui.label(RichText::new("Nothing goes to Jira before Create it.").color(t.muted));
+            },
+            |ui| {
                 if widgets::link(ui, "Close", false).clicked() {
                     *go = Some(DraftGo::Close);
                 }
-            });
-        });
+                *go = write.show(ui).or(go.take());
+            },
+        );
     }
 
     fn field(ui: &mut Ui, name: impl Into<String>, value: impl FnOnce(&mut Ui)) {
@@ -118,52 +153,73 @@ impl DraftPane<'_> {
 
     fn fields(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         crate::profile_fn!();
+        ScrollArea::vertical()
+            .id_salt("draft_fields")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.set_width(FIELDS - theme::SMALL_GAP);
+                self.fields_content(ui, draft, go);
+            });
+    }
+
+    fn fields_content(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         let t = theme::tokens(ui.ctx());
-        ScrollArea::vertical().id_salt("draft_fields").auto_shrink([false, false]).show(ui, |ui| {
-            ui.set_width(FIELDS - theme::SMALL_GAP);
-            let label = ui.label(RichText::new("Title").color(t.muted).small());
-            let edit = ui.add(TextEdit::singleline(&mut self.state.title).desired_width(f32::INFINITY));
-            let edit = edit.labelled_by(label.id);
-            if edit.lost_focus() {
-                *go = Some(DraftGo::Title(self.state.title.clone()));
-            }
-            if draft.is_edit() {
-                ui.label(RichText::new(format!("Was: {}", draft.before.summary)).color(t.muted));
+        let label = ui.label(RichText::new("Title").color(t.muted).small());
+        let edit = ui.add(TextEdit::singleline(&mut self.state.title).desired_width(f32::INFINITY));
+        let edit = edit.labelled_by(label.id);
+        if edit.lost_focus() {
+            *go = Some(DraftGo::Title(self.state.title.clone()));
+        }
+        if draft.is_edit() {
+            ui.label(RichText::new(format!("Was: {}", draft.before.summary)).color(t.muted));
+        } else {
+            Self::field(ui, "Type", |ui| {
+                ui.label(if draft.kind.is_empty() {
+                    "(not set)"
+                } else {
+                    &draft.kind
+                });
+            });
+            let parent = if draft.kind == "Sub-task" {
+                "Parent"
             } else {
-                Self::field(ui, "Type", |ui| {
-                    ui.label(if draft.kind.is_empty() { "(not set)" } else { &draft.kind });
+                "Epic"
+            };
+            Self::field(ui, parent, |ui| {
+                ui.label(if draft.parent.is_empty() {
+                    "(none)"
+                } else {
+                    &draft.parent
                 });
-                let parent = if draft.kind == "Sub-task" { "Parent" } else { "Epic" };
-                Self::field(ui, parent, |ui| {
-                    ui.label(if draft.parent.is_empty() { "(none)" } else { &draft.parent });
-                });
-                Self::field(ui, "Relates to", |ui| self.links(ui, draft, go));
-                if !draft.like.is_empty() {
-                    let copied = if draft.copied.is_empty() {
-                        "nothing".to_string()
-                    } else {
-                        draft.copied.join(" \u{b7} ")
-                    };
-                    Self::field(ui, format!("Copied from {}", draft.like), |ui| {
-                        ui.label(copied);
-                    });
-                }
-                let empty = if draft.empty.is_empty() {
+            });
+            Self::field(ui, "Relates to", |ui| self.links(ui, draft, go));
+            if !draft.like.is_empty() {
+                let copied = if draft.copied.is_empty() {
                     "nothing".to_string()
                 } else {
-                    draft.empty.join(" \u{b7} ")
+                    draft.copied.join(" \u{b7} ")
                 };
-                Self::field(ui, "Left empty", |ui| {
-                    ui.label(empty);
+                Self::field(ui, format!("Copied from {}", draft.like), |ui| {
+                    ui.label(copied);
                 });
             }
-            ui.add_space(theme::SMALL_GAP);
-            ui.label(
-                RichText::new("The title is the only field you edit here. Everything else you change in the chat.")
-                    .color(t.faint)
-                    .small(),
-            );
-        });
+            let empty = if draft.empty.is_empty() {
+                "nothing".to_string()
+            } else {
+                draft.empty.join(" \u{b7} ")
+            };
+            Self::field(ui, "Left empty", |ui| {
+                ui.label(empty);
+            });
+        }
+        ui.add_space(theme::SMALL_GAP);
+        ui.label(
+            RichText::new(
+                "The title is the only field you edit here. Everything else you change in the chat.",
+            )
+            .color(t.faint)
+            .small(),
+        );
     }
 
     fn links(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
@@ -190,42 +246,41 @@ impl DraftPane<'_> {
 
     fn read(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
-        let noted = self.state.noted;
         ScrollArea::vertical()
             .id_salt("draft_body")
             .auto_shrink([false, false])
-            .show(ui, |ui| {
-                if let Some(change) = draft.change.as_ref().filter(|change| change.n > noted) {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(
-                            RichText::new(&draft.words.updated)
-                                .font(theme::semibold(theme::BODY))
-                                .color(t.text),
-                        );
-                        ui.label(
-                            RichText::new(format!("\u{b7} {} \u{b7}", change.what()))
-                                .color(t.muted),
-                        );
-                        if change.undone {
-                            ui.label(RichText::new("Undone").color(t.faint));
-                        } else if change.can_undo() && widgets::link(ui, "Undo", false).clicked() {
-                            *go = Some(DraftGo::Undo(change.n));
-                        }
-                    });
-                }
-                match &draft.body.diff {
-                    Some(_) => draft.body.show(ui, &mut self.state.folds),
-                    None if draft.body.body.trim().is_empty() => {
-                        ui.label(RichText::new("(no body yet)").color(t.muted));
-                    }
-                    None => {
-                        let _ = ChatView {
-                            blocks: &draft.blocks,
-                        }
-                        .show(ui);
-                    }
+            .show(ui, |ui| self.read_content(ui, draft, go));
+    }
+
+    fn read_content(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
+        let t = theme::tokens(ui.ctx());
+        let noted = self.state.noted;
+        if let Some(change) = draft.change.as_ref().filter(|change| change.n > noted) {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(&draft.words.updated)
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.text),
+                );
+                ui.label(RichText::new(format!("\u{b7} {} \u{b7}", change.what())).color(t.muted));
+                if change.undone {
+                    ui.label(RichText::new("Undone").color(t.faint));
+                } else if change.can_undo() && widgets::link(ui, "Undo", false).clicked() {
+                    *go = Some(DraftGo::Undo(change.n));
                 }
             });
+        }
+        match &draft.body.diff {
+            Some(_) => draft.body.show(ui, &mut self.state.folds),
+            None if draft.body.body.trim().is_empty() => {
+                ui.label(RichText::new("(no body yet)").color(t.muted));
+            }
+            None => {
+                let _ = ChatView {
+                    blocks: &draft.blocks,
+                }
+                .show(ui);
+            }
+        }
     }
 }

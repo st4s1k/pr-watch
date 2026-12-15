@@ -8,6 +8,7 @@ use eframe::egui::{
 };
 use prw_ui::controls;
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -293,18 +294,21 @@ impl ChatBox<'_> {
             .fill(t.raised)
             .inner_margin(Margin::same(theme::SMALL_MARGIN))
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new("Add a text")
-                            .font(theme::semibold(theme::BODY))
-                            .color(t.text),
-                    );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                SplitRow::single(SplitRow::icon_button_w()).show(
+                    ui,
+                    |ui| {
+                        ui.label(
+                            RichText::new("Add a text")
+                                .font(theme::semibold(theme::BODY))
+                                .color(t.text),
+                        );
+                    },
+                    |ui| {
                         if widgets::icon_button(ui, Icon::Cross, "Cancel", false).clicked() {
                             cancel = true;
                         }
-                    });
-                });
+                    },
+                );
                 ui.horizontal(|ui| {
                     let label = ui.label(RichText::new("Name").color(t.muted));
                     ui.add(
@@ -322,23 +326,32 @@ impl ChatBox<'_> {
                 );
                 said.accessible_name("The text");
                 let count = Row::count(&add.text);
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(format!("{count} \u{b7} the session reads it whole"))
-                            .color(t.muted),
-                    );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let filled = !add.text.trim().is_empty();
-                        let pressed = ui
-                            .add_enabled_ui(filled, |ui| widgets::main_button(ui, "Attach"))
-                            .inner
-                            .clicked();
-                        attach = pressed;
+                let right_w = SplitRow::sum_w(
+                    ui,
+                    &[
+                        SplitRow::link_w(ui, "Cancel", false),
+                        SplitRow::main_button_w(ui, "Attach"),
+                    ],
+                );
+                SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(
+                    ui,
+                    |ui| {
+                        ui.label(
+                            RichText::new(format!("{count} \u{b7} the session reads it whole"))
+                                .color(t.muted),
+                        );
+                    },
+                    |ui| {
                         if widgets::link(ui, "Cancel", false).clicked() {
                             cancel = true;
                         }
-                    });
-                });
+                        let filled = !add.text.trim().is_empty();
+                        attach = ui
+                            .add_enabled_ui(filled, |ui| widgets::main_button(ui, "Attach"))
+                            .inner
+                            .clicked();
+                    },
+                );
             });
         if attach {
             self.input.attach_text();

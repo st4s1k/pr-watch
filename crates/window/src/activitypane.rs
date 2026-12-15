@@ -114,7 +114,7 @@ impl ActivityPane<'_> {
         let t = theme::tokens(ui.ctx());
         let barred = Barred::default();
         let label = |kind: ActivityKind| format!("{} ({})", kind.word(), answer.count(kind));
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Kind").color(t.muted));
             let listed = answer.listed(state.ask.kind);
             let kinds: Vec<String> = std::iter::once(ALL.to_string())

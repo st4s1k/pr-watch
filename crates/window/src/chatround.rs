@@ -1,9 +1,8 @@
 use crate::chatmessage::{MessageGo, BUBBLE_SHARE};
-use eframe::egui::{
-    Align, CornerRadius, Frame, Id, Layout, Margin, RichText, Stroke, TextEdit, Ui,
-};
+use eframe::egui::{CornerRadius, Frame, Id, Margin, RichText, Stroke, TextEdit, Ui};
 use prw_types::clock;
 use prw_ui::controls;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
 use serde::Deserialize;
@@ -211,34 +210,47 @@ impl RoundCard {
     }
 
     fn answered(ui: &mut Ui, t: &Palette, item: &RoundItem, go: &mut Option<MessageGo>) {
-        ui.horizontal(|ui| {
-            controls::dot(ui, t.green, true);
-            ui.label(RichText::new(format!("{}. {}", item.n + 1, item.said)).color(t.green));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        SplitRow::wrap(SplitRow::link_w(ui, "Undo", false), theme::KIT_INLINE_WIDTH).show(
+            ui,
+            |ui| {
+                controls::dot(ui, t.green, true);
+                ui.label(RichText::new(format!("{}. {}", item.n + 1, item.said)).color(t.green));
+            },
+            |ui| {
                 if widgets::link(ui, "Undo", false).clicked() {
                     *go = Some(MessageGo::Round(json!([{"n": item.n, "clear": true}])));
                 }
-            });
-        });
+            },
+        );
     }
 
     fn settled(&self, ui: &mut Ui, t: &Palette) {
         let accepted = self.items.iter().filter(|one| one.accepted).count();
         let time = clock::parse(&self.at).map_or_else(String::new, clock::local_time);
-        ui.horizontal(|ui| {
-            controls::dot(ui, t.green, true);
-            ui.label(
-                RichText::new(format!(
-                    "Answered \u{b7} {accepted} of {} accepted",
-                    self.items.len()
-                ))
-                .font(theme::semibold(theme::BODY))
-                .color(t.text),
-            );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new(time).color(t.faint).small());
-            });
-        });
+        let time_w = if time.is_empty() {
+            0.0
+        } else {
+            SplitRow::small_w(ui, &time)
+        };
+        SplitRow::wrap(time_w, theme::KIT_INLINE_WIDTH).show(
+            ui,
+            |ui| {
+                controls::dot(ui, t.green, true);
+                ui.label(
+                    RichText::new(format!(
+                        "Answered \u{b7} {accepted} of {} accepted",
+                        self.items.len()
+                    ))
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+                );
+            },
+            |ui| {
+                if !time.is_empty() {
+                    ui.label(RichText::new(time).color(t.faint).small());
+                }
+            },
+        );
         for item in &self.items {
             let said = item
                 .said

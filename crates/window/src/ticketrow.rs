@@ -9,6 +9,8 @@ use eframe::egui::{
     Sense, Stroke, TextFormat, TextWrapMode, Ui, UiBuilder, WidgetInfo,
 };
 use num_traits::ToPrimitive;
+use prw_ui::density::Density;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::{controls, widgets};
 use std::sync::Arc;
@@ -92,8 +94,14 @@ impl RowView<'_> {
                 (line, rows)
             })
             .collect();
+        let narrow = !Density::of(ui.available_width()).is_wide();
+        let head_high = if narrow {
+            theme::TICKET_ROW + theme::ROW
+        } else {
+            theme::TICKET_ROW
+        };
         let under_high = theme::SUB_ROW * under.iter().map(|(_, rows)| rows).sum::<f32>();
-        let high = theme::TICKET_ROW + under_high;
+        let high = head_high + under_high;
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
         response.widget_info(|| {
@@ -122,8 +130,12 @@ impl RowView<'_> {
                 self.look.flags.open,
             );
         }
-        let (pressed, detail, cut) = self.first_line(ui, rect, left, first);
-        let mut top = rect.top() + theme::TICKET_ROW;
+        let (pressed, detail, cut) = if narrow {
+            self.narrow_head(ui, rect, left, first)
+        } else {
+            self.first_line(ui, rect, left, first)
+        };
+        let mut top = rect.top() + head_high;
         let mut sub_kids = Vec::with_capacity(under.len());
         for (line, rows) in under {
             let cy = top + theme::SUB_ROW / 2.0;
@@ -187,36 +199,102 @@ impl RowView<'_> {
             widgets::status_in(ui, spot, &row.status, colour, calm || row.tone == "done");
         }
         let (pressed, detail, right) = self.buttons(ui, left, right, cy);
+        let cut = self.key_and_title(ui, left, right, cy);
+        (pressed, detail, cut)
+    }
+
+    fn narrow_head(
+        &self,
+        ui: &mut Ui,
+        rect: Rect,
+        left: f32,
+        cy: f32,
+    ) -> (Option<usize>, bool, bool) {
+        let t = theme::tokens(ui.ctx());
+        let row = self.row;
+        let calm = self.look.stale;
+        let right = (rect.right() - theme::PAD).max(left);
+        let cut = self.key_and_title(ui, left, right, cy);
+        let cy2 = rect.top() + theme::TICKET_ROW + theme::ROW / 2.0;
+        let (pressed, detail, buttons_left) = self.buttons(ui, left, right, cy2);
+        let meta_right = (buttons_left + theme::WIDE_GAP - theme::SMALL_GAP).max(left);
+        let tint = |colour: Color32| if calm { t.muted } else { colour };
+        let mut x = left;
+        if !row.quiet.status && !row.status.is_empty() {
+            let avail = (meta_right - x).max(0.0);
+            let min_status = theme::STATUS_DOT_BOX + theme::STATUS_DOT_GAP + theme::SMALL_GAP;
+            if avail > min_status {
+                let w = widgets::status_width(ui, &row.status).min(avail);
+                let spot = Rect::from_min_size(
+                    Pos2::new(x, cy2 - theme::ROW / 2.0),
+                    egui::vec2(w, theme::ROW),
+                );
+                let colour = tint(ink(&STATUS, &row.tone, t).unwrap_or(t.muted));
+                widgets::status_in(ui, spot, &row.status, colour, calm || row.tone == "done");
+                x += w + theme::SMALL_GAP;
+            }
+        }
+        if !row.points.is_empty() && x + theme::KIT_BADGE_SIZE.x <= meta_right {
+            let spot = Rect::from_min_size(
+                Pos2::new(x, cy2 - theme::ROW / 2.0),
+                egui::vec2(theme::KIT_BADGE_SIZE.x, theme::ROW),
+            );
+            let badge = Rect::from_center_size(spot.center(), theme::KIT_BADGE_SIZE);
+            widgets::badge(ui, badge, row.points_number(), Tone::Muted);
+            self.tip(ui, spot, "points", &row.points_tip());
+            x += theme::KIT_BADGE_SIZE.x + theme::SMALL_GAP;
+        }
+        if !row.quiet.priority && !row.priority.is_empty() {
+            let mark = row.priority_mark();
+            let pw = SplitRow::label_w(ui, mark);
+            if pw > 0.0 && x + pw <= meta_right {
+                let spot = Rect::from_min_size(
+                    Pos2::new(x, cy2 - theme::ROW / 2.0),
+                    egui::vec2(pw, theme::ROW),
+                );
+                let colour = tint(ink(&PRIORITY, &row.ptone, t).unwrap_or(t.muted));
+                Self::word(ui, spot, mark, colour);
+                self.tip(ui, spot, "priority", &row.priority);
+            }
+        }
+        (pressed, detail, cut)
+    }
+
+    fn key_and_title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {
+        let t = theme::tokens(ui.ctx());
+        let row = self.row;
         let key = format!("{} ↗", row.key);
         let size = ui
             .painter()
             .layout_no_wrap(key.clone(), theme::regular(theme::BODY), t.blue)
             .size();
-        let at = Rect::from_min_size(Pos2::new(left, cy - size.y / 2.0), size);
+        let avail = (right - left).max(0.0);
+        let key_w = size.x.min(avail);
+        let at = Rect::from_min_size(
+            Pos2::new(left, cy - size.y / 2.0),
+            egui::vec2(key_w, size.y),
+        );
         if row.url.is_empty() {
-            ui.painter().text(
-                at.min,
-                egui::Align2::LEFT_TOP,
-                &key,
-                theme::regular(theme::BODY),
-                t.blue,
-            );
+            let galley = widgets::truncated(ui, &key, theme::regular(theme::BODY), t.blue, key_w);
+            let painter = ui.painter_at(at.intersect(ui.clip_rect()));
+            painter.galley(at.min, galley, t.blue);
         } else {
             let mut child = ui.new_child(
                 UiBuilder::new()
                     .max_rect(at)
                     .id_salt(("ticket-link", &row.key)),
             );
+            child.set_clip_rect(at.intersect(ui.clip_rect()));
             child.style_mut().wrap_mode = Some(TextWrapMode::Extend);
             controls::web_link(&mut child, &key, &row.url);
         }
-        let x = left + size.x + theme::SMALL_GAP;
+        let x = left + key_w + theme::SMALL_GAP;
         let (font, colour) = self.title_look(t);
         let title = widgets::truncated(ui, &row.title, font, colour, (right - x).max(0.0));
         let cut = title.elided;
         ui.painter()
             .galley(Pos2::new(x, cy - title.size().y / 2.0), title, colour);
-        (pressed, detail, cut)
+        cut
     }
 
     fn word(ui: &Ui, spot: Rect, words: &str, colour: Color32) {
@@ -238,13 +316,17 @@ impl RowView<'_> {
 
     fn buttons(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (Option<usize>, bool, f32) {
         let half = theme::ROW / 2.0;
-        let strip = Rect::from_min_max(Pos2::new(left, cy - half), Pos2::new(right, cy + half));
+        let strip = Rect::from_min_max(
+            Pos2::new(left.min(right), cy - half),
+            Pos2::new(right, cy + half),
+        );
         let mut child = ui.new_child(
             UiBuilder::new()
                 .max_rect(strip)
                 .layout(Layout::right_to_left(Align::Center))
                 .id_salt(("ticket-actions", &self.row.key)),
         );
+        child.set_clip_rect(strip.intersect(ui.clip_rect()));
         let mut pressed = None;
         let mut detail = false;
         let mut drew_detail = false;

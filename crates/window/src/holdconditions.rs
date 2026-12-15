@@ -6,8 +6,9 @@ use crate::myprs::Card;
 use crate::pending::Pending;
 use crate::prw::CardAction;
 use crate::rowactions::Show;
-use eframe::egui::{Align, Layout, RichText, Ui};
+use eframe::egui::{RichText, Ui};
 use prw_ui::codeblock::CodeBlock;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::{controls, theme, widgets};
 use serde_json::Value;
 
@@ -44,17 +45,39 @@ impl HoldConditions {
             "not met" => ("\u{2715}", "Not met", t.red, t.red),
             _ => ("\u{25cb}", "You check", t.amber, t.muted),
         };
-        let mut pressed = None;
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(mark).color(mark_colour));
-            ui.label(RichText::new(said("text")).color(t.text));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if status == YOU_CHECK {
-                    pressed = Self::mark_met(ui, card, n, outs.pending);
-                }
+        let mark_met_w = if status == YOU_CHECK {
+            let go = FoldBody::press(card, MinePress::ConditionMet { n });
+            let place = InPlace::of(outs.pending, &go);
+            let control_w = place.words().map_or_else(
+                || SplitRow::link_w(ui, "Mark met", false),
+                |words| SplitRow::label_w(ui, words),
+            );
+            let reason_w = place.why().map_or(0.0, |why| SplitRow::small_w(ui, why));
+            control_w.max(reason_w)
+        } else {
+            0.0
+        };
+        let right_w = SplitRow::sum_w(ui, &[SplitRow::label_w(ui, word), mark_met_w]);
+        let left_min = (SplitRow::label_w(ui, mark)
+            + ui.spacing().item_spacing.x
+            + SplitRow::label_w(ui, said("text")))
+        .min(theme::KIT_INLINE_WIDTH);
+        let ((), pressed) = SplitRow::wrap(right_w, left_min).show(
+            ui,
+            |ui| {
+                ui.label(RichText::new(mark).color(mark_colour));
+                ui.label(RichText::new(said("text")).color(t.text));
+            },
+            |ui| {
                 ui.label(RichText::new(word).color(colour));
-            });
-        });
+                if status == YOU_CHECK {
+                    ui.vertical(|ui| Self::mark_met(ui, card, n, outs.pending))
+                        .inner
+                } else {
+                    None
+                }
+            },
+        );
         ui.indent(("hold-condition", n), |ui| {
             let check = condition["check"]["text"].as_str().unwrap_or("");
             let kind = &condition["check"]["kind"];

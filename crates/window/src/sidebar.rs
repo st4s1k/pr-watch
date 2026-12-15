@@ -5,9 +5,12 @@ use crate::pending::{Control, Intent};
 use crate::prw::CardAction;
 use crate::rowactions::Show;
 use crate::state::State;
-use eframe::egui::{self, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
+use eframe::egui::{
+    self, Frame, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
+};
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -37,24 +40,39 @@ impl Sidebar<'_> {
                 .is_none_or(|read| read.auto_review),
         };
         let master_waits = self.state.pending.waits(&Control::AutoReview, "");
-        ui.horizontal(|ui| {
-            ui.set_height(theme::HEAD_ROW);
-            ui.add_space(8.0);
-            if widgets::icon_button(ui, Icon::Plus, "Add repo", false).clicked() {
-                self.state.add_repo.get_or_insert_with(AddRepo::new);
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.add_space(4.0);
-                let flipped = widgets::pending(ui, master_waits, |ui| {
-                    widgets::switch(ui, &mut master_on, "Auto review, all repos")
-                })
-                .changed();
-                if flipped {
-                    self.state.repo_switch = Some(CardAction::AutoReview { on: master_on });
-                }
-                ui.label(RichText::new("Auto review").color(t.muted).size(11.5));
+        Frame::new()
+            .inner_margin(Margin {
+                left: theme::PAD_MARGIN,
+                right: theme::ROW_MARGIN,
+                top: theme::NO_MARGIN,
+                bottom: theme::NO_MARGIN,
+            })
+            .show(ui, |ui| {
+                let label_w = SplitRow::text_w(ui, "Auto review", theme::regular(theme::MAP_SMALL));
+                let right_w = SplitRow::sum_w(ui, &[label_w, SplitRow::switch_w()]);
+                SplitRow::single(right_w).min_height(theme::HEAD_ROW).show(
+                    ui,
+                    |ui| {
+                        if widgets::icon_button(ui, Icon::Plus, "Add repo", false).clicked() {
+                            self.state.add_repo.get_or_insert_with(AddRepo::new);
+                        }
+                    },
+                    |ui| {
+                        ui.label(
+                            RichText::new("Auto review")
+                                .color(t.muted)
+                                .size(theme::MAP_SMALL),
+                        );
+                        let flipped = widgets::pending(ui, master_waits, |ui| {
+                            widgets::switch(ui, &mut master_on, "Auto review, all repos")
+                        })
+                        .changed();
+                        if flipped {
+                            self.state.repo_switch = Some(CardAction::AutoReview { on: master_on });
+                        }
+                    },
+                );
             });
-        });
         let picked = self.state.repo_filter.is_none();
         let (rect, response) = Self::item(ui, "All repos", picked, theme::NO_GAP);
         Icon::Repos.paint(

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleared the shape guard stray in `pr`
+
+- **Changed** Nothing changes for you. Moved `pass_active` from `pr` to `Pass::is_active` in `store`. This clears the last `pr` stray in `code_shape.json` (0 left).
+
 ### Allow mvnw and gradlew inside subfolders in build sessions
 
 - **Fixed** Build sessions can now run `./mvnw`, `./gradlew`, or a repo's wrapper inside a subfolder such as `sub/mvnw`.

@@ -54,6 +54,10 @@ impl Pass {
             Pass::Ended => false,
         }
     }
+
+    pub fn is_active(conn: &impl AsRx, key: &str) -> Result<bool, Failure> {
+        Ok(Self::kept(conn, key)?.is_some_and(Self::is_coming))
+    }
 }
 
 pub fn def(state: Pass) -> StateDef {

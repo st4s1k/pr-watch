@@ -2,12 +2,13 @@ use prw_core::config::Settings;
 use prw_core::state::State;
 use prw_core::table::StateDef;
 use prw_store::keep;
+use prw_store::pass::Pass;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::uncounted;
 
 use crate::autofix::FixOwner;
-use crate::engine::{pass_active, OWNER_BEAT, PR};
+use crate::engine::{OWNER_BEAT, PR};
 use crate::pr::Pr;
 
 const LONG_WAITS: [Pr; 3] = [Pr::YourCall, Pr::Staged, Pr::MergeRefused];
@@ -56,7 +57,7 @@ impl<'a> Late<'a> {
         let state = self.fix.lived(tbl, key, since, def);
         let mut counted_from = since;
         if tbl == PR && Pr::parse(def.id) == Some(Pr::InReview) {
-            if pass_active(self.conn, key)? {
+            if Pass::is_active(self.conn, key)? {
                 return Ok(None);
             }
             counted_from = since.max(self.owner_beat(key));

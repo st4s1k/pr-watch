@@ -4,13 +4,14 @@ use prw_core::config::Settings;
 use prw_core::git::{said, Git};
 use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_pr::engine::{pass_active, Ctx, PrivateHead, CARRIED};
+use prw_pr::engine::{Ctx, PrivateHead, CARRIED};
 use prw_pr::items::DETAIL;
 use prw_pr::pictures::Pictures;
 use prw_pr::rangediff::{Compared, Span};
 use prw_store::check::Round;
 use prw_store::checkouts::Checkouts;
 use prw_store::keep;
+use prw_store::pass::Pass;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde_json::json;
@@ -170,7 +171,7 @@ impl Carry<'_> {
         if read.is_empty()
             || read == head
             || tried.as_deref() == Some(head)
-            || pass_active(ctx.conn, key)?
+            || Pass::is_active(ctx.conn, key)?
         {
             return Ok(None);
         }

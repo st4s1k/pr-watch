@@ -56,12 +56,6 @@ pub const PASS_SESSION: &str = "pass-session";
 pub const PASS_SHORT: &str = "pass-short";
 pub const PASS: &str = <Pass as State>::TABLE;
 
-pub fn pass_active(conn: &Db, key: &str) -> Result<bool, Failure> {
-    Ok(door::Kept::read(conn, PASS, key)?
-        .and_then(|kept| Pass::parse(&kept.state))
-        .is_some_and(Pass::is_coming))
-}
-
 pub struct Beats<'a> {
     conn: &'a Db,
 }
@@ -292,7 +286,7 @@ impl Ctx<'_> {
         picture.private_head = PrivateHead::get(self.conn, key)?.and_then(|sha| sha.parse().ok());
         picture.read_app_draft(self.conn);
         let settings = Settings::of(self.state_dir);
-        picture.pass.active = pass_active(self.conn, key)?;
+        picture.pass.active = Pass::is_active(self.conn, key)?;
         let own = keep::Keep::on(self.conn).switch(key, keep::AUTO_REVIEW)?;
         let auto = own.unwrap_or_else(|| {
             key.parse::<PrKey>()

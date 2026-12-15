@@ -3,13 +3,14 @@ use prw_core::log;
 use prw_core::session::Kind;
 use prw_core::state::State;
 use prw_core::table::Who;
-use prw_pr::engine::{pass_active, Ctx, PASS, PR};
+use prw_pr::engine::{Ctx, PASS, PR};
 use prw_pr::item::{Item, ItemEvent};
 use prw_pr::items::{split_key, PrItem, ITEM};
 use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::record::Record;
 use prw_store::check::Round;
 use prw_store::door;
+use prw_store::pass::Pass;
 use prw_types::failure::Failure;
 use std::fmt::Write as _;
 
@@ -84,7 +85,7 @@ impl Reread {
                 to: Some(Item::Done.def().id),
             });
         }
-        if pass_active(ctx.conn, pr)? {
+        if Pass::is_active(ctx.conn, pr)? {
             return Ok(Self::said("a review pass is coming"));
         }
         let live = Record::live(ctx.conn).unwrap_or_default();

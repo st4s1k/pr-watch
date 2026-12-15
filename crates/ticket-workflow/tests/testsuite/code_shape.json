@@ -207,7 +207,7 @@
   "pr": {
     "allow_lines": 0,
     "collection_aliases": 0,
-    "context_first": 1,
+    "context_first": 0,
     "fat_libs": 0,
     "files_without_type": 0,
     "impls_outside_type_file": 0,

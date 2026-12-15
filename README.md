@@ -53,7 +53,7 @@ Contributors working on PR Watch itself can build `PR Watch (Dev)` from source. 
 <details>
 <summary>Preview the Developer edition workspace</summary>
 
-![PR Watch Developer edition showing usage pace charts and runner lanes](docs/development/devboard.png)
+![PR Watch Developer edition in Spring Night showing runner lanes, violet dev rails, and usage pace charts](docs/development/devboard.png)
 
 Read [Development](docs/development/README.md) and [Dev tools](docs/development/dev-tools.md) to build and run it.
 

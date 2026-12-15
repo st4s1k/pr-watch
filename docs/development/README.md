@@ -5,6 +5,8 @@ Back to the [README](../../README.md).
 > Working on pr-watch itself? Start with [`BUILDING.md`](../../BUILDING.md), the rules for building, and `~/.pr-watch-dev/topics/`, so any session can
 > pick up. The tools under `dev/` (the queue runner, the dev board): [Dev tools](dev-tools.md); how the code is laid out: [Architecture](architecture.md).
 
+![PR Watch Developer edition in Spring Night showing runner lanes, violet dev rails, and usage pace charts](devboard.png)
+
 ## Tests
 
 The program is Rust (`crates/`, one cargo workspace at the repo's root); run its tests there with cargo by its path (`$HOME/.cargo/bin/cargo`):

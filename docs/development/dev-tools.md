@@ -3,6 +3,8 @@
 Every command and what it does: `prw-dev run help` (one command alone: `prw-dev run <name> --help`). This page keeps
 the why; the how is in the code and in `specs/`. Paths on this page are inside the repo's `dev/` folder unless they start with another top folder (`docs/`, `crates/`).
 
+![PR Watch Developer edition in Spring Night showing runner lanes, violet dev rails, and usage pace charts](devboard.png)
+
 Tools for building pr-watch live in `dev/`. You run them from a Claude Code or Antigravity session in the pr-watch clone. Not
 part of the product: the app never ships them. The maintainer, 2026-10-13: "I want to be able to continue development
 from any github host or machine, so pr-watch-tools has to become part of the repo". Every folder they use comes from

@@ -2,6 +2,8 @@
 
 One folder per doc: its text and its pictures. Back to the [README](../README.md).
 
+![PR Watch in the Spring Night theme showing My PRs on the left and PR details on the right](using/dashboard-all.png)
+
 - [Install](install/README.md): installing it, what it needs, the unsigned app, updating, uninstall.
 - [Using the PR Watch window](using/README.md): what you see first; one page per part, with its picture:
   - [How do I…](using/how-do-i/README.md): the common tasks, each in a line or two.

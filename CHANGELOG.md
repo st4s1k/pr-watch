@@ -16,43 +16,9 @@ no line, or a file whose first heading differs from its line.
 - **Changed** `docs/troubleshooting/README.md` now notes that a red dot in the sidebar means checks on `main` failed or
   GitHub cannot read that repo.
 
-### Fold rail labels under 1100 px, keep center at 320 px, and keep bars clear
-
-- **Changed** When the window is under 1100 px wide, the left and right icon rails fold their labels. Widening the window restores your saved label setting.
-- **Changed** The center pane now keeps at least 320 px of width. If both side docks cannot fit beside it, the older dock hides until the window widens, and both keep their saved widths.
-- **Fixed** Top and bottom bars now shorten long error text and drop lower-priority items before labels overlap at 800 px and 600 px.
-
-### Fixed a crash in `prw jira qa` on fenced code blocks in lists
-- **Fixed** `prw jira qa` no longer crashes when a markdown file puts a fenced code block inside a numbered list item.
-- **Fixed** Unmatched inline markers like a lone backtick now stay plain text instead of crashing.
-
-### Refused wrong-binary calls log as info instead of a warning
-
-- **Fixed** When a background session runs the wrong binary name, such as `prw` instead of `ticket-workflow`, Errors now logs it as info.
-
-### Report a bug and Documentation links in Help menu and Errors pane
-- **Added** The **Help** menu now has **Documentation** and **Report a bug…** items.
-- **Added** The **Errors** pane now has a **Report a bug** link beside **Support bundle**.
-  It opens GitHub's bug report form with only the app version and OS filled in.
-
-### Fixed Windows build of settings accounts test
-
-- **Fixed** Nothing changes for you, only a test. `accounts_caches_claude_account_label_across_polls`
-  used Unix file permissions without a `#[cfg(unix)]` guard, which broke Clippy on Windows. It now
-  runs only on Unix.
-
-### Allow git restore flags and commit hashes in build and fix sessions
-
-- **Fixed** Build and fix sessions can now run `git restore` with `--staged`, `--worktree`, `origin/main`, or a commit hash.
-  Paths outside the session folder and other refs stay refused.
-
-### Avoided reparsing usage and settings on dev pane frame ticks
-
-- **Fixed** Dev panes no longer reparse usage data or clone settings JSON on every live reading during a window frame tick.
-  `Board::reading` now reads `usage.gate.spend` and `usage.series` directly, and `read::typed` deserializes without cloning.
-
 ## 2026-12
 
+- [v1.436.0](changelog/v1.436.0.md) · 2026-12-15 · Fold rail labels under 1100 px, keep center at 320 px, and keep bars clear; Fixed a crash in `prw jira qa` on fenced code blocks in lists; Refused wrong-binary calls log as info instead of a warning; Report a bug and Documentation links in Help menu and Errors pane; Fixed Windows build of settings accounts test; Allow git restore flags and commit hashes in build and fix sessions; Avoided reparsing usage and settings on dev pane frame ticks
 - [v1.435.0](changelog/v1.435.0.md) · 2026-12-15 · Narrow panes wrap tight rows without overlap; Review sessions can run read-only date commands; Repos list shows main CI on each dot; Clicking Dev chat rail button closes the panel when already open; Docs now say how a click selects and opens Detail; Refresh cached PR picture and card after automatic rebase or push
 - [v1.434.0](changelog/v1.434.0.md) · 2026-12-15 · Updated row click docs for Detail; Faster paging in Recent; A slow window frame names its slowest step; Consolidated the right-rail dev buttons into six panels
 - [v1.433.0](changelog/v1.433.0.md) · 2026-12-15 · Kept dev panes frame ticks off blocking work; Guarded Unix-only test helpers so Windows Clippy passes; Cleared CodeQL log-injection alert in test suite; Review retries no longer loop refused on the same head; Updated six documentation pages to match the app; Tightened the review, fix, implement and ticket workflow skills; Fixed Windows build errors in Unix-only tests; GitHub client fails fast on unreachable hosts; Live session line under the My PRs stepper; Check steps timeline bar no longer overlaps long error lines; Double-click or row Detail button opens Detail across My PRs, My tickets, and PR reviews; Your go wait marks wrap in detail and post to chat; Live and collapsible turn activity in Chat and Dev chat; Remove duplicate plain skill symlinks and stale unprefixed skill folders on install; Removed two unused dependencies of `ticket-workflow`

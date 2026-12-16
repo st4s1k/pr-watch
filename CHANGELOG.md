@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Check rounds no longer wait for Antigravity's usage
+
+- **Fixed** A check round no longer stops to wait while Antigravity reports your usage. It reads the last saved
+  answer and asks for a new one in the background. Only the very first lookup is waited for.
+- **Fixed** Antigravity usage is read again when `agy usage` is slow. It gets 90 seconds instead of 20,
+  because it can take 45. Each timeout used to leave nothing saved, so the next step waited again.
+- **Changed** The usage figures for Antigravity can be a few minutes old. PR Watch asks again once they are
+  5 minutes old.
+
 ### PR Watch and PR Watch Plus editions
 - **Added** PR Watch now ships in two main editions alongside `PR Watch (Dev)`.
   Use `PR Watch` for PR reviews only, or `PR Watch Plus` for My PRs, Jira tickets, and automated fixes.

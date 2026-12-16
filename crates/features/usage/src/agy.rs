@@ -1,43 +1,13 @@
 use chrono::DateTime;
-use prw_core::cli::providers::Providers;
 use prw_core::cli::usagebucket::UsageBucket;
 use prw_core::cli::usagegroup::UsageGroup;
 use prw_core::cli::Cli;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
 
+pub use crate::agyanswer::{AgyAnswer, AgyUsage, RealAgyUsage};
 use crate::share::Span;
-use crate::store::Note;
-
-const AGY_CACHE: Note = Note {
-    kind: "usage-agy",
-    key: "last",
-};
-const KEPT: i64 = 300;
-
-pub trait AgyUsage {
-    fn groups(&self, state_dir: &StateDir) -> Vec<UsageGroup>;
-}
-
-pub struct RealAgyUsage;
-
-impl AgyUsage for RealAgyUsage {
-    fn groups(&self, state_dir: &StateDir) -> Vec<UsageGroup> {
-        if Providers::new(state_dir)
-            .login_state_for(Cli::Agy)
-            .is_none()
-        {
-            Cli::Agy
-                .provider()
-                .usage_groups(state_dir)
-                .unwrap_or_default()
-        } else {
-            Vec::new()
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SourceId {
@@ -180,51 +150,7 @@ impl AgyPoolReading {
         agy: &dyn AgyUsage,
         now: i64,
     ) -> Result<Vec<AgyPoolReading>, Failure> {
-        let stored = AGY_CACHE.get(conn)?;
-        if let Some(at) = stored["at"].as_i64().filter(|at| now - *at < KEPT) {
-            if let Some(items) = stored["pools"].as_array() {
-                let parsed: Vec<AgyPoolReading> = items
-                    .iter()
-                    .filter_map(|item| Self::from_json(item, at))
-                    .collect();
-                if !parsed.is_empty() {
-                    return Ok(parsed);
-                }
-            }
-        }
-        let groups = agy.groups(state_dir);
-        let readings = Self::from_groups(&groups, now);
-        if !readings.is_empty() {
-            let pools: Vec<Value> = readings.iter().map(Self::to_json).collect();
-            AGY_CACHE.put(conn, &json!({"at": now, "pools": pools}))?;
-        }
-        Ok(readings)
-    }
-
-    fn to_json(&self) -> Value {
-        json!({
-            "source": self.source.key(),
-            "week": self.week,
-            "week_reset": self.week_reset,
-            "window": self.window,
-            "window_reset": self.window_reset,
-            "at": self.at,
-        })
-    }
-
-    fn from_json(value: &Value, fallback_at: i64) -> Option<AgyPoolReading> {
-        let source = match value["source"].as_str()? {
-            "agy-claude" => SourceId::AgyClaude,
-            "agy-gemini" => SourceId::AgyGemini,
-            _ => return None,
-        };
-        Some(AgyPoolReading {
-            source,
-            week: value["week"].as_f64()?,
-            week_reset: value["week_reset"].as_i64()?,
-            window: value["window"].as_f64(),
-            window_reset: value["window_reset"].as_i64(),
-            at: value["at"].as_i64().unwrap_or(fallback_at),
-        })
+        let answer = AgyAnswer::last(conn, state_dir, agy, now)?;
+        Ok(Self::from_groups(&answer.groups, answer.at))
     }
 }

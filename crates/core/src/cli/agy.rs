@@ -40,6 +40,7 @@ use super::usagegroup::UsageGroup;
 use super::Cli;
 
 const LIMIT: Duration = Duration::from_secs(20);
+const USAGE_LIMIT: Duration = Duration::from_secs(90);
 const MISSING: &str = "agy is not installed";
 const LOGGED_OUT: &str = "agy is not logged in";
 
@@ -548,7 +549,7 @@ impl CliProvider for Agy {
         env::quiet(&mut command)
             .args(["usage", "--json"])
             .current_dir(state);
-        match process::run(command, "agy", LIMIT) {
+        match process::run(command, "agy", USAGE_LIMIT) {
             Ok(reply) => Self::parse_usage_json(&reply.out),
             Err(Failed::TimedOut) => Err(ProviderError::TimedOut),
             Err(Failed::Said(why)) => Err(ProviderError::Failed(why)),

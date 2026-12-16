@@ -10,7 +10,7 @@ use prw_types::usagelimits::UsageChoices;
 use prw_types::whole::Whole;
 use serde_json::{json, Value};
 
-use crate::agy::{AgyPoolReading, SourceId};
+use crate::agy::{AgyAnswer, AgyPoolReading, SourceId};
 pub use crate::agy::{AgyUsage, RealAgyUsage};
 use crate::chart;
 use crate::held::Held;
@@ -156,7 +156,7 @@ impl<'a> Answer<'a> {
             String::new()
         };
         let agy_groups = if has_agy {
-            self.agy.groups(state_dir)
+            AgyAnswer::last(self.conn, state_dir, self.agy, now)?.groups
         } else {
             Vec::new()
         };

@@ -13,9 +13,11 @@ use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_store::keep;
-use prw_store::store::Db;
+use prw_store::store::{self, Db};
+use prw_types::clock;
 use prw_types::statedir::StateDir;
 use prw_types::SessionId;
+use prw_usage::agy::{AgyAnswer, RealAgyUsage};
 use prw_usage::held::Held;
 
 use crate::launch::Launcher;
@@ -81,8 +83,9 @@ impl Handover {
     }
 
     pub fn agy_out_until(state_dir: &StateDir, model: &str, now: i64) -> Option<i64> {
-        let groups = Cli::Agy.provider().usage_groups(state_dir).ok()?;
-        Self::agy_groups_reset(&groups, model, now)
+        let mut conn = store::open(&state_dir.db()).ok()?;
+        let answer = AgyAnswer::last(&mut conn, state_dir, &RealAgyUsage, clock::now()).ok()?;
+        Self::agy_groups_reset(&answer.groups, model, now)
     }
 
     pub fn agy_out(state_dir: &StateDir, model: &str) -> bool {

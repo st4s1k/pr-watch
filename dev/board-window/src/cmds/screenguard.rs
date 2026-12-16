@@ -9,7 +9,8 @@ use std::io::Read;
 use std::sync::LazyLock;
 
 const PLACE: &str = r"(?:^|[;&|(){}`\n!]|\$\()";
-const LEAD: &str = r"(?:\s*(?:then|do|else|if|while|until|time|nohup|sudo|command|exec|env|xargs|\w+=\S*|-\S+|\d+)(?=\s))*";
+const LEAD: &str = r"(?:\s*(?:then|do|else|if|while|until|time|timeout|nohup|sudo|command|exec|env|xargs|\w+=\S*|-\S+|\d+)(?=\s))*";
+const DETACH_LEAD: &str = r"(?:\s*(?:then|do|else|if|while|until|time|timeout|sudo|command|exec|env|xargs|\w+=\S*|-\S+|\d+)(?=\s))*";
 
 static NAMED: LazyLock<Option<Regex>> = LazyLock::new(|| ScreenGuard::rx("NSWindow|NSApplication"));
 static HEREDOC: LazyLock<Option<Regex>> = LazyLock::new(|| {
@@ -37,6 +38,16 @@ static WINDOW: LazyLock<Option<Regex>> = LazyLock::new(|| {
     let words = NoWindow::WORDS.join("|").replace('-', "\\-");
     ScreenGuard::rx(&format!(
         r"{PLACE}{LEAD}\s*(?:\S*/)?prw-dev(?=\s|$)(?!\s+(?:{words})(?=\s|$))"
+    ))
+});
+static DETACH: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    ScreenGuard::rx(&format!(
+        r"{PLACE}{DETACH_LEAD}\s*(?:\S*/)?(?:nohup|disown|setsid)(?=\s|$)|(?<![&><])&(?![&>])"
+    ))
+});
+static POLL_LOOP: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    ScreenGuard::rx(&format!(
+        r"(?s){PLACE}\s*(?:while|until)\b(?:(?!{PLACE}\s*done\b).)*?(?:\S*/)?sleep\b"
     ))
 });
 
@@ -74,11 +85,10 @@ impl ScreenGuard {
         )
     }
 
-    fn runs(command: &str) -> String {
-        let words = Self::commands(command);
+    fn runs(words: &str) -> String {
         let found = RUNS
             .as_ref()
-            .and_then(|re| re.captures(&words).ok().flatten());
+            .and_then(|re| re.captures(words).ok().flatten());
         found
             .and_then(|c| c.get(1))
             .map_or(String::new(), |m| m.as_str().to_string())
@@ -94,24 +104,40 @@ impl ScreenGuard {
     Edit tools; for a commit message that names it, write the message with the Write tool into your \
     scratchpad, then git commit -F <that file>.", named.as_str());
         }
-        let ran = Self::runs(command);
+        let words = Self::commands(command);
+        let ran = Self::runs(&words);
         if !ran.is_empty() {
             return format!("Refused: {ran} can put a window or an app on the maintainer's screen; a runner session shows \
     nothing there. Render pictures headless with egui_kittest (dev/skills/egui/SKILL.md), or write the check down as a note for the maintainer.");
         }
         if WINDOW
             .as_ref()
-            .is_some_and(|re| re.is_match(&Self::commands(command)).unwrap_or(false))
+            .is_some_and(|re| re.is_match(&words).unwrap_or(false))
         {
             return "Refused: a bare prw-dev, a folder, open or app starts the dev board's window and puts an icon in the Dock; a build session shows nothing there (the maintainer, 2026-11-14). Run a command: `prw-dev run <command>`.".to_string();
         }
         if DOCKER
             .as_ref()
-            .is_some_and(|re| re.is_match(&Self::commands(command)).unwrap_or(false))
+            .is_some_and(|re| re.is_match(&words).unwrap_or(false))
         {
             return "Refused: a build session starts no container of its own (the maintainer, 2026-10-31: an unnamed one ran on and \
     was found). Test on Linux only through `prw-dev run linux-test <your build folder>`: it names the container and \
     always removes it.".to_string();
+        }
+        if DETACH
+            .as_ref()
+            .is_some_and(|re| re.is_match(&words).unwrap_or(false))
+        {
+            return "Refused: a runner session runs no detached background commands (nohup, disown, setsid, or trailing &). \
+    Run foreground bounded checks, or stop and report why you could not check.".to_string();
+        }
+        if POLL_LOOP
+            .as_ref()
+            .is_some_and(|re| re.is_match(&words).unwrap_or(false))
+        {
+            return "Refused: a runner session runs no while/until polling loops with sleep. \
+    Run foreground bounded checks, or stop and report why you could not check."
+                .to_string();
         }
         String::new()
     }

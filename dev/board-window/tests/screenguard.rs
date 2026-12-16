@@ -335,3 +335,50 @@ fn same_command_refused_for_both_providers() {
     assert_eq!(a_json["reason"], c_err);
     assert!(c_err.starts_with("Refused: open"));
 }
+
+#[test]
+fn detached_background_commands_and_sleep_polling_loops_are_refused() {
+    for command in [
+        "nohup cargo test > out.log 2>&1 &",
+        "nohup cargo test",
+        "/usr/bin/nohup cargo test",
+        "setsid cargo test",
+        "cargo test & disown",
+        "cargo nextest run &",
+        "sh -c 'cargo test &'",
+        "timeout 10 nohup cargo test",
+    ] {
+        let said = guarded(command);
+        assert!(
+            said.starts_with("Refused: a runner session runs no detached background commands"),
+            "{command}: {said}"
+        );
+        assert!(said.contains("foreground bounded checks"), "{command}");
+    }
+    for command in [
+        "timeout 595 zsh -c \"until grep -q done out.log; do sleep 10; done\"",
+        "while ! grep -q ok out; do sleep 5; done",
+        "until test -f ready; do\n  sleep 1\ndone",
+        "while sleep 5; do cargo test; done",
+        "timeout 60 bash -c 'while true; do /bin/sleep 2; done'",
+    ] {
+        let said = guarded(command);
+        assert!(
+            said.starts_with("Refused: a runner session runs no while/until polling loops"),
+            "{command}: {said}"
+        );
+        assert!(said.contains("foreground bounded checks"), "{command}");
+    }
+    for command in [
+        "cargo nextest run -p prw",
+        "git commit -m \"nohup and while sleep &\"",
+        "cargo test && git status",
+        "cargo test 2>&1",
+        "cargo test &>/dev/null",
+        "while read line; do echo $line; done < file",
+        "while read line; do echo $line; done; sleep 1",
+        "grep -rn nohup src/",
+    ] {
+        assert_eq!(guarded(command), "", "{command}");
+    }
+}

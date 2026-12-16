@@ -15,6 +15,7 @@ fn set_up(ctx: &Context) {
     defs.families
         .insert(FontFamily::Name(SEMIBOLD.into()), regular);
     ctx.set_fonts(defs);
+    egui_extras::install_image_loaders(ctx);
 }
 
 fn sample_figures() -> Vec<Figure> {
@@ -308,4 +309,217 @@ fn the_week_floor_label_stays_and_clears_the_first_day() {
     };
     let (floor, day) = (painted("0 %"), painted("Sun"));
     assert!(!floor.intersects(day), "{floor:?} sits over {day:?}");
+}
+
+#[test]
+fn chart_pick_day_chart_five_hour_chart_and_gate_controls_render_collision_free_at_narrow_and_wide()
+{
+    use prw_ui::collision::{assert_no_collisions, watch};
+    use prw_ui::daychart::{DayChart, DayClip, DayHour, DayPlot, DayTotals};
+    use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
+    use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
+    use prw_ui::usage::chart_pick;
+
+    let picked = Rc::new(Cell::new(None::<&'static str>));
+    let picked_out = Rc::clone(&picked);
+    let mut pick_h = Harness::builder()
+        .with_size(vec2(420.0, 120.0))
+        .with_context_setup(set_up)
+        .build_ui(move |ui| {
+            if let Some(p) = chart_pick(ui, "Week", true) {
+                picked_out.set(Some(p));
+            }
+        });
+    pick_h.run_steps(2);
+    pick_h.get_by_label("5h").click();
+    pick_h.run_steps(2);
+    assert_eq!(picked.get(), Some("5h"));
+
+    for width in [420.0_f32, 960.0_f32] {
+        let hours = [
+            DayHour {
+                hour: 8,
+                total: 3.0,
+                prwatch: 1.0,
+                sessions: 2.0,
+            },
+            DayHour {
+                hour: 9,
+                total: 2.0,
+                prwatch: 0.5,
+                sessions: 1.5,
+            },
+        ];
+        let ticks = [
+            "09:00".into(),
+            "10:00".into(),
+            "11:00".into(),
+            "12:00".into(),
+            "13:00".into(),
+            "14:00".into(),
+        ];
+        let mut h = Harness::builder()
+            .with_size(vec2(width, 900.0))
+            .with_context_setup(set_up)
+            .build_ui(move |ui| {
+                watch(ui.ctx());
+                let _ = chart_pick(ui, "Day", true);
+                let day = DayPlot {
+                    id: "usage-day-test",
+                    title: "Wed 4",
+                    prev: Some("Tue"),
+                    next: Some("Thu"),
+                    start_hour: 0,
+                    from: 28.5,
+                    to: 42.8,
+                    base: 10.0,
+                    floor: 8.0,
+                    high: 28.0,
+                    week_colour: SPRING_NIGHT.green,
+                    used: &[[28.5, 10.0], [36.0, 15.0], [42.8, 20.0]],
+                    prwatch: &[[28.5, 4.0], [36.0, 6.0], [42.8, 8.0]],
+                    calendar: &[[28.5, 28.5], [42.8, 42.8]],
+                    allowed: &[[28.5, 10.0], [42.8, 24.0]],
+                    pause: &[[28.5, 22.0], [42.8, 26.0]],
+                    go_on: &[[28.5, 17.0], [42.8, 21.0]],
+                    steps: &[],
+                    zig: &[],
+                    hours: &hours,
+                    totals: DayTotals {
+                        total: 10.0,
+                        prwatch: 4.0,
+                        sessions: 6.0,
+                        max_total: 3.0,
+                        max_prwatch: 1.0,
+                        max_sessions: 2.0,
+                    },
+                    active_5h: Some(DayClip {
+                        x0: 35.0,
+                        x1: 38.0,
+                        left_in: true,
+                        right_in: true,
+                        used: 44.0,
+                    }),
+                    lit_line: None,
+                    note: "The week allowed 14.0 % that day.",
+                };
+                let _ = DayChart::show(ui, &day);
+                let fh = FiveHourPlot {
+                    id: "usage-5h-test",
+                    start_ms: 0,
+                    now_h: 2.5,
+                    used: 44.0,
+                    pace_now: 50.0,
+                    reset_hm: "14:00",
+                    ticks: &ticks,
+                    used_pts: &[[0.0, 0.0], [2.5, 44.0]],
+                    prwatch_pts: &[[0.0, 0.0], [2.5, 16.0]],
+                    has_split: true,
+                    summary: "44 % of 5h window used · 6 % under 5h pace · Resets 14:00",
+                };
+                let _ = FiveHourChart::show(ui, &fh);
+                let specs = [
+                    GateSpec {
+                        key: "points",
+                        line_key: Some("pause"),
+                        value: 10.0,
+                        lo: -50.0,
+                        hi: 50.0,
+                        step: 1.0,
+                        unit: GateUnit::Pct,
+                        label: "Ahead at most",
+                        hover: "Ahead",
+                        note: "pause at 52 %".into(),
+                        then: None,
+                        bad: None,
+                        read_only: false,
+                        amber: false,
+                    },
+                    GateSpec {
+                        key: "corner",
+                        line_key: Some("pause"),
+                        value: 1.0,
+                        lo: 0.0,
+                        hi: 10.0,
+                        step: 0.1,
+                        unit: GateUnit::None,
+                        label: "Corner",
+                        hover: "Corner",
+                        note: "".into(),
+                        then: None,
+                        bad: None,
+                        read_only: false,
+                        amber: false,
+                    },
+                ];
+                let _ = GateControls::grid(ui, "usage-gate-test", &specs);
+            });
+        h.run_steps(2);
+        assert_no_collisions(
+            &h.ctx,
+            &h.output().shapes,
+            Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 900.0)),
+        );
+    }
+}
+
+#[test]
+fn partial_day_renders_only_its_hours_starting_from_start_hour() {
+    use prw_ui::collision::{assert_no_collisions, watch};
+    use prw_ui::daychart::{DayChart, DayHour, DayPlot, DayTotals};
+
+    let hours: Vec<DayHour> = (0..15)
+        .map(|hour| DayHour {
+            hour,
+            total: 1.0,
+            prwatch: 0.4,
+            sessions: 0.6,
+        })
+        .collect();
+    let mut h = Harness::builder()
+        .with_size(vec2(540.0, 420.0))
+        .with_context_setup(set_up)
+        .build_ui(move |ui| {
+            watch(ui.ctx());
+            let day = DayPlot {
+                id: "usage-partial-day-test",
+                title: "Tue 3",
+                prev: None,
+                next: Some("Wed"),
+                start_hour: 9,
+                from: 0.0,
+                to: 8.928,
+                base: 12.0,
+                floor: 10.0,
+                high: 30.0,
+                week_colour: SPRING_NIGHT.green,
+                used: &[[0.0, 12.0], [8.928, 27.0]],
+                prwatch: &[[0.0, 4.0], [8.928, 10.0]],
+                calendar: &[[0.0, 0.0], [8.928, 8.928]],
+                allowed: &[[0.0, 12.0], [8.928, 20.0]],
+                pause: &[],
+                go_on: &[],
+                steps: &[],
+                zig: &[],
+                hours: &hours,
+                totals: DayTotals {
+                    total: 15.0,
+                    prwatch: 6.0,
+                    sessions: 9.0,
+                    max_total: 1.0,
+                    max_prwatch: 0.4,
+                    max_sessions: 0.6,
+                },
+                active_5h: None,
+                lit_line: None,
+                note: "Partial day.",
+            };
+            let _ = DayChart::show(ui, &day);
+        });
+    h.run_steps(2);
+    assert_no_collisions(
+        &h.ctx,
+        &h.output().shapes,
+        Rect::from_min_size(egui::Pos2::ZERO, vec2(540.0, 420.0)),
+    );
 }

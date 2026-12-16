@@ -1,5 +1,8 @@
 use super::choices::Choices;
 use crate::area::Area;
+use crate::daychart::{DayChart, DayHour, DayPlot, DayTotals};
+use crate::fivehourchart::{FiveHourChart, FiveHourPlot};
+use crate::gatecontrols::{GateControls, GateSpec, GateUnit};
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
 use crate::parts::{self, Fact};
 use crate::tables::TableParts;
@@ -16,7 +19,11 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(FactsPart),
         Box::new(FactsGridPart),
         Box::new(FiguresPart),
+        Box::new(ChartPickPart),
         Box::new(WeekChartPart),
+        Box::new(DayChartPart),
+        Box::new(FiveHourChartPart),
+        Box::new(GateControlsPart),
         Box::new(LegendPart),
         Box::new(SwatchMarkPart),
         Box::new(AreaUnderPart),
@@ -608,5 +615,308 @@ impl Part for LogBoxPart {
         let mut height = 96.0;
         let key = format!("kit-log-{state:?}");
         parts::log_box(ui, &key, &lines, &mut height, true, false);
+    }
+}
+
+pub struct ChartPickPart;
+
+impl Part for ChartPickPart {
+    fn id(&self) -> &'static str {
+        "chart-pick"
+    }
+
+    fn title(&self) -> &'static str {
+        "Chart view switcher"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Bar
+    }
+
+    fn note(&self) -> &'static str {
+        "Segmented Week | Day | 5h switcher."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::bool("has_5h", true, "Include the 5h segment.")]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. View switching is instant and has no spinner."),
+            error: StateEntry::Lacks("None. View switching carries no error state."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let _ = usage::chart_pick(ui, "Week", fixture.bool("has_5h"));
+    }
+}
+
+pub struct DayChartPart;
+
+impl Part for DayChartPart {
+    fn id(&self) -> &'static str {
+        "day-chart"
+    }
+
+    fn title(&self) -> &'static str {
+        "Day chart"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Card
+    }
+
+    fn note(&self) -> &'static str {
+        "Single-day usage plot with stacked caller bands, hourly bars, and day breakdown."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["area-under"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text("title", "Wed 4", "Heading for the day.")]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks(
+                "None. The day chart tracks pointer coordinates live rather than a fixed hover fill.",
+            ),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. The day chart draws completed snapshots only."),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        let id = match state {
+            PartState::Normal => "kit-day-normal",
+            PartState::Hover => "kit-day-hover",
+            PartState::Disabled => "kit-day-disabled",
+            PartState::Busy => "kit-day-busy",
+            PartState::Error => "kit-day-error",
+        };
+        let title = fixture.text("title").to_string();
+        let hours = [DayHour {
+            hour: 9,
+            total: 2.0,
+            prwatch: 0.8,
+            sessions: 1.2,
+        }];
+        let plot = DayPlot {
+            id,
+            title: &title,
+            prev: Some("Tue"),
+            next: Some("Thu"),
+            start_hour: 0,
+            from: 28.5,
+            to: 42.8,
+            base: 10.0,
+            floor: 8.0,
+            high: 26.0,
+            week_colour: if state == PartState::Error {
+                t.red
+            } else {
+                t.green
+            },
+            used: &[[28.5, 10.0], [36.0, 14.0], [42.8, 18.0]],
+            prwatch: &[[28.5, 4.0], [36.0, 5.5], [42.8, 7.0]],
+            calendar: &[[28.5, 28.5], [42.8, 42.8]],
+            allowed: &[[28.5, 10.0], [42.8, 25.0]],
+            pause: &[[28.5, 20.0], [42.8, 22.0]],
+            go_on: &[],
+            steps: &[],
+            zig: &[],
+            hours: &hours,
+            totals: DayTotals {
+                total: 8.0,
+                prwatch: 3.0,
+                sessions: 5.0,
+                max_total: 2.0,
+                max_prwatch: 0.8,
+                max_sessions: 1.2,
+            },
+            active_5h: None,
+            lit_line: None,
+            note: "The week allowed 15.0 % that day.",
+        };
+        let width = ui.available_width().min(theme::KIT_PLOT_WIDTH);
+        ui.set_max_width(width);
+        let _ = DayChart::show(ui, &plot);
+    }
+}
+
+pub struct FiveHourChartPart;
+
+impl Part for FiveHourChartPart {
+    fn id(&self) -> &'static str {
+        "five-hour-chart"
+    }
+
+    fn title(&self) -> &'static str {
+        "5-hour chart"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Card
+    }
+
+    fn note(&self) -> &'static str {
+        "Five-hour window curve with pace line and stacked caller split."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["area-under"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::number(
+            "used",
+            48.0,
+            "Current 5h usage percentage.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks(
+                "None. The 5h chart tracks pointer coordinates live rather than a fixed hover fill.",
+            ),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. The 5h chart draws completed snapshots only."),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let used = f64::from(fixture.number("used").clamp(0.0, 100.0));
+        let id = match state {
+            PartState::Normal => "kit-5h-normal",
+            PartState::Hover => "kit-5h-hover",
+            PartState::Disabled => "kit-5h-disabled",
+            PartState::Busy => "kit-5h-busy",
+            PartState::Error => "kit-5h-error",
+        };
+        let ticks = [
+            "09:00".into(),
+            "10:00".into(),
+            "11:00".into(),
+            "12:00".into(),
+            "13:00".into(),
+            "14:00".into(),
+        ];
+        let used_pts = [
+            [0.0, 0.0],
+            [
+                2.5,
+                if state == PartState::Error {
+                    96.0
+                } else {
+                    used
+                },
+            ],
+        ];
+        let prw_pts = [[0.0, 0.0], [2.5, used * 0.4]];
+        let plot = FiveHourPlot {
+            id,
+            start_ms: 0,
+            now_h: 2.5,
+            used: if state == PartState::Error {
+                96.0
+            } else {
+                used
+            },
+            pace_now: 50.0,
+            reset_hm: "14:00",
+            ticks: &ticks,
+            used_pts: &used_pts,
+            prwatch_pts: &prw_pts,
+            has_split: true,
+            summary: "48 % of 5h window used · Resets 14:00",
+        };
+        let width = ui.available_width().min(theme::KIT_PLOT_WIDTH);
+        ui.set_max_width(width);
+        let _ = FiveHourChart::show(ui, &plot);
+    }
+}
+
+pub struct GateControlsPart;
+
+impl Part for GateControlsPart {
+    fn id(&self) -> &'static str {
+        "gate-controls"
+    }
+
+    fn title(&self) -> &'static str {
+        "Pace gate controls"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Card
+    }
+
+    fn note(&self) -> &'static str {
+        "Two-column pace-gate numeric inputs with step arrows and corner slider."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::number("points", 10.0, "Ahead at most percentage.")]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. Gate controls save immediately and have no spinner."),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let specs = [
+            GateSpec {
+                key: "points",
+                line_key: Some("pause"),
+                value: f64::from(fixture.number("points")),
+                lo: -50.0,
+                hi: 50.0,
+                step: 1.0,
+                unit: GateUnit::Pct,
+                label: "Ahead at most",
+                hover: "How far ahead of the calendar PR Watch may go.",
+                note: "pause at 55 %".into(),
+                then: None,
+                bad: (state == PartState::Error).then(|| "Out of range".into()),
+                read_only: false,
+                amber: state == PartState::Error,
+            },
+            GateSpec {
+                key: "corner",
+                line_key: Some("pause"),
+                value: 1.0,
+                lo: 0.0,
+                hi: 10.0,
+                step: 0.1,
+                unit: GateUnit::None,
+                label: "Corner",
+                hover: "How the curve turns where it meets the calendar.",
+                note: "".into(),
+                then: None,
+                bad: None,
+                read_only: false,
+                amber: false,
+            },
+        ];
+        let _ = GateControls::grid(ui, "kit-gate", &specs);
     }
 }

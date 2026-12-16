@@ -1,6 +1,9 @@
 use crate::parts::{grid, pill, pill_width, text_width};
 use crate::theme::{self, regular, semibold, Tone, BODY, SMALL};
-use egui::{self, vec2, Color32, Label, RichText, Sense, Ui};
+use egui::{
+    self, accesskit::Role, vec2, Align2, Color32, CursorIcon, Label, RichText, Sense, Stroke,
+    StrokeKind, Ui, WidgetInfo,
+};
 use num_traits::ToPrimitive;
 
 const CELL_GAP: f32 = 48.0;
@@ -219,6 +222,8 @@ fn paint(ui: &Ui, swatch: &Swatch, rect: egui::Rect) {
 
 pub fn legend(ui: &mut Ui, all: &[Swatch]) {
     let t = theme::tokens(ui.ctx());
+    let prev = ui.spacing().item_spacing.x;
+    ui.spacing_mut().item_spacing.x = 8.0 + prev;
     for s in all {
         let words =
             egui::WidgetText::from(RichText::new(&s.name).font(regular(SMALL)).color(t.muted));
@@ -234,8 +239,65 @@ pub fn legend(ui: &mut Ui, all: &[Swatch]) {
         let mark =
             egui::Rect::from_min_size(egui::pos2(r.left(), r.center().y - MARK.y / 2.0), MARK);
         paint(ui, s, mark);
-        let at = egui::pos2(mark.right() + 6.0, r.center().y - galley.size().y / 2.0);
-        ui.painter().galley(at, galley, t.muted);
-        ui.add_space(8.0);
+        let at_pos = egui::pos2(mark.right() + 6.0, r.center().y - galley.size().y / 2.0);
+        ui.painter().galley(at_pos, galley, t.muted);
     }
+    ui.spacing_mut().item_spacing.x = prev;
+}
+
+pub fn chart_pick(ui: &mut Ui, active: &str, has_5h: bool) -> Option<&'static str> {
+    let t = theme::tokens(ui.ctx());
+    let options: &[&str] = if has_5h {
+        &["Week", "Day", "5h"]
+    } else {
+        &["Week", "Day"]
+    };
+    let selected = options
+        .iter()
+        .copied()
+        .find(|opt| *opt == active)
+        .unwrap_or("Week");
+    let selected_fill = if theme::is_dark(t) { t.raised } else { t.panel };
+    let high = theme::CONTROL_HIGH;
+    let inset = f32::from(theme::TIGHT_MARGIN);
+    let pad = theme::PAD;
+    let forced = theme::forced_hover(ui.ctx());
+    let mut picked = None;
+    egui::Frame::new()
+        .fill(t.well)
+        .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
+        .corner_radius(theme::corner())
+        .inner_margin(egui::Margin::symmetric(
+            theme::TIGHT_MARGIN,
+            theme::NO_MARGIN,
+        ))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+            for &opt in options {
+                let on = selected == opt;
+                let font = if on { semibold(BODY) } else { regular(BODY) };
+                let w = text_width(ui.ctx(), opt, font.clone()) + pad * 2.0;
+                let (rect, res) = ui.allocate_exact_size(vec2(w, high), Sense::click());
+                res.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), on, opt));
+                let paint = rect.shrink2(vec2(theme::NO_GAP, inset));
+                if on {
+                    ui.painter().rect(
+                        paint,
+                        theme::corner(),
+                        selected_fill,
+                        Stroke::new(theme::KIT_STROKE, t.edge),
+                        StrokeKind::Inside,
+                    );
+                } else if res.hovered() || forced {
+                    ui.painter().rect_filled(paint, theme::corner(), t.hover);
+                }
+                let ink = if on { t.text } else { t.muted };
+                ui.painter()
+                    .text(rect.center(), Align2::CENTER_CENTER, opt, font, ink);
+                if res.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                    picked = Some(opt);
+                }
+            }
+        });
+    picked
 }

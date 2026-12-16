@@ -8,6 +8,7 @@ use egui_plot::{
     PlotUi, Points, Span, Text, VLine,
 };
 use std::cell::Cell;
+use std::rc::Rc;
 
 const CHART_HIGH: f32 = 200.0;
 pub const AXIS: f32 = 46.0;
@@ -158,7 +159,7 @@ impl WeekChart {
                 plot.week_colour,
             );
         }
-        let tag_rects = Self::axis_tags(ui, &shown.transform, card_left, plot.tags.clone());
+        let tag_rects = Self::axis_tags(ui, &shown.transform, card_left, &plot.tags);
         let hover = shown.inner.filter(|at| (0.0..=100.0).contains(&at.x));
         WeekPlotOutcome {
             response: shown.response,
@@ -174,8 +175,8 @@ impl WeekChart {
         tag_at: Vec<f64>,
         axis_width: f32,
     ) -> Plot<'a> {
-        let marks = plot.day_marks.clone();
-        let x_marks = plot.day_marks.clone();
+        let marks: Rc<[(f64, &'static str)]> = plot.day_marks.as_slice().into();
+        let x_marks = Rc::clone(&marks);
         Plot::new(plot.id)
             .height(CHART_HIGH)
             .show_background(false)
@@ -234,12 +235,14 @@ impl WeekChart {
                 .color(t.faint.gamma_multiply(0.7))
                 .width(1.0),
         );
-        p.line(
-            Self::line(plot.staircase.clone())
-                .color(t.red.gamma_multiply(0.8))
-                .width(if lit_line == Some("steps") { LIT } else { 1.0 })
-                .style(LineStyle::Dashed { length: 4.0 }),
-        );
+        if !plot.staircase.is_empty() {
+            p.line(
+                Self::line(plot.staircase.clone())
+                    .color(t.red.gamma_multiply(0.8))
+                    .width(if lit_line == Some("steps") { LIT } else { 1.0 })
+                    .style(LineStyle::Dashed { length: 4.0 }),
+            );
+        }
         let builds_width = if lit_line == Some("builds") { LIT } else { 1.5 };
         for piece in &plot.plan_lines {
             p.line(
@@ -365,16 +368,26 @@ impl WeekChart {
 
     fn usage(p: &mut PlotUi<'_>, plot: &WeekPlot, t: &theme::Palette) {
         let week = plot.week_colour;
-        p.line(Self::line(plot.prwatch.clone()).color(t.prwatch).width(1.5));
-        p.line(Self::line(plot.builds.clone()).color(t.builds).width(1.5));
-        Area::under(p, &plot.used, 0.0, week, 0.14);
-        p.line(Self::line(plot.used.clone()).color(week).width(2.0));
-        p.line(
-            Self::line(plot.ahead.clone())
-                .color(week.gamma_multiply(0.7))
-                .width(1.5)
-                .style(LineStyle::Dotted { spacing: 5.0 }),
-        );
+        if !plot.prwatch.is_empty() {
+            p.line(Self::line(plot.prwatch.clone()).color(t.prwatch).width(1.5));
+        }
+        if !plot.builds.is_empty() {
+            p.line(Self::line(plot.builds.clone()).color(t.builds).width(1.5));
+        }
+        if plot.used.len() >= 2 {
+            Area::under(p, &plot.used, 0.0, week, 0.14);
+        }
+        if !plot.used.is_empty() {
+            p.line(Self::line(plot.used.clone()).color(week).width(2.0));
+        }
+        if !plot.ahead.is_empty() {
+            p.line(
+                Self::line(plot.ahead.clone())
+                    .color(week.gamma_multiply(0.7))
+                    .width(1.5)
+                    .style(LineStyle::Dotted { spacing: 5.0 }),
+            );
+        }
         if let Some(dot) = plot.wait_dot {
             p.points(
                 Points::new("", vec![dot])
@@ -466,17 +479,13 @@ impl WeekChart {
         paint.galley(tag.min + vec2(4.0, 1.0), galley, colour);
     }
 
-    pub fn axis_tags(
-        ui: &Ui,
-        shown: &PlotTransform,
-        min_left: f32,
-        mut all: Vec<AxisTag>,
-    ) -> Vec<Rect> {
-        all.sort_by(|a, b| b.y.total_cmp(&a.y));
+    pub fn axis_tags(ui: &Ui, shown: &PlotTransform, min_left: f32, all: &[AxisTag]) -> Vec<Rect> {
+        let mut ordered: Vec<&AxisTag> = all.iter().collect();
+        ordered.sort_by(|a, b| b.y.total_cmp(&a.y));
         let frame = *shown.frame();
         let mut floor = f32::NEG_INFINITY;
         let mut rects = Vec::new();
-        for t in &all {
+        for t in ordered {
             let y = shown.position_from_point_y(t.y).max(floor);
             floor = y + TAG_HIGH;
             if (frame.top()..=frame.bottom()).contains(&y) {

@@ -87,6 +87,13 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("usage.rs::figures", "figures"),
     ("usage.rs::swatch", "swatch"),
     ("usage.rs::legend", "legend"),
+    ("usage.rs::chart_pick", "chart-pick"),
+    ("daychart.rs::show", "day-chart"),
+    ("fivehourchart.rs::show", "five-hour-chart"),
+    ("gatecontrols.rs::numeric", "gate-controls"),
+    ("gatecontrols.rs::slider", "gate-controls"),
+    ("gatecontrols.rs::row_control", "gate-controls"),
+    ("gatecontrols.rs::grid", "gate-controls"),
     ("weekchart.rs::dashed_line", "week-chart"),
     ("weekchart.rs::day_limits", "week-chart"),
     ("weekchart.rs::show", "week-chart"),
@@ -180,6 +187,9 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "weekchart.rs::percent",
     "weekchart.rs::inset_floor",
     "weekchart.rs::axis_width",
+    "fivehourchart.rs::pace_tone",
+    "gatecontrols.rs::tenth",
+    "gatecontrols.rs::snap",
     "widgets.rs::record_header",
     "widgets.rs::rounded_path",
     "loadmeter.rs::fix",
@@ -541,7 +551,7 @@ fn table_parts_hover_uses_forced_hover_and_keeps_accent_bar() {
 #[test]
 fn plot_parts_clamp_width_to_available_width() {
     let cap = 240.0_f32;
-    for part_id in ["week-chart", "area-under"] {
+    for part_id in ["week-chart", "day-chart", "five-hour-chart", "area-under"] {
         let catalog = Catalog::toolkit();
         let part = catalog.by_id(part_id).expect("part exists");
         let fixture = Fixture::from_settings(&part.settings());

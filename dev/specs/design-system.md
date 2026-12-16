@@ -172,7 +172,11 @@ Text
 Charts
 
 - `figures`: the usage numbers.
+- `chart-pick`: the Week, Day and 5h chart switcher.
 - `week-chart`: the week's chart.
+- `day-chart`: one day's hourly bars and cumulative usage chart.
+- `five-hour-chart`: the 5-hour window usage chart.
+- `gate-controls`: the pace-gate numeric inputs and corner slider.
 - `legend`: a chart's legend.
 - `swatch`: a legend's mark.
 - `area-under`: the area under a line.

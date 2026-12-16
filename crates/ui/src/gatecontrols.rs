@@ -1,0 +1,322 @@
+use crate::icons::Icon;
+use crate::parts::{fill, grid};
+use crate::theme::{self, Tone, CONTROL_CORNER, CONTROL_HIGH};
+use crate::whole::Whole;
+use egui::{
+    self, accesskit::Role, vec2, Align, Color32, CornerRadius, DragValue, Id, Key, Label, Layout,
+    Rect, Response, RichText, Sense, Shape, Slider, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
+};
+
+use std::borrow::Cow;
+
+const FIELD: f32 = 74.0;
+const ARROWS: f32 = 14.0;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum GateUnit {
+    Pct,
+    None,
+}
+
+#[derive(Clone, Debug)]
+pub struct GateSpec {
+    pub key: &'static str,
+    pub line_key: Option<&'static str>,
+    pub value: f64,
+    pub lo: f64,
+    pub hi: f64,
+    pub step: f64,
+    pub unit: GateUnit,
+    pub label: &'static str,
+    pub hover: &'static str,
+    pub note: Cow<'static, str>,
+    pub then: Option<String>,
+    pub bad: Option<String>,
+    pub read_only: bool,
+    pub amber: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct GateChange {
+    pub key: &'static str,
+    pub value: f64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GateEvent {
+    pub changed: Option<GateChange>,
+    pub hovered_line: Option<&'static str>,
+}
+
+pub struct GateControls;
+
+impl GateControls {
+    pub fn tenth(n: f64) -> String {
+        let n = (n * 10.0).round() / 10.0;
+        if n.fract() == 0.0 {
+            format!("{}", Whole::of(n))
+        } else {
+            format!("{n:.1}")
+        }
+    }
+
+    pub fn snap(n: f64, step: f64) -> f64 {
+        let n = (n / step).round() * step;
+        (n * 10.0).round() / 10.0
+    }
+
+    fn held(ui: &Ui, id: Id) -> Option<f64> {
+        ui.data(|d| d.get_temp::<f64>(id))
+    }
+
+    fn plain(ui: &mut Ui) {
+        let vis = ui.visuals_mut();
+        for w in [
+            &mut vis.widgets.inactive,
+            &mut vis.widgets.hovered,
+            &mut vis.widgets.active,
+        ] {
+            w.bg_fill = Color32::TRANSPARENT;
+            w.weak_bg_fill = Color32::TRANSPARENT;
+            w.bg_stroke = Stroke::NONE;
+        }
+        ui.spacing_mut().interact_size = vec2(theme::NO_GAP, CONTROL_HIGH);
+    }
+
+    fn typed(ui: &mut Ui, res: &Response) -> bool {
+        let (editing, dropped) = (res.id.with("editing"), res.id.with("dropped"));
+        let was = ui.data(|d| d.get_temp::<bool>(editing)) == Some(true);
+        let skip = ui.data_mut(|d| d.remove_temp::<bool>(dropped)) == Some(true);
+        if was && ui.input(|i| i.key_pressed(Key::Escape)) {
+            ui.data_mut(|d| d.insert_temp(dropped, true));
+        }
+        let now = ui.memory(|m| m.has_focus(res.id));
+        ui.data_mut(|d| d.insert_temp(editing, now));
+        res.changed() && !skip
+    }
+
+    fn arrows(ui: &mut Ui, spec: &GateSpec, field: Rect) -> f64 {
+        let t = theme::tokens(ui.ctx());
+        let forced = theme::forced_hover(ui.ctx());
+        let up = Rect::from_min_max(field.right_top() - vec2(ARROWS, 0.0), field.right_center());
+        let down = Rect::from_min_max(
+            field.right_center() - vec2(ARROWS, 0.0),
+            field.right_bottom(),
+        );
+        let mut by = 0.0;
+        for (r, icon, way, name) in [(up, Icon::Up, 1.0, "up"), (down, Icon::Down, -1.0, "down")] {
+            let res = ui.interact(r, ui.scope_id().with((spec.key, name)), Sense::click());
+            res.widget_info(|| {
+                WidgetInfo::labeled(
+                    Role::Button,
+                    ui.is_enabled(),
+                    format!("{} {name}", spec.label),
+                )
+            });
+            if res.hovered() || (forced && name == "up") {
+                ui.painter().rect_filled(
+                    r.shrink(theme::KIT_STROKE),
+                    CornerRadius::same(theme::ARROW_CORNER),
+                    t.hover,
+                );
+            }
+            icon.image(theme::ARROW_ICON).tint(t.muted).paint_at(
+                ui,
+                Rect::from_center_size(r.center(), vec2(theme::ARROW_ICON, theme::ARROW_ICON)),
+            );
+            if res.clicked() {
+                by = way;
+            }
+        }
+        by
+    }
+
+    pub fn numeric(ui: &mut Ui, spec: &GateSpec) -> Option<f64> {
+        let t = theme::tokens(ui.ctx());
+        let forced = theme::forced_hover(ui.ctx());
+        let key = ui.scope_id().with(spec.key);
+        let mut v = Self::held(ui, key).unwrap_or(spec.value);
+        let (rect, _) = ui.allocate_exact_size(vec2(FIELD, CONTROL_HIGH), Sense::hover());
+        let frame = ui.painter().add(Shape::Noop);
+        let text = if spec.read_only {
+            rect
+        } else {
+            Rect::from_min_max(rect.min, rect.max - vec2(ARROWS, 0.0))
+        };
+        let mut inner = ui.new_child(
+            UiBuilder::new()
+                .max_rect(text)
+                .layout(Layout::left_to_right(Align::Center)),
+        );
+        Self::plain(&mut inner);
+        let round = CornerRadius::same(CONTROL_CORNER);
+        if spec.read_only {
+            let label = format!("+{}\u{a0}%", Self::tenth(spec.value));
+            inner.centered_and_justified(|ui| {
+                ui.label(RichText::new(label).color(t.muted));
+            });
+            ui.painter().set(
+                frame,
+                Shape::Rect(egui::epaint::RectShape::new(
+                    rect,
+                    round,
+                    t.raised,
+                    Stroke::new(1.0, t.edge),
+                    StrokeKind::Inside,
+                )),
+            );
+            return None;
+        }
+        if spec.amber {
+            inner.visuals_mut().override_text_color = Some(t.amber);
+        }
+        let is_spend = spec.key == "spend";
+        let shown = DragValue::new(&mut v)
+            .range(spec.lo..=spec.hi)
+            .speed(spec.step * 0.2)
+            .clamp_existing_to_range(false)
+            .update_while_editing(false)
+            .custom_formatter(move |n, _| {
+                if is_spend && n > 0.0 {
+                    format!("+{}", Self::tenth(n))
+                } else {
+                    Self::tenth(n)
+                }
+            });
+        let res = inner.add_sized(
+            text.size(),
+            if spec.unit == GateUnit::Pct {
+                shown.suffix("\u{a0}%")
+            } else {
+                shown
+            },
+        );
+        res.widget_info(|| {
+            let mut info = WidgetInfo::drag_value(ui.is_enabled(), v);
+            info.label = Some(spec.label.into());
+            info
+        });
+        let kept = Self::typed(ui, &res);
+        let focus = ui.memory(|m| m.has_focus(res.id));
+        let (fill, edge) = match (focus, spec.amber, res.hovered() || forced) {
+            (true, _, _) => (t.bg, t.blue),
+            (_, true, _) => (t.raised, t.amber),
+            (_, _, true) => (t.hover, t.raised_edge),
+            _ => (t.raised, t.edge),
+        };
+        ui.painter().set(
+            frame,
+            Shape::Rect(egui::epaint::RectShape::new(
+                rect,
+                round,
+                fill,
+                Stroke::new(1.0, edge),
+                StrokeKind::Inside,
+            )),
+        );
+        let divide = Stroke::new(1.0, edge.gamma_multiply(0.6));
+        ui.painter().vline(
+            rect.right() - ARROWS,
+            rect.y_range().shrink(theme::INLINE_LINE_GAP),
+            divide,
+        );
+        let by = Self::arrows(ui, spec, rect);
+        if by != 0.0 {
+            return Some(
+                Self::snap(spec.value + by * spec.step, spec.step).clamp(spec.lo, spec.hi),
+            );
+        }
+        if res.dragged() {
+            ui.data_mut(|d| d.insert_temp(key, Self::snap(v, spec.step)));
+            return None;
+        }
+        if res.drag_stopped() {
+            ui.data_mut(|d| d.remove_temp::<f64>(key));
+            return Some(Self::snap(v, spec.step).clamp(spec.lo, spec.hi));
+        }
+        if kept {
+            return Some(Self::snap(v, spec.step).clamp(spec.lo, spec.hi));
+        }
+        None
+    }
+
+    pub fn slider(ui: &mut Ui, spec: &GateSpec) -> Option<f64> {
+        let t = theme::tokens(ui.ctx());
+        let key = ui.scope_id().with(spec.key);
+        let mut v = Self::held(ui, key).unwrap_or(spec.value);
+        ui.label(RichText::new("Sharp").color(t.faint));
+        ui.spacing_mut().slider_width = 92.0;
+        let res = ui.add(
+            Slider::new(&mut v, spec.lo..=spec.hi)
+                .step_by(spec.step)
+                .show_value(false)
+                .trailing_fill(true),
+        );
+        ui.label(RichText::new("Soft").color(t.faint));
+        ui.label(RichText::new(Self::tenth(v)).color(t.text));
+        res.widget_info(|| WidgetInfo::slider(ui.is_enabled(), v, spec.label));
+        if res.dragged() {
+            ui.data_mut(|d| d.insert_temp(key, Self::snap(v, spec.step)));
+            return None;
+        }
+        if res.drag_stopped() {
+            ui.data_mut(|d| d.remove_temp::<f64>(key));
+            return Some(Self::snap(v, spec.step).clamp(spec.lo, spec.hi));
+        }
+        if res.changed() {
+            return Some(Self::snap(v, spec.step).clamp(spec.lo, spec.hi));
+        }
+        None
+    }
+
+    pub fn row_control(ui: &mut Ui, spec: &GateSpec) -> Option<f64> {
+        if spec.key == "corner" {
+            Self::slider(ui, spec)
+        } else {
+            Self::numeric(ui, spec)
+        }
+    }
+
+    pub fn grid(ui: &mut Ui, id: &str, specs: &[GateSpec]) -> GateEvent {
+        let t = theme::tokens(ui.ctx());
+        let mut event = GateEvent::default();
+        if specs.is_empty() {
+            return event;
+        }
+        grid(ui, id, 2, |ui| {
+            for spec in specs {
+                let label = ui
+                    .add(Label::new(RichText::new(spec.label).color(t.muted)).sense(Sense::hover()))
+                    .on_hover_text(spec.hover);
+                let row = ui
+                    .horizontal_wrapped(|ui| {
+                        fill(ui);
+                        if let Some(next) = Self::row_control(ui, spec) {
+                            if (next - spec.value).abs() >= f64::EPSILON {
+                                event.changed = Some(GateChange {
+                                    key: spec.key,
+                                    value: next,
+                                });
+                            }
+                        }
+                        if !spec.note.is_empty() {
+                            ui.label(RichText::new(spec.note.as_ref()).color(t.faint));
+                        }
+                        if let Some(then) = &spec.then {
+                            ui.label(RichText::new(then).color(Tone::Green.colour(t)));
+                        }
+                        if let Some(why) = &spec.bad {
+                            ui.label(RichText::new(why).color(t.red));
+                        }
+                    })
+                    .response
+                    .on_hover_text(spec.hover);
+                if label.hovered() || row.hovered() {
+                    event.hovered_line = spec.line_key;
+                }
+                ui.end_row();
+            }
+        });
+        event
+    }
+}

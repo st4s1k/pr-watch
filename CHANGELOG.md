@@ -9,24 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Updated ticket settings and state diagram docs
-
-- **Changed** Nothing changes in the app, only the docs. `docs/configuration/tickets/README.md` and `states.svg` now list Checks running, Waits for approval, and Ready to merge instead of Waits for GitHub.
-
-### Save and adapt rules from PR comments into Your instructions
-
-- **Added** PR Watch now saves and adapts reusable rules from fixed teammate PR comments into **Your instructions** for Plan and build, Private review, and Fix.
-- **Added** Each learned rule change adds an **Undo** link in Activity, highlights repeated rules in amber, and asks before moving a rule to **Every repo**.
-- **Added** You can edit or remove learned rule files directly under Settings › AI provider › **Your instructions**.
-
-### Stop warning that a release download is a slow GitHub call
-- **Fixed** Downloading a release asset no longer logs a slow GitHub call warning. Asset
-  downloads now record a `github.download` span instead of `github.call`.
-
 ## 2026-12
 
+- [v1.440.0](changelog/v1.440.0.md) · 2026-12-16 · Updated ticket settings and state diagram docs; Save and adapt rules from PR comments into Your instructions; Stop warning that a release download is a slow GitHub call
 - [v1.439.0](changelog/v1.439.0.md) · 2026-12-16 · Fixed the menu bar panel's after-hours interval, contrast, and tile pick; Stop dev_panes frame ticks from reparsing settings on every live reading; Split PR waiting states into checks running, waits for approval, and ready to merge; Picture preview fits the image; Docs sweep for four docs pages; Removed two unused dependencies of `prw-backend`; Set sprint on existing Jira tickets from chat and Update in Jira; Changing the model in Dev chat works again; Split the sidebar repo list into smaller functions
 - [v1.438.0](changelog/v1.438.0.md) · 2026-12-16 · Discard an open Jira draft from the chat box or CLI; Cleared the shape guard stray in `pr`; Allow mvnw and gradlew inside subfolders in build sessions; Clickable Waits on ticket keys show as links in ticket rows; Chat unread bubble clears on the first click
 - [v1.437.0](changelog/v1.437.0.md) · 2026-12-16 · Calm PR and ticket lists with Detail on demand; Updated troubleshooting note for the sidebar red dot

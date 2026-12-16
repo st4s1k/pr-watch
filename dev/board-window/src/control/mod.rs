@@ -24,7 +24,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 pub use stopworld::Ends;
-pub use tmux::{mux, note_refusal, HostSessions, RealTmux, Tmux};
+pub use tmux::{mux, note_refusal, restart_detached, HostSessions, RealTmux, Tmux};
 
 pub const NAMES: [&str; 26] = [
     "pause",
@@ -187,7 +187,8 @@ impl World<'_> {
     }
 
     fn real<T>(tools: &Path, board: bool, run: impl FnOnce(&World) -> T) -> T {
-        Self::real_on(tools, &RealTmux, board, run)
+        let m = mux(tools);
+        Self::real_on(tools, m.as_ref(), board, run)
     }
 
     pub(crate) fn real_on<T>(

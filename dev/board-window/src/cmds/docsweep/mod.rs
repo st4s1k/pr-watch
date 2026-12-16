@@ -377,9 +377,10 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("start", 1 | 2) => {
             let full = word(1) == "--full";
             let world = Ship::at(&q.tools, "");
+            let m = crate::control::mux(&q.tools);
             Told::said(format!(
                 "{}\n",
-                sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line), full)
+                sweep::start(&q.tools, m.as_ref(), &mut |line| world.say(line), full)
             ))
         }
         _ => Told::failed(1, format!("usage: prw-dev run docsweep {ARGS}")),

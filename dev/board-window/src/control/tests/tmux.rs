@@ -81,3 +81,47 @@ fn host_sessions_lifecycle_shell_wrap_and_marks_cleared() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn detached_restart_replaces_running_session() {
+    ensure_host_built();
+    let root = std::env::temp_dir().join(format!("prw-hs-rst-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let host = HostSessions::direct_at(root.join("h"), root.join("host"));
+    let first_mark = root.join("first");
+    let second_mark = root.join("second");
+
+    host.start(
+        "hs-restart",
+        &format!("touch '{}'; sleep 30", first_mark.display()),
+    );
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !first_mark.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    assert!(first_mark.exists());
+
+    let helper = root.join("restarter.sh");
+    fs::write(
+        &helper,
+        format!("#!/bin/sh\ntouch '{}'\n", second_mark.display()),
+    )
+    .unwrap();
+    let mut perms = fs::metadata(&helper).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o755);
+    fs::set_permissions(&helper, perms).unwrap();
+
+    restart_detached_with(&helper, &root, "hs-restart", "sleep 30");
+    let wait_second = Instant::now() + Duration::from_secs(3);
+    while !second_mark.exists() && Instant::now() < wait_second {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    assert!(
+        second_mark.exists(),
+        "detached restarter should run in its own pgid"
+    );
+
+    host.kill("hs-restart");
+    let _ = fs::remove_dir_all(&root);
+}

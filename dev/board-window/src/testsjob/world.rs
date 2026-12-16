@@ -273,12 +273,7 @@ impl TestsWorld for Real {
         let command = LoopSessions::retried(&LoopSessions::tests_command(
             &self.ship.q.tools.display().to_string(),
         ));
-        let _ = Command::new("tmux")
-            .args(["respawn-pane", "-k", "-t", TESTS, &command])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+        crate::control::restart_detached(&self.ship.q.tools, TESTS, &command);
     }
 
     fn checkout(&mut self, sha: &str) -> String {

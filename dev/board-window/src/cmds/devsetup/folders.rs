@@ -197,7 +197,8 @@ impl Folders {
         if !mv.pending() {
             return false;
         }
-        if !DevMove::may_run(&s.t, &RealTmux) {
+        let m = crate::control::mux(&s.t);
+        if !DevMove::may_run(&s.t, m.as_ref()) {
             s.say("the local files move at the next Start after a Stop, or at prw-dev run setup state then");
             return false;
         }

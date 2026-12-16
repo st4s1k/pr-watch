@@ -218,6 +218,17 @@ fn dev_chat_provider_reads_claude_session_file_and_bare_commands() {
         ),
         Some(Cli::Agy)
     );
+    assert_eq!(
+        crate::watchdog::world::dev_chat_provider_in(
+            &[
+                proc_with("200", "1", "-zsh"),
+                proc_with("201", "200", "agy"),
+            ],
+            &[("pr-watch-queue".into(), "200".into())],
+            Some(&dir),
+        ),
+        None
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

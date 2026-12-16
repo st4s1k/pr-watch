@@ -281,21 +281,20 @@ pub fn start_with(
 }
 
 fn start(tools: &Path) -> Result<String, Error> {
-    use crate::control::{RealTmux, Tmux};
+    let m = crate::control::mux(tools);
     let queued = Real::at(tools)
         .digs()
         .iter()
         .any(|d| d.state != Dig::PARKED);
     start_with(
         tools,
-        |name| RealTmux.has(name),
+        |name| m.has(name),
         queued,
         |name, command| {
-            RealTmux.start(name, command);
-            RealTmux
-                .has(name)
+            m.start(name, command);
+            m.has(name)
                 .then_some(())
-                .ok_or_else(|| Error::Failed("tmux did not start the dig".to_string()))
+                .ok_or_else(|| Error::Failed("session host did not start the dig".to_string()))
         },
     )
 }

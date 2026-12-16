@@ -87,7 +87,7 @@ impl Real {
     }
 
     pub fn at(tools: &Path) -> Real {
-        Real::with(tools, Box::new(RealTmux))
+        Real::with(tools, crate::control::mux(tools))
     }
 
     pub fn with(tools: &Path, tmux: Box<dyn Tmux>) -> Real {
@@ -280,7 +280,14 @@ impl Sessions for Real {
 
     fn dev_chat_provider(&self) -> Option<Cli> {
         let table = self.table();
-        let panes = self.panes();
+        let mut panes = self.panes();
+        if let Ok(tmux_panes) = procs::panes_by("tmux") {
+            panes.extend(
+                tmux_panes
+                    .into_iter()
+                    .filter(|(s, _)| crate::devchat::DevChat::is_name(s)),
+            );
+        }
         let claude_sessions = prw_core::cli::Cli::claude_dir().map(|d| d.join("sessions"));
         dev_chat_provider_in(&table, &panes, claude_sessions.as_deref())
     }
@@ -360,12 +367,7 @@ impl Releases for Real {
 
     fn again(&self) {
         let command = LoopSessions::retried(&LoopSessions::watchdog_command(&self.tools()));
-        let _ = Command::new("tmux")
-            .args(["respawn-pane", "-k", "-t", WATCHDOG, &command])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+        crate::control::restart_detached(&self.tools, WATCHDOG, &command);
     }
 
     fn mtime(&self, path: &str) -> Option<i64> {

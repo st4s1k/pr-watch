@@ -36,6 +36,7 @@ pub mod refactorfind;
 pub mod replycheck;
 pub mod say;
 pub mod screenguard;
+pub mod sessionmux;
 pub mod setorder;
 pub mod setsetting;
 pub mod shipdocs;
@@ -168,6 +169,8 @@ const HELP: &[(&str, &str, &str)] = &[
     ("health", "[--json]", "green (\"dev: green\", exit 0), or the dev side's problems, one line each (exit 1); --json: the same as {\"green\", \"problems\"}. Reads only."),
     ("health-loop", "", "the health loop: state/health.json every 30 s, the lock on origin renewed, the logs' daily step. start starts it."),
     ("origin-lock", "take", "the lock on origin taken or renewed before a build: nothing printed when this Mac holds it, else why no build starts."),
+    ("attach", "<name>", "attaches the terminal to a running dev tool session (Ctrl-] detaches)."),
+    ("screen", "<name>", "prints the current screen of a running dev tool session."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),
     ("queue-rename-content", queuerename::ARGS, queuerename::HELP),
     ("dig-add", "<topic> \"<brief>\"", "a waiting topic's dig queued in the queue's digs/ folder; the watchdog runs it as the Dig job"),
@@ -353,6 +356,9 @@ pub fn main(args: &[String]) -> i32 {
         "health-check" => return healthcheck::main(&tools, &args[1..]),
         "health-loop" => return control::healthloop::main(&tools),
         "origin-lock" => return control::originlock::main(&tools, &args[1..]),
+        "attach" => return sessionmux::attach(&tools, &args[1..]),
+        "screen" => return sessionmux::screen(&tools, &args[1..]),
+        "restart-session" => return sessionmux::restart_session(&tools, &args[1..]),
         "tools-flight" => return toolsflight::main(&tools, &args[1..]),
         "live" => return livestream::main(&tools, &args[1..]),
         "say" => return Say::main(&tools, &args[1..]),

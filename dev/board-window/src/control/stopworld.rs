@@ -86,7 +86,8 @@ impl Ends for RealEnds<'_> {
         Zoned::now()
     }
     fn move_home(&self) -> Result<Vec<String>, Error> {
-        let Some(mv) = DevMove::of(self.tools).filter(|_| DevMove::may_run(self.tools, &RealTmux))
+        let m = super::mux(self.tools);
+        let Some(mv) = DevMove::of(self.tools).filter(|_| DevMove::may_run(self.tools, m.as_ref()))
         else {
             return Ok(vec![]);
         };

@@ -71,33 +71,5 @@ impl FirstStart {
         } else {
             s.say(format!("new programs start at once ({ms} ms)"));
         }
-        Self::tmux(s);
-    }
-
-    fn tmux(s: &Setup) {
-        let ms = if let Some(ms) = Self::from_env("PRW_FIRST_START_TMUX_MS") {
-            ms
-        } else {
-            if Which::on_path("cc").is_none()
-                || !Setup::quiet(Command::new("tmux").arg("has-session"))
-            {
-                return;
-            }
-            let Some(ms) = Self::with_new_program(|program| {
-                let mut cmd = Command::new("tmux");
-                cmd.arg("run-shell").arg(program);
-                Self::timed(cmd)
-            }) else {
-                return;
-            };
-            ms
-        };
-        if ms > 1000 {
-            s.say(format!("the runners' tmux waits {} s for a new program: list /bin/bash and the tmux program under System Settings › Privacy & Security › Developer Tools (your choice)", ms / 1000));
-        } else {
-            s.say(format!(
-                "new programs start at once in the runners' tmux ({ms} ms)"
-            ));
-        }
     }
 }

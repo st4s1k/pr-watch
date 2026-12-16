@@ -323,16 +323,19 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
                 }
             }
         }
-        ["start"] => match start(tools, None, &RealTmux) {
-            Ok(said) => {
-                println!("{said}");
-                0
+        ["start"] => {
+            let m = crate::control::mux(tools);
+            match start(tools, None, m.as_ref()) {
+                Ok(said) => {
+                    println!("{said}");
+                    0
+                }
+                Err(why) => {
+                    eprintln!("{why}");
+                    1
+                }
             }
-            Err(why) => {
-                eprintln!("{why}");
-                1
-            }
-        },
+        }
         _ => {
             eprintln!("optimizer: unknown arguments {}", words.join(" "));
             2

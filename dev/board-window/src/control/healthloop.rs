@@ -2,7 +2,7 @@ use super::logs::LogDay;
 use super::originlock::Origin;
 use super::runners::HEALTH;
 use super::worker::LaneWorker;
-use super::{RealTmux, Tmux, World};
+use super::{mux, World};
 use crate::cmds::files;
 use crate::cmds::optimizer;
 use crate::loops::pass::Pass;
@@ -35,9 +35,9 @@ impl HealthLoop<'_> {
 
     fn pass(&self) {
         self.check();
+        let m = mux(self.tools);
         Origin::real(self.tools).keep_lock(
-            RealTmux
-                .list()
+            m.list()
                 .iter()
                 .any(|name| LaneWorker::of_tmux(name).is_some()),
         );
@@ -47,7 +47,7 @@ impl HealthLoop<'_> {
         }
         .rotate();
         match rotated {
-            Ok(Some(day)) => optimizer::run_rotation(self.tools, &day, &RealTmux),
+            Ok(Some(day)) => optimizer::run_rotation(self.tools, &day, m.as_ref()),
             Ok(None) => {}
             Err(why) => files::say(self.tools, &format!("logs: the daily step failed: {why}")),
         }

@@ -249,26 +249,13 @@ fn board_moves_a_real_skill_folder_into_dev_skills() {
 #[test]
 fn macos_names_developer_tools_only_when_a_first_start_is_slow() {
     let (top, repo) = clone("macos");
-    let run = |ms: &str, tmux: &str| {
-        setup(
-            &top,
-            &repo,
-            "macos",
-            &[
-                ("PRW_FIRST_START_MS", ms),
-                ("PRW_FIRST_START_TMUX_MS", tmux),
-            ],
-        )
-    };
-    let slow = run("4200", "50");
+    let run = |ms: &str| setup(&top, &repo, "macos", &[("PRW_FIRST_START_MS", ms)]);
+    let slow = run("4200");
     assert_eq!(slow.status.code(), Some(0), "{}", said(&slow));
     assert!(said(&slow).contains("before it starts (4 s): add your terminal under System Settings › Privacy & Security › Developer Tools"), "{}", said(&slow));
-    let fast = run("130", "50");
+    let fast = run("130");
     assert_eq!(fast.status.code(), Some(0));
     assert!(!said(&fast).contains("Developer Tools"), "{}", said(&fast));
-    let slow_tmux = said(&run("100", "3000"));
-    assert!(slow_tmux.contains("runners' tmux waits 3 s for a new program: list /bin/bash and the tmux program under System Settings › Privacy & Security › Developer Tools"), "{slow_tmux}");
-    assert!(said(&run("100", "90")).contains("start at once in the runners' tmux"));
     let _ = fs::remove_dir_all(&top);
 }
 

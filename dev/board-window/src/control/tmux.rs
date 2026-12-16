@@ -442,6 +442,26 @@ pub fn mux(tools: &Path) -> Box<dyn Tmux> {
     Box::new(HostSessions::for_tools(tools))
 }
 
+pub fn restart_detached(tools: &Path, name: &str, command: &str) {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    restart_detached_with(&exe, tools, name, command);
+}
+
+pub(crate) fn restart_detached_with(exe: &Path, tools: &Path, name: &str, command: &str) {
+    use std::os::unix::process::CommandExt;
+    let _ = Command::new(exe)
+        .args(["run", "restart-session", name, command])
+        .env("PR_WATCH_TOOLS", tools)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .inspect_err(note_refusal);
+}
+
 #[cfg(test)]
 #[path = "tests/tmux.rs"]
 mod tests;

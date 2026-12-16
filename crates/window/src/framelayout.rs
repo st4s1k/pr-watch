@@ -49,7 +49,11 @@ impl Default for FrameLayout {
     fn default() -> Self {
         let mut frame = Self {
             version: Self::VERSION,
-            view: MainView::MyPrs,
+            view: if cfg!(feature = "plus") {
+                MainView::MyPrs
+            } else {
+                MainView::Reviews
+            },
             sizes: PanelSizes::default(),
             left_labels: true,
             right_labels: false,
@@ -134,6 +138,10 @@ impl FrameLayout {
     }
 
     pub fn set_view(&mut self, view: MainView) {
+        #[cfg(not(feature = "plus"))]
+        if view != MainView::Reviews {
+            return;
+        }
         if !self.dev_tools_on() && view.is_dev() {
             return;
         }
@@ -404,6 +412,11 @@ impl FrameLayout {
                 }
             }
         }
+        #[cfg(not(feature = "plus"))]
+        {
+            self.view = MainView::Reviews;
+        }
+        #[cfg(feature = "plus")]
         if !self.dev_tools_on() && self.view.is_dev() {
             self.view = MainView::MyPrs;
         }

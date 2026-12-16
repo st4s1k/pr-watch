@@ -128,3 +128,50 @@ fn stop_everything_logs_reason_and_second_shutdown_does_not_log_twice() {
         "{actions}"
     );
 }
+
+#[test]
+fn leaving_to_releases_lock_and_launches_target_bundle() {
+    let s = Sandbox::answering(&json!([]));
+    let open_log = s.root().join("open-calls.log");
+    std::env::set_var("PRW_OPEN_LOG", &open_log);
+    let state_dir = StateDir::new(s.state());
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let tokio = Arc::new(
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap(),
+    );
+    let parts = AppParts::new(&state_dir);
+    let runtime = tokio
+        .block_on(AppRuntime::start(
+            state_dir.clone(),
+            parts,
+            lock,
+            None,
+            None,
+        ))
+        .unwrap();
+    let current_bundle = s.root().join("PR Watch.app");
+    let plus_bundle = s.root().join("PR Watch Plus.app");
+    let around = AppAround::new(
+        state_dir.clone(),
+        &current_bundle.join("Contents/MacOS/PR Watch"),
+        Some(&current_bundle),
+        tokio,
+        runtime,
+    );
+    around
+        .leaving_to(&plus_bundle, true, "switch to PR Watch Plus")
+        .recv()
+        .unwrap();
+    assert!(!AppLock::is_running(&state_dir));
+    let logged = std::fs::read_to_string(&open_log).unwrap();
+    assert!(logged.contains("PR Watch Plus.app"), "{logged}");
+    assert!(logged.contains("shown"), "{logged}");
+    let dashboard = std::fs::read_to_string(state_dir.log("dashboard")).unwrap();
+    assert!(
+        dashboard.contains("Quit: app stopped (switch to PR Watch Plus)"),
+        "{dashboard}"
+    );
+}

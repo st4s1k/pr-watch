@@ -76,6 +76,14 @@ impl Around for FakeAround {
         self.0.begin_stop()
     }
 
+    fn leaving_to(&self, bundle: &Path, shown: bool, reason: &str) -> Receiver<String> {
+        self.0.calls.lock().unwrap().push(format!(
+            "leaving_to {} shown={shown} {reason}",
+            bundle.display()
+        ));
+        self.0.begin_stop()
+    }
+
     fn report(&self, message: &str, detail: &str) {
         self.0
             .calls
@@ -1287,4 +1295,62 @@ fn shell_leave_alone_skips_stop_on_exit() {
     shell.leave_alone();
     shell.on_exit();
     assert!(told.calls().is_empty(), "{:?}", told.calls());
+}
+
+#[test]
+fn install_plus_completion_releases_lock_via_shell_switch_to() {
+    let base_panel = PanelAnswer::parse(WORLD).unwrap();
+    let plus_path = PathBuf::from("/Applications/PR Watch Plus.app");
+    let (mut fixed, held) =
+        common::fixed::Fixed::new(prw_window::myprs::MyPrs::default(), "{}", "{}")
+            .holding_install_plus();
+    fixed.panel = Some(PanelAnswer {
+        plus_migration: true,
+        ..base_panel
+    });
+    let dir = folder("install-plus-switch");
+    let layout = dir.join("layout.json");
+    let told = Arc::new(Asked::default());
+    let bars = Bars::default();
+    let (_swap, swapped) = channel();
+    let shell = Shell::new(
+        Box::new(FakeAround(Arc::clone(&told))),
+        Login::new(Box::new(FakeLogin::new().0), dir.join("login-asked")),
+        swapped,
+    );
+    let tray = Tray::new(Box::new(FakeBar(bars)));
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(crate::common::setup)
+        .build_eframe(move |_cc| {
+            App::new(layout, Box::new(fixed))
+                .with_tray(tray)
+                .with_shell(shell)
+        });
+    harness.run_steps(4);
+    harness.get_by_label("Install PR Watch Plus").click();
+    harness.run_steps(4);
+
+    let sender = held.lock().unwrap().pop().expect("held sender");
+    let _ = sender.send(Ok(prw_window::updateline::InstallDone {
+        message: "Installed PR Watch Plus".into(),
+        installed_app: Some(plus_path.clone()),
+    }));
+    let (commands, _) = collected(&mut harness, 4);
+
+    assert_eq!(
+        told.calls(),
+        [format!(
+            "leaving_to {} shown=true switch to PR Watch Plus",
+            plus_path.display()
+        )]
+    );
+    assert!(
+        !commands.contains(&ViewportCommand::Close),
+        "must wait for AppAround to stop runtime and release AppLock before closing"
+    );
+
+    told.finish_stop();
+    let (commands, _) = collected(&mut harness, 4);
+    assert!(commands.contains(&ViewportCommand::Close));
 }

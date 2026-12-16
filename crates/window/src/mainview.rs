@@ -17,6 +17,7 @@ pub enum MainView {
 impl MainView {
     pub const ALL: [MainView; 3] = [MainView::Reviews, MainView::MyPrs, MainView::MyTickets];
     pub const WITHOUT_JIRA: [MainView; 2] = [MainView::Reviews, MainView::MyPrs];
+    pub const REVIEWS_ONLY: [MainView; 1] = [MainView::Reviews];
     #[cfg(feature = "dev")]
     pub const WITH_DEV: [MainView; 5] = [
         MainView::Reviews,
@@ -34,7 +35,12 @@ impl MainView {
     ];
 
     pub fn shown(jira_signed_in: bool, dev_tools: bool) -> &'static [MainView] {
-        #[cfg(feature = "dev")]
+        #[cfg(not(feature = "plus"))]
+        {
+            let _ = (jira_signed_in, dev_tools);
+            return &Self::REVIEWS_ONLY;
+        }
+        #[cfg(all(feature = "plus", feature = "dev"))]
         if dev_tools {
             return if jira_signed_in {
                 &Self::WITH_DEV
@@ -42,11 +48,14 @@ impl MainView {
                 &Self::WITH_DEV_WITHOUT_JIRA
             };
         }
-        let _ = dev_tools;
-        if jira_signed_in {
-            &Self::ALL
-        } else {
-            &Self::WITHOUT_JIRA
+        #[cfg(feature = "plus")]
+        {
+            let _ = dev_tools;
+            if jira_signed_in {
+                &Self::ALL
+            } else {
+                &Self::WITHOUT_JIRA
+            }
         }
     }
 

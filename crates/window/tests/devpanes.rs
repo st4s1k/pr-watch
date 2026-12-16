@@ -506,6 +506,16 @@ fn dev_restart_quits_without_stopping_watcher() {
             channel().1
         }
 
+        fn leaving_to(
+            &self,
+            _bundle: &std::path::Path,
+            _shown: bool,
+            _reason: &str,
+        ) -> Receiver<String> {
+            self.0.lock().unwrap().push("leaving_to");
+            channel().1
+        }
+
         fn report(&self, _message: &str, _detail: &str) {
             self.0.lock().unwrap().push("report");
         }

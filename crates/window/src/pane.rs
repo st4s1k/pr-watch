@@ -229,9 +229,9 @@ impl Pane {
     pub fn in_view_menu(self, jira: bool) -> bool {
         match self {
             Pane::Welcome | Pane::Draft => false,
-            Pane::Tickets => jira,
+            Pane::List => cfg!(feature = "plus"),
+            Pane::Tickets => cfg!(feature = "plus") && jira,
             Pane::Sidebar
-            | Pane::List
             | Pane::Reviews
             | Pane::Queue
             | Pane::Detail

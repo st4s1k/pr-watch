@@ -22,7 +22,7 @@ use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::stages::StagesAnswer;
 use prw_window::tickets::{Tickets, TicketsRead};
-use prw_window::updateline::UpdateLine;
+use prw_window::updateline::{InstallDone, UpdateLine};
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
@@ -111,6 +111,8 @@ pub type Held = Arc<Mutex<Vec<mpsc::Sender<Result<String, String>>>>>;
 pub type HeldRebase = Arc<Mutex<Vec<mpsc::Sender<Result<RebaseFacts, String>>>>>;
 pub type HeldMyPrs = Arc<Mutex<Vec<mpsc::Sender<Result<MyPrs, String>>>>>;
 
+pub type HeldInstallPlus = Arc<Mutex<Vec<mpsc::Sender<Result<InstallDone, String>>>>>;
+
 pub struct Fixed {
     pub prs: MyPrs,
     pub tickets: &'static str,
@@ -129,6 +131,7 @@ pub struct Fixed {
     pub held: Option<Held>,
     pub rebase_held: Option<HeldRebase>,
     pub prs_held: Option<HeldMyPrs>,
+    pub install_plus_held: Option<HeldInstallPlus>,
     pub hold_presses: Arc<AtomicBool>,
     parked: Arc<Mutex<Vec<Box<dyn Any + Send>>>>,
 }
@@ -153,6 +156,7 @@ impl Fixed {
             held: None,
             rebase_held: None,
             prs_held: None,
+            install_plus_held: None,
             hold_presses: Arc::new(AtomicBool::new(false)),
             parked: Arc::new(Mutex::new(Vec::new())),
         }
@@ -177,6 +181,12 @@ impl Fixed {
     pub fn holding_my_prs(mut self) -> (Self, HeldMyPrs) {
         let held = HeldMyPrs::default();
         self.prs_held = Some(Arc::clone(&held));
+        (self, held)
+    }
+
+    pub fn holding_install_plus(mut self) -> (Self, HeldInstallPlus) {
+        let held = HeldInstallPlus::default();
+        self.install_plus_held = Some(Arc::clone(&held));
         (self, held)
     }
 
@@ -295,6 +305,7 @@ impl Fixed {
             }
             PanelPress::PauseNoteSeen => "POST /api/action pause-note-seen".into(),
             PanelPress::ProviderNoteSeen => "POST /api/action provider-note-seen".into(),
+            PanelPress::DismissPlusMigration => "POST /api/action migration-plus-dismiss".into(),
             PanelPress::TakeWatcher => "POST /api/action take-watcher".into(),
         }
     }
@@ -370,9 +381,28 @@ impl Prw for Fixed {
         receive
     }
 
-    fn update_now(&self) -> Receiver<Result<String, String>> {
+    fn update_now(&self) -> Receiver<Result<InstallDone, String>> {
         self.log("POST /api/update");
         mpsc::channel().1
+    }
+
+    fn update_now_edition(&self, edition: Option<String>) -> Receiver<Result<InstallDone, String>> {
+        match edition {
+            Some(edition) => self.log(format!("POST /api/update {edition}")),
+            None => self.log("POST /api/update"),
+        }
+        mpsc::channel().1
+    }
+
+    fn install_plus(&self) -> Receiver<Result<InstallDone, String>> {
+        self.log("POST /api/update/plus");
+        let (send, receive) = mpsc::channel();
+        if let Some(held) = &self.install_plus_held {
+            held.lock().unwrap().push(send);
+        } else {
+            let _ = send.send(Ok(InstallDone::message("Installed PR Watch Plus")));
+        }
+        receive
     }
 
     fn update_check(&self) -> Receiver<Result<String, String>> {

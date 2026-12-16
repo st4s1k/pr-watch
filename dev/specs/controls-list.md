@@ -30,6 +30,8 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Banner, Open Settings (button) · opens /settings · rust-install · test: settings_page · window: Top bar › Open Settings
 - Provider note, Got it (button) · `POST /api/action provider-note-seen` · rust-switch · test: controls · window: Top bar › Got it, provider note · sends POST /api/action provider-note-seen
 - Provider note, AI provider settings (button) · `POST /api/action provider-note-seen` · rust-switch · test: controls · window: Top bar › AI provider settings · sends POST /api/action provider-note-seen
+- Plus migration banner, Install PR Watch Plus (button) · `POST /api/update/plus` · rust-updates · test: updates · window: Top bar › Install PR Watch Plus
+- Plus migration banner, Keep reviews only (button) · `POST /api/action migration-plus-dismiss` · rust-switch · test: controls · window: Top bar › Keep reviews only
 
 ### PRs of others (All and the repo tabs)
 - Approve and Approve again (button) · `POST /api/approve` · rust-reviews · test: act_review_post · window: Detail › Approve · at once: Approving… · window: Detail › Approve again · at once: Approving…

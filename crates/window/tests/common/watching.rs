@@ -19,7 +19,7 @@ use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
-use prw_window::updateline::UpdateLine;
+use prw_window::updateline::{InstallDone, UpdateLine};
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use std::collections::{BTreeMap, VecDeque};
@@ -176,6 +176,7 @@ pub struct Seen {
     pub held_now: Vec<Sender<Answer<Pressed>>>,
     pub update_reads: usize,
     pub updates: usize,
+    pub update_editions: Vec<Option<String>>,
     pub merged_reads: Vec<Option<String>>,
     pub history_reads: Vec<bool>,
     pub merged_presses: Vec<MergedPress>,
@@ -651,10 +652,20 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    fn update_now(&self) -> Receiver<Answer<String>> {
+    fn update_now(&self) -> Receiver<Answer<InstallDone>> {
         self.seen.lock().unwrap().updates += 1;
         let answer = self.update_now.lock().unwrap().take();
-        Self::answered(answer)
+        Self::answered(answer.map(InstallDone::message))
+    }
+
+    fn update_now_edition(&self, edition: Option<String>) -> Receiver<Answer<InstallDone>> {
+        {
+            let mut seen = self.seen.lock().unwrap();
+            seen.updates += 1;
+            seen.update_editions.push(edition);
+        }
+        let answer = self.update_now.lock().unwrap().take();
+        Self::answered(answer.map(InstallDone::message))
     }
 
     fn reveal(&self, reveal: Reveal) -> Receiver<Answer<String>> {

@@ -52,7 +52,7 @@ impl MissingRow {
         if self.key == "login" || self.key.starts_with("login:") {
             Some(Go::Settings(Section::Github))
         } else if self.key == "jira" {
-            Some(Go::Settings(Section::Jira))
+            cfg!(feature = "plus").then_some(Go::Settings(Section::Jira))
         } else if self.key == "provider-none" {
             Some(Go::Settings(Section::Claude))
         } else if self.key == "repo" {
@@ -168,7 +168,11 @@ impl WelcomePane<'_> {
                             return;
                         }
                         ui.label(RichText::new("Each row says what to do.").color(t.muted));
-                        for row in &answer.rows {
+                        for row in answer
+                            .rows
+                            .iter()
+                            .filter(|row| cfg!(feature = "plus") || row.key != "jira")
+                        {
                             ui.add_space(theme::KIT_SECTION_GAP);
                             if let Some(go) = Self::row(ui, row, self.tokens) {
                                 pressed = Some(go);

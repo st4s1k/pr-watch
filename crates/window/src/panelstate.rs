@@ -4,6 +4,8 @@ use crate::panel::{PanelAnswer, PanelPress};
 use crate::prw::Prw;
 use crate::settings::Section;
 use crate::tray::TrayShown;
+use crate::updateline::InstallDone;
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 const OPEN_EVERY: f64 = 2.0;
@@ -86,6 +88,8 @@ pub enum PanelGo {
     NoteSeen,
     ProviderNoteSeen,
     ProviderSettings,
+    InstallPlus,
+    DismissPlusMigration,
     Back(i64),
     Take,
     Switch {
@@ -112,6 +116,14 @@ pub enum Outside {
     Quit,
 }
 
+#[derive(Default)]
+enum PlusInstall {
+    #[default]
+    Idle,
+    Running(Receiver<Result<InstallDone, String>>),
+    Failed(String),
+}
+
 pub struct PanelState {
     pub answer: Option<PanelAnswer>,
     pub failed: Option<String>,
@@ -121,6 +133,8 @@ pub struct PanelState {
     pub asking: Option<PanelAsk>,
     reading: Option<Receiver<Result<PanelAnswer, String>>>,
     pressing: Vec<Receiver<Result<String, String>>>,
+    plus_install: PlusInstall,
+    switch_to: Option<PathBuf>,
     next: f64,
 }
 
@@ -135,6 +149,8 @@ impl Default for PanelState {
             asking: None,
             reading: None,
             pressing: Vec::new(),
+            plus_install: PlusInstall::Idle,
+            switch_to: None,
             next: 0.0,
         }
     }
@@ -142,6 +158,21 @@ impl Default for PanelState {
 
 impl PanelState {
     const TILE_ORDER: [&str; 4] = ["me", "reviewing", "queued", "mine"];
+
+    pub fn plus_installing(&self) -> bool {
+        matches!(self.plus_install, PlusInstall::Running(_))
+    }
+
+    pub fn plus_install_error(&self) -> Option<&str> {
+        match &self.plus_install {
+            PlusInstall::Failed(why) => Some(why),
+            _ => None,
+        }
+    }
+
+    pub fn take_switch_to(&mut self) -> Option<PathBuf> {
+        self.switch_to.take()
+    }
 
     pub fn open(&mut self) {
         self.open = true;
@@ -207,6 +238,27 @@ impl PanelState {
             });
         if pressed > self.pressing.len() {
             self.next = 0.0;
+        }
+        if let PlusInstall::Running(receiver) = &self.plus_install {
+            let done = match receiver.try_recv() {
+                Ok(result) => Some(result),
+                Err(TryRecvError::Empty) => None,
+                Err(TryRecvError::Disconnected) => Some(Err(
+                    "Installing PR Watch Plus ended without an answer".into(),
+                )),
+            };
+            if let Some(result) = done {
+                match result {
+                    Ok(done) => {
+                        self.plus_install = PlusInstall::Idle;
+                        if let Some(app) = done.installed_app {
+                            self.switch_to = Some(app);
+                        }
+                    }
+                    Err(why) => self.plus_install = PlusInstall::Failed(why),
+                }
+                self.next = 0.0;
+            }
         }
         if self.reading.is_none() && now >= self.next {
             self.reading = Some(prw.panel());
@@ -299,6 +351,20 @@ impl PanelState {
                 }
                 self.press(PanelPress::ProviderNoteSeen, prw);
                 return Some(Outside::Settings(Section::Claude));
+            }
+            PanelGo::InstallPlus => {
+                if !self.plus_installing() {
+                    self.plus_install = PlusInstall::Running(prw.install_plus());
+                }
+            }
+            PanelGo::DismissPlusMigration => {
+                if !self.plus_installing() {
+                    self.plus_install = PlusInstall::Idle;
+                    if let Some(answer) = &mut self.answer {
+                        answer.plus_migration = false;
+                    }
+                    self.press(PanelPress::DismissPlusMigration, prw);
+                }
             }
             PanelGo::Back(seconds) => {
                 if let Some(answer) = &mut self.answer {

@@ -653,7 +653,11 @@ impl Bars<'_> {
             let Some(answer) = self.app.state.panel.answer.as_ref() else {
                 return;
             };
-            let notices = Notices { answer };
+            let notices = Notices {
+                answer,
+                plus_installing: self.app.state.panel.plus_installing(),
+                plus_error: self.app.state.panel.plus_install_error(),
+            };
             if !notices.any() {
                 return;
             }
@@ -1157,7 +1161,12 @@ impl Bars<'_> {
                         let answer = self.app.state.queue.answer.as_ref();
                         let bars = answer
                             .into_iter()
-                            .flat_map(|a| a.queues.iter().rev())
+                            .flat_map(|a| {
+                                a.queues
+                                    .iter()
+                                    .filter(|q| cfg!(feature = "plus") || q.name != "mine")
+                                    .rev()
+                            })
                             .take(plan.queues_shown);
                         let mut pressed = false;
                         for queue in bars {
@@ -1230,7 +1239,12 @@ impl Bars<'_> {
         };
         let mut queues_shown = 0;
         if let Some(answer) = self.app.state.queue.answer.as_ref() {
-            for queue in answer.queues.iter().rev() {
+            for queue in answer
+                .queues
+                .iter()
+                .filter(|q| cfg!(feature = "plus") || q.name != "mine")
+                .rev()
+            {
                 if take(Self::queue_item_width(ui, &queue.bar)) {
                     queues_shown += 1;
                 } else {

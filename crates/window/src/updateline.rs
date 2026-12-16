@@ -9,6 +9,7 @@ use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, semibold};
 use serde::Deserialize;
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -53,13 +54,15 @@ pub struct UpdateText {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct UpdateLine {
     #[serde(deserialize_with = "null_default")]
     pub show: Show,
     #[serde(deserialize_with = "null_default")]
     pub words: String,
     pub why: Option<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub migrate_to_plus: bool,
     #[serde(deserialize_with = "null_default")]
     pub dialog: UpdateText,
 }
@@ -77,9 +80,24 @@ impl UpdateLine {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InstallDone {
+    pub message: String,
+    pub installed_app: Option<PathBuf>,
+}
+
+impl InstallDone {
+    pub fn message(text: impl Into<String>) -> Self {
+        InstallDone {
+            message: text.into(),
+            installed_app: None,
+        }
+    }
+}
+
 enum Install {
     Idle,
-    Running(Receiver<Result<String, String>>),
+    Running(Receiver<Result<InstallDone, String>>),
     Done(Result<String, String>),
 }
 
@@ -89,6 +107,7 @@ pub struct UpdateState {
     open: bool,
     fresh: bool,
     install: Install,
+    switch_to: Option<PathBuf>,
 }
 
 impl Default for UpdateState {
@@ -99,6 +118,7 @@ impl Default for UpdateState {
             open: false,
             fresh: true,
             install: Install::Idle,
+            switch_to: None,
         }
     }
 }
@@ -110,6 +130,10 @@ impl UpdateState {
 
     pub fn is_installing(&self) -> bool {
         matches!(self.install, Install::Running(_))
+    }
+
+    pub fn take_switch_to(&mut self) -> Option<PathBuf> {
+        self.switch_to.take()
     }
 
     pub fn read_round(&mut self, prw: &dyn Prw) {
@@ -125,8 +149,16 @@ impl UpdateState {
     }
 
     pub fn install(&mut self, prw: &dyn Prw) {
+        self.install_edition(prw, None);
+    }
+
+    pub fn install_edition(&mut self, prw: &dyn Prw, edition: Option<&str>) {
         if !self.is_installing() {
-            self.install = Install::Running(prw.update_now());
+            let rx = match edition {
+                Some(edition) => prw.update_now_edition(Some(edition.to_string())),
+                None => prw.update_now(),
+            };
+            self.install = Install::Running(rx);
         }
     }
 
@@ -152,7 +184,15 @@ impl UpdateState {
                 }
             };
             if let Some(result) = done {
-                self.install = Install::Done(result);
+                self.install = Install::Done(match result {
+                    Ok(done) => {
+                        if let Some(app) = done.installed_app {
+                            self.switch_to = Some(app);
+                        }
+                        Ok(done.message)
+                    }
+                    Err(why) => Err(why),
+                });
                 self.reading = None;
                 self.read_round(prw);
             }
@@ -254,6 +294,8 @@ impl UpdateSpot<'_> {
 enum Answer {
     Waiting,
     UpdateNow,
+    UpdatePlus,
+    SwitchBase,
     Close,
 }
 
@@ -264,24 +306,32 @@ impl UpdateDialog {
         if !state.open {
             return;
         }
-        let text = state
-            .answer
-            .as_ref()
-            .map(|line| line.dialog.clone())
-            .unwrap_or_default();
-        let modal = Modal::new(Id::unique("prw-update-available"))
-            .show(ctx, |ui| Self::body(ui, &text, &state.install, state.fresh));
+        let (text, migrate_to_plus) = state.answer.as_ref().map_or_else(
+            || (UpdateText::default(), false),
+            |line| (line.dialog.clone(), line.migrate_to_plus),
+        );
+        let modal = Modal::new(Id::unique("prw-update-available")).show(ctx, |ui| {
+            Self::body(ui, &text, migrate_to_plus, &state.install, state.fresh)
+        });
         state.fresh = false;
         let running = state.is_installing();
         match modal.inner {
             Answer::UpdateNow => state.install(prw),
+            Answer::UpdatePlus => state.install_edition(prw, Some("plus")),
+            Answer::SwitchBase => state.install_edition(prw, Some("app")),
             Answer::Close => state.open = false,
             Answer::Waiting if modal.should_close() && !running => state.open = false,
             Answer::Waiting => {}
         }
     }
 
-    fn body(ui: &mut Ui, text: &UpdateText, install: &Install, first: bool) -> Answer {
+    fn body(
+        ui: &mut Ui,
+        text: &UpdateText,
+        migrate_to_plus: bool,
+        install: &Install,
+        first: bool,
+    ) -> Answer {
         let t = theme::tokens(ui.ctx());
         ui.set_max_width(theme::DIALOG_WIDTH);
         ui.label(RichText::new("Update available").font(semibold(theme::HEADING)));
@@ -315,7 +365,7 @@ impl UpdateDialog {
             }
         }
         ui.add_space(theme::SECTION_GAP);
-        Self::foot(ui, install, first)
+        Self::foot(ui, migrate_to_plus, install, first)
     }
 
     pub(crate) fn notes(ui: &mut Ui, notes: &[Note]) {
@@ -346,12 +396,17 @@ impl UpdateDialog {
         .show(ui);
     }
 
-    fn foot(ui: &mut Ui, install: &Install, first: bool) -> Answer {
+    fn foot(ui: &mut Ui, migrate_to_plus: bool, install: &Install, first: bool) -> Answer {
         let update = [Press::main("Update now")];
-        let (cancel, presses, answer): (_, &[Press], _) = match install {
-            Install::Idle => ("Cancel", &update, Answer::UpdateNow),
+        let migrate = [
+            Press::main("Update to PR Watch Plus"),
+            Press::boxed("Switch to PR Watch (reviews only)"),
+        ];
+        let (cancel, presses): (_, &[Press]) = match install {
+            Install::Idle if migrate_to_plus => ("Cancel", &migrate),
+            Install::Idle => ("Cancel", &update),
             Install::Running(_) => return Answer::Waiting,
-            Install::Done(_) => ("Done", &[], Answer::Close),
+            Install::Done(_) => ("Done", &[]),
         };
         let foot = Foot {
             cancel: Some(Press::boxed(cancel)),
@@ -359,7 +414,9 @@ impl UpdateDialog {
             first: first && matches!(install, Install::Idle),
         };
         match foot.show_holding_cancel(ui) {
-            Pressed::Press(_) => answer,
+            Pressed::Press(0) if migrate_to_plus => Answer::UpdatePlus,
+            Pressed::Press(1) if migrate_to_plus => Answer::SwitchBase,
+            Pressed::Press(_) => Answer::UpdateNow,
             Pressed::Cancel => Answer::Close,
             Pressed::Waiting => Answer::Waiting,
         }

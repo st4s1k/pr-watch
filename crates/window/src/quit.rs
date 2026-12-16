@@ -1,4 +1,5 @@
 use crate::around::Around;
+use std::path::Path;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 const LONGEST: f64 = 120.0;
@@ -36,6 +37,14 @@ impl Quit {
         self.state = State::Leaving {
             done: around.leaving(shown, reason),
         };
+    }
+
+    pub fn leave_to(&mut self, around: &dyn Around, bundle: &Path, shown: bool, reason: &str) {
+        if matches!(self.state, State::Running) {
+            self.state = State::Leaving {
+                done: around.leaving_to(bundle, shown, reason),
+            };
+        }
     }
 
     pub fn is_leaving(&self) -> bool {

@@ -61,6 +61,28 @@ impl Section {
         Section::Appearance,
     ];
 
+    pub const BASE: [Section; 11] = [
+        Section::General,
+        Section::Github,
+        Section::Checking,
+        Section::Automation,
+        Section::Reviews,
+        Section::ReposRules,
+        Section::Updates,
+        Section::Claude,
+        Section::Advanced,
+        Section::Shortcuts,
+        Section::Appearance,
+    ];
+
+    pub fn visible() -> &'static [Section] {
+        if cfg!(feature = "plus") {
+            &Self::ALL
+        } else {
+            &Self::BASE
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Section::Github => "GitHub",
@@ -735,6 +757,9 @@ pub struct Settings<'a> {
 impl Settings<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Vec<SettingsAsk> {
         crate::profile_fn!();
+        if !Section::visible().contains(&self.state.section) {
+            self.state.section = Section::General;
+        }
         let mut asks = Vec::new();
         if !self.state.started && self.state.accounts.is_none() {
             self.state.started = true;
@@ -782,7 +807,7 @@ impl Settings<'_> {
             .auto_shrink([false, false])
             .max_height((ui.available_height() - foot).max(theme::ROW))
             .show(ui, |ui| {
-                for section in Section::ALL {
+                for &section in Section::visible() {
                     let active = self.state.section == section;
                     let hits = self.hits(section);
                     let name = match hits {

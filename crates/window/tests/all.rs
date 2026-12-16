@@ -47,6 +47,7 @@ mod docs;
 mod draftbody;
 mod draftfold;
 mod drawlag;
+mod editions;
 mod errors;
 mod fields;
 mod folds;

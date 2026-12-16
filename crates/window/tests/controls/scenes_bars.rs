@@ -34,6 +34,10 @@ impl BarScenes {
         });
     }
 
+    fn plus_migration(answer: &mut PanelAnswer) {
+        answer.plus_migration = true;
+    }
+
     fn banner(answer: &mut PanelAnswer, button: BannerButton) {
         answer.banner = Some(PanelBanner {
             text: "The watcher runs from another copy, with its settings, not this copy.".into(),
@@ -120,6 +124,14 @@ impl BarScenes {
                 Self::over(Self::provider_note)
             })
             .sends("POST /api/action provider-note-seen"),
+            Scene::of("Top bar › Install PR Watch Plus", Pane::List, || {
+                Self::over(Self::plus_migration)
+            })
+            .sends("POST /api/update/plus"),
+            Scene::of("Top bar › Keep reviews only", Pane::List, || {
+                Self::over(Self::plus_migration)
+            })
+            .sends("POST /api/action migration-plus-dismiss"),
             Scene::of("Settings › Check for updates", Pane::Settings, Worlds::prs)
                 .after(&[Target::label("Updates")])
                 .sends("POST /api/update/check"),

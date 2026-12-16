@@ -23,7 +23,7 @@ use crate::reviews::Reviews;
 use crate::sessions::{Screen, ScreenSize, SessionsAnswer};
 use crate::stages::StagesAnswer;
 use crate::tickets::{Tickets, TicketsRead};
-use crate::updateline::UpdateLine;
+use crate::updateline::{InstallDone, UpdateLine};
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use crate::whatsnew::WhatsNew;
@@ -544,7 +544,18 @@ pub trait Prw {
         std::sync::mpsc::channel().1
     }
 
-    fn update_now(&self) -> Receiver<Result<String, String>> {
+    fn update_now(&self) -> Receiver<Result<InstallDone, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn update_now_edition(
+        &self,
+        _edition: Option<String>,
+    ) -> Receiver<Result<InstallDone, String>> {
+        self.update_now()
+    }
+
+    fn install_plus(&self) -> Receiver<Result<InstallDone, String>> {
         std::sync::mpsc::channel().1
     }
 

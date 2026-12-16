@@ -8,12 +8,15 @@ use prw_ui::widgets;
 
 pub struct Notices<'a> {
     pub answer: &'a PanelAnswer,
+    pub plus_installing: bool,
+    pub plus_error: Option<&'a str>,
 }
 
 impl Notices<'_> {
     pub fn any(&self) -> bool {
         self.answer.pause_note.is_some()
             || self.answer.provider_note.is_some()
+            || self.answer.plus_migration
             || self.answer.banner.is_some()
     }
 
@@ -71,6 +74,11 @@ impl Notices<'_> {
                 );
             });
         }
+        if self.answer.plus_migration {
+            if let Some(picked) = self.plus_migration_strip(ui) {
+                go = Some(picked);
+            }
+        }
         if let Some(banner) = &self.answer.banner {
             let (fill, ink) = match banner.tone {
                 PanelTone::Amber => (t.raised, t.amber),
@@ -101,6 +109,55 @@ impl Notices<'_> {
                 }
             });
         }
+        go
+    }
+
+    fn plus_migration_strip(&self, ui: &mut Ui) -> Option<PanelGo> {
+        let t = theme::tokens(ui.ctx());
+        let mut go = None;
+        Self::strip_frame(ui, t.raised, |ui| {
+            let right_w = if self.plus_installing {
+                SplitRow::link_w(ui, "Installing PR Watch Plus\u{2026}", false)
+                    + theme::SPINNER_SMALL
+                    + theme::SMALL_GAP
+            } else {
+                SplitRow::sum_w(
+                    ui,
+                    &[
+                        SplitRow::link_w(ui, "Install PR Watch Plus", false),
+                        SplitRow::link_w(ui, "Keep reviews only", false),
+                    ],
+                )
+            };
+            SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(
+                ui,
+                |ui| {
+                    ui.label(
+                        RichText::new(
+                            "My PRs and Jira tickets moved to PR Watch Plus. Your settings and data are safe.",
+                        )
+                        .color(t.text),
+                    );
+                },
+                |ui| {
+                    if self.plus_installing {
+                        ui.add(eframe::egui::Spinner::new().size(theme::SPINNER_SMALL));
+                        ui.label(RichText::new("Installing PR Watch Plus\u{2026}").color(t.muted));
+                    } else {
+                        if widgets::link(ui, "Install PR Watch Plus", false).clicked() {
+                            go = Some(PanelGo::InstallPlus);
+                        }
+                        if widgets::link(ui, "Keep reviews only", false).clicked() {
+                            go = Some(PanelGo::DismissPlusMigration);
+                        }
+                    }
+                },
+            );
+            if let Some(why) = self.plus_error.filter(|_| !self.plus_installing) {
+                ui.add_space(theme::ROW_GAP);
+                ui.label(RichText::new(why).color(t.red));
+            }
+        });
         go
     }
 

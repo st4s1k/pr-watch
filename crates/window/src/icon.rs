@@ -91,16 +91,21 @@ pub struct AppIcon;
 
 impl AppIcon {
     pub const SVG: &str = include_str!("../assets/icon.svg");
+    pub const PLUS_SVG: &str = include_str!("../assets/icon-plus.svg");
     #[cfg(feature = "dev")]
     pub const DEV_SVG: &str = include_str!("../assets/icon-dev.svg");
     pub const TEMPLATE_SVG: &str = include_str!("../assets/icon-template.svg");
 
-    fn active_svg() -> &'static str {
+    pub fn active_svg() -> &'static str {
         #[cfg(feature = "dev")]
         {
             Self::DEV_SVG
         }
-        #[cfg(not(feature = "dev"))]
+        #[cfg(all(feature = "plus", not(feature = "dev")))]
+        {
+            Self::PLUS_SVG
+        }
+        #[cfg(not(feature = "plus"))]
         {
             Self::SVG
         }

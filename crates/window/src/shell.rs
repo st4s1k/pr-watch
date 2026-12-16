@@ -103,6 +103,10 @@ impl Shell {
         self.quit.left()
     }
 
+    pub fn switch_to(&mut self, bundle: &std::path::Path, shown: bool, reason: &str) {
+        self.quit.leave_to(&*self.around, bundle, shown, reason);
+    }
+
     pub fn is_leaving(&self) -> bool {
         self.quit.is_leaving()
     }

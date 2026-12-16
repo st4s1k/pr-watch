@@ -75,13 +75,8 @@ impl AppAround {
     }
 }
 
-impl Around for AppAround {
-    fn stop_everything(&self, reason: &str) -> Receiver<String> {
-        self.stop_then(reason, |_| {})
-    }
-
-    fn leaving(&self, shown: bool, reason: &str) -> Receiver<String> {
-        let bundle = self.bundle.clone();
+impl AppAround {
+    fn leave_bundle(&self, bundle: Option<PathBuf>, shown: bool, reason: &str) -> Receiver<String> {
         self.stop_then(reason, move |state_dir| {
             let Some(bundle) = bundle else {
                 return;
@@ -91,6 +86,20 @@ impl Around for AppAround {
                 Self::log(state_dir, &format!("relaunch failed: {why}"));
             }
         })
+    }
+}
+
+impl Around for AppAround {
+    fn stop_everything(&self, reason: &str) -> Receiver<String> {
+        self.stop_then(reason, |_| {})
+    }
+
+    fn leaving(&self, shown: bool, reason: &str) -> Receiver<String> {
+        self.leave_bundle(self.bundle.clone(), shown, reason)
+    }
+
+    fn leaving_to(&self, bundle: &Path, shown: bool, reason: &str) -> Receiver<String> {
+        self.leave_bundle(Some(bundle.to_path_buf()), shown, reason)
     }
 
     fn report(&self, message: &str, detail: &str) {

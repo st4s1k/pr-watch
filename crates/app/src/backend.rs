@@ -30,7 +30,7 @@ use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::stages::{StagesAnswer, REVIEW, TICKET};
 use prw_window::tickets::{Tickets, TicketsRead};
-use prw_window::updateline::UpdateLine;
+use prw_window::updateline::{InstallDone, UpdateLine};
 use prw_window::usage::UsageAnswer;
 use prw_window::wake::Wake;
 use prw_window::welcome::Welcome;
@@ -173,6 +173,9 @@ impl BackendPrw {
             PanelPress::PauseNoteSeen => json!({"action": ButtonWord::PauseNoteSeen.as_str()}),
             PanelPress::ProviderNoteSeen => {
                 json!({"action": ButtonWord::ProviderNoteSeen.as_str()})
+            }
+            PanelPress::DismissPlusMigration => {
+                json!({"action": ButtonWord::MigrationPlusDismiss.as_str()})
             }
             PanelPress::TakeWatcher => json!({"action": ButtonWord::TakeWatcher.as_str()}),
         };
@@ -335,6 +338,22 @@ impl BackendPrw {
         })
     }
 
+    fn post_install(
+        &self,
+        path: &'static str,
+        body: Value,
+    ) -> Receiver<Result<InstallDone, String>> {
+        self.on_thread(move |rt| {
+            let (status, raw) = Backend::post(rt, path, &body);
+            let message = Self::accepted(status, &raw).ok_or_else(|| Self::why(status, &raw))?;
+            let installed_app = raw["installedApp"].as_str().map(std::path::PathBuf::from);
+            Ok(InstallDone {
+                message,
+                installed_app,
+            })
+        })
+    }
+
     pub(crate) fn record_draw_lag(state_dir: &StateDir, key: &str, state: &str, gap_secs: i64) {
         tracing::info!(target: "spans", span = "window.lag", ms = gap_secs * 1000, key, state);
         prw_core::log::Logs::new(state_dir).line(
@@ -472,8 +491,20 @@ impl Prw for BackendPrw {
         self.read(path, "Recent", RecentAnswer::parse)
     }
 
-    fn update_now(&self) -> Receiver<Result<String, String>> {
-        self.post("/api/update", json!({}))
+    fn update_now(&self) -> Receiver<Result<InstallDone, String>> {
+        self.post_install("/api/update", json!({}))
+    }
+
+    fn update_now_edition(&self, edition: Option<String>) -> Receiver<Result<InstallDone, String>> {
+        let body = match edition {
+            Some(edition) => json!({"edition": edition}),
+            None => json!({}),
+        };
+        self.post_install("/api/update", body)
+    }
+
+    fn install_plus(&self) -> Receiver<Result<InstallDone, String>> {
+        self.post_install("/api/update/plus", json!({}))
     }
 
     fn update_check(&self) -> Receiver<Result<String, String>> {

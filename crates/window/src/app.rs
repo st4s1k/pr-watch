@@ -260,6 +260,9 @@ impl App {
         self.timed("poll_recent", Self::poll_recent);
         self.timed("poll_chat", |app| app.poll_chat(now));
         self.timed("poll_update", |app| app.state.update.poll(&*app.prw));
+        if let Some(bundle) = self.state.update.take_switch_to() {
+            self.switch_app(&bundle, ui.ctx());
+        }
         self.timed("poll_panel", |app| app.poll_panel(ui.ctx(), now));
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
@@ -423,7 +426,10 @@ impl App {
     }
 
     fn ask_my_prs(&mut self) {
-        self.reading = Some(self.prw.my_prs());
+        #[cfg(feature = "plus")]
+        {
+            self.reading = Some(self.prw.my_prs());
+        }
         if self.on_screen(Pane::Welcome) || self.state.welcome.awaits_first_answer() {
             self.state.welcome.read(&*self.prw);
         }
@@ -433,6 +439,7 @@ impl App {
         self.state.queue.read_round(&*self.prw);
         self.state.update.read_round(&*self.prw);
         self.read_merged_and_recent();
+        #[cfg(feature = "plus")]
         if self.on_screen(Pane::List) {
             let open = self.state.folds.open(&Folds::history("all"), false);
             self.state.history.read(&*self.prw, open);
@@ -485,7 +492,13 @@ impl App {
         }
         match self.state.read_at {
             Some(at) if REFRESH_EVERY - (now - at) > 0.0 => {}
-            _ => self.read_my_prs(),
+            _ => {
+                self.read_my_prs();
+                #[cfg(not(feature = "plus"))]
+                {
+                    self.state.read_at = Some(now);
+                }
+            }
         }
     }
 
@@ -497,16 +510,24 @@ impl App {
     }
 
     fn poll_tickets(&mut self, now: f64) {
-        let landed = self.state.tickets.poll(&*self.prw, now);
-        self.state.tickets.follow_pick(&*self.prw);
-        if landed && !self.state.tickets.is_reading() {
-            self.state.pending.listed(Listed::Tickets);
+        #[cfg(not(feature = "plus"))]
+        {
+            let _ = now;
+            return;
         }
-        if self.state.jira_signed_in {
-            self.state.tickets.read_when_due(&*self.prw, now);
+        #[cfg(feature = "plus")]
+        {
+            let landed = self.state.tickets.poll(&*self.prw, now);
+            self.state.tickets.follow_pick(&*self.prw);
+            if landed && !self.state.tickets.is_reading() {
+                self.state.pending.listed(Listed::Tickets);
+            }
+            if self.state.jira_signed_in {
+                self.state.tickets.read_when_due(&*self.prw, now);
+            }
+            let shown = self.on_screen(Pane::Tickets);
+            self.state.tickets.poll_chats(&*self.prw, now, shown);
         }
-        let shown = self.on_screen(Pane::Tickets);
-        self.state.tickets.poll_chats(&*self.prw, now, shown);
     }
 
     fn poll_errors(&mut self, now: f64) {
@@ -593,6 +614,9 @@ impl App {
     fn poll_panel(&mut self, ctx: &Context, now: f64) {
         crate::profile_fn!();
         self.state.panel.poll(&*self.prw, now);
+        if let Some(bundle) = self.state.panel.take_switch_to() {
+            self.switch_app(&bundle, ctx);
+        }
         let mut chosen = Vec::new();
         if let Some(tray) = &mut self.tray {
             let ink = if ctx.system_theme() == Some(egui::Theme::Dark) {
@@ -717,6 +741,19 @@ impl App {
             return self.presence.quit(ctx);
         }
         shell.quit(now, reason);
+        self.finish_leaving(ctx, now);
+    }
+
+    fn switch_app(&mut self, bundle: &std::path::Path, ctx: &Context) {
+        let shown = !self.presence.is_hidden();
+        let Some(shell) = &mut self.shell else {
+            return;
+        };
+        shell.switch_to(bundle, shown, "switch to PR Watch Plus");
+        self.finish_leaving(ctx, ctx.input(|i| i.time));
+    }
+
+    fn finish_leaving(&mut self, ctx: &Context, now: f64) {
         self.close_panel(now);
         self.presence.hide(ctx);
         if let Some(tray) = &mut self.tray {
@@ -830,7 +867,10 @@ impl App {
     }
 
     fn schedule_panel(&self, ctx: &Context, now: f64) {
-        if self.state.panel.open {
+        if self.state.panel.open
+            || self.state.panel.plus_installing()
+            || self.state.update.is_installing()
+        {
             ctx.request_repaint_after(POLL_EVERY);
         } else if let Some(wait) = self.state.panel.next_wait(now) {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
@@ -1199,7 +1239,10 @@ impl App {
         if self.state.pending.take_fresh() {
             ctx.request_repaint();
         }
-        if self.state.panel.open {
+        if self.state.panel.open
+            || self.state.panel.plus_installing()
+            || self.state.update.is_installing()
+        {
             ctx.request_repaint_after(POLL_EVERY);
         }
         let now = ctx.input(|i| i.time);

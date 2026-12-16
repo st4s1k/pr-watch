@@ -85,7 +85,7 @@ pub(crate) mod pr_merge {
         let main_red = main_checks("failure");
         red(&w, &remote, vec![main_red]);
         check(&w.s);
-        assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
+        assert_eq!(state(&w.s, "orders#167"), "waits_for_approval");
         assert!(reruns(&w).is_empty(), "{:?}", w.s.github_seen());
         assert!(session(&w, session_id(Kind::Check, "ORD-5", "orders", "167")).is_none());
 
@@ -94,7 +94,7 @@ pub(crate) mod pr_merge {
         check(&w.s);
         assert_eq!(reruns(&w).len(), 1, "{:?}", reruns(&w));
         assert!(reruns(&w)[0].contains("repos/acme/orders/actions/runs/555/rerun-failed-jobs"));
-        assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
+        assert_eq!(state(&w.s, "orders#167"), "waits_for_approval");
         assert!(
             session(&w, session_id(Kind::Check, "ORD-5", "orders", "167")).is_none(),
             "not before it ran again"
@@ -272,7 +272,7 @@ pub(crate) mod pr_merge {
             &["check", "--once"],
         );
         assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
+        assert_eq!(state(&w.s, "orders#167"), "waits_for_approval");
     }
 
     #[test]
@@ -841,7 +841,7 @@ mod act_merge {
         check(&s);
         check(&s);
         assert!(merges(&s).is_empty(), "{:?}", s.github_seen());
-        assert_eq!(state(&s), "waits_for_github");
+        assert_eq!(state(&s), "ready_to_merge");
         let yours = |s: &Sandbox| {
             let url = s.prw(&["cards", "--json"]).json()["cards"][0]["url"].clone();
             json!({"kind": "merge-you", "text": "Merge on GitHub ↗", "url": url})

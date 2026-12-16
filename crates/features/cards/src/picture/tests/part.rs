@@ -82,12 +82,12 @@ fn the_tickets_and_reviewed_layouts_have_no_crossing_arrows() {
 }
 
 #[test]
-fn the_prs_layout_keeps_at_most_five_square_crossings_away_from_labels() {
+fn the_prs_layout_keeps_at_most_seven_square_crossings_away_from_labels() {
     let pr = kept("pr");
     let map = Map::from_config("pr", "pr", &pr, Part::Pr.layout());
     let crossings = Check(&map).crossings();
     assert!(
-        crossings.len() <= 5,
+        crossings.len() <= 7,
         "PR layout has {} crossings: {crossings:?}",
         crossings.len()
     );
@@ -97,10 +97,12 @@ fn the_prs_layout_keeps_at_most_five_square_crossings_away_from_labels() {
     );
 }
 
-const OLD_PR_PLACES: [(&str, f64, f64, f64, f64); 17] = [
+const OLD_PR_PLACES: [(&str, f64, f64, f64, f64); 19] = [
     ("in_review", 260.0, 698.0, 180.0, 56.0),
     ("fixing", 520.0, 691.0, 180.0, 70.0),
-    ("waits_for_github", 780.0, 698.0, 180.0, 56.0),
+    ("checks_running", 780.0, 698.0, 180.0, 56.0),
+    ("waits_for_approval", 1040.0, 698.0, 180.0, 56.0),
+    ("ready_to_merge", 1040.0, 848.0, 180.0, 56.0),
     ("pushing", 260.0, 848.0, 180.0, 56.0),
     ("staged", 520.0, 848.0, 180.0, 56.0),
     ("your_call", 780.0, 848.0, 180.0, 56.0),
@@ -112,9 +114,9 @@ const OLD_PR_PLACES: [(&str, f64, f64, f64, f64); 17] = [
     ("reworking", 20.0, 991.0, 180.0, 70.0),
     ("stopped", 20.0, 1111.0, 180.0, 70.0),
     ("closed", 20.0, 1221.0, 180.0, 70.0),
-    ("merge_refused", 520.0, 1111.0, 180.0, 70.0),
-    ("merging", 780.0, 1111.0, 180.0, 70.0),
-    ("merged", 780.0, 1218.0, 180.0, 70.0),
+    ("merge_refused", 780.0, 1111.0, 180.0, 70.0),
+    ("merging", 1040.0, 1111.0, 180.0, 70.0),
+    ("merged", 1040.0, 1218.0, 180.0, 70.0),
 ];
 
 #[test]
@@ -135,7 +137,7 @@ fn the_apps_picks_and_the_checks_closings_are_not_drawn() {
     let all = moves(&pr);
     let has = |from: &str, to: &str| all.iter().any(|(f, t, _)| *f == Some(from) && *t == to);
     assert!(
-        has("waits_for_github", "merging"),
+        has("waits_for_approval", "merging"),
         "the way to Merged is drawn"
     );
     assert!(!has("in_review", "merging"), "a pick");
@@ -206,7 +208,7 @@ fn two_arrows_on_one_line_are_refused() {
             },
             Route {
                 from: "draft",
-                to: "waits_for_github",
+                to: "waits_for_approval",
                 points: LINE,
             },
         ];

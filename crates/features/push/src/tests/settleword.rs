@@ -57,7 +57,7 @@ fn pushed(name: &str, resolved: &[&str]) -> World {
         resolved_threads,
         ..picture("pushed")
     };
-    world.pr(KEY, Pr::WaitsForGitHub, pushed);
+    world.pr(KEY, Pr::WaitsForApproval, pushed);
     world.session("fix-1", Kind::Fix);
     for thread in ["thread-one", "thread-two"] {
         post(&world, thread);

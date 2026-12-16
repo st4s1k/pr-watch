@@ -136,7 +136,7 @@ fn rebase_now_in_your_call_level_with_main_names_the_state() {
 
 #[test]
 fn rebase_now_at_waits_for_github_behind_main_asks_then_moves_it_and_rebases() {
-    let mut world = behind("waits", Pr::WaitsForGitHub, true);
+    let mut world = behind("waits", Pr::WaitsForApproval, true);
     let mut mocks = Mocks::default();
     mocks.rebases_and_lands(None, "Rebased on main");
     mocks.git.expect_count().returning(|_, _, _| Ok(1));
@@ -144,7 +144,7 @@ fn rebase_now_at_waits_for_github_behind_main_asks_then_moves_it_and_rebases() {
     let (ok, asked) = press(&mut world, &mocks, &[KEY], true);
     assert!(ok, "{asked}");
     assert_eq!(asked["prs"][0]["key"], KEY);
-    assert_eq!(world.state(KEY), Pr::WaitsForGitHub);
+    assert_eq!(world.state(KEY), Pr::WaitsForApproval);
 
     let (ok, done) = press(&mut world, &mocks, &[KEY], false);
     assert!(ok, "{done}");
@@ -154,15 +154,15 @@ fn rebase_now_at_waits_for_github_behind_main_asks_then_moves_it_and_rebases() {
 
 #[test]
 fn rebase_now_at_waits_for_github_level_with_main_names_the_state() {
-    let mut world = behind("waits-level", Pr::WaitsForGitHub, false);
+    let mut world = behind("waits-level", Pr::WaitsForApproval, false);
     let mocks = Mocks::default();
     let (ok, got) = press(&mut world, &mocks, &[KEY], true);
     assert!(!ok, "{got}");
     assert!(
-        message(&got).contains("not behind main, it is Waits for GitHub"),
+        message(&got).contains("not behind main, it is Waits for approval"),
         "{got}"
     );
-    assert_eq!(world.state(KEY), Pr::WaitsForGitHub);
+    assert_eq!(world.state(KEY), Pr::WaitsForApproval);
 }
 
 #[test]

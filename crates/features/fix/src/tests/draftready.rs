@@ -45,7 +45,7 @@ fn mocks_with_ready(times: usize) -> Mocks {
 
 #[test]
 fn nothing_left_marks_the_draft_ready_once() {
-    let mut world = world("ready-once", Pr::WaitsForGitHub, true, picture());
+    let mut world = world("ready-once", Pr::WaitsForApproval, true, picture());
     let mocks = mocks_with_ready(1);
 
     run(&mut world, &mocks);
@@ -59,7 +59,7 @@ fn nothing_left_marks_the_draft_ready_once() {
 fn an_open_finding_marks_nothing() {
     let mut world = world(
         "open-finding",
-        Pr::WaitsForGitHub,
+        Pr::WaitsForApproval,
         true,
         Picture {
             teammate_comments: 1,
@@ -75,7 +75,7 @@ fn an_open_finding_marks_nothing() {
 
 #[test]
 fn a_hand_draft_is_never_marked_ready() {
-    let mut world = world("hand-draft", Pr::WaitsForGitHub, false, picture());
+    let mut world = world("hand-draft", Pr::WaitsForApproval, false, picture());
 
     run(&mut world, &mocks_with_ready(0));
 
@@ -94,7 +94,7 @@ fn a_marked_draft_in_your_call_is_not_marked_ready() {
 
 #[test]
 fn a_refused_ready_keeps_the_mark_and_is_tried_again() {
-    let mut world = world("refused", Pr::WaitsForGitHub, true, picture());
+    let mut world = world("refused", Pr::WaitsForApproval, true, picture());
     let mut mocks = Mocks::default();
     let mut tries = 0;
     mocks.writes.expect_ready().times(2).returning(move |_, _| {
@@ -116,7 +116,7 @@ fn a_refused_ready_keeps_the_mark_and_is_tried_again() {
 
 #[test]
 fn a_ready_word_no_session_heard_is_one_error() {
-    let mut world = world("no-session", Pr::WaitsForGitHub, true, picture());
+    let mut world = world("no-session", Pr::WaitsForApproval, true, picture());
 
     run(&mut world, &mocks_with_ready(1));
 
@@ -128,7 +128,7 @@ fn a_ready_word_no_session_heard_is_one_error() {
 
 #[test]
 fn a_mark_that_ended_by_hand_still_sends_the_ready_word() {
-    let mut world = world("by-hand", Pr::WaitsForGitHub, false, picture());
+    let mut world = world("by-hand", Pr::WaitsForApproval, false, picture());
     Keep::on(&world.conn)
         .note_put(prw_pr::engine::APP_READY, KEY, "1")
         .unwrap();
@@ -149,7 +149,7 @@ fn a_mark_that_ended_by_hand_still_sends_the_ready_word() {
 fn an_ended_ticket_session_is_resumed_with_the_ready_word() {
     let mut pic = picture();
     pic.ticket = Some("ORD-5".parse().unwrap());
-    let mut world = world("ended-session", Pr::WaitsForGitHub, true, pic);
+    let mut world = world("ended-session", Pr::WaitsForApproval, true, pic);
     let mut record = prw_sessions::record::Record::new("ORD-5-orders-ticket-chat".parse().unwrap());
     record.kind = prw_core::session::Kind::Chat;
     record.key = prw_sessions::sessionkey::SessionKey::part(

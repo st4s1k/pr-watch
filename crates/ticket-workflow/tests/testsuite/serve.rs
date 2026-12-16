@@ -226,7 +226,7 @@ fn prw_serve_gives_the_cards() {
         "auth#9 has no pass and no review request, so it waits in Not reviewed"
     );
     assert_eq!(
-        auth["prs"][0]["state"], "waits_for_github",
+        auth["prs"][0]["state"], "waits_for_approval",
         "auth#9 waits quietly: never In review"
     );
     assert_eq!(auth["prs"][0]["url"], "https://github.com/acme/auth/pull/9");
@@ -421,9 +421,9 @@ mod ground_and_door {
         let listed = sandbox.prw(&["state", "list", "pr", "--json"]).json();
         let key = &listed["states"][0];
         assert_eq!(key["key"], "orders#167");
-        assert_eq!(key["state"], "waits_for_github", "nothing moved");
+        assert_eq!(key["state"], "waits_for_approval", "nothing moved");
         assert_eq!(key["parked"], true);
-        assert_eq!(key["word"], "Waits for GitHub");
+        assert_eq!(key["word"], "Waits for approval");
         let machine =
             fs::read_to_string(state.join("logs/state-machine.log")).expect("state-machine.log");
         assert!(
@@ -546,7 +546,7 @@ mod ground_and_door {
             ["pr", "item", "say", "step", "question", "comment", "session", "pass"]
         );
         let pr = &tables["tables"][0];
-        assert_eq!(pr["states"].as_array().unwrap().len(), 17);
+        assert_eq!(pr["states"].as_array().unwrap().len(), 19);
         let limit = |table: &serde_json::Value, id: &str| {
             let state = table["states"]
                 .as_array()
@@ -574,7 +574,12 @@ mod ground_and_door {
             .collect();
         assert_eq!(
             holds,
-            ["in_review", "waits_for_github"],
+            [
+                "in_review",
+                "waits_for_approval",
+                "checks_running",
+                "ready_to_merge"
+            ],
             "no PR of yours is held"
         );
         assert!(pr["rows"][0]["event"].is_string() && pr["rows"][0]["by"].is_array());

@@ -195,7 +195,7 @@ fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_ther
 fn started_on_what_was_already_there(name: &str) -> (World, Mocks) {
     let mut world = dirty(name);
     world.already_there("f1");
-    world.enter(Pr::WaitsForGitHub, "only old findings");
+    world.enter(Pr::WaitsForApproval, "only old findings");
     let mut mocks = Mocks::default();
     mocks.git.expect_fetch().returning(|_, _| Ok(()));
     mocks.git.expect_has_commit().returning(|_, _| true);
@@ -270,7 +270,7 @@ fn a_fix_session_you_start_in_waits_for_github_takes_the_fix_job_and_stages() {
 #[test]
 fn a_fix_session_left_in_waits_for_github_still_settles_and_stages() {
     let (mut world, mocks) = started_on_what_was_already_there("old-left");
-    world.enter(Pr::WaitsForGitHub, "as an older version left it");
+    world.enter(Pr::WaitsForApproval, "as an older version left it");
 
     settled_and_staged(&mut world, &mocks);
 

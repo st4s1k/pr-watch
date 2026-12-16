@@ -245,7 +245,7 @@ pub(crate) mod pr_rebase {
         let remote = remote(&w.s);
         on_release("conflict", &remote, &w);
         check(&w.s);
-        assert_eq!(state(&w.s), "waits_for_github", "one read is no move");
+        assert_eq!(state(&w.s), "waits_for_approval", "one read is no move");
         on_release("clean", &remote, &w);
         check(&w.s);
         assert_ne!(state(&w.s), "conflicts_with_main");
@@ -257,7 +257,7 @@ pub(crate) mod pr_rebase {
         let remote = remote(&w.s);
         on_release("conflict", &remote, &w);
         check(&w.s);
-        assert_eq!(state(&w.s), "waits_for_github");
+        assert_eq!(state(&w.s), "waits_for_approval");
         check(&w.s);
         assert_eq!(state(&w.s), "conflicts_with_main");
     }
@@ -287,10 +287,10 @@ pub(crate) mod pr_rebase {
         let remote = remote(&w.s);
         on_release("conflict", &remote, &w);
         check(&w.s);
-        assert_eq!(state(&w.s), "waits_for_github");
+        assert_eq!(state(&w.s), "waits_for_approval");
         let asked = w.s.prw(&["change", "orders", "167", "use the new name"]);
         assert_eq!(asked.code, 0, "{}", asked.err);
-        assert_eq!(state(&w.s), "waits_for_github", "one read is no move");
+        assert_eq!(state(&w.s), "waits_for_approval", "one read is no move");
     }
 
     #[test]

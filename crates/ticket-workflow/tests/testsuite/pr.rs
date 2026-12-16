@@ -1056,9 +1056,9 @@ mod pr_state {
             ],
         );
         for (key, state, kind) in [
-            ("orders#180", "waits_for_github", ""),
-            ("orders#181", "waits_for_github", ""),
-            ("orders#182", "waits_for_github", ""),
+            ("orders#180", "waits_for_approval", ""),
+            ("orders#181", "waits_for_approval", ""),
+            ("orders#182", "waits_for_approval", ""),
             ("orders#183", "draft", ""),
         ] {
             assert_eq!(of(&seen, key)["state"], state, "{key}");
@@ -1083,9 +1083,9 @@ mod pr_state {
             ],
         );
         for (key, state) in [
-            ("orders#183", "waits_for_github"),
+            ("orders#183", "waits_for_approval"),
             ("orders#184", "in_review"),
-            ("orders#185", "waits_for_github"),
+            ("orders#185", "waits_for_approval"),
         ] {
             assert_eq!(of(&ready, key)["state"], state, "{key}");
             assert_eq!(kept(&s, key)["state"], state, "{key}");
@@ -1096,7 +1096,7 @@ mod pr_state {
         let row = kept(&s, "orders#182");
         assert_eq!(
             (row["state"].as_str(), row["parked"].as_bool()),
-            (Some("waits_for_github"), Some(false)),
+            (Some("waits_for_approval"), Some(false)),
             "{row}"
         );
     }
@@ -1183,10 +1183,10 @@ mod pr_state {
         assert_eq!(find("orders#167")["ticket"], "ORD-5");
         assert_eq!(
             find("orders#170")["state"],
-            "waits_for_github",
+            "waits_for_approval",
             "behind main on the first read only: it moves at the next check"
         );
-        assert_eq!(find("auth#9")["state"], "waits_for_github");
+        assert_eq!(find("auth#9")["state"], "waits_for_approval");
         assert_eq!(find("auth#9")["ticket"], "AUTH-12");
         assert_eq!(graphql_calls(&s), 2);
         assert_eq!(checked["calls"], 5);

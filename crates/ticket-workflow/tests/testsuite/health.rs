@@ -295,7 +295,7 @@ mod health_flow {
             })
             .collect();
         assert!(
-            states.contains(&("orders#191".into(), "waits_for_github".into())),
+            states.contains(&("orders#191".into(), "waits_for_approval".into())),
             "{states:?}"
         );
     }

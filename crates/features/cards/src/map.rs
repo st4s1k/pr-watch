@@ -18,12 +18,15 @@ pub fn kind(owner: Owner) -> &'static str {
         Owner::Session(_) | Owner::Itself => "session",
         Owner::App => "app",
         Owner::You => "you",
-        Owner::Github => "github",
+        Owner::Github | Owner::Teammates => "github",
         Owner::Nobody => "stopped",
     }
 }
 
 fn word<'a>(table: &'a TableDef, id: &'a str) -> &'a str {
+    if id == prw_pr::pr::LEGACY_WAITS_FOR_GITHUB {
+        return "Waits for GitHub";
+    }
     table.state(id).map_or(id, |state| state.word)
 }
 
@@ -90,7 +93,16 @@ impl Which {
         for id in ids.iter().filter(|id| **id != kept.state) {
             let into: Vec<_> = moves.iter().filter(|row| row.to == **id).collect();
             let (first, last) = (into.first(), into.last());
-            let owner = table.state(id).map_or(Owner::Nobody, |state| state.owner);
+            let owner = table.state(id).map_or_else(
+                || {
+                    if *id == prw_pr::pr::LEGACY_WAITS_FOR_GITHUB {
+                        Owner::Github
+                    } else {
+                        Owner::Nobody
+                    }
+                },
+                |state| state.owner,
+            );
             let row = json!({
                 "table": part, "state": word(table, id), "label": word(table, id), "kind": kind(owner),
                 "first": first.map(|row| row.at.clone()), "last": last.map(|row| row.at.clone()), "count": into.len(),
@@ -139,7 +151,7 @@ impl Which {
             "now": {
                 "part": part, "state": word(table, &kept.state), "label": word(table, &kept.state),
                 "since": clock::stamp(kept.since),
-                "words": me.map_or(String::new(), Card::say),
+                "words": me.map_or(String::new(), Card::stage_words),
                 "running": !ended && !kept.parked && !stopped && active,
             },
             "keptFrom": moves.first().map(|row| row.at.clone()),

@@ -233,7 +233,7 @@ fn a_pr_stopped_twice_waits() {
             ctx,
             KEY,
             prw_pr::event::PrEvent::SeenOpen,
-            prw_pr::pr::Pr::WaitsForGitHub,
+            prw_pr::pr::Pr::WaitsForApproval,
         )
         .unwrap();
         let pass = ReviewPass::of(KEY);

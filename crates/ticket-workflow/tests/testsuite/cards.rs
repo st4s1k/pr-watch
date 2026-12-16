@@ -1571,8 +1571,12 @@ mod maps_look {
         server.stop();
         let (pr_svg, step_svg) = (pr["svg"].as_str().unwrap(), step["svg"].as_str().unwrap());
         assert!(pr_svg.contains(
-        "data-state=\"pr:Waits for GitHub\" data-id=\"waits_for_github\"><rect x=\"780\" y=\"698\" width=\"180\" height=\"56\""
+        "data-state=\"pr:Checks running\" data-id=\"checks_running\"><rect x=\"780\" y=\"698\" width=\"180\" height=\"56\""
     ));
+        assert!(
+            pr_svg.contains("data-state=\"pr:Waits for approval\" data-id=\"waits_for_approval\"")
+        );
+        assert!(pr_svg.contains("data-state=\"pr:Ready to merge\" data-id=\"ready_to_merge\""));
         assert!(pr_svg.contains("data-moves=\"Fixing&gt;Staged\""));
         assert!(pr_svg.contains(">OPEN</text>"));
         assert!(!pr_svg.contains("data-state=\"step:"));

@@ -44,7 +44,9 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | Ticket's step | Over | app · reminds after 4 h | none |
 | PR | In review | review session · reads it | 10 min; none while its review pass is queued, running or paused |
 | PR | Fixing | your session first, else fix session | 70 min |
-| PR | Waits for GitHub | CI, teammates · approve · reminds after 4 h | none |
+| PR | Checks running | GitHub · required CI checks pending · reminds after 4 h | none |
+| PR | Waits for approval | teammates · approve · reminds after 4 h | none |
+| PR | Ready to merge | you · Auto-merge off or held · reminds after 4 h | none |
 | PR | Pushing | app · one commit | 55 min |
 | PR | Staged | you · reminds after 4 h | none |
 | PR | Your call | you · 3 rounds, no deal · reminds after 4 h | none |

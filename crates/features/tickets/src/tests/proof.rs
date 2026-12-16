@@ -253,7 +253,7 @@ impl ProofWorld {
             .unwrap();
         let state = match pr_state {
             PrState::None => return,
-            PrState::Open => "waits_for_github",
+            PrState::Open => "waits_for_approval",
             PrState::Merged => "merged",
             PrState::ClosedUnmerged => "closed",
         };

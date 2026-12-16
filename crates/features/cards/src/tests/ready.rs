@@ -216,7 +216,7 @@ fn draft(app_draft: bool) -> Picture {
 
 #[test]
 fn a_marked_draft_at_work_has_no_draft_point() {
-    let card = card(Pr::WaitsForGitHub, "", draft(true));
+    let card = card(Pr::WaitsForApproval, "", draft(true));
     assert_eq!(points(&card, 4), Vec::<Value>::new());
 }
 

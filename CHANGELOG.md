@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split PR waiting states into checks running, waits for approval, and ready to merge
+
+- **Changed** Open PRs waiting outside local work now show who owns the next move instead of one `Waits for GitHub` state.
+  PRs with pending required checks show `Checks running` for GitHub.
+  PRs waiting on reviewers show `Waits for approval` for teammates.
+  Approved green PRs with Auto-merge off or held show `Ready to merge` for you.
+- **Changed** Stages now shows wait details such as `2 checks running`, `5 asked since Dec 14 10:53`, or `Auto-merge off`.
+  The Stages diagram places all three states inside `OPEN`.
+  Existing `waits_for_github` rows in `pr-watch.db` migrate on open and next check, while past move history stays readable.
+
 ### Picture preview fits the image
 
 - **Fixed** Picture previews now fit the image width instead of stretching across the window. A thin border frames the image below the title bar.

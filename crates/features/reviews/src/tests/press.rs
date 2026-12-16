@@ -149,7 +149,7 @@ fn your_stop_of_a_queued_pass_holds_the_head() {
             ctx,
             KEY,
             prw_pr::event::PrEvent::SeenOpen,
-            prw_pr::pr::Pr::WaitsForGitHub,
+            prw_pr::pr::Pr::WaitsForApproval,
         )
         .unwrap();
         ReviewPass::of(KEY).queue(ctx).unwrap();
@@ -687,7 +687,7 @@ fn review_now_releases_a_held_pr() {
             ctx,
             KEY,
             prw_pr::event::PrEvent::SeenOpen,
-            prw_pr::pr::Pr::WaitsForGitHub,
+            prw_pr::pr::Pr::WaitsForApproval,
         )
         .unwrap();
         prw_pr::request::PullRequest::load(ctx, KEY)

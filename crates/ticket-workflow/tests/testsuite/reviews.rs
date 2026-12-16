@@ -341,7 +341,7 @@ mod news {
         );
         end_pass(&w, T1_5);
         check(&w, T1_10);
-        assert_eq!(state(&w), "waits_for_github", "once per resolved thread");
+        assert_eq!(state(&w), "waits_for_approval", "once per resolved thread");
     }
 
     #[test]
@@ -356,7 +356,7 @@ mod news {
             "author": {"login": "bo"}, "commit": {"oid": "a000201"}}]}});
         world(&w, &approval);
         check(&w, T1_5);
-        assert_eq!(state(&w), "waits_for_github");
+        assert_eq!(state(&w), "waits_for_approval");
     }
 
     fn news_queued(w: &World, words: &Value) {
@@ -377,7 +377,7 @@ mod news {
         check(&w, T1_5);
         assert_eq!(
             state(&w),
-            "waits_for_github",
+            "waits_for_approval",
             "the head is reviewed, nothing came since"
         );
 
@@ -392,7 +392,7 @@ mod news {
         run_pass(&w, T1_5);
 
         check(&w, T1_10);
-        assert_eq!(state(&w), "waits_for_github", "once per news line");
+        assert_eq!(state(&w), "waits_for_approval", "once per news line");
     }
 
     #[test]
@@ -478,7 +478,7 @@ mod news {
         end_pass_at(&w, T1, &r.head);
         world_at_with(&w, &r.head, "CONFLICTING");
         check(&w, T1_5);
-        assert_eq!(state(&w), "waits_for_github", "the old head was reviewed");
+        assert_eq!(state(&w), "waits_for_approval", "the old head was reviewed");
         r.main_moves(&w.s, "c.txt", "main moves\n");
         let new = r.teammate_rebases(&w.s, 201, None);
         world_at_with(&w, &new, "MERGEABLE");
@@ -1087,12 +1087,12 @@ mod reviews_ended_head_reviewed {
         );
         assert_eq!(end.code, 0, "{}", end.err);
         let ended = pr_row(&w);
-        assert_eq!(ended["state"], "waits_for_github", "{ended}");
+        assert_eq!(ended["state"], "waits_for_approval", "{ended}");
 
         check(&w, T1);
         check(&w, T1);
         let after = pr_row(&w);
-        assert_eq!(after["state"], "waits_for_github", "{after}");
+        assert_eq!(after["state"], "waits_for_approval", "{after}");
         assert_eq!(
             after["version"], ended["version"],
             "no state change: {after}"
@@ -2540,7 +2540,7 @@ mod reviews_out_of_date {
         let card_now = card(&w, T2);
         assert_eq!(card_now["changedSince"], Value::Null);
         assert_eq!(card_now["current"], true);
-        assert_eq!(state(&w), "waits_for_github");
+        assert_eq!(state(&w), "waits_for_approval");
 
         let after = jira("Add the thing, with a flag", 0);
         w.s.config(&config(&after.url));
@@ -2552,7 +2552,7 @@ mod reviews_out_of_date {
             "the head is not reviewed any more"
         );
         check(&w, T4);
-        assert_eq!(state(&w), "waits_for_github");
+        assert_eq!(state(&w), "waits_for_approval");
         assert_eq!(
             card(&w, T4)["changedSince"],
             "ORD-5 edited",
@@ -2772,7 +2772,7 @@ mod reviews_out_of_date {
         check(w, T2);
         assert_eq!(card(w, T2)["changedSince"], Value::Null);
         assert_eq!(card(w, T2)["current"], true);
-        assert_eq!(state(w), "waits_for_github");
+        assert_eq!(state(w), "waits_for_approval");
 
         change("docs/adr.md", "Status: accepted\n");
         check(w, T3);
@@ -2780,7 +2780,7 @@ mod reviews_out_of_date {
         assert_eq!(card_now["changedSince"], format!("{name} changed").as_str());
         assert_eq!(card_now["current"], false);
         check(w, T4);
-        assert_eq!(state(w), "waits_for_github");
+        assert_eq!(state(w), "waits_for_approval");
         assert_eq!(
             card(w, T4)["changedSince"],
             format!("{name} changed").as_str(),
@@ -2938,7 +2938,7 @@ mod reviews_out_of_date {
         w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
         check(w, T2);
-        assert_eq!(state(w), "waits_for_github");
+        assert_eq!(state(w), "waits_for_approval");
         assert!(w.sessions().is_empty(), "the head is reviewed: no pass");
     }
 
@@ -3065,7 +3065,7 @@ mod reviews_pass_moves_pr {
         assert_eq!(end.code, 0, "{}", end.err);
 
         let row = pr_row(&w);
-        assert_eq!(row["state"], "waits_for_github", "{row}");
+        assert_eq!(row["state"], "waits_for_approval", "{row}");
         assert_eq!(row["parked"], false, "{row}");
     }
 }
@@ -3646,7 +3646,7 @@ mod reviews_private {
         check(&w, T5);
         assert_eq!(
             state(&w),
-            "waits_for_github",
+            "waits_for_approval",
             "the push carried the fixes the review already read: the new head counts as reviewed"
         );
         assert_ne!(remote.branch_head(&w.s), remote.head);
@@ -5137,7 +5137,7 @@ mod reviews_quiet_teammate_pr {
         let rows = list["states"].as_array().unwrap();
         assert!(rows.iter().any(|row| row["key"] == "orders#201"), "{list}");
         for row in rows {
-            assert_eq!(row["state"], "waits_for_github", "{row}");
+            assert_eq!(row["state"], "waits_for_approval", "{row}");
             assert_eq!(row["parked"], false, "{row}");
         }
     }

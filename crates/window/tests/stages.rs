@@ -206,7 +206,7 @@ fn the_pr_open_row_lists_the_tickets_prs_and_a_link_opens_that_prs_map() {
     press(&mut harness, "PR open");
     assert!(has(&harness, "api #195"), "the PR, as a link");
     assert!(
-        has(&harness, "\u{b7} Waits for GitHub"),
+        has(&harness, "\u{b7} Waits for approval"),
         "and where it stands"
     );
     press(&mut harness, "api #195");
@@ -481,7 +481,7 @@ fn stages_labels_do_not_overlap_each_other_or_boxes() {
     let mut out = ctx.run_ui(egui::RawInput::default(), |_| {});
     out.textures_delta.clear();
     for (name, raw, max_crossings) in [
-        ("pr", STAGES_PR, 5usize),
+        ("pr", STAGES_PR, 7usize),
         ("story", STAGES_STORY, 0usize),
         ("ticket", STAGES_TICKET, 0usize),
     ] {

@@ -1096,7 +1096,7 @@ fn pr_moves_made(name: &str, add: impl FnOnce(&mut Db)) -> usize {
 #[test]
 fn the_pr_move_waits_while_its_pr_is_a_draft() {
     let stored =
-        |draft| move |conn: &mut Db| add_pr_as(conn, 7, "PRJ-2", "waits_for_github", draft);
+        |draft| move |conn: &mut Db| add_pr_as(conn, 7, "PRJ-2", "waits_for_approval", draft);
     assert_eq!(pr_moves_made("pr-draft", stored(true)), 0);
     assert_eq!(pr_moves_made("pr-ready", stored(false)), 1);
 }
@@ -1106,7 +1106,7 @@ fn the_pr_move_waits_for_a_draft_just_opened_by_pr_staged() {
     let opened = |conn: &mut Db| {
         Picture::opened(conn, "orders#7", &"PRJ-2".parse().unwrap(), NOW, true).unwrap();
         conn.write(|tx| tx.exec(
-            "INSERT OR REPLACE INTO states (tbl, key, state, version, since, by, why) VALUES (?1, 'orders#7', 'waits_for_github', 1, ?2, 'check', 'test')",
+            "INSERT OR REPLACE INTO states (tbl, key, state, version, since, by, why) VALUES (?1, 'orders#7', 'waits_for_approval', 1, ?2, 'check', 'test')",
             prw_store::store::params![PR, NOW - 60],
         ))
         .unwrap();

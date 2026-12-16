@@ -68,7 +68,9 @@ impl Part {
 const PR_OPEN: &[&str] = &[
     Pr::InReview.id(),
     Pr::Fixing.id(),
-    Pr::WaitsForGitHub.id(),
+    Pr::ChecksRunning.id(),
+    Pr::WaitsForApproval.id(),
+    Pr::ReadyToMerge.id(),
     Pr::Pushing.id(),
     Pr::Staged.id(),
     Pr::YourCall.id(),
@@ -78,7 +80,9 @@ static PR: Layout = Layout {
     boxes: &[
         place(Pr::InReview.id(), 260.0, 698.0, 180.0, 56.0),
         place(Pr::Fixing.id(), 520.0, 691.0, 180.0, 70.0).notes(&["fix session after 10 min"]),
-        place(Pr::WaitsForGitHub.id(), 780.0, 698.0, 180.0, 56.0),
+        place(Pr::ChecksRunning.id(), 780.0, 698.0, 180.0, 56.0),
+        place(Pr::WaitsForApproval.id(), 1040.0, 698.0, 180.0, 56.0),
+        place(Pr::ReadyToMerge.id(), 1040.0, 848.0, 180.0, 56.0),
         place(Pr::Pushing.id(), 260.0, 848.0, 180.0, 56.0),
         place(Pr::Staged.id(), 520.0, 848.0, 180.0, 56.0),
         place(Pr::YourCall.id(), 780.0, 848.0, 180.0, 56.0),
@@ -94,9 +98,9 @@ static PR: Layout = Layout {
         place(Pr::Closed.id(), 20.0, 1221.0, 180.0, 70.0)
             .notes(&["from any state, not merged", "its jobs end"])
             .dashed(),
-        place(Pr::MergeRefused.id(), 520.0, 1111.0, 180.0, 70.0).notes(&["after one more try"]),
-        place(Pr::Merging.id(), 780.0, 1111.0, 180.0, 70.0).notes(&["holds for a chat change"]),
-        place(Pr::Merged.id(), 780.0, 1218.0, 180.0, 70.0)
+        place(Pr::MergeRefused.id(), 780.0, 1111.0, 180.0, 70.0).notes(&["after one more try"]),
+        place(Pr::Merging.id(), 1040.0, 1111.0, 180.0, 70.0).notes(&["holds for a chat change"]),
+        place(Pr::Merged.id(), 1040.0, 1218.0, 180.0, 70.0)
             .notes(&["from any state, on GitHub"])
             .end(),
     ],
@@ -105,7 +109,7 @@ static PR: Layout = Layout {
         rect: Rect {
             x: 230.0,
             y: 658.0,
-            w: 760.0,
+            w: 1020.0,
             h: 306.0,
         },
         members: PR_OPEN,
@@ -127,11 +131,6 @@ static PR: Layout = Layout {
         Side {
             from: Pr::InReview.id(),
             to: Pr::Pushing.id(),
-            sign: -1,
-        },
-        Side {
-            from: Pr::Fixing.id(),
-            to: Pr::WaitsForGitHub.id(),
             sign: -1,
         },
     ],
@@ -190,7 +189,32 @@ static PR: Layout = Layout {
         },
         Say {
             from: Pr::Pushing.id(),
-            to: Pr::WaitsForGitHub.id(),
+            to: Pr::ChecksRunning.id(),
+            words: "",
+        },
+        Say {
+            from: Pr::ChecksRunning.id(),
+            to: Pr::WaitsForApproval.id(),
+            words: "",
+        },
+        Say {
+            from: Pr::WaitsForApproval.id(),
+            to: Pr::ReadyToMerge.id(),
+            words: "",
+        },
+        Say {
+            from: Pr::ReadyToMerge.id(),
+            to: Pr::Merging.id(),
+            words: "",
+        },
+        Say {
+            from: Pr::Fixing.id(),
+            to: Pr::WaitsForApproval.id(),
+            words: "",
+        },
+        Say {
+            from: Pr::WaitsForApproval.id(),
+            to: Pr::Fixing.id(),
             words: "",
         },
         Say {
@@ -234,7 +258,7 @@ static PR: Layout = Layout {
             words: "",
         },
         Say {
-            from: Pr::WaitsForGitHub.id(),
+            from: Pr::WaitsForApproval.id(),
             to: Pr::Held.id(),
             words: "",
         },
@@ -247,7 +271,7 @@ static PR: Layout = Layout {
     view: Rect {
         x: 10.0,
         y: 602.0,
-        w: 1064.0,
+        w: 1324.0,
         h: 702.0,
     },
 };
@@ -255,32 +279,82 @@ static PR: Layout = Layout {
 const PR_ROUTES: &[Route] = &[
     Route {
         from: Pr::Draft.id(),
-        to: Pr::WaitsForGitHub.id(),
+        to: Pr::WaitsForApproval.id(),
         points: &[
             Pt { x: 110.0, y: 691.0 },
             Pt { x: 110.0, y: 630.0 },
-            Pt { x: 940.0, y: 630.0 },
-            Pt { x: 940.0, y: 698.0 },
+            Pt {
+                x: 1200.0,
+                y: 630.0,
+            },
+            Pt {
+                x: 1200.0,
+                y: 698.0,
+            },
         ],
     },
     Route {
         from: Pr::InReview.id(),
-        to: Pr::WaitsForGitHub.id(),
+        to: Pr::WaitsForApproval.id(),
         points: &[
             Pt { x: 410.0, y: 698.0 },
             Pt { x: 410.0, y: 666.0 },
-            Pt { x: 890.0, y: 666.0 },
-            Pt { x: 890.0, y: 698.0 },
+            Pt {
+                x: 1130.0,
+                y: 666.0,
+            },
+            Pt {
+                x: 1130.0,
+                y: 698.0,
+            },
         ],
     },
     Route {
-        from: Pr::WaitsForGitHub.id(),
+        from: Pr::WaitsForApproval.id(),
         to: Pr::InReview.id(),
         points: &[
-            Pt { x: 910.0, y: 698.0 },
-            Pt { x: 910.0, y: 646.0 },
+            Pt {
+                x: 1170.0,
+                y: 698.0,
+            },
+            Pt {
+                x: 1170.0,
+                y: 646.0,
+            },
             Pt { x: 350.0, y: 646.0 },
             Pt { x: 350.0, y: 698.0 },
+        ],
+    },
+    Route {
+        from: Pr::Fixing.id(),
+        to: Pr::WaitsForApproval.id(),
+        points: &[
+            Pt { x: 640.0, y: 691.0 },
+            Pt { x: 640.0, y: 672.0 },
+            Pt {
+                x: 1090.0,
+                y: 672.0,
+            },
+            Pt {
+                x: 1090.0,
+                y: 698.0,
+            },
+        ],
+    },
+    Route {
+        from: Pr::WaitsForApproval.id(),
+        to: Pr::Fixing.id(),
+        points: &[
+            Pt {
+                x: 1070.0,
+                y: 698.0,
+            },
+            Pt {
+                x: 1070.0,
+                y: 679.0,
+            },
+            Pt { x: 670.0, y: 679.0 },
+            Pt { x: 670.0, y: 691.0 },
         ],
     },
     Route {
@@ -310,20 +384,23 @@ const PR_ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: Pr::WaitsForGitHub.id(),
+        from: Pr::WaitsForApproval.id(),
         to: Pr::Merging.id(),
         points: &[
-            Pt { x: 960.0, y: 726.0 },
             Pt {
-                x: 1030.0,
+                x: 1220.0,
                 y: 726.0,
             },
             Pt {
-                x: 1030.0,
+                x: 1290.0,
+                y: 726.0,
+            },
+            Pt {
+                x: 1290.0,
                 y: 1146.0,
             },
             Pt {
-                x: 960.0,
+                x: 1220.0,
                 y: 1146.0,
             },
         ],
@@ -356,13 +433,13 @@ const PR_ROUTES: &[Route] = &[
     },
     Route {
         from: Pr::Pushing.id(),
-        to: Pr::WaitsForGitHub.id(),
+        to: Pr::ChecksRunning.id(),
         points: &[
             Pt { x: 410.0, y: 848.0 },
             Pt { x: 410.0, y: 782.0 },
             Pt { x: 446.0, y: 782.0 },
-            Pt { x: 446.0, y: 680.0 },
-            Pt { x: 850.0, y: 680.0 },
+            Pt { x: 446.0, y: 686.0 },
+            Pt { x: 850.0, y: 686.0 },
             Pt { x: 850.0, y: 698.0 },
         ],
     },
@@ -377,11 +454,17 @@ const PR_ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: Pr::WaitsForGitHub.id(),
+        from: Pr::WaitsForApproval.id(),
         to: Pr::Held.id(),
         points: &[
-            Pt { x: 952.0, y: 698.0 },
-            Pt { x: 952.0, y: 608.0 },
+            Pt {
+                x: 1212.0,
+                y: 698.0,
+            },
+            Pt {
+                x: 1212.0,
+                y: 608.0,
+            },
             Pt { x: 14.0, y: 608.0 },
             Pt { x: 14.0, y: 876.0 },
             Pt { x: 20.0, y: 876.0 },

@@ -3379,7 +3379,7 @@ mod table_walk {
                     Owner::You => (&[Who::You], "you"),
                     Owner::Session(_) | Owner::Itself => (&[Who::ANY_SESSION], "a session"),
                     Owner::App => (&[Who::App, Who::Check], "app or check"),
-                    Owner::Github => (&[Who::Check], "check"),
+                    Owner::Github | Owner::Teammates => (&[Who::Check], "check"),
                     Owner::Nobody => return None,
                 };
                 let moved = table

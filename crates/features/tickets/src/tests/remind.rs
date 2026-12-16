@@ -153,7 +153,7 @@ mod tables {
             ("step", "stopped"),
             ("step", "not_yours"),
             ("question", "asked"),
-            ("pr", "waits_for_github"),
+            ("pr", "waits_for_approval"),
             ("pr", "your_call"),
             ("pr", "merge_refused"),
         ];

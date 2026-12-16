@@ -5,7 +5,7 @@ use prw_pr::call::Call;
 use prw_pr::engine::{PrivateHead, PASS_MARK, QUESTIONS, STOPPED_FROM};
 use prw_pr::jobs::Job;
 use prw_pr::picture::{Mark, Picture, Thread};
-use prw_pr::pr::Pr;
+use prw_pr::pr::{def as pr_def, Pr, LEGACY_WAITS_FOR_GITHUB};
 use prw_settings::prauto::PrAuto;
 use prw_store::checkouts::FIX_STARTED;
 use prw_store::registry::Registry;
@@ -18,12 +18,13 @@ use prw_types::{clock, TicketKey};
 use serde_json::{json, Map, Value};
 
 use crate::ask_notes::AskNotes;
+use crate::asks::Asks;
 use crate::handsteps::HandSteps;
 use crate::holdconditions::HoldConditions;
 use crate::items::Items;
 use crate::merge_notes::MergeNotes;
 use crate::push_notes::PushNotes;
-use crate::ready::tally;
+use crate::ready::{plural, tally};
 use crate::review_notes::ReviewNotes;
 
 pub const PR: &str = "pr";
@@ -123,6 +124,45 @@ impl Card {
         }
     }
 
+    pub fn stage_words(&self) -> String {
+        match self.state {
+            Pr::ChecksRunning => {
+                if self.pic.checks.pending > 0 {
+                    format!("{} running", plural(self.pic.checks.pending, "check"))
+                } else if !self.pic.missing_checks.is_empty() {
+                    format!("waiting on {}", self.pic.missing_checks.join(", "))
+                } else {
+                    String::new()
+                }
+            }
+            Pr::WaitsForApproval => {
+                let asks = Asks::of(self);
+                let people = asks.people();
+                if people.is_empty() {
+                    "nobody asked yet".into()
+                } else {
+                    let since = asks.since(&people).map_or_else(String::new, |at| {
+                        format!(" since {}", clock::month_day_time(at))
+                    });
+                    format!("{} asked{since}", people.len())
+                }
+            }
+            Pr::ReadyToMerge => self
+                .merge
+                .held
+                .as_ref()
+                .map_or_else(|| "Auto-merge off".into(), |held| held.text.clone()),
+            _ => {
+                let owner = self.owner_name();
+                if owner.is_empty() || owner.eq_ignore_ascii_case(&self.word) {
+                    String::new()
+                } else {
+                    owner
+                }
+            }
+        }
+    }
+
     pub fn needs_your_call(&self) -> bool {
         self.state.needs_your_call() || (self.state == Pr::MergeRefused && self.merge.refused_yours)
     }
@@ -199,6 +239,12 @@ impl Card {
                     kept.key, kept.state
                 ))
             })?;
+            let (word, owner) = if kept.state == LEGACY_WAITS_FOR_GITHUB {
+                let state_def = pr_def(state);
+                (state_def.word.to_string(), state_def.owner.word())
+            } else {
+                (kept.word, kept.owner)
+            };
             let push = PushNotes::of(conn, &kept.key)?;
             let ended_fixes = Self::ended_fixes(conn, &kept.key)?;
             let fix_starts = (!ended_fixes.is_empty())
@@ -234,8 +280,8 @@ impl Card {
                 since: clock::parse(&kept.since).unwrap_or(0),
                 read_at: Self::picture_at(conn, &kept.key),
                 state,
-                word: kept.word,
-                owner: kept.owner,
+                word,
+                owner,
                 parked: kept.parked,
                 why: kept.why,
                 auto_fix: keep::Keep::on(conn)

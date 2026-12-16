@@ -48,7 +48,7 @@ fn story() -> Value {
 
 fn ticket() -> Value {
     json!({"ok": true, "pr": "API-214", "ticket": "API-214", "story": null, "title": "", "partial": false, "keptFrom": "2026-11-23T07:00:00Z",
-        "prs": [{"pr": "api#195", "state": "Waits for GitHub", "label": "Waits for GitHub"}],
+        "prs": [{"pr": "api#195", "state": "Waits for approval", "label": "Waits for approval"}],
         "done": [
             {"table": "step", "state": "Reading", "label": "Reading", "kind": "session", "last": "2026-11-23T07:00:00Z", "count": 1, "by": "session", "why": ""},
             {"table": "step", "state": "Planning", "label": "Planning", "kind": "session", "last": "2026-11-23T07:10:00Z", "count": 1, "by": "session", "why": ""},
@@ -83,14 +83,14 @@ fn pr_open_ticket() -> Value {
 
 fn pr() -> Value {
     json!({"ok": true, "pr": "api#195", "ticket": "API-12", "story": null, "partial": false, "keptFrom": "2026-11-23T09:00:00Z",
-        "prs": [{"pr": "api#195", "state": "Waits for GitHub", "label": "Waits for GitHub"}, {"pr": "api#196", "state": "Merged", "label": "Merged"}],
+        "prs": [{"pr": "api#195", "state": "Waits for approval", "label": "Waits for approval"}, {"pr": "api#196", "state": "Merged", "label": "Merged"}],
         "done": [
             {"table": "pr", "state": "In review", "label": "In review", "kind": "session", "last": "2026-11-23T09:00:00Z", "count": 3, "by": "check", "why": "1 finding"},
             {"table": "pr", "state": "Staged", "label": "Staged", "kind": "app", "last": "2026-11-23T09:20:00Z", "count": 1, "by": "app", "why": ""},
             {"table": "pr", "state": "Pushing", "label": "Pushing", "kind": "app", "last": "2026-11-23T09:21:00Z", "count": 1, "by": "app", "why": "pushed a03f047"},
         ],
-        "taken": ["pr:>In review", "pr:In review>Staged", "pr:Staged>Pushing", "pr:Pushing>Waits for GitHub"],
-        "now": {"part": "pr", "state": "Waits for GitHub", "label": "Waits for GitHub", "since": "2026-11-23T09:30:00Z", "words": "checks run, then an approval", "running": false},
+        "taken": ["pr:>In review", "pr:In review>Staged", "pr:Staged>Pushing", "pr:Pushing>Checks running", "pr:Checks running>Waits for approval"],
+        "now": {"part": "pr", "state": "Waits for approval", "label": "Waits for approval", "since": "2026-11-23T09:30:00Z", "words": "5 asked since Nov 23 09:30", "running": false},
         "toGo": [{"part": "pr", "state": "Merging", "label": "Merging", "who": "you"}, {"part": "pr", "state": "Merged", "label": "Merged", "who": "GitHub"}]})
 }
 
@@ -279,7 +279,7 @@ fn a_tickets_list_shows_the_ticket_s_prs_on_its_pr_open_row() {
     let said = answer(&pr_open_ticket(), &Part::Step);
     assert_eq!(
         said["now"]["links"],
-        json!([{"pr": "api#195", "label": "Waits for GitHub"}])
+        json!([{"pr": "api#195", "label": "Waits for approval"}])
     );
     assert!(said["done"][0]["links"].is_null());
 }
@@ -299,7 +299,7 @@ fn a_prs_list_joins_the_states_the_app_moved_itself_and_counts_rounds() {
     assert_eq!(said["done"][1]["detail"], "09:21 · app · pushed a03f047");
     assert_eq!(
         said["now"]["detail"],
-        "since 09:30 · checks run, then an approval"
+        "since 09:30 · 5 asked since Nov 23 09:30"
     );
     assert_eq!(said["toGo"][1], json!({"label": "Merged", "who": "GitHub"}));
 }
@@ -315,11 +315,11 @@ fn a_prs_line_says_what_is_done_where_it_is_and_what_is_left_and_its_map_keeps_i
         .collect();
     assert_eq!(
         words,
-        "2 done · now Waits for GitHub: checks run, then an approval · 2 to go"
+        "2 done · now Waits for approval: 5 asked since Nov 23 09:30 · 2 to go"
     );
     assert_eq!(
         said["line"][2],
-        json!({"t": "Waits for GitHub", "b": true, "tone": "waits"})
+        json!({"t": "Waits for approval", "b": true, "tone": "waits"})
     );
     assert!(marks(&said, "boxes").contains(&"off".to_string()));
     assert_eq!(

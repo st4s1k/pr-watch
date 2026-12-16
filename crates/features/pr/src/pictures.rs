@@ -197,6 +197,8 @@ impl<'a> Pictures<'a> {
             (PrEvent::SeenDraft, Pr::Draft)
         } else if picture.checks_pending() {
             (PrEvent::ChecksRunning, Pr::ChecksRunning)
+        } else if picture.mine && picture.ready_to_merge() {
+            (PrEvent::ReadyToMerge, Pr::ReadyToMerge)
         } else if picture.reviewed() || picture.mine {
             (PrEvent::SeenReviewed, Pr::WaitsForApproval)
         } else {

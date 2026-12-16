@@ -2136,7 +2136,7 @@ mod tickets_jira {
         assert!(text.contains("PRJ-1 In Progress"), "{text}");
         assert_eq!(
             row(&shown, "PRJ-2")["now"]["text"],
-            "#167 open · waits for GitHub"
+            "#167 open · waits for approval"
         );
         assert_eq!(row(&shown, "PRJ-3")["status"], "Done");
         assert_eq!(row(&shown, "PRJ-2")["points"], "3 pts");

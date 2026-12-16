@@ -5,7 +5,6 @@ use prw_core::session::Kind;
 use prw_errors::{Record as Errors, Report};
 use prw_pr::engine::{Ctx, APP_DRAFT, APP_READY};
 use prw_pr::picture::Picture;
-use prw_pr::pr::Pr;
 use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;

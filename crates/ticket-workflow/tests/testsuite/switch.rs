@@ -286,7 +286,10 @@ fn the_switch_takes_over_from_the_old_app_once() {
     );
     assert_eq!(
         states,
-        ["orders#167 waits_for_github", "orders#170 waits_for_github"]
+        [
+            "orders#167 waits_for_approval",
+            "orders#170 waits_for_approval"
+        ]
     );
     assert_eq!(
         old.db()

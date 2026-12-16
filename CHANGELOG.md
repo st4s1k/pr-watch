@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Rewrote review and dashboard docs into scannable pages
+
+- **Changed** `docs/reviews/README.md` and `docs/using/README.md` now use tables, short flows, and folded details under 250 visible lines.
+- **Changed** `docs/using/README.md` now describes single-click selection and double-click or **Detail** to open the Detail pane.
+
 ### Updated Activity docs and Jira ticket skill
 
 - **Changed** `docs/using/activity/README.md` now lists **Learned rules** as an Activity kind with **Undo**,

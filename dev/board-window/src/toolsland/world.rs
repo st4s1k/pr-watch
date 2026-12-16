@@ -348,12 +348,9 @@ impl Git for Real {
 
     fn drop_tree(&self, branch: &str) {
         let (repo, tree) = (self.ship.borrow().q.branch.repo.clone(), self.tree());
-        if tree.is_dir()
-            && !self.ok(
-                &repo,
-                &["worktree", "remove", "--force", &tree.display().to_string()],
-            )
-        {
+        let path = tree.display().to_string();
+        self.git(&repo, &["worktree", "unlock", &path]);
+        if tree.is_dir() && !self.ok(&repo, &["worktree", "remove", "--force", &path]) {
             let _ = fs::remove_dir_all(&tree);
         }
         self.git(&repo, &["worktree", "prune"]);

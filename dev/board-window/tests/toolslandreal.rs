@@ -809,3 +809,27 @@ fn ci_checked_tools_change_runs_fast_checks_with_live_binary_and_no_cargo_slot()
         "must not invoke cargo_run check callback"
     );
 }
+
+#[test]
+fn fresh_tree_recovers_a_missing_locked_worktree() {
+    let m = made("missing-locked-wt", &[]);
+    assert!(m.real.fresh_tree("tools/old"));
+    m.clone(&["worktree", "lock", m.tree.to_str().unwrap()]);
+    fs::remove_dir_all(&m.tree).unwrap();
+    assert!(
+        m.real.fresh_tree(BRANCH),
+        "fresh_tree must unlock and prune a missing locked worktree: {}",
+        log(&m.w.q)
+    );
+    assert!(m.tree.is_dir(), "the worktree is back");
+    let branches: Vec<String> = m
+        .clone(&["branch", "--list", "tools/*"])
+        .lines()
+        .map(|l| l.trim().trim_start_matches(['*', '+', ' ']).to_string())
+        .collect();
+    assert_eq!(
+        branches,
+        vec![BRANCH.to_string(), "tools/old".to_string()],
+        "no duplicate branches created"
+    );
+}

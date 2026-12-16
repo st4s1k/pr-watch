@@ -226,12 +226,9 @@ impl Git for Real {
     }
 
     fn dev_tree(&self) {
-        if !self.dev_dir().is_dir() {
-            let repo = self.ship.borrow().q.branch.repo.clone();
-            self.git(
-                &repo,
-                &["worktree", "add", "-q", "--detach", &self.dev(), MAIN],
-            );
+        let dev = self.dev_dir();
+        if !dev.is_dir() {
+            self.ship.borrow().add_detached_tree(&dev, MAIN);
         }
     }
 

@@ -318,16 +318,17 @@ impl Real {
         self.state(&format!("shipping-{folder}.json"))
     }
 
+    pub(crate) fn add_detached_tree(&self, dir: &Path, rev: &str) -> bool {
+        let folder = dir.display().to_string();
+        self.git(&["worktree", "unlock", &folder]);
+        self.git(&["worktree", "prune"]);
+        self.git(&["worktree", "add", "-q", "--detach", &folder, rev])
+            .ok()
+    }
+
     fn prepare_tree(&self, dir: PathBuf) -> PathBuf {
         if !dir.is_dir() {
-            self.git(&[
-                "worktree",
-                "add",
-                "-q",
-                "--detach",
-                &dir.display().to_string(),
-                MAIN,
-            ]);
+            self.add_detached_tree(&dir, MAIN);
         }
         self.q.branch.run(&dir, &["rebase", "--abort"], "");
         self.q.branch.run(&dir, &["reset", "-q", "--hard"], "");
@@ -433,15 +434,7 @@ impl Real {
                     .run(dir, &["reset", "-q", "--hard", sha], "")
                     .ok();
         }
-        self.git(&[
-            "worktree",
-            "add",
-            "-q",
-            "--detach",
-            &dir.display().to_string(),
-            sha,
-        ])
-        .ok()
+        self.add_detached_tree(dir, sha)
     }
 
     fn flaky(&self, sha: &str, tests: &[String]) {
@@ -655,7 +648,7 @@ impl Git for Real {
         let rel = self.work.join("release");
         let folder = rel.display().to_string();
         if !rel.is_dir() {
-            self.git(&["worktree", "add", "-q", "--detach", &folder, sha]);
+            self.add_detached_tree(&rel, sha);
         }
         if self
             .q

@@ -61,6 +61,10 @@ struct Lab {
     freed: RefCell<Vec<Vec<String>>>,
     move_says: RefCell<Result<Vec<String>, String>>,
     tray_again: Cell<bool>,
+    legacy_sessions: RefCell<Vec<String>>,
+    legacy_killed: RefCell<Vec<String>>,
+    legacy_drain: RefCell<Vec<String>>,
+    drain_calls: Cell<usize>,
 }
 
 struct FakeEnds<'a>(&'a Lab);
@@ -101,6 +105,17 @@ impl Ends for FakeEnds<'_> {
     fn tray_again(&self) {
         self.0.tray_again.set(true);
     }
+    fn legacy_tmux_sessions(&self) -> Vec<String> {
+        self.0.legacy_sessions.borrow().clone()
+    }
+    fn kill_legacy_tmux(&self, name: &str) {
+        self.0.legacy_killed.borrow_mut().push(name.to_string());
+        self.0.legacy_sessions.borrow_mut().retain(|s| s != name);
+    }
+    fn drain_legacy_tmux(&self) -> Vec<String> {
+        self.0.drain_calls.set(self.0.drain_calls.get() + 1);
+        std::mem::take(&mut *self.0.legacy_drain.borrow_mut())
+    }
 }
 
 fn at(h: i8, m: i8) -> Zoned {
@@ -136,6 +151,10 @@ impl Lab {
             freed: RefCell::new(vec![]),
             move_says: RefCell::new(Ok(vec![])),
             tray_again: Cell::new(false),
+            legacy_sessions: RefCell::new(vec![]),
+            legacy_killed: RefCell::new(vec![]),
+            legacy_drain: RefCell::new(vec![]),
+            drain_calls: Cell::new(0),
         }
     }
     fn state(&self, name: &str) -> PathBuf {
@@ -484,7 +503,7 @@ fn start_one_starts_that_runner_alone_with_its_stop_gone() {
     let Told { code, out, .. } = lab.run(&["start-bugs"]);
     assert_eq!(
         (code, out.as_str()),
-        (0, "the bug runner runs: tmux attach -t pr-watch-bugs\n")
+        (0, "the bug runner runs: prw-dev run attach pr-watch-bugs\n")
     );
     let t = lab.t.display().to_string();
     assert_eq!(lab.calls(), vec![format!("start pr-watch-bugs LANE=bugs FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop")]);
@@ -544,7 +563,10 @@ fn start_starts_workers_one_to_n_of_a_lane() {
         queue.calls()
     );
     let Told { out, .. } = queue.run(&["start-tests"]);
-    assert_eq!(out, "the tests job runs: tmux attach -t pr-watch-tests\n");
+    assert_eq!(
+        out,
+        "the tests job runs: prw-dev run attach pr-watch-tests\n"
+    );
     assert!(
         queue
             .log()
@@ -824,7 +846,8 @@ fn start_starts_each_loop_that_does_not_run_in_order() {
         (code, out.as_str()),
         (
             0,
-            format!("started: tmux attach -t pr-watch-queue (log: {t}/state/queue.log)\n").as_str()
+            format!("started: prw-dev run attach pr-watch-queue (log: {t}/state/queue.log)\n")
+                .as_str()
         )
     );
     assert_eq!(lab.calls(), vec![
@@ -885,7 +908,7 @@ fn start_says_a_feature_runner_that_runs_and_keeps_a_waiting_restarts_mark() {
     let Told { code, out, .. } = lab.run(&["start"]);
     assert_eq!(
         (code, out.as_str()),
-        (0, "already running: tmux attach -t pr-watch-queue\n")
+        (0, "already running: prw-dev run attach pr-watch-queue\n")
     );
     assert!(lab.state(".restarting").exists());
     assert!(
@@ -1909,4 +1932,127 @@ fn pause_pause_at_and_stop_after_keep_optional_reason() {
         json!({"at": "2026-10-07T18:02:00", "why": "done for today", "by": "you"})
     );
     assert!(lab.log().contains("done for today"), "{}", lab.log());
+}
+
+#[test]
+fn restart_and_stop_all_drain_legacy_tmux() {
+    let restart_lab = Lab::new("restart-drain", &[]);
+    *restart_lab.legacy_sessions.borrow_mut() = vec![
+        "pr-watch-watchdog".to_string(),
+        "pr-watch-queue".to_string(),
+    ];
+    *restart_lab.legacy_drain.borrow_mut() = vec!["pr-watch-idle".to_string()];
+    let Told { code, out, .. } = restart_lab.run(&["restart"]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("restarts after its item: pr-watch-queue"),
+        "{out}"
+    );
+    assert_eq!(
+        restart_lab.drain_calls.get(),
+        0,
+        "restart must not hard-drain before runners finish"
+    );
+    assert!(
+        !restart_lab
+            .legacy_killed
+            .borrow()
+            .contains(&"pr-watch-queue".to_string()),
+        "in-flight legacy runner must not be hard-killed by restart"
+    );
+    assert!(
+        restart_lab
+            .started()
+            .contains(&"pr-watch-watchdog".to_string()),
+        "watchdog migrates to host session"
+    );
+    *restart_lab.on_sleep.borrow_mut() = Some(Box::new(|lab| {
+        lab.legacy_sessions.borrow_mut().clear();
+    }));
+    let _ = restart_lab.run(&["restart-wait"]);
+    assert!(
+        restart_lab
+            .started()
+            .contains(&"pr-watch-queue".to_string()),
+        "restart-wait starts migrated runner on host session"
+    );
+    assert_eq!(
+        restart_lab.drain_calls.get(),
+        1,
+        "restart-wait drains leftovers only after migrated runners finish"
+    );
+
+    let stop_lab = Lab::new("stop-drain", &[]);
+    *stop_lab.legacy_sessions.borrow_mut() = vec!["pr-watch-queue".to_string()];
+    *stop_lab.legacy_drain.borrow_mut() = vec!["pr-watch-watchdog".to_string()];
+    let _ = stop_lab.run(&["stop-all", "after"]);
+    assert_eq!(
+        stop_lab.drain_calls.get(),
+        0,
+        "stop-all must not hard-drain before stop-wait finishes"
+    );
+    *stop_lab.on_sleep.borrow_mut() = Some(Box::new(|lab| {
+        lab.legacy_sessions.borrow_mut().clear();
+    }));
+    let _ = stop_lab.run(&["stop-wait"]);
+    assert_eq!(
+        stop_lab.slept.borrow().len(),
+        1,
+        "stop-wait must wait for legacy tmux runner to finish its item"
+    );
+    assert_eq!(
+        stop_lab.drain_calls.get(),
+        1,
+        "end_all drains legacy tmux after in-flight work finishes"
+    );
+    assert!(
+        stop_lab
+            .log()
+            .contains("cutover: stopped legacy tmux session pr-watch-watchdog"),
+        "{}",
+        stop_lab.log()
+    );
+}
+
+#[test]
+fn watchdog_cutover_migrates_from_tmux_without_killing_runners() {
+    use prw_dev::watchdog::watch::Watch;
+    let mut started = false;
+    assert!(Watch::migrate_from_tmux(
+        true,
+        false,
+        || false,
+        || started = true
+    ));
+    assert!(started, "watchdog in legacy tmux must start host watchdog");
+
+    let mut started_again = false;
+    assert!(Watch::migrate_from_tmux(
+        true,
+        false,
+        || true,
+        || started_again = true
+    ));
+    assert!(
+        !started_again,
+        "already-running host watchdog must not be double-started"
+    );
+
+    let mut started_native = false;
+    assert!(!Watch::migrate_from_tmux(
+        false,
+        false,
+        || false,
+        || started_native = true
+    ));
+    assert!(!started_native);
+
+    let mut started_fallback = false;
+    assert!(!Watch::migrate_from_tmux(
+        true,
+        true,
+        || false,
+        || started_fallback = true
+    ));
+    assert!(!started_fallback);
 }

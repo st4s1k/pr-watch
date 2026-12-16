@@ -203,10 +203,13 @@ impl BoardTools {
         Self::build_host(s);
     }
 
-    pub fn install_host(repo: &Path, tools: &Path) -> Result<PathBuf, String> {
+    pub fn install_host(repo: &Path, tools: &Path) -> Result<PathBuf, crate::Error> {
         let manifest = repo.join("Cargo.toml");
         if !manifest.is_file() {
-            return Err(format!("missing {}", manifest.display()));
+            return Err(crate::Error::Failed(format!(
+                "missing {}",
+                manifest.display()
+            )));
         }
         let cargo = Program::cargo();
         let out = Command::new(&cargo)
@@ -214,18 +217,20 @@ impl BoardTools {
             .arg(&manifest)
             .current_dir(repo)
             .output()
-            .map_err(|why| why.to_string())?;
+            .map_err(|why| crate::Error::Failed(why.to_string()))?;
         if !out.status.success() {
-            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+            return Err(crate::Error::Failed(
+                String::from_utf8_lossy(&out.stderr).trim().to_string(),
+            ));
         }
         let built = repo.join("target/release/pr-watch-session");
         let bin_dir = DevHome::of(tools).join("bin");
-        fs::create_dir_all(&bin_dir).map_err(|why| why.to_string())?;
+        fs::create_dir_all(&bin_dir).map_err(|why| crate::Error::Failed(why.to_string()))?;
         let dest = bin_dir.join("pr-watch-session");
         let tmp = bin_dir.join(format!("pr-watch-session.tmp.{}", std::process::id()));
-        fs::copy(&built, &tmp).map_err(|why| why.to_string())?;
+        fs::copy(&built, &tmp).map_err(|why| crate::Error::Failed(why.to_string()))?;
         let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755));
-        fs::rename(&tmp, &dest).map_err(|why| why.to_string())?;
+        fs::rename(&tmp, &dest).map_err(|why| crate::Error::Failed(why.to_string()))?;
         Ok(dest)
     }
 

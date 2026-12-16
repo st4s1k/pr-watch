@@ -95,9 +95,24 @@ impl Tmux for RealTmux {
     }
 }
 
+struct SessionPids {
+    child: Option<i32>,
+    host: Option<i32>,
+}
+
+#[cfg(any(target_os = "macos", test))]
+#[derive(Debug, PartialEq, Eq)]
+enum LaunchdOutcome {
+    Started,
+    Unavailable,
+    TimedOut,
+}
+
 pub struct HostSessions {
     state: StateDir,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     host_dir: PathBuf,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     direct: bool,
 }
 
@@ -131,22 +146,28 @@ impl HostSessions {
         self.sessions_dir().join(format!("{name}.sock"))
     }
 
-    fn read_pids(&self, name: &str) -> (Option<i32>, Option<i32>) {
+    fn read_pids(&self, name: &str) -> SessionPids {
         let Ok(text) = std::fs::read_to_string(self.meta_path(name)) else {
-            return (None, None);
+            return SessionPids {
+                child: None,
+                host: None,
+            };
         };
         let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
-            return (None, None);
+            return SessionPids {
+                child: None,
+                host: None,
+            };
         };
-        let pid = value["pid"]
+        let child = value["pid"]
             .as_i64()
             .and_then(|n| i32::try_from(n).ok())
             .filter(|p| *p > 0);
-        let host_pid = value["host_pid"]
+        let host = value["host_pid"]
             .as_i64()
             .and_then(|n| i32::try_from(n).ok())
             .filter(|p| *p > 0);
-        (pid, host_pid)
+        SessionPids { child, host }
     }
 
     fn pid_alive(pid: i32) -> bool {
@@ -201,15 +222,17 @@ impl HostSessions {
         let _ = std::fs::remove_file(&plist);
     }
 
-    #[cfg(not(target_os = "macos"))]
-    fn bootout_plist(&self, _name: &str) {}
-
-    #[cfg(target_os = "macos")]
-    fn host_exe_for_launchd() -> Option<PathBuf> {
+    fn find_host_exe() -> Option<PathBuf> {
         let name = prw_core::session::start::host_exe_name();
         let mut dirs = vec![DevHome::mac().join("bin")];
         if let Ok(dir) = prw_core::session::start::bin_dir() {
             dirs.push(dir);
+        }
+        if let Some(tools) = std::env::var_os("PR_WATCH_TOOLS").filter(|v| !v.is_empty()) {
+            if let Some(repo) = PathBuf::from(tools).parent() {
+                dirs.push(repo.join("target/release"));
+                dirs.push(repo.join("target/debug"));
+            }
         }
         if let Ok(exe) = std::env::current_exe() {
             for ancestor in exe.ancestors().skip(1).take(6) {
@@ -222,42 +245,12 @@ impl HostSessions {
             .find(|path| path.is_file())
     }
 
-    #[cfg(target_os = "macos")]
-    fn start_via_launchd(&self, id: &SessionId, command: &str) -> bool {
-        let Some(host_exe) = Self::host_exe_for_launchd() else {
-            return false;
-        };
-        if std::fs::create_dir_all(&self.host_dir).is_err() {
-            return false;
-        }
-        let name = id.as_str();
-        let label = Self::plist_label(name);
-        let plist = self.plist_path(name);
-        let domain = Self::gui_domain();
-        let _ = Command::new("/bin/launchctl")
-            .args(["bootout", &format!("{domain}/{label}")])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-
-        let args = [
-            host_exe.display().to_string(),
-            name.to_string(),
-            "--state-dir".to_string(),
-            self.state.display().to_string(),
-            "--job".to_string(),
-            "dev".to_string(),
-            "--ticket".to_string(),
-            String::new(),
-            "--pr".to_string(),
-            String::new(),
-            "--".to_string(),
-            "/bin/sh".to_string(),
-            "-c".to_string(),
-            command.to_string(),
-        ];
-        let mut env_entries = Vec::new();
+    #[cfg(any(target_os = "macos", test))]
+    pub(crate) fn launchd_env_entries() -> Vec<(&'static str, String)> {
+        let mut env_entries: Vec<(&'static str, String)> = session_env::QUIET
+            .iter()
+            .map(|(k, v)| (*k, (*v).to_string()))
+            .collect();
         for key in [
             "PATH",
             "HOME",
@@ -271,21 +264,34 @@ impl HostSessions {
                 }
             }
         }
-        let args_xml: String = args
-            .iter()
-            .map(|a| format!("    <string>{}</string>\n", xml_escape(a)))
-            .collect();
-        let env_xml: String = env_entries
-            .iter()
-            .map(|(k, v)| {
-                format!(
+        env_entries
+    }
+
+    #[cfg(any(target_os = "macos", test))]
+    pub(crate) fn build_launchd_plist(
+        label: &str,
+        args: &[String],
+        env_entries: &[(&str, String)],
+    ) -> String {
+        let mut args_xml = String::new();
+        for a in args {
+            let _ = std::fmt::Write::write_fmt(
+                &mut args_xml,
+                format_args!("    <string>{}</string>\n", xml_escape(a)),
+            );
+        }
+        let mut env_xml = String::new();
+        for (k, v) in env_entries {
+            let _ = std::fmt::Write::write_fmt(
+                &mut env_xml,
+                format_args!(
                     "    <key>{}</key>\n    <string>{}</string>\n",
                     xml_escape(k),
                     xml_escape(v)
-                )
-            })
-            .collect();
-        let body = format!(
+                ),
+            );
+        }
+        format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
 <plist version=\"1.0\">\n\
@@ -306,41 +312,111 @@ impl HostSessions {
   <true/>\n\
 </dict>\n\
 </plist>\n",
-            xml_escape(&label)
-        );
-        if std::fs::write(&plist, body).is_err() {
-            return false;
+            xml_escape(label)
+        )
+    }
+
+    #[cfg(any(target_os = "macos", test))]
+    fn run_launchd_lifecycle(
+        plist: &Path,
+        body: &str,
+        timeout: Duration,
+        mut pre_bootout: impl FnMut(),
+        mut bootstrap: impl FnMut(&Path) -> bool,
+        mut is_ready: impl FnMut() -> bool,
+        mut bootout: impl FnMut(),
+    ) -> LaunchdOutcome {
+        if is_ready() {
+            return LaunchdOutcome::Started;
         }
-        let ok = Command::new("/bin/launchctl")
-            .args(["bootstrap", &domain])
-            .arg(&plist)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .inspect_err(note_refusal)
-            .is_ok_and(|s| s.success());
-        if !ok {
-            let _ = std::fs::remove_file(&plist);
-            return false;
+        pre_bootout();
+        if let Some(parent) = plist.parent() {
+            if std::fs::create_dir_all(parent).is_err() {
+                return LaunchdOutcome::Unavailable;
+            }
         }
-        let deadline = Instant::now() + Duration::from_secs(10);
+        if std::fs::write(plist, body).is_err() {
+            return LaunchdOutcome::Unavailable;
+        }
+        if !bootstrap(plist) {
+            let _ = std::fs::remove_file(plist);
+            return LaunchdOutcome::Unavailable;
+        }
+        let deadline = Instant::now() + timeout;
         while Instant::now() < deadline {
-            if Client::new(&self.state).info(id).is_ok() {
-                return true;
+            if is_ready() {
+                return LaunchdOutcome::Started;
             }
             std::thread::sleep(Duration::from_millis(25));
         }
-        false
+        bootout();
+        let _ = std::fs::remove_file(plist);
+        LaunchdOutcome::TimedOut
     }
 
-    #[cfg(not(target_os = "macos"))]
-    fn start_via_launchd(&self, _id: &SessionId, _command: &str) -> bool {
-        false
+    #[cfg(target_os = "macos")]
+    fn start_via_launchd(&self, id: &SessionId, command: &str) -> LaunchdOutcome {
+        if Client::new(&self.state).info(id).is_ok() {
+            return LaunchdOutcome::Started;
+        }
+        let Some(host_exe) = Self::find_host_exe() else {
+            return LaunchdOutcome::Unavailable;
+        };
+        let name = id.as_str();
+        let label = Self::plist_label(name);
+        let plist = self.plist_path(name);
+        let domain = Self::gui_domain();
+        let target = format!("{domain}/{label}");
+        let bootout_cmd = || {
+            let _ = Command::new("/bin/launchctl")
+                .args(["bootout", &target])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        };
+
+        let args = [
+            host_exe.display().to_string(),
+            name.to_string(),
+            "--state-dir".to_string(),
+            self.state.display().to_string(),
+            "--job".to_string(),
+            "dev".to_string(),
+            "--ticket".to_string(),
+            String::new(),
+            "--pr".to_string(),
+            String::new(),
+            "--".to_string(),
+            "/bin/sh".to_string(),
+            "-c".to_string(),
+            command.to_string(),
+        ];
+        let env_entries = Self::launchd_env_entries();
+        let body = Self::build_launchd_plist(&label, &args, &env_entries);
+        Self::run_launchd_lifecycle(
+            &plist,
+            &body,
+            Duration::from_secs(10),
+            bootout_cmd,
+            |path| {
+                Command::new("/bin/launchctl")
+                    .args(["bootstrap", &domain])
+                    .arg(path)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status()
+                    .inspect_err(note_refusal)
+                    .is_ok_and(|s| s.success())
+            },
+            || Client::new(&self.state).info(id).is_ok(),
+            bootout_cmd,
+        )
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", test))]
 fn xml_escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -349,8 +425,8 @@ fn xml_escape(text: &str) -> String {
 
 impl Tmux for HostSessions {
     fn has(&self, name: &str) -> bool {
-        let (pid, host_pid) = self.read_pids(name);
-        if pid.is_some_and(Self::pid_alive) || host_pid.is_some_and(Self::pid_alive) {
+        let pids = self.read_pids(name);
+        if pids.child.is_some_and(Self::pid_alive) || pids.host.is_some_and(Self::pid_alive) {
             return true;
         }
         name.parse::<SessionId>()
@@ -367,9 +443,16 @@ impl Tmux for HostSessions {
         let Ok(id) = name.parse::<SessionId>() else {
             return;
         };
-        if !self.direct && self.start_via_launchd(&id, command) {
-            return;
+        #[cfg(target_os = "macos")]
+        if !self.direct {
+            match self.start_via_launchd(&id, command) {
+                LaunchdOutcome::Started | LaunchdOutcome::TimedOut => return,
+                LaunchdOutcome::Unavailable => {}
+            }
         }
+        let Some(host_exe) = Self::find_host_exe() else {
+            return;
+        };
         let setup = Self::build_setup();
         let cmd = vec!["/bin/sh".to_string(), "-c".to_string(), command.to_string()];
         let job = Job {
@@ -377,24 +460,25 @@ impl Tmux for HostSessions {
             ticket: "",
             pr: "",
         };
-        if let Err(why) = Launch::new(&self.state).start(&id, &job, &setup, &cmd) {
-            match why {
-                StartError::HostNotStarted(ref io_err)
-                | StartError::Io {
-                    why: ref io_err, ..
-                } => {
-                    note_refusal(io_err);
-                }
-                _ => {}
-            }
+        if let Err(
+            StartError::HostNotStarted(ref io_err)
+            | StartError::Io {
+                why: ref io_err, ..
+            },
+        ) = Launch::new(&self.state)
+            .with_host(host_exe)
+            .start(&id, &job, &setup, &cmd)
+        {
+            note_refusal(io_err);
         }
     }
 
     fn kill(&self, name: &str) {
-        let (pid, host_pid) = self.read_pids(name);
+        let pids = self.read_pids(name);
         if let Ok(id) = name.parse::<SessionId>() {
             let _ = Client::new(&self.state).end(&id);
         }
+        #[cfg(target_os = "macos")]
         self.bootout_plist(name);
         let sock = self.sock_path(name);
         let meta = self.meta_path(name);
@@ -402,18 +486,18 @@ impl Tmux for HostSessions {
         let hard_deadline = Instant::now() + Duration::from_secs(3);
         let mut forced = false;
         while Instant::now() < hard_deadline {
-            let child_alive = pid.is_some_and(Self::pid_alive);
-            let host_alive = host_pid.is_some_and(Self::pid_alive);
+            let child_alive = pids.child.is_some_and(Self::pid_alive);
+            let host_alive = pids.host.is_some_and(Self::pid_alive);
             if !sock.exists() && !child_alive && !host_alive {
                 break;
             }
             if !forced && Instant::now() >= soft_deadline {
-                if let Some(p) = pid {
+                if let Some(p) = pids.child {
                     unsafe {
                         libc::kill(-p, libc::SIGKILL);
                     }
                 }
-                if let Some(h) = host_pid {
+                if let Some(h) = pids.host {
                     unsafe {
                         libc::kill(h, libc::SIGKILL);
                     }
@@ -438,8 +522,73 @@ impl Tmux for HostSessions {
     }
 }
 
+pub(crate) fn use_tmux_val(value: Option<&str>) -> bool {
+    value == Some("tmux")
+}
+
+pub fn use_tmux() -> bool {
+    use_tmux_val(std::env::var("PRW_DEV_MUX").ok().as_deref())
+}
+
+pub fn attach_hint_for(name: &str, tmux: bool) -> String {
+    if tmux {
+        format!("tmux attach -t {name}")
+    } else {
+        format!("prw-dev run attach {name}")
+    }
+}
+
+pub fn attach_hint(name: &str) -> String {
+    attach_hint_for(name, use_tmux())
+}
+
+pub(crate) fn active_tmux_for(env_tmux: bool, host_exists: bool) -> bool {
+    env_tmux || !host_exists
+}
+
+pub fn host_available() -> bool {
+    HostSessions::find_host_exe().is_some()
+}
+
+pub fn active_tmux() -> bool {
+    active_tmux_for(use_tmux(), host_available())
+}
+
 pub fn mux(tools: &Path) -> Box<dyn Tmux> {
-    Box::new(HostSessions::for_tools(tools))
+    if active_tmux() {
+        Box::new(RealTmux)
+    } else {
+        Box::new(HostSessions::for_tools(tools))
+    }
+}
+
+pub fn legacy_tmux_sessions_on(state_dir: &Path, legacy: &dyn Tmux) -> Vec<String> {
+    if state_dir.join(".mux-cutover-done").exists() {
+        return Vec::new();
+    }
+    legacy
+        .list()
+        .into_iter()
+        .filter(|session| {
+            session.starts_with("pr-watch-")
+                && !crate::devchat::DevChat::is_name(session)
+                && session != crate::watchdog::handover::HANDOVER_SESSION
+        })
+        .collect()
+}
+
+pub fn drain_legacy_tmux_on(state_dir: &Path, legacy: &dyn Tmux, stamp: &str) -> Vec<String> {
+    let mark = state_dir.join(".mux-cutover-done");
+    if mark.exists() {
+        return Vec::new();
+    }
+    let stopped = legacy_tmux_sessions_on(state_dir, legacy);
+    for session in &stopped {
+        legacy.kill(session);
+    }
+    let _ = std::fs::create_dir_all(state_dir);
+    let _ = std::fs::write(&mark, format!("{stamp}\n"));
+    stopped
 }
 
 pub fn restart_detached(tools: &Path, name: &str, command: &str) {

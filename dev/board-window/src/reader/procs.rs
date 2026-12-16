@@ -87,6 +87,9 @@ pub fn ps_by(program: &str) -> Result<Vec<Proc>, Error> {
 }
 
 pub fn panes() -> Result<Vec<(String, String)>, Error> {
+    if crate::control::active_tmux() {
+        return panes_by("tmux");
+    }
     let table = ps()?;
     Ok(panes_from_meta(
         &crate::cmds::devhome::DevHome::mac().join("h/sessions"),

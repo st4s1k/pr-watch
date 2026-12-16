@@ -655,7 +655,10 @@ fn start_spawns_once_and_skips_when_running() {
     let panes = Panes::default();
     let tools = Path::new("/t/dev");
     let said = start(tools, None, &panes).unwrap();
-    assert_eq!(said, "optimizer started: tmux attach -t pr-watch-optimizer");
+    assert_eq!(
+        said,
+        "optimizer started: prw-dev run attach pr-watch-optimizer"
+    );
     assert_eq!(
         start(tools, None, &panes).unwrap(),
         "an optimizer pass already runs"

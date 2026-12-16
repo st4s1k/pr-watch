@@ -22,6 +22,13 @@ pub trait Ends {
     fn move_home(&self) -> Result<Vec<String>, Error>;
     fn tray_again(&self);
     fn now(&self) -> Zoned;
+    fn legacy_tmux_sessions(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn kill_legacy_tmux(&self, _name: &str) {}
+    fn drain_legacy_tmux(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 pub struct RealEnds<'a> {
@@ -103,5 +110,26 @@ impl Ends for RealEnds<'_> {
     }
     fn tray_again(&self) {
         LaunchAgent::kick(self.tools);
+    }
+    fn legacy_tmux_sessions(&self) -> Vec<String> {
+        if super::active_tmux() {
+            return Vec::new();
+        }
+        let state = DevHome::of(self.tools).join("state");
+        super::tmux::legacy_tmux_sessions_on(&state, &RealTmux)
+    }
+    fn kill_legacy_tmux(&self, name: &str) {
+        if !super::active_tmux() {
+            use super::Tmux;
+            RealTmux.kill(name);
+        }
+    }
+    fn drain_legacy_tmux(&self) -> Vec<String> {
+        if super::active_tmux() {
+            return Vec::new();
+        }
+        let state = DevHome::of(self.tools).join("state");
+        let stamp = self.now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
+        super::drain_legacy_tmux_on(&state, &RealTmux, &stamp)
     }
 }

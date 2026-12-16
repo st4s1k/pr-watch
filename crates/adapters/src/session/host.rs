@@ -186,7 +186,7 @@ impl<'a> Host<'a> {
                 step: "the session socket is not made",
                 why,
             })?;
-        write_meta(self.state, meta.id.as_str(), child_pid);
+        self.write_meta(meta.id.as_str(), child_pid);
 
         let (ended, mut ends) = channel::<()>(1);
         let drawn = Arc::clone(&terminal);
@@ -233,12 +233,33 @@ impl<'a> Host<'a> {
             terminal.tell(&Frame::new(Kind::Exit, code.to_string()));
             !terminal.watchers.is_empty()
         };
-        remove_meta(self.state, meta.id.as_str());
+        self.remove_meta(meta.id.as_str());
         if has_watchers {
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
         listener.close();
         Ok(u8::try_from(code).unwrap_or(1))
+    }
+
+    fn meta_path(&self, id: &str) -> std::path::PathBuf {
+        Endpoint::new(self.state)
+            .folder()
+            .join(format!("{id}.meta.json"))
+    }
+
+    fn write_meta(&self, id: &str, child_pid: Option<u32>) {
+        let path = self.meta_path(id);
+        let host_pid = std::process::id();
+        let pid = child_pid.unwrap_or(host_pid);
+        let body = json!({"name": id, "pid": pid, "host_pid": host_pid}).to_string();
+        let tmp = path.with_extension(format!("meta.json.tmp.{host_pid}"));
+        if std::fs::write(&tmp, body).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+
+    fn remove_meta(&self, id: &str) {
+        let _ = std::fs::remove_file(self.meta_path(id));
     }
 }
 
@@ -378,27 +399,6 @@ fn is_eagain_text(text: &str) -> bool {
     text.contains("os error 35")
         || text.contains("os error 11")
         || text.contains("Resource temporarily unavailable")
-}
-
-fn meta_path(state: &StateDir, id: &str) -> std::path::PathBuf {
-    Endpoint::new(state)
-        .folder()
-        .join(format!("{id}.meta.json"))
-}
-
-fn write_meta(state: &StateDir, id: &str, child_pid: Option<u32>) {
-    let path = meta_path(state, id);
-    let host_pid = std::process::id();
-    let pid = child_pid.unwrap_or(host_pid);
-    let body = json!({"name": id, "pid": pid, "host_pid": host_pid}).to_string();
-    let tmp = path.with_extension(format!("meta.json.tmp.{host_pid}"));
-    if std::fs::write(&tmp, body).is_ok() {
-        let _ = std::fs::rename(&tmp, &path);
-    }
-}
-
-fn remove_meta(state: &StateDir, id: &str) {
-    let _ = std::fs::remove_file(meta_path(state, id));
 }
 
 #[cfg(unix)]

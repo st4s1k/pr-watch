@@ -33,11 +33,11 @@ fn attach_and_screen_reject_bad_usage_and_missing_session() {
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
 
-    assert_eq!(attach(&root, &[]), 2);
-    assert_eq!(screen(&root, &[]), 2);
-    assert_eq!(screen(&root, &["a".into(), "b".into()]), 2);
-    assert_eq!(attach(&root, &["no-such-session".into()]), 1);
-    assert_eq!(screen(&root, &["no-such-session".into()]), 1);
+    assert_eq!(SessionMux::attach(&root, &[]), 2);
+    assert_eq!(SessionMux::screen(&root, &[]), 2);
+    assert_eq!(SessionMux::screen(&root, &["a".into(), "b".into()]), 2);
+    assert_eq!(SessionMux::attach(&root, &["no-such-session".into()]), 1);
+    assert_eq!(SessionMux::screen(&root, &["no-such-session".into()]), 1);
 
     let _ = fs::remove_dir_all(&root);
 }
@@ -56,7 +56,7 @@ fn screen_prints_live_host_lines() {
     let deadline = Instant::now() + Duration::from_secs(3);
     let mut got = String::new();
     while Instant::now() < deadline {
-        if let Ok(text) = screen_in(&state, "screen-live") {
+        if let Ok(text) = SessionMux::screen_in(&state, "screen-live") {
             if text.contains("HELLO_SCREEN_OK") {
                 got = text;
                 break;
@@ -70,4 +70,29 @@ fn screen_prints_live_host_lines() {
         got.contains("HELLO_SCREEN_OK"),
         "expected screen output, got: {got:?}"
     );
+}
+
+#[test]
+fn screen_via_tmux_reads_pane_and_handles_missing_session() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = std::env::temp_dir().join(format!("prw-smux-tmux-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let fake = root.join("fake-tmux");
+    fs::write(
+        &fake,
+        "#!/bin/sh\nif [ \"$4\" = \"=pr-watch-queue\" ]; then echo \"line1\"; echo \"line2\"; exit 0; fi\necho \"can't find session\" >&2\nexit 1\n",
+    )
+    .unwrap();
+    let mut perms = fs::metadata(&fake).unwrap().permissions();
+    perms.set_mode(0o755);
+    fs::set_permissions(&fake, perms).unwrap();
+
+    let got = SessionMux::screen_via_tmux(fake.to_str().unwrap(), "pr-watch-queue").unwrap();
+    assert_eq!(got, "line1\nline2");
+
+    let err = SessionMux::screen_via_tmux(fake.to_str().unwrap(), "missing").unwrap_err();
+    assert!(err.to_string().contains("can't find session"), "{err}");
+
+    let _ = fs::remove_dir_all(&root);
 }

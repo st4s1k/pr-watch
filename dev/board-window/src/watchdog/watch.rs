@@ -54,7 +54,39 @@ impl<'a> Watch<'a> {
         }
     }
 
+    pub fn migrate_from_tmux(
+        in_tmux: bool,
+        active_tmux: bool,
+        host_has_watchdog: impl FnOnce() -> bool,
+        start_watchdog: impl FnOnce(),
+    ) -> bool {
+        if !in_tmux || active_tmux {
+            return false;
+        }
+        if !host_has_watchdog() {
+            start_watchdog();
+        }
+        true
+    }
+
     pub fn main(tools: &Path) -> i32 {
+        let in_tmux = std::env::var_os("TMUX").is_some();
+        let active_tmux = crate::control::active_tmux();
+        if Self::migrate_from_tmux(
+            in_tmux,
+            active_tmux,
+            || crate::control::mux(tools).has(crate::control::runners::WATCHDOG),
+            || {
+                let command = crate::control::runners::LoopSessions::retried(
+                    &crate::control::runners::LoopSessions::watchdog_command(
+                        &tools.display().to_string(),
+                    ),
+                );
+                crate::control::mux(tools).start(crate::control::runners::WATCHDOG, &command);
+            },
+        ) {
+            return 0;
+        }
         let rest = |w: &mut Real| {
             w.nap(NAP);
             w.stopped()

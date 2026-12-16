@@ -1,5 +1,5 @@
 pub(crate) mod agent;
-mod board;
+pub mod board;
 mod builds;
 mod ci;
 pub mod exclude;

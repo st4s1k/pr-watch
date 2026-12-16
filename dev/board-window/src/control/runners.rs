@@ -225,7 +225,7 @@ impl LoopSessions<'_> {
             Self::tag_of_tmux(name),
             w.who()
         ));
-        lines(&[format!("{said}: tmux attach -t {name}")])
+        lines(&[format!("{said}: {}", super::attach_hint(name))])
     }
 
     pub(crate) fn start_tests(&self) -> Told {
@@ -234,7 +234,7 @@ impl LoopSessions<'_> {
             "tests: started: the tests job runs, {}",
             self.w.who()
         ));
-        lines(&[format!("the tests job runs: tmux attach -t {TESTS}")])
+        lines(&[format!("the tests job runs: {}", super::attach_hint(TESTS))])
     }
 
     pub(crate) fn stop_after(&self, command: &str, why: &str) -> Told {

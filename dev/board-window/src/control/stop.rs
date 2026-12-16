@@ -182,12 +182,29 @@ impl StopAll<'_> {
     }
 
     fn still_on(&self) -> String {
+        let legacy = self.w.ends.legacy_tmux_sessions();
+        let alive = |name: &str| self.w.tmux.has(name) || legacy.iter().any(|s| s == name);
         let mut on: Vec<String> = LOOPS
             .iter()
-            .filter(|(name, _)| self.w.tmux.has(name))
+            .filter(|(name, _)| alive(name))
             .map(|(_, what)| what.to_string())
             .collect();
-        on.extend(self.more_workers().into_iter().map(|(_, what)| what));
+        for (name, what) in self.more_workers() {
+            if !on.contains(&what) {
+                on.push(what);
+            }
+            let _ = name;
+        }
+        for name in &legacy {
+            if let Some(worker) = LaneWorker::of_tmux(name) {
+                if worker.n >= 2 {
+                    let what = format!("{} #{}", worker.row.2, worker.n);
+                    if !on.contains(&what) {
+                        on.push(what);
+                    }
+                }
+            }
+        }
         if on.is_empty() {
             String::new()
         } else {
@@ -275,6 +292,7 @@ impl StopAll<'_> {
         for name in [SWEEP, DOCS_SWEEP, DIG, OPTIMIZER] {
             w.tmux.kill(name);
         }
+        w.drain_legacy_tmux();
         self.end_sessions();
         w.ends.free_origin();
         for name in BUILDS

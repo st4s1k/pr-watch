@@ -4,7 +4,6 @@ use super::Setup;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::devmove::DevMove;
 use crate::cmds::files;
-use crate::control::RealTmux;
 use crate::githooks::GitHooks;
 use serde_json::Value;
 use std::fs;

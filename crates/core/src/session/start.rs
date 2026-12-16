@@ -49,50 +49,6 @@ fn has_tools(dir: &Path) -> bool {
     [Tool::PrWatch, Tool::TicketWorkflow]
         .iter()
         .any(|tool| dir.join(exe_name(*tool)).is_file())
-        || dir.join(host_exe_name()).is_file()
-}
-
-fn dev_bin_dir_from(dev_home: Option<&Path>, home: Option<&Path>) -> Option<PathBuf> {
-    let base = dev_home
-        .filter(|dir| !dir.as_os_str().is_empty())
-        .map(Path::to_path_buf)
-        .or_else(|| {
-            home.filter(|dir| !dir.as_os_str().is_empty())
-                .map(|dir| dir.join(".pr-watch-dev"))
-        })?;
-    Some(base.join("bin"))
-}
-
-fn dev_bin_dir() -> Option<PathBuf> {
-    let dev_home = std::env::var_os("PR_WATCH_DEV_HOME").map(PathBuf::from);
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    dev_bin_dir_from(dev_home.as_deref(), home.as_deref())
-}
-
-fn resolve_bin_dir(
-    parent: Option<&Path>,
-    here_bin: Option<(&Path, bool)>,
-    dev_bin: Option<&Path>,
-) -> Option<PathBuf> {
-    if let Some(dir) = parent.filter(|dir| has_tools(dir)) {
-        return Some(dir.to_path_buf());
-    }
-    if let Some((bin, is_app)) = here_bin {
-        if is_app || has_tools(bin) {
-            return Some(bin.to_path_buf());
-        }
-    }
-    if let Some(up) = parent
-        .filter(|dir| dir.file_name() == Some(std::ffi::OsStr::new("deps")))
-        .and_then(Path::parent)
-        .filter(|up| has_tools(up))
-    {
-        return Some(up.to_path_buf());
-    }
-    if let Some(bin) = dev_bin.filter(|dir| has_tools(dir)) {
-        return Some(bin.to_path_buf());
-    }
-    parent.map(Path::to_path_buf)
 }
 
 pub fn bin_dir() -> io::Result<PathBuf> {
@@ -111,19 +67,27 @@ pub fn bin_dir() -> io::Result<PathBuf> {
         .parent()
         .filter(|dir| !dir.as_os_str().is_empty())
         .map(Path::to_path_buf);
-    let here = Here::find().ok();
-    let here_bin = here
-        .as_ref()
-        .map(|found| (found.dir.join("bin"), found.app.is_some()));
-    let dev_bin = dev_bin_dir();
-    if let Some(found) = resolve_bin_dir(
-        parent.as_deref(),
-        here_bin
-            .as_ref()
-            .map(|(bin, is_app)| (bin.as_path(), *is_app)),
-        dev_bin.as_deref(),
-    ) {
-        return Ok(found);
+    if let Some(ref dir) = parent {
+        if has_tools(dir) {
+            return Ok(dir.clone());
+        }
+    }
+    if let Ok(here) = Here::find() {
+        let bin = here.dir.join("bin");
+        if here.app.is_some() || has_tools(&bin) {
+            return Ok(bin);
+        }
+    }
+    if let Some(up) = parent
+        .as_deref()
+        .filter(|dir| dir.file_name() == Some(std::ffi::OsStr::new("deps")))
+        .and_then(|dir| dir.parent())
+        .filter(|up| has_tools(up))
+    {
+        return Ok(up.to_path_buf());
+    }
+    if let Some(dir) = parent {
+        return Ok(dir);
     }
     Here::find()
         .map(|here| here.dir.join("bin"))
@@ -137,7 +101,3 @@ pub fn tool(tool: Tool) -> io::Result<PathBuf> {
 pub fn program_for(kind: Kind) -> io::Result<PathBuf> {
     tool(kind.tool())
 }
-
-#[cfg(test)]
-#[path = "tests/start.rs"]
-mod tests;

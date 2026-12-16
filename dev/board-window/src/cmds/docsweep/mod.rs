@@ -5,7 +5,6 @@ use super::files::{object, update_record};
 use super::queueadd;
 use super::told::Told;
 use crate::cmds::devhome::DevHome;
-use crate::control::RealTmux;
 use crate::error::IoAt;
 use crate::queue::pairs::Pairs;
 use crate::queue::text::text_of;

@@ -3,7 +3,7 @@ use super::runners::{
     LoopSessions, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS,
 };
 use super::worker::LaneWorker;
-use super::{lines, World};
+use super::{attach_hint, lines, World};
 use crate::cmds::told::Told;
 use crate::reader::doctors::{LANES, RUNNERS};
 
@@ -19,6 +19,7 @@ impl Starts<'_> {
     pub(crate) fn start(&self, first: &str) -> Told {
         let moved = self.w.there(STOPPED) && self.start_again();
         self.take_marks();
+        self.w.drain_legacy_tmux();
         let told = self.start_all(first);
         if moved {
             self.w.ends.tray_again();
@@ -31,6 +32,7 @@ impl Starts<'_> {
             return lines(&["stopped by you: nothing started (Start starts it all)".to_string()]);
         }
         self.take_marks();
+        self.w.drain_legacy_tmux();
         self.start_all("")
     }
 
@@ -90,13 +92,14 @@ impl Starts<'_> {
             loops.start_runner(&LaneWorker::tmux(QUEUE, n), "");
         }
         if !loops.start_runner(QUEUE, first) {
-            return lines(&[format!("already running: tmux attach -t {QUEUE}")]);
+            return lines(&[format!("already running: {}", attach_hint(QUEUE))]);
         }
         if !w.tmux.has(RESTART) {
             w.remove(".restarting");
         }
         lines(&[format!(
-            "started: tmux attach -t {QUEUE} (log: {})",
+            "started: {} (log: {})",
+            attach_hint(QUEUE),
             w.state("queue.log").display()
         )])
     }

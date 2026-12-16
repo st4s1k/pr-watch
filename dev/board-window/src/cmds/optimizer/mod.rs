@@ -9,7 +9,7 @@ use super::refactorfind::read_answer;
 use super::trace::TraceViews;
 use crate::cmds::devhome::DevHome;
 use crate::control::holds::Holds;
-use crate::control::{RealTmux, Tmux};
+use crate::control::Tmux;
 use crate::error::IoAt;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
@@ -284,9 +284,14 @@ pub fn start(tools: &Path, day: Option<&str>, tmux: &dyn Tmux) -> Result<String,
         &format!("LANE=tools {} optimizer{day}", Program::run_line(tools)),
     );
     if !tmux.has(OPTIMIZER) {
-        return Err(Error::Failed("tmux did not start the optimizer".into()));
+        return Err(Error::Failed(
+            "session host did not start the optimizer".into(),
+        ));
     }
-    Ok(format!("optimizer started: tmux attach -t {OPTIMIZER}"))
+    Ok(format!(
+        "optimizer started: {}",
+        crate::control::attach_hint(OPTIMIZER)
+    ))
 }
 
 fn pass(tools: &Path, day: &str, trace: &str) {

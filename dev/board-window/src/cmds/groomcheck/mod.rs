@@ -369,7 +369,10 @@ pub fn start_with(
         SWEEP,
         &format!("PRW_GROOM_NOW=1 {} groom sweep", Program::run_line(tools)),
     )?;
-    Ok(format!("sweep started: tmux attach -t {SWEEP}"))
+    Ok(format!(
+        "sweep started: {}",
+        crate::control::attach_hint(SWEEP)
+    ))
 }
 
 fn start(tools: &Path) -> Result<String, Error> {

@@ -4,7 +4,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 33] = [
+pub const ENTRIES: [Entry; 34] = [
     Entry {
         path: "app.lock",
         owner: "prw-store's app lock",
@@ -49,6 +49,11 @@ pub const ENTRIES: [Entry; 33] = [
         path: "sessions/<id>.sock",
         owner: "prw-core's session host",
         lifetime: "while the session's host runs; a left-behind one is forgotten at the next `prw sessions`",
+    },
+    Entry {
+        path: "sessions/<id>.meta.json",
+        owner: "prw-core's session host: the session's name, child pid and host pid",
+        lifetime: "written when the host starts and removed when it ends",
     },
     Entry {
         path: "sessions/<id>.keys",

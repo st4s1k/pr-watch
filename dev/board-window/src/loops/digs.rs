@@ -277,7 +277,7 @@ pub fn start_with(
         return Ok("no dig waits".into());
     }
     spawn(DIG, &format!("{} dig", Program::run_line(tools)))?;
-    Ok(format!("dig started: tmux attach -t {DIG}"))
+    Ok(format!("dig started: {}", crate::control::attach_hint(DIG)))
 }
 
 fn start(tools: &Path) -> Result<String, Error> {

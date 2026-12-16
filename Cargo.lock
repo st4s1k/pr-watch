@@ -4711,6 +4711,7 @@ dependencies = [
  "chrono",
  "crossterm",
  "keyring",
+ "libc",
  "portable-pty",
  "proptest",
  "prw-core",

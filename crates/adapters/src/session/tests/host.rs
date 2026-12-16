@@ -46,7 +46,7 @@ fn host_kills_pgid_and_writes_meta_json() {
         Host::new(&state_thread).run(&start)
     });
 
-    let meta = meta_path(&state, "pgid-test");
+    let meta = Host::new(&state).meta_path("pgid-test");
     let deadline = Instant::now() + Duration::from_secs(5);
     while (!meta.exists() || !pid_file.exists()) && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(25));

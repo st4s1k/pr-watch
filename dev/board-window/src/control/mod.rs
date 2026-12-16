@@ -24,7 +24,10 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 pub use stopworld::Ends;
-pub use tmux::{mux, note_refusal, restart_detached, HostSessions, RealTmux, Tmux};
+pub use tmux::{
+    active_tmux, attach_hint, drain_legacy_tmux_on, host_available, mux, note_refusal,
+    restart_detached, use_tmux, HostSessions, RealTmux, Tmux,
+};
 
 pub const NAMES: [&str; 26] = [
     "pause",
@@ -110,6 +113,11 @@ impl World<'_> {
     }
     pub(crate) fn stamp(&self) -> String {
         self.now.strftime("%Y-%m-%dT%H:%M:%S").to_string()
+    }
+    pub(crate) fn drain_legacy_tmux(&self) {
+        for name in self.ends.drain_legacy_tmux() {
+            self.say(&format!("cutover: stopped legacy tmux session {name}"));
+        }
     }
 
     fn words_of(name: &str) -> (&'static str, usize, usize) {

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split the sidebar repo list into smaller functions
+
+- **Changed** Nothing changes for you. `Sidebar::repos` in `crates/window/src/sidebar.rs` is now split into
+  `header`, `all_repos`, `repo_row`, and `repo_switch`. The longest function drops from 148 lines to 59.
+
 ### Discard an open Jira draft from the chat box or CLI
 
 - **Added** You can now dismiss an open `Create in Jira` or `Update in Jira` draft with the **Discard** button in the chat box or draft pane.

@@ -1,7 +1,8 @@
 use crate::addrepo::AddRepo;
 use crate::chatstate::ChatUse;
 use crate::mainci::CiDot;
-use crate::pending::{Control, Intent};
+use crate::myprs::Watched;
+use crate::pending::{Control, Intent, Pending};
 use crate::prw::CardAction;
 use crate::rowactions::Show;
 use crate::state::State;
@@ -18,6 +19,12 @@ pub struct Sidebar<'a> {
     pub state: &'a mut State,
 }
 
+struct RepoOutcome {
+    chatted: bool,
+    flipped: Option<bool>,
+    selected: bool,
+}
+
 impl Sidebar<'_> {
     pub fn ui(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
@@ -30,6 +37,37 @@ impl Sidebar<'_> {
     }
 
     fn repos(&mut self, ui: &mut Ui) {
+        let master_on = self.header(ui);
+        self.all_repos(ui);
+        let State {
+            my_prs,
+            repo_filter,
+            repo_switch,
+            pending,
+            show,
+            ..
+        } = &mut *self.state;
+        let watched = my_prs
+            .as_ref()
+            .map_or(&[][..], |read| read.watched.as_slice());
+        for repo in watched {
+            let picked = repo_filter.as_deref() == Some(repo.name.as_str());
+            let outcome = Self::repo_row(ui, repo, picked, master_on, pending);
+            if outcome.chatted {
+                *show = Some(Show::Chat(ChatUse::repo(&repo.name)));
+            }
+            if let Some(on) = outcome.flipped {
+                *repo_switch = Some(CardAction::RepoAutoReview {
+                    repo: repo.repo.clone(),
+                    on,
+                });
+            } else if outcome.selected {
+                *repo_filter = Some(repo.name.clone());
+            }
+        }
+    }
+
+    fn header(&mut self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
         let mut master_on = match self.state.pending.intent(&Control::AutoReview, "") {
             Some(Intent::On(on)) => on,
@@ -73,6 +111,11 @@ impl Sidebar<'_> {
                     },
                 );
             });
+        master_on
+    }
+
+    fn all_repos(&mut self, ui: &mut Ui) {
+        let t = theme::tokens(ui.ctx());
         let picked = self.state.repo_filter.is_none();
         let (rect, response) = Self::item(ui, "All repos", picked, theme::NO_GAP);
         Icon::Repos.paint(
@@ -86,98 +129,96 @@ impl Sidebar<'_> {
         if response.clicked() {
             self.state.repo_filter = None;
         }
-        let State {
-            my_prs,
-            repo_filter,
-            repo_switch,
-            pending,
-            show,
-            ..
-        } = &mut *self.state;
-        let watched = my_prs
-            .as_ref()
-            .map_or(&[][..], |read| read.watched.as_slice());
-        for repo in watched {
-            let keep = 36.0 + theme::WIDE_GAP + theme::ICON_BUTTON.x;
-            let (rect, response) = Self::item(
-                ui,
-                &repo.name,
-                repo_filter.as_deref() == Some(repo.name.as_str()),
-                keep,
-            );
-            let dot_rect = Rect::from_center_size(
-                Pos2::new(rect.left() + 16.0, rect.center().y),
-                theme::SIDEBAR_DOT_BOX,
-            );
-            let dot_clicked = ui
-                .scope_builder(UiBuilder::new().max_rect(dot_rect), |ui| {
-                    CiDot::of(repo).show(ui)
-                })
-                .inner;
-            let switch_rect = Rect::from_center_size(
-                Pos2::new(rect.right() - 22.0, rect.center().y),
-                egui::vec2(28.0, 16.0),
-            );
-            let chat_rect = Rect::from_center_size(
-                Pos2::new(
-                    switch_rect.left() - theme::WIDE_GAP - theme::ICON_BUTTON.x / 2.0,
-                    rect.center().y,
-                ),
-                theme::ICON_BUTTON,
-            );
-            let chat = ChatButton {
-                about: &repo.name,
-                words: false,
-                unread: false,
-            };
-            let chatted = ui
-                .scope_builder(UiBuilder::new().max_rect(chat_rect), |ui| {
-                    chat.show(ui).clicked()
-                })
-                .inner;
-            if chatted {
-                *show = Some(Show::Chat(ChatUse::repo(&repo.name)));
-            }
-            let mut on = match pending.intent(&Control::RepoAutoReview, &repo.repo) {
-                Some(Intent::On(on)) => on,
-                _ => repo.auto_review,
-            };
-            let waits = pending.waits(&Control::RepoAutoReview, &repo.repo);
-            let flipped = ui
-                .scope_builder(UiBuilder::new().max_rect(switch_rect), |ui| {
-                    ui.add_enabled_ui(master_on, |ui| {
-                        let switch = widgets::pending(ui, waits, |ui| {
-                            widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name))
-                        });
-                        let flipped = switch.changed();
-                        if !master_on {
-                            switch.on_disabled_hover_text("Auto review is off for every repo");
-                        }
-                        flipped
-                    })
-                    .inner
-                })
-                .inner;
-            if flipped {
-                *repo_switch = Some(CardAction::RepoAutoReview {
-                    repo: repo.repo.clone(),
-                    on,
-                });
-            } else if response.clicked() && !chatted && !dot_clicked {
-                *repo_filter = Some(repo.name.clone());
-            }
-            if !repo.error.is_empty() {
-                response.on_hover_text(&repo.error);
-            }
-            if let Some(why) = pending.reason(&Control::RepoAutoReview, &repo.repo) {
-                let room = ui.available_width() - theme::SIDEBAR_INDENT - theme::PAD;
-                let galley = widgets::truncated(ui, why, theme::regular(theme::BODY), t.red, room);
-                ui.horizontal(|ui| {
-                    ui.add_space(theme::SIDEBAR_INDENT);
-                    ui.label(galley).on_hover_text(why);
-                });
-            }
+    }
+
+    fn repo_row(
+        ui: &mut Ui,
+        repo: &Watched,
+        picked: bool,
+        master_on: bool,
+        pending: &Pending,
+    ) -> RepoOutcome {
+        let t = theme::tokens(ui.ctx());
+        let keep = 36.0 + theme::WIDE_GAP + theme::ICON_BUTTON.x;
+        let (rect, response) = Self::item(ui, &repo.name, picked, keep);
+        let dot_rect = Rect::from_center_size(
+            Pos2::new(rect.left() + 16.0, rect.center().y),
+            theme::SIDEBAR_DOT_BOX,
+        );
+        let dot_clicked = ui
+            .scope_builder(UiBuilder::new().max_rect(dot_rect), |ui| {
+                CiDot::of(repo).show(ui)
+            })
+            .inner;
+        let switch_rect = Rect::from_center_size(
+            Pos2::new(rect.right() - 22.0, rect.center().y),
+            egui::vec2(28.0, 16.0),
+        );
+        let chat_rect = Rect::from_center_size(
+            Pos2::new(
+                switch_rect.left() - theme::WIDE_GAP - theme::ICON_BUTTON.x / 2.0,
+                rect.center().y,
+            ),
+            theme::ICON_BUTTON,
+        );
+        let chat = ChatButton {
+            about: &repo.name,
+            words: false,
+            unread: false,
+        };
+        let chatted = ui
+            .scope_builder(UiBuilder::new().max_rect(chat_rect), |ui| {
+                chat.show(ui).clicked()
+            })
+            .inner;
+        let flipped = Self::repo_switch(ui, switch_rect, repo, master_on, pending);
+        let selected = response.clicked() && !chatted && !dot_clicked;
+        if !repo.error.is_empty() {
+            response.on_hover_text(&repo.error);
         }
+        if let Some(why) = pending.reason(&Control::RepoAutoReview, &repo.repo) {
+            let room = ui.available_width() - theme::SIDEBAR_INDENT - theme::PAD;
+            let galley = widgets::truncated(ui, why, theme::regular(theme::BODY), t.red, room);
+            ui.horizontal(|ui| {
+                ui.add_space(theme::SIDEBAR_INDENT);
+                ui.label(galley).on_hover_text(why);
+            });
+        }
+        RepoOutcome {
+            chatted,
+            flipped,
+            selected,
+        }
+    }
+
+    fn repo_switch(
+        ui: &mut Ui,
+        switch_rect: Rect,
+        repo: &Watched,
+        master_on: bool,
+        pending: &Pending,
+    ) -> Option<bool> {
+        let mut on = match pending.intent(&Control::RepoAutoReview, &repo.repo) {
+            Some(Intent::On(on)) => on,
+            _ => repo.auto_review,
+        };
+        let waits = pending.waits(&Control::RepoAutoReview, &repo.repo);
+        let flipped = ui
+            .scope_builder(UiBuilder::new().max_rect(switch_rect), |ui| {
+                ui.add_enabled_ui(master_on, |ui| {
+                    let switch = widgets::pending(ui, waits, |ui| {
+                        widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name))
+                    });
+                    let flipped = switch.changed();
+                    if !master_on {
+                        switch.on_disabled_hover_text("Auto review is off for every repo");
+                    }
+                    flipped
+                })
+                .inner
+            })
+            .inner;
+        flipped.then_some(on)
     }
 
     fn item(ui: &mut Ui, name: &str, picked: bool, keep: f32) -> (Rect, egui::Response) {

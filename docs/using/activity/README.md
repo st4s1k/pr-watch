@@ -14,6 +14,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Settings changes**, with the keys they changed. A card's Auto-fix or Auto-push switch is one, from the card or a chat.
 - **Your presses**: the card and ticket buttons pressed with `ticket-workflow press`. A line ends with who pressed, such as
   *"(you via chat)"* or *"(you)"*.
+- **Learned rules**: rules PR Watch saved or updated from teammate PR comments. A row offers **Undo**, and **Move to Every repo** or **Dismiss** when a move is suggested; a reviewer comment on a saved rule shows as an amber **Repeat**.
 - **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds.
 
 **Models this week**, on top: a line per kind of session and the model it ran with (⚙ Settings → Reviews → Model per
@@ -79,7 +80,7 @@ It is read from the records in `pr-watch.db` and the session hosts.
 
 **Activity**, a button at the bottom of the left bar, opens the **Activity** panel. One app process reads Activity in-process as it comes on screen, and again on the refresh icon, a filter or a page. Each read works out **Models this week** from the logs of the week's sessions.
 
-- A row has its kind's icon and what PR Watch did, and under it when and how long ago. A click opens the PR on GitHub, or Settings for a settings change. An update row opens nothing.
+- A row has its kind's icon and what PR Watch did, and under it when and how long ago. A click opens the PR on GitHub, or Settings for a settings change. An update row opens nothing. A **Learned rules** row shows **Undo**, and **Move to Every repo** or **Dismiss** when a move is offered; a repeat turns amber with **Repeat**.
 - **Kind** and **Repo** filter the list and show its first page. Each kind says how many rows it has in all. The old Stale-main guard is listed only while it has rows.
 - **Models this week** folds one line for each kind of session and model of the last 7 days: its passes, its use a pass and its share of the use. It stays as you leave it through each read.
 - **Newer**, **Page 2 of 3** and **Older** show only with more than one page. The foot counts every action, whatever the filters.

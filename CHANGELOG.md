@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated Activity docs and Jira ticket skill
+
+- **Changed** `docs/using/activity/README.md` now lists **Learned rules** as an Activity kind with **Undo**,
+  **Move to Every repo**, **Dismiss**, and amber **Repeat** rows.
+- **Changed** `skills-prw/prw-jira-ticket/SKILL.md` now names `ticket-workflow jira assign` and
+  `ticket-workflow jira sprint` in place of raw Jira REST calls.
+
 ### Added week, day, and 5h charts and pace gate to app Usage
 - **Added** All editions now show **5-hour window**, **This week**, **Calendar**, and **Runs out** in Usage. Both Claude Code and Antigravity pools appear there.
 - **Added** A **Week | Day | 5h** chart lets you hover for caller splits (`PR Watch` vs `Your sessions`). Click any day to see hourly bars.

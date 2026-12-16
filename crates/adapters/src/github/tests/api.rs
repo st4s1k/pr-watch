@@ -357,3 +357,32 @@ fn read_bytes_returns_raw_bytes_and_sends_headers() {
         .expect("bytes");
     assert_eq!(bytes, [0u8, 1, 2, 255]);
 }
+
+#[test]
+fn read_bytes_records_a_download_span_not_a_github_call() {
+    let s = testkit::Sandbox::answering(&json!([]));
+    let file = s.root().join("asset.bin");
+    std::fs::write(&file, [0u8, 1, 2, 255]).expect("asset");
+    s.world(
+        &json!({"answers": [{
+            "call": "GET repos/acme/pr-watch/releases/assets/42",
+            "has": ["accept: application/octet-stream"],
+            "file": file.to_string_lossy()
+        }]})
+        .to_string(),
+    );
+    let api = Api::new().expect("the client");
+    let state = prw_types::statedir::StateDir::new(s.state());
+    let (result, lines) = prw_core::spans::Spans::caught(&state, || {
+        api.read_bytes(
+            "github.com",
+            "repos/acme/pr-watch/releases/assets/42",
+            &[("Accept", "application/octet-stream")],
+            LIMIT,
+        )
+    });
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["span"], "github.download");
+    assert_eq!(lines[0]["ok"], true);
+}

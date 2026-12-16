@@ -182,7 +182,7 @@ impl Api {
         let what = format!("{} {}", call.method, endpoint(&call.path));
         let span = tracing::info_span!(
             target: "spans",
-            "github.call",
+            "github.download",
             what = what.as_str(),
             ok = tracing::field::Empty
         )

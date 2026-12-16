@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stop dev_panes frame ticks from reparsing settings on every live reading
+
+- **Fixed** Nothing changes for you in how the window looks. `PaceView::fill` now keeps an explicit null `pace` key when no Antigravity pool is active, so `Board::reading` skips reparsing settings on live frame ticks.
+
 ### Split PR waiting states into checks running, waits for approval, and ready to merge
 
 - **Changed** Open PRs waiting outside local work now show who owns the next move instead of one `Waits for GitHub` state.

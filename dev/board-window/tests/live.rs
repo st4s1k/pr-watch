@@ -399,3 +399,27 @@ fn board_reading_checks_draft_spend_without_deserializing_usage() {
     board.reading(Ok(read));
     assert!(!board.picks.contains_key("spend until"));
 }
+
+#[test]
+fn board_reading_skips_settings_reparse_when_pace_already_filled_as_null() {
+    let mut read = common::saved();
+    read["usage"]["series"] = serde_json::Value::Null;
+    read["usage"]["chart"] = serde_json::Value::Null;
+    prw_dev::chart::Chart::fill(&mut read);
+    assert_eq!(
+        read.get("pace"),
+        Some(&serde_json::Value::Null),
+        "Chart::fill must keep an explicit null pace key when no Antigravity pool is active"
+    );
+    read["settings"] = json!({
+        "on": { "app": "antigravity" },
+        "lanes": { "": { "plan": { "source": { "Ok": "AgyClaude" } } } }
+    });
+    let mut board = Board::new(serde_json::Value::Null);
+    board.reading(Ok(read));
+    assert_eq!(
+        board.read.get("pace"),
+        Some(&serde_json::Value::Null),
+        "Board::reading must not reparse settings or rerun Chart::fill when pace is already marked null"
+    );
+}

@@ -124,9 +124,7 @@ impl PaceView {
 
     pub fn fill(read: &mut Value, tz: &TimeZone) {
         let Some(pool) = UsageCard::active_pool(&settings(read)) else {
-            if let Some(all) = read.as_object_mut() {
-                all.remove("pace");
-            }
+            read["pace"] = Value::Null;
             return;
         };
         let now = Zoned::now().with_time_zone(tz.clone());

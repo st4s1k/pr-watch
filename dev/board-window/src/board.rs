@@ -325,7 +325,7 @@ impl Board {
                 if held_changed
                     || (read["usage"]["chart"].is_null()
                         && !read["usage"]["series"]["Ok"].is_null())
-                    || (read["pace"].is_null()
+                    || (read.get("pace").is_none()
                         && crate::usage::UsageCard::active_pool(&read::settings(&read)).is_some())
                 {
                     chart::Chart::fill(&mut read);

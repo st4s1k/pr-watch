@@ -1,8 +1,3 @@
-use crate::session::client::Client;
-use crate::session::hoststart::HostStart;
-use prw_types::sessionid::SessionId;
-use prw_types::statedir::StateDir;
-use std::time::{Duration, Instant};
 use tokio::sync::mpsc::channel;
 
 use super::*;
@@ -25,6 +20,12 @@ fn a_viewer_too_slow_for_its_frames_is_let_go_so_it_attaches_again() {
 #[cfg(unix)]
 #[test]
 fn host_kills_pgid_and_writes_meta_json() {
+    use crate::session::client::Client;
+    use crate::session::hoststart::HostStart;
+    use prw_types::sessionid::SessionId;
+    use prw_types::statedir::StateDir;
+    use std::time::{Duration, Instant};
+
     let root = std::env::temp_dir().join(format!("prw-hm-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();

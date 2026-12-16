@@ -301,7 +301,7 @@ fn first_card() -> Option<String> {
 }
 
 fn dashboard_all(target: Option<&Path>) {
-    let mut harness = drawn_window(unversioned(window_served(world())), first_card());
+    let mut harness = drawn_window(plain(), first_card());
     spring_night(&mut harness);
     keep(&mut harness, target);
 }

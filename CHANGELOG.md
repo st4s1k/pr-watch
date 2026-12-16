@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Include My tickets on the left rail in the README dashboard screenshot
+
+- **Fixed** Nothing changes for you in the app, only the documentation screenshots. `docs/using/dashboard-all.png` and
+  `docs/using/window.png` now show **My tickets** in the left rail.
+
 ### Fixed Windows Clippy unused imports in session host tests
 
 - **Fixed** Nothing changes for you, only a test. Imports used only by the Unix session host test now live inside that test so Windows Clippy passes.

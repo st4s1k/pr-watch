@@ -213,7 +213,12 @@ fn launchd_plist_includes_quiet_telemetry_env_and_escapes_xml() {
     assert!(xml.contains("<string>a&amp;b&lt;c&gt;</string>"), "{xml}");
     assert!(xml.contains("<key>DISABLE_TELEMETRY</key>"), "{xml}");
     assert!(xml.contains("<key>DO_NOT_TRACK</key>"), "{xml}");
-    assert!(xml.contains("<key>ProcessType</key>"), "{xml}");
+    let flat: String = xml.split_whitespace().collect();
+    assert!(
+        flat.contains("<key>ProcessType</key><string>Interactive</string>"),
+        "{xml}"
+    );
+    assert!(!xml.contains("Background"), "{xml}");
 }
 
 #[test]

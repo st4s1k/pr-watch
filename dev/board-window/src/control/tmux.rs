@@ -307,7 +307,7 @@ impl HostSessions {
 {env_xml}\
   </dict>\n\
   <key>ProcessType</key>\n\
-  <string>Background</string>\n\
+  <string>Interactive</string>\n\
   <key>RunAtLoad</key>\n\
   <true/>\n\
 </dict>\n\

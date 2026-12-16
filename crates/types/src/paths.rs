@@ -161,8 +161,8 @@ pub const ENTRIES: [Entry; 33] = [
         lifetime: "kept",
     },
     Entry {
-        path: "instructions/seen.json",
-        owner: "prw-sessions' seen: hashes of the pieces each step last loaded",
+        path: "instructions/seen.json, instructions/.seen.lock",
+        owner: "prw-sessions' seen: hashes of the pieces each step last loaded, and its file lock",
         lifetime: "kept; updated on each start",
     },
     Entry {

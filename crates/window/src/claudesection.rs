@@ -1,4 +1,6 @@
-use crate::claudetool::{ClaudeState, Editor, How, Instruction, Instructions, FIRST_HOW};
+use crate::claudetool::{
+    ClaudeState, Editor, How, Instruction, Instructions, LearnedEditor, LearnedFile, FIRST_HOW,
+};
 use crate::folds::Folds;
 use crate::toolparts;
 use crate::tools::ToolAsk;
@@ -156,7 +158,19 @@ impl ClaudeSection<'_> {
         if self.state.editor.as_ref().is_some_and(|e| e.id.is_none()) {
             self.editor(ui, listed, None, asks);
         }
-        if listed.items.is_empty() && self.state.editor.is_none() {
+        let editing_learned = self
+            .state
+            .learned_editor
+            .as_ref()
+            .map(|editor| editor.scope.clone());
+        for learned in &listed.learned {
+            if editing_learned.as_deref() == Some(learned.scope.as_str()) {
+                self.learned_editor(ui, learned, asks);
+            } else {
+                self.learned_row(ui, learned, asks);
+            }
+        }
+        if listed.items.is_empty() && listed.learned.is_empty() && self.state.editor.is_none() {
             toolparts::muted(ui, "None yet.");
         }
         ui.add_space(theme::ROW_GAP);
@@ -187,6 +201,94 @@ impl ClaudeSection<'_> {
                 .said("instruction")
                 .filter(|said| !said.ok),
         );
+        toolparts::said(
+            ui,
+            self.state.presses.said("learned").filter(|said| !said.ok),
+        );
+    }
+
+    fn learned_row(&mut self, ui: &mut Ui, learned: &LearnedFile, asks: &mut Vec<ToolAsk>) {
+        crate::profile_fn!();
+        let t = theme::tokens(ui.ctx());
+        let first_line = learned
+            .text
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .unwrap_or("Learned rules");
+        let meta = if learned.steps.is_empty() {
+            format!("Learned · {}", learned.count)
+        } else {
+            format!("Learned · {} ({})", learned.steps, learned.count)
+        };
+        ui.horizontal_wrapped(|ui| {
+            let place =
+                RichText::new(&learned.place).color(if learned.watched { t.text } else { t.dim });
+            let label = ui.label(place);
+            if !learned.watched {
+                label.on_hover_text("No longer watched: it applies to no start.");
+            }
+            toolparts::muted(ui, &meta);
+            ui.label(RichText::new(first_line).color(t.text));
+            if widgets::link(ui, "Edit", false).clicked() {
+                self.state.learned_editor = Some(LearnedEditor {
+                    scope: learned.scope.clone(),
+                    text: learned.text.clone(),
+                });
+            }
+            if self.state.removing_learned.as_deref() != Some(learned.scope.as_str())
+                && widgets::stop_link(ui, "Remove").clicked()
+            {
+                self.state.removing_learned = Some(learned.scope.clone());
+            }
+        });
+        if self.state.removing_learned.as_deref() == Some(learned.scope.as_str()) {
+            match toolparts::confirm(
+                ui,
+                &format!(
+                    "Remove learned rules for {}? They go from every start.",
+                    learned.place
+                ),
+                "Remove for good",
+            ) {
+                toolparts::Answer::Yes => asks.push(ToolAsk::LearnedRemove(learned.scope.clone())),
+                toolparts::Answer::No => self.state.removing_learned = None,
+                toolparts::Answer::Waiting => {}
+            }
+        }
+    }
+
+    fn learned_editor(&mut self, ui: &mut Ui, learned: &LearnedFile, asks: &mut Vec<ToolAsk>) {
+        let Some(mut editor) = self.state.learned_editor.clone() else {
+            return;
+        };
+        let mut save = false;
+        let mut cancel = false;
+        ui.horizontal_wrapped(|ui| {
+            toolparts::muted(ui, &learned.place);
+            ui.add(
+                TextEdit::multiline(&mut editor.text)
+                    .desired_rows(4)
+                    .desired_width(theme::KIT_PREVIEW_MIN)
+                    .hint_text("- Rule"),
+            )
+            .widget_info(|| {
+                egui::WidgetInfo::labeled(
+                    egui::accesskit::Role::MultilineTextInput,
+                    true,
+                    "Learned rules",
+                )
+            });
+            save = widgets::main_button(ui, "Save").clicked();
+            cancel = widgets::link(ui, "Cancel", false).clicked();
+        });
+        if save {
+            asks.push(ToolAsk::LearnedSave {
+                scope: editor.scope.clone(),
+                text: editor.text.clone(),
+            });
+        }
+        self.state.learned_editor = if cancel { None } else { Some(editor) };
     }
 
     fn row(&mut self, ui: &mut Ui, item: &Instruction, asks: &mut Vec<ToolAsk>) {

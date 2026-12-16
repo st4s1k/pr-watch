@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Save and adapt rules from PR comments into Your instructions
+
+- **Added** PR Watch now saves and adapts reusable rules from fixed teammate PR comments into **Your instructions** for Plan and build, Private review, and Fix.
+- **Added** Each learned rule change adds an **Undo** link in Activity, highlights repeated rules in amber, and asks before moving a rule to **Every repo**.
+- **Added** You can edit or remove learned rule files directly under Settings › AI provider › **Your instructions**.
+
 ### Stop warning that a release download is a slow GitHub call
 - **Fixed** Downloading a release asset no longer logs a slow GitHub call warning. Asset
   downloads now record a `github.download` span instead of `github.call`.

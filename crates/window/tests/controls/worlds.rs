@@ -328,4 +328,18 @@ impl Worlds {
         fixed.health = Some(health);
         fixed
     }
+
+    pub fn activity_learned() -> Fixed {
+        Self::prs().answering(
+            "/api/activity",
+            r#"{"items":[{"at":"2026-11-23T14:40:00Z","kind":"learned","repo":"api","number":215,"text":"api: added parameterized SQL rule","detail":"add: Keep SQL queries parameterized","url":"https://github.com/acme/api/pull/215","rev_id":"rev-1","undone":false,"repeat":true,"promote_id":"rev-1"}],"page":1,"pages":1,"total":1,"kinds":{"learned":1},"repos":["api"],"models":[]}"#,
+        )
+    }
+
+    pub fn settings_learned() -> Fixed {
+        Self::prs().answering(
+            "/api/settings/ai-provider",
+            r#"{"switches":[{"which":"review_skills","on":true,"status":"Installed.","how":["prw-pr-review"]}],"rules":[],"instructions":{"items":[],"learned":[{"scope":"api","place":"api","watched":true,"steps":"Plan and build, Private review, Fix","text":"- Keep SQL queries parameterized\n","count":1}],"repos":["api"],"skills":["ticket-workflow"],"mine":{"skill":"","gone":"","said":"","choices":[["","None"]]}}}"#,
+        )
+    }
 }

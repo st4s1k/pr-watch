@@ -8,7 +8,7 @@ use crate::said::Said;
 
 const PER_PAGE: usize = 50;
 
-const KINDS: [&str; 5] = ["guard", "review", "update", "config", "press"];
+const KINDS: [&str; 6] = ["guard", "review", "update", "config", "press", "learned"];
 
 #[derive(Clone, Copy)]
 pub struct Sheet<'a> {
@@ -19,6 +19,10 @@ pub struct Sheet<'a> {
 
 impl Sheet<'_> {
     pub fn answer(&self, state_dir: &StateDir, now: i64) -> Value {
+        self.answer_with(state_dir, now, &[])
+    }
+
+    pub fn answer_with(&self, state_dir: &StateDir, now: i64, extra: &[Value]) -> Value {
         let Self { kind, repo, page } = *self;
         let settings = Settings::of(state_dir);
         let (repos, keep) = (settings.watched(), settings.keep_logs_days());
@@ -45,6 +49,13 @@ impl Sheet<'_> {
                 "text": said.short, "detail": text, "url": url,
             }));
         }
+        items.extend(extra.iter().cloned());
+        items.sort_by(|a, b| {
+            a["at"]
+                .as_str()
+                .unwrap_or("")
+                .cmp(b["at"].as_str().unwrap_or(""))
+        });
         items.reverse();
         let kinds: serde_json::Map<String, Value> = KINDS
             .iter()

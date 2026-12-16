@@ -2821,6 +2821,8 @@ mod json_answers {
 
     const POSTS: &[&str] = &[
         "/api/action",
+        "/api/activity/learned/promote",
+        "/api/activity/learned/undo",
         "/api/approve",
         "/api/chat/clear",
         "/api/chat/close",
@@ -2878,6 +2880,8 @@ mod json_answers {
         "/api/tickets/decision",
         "/api/tickets/instructions/add",
         "/api/tickets/instructions/edit",
+        "/api/tickets/instructions/learned/edit",
+        "/api/tickets/instructions/learned/remove",
         "/api/tickets/instructions/mine",
         "/api/tickets/instructions/remove",
         "/api/tickets/jiramoves/read",
@@ -2919,6 +2923,14 @@ mod json_answers {
         ),
         (
             "/api/tickets/instructions/edit",
+            "a setting of Settings › Tickets",
+        ),
+        (
+            "/api/tickets/instructions/learned/edit",
+            "a setting of Settings › Tickets",
+        ),
+        (
+            "/api/tickets/instructions/learned/remove",
             "a setting of Settings › Tickets",
         ),
         (

@@ -99,9 +99,28 @@ impl Mine {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
+pub struct LearnedFile {
+    #[serde(deserialize_with = "null_default")]
+    pub scope: String,
+    #[serde(deserialize_with = "null_default")]
+    pub place: String,
+    #[serde(deserialize_with = "null_default")]
+    pub watched: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub steps: String,
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    #[serde(deserialize_with = "null_default")]
+    pub count: usize,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
 pub struct Instructions {
     #[serde(deserialize_with = "null_default")]
     pub items: Vec<Instruction>,
+    #[serde(deserialize_with = "null_default")]
+    pub learned: Vec<LearnedFile>,
     #[serde(deserialize_with = "null_default")]
     pub repos: Vec<String>,
     #[serde(deserialize_with = "null_default")]
@@ -153,6 +172,12 @@ pub struct Editor {
     pub value: String,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LearnedEditor {
+    pub scope: String,
+    pub text: String,
+}
+
 pub const FIRST_HOW: &str = "prw-pr-review";
 
 #[derive(Default)]
@@ -160,9 +185,11 @@ pub struct ClaudeState {
     pub feed: Feed<ClaudeAnswer>,
     pub presses: Presses,
     pub editor: Option<Editor>,
+    pub learned_editor: Option<LearnedEditor>,
     pub how: Option<(String, Feed<How>)>,
     pub done: Option<String>,
     pub removing: Option<i64>,
+    pub removing_learned: Option<String>,
 }
 
 const ADDRESS: &str = "/api/settings/ai-provider";
@@ -231,6 +258,20 @@ impl ClaudeState {
         });
     }
 
+    pub fn save_learned(&mut self, scope: &str, text: &str, prw: &dyn Prw) {
+        let body = json!({"scope": scope, "text": text});
+        self.presses.send("learned", || {
+            prw.tool_post("/api/tickets/instructions/learned/edit".into(), body)
+        });
+    }
+
+    pub fn remove_learned(&mut self, scope: &str, prw: &dyn Prw) {
+        let body = json!({"scope": scope});
+        self.presses.send("learned", || {
+            prw.tool_post("/api/tickets/instructions/learned/remove".into(), body)
+        });
+    }
+
     pub fn poll(&mut self, prw: &dyn Prw) {
         self.feed.poll(|| prw.tool_read(ADDRESS.into()));
         if let Some((_, feed)) = &mut self.how {
@@ -250,12 +291,16 @@ impl ClaudeState {
                 Ok(view) => self.feed.answer = Some(Arc::new(view)),
                 Err(_) => self.feed.reread(|| prw.tool_read(ADDRESS.into())),
             }
-        } else if key == "instruction" || key == "mine" {
+        } else if key == "instruction" || key == "mine" || key == "learned" {
             if told.ok {
                 if key == "instruction" {
                     self.editor = None;
                 }
+                if key == "learned" {
+                    self.learned_editor = None;
+                }
                 self.removing = None;
+                self.removing_learned = None;
             }
             if let (Ok(listed), Some(answer)) =
                 (told.read::<Instructions>(""), self.feed.answer.as_mut())

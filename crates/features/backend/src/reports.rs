@@ -4,7 +4,9 @@ use prw_activity::logs::Ask;
 use prw_activity::sheet::Sheet;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
+use prw_core::config::Settings;
 use prw_errors::{Record, Report};
+use prw_sessions::learned::LearnedRules;
 use prw_store::registry::Registry;
 use prw_store::store::Store;
 use prw_types::clock;
@@ -155,15 +157,55 @@ impl Reports {
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
         let now = clock::now();
         let used = Providers::new(state_dir).used_clis();
+        let repos = Settings::of(state_dir).watched();
+        let learned = LearnedRules::activity_rows(state_dir, &repos);
         let mut sheet = Sheet {
             kind: get("kind"),
             repo: get("repo"),
             page: get("page"),
         }
-        .answer(state_dir, now);
+        .answer_with(state_dir, now, &learned);
         sheet["models"] = Self::models_of_week(state_dir, now, &used);
         sheet["hasClaude"] = json!(used.contains(&Cli::Claude));
         (200, sheet)
+    }
+
+    pub fn learned_undo(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
+        let rev_id = request["rev_id"].as_str().unwrap_or("").trim().to_string();
+        if rev_id.is_empty() {
+            return (400, json!({"ok": false, "message": "rev_id is required"}));
+        }
+        let state_dir = runtime.state_dir.clone();
+        match runtime
+            .write_blocking(move |db| LearnedRules::undo(db, &state_dir, &rev_id, clock::now()))
+        {
+            Ok(Ok(_)) => (
+                200,
+                json!({"ok": true, "message": "Undid learned rule change."}),
+            ),
+            Ok(Err(why)) => (400, json!({"ok": false, "message": why.line})),
+            Err(why) => Self::failed(why),
+        }
+    }
+
+    pub fn learned_promote(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
+        let rev_id = request["rev_id"].as_str().unwrap_or("").trim().to_string();
+        if rev_id.is_empty() {
+            return (400, json!({"ok": false, "message": "rev_id is required"}));
+        }
+        let accept = request["accept"] == true;
+        let state_dir = runtime.state_dir.clone();
+        match runtime.write_blocking(move |db| {
+            LearnedRules::resolve_promote(db, &state_dir, &rev_id, accept, clock::now())
+        }) {
+            Ok(Ok(Some(_))) => (
+                200,
+                json!({"ok": true, "message": "Moved rule to Every repo."}),
+            ),
+            Ok(Ok(None)) => (200, json!({"ok": true, "message": "Dismissed."})),
+            Ok(Err(why)) => (400, json!({"ok": false, "message": why.line})),
+            Err(why) => Self::failed(why),
+        }
     }
 
     fn models_of_week(state_dir: &StateDir, now: i64, allowed: &[Cli]) -> Value {

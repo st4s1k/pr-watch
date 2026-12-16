@@ -1,9 +1,11 @@
 use crate::prw::Prw;
 use crate::query::Query;
+use crate::toolfeed::Presses;
 use prw_types::PrNumber;
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
+use serde_json::json;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -14,15 +16,17 @@ pub enum ActivityKind {
     Update,
     Config,
     Press,
+    Learned,
 }
 
 impl ActivityKind {
-    pub const ALL: [ActivityKind; 5] = [
+    pub const ALL: [ActivityKind; 6] = [
         ActivityKind::Guard,
         ActivityKind::Review,
         ActivityKind::Update,
         ActivityKind::Config,
         ActivityKind::Press,
+        ActivityKind::Learned,
     ];
 
     pub fn of(key: &str) -> Option<ActivityKind> {
@@ -36,6 +40,7 @@ impl ActivityKind {
             ActivityKind::Update => "update",
             ActivityKind::Config => "config",
             ActivityKind::Press => "press",
+            ActivityKind::Learned => "learned",
         }
     }
 
@@ -46,6 +51,7 @@ impl ActivityKind {
             ActivityKind::Update => "Updates",
             ActivityKind::Config => "Settings changed",
             ActivityKind::Press => "Your presses",
+            ActivityKind::Learned => "Learned rules",
         }
     }
 
@@ -56,13 +62,14 @@ impl ActivityKind {
             ActivityKind::Update => Icon::Refresh,
             ActivityKind::Config => Icon::Gear,
             ActivityKind::Press => Icon::Check,
+            ActivityKind::Learned => Icon::Activity,
         }
     }
 
     pub fn tone(self) -> Tone {
         match self {
             ActivityKind::Guard => Tone::Muted,
-            ActivityKind::Review => Tone::Blue,
+            ActivityKind::Review | ActivityKind::Learned => Tone::Blue,
             ActivityKind::Update => Tone::Green,
             ActivityKind::Config | ActivityKind::Press => Tone::Plain,
         }
@@ -85,6 +92,10 @@ pub struct ActivityRow {
     pub text: String,
     pub detail: String,
     pub url: Option<String>,
+    pub rev_id: Option<String>,
+    pub undone: bool,
+    pub repeat: bool,
+    pub promote_id: Option<String>,
 }
 
 impl ActivityRow {
@@ -162,7 +173,9 @@ impl ActivityAnswer {
         ActivityKind::ALL
             .into_iter()
             .filter(|kind| {
-                *kind != ActivityKind::Guard || self.count(*kind) > 0 || picked == Some(*kind)
+                !matches!(*kind, ActivityKind::Guard | ActivityKind::Learned)
+                    || self.count(*kind) > 0
+                    || picked == Some(*kind)
             })
             .collect()
     }
@@ -207,6 +220,8 @@ pub enum ActivityGo {
     Page(usize),
     Open(String),
     Settings,
+    UndoLearned(String),
+    PromoteLearned { rev_id: String, accept: bool },
 }
 
 type Reading = Receiver<Result<ActivityAnswer, String>>;
@@ -217,6 +232,7 @@ pub struct ActivityState {
     pub ask: ActivityAsk,
     pub models_open: bool,
     reading: Option<Reading>,
+    presses: Presses,
     again: bool,
     was_shown: bool,
 }
@@ -229,6 +245,7 @@ impl Default for ActivityState {
             ask: ActivityAsk::default(),
             models_open: true,
             reading: None,
+            presses: Presses::default(),
             again: false,
             was_shown: false,
         }
@@ -238,6 +255,20 @@ impl Default for ActivityState {
 impl ActivityState {
     pub fn is_reading(&self) -> bool {
         self.reading.is_some()
+    }
+
+    pub fn undo_learned(&mut self, rev_id: &str, prw: &dyn Prw) {
+        let body = json!({"rev_id": rev_id});
+        self.presses.send("learned", || {
+            prw.tool_post("/api/activity/learned/undo".into(), body)
+        });
+    }
+
+    pub fn promote_learned(&mut self, rev_id: &str, accept: bool, prw: &dyn Prw) {
+        let body = json!({"rev_id": rev_id, "accept": accept});
+        self.presses.send("learned", || {
+            prw.tool_post("/api/activity/learned/promote".into(), body)
+        });
     }
 
     pub fn read(&mut self, prw: &dyn Prw) {
@@ -291,6 +322,14 @@ impl ActivityState {
                     self.answer = Some(answer);
                 }
                 Err(why) => self.failed = Some(why),
+            }
+        }
+        for (_, told) in self.presses.poll() {
+            if told.ok {
+                self.failed = None;
+                self.read(prw);
+            } else {
+                self.failed = Some(told.message());
             }
         }
         if self.again && self.reading.is_none() {

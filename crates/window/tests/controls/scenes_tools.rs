@@ -86,6 +86,23 @@ impl ToolScenes {
                 .sends("POST /api/tickets/instructions/remove")
                 .asks(Target::last("Remove for good")),
             Scene::of(
+                "Settings › Edit learned rules",
+                Pane::Settings,
+                Worlds::settings_learned,
+            )
+            .after(&[CLAUDE, ADVANCED])
+            .pressing(Target::last("Edit"))
+            .shows("Save"),
+            Scene::of(
+                "Settings › Remove learned rules",
+                Pane::Settings,
+                Worlds::settings_learned,
+            )
+            .after(&[CLAUDE, ADVANCED])
+            .pressing(Target::last("Remove"))
+            .sends("POST /api/tickets/instructions/learned/remove")
+            .asks(Target::last("Remove for good")),
+            Scene::of(
                 "Settings › Skill for Start in my session",
                 Pane::Settings,
                 Worlds::prs,

@@ -106,6 +106,8 @@ Reviewer threads and substantive PR comments appear under **From reviewers**, ig
 
 If your session fixes a comment locally, the review checks the local diff and **Auto-push** commits and pushes the fix. Drafted replies show under the comment with **Post** so you control GitHub posts. They post after the push when **Post every reply** is on.
 
+When a fixed collaborator comment settles or your PR merges, PR Watch saves reusable rules for that repo. Plan and build, Private review, and Fix load those rules on later runs. If a reviewer repeats a saved rule, Activity highlights the repeat in amber with **Undo**. Edit or remove learned rules in Settings › AI provider › **Your instructions**.
+
 <details>
 <summary>Comment states, replies, and thread resolution</summary>
 

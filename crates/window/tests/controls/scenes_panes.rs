@@ -51,6 +51,20 @@ impl PaneScenes {
                 .after(&[Target::role(eframe::egui::Role::ComboBox, "Kind")])
                 .pressing(Target::label("Settings changed (25)"))
                 .sends("GET /api/activity"),
+            Scene::of("Activity › Undo", Pane::Activity, Worlds::activity_learned)
+                .sends("POST /api/activity/learned/undo"),
+            Scene::of(
+                "Activity › Move to Every repo",
+                Pane::Activity,
+                Worlds::activity_learned,
+            )
+            .sends("POST /api/activity/learned/promote"),
+            Scene::of(
+                "Activity › Dismiss",
+                Pane::Activity,
+                Worlds::activity_learned,
+            )
+            .sends("POST /api/activity/learned/promote"),
             Scene::of("Usage › Read my plan's usage", Pane::Usage, Worlds::prs)
                 .sends("POST /api/settings/set usage.read"),
             Scene::of("Usage › Refresh Usage", Pane::Usage, Worlds::prs).sends("GET /api/usage"),

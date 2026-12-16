@@ -97,6 +97,10 @@ branch, a write in your own checkout and a write to Jira; a step it refuses is l
 Kept in `<state folder>/instructions/list.json`.
 Each change is a line in `logs/settings.log`, shown in Activity.
 
+#### Learned rules
+
+When a PR of yours merges or settles a fixed reviewer comment, PR Watch checks if the comment yields a reusable rule. It saves repo rules into `<state folder>/instructions/learned/` and loads them for Plan and build, Private review, and Fix. You can edit or remove learned rules here, undo any change in Activity, or approve moving a repo rule to **Every repo**.
+
 ### Permission rules
 
 In the **Advanced** fold. Only for Claude in auto mode (it acts without asking you). Two rules name PR Watch's `pr-watch`

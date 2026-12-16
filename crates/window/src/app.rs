@@ -1153,6 +1153,10 @@ impl App {
             Some(ActivityGo::Page(page)) => activity.page(prw, page),
             Some(ActivityGo::Open(url)) => ctx.open_url(egui::OpenUrl::new_tab(url)),
             Some(ActivityGo::Settings) => self.focus_pane(Pane::Settings),
+            Some(ActivityGo::UndoLearned(rev_id)) => activity.undo_learned(&rev_id, prw),
+            Some(ActivityGo::PromoteLearned { rev_id, accept }) => {
+                activity.promote_learned(&rev_id, accept, prw);
+            }
             None => {}
         }
     }

@@ -306,6 +306,8 @@ impl Backend {
             "/api/newticket/needed/open" => Some(|rt, req| ChatRoutes::needed_open(rt, req)),
             "/api/newticket/needed/dismiss" => Some(|rt, req| ChatRoutes::needed_dismiss(rt, req)),
             "/api/errors/acknowledge" => Some(|rt, req| Reports::acknowledge(rt, req)),
+            "/api/activity/learned/undo" => Some(|rt, req| Reports::learned_undo(rt, req)),
+            "/api/activity/learned/promote" => Some(|rt, req| Reports::learned_promote(rt, req)),
             "/api/page-error" => Some(|rt, req| Reports::page_error(&rt.state_dir, req)),
             "/api/repos/add" => Some(|rt, req| RepoRoutes::add(&rt.state_dir, req)),
             "/api/sessions/size" => Some(|rt, req| SessionRoutes::size(&*rt.parts, req)),
@@ -352,6 +354,12 @@ impl Backend {
             }
             "/api/tickets/instructions/mine" => {
                 Some(|rt, req| InstructRoutes::mine(&rt.state_dir, req))
+            }
+            "/api/tickets/instructions/learned/edit" => {
+                Some(|rt, req| InstructRoutes::edit_learned(rt, req))
+            }
+            "/api/tickets/instructions/learned/remove" => {
+                Some(|rt, req| InstructRoutes::remove_learned(rt, req))
             }
             "/api/update/check" => Some(|rt, _| UpdatePress::check(&rt.state_dir, &*rt.parts)),
             "/api/update" => Some(|rt, _| UpdatePress::apply(&rt.state_dir, &*rt.parts)),

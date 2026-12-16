@@ -181,6 +181,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### Activity
 - Kind and Repo filters, the pager (menu) · `GET /api/activity` · rust-check-loop · test: errors_health · window: Activity › Kind · window: Activity › Older
+- Learned rules Undo, Move to Every repo, Dismiss (link) · `POST /api/activity/learned/undo` `POST /api/activity/learned/promote` · rust-sessions · test: activity · window: Activity › Undo · sends POST /api/activity/learned/undo · window: Activity › Move to Every repo · sends POST /api/activity/learned/promote · window: Activity › Dismiss · sends POST /api/activity/learned/promote
 
 ### Errors
 - Errors button, opens the sheet (link) · `GET /api/errors` · rust-check-loop · test: errors_health · window: Icon bar › Errors: 2 open
@@ -245,6 +246,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Reference repos, a row per reference with ×, Add reference…, the folder field with Add and Fetch now (button), now Repos & rules then Reference repos, right after Repos · `GET /api/refs` `POST /api/refs/fetch` · rust-switch · test: settings_screens · window: Settings › Fetch now · sends POST /api/settings/repos refs.fetch · window: Settings › Remove decisions · sends POST /api/settings/repos refs.drop · window: Settings › Add reference… · window: Settings › Add a reference: folder or Confluence page · sends POST /api/settings/repos refs.add
 - Reviewer groups: Groups › under Ask for reviewers, a repo added in a group editor (button) · no request · rust-settings · test: settings · window: Settings › Groups › · window: Settings › Add a repo to this group
 - Your instructions, Add, Edit, Remove (button), now AI provider then Your instructions · `GET /api/tickets/instructions` `POST /api/tickets/instructions/add` `POST /api/tickets/instructions/edit` `POST /api/tickets/instructions/remove` · rust-tickets · test: tickets_instructions · window: Settings › Add text · window: Settings › Remove · asks first
+- Your learned rules, Edit, Remove (button), in AI provider then Your instructions · `POST /api/tickets/instructions/learned/edit` `POST /api/tickets/instructions/learned/remove` · rust-sessions · test: settingstools · window: Settings › Edit learned rules · window: Settings › Remove learned rules · asks first · sends POST /api/tickets/instructions/learned/remove
 - Sessions run on (menu), in Settings › AI provider · `POST /api/settings/set` · rust-settings · test: settings · window: Settings › Sessions run on · sends POST /api/settings/set sessions.cli
 - When usage runs out, go on with the other provider (switch), in Settings › AI provider · `POST /api/settings/set` · rust-settings · test: settings · window: Settings › When usage runs out, go on with the other provider · sends POST /api/settings/set sessions.usage_fallback
 - Provider rules, + Add rule (menu), in Settings › AI provider · `POST /api/settings/set` · rust-settings · test: settings · window: Settings › + Add rule, AI provider · sends POST /api/settings/set sessions.provider_rules

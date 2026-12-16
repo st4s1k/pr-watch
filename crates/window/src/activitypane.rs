@@ -86,10 +86,7 @@ impl ActivityPane<'_> {
             |at| IdSalt::new((answer.page, at)),
             |ui, at| {
                 if let Some(row_go) = Self::row(ui, &answer.items[at], now) {
-                    *go = Some(match row_go {
-                        RowGo::Open(url) => ActivityGo::Open(url.to_string()),
-                        RowGo::Settings => ActivityGo::Settings,
-                    });
+                    *go = Some(row_go);
                 }
             },
         );
@@ -173,20 +170,72 @@ impl ActivityPane<'_> {
         ui.add_space(theme::ROW_GAP);
     }
 
-    fn row<'a>(ui: &mut Ui, row: &'a ActivityRow, now: i64) -> Option<RowGo<'a>> {
+    fn row(ui: &mut Ui, row: &ActivityRow, now: i64) -> Option<ActivityGo> {
         crate::profile_fn!();
         let kind = row.kind();
         let when = LogRow::when_ago(&row.at, now);
         let go = row.go();
+        let icon = if row.repeat {
+            Icon::Warning
+        } else {
+            kind.map_or(Icon::Activity, ActivityKind::icon)
+        };
+        let tone = if row.repeat {
+            Tone::Amber
+        } else {
+            kind.map_or(Tone::Plain, ActivityKind::tone)
+        };
+        let what = if row.repeat && !row.text.starts_with("Repeat") {
+            Cow::Owned(format!("Repeat · {}", row.text))
+        } else {
+            Cow::Borrowed(row.text.as_str())
+        };
         let shown = LogRow {
-            icon: kind.map_or(Icon::Activity, ActivityKind::icon),
-            tone: kind.map_or(Tone::Plain, ActivityKind::tone),
-            what: Cow::Borrowed(&row.text),
+            icon,
+            tone,
+            what,
             when,
             full: &row.detail,
             link: go.is_some(),
         }
         .show(ui);
-        shown.clicked().then_some(go).flatten()
+        let mut action = if shown.clicked() {
+            go.map(|where_to| match where_to {
+                RowGo::Open(url) => ActivityGo::Open(url.to_string()),
+                RowGo::Settings => ActivityGo::Settings,
+            })
+        } else {
+            None
+        };
+        let undo_id = row
+            .rev_id
+            .as_deref()
+            .filter(|id| !id.is_empty() && !row.undone);
+        let promote_id = row.promote_id.as_deref().filter(|id| !id.is_empty());
+        if undo_id.is_some() || promote_id.is_some() {
+            ui.horizontal_wrapped(|ui| {
+                ui.add_space(theme::PAD + theme::ICON_BOX + theme::SMALL_GAP);
+                if let Some(rev_id) = undo_id {
+                    if widgets::link(ui, "Undo", false).clicked() {
+                        action = Some(ActivityGo::UndoLearned(rev_id.to_string()));
+                    }
+                }
+                if let Some(rev_id) = promote_id {
+                    if widgets::link(ui, "Move to Every repo", false).clicked() {
+                        action = Some(ActivityGo::PromoteLearned {
+                            rev_id: rev_id.to_string(),
+                            accept: true,
+                        });
+                    }
+                    if widgets::link(ui, "Dismiss", false).clicked() {
+                        action = Some(ActivityGo::PromoteLearned {
+                            rev_id: rev_id.to_string(),
+                            accept: false,
+                        });
+                    }
+                }
+            });
+        }
+        action
     }
 }

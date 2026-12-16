@@ -33,7 +33,8 @@ impl JiraReads<'_> {
             | JiraWord::Transition { .. }
             | JiraWord::Worklog { .. }
             | JiraWord::Parent { .. }
-            | JiraWord::Assign { .. } => false,
+            | JiraWord::Assign { .. }
+            | JiraWord::Sprint { .. } => false,
         }
     }
 

@@ -393,6 +393,22 @@ impl Press<'_> {
                     &json!({"changedInJira": true}),
                 )));
             }
+            let sprint = found["fields"]["sprint"].as_str().unwrap_or("").trim();
+            let sprint_id = if sprint.is_empty() {
+                None
+            } else {
+                Some(
+                    prw_jira::SprintMove::resolve(self.board, ticket_key.project(), sprint)
+                        .map_err(|err| match err {
+                            prw_jira::SprintError::Refused(line) => Fail::Failed {
+                                status: Some(400),
+                                line,
+                            },
+                            prw_jira::SprintError::Board(fail) => fail,
+                        })?
+                        .0,
+                )
+            };
             let mut fields = json!({"summary": found["fields"]["summary"]});
             if found["body"].as_str().is_some_and(|body| !body.is_empty()) {
                 fields["description"] =
@@ -400,6 +416,9 @@ impl Press<'_> {
             }
             self.board
                 .edit_ticket(&ticket_key, &TicketFields::from(fields))?;
+            if let Some(id) = sprint_id {
+                self.board.set_sprint(&ticket_key, id)?;
+            }
             Ok::<_, Fail>(None)
         })();
         match sent {

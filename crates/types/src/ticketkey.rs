@@ -18,6 +18,10 @@ impl TicketKey {
         &self.0
     }
 
+    pub fn project(&self) -> &str {
+        self.0.split_once('-').map_or("", |(project, _)| project)
+    }
+
     fn valid(text: &str) -> bool {
         let Some((project, digits)) = text.split_once('-') else {
             return false;

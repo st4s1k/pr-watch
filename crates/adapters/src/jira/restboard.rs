@@ -11,7 +11,7 @@ use prw_core::jira::confluence::{parse_page_json, ConfluencePage};
 use prw_core::jira::metadata::{
     BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
 };
-use prw_core::jira::ticket::{Comment, Person, Ticket, TicketList};
+use prw_core::jira::ticket::{Comment, Person, Sprint, Ticket, TicketList};
 use prw_core::jira::{Fail, WorklogEntry, Wrote};
 use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::ticketfields::TicketFields;
@@ -759,6 +759,29 @@ impl TicketBoard for RestBoard {
             .collect())
     }
 
+    fn project_sprints(&self, project: &str) -> Result<Vec<Sprint>, Fail> {
+        let jira = self.jira()?;
+        let boards = jira.get(&format!(
+            "/rest/agile/1.0/board?projectKeyOrId={project}&type=scrum"
+        ))?;
+        let mut found = Vec::new();
+        for board in boards["values"].as_array().into_iter().flatten() {
+            let Some(id) = board["id"].as_i64() else {
+                continue;
+            };
+            let page = jira.get(&format!(
+                "/rest/agile/1.0/board/{id}/sprint?state=active,future"
+            ))?;
+            for raw in page["values"].as_array().into_iter().flatten() {
+                let sprint = Sprint::from_rest(raw);
+                if !found.iter().any(|one: &Sprint| one.id == sprint.id) {
+                    found.push(sprint);
+                }
+            }
+        }
+        Ok(found)
+    }
+
     fn sprint_columns(&self, sprint: i64) -> Result<Vec<Vec<String>>, Fail> {
         let jira = self.jira()?;
         let board = jira.get(&format!("/rest/agile/1.0/sprint/{sprint}"))?["originBoardId"]
@@ -897,6 +920,14 @@ impl TicketBoard for RestBoard {
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}/assignee"),
             &json!({"accountId": account_id.as_str()}),
+        )?;
+        Ok(())
+    }
+
+    fn set_sprint(&self, key: &TicketKey, sprint_id: i64) -> Result<(), Fail> {
+        self.jira()?.post(
+            &format!("/rest/agile/1.0/sprint/{sprint_id}/issue"),
+            &json!({"issues": [key.as_str()]}),
         )?;
         Ok(())
     }

@@ -267,6 +267,7 @@ prompts-and-skills ticket-workflow jira root
 prompts-and-skills ticket-workflow jira row
 prompts-and-skills ticket-workflow jira row --remove
 prompts-and-skills ticket-workflow jira search
+prompts-and-skills ticket-workflow jira sprint
 prompts-and-skills ticket-workflow jira sync
 prompts-and-skills ticket-workflow jira text
 prompts-and-skills ticket-workflow jira transition

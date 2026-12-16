@@ -1,5 +1,8 @@
 use super::RestBoard;
 use prw_core::ticketboard::TicketBoard;
+use prw_types::TicketKey;
+use serde_json::{json, Value};
+use testkit::FakeJira;
 
 #[test]
 fn rest_board_check_login_does_not_build_http_client() {
@@ -18,4 +21,49 @@ fn rest_board_testing_jql_quotes_status_names() {
         RestBoard::testing_jql(&["In Testing".into(), "Say \"hi\"".into()]),
         "assignee = currentUser() OR (assignee was currentUser() AND status in (\"In Testing\", \"Say \\\"hi\\\"\")) ORDER BY Rank ASC"
     );
+}
+
+#[test]
+fn rest_board_set_sprint_posts_issue_to_agile_sprint_endpoint() {
+    let jira = FakeJira::start(&[("POST /rest/agile/1.0/sprint/42/issue", "")]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let key: TicketKey = "PRJ-12".parse().unwrap();
+
+    board.set_sprint(&key, 42).unwrap();
+
+    let writes = jira.writes();
+    assert_eq!(writes.len(), 1);
+    assert_eq!(writes[0].method, "POST");
+    assert_eq!(writes[0].path, "/rest/agile/1.0/sprint/42/issue");
+    let body: Value = serde_json::from_str(&writes[0].body).unwrap();
+    assert_eq!(body, json!({"issues": ["PRJ-12"]}));
+}
+
+#[test]
+fn rest_board_project_sprints_lists_deduplicated_active_and_future_sprints() {
+    let jira = FakeJira::start(&[
+        (
+            "GET /rest/agile/1.0/board?projectKeyOrId=PRJ&type=scrum",
+            r#"{"values": [{"id": 7}, {"id": 8}]}"#,
+        ),
+        (
+            "GET /rest/agile/1.0/board/7/sprint?state=active,future",
+            r#"{"values": [{"id": 42, "name": "Sprint 42", "state": "active"}, {"id": 43, "name": "Sprint 43", "state": "future"}]}"#,
+        ),
+        (
+            "GET /rest/agile/1.0/board/8/sprint?state=active,future",
+            r#"{"values": [{"id": 42, "name": "Sprint 42", "state": "active"}]}"#,
+        ),
+    ]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+
+    let sprints = board.project_sprints("PRJ").unwrap();
+
+    assert_eq!(sprints.len(), 2);
+    assert_eq!(sprints[0].id, Some(42));
+    assert_eq!(sprints[0].name, "Sprint 42");
+    assert_eq!(sprints[0].state, "active");
+    assert_eq!(sprints[1].id, Some(43));
+    assert_eq!(sprints[1].name, "Sprint 43");
+    assert_eq!(sprints[1].state, "future");
 }

@@ -4,7 +4,7 @@ use crate::jira::confluence::ConfluencePage;
 use crate::jira::metadata::{
     BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
 };
-use crate::jira::ticket::{Comment, Person, Ticket, TicketList};
+use crate::jira::ticket::{Comment, Person, Sprint, Ticket, TicketList};
 use crate::jira::{Fail, WorklogEntry, Wrote};
 use prw_types::accountid::AccountId;
 use prw_types::ticketkey::TicketKey;
@@ -128,6 +128,7 @@ pub trait TicketBoard: Send + Sync {
     fn transitions(&self, key: &TicketKey) -> Result<Vec<Transition>, Fail>;
     fn all_statuses(&self) -> Result<Vec<StatusSpec>, Fail>;
     fn project_statuses(&self, project: &str) -> Result<Vec<StatusSpec>, Fail>;
+    fn project_sprints(&self, project: &str) -> Result<Vec<Sprint>, Fail>;
     fn sprint_columns(&self, sprint: i64) -> Result<Vec<Vec<String>>, Fail>;
     fn issue_types(&self, project: &str) -> Result<Vec<IssueTypeSpec>, Fail> {
         let _ = project;
@@ -157,6 +158,7 @@ pub trait TicketBoard: Send + Sync {
     fn set_description(&self, key: &TicketKey, description: &RichText) -> Result<(), Fail>;
     fn edit_ticket(&self, key: &TicketKey, fields: &TicketFields) -> Result<(), Fail>;
     fn assign_ticket(&self, key: &TicketKey, account_id: &AccountId) -> Result<(), Fail>;
+    fn set_sprint(&self, key: &TicketKey, sprint_id: i64) -> Result<(), Fail>;
     fn link_tickets(
         &self,
         link_type: &str,

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Set sprint on existing Jira tickets from chat and Update in Jira
+
+- **Added** Chats can now move an existing Jira ticket into the active or a named sprint with `ticket-workflow jira sprint <KEY> <active|name|id>`.
+- **Fixed** Pressing **Update in Jira** on an edit draft now moves the ticket to its chosen sprint instead of dropping the sprint field.
+
 ### Changing the model in Dev chat works again
 
 - **Fixed** Picking a model or effort in Dev chat no longer fails with a 404 error.

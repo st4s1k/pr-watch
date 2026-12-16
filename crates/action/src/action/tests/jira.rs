@@ -89,7 +89,25 @@ fn parent_and_assign_parse() {
             who: "Dora Kay"
         })
     );
-    for rest in [&["assign", "SHOP-12"][..], &["parent", "SHOP-12"]] {
+    assert_eq!(
+        parse(&["sprint", "SHOP-12", "active"]),
+        Ok(JiraWord::Sprint {
+            key: "SHOP-12",
+            sprint: "active"
+        })
+    );
+    assert_eq!(
+        parse(&["sprint", "SHOP-12", "Sprint 42"]),
+        Ok(JiraWord::Sprint {
+            key: "SHOP-12",
+            sprint: "Sprint 42"
+        })
+    );
+    for rest in [
+        &["assign", "SHOP-12"][..],
+        &["parent", "SHOP-12"],
+        &["sprint", "SHOP-12"],
+    ] {
         assert_eq!(
             parse(rest),
             Err(usage(format!(

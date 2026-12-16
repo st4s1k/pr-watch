@@ -377,3 +377,99 @@ fn a_draft_with_answers_closes_its_ask_from_any_chat() {
     let sent_fields = fields(&sent);
     assert!(sent_fields.get("answers").is_none(), "{sent_fields}");
 }
+
+#[test]
+fn update_applies_sprint_id_and_skips_set_sprint_when_empty() {
+    let mut w = World::new("create-update-sprint-id");
+    let mut board = screen_board();
+    board.expect_project_sprints().times(0);
+    board
+        .expect_edit_ticket()
+        .withf(|key, _| key.as_str() == "PRJ-2121")
+        .times(1)
+        .returning(|_, _| Ok(()));
+    board
+        .expect_set_sprint()
+        .with(
+            eq("PRJ-2121".parse::<prw_types::TicketKey>().unwrap()),
+            eq(42),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    w.say(
+        &board,
+        DraftWord::Edit {
+            key: "PRJ-2121",
+            shape: Ok(()),
+        },
+    )
+    .unwrap();
+    w.set(&board, &["sprint=42 (Sprint 42)"]).unwrap();
+    let preview = w.read();
+    assert!(
+        preview["lines"][1]
+            .as_str()
+            .unwrap()
+            .contains("sprint (Sprint 42)"),
+        "{preview}"
+    );
+
+    let request = json!({"chat": w.chat.id});
+    let updated = w.api().change(&request, &board).1;
+
+    assert_eq!(updated["ok"], true, "{updated}");
+    assert_eq!(updated["message"], "PRJ-2121 updated.");
+}
+
+#[test]
+fn update_resolves_active_sprint_and_rejects_unknown_sprint_before_editing() {
+    let mut w = World::new("create-update-sprint-active");
+    let mut board = screen_board();
+    board
+        .expect_project_sprints()
+        .with(eq("PRJ"))
+        .returning(|_| {
+            Ok(vec![prw_core::jira::ticket::Sprint {
+                id: Some(77),
+                name: "Sprint 77".into(),
+                state: "active".into(),
+                ..prw_core::jira::ticket::Sprint::default()
+            }])
+        });
+    board
+        .expect_edit_ticket()
+        .withf(|key, _| key.as_str() == "PRJ-2121")
+        .times(1)
+        .returning(|_, _| Ok(()));
+    board
+        .expect_set_sprint()
+        .with(
+            eq("PRJ-2121".parse::<prw_types::TicketKey>().unwrap()),
+            eq(77),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    w.say(
+        &board,
+        DraftWord::Edit {
+            key: "PRJ-2121",
+            shape: Ok(()),
+        },
+    )
+    .unwrap();
+    w.set(&board, &["sprint=No Such Sprint"]).unwrap();
+
+    let request = json!({"chat": w.chat.id});
+    let bad = w.api().change(&request, &board).1;
+    assert_eq!(bad["ok"], false, "{bad}");
+    assert!(
+        bad["message"].as_str().unwrap().contains("No Such Sprint"),
+        "{bad}"
+    );
+    assert!(w.draft().is_some(), "draft is kept on invalid sprint");
+
+    w.set(&board, &["sprint=active"]).unwrap();
+    let good = w.api().change(&request, &board).1;
+    assert_eq!(good["ok"], true, "{good}");
+    assert!(w.draft().is_none());
+}

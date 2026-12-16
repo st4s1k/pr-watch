@@ -157,6 +157,10 @@ impl TicketBoard for FakeSingle {
         Ok(Vec::new())
     }
 
+    fn project_sprints(&self, _: &str) -> Result<Vec<crate::jira::ticket::Sprint>, Fail> {
+        Ok(Vec::new())
+    }
+
     fn sprint_columns(&self, _: i64) -> Result<Vec<Vec<String>>, Fail> {
         Ok(Vec::new())
     }
@@ -186,6 +190,10 @@ impl TicketBoard for FakeSingle {
     }
 
     fn assign_ticket(&self, _: &TicketKey, _: &prw_types::AccountId) -> Result<(), Fail> {
+        Ok(())
+    }
+
+    fn set_sprint(&self, _: &TicketKey, _: i64) -> Result<(), Fail> {
         Ok(())
     }
 

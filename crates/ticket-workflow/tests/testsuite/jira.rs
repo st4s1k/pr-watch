@@ -890,6 +890,55 @@ mod jira_words {
     }
 
     #[test]
+    fn jira_sprint_moves_a_ticket_into_the_active_or_named_sprint() {
+        let jira = FakeJira::start(&[
+            (
+                "GET /rest/agile/1.0/board?projectKeyOrId=PRJ&type=scrum",
+                r#"{"values": [{"id": 7}]}"#,
+            ),
+            (
+                "GET /rest/agile/1.0/board/7/sprint?state=active,future",
+                r#"{"values": [{"id": 42, "name": "Sprint 42", "state": "active"}, {"id": 43, "name": "Sprint 43", "state": "future"}]}"#,
+            ),
+            ("POST /rest/agile/1.0/sprint/42/issue", ""),
+            ("POST /rest/agile/1.0/sprint/43/issue", ""),
+        ]);
+        let s = sandbox(&jira);
+        let active = s.prw(&["jira", "sprint", "PRJ-2", "active"]);
+        assert_eq!(active.code, 0, "{}", active.err);
+        assert!(
+            active.out.contains("PRJ-2 sprint: Sprint 42"),
+            "{}",
+            active.out
+        );
+        let named = s.prw(&["jira", "sprint", "PRJ-2", "Sprint 43"]);
+        assert_eq!(named.code, 0, "{}", named.err);
+        assert!(
+            named.out.contains("PRJ-2 sprint: Sprint 43"),
+            "{}",
+            named.out
+        );
+        let writes: Vec<(String, Value)> = jira
+            .writes()
+            .into_iter()
+            .map(|one| (one.path, serde_json::from_str(&one.body).unwrap()))
+            .collect();
+        assert_eq!(
+            writes,
+            vec![
+                (
+                    "/rest/agile/1.0/sprint/42/issue".into(),
+                    json!({"issues": ["PRJ-2"]})
+                ),
+                (
+                    "/rest/agile/1.0/sprint/43/issue".into(),
+                    json!({"issues": ["PRJ-2"]})
+                ),
+            ]
+        );
+    }
+
+    #[test]
     fn changes_names_what_moved_since_mark_and_attachments_saves_the_files() {
         let found = |updated: &str| {
             json!({"issues": [{"key": "PRJ-1", "fields": {"updated": updated, "summary": "A story", "status": {"name": "In Progress"}}}]}).to_string()

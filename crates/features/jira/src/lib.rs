@@ -18,6 +18,7 @@ mod qa;
 mod render;
 mod row;
 mod search;
+mod sprint;
 mod states;
 mod status;
 mod transition;
@@ -35,6 +36,7 @@ pub use merged::MergedSubtask;
 pub use own::OwnComments;
 pub use people::{Match, Unnamed};
 pub use qa::NOT_YET;
+pub use sprint::{SprintError, SprintMove};
 pub use word::{failure, Word};
 pub use xml::IssueXml;
 

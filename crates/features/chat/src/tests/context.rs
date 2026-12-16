@@ -141,6 +141,7 @@ fn the_first_prompt_names_the_jira_parent_and_assign_words() {
     for word in [
         "ticket-workflow jira parent <KEY> <PARENT>",
         "ticket-workflow jira assign <KEY> <name|me>",
+        "ticket-workflow jira sprint <KEY> <active|name|id>",
     ] {
         assert!(first.contains(word), "{word}: {first}");
     }

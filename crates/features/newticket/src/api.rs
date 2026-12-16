@@ -64,9 +64,17 @@ impl<'a> NewTicketApi<'a> {
         let (given, plan) = (&found["fields"], &found["plan"]);
         let text = |name: &str| given[name].as_str().unwrap_or("");
         if found["mode"] == "edit" {
+            let second = if text("sprint").is_empty() {
+                "Its summary and description change; nothing else does.".into()
+            } else {
+                format!(
+                    "Its summary, description and sprint ({}) change; nothing else does.",
+                    Draft::shown(found, "sprint")
+                )
+            };
             return vec![
                 format!("Changing {}", found["key"].as_str().unwrap_or("")),
-                "Its summary and description change; nothing else does.".into(),
+                second,
             ];
         }
         let mut first = text("type").to_string();

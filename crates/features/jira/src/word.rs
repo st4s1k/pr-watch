@@ -24,6 +24,7 @@ use crate::qa::Qa;
 use crate::render::Render;
 use crate::row::Row;
 use crate::search::Search;
+use crate::sprint::SprintMove;
 use crate::transition::Transition;
 use crate::worklog::Worklog;
 
@@ -116,6 +117,7 @@ impl<'a> Word<'a> {
             JiraWord::Render(file) => Render { file }.run(self),
             JiraWord::Parent { key, parent } => Parent { key, parent }.run(self),
             JiraWord::Assign { key, who } => Assign { key, who }.run(self),
+            JiraWord::Sprint { key, sprint } => SprintMove { key, sprint }.run(self),
         }
     }
 

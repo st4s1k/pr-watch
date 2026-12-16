@@ -178,9 +178,9 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[writing-std keeps the standards behind its rules in `references/`, copied only where the licence allows.](decisions/writing-std-keeps-the-standards-behind-its-rules.md)** — 2026-10-09
 - **[The logs are one sheet of the dashboard: Events, Activity and Errors; the Errors sheet stays apart.](decisions/the-logs-are-one-sheet-of-the-dashboard-events.md)** — 2026-10-03
 - **[A click on the menu-bar icon opens its panel; a right click the plain menu.](decisions/a-click-on-the-menu-bar-icon-opens-its-panel-a.md)** — 2026-09-30
-- **[The menu-bar panel is compact and does its work in place.](decisions/the-menu-bar-panel-is-compact-and-does-its-work-in.md)** — 2026-10-02
+- **[The menu-bar panel is compact with 3 quick switches, grouped menu rows, and a bottom power footer (2026-12-16).](decisions/the-menu-bar-panel-is-compact-and-does-its-work-in.md)** — 2026-10-02
 - **[The panel asks its questions in its own style: under line 1, in place of the state and the tiles, as menu rows.](decisions/the-panel-asks-its-questions-in-its-own-style.md)** — 2026-10-02
-- **[The panel's first line holds only its buttons, one line; the state has a line of its own under a thin line, in full.](decisions/the-panels-first-line-holds-only-its-buttons-one.md)** — 2026-10-02
+- **[The panel's first line shows its status, interval pill, and Check now; longer status messages wrap on a full line below (2026-12-16).](decisions/the-panels-first-line-holds-only-its-buttons-one.md)** — 2026-10-02
 - **[The menu-bar icon follows the menu bar, never the theme; shut down shows a corner badge (red power), a critical error its red dot.](decisions/the-menu-bar-icon-follows-the-menu-bar-never-the.md)** — 2026-10-02
 - **[Uninstall leaves nothing of PR Watch running, and keeps your settings (~/.pr-watch) unless you untick Keep my settings.](decisions/uninstall-leaves-nothing-of-pr-watch-running-and.md)** — 2026-09-30
 - **[PR Watch keeps its settings and its state in ~/.pr-watch, one folder, named by one resolver (bin/core/home.py); PR_WATCH_CONFIG only overrides it.](decisions/pr-watch-keeps-its-settings-and-its-state-in-pr.md)** — 2026-10-22

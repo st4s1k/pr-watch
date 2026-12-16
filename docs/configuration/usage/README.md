@@ -21,7 +21,7 @@ Usage shows one view per active subscription source. Those sources are Claude Co
 
 ## Charts and drill-down
 
-Use the **Week | Day | 5h** switcher above the chart. Click any day on **Week** to open **Day**, or pick a day with **Prev** and **Next**.
+Use the **Week | Day | 5h** switcher above the chart. Click any day on **Week** to open **Day**. Use the adjacent day short-name links to step through days, or **Back to the week** to return.
 
 | View | Shows |
 | --- | --- |

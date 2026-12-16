@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated Usage day navigation docs
+
+- **Fixed** Nothing changes in the app, only the docs. Updated `docs/configuration/usage/README.md` to
+  describe the adjacent day short-name links and **Back to the week** instead of **Prev** and **Next**.
+
 ### Rewrote review and dashboard docs into scannable pages
 
 - **Changed** `docs/reviews/README.md` and `docs/using/README.md` now use tables, short flows, and folded details under 250 visible lines.

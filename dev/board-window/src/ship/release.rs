@@ -40,7 +40,7 @@ pub trait ShipRelease {
 pub const RECUTS: usize = 3;
 
 const JOB_PATHS: [&str; 2] = ["bin/", "skills-prw/"];
-const APP_PATHS: [&str; 20] = [
+const APP_PATHS: [&str; 19] = [
     "dashboard/",
     "presets/",
     "app/",
@@ -60,7 +60,6 @@ const APP_PATHS: [&str; 20] = [
     "README.md",
     "BUILDING.md",
     "config.example.json",
-    "support.json",
 ];
 const NOT_SHIPPED: [&str; 10] = [
     "tests/",

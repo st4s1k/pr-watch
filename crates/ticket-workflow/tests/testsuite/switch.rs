@@ -505,11 +505,7 @@ mod switch_app {
             scripts.is_empty(),
             "the app would carry scripts: {scripts:?}"
         );
-        for needed in [
-            "skills-prw/prw-pr-review/SKILL.md",
-            "support.json",
-            "CHANGELOG.md",
-        ] {
+        for needed in ["skills-prw/prw-pr-review/SKILL.md", "CHANGELOG.md"] {
             assert!(files.contains(&needed), "the app would lack {needed}");
         }
         assert!(

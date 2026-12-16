@@ -142,7 +142,7 @@ jobs:
           cp "target/release/pr-watch.exe" "$STAGE/bin/pr-watch.exe"
           cp "target/release/ticket-workflow.exe" "$STAGE/bin/ticket-workflow.exe"
           cp "target/release/pr-watch-session.exe" "$STAGE/bin/pr-watch-session.exe"
-          git ls-files -z -- dashboard skills-prw support.json config.example.json CHANGELOG.md changelog \
+          git ls-files -z -- dashboard skills-prw config.example.json CHANGELOG.md changelog \
             | while IFS= read -r -d '' file; do
                 case "$file" in skills-prw/prw-tests/*) ;; */tests/*|*.sh) continue ;; esac
                 [ -e "$file" ] && printf '%s\0' "$file"
@@ -231,7 +231,7 @@ jobs:
           install -m 755 "target/release/pr-watch" "$STAGE/bin/pr-watch"
           install -m 755 "target/release/ticket-workflow" "$STAGE/bin/ticket-workflow"
           install -m 755 "target/release/pr-watch-session" "$STAGE/bin/pr-watch-session"
-          git ls-files -z -- dashboard skills-prw support.json config.example.json CHANGELOG.md changelog \
+          git ls-files -z -- dashboard skills-prw config.example.json CHANGELOG.md changelog \
             | while IFS= read -r -d '' file; do
                 case "$file" in skills-prw/prw-tests/*) ;; */tests/*|*.sh) continue ;; esac
                 [ -e "$file" ] && printf '%s\0' "$file"

@@ -187,7 +187,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[PR Watch keeps its settings and its state in ~/.pr-watch, one folder, named by one resolver (bin/core/home.py); PR_WATCH_CONFIG only overrides it.](decisions/pr-watch-keeps-its-settings-and-its-state-in-pr.md)** — 2026-10-22
 - **[PR Watch feels like a Mac app, not a web page in a window.](decisions/pr-watch-feels-like-a-mac-app-not-a-web-page-in-a.md)** — 2026-11-01
 - **[Squashing is never an ask.](decisions/squashing-is-never-an-ask.md)** — 2026-09-25
-- **[A support file ships with the app](decisions/a-support-file-ships-with-the-app.md)** — 2026-09-25
+- **[(Retired 2026-12-17) A support file ships with the app](decisions/a-support-file-ships-with-the-app.md)** — 2026-09-25
 - **[The header's buttons keep their words while its one row has room](decisions/the-headers-buttons-keep-their-words-while-its-one.md)** — 2026-10-09
 - **[The theme preview has no lines between the slices](decisions/the-theme-preview-has-no-lines-between-the-slices.md)** — 2026-09-25
 - **[Themes come in families, each with Light, Dark and Auto where it has them.](decisions/themes-come-in-families-each-with-light-dark-and.md)** — 2026-10-08

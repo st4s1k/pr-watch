@@ -45,13 +45,25 @@ impl MineReview {
         if !mac && !phone {
             return Value::Null;
         }
-        let count = criteria.count();
+        let count = review_count(rows.len(), &criteria.count());
         json!({
             "running": false, "shown": {"mac": mac, "phone": phone},
-            "count": if count.is_empty() { "Summary" } else { count.as_str() },
+            "count": count,
             "did": facts.ran(), "summary": summary, "criteria": criteria_json, "fixed": fixed,
             "facts": facts_json, "settled": settled, "rows": rows,
         })
+    }
+}
+
+fn review_count(findings: usize, criteria: &str) -> String {
+    match (findings, criteria.is_empty()) {
+        (0, true) => "Summary".to_string(),
+        (0, false) => criteria.to_string(),
+        (n, true) => crate::ready::plural(crate::ready::tally(n), "finding"),
+        (n, false) => format!(
+            "{} · {criteria}",
+            crate::ready::plural(crate::ready::tally(n), "finding")
+        ),
     }
 }
 

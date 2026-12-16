@@ -750,3 +750,24 @@ fn no_review_no_fold() {
     pr["review"] = Value::Null;
     assert_eq!(row(&pr), Value::Null);
 }
+
+#[test]
+fn review_count_prepends_findings_when_rows_are_present() {
+    let old = |id: &str| finding(id, json!({"severity": "critical", "existing": true}));
+    let acs = json!([
+        criterion("1", "met", json!({})),
+        criterion("2", "met", json!({})),
+        criterion("3", "met", json!({}))
+    ]);
+    let one_with_acs = card(json!({"acs": acs, "findings": [old("f1")]}), json!({}));
+    assert_eq!(row(&one_with_acs)["count"], "1 finding · 3 of 3 met");
+
+    let two_with_acs = card(
+        json!({"acs": acs, "findings": [old("f1"), old("f2")]}),
+        json!({}),
+    );
+    assert_eq!(row(&two_with_acs)["count"], "2 findings · 3 of 3 met");
+
+    let one_no_acs = card(json!({"findings": [old("f1")]}), json!({}));
+    assert_eq!(row(&one_no_acs)["count"], "1 finding");
+}

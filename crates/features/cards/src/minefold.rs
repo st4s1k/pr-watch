@@ -323,9 +323,12 @@ impl<'a> MineFold<'a> {
                 .iter()
                 .filter_map(|point| point["point"].as_i64()),
         );
+        let has_findings = !MineItems::of(self.pr.0).found().is_empty();
         let clear = NAMES.iter().enumerate().filter(|(at, _)| {
             let number = i64::try_from(*at).unwrap_or(i64::MAX) + 1;
-            !open.contains(&number) && (*at != 5 || not_required == 0)
+            !open.contains(&number)
+                && (*at != 0 || !has_findings)
+                && (*at != 5 || not_required == 0)
         });
         let names: Vec<&str> = clear.map(|(_, name)| *name).collect();
         if names.is_empty() {

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Show already-there review findings in Detail
+
+- **Fixed** A pull request with only already-there review findings now shows them in Detail.
+  The Review fold starts open and includes the findings count in its header.
+- **Fixed** The clear summary in Detail no longer lists Review as clear when review findings are present.
+
 ### Include My tickets on the left rail in the README dashboard screenshot
 
 - **Fixed** Nothing changes for you in the app, only the documentation screenshots. `docs/using/dashboard-all.png` and

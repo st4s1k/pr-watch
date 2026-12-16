@@ -3676,11 +3676,7 @@ fn only_a_review_row_already_there_draws_the_tag() {
             }],
             ..Default::default()
         });
-        let mut harness = detail_of(card, 600.0);
-        harness
-            .get_by_role_and_label(egui::Role::Button, "Review")
-            .click();
-        harness.run();
+        let harness = detail_of(card, 600.0);
         assert!(harness.query_by_label("Old race · limits.rs:25").is_some());
         let tags = painted_texts(&harness)
             .iter()
@@ -4086,4 +4082,41 @@ fn my_pr_detail_leads_with_stages_and_blockers_and_folds_secondary_sections() {
         harness.run_steps(4);
         harness.get_by_role_and_label(egui::Role::CheckBox, "Auto-fix");
     }
+}
+
+#[test]
+fn detail_opens_review_fold_by_default_when_review_rows_exist() {
+    let mut with_finding = opened_card();
+    with_finding.review = Some(CardReview {
+        count: "1 finding · 3 of 3 met".into(),
+        summary: "Existing critical issue".into(),
+        rows: vec![FoldRow {
+            id: "f1".into(),
+            kind: "finding".into(),
+            mark: RowMark::Crit,
+            title: "Missing null check · limits.rs:25".into(),
+            part: "review f1".into(),
+            owner: FoldOwner {
+                kind: "plain".into(),
+                said: "Already there".into(),
+                ..FoldOwner::default()
+            },
+            ..FoldRow::default()
+        }],
+        ..CardReview::default()
+    });
+    let shown = detail_of(with_finding, 520.0);
+    shown.get_by_role_and_label(egui::Role::Label, "Missing null check · limits.rs:25");
+
+    let mut without_finding = opened_card();
+    without_finding.review = Some(CardReview {
+        count: "3 of 3 met".into(),
+        summary: "All criteria met".into(),
+        ..CardReview::default()
+    });
+    let collapsed = detail_of(without_finding, 520.0);
+    assert!(
+        collapsed.query_by_label("All criteria met").is_none(),
+        "Review starts collapsed when review.rows is empty"
+    );
 }

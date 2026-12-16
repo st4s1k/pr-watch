@@ -238,10 +238,7 @@ fn the_green_line_names_the_clear_points_and_optional_checks_fold_apart() {
         json!({"state": "amber", "passed": 9, "failing": [{"name": "lint", "required": false}]});
     let drawn = fold(&card(findings.clone(), json!([gap]), json!({"ci": ci})));
     let green = drawn["green"].as_str().unwrap();
-    assert_eq!(
-        green,
-        "Review, comments, waits, questions, your call: clear"
-    );
+    assert_eq!(green, "Comments, waits, questions, your call: clear");
     assert!(
         !green.contains("checks"),
         "optional checks fold apart: {green}"
@@ -430,4 +427,14 @@ fn your_go_wait_row_starts_open_and_other_wait_starts_closed() {
     let wait = rows.iter().find(|row| row["kind"] == "wait").unwrap();
     assert_eq!(go["call"], true);
     assert_eq!(wait["call"], false);
+}
+
+#[test]
+fn clear_summary_excludes_review_when_only_existing_critical_finding_remains() {
+    let findings = json!([finding("f1", "critical", json!({"existing": true}))]);
+    let drawn = fold(&card(findings, json!([]), json!({})));
+    assert_eq!(
+        drawn["green"],
+        "Comments, criteria, waits, questions, checks, your call: clear"
+    );
 }

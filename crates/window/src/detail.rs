@@ -137,8 +137,15 @@ impl Detail<'_> {
                             } else {
                                 format!("{approved} approved")
                             };
-                            if Self::summary_fold(ui, outs.folds, &key, "Reviewers", &count, &hint)
-                            {
+                            if Self::summary_fold(
+                                ui,
+                                outs.folds,
+                                &key,
+                                false,
+                                "Reviewers",
+                                &count,
+                                &hint,
+                            ) {
                                 ui.add_space(theme::ROW_GAP);
                                 let row = ReviewersRow { card, reviewers };
                                 action = row.show(ui, &mut outs).or(action.take());
@@ -161,6 +168,7 @@ impl Detail<'_> {
                             ui,
                             outs.folds,
                             &auto_key,
+                            false,
                             "Automation",
                             "",
                             &auto_hint,
@@ -526,7 +534,7 @@ impl Detail<'_> {
         let count = card.plan.len().to_string();
         let note = card.ticket.as_deref().unwrap_or("");
         let key = Folds::part(&card.key, parts::PLAN);
-        if !Self::summary_fold(ui, folds, &key, "Plan", &count, note) {
+        if !Self::summary_fold(ui, folds, &key, false, "Plan", &count, note) {
             return;
         }
         ui.add_space(theme::ROW_GAP);
@@ -552,6 +560,7 @@ impl Detail<'_> {
             ui,
             outs.folds,
             &key,
+            !review.rows.is_empty(),
             "Review",
             &review.count,
             &review.summary,
@@ -611,7 +620,7 @@ impl Detail<'_> {
         let t = theme::tokens(ui.ctx());
         let key = Folds::part(&card.key, parts::SETTLED);
         let count = settled.count.to_string();
-        if !Self::summary_fold(ui, outs.folds, &key, &settled.summary, &count, "") {
+        if !Self::summary_fold(ui, outs.folds, &key, false, &settled.summary, &count, "") {
             return None;
         }
         let mut action = None;
@@ -628,11 +637,12 @@ impl Detail<'_> {
         ui: &mut Ui,
         folds: &mut Folds,
         key: &Fold<'_>,
+        start: bool,
         title: &str,
         count: &str,
         hint: &str,
     ) -> bool {
-        let kept = folds.open(key, false);
+        let kept = folds.open(key, start);
         let mut open = kept;
         widgets::summary_fold(ui, title, count, hint, &mut open);
         if open != kept {

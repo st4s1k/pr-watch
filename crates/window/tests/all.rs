@@ -72,6 +72,7 @@ mod mytickets;
 mod narrow;
 mod panelclose;
 mod pending;
+mod picturedialog;
 #[cfg(feature = "dev")]
 mod profile;
 mod questions;

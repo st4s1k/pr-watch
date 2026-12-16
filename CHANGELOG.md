@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Picture preview fits the image
+
+- **Fixed** Picture previews now fit the image width instead of stretching across the window. A thin border frames the image below the title bar.
+
 ### Docs sweep for four docs pages
 
 - **Changed** Nothing changes for you, only four docs pages.

@@ -24,6 +24,7 @@ mod daywho;
 pub mod decisionswriting;
 pub mod devchat;
 pub mod digscard;
+pub mod discard;
 pub mod discuss;
 pub mod diskfull;
 pub mod dockpath;

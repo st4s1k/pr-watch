@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Keep dev_panes frame ticks from freeing old board readings
+
+- **Fixed** Dev panes frame ticks no longer drop old board readings on the UI thread. Freeing old readings now runs on a background thread, so live updates do not block a window frame.
+
 ### Updated development and dashboard docs for PR Watch Plus
 
 - **Changed** Nothing changes in the app. The release docs in `docs/development/README.md` now list PR Watch, PR Watch Plus, and PR Watch (Dev).

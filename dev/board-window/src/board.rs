@@ -1,5 +1,6 @@
 use crate::cells::ROW_HIGH;
 use crate::cmds::groomcut::{CutSettler, RealCutSettler};
+use crate::discard::Discard;
 use crate::fonts;
 use crate::jobs::Jobs;
 use crate::lane::Lanes;
@@ -60,6 +61,7 @@ pub struct Board {
     pub marks: egui_commonmark::CommonMarkCache,
     pub confirm_cut: Option<String>,
     pub discuss: Option<crate::discuss::Discuss>,
+    pub discard: Discard,
     cut_settler: Arc<dyn CutSettler>,
     jobs: Sender<Job>,
     answers: Receiver<Done>,
@@ -202,6 +204,7 @@ impl Board {
             marks: egui_commonmark::CommonMarkCache::default(),
             confirm_cut: None,
             discuss: None,
+            discard: Discard::default(),
             cut_settler: Arc::new(NoopCutSettler),
             jobs,
             answers,
@@ -351,8 +354,9 @@ impl Board {
                     self.topics = None;
                     self.digs = None;
                 }
-                self.read = Arc::new(read);
-                self.undo.clear();
+                self.discard
+                    .later(std::mem::replace(&mut self.read, Arc::new(read)));
+                self.discard.later(std::mem::take(&mut self.undo));
                 self.read_failed = false;
                 if !self.holds.any() {
                     self.switches.clear();
@@ -377,7 +381,9 @@ impl Board {
         }
         let mut latest = None;
         while let Some(reading) = self.live.as_ref().and_then(|l| l.rx.try_recv().ok()) {
-            latest = Some(reading);
+            if let Some(skipped) = latest.replace(reading) {
+                self.discard.later(skipped);
+            }
         }
         if let Some(reading) = latest {
             self.reading(reading);
@@ -403,14 +409,19 @@ impl Board {
             match (d.answer, d.then) {
                 (Err(why), _) => {
                     if let Some(old) = old {
-                        self.read = Arc::new(old);
+                        self.discard
+                            .later(std::mem::replace(&mut self.read, Arc::new(old)));
                     }
                     self.fail(
                         format!("{} failed: {}", d.what, run::failure_line(&why.to_string())),
                         jiff::Timestamp::now().as_millisecond(),
                     );
                 }
-                (Ok(_), Then::Nothing | Then::Restart) => {}
+                (Ok(_), Then::Nothing | Then::Restart) => {
+                    if let Some(old) = old {
+                        self.discard.later(old);
+                    }
+                }
             }
         }
     }

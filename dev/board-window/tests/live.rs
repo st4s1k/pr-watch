@@ -9,6 +9,7 @@ use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -422,4 +423,40 @@ fn board_reading_skips_settings_reparse_when_pace_already_filled_as_null() {
         Some(&serde_json::Value::Null),
         "Board::reading must not reparse settings or rerun Chart::fill when pace is already marked null"
     );
+}
+
+struct Stall(Receiver<()>);
+
+impl Drop for Stall {
+    fn drop(&mut self) {
+        let _ = self.0.recv();
+    }
+}
+
+struct Reached(Sender<()>);
+
+impl Drop for Reached {
+    fn drop(&mut self) {
+        let _ = self.0.send(());
+    }
+}
+
+#[test]
+fn a_new_reading_leaves_freeing_the_old_one_to_another_thread() {
+    let mut board = Board::new(json!({"n": 1}));
+    let old = Arc::downgrade(&board.read);
+    let (release, stalled) = channel();
+    let (reached, freed) = channel();
+    board.discard.later(Stall(stalled));
+
+    board.reading(Ok(json!({"n": 2})));
+    assert!(
+        old.upgrade().is_some(),
+        "the frame freed the old reading itself"
+    );
+
+    board.discard.later(Reached(reached));
+    release.send(()).unwrap();
+    freed.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert!(old.upgrade().is_none());
 }

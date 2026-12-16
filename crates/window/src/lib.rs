@@ -232,6 +232,7 @@ pub mod updatecheck;
 pub mod updateline;
 pub mod usage;
 pub mod usagechart;
+pub mod usagegate;
 #[cfg(feature = "dev")]
 pub mod usageline;
 pub mod usagepane;

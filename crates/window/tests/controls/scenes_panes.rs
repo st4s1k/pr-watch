@@ -68,6 +68,24 @@ impl PaneScenes {
             Scene::of("Usage › Read my plan's usage", Pane::Usage, Worlds::prs)
                 .sends("POST /api/settings/set usage.read"),
             Scene::of("Usage › Refresh Usage", Pane::Usage, Worlds::prs).sends("GET /api/usage"),
+            Scene::of("Usage › PR Watch may use", Pane::Usage, Worlds::prs)
+                .after(&[Target::role(
+                    eframe::egui::Role::ComboBox,
+                    "PR Watch may use",
+                )])
+                .pressing(Target::label("Workdays"))
+                .sends("POST /api/settings/set usage.mode"),
+            Scene::of("Usage › Follow the week's line", Pane::Usage, Worlds::prs)
+                .sends("POST /api/settings/set usage.follow_line"),
+            Scene::of("Usage › Resume", Pane::Usage, Worlds::prs)
+                .sends("POST /api/settings/set usage.resume"),
+            Scene::of("Usage › Stop PR Watch at, week", Pane::Usage, Worlds::prs)
+                .after(&[Target::role(
+                    eframe::egui::Role::ComboBox,
+                    "Stop PR Watch at, week",
+                )])
+                .pressing(Target::label("80 %"))
+                .sends("POST /api/settings/set usage.stop_week"),
             Scene::of("Sessions › Refresh Sessions", Pane::Sessions, Worlds::prs)
                 .sends("GET /api/sessions"),
             Scene::of("PR reviews › Clear all", Pane::Reviews, Worlds::prs)

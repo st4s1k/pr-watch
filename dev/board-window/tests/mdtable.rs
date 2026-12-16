@@ -156,17 +156,36 @@ fn check_table(h: &H, frame: Rect, label: &str) {
     let c0 = cell("manual");
     let c1 = cell("Edits the repo");
     let c2 = cell("the build agent");
+    let (rects, _) = common::painted(h);
+    let table_rect = rects
+        .iter()
+        .filter(|(r, _, stroke)| {
+            *stroke > 0.0
+                && r.min.y >= intro.rect.max.y - 2.0
+                && r.contains(c0.rect.center())
+                && r.contains(c1.rect.center())
+                && r.contains(c2.rect.center())
+        })
+        .map(|(r, _, _)| *r)
+        .min_by(|a, b| a.area().total_cmp(&b.area()))
+        .unwrap_or_else(|| panic!("{label}: missing table frame rect around cells"));
     let col0_w = c1.rect.min.x - c0.rect.min.x;
     let col1_w = c2.rect.min.x - c1.rect.min.x;
     let col2_w = c2.rect.width();
-    let table_w = c2.rect.max.x - c0.rect.min.x;
+    let table_w = table_rect.width();
     let text_w = frame.max.x - intro.rect.min.x;
     assert!(
         table_w >= text_w * 0.85,
-        "{label}: table width {table_w:.1} is less than 85% of text width {text_w:.1} (c0={:?}, c1={:?}, c2={:?})",
+        "{label}: table width {table_w:.1} is less than 85% of text width {text_w:.1} (table={table_rect:?}, c0={:?}, c1={:?}, c2={:?})",
         c0.rect,
         c1.rect,
         c2.rect
+    );
+    assert!(
+        c2.rect.min.x > table_rect.center().x,
+        "{label}: col2 starts at {:.1}, not right of table center {:.1} (table={table_rect:?})",
+        c2.rect.min.x,
+        table_rect.center().x
     );
     for (name, w, c) in [
         ("col0", col0_w, c0),

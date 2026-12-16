@@ -903,7 +903,21 @@ impl App {
             Some(UsageGo::Refresh) => usage.refresh(prw),
             Some(UsageGo::Save(key, value)) => usage.save(key, value, prw),
             Some(UsageGo::Gap(text)) => usage.gap_draft = text,
-            Some(UsageGo::View(view)) => usage.view = view,
+            Some(UsageGo::View(view)) => {
+                if view != crate::usage::ChartView::Day {
+                    usage.day_start = None;
+                }
+                usage.view = view;
+            }
+            Some(UsageGo::Source(id)) => {
+                usage.source = Some(id);
+                usage.day_start = None;
+            }
+            Some(UsageGo::Day(start)) => {
+                usage.day_start = Some(start);
+                usage.view = crate::usage::ChartView::Day;
+            }
+            Some(UsageGo::HoverLine(line)) => usage.lit_line = line,
             Some(UsageGo::Models) | None => {}
         }
     }

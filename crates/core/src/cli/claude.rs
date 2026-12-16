@@ -587,6 +587,10 @@ impl CliProvider for Claude {
         Ok(Vec::new())
     }
 
+    fn usage_pool(&self, _model: &str) -> &'static str {
+        "claude"
+    }
+
     fn limit_hit<'a>(&self, source: &'a LimitSource<'a>) -> Option<LimitHit> {
         match source {
             LimitSource::Log(entries) => {

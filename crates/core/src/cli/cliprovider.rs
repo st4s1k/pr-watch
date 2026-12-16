@@ -55,5 +55,6 @@ pub trait CliProvider: Send + Sync {
     fn memory_folder(&self, start: &Path) -> Option<PathBuf>;
 
     fn usage_groups(&self, state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError>;
+    fn usage_pool(&self, model: &str) -> &'static str;
     fn limit_hit<'a>(&self, source: &'a LimitSource<'a>) -> Option<LimitHit>;
 }

@@ -196,6 +196,32 @@ fn agy_only_emits_sources_with_kpis_week_day_5h_and_caller_split() {
     use crate::agy::SourceId;
     use crate::series::Series;
 
+    struct PoolAgy(i64, i64);
+    impl AgyUsage for PoolAgy {
+        fn groups(&self, _state_dir: &StateDir) -> Vec<UsageGroup> {
+            vec![UsageGroup {
+                name: "Gemini Pro".into(),
+                description: String::new(),
+                buckets: vec![
+                    prw_core::cli::usagebucket::UsageBucket {
+                        id: "g-5h".into(),
+                        name: "5-hour".into(),
+                        window: "5h".into(),
+                        remaining_fraction: 0.65,
+                        reset_time: prw_types::clock::stamp(self.0),
+                    },
+                    prw_core::cli::usagebucket::UsageBucket {
+                        id: "g-7d".into(),
+                        name: "Weekly".into(),
+                        window: "7d".into(),
+                        remaining_fraction: 0.72,
+                        reset_time: prw_types::clock::stamp(self.1),
+                    },
+                ],
+            }]
+        }
+    }
+
     let dir = std::env::temp_dir().join(format!("prw-answer-sources-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let empty_bin = dir.join("empty-bin");
@@ -237,32 +263,6 @@ fn agy_only_emits_sources_with_kpis_week_day_5h_and_caller_split() {
         9.0,
     )
     .unwrap();
-
-    struct PoolAgy(i64, i64);
-    impl AgyUsage for PoolAgy {
-        fn groups(&self, _state_dir: &StateDir) -> Vec<UsageGroup> {
-            vec![UsageGroup {
-                name: "Gemini Pro".into(),
-                description: String::new(),
-                buckets: vec![
-                    prw_core::cli::usagebucket::UsageBucket {
-                        id: "g-5h".into(),
-                        name: "5-hour".into(),
-                        window: "5h".into(),
-                        remaining_fraction: 0.65,
-                        reset_time: prw_types::clock::stamp(self.0),
-                    },
-                    prw_core::cli::usagebucket::UsageBucket {
-                        id: "g-7d".into(),
-                        name: "Weekly".into(),
-                        window: "7d".into(),
-                        remaining_fraction: 0.72,
-                        reset_time: prw_types::clock::stamp(self.1),
-                    },
-                ],
-            }]
-        }
-    }
 
     let mut link = MockProvider::new();
     link.expect_plan().times(0);
@@ -306,7 +306,7 @@ fn agy_only_emits_sources_with_kpis_week_day_5h_and_caller_split() {
     assert!(src["week"]["total"].as_array().unwrap().len() >= 2);
     assert!(src["week"]["prwatch"].as_array().unwrap().len() >= 2);
     assert!(src["week"]["sessions"].as_array().unwrap().len() >= 2);
-    assert!(!src["days"].as_array().unwrap().is_empty());
+    assert!(src["days"].as_array().unwrap().len() >= 7);
     assert!(src["fiveHour"].is_object());
 }
 

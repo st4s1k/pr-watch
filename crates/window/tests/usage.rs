@@ -8,7 +8,7 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
-use prw_window::usage::{ChartView, UsageMark};
+use prw_window::usage::{ChartView, UsageMark, UsageSource};
 use std::sync::{Arc, Mutex};
 
 fn usage_window(name: &str, prw: Watching) -> Harness<'static, App> {
@@ -32,13 +32,6 @@ fn pair(key: &str, value: &str) -> (String, String) {
     (key.to_string(), value.to_string())
 }
 
-fn open_advanced(harness: &mut Harness<'static, App>) {
-    harness.get_by_label("Advanced").scroll_to_me();
-    harness.run_steps(3);
-    harness.get_by_label("Advanced").click();
-    harness.run_steps(3);
-}
-
 fn reach<'a>(
     harness: &'a mut Harness<'static, App>,
     role: Role,
@@ -52,7 +45,7 @@ fn reach<'a>(
 fn pick(harness: &mut Harness<'static, App>, name: &str, words: &str) {
     reach(harness, Role::ComboBox, name).click();
     harness.run_steps(3);
-    harness.get_by_label(words).click();
+    harness.get_by_role_and_label(Role::Button, words).click();
     harness.run_steps(4);
 }
 
@@ -67,7 +60,7 @@ fn a_limit_list_has_its_none_word_first_then_each_choice_in_percent() {
 }
 
 #[test]
-fn the_world_parses_into_limits_with_their_choices_the_sessions_and_the_chart_of_each_view() {
+fn the_world_parses_into_limits_with_their_choices_and_sources() {
     let answer = usage_world();
     assert!(answer.ok && answer.read);
     let limits = &answer.limits;
@@ -80,23 +73,23 @@ fn the_world_parses_into_limits_with_their_choices_the_sessions_and_the_chart_of
         ),
         (Some(20.0), Some(10.0), Some(90.0), Some(90.0))
     );
+    assert_eq!(limits.mode, "calendar");
+    assert!(!limits.follow_line);
+    assert_eq!(limits.points, 10.0);
+    assert_eq!(limits.pause_start, 2.0);
+    assert_eq!(limits.corner, 1.0);
     assert!(limits.resume);
     assert_eq!(limits.gap, Some(2.4));
-    assert_eq!(limits.shares, [5, 10, 20, 30, 50]);
-    assert_eq!(limits.stops, [70, 80, 90]);
+    assert_eq!(answer.sources.len(), 1);
+    let src = &answer.sources[0];
+    assert_eq!(src.id, "claude");
+    assert_eq!(src.days.len(), 2);
+    assert!(src.five_hour.is_some());
     let labels: Vec<&str> = answer.kinds.iter().map(|k| k.label.as_str()).collect();
     assert_eq!(
         labels,
         ["Reviews", "Planning a ticket", "Building a ticket"]
     );
-    let chart = answer.chart.expect("the chart");
-    let (week, day) = (&chart.week, &chart.day);
-    assert_eq!((week.name.as_str(), day.name.as_str()), ("Week", "Day"));
-    assert_eq!(week.now, Some([23.1, 6.4]));
-    assert_eq!(week.rings.len(), 3);
-    assert!(week.resume.is_some() && week.out.is_none() && week.catch.is_none());
-    assert_eq!(day.yticks, [2.0, 4.0, 6.0, 8.0, 10.0]);
-    assert_eq!(day.texts.len(), 1);
 }
 
 #[test]
@@ -116,14 +109,20 @@ fn a_chart_with_no_week_budget_is_null_and_the_marks_of_a_week_that_runs_out_par
 }
 
 #[test]
-fn the_pane_draws_the_lines_the_sessions_and_the_controls_prw_gave() {
+fn the_pane_draws_the_kpis_the_charts_and_the_pace_gate_controls() {
     let (prw, _) = Watching::new();
-    let harness = usage_window("usage-draws.json", prw);
+    let mut harness = usage_window("usage-draws.json", prw);
     let answer = usage_world();
-    for line in &answer.lines {
-        harness.get_by_label(line);
-    }
-    harness.get_by_label(&answer.head);
+    harness.get_by_label("Claude subscription");
+    assert!(!harness
+        .query_all_by_label("5-hour window")
+        .collect::<Vec<_>>()
+        .is_empty());
+    harness.get_by_label("This week");
+    assert!(harness.query_all_by_label("Calendar").next().is_some());
+    harness.get_by_label("Runs out");
+    harness.get_by_label("37.0 %");
+    reach(&mut harness, Role::Link, "Model per review ›");
     harness.get_by_label(&answer.spend);
     for kind in &answer.kinds {
         harness.get_by_label(&kind.label);
@@ -131,38 +130,42 @@ fn the_pane_draws_the_lines_the_sessions_and_the_controls_prw_gave() {
         harness.get_by_label(&kind.share);
     }
     harness.get_by_role_and_label(Role::CheckBox, "Read my plan's usage");
+    harness.get_by_role_and_label(Role::CheckBox, "Follow the week's line");
+    harness.get_by_role_and_label(Role::Button, "Week");
+    harness.get_by_role_and_label(Role::Button, "Day");
+    harness.get_by_role_and_label(Role::Button, "5h");
     for name in [
-        "PR Watch may use, 5-hour window",
-        "PR Watch may use, week",
+        "PR Watch may use",
+        "Spend until",
         "Stop PR Watch at, 5-hour window",
         "Stop PR Watch at, week",
-        "Chart view",
     ] {
-        harness.get_by_role_and_label(Role::ComboBox, name);
+        reach(&mut harness, Role::ComboBox, name);
     }
-    harness.get_by_label("Budget line");
-    harness.get_by_label("Goes on at");
-    harness.get_by_label("Use so far");
+    for name in ["Ahead at most", "Pause from", "Spend now"] {
+        harness.get_by_role_and_label(Role::SpinButton, name);
+    }
+    harness.get_by_role_and_label(Role::Slider, "Corner");
 }
 
 #[test]
 fn the_limits_show_what_prw_gave_and_the_gap_its_number() {
     let (prw, _) = Watching::new();
     let mut harness = usage_window("usage-limits.json", prw);
-    open_advanced(&mut harness);
-    let value = |name: &str| {
-        harness
-            .get_by_role_and_label(Role::ComboBox, name)
+    let value = |harness: &mut Harness<'static, App>, name: &str| {
+        reach(harness, Role::ComboBox, name)
             .accesskit_node()
             .value()
             .unwrap_or_default()
             .clone()
     };
-    assert_eq!(value("PR Watch may use, 5-hour window"), "10 %");
-    assert_eq!(value("PR Watch may use, week"), "20 %");
-    assert_eq!(value("Stop PR Watch at, 5-hour window"), "90 %");
-    assert_eq!(value("Stop PR Watch at, week"), "90 %");
-    let gap = harness.get_by_role_and_label(Role::TextInput, "Gap");
+    assert_eq!(value(&mut harness, "PR Watch may use"), "Calendar");
+    assert_eq!(
+        value(&mut harness, "Stop PR Watch at, 5-hour window"),
+        "90 %"
+    );
+    assert_eq!(value(&mut harness, "Stop PR Watch at, week"), "90 %");
+    let gap = reach(&mut harness, Role::TextInput, "Gap");
     assert_eq!(gap.accesskit_node().value().as_deref(), Some("2.4"));
 }
 
@@ -193,7 +196,7 @@ fn a_failed_read_keeps_the_answer_and_says_why() {
     harness.run_steps(4);
     assert_eq!(reads(&seen), 2);
     harness.get_by_label("Usage did not answer: prw serve is not running");
-    harness.get_by_label(&usage_world().lines[0]);
+    harness.get_by_label("Claude subscription");
 }
 
 #[test]
@@ -201,6 +204,7 @@ fn a_plan_that_cannot_be_read_says_why_in_amber_and_keeps_the_sessions() {
     let mut answer = usage_world();
     answer.failed = Some("The plan did not answer since 14:30: 401".into());
     answer.chart = None;
+    answer.sources.clear();
     let (prw, _) = Watching::new();
     let harness = usage_window(
         "usage-plan-failed.json",
@@ -209,10 +213,8 @@ fn a_plan_that_cannot_be_read_says_why_in_amber_and_keeps_the_sessions() {
     harness.get_by_label("The plan did not answer since 14:30: 401");
     harness.get_by_label("Reviews");
     assert!(
-        harness
-            .query_by_role_and_label(Role::ComboBox, "Chart view")
-            .is_none(),
-        "no chart while prw gave none"
+        harness.query_by_label("5h").is_none(),
+        "no 5h chart switcher while prw gave no chart or source"
     );
 }
 
@@ -244,10 +246,11 @@ fn the_read_switch_saves_usage_read_and_shows_the_press_before_prw_answers() {
 }
 
 #[test]
-fn with_the_read_off_the_limits_are_greyed_and_send_nothing() {
+fn with_the_read_off_on_claude_only_the_gate_controls_are_greyed() {
     let mut answer = usage_world();
     answer.read = false;
     answer.chart = None;
+    answer.sources.clear();
     answer.kinds.clear();
     answer.lines = vec!["Turn on the read to see your plan and this in %.".into()];
     let (prw, seen) = Watching::new();
@@ -255,34 +258,30 @@ fn with_the_read_off_the_limits_are_greyed_and_send_nothing() {
         "usage-read-off-greyed.json",
         prw.usage_answers(vec![Ok(answer)]),
     );
-    let week = harness.get_by_role_and_label(Role::ComboBox, "PR Watch may use, week");
+    let mode = reach(&mut harness, Role::ComboBox, "PR Watch may use");
     assert!(
-        week.accesskit_node().is_disabled(),
-        "the budget waits for the read"
+        mode.accesskit_node().is_disabled(),
+        "the gate waits for the read on Claude-only"
     );
-    week.click();
+    mode.click();
     harness.run_steps(3);
     assert_eq!(saved(&seen), []);
-    harness
-        .get_by_role_and_label(Role::CheckBox, "Read my plan's usage")
-        .click();
+    reach(&mut harness, Role::CheckBox, "Read my plan's usage").click();
     harness.run_steps(1);
     assert_eq!(saved(&seen), [pair("usage.read", "true")]);
 }
 
 #[test]
-fn each_list_saves_its_key_with_the_number_picked_and_none_clears_it() {
+fn pace_gate_controls_and_hard_stops_save_usage_keys() {
     let (prw, seen) = Watching::new();
     let mut harness = usage_window("usage-picks.json", prw);
-    pick(&mut harness, "PR Watch may use, week", "30 %");
-    pick(&mut harness, "PR Watch may use, 5-hour window", "No limit");
+    pick(&mut harness, "PR Watch may use", "Workdays");
     pick(&mut harness, "Stop PR Watch at, week", "80 %");
     pick(&mut harness, "Stop PR Watch at, 5-hour window", "Off");
     assert_eq!(
         saved(&seen),
         [
-            pair("usage.week", "30"),
-            pair("usage.window", ""),
+            pair("usage.mode", "workdays"),
             pair("usage.stop_week", "80"),
             pair("usage.stop_window", ""),
         ]
@@ -296,8 +295,7 @@ fn a_list_shows_what_was_picked_until_prw_answers_and_a_refused_one_says_its_rul
     let mut harness = usage_window("usage-refused.json", prw);
     pick(&mut harness, "Stop PR Watch at, week", "70 %");
     harness.get_by_label("70, 80 or 90 %, or empty for off");
-    let face = harness
-        .get_by_role_and_label(Role::ComboBox, "Stop PR Watch at, week")
+    let face = reach(&mut harness, Role::ComboBox, "Stop PR Watch at, week")
         .accesskit_node()
         .value()
         .unwrap_or_default()
@@ -309,7 +307,6 @@ fn a_list_shows_what_was_picked_until_prw_answers_and_a_refused_one_says_its_rul
 fn the_resume_switch_saves_usage_resume() {
     let (prw, seen) = Watching::new();
     let mut harness = usage_window("usage-resume.json", prw);
-    open_advanced(&mut harness);
     reach(&mut harness, Role::CheckBox, "Resume").click();
     harness.run_steps(2);
     assert_eq!(saved(&seen), [pair("usage.resume", "false")]);
@@ -319,7 +316,6 @@ fn the_resume_switch_saves_usage_resume() {
 fn the_gap_saves_when_it_is_left_with_a_new_number_and_not_while_it_is_typed_or_when_unchanged() {
     let (prw, seen) = Watching::new();
     let mut harness = usage_window("usage-gap.json", prw);
-    open_advanced(&mut harness);
     reach(&mut harness, Role::TextInput, "Gap").click();
     harness.run_steps(2);
     harness.key_press(Key::Enter);
@@ -343,36 +339,82 @@ fn the_gap_is_greyed_while_the_resume_row_is_off() {
     answer.limits.resume = false;
     let (prw, _) = Watching::new();
     let mut harness = usage_window("usage-gap-off.json", prw.usage_answers(vec![Ok(answer)]));
-    open_advanced(&mut harness);
-    let gap = harness.get_by_role_and_label(Role::TextInput, "Gap");
+    let gap = reach(&mut harness, Role::TextInput, "Gap");
     assert!(gap.accesskit_node().is_disabled());
 }
 
 #[test]
-fn the_chart_has_a_week_and_a_day_and_the_day_says_its_words() {
+fn the_chart_switches_between_week_day_and_5h_and_navigates_days() {
     let (prw, _) = Watching::new();
     let mut harness = usage_window("usage-views.json", prw);
     assert_eq!(harness.state().state.usage.view, ChartView::Week);
-    let day = &usage_world().chart.unwrap().day;
-    assert!(harness.query_by_label(&day.texts[0]).is_none());
-    pick(&mut harness, "Chart view", "Day");
+    harness.get_by_label("Day").click();
+    harness.run_steps(4);
     assert_eq!(harness.state().state.usage.view, ChartView::Day);
-    harness.get_by_label(&day.texts[0]);
+    harness.get_by_label("Mon 23");
+    harness.get_by_label("The week allowed 14.2 % that day: 85.0 % left over 6 days.");
+    harness.get_by_label("Sun").click();
+    harness.run_steps(4);
+    harness.get_by_label("Sun 22");
+    harness.get_by_label("5h").click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.usage.view, ChartView::FiveHour);
+    harness.get_by_label("52 % of 5h window used (PR Watch 20 %, Your sessions 32 %) · 2 % over 5h pace · Resets 15:00");
+    harness.get_by_role_and_label(Role::Button, "Week").click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.usage.view, ChartView::Week);
 }
 
 #[test]
-fn a_week_that_runs_out_says_so_in_red_words_under_the_picture() {
+fn antigravity_only_state_renders_full_kpis_charts_and_enabled_gate_controls_without_claude_switch()
+{
     let mut answer = usage_world();
-    let chart = answer.chart.as_mut().unwrap();
-    chart.week.out = Some(UsageMark {
-        x: 88.0,
-        y: None,
-        time: "Sat 21:10".into(),
-    });
-    chart.week.texts = vec!["runs out · Sat 21:10 · at its usual pace, 4 % an hour".into()];
+    answer.providers.claude = false;
+    answer.providers.agy = true;
+    answer.read = false;
+    let mut agy: UsageSource = answer.sources[0].clone();
+    agy.id = "agy-claude".into();
+    agy.name = "Antigravity Claude".into();
+    agy.kpis.week.value = "41.0 %".into();
+    agy.summary = "41.0 % week used · 52 % 5h used · resets Sun 00:00".into();
+    answer.sources = vec![agy];
+    let (prw, seen) = Watching::new();
+    let mut harness = usage_window("usage-agy-only.json", prw.usage_answers(vec![Ok(answer)]));
+    assert!(harness
+        .query_by_role_and_label(Role::CheckBox, "Read my plan's usage")
+        .is_none());
+    harness.get_by_label("Antigravity Claude");
+    harness.get_by_label("41.0 %");
+    harness.get_by_role_and_label(Role::Button, "Week");
+    harness.get_by_role_and_label(Role::Button, "Day");
+    harness.get_by_role_and_label(Role::Button, "5h");
+    let mode = reach(&mut harness, Role::ComboBox, "PR Watch may use");
+    assert!(!mode.accesskit_node().is_disabled());
+    pick(&mut harness, "PR Watch may use", "Workdays");
+    assert_eq!(saved(&seen), [pair("usage.mode", "workdays")]);
+}
+
+#[test]
+fn dual_provider_state_switches_sources_and_lists_secondary_source_summary() {
+    let mut answer = usage_world();
+    answer.providers.claude = true;
+    answer.providers.agy = true;
+    let mut gemini = answer.sources[0].clone();
+    gemini.id = "agy-gemini".into();
+    gemini.name = "Antigravity Gemini".into();
+    gemini.kpis.week.value = "18.0 %".into();
+    gemini.summary = "18.0 % week used · resets Sun 00:00".into();
+    gemini.five_hour = None;
+    gemini.kpis.five_hour = None;
+    answer.sources.push(gemini);
     let (prw, _) = Watching::new();
-    let harness = usage_window("usage-runs-out.json", prw.usage_answers(vec![Ok(answer)]));
-    harness.get_by_label("runs out · Sat 21:10 · at its usual pace, 4 % an hour");
+    let mut harness = usage_window("usage-dual.json", prw.usage_answers(vec![Ok(answer)]));
+    harness.get_by_label("37.0 %");
+    harness.get_by_label("18.0 % week used · resets Sun 00:00");
+    pick(&mut harness, "Active source", "Antigravity Gemini");
+    harness.get_by_label("18.0 %");
+    harness.get_by_label("37.0 % week used · 52 % 5h used · resets Sun 00:00");
+    assert!(harness.query_by_label("5h").is_none());
 }
 
 fn painted(harness: &Harness<'static, App>, words: &str) -> Vec<Rect> {
@@ -387,30 +429,6 @@ fn painted(harness: &Harness<'static, App>, words: &str) -> Vec<Rect> {
         .collect()
 }
 
-fn apart(harness: &Harness<'static, App>, floor: &str, first: &str) {
-    let (floors, firsts) = (painted(harness, floor), painted(harness, first));
-    assert!(!floors.is_empty(), "{floor} is painted");
-    assert!(!firsts.is_empty(), "{first} is painted");
-    for a in &floors {
-        for b in &firsts {
-            assert!(!a.intersects(*b), "{floor} {a:?} sits over {first} {b:?}");
-        }
-    }
-}
-
-#[test]
-fn the_floor_label_stays_and_clears_the_first_tick_in_week_and_day() {
-    let (prw, _) = Watching::new();
-    let mut harness = usage_window("usage-floor.json", prw);
-    harness
-        .get_by_role_and_label(Role::ComboBox, "Chart view")
-        .scroll_to_me();
-    harness.run_steps(3);
-    apart(&harness, "0 %", "Sun");
-    pick(&mut harness, "Chart view", "Day");
-    apart(&harness, "2 %", "00");
-}
-
 #[test]
 fn usage_pane_drops_its_duplicate_heading_and_keeps_refresh_on_the_first_row() {
     let (prw, _) = Watching::new();
@@ -420,13 +438,120 @@ fn usage_pane_drops_its_duplicate_heading_and_keeps_refresh_on_the_first_row() {
         "the pane does not repeat the window's Usage title"
     );
     let first = harness
-        .get_by_label(
-            "How much of your Claude plan PR Watch uses. Your own sessions are never held.",
-        )
+        .get_by_label("How much of your plan PR Watch uses. Your own sessions are never held.")
         .rect();
     let refresh = harness.get_by_label("Refresh Usage").rect();
     assert!(
         (refresh.center().y - first.center().y).abs() < 20.0,
         "Refresh sits on the first row: first {first:?}, refresh {refresh:?}"
     );
+}
+
+#[test]
+fn usage_pane_has_no_dev_edition_gating() {
+    for src in [
+        include_str!("../src/usagepane.rs"),
+        include_str!("../src/usagegate.rs"),
+        include_str!("../src/usagechart.rs"),
+        include_str!("../src/usage.rs"),
+    ] {
+        assert!(!src.contains("feature = \"dev\""));
+    }
+}
+
+#[test]
+fn spend_until_clears_spend_end_and_updates_combo_face() {
+    let mut before = usage_world();
+    before.limits.spend = 10.0;
+    before.limits.spend_end = Some(1_795_445_400);
+    let mut after = usage_world();
+    after.limits.spend = 10.0;
+    after.limits.spend_end = None;
+    after.limits.spend_at = None;
+    let (prw, seen) = Watching::new();
+    let mut harness = usage_window(
+        "usage-spend-end.json",
+        prw.usage_answers(vec![Ok(before), Ok(after)]),
+    );
+    assert_eq!(
+        reach(&mut harness, Role::ComboBox, "Spend until")
+            .accesskit_node()
+            .value()
+            .as_deref(),
+        Some("14:50")
+    );
+    pick(&mut harness, "Spend until", "Until reset");
+    assert_eq!(saved(&seen), [pair("usage.spend_at", "")]);
+    let face = reach(&mut harness, Role::ComboBox, "Spend until")
+        .accesskit_node()
+        .value()
+        .unwrap_or_default()
+        .clone();
+    assert_eq!(face, "Until reset");
+}
+
+#[test]
+fn pause_start_uses_multiplier_units_and_follow_line_hides_no_op_controls() {
+    let (prw, _) = Watching::new();
+    let harness = usage_window("usage-pause-unit.json", prw);
+    let pause_start = harness.get_by_role_and_label(Role::SpinButton, "Pause from");
+    assert_eq!(pause_start.accesskit_node().value().as_deref(), Some("2"));
+
+    let mut follow = usage_world();
+    follow.limits.follow_line = true;
+    let (prw2, _) = Watching::new();
+    let follow_h = usage_window(
+        "usage-follow-hides.json",
+        prw2.usage_answers(vec![Ok(follow)]),
+    );
+    for hidden in ["Ahead at most", "Pause from", "Spend now"] {
+        assert!(
+            follow_h
+                .query_by_role_and_label(Role::SpinButton, hidden)
+                .is_none(),
+            "{hidden} should be hidden when follow_line is true"
+        );
+    }
+    assert!(follow_h
+        .query_by_role_and_label(Role::Slider, "Corner")
+        .is_none());
+    follow_h.get_by_role_and_label(Role::CheckBox, "Resume");
+}
+
+#[test]
+fn partial_day_renders_with_start_hour_and_exact_active_5h_span() {
+    let mut answer = usage_world();
+    let src = &mut answer.sources[0];
+    let day = &mut src.days[0];
+    day.start = 1_795_219_200 + 9 * 3600;
+    day.end = day.start + 15 * 3600;
+    day.start_hour = 9;
+    day.today = true;
+    day.hours = (0..15)
+        .map(|h| prw_window::usage::DayHourRow {
+            hour: h,
+            total: 1.0,
+            prwatch: 0.4,
+            sessions: 0.6,
+        })
+        .collect();
+    if let Some(fh) = &mut src.five_hour {
+        fh.start = day.start + 2 * 3600;
+        fh.end = fh.start + 5 * 3600;
+    }
+    src.days.truncate(1);
+    let parsed = src.days[0].clone();
+    assert_eq!(
+        (parsed.start_hour, parsed.end - parsed.start),
+        (9, 15 * 3600)
+    );
+
+    let (prw, _) = Watching::new();
+    let mut harness = usage_window(
+        "usage-partial-day.json",
+        prw.usage_answers(vec![Ok(answer)]),
+    );
+    harness.get_by_role_and_label(Role::Button, "Day").click();
+    harness.run_steps(4);
+    assert_ne!(painted(&harness, "09"), []);
 }

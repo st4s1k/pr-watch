@@ -209,6 +209,10 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### Usage
 - Usage numbers and chart (read) · `GET /api/usage` · rust-settings · test: usage, usage_chart · window: Usage › Refresh Usage
+- Usage mode (select) · `POST /api/settings/set` · rust-usage · test: usage · window: Usage › PR Watch may use · sends POST /api/settings/set usage.mode
+- Usage follow line (switch) · `POST /api/settings/set` · rust-usage · test: usage · window: Usage › Follow the week's line · sends POST /api/settings/set usage.follow_line
+- Usage resume (switch) · `POST /api/settings/set` · rust-usage · test: usage · window: Usage › Resume · sends POST /api/settings/set usage.resume
+- Usage week stop (select) · `POST /api/settings/set` · rust-usage · test: usage · window: Usage › Stop PR Watch at, week · sends POST /api/settings/set usage.stop_week
 
 ### Terminal
 - Typing in the terminal (input), now Allow input in the session's screen, which asks first; then the keys typed in the dialog go to the session · `POST /api/sessions/keys` · rust-sessions · test: sessions · window: Sessions › Allow input · asks first · DECISIONS "A session's terminal is your own"

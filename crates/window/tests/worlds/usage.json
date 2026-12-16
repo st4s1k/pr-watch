@@ -1,5 +1,7 @@
 {
   "ok": true,
+  "hasClaude": true,
+  "hasAgy": false,
   "read": true,
   "lines": [
     "Your whole week: 37 % used · resets Sun 00:00 · 5 h window 52 % · read 14:44"
@@ -13,11 +15,119 @@
   "spend": "Spend less: Sonnet costs about 0.6 of Opus",
   "limits": {
     "week": 20, "window": 10, "stop_week": 90, "stop_window": 90, "resume": true, "gap": 2.4, "resumeAt": 5.1,
+    "mode": "calendar", "follow_line": false, "points": 10, "keep_day": 8, "pause_start": 2, "corner": 1, "spend": 0, "spend_at": null, "spend_end": null,
     "shares": [5, 10, 20, 30, 50], "stops": [70, 80, 90],
     "gaps": {"5": 0.2, "10": 0.5, "20": 1.0, "30": 1.4, "50": 2.4}
   },
   "head": "PR Watch: week 6 % of its 20 % · under the budget line, now at 7.5 % · 5 h window 9 % of its 10 %",
   "waits": "",
+  "sources": [
+    {
+      "id": "claude",
+      "name": "Claude subscription",
+      "plan": "Claude",
+      "readAt": 1795445040,
+      "summary": "37.0 % week used · 52 % 5h used · resets Sun 00:00",
+      "kpis": {
+        "fiveHour": { "value": "52 %", "note": "Resets 15:00", "tone": "plain" },
+        "week": { "value": "37.0 %", "note": "Resets Sun 00:00", "pace": "+7.0 % ahead", "paceTone": "amber", "held": null, "heldTone": "amber" },
+        "calendar": { "value": "30.0 %", "note": "of the week gone" },
+        "runsOut": { "value": "Sat 21:00", "tone": "red", "note": "at this week's pace" }
+      },
+      "week": {
+        "top": 104.0,
+        "weekTone": "amber",
+        "weekStart": 1795219200,
+        "weekReset": 1795824000,
+        "dayMarks": [[0.0, "Sun"], [14.286, "Mon"], [28.571, "Tue"], [42.857, "Wed"], [57.143, "Thu"], [71.429, "Fri"], [85.714, "Sat"]],
+        "total": [[0.0, 0.0], [14.286, 15.0], [30.0, 37.0]],
+        "prwatch": [[0.0, 0.0], [14.286, 4.0], [30.0, 12.0]],
+        "sessions": [[0.0, 0.0], [14.286, 11.0], [30.0, 25.0]],
+        "pause": [[0.0, 2.0], [30.0, 40.0], [100.0, 100.0]],
+        "goOn": [[0.0, 0.0], [30.0, 37.6], [100.0, 97.6]],
+        "spend": null,
+        "steps": [],
+        "weekLine": [],
+        "zig": [[30.0, 37.0], [36.0, 46.0], [42.0, 46.0], [92.0, 100.0]],
+        "quietFrom": 92.857,
+        "runOut": { "x": 92.0, "label": "Sat 21:00" },
+        "tags": [
+          { "words": "37 %", "tone": "amber", "y": 37.0 },
+          { "words": "Pause 40 %", "tone": "amber", "y": 40.0 }
+        ]
+      },
+      "days": [
+        {
+          "start": 1795219200,
+          "end": 1795305600,
+          "startHour": 0,
+          "label": "Sun 22",
+          "short": "Sun",
+          "today": false,
+          "from": 0.0,
+          "to": 14.286,
+          "base": 0.0,
+          "floor": 0.0,
+          "high": 20.0,
+          "used": [[0.0, 0.0], [14.286, 15.0]],
+          "prwatch": [[0.0, 0.0], [14.286, 4.0]],
+          "calendar": [[0.0, 0.0], [14.286, 14.286]],
+          "allowed": [[0.0, 0.0], [14.286, 14.286]],
+          "pause": [[0.0, 2.0], [14.286, 18.0]],
+          "goOn": [[0.0, 0.0], [14.286, 15.6]],
+          "steps": [],
+          "hours": [
+            {"hour": 8, "total": 5.0, "prwatch": 2.0, "sessions": 3.0},
+            {"hour": 9, "total": 10.0, "prwatch": 2.0, "sessions": 8.0}
+          ],
+          "totals": {"total": 15.0, "prwatch": 4.0, "sessions": 11.0, "maxTotal": 10.0, "maxPrwatch": 2.0, "maxSessions": 8.0},
+          "note": "The week allowed 14.3 % that day: 100.0 % left over 7 days."
+        },
+        {
+          "start": 1795305600,
+          "end": 1795392000,
+          "startHour": 0,
+          "label": "Mon 23",
+          "short": "Mon",
+          "today": true,
+          "from": 14.286,
+          "to": 28.571,
+          "base": 15.0,
+          "floor": 13.0,
+          "high": 42.0,
+          "used": [[14.286, 15.0], [28.571, 37.0]],
+          "prwatch": [[14.286, 4.0], [28.571, 12.0]],
+          "calendar": [[14.286, 14.286], [28.571, 28.571]],
+          "allowed": [[14.286, 15.0], [28.571, 29.167]],
+          "pause": [[14.286, 18.0], [28.571, 38.0]],
+          "goOn": [[14.286, 15.6], [28.571, 35.6]],
+          "steps": [],
+          "hours": [
+            {"hour": 9, "total": 8.0, "prwatch": 3.0, "sessions": 5.0},
+            {"hour": 14, "total": 14.0, "prwatch": 5.0, "sessions": 9.0}
+          ],
+          "totals": {"total": 22.0, "prwatch": 8.0, "sessions": 14.0, "maxTotal": 14.0, "maxPrwatch": 5.0, "maxSessions": 9.0},
+          "note": "The week allowed 14.2 % that day: 85.0 % left over 6 days."
+        }
+      ],
+      "fiveHour": {
+        "start": 1795428000,
+        "end": 1795446000,
+        "nowH": 2.5,
+        "used": 52.0,
+        "paceNow": 50.0,
+        "startHm": "10:00",
+        "resetHm": "15:00",
+        "ticks": ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00"],
+        "usedPts": [[0.0, 0.0], [2.5, 52.0]],
+        "prwatchPts": [[0.0, 0.0], [2.5, 20.0]],
+        "hasSplit": true,
+        "prwatchPct": 20.0,
+        "sessionsPct": 32.0,
+        "summary": "52 % of 5h window used (PR Watch 20 %, Your sessions 32 %) · 2 % over 5h pace · Resets 15:00"
+      }
+    }
+  ],
   "chart": {
     "week": {
       "name": "Week", "ymin": 0, "ymax": 20, "yticks": [0, 5, 10, 15, 20],

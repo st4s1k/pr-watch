@@ -38,11 +38,21 @@ impl Mode {
     }
 
     pub fn of(word: &str) -> Option<Mode> {
-        match word.trim().to_ascii_lowercase().as_str() {
-            "whole" => Some(Mode::Whole),
-            "workdays" | "share" => Some(Mode::Workdays),
-            "calendar" | "line" | "budget" | "rate" | "auto" | "auto-daily" => Some(Mode::Calendar),
-            _ => None,
+        let trimmed = word.trim();
+        if trimmed.eq_ignore_ascii_case("whole") {
+            Some(Mode::Whole)
+        } else if ["workdays", "share"]
+            .iter()
+            .any(|name| trimmed.eq_ignore_ascii_case(name))
+        {
+            Some(Mode::Workdays)
+        } else if ["calendar", "line", "budget", "rate", "auto", "auto-daily"]
+            .iter()
+            .any(|name| trimmed.eq_ignore_ascii_case(name))
+        {
+            Some(Mode::Calendar)
+        } else {
+            None
         }
     }
 }

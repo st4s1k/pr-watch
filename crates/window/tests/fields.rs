@@ -373,23 +373,13 @@ fn a_failed_read_says_why_and_retry_reads_again() {
 }
 
 #[test]
-fn usage_keeps_resume_under_its_own_advanced_fold_closed_at_first() {
+fn usage_keeps_resume_in_its_pace_gate_grid() {
     let (prw, seen) = Watching::new();
     let mut harness = window("fields-usage-resume.json", prw);
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().focus_pane(Pane::Usage);
     harness.run_steps(6);
-    assert!(harness
-        .query_by_role_and_label(Role::CheckBox, "Resume")
-        .is_none());
-    harness
-        .get_all_by_label("Advanced")
-        .last()
-        .expect("the fold")
-        .scroll_to_me();
-    harness.run_steps(3);
-    press_advanced(&mut harness);
     harness
         .get_by_role_and_label(Role::CheckBox, "Resume")
         .scroll_to_me();

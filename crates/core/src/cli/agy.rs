@@ -555,6 +555,20 @@ impl CliProvider for Agy {
         }
     }
 
+    fn usage_pool(&self, model: &str) -> &'static str {
+        let low = model.to_ascii_lowercase();
+        if low.contains("claude")
+            || low.contains("gpt")
+            || low.contains("opus")
+            || low.contains("sonnet")
+            || low.contains("haiku")
+        {
+            "agy-claude"
+        } else {
+            "agy-gemini"
+        }
+    }
+
     fn limit_hit<'a>(&self, source: &'a LimitSource<'a>) -> Option<LimitHit> {
         match source {
             LimitSource::Log(entries) => {

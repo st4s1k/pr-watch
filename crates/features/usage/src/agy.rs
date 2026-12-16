@@ -89,22 +89,11 @@ impl SourceId {
     }
 
     pub fn of_model(cli: Cli, model: &str) -> SourceId {
-        match cli {
-            Cli::Claude => SourceId::Claude,
-            Cli::Agy => {
-                let low = model.to_ascii_lowercase();
-                if low.contains("claude")
-                    || low.contains("gpt")
-                    || low.contains("opus")
-                    || low.contains("sonnet")
-                    || low.contains("haiku")
-                {
-                    SourceId::AgyClaude
-                } else {
-                    SourceId::AgyGemini
-                }
-            }
-        }
+        let key = cli.provider().usage_pool(model);
+        Self::ALL
+            .into_iter()
+            .find(|source| source.key() == key)
+            .unwrap_or(SourceId::Claude)
     }
 }
 

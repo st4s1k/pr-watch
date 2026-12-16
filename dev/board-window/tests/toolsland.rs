@@ -1442,4 +1442,32 @@ fn land_wraps_work_in_a_ship_span_for_tools_lane() {
         Some("tools")
     );
     assert_eq!(ship.fields.get("item").and_then(|v| v.as_str()), Some(ITEM));
+    assert_eq!(
+        ship.fields.get("result").and_then(|v| v.as_str()),
+        Some("shipped")
+    );
+
+    let mut stop = kit();
+    stop.branch = BRANCH.into();
+    stop.train = vec![TrainResult::Stopping];
+    let ((), lines) = crate::common::traced("toolsland-ship-span-stop", || {
+        land(&mut stop, ITEM, BRANCH);
+    });
+    let ship = lines.iter().find(|line| line.name == "ship").unwrap();
+    assert_eq!(
+        ship.fields.get("result").and_then(|v| v.as_str()),
+        Some("stopping")
+    );
+
+    let mut park = kit();
+    park.checks = vec![false, false];
+    park.sessions = vec![ended("PARKED cannot fix", "sonnet")];
+    let ((), lines) = crate::common::traced("toolsland-ship-span-park", || {
+        land(&mut park, ITEM, BRANCH);
+    });
+    let ship = lines.iter().find(|line| line.name == "ship").unwrap();
+    assert_eq!(
+        ship.fields.get("result").and_then(|v| v.as_str()),
+        Some("parked")
+    );
 }

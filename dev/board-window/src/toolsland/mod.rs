@@ -18,6 +18,7 @@ use crate::queue::text::title_of_text;
 use crate::reader::parts::Parts;
 use crate::session::End;
 use crate::ship::push::Push;
+use crate::ship::shipped::Shipped;
 use crate::ship::short;
 use crate::ship::train::TrainResult;
 use checkfailed::CheckFailed;
@@ -485,14 +486,20 @@ impl ToolsLand<'_> {
     }
 
     pub fn land(&self, item: &str, branch: &str) {
-        let span = tracing::info_span!("ship", lane = "tools", item = tracing::field::Empty);
+        let span = tracing::info_span!(
+            "ship",
+            lane = "tools",
+            item = tracing::field::Empty,
+            result = tracing::field::Empty
+        );
         if !item.is_empty() {
             span.record("item", item);
         }
-        span.in_scope(|| self.land_in_span(item, branch));
+        let how = span.in_scope(|| self.land_in_span(item, branch));
+        span.record("result", how.word());
     }
 
-    fn land_in_span(&self, item: &str, branch: &str) {
+    fn land_in_span(&self, item: &str, branch: &str) -> Shipped {
         let (t, wt) = (self.run.t(), self.git.wt());
         let log = format!(
             "{}/sessions/tools-check-{}.log",
@@ -500,7 +507,7 @@ impl ToolsLand<'_> {
             branch.strip_prefix("tools/").unwrap_or(branch)
         );
         if self.built_before(item, branch) {
-            return;
+            return Shipped::Shipped;
         }
         let (mut fixes, mut last, mut passed) = (0, false, String::new());
         loop {
@@ -518,7 +525,7 @@ impl ToolsLand<'_> {
                     if self.build_joined(item, branch, &text) {
                         continue;
                     }
-                    return;
+                    return Shipped::Parked;
                 }
                 let head = self.git.head(&wt);
                 let landed = self.run.train_land(item, branch, &head);
@@ -529,9 +536,10 @@ impl ToolsLand<'_> {
                         self.run.hold();
                         self.git.drop_tree(branch);
                         self.goes_live();
-                        return self.run.let_go();
+                        self.run.let_go();
+                        return Shipped::Shipped;
                     }
-                    Some(TrainResult::Stopping) => return,
+                    Some(TrainResult::Stopping) => return Shipped::Stopping,
                     Some(TrainResult::Failed {
                         bad,
                         log: train_log,
@@ -563,7 +571,7 @@ impl ToolsLand<'_> {
                     if self.build_joined(item, branch, &text) {
                         continue;
                     }
-                    return;
+                    return Shipped::Parked;
                 }
                 self.name_part(item);
                 passed = self.git.head(&wt);
@@ -584,18 +592,21 @@ impl ToolsLand<'_> {
                 self.queue.open_joins(item);
                 self.git.drop_tree(branch);
                 self.goes_live();
-                return self.run.let_go();
+                self.run.let_go();
+                return Shipped::Shipped;
             };
             passed.clear();
             if clash {
-                return self.park_item(item, branch, &why);
+                self.park_item(item, branch, &why);
+                return Shipped::Parked;
             }
             if fixes >= 1 && last {
-                return self.park_item(
+                self.park_item(
                     item,
                     branch,
                     &format!("{why} after a fix session (log: {fix_log})"),
                 );
+                return Shipped::Parked;
             }
             let retry = fixes >= 1;
             if retry {
@@ -638,21 +649,24 @@ impl ToolsLand<'_> {
                 continue;
             }
             if end.stopped && self.queue.item_parked(item) {
-                return self.stopped_parked(item, branch);
+                self.stopped_parked(item, branch);
+                return Shipped::Parked;
             }
             if !end.result.is_empty() {
-                return self.park_item(
+                self.park_item(
                     item,
                     branch,
                     &format!("the fix session says: {}", Self::said(&end.result)),
                 );
+                return Shipped::Parked;
             }
             if !end.cut_off() {
-                return self.park_item(
+                self.park_item(
                     item,
                     branch,
                     "the fix session did not finish (no result line)",
                 );
+                return Shipped::Parked;
             }
             self.wait_out(&end);
             (fixes, last) = (0, false);

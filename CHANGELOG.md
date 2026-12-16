@@ -43,31 +43,9 @@ no line, or a file whose first heading differs from its line.
 - **Changed** Nothing changes for you. `Sidebar::repos` in `crates/window/src/sidebar.rs` is now split into
   `header`, `all_repos`, `repo_row`, and `repo_switch`. The longest function drops from 148 lines to 59.
 
-### Discard an open Jira draft from the chat box or CLI
-
-- **Added** You can now dismiss an open `Create in Jira` or `Update in Jira` draft with the **Discard** button in the chat box or draft pane.
-- **Added** Sessions can discard an open draft with `ticket-workflow ticket-draft <chat> discard`.
-
-### Cleared the shape guard stray in `pr`
-
-- **Changed** Nothing changes for you. Moved `pass_active` from `pr` to `Pass::is_active` in `store`. This clears the last `pr` stray in `code_shape.json` (0 left).
-
-### Allow mvnw and gradlew inside subfolders in build sessions
-
-- **Fixed** Build sessions can now run `./mvnw`, `./gradlew`, or a repo's wrapper inside a subfolder such as `sub/mvnw`.
-  Paths outside the session folder stay refused.
-
-### Clickable Waits on ticket keys show as links in ticket rows
-
-- **Fixed** Clickable `Waits on` ticket keys under a ticket's title now show as blue links with `↗`,
-  underline on hover, and a pointing-hand cursor. Before this change, they looked like plain muted text.
-
-### Chat unread bubble clears on the first click
-
-- **Fixed** Clicking a ticket's Chat icon with a blue unread bubble now clears the bubble on the first click. Ticket chats also refresh after the thread is marked seen.
-
 ## 2026-12
 
+- [v1.438.0](changelog/v1.438.0.md) · 2026-12-16 · Discard an open Jira draft from the chat box or CLI; Cleared the shape guard stray in `pr`; Allow mvnw and gradlew inside subfolders in build sessions; Clickable Waits on ticket keys show as links in ticket rows; Chat unread bubble clears on the first click
 - [v1.437.0](changelog/v1.437.0.md) · 2026-12-16 · Calm PR and ticket lists with Detail on demand; Updated troubleshooting note for the sidebar red dot
 - [v1.436.0](changelog/v1.436.0.md) · 2026-12-15 · Fold rail labels under 1100 px, keep center at 320 px, and keep bars clear; Fixed a crash in `prw jira qa` on fenced code blocks in lists; Refused wrong-binary calls log as info instead of a warning; Report a bug and Documentation links in Help menu and Errors pane; Fixed Windows build of settings accounts test; Allow git restore flags and commit hashes in build and fix sessions; Avoided reparsing usage and settings on dev pane frame ticks
 - [v1.435.0](changelog/v1.435.0.md) · 2026-12-15 · Narrow panes wrap tight rows without overlap; Review sessions can run read-only date commands; Repos list shows main CI on each dot; Clicking Dev chat rail button closes the panel when already open; Docs now say how a click selects and opens Detail; Refresh cached PR picture and card after automatic rebase or push

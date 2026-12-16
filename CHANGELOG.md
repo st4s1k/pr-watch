@@ -9,62 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Fixed the menu bar panel's after-hours interval, contrast, and tile pick
-
-- **Fixed** The menu bar panel's interval button now shows the moon icon and the active after-hours interval while outside working hours.
-- **Fixed** Zero counts on menu bar panel tiles now use the muted text colour so they stay readable in both dark and light themes.
-- **Fixed** The menu bar panel now picks the first non-zero tile when the active tile is empty, and stops highlighting empty tiles in green.
-
-### Stop dev_panes frame ticks from reparsing settings on every live reading
-
-- **Fixed** Nothing changes for you in how the window looks. `PaceView::fill` now keeps an explicit null `pace` key when no Antigravity pool is active, so `Board::reading` skips reparsing settings on live frame ticks.
-
-### Split PR waiting states into checks running, waits for approval, and ready to merge
-
-- **Changed** Open PRs waiting outside local work now show who owns the next move instead of one `Waits for GitHub` state.
-  PRs with pending required checks show `Checks running` for GitHub.
-  PRs waiting on reviewers show `Waits for approval` for teammates.
-  Approved green PRs with Auto-merge off or held show `Ready to merge` for you.
-- **Changed** Stages now shows wait details such as `2 checks running`, `5 asked since Dec 14 10:53`, or `Auto-merge off`.
-  The Stages diagram places all three states inside `OPEN`.
-  Existing `waits_for_github` rows in `pr-watch.db` migrate on open and next check, while past move history stays readable.
-
-### Picture preview fits the image
-
-- **Fixed** Picture previews now fit the image width instead of stretching across the window. A thin border frames the image below the title bar.
-
-### Docs sweep for four docs pages
-
-- **Changed** Nothing changes for you, only four docs pages.
-  `docs/using/activity/README.md` drops the old note about What's new.
-- **Changed** `docs/using/cards/README.md` now lists the exact match order for a teammate's PR.
-  `docs/configuration/automation/README.md` marks all seven switches under Advanced.
-- **Changed** `docs/how-it-works/ticket-states/README.md` now names `logs/state-machine.log`.
-
-### Removed two unused dependencies of `prw-backend`
-
-- **Changed** Nothing changes for you. `prw-backend` no longer declares `tracing` and `mockall`, which it did not use.
-
-### Set sprint on existing Jira tickets from chat and Update in Jira
-
-- **Added** Chats can now move an existing Jira ticket into the active or a named sprint with `ticket-workflow jira sprint <KEY> <active|name|id>`.
-- **Fixed** Pressing **Update in Jira** on an edit draft now moves the ticket to its chosen sprint instead of dropping the sprint field.
-
-### Changing the model in Dev chat works again
-
-- **Fixed** Picking a model or effort in Dev chat no longer fails with a 404 error.
-  `DevChatApi` now routes `/api/chat/model` to the dev chat database and keeps the chosen model and effort across reads.
-- **Fixed** Switching models while a chat is idle now keeps its opening card context when the session restarts.
-
-### Split the sidebar repo list into smaller functions
-
-- **Changed** Nothing changes for you. `Sidebar::repos` in `crates/window/src/sidebar.rs` is now split into
-  `header`, `all_repos`, `repo_row`, and `repo_switch`. The longest function drops from 148 lines to 59.
-
 ## 2026-12
 
+- [v1.439.0](changelog/v1.439.0.md) · 2026-12-16 · Fixed the menu bar panel's after-hours interval, contrast, and tile pick; Stop dev_panes frame ticks from reparsing settings on every live reading; Split PR waiting states into checks running, waits for approval, and ready to merge; Picture preview fits the image; Docs sweep for four docs pages; Removed two unused dependencies of `prw-backend`; Set sprint on existing Jira tickets from chat and Update in Jira; Changing the model in Dev chat works again; Split the sidebar repo list into smaller functions
 - [v1.438.0](changelog/v1.438.0.md) · 2026-12-16 · Discard an open Jira draft from the chat box or CLI; Cleared the shape guard stray in `pr`; Allow mvnw and gradlew inside subfolders in build sessions; Clickable Waits on ticket keys show as links in ticket rows; Chat unread bubble clears on the first click
 - [v1.437.0](changelog/v1.437.0.md) · 2026-12-16 · Calm PR and ticket lists with Detail on demand; Updated troubleshooting note for the sidebar red dot
 - [v1.436.0](changelog/v1.436.0.md) · 2026-12-15 · Fold rail labels under 1100 px, keep center at 320 px, and keep bars clear; Fixed a crash in `prw jira qa` on fenced code blocks in lists; Refused wrong-binary calls log as info instead of a warning; Report a bug and Documentation links in Help menu and Errors pane; Fixed Windows build of settings accounts test; Allow git restore flags and commit hashes in build and fix sessions; Avoided reparsing usage and settings on dev pane frame ticks

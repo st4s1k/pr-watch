@@ -3,6 +3,7 @@ use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
+#[cfg(feature = "plus")]
 use prw_window::folds::Folds;
 use prw_window::keys::{DoubleShift, KeyTable, Keys};
 use prw_window::myprs::{Band, Card, MyPrs};
@@ -548,7 +549,9 @@ impl Prw for Searching {
 struct World {
     harness: Harness<'static, App>,
     checks: Arc<AtomicUsize>,
+    #[cfg_attr(not(feature = "plus"), allow(dead_code))]
     ticket_reads: Arc<AtomicUsize>,
+    #[cfg_attr(not(feature = "plus"), allow(dead_code))]
     held: Held,
 }
 
@@ -577,10 +580,12 @@ impl World {
         self.checks.load(Ordering::SeqCst)
     }
 
+    #[cfg(feature = "plus")]
     fn ticket_reads(&self) -> usize {
         self.ticket_reads.load(Ordering::SeqCst)
     }
 
+    #[cfg(feature = "plus")]
     fn answer_tickets(&mut self) {
         let send = self.held.lock().unwrap().take().expect("a read is waiting");
         send.send(Ok(tickets_answer())).unwrap();
@@ -596,6 +601,7 @@ fn window_reading(name: &str, jira: bool, tickets_fail: Option<&'static str>) ->
     built(name, jira, tickets_fail, false)
 }
 
+#[cfg(feature = "plus")]
 fn window_holding_the_tickets(name: &str) -> World {
     built(name, true, None, true)
 }
@@ -674,6 +680,7 @@ fn enter_on_an_action_runs_it_once() {
     assert!(!world.popup_is_open(), "the popup closes with the pick");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn enter_on_a_pr_opens_it_in_detail() {
     let mut world = window("pr.json", false);
@@ -688,6 +695,7 @@ fn enter_on_a_pr_opens_it_in_detail() {
     assert!(!world.popup_is_open());
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn enter_on_a_pr_while_pr_reviews_is_open_shows_it_on_my_prs() {
     let mut world = window("pr-from-reviews.json", false);
@@ -732,6 +740,7 @@ fn the_arrows_move_the_pick_and_a_click_gives_it() {
     assert!(!world.popup_is_open(), "a click gives its find too");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_ticket_picked_shows_its_row_in_my_tickets() {
     let mut world = window("ticket.json", true);
@@ -755,6 +764,7 @@ fn a_ticket_picked_shows_its_row_in_my_tickets() {
     assert!(!opened_a_page, "Jira is not opened: the row is shown here");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn tickets_are_read_once_per_open_only_while_signed_in() {
     let mut out = window("signed-out.json", false);
@@ -787,6 +797,7 @@ fn tickets_are_read_once_per_open_only_while_signed_in() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_failed_tickets_read_says_why_in_the_popup() {
     let mut world = window_reading("failed.json", true, Some("database is locked"));
@@ -806,6 +817,7 @@ fn scope_after_cmd_f(world: &mut World) -> Option<Scope> {
     world.harness.state().state.search.as_ref().map(|s| s.scope)
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_click_on_a_row_makes_its_pane_the_one_find_looks_through() {
     let mut world = window("focus-row.json", false);
@@ -847,6 +859,7 @@ fn a_click_in_a_pane_takes_the_focus_from_the_pane_focused_before() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_pr_that_came_while_the_popup_is_open_is_found() {
     let mut world = window("pr-came.json", false);
@@ -864,6 +877,7 @@ fn a_pr_that_came_while_the_popup_is_open_is_found() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn tickets_that_came_after_the_popup_opened_are_found() {
     let mut world = window_holding_the_tickets("tickets-late.json");
@@ -880,6 +894,7 @@ fn tickets_that_came_after_the_popup_opened_are_found() {
     world.harness.get_by_label("API-31 Rotate the client keys");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_tickets_follow_the_jira_sign_in_while_the_popup_is_open() {
     let mut world = window("jira-in-out.json", true);

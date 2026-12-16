@@ -134,16 +134,19 @@ mod style_sheets {
         assert_eq!(names, ["tickets", "prs", "running", "chat", "sessions"]);
     }
 
+    #[cfg(feature = "plus")]
     #[test]
     fn the_tickets_sheets_cover_all_14_themes() {
         cover_stage("tickets");
     }
 
+    #[cfg(feature = "plus")]
     #[test]
     fn the_prs_sheets_cover_all_14_themes() {
         cover_stage("prs");
     }
 
+    #[cfg(feature = "plus")]
     #[test]
     fn the_running_sheets_cover_all_14_themes() {
         cover_stage("running");
@@ -212,6 +215,7 @@ mod style_sheets {
         );
     }
 
+    #[cfg(feature = "plus")]
     #[test]
     fn working_step_sheet_draws_a_running_review_step() {
         let (_stage, cut, harness) = run_to_cut("working-step");
@@ -272,6 +276,7 @@ mod style_sheets {
         );
     }
 
+    #[cfg(feature = "plus")]
     #[test]
     fn a_top_bar_tooltip_stays_outside_detail_header_and_inside_window() {
         let (_stage, _cut, harness) = run_to_cut("tooltip-over-detail");
@@ -304,16 +309,19 @@ mod style_sheets {
         guard::check_all_sheets();
     }
 
+    #[cfg(feature = "plus")]
     #[test]
     fn the_tickets_cuts_hold_contrast_in_every_theme() {
         guard::check_stage("tickets");
     }
 
+    #[cfg(feature = "plus")]
     #[test]
     fn the_prs_cuts_hold_contrast_in_every_theme() {
         guard::check_stage("prs");
     }
 
+    #[cfg(feature = "plus")]
     #[test]
     fn the_running_cuts_hold_contrast_in_every_theme() {
         guard::check_stage("running");

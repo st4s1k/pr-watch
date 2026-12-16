@@ -209,6 +209,7 @@ fn a_read_checks_only_the_three_things_it_uses() {
         &needed_tools_found(),
         Some(&account),
         &jira_board(false),
+        true,
     );
 
     assert_eq!(keys(&found), ["repo"]);
@@ -220,11 +221,23 @@ fn a_signed_out_account_asks_whether_github_answers() {
     let programs = needed_tools_found();
 
     let answered = signed_out(false);
-    let found = Missing::of(&state_dir, &programs, Some(&answered), &jira_board(false));
+    let found = Missing::of(
+        &state_dir,
+        &programs,
+        Some(&answered),
+        &jira_board(false),
+        true,
+    );
     assert_eq!(keys(&found), ["login"]);
 
     let silent = signed_out(true);
-    let found = Missing::of(&state_dir, &programs, Some(&silent), &jira_board(false));
+    let found = Missing::of(
+        &state_dir,
+        &programs,
+        Some(&silent),
+        &jira_board(false),
+        true,
+    );
     assert_eq!(keys(&found), Vec::<String>::new());
 }
 
@@ -240,8 +253,22 @@ fn a_jira_site_has_its_row_only_while_no_login_is_saved() {
         ("jira-saved", true, &[]),
     ] {
         let state_dir = saved(name, config, login);
-        let found = Missing::of(&state_dir, &programs, Some(&account), &jira_board(!login));
+        let found = Missing::of(
+            &state_dir,
+            &programs,
+            Some(&account),
+            &jira_board(!login),
+            true,
+        );
         assert_eq!(keys(&found), rows);
+        let skipped = Missing::of(
+            &state_dir,
+            &programs,
+            Some(&account),
+            &jira_board(!login),
+            false,
+        );
+        assert_eq!(keys(&skipped), Vec::<String>::new());
     }
 }
 

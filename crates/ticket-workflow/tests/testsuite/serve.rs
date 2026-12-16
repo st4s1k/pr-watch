@@ -2907,6 +2907,7 @@ mod json_answers {
         ("/api/settings/github/token", "checks and saves a token"),
         ("/api/settings/sign-in", "starts a CLI sign-in"),
         ("/api/update", "starts the update"),
+        ("/api/update/plus", "installs PR Watch Plus"),
         ("/api/setup/uninstall", "removes the install"),
         ("/api/tickets/build", "starts a build session"),
         ("/api/tickets/start", "starts a session on a ticket"),

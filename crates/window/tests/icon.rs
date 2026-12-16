@@ -244,10 +244,20 @@ fn dev_icon_draws_no_pixel_outside_the_main_icon_shape() {
     );
 }
 
-#[cfg(not(feature = "dev"))]
+#[cfg(not(feature = "plus"))]
 #[test]
 fn standard_window_icon_matches_standard_svg() {
     let icon = AppIcon::window_icon();
     let standard = AppIcon::render_rgba(AppIcon::SVG, 256).unwrap();
     assert_eq!(icon.rgba, standard);
+}
+
+#[cfg(all(feature = "plus", not(feature = "dev")))]
+#[test]
+fn plus_window_icon_matches_plus_svg() {
+    let icon = AppIcon::window_icon();
+    let plus = AppIcon::render_rgba(AppIcon::PLUS_SVG, 256).unwrap();
+    let standard = AppIcon::render_rgba(AppIcon::SVG, 256).unwrap();
+    assert_eq!(icon.rgba, plus);
+    assert_ne!(icon.rgba, standard);
 }

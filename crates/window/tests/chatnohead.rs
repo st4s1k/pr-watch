@@ -4,16 +4,21 @@ use common::plus::plus;
 use common::watching::{window, Watching, CHAT_WORLD};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+#[cfg(feature = "plus")]
 use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
 use prw_window::pane::Pane;
 use prw_window::prw::Told;
-use serde_json::{json, Value};
+#[cfg(feature = "plus")]
+use serde_json::json;
+use serde_json::Value;
 
+#[cfg(feature = "plus")]
 const OLD: &str = "We agreed the void should close the payment check. Make a ticket for it.";
 const TITLE: &str = "Chat \u{b7} SHOP-8600";
 
+#[cfg(feature = "plus")]
 fn nineteen_ended() -> Vec<Value> {
     (1..=19)
         .map(|n| {
@@ -47,6 +52,7 @@ fn tabs(harness: &Harness<'static, App>) -> usize {
     harness.state().state.chats.tabs.len()
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_cards_chat_shows_no_session_rows_and_its_entries_start_under_the_title() {
     let mut body = world();

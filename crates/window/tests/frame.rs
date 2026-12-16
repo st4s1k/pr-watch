@@ -1,4 +1,6 @@
-use eframe::egui::{Context, Key, Modifiers, Role, ViewportCommand, ViewportEvent, ViewportId};
+#[cfg(feature = "plus")]
+use eframe::egui::{Context, ViewportCommand};
+use eframe::egui::{Key, Modifiers, Role, ViewportEvent, ViewportId};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
@@ -7,6 +9,7 @@ use prw_ui::theme;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
+#[cfg(feature = "plus")]
 use prw_window::appmenu::AppMenu;
 use prw_window::folds::Folds;
 use prw_window::framelayout::FrameLayout;
@@ -22,12 +25,16 @@ use prw_window::queue::QueueAnswer;
 use prw_window::search::Scope;
 use prw_window::slot::Slot;
 use prw_window::tool::Tool;
+#[cfg(feature = "plus")]
 use prw_window::tray::{Bar, Item, Listen, Tray};
+#[cfg(feature = "plus")]
 use prw_window::traymenu::{Choice, Entry};
 use prw_window::whatsnew::WhatsNew;
 use serde_json::Value;
+#[cfg(feature = "plus")]
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+#[cfg(feature = "plus")]
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
@@ -474,6 +481,7 @@ fn next_tool_keys() -> Modifiers {
     }
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn keys_show_the_nth_pane_and_the_next_one() {
     let (app, _) = app_at(&fresh("tabs.json"));
@@ -630,6 +638,7 @@ fn tool_slots_never_stack_and_keep_open_state_across_relaunch() {
     assert!(!reopened.on_screen(Pane::Detail));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn status_queue_click_switches_to_reviews_and_opens_queue() {
     let asked = Arc::new(AtomicUsize::new(0));
@@ -652,6 +661,7 @@ fn status_queue_click_switches_to_reviews_and_opens_queue() {
     assert!(!harness.state().on_screen(Pane::Detail));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn each_view_opens_its_own_right_panel_and_a_hidden_one_stays_hidden() {
     let mut frame = FrameLayout::default();
@@ -675,6 +685,7 @@ fn each_view_opens_its_own_right_panel_and_a_hidden_one_stays_hidden() {
     assert_eq!(frame.right_top.open, Some(Tool::Chat));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_second_modal_replaces_the_first() {
     let mut frame = FrameLayout::default();
@@ -898,13 +909,13 @@ fn no_release_build_has_puffin() {
     );
     assert_eq!(
         package("prw-app")["features"]["dev"],
-        serde_json::json!(["prw-window/dev", "prw-backend/dev", "dep:prw-dev"]),
-        "prw-app forwards its dev feature to the window, backend and prw-dev"
+        serde_json::json!(["plus", "prw-window/dev", "prw-backend/dev", "dep:prw-dev"]),
+        "prw-app forwards its dev feature to plus, the window, backend and prw-dev"
     );
     assert_eq!(
         package("prw-backend")["features"]["dev"],
-        serde_json::json!(["prw-updates/dev"]),
-        "prw-backend forwards its dev feature to updates"
+        serde_json::json!(["plus", "prw-updates/dev"]),
+        "prw-backend forwards its dev feature to plus and updates"
     );
 
     let release = cargo_says(
@@ -941,10 +952,16 @@ fn no_release_build_has_puffin() {
                 "{script} does not default DEV=0"
             );
         }
+        let mut in_dev_branch = false;
         for line in text.lines() {
+            let trimmed = line.trim();
+            if script == "bin/build-app.sh" && trimmed == "if [ $DEV = 1 ]; then" {
+                in_dev_branch = true;
+                continue;
+            }
             let flag = line.contains("--features") || line.contains(" -F");
-            let dev_only =
-                script == "bin/build-app.sh" && line.trim_start().starts_with("[ $DEV = 0 ] ||");
+            let dev_only = in_dev_branch && trimmed == "feature_flags=(--features dev)";
+            in_dev_branch = false;
             assert!(
                 !line.contains("all-features") && (!flag || !line.contains("dev") || dev_only),
                 "{script} turns the dev feature on: {line}"
@@ -968,6 +985,7 @@ fn click_at(harness: &mut Harness<'static, App>, pos: eframe::egui::Pos2) {
     settle(harness);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn settings_gear_opens_a_modal_in_the_main_window() {
     let (app, _) = app_at(&fresh("settings-modal.json"));
@@ -1073,6 +1091,7 @@ fn a_click_on_the_fade_closes_the_modal_and_one_inside_does_not() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn cmd_w_closes_the_modal_and_keeps_the_main_window() {
     let (app, _) = app_at(&fresh("cmd-w-modal.json"));
@@ -1138,6 +1157,7 @@ fn the_modal_has_its_fixed_size_and_does_not_move() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn top_bar_drops_view_and_help_and_native_menu_carries_their_entries() {
     struct FakeItem {
@@ -1380,6 +1400,7 @@ fn closing_an_unopened_modal_keeps_add_repo_open() {
     assert!(app.state.add_repo.is_some());
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_view_menu_lists_the_current_view_and_the_open_panels_as_ways_back_while_the_main_window_is_out_of_sight(
 ) {
@@ -1442,6 +1463,7 @@ fn a_moved_tool_button_is_kept_across_relaunch() {
     assert_eq!(again.frame.slot_of(Tool::Logs), Some(Slot::RightBottom));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_view_switch_after_a_move_still_opens_that_views_own_panel() {
     let mut frame = FrameLayout::default();
@@ -1620,6 +1642,7 @@ fn status_bar_cli_standard_pictures() {
     }
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn pr_reviews_swaps_detail_and_the_queue() {
     use crate::common::watching::{reviews_world, window, Watching};

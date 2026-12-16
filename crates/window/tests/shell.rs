@@ -999,6 +999,7 @@ fn a_click_on_a_notification_of_a_pr_shows_the_window_at_its_card() {
     assert!(run.commands.contains(&ViewportCommand::Focus));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_click_on_a_notification_of_a_pr_leaves_pr_reviews_for_my_prs() {
     let mut run = running("click-card-from-reviews", WORLD, FakeLogin::new().0);
@@ -1305,7 +1306,7 @@ fn install_plus_completion_releases_lock_via_shell_switch_to() {
         common::fixed::Fixed::new(prw_window::myprs::MyPrs::default(), "{}", "{}")
             .holding_install_plus();
     fixed.panel = Some(PanelAnswer {
-        plus_migration: true,
+        plus_migration: Some(true),
         ..base_panel
     });
     let dir = folder("install-plus-switch");

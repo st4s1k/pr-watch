@@ -9,7 +9,9 @@ use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::settings::Section;
-use prw_window::welcome::{Go, MissingRow, Shown, Welcome, WelcomeState};
+#[cfg(feature = "plus")]
+use prw_window::welcome::{Go, MissingRow};
+use prw_window::welcome::{Shown, Welcome, WelcomeState};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -279,6 +281,7 @@ fn the_tab_closes_once_nothing_is_missing() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_failed_first_read_is_tried_again_until_an_answer_comes() {
     let (mut h, reads) = harness(
@@ -317,6 +320,7 @@ fn a_first_answer_ends_the_asking_while_the_tab_is_closed() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_tab_stays_while_something_is_still_missing() {
     let (mut h, _) = harness(
@@ -410,6 +414,7 @@ fn the_welcome_is_read_again_with_each_my_prs_read_only_while_it_shows() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_failed_read_keeps_the_rows_and_says_why() {
     let (mut h, _) = harness(
@@ -442,6 +447,7 @@ fn the_sign_in_button_opens_settings_on_github() {
     assert_eq!(h.state().state.settings.section, Section::Github);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn welcome_settings_button_leaves_only_settings_open() {
     let (mut h, _) = harness("under.json", vec![Ok(welcome(JIRA_ONLY))]);
@@ -457,6 +463,7 @@ fn welcome_settings_button_leaves_only_settings_open() {
     assert!(!h.state().on_screen(Pane::Welcome));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_jira_button_opens_settings_on_jira() {
     let (mut h, _) = harness("jira.json", vec![Ok(welcome(JIRA_ONLY))]);
@@ -512,6 +519,7 @@ fn a_tool_row_opens_its_download_page_and_the_waiting_sign_in_has_no_button() {
     assert!(h.state().state.add_repo.is_none(), "a link opens no dialog");
 }
 
+#[cfg(feature = "plus")]
 fn row(key: &str) -> MissingRow {
     MissingRow {
         key: key.into(),
@@ -519,6 +527,7 @@ fn row(key: &str) -> MissingRow {
     }
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn each_row_leads_to_its_place() {
     assert_eq!(row("login").go(), Some(Go::Settings(Section::Github)));

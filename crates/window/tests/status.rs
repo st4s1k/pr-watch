@@ -7,6 +7,7 @@ use egui_kittest::Harness;
 use prw_ui::theme::Tone;
 use prw_window::app::App;
 use prw_window::errors::{ErrorsAnswer, Filter, Severity, Summary};
+#[cfg(feature = "plus")]
 use prw_window::mainview::MainView;
 use prw_window::pane::Pane;
 use prw_window::sessions::SessionsAnswer;
@@ -332,6 +333,7 @@ fn open_with_problems(name: &str, width: f32) -> Harness<'static, App> {
     harness
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn pressing_status_rows_opens_their_panes() {
     let mut harness = open_with_problems("status-presses.json", 1400.0);

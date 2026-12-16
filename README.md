@@ -34,11 +34,18 @@ PR Watch requires `git` and a GitHub personal access token with `repo`, `read:or
 Download your platform archive and verify it with `shasum -a 256` against its `.sha256` file from the **Latest** release.
 
 **macOS**
-1. Open `PR-Watch-vX.Y.Z.dmg` and drag **PR Watch** into **Applications**.
-2. Open **PR Watch** once, then click **Done** when Gatekeeper warns that the app is unsigned.
-3. Open **System Settings**, choose **Privacy & Security**, and click **Open Anyway**.
+1. Pick your edition from the release page:
 
-You can also run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`, or build from source with `bin/build-app.sh` using Rust.
+   | Edition | Archive | Includes |
+   |---|---|---|
+   | **PR Watch** | `PR-Watch-vX.Y.Z.dmg` | PR reviews, queue, repos, detail, chat, sessions, logs, errors, usage |
+   | **PR Watch Plus** | `PR-Watch-Plus-vX.Y.Z.dmg` | Everything in PR Watch, plus My PRs, My tickets, Jira, Auto-fix, and Auto-push |
+   | **PR Watch (Dev)** | `PR-Watch-Dev-vX.Y.Z.dmg` | Everything in PR Watch Plus, plus maintainer dev tools |
+
+2. Open the `.dmg` and drag the app into **Applications**.
+3. Open the app once, click **Done** on the Gatekeeper warning, then open **System Settings → Privacy & Security** and click **Open Anyway**.
+
+All editions share `~/.pr-watch`, so switching between them keeps your settings and history. You can also run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`, or build from source with `bin/build-app.sh` (`--reviews-only`, `--plus`, or `--dev`) using Rust.
 
 **Linux and Windows**
 1. Extract `PR-Watch-vX.Y.Z-linux-x86_64.tar.gz` or `PR-Watch-vX.Y.Z-windows-x86_64.zip`.

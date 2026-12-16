@@ -35,7 +35,7 @@ impl BarScenes {
     }
 
     fn plus_migration(answer: &mut PanelAnswer) {
-        answer.plus_migration = true;
+        answer.plus_migration = Some(true);
     }
 
     fn banner(answer: &mut PanelAnswer, button: BannerButton) {

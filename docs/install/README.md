@@ -9,11 +9,17 @@ A small native desktop app for macOS, Linux, and Windows.
 
 **macOS**
 
-1. Download **`PR-Watch-vX.Y.Z.dmg`** from the newest release. Its SHA-256 is next to it:
-   `shasum -a 256 PR-Watch-*.dmg`.
-2. Open it, drag **PR Watch** onto **Applications**, and open it from Applications (not from the disk image).
+| Edition | Download | Bundle ID | Scope |
+|---|---|---|---|
+| **PR Watch** | `PR-Watch-vX.Y.Z.dmg` | `dev.prwatch.app` | PR reviews, queue, repos, detail, chat, sessions, logs, errors, usage |
+| **PR Watch Plus** | `PR-Watch-Plus-vX.Y.Z.dmg` | `dev.prwatch.plus` | Full workflow: PR reviews, My PRs, My tickets, Jira, Auto-fix, Auto-push |
+| **PR Watch (Dev)** | `PR-Watch-Dev-vX.Y.Z.dmg` | `local.pr-watch.dev-edition` | Full workflow plus maintainer dev tools |
+
+1. Download the `.dmg` you want and verify it: `shasum -a 256 PR-Watch-*.dmg`.
+2. Open it, drag the app onto **Applications**, and open it from Applications.
 3. The first launch is blocked once, because the app is not signed: see [The app is not signed](#the-app-is-not-signed).
-4. While something is missing, the app opens on **Welcome**. **Help › Welcome** opens it again.
+4. Existing Plus users keep `~/.pr-watch/config.json` and `pr-watch.db` untouched; the updater switches you to `PR Watch Plus.app` without losing data.
+5. While something is missing, the app opens on **Welcome**. **Help › Welcome** opens it again.
 
 **Linux**
 

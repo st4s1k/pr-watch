@@ -439,6 +439,7 @@ fn a_look_is_kept_as_the_three_words_prw_checks() {
     );
 }
 
+#[cfg(feature = "plus")]
 fn shape_fill(shape: &egui::Shape, inner: egui::Rect, width: f32) -> Option<egui::Color32> {
     match shape {
         egui::Shape::Vec(items) => items
@@ -456,6 +457,7 @@ fn shape_fill(shape: &egui::Shape, inner: egui::Rect, width: f32) -> Option<egui
     }
 }
 
+#[cfg(feature = "plus")]
 fn panel_fill(harness: &Harness<'static, App>, pane: Pane) -> egui::Color32 {
     let rect = harness
         .state()
@@ -471,6 +473,7 @@ fn panel_fill(harness: &Harness<'static, App>, pane: Pane) -> egui::Color32 {
         .unwrap_or_else(|| panic!("no fill rect for {pane:?} ({rect:?})"))
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn repos_list_and_detail_paint_distinct_surfaces_in_light_and_dark_themes() {
     for (id, mode, dark) in [

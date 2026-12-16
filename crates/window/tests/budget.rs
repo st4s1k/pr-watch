@@ -6,6 +6,7 @@ use prw_window::layout::Layout;
 #[global_allocator]
 static COUNTING: Counting = Counting;
 
+#[cfg(feature = "plus")]
 #[test]
 #[cfg_attr(
     any(feature = "dev", not(target_os = "macos")),

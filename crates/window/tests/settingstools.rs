@@ -279,6 +279,7 @@ fn permission_rules_show_the_rule_and_add_them_for_me_says_what_it_did() {
     assert!(has(&harness, "Added to ~/.claude/settings.json."));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_skill_of_start_in_my_session_is_picked_at_once_and_none_sends_an_empty_skill() {
     let (prw, seen) = Watching::new();
@@ -325,6 +326,7 @@ fn open_advanced(harness: &mut Harness<'static, App>) {
     harness.run_steps(4);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_jira_moves_list_the_statuses_read_and_the_line_says_when() {
     let (prw, seen) = Watching::new();
@@ -346,6 +348,7 @@ fn the_jira_moves_list_the_statuses_read_and_the_line_says_when() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_status_pick_saves_its_key_with_the_name_and_read_again_asks_jira_and_reads_the_lists_again() {
     let (prw, seen) = Watching::new();
@@ -377,6 +380,7 @@ fn a_status_pick_saves_its_key_with_the_name_and_read_again_asks_jira_and_reads_
         .contains(&("tickets.open_up_to".to_string(), "Done".to_string())));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_failed_read_of_jira_says_why_in_red() {
     let (prw, _) = Watching::new();
@@ -514,6 +518,7 @@ fn narrow_tickets(name: &str) -> Harness<'static, App> {
     harness
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_jira_moves_are_a_table_one_row_a_step_with_the_pickers_in_aligned_columns_inside_the_pane() {
     let harness = narrow_tickets("tools-jira-moves-table.json");

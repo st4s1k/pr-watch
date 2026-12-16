@@ -107,6 +107,7 @@ fn nothing_shows_while_the_release_comes_by_itself() {
     assert!(harness.query_by_label_contains("available").is_none());
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_failed_read_keeps_the_line() {
     let (prw, seen) = Watching::new();

@@ -137,6 +137,7 @@ fn settings_reads_the_fields_as_it_opens_and_not_again_while_it_stays() {
     assert_eq!(reads(&seen), 1);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn every_section_the_page_has_is_listed_and_each_one_draws_its_settings() {
     for (section, name) in [
@@ -218,6 +219,7 @@ fn a_refused_switch_shows_its_old_value_and_the_rule_prw_gave() {
     assert_eq!(reads(&seen), 1, "nothing changed, nothing is read again");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_list_saves_the_value_of_the_pick_and_shows_what_prw_gave() {
     let (prw, seen) = Watching::new();

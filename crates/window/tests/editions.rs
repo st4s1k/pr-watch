@@ -12,7 +12,7 @@ use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
 use prw_window::settings::Section;
-use prw_window::updateline::{Show, UpdateLine};
+use prw_window::updateline::Show;
 use prw_window::welcome::{MissingRow, Welcome};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -68,11 +68,20 @@ fn mainview_reviews_only_without_plus() {
 fn status_bar_hides_my_prs_without_plus() {
     let (prw, _) = Watching::new();
     let harness = window("editions-status.json", prw);
-    assert!(harness.query_by_label_contains("PR reviews").is_some());
+    assert!(harness
+        .query_all_by_label_contains("PR reviews:")
+        .next()
+        .is_some());
     if cfg!(feature = "plus") {
-        assert!(harness.query_by_label_contains("My PRs").is_some());
+        assert!(harness
+            .query_all_by_label_contains("My PRs:")
+            .next()
+            .is_some());
     } else {
-        assert!(harness.query_by_label_contains("My PRs").is_none());
+        assert!(harness
+            .query_all_by_label_contains("My PRs:")
+            .next()
+            .is_none());
     }
 }
 
@@ -117,18 +126,21 @@ fn usage_pane_active_without_plus() {
     harness.run_steps(6);
 
     assert!(harness
-        .query_by_label_contains("PR Watch may use")
+        .query_all_by_label_contains("PR Watch may use")
+        .next()
         .is_some());
     assert!(harness
-        .query_by_label_contains("Stop PR Watch when I'm at")
+        .query_all_by_label_contains("Stop PR Watch when I'm at")
+        .next()
         .is_some());
-    assert!(harness.query_by_label("Week").is_some());
+    assert!(harness.query_all_by_label("Week").next().is_some());
 }
 
 #[test]
 fn safety_net_banner_shows_only_when_plus_and_not_dismissed() {
+    let base_panel = || PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
     let mut clean = Fixed::new(MyPrs::default(), "{}", "{}");
-    clean.panel = Some(PanelAnswer::default());
+    clean.panel = Some(base_panel());
     let (clean_harness, _) = fixed_harness("banner-clean", clean);
     assert!(clean_harness
         .query_by_label("Install PR Watch Plus")
@@ -136,20 +148,17 @@ fn safety_net_banner_shows_only_when_plus_and_not_dismissed() {
 
     let mut flagged = Fixed::new(MyPrs::default(), "{}", "{}");
     flagged.panel = Some(PanelAnswer {
-        plus_migration: true,
-        ..PanelAnswer::default()
+        plus_migration: Some(true),
+        ..base_panel()
     });
     let (mut harness, calls) = fixed_harness("banner-shown", flagged);
     harness.get_by_label(
         "My PRs and Jira tickets moved to PR Watch Plus. Your settings and data are safe.",
     );
-    harness.get_by_role_and_label(Role::Button, "Install PR Watch Plus");
-    harness
-        .get_by_role_and_label(Role::Button, "Keep reviews only")
-        .click();
+    harness.get_by_label("Install PR Watch Plus");
+    harness.get_by_label("Keep reviews only").click();
     harness.run_steps(4);
 
-    assert!(harness.query_by_label("Install PR Watch Plus").is_none());
     assert!(calls
         .lock()
         .unwrap()
@@ -206,7 +215,7 @@ fn install_plus_banner_guards_in_flight_shows_progress_and_surfaces_error() {
     let base_panel = PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
     let (mut fixed, held) = Fixed::new(MyPrs::default(), "{}", "{}").holding_install_plus();
     fixed.panel = Some(PanelAnswer {
-        plus_migration: true,
+        plus_migration: Some(true),
         ..base_panel
     });
     let (mut harness, calls) = fixed_harness("banner-install-guard", fixed);

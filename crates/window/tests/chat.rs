@@ -1,6 +1,8 @@
 use crate::common;
 
-use common::watching::{window, window_sized, Seen, Watching, CHAT_WORLD};
+#[cfg(feature = "plus")]
+use common::watching::window_sized;
+use common::watching::{window, Seen, Watching, CHAT_WORLD};
 use eframe::egui;
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -499,6 +501,7 @@ fn a_card_of_the_ticket_chat_acts_with_its_button() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
     use common::fixed::{Fixed, REVIEWS_WORLD, TICKETS_WORLD, WORLD};
@@ -677,6 +680,7 @@ fn a_session_that_did_not_answer_says_so_and_offers_its_terminal() {
     assert!(harness.state().on_screen(Pane::Sessions));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_ticket_a_session_asked_for_opens_its_chat_in_the_chat_pane() {
     use common::fixed::{Fixed, ASKS_WORLD, NEEDED_WORLD, REVIEWS_WORLD, WORLD};
@@ -739,6 +743,7 @@ fn an_ended_chat_keeps_its_input_under_the_ended_line_and_sends_to_resume() {
     );
 }
 
+#[cfg(feature = "plus")]
 fn check_dock_fits(harness: &Harness<'static, App>) {
     let list_rect = harness.state().pane_rect(Pane::List).expect("list rect");
     let chat_rect = harness.state().pane_rect(Pane::Chat).expect("chat rect");
@@ -767,6 +772,7 @@ fn check_dock_fits(harness: &Harness<'static, App>) {
     check_node("Changed: type");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn chat_dock_fits_narrow_window_and_after_drag_with_my_prs_open() {
     let (prw, _) = Watching::new();

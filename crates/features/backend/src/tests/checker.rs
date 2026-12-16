@@ -133,6 +133,23 @@ fn base_skips_plus_loops() {
 
     use crate::parts::BackendParts;
 
+    struct DummyClock;
+
+    impl Clock for DummyClock {
+        fn now(&self) -> i64 {
+            0
+        }
+        fn begin(&self) -> std::time::Instant {
+            prw_types::clock::begin()
+        }
+        fn elapsed(&self, _since: std::time::Instant) -> f64 {
+            0.0
+        }
+        fn sleep(&self, _secs: f64) -> Sleeping {
+            Box::pin(std::future::ready(()))
+        }
+    }
+
     struct DummyParts {
         sessions: MockSessions,
         programs: MockPrograms,
@@ -173,7 +190,7 @@ fn base_skips_plus_loops() {
             &self.board
         }
         fn watcher_clock(&self) -> Arc<dyn Clock> {
-            Arc::new(Sleeping)
+            Arc::new(DummyClock)
         }
         fn watcher_notifier(&self) -> Arc<dyn Notifier> {
             Arc::new(MockNotifier::new())

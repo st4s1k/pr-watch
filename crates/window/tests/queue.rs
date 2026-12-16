@@ -115,6 +115,7 @@ fn every_row_of_both_queues_draws_with_its_title_workers_and_notes() {
     harness.get_by_label("4 of 10 passes today");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_queue_with_no_row_says_so_and_a_pass_with_no_card_reads_only() {
     let mut answer = queue_world();
@@ -195,6 +196,7 @@ fn pause_says_pausing_and_resume_says_resuming_and_each_is_sent_once() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn stop_asks_first_and_sends_nothing_until_the_red_button() {
     let (prw, seen) = Watching::new();
@@ -322,6 +324,7 @@ fn a_press_on_the_heading_of_a_band_a_click_opened_folds_it_again() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_click_on_a_row_of_yours_selects_it_in_detail() {
     let (prw, _) = Watching::new();
@@ -378,6 +381,7 @@ fn open_in_my_session_answered_during_a_queue_read_reads_the_queue_again() {
     harness.get_by_role_and_label(Role::Link, "Open in my session");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_status_bar_says_both_queues_and_a_click_shows_the_tab() {
     let (prw, _) = Watching::new();
@@ -530,6 +534,7 @@ fn a_move_says_moving_in_its_row_until_the_answer() {
     assert_eq!(buttons(&harness, "Move up").len(), 3);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_move_is_no_click_on_the_row() {
     let (prw, _) = Watching::new();

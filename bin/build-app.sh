@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the desktop app (the egui window of pr-watch-app, crates/app + crates/window; no Xcode project, no Swift) and, for a release, its DMG.
-#   bin/build-app.sh [--version vX.Y.Z] [--out DIR] [--arch "arm64 x86_64"] [--no-dmg]
+#   bin/build-app.sh [--plus | --reviews-only | --dev] [--version vX.Y.Z] [--out DIR] [--arch "arm64 x86_64"] [--no-dmg]
 #       the app of a release: <out>/PR Watch.app (out: dist/ by default). Its program, Contents/MacOS/PR Watch, is
 #       pr-watch-app: started with no word it runs the single-process app. The app also carries
 #       pr-watch, ticket-workflow and the session host (bin/pr-watch, bin/ticket-workflow and bin/pr-watch-session) and the
@@ -31,10 +31,14 @@ NAME="PR Watch"
 EXECUTABLE="PR Watch"
 PREFIX="PR-Watch"
 DEV=0
+PLUS=0
+REVIEWS_ONLY=0
 VERSION=""; OUT="$REPO_DIR/dist"; ARCHS="arm64 x86_64"; DMG=1; LINK=""; LIST=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dev) DEV=1 ;;
+    --plus) PLUS=1 ;;
+    --reviews-only) REVIEWS_ONLY=1 ;;
     --version) VERSION=${2:?--version needs vX.Y.Z}; shift ;;
     --out) OUT=${2:?--out needs a folder}; shift ;;
     --arch) ARCHS=${2:?--arch needs arm64, x86_64 or both}; shift ;;
@@ -46,11 +50,19 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+if [ $((DEV + PLUS + REVIEWS_ONLY)) -gt 1 ]; then
+  echo "choose at most one of --dev, --plus, or --reviews-only" >&2
+  exit 2
+fi
 IDENTITY=${PR_WATCH_SIGN_IDENTITY:-}
 if [ $DEV = 1 ]; then
   NAME="PR Watch (Dev)"
   EXECUTABLE="PR Watch (Dev)"
   PREFIX="PR-Watch-Dev"
+elif [ $PLUS = 1 ]; then
+  NAME="PR Watch Plus"
+  EXECUTABLE="PR Watch Plus"
+  PREFIX="PR-Watch-Plus"
 fi
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
@@ -74,9 +86,13 @@ build_prw() {
   [ -x "$cargo" ] || fail "no cargo: install Rust from https://rustup.rs"
   for arch in $archs; do
     case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
-    local dev_flags=()
-    [ $DEV = 0 ] || dev_flags=(--features dev)
-    PRW_BUILT_FOR="$BUILT_FOR" CARGO_TARGET_DIR="$REPO_DIR/target" "$cargo" build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host ${dev_flags[@]+"${dev_flags[@]}"} --target "$triple" \
+    local feature_flags=()
+    if [ $DEV = 1 ]; then
+      feature_flags=(--features dev)
+    elif [ $REVIEWS_ONLY = 1 ]; then
+      feature_flags=(--no-default-features)
+    fi
+    PRW_BUILT_FOR="$BUILT_FOR" CARGO_TARGET_DIR="$REPO_DIR/target" "$cargo" build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host ${feature_flags[@]+"${feature_flags[@]}"} --target "$triple" \
       --manifest-path "$REPO_DIR/Cargo.toml" \
       || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
   done
@@ -85,7 +101,7 @@ build_prw() {
     for arch in $archs; do
       case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
       built+=("$REPO_DIR/target/$triple/release/$name")
-      if [ $DEV = 0 ] && { [ "$name" = pr-watch ] || [ "$name" = ticket-workflow ]; } && [ -d "$REPO_DIR/target/$triple/release/$name.dSYM" ]; then
+      if [ $DEV = 0 ] && [ $REVIEWS_ONLY = 0 ] && { [ "$name" = pr-watch ] || [ "$name" = ticket-workflow ]; } && [ -d "$REPO_DIR/target/$triple/release/$name.dSYM" ]; then
         mkdir -p "$into/dSYM-$name/$arch" && ditto "$REPO_DIR/target/$triple/release/$name.dSYM" "$into/dSYM-$name/$arch/$name.dSYM"
       fi
     done
@@ -107,6 +123,8 @@ if [ -n "$LINK" ]; then
   TITLE=$(basename "$LINK" .app); BUNDLE_ID=dev.prwatch.checkout
 elif [ $DEV = 1 ]; then
   TITLE=$NAME; BUNDLE_ID=local.pr-watch.dev-edition
+elif [ $PLUS = 1 ]; then
+  TITLE=$NAME; BUNDLE_ID=dev.prwatch.plus
 else
   TITLE=$NAME; BUNDLE_ID=dev.prwatch.app
 fi
@@ -189,7 +207,7 @@ mkdir -p "$OUT"
 rm -rf "${OUT:?}/$NAME.app"
 ditto "$APP" "$OUT/$NAME.app"
 say "app: $OUT/$NAME.app ($VERSION, $ARCHS)"
-if [ $DEV = 0 ]; then
+if [ $DEV = 0 ] && [ $REVIEWS_ONLY = 0 ] && { [ $PLUS = 0 ] || [ ! -s "$OUT/pr-watch-$VERSION" ]; }; then
   for tool in pr-watch ticket-workflow; do
     rm -f "$OUT/$tool-$VERSION" "$OUT/$tool-$VERSION.sha256" "$OUT/$tool-$VERSION.dSYM.zip"
     install -m 755 "$OUT/$NAME.app/Contents/Resources/pr-watch/bin/$tool" "$OUT/$tool-$VERSION"

@@ -318,8 +318,7 @@ pub struct PanelAnswer {
     #[serde(deserialize_with = "null_default")]
     pub running: Vec<String>,
     pub update: Option<PanelUpdate>,
-    #[serde(deserialize_with = "null_default")]
-    pub plus_migration: bool,
+    pub plus_migration: Option<bool>,
     #[serde(deserialize_with = "null_default")]
     pub version: String,
     #[serde(deserialize_with = "null_default")]

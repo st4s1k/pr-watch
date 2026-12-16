@@ -106,6 +106,7 @@ impl CardButtons {
             | Button::TakeWatcher
             | Button::PauseNoteSeen
             | Button::ProviderNoteSeen
+            | Button::MigrationPlusDismiss
             | Button::EndRogue(_)
             | Button::SessionEnd(_)
             | Button::Settings(_) => None,
@@ -154,6 +155,7 @@ impl CardButtons {
             | Button::TakeWatcher
             | Button::PauseNoteSeen
             | Button::ProviderNoteSeen
+            | Button::MigrationPlusDismiss
             | Button::EndRogue(_)
             | Button::SessionEnd(_)
             | Button::Settings(_) => return None,

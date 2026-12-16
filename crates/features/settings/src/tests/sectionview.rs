@@ -157,6 +157,7 @@ fn the_sections_with_a_screen_of_their_own_and_the_look_are_left_out() {
     assert_ne!(setting(&all, "general", "Merged PRs stay for"), Value::Null);
 }
 
+#[cfg(feature = "plus")]
 fn kinds(all: &Value, section: &str, name: &str) -> Vec<(String, String)> {
     setting(all, section, name)["parts"]
         .as_array()

@@ -17,8 +17,10 @@ mod screen;
 mod activity;
 mod addrepo;
 mod appearance;
+#[cfg(feature = "plus")]
 mod blockedline;
 mod budget;
+#[cfg(feature = "plus")]
 mod cardpresses;
 mod chat;
 mod chatattach;
@@ -33,7 +35,9 @@ mod chattabs;
 mod chattext;
 mod chatwidgets;
 mod chipage;
+#[cfg(feature = "plus")]
 mod claimedcard;
+#[cfg(feature = "plus")]
 mod controls;
 #[cfg(feature = "dev")]
 mod devchat;
@@ -43,6 +47,7 @@ mod devpanes;
 mod dialogfoot;
 #[cfg(target_os = "macos")]
 mod dock;
+#[cfg(feature = "plus")]
 mod docs;
 mod draftbody;
 mod draftfold;
@@ -53,11 +58,13 @@ mod fields;
 mod folds;
 mod frame;
 mod frames;
+#[cfg(feature = "plus")]
 mod history;
 mod holdconditions;
 mod icon;
 mod iconbar;
 mod keys;
+#[cfg(feature = "plus")]
 mod liveline;
 mod logdays;
 mod logs;
@@ -68,7 +75,9 @@ mod menubar;
 mod merged;
 mod minepictures;
 mod minepress;
+#[cfg(feature = "plus")]
 mod myprs;
+#[cfg(feature = "plus")]
 mod mytickets;
 mod narrow;
 mod panelclose;
@@ -76,14 +85,18 @@ mod pending;
 mod picturedialog;
 #[cfg(feature = "dev")]
 mod profile;
+#[cfg(feature = "plus")]
 mod questions;
 mod queue;
+#[cfg(feature = "plus")]
 mod rebaseask;
+#[cfg(feature = "plus")]
 mod rebasenow;
 mod recent;
 mod reviewgo;
 mod reviews;
 mod reviewsdid;
+#[cfg(feature = "plus")]
 mod rowdetail;
 mod rulelists;
 mod rulestable;
@@ -98,10 +111,14 @@ mod settingsuninstall;
 mod sheets;
 mod shell;
 mod slottitle;
+#[cfg(feature = "plus")]
 mod stages;
 mod status;
+#[cfg(feature = "plus")]
 mod ticketactions;
+#[cfg(feature = "plus")]
 mod ticketasks;
+#[cfg(feature = "plus")]
 mod ticketdetail;
 mod topbar;
 mod tray;

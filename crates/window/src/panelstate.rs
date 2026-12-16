@@ -166,7 +166,7 @@ impl PanelState {
     pub fn plus_install_error(&self) -> Option<&str> {
         match &self.plus_install {
             PlusInstall::Failed(why) => Some(why),
-            _ => None,
+            PlusInstall::Idle | PlusInstall::Running(_) => None,
         }
     }
 
@@ -361,7 +361,7 @@ impl PanelState {
                 if !self.plus_installing() {
                     self.plus_install = PlusInstall::Idle;
                     if let Some(answer) = &mut self.answer {
-                        answer.plus_migration = false;
+                        answer.plus_migration = None;
                     }
                     self.press(PanelPress::DismissPlusMigration, prw);
                 }

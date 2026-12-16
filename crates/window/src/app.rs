@@ -274,7 +274,7 @@ impl App {
         }
         if self.state.settings.poll(&*self.prw, now) {
             if let Some(accounts) = &self.state.settings.accounts {
-                if self.set_jira_signed_in(accounts.jira.signed_in) {
+                if self.set_jira_signed_in(cfg!(feature = "plus") && accounts.jira.signed_in) {
                     self.read_my_prs_fresh();
                 }
             }
@@ -426,10 +426,7 @@ impl App {
     }
 
     fn ask_my_prs(&mut self) {
-        #[cfg(feature = "plus")]
-        {
-            self.reading = Some(self.prw.my_prs());
-        }
+        self.reading = Some(self.prw.my_prs());
         if self.on_screen(Pane::Welcome) || self.state.welcome.awaits_first_answer() {
             self.state.welcome.read(&*self.prw);
         }
@@ -460,7 +457,7 @@ impl App {
         if let Some(answer) = &self.reading {
             let landed = match answer.try_recv() {
                 Ok(Ok(data)) => {
-                    let signed_in = data.jira_signed_in;
+                    let signed_in = cfg!(feature = "plus") && data.jira_signed_in;
                     self.state.my_prs = Some(data);
                     self.state.read_failed = None;
                     self.state.read_at = Some(now);
@@ -492,13 +489,7 @@ impl App {
         }
         match self.state.read_at {
             Some(at) if REFRESH_EVERY - (now - at) > 0.0 => {}
-            _ => {
-                self.read_my_prs();
-                #[cfg(not(feature = "plus"))]
-                {
-                    self.state.read_at = Some(now);
-                }
-            }
+            _ => self.read_my_prs(),
         }
     }
 
@@ -1820,9 +1811,13 @@ impl App {
     fn show_search(&mut self, ctx: &Context) {
         let sources = Sources::new(
             &self.state.settings.keys.table,
-            self.state.my_prs.as_ref(),
+            if cfg!(feature = "plus") {
+                self.state.my_prs.as_ref()
+            } else {
+                None
+            },
             self.state.read_at,
-            self.state.jira_signed_in,
+            cfg!(feature = "plus") && self.state.jira_signed_in,
         );
         if let Some(found) = Search::show(ctx, &mut self.state.search, &sources, &*self.prw) {
             self.open_found(found);

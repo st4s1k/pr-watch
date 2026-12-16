@@ -149,7 +149,7 @@ impl Buttons {
     }
 
     fn migration_plus_dismiss(runtime: &AppRuntime) -> (u16, Value) {
-        let _ = runtime.write_blocking(prw_updates::Migration::dismiss);
+        let _ = runtime.write_blocking(|conn| prw_updates::Migration::dismiss(conn));
         (200, json!({"ok": true}))
     }
 

@@ -75,7 +75,10 @@ jobs:
           PR_WATCH_NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
           PR_WATCH_NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
           PR_WATCH_NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
-        run: bin/build-app.sh --version "$TAG" --out dist
+        run: |
+          bin/build-app.sh --version "$TAG" --out dist
+          bin/build-app.sh --plus --version "$TAG" --out dist
+          bin/build-app.sh --dev --version "$TAG" --out dist
 
       - name: Attach to the release
         run: |
@@ -83,10 +86,10 @@ jobs:
             gh release view "$TAG" > /dev/null 2>&1 && break
             sleep 10
           done
-          for name in "PR-Watch-$TAG.dmg.sha256" "PR-Watch-$TAG.dmg" "PR-Watch-$TAG.zip.sha256" "PR-Watch-$TAG.zip" "pr-watch-$TAG.sha256" "pr-watch-$TAG" "pr-watch-$TAG.dSYM.zip" "ticket-workflow-$TAG.sha256" "ticket-workflow-$TAG" "ticket-workflow-$TAG.dSYM.zip"; do
+          for name in "PR-Watch-$TAG.dmg.sha256" "PR-Watch-$TAG.dmg" "PR-Watch-$TAG.zip.sha256" "PR-Watch-$TAG.zip" "PR-Watch-Plus-$TAG.dmg.sha256" "PR-Watch-Plus-$TAG.dmg" "PR-Watch-Plus-$TAG.zip.sha256" "PR-Watch-Plus-$TAG.zip" "PR-Watch-Dev-$TAG.dmg.sha256" "PR-Watch-Dev-$TAG.dmg" "PR-Watch-Dev-$TAG.zip.sha256" "PR-Watch-Dev-$TAG.zip" "pr-watch-$TAG.sha256" "pr-watch-$TAG" "pr-watch-$TAG.dSYM.zip" "ticket-workflow-$TAG.sha256" "ticket-workflow-$TAG" "ticket-workflow-$TAG.dSYM.zip"; do
             gh release delete-asset "$TAG" "$name" --yes 2> /dev/null || true   # none: released with --no-dmg
           done
-          gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256" "dist/PR-Watch-$TAG.zip" "dist/PR-Watch-$TAG.zip.sha256" "dist/pr-watch-$TAG" "dist/pr-watch-$TAG.sha256" "dist/pr-watch-$TAG.dSYM.zip" "dist/ticket-workflow-$TAG" "dist/ticket-workflow-$TAG.sha256" "dist/ticket-workflow-$TAG.dSYM.zip"
+          gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256" "dist/PR-Watch-$TAG.zip" "dist/PR-Watch-$TAG.zip.sha256" "dist/PR-Watch-Plus-$TAG.dmg" "dist/PR-Watch-Plus-$TAG.dmg.sha256" "dist/PR-Watch-Plus-$TAG.zip" "dist/PR-Watch-Plus-$TAG.zip.sha256" "dist/PR-Watch-Dev-$TAG.dmg" "dist/PR-Watch-Dev-$TAG.dmg.sha256" "dist/PR-Watch-Dev-$TAG.zip" "dist/PR-Watch-Dev-$TAG.zip.sha256" "dist/pr-watch-$TAG" "dist/pr-watch-$TAG.sha256" "dist/pr-watch-$TAG.dSYM.zip" "dist/ticket-workflow-$TAG" "dist/ticket-workflow-$TAG.sha256" "dist/ticket-workflow-$TAG.dSYM.zip"
 
   windows:
     runs-on: windows-latest

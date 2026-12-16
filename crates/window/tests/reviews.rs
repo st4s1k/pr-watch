@@ -331,6 +331,7 @@ fn a_link_to_a_card_that_no_band_holds_in_the_fresh_answer_is_let_go() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_window_reads_as_the_pane_comes_on_screen_and_refresh_reads_once() {
     let (prw, seen) = Watching::new();
@@ -1204,6 +1205,7 @@ fn a_pass_ending_in_the_store_shows_ended_within_one_second() {
     );
 }
 
+#[cfg(feature = "plus")]
 fn passing(state: &str, since: i64) -> Reviews {
     let body = format!(
         r#"{{"band":{{"bands":[{{"name":"reviewing","count":1,"rows":[{{"key":"auth#317","title":"Late","number":317,"pass":{{"state":"{state}","since":{since}}}}}]}}]}}}}"#
@@ -1211,6 +1213,7 @@ fn passing(state: &str, since: i64) -> Reviews {
     Reviews::parse(&body).unwrap()
 }
 
+#[cfg(feature = "plus")]
 fn lags_after_looking_away(
     name: &str,
     away: impl FnOnce(&mut Harness<'static, App>),
@@ -1236,6 +1239,7 @@ fn lags_after_looking_away(
     lags
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_pass_that_ended_while_reviews_was_not_on_screen_is_not_a_lag() {
     let lags = lags_after_looking_away(
@@ -1246,18 +1250,21 @@ fn a_pass_that_ended_while_reviews_was_not_on_screen_is_not_a_lag() {
     assert_eq!(lags, vec![]);
 }
 
+#[cfg(feature = "plus")]
 fn minimize(harness: &mut Harness<'static, App>, minimized: bool) {
     let viewports = &mut harness.input_mut().viewports;
     let root = viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
     root.minimized = Some(minimized);
 }
 
+#[cfg(feature = "plus")]
 fn focus(harness: &mut Harness<'static, App>, focused: bool) {
     let viewports = &mut harness.input_mut().viewports;
     let root = viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
     root.focused = Some(focused);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_pass_that_ended_while_the_window_was_minimized_is_not_a_lag() {
     let lags = lags_after_looking_away(
@@ -1268,6 +1275,7 @@ fn a_pass_that_ended_while_the_window_was_minimized_is_not_a_lag() {
     assert_eq!(lags, vec![]);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_pass_that_ended_while_the_window_was_unfocused_is_not_a_lag() {
     fix_clock();

@@ -453,6 +453,7 @@ fn ask_reviewers_under_your_prs() {
     assert_eq!(h.state().state.settings.section, Section::ReposRules);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn enter_in_field_asks_prw_to_set_it_once() {
     let prw = Fake::new(world());
@@ -491,6 +492,7 @@ fn enter_in_field_asks_prw_to_set_it_once() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_refused_value_keeps_the_typing_and_shows_the_rule() {
     let prw = Fake::new(world());
@@ -565,6 +567,7 @@ fn signed_out() -> Accounts {
     }
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
     let mut acc = world();
@@ -625,6 +628,7 @@ fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
     assert_eq!(h.get_all_by_label("Sign in").count(), 2);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn leaving_a_field_by_clicking_a_button_or_another_section_saves_it() {
     let prw = Fake::new(world());
@@ -654,6 +658,7 @@ fn leaving_a_field_by_clicking_a_button_or_another_section_saves_it() {
     h.get_by_role_and_label(egui::Role::Label, "Claude Code");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_saved_field_keeps_its_new_value_while_the_follow_up_read_is_in_flight() {
     let prw = Fake::new(world());
@@ -695,6 +700,7 @@ fn a_saved_field_keeps_its_new_value_while_the_follow_up_read_is_in_flight() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn check_access_waits_for_an_in_flight_save() {
     let prw = Fake::new(signed_out());
@@ -841,6 +847,7 @@ fn the_github_row_links_to_the_new_token_page() {
     h.get_by_label("Create a token ↗");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn while_jira_is_signed_out_no_ticket_view_or_tab_is_listed() {
     let prw = Fake::new(world());
@@ -865,6 +872,7 @@ fn while_jira_is_signed_out_no_ticket_view_or_tab_is_listed() {
     assert!(h.state().on_screen(Pane::Tickets));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn settings_jira_signed_out_explains_how_to_turn_tickets_on() {
     let prw = Fake::new(world());
@@ -887,6 +895,7 @@ fn settings_jira_signed_out_explains_how_to_turn_tickets_on() {
     h.get_by_label("Jira team");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn settings_jira_site_and_team_save_on_enter_and_refuse_bad_site() {
     let prw = Fake::new(world());
@@ -949,6 +958,7 @@ fn settings_jira_site_and_team_save_on_enter_and_refuse_bad_site() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn settings_jira_test_and_save_call_prw_and_update_state() {
     let prw = Fake::new(world());
@@ -1052,6 +1062,7 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
     assert!(!h.state().on_screen(Pane::Tickets));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_sidebar_switches_sections_inside_the_modal() {
     let prw = Fake::new(world());

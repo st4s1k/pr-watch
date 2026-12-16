@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch and PR Watch Plus editions
+- **Added** PR Watch now ships in two main editions alongside `PR Watch (Dev)`.
+  Use `PR Watch` for PR reviews only, or `PR Watch Plus` for My PRs, Jira tickets, and automated fixes.
+- **Added** Your existing `~/.pr-watch/config.json` settings and `pr-watch.db` history stay intact when moving between editions.
+  In-app updates and a dismissible banner let Plus users move from `PR Watch` to `PR Watch Plus` in one click.
+- **Changed** Builds without the `plus` Cargo feature keep `Repos`, `PR reviews`, `Usage`, `Sessions`, and review panels active.
+  They hide `My PRs`, `My tickets`, Jira setup, and automated fix loops.
+
 ### Updated Usage day navigation docs
 
 - **Fixed** Nothing changes in the app, only the docs. Updated `docs/configuration/usage/README.md` to

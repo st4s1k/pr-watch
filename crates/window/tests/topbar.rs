@@ -390,6 +390,7 @@ fn the_chip_counts_its_age_on_with_the_clock_and_reads_nothing_new() {
     assert_eq!(asked.lock().unwrap().panel_reads, reads);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn top_bar_tooltips_stay_outside_middle_pane_headers_when_detail_is_closed() {
     let (mut harness, _) = open("tooltip-headers.json", WORLD);

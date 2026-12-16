@@ -289,6 +289,7 @@ fn a_rule_moves_up_or_down_beside_its_own_kind_and_is_removed() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_new_rule_is_kept_once_it_says_where_and_what_and_a_refusal_says_why_under_its_row() {
     let (prw, seen) = Watching::new();
@@ -717,6 +718,7 @@ fn a_half_typed_detail_stays_when_the_sidebar_changes_the_repo() {
     assert_eq!(field.accesskit_node().value().as_deref(), Some("ghe"));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_repos_press_reads_my_prs_again() {
     let (prw, seen) = Watching::new();

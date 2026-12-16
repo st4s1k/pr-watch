@@ -16,7 +16,7 @@ impl Notices<'_> {
     pub fn any(&self) -> bool {
         self.answer.pause_note.is_some()
             || self.answer.provider_note.is_some()
-            || self.answer.plus_migration
+            || self.answer.plus_migration == Some(true)
             || self.answer.banner.is_some()
     }
 
@@ -74,7 +74,7 @@ impl Notices<'_> {
                 );
             });
         }
-        if self.answer.plus_migration {
+        if self.answer.plus_migration == Some(true) {
             if let Some(picked) = self.plus_migration_strip(ui) {
                 go = Some(picked);
             }

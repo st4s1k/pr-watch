@@ -12,6 +12,7 @@ use prw_window::bars::Bars;
 use prw_window::chatstate::ChatUse;
 use prw_window::mainview::MainView;
 use prw_window::menuaction::MenuAction;
+#[cfg(feature = "plus")]
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
@@ -61,6 +62,7 @@ fn press(harness: &mut Harness<'static, App>, name: &str) {
     harness.run_steps(4);
 }
 
+#[cfg(feature = "plus")]
 fn heading(harness: &Harness<'static, App>, name: &str) -> bool {
     harness.query_all_by_label_contains(name).any(|node| {
         node.accesskit_node().toggled().is_none()
@@ -73,6 +75,7 @@ fn heading(harness: &Harness<'static, App>, name: &str) -> bool {
     })
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn my_prs_brings_its_view_back_when_an_overlay_is_shown() {
     let mut harness = open();
@@ -118,6 +121,7 @@ fn activity_and_errors_buttons_sit_in_the_left_bottom_icon_bar() {
     assert!(shown(&harness, Pane::Activity));
 }
 
+#[cfg(feature = "plus")]
 fn top_of(harness: &Harness<'static, App>, name: &str) -> f32 {
     harness
         .query_all_by_label(name)
@@ -127,6 +131,7 @@ fn top_of(harness: &Harness<'static, App>, name: &str) -> f32 {
         .top()
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn pr_reviews_is_first_then_my_prs_and_left_bottom_tools_sit_at_the_bottom() {
     let harness = open();
@@ -141,6 +146,7 @@ fn pr_reviews_is_first_then_my_prs_and_left_bottom_tools_sit_at_the_bottom() {
     assert!(recent > bottom - 100.0);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn left_icon_click_switches_main_view_with_no_tab_strip() {
     let mut harness = open();
@@ -455,6 +461,7 @@ fn a_tool_button_released_outside_the_icon_bars_stays_where_it_was() {
     assert!(!shown(&harness, Pane::Sessions));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_view_button_does_not_drag() {
     let mut harness = open();
@@ -543,7 +550,7 @@ fn the_repos_button_has_no_badge() {
     assert_eq!(painted_on(&harness, "Repos"), Vec::<String>::new());
 }
 
-#[cfg(not(feature = "dev"))]
+#[cfg(all(feature = "plus", not(feature = "dev")))]
 #[test]
 fn standard_build_has_no_dev_tools_switch_lanes_or_dev_separators() {
     let harness = open();
@@ -574,7 +581,7 @@ fn standard_build_has_no_dev_tools_switch_lanes_or_dev_separators() {
     assert!(!has_separator(left_bar), "no separator in left stripe");
 }
 
-#[cfg(not(feature = "dev"))]
+#[cfg(all(feature = "plus", not(feature = "dev")))]
 #[test]
 fn standard_edition_has_no_dev_badges() {
     assert!(Tool::ALL.iter().all(|tool| !tool.is_dev()));
@@ -599,6 +606,7 @@ fn standard_edition_has_no_dev_badges() {
     }
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn stripe_labels_show_by_default_fold_independently_and_persist() {
     let file = fresh("stripe-labels.json");
@@ -686,6 +694,7 @@ fn stripe_labels_show_by_default_fold_independently_and_persist() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn standard_tabs_keep_plain_stripe_labels_when_badged() {
     use prw_window::tickets::Tickets;
@@ -831,6 +840,7 @@ fn the_pr_reviews_button_counts_the_prs_that_wait_on_you() {
     assert_eq!(badge_of(harness.state_mut(), MainView::Reviews), None);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_my_prs_button_counts_what_its_head_says_needs_you() {
     let mut harness = open();

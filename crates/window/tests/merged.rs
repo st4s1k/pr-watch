@@ -69,6 +69,7 @@ fn the_world_has_two_lists_a_line_can_delete_a_branch_of_or_not() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn your_merged_prs_close_my_prs_and_those_of_others_close_pr_reviews() {
     let (prw, _) = Watching::new();
@@ -235,6 +236,7 @@ fn a_line_prw_refused_to_remove_comes_back_with_its_reason() {
     harness.get_by_label("Not removed: the dashboard did not answer");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn clear_all_sends_one_press_with_every_line_and_asks_nothing() {
     let (prw, seen) = Watching::new();
@@ -421,6 +423,7 @@ fn a_failed_read_keeps_the_lists() {
     harness.get_by_label(CART);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_merged_line_lists_its_steps_and_a_tick_sends_it() {
     let (prw, seen) = Watching::new();

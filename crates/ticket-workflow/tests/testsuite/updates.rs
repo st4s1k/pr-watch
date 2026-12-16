@@ -759,12 +759,16 @@ mod release_cut {
             .unwrap();
             program(
             &work.join("bin/build-app.sh"),
-            "dev=0 v=\"\" out=\"\"\n\
+            "dev=0 plus=0 v=\"\" out=\"\"\n\
              while [ $# -gt 0 ]; do case \"$1\" in \
-             --dev) dev=1 ;; --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
+             --dev) dev=1 ;; --plus) plus=1 ;; --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
              if [ $dev = 1 ]; then\n\
                [ \"${FAIL_DEV_BUILD:-0}\" = 1 ] && { echo \"dev build failed\" >&2; exit 1; }\n\
                for f in PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do \
+                 echo built > \"$out/$f\"; done\n\
+             elif [ $plus = 1 ]; then\n\
+               [ \"${FAIL_PLUS_BUILD:-0}\" = 1 ] && { echo \"plus build failed\" >&2; exit 1; }\n\
+               for f in PR-Watch-Plus-$v.dmg PR-Watch-Plus-$v.dmg.sha256 PR-Watch-Plus-$v.zip PR-Watch-Plus-$v.zip.sha256; do \
                  echo built > \"$out/$f\"; done\n\
              else\n\
                for f in PR-Watch-$v.dmg PR-Watch-$v.dmg.sha256 PR-Watch-$v.zip PR-Watch-$v.zip.sha256 pr-watch-$v pr-watch-$v.sha256 ticket-workflow-$v ticket-workflow-$v.sha256; do \
@@ -1172,6 +1176,10 @@ mod release_cut {
             "PR-Watch-v1.1.0.dmg.sha256",
             "PR-Watch-v1.1.0.zip",
             "PR-Watch-v1.1.0.zip.sha256",
+            "PR-Watch-Plus-v1.1.0.dmg",
+            "PR-Watch-Plus-v1.1.0.dmg.sha256",
+            "PR-Watch-Plus-v1.1.0.zip",
+            "PR-Watch-Plus-v1.1.0.zip.sha256",
             "pr-watch-v1.1.0",
             "pr-watch-v1.1.0.sha256",
             "ticket-workflow-v1.1.0",
@@ -1260,6 +1268,66 @@ mod release_cut {
         assert!(
             dev_logged.contains("--features dev"),
             "dev build did not pass --features dev:\n{dev_logged}\nstderr:\n{dev_err}"
+        );
+
+        fs::write(&cargo_log, "").unwrap();
+        let plus = Command::new("/bin/bash")
+            .arg(&script)
+            .args([
+                "--plus",
+                "--version",
+                "v1.1.0",
+                "--arch",
+                "arm64",
+                "--no-dmg",
+                "--out",
+            ])
+            .arg(&out_dir)
+            .env("CARGO", &fake_cargo)
+            .output()
+            .unwrap();
+        let plus_err = String::from_utf8_lossy(&plus.stderr);
+        assert!(
+            !plus_err.contains("unbound variable"),
+            "plus build hit unbound variable:\n{plus_err}"
+        );
+        let plus_logged = fs::read_to_string(&cargo_log).unwrap_or_default();
+        assert!(
+            plus_logged.contains(
+                "build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host --target aarch64-apple-darwin"
+            ),
+            "plus build did not invoke cargo cleanly:\n{plus_logged}\nstderr:\n{plus_err}"
+        );
+        assert!(
+            !plus_logged.contains("--no-default-features"),
+            "{plus_logged}"
+        );
+
+        fs::write(&cargo_log, "").unwrap();
+        let reviews_only = Command::new("/bin/bash")
+            .arg(&script)
+            .args([
+                "--reviews-only",
+                "--version",
+                "v1.1.0",
+                "--arch",
+                "arm64",
+                "--no-dmg",
+                "--out",
+            ])
+            .arg(&out_dir)
+            .env("CARGO", &fake_cargo)
+            .output()
+            .unwrap();
+        let reviews_err = String::from_utf8_lossy(&reviews_only.stderr);
+        assert!(
+            !reviews_err.contains("unbound variable"),
+            "reviews-only build hit unbound variable:\n{reviews_err}"
+        );
+        let reviews_logged = fs::read_to_string(&cargo_log).unwrap_or_default();
+        assert!(
+            reviews_logged.contains("--no-default-features"),
+            "reviews-only build did not pass --no-default-features:\n{reviews_logged}\nstderr:\n{reviews_err}"
         );
     }
 }

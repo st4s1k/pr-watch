@@ -1,21 +1,27 @@
 use crate::common;
 
+#[cfg(feature = "plus")]
 use common::fixed::{Calls, Fixed, REVIEWS_WORLD, STARTED_WORLD, TICKETS_WORLD, WORLD};
 use common::watching::{window, Seen, Watching, CHAT_WORLD};
+#[cfg(feature = "plus")]
 use eframe::egui;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
+#[cfg(feature = "plus")]
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::Told;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
+#[cfg(feature = "plus")]
 const GROUPED: &str = include_str!("worlds/my-prs-story-folded.json");
+#[cfg(feature = "plus")]
 const OPEN: &str = "POST /api/chat/open";
 
+#[cfg(feature = "plus")]
 fn entries(name: &str, prs: &str, tickets: &'static str) -> (Harness<'static, App>, Calls) {
     common::watching::fix_clock();
     let mut prs = MyPrs::parse(prs).expect("valid my-prs world fixture");
@@ -31,10 +37,12 @@ fn entries(name: &str, prs: &str, tickets: &'static str) -> (Harness<'static, Ap
     (harness, calls)
 }
 
+#[cfg(feature = "plus")]
 fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
     harness.query_all_by_label(label).next().is_some()
 }
 
+#[cfg(feature = "plus")]
 fn press_last(harness: &mut Harness<'static, App>, label: &str) {
     harness
         .query_all_by_label(label)
@@ -44,6 +52,7 @@ fn press_last(harness: &mut Harness<'static, App>, label: &str) {
     harness.run_steps(10);
 }
 
+#[cfg(feature = "plus")]
 fn opened(calls: &Calls) -> usize {
     calls
         .lock()
@@ -53,6 +62,7 @@ fn opened(calls: &Calls) -> usize {
         .count()
 }
 
+#[cfg(feature = "plus")]
 fn tab_args(harness: &Harness<'static, App>) -> Vec<Value> {
     harness
         .state()
@@ -64,6 +74,7 @@ fn tab_args(harness: &Harness<'static, App>) -> Vec<Value> {
         .collect()
 }
 
+#[cfg(feature = "plus")]
 fn picked_args(harness: &Harness<'static, App>) -> Value {
     harness
         .state()
@@ -75,11 +86,13 @@ fn picked_args(harness: &Harness<'static, App>) -> Value {
         .unwrap_or_default()
 }
 
+#[cfg(feature = "plus")]
 fn repos(harness: &mut Harness<'static, App>) {
     harness.state_mut().focus_pane(Pane::Sidebar);
     harness.run_steps(3);
 }
 
+#[cfg(feature = "plus")]
 fn tickets_only(harness: &mut Harness<'static, App>) {
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
@@ -87,6 +100,7 @@ fn tickets_only(harness: &mut Harness<'static, App>) {
     harness.run_steps(10);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn chat_shows_at_rest_on_every_repo_pr_ticket_and_subtask_row() {
     let (mut harness, _) = entries("chat-entries-prs.json", GROUPED, TICKETS_WORLD);
@@ -114,6 +128,7 @@ fn chat_shows_at_rest_on_every_repo_pr_ticket_and_subtask_row() {
     assert!(shown(&harness, "Chat about API-33"), "a subtask row");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn each_entry_point_opens_one_tab_with_its_context_and_a_second_press_selects_it() {
     let (mut harness, calls) = entries("chat-entries-each.json", WORLD, TICKETS_WORLD);
@@ -162,6 +177,7 @@ fn each_entry_point_opens_one_tab_with_its_context_and_a_second_press_selects_it
     assert_eq!(opened(&calls), 1, "the opened card's Chat");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn ask_on_a_not_ready_row_opens_the_prs_chat_with_the_row_quoted() {
     let (mut harness, _) = entries("chat-entries-ask.json", WORLD, TICKETS_WORLD);
@@ -183,6 +199,7 @@ fn ask_on_a_not_ready_row_opens_the_prs_chat_with_the_row_quoted() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_closed_row_with_an_unread_chat_marks_its_chat_icon_and_opening_the_row_clears_it() {
     let (mut harness, calls) = entries("chat-entries-unread.json", WORLD, TICKETS_WORLD);
@@ -215,6 +232,7 @@ fn a_closed_row_with_an_unread_chat_marks_its_chat_icon_and_opening_the_row_clea
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn clicking_a_chat_icon_with_an_unread_bubble_clears_it_on_the_first_click() {
     let (mut harness, calls) = entries("chat-entries-unread-click.json", WORLD, TICKETS_WORLD);

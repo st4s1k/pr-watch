@@ -1455,7 +1455,7 @@ fn build_alerts_badge_prefers_open_errors_red_then_unread_notifications_amber() 
 
     let mut app = app_with_board("badge-alerts-errors.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildAlerts);
-    assert_eq!(label, "Build alerts");
+    assert_eq!(label, "Build alerts: 3 open errors");
     assert_eq!(badge, Some(("3".into(), Tone::Red)));
 
     let mut warn_read = board_fixture();
@@ -1472,7 +1472,7 @@ fn build_alerts_badge_prefers_open_errors_red_then_unread_notifications_amber() 
     });
     let mut warn_app = app_with_board("badge-alerts-warn.json", Board::new(warn_read));
     let (label, badge) = Bars { app: &mut warn_app }.tool_label_and_badge(Tool::BuildAlerts);
-    assert_eq!(label, "Build alerts");
+    assert_eq!(label, "Build alerts: 2 open errors");
     assert_eq!(badge, Some(("2".into(), Tone::Red)));
 
     let mut notes_board = Board::new(board_fixture());
@@ -1483,7 +1483,7 @@ fn build_alerts_badge_prefers_open_errors_red_then_unread_notifications_amber() 
         app: &mut notes_app,
     }
     .tool_label_and_badge(Tool::BuildAlerts);
-    assert_eq!(label, "Build alerts");
+    assert_eq!(label, "Build alerts: 2 unread notifications");
     assert_eq!(badge, Some(("2".into(), Tone::Amber)));
 
     let mut seen_board = Board::new(board_fixture());
@@ -1504,7 +1504,7 @@ fn build_activity_badge_prefers_faults_over_running_sessions_and_jobs() {
 
     let mut app = app_with_board("badge-activity.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildActivity);
-    assert_eq!(label, "Build activity");
+    assert_eq!(label, "Build activity: 3 faults");
     assert_eq!(badge, Some(("3".into(), Tone::Red)));
 
     let mut bad_read = board_fixture();
@@ -1518,7 +1518,7 @@ fn build_activity_badge_prefers_faults_over_running_sessions_and_jobs() {
     });
     let mut bad_app = app_with_board("badge-activity-bad-session.json", Board::new(bad_read));
     let (label, badge) = Bars { app: &mut bad_app }.tool_label_and_badge(Tool::BuildActivity);
-    assert_eq!(label, "Build activity");
+    assert_eq!(label, "Build activity: 2 faults");
     assert_eq!(badge, Some(("2".into(), Tone::Red)));
 
     let mut run_sess_read = board_fixture();
@@ -1540,7 +1540,7 @@ fn build_activity_badge_prefers_faults_over_running_sessions_and_jobs() {
         app: &mut run_sess_app,
     }
     .tool_label_and_badge(Tool::BuildActivity);
-    assert_eq!(label, "Build activity");
+    assert_eq!(label, "Build activity: 3 runner sessions");
     assert_eq!(badge, Some(("3".into(), Tone::Muted)));
 
     let mut run_job_read = board_fixture();
@@ -1553,7 +1553,7 @@ fn build_activity_badge_prefers_faults_over_running_sessions_and_jobs() {
         app: &mut run_job_app,
     }
     .tool_label_and_badge(Tool::BuildActivity);
-    assert_eq!(label, "Build activity");
+    assert_eq!(label, "Build activity: 2 running jobs");
     assert_eq!(badge, Some(("2".into(), Tone::Muted)));
 }
 
@@ -1565,7 +1565,7 @@ fn lanes_view_badge_counts_parked_items() {
 
     let mut app = app_with_board("badge-lanes.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.view_label_and_badge(MainView::Lanes);
-    assert_eq!(label, "Lanes parked");
+    assert_eq!(label, "Lanes: 4 parked");
     assert_eq!(badge, Some(("4".into(), Tone::Red)));
 }
 
@@ -1576,14 +1576,14 @@ fn topics_badge_prefers_waiting_topics_over_running_digs() {
 
     let mut app = app_with_board("badge-topics.json", seeded_badge_board());
     let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Topics);
-    assert_eq!(label, "Topics waiting");
+    assert_eq!(label, "Topics: 2 waiting");
     assert_eq!(badge, Some(("2".into(), Tone::Amber)));
 
     let mut digs_only = seeded_badge_board();
     digs_only.topics = Some(vec![]);
     let mut digs_app = app_with_board("badge-topics-digs.json", digs_only);
     let (label, badge) = Bars { app: &mut digs_app }.tool_label_and_badge(Tool::Topics);
-    assert_eq!(label, "Digs running");
+    assert_eq!(label, "Topics: 1 dig running");
     assert_eq!(badge, Some(("1".into(), Tone::Muted)));
 }
 
@@ -1665,8 +1665,8 @@ fn open_stripe_renders_dev_badge_labels_and_counts() {
     for expected in [
         "Build alerts",
         "Build activity",
-        "Lanes parked",
-        "Topics waiting",
+        "Lanes",
+        "Topics",
         "Build usage",
         "Build settings",
     ] {
@@ -1674,6 +1674,14 @@ fn open_stripe_renders_dev_badge_labels_and_counts() {
             texts.iter().any(|t| t == expected),
             "missing rendered stripe label {expected:?}"
         );
+    }
+    for tooltip in [
+        "Build alerts: 3 open errors",
+        "Build activity: 3 faults",
+        "Lanes: 4 parked",
+        "Topics: 2 waiting",
+    ] {
+        harness.get_by_label(tooltip);
     }
 }
 

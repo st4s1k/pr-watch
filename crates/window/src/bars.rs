@@ -878,13 +878,12 @@ impl Bars<'_> {
         let views = MainView::shown(self.app.state.jira_signed_in, dev_tools);
         let left_top = self.visible_tools(Slot::LeftTop);
         let left_bottom = self.visible_tools(Slot::LeftBottom);
-        let titles: Vec<Cow<'static, str>> = views
+        let titles = views
             .iter()
-            .map(|view| self.view_stripe_label(*view))
-            .chain(left_top.iter().map(|tool| self.tool_stripe_label(*tool)))
-            .chain(left_bottom.iter().map(|tool| self.tool_stripe_label(*tool)))
-            .collect();
-        let button_width = Self::stripe_width(ui, labels, titles.iter().map(AsRef::as_ref));
+            .map(|view| view.pane().title())
+            .chain(left_top.iter().map(|tool| tool.pane().title()))
+            .chain(left_bottom.iter().map(|tool| tool.pane().title()));
+        let button_width = Self::stripe_width(ui, labels, titles);
         let panel_width = button_width + 2.0 * f32::from(theme::ICON_BAR_PAD_X);
         let bar = Panel::left("icon_bar")
             .exact_size(panel_width)
@@ -942,20 +941,16 @@ impl Bars<'_> {
         let right_top = self.visible_tools(Slot::RightTop);
         let right_bottom = self.visible_tools(Slot::RightBottom);
         #[cfg_attr(not(feature = "dev"), allow(unused_mut))]
-        let mut titles: Vec<Cow<'static, str>> = right_top
+        let mut titles: Vec<&'static str> = right_top
             .iter()
-            .map(|tool| self.tool_stripe_label(*tool))
-            .chain(
-                right_bottom
-                    .iter()
-                    .map(|tool| self.tool_stripe_label(*tool)),
-            )
+            .map(|tool| tool.pane().title())
+            .chain(right_bottom.iter().map(|tool| tool.pane().title()))
             .collect();
         #[cfg(feature = "dev")]
         if self.app.frame.dev_tools_on() {
-            titles.push(Cow::Borrowed(DEV_CHAT));
+            titles.push(DEV_CHAT);
         }
-        let button_width = Self::stripe_width(ui, labels, titles.iter().map(AsRef::as_ref));
+        let button_width = Self::stripe_width(ui, labels, titles.into_iter());
         let panel_width = button_width + 2.0 * f32::from(theme::ICON_BAR_PAD_X);
         let bar = Panel::right("right_icon_bar")
             .exact_size(panel_width)
@@ -982,30 +977,10 @@ impl Bars<'_> {
             .saw_bar(Slot::RightTop, Slot::RightBottom, bar.response.rect);
     }
 
-    fn view_stripe_label(&self, view: MainView) -> Cow<'static, str> {
-        if view.is_dev() {
-            self.view_label_and_badge(view).0
-        } else {
-            Cow::Borrowed(view.pane().title())
-        }
-    }
-
-    fn tool_stripe_label(&self, tool: Tool) -> Cow<'static, str> {
-        if tool.is_dev() {
-            self.tool_label_and_badge(tool).0
-        } else {
-            Cow::Borrowed(tool.pane().title())
-        }
-    }
-
     fn view_button(&mut self, ui: &mut Ui, view: MainView, labels: bool, button_width: f32) {
         let picked = self.app.frame.middle_pane() == view.pane();
         let (name, badge) = self.view_label_and_badge(view);
-        let stripe_label = if view.is_dev() {
-            name.as_ref()
-        } else {
-            view.pane().title()
-        };
+        let stripe_label = view.pane().title();
         let t = theme::tokens(ui.ctx());
         let button = StripeButton {
             icon: view.icon(),
@@ -1086,11 +1061,7 @@ impl Bars<'_> {
     ) {
         let picked = self.app.on_screen(tool.pane());
         let (name, badge) = self.tool_label_and_badge(tool);
-        let stripe_label = if tool.is_dev() {
-            name.as_ref()
-        } else {
-            tool.pane().title()
-        };
+        let stripe_label = tool.pane().title();
         let t = theme::tokens(ui.ctx());
         let response = StripeButton {
             icon: tool.icon(),

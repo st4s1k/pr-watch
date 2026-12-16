@@ -20,6 +20,11 @@ impl TabBadge {
         (count > 0).then_some(Self { count, tone, label })
     }
 
+    fn count_word(count: usize, singular: &str, plural: &str) -> String {
+        let word = if count == 1 { singular } else { plural };
+        format!("{count} {word}")
+    }
+
     pub fn of(card: DevCard, board: &Board) -> Option<Self> {
         match card {
             DevCard::BuildAlerts => Self::alerts(board),
@@ -40,10 +45,24 @@ impl TabBadge {
                 + errors.bad.len()
         });
         if open_errors > 0 {
-            return Self::new(open_errors, Tone::Red, "Build alerts".into());
+            return Self::new(
+                open_errors,
+                Tone::Red,
+                format!(
+                    "Build alerts: {}",
+                    Self::count_word(open_errors, "open error", "open errors")
+                ),
+            );
         }
         let unread = notes::unread_count(board);
-        Self::new(unread, Tone::Amber, "Build alerts".into())
+        Self::new(
+            unread,
+            Tone::Amber,
+            format!(
+                "Build alerts: {}",
+                Self::count_word(unread, "unread notification", "unread notifications")
+            ),
+        )
     }
 
     fn activity(board: &Board) -> Option<Self> {
@@ -64,13 +83,35 @@ impl TabBadge {
         let bad_sessions = sessions.cleanup.len() + sessions.bad.len();
         let faults = stopped_runners + failed_jobs + bad_sessions;
         if faults > 0 {
-            return Self::new(faults, Tone::Red, "Build activity".into());
+            return Self::new(
+                faults,
+                Tone::Red,
+                format!(
+                    "Build activity: {}",
+                    Self::count_word(faults, "fault", "faults")
+                ),
+            );
         }
         if !sessions.runner.is_empty() {
-            return Self::new(sessions.runner.len(), Tone::Muted, "Build activity".into());
+            let count = sessions.runner.len();
+            return Self::new(
+                count,
+                Tone::Muted,
+                format!(
+                    "Build activity: {}",
+                    Self::count_word(count, "runner session", "runner sessions")
+                ),
+            );
         }
         let running_jobs = jobs.iter().filter(|job| job.running).count();
-        Self::new(running_jobs, Tone::Muted, "Build activity".into())
+        Self::new(
+            running_jobs,
+            Tone::Muted,
+            format!(
+                "Build activity: {}",
+                Self::count_word(running_jobs, "running job", "running jobs")
+            ),
+        )
     }
 
     fn lanes(board: &Board) -> Option<Self> {
@@ -78,7 +119,7 @@ impl TabBadge {
             .into_iter()
             .map(|lane| lane.parked.rows.len())
             .sum();
-        Self::new(count, Tone::Red, "Lanes parked".into())
+        Self::new(count, Tone::Red, format!("Lanes: {count} parked"))
     }
 
     fn topics(board: &Board) -> Option<Self> {
@@ -90,10 +131,14 @@ impl TabBadge {
             .filter(|topic| matches!(topics::state_word(&topic.state), "asking" | "waiting"))
             .count();
         if waiting > 0 {
-            return Self::new(waiting, Tone::Amber, "Topics waiting".into());
+            return Self::new(waiting, Tone::Amber, format!("Topics: {waiting} waiting"));
         }
         let digs = DigsCard::running_count(board);
-        Self::new(digs, Tone::Muted, "Digs running".into())
+        Self::new(
+            digs,
+            Tone::Muted,
+            format!("Topics: {} running", Self::count_word(digs, "dig", "digs")),
+        )
     }
 }
 

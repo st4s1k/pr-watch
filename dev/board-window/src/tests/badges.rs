@@ -72,7 +72,7 @@ fn topics_badge_prefers_waiting_topics_over_running_digs() {
         Some(TabBadge {
             count: 1,
             tone: Tone::Muted,
-            label: "Digs running".into(),
+            label: "Topics: 1 dig running".into(),
         })
     );
 
@@ -88,13 +88,13 @@ fn topics_badge_prefers_waiting_topics_over_running_digs() {
         Some(TabBadge {
             count: 1,
             tone: Tone::Amber,
-            label: "Topics waiting".into(),
+            label: "Topics: 1 waiting".into(),
         })
     );
 }
 
 #[test]
-fn dev_tab_labels_have_no_digits_while_badges_keep_count_and_tone() {
+fn dev_tab_labels_explain_badge_counts_with_tone() {
     let mut board = Board::new(json!({
         "errors": {
             "Ok": {
@@ -150,10 +150,20 @@ fn dev_tab_labels_have_no_digits_while_badges_keep_count_and_tone() {
     board.fail("Build failed", 1);
 
     let expected = [
-        (DevCard::BuildAlerts, 1, Tone::Red, "Build alerts"),
-        (DevCard::BuildActivity, 2, Tone::Red, "Build activity"),
-        (DevCard::Lanes, 1, Tone::Red, "Lanes parked"),
-        (DevCard::Topics, 1, Tone::Amber, "Topics waiting"),
+        (
+            DevCard::BuildAlerts,
+            1,
+            Tone::Red,
+            "Build alerts: 1 open error",
+        ),
+        (
+            DevCard::BuildActivity,
+            2,
+            Tone::Red,
+            "Build activity: 2 faults",
+        ),
+        (DevCard::Lanes, 1, Tone::Red, "Lanes: 1 parked"),
+        (DevCard::Topics, 1, Tone::Amber, "Topics: 1 waiting"),
     ];
     for (card, count, tone, label) in expected {
         let badge =
@@ -161,11 +171,6 @@ fn dev_tab_labels_have_no_digits_while_badges_keep_count_and_tone() {
         assert_eq!(badge.count, count, "{card:?}");
         assert_eq!(badge.tone, tone, "{card:?}");
         assert_eq!(badge.label, label, "{card:?}");
-        assert!(
-            !badge.label.chars().any(|c| c.is_ascii_digit()),
-            "digit in label for {card:?}: {}",
-            badge.label
-        );
     }
     assert_eq!(TabBadge::of(DevCard::BuildUsage, &board), None);
     assert_eq!(TabBadge::of(DevCard::BuildSettings, &board), None);
@@ -189,7 +194,7 @@ fn build_alerts_badge_prefers_open_errors_over_notifications_and_counts_bad_rows
         Some(TabBadge {
             count: 1,
             tone: Tone::Red,
-            label: "Build alerts".into(),
+            label: "Build alerts: 1 open error".into(),
         })
     );
 
@@ -201,7 +206,7 @@ fn build_alerts_badge_prefers_open_errors_over_notifications_and_counts_bad_rows
         Some(TabBadge {
             count: 2,
             tone: Tone::Amber,
-            label: "Build alerts".into(),
+            label: "Build alerts: 2 unread notifications".into(),
         })
     );
 }
@@ -233,7 +238,7 @@ fn build_activity_badge_falls_back_from_faults_to_running_sessions_then_jobs() {
         Some(TabBadge {
             count: 2,
             tone: Tone::Muted,
-            label: "Build activity".into(),
+            label: "Build activity: 2 runner sessions".into(),
         })
     );
 
@@ -254,7 +259,7 @@ fn build_activity_badge_falls_back_from_faults_to_running_sessions_then_jobs() {
         Some(TabBadge {
             count: 1,
             tone: Tone::Muted,
-            label: "Build activity".into(),
+            label: "Build activity: 1 running job".into(),
         })
     );
 }

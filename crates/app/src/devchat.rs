@@ -246,6 +246,7 @@ impl DevChatApi {
             "/api/chat/open" => api.open(&self.normalized_open_body(body), ""),
             "/api/chat/send" => api.send_and_type(body),
             "/api/chat/stop" => api.stop(body),
+            "/api/chat/model" => api.model(body),
             "/api/chat/close" => api.close(body),
             "/api/chat/seen" => api.seen(body),
             "/api/chat/widget" => api.widget_action(body),
@@ -305,6 +306,7 @@ impl DevChatApi {
             path,
             "/api/chat/send"
                 | "/api/chat/stop"
+                | "/api/chat/model"
                 | "/api/chat/close"
                 | "/api/chat/clear"
                 | "/api/chat/seen"

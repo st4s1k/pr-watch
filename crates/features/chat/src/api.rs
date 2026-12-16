@@ -305,6 +305,7 @@ impl<'a> Api<'a> {
             self.notifier,
             &chat,
         )
+        .with_card(self.card)
         .choose(self.conn, model, effort, self.now)
         {
             Ok(()) => (

@@ -80,6 +80,50 @@ fn a_model_outside_the_providers_list_is_refused() {
     assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().model, "");
 }
 
+#[test]
+fn model_restart_while_idle_keeps_opening_card_context() {
+    let mut w = World::new("model-idle-card");
+    w.live("chat", "idle");
+    let mut sessions = MockSessions::new();
+    sessions.expect_end().returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    let seen_input = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let seen = std::sync::Arc::clone(&seen_input);
+    sessions
+        .expect_start()
+        .once()
+        .returning(move |_, _, _, command| {
+            *seen.lock().unwrap() = command.last().cloned().unwrap_or_default();
+            Ok(())
+        });
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+
+    let id = w.chat.id.clone();
+    let (status, answer) = Api::new(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut w.conn,
+        NOW,
+    )
+    .with_card("Opening card context for restart")
+    .model(&json!({"id": id, "model": "sonnet", "effort": "high"}));
+
+    assert_eq!(status, 200, "{answer}");
+    let prompt = seen_input.lock().unwrap().clone();
+    assert!(
+        prompt.contains("Opening card context for restart"),
+        "expected card context in restart prompt, got: {prompt}"
+    );
+}
+
 fn board() -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board.expect_site().returning(String::new);

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Changing the model in Dev chat works again
+
+- **Fixed** Picking a model or effort in Dev chat no longer fails with a 404 error.
+  `DevChatApi` now routes `/api/chat/model` to the dev chat database and keeps the chosen model and effort across reads.
+- **Fixed** Switching models while a chat is idle now keeps its opening card context when the session restarts.
+
 ### Split the sidebar repo list into smaller functions
 
 - **Changed** Nothing changes for you. `Sidebar::repos` in `crates/window/src/sidebar.rs` is now split into

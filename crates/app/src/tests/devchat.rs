@@ -41,6 +41,12 @@ fn routes_dev_chat_endpoints_against_dev_db_and_passes_regular_chats_through() {
             &json!({"id": "regular-chat", "text": "hello"})
         )
         .is_none());
+    assert!(api
+        .handle_post(
+            "/api/chat/model",
+            &json!({"id": "regular-chat", "model": "sonnet", "effort": "high"})
+        )
+        .is_none());
 
     let mut conn = store::open(&api.dev_state_dir().db()).unwrap();
     let chat = Chat::open_record(
@@ -406,5 +412,43 @@ fn dev_chat_open_and_clear_ask_chips_with_first_words() {
         assert_eq!(call.model, "haiku");
         assert!(call.prompt.contains(&expected_first), "{}", call.prompt);
     }
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn dev_chat_model_route_updates_pick_and_handle_read_preserves_it() {
+    let (root, app_state, dev_home, checkout) = temp_world("model-route");
+    Settings::put(
+        &app_state,
+        &["sessions", "provider_rules"],
+        json!([{"session": "chat", "cli": "claude", "model": "opus", "effort": "low"}]),
+    )
+    .unwrap();
+    let api = DevChatApi::with_paths(app_state, dev_home, checkout.clone());
+
+    let mut conn = store::open(&api.dev_state_dir().db()).unwrap();
+    let chat = Chat::open_record(
+        &mut conn,
+        &json!({"folder": checkout, "name": "pr-watch-dev"}),
+        100,
+    )
+    .unwrap();
+    drop(conn);
+
+    let switched = api
+        .handle_post(
+            "/api/chat/model",
+            &json!({"id": chat.id, "model": "sonnet", "effort": "high"}),
+        )
+        .expect("dev chat model should be handled");
+    assert!(switched.ok, "{:?}", switched.body);
+
+    let read = api
+        .handle_read(&format!("/api/chat?id={}&since=0", chat.id))
+        .expect("dev chat read should be handled");
+    assert!(read.ok, "{:?}", read.body);
+    assert_eq!(read.body["model"]["id"], "sonnet");
+    assert_eq!(read.body["model"]["effort"], "high");
+
     let _ = fs::remove_dir_all(&root);
 }

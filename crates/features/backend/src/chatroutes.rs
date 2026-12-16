@@ -137,13 +137,17 @@ impl ChatRoutes {
     }
 
     fn card_text(runtime: &AppRuntime, id: &str) -> String {
+        Self::card_text_when(runtime, id, false)
+    }
+
+    fn card_text_when(runtime: &AppRuntime, id: &str, when_live: bool) -> String {
         let Ok(conn) = runtime.reader() else {
             return String::new();
         };
         let Some(chat) = Chat::get(&conn, id) else {
             return String::new();
         };
-        if ChatSession::live(&conn, &chat).is_some() {
+        if !when_live && ChatSession::live(&conn, &chat).is_some() {
             return String::new();
         }
         let asked = chat.args["key"]
@@ -359,12 +363,16 @@ impl ChatRoutes {
     }
 
     pub fn model(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
+        let id = request["id"].as_str().unwrap_or("");
+        let card = Self::card_text_when(runtime, id, true);
         let state_dir = runtime.state_dir.clone();
         let parts = Arc::clone(&runtime.parts);
         let body = request.clone();
         runtime
             .write_blocking(move |conn| {
-                Self::api(&state_dir, &*parts, conn, clock::now()).model(&body)
+                Self::api(&state_dir, &*parts, conn, clock::now())
+                    .with_card(&card)
+                    .model(&body)
             })
             .unwrap_or_else(|why| (500, json!({"ok": false, "message": why.to_string()})))
     }

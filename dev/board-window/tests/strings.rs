@@ -4,6 +4,7 @@ use std::process::Command;
 struct World {
     repo: PathBuf,
     words: PathBuf,
+    app: PathBuf,
 }
 
 fn git(repo: &Path, args: &[&str]) {
@@ -27,6 +28,7 @@ fn world(name: &str, words: &str) -> World {
     World {
         repo,
         words: words_file,
+        app: top.join("app"),
     }
 }
 
@@ -51,6 +53,7 @@ impl World {
             .args(args)
             .env("PR_WATCH_TOOLS", self.repo.join("dev"))
             .env("PRW_STRINGS_FILE", &self.words)
+            .env("PRW_STATE_DIR", &self.app)
             .output()
             .unwrap();
         (
@@ -86,12 +89,7 @@ fn a_hit_is_printed_as_file_line_text_and_fails_a_clean_repo_passes() {
 #[test]
 fn the_exempt_files_may_hold_the_words_and_the_user_id_only_as_a_number_of_its_own() {
     let w = world("exempt", WORDS);
-    for path in [
-        "support.json",
-        "pic.png",
-        "Cargo.lock",
-        "crates/x/Cargo.lock",
-    ] {
+    for path in ["pic.png", "Cargo.lock", "crates/x/Cargo.lock"] {
         w.put(path, "zorblax\n");
     }
     w.put("dashboard/vendor/min.js", "a=1777;b=7770;c=x777y\n");
@@ -180,4 +178,171 @@ fn a_wrong_call_is_exit_2() {
         said.contains("usage: prw-dev run strings [--staged]"),
         "{said}"
     );
+}
+
+const MADE_UP: &str = "<rss><channel><title>Acme Jira</title><item><title>[SHOP-8123] [BE] Hamster feed &amp; purple water bottle refill</title><key id=\"1\">SHOP-8123</key><summary>Hamster feed &amp; purple water bottle refill</summary></item></channel></rss>";
+
+impl World {
+    fn with_tickets(self) -> World {
+        let tickets = self.app.join("tickets/api/SHOP-8123");
+        std::fs::create_dir_all(&tickets).unwrap();
+        std::fs::write(tickets.join("SHOP-8123.xml"), MADE_UP).unwrap();
+        let config = serde_json::json!({"tickets_dir": self.app.join("tickets")});
+        std::fs::write(self.app.join("config.json"), config.to_string()).unwrap();
+        self
+    }
+
+    fn with_db(self) -> World {
+        let db = prw_store::store::open(&self.app.join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                (
+                    "tickets-read",
+                    r#"{"rows": [{"key": "SHOP-8456", "title": "Teapot lids arrive without any wooden handle", "parent": {"key": "SHOP-8457", "title": "PR Watch shows every teapot lid twice"}}]}"#,
+                ),
+            )?;
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                (
+                    "note:finding:api#7",
+                    r#"{"title": "Biscuit tin opens upside down"}"#,
+                ),
+            )?;
+            Ok::<_, anyhow::Error>(())
+        })
+        .unwrap();
+        self
+    }
+}
+
+#[test]
+fn four_words_in_a_row_of_a_real_title_are_a_hit_told_without_the_text() {
+    let w = world("title", WORDS).with_tickets();
+    w.put("a.md", "the purple water bottle\nHamster feed for all\n");
+    w.add();
+    assert_eq!(w.run(&[]), (0, String::new()), "three words are no title");
+    w.put(
+        "dev/b.md",
+        "fine\nsee \"Purple water-bottle: refill\" here\n",
+    );
+    w.put(
+        "dev/c.md",
+        "fine\n\nthe feed & purple\n  water bottle is wrapped\n",
+    );
+    w.add();
+    assert_eq!(
+        w.run(&[]),
+        (
+            1,
+            "dev/b.md:2: words of a real ticket title\ndev/c.md:3: words of a real ticket title\n"
+                .to_string()
+        )
+    );
+}
+
+#[test]
+fn a_real_number_behind_any_ticket_prefix_is_a_hit() {
+    let w = world("number", WORDS).with_tickets().with_db();
+    w.put(
+        "a.md",
+        "ABC-8124 SHOP-81234 port 8123 ABC-123 RFC-8123 x-8123 9-8123\n",
+    );
+    w.add();
+    assert_eq!(w.run(&[]), (0, String::new()));
+    w.put(
+        "b.md",
+        "fine\nABC-8123\nfix-stuck-8123\nteam_SHOP-8456_x and API-8457\n",
+    );
+    w.add();
+    assert_eq!(
+        w.run(&[]),
+        (
+            1,
+            [2, 3, 4, 4]
+                .map(|line| format!("b.md:{line}: a real ticket number\n"))
+                .concat()
+        )
+    );
+}
+
+#[test]
+fn the_apps_db_gives_titles_too_but_not_findings_nor_titles_about_pr_watch() {
+    let w = world("db", WORDS).with_db();
+    w.put(
+        "a.md",
+        "Biscuit tin opens upside down\nPR Watch shows every teapot lid twice\n",
+    );
+    w.add();
+    assert_eq!(w.run(&[]), (0, String::new()));
+    w.put("b.md", "Teapot lids arrive without any handle\n");
+    w.add();
+    assert_eq!(
+        w.run(&[]),
+        (1, "b.md:1: words of a real ticket title\n".to_string())
+    );
+}
+
+#[test]
+fn staged_reads_titles_in_the_index_of_the_files_that_change() {
+    let w = world("titlestaged", WORDS).with_tickets();
+    w.put("old.md", "purple water bottle refill\n");
+    w.add();
+    assert_eq!(w.run(&["--staged"]).0, 1, "a first commit counts whole");
+    git(
+        &w.repo,
+        &[
+            "-c",
+            "user.name=x",
+            "-c",
+            "user.email=a@b.c",
+            "commit",
+            "-q",
+            "-m",
+            "start",
+        ],
+    );
+    w.put("new.md", "clean\n");
+    w.add();
+    w.put("new.md", "SHOP-8123\n");
+    assert_eq!(
+        w.run(&["--staged"]),
+        (0, String::new()),
+        "a file the commit does not change is left to the whole check"
+    );
+    w.add();
+    assert_eq!(
+        w.run(&["--staged"]),
+        (1, "new.md:1: a real ticket number\n".to_string())
+    );
+    assert_eq!(w.run(&[]).1.lines().count(), 2);
+}
+
+#[test]
+fn a_word_with_a_word_border_is_found() {
+    let w = world("border", "\\bzorb\\b\n");
+    w.put("a.md", "zorblax\n");
+    w.add();
+    assert_eq!(w.run(&[]), (0, String::new()));
+    w.put("b.md", "the zorb team\n");
+    w.add();
+    assert_eq!(w.run(&[]), (1, "b.md:1:the zorb team\n".to_string()));
+}
+
+#[test]
+fn a_phone_number_is_a_hit_with_no_tickets_folder_and_is_not_told() {
+    let w = world("phone", WORDS);
+    w.put(
+        "a.md",
+        "at +1700000000000000, 0123456789, 1.012345678, x012345678 and +0200\n",
+    );
+    w.add();
+    assert_eq!(w.run(&[]), (0, String::new()));
+    let (world, local) = ("12345678", "2345678");
+    w.put("b.json", &format!("{{\n  \"phone\": \"+999{world}\"\n}}\n"));
+    w.put("c.md", &format!("call 01{local}.\n"));
+    w.add();
+    let both = "b.json:2: a phone number\nc.md:1: a phone number\n".to_string();
+    assert_eq!(w.run(&[]), (1, both.clone()));
+    assert_eq!(w.run(&["--staged"]), (1, both));
 }

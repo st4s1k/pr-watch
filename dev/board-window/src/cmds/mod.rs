@@ -32,6 +32,7 @@ pub mod queueadd;
 pub mod queuedir;
 pub mod queuepropose;
 pub mod queuerename;
+pub mod realtickets;
 pub mod refactorfind;
 pub mod replycheck;
 pub mod say;

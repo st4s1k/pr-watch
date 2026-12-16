@@ -103,7 +103,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   the `queue` branch: every lane's item file changes are committed and pushed there.
 - Commit messages plain; no Co-Authored-By or other AI attribution lines. The pre-commit check refuses personal or
   company names in shipped files (`prw-dev run strings`; its words are in `~/.pr-watch-dev/strings.txt`, in no repo): write "the maintainer", never a name. No personal or company
-  strings in tracked files, except `support.json`, the pictures and `Cargo.lock`.
+  strings in tracked files, except the pictures, the fonts and `Cargo.lock`. The same check reads the real ticket titles and
+  numbers on this Mac and refuses them too, and phone numbers: in a test or a doc, invent both.
 - Push: `prw-dev run hand-push`. It waits its turn at the ship lock, then fetches, rebases with `--autostash`, checks the moved commit and pushes HEAD to main. Never force-push.
 
 ### Release

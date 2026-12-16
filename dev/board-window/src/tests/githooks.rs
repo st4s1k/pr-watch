@@ -144,6 +144,50 @@ fn commit_msg_rejects_matching_strings_except_on_queue_branch() {
 }
 
 #[test]
+fn commit_msg_rejects_a_real_title_or_number_without_telling_it() {
+    let dir = std::env::temp_dir().join(format!("prw-commit-msg-titles-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let app = dir.join("app");
+    std::fs::create_dir_all(app.join("tickets")).unwrap();
+    std::fs::write(
+        app.join("config.json"),
+        serde_json::json!({"tickets_dir": app.join("tickets")}).to_string(),
+    )
+    .unwrap();
+    std::fs::write(
+        app.join("tickets/SHOP-8123.xml"),
+        "<title>[SHOP-8123] Purple water bottle refill</title><key id=\"1\">SHOP-8123</key>",
+    )
+    .unwrap();
+    let words = dir.join("strings.txt");
+    std::fs::write(&words, "secretcorp\n").unwrap();
+    let strings = Strings::at(&words).with_tickets(&app);
+
+    assert!(strings.check_text("Purple water and a bottle").is_ok());
+    assert!(strings
+        .check_text(&format!("Call +999{}", "12345678"))
+        .is_err());
+    let title = strings
+        .check_text("Fix the purple water bottle refill")
+        .unwrap_err();
+    let number = strings.check_text("Fix ABC-8123").unwrap_err();
+    assert_eq!(
+        title.to_string(),
+        "words of a real ticket title in commit message, line 1 (prw-dev run strings)."
+    );
+    assert_eq!(
+        number.to_string(),
+        "a real ticket number in commit message, line 1 (prw-dev run strings)."
+    );
+
+    let message = dir.join("COMMIT_EDITMSG");
+    std::fs::write(&message, "Fix ABC-8123\n").unwrap();
+    assert_eq!(GitHooks::commit_msg_with(&message, &strings, false), 1);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn check_commits_output_rejects_matching_strings() {
     let dir = std::env::temp_dir().join(format!("prw-push-strings-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

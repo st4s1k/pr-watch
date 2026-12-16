@@ -84,7 +84,7 @@ A name is `<ticket>-<repo>-<pr>-<job>`, from the widest scope to the narrowest. 
 
 ## What PR Watch does with it now
 
-- It logs each move of a ticket's step and of a story's session in `state-machine.log`, in the state folder, one line per move.
+- It logs each move of a ticket's step and of a story's session in `logs/state-machine.log`, in the state folder, one line per move.
 - The step words and asks of a ticket's session are decided by the table: one it has no row for is refused with one line and logged as `refused`; nothing is kept.
 - Start, Resume, Stop and Build it are moves by you, decided by the table: one it has no row for is refused with one line (`ABC-11's session runs: Stop it first`), nothing starts or stops, and nothing is kept. A session is kept under its own ticket's key, a subtask's too.
 - Every move goes through the door: a move the table has no row for is refused and its key is parked.

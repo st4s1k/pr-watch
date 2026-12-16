@@ -11,7 +11,7 @@ From the top, each section lists its PRs newest first (and **In review** puts ca
 
 Each section folds at its heading. Click the heading, with its caret, to close it. A folded section says how many PRs it holds. **In review** shows **N need you** in amber while any card inside needs you. Other sections show *"· nothing needs you"* or *"· no review yet"* while empty of needs. Each band stays as you left it across restarts.
 
-A teammate's PR sits in the first section it matches:
+The sections stand in this order on screen. PR Watch matches a teammate's PR in the order **Draft**, **Approved**, **Not reviewed**, **In review**, then **Review requested**:
 
 - **Review requested**: GitHub asks you or your team for a review. An **Auto review** tag marks PRs queued for automatic review. Single-click selects a row; double-click or the row's **Detail** button opens its **Detail** pane.
 - **In review**: a PR Watch review pass or a review by you exists. **Asks you**, **Stopped**, and **Ready to approve** cards need you. Other tags are **Reviewing**, **Queued**, **Asked again**, **New commits**, **Changes asked**, **All handled** (every finding is handled), and **Nothing found**.

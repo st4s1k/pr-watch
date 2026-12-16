@@ -45,6 +45,8 @@ story's next subtask waits for it. A session that has not said done two hours af
 Errors panel. Off: the session writes nothing to Jira
 after the merge, no status comment included.
 
+The switch is under **Advanced**.
+
 Key `tickets.finish_in_jira`, default `true`.
 
 ## Your PRs
@@ -91,6 +93,8 @@ That comment then holds **Merge** until its author reads your reply: they reply,
 PR after it. The card says *"waits for lena to read your reply"*. An approving review's note holds nothing. Off: such
 a reply waits for your **Post** on the card, and once posted the comment counts as answered.
 
+The switch is under **Advanced**.
+
 Key `post_every_reply.on`, default `true`.
 
 ### Ask again after fixes
@@ -101,6 +105,8 @@ their review is of an earlier commit with other changes, or GitHub dismissed it.
 range-diff` "=") loses nothing, so nobody is asked, unless the repo dismisses approvals on a push. Never a bot,
 never you, never on a draft. One GitHub refuses (no longer a collaborator) is not asked again for that push. Each ask is one line in
 Activity: *"asked lena to review again: a push since their review"*. Off: nobody is asked again.
+
+The switch is under **Advanced**.
 
 Key `ask_again.on`, default `true`.
 
@@ -122,6 +128,8 @@ no session. Any other starts a session named `<ticket>-<repo>-<pr>-conflict` wit
 the files, stages them and says so, and PR Watch pushes with a lease. If it cannot tell which side should win, it gives
 the conflict back as a call. Nothing is sent to a session that is working on something else. Off: a conflict waits for
 your **Solve**.
+
+The switch is under **Advanced**.
 
 Key `solve_conflicts.on`, default `true`.
 
@@ -165,6 +173,8 @@ nothing. No lock, approval or change request. The comment is replaced when the c
 when the conflict is gone. It counts toward the daily limit; the size limit counts only the PR's diff in the
 conflicting files. A Not reviewed PR gets nothing.
 
+The switch is under **Advanced**.
+
 Key `suggest_conflicts.on`, default `true`; rules may set it per repo or author.
 
 ### Look into failing checks
@@ -177,6 +187,8 @@ checks" section in the PR's triage note, one fold per check, or one comment of i
 that turns green leaves it, and it goes when none is left. Your own PRs: under the check on their My PRs card,
 nothing on GitHub. Once per failing check and head, counted toward the daily limit; it waits after the full reviews
 of its queue. A Not reviewed PR gets nothing.
+
+The switch is under **Advanced**.
 
 Key `investigate_checks.on`, default `true`; rules may set it per repo or author. On your own PRs it also decides the
 rerun and the check session: PR Watch runs a red required check again once per head; still red, it starts a session

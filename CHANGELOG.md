@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs sweep for four docs pages
+
+- **Changed** Nothing changes for you, only four docs pages.
+  `docs/using/activity/README.md` drops the old note about What's new.
+- **Changed** `docs/using/cards/README.md` now lists the exact match order for a teammate's PR.
+  `docs/configuration/automation/README.md` marks all seven switches under Advanced.
+- **Changed** `docs/how-it-works/ticket-states/README.md` now names `logs/state-machine.log`.
+
 ### Removed two unused dependencies of `prw-backend`
 
 - **Changed** Nothing changes for you. `prw-backend` no longer declares `tracing` and `mockall`, which it did not use.

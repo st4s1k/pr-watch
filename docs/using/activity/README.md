@@ -79,7 +79,7 @@ It is read from the records in `pr-watch.db` and the session hosts.
 
 **Activity**, a button at the bottom of the left bar, opens the **Activity** panel. One app process reads Activity in-process as it comes on screen, and again on the refresh icon, a filter or a page. Each read works out **Models this week** from the logs of the week's sessions.
 
-- A row has its kind's icon and what PR Watch did, and under it when and how long ago. A click opens the PR on GitHub, or Settings for a settings change. An update row opens nothing yet, as What's new has not moved to the window.
+- A row has its kind's icon and what PR Watch did, and under it when and how long ago. A click opens the PR on GitHub, or Settings for a settings change. An update row opens nothing.
 - **Kind** and **Repo** filter the list and show its first page. Each kind says how many rows it has in all. The old Stale-main guard is listed only while it has rows.
 - **Models this week** folds one line for each kind of session and model of the last 7 days: its passes, its use a pass and its share of the use. It stays as you leave it through each read.
 - **Newer**, **Page 2 of 3** and **Older** show only with more than one page. The foot counts every action, whatever the filters.

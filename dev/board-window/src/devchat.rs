@@ -189,6 +189,7 @@ impl DevChat {
                 checkout.display()
             ),
             "settled choices: titles via grep -n '^- \\*\\*' DECISIONS.md → open decisions/ files your work touches.".to_string(),
+            "queuing: 1-fix bugs queue at once w/o asking; ask only for UI previews, real trade-offs, or outward actions.".to_string(),
             format!("waiting topics: {}/topics/.", home.display()),
         ];
         if cli == Cli::Agy {

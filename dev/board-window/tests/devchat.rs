@@ -201,3 +201,15 @@ fn first_words_for_agy_omits_claude_room_line() {
     assert!(claude_words.contains("week: used 47.0 %"), "{claude_words}");
     assert!(!agy_words.contains("week: used 47.0 %"), "{agy_words}");
 }
+
+#[test]
+fn first_words_tells_dev_chat_to_queue_one_fix_bugs_without_asking() {
+    use prw_core::cli::Cli;
+    let w = World::new("first-words-queuing");
+    let home = w.0.join("dev");
+    for cli in [Cli::Claude, Cli::Agy] {
+        let words = DevChat::first_words_for(&w.0, &home, cli);
+        assert!(words.contains("1-fix bugs queue at once"), "{words}");
+        assert!(words.contains("UI previews"), "{words}");
+    }
+}

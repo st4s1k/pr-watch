@@ -17,6 +17,7 @@ fn agy_turn_args_pass_json_timeout_no_slash_and_read_only_settings() {
         reads: &[],
         flags: &flags,
         limit: Duration::from_secs(90),
+        no_tools: false,
     };
     let args = agy_args(&turn);
     assert!(args.windows(2).any(|w| w == ["-p", "sort PRJ-11"]));
@@ -30,6 +31,35 @@ fn agy_turn_args_pass_json_timeout_no_slash_and_read_only_settings() {
     assert_eq!(settings["trustedWorkspaces"], json!(["/work/state"]));
     assert_eq!(settings["permissions"]["deny"], json!(["command(*)"]));
     assert_eq!(settings["orchestrator"]["enabled"], true);
+}
+
+#[test]
+fn zero_tool_turn_passes_empty_tools_for_claude_and_deny_all_for_agy() {
+    let flags = ModelFlags::default();
+    let claude_turn = Turn {
+        cli: Cli::Claude,
+        name: "learned-rules",
+        prompt: "classify",
+        folder: Path::new("/work/state"),
+        reads: &[],
+        flags: &flags,
+        limit: Duration::from_secs(60),
+        no_tools: true,
+    };
+    let (tools, folders, allow) = HostProvider::claude_scope(&claude_turn);
+    assert_eq!(tools, "");
+    assert_eq!(folders, Vec::<PathBuf>::new());
+    assert_eq!(allow, Vec::<String>::new());
+
+    let agy_turn = Turn {
+        cli: Cli::Agy,
+        ..claude_turn
+    };
+    let args = agy_args(&agy_turn);
+    let pos = args.iter().position(|a| a == "--settings").unwrap();
+    let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
+    assert!(settings.get("trustedWorkspaces").is_none());
+    assert_eq!(settings["permissions"]["deny"], json!(["*"]));
 }
 
 #[test]

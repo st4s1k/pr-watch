@@ -65,6 +65,7 @@ struct Place<'a> {
 struct Words<'a> {
     id: &'a str,
     author: Option<&'a Author>,
+    author_association: &'a str,
     body: &'a str,
     url: &'a str,
 }
@@ -81,6 +82,8 @@ fn say(words: &Words<'_>, place: &Place<'_>, approved: bool) -> Thread {
         url: words.url.into(),
         at: place.at.into(),
         kind: place.kind.into(),
+        author_association: words.author_association.into(),
+        bot: bot(words.author),
         flags: crate::picture::ThreadFlags {
             approved,
             ..Default::default()
@@ -132,6 +135,7 @@ impl<'a> Conversation<'a> {
                 let words = Words {
                     id: &c.id,
                     author: c.author.as_ref(),
+                    author_association: &c.author_association,
                     body: &c.body,
                     url: &c.url,
                 };
@@ -157,6 +161,7 @@ impl<'a> Conversation<'a> {
             let words = Words {
                 id: &review.id,
                 author,
+                author_association: &review.author_association,
                 body: &review.body,
                 url: &review.url,
             };

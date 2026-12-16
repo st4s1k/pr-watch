@@ -18,6 +18,8 @@ pub mod keepgoing;
 pub mod keys;
 pub mod launch;
 pub mod learned;
+pub mod learnedguard;
+pub mod learnedpass;
 pub mod listed;
 pub mod live;
 pub mod messenger;

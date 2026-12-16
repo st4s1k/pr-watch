@@ -13,8 +13,8 @@ impl<'a> PrQuery<'a> {
 
     pub fn talk_fields() -> String {
         format!(
-            "comments(last: 100) {{ totalCount nodes {{ id url createdAt body isMinimized {AUTHOR} }} }} \
-             reviews(last: 100) {{ totalCount nodes {{ id url state body submittedAt createdAt {AUTHOR} commit {{ oid }} }} }} "
+            "comments(last: 100) {{ totalCount nodes {{ id url createdAt body isMinimized authorAssociation {AUTHOR} }} }} \
+             reviews(last: 100) {{ totalCount nodes {{ id url state body submittedAt createdAt authorAssociation {AUTHOR} commit {{ oid }} }} }} "
         )
     }
 
@@ -39,8 +39,8 @@ impl<'a> PrQuery<'a> {
              ... on ReviewRequestRemovedEvent {{ createdAt requestedReviewer {{ __typename ... on User {{ login }} ... on Team {{ slug }} }} }} }} }} \
              {conversation} \
              reviewThreads(first: 100) {{ totalCount nodes {{ id isResolved isOutdated path line resolvedBy {{ login }} comments(first: 1) {{ totalCount nodes {{ \
-             {AUTHOR} body url createdAt databaseId pullRequestReview {{ id }} }} }} \
-             last: comments(last: 3) {{ totalCount nodes {{ databaseId {AUTHOR} body url createdAt }} }} }} }} \
+             {AUTHOR} authorAssociation body url createdAt databaseId pullRequestReview {{ id }} }} }} \
+             last: comments(last: 3) {{ totalCount nodes {{ databaseId {AUTHOR} authorAssociation body url createdAt }} }} }} }} \
              commits(last: 1) {{ totalCount nodes {{ commit {{ statusCheckRollup {{ contexts(first: 100) {{ totalCount nodes {{ __typename \
              ... on CheckRun {{ name detailsUrl startedAt completedAt status conclusion isRequired(pullRequestNumber: {number}) }} \
              ... on StatusContext {{ context targetUrl description createdAt state isRequired(pullRequestNumber: {number}) }} }} }} }} }} }} }} }} "

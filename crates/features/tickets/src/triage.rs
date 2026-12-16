@@ -235,6 +235,7 @@ impl Triage {
             reads: &reads,
             flags: &flags,
             limit: LIMIT,
+            no_tools: false,
         })?;
         if reply.trim().is_empty() {
             return Err(Error::Refused(format!(

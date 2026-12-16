@@ -32,6 +32,7 @@ fn the_sorting_turn_starts_claude_with_telemetry_off() {
             reads: &[],
             flags: &flags,
             limit: Duration::from_secs(30),
+            no_tools: false,
         })
         .expect("a turn");
 
@@ -66,6 +67,7 @@ fn the_sorting_turn_reads_only_its_state_its_tickets_and_its_two_skill_folders()
             reads: std::slice::from_ref(&tickets),
             flags: &flags,
             limit: Duration::from_secs(30),
+            no_tools: false,
         })
         .expect("a turn");
 

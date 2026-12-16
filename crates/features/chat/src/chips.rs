@@ -54,6 +54,7 @@ impl PreparedChips {
                 reads: &[],
                 flags: &self.flags,
                 limit: LIMIT,
+                no_tools: false,
             })
             .ok()?;
         Chips::parse(&reply)

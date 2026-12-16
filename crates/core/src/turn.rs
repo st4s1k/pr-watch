@@ -12,4 +12,5 @@ pub struct Turn<'a> {
     pub reads: &'a [PathBuf],
     pub flags: &'a ModelFlags,
     pub limit: Duration,
+    pub no_tools: bool,
 }

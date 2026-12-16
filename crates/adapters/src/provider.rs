@@ -64,8 +64,10 @@ impl Provider for HostProvider {
 }
 
 impl HostProvider {
-    fn claude_turn(turn: &Turn) -> Result<String, TurnError> {
-        let claude = find("claude").ok_or(TurnError::NoClaudeCode)?;
+    fn claude_scope(turn: &Turn) -> (&'static str, Vec<PathBuf>, Vec<String>) {
+        if turn.no_tools {
+            return ("", Vec::new(), Vec::new());
+        }
         let folders = Self::folders(turn);
         let allow: Vec<String> = std::iter::once("Skill".to_string())
             .chain(
@@ -74,11 +76,17 @@ impl HostProvider {
                     .map(|dir| format!("Read(/{}/**)", dir.display())),
             )
             .collect();
+        (TOOLS, folders, allow)
+    }
+
+    fn claude_turn(turn: &Turn) -> Result<String, TurnError> {
+        let claude = find("claude").ok_or(TurnError::NoClaudeCode)?;
+        let (tools, folders, allow) = Self::claude_scope(turn);
         let settings =
             json!({"permissions": {"blockReadsOutsideWorkingDirectories": true, "allow": allow}});
         let mut command = Command::new(claude);
         env::quiet(&mut command)
-            .args(["-p", turn.prompt, "--name", turn.name, "--tools", TOOLS])
+            .args(["-p", turn.prompt, "--name", turn.name, "--tools", tools])
             .args(["--permission-mode", "dontAsk", "--strict-mcp-config"])
             .args(["--settings", &settings.to_string()]);
         for dir in &folders {
@@ -135,11 +143,15 @@ fn agy_response(raw: &str) -> String {
 fn agy_args(turn: &Turn) -> Vec<String> {
     let timeout = format!("{}s", turn.limit.as_secs().max(1));
     let mut settings = Map::new();
-    settings.insert(
-        "trustedWorkspaces".into(),
-        json!([turn.folder.display().to_string()]),
-    );
-    settings.insert("permissions".into(), json!({"deny": ["command(*)"]}));
+    if turn.no_tools {
+        settings.insert("permissions".into(), json!({"deny": ["*"]}));
+    } else {
+        settings.insert(
+            "trustedWorkspaces".into(),
+            json!([turn.folder.display().to_string()]),
+        );
+        settings.insert("permissions".into(), json!({"deny": ["command(*)"]}));
+    }
     if let Some(orchestrator) = &turn.flags.orchestrator {
         settings.insert("orchestrator".into(), orchestrator.clone());
     }

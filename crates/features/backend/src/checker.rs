@@ -1,11 +1,17 @@
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_pr::check::{Check, Progress, Report, Said};
 use prw_pr::engine::{Answer, Ctx};
+use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
 use prw_pr::read::Repos;
+use prw_sessions::learned::RUN_NOTE;
+use prw_sessions::learnedpass::{LearnedBatch, LearnedPass};
 use prw_store::check::{Place, Round};
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -24,6 +30,16 @@ pub struct Checker {
     pub state_dir: StateDir,
     pub registry: Arc<Registry>,
     pub parts: Arc<dyn BackendParts>,
+}
+
+static LEARNED_BUSY: AtomicBool = AtomicBool::new(false);
+
+struct LearnedBusyGuard;
+
+impl Drop for LearnedBusyGuard {
+    fn drop(&mut self) {
+        LEARNED_BUSY.store(false, Ordering::Release);
+    }
 }
 
 impl Checker {
@@ -173,6 +189,40 @@ impl Checker {
         registry.add_step(Place::After, prw_sessions::usage::SessionUsage::keep_series);
         let a = Arc::clone(parts);
         registry.add_step(Place::After, move |round| {
+            if LEARNED_BUSY
+                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                .is_err()
+            {
+                return;
+            }
+            let guard = LearnedBusyGuard;
+            let state_dir = round.state_dir.clone();
+            let now = round.now;
+            let batches =
+                Self::lease_learned_batches(round.conn, Pictures::found(round.found), now);
+            if batches.is_empty() {
+                return;
+            }
+            let leased_repos: BTreeSet<String> =
+                batches.iter().map(|batch| batch.repo.clone()).collect();
+            let parts = Arc::clone(&a);
+            let dir = state_dir.clone();
+            let spawned = std::thread::Builder::new()
+                .name("prw-learned".into())
+                .spawn(move || {
+                    let _guard = guard;
+                    if let Ok(conn) = Self::open_for(&dir) {
+                        Self::run_learned_batches_on(&dir, &conn, parts.claude(), &batches, now);
+                    }
+                });
+            if spawned.is_err() {
+                for repo in &leased_repos {
+                    let _ = keep::Keep::on(round.conn).note_del(RUN_NOTE, repo);
+                }
+            }
+        });
+        let a = Arc::clone(parts);
+        registry.add_step(Place::After, move |round| {
             let (Some(git), Some(branches), Some(reads)) = (a.git(), a.host(), a.host()) else {
                 return;
             };
@@ -192,13 +242,72 @@ impl Checker {
         });
     }
 
-    fn open(&self) -> Result<Db, Failure> {
+    pub(crate) fn lease_learned_batches(
+        conn: &Db,
+        pictures: &[Picture],
+        now: i64,
+    ) -> Vec<LearnedBatch> {
+        let mut collected: Vec<LearnedBatch> = pictures
+            .iter()
+            .filter_map(|picture| LearnedPass::collect(conn, picture))
+            .collect();
+        collected.sort_by(|a, b| {
+            a.repo
+                .cmp(&b.repo)
+                .then_with(|| a.pr.number().cmp(&b.pr.number()))
+        });
+        let mut leased = BTreeSet::new();
+        let mut skipped = BTreeSet::new();
+        let mut out = Vec::new();
+        for batch in collected {
+            if skipped.contains(&batch.repo) {
+                continue;
+            }
+            if !leased.contains(&batch.repo) {
+                if keep::Keep::on(conn)
+                    .note_lease(RUN_NOTE, &batch.repo, now, 300)
+                    .unwrap_or(false)
+                {
+                    leased.insert(batch.repo.clone());
+                } else {
+                    skipped.insert(batch.repo.clone());
+                    continue;
+                }
+            }
+            out.push(batch);
+        }
+        out
+    }
+
+    pub(crate) fn run_learned_batches_on(
+        state_dir: &StateDir,
+        conn: &Db,
+        provider: &dyn Provider,
+        batches: &[LearnedBatch],
+        now: i64,
+    ) {
+        let repos: BTreeSet<&str> = batches.iter().map(|batch| batch.repo.as_str()).collect();
+        for batch in batches {
+            if let Err(why) = LearnedPass::run(state_dir, conn, provider, batch, now) {
+                log::action(&format!("learned-rules: {}: {}", batch.pr, why.line));
+            }
+        }
+        for repo in repos {
+            let _ = keep::Keep::on(conn).note_del(RUN_NOTE, repo);
+        }
+    }
+
+    fn open_for(state_dir: &StateDir) -> Result<Db, Failure> {
         match Store::process_role() {
-            Some(Role::App) => Store::open_app(&self.state_dir),
-            Some(role) => Store::open_cli(&self.state_dir, role),
-            None => Store::open_cli(&self.state_dir, Role::TicketWorkflow),
+            Some(Role::App) => Store::open_app(state_dir),
+            Some(role) => Store::open_cli(state_dir, role),
+            None => Store::open_cli(state_dir, Role::TicketWorkflow),
         }
         .map_err(usage)
+    }
+
+    fn open(&self) -> Result<Db, Failure> {
+        Self::open_for(&self.state_dir)
     }
 
     fn read(&self, ctx: &mut Ctx, repos: &[Repo]) -> Result<Repos, Failure> {
@@ -308,3 +417,7 @@ impl Check for Checker {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/checker.rs"]
+mod tests;

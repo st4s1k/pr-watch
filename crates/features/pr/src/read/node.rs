@@ -244,9 +244,11 @@ impl<'a> Node<'a> {
     fn open_thread(&self, thread: &ThreadNode, first: Option<&Line>) -> Thread {
         let of_first = |read: fn(&Line) -> &String| first.map(read).cloned().unwrap_or_default();
         let author = first.and_then(|one| one.author.as_ref());
+        let who = login(author);
+        let is_bot = author.is_some_and(|one| one.kind == "Bot") || who.ends_with("[bot]");
         Thread {
             id: thread.id.clone(),
-            by: login(author).into(),
+            by: who.into(),
             name: name(author).into(),
             path: thread.path.clone(),
             line: u32::try_from(thread.line.unwrap_or(0)).unwrap_or(0),
@@ -258,6 +260,8 @@ impl<'a> Node<'a> {
             url: of_first(|one| &one.url),
             at: of_first(|one| &one.created_at),
             answered: self.answered(thread),
+            author_association: of_first(|one| &one.author_association),
+            bot: is_bot,
             comments: self.last_comments(thread),
             ..Thread::default()
         }

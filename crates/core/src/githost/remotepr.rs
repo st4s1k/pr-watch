@@ -227,6 +227,8 @@ pub struct Comment {
     pub created_at: String,
     pub body: String,
     pub is_minimized: bool,
+    #[serde(default)]
+    pub author_association: String,
     #[serde(deserialize_with = "Option::deserialize")]
     pub author: Option<Author>,
 }
@@ -241,6 +243,8 @@ pub struct ReviewNode {
     #[serde(deserialize_with = "Option::deserialize")]
     pub submitted_at: Option<String>,
     pub created_at: String,
+    #[serde(default)]
+    pub author_association: String,
     #[serde(deserialize_with = "Option::deserialize")]
     pub author: Option<Author>,
     #[serde(deserialize_with = "Option::deserialize")]
@@ -259,6 +263,8 @@ pub struct Say {
     pub database_id: Option<u64>,
     #[serde(deserialize_with = "Option::deserialize")]
     pub author: Option<Author>,
+    #[serde(default)]
+    pub author_association: String,
     pub body: String,
     pub url: String,
     pub created_at: String,

@@ -192,6 +192,8 @@ pub struct Thread {
     pub answered: bool,
     pub kind: String,
     pub closed: bool,
+    pub author_association: String,
+    pub bot: bool,
     #[serde(skip)]
     pub marked: String,
     pub comments: Vec<Say>,
@@ -205,6 +207,14 @@ impl Thread {
 
     pub fn open(&self) -> bool {
         !self.answered && !self.closed
+    }
+
+    pub fn is_authorized_collaborator(&self) -> bool {
+        !self.bot
+            && !self.by.is_empty()
+            && ["OWNER", "MEMBER", "COLLABORATOR"]
+                .iter()
+                .any(|role| *role == self.author_association)
     }
 
     pub fn newest(&self) -> u64 {

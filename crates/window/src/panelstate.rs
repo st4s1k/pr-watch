@@ -141,6 +141,8 @@ impl Default for PanelState {
 }
 
 impl PanelState {
+    const TILE_ORDER: [&str; 4] = ["me", "reviewing", "queued", "mine"];
+
     pub fn open(&mut self) {
         self.open = true;
         self.next = 0.0;
@@ -149,6 +151,27 @@ impl PanelState {
     pub fn close(&mut self) {
         self.open = false;
         self.asking = None;
+    }
+
+    pub fn sync_pick(&mut self) {
+        let Some(answer) = &self.answer else {
+            return;
+        };
+        let active_has_items = answer
+            .tiles
+            .iter()
+            .any(|tile| tile.id == self.pick && tile.count > 0);
+        if active_has_items {
+            return;
+        }
+        if let Some(id) = Self::TILE_ORDER.into_iter().find(|id| {
+            answer
+                .tiles
+                .iter()
+                .any(|tile| tile.id == *id && tile.count > 0)
+        }) {
+            self.pick = id.into();
+        }
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
@@ -166,6 +189,7 @@ impl PanelState {
                     Ok(answer) => {
                         self.lost = None;
                         self.answer = Some(answer);
+                        self.sync_pick();
                     }
                     Err(why) => self.lost = Some(why),
                 }

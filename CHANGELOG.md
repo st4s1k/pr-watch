@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed the menu bar panel's after-hours interval, contrast, and tile pick
+
+- **Fixed** The menu bar panel's interval button now shows the moon icon and the active after-hours interval while outside working hours.
+- **Fixed** Zero counts on menu bar panel tiles now use the muted text colour so they stay readable in both dark and light themes.
+- **Fixed** The menu bar panel now picks the first non-zero tile when the active tile is empty, and stops highlighting empty tiles in green.
+
 ### Stop dev_panes frame ticks from reparsing settings on every live reading
 
 - **Fixed** Nothing changes for you in how the window looks. `PaceView::fill` now keeps an explicit null `pace` key when no Antigravity pool is active, so `Board::reading` skips reparsing settings on live frame ticks.

@@ -2,12 +2,12 @@ use crate::pane::Pane;
 use crate::panel::{PanelAnswer, PanelRow, PanelTile};
 use crate::panelstate::{PanelAsk, PanelGo, PanelState};
 use eframe::egui::{
-    self, Align, Align2, CursorIcon, Frame, Layout, Margin, Rect, Response, RichText, Role, Sense,
-    Stroke, Ui, Vec2, WidgetInfo,
+    self, Align, Align2, Atoms, Color32, CursorIcon, Frame, Id, Layout, Margin, Popup,
+    PopupCloseBehavior, Rect, Response, RichText, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
 };
-use prw_ui::controls::{self, Barred};
+use prw_ui::controls;
 use prw_ui::icons::Icon;
-use prw_ui::theme::{self, Tone};
+use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets;
 use std::borrow::Cow;
 
@@ -96,11 +96,8 @@ impl PanelView {
                     if ui.add_enabled(!checking, check).clicked() {
                         go = Some(PanelGo::CheckNow);
                     }
-                    if let Some(seconds) = Self::interval(ui, answer) {
-                        go = Some(PanelGo::Every {
-                            after: false,
-                            seconds,
-                        });
+                    if let Some(interval_go) = Self::interval(ui, answer) {
+                        go = Some(interval_go);
                     }
                 });
             });
@@ -108,17 +105,62 @@ impl PanelView {
         go
     }
 
-    fn interval(ui: &mut Ui, answer: &PanelAnswer) -> Option<i64> {
-        let picked = controls::dropdown_with(
-            ui,
-            "Check every",
-            &answer.every(),
-            &answer.presets,
-            &[],
-            Some("How often PR Watch checks GitHub"),
-            &Barred::default(),
-        )?;
-        answer.seconds_of(&picked)
+    fn interval(ui: &mut Ui, answer: &PanelAnswer) -> Option<PanelGo> {
+        let t = theme::tokens(ui.ctx());
+        let popup_id = Id::unique("panel_interval_popup");
+        let open = Popup::is_id_open(ui.ctx(), popup_id);
+        let after = answer.after_hours.is_some();
+        let active = answer
+            .after_hours
+            .as_ref()
+            .map_or(answer.interval, |night| night.every);
+        let label = answer.interval_label(active).into_owned();
+        let tip = answer.interval_tip();
+        let chevron = if open { Icon::Up } else { Icon::Down };
+        let mut atoms = Atoms::default();
+        if after {
+            atoms.push_right(Icon::Moon.image(theme::ICON));
+        }
+        atoms.push_right(RichText::new(&label).color(t.text));
+        atoms.push_right(chevron.image(theme::CARET));
+        let face = controls::toggle_face(atoms, open, t).image_tint_follows_text_color(true);
+        let response = ui.add(face);
+        response.widget_info(|| {
+            let mut info = WidgetInfo::labeled(Role::ComboBox, true, "Check every");
+            info.current_text_value = Some(label.clone());
+            info
+        });
+        let response = widgets::tooltip(response, &tip);
+        if !open && !response.clicked() {
+            return None;
+        }
+        let ctx = ui.ctx().clone();
+        let picked = Popup::from_toggle_button_response(&response)
+            .id(popup_id)
+            .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+            .gap(f32::from(theme::RADIUS))
+            .frame(
+                Frame::popup(&ctx.global_style())
+                    .fill(t.panel)
+                    .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
+                    .inner_margin(theme::PAD_MARGIN),
+            )
+            .show(|ui| {
+                let mut picked = None;
+                for preset in &answer.presets {
+                    if controls::menu_item_checked(ui, &preset.text, preset.seconds == active)
+                        .clicked()
+                    {
+                        picked = Some(preset.seconds);
+                    }
+                }
+                picked
+            })
+            .and_then(|shown| shown.inner)?;
+        Some(PanelGo::Every {
+            after,
+            seconds: picked,
+        })
     }
 
     fn status(ui: &mut Ui, answer: &PanelAnswer, failed: Option<&str>) {
@@ -177,14 +219,15 @@ impl PanelView {
                         let name = format!("{}, {}", tile.name, tile.count);
                         WidgetInfo::selected(Role::Tab, true, picked, name)
                     });
-                    let fill = if picked {
+                    let tinted = picked && tile.count > 0;
+                    let fill = if tinted {
                         t.selected
                     } else if response.hovered() {
                         t.hover
                     } else {
                         t.bg
                     };
-                    let edge = if picked { t.green_edge } else { t.hair };
+                    let edge = if tinted { t.green_edge } else { t.hair };
                     ui.painter().rect(
                         rect,
                         theme::corner(),
@@ -192,12 +235,7 @@ impl PanelView {
                         Stroke::new(1.0, edge),
                         egui::StrokeKind::Inside,
                     );
-                    let count_colour = match (tile.count, tile.id.as_str()) {
-                        (0, _) => t.dim,
-                        (_, "me") => t.green,
-                        (_, "mine") if Self::findings(answer) => t.blue,
-                        _ => t.text,
-                    };
+                    let count_colour = Self::count_colour(tile, answer, t);
                     let pad = theme::SMALL_GAP;
                     ui.painter().text(
                         rect.left_top() + Vec2::new(pad, theme::TIGHT_GAP),
@@ -221,6 +259,15 @@ impl PanelView {
             });
         });
         go
+    }
+
+    pub fn count_colour(tile: &PanelTile, answer: &PanelAnswer, t: &Palette) -> Color32 {
+        match (tile.count, tile.id.as_str()) {
+            (0, _) => t.muted,
+            (_, "me") => t.green,
+            (_, "mine") if Self::findings(answer) => t.blue,
+            _ => t.text,
+        }
     }
 
     fn findings(answer: &PanelAnswer) -> bool {

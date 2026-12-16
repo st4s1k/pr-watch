@@ -565,4 +565,63 @@ mod panel {
             "every two seconds while it is open"
         );
     }
+
+    #[test]
+    fn after_hours_shows_the_after_hours_interval_and_updates_it() {
+        let mut panel = shown(|answer| {
+            answer.after_hours = Some(prw_window::panel::PanelAfterHours {
+                every: 1800,
+                next: "08:00".into(),
+                from: "08:00".into(),
+            });
+        });
+        panel.harness.run();
+        let node = panel.harness.get_by_label("Check every");
+        assert_eq!(node.value().as_deref(), Some("30 min"));
+        node.click();
+        panel.harness.run();
+        panel.harness.get_by_label("5 min").click();
+        panel.harness.run();
+        assert_eq!(
+            panel.asked.lock().unwrap().presses,
+            [PanelPress::Interval {
+                after: true,
+                seconds: 300,
+            }]
+        );
+    }
+
+    #[test]
+    fn zero_tile_count_passes_contrast_in_dark_and_light() {
+        let answer = PanelAnswer::default();
+        let tile = prw_window::panel::PanelTile {
+            id: "me".into(),
+            name: "needs you".into(),
+            count: 0,
+            ..prw_window::panel::PanelTile::default()
+        };
+        for (name, palette) in [
+            ("Dark", &prw_ui::themes::SPRING),
+            ("Light", &prw_ui::themes::LIGHT),
+        ] {
+            let colour = PanelView::count_colour(&tile, &answer, palette);
+            let ratio = prw_ui::theme::contrast(colour, palette.bg);
+            assert!(ratio >= 4.5, "{name} zero tile contrast {ratio:.2} < 4.5");
+        }
+    }
+
+    #[test]
+    fn default_pick_selects_first_non_zero_tile() {
+        let mut world: serde_json::Value = serde_json::from_str(WORLD).unwrap();
+        world["tiles"][0]["count"] = serde_json::json!(0);
+        world["tiles"][0]["rows"] = serde_json::json!([]);
+        world["tiles"][1]["count"] = serde_json::json!(0);
+        world["tiles"][1]["rows"] = serde_json::json!([]);
+        let body = world.to_string();
+        let (prw, _asked) = Panelled::new(&[&body]);
+        let mut state = PanelState::default();
+        state.poll(&prw, 0.0);
+        state.poll(&prw, 0.0);
+        assert_eq!(state.pick, "queued");
+    }
 }

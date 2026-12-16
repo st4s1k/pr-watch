@@ -231,3 +231,55 @@ fn the_start_and_end_stand_with_the_default_main_and_with_a_users_main_alike() {
     }
     assert!(default.contains("DEFAULT-MAIN") && replaced.contains("YOUR-MAIN"));
 }
+
+#[test]
+fn learned_rules_load_for_build_review_and_fix_only() {
+    let home = Home::new("learned");
+    home.shipped("prw-pr-implement", "DEFAULT-MAIN");
+    home.add(&json!({"kind": "text", "where": "", "value": "MANUAL-BUILD-APPEND"}));
+    std::fs::create_dir_all(home.state_dir.join("instructions/learned")).unwrap();
+    std::fs::write(
+        crate::learned::LearnedRules::all_path(&home.state_dir),
+        "- LEARNED-ALL-RULE\n",
+    )
+    .unwrap();
+    std::fs::write(
+        crate::learned::LearnedRules::repo_path(&home.state_dir, "api"),
+        "- LEARNED-API-RULE\n",
+    )
+    .unwrap();
+
+    for (kind, step) in [
+        (Kind::Plan, StepKind::Build),
+        (Kind::Build, StepKind::Build),
+        (Kind::Review, StepKind::Review),
+        (Kind::Fix, StepKind::Fix),
+    ] {
+        let page = home.compose(kind, step, "api").page(None).unwrap();
+        assert!(page.contains("LEARNED-ALL-RULE"), "{kind:?}: {page}");
+        assert!(page.contains("LEARNED-API-RULE"), "{kind:?}: {page}");
+        if step == StepKind::Build {
+            let at = order(
+                &page,
+                &[
+                    "DEFAULT-MAIN",
+                    "LEARNED-ALL-RULE",
+                    "LEARNED-API-RULE",
+                    "MANUAL-BUILD-APPEND",
+                ],
+            );
+            assert!(at.windows(2).all(|pair| pair[0] < pair[1]), "{page}");
+        }
+    }
+
+    for (kind, step) in [
+        (Kind::Review, StepKind::Others),
+        (Kind::Conflict, StepKind::Conflict),
+        (Kind::Check, StepKind::Check),
+        (Kind::Mine, StepKind::Build),
+    ] {
+        let page = home.compose(kind, step, "api").page(None).unwrap();
+        assert!(!page.contains("LEARNED-ALL-RULE"), "{kind:?}: {page}");
+        assert!(!page.contains("LEARNED-API-RULE"), "{kind:?}: {page}");
+    }
+}

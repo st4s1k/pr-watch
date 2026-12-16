@@ -1,6 +1,7 @@
 use std::fmt::Write;
 use std::path::PathBuf;
 
+use crate::atomicfile::{AtomicFile, LockScope};
 use prw_guard::StepKind;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
@@ -44,40 +45,51 @@ impl Seen<'_> {
     }
 
     pub fn record(&self, step: StepKind, pieces: &[Piece]) -> std::io::Result<()> {
-        let mut kept = self.kept();
-        let mut hashes: Map<String, Value> =
-            kept[step.key()].as_object().cloned().unwrap_or_default();
-        hashes.extend(
-            pieces
-                .iter()
-                .map(|piece| (piece.id.to_string(), json!(Self::hash(&piece.bytes)))),
-        );
-        kept[step.key()] = Value::Object(hashes);
-        self.save(&kept)
+        AtomicFile::lock_and_run(
+            self.state_dir,
+            LockScope::Seen,
+            |why| why,
+            || {
+                let mut kept = self.kept();
+                let mut hashes: Map<String, Value> =
+                    kept[step.key()].as_object().cloned().unwrap_or_default();
+                hashes.extend(
+                    pieces
+                        .iter()
+                        .map(|piece| (piece.id.to_string(), json!(Self::hash(&piece.bytes)))),
+                );
+                kept[step.key()] = Value::Object(hashes);
+                self.save(&kept)
+            },
+        )
     }
 
     pub fn forget(&self, id: &Value) -> std::io::Result<()> {
-        let mut kept = self.kept();
-        let key = id.to_string();
-        let dropped = kept
-            .as_object_mut()
-            .into_iter()
-            .flat_map(|steps| steps.values_mut())
-            .filter_map(Value::as_object_mut)
-            .filter_map(|hashes| hashes.remove(&key))
-            .count();
-        if dropped == 0 {
-            return Ok(());
-        }
-        self.save(&kept)
+        AtomicFile::lock_and_run(
+            self.state_dir,
+            LockScope::Seen,
+            |why| why,
+            || {
+                let mut kept = self.kept();
+                let key = id.to_string();
+                let dropped = kept
+                    .as_object_mut()
+                    .into_iter()
+                    .flat_map(|steps| steps.values_mut())
+                    .filter_map(Value::as_object_mut)
+                    .filter_map(|hashes| hashes.remove(&key))
+                    .count();
+                if dropped == 0 {
+                    return Ok(());
+                }
+                self.save(&kept)
+            },
+        )
     }
 
     fn save(&self, kept: &Value) -> std::io::Result<()> {
         let file = self.file();
-        if let Some(folder) = file.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        std::fs::write(file, format!("{kept:#}\n"))
+        AtomicFile::write(&file, format!("{kept:#}\n").as_bytes())
     }
 }
 

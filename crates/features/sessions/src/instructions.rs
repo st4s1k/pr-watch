@@ -1,9 +1,10 @@
+use crate::atomicfile::{AtomicFile, LockScope};
+use crate::learned::LearnedRules;
 use crate::seen::Seen;
 use crate::InstructionsError;
 use prw_core::config::Settings;
 use prw_guard::StepKind;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
@@ -18,8 +19,6 @@ const MODES: [&str; 2] = ["main", "append"];
 const MAIN: &str = "main";
 const APPEND: &str = "append";
 pub const OWN: &str = "prw-pr-implement";
-
-static LOCK: Mutex<()> = Mutex::new(());
 
 const WORDS_IN_NAME: usize = 5;
 const NAME_LONGEST: usize = 48;
@@ -111,10 +110,13 @@ impl Instructions<'_> {
         if !Self::unstepped(&rows) {
             return rows;
         }
-        let _one = LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.migrated()
+        AtomicFile::lock_and_run(
+            self.state_dir,
+            LockScope::List,
+            |why| why,
+            || Ok(self.migrated()),
+        )
+        .unwrap_or(rows)
     }
 
     fn of_step(one: &Value, step: StepKind) -> bool {
@@ -219,7 +221,13 @@ impl Instructions<'_> {
                 one
             })
             .collect();
-        json!({"items": shown, "repos": repos, "skills": Self::skills(), "mine": self.mine_shown()})
+        json!({
+            "items": shown,
+            "repos": repos,
+            "skills": Self::skills(),
+            "mine": self.mine_shown(),
+            "learned": LearnedRules::listed(self.state_dir, &repos),
+        })
     }
 
     fn words(one: &Value, repos: &[String]) -> Value {
@@ -365,45 +373,52 @@ impl Instructions<'_> {
     }
 
     fn write_text(&self, name: &str, words: &str) -> Result<(), InstructionsError> {
-        std::fs::write(self.text_path(name), format!("{}\n", words.trim_end()))
-            .map_err(|why| InstructionsError::Refused(format!("{name}.md is not saved: {why}")))
+        AtomicFile::write(
+            &self.text_path(name),
+            format!("{}\n", words.trim_end()).as_bytes(),
+        )
+        .map_err(|why| InstructionsError::Refused(format!("{name}.md is not saved: {why}")))
     }
 
     fn save(&self, kept: &[Value]) -> Result<(), InstructionsError> {
         let list = self.list_file();
-        let temp = list.with_extension("json.tmp");
         let text = serde_json::to_string_pretty(&json!({"items": kept})).map_err(|why| {
             InstructionsError::Json {
                 step: "your instructions are not saved",
                 why,
             }
         })?;
-        std::fs::write(&temp, format!("{text}\n"))
-            .and_then(|()| std::fs::rename(&temp, &list))
-            .map_err(|why| {
-                InstructionsError::Refused(format!("your instructions are not saved: {why}"))
-            })
+        AtomicFile::write(&list, format!("{text}\n").as_bytes()).map_err(|why| {
+            InstructionsError::Refused(format!("your instructions are not saved: {why}"))
+        })
     }
 
     fn change(
         &self,
         how: impl FnOnce(&mut Vec<Value>) -> Result<String, InstructionsError>,
     ) -> Result<(), InstructionsError> {
-        let _one = LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        std::fs::create_dir_all(self.folder()).map_err(|why| InstructionsError::Io {
-            step: "your instructions are not saved",
-            why,
-        })?;
-        let mut kept = self.migrated();
-        let line = how(&mut kept)?;
-        self.save(&kept)?;
-        Logs::new(self.state_dir).line(
-            log::SETTINGS,
-            &format!("config changed: your instructions: {line}"),
-        );
-        Ok(())
+        AtomicFile::lock_and_run(
+            self.state_dir,
+            LockScope::List,
+            |why| InstructionsError::Io {
+                step: "your instructions are not saved",
+                why,
+            },
+            || {
+                std::fs::create_dir_all(self.folder()).map_err(|why| InstructionsError::Io {
+                    step: "your instructions are not saved",
+                    why,
+                })?;
+                let mut kept = self.migrated();
+                let line = how(&mut kept)?;
+                self.save(&kept)?;
+                Logs::new(self.state_dir).line(
+                    log::SETTINGS,
+                    &format!("config changed: your instructions: {line}"),
+                );
+                Ok(())
+            },
+        )
     }
 
     fn position(kept: &[Value], asked: &Value) -> Result<usize, InstructionsError> {
@@ -565,9 +580,18 @@ impl Instructions<'_> {
         if self.mine_picked() == skill {
             return Ok(());
         }
-        std::fs::create_dir_all(self.folder())
-            .and_then(|()| std::fs::write(self.mine_file(), json!({"skill": skill}).to_string()))
-            .map_err(|why| InstructionsError::Refused(format!("your pick is not saved: {why}")))?;
+        AtomicFile::lock_and_run(
+            self.state_dir,
+            LockScope::List,
+            |why| InstructionsError::Refused(format!("your pick is not saved: {why}")),
+            || {
+                AtomicFile::write(
+                    &self.mine_file(),
+                    json!({"skill": skill}).to_string().as_bytes(),
+                )
+                .map_err(|why| InstructionsError::Refused(format!("your pick is not saved: {why}")))
+            },
+        )?;
         let said = if skill.is_empty() { "none" } else { &skill };
         Logs::new(self.state_dir).line(
             log::SETTINGS,

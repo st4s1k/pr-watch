@@ -1,5 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 pub mod afterword;
+pub mod atomicfile;
 pub mod called;
 pub mod compose;
 pub mod did;
@@ -16,6 +17,7 @@ pub mod judge;
 pub mod keepgoing;
 pub mod keys;
 pub mod launch;
+pub mod learned;
 pub mod listed;
 pub mod live;
 pub mod messenger;

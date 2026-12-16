@@ -62,3 +62,38 @@ fn a_start_that_loads_other_pieces_keeps_what_was_seen_of_the_rest() {
     std::fs::remove_dir_all(&path).unwrap();
     assert!(other_repos_piece);
 }
+
+#[test]
+fn save_writes_atomically_under_lock() {
+    let (path, state_dir) = folder("atomic");
+    let seen = Seen {
+        state_dir: &state_dir,
+    };
+    for i in 1..=10 {
+        seen.record(
+            StepKind::Build,
+            &[Piece {
+                id: json!(i),
+                bytes: format!("rule {i}").into_bytes(),
+            }],
+        )
+        .unwrap();
+    }
+    seen.forget(&json!(3)).unwrap();
+    let entries: Vec<String> = std::fs::read_dir(state_dir.join("instructions"))
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    let kept: Value = serde_json::from_str(
+        &std::fs::read_to_string(state_dir.join("instructions/seen.json")).unwrap(),
+    )
+    .unwrap();
+    std::fs::remove_dir_all(&path).unwrap();
+    assert!(
+        !entries.iter().any(|name| name.contains(".tmp.")),
+        "{entries:?}"
+    );
+    assert!(kept["build"]["3"].is_null());
+    assert!(kept["build"]["10"].is_string());
+}

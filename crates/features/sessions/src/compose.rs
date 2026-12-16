@@ -7,6 +7,7 @@ use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::instructions::{Instructions, Pieces};
+use crate::learned::LearnedRules;
 use crate::seen::{Piece, Seen};
 use crate::InstructionsError;
 
@@ -168,6 +169,29 @@ impl Compose<'_> {
             Some(main) => self.section(main, "The Main, your user's")?,
             None => self.default_main(),
         });
+        if self.kind != Kind::Mine
+            && matches!(
+                self.step,
+                StepKind::Build | StepKind::Review | StepKind::Fix
+            )
+        {
+            if let Ok(text) = std::fs::read_to_string(LearnedRules::all_path(self.state_dir)) {
+                let clean = text.trim();
+                if !clean.is_empty() {
+                    parts.push(format!("## Learned rules, {EVERY}\n\n{clean}\n"));
+                }
+            }
+            if !self.repo.is_empty() {
+                if let Ok(text) =
+                    std::fs::read_to_string(LearnedRules::repo_path(self.state_dir, self.repo))
+                {
+                    let clean = text.trim();
+                    if !clean.is_empty() {
+                        parts.push(format!("## Learned rules, {}\n\n{clean}\n", self.repo));
+                    }
+                }
+            }
+        }
         for (number, item) in pieces.appends.iter().chain(last).enumerate() {
             parts.push(self.section(item, &format!("Append {}", number + 1))?);
         }

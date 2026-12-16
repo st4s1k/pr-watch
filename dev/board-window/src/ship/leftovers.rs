@@ -59,7 +59,11 @@ impl Leftovers {
 
     pub fn orphans(&self, root: &str, me: i32) -> Vec<i32> {
         let under = format!("{}/", root.trim_end_matches('/'));
-        let owned = |p: &Proc| p.command.contains("tmux") || p.command.contains("prw-dev");
+        let owned = |p: &Proc| {
+            p.command.contains("tmux")
+                || p.command.contains("prw-dev")
+                || p.command.contains("pr-watch-session")
+        };
         self.0
             .iter()
             .filter(|p| {

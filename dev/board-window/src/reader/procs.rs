@@ -87,7 +87,43 @@ pub fn ps_by(program: &str) -> Result<Vec<Proc>, Error> {
 }
 
 pub fn panes() -> Result<Vec<(String, String)>, Error> {
-    panes_by("tmux")
+    let table = ps()?;
+    Ok(panes_from_meta(
+        &crate::cmds::devhome::DevHome::mac().join("h/sessions"),
+        &table,
+    ))
+}
+
+pub fn panes_from_meta(dir: &std::path::Path, table: &[Proc]) -> Vec<(String, String)> {
+    let alive: HashSet<&str> = table.iter().map(|p| p.pid.as_str()).collect();
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        if !name.to_string_lossy().ends_with(".meta.json") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(entry.path()) else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+            continue;
+        };
+        let Some(session) = value["name"].as_str() else {
+            continue;
+        };
+        let pid = value["pid"]
+            .as_u64()
+            .map(|n| n.to_string())
+            .or_else(|| value["pid"].as_str().map(str::to_string));
+        let Some(pid) = pid else {
+            continue;
+        };
+        if alive.contains(pid.as_str()) {
+            found.push((session.to_string(), pid));
+        }
+    }
+    found.sort();
+    found
 }
 
 pub fn panes_by(program: &str) -> Result<Vec<(String, String)>, Error> {

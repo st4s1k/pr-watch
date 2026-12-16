@@ -4,6 +4,8 @@ pub enum HostError {
     NoPty(String),
     #[error("cannot run {command}: {why}")]
     CannotRun { command: String, why: String },
+    #[error("resource temporarily unavailable: {0}")]
+    ResourceBusy(String),
     #[error("no reader: {0}")]
     NoReader(String),
     #[error("no writer: {0}")]

@@ -138,7 +138,7 @@ impl Checks {
     }
 
     fn devboard_uses(path: &str) -> bool {
-        [BOARD_CRATE]
+        [BOARD_CRATE, "crates/host"]
             .iter()
             .chain(&BOARD_CRATES)
             .any(|dir| Checks::touches(dir, path))

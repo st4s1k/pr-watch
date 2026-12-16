@@ -281,9 +281,13 @@ impl GitHooks {
         let changed = git_out(&["diff", "--name-only", "ORIG_HEAD", "HEAD"]).unwrap_or_default();
         let changed_files: Vec<&str> = changed.lines().filter(|l| !l.is_empty()).collect();
         let parts = merge_parts(&messages, &changed_files);
-        let window_changed = changed_files
-            .iter()
-            .any(|f| *f == "dev/board-window" || f.starts_with("dev/board-window/"));
+        let window_changed = changed_files.iter().any(|f| {
+            *f == "dev/board-window"
+                || f.starts_with("dev/board-window/")
+                || f.starts_with("crates/host/")
+                || f.starts_with("crates/adapters/src/session/")
+                || f.starts_with("crates/core/src/session/")
+        });
         if parts.is_empty() && !window_changed {
             return 0;
         }
@@ -364,6 +368,13 @@ impl GitHooks {
                 .output();
             match built {
                 Ok(out) if out.status.success() => {
+                    if let Some(repo) = tools.parent() {
+                        if let Err(why) =
+                            crate::cmds::devsetup::board::BoardTools::install_host(repo, tools)
+                        {
+                            eprintln!("live-after: pr-watch-session not installed: {why}");
+                        }
+                    }
                     if !head.is_empty() {
                         if let Some(dir) = mark.parent() {
                             let _ = std::fs::create_dir_all(dir);

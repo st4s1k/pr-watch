@@ -8,12 +8,13 @@ use serde_json::json;
 use tokio::io::{split, AsyncWriteExt};
 use tokio::sync::mpsc::{channel, Sender};
 
-use super::endpoint::{Duplex, Listener};
+use super::endpoint::{Duplex, Endpoint, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
 use super::hoststart::HostStart;
 use super::HostError;
 use prw_core::log;
 use prw_core::log::Logs;
+use prw_core::session::env;
 use prw_core::session::last::LastScreens;
 use prw_core::session::TermScreen;
 use prw_types::clock;
@@ -21,6 +22,7 @@ use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
 
 const START_SIZE: (u16, u16) = (80, 24);
+pub(crate) const EAGAIN_EXIT: u8 = 35;
 
 #[derive(Clone)]
 struct Meta {
@@ -35,6 +37,7 @@ struct Meta {
 struct Terminal {
     master: Box<dyn MasterPty + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
+    child_pid: Option<u32>,
     keys: Box<dyn Write + Send>,
     screen: TermScreen,
     watchers: Vec<(u64, Sender<Frame>)>,
@@ -113,6 +116,10 @@ impl<'a> Host<'a> {
         };
         match runtime.block_on(self.serve(meta)) {
             Ok(code) => ExitCode::from(code),
+            Err(HostError::ResourceBusy(why)) => {
+                log::action(&format!("host {label}: {why}"));
+                ExitCode::from(EAGAIN_EXIT)
+            }
             Err(why) => {
                 log::action(&format!("host {label}: {why}"));
                 ExitCode::from(2)
@@ -128,20 +135,35 @@ impl<'a> Host<'a> {
                 pixel_width: 0,
                 pixel_height: 0,
             })
-            .map_err(|why| HostError::NoPty(why.to_string()))?;
+            .map_err(|why| {
+                let text = why.to_string();
+                if is_eagain_text(&text) {
+                    HostError::ResourceBusy(text)
+                } else {
+                    HostError::NoPty(text)
+                }
+            })?;
         let mut command = CommandBuilder::new(&meta.command[0]);
         command.args(&meta.command[1..]);
+        for key in env::MARKS {
+            command.env_remove(key);
+        }
         if let Ok(folder) = std::env::current_dir() {
             command.cwd(folder);
         }
         command.env("TERM", "xterm-256color");
-        let mut child = pair
-            .slave
-            .spawn_command(command)
-            .map_err(|why| HostError::CannotRun {
-                command: meta.command[0].clone(),
-                why: why.to_string(),
-            })?;
+        let mut child = pair.slave.spawn_command(command).map_err(|why| {
+            let text = why.to_string();
+            if is_eagain_text(&text) {
+                HostError::ResourceBusy(text)
+            } else {
+                HostError::CannotRun {
+                    command: meta.command[0].clone(),
+                    why: text,
+                }
+            }
+        })?;
+        let child_pid = child.process_id();
         drop(pair.slave);
         let mut output = pair
             .master
@@ -154,6 +176,7 @@ impl<'a> Host<'a> {
                 .map_err(|why| HostError::NoWriter(why.to_string()))?,
             master: pair.master,
             killer: child.clone_killer(),
+            child_pid,
             screen: TermScreen::new(START_SIZE.0, START_SIZE.1),
             watchers: Vec::new(),
             count: 0,
@@ -163,6 +186,7 @@ impl<'a> Host<'a> {
                 step: "the session socket is not made",
                 why,
             })?;
+        write_meta(self.state, meta.id.as_str(), child_pid);
 
         let (ended, mut ends) = channel::<()>(1);
         let drawn = Arc::clone(&terminal);
@@ -188,6 +212,9 @@ impl<'a> Host<'a> {
             }
         }
         let status = child.wait().ok();
+        if let Some(pid) = child_pid {
+            kill_pgid_force(pid);
+        }
         let code = status
             .as_ref()
             .map_or(1, portable_pty::ExitStatus::exit_code);
@@ -201,8 +228,15 @@ impl<'a> Host<'a> {
             &how,
             clock::now(),
         );
-        lock(&terminal).tell(&Frame::new(Kind::Exit, code.to_string()));
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        let has_watchers = {
+            let mut terminal = lock(&terminal);
+            terminal.tell(&Frame::new(Kind::Exit, code.to_string()));
+            !terminal.watchers.is_empty()
+        };
+        remove_meta(self.state, meta.id.as_str());
+        if has_watchers {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
         listener.close();
         Ok(u8::try_from(code).unwrap_or(1))
     }
@@ -234,7 +268,11 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
                 reply(&json!({"pressed": true}))
             }
             Kind::End => {
-                let _ = lock(&terminal).killer.kill();
+                let mut terminal = lock(&terminal);
+                if let Some(pid) = terminal.child_pid {
+                    kill_pgid_term(pid);
+                }
+                let _ = terminal.killer.kill();
                 reply(&json!({"ended": true}))
             }
             Kind::Resize => match request.window() {
@@ -335,6 +373,61 @@ fn tell_each(watchers: &mut Vec<(u64, Sender<Frame>)>, frame: &Frame) {
             .is_ok()
     });
 }
+
+fn is_eagain_text(text: &str) -> bool {
+    text.contains("os error 35")
+        || text.contains("os error 11")
+        || text.contains("Resource temporarily unavailable")
+}
+
+fn meta_path(state: &StateDir, id: &str) -> std::path::PathBuf {
+    Endpoint::new(state)
+        .folder()
+        .join(format!("{id}.meta.json"))
+}
+
+fn write_meta(state: &StateDir, id: &str, child_pid: Option<u32>) {
+    let path = meta_path(state, id);
+    let host_pid = std::process::id();
+    let pid = child_pid.unwrap_or(host_pid);
+    let body = json!({"name": id, "pid": pid, "host_pid": host_pid}).to_string();
+    let tmp = path.with_extension(format!("meta.json.tmp.{host_pid}"));
+    if std::fs::write(&tmp, body).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+    }
+}
+
+fn remove_meta(state: &StateDir, id: &str) {
+    let _ = std::fs::remove_file(meta_path(state, id));
+}
+
+#[cfg(unix)]
+fn kill_pgid_term(pid: u32) {
+    if let Ok(pgid) = i32::try_from(pid) {
+        if pgid > 0 {
+            unsafe {
+                libc::kill(-pgid, libc::SIGTERM);
+            }
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn kill_pgid_term(_pid: u32) {}
+
+#[cfg(unix)]
+fn kill_pgid_force(pid: u32) {
+    if let Ok(pgid) = i32::try_from(pid) {
+        if pgid > 0 {
+            unsafe {
+                libc::kill(-pgid, libc::SIGKILL);
+            }
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn kill_pgid_force(_pid: u32) {}
 
 #[cfg(test)]
 #[path = "tests/host.rs"]

@@ -1,4 +1,4 @@
-use super::panes_by;
+use super::{panes_by, panes_from_meta, Proc};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
@@ -39,4 +39,31 @@ fn panes_other_exit_is_an_error() {
         err.to_string().contains("tmux: exit 1: permission denied"),
         "{err}"
     );
+}
+
+#[test]
+fn panes_from_meta_filters_dead_pids() {
+    let dir = std::env::temp_dir().join(format!("prw-meta-procs-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("pr-watch-queue.meta.json"),
+        r#"{"name":"pr-watch-queue","pid":101,"host_pid":100}"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("pr-watch-dead.meta.json"),
+        r#"{"name":"pr-watch-dead","pid":999,"host_pid":998}"#,
+    )
+    .unwrap();
+    fs::write(dir.join("ignored.txt"), "not meta").unwrap();
+    let table = vec![Proc {
+        pid: "101".into(),
+        ppid: "100".into(),
+        secs: 5,
+        command: "prw-dev run loop".into(),
+    }];
+    let got = panes_from_meta(&dir, &table);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(got, vec![("pr-watch-queue".to_string(), "101".to_string())]);
 }

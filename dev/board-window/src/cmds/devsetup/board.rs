@@ -1,10 +1,12 @@
 use super::exclude::Exclude;
 use super::Setup;
+use crate::cmds::devhome::DevHome;
 use crate::node::Node;
+use crate::program::Program;
 use crate::which::Which;
 use std::fs;
-use std::os::unix::fs::symlink;
-use std::path::Path;
+use std::os::unix::fs::{symlink, PermissionsExt};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub struct BoardTools;
@@ -198,6 +200,58 @@ impl BoardTools {
         Exclude::add(&s.repo, "/.claude/skills/");
         let manifest = s.t.join("board-window/Cargo.toml");
         s.build_release("board", "window", "prw-dev", &manifest);
+        Self::build_host(s);
+    }
+
+    pub fn install_host(repo: &Path, tools: &Path) -> Result<PathBuf, String> {
+        let manifest = repo.join("Cargo.toml");
+        if !manifest.is_file() {
+            return Err(format!("missing {}", manifest.display()));
+        }
+        let cargo = Program::cargo();
+        let out = Command::new(&cargo)
+            .args(["build", "--release", "-p", "prw-host", "--manifest-path"])
+            .arg(&manifest)
+            .current_dir(repo)
+            .output()
+            .map_err(|why| why.to_string())?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+        let built = repo.join("target/release/pr-watch-session");
+        let bin_dir = DevHome::of(tools).join("bin");
+        fs::create_dir_all(&bin_dir).map_err(|why| why.to_string())?;
+        let dest = bin_dir.join("pr-watch-session");
+        let tmp = bin_dir.join(format!("pr-watch-session.tmp.{}", std::process::id()));
+        fs::copy(&built, &tmp).map_err(|why| why.to_string())?;
+        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755));
+        fs::rename(&tmp, &dest).map_err(|why| why.to_string())?;
+        Ok(dest)
+    }
+
+    fn build_host(s: &mut Setup) {
+        if !s.repo.join("Cargo.toml").is_file() {
+            return;
+        }
+        let cargo = Setup::home().join(".cargo/bin/cargo");
+        if !Setup::executable(&cargo) {
+            s.say("host: no cargo yet");
+            return;
+        }
+        match Self::install_host(&s.repo, &s.t) {
+            Ok(dest) => s.say(format!(
+                "host: pr-watch-session installed at {}",
+                dest.display()
+            )),
+            Err(why) => {
+                s.say(format!("host: the build failed: {why}"));
+                s.need(format!(
+                    "{} build --release -p prw-host --manifest-path {}",
+                    cargo.display(),
+                    s.repo.join("Cargo.toml").display()
+                ));
+            }
+        }
     }
 
     pub fn githooks(s: &mut Setup) {

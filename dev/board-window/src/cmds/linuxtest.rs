@@ -1,7 +1,7 @@
 use super::devhome::DevHome;
 use super::devsetup::NEXTEST;
 use super::limited::{self, Ended};
-use crate::control::{RealTmux, Tmux};
+use crate::control::{mux, Tmux};
 use crate::error::{Error, IoAt};
 use crate::ship::cargo::Cargo;
 use std::fs::{self, File};
@@ -462,32 +462,35 @@ impl LinuxWorld for Real {
     }
 }
 
-struct InTmux {
+struct InMux {
+    mux: Box<dyn Tmux>,
     name: String,
     lane: String,
     folder: PathBuf,
     log: PathBuf,
 }
 
-impl LinuxJob for InTmux {
+fn shell_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "'\\''"))
+}
+
+impl LinuxJob for InMux {
     fn running(&mut self) -> bool {
-        RealTmux.has(&self.name)
+        self.mux.has(&self.name)
     }
     fn start(&mut self) {
         let _ = self.log.parent().map(fs::create_dir_all);
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
-        let _ = Command::new("tmux")
-            .args(["new-session", "-d", "-s", &self.name, "-e"])
-            .arg(format!("LANE={}", self.lane))
-            .arg(exe)
-            .args(["run", "linux-test"])
-            .arg(&self.folder)
-            .arg("--here")
-            .arg(&self.log)
-            .stdin(Stdio::null())
-            .status();
+        let command = format!(
+            "LANE={} {} run linux-test {} --here {}",
+            shell_quote(&self.lane),
+            shell_quote(&exe.display().to_string()),
+            shell_quote(&self.folder.display().to_string()),
+            shell_quote(&self.log.display().to_string()),
+        );
+        self.mux.start(&self.name, &command);
     }
     fn wait(&mut self) -> bool {
         let until = Instant::now() + WAIT;
@@ -517,7 +520,8 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
             let folder = resolved(folder);
             let name = container_name(&lane, &folder);
             let log = log_path(tools, &name);
-            awaited(&mut InTmux {
+            awaited(&mut InMux {
+                mux: mux(tools),
                 name,
                 lane,
                 folder,

@@ -10,6 +10,7 @@ use prw_core::session::start::{bin_dir, Job, Setup};
 use prw_core::session::StartError;
 
 use super::client::Client;
+use super::host::EAGAIN_EXIT;
 
 const HOST: &str = "pr-watch-session";
 const READY: Duration = Duration::from_secs(60);
@@ -76,10 +77,26 @@ impl<'a> Launch<'a> {
 }
 
 fn ended_at_once(status: std::process::ExitStatus, last: Option<&serde_json::Value>) -> StartError {
+    if status.code() == Some(i32::from(EAGAIN_EXIT)) {
+        return StartError::HostNotStarted(eagain_error());
+    }
     match last.and_then(|last| last["how"].as_str()) {
         Some(how) => StartError::EndedAtOnce(how.to_string()),
         None => StartError::HostEndedAtOnce(status.to_string()),
     }
+}
+
+#[cfg(unix)]
+fn eagain_error() -> std::io::Error {
+    std::io::Error::from_raw_os_error(libc::EAGAIN)
+}
+
+#[cfg(not(unix))]
+fn eagain_error() -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::WouldBlock,
+        "resource temporarily unavailable",
+    )
 }
 
 #[cfg(unix)]
@@ -96,18 +113,47 @@ fn detach(command: &mut Command) {
     command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
 }
 
+fn host_candidates(name: &str) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(dir) = bin_dir() {
+        dirs.push(dir);
+    }
+    if let Some(dev_home) = std::env::var_os("PR_WATCH_DEV_HOME").filter(|v| !v.is_empty()) {
+        dirs.push(PathBuf::from(dev_home).join("bin"));
+    }
+    if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
+        dirs.push(PathBuf::from(home).join(".pr-watch-dev/bin"));
+    }
+    if let Some(tools) = std::env::var_os("PR_WATCH_TOOLS").filter(|v| !v.is_empty()) {
+        if let Some(repo) = PathBuf::from(tools).parent() {
+            dirs.push(repo.join("target/release"));
+            dirs.push(repo.join("target/debug"));
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1).take(6) {
+            let release = ancestor.join("target/release");
+            if release.is_dir() {
+                dirs.push(release);
+            }
+            let debug = ancestor.join("target/debug");
+            if debug.is_dir() {
+                dirs.push(debug);
+            }
+        }
+    }
+    dirs.into_iter().map(|dir| dir.join(name)).collect()
+}
+
 impl Launch<'_> {
     fn host_exe(&self) -> Result<PathBuf, StartError> {
         let name = format!("{HOST}{}", std::env::consts::EXE_SUFFIX);
-        let beside = bin_dir()
-            .map_err(|why| StartError::Io {
-                step: "the host program is not found",
-                why,
-            })?
-            .join(&name);
-        if !beside.exists() {
+        let Some(beside) = host_candidates(&name)
+            .into_iter()
+            .find(|path| path.is_file())
+        else {
             return Err(StartError::HostMissing(name));
-        }
+        };
         if !cfg!(windows) {
             return Ok(beside);
         }

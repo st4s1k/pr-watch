@@ -118,7 +118,7 @@ Key `tickets.at_once`, default `1`. Rule: a whole number from 1 to 4.
 
 A state that waits for you reminds you once, after this many hours, with `reminded HH:MM` on the ticket row and in a
 notification. They are a ticket's **Plan ready**, **Stopped**, **Not yours** and **Over**, a question's **Asks you**,
-a PR's **Waits for GitHub**, **Staged**, **Your call** and **Merge refused**, a finding's **Your call**, and a session
+a PR's **Checks running**, **Waits for approval**, **Ready to merge**, **Staged**, **Your call** and **Merge refused**, a finding's **Your call**, and a session
 that **Waits for approval**. A PR you moved to **Not reviewed** never reminds. A state you leave sooner never reminds. The notification follows your Notifications
 switch and working hours; one held back by them comes at the next check inside the hours.
 

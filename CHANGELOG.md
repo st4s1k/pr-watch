@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated ticket settings and state diagram docs
+
+- **Changed** Nothing changes in the app, only the docs. `docs/configuration/tickets/README.md` and `states.svg` now list Checks running, Waits for approval, and Ready to merge instead of Waits for GitHub.
+
 ### Save and adapt rules from PR comments into Your instructions
 
 - **Added** PR Watch now saves and adapts reusable rules from fixed teammate PR comments into **Your instructions** for Plan and build, Private review, and Fix.

@@ -9,16 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Added week, day, and 5h charts and pace gate to app Usage
-- **Added** All editions now show **5-hour window**, **This week**, **Calendar**, and **Runs out** in Usage. Both Claude Code and Antigravity pools appear there.
-- **Added** A **Week | Day | 5h** chart lets you hover for caller splits (`PR Watch` vs `Your sessions`). Click any day to see hourly bars.
-- **Added** Pick **Whole week**, **Workdays**, or **Calendar** pace rules and `Follow the week's line` in Usage. You can also set `Ahead at most`, `Spend now`, `Pause from`, `Corner`, and `Resume`.
-- **Changed** Usage keeps 15-minute plan points in `pr-watch.db` for each active pool. It no longer hides controls when Claude Code is inactive.
-
 ## 2026-12
 
+- [v1.441.0](changelog/v1.441.0.md) · 2026-12-16 · Added week, day, and 5h charts and pace gate to app Usage
 - [v1.440.0](changelog/v1.440.0.md) · 2026-12-16 · Updated ticket settings and state diagram docs; Save and adapt rules from PR comments into Your instructions; Stop warning that a release download is a slow GitHub call
 - [v1.439.0](changelog/v1.439.0.md) · 2026-12-16 · Fixed the menu bar panel's after-hours interval, contrast, and tile pick; Stop dev_panes frame ticks from reparsing settings on every live reading; Split PR waiting states into checks running, waits for approval, and ready to merge; Picture preview fits the image; Docs sweep for four docs pages; Removed two unused dependencies of `prw-backend`; Set sprint on existing Jira tickets from chat and Update in Jira; Changing the model in Dev chat works again; Split the sidebar repo list into smaller functions
 - [v1.438.0](changelog/v1.438.0.md) · 2026-12-16 · Discard an open Jira draft from the chat box or CLI; Cleared the shape guard stray in `pr`; Allow mvnw and gradlew inside subfolders in build sessions; Clickable Waits on ticket keys show as links in ticket rows; Chat unread bubble clears on the first click

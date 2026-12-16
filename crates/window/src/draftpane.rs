@@ -127,6 +127,7 @@ impl DraftPane<'_> {
             ui,
             &[
                 SplitRow::link_w(ui, "Close", false),
+                SplitRow::button_w(ui, "Discard", false),
                 SplitRow::main_button_w(ui, write.word()),
             ],
         );
@@ -138,6 +139,15 @@ impl DraftPane<'_> {
             |ui| {
                 if widgets::link(ui, "Close", false).clicked() {
                     *go = Some(DraftGo::Close);
+                }
+                if ui
+                    .add_enabled_ui(!self.state.is_busy(), |ui| {
+                        controls::hand_button(ui, "Discard")
+                    })
+                    .inner
+                    .clicked()
+                {
+                    *go = Some(DraftGo::Discard);
                 }
                 *go = write.show(ui).or(go.take());
             },

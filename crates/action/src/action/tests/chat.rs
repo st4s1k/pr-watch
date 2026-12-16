@@ -217,10 +217,12 @@ fn create_create_anyway_and_update_parse_and_a_longer_shape_is_the_usage_line() 
         Ok(DraftWord::Create { anyway: true })
     );
     assert_eq!(drafted(&[CHAT, "update"]), Ok(DraftWord::Update));
+    assert_eq!(drafted(&[CHAT, "discard"]), Ok(DraftWord::Discard));
     for rest in [
         &[CHAT, "create", "now"][..],
         &[CHAT, "create", "anyway", "more"],
         &[CHAT, "update", "SHOP-12"],
+        &[CHAT, "discard", "now"],
     ] {
         assert_eq!(
             drafted(rest),
@@ -228,5 +230,5 @@ fn create_create_anyway_and_update_parse_and_a_longer_shape_is_the_usage_line() 
             "{rest:?}"
         );
     }
-    assert!(TicketDraft::USAGE.ends_with("| create [anyway] | update"));
+    assert!(TicketDraft::USAGE.ends_with("| create [anyway] | update | discard"));
 }

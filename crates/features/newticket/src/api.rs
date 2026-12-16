@@ -292,6 +292,17 @@ impl<'a> NewTicketApi<'a> {
         Draft::new(conn, &chat.id).undo(token)
     }
 
+    pub fn discard(&mut self, request: &Value) -> (u16, Value) {
+        let Some(id) = self.chat_id(request) else {
+            return Self::missing(NOT_THERE);
+        };
+        if Draft::new(self.conn, &id).discard(self.now) {
+            (200, json!({"ok": true}))
+        } else {
+            Self::missing(NOT_THERE)
+        }
+    }
+
     fn words(ask: &Value) -> Value {
         let mut shown = ask.clone();
         let key = ask["key"].as_str().unwrap_or("");

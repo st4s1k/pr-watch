@@ -12,6 +12,7 @@ type Answer = Receiver<Told>;
 
 enum Doing {
     Write,
+    Discard,
     Unlink,
     Title(String),
 }
@@ -93,6 +94,10 @@ impl DraftState {
         self.press(prw, chat, "update", Doing::Write, &json!({}));
     }
 
+    pub fn discard(&mut self, prw: &dyn Prw, chat: &str) {
+        self.press(prw, chat, "discard", Doing::Discard, &json!({}));
+    }
+
     pub fn unlink(&mut self, prw: &dyn Prw, chat: &str, key: &str) {
         self.press(prw, chat, "unlink", Doing::Unlink, &json!({"key": key}));
     }
@@ -163,6 +168,10 @@ impl DraftState {
             self.written();
             return;
         }
+        if !told.ok && !self.is_created() && self.pressing.is_none() && told.body["ok"] == false {
+            self.clear();
+            return;
+        }
         let Some(draft) = Some(told)
             .filter(|told| told.ok)
             .and_then(|told| Draft::parse(&told.body).ok())
@@ -181,6 +190,14 @@ impl DraftState {
         self.shown = Some(Arc::new(draft));
     }
 
+    fn clear(&mut self) {
+        self.shown = None;
+        self.said = None;
+        self.version = None;
+        self.title.clear();
+        self.reading = None;
+    }
+
     fn written(&mut self) {
         self.reading = None;
         self.version = None;
@@ -195,6 +212,13 @@ impl DraftState {
                 self.said = Some(Said::of(told));
                 if told.ok {
                     self.written();
+                }
+            }
+            Doing::Discard => {
+                if told.ok {
+                    self.clear();
+                } else {
+                    self.said = Some(Said::of(told));
                 }
             }
             Doing::Unlink => {}

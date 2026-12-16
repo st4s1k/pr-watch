@@ -153,6 +153,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - New ticket, the draft (read) · `GET /api/newticket/draft` · rust-chat · test: newticket · window: Chat › the draft · sends GET /api/newticket/draft?chat=ab12cd34
 - New ticket, Create it and Create anyway (button) · `POST /api/newticket/create` · rust-chat · test: newticket · window: Chat › Create it
 - New ticket, Update (button) · `POST /api/newticket/update` · rust-chat · test: newticket · window: Chat › Update
+- New ticket, Discard (button) · `POST /api/newticket/discard` · rust-chat · test: chatdraft · window: Chat › Discard
 - New ticket, take a link off (button) · `POST /api/newticket/unlink` · rust-chat · test: controls_own · window: Chat › Remove a link
 
 ### Review queue

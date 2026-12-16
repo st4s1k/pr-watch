@@ -86,6 +86,23 @@ impl<'a> Draft<'a> {
             .write(|tx| tx.exec("DELETE FROM drafts WHERE chat = ?1", [chat]));
     }
 
+    pub fn discard(&mut self, now: i64) -> bool {
+        if self.load().is_none() {
+            return false;
+        }
+        self.remove();
+        let _ = Chat::add(
+            self.conn,
+            self.chat,
+            "session",
+            "changed",
+            "Changed: draft discarded",
+            &json!({}),
+            now,
+        );
+        true
+    }
+
     pub fn update<T>(&mut self, change: impl FnOnce(&mut Value) -> T) -> Result<(Value, T), Error> {
         let chat = self.chat;
         self.conn.write(|tx| {

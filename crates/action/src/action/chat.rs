@@ -85,10 +85,11 @@ pub enum DraftWord<'a> {
     Show(Parsed<()>),
     Create { anyway: bool },
     Update,
+    Discard,
 }
 
 impl TicketDraft<'_> {
-    pub const USAGE: &'static str = "usage: {bin} ticket-draft <chat> set <field>=<value>... | body \"<markdown, line breaks as \\n>\" | body @<file> | edit <KEY> | needs | like <KEY> | show | create [anyway] | update";
+    pub const USAGE: &'static str = "usage: {bin} ticket-draft <chat> set <field>=<value>... | body \"<markdown, line breaks as \\n>\" | body @<file> | edit <KEY> | needs | like <KEY> | show | create [anyway] | update | discard";
 }
 
 pub(super) fn draft<'a>(rest: &'a [&'a str]) -> Parsed<TicketDraft<'a>> {
@@ -119,6 +120,7 @@ pub(super) fn draft<'a>(rest: &'a [&'a str]) -> Parsed<TicketDraft<'a>> {
         ("create", []) => Ok(DraftWord::Create { anyway: false }),
         ("create", ["anyway"]) => Ok(DraftWord::Create { anyway: true }),
         ("update", []) => Ok(DraftWord::Update),
+        ("discard", []) => Ok(DraftWord::Discard),
         _ => Err(wrong()),
     };
     Ok(TicketDraft { chat, asks })

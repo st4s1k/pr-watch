@@ -2837,6 +2837,7 @@ mod json_answers {
         "/api/merged/hand",
         "/api/merged/remove",
         "/api/newticket/create",
+        "/api/newticket/discard",
         "/api/newticket/needed/dismiss",
         "/api/newticket/needed/open",
         "/api/newticket/title",

@@ -130,3 +130,19 @@ fn a_gone_drafts_read_says_what_was_written() {
     assert_eq!(read["written"]["message"], "PRJ-2300 created.", "{read}");
     assert_eq!(read["written"]["link"], format!("{SITE}/browse/PRJ-2300"));
 }
+
+#[test]
+fn discard_removes_the_draft_and_returns_missing_when_gone() {
+    let mut w = World::new("api-discard");
+    let board = screen_board();
+    w.titled(&board);
+    let chat = w.chat.id.clone();
+
+    let first = w.api().discard(&json!({"chat": chat}));
+    let again = w.api().discard(&json!({"chat": chat}));
+
+    assert_eq!(first.0, 200, "{}", first.1);
+    assert_eq!(first.1["ok"], true, "{}", first.1);
+    assert_eq!(again.0, 404, "{}", again.1);
+    assert!(w.draft().is_none());
+}

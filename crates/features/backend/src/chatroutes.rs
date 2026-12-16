@@ -504,6 +504,15 @@ impl ChatRoutes {
             .unwrap_or_else(|why| (500, json!({"ok": false, "message": why.to_string()})))
     }
 
+    pub fn discard(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
+        let state_dir = runtime.state_dir.clone();
+        let parts = Arc::clone(&runtime.parts);
+        let body = request.clone();
+        runtime
+            .write_blocking(move |conn| Self::new_ticket(&state_dir, &*parts, conn).discard(&body))
+            .unwrap_or_else(|why| (500, json!({"ok": false, "message": why.to_string()})))
+    }
+
     pub fn needed(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
         let Ok(mut conn) = Store::open_read(&state_dir.db()) else {
             return (500, json!({"ok": false, "message": "the read broke"}));

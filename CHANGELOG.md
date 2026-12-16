@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Discard an open Jira draft from the chat box or CLI
+
+- **Added** You can now dismiss an open `Create in Jira` or `Update in Jira` draft with the **Discard** button in the chat box or draft pane.
+- **Added** Sessions can discard an open draft with `ticket-workflow ticket-draft <chat> discard`.
+
 ### Cleared the shape guard stray in `pr`
 
 - **Changed** Nothing changes for you. Moved `pass_active` from `pr` to `Pass::is_active` in `store`. This clears the last `pr` stray in `code_shape.json` (0 left).

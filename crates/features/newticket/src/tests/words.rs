@@ -288,3 +288,23 @@ fn create_over_an_edit_draft_and_update_over_a_new_one_name_the_other_word() {
     assert_eq!(update.line, "this draft makes a new ticket: run `create`");
     assert_eq!(create.line, "this draft changes PRJ-2121: run `update`");
 }
+
+#[test]
+fn discard_removes_an_open_draft_and_reports_when_none_is_open() {
+    let mut w = World::new("words-discard");
+    let board = screen_board();
+    w.titled(&board);
+
+    let first = w.say(&board, DraftWord::Discard).unwrap();
+    let again = w.say(&board, DraftWord::Discard).unwrap();
+
+    assert_eq!(first, "draft discarded\n");
+    assert_eq!(again, "no draft to discard: none is open in this chat\n");
+    assert!(w.draft().is_none());
+    let changed = w.rows("changed");
+    assert_eq!(
+        changed.last().unwrap()["text"],
+        "Changed: draft discarded",
+        "{changed:?}"
+    );
+}

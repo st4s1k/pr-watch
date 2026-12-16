@@ -302,6 +302,7 @@ impl Backend {
             "/api/newticket/update" => Some(|rt, req| ChatRoutes::update(rt, req)),
             "/api/newticket/unlink" => Some(|rt, req| ChatRoutes::unlink(rt, req)),
             "/api/newticket/title" => Some(|rt, req| ChatRoutes::title(rt, req)),
+            "/api/newticket/discard" => Some(|rt, req| ChatRoutes::discard(rt, req)),
             "/api/newticket/needed/open" => Some(|rt, req| ChatRoutes::needed_open(rt, req)),
             "/api/newticket/needed/dismiss" => Some(|rt, req| ChatRoutes::needed_dismiss(rt, req)),
             "/api/errors/acknowledge" => Some(|rt, req| Reports::acknowledge(rt, req)),

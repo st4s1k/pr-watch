@@ -1079,6 +1079,10 @@ impl App {
             }
             DraftGo::Create { anyway } => draft.create(prw, &id, anyway),
             DraftGo::Update => draft.update(prw, &id),
+            DraftGo::Discard => {
+                draft.discard(prw, &id);
+                self.close_pane(Pane::Draft);
+            }
             DraftGo::Unlink(key) => draft.unlink(prw, &id, &key),
             DraftGo::Title(typed) => draft.retitle(prw, &id, &typed),
             DraftGo::Undo(n) => chat.undo(prw, n),

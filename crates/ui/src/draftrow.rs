@@ -5,6 +5,7 @@ use egui::{Frame, Label, Margin, RichText, Ui};
 pub enum DraftRowGo {
     Open,
     Write,
+    Discard,
     Link,
 }
 
@@ -67,16 +68,18 @@ impl DraftRow<'_> {
                         if !refusal.is_empty() {
                             ui.label(RichText::new(*refusal).color(t.red));
                         }
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             let open = ui.button("Open \u{203a}").clicked();
-                            let write = ui
-                                .add_enabled_ui(!busy, |ui| widgets::main_button(ui, press))
-                                .inner
-                                .clicked();
-                            match (write, open) {
-                                (true, _) => Some(DraftRowGo::Write),
-                                (false, true) => Some(DraftRowGo::Open),
-                                (false, false) => None,
+                            if *busy {
+                                ui.disable();
+                            }
+                            let discard = ui.button("Discard").clicked();
+                            let write = widgets::main_button(ui, press).clicked();
+                            match (write, discard, open) {
+                                (true, _, _) => Some(DraftRowGo::Write),
+                                (false, true, _) => Some(DraftRowGo::Discard),
+                                (false, false, true) => Some(DraftRowGo::Open),
+                                (false, false, false) => None,
                             }
                         })
                         .inner

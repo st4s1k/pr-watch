@@ -9,6 +9,7 @@ pub enum DraftGo {
     Open,
     Create { anyway: bool },
     Update,
+    Discard,
     Unlink(String),
     Title(String),
     Undo(i64),
@@ -94,6 +95,7 @@ impl DraftRow<'_> {
         };
         match row.show(ui)? {
             DraftRowGo::Write => Some(write.go()),
+            DraftRowGo::Discard => Some(DraftGo::Discard),
             DraftRowGo::Open => Some(DraftGo::Open),
             DraftRowGo::Link => None,
         }

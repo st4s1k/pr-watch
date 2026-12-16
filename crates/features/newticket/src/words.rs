@@ -21,6 +21,7 @@ use crate::plan::Plan;
 
 const MAX_BODY: usize = 1 << 20;
 const NO_DRAFT: &str = "no draft to show: none is open in this chat\n";
+const NO_DISCARD: &str = "no draft to discard: none is open in this chat\n";
 
 pub struct DraftWords<'a> {
     pub state_dir: &'a StateDir,
@@ -409,6 +410,13 @@ impl DraftWords<'_> {
             }
             DraftWord::Create { anyway } => self.press(id, false, anyway),
             DraftWord::Update => self.press(id, true, false),
+            DraftWord::Discard => {
+                if Draft::new(self.conn, id).discard(self.now) {
+                    Ok("draft discarded\n".into())
+                } else {
+                    Ok(NO_DISCARD.to_string())
+                }
+            }
         }
     }
 }

@@ -148,7 +148,8 @@ fn wrong<'a>(action: &'a Action) -> Option<&'a Failure> {
                 | DraftWord::Like(_)
                 | DraftWord::Needs
                 | DraftWord::Create { .. }
-                | DraftWord::Update,
+                | DraftWord::Update
+                | DraftWord::Discard,
             ) => None,
             Err(how) => Some(how),
         },

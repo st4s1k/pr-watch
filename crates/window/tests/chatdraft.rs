@@ -137,7 +137,12 @@ fn a_possible_duplicate_asks_create_anyway_and_that_press_says_so() {
             answer(true, json!({"ok": true, "message": "SHOP-8946 created."})),
         ],
     );
-    let mut harness = drafted("draft-duplicate.json", made(prw));
+    let mut reads = vec![draft(|_| {}), draft(|_| {})];
+    reads.extend((0..200).map(|_| gone()));
+    let mut harness = drafted(
+        "draft-duplicate.json",
+        prw.tool_read_answers("/api/newticket/draft", reads),
+    );
     harness.get_by_label("Create it").click();
     harness.run_steps(8);
     harness.get_by_label("SHOP-8315 looks close. Create anyway?");
@@ -541,4 +546,47 @@ fn a_new_draft_replaces_the_row_of_a_typed_create() {
     polled(&mut state, &prw, 2.0);
     assert!(!state.is_created(), "the next draft has its own Create");
     assert!(state.is_ready());
+}
+
+#[test]
+fn discard_posts_once_and_clears_the_draft_row() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/newticket/discard",
+        vec![answer(true, json!({"ok": true}))],
+    );
+    let mut harness = drafted("draft-discard.json", made(prw));
+    harness.get_by_label("Discard").click();
+    harness.run_steps(8);
+    assert_eq!(
+        posted(&seen, "/api/newticket/discard"),
+        vec![json!({"chat": "ab12cd34", "version": 2})]
+    );
+    assert!(!shown(&harness, "Create it"));
+    assert!(!shown(&harness, "Discard"));
+}
+
+#[test]
+fn discard_from_the_draft_pane_closes_the_pane_and_clears_the_row() {
+    let (prw, seen) = Watching::new();
+    let mut reads = vec![draft(|_| {}), draft(|_| {})];
+    reads.extend((0..200).map(|_| gone()));
+    let prw = prw
+        .tool_read_answers("/api/newticket/draft", reads)
+        .tool_post_answers(
+            "/api/newticket/discard",
+            vec![answer(true, json!({"ok": true}))],
+        );
+    let mut harness = drafted("draft-pane-discard.json", prw);
+    harness.get_by_label("Open \u{203a}").click();
+    harness.run_steps(4);
+    assert!(harness.state().frame.on_screen(Pane::Draft));
+    harness.get_all_by_label("Discard").last().unwrap().click();
+    harness.run_steps(8);
+    assert_eq!(
+        posted(&seen, "/api/newticket/discard"),
+        vec![json!({"chat": "ab12cd34", "version": 2})]
+    );
+    assert!(!harness.state().frame.on_screen(Pane::Draft));
+    assert!(!shown(&harness, "Create it"));
 }

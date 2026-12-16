@@ -27,7 +27,7 @@ struct FakeWorld {
     card: Scorecard,
     saved: Option<Scorecard>,
     existing: Vec<String>,
-    shipped: Vec<String>,
+    shipped: BTreeMap<String, String>,
     open_keys: Vec<String>,
     decisions: String,
     dig_reply: Option<String>,
@@ -65,7 +65,7 @@ impl OptimizerWorld for FakeWorld {
     fn existing_ids(&mut self) -> Vec<String> {
         self.existing.clone()
     }
-    fn shipped_ids(&mut self) -> Vec<String> {
+    fn shipped_ids(&mut self) -> BTreeMap<String, String> {
         self.shipped.clone()
     }
     fn open_trace_keys(&mut self) -> Vec<String> {
@@ -405,7 +405,7 @@ fn with_one_queued_fix() -> FakeWorld {
 #[test]
 fn shipped_fix_verifies_on_a_later_day_and_reopens_if_still_over_budget() {
     let mut w = with_one_queued_fix();
-    w.shipped = vec!["cut-ship-lock".into()];
+    w.shipped = BTreeMap::from([("cut-ship-lock".into(), "2026-12-15".into())]);
     w.dig_reply = Some("SCOPE: needs-maintainer\n".into());
     pass_on(
         &mut w,
@@ -413,7 +413,7 @@ fn shipped_fix_verifies_on_a_later_day_and_reopens_if_still_over_budget() {
         "2026-12-15",
         "2026-12-16",
     );
-    assert_eq!(w.card.tracked[0].shipped_day.as_deref(), Some("2026-12-16"));
+    assert_eq!(w.card.tracked[0].shipped_day.as_deref(), Some("2026-12-15"));
     assert_eq!(
         w.card.tracked[0].after, None,
         "that day ran without the fix"
@@ -422,17 +422,17 @@ fn shipped_fix_verifies_on_a_later_day_and_reopens_if_still_over_budget() {
 
     pass_on(
         &mut w,
-        &ship_lock_wait("2026-12-17", 35),
-        "2026-12-17",
-        "2026-12-17",
+        &ship_lock_wait("2026-12-16", 35),
+        "2026-12-16",
+        "2026-12-16",
     );
     assert_eq!(w.card.tracked[0].after, None, "a day still running");
 
     pass_on(
         &mut w,
-        &ship_lock_wait("2026-12-17", 35),
+        &ship_lock_wait("2026-12-16", 35),
+        "2026-12-16",
         "2026-12-17",
-        "2026-12-18",
     );
     assert_eq!(w.card.tracked[0].baseline, 40);
     assert_eq!(w.card.tracked[0].after, Some(35));
@@ -466,7 +466,11 @@ fn a_key_the_day_never_measured_is_not_verified_as_zero() {
         fix("refusals:guard stash", 4),
         fix("step:wait:ship-lock", 20),
     ];
-    let shipped: Vec<String> = card.tracked.iter().map(|f| f.item_id.clone()).collect();
+    let shipped: BTreeMap<String, String> = card
+        .tracked
+        .iter()
+        .map(|f| (f.item_id.clone(), "2026-12-11".into()))
+        .collect();
     let day = DayMetrics {
         day: "2026-12-14".into(),
         active: true,
@@ -740,7 +744,6 @@ fn real_helpers_read_open_topics_existing_shipped_and_roundtrip_scorecard() {
     assert!(existing.contains(&"parked-one".to_string()));
     assert!(existing.contains(&"later-one".to_string()));
     assert!(!existing.contains(&"done-one".to_string()));
-    assert_eq!(shipped_ids_in(&pairs, "tools"), ["done-one"]);
 
     let tools = base.join("dev");
     let topics_dir = tools.join("topics");
@@ -771,4 +774,84 @@ fn real_helpers_read_open_topics_existing_shipped_and_roundtrip_scorecard() {
     assert_eq!(read.days.len(), 1);
     assert_eq!(read.budgets.limit_for("step:wait:train"), Some(25));
     let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn shipped_ids_in_reads_done_date_from_queue_history_after_ship_deletes_file() {
+    let w = queueworld::ready("optimizer-shipped");
+    let text =
+        "**Cut ship lock** *(S · behaviour)* Cuts it.\nFiles: dev/work.md\nGain: 20 min saved\n";
+    let added = add_item(&w.q, text, true);
+    assert!(added.ok, "{}", added.said);
+    w.q.done("tools", &added.id, "abc1234").unwrap();
+    w.q.branch.save("done: Cut ship lock (abc1234)");
+    w.q.shipped("tools", &added.id, "Cut ship lock");
+    w.q.branch.save("shipped: Cut ship lock");
+    assert!(!w
+        .q
+        .pairs
+        .root
+        .join(format!("done/tools/{}.json", added.id))
+        .exists());
+    let shipped = shipped_ids_in(&w.q, "tools");
+    let date = shipped.get(&added.id).expect("shipped id in git history");
+    assert_eq!(date.len(), 10, "{date}");
+    assert_eq!(&date[4..5], "-");
+    assert_eq!(&date[7..8], "-");
+}
+
+#[test]
+fn pass_capped_on_run_day_skips_dig_and_topic() {
+    let mut w = FakeWorld::base();
+    w.card.auto_queued_day = "2026-12-15".into();
+    w.card.auto_queued_count = 2;
+    w.dig_reply = Some(dev_only_reply("Cut ship lock"));
+    pass_on(
+        &mut w,
+        &ship_lock_wait("2026-12-14", 40),
+        "2026-12-14",
+        "2026-12-15",
+    );
+    assert_eq!(w.prompts.len(), 0);
+    assert_eq!(w.added.len(), 0);
+    assert_eq!(w.topics.len(), 0);
+}
+
+#[test]
+fn pass_cap_counts_run_day_not_trace_day() {
+    let mut w = FakeWorld::base();
+    w.dig_reply = Some(format!(
+        "SCOPE: dev-only\n\
+         ITEM tools fix-one\n**First speed fix** *(S · behaviour)* Cuts ship lock.\nFiles: dev/board-window/src/ship/mod.rs\nGain: 15 min saved\nFollows: DECISIONS \"{DECISION}\"\nEND ITEM\n\
+         ITEM tools fix-two\n**Second speed fix** *(S · behaviour)* Cuts lock again.\nFiles: dev/board-window/src/cmds/ship.rs\nGain: 10 min saved\nFollows: DECISIONS \"{DECISION}\"\nEND ITEM\n"
+    ));
+    pass_on(
+        &mut w,
+        &ship_lock_wait("2026-12-14", 40),
+        "2026-12-14",
+        "2026-12-15",
+    );
+    assert_eq!(w.card.auto_queued_day, "2026-12-15");
+    assert_eq!(w.card.auto_queued_count, 2);
+
+    w.prompts.clear();
+    w.card.tracked.clear();
+    pass_on(
+        &mut w,
+        &ship_lock_wait("2026-12-13", 40),
+        "2026-12-13",
+        "2026-12-15",
+    );
+    assert_eq!(w.prompts.len(), 0, "still capped on run day 2026-12-15");
+    assert_eq!(w.topics.len(), 0);
+
+    w.dig_reply = Some("SCOPE: needs-maintainer\n".into());
+    pass_on(
+        &mut w,
+        &ship_lock_wait("2026-12-14", 40),
+        "2026-12-14",
+        "2026-12-16",
+    );
+    assert_eq!(w.prompts.len(), 1, "new run day 2026-12-16 has room");
+    assert_eq!(w.topics.len(), 1, "needs-maintainer opens topic");
 }

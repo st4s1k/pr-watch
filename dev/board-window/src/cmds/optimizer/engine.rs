@@ -5,6 +5,7 @@ use crate::queue::devbug::DevBug;
 use crate::queue::text::{slug, title_of_text};
 use prw_core::trace::Line;
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 pub const DECISION: &str = "PR Watch measures itself with tracing spans, kept a week; slow parts become bugs through Errors triage (2026-11-27).";
 const MAX_DIRECT_BUGS: usize = 3;
@@ -67,7 +68,7 @@ pub trait OptimizerWorld {
     fn read_scorecard(&mut self) -> Scorecard;
     fn save_scorecard(&mut self, card: &Scorecard);
     fn existing_ids(&mut self) -> Vec<String>;
-    fn shipped_ids(&mut self) -> Vec<String>;
+    fn shipped_ids(&mut self) -> BTreeMap<String, String>;
     fn open_trace_keys(&mut self) -> Vec<String>;
     fn decisions(&mut self) -> String;
     fn places(&mut self) -> Places;
@@ -298,63 +299,74 @@ impl OptimizerEngine {
         if let Some(top) = analysis.findings.iter().find(|f| {
             !f.is_direct_bug() && !open_keys.contains(&f.key) && !card.is_tracked_open(&f.key)
         }) {
-            let places = w.places();
-            let prompt = Self::dig_prompt(&places, day, top, &card);
-            let mut auto_queued_any = false;
-            let mut note = String::new();
-            if let Some(answer) = w.dig_bottleneck(&prompt) {
-                let verdict = Self::parse_verdict(&answer);
-                if verdict.scope == DigScope::DevOnly && card.can_auto_queue(day) {
-                    let decisions = w.decisions();
-                    for item in verdict
-                        .items
-                        .iter()
-                        .filter(|item| Self::is_dev_only_item(item, &decisions))
-                    {
-                        if !card.can_auto_queue(day) {
-                            break;
+            if card.can_auto_queue(&today) {
+                let places = w.places();
+                let prompt = Self::dig_prompt(&places, day, top, &card);
+                let mut auto_queued_any = false;
+                let mut stopped_by_cap = false;
+                let mut verdict_scope = None;
+                let mut note = String::new();
+                if let Some(answer) = w.dig_bottleneck(&prompt) {
+                    let verdict = Self::parse_verdict(&answer);
+                    verdict_scope = Some(verdict.scope);
+                    if verdict.scope == DigScope::DevOnly {
+                        let decisions = w.decisions();
+                        for item in verdict
+                            .items
+                            .iter()
+                            .filter(|item| Self::is_dev_only_item(item, &decisions))
+                        {
+                            if !card.can_auto_queue(&today) {
+                                stopped_by_cap = true;
+                                break;
+                            }
+                            let item_id = slug(&title_of_text(&item.text));
+                            if existing.contains(&item_id) {
+                                continue;
+                            }
+                            let res = w.add_tools_item(&item.text, true);
+                            w.say(&format!("optimizer: {} {}", item.slug, res.said));
+                            if res.ok {
+                                auto_queued_any = true;
+                                acted = true;
+                                card.note_auto_queued(&today);
+                                existing.push(res.id.clone());
+                                card.tracked.push(TrackedFix {
+                                    key: top.key.clone(),
+                                    item_id: res.id,
+                                    queued_day: day.to_string(),
+                                    baseline: top.number,
+                                    allowed: top.allowed(),
+                                    shipped_day: None,
+                                    after: None,
+                                    reopened: false,
+                                });
+                            }
                         }
-                        let item_id = slug(&title_of_text(&item.text));
-                        if existing.contains(&item_id) {
-                            continue;
-                        }
-                        let res = w.add_tools_item(&item.text, true);
-                        w.say(&format!("optimizer: {} {}", item.slug, res.said));
-                        if res.ok {
-                            auto_queued_any = true;
-                            acted = true;
-                            card.note_auto_queued(day);
-                            existing.push(res.id.clone());
-                            card.tracked.push(TrackedFix {
-                                key: top.key.clone(),
-                                item_id: res.id,
-                                queued_day: day.to_string(),
-                                baseline: top.number,
-                                allowed: top.allowed(),
-                                shipped_day: None,
-                                after: None,
-                                reopened: false,
-                            });
-                        }
+                    } else if verdict.scope == DigScope::NeedsMaintainer {
+                        note = "Dig scope: needs maintainer (touches app, UI, or DECISIONS)."
+                            .to_string();
                     }
-                } else if verdict.scope == DigScope::NeedsMaintainer {
-                    note =
-                        "Dig scope: needs maintainer (touches app, UI, or DECISIONS).".to_string();
                 }
-            }
-            let (topic_slug, topic_text, brief) = Self::topic_for(top, day, &note);
-            if auto_queued_any {
-                w.close_topic(
-                    &topic_slug,
-                    &format!("Auto-queued dev-only tools fix for {} on {day}.", top.key),
-                );
+                let (topic_slug, topic_text, brief) = Self::topic_for(top, day, &note);
+                if auto_queued_any {
+                    w.close_topic(
+                        &topic_slug,
+                        &format!("Auto-queued dev-only tools fix for {} on {day}.", top.key),
+                    );
+                } else if !(verdict_scope == Some(DigScope::DevOnly) && stopped_by_cap) {
+                    let res = w.open_waiting_topic(&topic_slug, &topic_text, &brief);
+                    w.say(&format!("optimizer: {} {}", top.title(), res.said));
+                    if res.ok {
+                        acted = true;
+                        open_keys.push(top.key.clone());
+                    }
+                }
             } else {
-                let res = w.open_waiting_topic(&topic_slug, &topic_text, &brief);
-                w.say(&format!("optimizer: {} {}", top.title(), res.said));
-                if res.ok {
-                    acted = true;
-                    open_keys.push(top.key.clone());
-                }
+                w.say(&format!(
+                    "optimizer: auto-queue cap reached for {today}, skipping dig for {}",
+                    top.key
+                ));
             }
         }
 

@@ -259,11 +259,11 @@ impl Scorecard {
         }
     }
 
-    pub fn drop_closed(&mut self, existing_ids: &[String], shipped_ids: &[String]) {
+    pub fn drop_closed(&mut self, existing_ids: &[String], shipped_ids: &BTreeMap<String, String>) {
         self.tracked.retain(|fix| {
             fix.after.is_some()
                 || existing_ids.contains(&fix.item_id)
-                || shipped_ids.contains(&fix.item_id)
+                || shipped_ids.contains_key(&fix.item_id)
         });
     }
 
@@ -272,7 +272,7 @@ impl Scorecard {
         today: &str,
         metrics: &DayMetrics,
         observed: &BTreeMap<String, u64>,
-        shipped_ids: &[String],
+        shipped_ids: &BTreeMap<String, String>,
     ) -> Vec<VerifiedFix> {
         let day = metrics.day.as_str();
         let mut verified = Vec::new();
@@ -280,8 +280,10 @@ impl Scorecard {
             if fix.after.is_some() {
                 continue;
             }
-            if fix.shipped_day.is_none() && shipped_ids.contains(&fix.item_id) {
-                fix.shipped_day = Some(today.to_string());
+            if fix.shipped_day.is_none() {
+                if let Some(done_day) = shipped_ids.get(&fix.item_id) {
+                    fix.shipped_day = Some(done_day.clone());
+                }
             }
             let after_the_fix = fix.shipped_day.as_deref().is_some_and(|s| day > s);
             if !after_the_fix || day >= today {

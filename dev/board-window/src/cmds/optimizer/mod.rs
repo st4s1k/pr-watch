@@ -31,6 +31,7 @@ use jiff::{Timestamp, Zoned};
 use scorecard::{Scorecard, SCORECARD_FILE};
 use serde_json::Value;
 use std::cmp::Reverse;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -50,12 +51,40 @@ pub fn existing_ids_in(pairs: &Pairs, lane: &str) -> Vec<String> {
     ids
 }
 
-pub fn shipped_ids_in(pairs: &Pairs, lane: &str) -> Vec<String> {
-    pairs
-        .in_dir(&format!("done/{lane}"))
-        .into_iter()
-        .map(|item| item.id)
-        .collect()
+pub fn shipped_ids_in(q: &Queue, lane: &str) -> BTreeMap<String, String> {
+    let folder = format!("done/{lane}");
+    let prefix = format!("{folder}/");
+    let log = q
+        .branch
+        .git(&[
+            "log",
+            "--format=%cs",
+            "--name-only",
+            "--diff-filter=A",
+            "--",
+            &folder,
+        ])
+        .stdout;
+    let mut out = BTreeMap::new();
+    let mut day = String::new();
+    for line in log.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(id) = line
+            .strip_prefix(&prefix)
+            .and_then(|rest| rest.strip_suffix(".json"))
+            .filter(|id| !id.contains('/'))
+        {
+            if !day.is_empty() {
+                out.entry(id.to_string()).or_insert_with(|| day.clone());
+            }
+        } else if line.len() == 10 && line.as_bytes()[4] == b'-' && line.as_bytes()[7] == b'-' {
+            day = line.to_string();
+        }
+    }
+    out
 }
 
 pub fn open_trace_keys_in(tools: &Path) -> Vec<String> {
@@ -142,8 +171,8 @@ impl OptimizerWorld for Real {
         existing_ids_in(&self.0.q.pairs, LANE)
     }
 
-    fn shipped_ids(&mut self) -> Vec<String> {
-        shipped_ids_in(&self.0.q.pairs, LANE)
+    fn shipped_ids(&mut self) -> BTreeMap<String, String> {
+        shipped_ids_in(&self.0.q, LANE)
     }
 
     fn open_trace_keys(&mut self) -> Vec<String> {

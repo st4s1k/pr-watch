@@ -25,6 +25,7 @@ pub mod chatactivity;
 pub mod chataddress;
 pub mod chatbox;
 pub mod chatchips;
+pub mod chatcopy;
 pub mod chatinput;
 pub mod chatlinks;
 pub mod chatlook;

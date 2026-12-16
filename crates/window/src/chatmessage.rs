@@ -1,5 +1,6 @@
 use crate::chat::{Attached, Form, Message, Source};
 use crate::chatactivity::ActivityView;
+use crate::chatcopy::ChatCopy;
 use crate::chatsurface::ChatSurface;
 use crate::chattext::{ChatText, ChatView};
 use eframe::egui::text_selection::LabelSelectionState;
@@ -49,6 +50,7 @@ impl Plugin for ChatSelection {
 
 impl ChatSelection {
     fn text(ctx: &Context) -> String {
+        ChatCopy::register(ctx);
         let has = ctx
             .plugin_or_default::<LabelSelectionState>()
             .lock()
@@ -272,8 +274,19 @@ impl MessageView<'_> {
             };
             let says = matches!(message.form(), Form::Says | Form::Asks);
             if says {
-                let picked = ChatSelection::text(ui.ctx());
+                let menu_id = target.id.with("selection_menu");
+                let live = ChatSelection::text(ui.ctx());
+                let mut menu_open = false;
                 target.context_menu(|ui| {
+                    menu_open = true;
+                    let picked = ui.ctx().data_mut(|data| {
+                        if let Some(kept) = data.get_temp::<String>(menu_id) {
+                            kept
+                        } else {
+                            data.insert_temp(menu_id, live.clone());
+                            live.clone()
+                        }
+                    });
                     if !picked.is_empty() {
                         if controls::menu_item(ui, "Copy").clicked() {
                             ui.ctx().copy_text(picked.clone());
@@ -295,6 +308,9 @@ impl MessageView<'_> {
                         ui.close();
                     }
                 });
+                if !menu_open {
+                    ui.ctx().data_mut(|data| data.remove::<String>(menu_id));
+                }
             }
         });
         go

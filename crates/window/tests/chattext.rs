@@ -6,6 +6,7 @@ use num_traits::ToPrimitive;
 use prw_ui::theme::{self, Palette, SPRING_NIGHT};
 use prw_ui::themes::SPRING;
 use prw_window::chat::{Attached, Message, Thread};
+use prw_window::chatcopy::{ChatCopy, GalleyKind, RecordedGalley, RecordedSpan, TableCell};
 use prw_window::chatinput::{AddText, ChatInput, Row, BIGGEST, LONG};
 use prw_window::chatmessage::{MessageGo, MessageView};
 use prw_window::chattext::{Block, ChatText, ChatView, Span};
@@ -940,5 +941,238 @@ fn inline_code_uses_softer_tint_instead_of_code_bg_and_entities_decode_as_plain_
         pixel,
         SPRING_NIGHT.raised.to_array(),
         "inline code should still stand out from Claude bubble"
+    );
+}
+
+fn recorded_galley(spans: &[Span], kind: GalleyKind) -> RecordedGalley {
+    let mut text = String::new();
+    let mut recorded = Vec::new();
+    for span in spans {
+        let start = text.len();
+        if span.code {
+            text.push('\u{2009}');
+            text.push_str(&span.text);
+            text.push('\u{2009}');
+        } else {
+            text.push_str(&span.text);
+        }
+        let end = text.len();
+        recorded.push(RecordedSpan {
+            start,
+            end,
+            bold: span.bold,
+            code: span.code,
+            link: span.link.clone(),
+        });
+    }
+    RecordedGalley {
+        text,
+        spans: recorded,
+        kind,
+        rect: egui::Rect::ZERO,
+    }
+}
+
+fn right_click(harness: &mut Harness<'static, Option<MessageGo>>, pos: egui::Pos2) {
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::PointerMoved(pos));
+    harness.step();
+    harness.input_mut().events.push(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Secondary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.step();
+    harness.input_mut().events.push(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Secondary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run_steps(2);
+}
+
+#[test]
+fn chat_copy_restores_inline_code_bold_and_links_and_strips_thin_spaces() {
+    let spans = ChatText::spans(
+        "Run `cargo test` for **fast** [docs](https://example.com/d) and [`Foo.bar`](https://example.com/f).",
+    );
+    let galley = recorded_galley(&spans, GalleyKind::Plain);
+    let full = ChatCopy::rewrite(std::slice::from_ref(&galley), &galley.text, None).unwrap();
+    assert_eq!(
+        full,
+        "Run `cargo test` for **fast** [docs](https://example.com/d) and [`Foo.bar`](https://example.com/f)."
+    );
+    let inner_code = ChatCopy::rewrite(std::slice::from_ref(&galley), "cargo test", None).unwrap();
+    assert_eq!(inner_code, "`cargo test`");
+    let partial_code =
+        ChatCopy::rewrite(std::slice::from_ref(&galley), "\u{2009}cargo", None).unwrap();
+    assert_eq!(partial_code, "cargo");
+    let partial_link =
+        ChatCopy::rewrite(std::slice::from_ref(&galley), "\u{2009}Foo", None).unwrap();
+    assert_eq!(partial_link, "Foo");
+}
+
+#[test]
+fn chat_copy_restores_headings_lists_quotes_fences_and_tables() {
+    let mut quote = recorded_galley(&ChatText::spans("first **line**"), GalleyKind::Quote);
+    quote.text.push('\n');
+    let line2_start = quote.text.len();
+    quote.text.push_str("\u{2009}code\u{2009}");
+    quote.spans.push(RecordedSpan {
+        start: line2_start,
+        end: quote.text.len(),
+        bold: false,
+        code: true,
+        link: None,
+    });
+    let galleys = vec![
+        recorded_galley(&ChatText::spans("Plan"), GalleyKind::Heading(2)),
+        recorded_galley(&ChatText::spans("one `a`"), GalleyKind::Bullet),
+        recorded_galley(&ChatText::spans("two"), GalleyKind::Bullet),
+        recorded_galley(&ChatText::spans("step"), GalleyKind::Numbered(1)),
+        quote,
+        RecordedGalley {
+            text: "let x = 1;".into(),
+            spans: Vec::new(),
+            kind: GalleyKind::CodeBlock,
+            rect: egui::Rect::ZERO,
+        },
+        recorded_galley(
+            &ChatText::spans("File"),
+            GalleyKind::TableCell(TableCell {
+                table: 0,
+                row: 0,
+                col: 0,
+                cols: 2,
+                header: true,
+            }),
+        ),
+        recorded_galley(
+            &ChatText::spans("Lines"),
+            GalleyKind::TableCell(TableCell {
+                table: 0,
+                row: 0,
+                col: 1,
+                cols: 2,
+                header: true,
+            }),
+        ),
+        recorded_galley(
+            &ChatText::spans("`app.rs`"),
+            GalleyKind::TableCell(TableCell {
+                table: 0,
+                row: 1,
+                col: 0,
+                cols: 2,
+                header: false,
+            }),
+        ),
+        recorded_galley(
+            &ChatText::spans("12"),
+            GalleyKind::TableCell(TableCell {
+                table: 0,
+                row: 1,
+                col: 1,
+                cols: 2,
+                header: false,
+            }),
+        ),
+    ];
+    let alone_code = ChatCopy::rewrite(&galleys, "let x = 1;", None).unwrap();
+    assert_eq!(alone_code, "let x = 1;");
+    let mixed = ChatCopy::rewrite(
+        &galleys,
+        "Plan\n\none \u{2009}a\u{2009}\ntwo\nstep\nfirst line\n\u{2009}code\u{2009}\n\nlet x = 1;",
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        mixed,
+        "## Plan\n\n- one `a`\n- two\n1. step\n> first **line**\n> `code`\n\n```\nlet x = 1;\n```"
+    );
+    let table = ChatCopy::rewrite(&galleys, "File Lines\n\u{2009}app.rs\u{2009} 12", None).unwrap();
+    assert_eq!(table, "| File | Lines |\n| --- | --- |\n| `app.rs` | 12 |");
+}
+
+#[test]
+fn mouse_select_cmd_c_and_context_menu_preserve_inline_markdown() {
+    let selected_source = "Run `cargo test` with **bold** and [docs](https://example.com/d)";
+    let full_source = format!("{selected_source}\n\nTail");
+    let mut harness = sized_bubble_harness("session", &full_source, &SPRING_NIGHT, 720.0);
+    let rect = harness
+        .get_by_label("Run cargo test with bold and docs")
+        .rect();
+    let from = egui::pos2(rect.left() + 1.0, rect.center().y);
+    let to = egui::pos2(rect.right() - 1.0, rect.center().y);
+    drag_select(&mut harness, from, to);
+    harness.input_mut().events.push(egui::Event::Copy);
+    harness.step();
+    assert_eq!(
+        copied_texts(&harness),
+        vec![selected_source.to_string()],
+        "Cmd+C restores inline code, bold, and link markdown"
+    );
+
+    let click_pos = egui::pos2(rect.left() + 12.0, rect.center().y);
+    right_click(&mut harness, click_pos);
+    harness.get_by_label("Copy").click();
+    harness.step();
+    assert_eq!(
+        copied_texts(&harness),
+        vec![selected_source.to_string()],
+        "right-click Copy matches Cmd+C"
+    );
+
+    drag_select(&mut harness, from, to);
+    right_click(&mut harness, click_pos);
+    harness.get_by_label("Quote").click();
+    harness.step();
+    assert_eq!(
+        harness.state(),
+        &Some(MessageGo::Quote(selected_source.to_string())),
+        "right-click Quote matches Cmd+C"
+    );
+}
+
+#[test]
+fn mouse_select_preserves_list_prefixes_and_inline_formatting() {
+    let source =
+        "- First `one`\n- Second **two**\n\n1. Step [three](https://example.com/3)\n\nTail";
+    let mut harness = sized_bubble_harness("session", source, &SPRING_NIGHT, 640.0);
+    let first = harness.get_by_label("First one").rect();
+    let last = harness.get_by_label("Step three").rect();
+    let from = egui::pos2(first.left() + 1.0, first.center().y);
+    let to = egui::pos2(last.right() - 1.0, last.center().y);
+    drag_select(&mut harness, from, to);
+    harness.input_mut().events.push(egui::Event::Copy);
+    harness.step();
+    let copied = copied_texts(&harness);
+    assert_eq!(copied.len(), 1, "{copied:?}");
+    assert!(
+        copied[0].contains("- First `one`")
+            && copied[0].contains("- Second **two**")
+            && copied[0].contains("1. Step [three](https://example.com/3)"),
+        "Cmd+C preserves list prefixes and inline markdown: {:?}",
+        copied[0]
+    );
+    assert!(
+        !copied[0].contains('\u{2009}') && !copied[0].contains('\u{2022}'),
+        "no thin spaces or bullet glyphs copied: {:?}",
+        copied[0]
+    );
+
+    let click_pos = egui::pos2(first.left() + 10.0, first.center().y);
+    right_click(&mut harness, click_pos);
+    assert!(harness.query_by_label("Copy message").is_some());
+    harness.get_by_label("Quote").click();
+    harness.step();
+    assert_eq!(
+        harness.state(),
+        &Some(MessageGo::Quote(copied[0].clone())),
+        "right-click Quote matches Cmd+C for lists"
     );
 }

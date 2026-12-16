@@ -1,10 +1,11 @@
 use crate::chataddress::ChatAddress;
+use crate::chatcopy::{ChatCopy, GalleyKind, RecordedSpan, TableCell, INLINE_CODE_PAD};
 use crate::chattable::Column;
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
-    Align, Color32, CursorIcon, Frame, Margin, Pos2, Response, Role, ScrollArea, Sense, Stroke, Ui,
-    Vec2, WidgetInfo,
+    Align, Color32, CursorIcon, Frame, Label, Margin, Pos2, Response, RichText, Role, ScrollArea,
+    Sense, Stroke, Ui, Vec2, WidgetInfo,
 };
 use prw_ui::codeblock::CodeBlock;
 use prw_ui::theme::{self, Palette};
@@ -355,11 +356,17 @@ fn combine(acc: Option<Response>, next: Option<Response>) -> Option<Response> {
 }
 
 const INLINE_CODE_WASH: f32 = 0.10;
-const INLINE_CODE_PAD: &str = "\u{2009}";
+
+struct BuiltJob<'a> {
+    job: LayoutJob,
+    links: Vec<(usize, usize, &'a str)>,
+    spans: Vec<RecordedSpan>,
+}
 
 impl ChatView<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<Response> {
         crate::profile_fn!();
+        ChatCopy::register(ui.ctx());
         ui.scope(|ui| {
             ui.style_mut().interaction.selectable_labels = true;
             let t = theme::tokens(ui.ctx());
@@ -380,13 +387,30 @@ impl ChatView<'_> {
                             bold: true,
                             ..Ink::plain(t)
                         };
-                        Some(Self::lines(ui, std::slice::from_ref(line), ink))
+                        Some(Self::lines(
+                            ui,
+                            std::slice::from_ref(line),
+                            ink,
+                            GalleyKind::Heading(*level),
+                        ))
                     }
-                    Block::Paragraph(lines) => Some(Self::lines(ui, lines, Ink::plain(t))),
-                    Block::Bullets(items) => Self::items(ui, items, |_| "\u{2022}".to_string()),
+                    Block::Paragraph(lines) => {
+                        Some(Self::lines(ui, lines, Ink::plain(t), GalleyKind::Plain))
+                    }
+                    Block::Bullets(items) => Self::items(
+                        ui,
+                        items,
+                        |_| "\u{2022}".to_string(),
+                        |_| GalleyKind::Bullet,
+                    ),
                     Block::Numbered(start, items) => {
                         let first = (*start).max(1);
-                        Self::items(ui, items, |at| format!("{}.", first + at))
+                        Self::items(
+                            ui,
+                            items,
+                            |at| format!("{}.", first + at),
+                            |at| GalleyKind::Numbered(first + at),
+                        )
                     }
                     Block::Quote(lines) => Some(Self::quote(ui, lines)),
                     Block::Code(lines) => Some(Self::code(ui, lines)),
@@ -399,15 +423,11 @@ impl ChatView<'_> {
         .inner
     }
 
-    fn job<'a>(
-        t: &Palette,
-        lines: &'a [Vec<Span>],
-        ink: Ink,
-    ) -> (LayoutJob, Vec<(usize, usize, &'a str)>) {
+    fn job<'a>(t: &Palette, lines: &'a [Vec<Span>], ink: Ink) -> BuiltJob<'a> {
         let mut job = LayoutJob::default();
         let breaks = lines.len().saturating_sub(1);
-        job.sections
-            .reserve(lines.iter().map(Vec::len).sum::<usize>() + breaks);
+        let span_count: usize = lines.iter().map(Vec::len).sum();
+        job.sections.reserve(span_count + breaks);
         job.text.reserve(
             lines
                 .iter()
@@ -417,6 +437,7 @@ impl ChatView<'_> {
                 + breaks,
         );
         let mut links = Vec::new();
+        let mut recorded = Vec::with_capacity(span_count);
         let mut chars = 0;
         for (at, line) in lines.iter().enumerate() {
             if at > 0 {
@@ -443,6 +464,7 @@ impl ChatView<'_> {
                     format.color = t.blue;
                     format.underline = Stroke::new(1.0, t.blue);
                 }
+                let byte_start = job.text.len();
                 let length = if span.code {
                     let padded = format!("{INLINE_CODE_PAD}{}{INLINE_CODE_PAD}", span.text);
                     let count = padded.chars().count();
@@ -452,13 +474,25 @@ impl ChatView<'_> {
                     job.append(&span.text, 0.0, format);
                     span.text.chars().count()
                 };
+                let byte_end = job.text.len();
+                recorded.push(RecordedSpan {
+                    start: byte_start,
+                    end: byte_end,
+                    bold: span.bold,
+                    code: span.code,
+                    link: span.link.clone(),
+                });
                 if let Some(address) = &span.link {
                     links.push((chars, chars + length, address.as_str()));
                 }
                 chars += length;
             }
         }
-        (job, links)
+        BuiltJob {
+            job,
+            links,
+            spans: recorded,
+        }
     }
 
     fn plain_lines(lines: &[Vec<Span>]) -> String {
@@ -469,12 +503,17 @@ impl ChatView<'_> {
             .join("\n")
     }
 
-    fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink) -> Response {
+    fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink, kind: GalleyKind) -> Response {
         let t = theme::tokens(ui.ctx());
-        let (mut job, links) = Self::job(t, lines, ink);
+        let BuiltJob {
+            mut job,
+            links,
+            spans,
+        } = Self::job(t, lines, ink);
         job.wrap.max_width = ui.available_width();
         let galley = ui.painter().layout_job(job);
         let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click_and_drag());
+        ChatCopy::record(ui.ctx(), galley.text().to_string(), spans, kind, rect);
         let label = Self::plain_lines(lines);
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, label.as_str()));
         let at_link = |pos: Pos2| {
@@ -509,6 +548,7 @@ impl ChatView<'_> {
         ui: &mut Ui,
         items: &[Vec<Span>],
         marker: impl Fn(usize) -> String,
+        kind: impl Fn(usize) -> GalleyKind,
     ) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
         ui.scope(|ui| {
@@ -524,11 +564,16 @@ impl ChatView<'_> {
                             Vec2::new(column, theme::ROW),
                             eframe::egui::Layout::top_down(Align::RIGHT),
                             |ui| {
-                                ui.colored_label(t.muted, marker);
+                                ui.add(
+                                    Label::new(RichText::new(marker).color(t.muted))
+                                        .selectable(false),
+                                );
                             },
                         );
-                        ui.vertical(|ui| Self::lines(ui, std::slice::from_ref(item), Ink::plain(t)))
-                            .inner
+                        ui.vertical(|ui| {
+                            Self::lines(ui, std::slice::from_ref(item), Ink::plain(t), kind(at))
+                        })
+                        .inner
                     })
                     .inner;
                 merged = combine(merged, Some(response));
@@ -550,7 +595,7 @@ impl ChatView<'_> {
                     text: t.muted,
                     ..Ink::plain(t)
                 };
-                Self::lines(ui, lines, ink)
+                Self::lines(ui, lines, ink, GalleyKind::Quote)
             })
             .inner;
         let rect = ui.min_rect();
@@ -560,7 +605,16 @@ impl ChatView<'_> {
     }
 
     fn code(ui: &mut Ui, lines: &[String]) -> Response {
-        CodeBlock::show(ui, &lines.join("\n"))
+        let joined = lines.join("\n");
+        let response = CodeBlock::show(ui, &joined);
+        ChatCopy::record(
+            ui.ctx(),
+            joined,
+            Vec::new(),
+            GalleyKind::CodeBlock,
+            response.rect,
+        );
+        response
     }
 
     fn table(ui: &mut Ui, head: &[Vec<Span>], rows: &[Vec<Vec<Span>>]) -> Option<Response> {
@@ -576,10 +630,12 @@ impl ChatView<'_> {
         let mut columns = vec![Column::default(); all().map(|(row, _)| row.len()).max()?];
         for (row, ink) in all() {
             for (cell, column) in row.iter().zip(&mut columns) {
-                let (job, _) = Self::job(t, std::slice::from_ref(cell), ink);
-                column.fit(&ui.painter().layout_job(job));
+                let built = Self::job(t, std::slice::from_ref(cell), ink);
+                column.fit(&ui.painter().layout_job(built.job));
             }
         }
+        let table = ChatCopy::next_table(ui.ctx());
+        let cols = columns.len();
         let gaps: f32 = columns.iter().skip(1).map(|_| theme::WIDE_GAP).sum();
         let available = ui.available_width();
         let widths = Column::widths(&columns, available - gaps);
@@ -589,10 +645,17 @@ impl ChatView<'_> {
             let mut merged = None;
             for (row_idx, (row, ink)) in all().enumerate() {
                 ui.horizontal_top(|ui| {
-                    for (cell, width) in row.iter().zip(&widths) {
+                    for (col_idx, (cell, width)) in row.iter().zip(&widths).enumerate() {
+                        let kind = GalleyKind::TableCell(TableCell {
+                            table,
+                            row: row_idx,
+                            col: col_idx,
+                            cols,
+                            header: row_idx == 0,
+                        });
                         let response = ui.vertical(|ui| {
                             ui.set_width(*width);
-                            Self::lines(ui, std::slice::from_ref(cell), ink)
+                            Self::lines(ui, std::slice::from_ref(cell), ink, kind)
                         });
                         merged = combine(merged.take(), Some(response.inner));
                     }

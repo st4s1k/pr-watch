@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Preserve markdown formatting when copying chat text
+
+- **Fixed** Dragging across chat text and pressing Cmd+C now keeps markdown formatting.
+  Inline code keeps backticks without stray thin spaces, bold text keeps `**` markers, and links
+  keep their URLs. Headings, lists, quotes, mixed code blocks, and tables also keep their markdown
+  markers.
+- **Fixed** Right-clicking selected chat text and picking `Copy` or `Quote` now matches Cmd+C.
+  The context menu also keeps your selected slice instead of falling back to the whole message.
+
 ### Keep dev_panes frame ticks from freeing old board readings
 
 - **Fixed** Dev panes frame ticks no longer drop old board readings on the UI thread. Freeing old readings now runs on a background thread, so live updates do not block a window frame.

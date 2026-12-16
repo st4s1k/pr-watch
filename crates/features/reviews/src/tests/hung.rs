@@ -298,6 +298,7 @@ fn a_pr_stopped_twice_waits() {
             programs: &w.programs,
             claude: &claude,
             notifier: &notifier,
+            include_mine: true,
         };
         Act::run(&mut round, &parts);
     };

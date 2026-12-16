@@ -74,6 +74,21 @@ fn the_apps_own_program_still_runs_a_word_it_is_given_and_other_bins_stay_unchan
 }
 
 #[test]
+fn recognizes_pr_watch_plus() {
+    let plus_bin = Some(std::ffi::OsStr::new(
+        "/Applications/PR Watch Plus.app/Contents/MacOS/PR Watch Plus",
+    ));
+    if cfg!(feature = "plus") {
+        assert_eq!(
+            Runner::as_the_app(plus_bin, raw(&[])),
+            raw(&["window", "--app"])
+        );
+    } else {
+        assert_eq!(Runner::as_the_app(plus_bin, raw(&[])), raw(&[]));
+    }
+}
+
+#[test]
 fn a_second_start_leaves_a_database_of_another_schema_as_it_is() {
     let folder = std::env::temp_dir().join(format!("prw-second-start-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);

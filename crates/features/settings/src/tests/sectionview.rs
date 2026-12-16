@@ -26,6 +26,7 @@ fn setting(all: &Value, section: &str, name: &str) -> Value {
         .unwrap_or(Value::Null)
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_text_shows_what_is_saved_and_its_default_as_the_hint() {
     let all = answer("text", &json!({"me": "me"}));
@@ -42,6 +43,7 @@ fn a_text_shows_what_is_saved_and_its_default_as_the_hint() {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_switch_not_set_takes_its_default_and_one_set_shows_that() {
     let all = answer("switch", &json!({"auto_rebase": {"on": true}}));
@@ -135,6 +137,7 @@ fn working_hours_are_live_only_while_their_switch_is_on() {
     assert_eq!(parts[1]["value"], json!("09:30"));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_ticket_switches_wait_for_jira() {
     let all = answer("jira-out", &json!({}));
@@ -168,6 +171,7 @@ fn kinds(all: &Value, section: &str, name: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn the_tools_are_parts_of_their_own_kind_the_window_draws_by_key() {
     let all = answer("tools", &json!({}));
@@ -211,6 +215,7 @@ fn reference_repos_follows_repos_outside_advanced() {
     assert_eq!(settings[at + 1]["advanced"], json!(false));
 }
 
+#[cfg(feature = "plus")]
 fn with_jira(config: &Value, statuses: &[&str]) -> Value {
     let folder = std::env::temp_dir().join(format!("prw-sectionview-jira-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
@@ -224,6 +229,7 @@ fn with_jira(config: &Value, statuses: &[&str]) -> Value {
     SectionView::of(&state_dir).answer_with(true, &names)
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_jira_status_is_a_pick_of_the_statuses_read_with_no_move_first() {
     let config = json!({"tickets": {"jira_moves": {"pr": {"status": "Code Review"}}}});
@@ -248,6 +254,7 @@ fn a_jira_status_is_a_pick_of_the_statuses_read_with_no_move_first() {
     assert_eq!(parts.last().unwrap()["key"], json!("tools.statuses"));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_status_the_project_no_longer_has_stays_as_gone_and_none_read_leaves_only_the_one_in_force() {
     let config = json!({"tickets": {"open_up_to": "Waiting"}});
@@ -263,6 +270,7 @@ fn a_status_the_project_no_longer_has_stays_as_gone_and_none_read_leaves_only_th
     assert_eq!(open["choices"], json!([["Waiting", "Waiting"]]));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_search_keeps_the_settings_whose_name_help_or_part_labels_have_every_word() {
     let folder = std::env::temp_dir().join(format!("prw-sectionview-find-{}", std::process::id()));
@@ -347,6 +355,7 @@ fn provider_rules_load_from_saved_config_into_section_view() {
     assert_eq!(parsed[0].cli, "agy");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn each_row_uses_its_providers_models_and_defaults() {
     let all = answer(
@@ -467,6 +476,38 @@ fn claude_only_rows_hide_when_claude_unused() {
         Value::Null
     );
     assert_ne!(setting(&agy_only, "claude", "Review skills"), Value::Null);
+}
+
+#[test]
+fn base_hides_plus_settings() {
+    let all = answer("base-plus-filter", &json!({}));
+    let sections = all["sections"].as_object().unwrap();
+    if cfg!(feature = "plus") {
+        assert!(sections.contains_key("mine"));
+        assert!(sections.contains_key("tickets"));
+        assert_ne!(setting(&all, "automation", "Auto-fix"), Value::Null);
+        assert_ne!(setting(&all, "automation", "Private review"), Value::Null);
+    } else {
+        assert!(!sections.contains_key("mine"));
+        assert!(!sections.contains_key("tickets"));
+        assert!(!sections.contains_key("jira"));
+        assert_eq!(setting(&all, "automation", "Auto-fix"), Value::Null);
+        assert_eq!(setting(&all, "automation", "Auto-push"), Value::Null);
+        assert_eq!(setting(&all, "automation", "Auto-rebase"), Value::Null);
+        assert_eq!(setting(&all, "automation", "Auto-merge"), Value::Null);
+        assert_eq!(setting(&all, "automation", "Private review"), Value::Null);
+        assert_eq!(setting(&all, "reviews", "My PRs workers"), Value::Null);
+        assert_eq!(
+            setting(&all, "claude", "Ticket-workflow skill"),
+            Value::Null
+        );
+        assert_ne!(setting(&all, "automation", "Automatic review"), Value::Null);
+        assert_ne!(
+            setting(&all, "reviews", "What a review may do"),
+            Value::Null
+        );
+        assert_ne!(setting(&all, "claude", "Review skills"), Value::Null);
+    }
 }
 
 #[test]

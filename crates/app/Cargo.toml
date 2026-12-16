@@ -20,7 +20,9 @@ name = "all"
 path = "tests/all.rs"
 
 [features]
-dev = ["prw-window/dev", "prw-backend/dev", "dep:prw-dev"]
+default = ["plus"]
+plus = ["prw-window/plus", "prw-backend/plus"]
+dev = ["plus", "prw-window/dev", "prw-backend/dev", "dep:prw-dev"]
 
 [lints]
 workspace = true

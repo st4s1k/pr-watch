@@ -1,22 +1,31 @@
+#[cfg(feature = "plus")]
 use std::collections::BTreeSet;
+#[cfg(feature = "plus")]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+#[cfg(feature = "plus")]
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::log;
+#[cfg(not(feature = "plus"))]
+use prw_pr::check::JiraStep;
 use prw_pr::check::{Check, Progress, Report, Said};
 use prw_pr::engine::{Answer, Ctx};
+#[cfg(feature = "plus")]
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
 use prw_pr::read::Repos;
+#[cfg(feature = "plus")]
 use prw_sessions::learned::RUN_NOTE;
+#[cfg(feature = "plus")]
 use prw_sessions::learnedpass::{LearnedBatch, LearnedPass};
 use prw_store::check::{Place, Round};
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::{Db, Store};
 use prw_store::Role;
+#[cfg(feature = "plus")]
 use prw_tickets::ticket::Ticket;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
@@ -32,10 +41,13 @@ pub struct Checker {
     pub parts: Arc<dyn BackendParts>,
 }
 
+#[cfg(feature = "plus")]
 static LEARNED_BUSY: AtomicBool = AtomicBool::new(false);
 
+#[cfg(feature = "plus")]
 struct LearnedBusyGuard;
 
+#[cfg(feature = "plus")]
 impl Drop for LearnedBusyGuard {
     fn drop(&mut self) {
         LEARNED_BUSY.store(false, Ordering::Release);
@@ -59,22 +71,25 @@ impl Checker {
     }
 
     pub fn register_steps(registry: &mut Registry, parts: &Arc<dyn BackendParts>) {
-        let a = Arc::clone(parts);
-        registry.add_step(Place::Read, move |round| {
-            prw_push::carry::Carry::run(round, a.git(), a.host());
-        });
-        let a = Arc::clone(parts);
-        registry.add_step(Place::Read, move |round| {
-            prw_rebase::Trial::run(round, a.git(), a.host());
-        });
-        let a = Arc::clone(parts);
-        registry.add_step(Place::Base, move |round| {
-            prw_merge::Act::base(round, a.host(), a.host());
-        });
-        let a = Arc::clone(parts);
-        registry.add_step(Place::Cards, move |round| {
-            prw_fix::Held::mark(round, a.git());
-        });
+        #[cfg(feature = "plus")]
+        {
+            let a = Arc::clone(parts);
+            registry.add_step(Place::Read, move |round| {
+                prw_push::carry::Carry::run(round, a.git(), a.host());
+            });
+            let a = Arc::clone(parts);
+            registry.add_step(Place::Read, move |round| {
+                prw_rebase::Trial::run(round, a.git(), a.host());
+            });
+            let a = Arc::clone(parts);
+            registry.add_step(Place::Base, move |round| {
+                prw_merge::Act::base(round, a.host(), a.host());
+            });
+            let a = Arc::clone(parts);
+            registry.add_step(Place::Cards, move |round| {
+                prw_fix::Held::mark(round, a.git());
+            });
+        }
         let a = Arc::clone(parts);
         registry.add_step(Place::Cards, move |round| {
             prw_reviews::Act::sweep_old_guard(round, a.host(), a.host());
@@ -84,56 +99,59 @@ impl Checker {
         registry.add_step(Place::Cards, move |round| {
             prw_cards::DeployRead::run(round, a.host(), a.host());
         });
-        registry.add_step(Place::Before, prw_tickets::StoryLine::write);
-        let a = Arc::clone(parts);
-        registry.add_step(Place::Push, move |round| {
-            let board = a.board();
-            prw_push::Act {
-                git: a.git(),
-                reads: a.host(),
-                writes: a.host(),
-                branches: a.host(),
-                account: a.host(),
-                sessions: a.sessions(),
-                programs: a.programs(),
-                jira: board.signed_in().then_some(board),
-            }
-            .run(round);
-        });
-        let a = Arc::clone(parts);
-        registry.add_step(Place::Rebase, move |round| {
-            let board = a.board();
-            prw_rebase::Act {
-                git: a.git(),
-                reads: a.host(),
-                writes: a.host(),
-                branches: a.host(),
-                account: a.host(),
-                sessions: a.sessions(),
-                programs: a.programs(),
-                claude: a.claude(),
-                notifier: a.notifier(),
-                jira: board.signed_in().then_some(board),
-            }
-            .run(round);
-        });
-        let a = Arc::clone(parts);
-        registry.add_step(Place::Fix, move |round| {
-            let board = a.board();
-            prw_fix::Act {
-                git: a.git(),
-                reads: a.host(),
-                writes: a.host(),
-                branches: a.host(),
-                account: a.host(),
-                sessions: a.sessions(),
-                programs: a.programs(),
-                claude: a.claude(),
-                notifier: a.notifier(),
-                jira: board.signed_in().then_some(board),
-            }
-            .run(round);
-        });
+        #[cfg(feature = "plus")]
+        {
+            registry.add_step(Place::Before, prw_tickets::StoryLine::write);
+            let a = Arc::clone(parts);
+            registry.add_step(Place::Push, move |round| {
+                let board = a.board();
+                prw_push::Act {
+                    git: a.git(),
+                    reads: a.host(),
+                    writes: a.host(),
+                    branches: a.host(),
+                    account: a.host(),
+                    sessions: a.sessions(),
+                    programs: a.programs(),
+                    jira: board.signed_in().then_some(board),
+                }
+                .run(round);
+            });
+            let a = Arc::clone(parts);
+            registry.add_step(Place::Rebase, move |round| {
+                let board = a.board();
+                prw_rebase::Act {
+                    git: a.git(),
+                    reads: a.host(),
+                    writes: a.host(),
+                    branches: a.host(),
+                    account: a.host(),
+                    sessions: a.sessions(),
+                    programs: a.programs(),
+                    claude: a.claude(),
+                    notifier: a.notifier(),
+                    jira: board.signed_in().then_some(board),
+                }
+                .run(round);
+            });
+            let a = Arc::clone(parts);
+            registry.add_step(Place::Fix, move |round| {
+                let board = a.board();
+                prw_fix::Act {
+                    git: a.git(),
+                    reads: a.host(),
+                    writes: a.host(),
+                    branches: a.host(),
+                    account: a.host(),
+                    sessions: a.sessions(),
+                    programs: a.programs(),
+                    claude: a.claude(),
+                    notifier: a.notifier(),
+                    jira: board.signed_in().then_some(board),
+                }
+                .run(round);
+            });
+        }
         let a = Arc::clone(parts);
         registry.add_step(Place::Reviews, move |round| {
             let board = a.board();
@@ -145,35 +163,43 @@ impl Checker {
                     branches: a.host(),
                     git: a.git(),
                     account: a.host(),
-                    board: board.signed_in().then_some(board),
+                    board: if cfg!(feature = "plus") {
+                        board.signed_in().then_some(board)
+                    } else {
+                        None
+                    },
                     sessions: a.sessions(),
                     programs: a.programs(),
                     claude: a.claude(),
                     notifier: a.notifier(),
+                    include_mine: cfg!(feature = "plus"),
                 },
             );
         });
-        let a = Arc::clone(parts);
-        registry.add_step(Place::Merge, move |round| {
-            let board = a.board();
-            prw_merge::Act {
-                reads: a.host(),
-                writes: a.host(),
-                branches: a.host(),
-                account: a.host(),
-                git: a.git(),
-                sessions: a.sessions(),
-                programs: a.programs(),
-                claude: a.claude(),
-                notifier: a.notifier(),
-                jira: board.signed_in().then_some(board),
-            }
-            .run(round);
-        });
-        let a = Arc::clone(parts);
-        registry.add_step(Place::After, move |round| {
-            prw_tickets::told::sweep(round, a.sessions());
-        });
+        #[cfg(feature = "plus")]
+        {
+            let a = Arc::clone(parts);
+            registry.add_step(Place::Merge, move |round| {
+                let board = a.board();
+                prw_merge::Act {
+                    reads: a.host(),
+                    writes: a.host(),
+                    branches: a.host(),
+                    account: a.host(),
+                    git: a.git(),
+                    sessions: a.sessions(),
+                    programs: a.programs(),
+                    claude: a.claude(),
+                    notifier: a.notifier(),
+                    jira: board.signed_in().then_some(board),
+                }
+                .run(round);
+            });
+            let a = Arc::clone(parts);
+            registry.add_step(Place::After, move |round| {
+                prw_tickets::told::sweep(round, a.sessions());
+            });
+        }
         let a = Arc::clone(parts);
         registry.add_step(Place::After, move |round| {
             prw_chat::sweep(round, a.sessions(), a.programs(), a.claude(), a.notifier());
@@ -187,61 +213,71 @@ impl Checker {
             prw_sessions::rogue::Rogue::check(round, a.sessions());
         });
         registry.add_step(Place::After, prw_sessions::usage::SessionUsage::keep_series);
-        let a = Arc::clone(parts);
-        registry.add_step(Place::After, move |round| {
-            if LEARNED_BUSY
-                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-                .is_err()
-            {
-                return;
-            }
-            let guard = LearnedBusyGuard;
-            let state_dir = round.state_dir.clone();
-            let now = round.now;
-            let batches =
-                Self::lease_learned_batches(round.conn, Pictures::found(round.found), now);
-            if batches.is_empty() {
-                return;
-            }
-            let leased_repos: BTreeSet<String> =
-                batches.iter().map(|batch| batch.repo.clone()).collect();
-            let parts = Arc::clone(&a);
-            let dir = state_dir.clone();
-            let spawned = std::thread::Builder::new()
-                .name("prw-learned".into())
-                .spawn(move || {
-                    let _guard = guard;
-                    if let Ok(conn) = Self::open_for(&dir) {
-                        Self::run_learned_batches_on(&dir, &conn, parts.claude(), &batches, now);
-                    }
-                });
-            if spawned.is_err() {
-                for repo in &leased_repos {
-                    let _ = keep::Keep::on(round.conn).note_del(RUN_NOTE, repo);
+        #[cfg(feature = "plus")]
+        {
+            let a = Arc::clone(parts);
+            registry.add_step(Place::After, move |round| {
+                if LEARNED_BUSY
+                    .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                    .is_err()
+                {
+                    return;
                 }
-            }
-        });
-        let a = Arc::clone(parts);
-        registry.add_step(Place::After, move |round| {
-            let (Some(git), Some(branches), Some(reads)) = (a.git(), a.host(), a.host()) else {
-                return;
-            };
-            let board = a.board();
-            prw_rebase::Reread {
-                state_dir: round.state_dir,
-                git,
-                branches,
-                reads,
-                sessions: a.sessions(),
-                programs: a.programs(),
-                claude: a.claude(),
-                notifier: a.notifier(),
-                jira: board.signed_in().then_some(board),
-            }
-            .run(round);
-        });
+                let guard = LearnedBusyGuard;
+                let state_dir = round.state_dir.clone();
+                let now = round.now;
+                let batches =
+                    Self::lease_learned_batches(round.conn, Pictures::found(round.found), now);
+                if batches.is_empty() {
+                    return;
+                }
+                let leased_repos: BTreeSet<String> =
+                    batches.iter().map(|batch| batch.repo.clone()).collect();
+                let parts = Arc::clone(&a);
+                let dir = state_dir.clone();
+                let spawned = std::thread::Builder::new()
+                    .name("prw-learned".into())
+                    .spawn(move || {
+                        let _guard = guard;
+                        if let Ok(conn) = Self::open_for(&dir) {
+                            Self::run_learned_batches_on(
+                                &dir,
+                                &conn,
+                                parts.claude(),
+                                &batches,
+                                now,
+                            );
+                        }
+                    });
+                if spawned.is_err() {
+                    for repo in &leased_repos {
+                        let _ = keep::Keep::on(round.conn).note_del(RUN_NOTE, repo);
+                    }
+                }
+            });
+            let a = Arc::clone(parts);
+            registry.add_step(Place::After, move |round| {
+                let (Some(git), Some(branches), Some(reads)) = (a.git(), a.host(), a.host()) else {
+                    return;
+                };
+                let board = a.board();
+                prw_rebase::Reread {
+                    state_dir: round.state_dir,
+                    git,
+                    branches,
+                    reads,
+                    sessions: a.sessions(),
+                    programs: a.programs(),
+                    claude: a.claude(),
+                    notifier: a.notifier(),
+                    jira: board.signed_in().then_some(board),
+                }
+                .run(round);
+            });
+        }
     }
 
+    #[cfg(feature = "plus")]
     pub(crate) fn lease_learned_batches(
         conn: &Db,
         pictures: &[Picture],
@@ -279,6 +315,7 @@ impl Checker {
         out
     }
 
+    #[cfg(feature = "plus")]
     pub(crate) fn run_learned_batches_on(
         state_dir: &StateDir,
         conn: &Db,
@@ -312,6 +349,7 @@ impl Checker {
 
     fn read(&self, ctx: &mut Ctx, repos: &[Repo]) -> Result<Repos, Failure> {
         ctx.fold_old_rows(repos)?;
+        #[cfg(feature = "plus")]
         Ticket::unpark_claimed(ctx.conn)?;
         let host = (!repos.is_empty()).then(|| self.parts.host()).flatten();
         Repos::read(ctx, &self.state_dir, repos, host)
@@ -390,11 +428,14 @@ impl Check for Checker {
         let mut round = ctx.round(&repos, &unread, &mut read.found);
         let lines = Self::acted(&mut round, &answers);
         progress(Progress::Act { lines });
+        #[cfg(feature = "plus")]
         let jira = prw_tickets::Check {
             run: &self.parts.ticket_run(round.state_dir, None),
             now: round.now,
         }
         .run(round.registry, round.conn, self.parts.board());
+        #[cfg(not(feature = "plus"))]
+        let jira = JiraStep::skipped("reviews-only edition");
         round.run(Place::After);
         let report = read.report(repos.len(), names, answers, jira);
         Ok(report)

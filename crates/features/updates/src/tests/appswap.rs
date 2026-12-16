@@ -146,3 +146,79 @@ fn a_fresh_app_signed_by_another_team_is_refused_at_check() {
     assert_eq!(install(&world, &here).map(drop), Err("check"));
     assert_eq!(version(&here), "v1.0.0");
 }
+
+#[test]
+fn install_beside_verifies_and_installs_without_replacing_current_app() {
+    let mut world = World::new("beside");
+    let here = world.app("github.com/acme/pr-watch");
+    let archive = zipped("v1.1.0");
+    let digest = AppSwap::sha256_hex(&archive);
+    world
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            write_asset(folder, name, &archive, &digest);
+            Ok(())
+        });
+    signed(&mut world);
+
+    let target = AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+    }
+    .install_beside(&release(), "PR Watch Plus.app")
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+
+    assert_eq!(
+        target.file_name().and_then(|n| n.to_str()),
+        Some("PR Watch Plus.app")
+    );
+    assert_eq!(version(&here), "v1.0.0");
+    assert_eq!(
+        fs::read_to_string(target.join(crate::world::INSIDE).join("VERSION")).unwrap(),
+        "v1.1.0"
+    );
+
+    let archive_v2 = zipped("v1.2.0");
+    let digest_v2 = AppSwap::sha256_hex(&archive_v2);
+    let mut world2 = World::new("beside-upgrade");
+    let here2 = world2.app("github.com/acme/pr-watch");
+    let existing_plus = here2
+        .app
+        .as_ref()
+        .unwrap()
+        .with_file_name("PR Watch Plus.app");
+    fs::create_dir_all(existing_plus.join(crate::world::INSIDE)).unwrap();
+    fs::write(
+        existing_plus.join(crate::world::INSIDE).join("VERSION"),
+        "v1.1.0",
+    )
+    .unwrap();
+    world2
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            write_asset(folder, name, &archive_v2, &digest_v2);
+            Ok(())
+        });
+    signed(&mut world2);
+    let mut rel_v2 = release();
+    rel_v2.version = "v1.2.0".into();
+    let target2 = AppSwap {
+        state_dir: &world2.state_dir,
+        here: &here2,
+        feed: &world2.feed,
+        programs: &world2.programs,
+    }
+    .install_beside(&rel_v2, "PR Watch Plus.app")
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    assert_eq!(
+        fs::read_to_string(target2.join(crate::world::INSIDE).join("VERSION")).unwrap(),
+        "v1.2.0"
+    );
+    assert!(!existing_plus
+        .with_file_name(".PR Watch Plus.old.app")
+        .exists());
+}

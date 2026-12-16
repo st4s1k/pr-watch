@@ -43,7 +43,10 @@ impl UpdatePress {
         )
     }
 
-    pub fn apply(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
+    pub fn apply(state_dir: &StateDir, parts: &dyn BackendParts, request: &Value) -> (u16, Value) {
+        let edition = request["edition"]
+            .as_str()
+            .and_then(prw_updates::Edition::parse);
         let mut answer = prw_updates::Updates::of(
             state_dir,
             parts.git(),
@@ -51,8 +54,24 @@ impl UpdatePress {
             parts.programs(),
             parts.notifier(),
         )
-        .apply(prw_updates::How::Update);
-        let restarting = answer["updated"] == true && prw_updates::Updates::swapped_app();
+        .apply_for(prw_updates::How::Update, edition);
+        let restarting = answer["updated"] == true
+            && (answer["installedApp"].is_string() || prw_updates::Updates::swapped_app());
+        answer["restarting"] = json!(restarting);
+        let code = if answer["ok"] == true { 200 } else { 409 };
+        (code, answer)
+    }
+
+    pub fn install_plus(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
+        let mut answer = prw_updates::Updates::of(
+            state_dir,
+            parts.git(),
+            parts.feed(),
+            parts.programs(),
+            parts.notifier(),
+        )
+        .install_plus(prw_updates::How::Update);
+        let restarting = answer["updated"] == true && answer["installedApp"].is_string();
         answer["restarting"] = json!(restarting);
         let code = if answer["ok"] == true { 200 } else { 409 };
         (code, answer)

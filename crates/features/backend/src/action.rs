@@ -96,6 +96,7 @@ impl Buttons {
                 | Button::PrReviewers { .. }
                 | Button::Fix(_) => Self::held(runtime, request),
                 Button::ProviderNoteSeen => Self::provider_note_seen(runtime),
+                Button::MigrationPlusDismiss => Self::migration_plus_dismiss(runtime),
                 Button::EndRogue(id) => SessionRoutes::end_rogue(runtime, id),
                 Button::SessionEnd(id) => SessionRoutes::end_session(runtime, id),
                 Button::Review(_) => ReviewPress::button_sync(runtime, request),
@@ -144,6 +145,11 @@ impl Buttons {
         let _ = runtime.write_blocking(move |conn| {
             prw_store::keep::Keep::on(conn).serve_put("providers_seen", &note)
         });
+        (200, json!({"ok": true}))
+    }
+
+    fn migration_plus_dismiss(runtime: &AppRuntime) -> (u16, Value) {
+        let _ = runtime.write_blocking(prw_updates::Migration::dismiss);
         (200, json!({"ok": true}))
     }
 

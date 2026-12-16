@@ -94,3 +94,47 @@ fn the_automatic_update_installs_while_a_session_works_and_says_so() {
     );
     assert_eq!(auto.run()["action"], "none");
 }
+
+#[cfg(all(feature = "plus", not(feature = "dev")))]
+#[test]
+fn bridge_auto_update_defers_to_update_dialog_instead_of_silent_install() {
+    let mut world = World::new("bridge-auto");
+    world.config(r#"{"auto_update": true, "jira_site": "https://acme.atlassian.net"}"#);
+    let here = world.app("github.com/acme/pr-watch");
+    world.feed.expect_list().returning(|_, _| {
+        Ok(serde_json::json!([{
+            "tag_name": "v1.1.0",
+            "draft": false,
+            "prerelease": false,
+            "assets": [
+                {"name": "PR-Watch-v1.1.0.zip"},
+                {"name": "PR-Watch-v1.1.0.zip.sha256"},
+                {"name": "PR-Watch-Plus-v1.1.0.zip"},
+                {"name": "PR-Watch-Plus-v1.1.0.zip.sha256"}
+            ]
+        }])
+        .to_string())
+    });
+
+    let look = crate::look::Look::of(&world.state_dir, &here, None, Some(&world.feed));
+    look.check(false);
+    let auto = Auto {
+        apply: Apply {
+            state_dir: &world.state_dir,
+            how: How::Auto,
+            here: &here,
+            git: None,
+            feed: Some(&world.feed),
+            programs: &world.programs,
+            notifier: &world.notifier,
+        },
+    };
+    let result = auto.run();
+
+    assert_eq!(result["action"], "deferred", "{result}");
+    assert!(!world.folder.join("Apps/PR Watch Plus.app").exists());
+    assert!(crate::saved::Saved(&world.state_dir).read()["autoTried"].is_null());
+    let line = crate::line::Line(&look.status()).answer();
+    assert_eq!(line["show"], "button", "{line}");
+    assert_eq!(line["migrateToPlus"], true, "{line}");
+}

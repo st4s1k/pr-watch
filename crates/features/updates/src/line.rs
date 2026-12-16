@@ -39,6 +39,9 @@ impl Line<'_> {
 
     fn show(&self, reasons: &[String]) -> &'static str {
         let waiting = self.0["behind"].as_u64().unwrap_or(0) > 0 && self.0["installing"].is_null();
+        if waiting && self.0["migrateToPlus"] == true {
+            return "button";
+        }
         match (waiting, self.auto(), reasons.is_empty()) {
             (false, _, _) | (true, true, true) => "none",
             (true, true, false) => "line",
@@ -96,6 +99,7 @@ impl Line<'_> {
         let show = self.show(&reasons);
         let why = reasons.first().filter(|_| show == "line").cloned();
         json!({"show": show, "words": format!("{} available", self.release()), "why": why,
+            "migrateToPlus": self.0["migrateToPlus"] == true,
             "dialog": {"sub": format!("{} \u{2192} {} \u{b7} the newest release on {}", self.text("version"), self.release(), self.text("ref")),
                 "warnings": reasons, "notes": self.notes()}})
     }

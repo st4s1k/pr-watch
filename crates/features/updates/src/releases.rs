@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::HostError;
 use prw_types::reposlug::RepoSlug;
@@ -9,6 +11,7 @@ use crate::Error;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Edition {
     App,
+    Plus,
     Dev,
 }
 
@@ -16,14 +19,47 @@ impl Edition {
     pub fn current() -> Self {
         if cfg!(feature = "dev") {
             Self::Dev
+        } else if cfg!(feature = "plus") {
+            Self::Plus
         } else {
             Self::App
+        }
+    }
+
+    pub fn is_bridge(app: Option<&Path>) -> bool {
+        cfg!(all(feature = "plus", not(feature = "dev")))
+            && app
+                .and_then(Path::file_name)
+                .is_some_and(|name| name == "PR Watch.app")
+    }
+
+    pub fn for_app(app: Option<&Path>) -> Self {
+        if cfg!(feature = "dev") {
+            Self::Dev
+        } else if cfg!(feature = "plus") {
+            if Self::is_bridge(app) {
+                Self::App
+            } else {
+                Self::Plus
+            }
+        } else {
+            Self::App
+        }
+    }
+
+    pub fn parse(word: &str) -> Option<Self> {
+        match word {
+            "app" => Some(Self::App),
+            "plus" => Some(Self::Plus),
+            "dev" => Some(Self::Dev),
+            _ => None,
         }
     }
 
     pub fn zip_name(self, tag: &str) -> String {
         match self {
             Self::App => format!("PR-Watch-{tag}.zip"),
+            Self::Plus => format!("PR-Watch-Plus-{tag}.zip"),
             Self::Dev => format!("PR-Watch-Dev-{tag}.zip"),
         }
     }
@@ -31,6 +67,7 @@ impl Edition {
     pub fn dmg_name(self, tag: &str) -> String {
         match self {
             Self::App => format!("PR-Watch-{tag}.dmg"),
+            Self::Plus => format!("PR-Watch-Plus-{tag}.dmg"),
             Self::Dev => format!("PR-Watch-Dev-{tag}.dmg"),
         }
     }

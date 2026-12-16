@@ -12,6 +12,7 @@ use crate::apply::Apply;
 use crate::auto::Auto;
 use crate::look::{self, Cfg, Look};
 use crate::rebuild::Rebuild;
+use crate::releases::Edition;
 use crate::whatsnew::WhatsNew;
 use crate::How;
 
@@ -95,8 +96,19 @@ impl<'a> Updates<'a> {
     }
 
     pub fn apply(&self, how: How) -> Value {
+        self.apply_for(how, None)
+    }
+
+    pub fn apply_for(&self, how: How, edition: Option<Edition>) -> Value {
         match Here::find() {
-            Ok(here) => self.apply_with(&here, how).run(),
+            Ok(here) => self.apply_with(&here, how).run_for(edition),
+            Err(why) => Apply::failed(why.to_string()),
+        }
+    }
+
+    pub fn install_plus(&self, how: How) -> Value {
+        match Here::find() {
+            Ok(here) => self.apply_with(&here, how).install_plus(),
             Err(why) => Apply::failed(why.to_string()),
         }
     }

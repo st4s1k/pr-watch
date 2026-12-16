@@ -362,7 +362,10 @@ impl Backend {
                 Some(|rt, req| InstructRoutes::remove_learned(rt, req))
             }
             "/api/update/check" => Some(|rt, _| UpdatePress::check(&rt.state_dir, &*rt.parts)),
-            "/api/update" => Some(|rt, _| UpdatePress::apply(&rt.state_dir, &*rt.parts)),
+            "/api/update" => Some(|rt, req| UpdatePress::apply(&rt.state_dir, &*rt.parts, req)),
+            "/api/update/plus" => {
+                Some(|rt, _| UpdatePress::install_plus(&rt.state_dir, &*rt.parts))
+            }
             "/api/usage/mine" => {
                 Some(|rt, req| UsagePress::open_mine(&rt.state_dir, &*rt.parts, req))
             }

@@ -1,22 +1,33 @@
+#[cfg(feature = "plus")]
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+#[cfg(feature = "plus")]
+use std::sync::Mutex;
 
 use prw_core::cli::provider::MockProvider;
+#[cfg(feature = "plus")]
 use prw_pr::picture::{Picture, Thread};
+#[cfg(feature = "plus")]
 use prw_sessions::learned::{LearnedRules, RUN_NOTE};
+#[cfg(feature = "plus")]
 use prw_store::keep::Keep;
+#[cfg(feature = "plus")]
 use prw_store::store;
+#[cfg(feature = "plus")]
 use prw_types::statedir::StateDir;
+#[cfg(feature = "plus")]
 use prw_types::CommitSha;
 
 use super::Checker;
 
+#[cfg(feature = "plus")]
 struct CheckerSandbox {
     path: PathBuf,
     state_dir: StateDir,
     conn: store::Db,
 }
 
+#[cfg(feature = "plus")]
 impl CheckerSandbox {
     fn new(name: &str) -> Self {
         let path = std::env::temp_dir().join(format!("prw-checker-{name}-{}", std::process::id()));
@@ -32,12 +43,14 @@ impl CheckerSandbox {
     }
 }
 
+#[cfg(feature = "plus")]
 impl Drop for CheckerSandbox {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.path);
     }
 }
 
+#[cfg(feature = "plus")]
 fn picture(key: &str, thread_id: &str, body: &str) -> Picture {
     let head: CommitSha = "0123456789abcdef0123456789abcdef01234567".parse().unwrap();
     Picture {
@@ -58,6 +71,7 @@ fn picture(key: &str, thread_id: &str, body: &str) -> Picture {
     }
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn leases_per_repo_and_runs_same_repo_prs_sequentially() {
     let sb = CheckerSandbox::new("seq");
@@ -102,4 +116,98 @@ fn leases_per_repo_and_runs_same_repo_prs_sequentially() {
         .unwrap()
         .is_some());
     assert_eq!(LearnedRules::read(&sb.conn, "api").unwrap().len(), 2);
+}
+
+#[test]
+fn base_skips_plus_loops() {
+    use prw_core::cli::provider::Provider;
+    use prw_core::git::Git;
+    use prw_core::githost::GitHost;
+    use prw_core::notifier::{MockNotifier, Notifier};
+    use prw_core::programs::{MockPrograms, Programs};
+    use prw_core::releasefeed::ReleaseFeed;
+    use prw_core::sessions::{MockSessions, Sessions};
+    use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+    use prw_store::check::Place;
+    use prw_types::clocks::{Clock, Sleeping};
+
+    use crate::parts::BackendParts;
+
+    struct DummyParts {
+        sessions: MockSessions,
+        programs: MockPrograms,
+        claude: MockProvider,
+        notifier: MockNotifier,
+        board: MockTicketBoard,
+    }
+
+    impl BackendParts for DummyParts {
+        fn git(&self) -> Option<&dyn Git> {
+            None
+        }
+        fn git_or(&self) -> Result<&dyn Git, &str> {
+            Err("none")
+        }
+        fn host(&self) -> Option<&dyn GitHost> {
+            None
+        }
+        fn host_or(&self) -> Result<&dyn GitHost, &str> {
+            Err("none")
+        }
+        fn feed(&self) -> Option<&dyn ReleaseFeed> {
+            None
+        }
+        fn sessions(&self) -> &dyn Sessions {
+            &self.sessions
+        }
+        fn programs(&self) -> &dyn Programs {
+            &self.programs
+        }
+        fn claude(&self) -> &dyn Provider {
+            &self.claude
+        }
+        fn notifier(&self) -> &dyn Notifier {
+            &self.notifier
+        }
+        fn board(&self) -> &dyn TicketBoard {
+            &self.board
+        }
+        fn watcher_clock(&self) -> Arc<dyn Clock> {
+            Arc::new(Sleeping)
+        }
+        fn watcher_notifier(&self) -> Arc<dyn Notifier> {
+            Arc::new(MockNotifier::new())
+        }
+        fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
+            None
+        }
+    }
+
+    let parts: Arc<dyn BackendParts> = Arc::new(DummyParts {
+        sessions: MockSessions::new(),
+        programs: MockPrograms::new(),
+        claude: MockProvider::new(),
+        notifier: MockNotifier::new(),
+        board: MockTicketBoard::new(),
+    });
+    let registry = Checker::full_registry(&parts);
+    if cfg!(feature = "plus") {
+        assert_eq!(registry.steps(Place::Push).count(), 1);
+        assert_eq!(registry.steps(Place::Rebase).count(), 1);
+        assert_eq!(registry.steps(Place::Fix).count(), 1);
+        assert_eq!(registry.steps(Place::Merge).count(), 1);
+        assert_eq!(registry.steps(Place::Before).count(), 1);
+        assert_eq!(registry.steps(Place::Reviews).count(), 1);
+        assert_eq!(registry.steps(Place::After).count(), 7);
+    } else {
+        assert_eq!(registry.steps(Place::Read).count(), 0);
+        assert_eq!(registry.steps(Place::Base).count(), 0);
+        assert_eq!(registry.steps(Place::Before).count(), 0);
+        assert_eq!(registry.steps(Place::Push).count(), 0);
+        assert_eq!(registry.steps(Place::Rebase).count(), 0);
+        assert_eq!(registry.steps(Place::Fix).count(), 0);
+        assert_eq!(registry.steps(Place::Merge).count(), 0);
+        assert_eq!(registry.steps(Place::Reviews).count(), 1);
+        assert_eq!(registry.steps(Place::After).count(), 4);
+    }
 }

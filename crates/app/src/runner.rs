@@ -63,9 +63,16 @@ impl Runner {
             .is_some_and(|name| {
                 #[cfg(feature = "dev")]
                 {
-                    name == "PR Watch" || name == "PR Watch (Dev)" || name == "pr-watch-app"
+                    name == "PR Watch"
+                        || name == "PR Watch Plus"
+                        || name == "PR Watch (Dev)"
+                        || name == "pr-watch-app"
                 }
-                #[cfg(not(feature = "dev"))]
+                #[cfg(all(feature = "plus", not(feature = "dev")))]
+                {
+                    name == "PR Watch" || name == "PR Watch Plus" || name == "pr-watch-app"
+                }
+                #[cfg(not(feature = "plus"))]
                 {
                     name == "PR Watch" || name == "pr-watch-app"
                 }

@@ -131,7 +131,7 @@ impl CardRoutes {
     ) -> (u16, Value) {
         let now = clock::now();
         let read = Self::read_state(state_dir, registry, parts, runtime)
-            .map(|(_, answer)| ReviewQueue::window(&answer, now));
+            .map(|(_, answer)| ReviewQueue::window_for(&answer, now, cfg!(feature = "plus")));
         Self::answered(read)
     }
 
@@ -142,8 +142,9 @@ impl CardRoutes {
         runtime: Option<&AppRuntime>,
     ) -> (u16, Value) {
         let now = clock::now();
-        let read = Self::read_state(state_dir, registry, parts, runtime)
-            .map(|(_, answer)| prw_cards::panel::Panel::of(&answer, now));
+        let read = Self::read_state(state_dir, registry, parts, runtime).map(|(_, answer)| {
+            prw_cards::panel::Panel::of_for(&answer, now, cfg!(feature = "plus"))
+        });
         Self::answered(read)
     }
 
@@ -527,6 +528,11 @@ impl CardRoutes {
                 conn, state_dir, pick, kind, now
             ),
         ));
+        answer["plusMigration"] = json!(
+            !cfg!(feature = "plus")
+                && prw_updates::Migration::uses_plus_features(state_dir, Some(conn))
+                && !prw_updates::Migration::is_dismissed(conn)
+        );
     }
 
     pub(crate) fn provider_note(

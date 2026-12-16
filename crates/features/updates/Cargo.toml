@@ -7,7 +7,9 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-dev = []
+default = ["plus"]
+plus = []
+dev = ["plus"]
 
 [lints]
 workspace = true

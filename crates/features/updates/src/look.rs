@@ -14,6 +14,7 @@ use prw_types::version::Version;
 use serde_json::{json, Value};
 
 use crate::lock::Lock;
+use crate::migration::Migration;
 use crate::notes::Notes;
 use crate::releases::{Edition, Release};
 use crate::saved::Saved;
@@ -72,6 +73,7 @@ pub struct Look<'a> {
     pub git: Option<&'a dyn Git>,
     pub feed: Option<&'a dyn ReleaseFeed>,
     pub edition: Edition,
+    pub migrate_to_plus: bool,
 }
 
 impl<'a> Look<'a> {
@@ -81,13 +83,21 @@ impl<'a> Look<'a> {
         git: Option<&'a dyn Git>,
         feed: Option<&'a dyn ReleaseFeed>,
     ) -> Look<'a> {
+        let migrate_to_plus =
+            Edition::is_bridge(here.app.as_deref()) && Migration::uses_plus_in_state(state_dir);
+        let edition = if migrate_to_plus {
+            Edition::Plus
+        } else {
+            Edition::for_app(here.app.as_deref())
+        };
         Look {
             state_dir,
             cfg: Cfg::of(state_dir),
             here,
             git,
             feed,
-            edition: Edition::current(),
+            edition,
+            migrate_to_plus,
         }
     }
 
@@ -173,7 +183,7 @@ impl<'a> Look<'a> {
             "newVersion": offered.first().map(|one| &one.version), "remote": offered.first().map(|one| &one.version),
             "behind": newer.len(), "ahead": 0, "commits": [],
             "changes": newer.iter().map(|one| Notes::of_release(&one.version, &one.date, &one.notes)).collect::<Vec<_>>(),
-            "releaseUrl": newer.first().map(|one| &one.url), "error": place.is_none().then_some(NO_UPSTREAM)})
+            "releaseUrl": newer.first().map(|one| &one.url), "migrateToPlus": self.migrate_to_plus, "error": place.is_none().then_some(NO_UPSTREAM)})
     }
 
     fn checkout_state(&self, git: &dyn Git, marks: &Value) -> Result<Value, Error> {

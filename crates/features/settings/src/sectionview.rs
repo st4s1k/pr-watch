@@ -70,6 +70,7 @@ impl<'a> SectionView<'a> {
 
     fn shown(setting: &Setting, jira: bool, used: &[Cli]) -> bool {
         !OWN_SCREEN.contains(&setting.section)
+            && (cfg!(feature = "plus") || !setting.is_plus())
             && (jira || !setting.jira)
             && (used.contains(&Cli::Claude) || !CLAUDE_ONLY_ROWS.contains(&setting.name))
             && setting.parts.iter().all(|part| part.kind.in_window())

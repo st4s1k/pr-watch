@@ -15,11 +15,16 @@ const JUST_NOW: i64 = 10;
 pub struct Panel<'a> {
     answer: &'a Value,
     now: i64,
+    plus: bool,
 }
 
 impl<'a> Panel<'a> {
     pub fn of(answer: &'a Value, now: i64) -> Value {
-        Panel { answer, now }.json()
+        Self::of_for(answer, now, true)
+    }
+
+    pub fn of_for(answer: &'a Value, now: i64, plus: bool) -> Value {
+        Panel { answer, now, plus }.json()
     }
 
     fn json(&self) -> Value {
@@ -47,6 +52,7 @@ impl<'a> Panel<'a> {
             "errors": {"open": self.answer["errors"]["open"].as_u64().unwrap_or(0), "worst": self.answer["errors"]["worst"]},
             "running": self.running(),
             "update": self.update(),
+            "plusMigration": truthy(&self.answer["plusMigration"]),
             "version": bar.version(), "cliSource": bar.cli_source(), "pauseNote": bar.pause_note(), "providerNote": bar.provider_note(), "banner": bar.banner(), "check": bar.check(),
         })
     }
@@ -59,6 +65,9 @@ impl<'a> Panel<'a> {
     }
 
     fn needs_you(&self) -> usize {
+        if !self.plus {
+            return 0;
+        }
         let needs = |pr: &&Value| truthy(&pr["mineState"]["needs"]);
         list(&self.answer["myPrs"]).iter().filter(needs).count()
     }
@@ -185,15 +194,7 @@ impl<'a> Panel<'a> {
                 .map(|row| Self::row(row, text(&row["words"]).to_string(), text(&row["tone"])))
                 .collect()
         };
-        let band = MineBand::band(self.answer, self.now);
-        let mine: Vec<Value> = list(&band["cards"])
-            .iter()
-            .map(|card| {
-                let said = text(&card["word"]).to_string();
-                Self::row(card, said, text(&card["colour"]))
-            })
-            .collect();
-        vec![
+        let mut tiles = vec![
             Self::tile("me", "needs you", "Needs you", me),
             Self::tile(
                 "reviewing",
@@ -202,8 +203,19 @@ impl<'a> Panel<'a> {
                 with_tag("Reviewing"),
             ),
             Self::tile("queued", "queued", "Queued", with_tag("Queued")),
-            Self::tile("mine", "my PRs", "My PRs", mine),
-        ]
+        ];
+        if self.plus {
+            let band = MineBand::band(self.answer, self.now);
+            let mine: Vec<Value> = list(&band["cards"])
+                .iter()
+                .map(|card| {
+                    let said = text(&card["word"]).to_string();
+                    Self::row(card, said, text(&card["colour"]))
+                })
+                .collect();
+            tiles.push(Self::tile("mine", "my PRs", "My PRs", mine));
+        }
+        tiles
     }
 
     fn row(row: &Value, said: String, tone: &str) -> Value {
@@ -233,7 +245,7 @@ impl<'a> Panel<'a> {
     fn switches(&self) -> Vec<Value> {
         let answer = self.answer;
         let one = |id: &str, name: &str, on: bool| json!({"id": id, "name": name, "on": on});
-        vec![
+        let mut list = vec![
             one(
                 "auto-review",
                 "Automatic review",
@@ -244,17 +256,20 @@ impl<'a> Panel<'a> {
                 "Notifications",
                 truthy(&answer["watcher"]["notify"]),
             ),
-            one(
+        ];
+        if self.plus {
+            list.push(one(
                 "auto-rebase",
                 "Auto-rebase",
                 truthy(&answer["autoRebase"]["on"]),
-            ),
-            one(
+            ));
+            list.push(one(
                 "mine-review",
                 "Private review of my PRs",
                 answer["mineReview"]["on"] != false,
-            ),
-        ]
+            ));
+        }
+        list
     }
 
     fn running(&self) -> Vec<String> {

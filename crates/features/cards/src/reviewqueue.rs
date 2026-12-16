@@ -185,16 +185,22 @@ impl Order {
 pub struct ReviewQueue<'a> {
     answer: &'a Value,
     now: i64,
+    plus: bool,
 }
 
 impl ReviewQueue<'_> {
     pub fn window(answer: &Value, now: i64) -> Value {
-        let queue = ReviewQueue { answer, now };
+        Self::window_for(answer, now, true)
+    }
+
+    pub fn window_for(answer: &Value, now: i64, plus: bool) -> Value {
+        let queue = ReviewQueue { answer, now, plus };
         let prs = queue.prs();
         let lines = queue.lines(&prs);
         let order = Order::of(&lines);
         let queues: Vec<Value> = QUEUES
             .iter()
+            .filter(|which| plus || !which.mine)
             .map(|which| queue.json(which, &lines, &order))
             .collect();
         let placed = prs.iter().any(|pr| truthy(&pr.value["queued"]["placed"]));
@@ -206,6 +212,9 @@ impl ReviewQueue<'_> {
             .iter()
             .flat_map(|repo| list(&repo["prs"]))
             .map(|value| Pr { value, mine: false });
+        if !self.plus {
+            return others.collect();
+        }
         let mine = list(&self.answer["myPrs"])
             .iter()
             .map(|value| Pr { value, mine: true });

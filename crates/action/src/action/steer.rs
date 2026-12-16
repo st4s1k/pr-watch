@@ -121,7 +121,9 @@ impl Steer {
                 Err("it shows a file on your user's screen")
             }
             ButtonWord::TakeWatcher | ButtonWord::PauseNoteSeen => Err("it does nothing any more"),
-            ButtonWord::ProviderNoteSeen => Err("a notice, not a card's move"),
+            ButtonWord::ProviderNoteSeen | ButtonWord::MigrationPlusDismiss => {
+                Err("a notice, not a card's move")
+            }
             ButtonWord::PrReviewers => {
                 Err("`ticket-workflow pr-edit` adds and takes off reviewers from a session")
             }

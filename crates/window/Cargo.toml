@@ -8,8 +8,9 @@ publish.workspace = true
 autotests = false
 
 [features]
-# The developer edition: the UI kit pane, and later the devboard's cards. Off in a release.
-dev = ["dep:puffin", "dep:prw-dev"]
+default = ["plus"]
+plus = []
+dev = ["plus", "dep:puffin", "dep:prw-dev"]
 
 [lints]
 workspace = true

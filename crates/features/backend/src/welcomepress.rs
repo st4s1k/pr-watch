@@ -10,7 +10,14 @@ impl WelcomeRoutes {
     pub fn welcome(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
         (
             200,
-            Missing::read(state_dir, parts.programs(), parts.host(), parts.board()).answer(),
+            Missing::read_for(
+                state_dir,
+                parts.programs(),
+                parts.host(),
+                parts.board(),
+                cfg!(feature = "plus"),
+            )
+            .answer(),
         )
     }
 }

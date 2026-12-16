@@ -18,7 +18,7 @@ use crate::between::Between;
 use crate::how::How;
 use crate::lock::Lock;
 use crate::look::Look;
-use crate::releases::Release;
+use crate::releases::{Edition, Release};
 use crate::saved::Saved;
 use crate::skilledits::SkillEdits;
 
@@ -38,6 +38,10 @@ impl Apply<'_> {
     }
 
     pub fn run(&self) -> Value {
+        self.run_for(None)
+    }
+
+    pub fn run_for(&self, requested: Option<Edition>) -> Value {
         let state_dir = self.state_dir;
         let dry = std::env::var("DRY_RUN").is_ok_and(|on| on == "1");
         let Some(_lock) = Lock::take(state_dir) else {
@@ -47,7 +51,12 @@ impl Apply<'_> {
             Saved(state_dir).forget("installing");
             AppSwap::sweep(state_dir);
         }
-        let look = Look::of(state_dir, self.here, self.git, self.feed);
+        let mut look = Look::of(state_dir, self.here, self.git, self.feed);
+        if let Some(edition) = requested {
+            look.edition = edition;
+            look.migrate_to_plus =
+                edition == Edition::Plus && Edition::is_bridge(self.here.app.as_deref());
+        }
         let found = match look.fetch() {
             Ok(found) => found,
             Err(why) => {
@@ -118,15 +127,137 @@ impl Apply<'_> {
                 "steps": [], "old": local, "new": local, "updated": false});
         }
         let done = match &self.here.app {
-            Some(_) => self.install_app(&found, &info),
+            Some(app) => {
+                let beside_plus = look.migrate_to_plus
+                    || (requested == Some(Edition::Plus)
+                        && app
+                            .file_name()
+                            .is_some_and(|name| name != "PR Watch Plus.app"));
+                if beside_plus {
+                    self.install_plus_entry(&found, release, version)
+                } else {
+                    self.install_app(&found, &info)
+                }
+            }
             None => self.fast_forward(&info),
         };
+        Saved(state_dir).forget("installing");
+        if requested == Some(Edition::App) && done["ok"] == true {
+            if let Ok(db) = prw_store::store::open(&state_dir.db()) {
+                let _ = crate::migration::Migration::dismiss(&db);
+            }
+        }
+        done
+    }
+
+    pub fn install_plus(&self) -> Value {
+        if self.here.app.is_none() {
+            return Self::failed("Install PR Watch Plus requires the macOS app bundle.");
+        }
+        let state_dir = self.state_dir;
+        let Some(_lock) = Lock::take(state_dir) else {
+            return json!({"ok": false, "retry": true, "busy": true, "message": "an update is already running"});
+        };
+        Saved(state_dir).forget("installing");
+        AppSwap::sweep(state_dir);
+        let mut look = Look::of(state_dir, self.here, self.git, self.feed);
+        look.edition = Edition::Plus;
+        look.migrate_to_plus = false;
+        let found = match look.fetch() {
+            Ok(found) => found,
+            Err(why) => {
+                return json!({"ok": false, "retry": true, "message": format!("could not fetch the update: {why}")})
+            }
+        };
+        let entry = found["releases"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Release::from_json)
+            .find(|one| !one.beta || look.cfg.beta);
+        let Some(entry) = entry else {
+            return Self::failed("no PR Watch Plus release is available yet");
+        };
+        let from = self.here.version(self.git);
+        let done = self.install_plus_release(&entry, &from);
         Saved(state_dir).forget("installing");
         done
     }
 
-    fn install_app(&self, found: &Value, info: &Value) -> Value {
+    fn install_plus_entry(&self, found: &Value, release: &str, from: &str) -> Value {
+        let Some(entry) = found["releases"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Release::from_json)
+            .find(|one| one.version == release)
+        else {
+            return Self::failed(format!(
+                "not updated: {release} is no longer listed with its archive"
+            ));
+        };
+        self.install_plus_release(&entry, from)
+    }
+
+    fn install_plus_release(&self, entry: &Release, from: &str) -> Value {
         let (state_dir, how, here) = (self.state_dir, self.how, self.here);
+        let release = &entry.version;
+        let installed = match self
+            .feed
+            .ok_or_else(|| Refusal::new("download", HostError::NoProgram.to_string()))
+            .and_then(|feed| {
+                AppSwap {
+                    state_dir,
+                    here,
+                    feed,
+                    programs: self.programs,
+                }
+                .install_beside(entry, "PR Watch Plus.app")
+            }) {
+            Ok(path) => path,
+            Err(refusal) => return self.refused_report(entry, release, &refusal),
+        };
+        let steps = vec![
+            "downloaded, SHA-256 and signature checked".to_string(),
+            format!("installed {}", installed.display()),
+        ];
+        log::action(&format!(
+            "{} {from} -> {release} (plus): {}",
+            how.word(),
+            steps.join("; ")
+        ));
+        json!({
+            "ok": true,
+            "message": format!("Installed PR Watch Plus {release} at {}. Switching to PR Watch Plus\u{2026}", installed.display()),
+            "steps": steps,
+            "from": from,
+            "to": release,
+            "updated": true,
+            "installedApp": installed.display().to_string(),
+        })
+    }
+
+    fn refused_report(&self, entry: &Release, release: &str, refusal: &Refusal) -> Value {
+        let Refusal { step, why } = refusal;
+        let mut report = Report::new(
+            "updates",
+            if *step == "download" {
+                "warning"
+            } else {
+                "error"
+            },
+            &format!("Update to {release} not installed: {why}"),
+        );
+        report.detail = Some(format!("{step}: {why}"));
+        report.fix_hint = Some(refusal.hint().into());
+        report.link = Some(entry.url.clone()).filter(|url| !url.is_empty());
+        report.quiet = self.how.quiet();
+        report.send(self.state_dir);
+        json!({"ok": false, "retry": true, "message": format!("not updated: {why}")})
+    }
+
+    fn install_app(&self, found: &Value, info: &Value) -> Value {
+        let (state_dir, here) = (self.state_dir, self.here);
         let (release, from) = (
             info["newVersion"].as_str().unwrap_or_default(),
             info["version"].as_str().unwrap_or_default(),
@@ -142,24 +273,6 @@ impl Apply<'_> {
                 "not updated: {release} is no longer listed with its archive"
             ));
         };
-        let refused = |refusal: Refusal| {
-            let Refusal { step, why } = &refusal;
-            let mut report = Report::new(
-                "updates",
-                if *step == "download" {
-                    "warning"
-                } else {
-                    "error"
-                },
-                &format!("Update to {release} not installed: {why}"),
-            );
-            report.detail = Some(format!("{step}: {why}"));
-            report.fix_hint = Some(refusal.hint().into());
-            report.link = Some(entry.url.clone()).filter(|url| !url.is_empty());
-            report.quiet = how.quiet();
-            report.send(state_dir);
-            json!({"ok": false, "retry": true, "message": format!("not updated: {why}")})
-        };
         let swapped = self
             .feed
             .ok_or_else(|| Refusal::new("download", HostError::NoProgram.to_string()))
@@ -174,7 +287,7 @@ impl Apply<'_> {
             });
         let old = match swapped {
             Ok(old) => old,
-            Err(refusal) => return refused(refusal),
+            Err(refusal) => return self.refused_report(&entry, release, &refusal),
         };
         let mut steps = vec![
             "downloaded, SHA-256 and signature checked".to_string(),

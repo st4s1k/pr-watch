@@ -122,8 +122,11 @@ impl Sent {
                     "cover": Cover::of(&state, now),
                 }),
             ));
-            found.push(("queue", ReviewQueue::window(&state, now)));
-            found.push(("panel", Panel::of(&state, now)));
+            found.push((
+                "queue",
+                ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
+            ));
+            found.push(("panel", Panel::of_for(&state, now, cfg!(feature = "plus"))));
             found.push(("status", state));
         }
         found

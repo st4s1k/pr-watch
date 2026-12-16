@@ -88,9 +88,10 @@ impl CardParts for CardSources<'_> {
     fn queue(&self) -> Result<Value, Failure> {
         let conn = Store::open_read(&self.state_dir.db()).map_err(|why| usage(why.to_string()))?;
         let state = self.read_status(&conn)?;
-        Ok(prw_cards::reviewqueue::ReviewQueue::window(
+        Ok(prw_cards::reviewqueue::ReviewQueue::window_for(
             &state,
             clock::now(),
+            cfg!(feature = "plus"),
         ))
     }
 

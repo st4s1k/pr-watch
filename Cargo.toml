@@ -132,16 +132,16 @@ prw-push = { path = "crates/features/push" }
 prw-rebase = { path = "crates/features/rebase" }
 prw-reads = { path = "crates/features/reads" }
 prw-reviews = { path = "crates/features/reviews" }
-prw-backend = { path = "crates/features/backend" }
-prw-settings = { path = "crates/features/settings" }
+prw-backend = { path = "crates/features/backend", default-features = false }
+prw-settings = { path = "crates/features/settings", default-features = false }
 prw-store = { path = "crates/store" }
 prw-sessions = { path = "crates/features/sessions" }
 prw-tickets = { path = "crates/features/tickets" }
 prw-types = { path = "crates/types" }
-prw-updates = { path = "crates/features/updates" }
+prw-updates = { path = "crates/features/updates", default-features = false }
 prw-ui = { path = "crates/ui" }
 prw-usage = { path = "crates/features/usage" }
-prw-window = { path = "crates/window" }
+prw-window = { path = "crates/window", default-features = false }
 prw-writing = { path = "crates/features/writing" }
 
 [workspace.lints.clippy]

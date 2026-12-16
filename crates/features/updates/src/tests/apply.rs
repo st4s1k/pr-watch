@@ -3,9 +3,14 @@
 use prw_core::git::Failed;
 use prw_core::here::Here;
 use prw_core::log;
+use prw_store::store;
+use serde_json::json;
 
 use super::Apply;
-use crate::world::{World, NEWEST};
+use crate::appswap::AppSwap;
+use crate::migration::Migration;
+use crate::releases::Edition;
+use crate::world::{write_asset, zipped, World, INSIDE, NEWEST};
 use crate::How;
 
 fn apply<'a>(world: &'a World, here: &'a Here) -> Apply<'a> {
@@ -111,4 +116,110 @@ fn a_new_app_that_cannot_merge_the_skills_says_not_merged() {
     let said = apply(&world, &here).skills_by_new_app("v1.1.0");
 
     assert!(said.starts_with("skills: not merged by v1.1.0"), "{said}");
+}
+
+fn publish_release(world: &mut World, version: &str) {
+    let entry = json!([{
+        "tag_name": version,
+        "draft": false,
+        "prerelease": false,
+        "published_at": "2026-12-16T00:00:00Z",
+        "body": "Notes",
+        "html_url": format!("https://github.com/acme/pr-watch/releases/tag/{version}"),
+        "assets": [
+            {"name": format!("PR-Watch-{version}.zip")},
+            {"name": format!("PR-Watch-{version}.zip.sha256")},
+            {"name": format!("PR-Watch-Plus-{version}.zip")},
+            {"name": format!("PR-Watch-Plus-{version}.zip.sha256")}
+        ]
+    }])
+    .to_string();
+    world
+        .feed
+        .expect_list()
+        .returning(move |_, _| Ok(entry.clone()));
+    let archive = zipped(version);
+    let digest = AppSwap::sha256_hex(&archive);
+    world
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            write_asset(folder, name, &archive, &digest);
+            Ok(())
+        });
+    world
+        .programs
+        .expect_verify_signature()
+        .returning(|_| Ok(()));
+    world.programs.expect_team_of().returning(|_| None);
+}
+
+#[test]
+fn install_plus_installs_beside_without_launching_and_reports_installed_app() {
+    let mut world = World::new("apply-install-plus");
+    let open_log = world.folder.join("open.log");
+    std::env::set_var("PRW_OPEN_LOG", &open_log);
+    let here = world.app("github.com/acme/pr-watch");
+    publish_release(&mut world, "v1.1.0");
+
+    let said = apply(&world, &here).install_plus();
+
+    assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(said["updated"], true, "{said}");
+    let installed = said["installedApp"].as_str().expect("installedApp path");
+    assert!(installed.ends_with("PR Watch Plus.app"), "{installed}");
+    assert_eq!(
+        std::fs::read_to_string(std::path::Path::new(installed).join(INSIDE).join("VERSION"))
+            .unwrap(),
+        "v1.1.0"
+    );
+    assert_eq!(
+        std::fs::read_to_string(here.dir.join("VERSION")).unwrap(),
+        "v1.0.0"
+    );
+    assert!(
+        !open_log.exists(),
+        "must release lock before launching Plus"
+    );
+}
+
+#[test]
+fn run_for_plus_installs_beside_and_reports_installed_app() {
+    let mut world = World::new("apply-run-for-plus");
+    let open_log = world.folder.join("open.log");
+    std::env::set_var("PRW_OPEN_LOG", &open_log);
+    let here = world.app("github.com/acme/pr-watch");
+    publish_release(&mut world, "v1.1.0");
+
+    let said = apply(&world, &here).run_for(Some(Edition::Plus));
+
+    assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(said["updated"], true, "{said}");
+    let installed = said["installedApp"].as_str().expect("installedApp path");
+    assert!(installed.ends_with("PR Watch Plus.app"), "{installed}");
+    assert!(
+        !open_log.exists(),
+        "must release lock before launching Plus"
+    );
+}
+
+#[test]
+fn run_for_app_swaps_in_place_and_dismisses_plus_migration() {
+    let mut world = World::new("apply-run-for-app");
+    let here = world.app("github.com/acme/pr-watch");
+    publish_release(&mut world, "v1.1.0");
+    world.programs.expect_prw().returning(|_, _| ran("true"));
+    let db = store::open(&world.state_dir.db()).unwrap();
+    assert!(!Migration::is_dismissed(&db));
+
+    let said = apply(&world, &here).run_for(Some(Edition::App));
+
+    assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(said["updated"], true, "{said}");
+    assert!(said["installedApp"].is_null(), "{said}");
+    assert_eq!(
+        std::fs::read_to_string(here.dir.join("VERSION")).unwrap(),
+        "v1.1.0"
+    );
+    assert!(Migration::is_dismissed(&db));
 }

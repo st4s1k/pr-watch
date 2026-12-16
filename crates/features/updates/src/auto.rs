@@ -86,6 +86,12 @@ impl Auto<'_> {
         if !info["error"].is_null() || info["behind"].as_u64().unwrap_or(0) == 0 {
             return Self::answer("none", info["error"].as_str().unwrap_or("up to date"));
         }
+        if look.migrate_to_plus {
+            return Self::answer(
+                "deferred",
+                "PR Watch Plus migration waits for your choice in Update",
+            );
+        }
         let release = info["newVersion"].as_str().unwrap_or_default().to_string();
         let kept = Saved(state_dir).read();
         let retry_at = (kept["autoRetry"]["release"] == json!(release))

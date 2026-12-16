@@ -58,6 +58,7 @@ pub struct RunParts<'a> {
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
+    pub include_mine: bool,
 }
 
 pub struct Act;
@@ -118,7 +119,7 @@ impl Act {
             .and_then(|()| TextPass::watch(ctx))
             .and_then(|()| Clear::of(parts.writes).run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))
-            .and_then(|()| Self::discover(ctx, state_dir, &close))
+            .and_then(|()| Self::discover(ctx, state_dir, &close, parts.include_mine))
             .and_then(|()| start.next(ctx))
             .and_then(|()| {
                 if offline {
@@ -229,13 +230,21 @@ impl Act {
     }
 
     pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
+        Self::reviewable_for(ctx, key, true)
+    }
+
+    pub fn reviewable_for(ctx: &Ctx, key: &str, include_mine: bool) -> bool {
         let Ok(pr) = PullRequest::load(ctx, key) else {
             return false;
         };
         pr.is_open()
-            && ctx
-                .picture(key)
-                .is_ok_and(|p| p.mine || (!p.flags.draft && !pr.is_held()))
+            && ctx.picture(key).is_ok_and(|p| {
+                if p.mine {
+                    include_mine
+                } else {
+                    !p.flags.draft && !pr.is_held()
+                }
+            })
     }
 
     pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, key: &str) -> bool {
@@ -253,13 +262,18 @@ impl Act {
         Hold::clear(ctx.conn, key)
     }
 
-    fn discover(ctx: &mut Ctx, state_dir: &StateDir, close: &Close) -> Result<(), Failure> {
+    fn discover(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        close: &Close,
+        include_mine: bool,
+    ) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
         let open = PullRequest::open_keys(ctx)?;
         for key in ReviewPass::keys_in(ctx, "queued")? {
             let asked = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
             let retry = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);
-            let wanted = Self::reviewable(ctx, &key)
+            let wanted = Self::reviewable_for(ctx, &key, include_mine)
                 && match Kind::of(ctx.conn, &key) {
                     Some((kind, due)) => ctx.picture(&key).is_ok_and(|picture| {
                         kind.wanted(state_dir, &rules, &picture).as_deref() == Some(due.as_str())
@@ -274,12 +288,12 @@ impl Act {
             }
         }
         for (key, _) in keep::Keep::on(ctx.conn).notes(NOT_STARTED)? {
-            if !Self::reviewable(ctx, &key) {
+            if !Self::reviewable_for(ctx, &key, include_mine) {
                 keep::Keep::on(ctx.conn).note_del(NOT_STARTED, &key)?;
             }
         }
         for key in open {
-            if !Self::reviewable(ctx, &key) {
+            if !Self::reviewable_for(ctx, &key, include_mine) {
                 continue;
             }
             let pr = PullRequest::load(ctx, &key)?;

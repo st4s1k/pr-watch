@@ -25,6 +25,7 @@ prw_types::worded! {
         TakeWatcher = "take-watcher",
         PauseNoteSeen = "pause-note-seen",
         ProviderNoteSeen = "provider-note-seen",
+        MigrationPlusDismiss = "migration-plus-dismiss",
         EndRogue = "end-rogue",
         SessionEnd = "session-end",
         ThreadSend = "thread-send",
@@ -183,6 +184,7 @@ pub enum Button<'a> {
     TakeWatcher,
     PauseNoteSeen,
     ProviderNoteSeen,
+    MigrationPlusDismiss,
     EndRogue(&'a str),
     SessionEnd(&'a str),
     PrStop(PrKey),
@@ -225,6 +227,7 @@ impl<'a> Button<'a> {
             ButtonWord::TakeWatcher => Button::TakeWatcher,
             ButtonWord::PauseNoteSeen => Button::PauseNoteSeen,
             ButtonWord::ProviderNoteSeen => Button::ProviderNoteSeen,
+            ButtonWord::MigrationPlusDismiss => Button::MigrationPlusDismiss,
             ButtonWord::EndRogue => Button::EndRogue(
                 request["tmux"]
                     .as_str()
@@ -411,6 +414,7 @@ impl<'a> Button<'a> {
             | ButtonWord::TakeWatcher
             | ButtonWord::PauseNoteSeen
             | ButtonWord::ProviderNoteSeen
+            | ButtonWord::MigrationPlusDismiss
             | ButtonWord::EndRogue
             | ButtonWord::SessionEnd
             | ButtonWord::ReviewNow

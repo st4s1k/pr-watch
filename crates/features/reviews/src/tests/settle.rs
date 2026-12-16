@@ -334,6 +334,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         programs: &w.programs,
         claude: &link,
         notifier: &notifier,
+        include_mine: true,
     };
     Act::run(&mut round, &parts);
 

@@ -31,7 +31,17 @@ impl Missing {
         account: Option<&dyn GitHost>,
         board: &dyn TicketBoard,
     ) -> Missing {
-        let mut found = Missing::of(state_dir, programs, account, board);
+        Self::read_for(state_dir, programs, account, board, true)
+    }
+
+    pub fn read_for(
+        state_dir: &StateDir,
+        programs: &dyn Programs,
+        account: Option<&dyn GitHost>,
+        board: &dyn TicketBoard,
+        include_jira: bool,
+    ) -> Missing {
+        let mut found = Missing::of(state_dir, programs, account, board, include_jira);
         let net = Providers::new(state_dir);
         let claude_in = net.login_state_for(Cli::Claude).is_none();
         let agy_in = net.login_state_for(Cli::Agy).is_none();
@@ -56,6 +66,7 @@ impl Missing {
         programs: &dyn Programs,
         account: Option<&dyn GitHost>,
         board: &dyn TicketBoard,
+        include_jira: bool,
     ) -> Missing {
         let settings = Settings::of(state_dir);
         let items = Check::new(state_dir, programs, account).needed();
@@ -79,7 +90,7 @@ impl Missing {
         Missing {
             items,
             watched: settings.watched().len(),
-            jira_wants_login: board.wants_login(),
+            jira_wants_login: include_jira && board.wants_login(),
             github_gone,
             token_pages,
             provider: ProviderPrompt::Ready,

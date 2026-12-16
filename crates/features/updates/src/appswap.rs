@@ -146,19 +146,16 @@ impl AppSwap<'_> {
         })
     }
 
-    pub(crate) fn install(&self, release: &Release) -> Result<PathBuf, Refusal> {
-        let (state_dir, here) = (self.state_dir, self.here);
-        let app = here
-            .app
-            .as_deref()
-            .ok_or_else(|| Refusal::new("swap", "this copy is no app"))?;
-        let inside = here
-            .dir
-            .strip_prefix(app)
-            .map_err(|_| Refusal::new("swap", "this copy is not inside its app"))?;
+    fn prepare(
+        &self,
+        app: &Path,
+        release: &Release,
+        inside: &Path,
+    ) -> Result<(PathBuf, Sweep), Refusal> {
+        let state_dir = self.state_dir;
         let work = state_dir.join(format!("{WORK}{}", clock::now()));
         let unpack = here::beside(app, "unpack");
-        let _sweep = Sweep(vec![work.clone(), unpack.clone()]);
+        let sweep = Sweep(vec![work.clone(), unpack.clone()]);
         fs::create_dir_all(&work).map_err(|why| {
             Refusal::new("copy", format!("{} is not made: {why}", work.display()))
         })?;
@@ -207,6 +204,20 @@ impl AppSwap<'_> {
                 ),
             ));
         }
+        Ok((fresh, sweep))
+    }
+
+    pub(crate) fn install(&self, release: &Release) -> Result<PathBuf, Refusal> {
+        let (state_dir, here) = (self.state_dir, self.here);
+        let app = here
+            .app
+            .as_deref()
+            .ok_or_else(|| Refusal::new("swap", "this copy is no app"))?;
+        let inside = here
+            .dir
+            .strip_prefix(app)
+            .map_err(|_| Refusal::new("swap", "this copy is not inside its app"))?;
+        let (fresh, _sweep) = self.prepare(app, release, inside)?;
         if !(Between { state_dir }).wait() {
             return Err(Refusal::new(
                 "swap",
@@ -229,6 +240,45 @@ impl AppSwap<'_> {
             ));
         }
         Ok(old)
+    }
+
+    pub(crate) fn install_beside(
+        &self,
+        release: &Release,
+        target_name: &str,
+    ) -> Result<PathBuf, Refusal> {
+        let here = self.here;
+        let app = here
+            .app
+            .as_deref()
+            .ok_or_else(|| Refusal::new("swap", "this copy is no app"))?;
+        let inside = here
+            .dir
+            .strip_prefix(app)
+            .map_err(|_| Refusal::new("swap", "this copy is not inside its app"))?;
+        let (fresh, _sweep) = self.prepare(app, release, inside)?;
+        let target = app.with_file_name(target_name);
+        let old = here::beside(&target, "old.app");
+        let _ = fs::remove_dir_all(&old);
+        if target.exists() {
+            fs::rename(&target, &old).map_err(|why| {
+                Refusal::new(
+                    "swap",
+                    format!("{} is not changed: {why}", target.display()),
+                )
+            })?;
+        }
+        if let Err(why) = fs::rename(&fresh, &target) {
+            if old.exists() {
+                let _ = fs::rename(&old, &target);
+            }
+            return Err(Refusal::new(
+                "swap",
+                format!("{} is not changed: {why}", target.display()),
+            ));
+        }
+        let _ = fs::remove_dir_all(&old);
+        Ok(target)
     }
 }
 

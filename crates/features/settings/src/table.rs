@@ -60,6 +60,46 @@ impl Setting {
             .split_whitespace()
             .all(|word| hay.contains(word))
     }
+
+    pub fn is_plus(&self) -> bool {
+        if self.jira || matches!(self.section, "jira" | "tickets" | "mine") {
+            return true;
+        }
+        self.parts.iter().any(|part| {
+            matches!(
+                part.key,
+                "auto_review.mine.on"
+                    | "auto_fix.on"
+                    | "auto_push.on"
+                    | "auto_rebase.on"
+                    | "auto_merge.on"
+                    | "post_every_reply.on"
+                    | "ask_again.on"
+                    | "solve_conflicts.on"
+                    | "auto_review.at_once.mine"
+                    | "tickets_dir"
+                    | "tools.ticket_workflow"
+                    | "tools.instructions"
+                    | "tools.mine"
+            ) || part.key.starts_with("tickets.")
+                || part
+                    .key
+                    .strip_prefix("auto_review.models.")
+                    .and_then(|rest| rest.split('.').next())
+                    .is_some_and(|kind| {
+                        matches!(
+                            kind,
+                            "mine_first"
+                                | "mine_recheck"
+                                | "channel"
+                                | "planning"
+                                | "building"
+                                | "local"
+                                | "fix"
+                        )
+                    })
+        })
+    }
 }
 
 const fn part(label: &'static str, key: &'static str, kind: Kind) -> Part {

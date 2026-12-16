@@ -101,3 +101,14 @@ starts from. The updates read `ReleaseFeed`, not the branch port.
 Then (2026-12-09, the build's): `PrWrites`, `Branches` and `Account` are gone, and every write, branch read and sign-in
 check goes through `GitHost`. The wiring hands out only `host()`, `host_or()` and `feed()`, and the loop's lookup is
 `watcher_host`. A type that held two or three of the old ports keeps its fields, each a `GitHost`, until they fold.
+
+Then (2026-12-17, topic is-the-architecture-right): the PR flow moves next, although the ticket flow's gate is half met.
+Its new rule tests are simple (39 tests, no mocks), but the old mock tests stayed beside them (455 mocks on 2026-12-05,
+568 now). So each part deletes the mock tests it replaces, and what is left of the ticket flow goes first. Each state
+that is not final names who moves it next: a session, the check, a timer with its limit, or the user. Four more steps
+finish today's structure. The window draws a ready snapshot and reads nothing itself. The database writer takes plain
+data, never a closure that calls out. Typed calls replace the string routes the old server left. Small bans end waits
+without a limit and dropped results of state writes. Why: a sort of 381 fixes from 2026-11-17 to 2026-12-16 found these
+causes behind the bugs that came back. The logs of 2026-12-09 to 2026-12-17 show no crash of the window, so the loops
+stay in the one process. The maintainer said "ok" to it on 2026-12-17 ([arch-1]). The downside: two styles live side by
+side while it moves.

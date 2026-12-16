@@ -328,6 +328,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A feature's api is typed, and its own tests check the types.](decisions/a-features-api-is-typed-and-its-own-tests-check.md)** — 2026-10-06
 - **[Speed and weight are budgets, measured by tests.](decisions/speed-and-weight-are-budgets-measured-by-tests.md)** — 2026-10-22
 - **[PR Watch measures itself with tracing spans, kept a week; slow parts become bugs through Errors triage (2026-11-27).](decisions/pr-watch-measures-itself-with-tracing-spans-kept-a.md)** — 2026-11-27
+- **[The hunt: the app gets quicker and more stable by numbers, and that work goes before new features (2026-12-17).](decisions/the-hunt-the-app-gets-quicker-and-more-stable-by.md)** — 2026-12-17
 - **[Push, not poll: the pages and the app hear each change from one event stream.](decisions/push-not-poll-the-pages-and-the-app-hear-each.md)** — 2026-10-03
 - **[The window and the devboard share one egui toolkit, and its UI kit pane shows every part in five states (2026-11-21).](decisions/the-window-and-the-devboard-share-one-egui-toolkit.md)** — 2026-11-21
 - **[The window owns what is open; the data code owns the data (2026-11-23; one process, 2026-12-01).](decisions/the-window-owns-what-is-open-prw-owns-the-data.md)** — 2026-11-23

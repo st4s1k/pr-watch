@@ -24,3 +24,11 @@ query per PR (each counted against GitHub's limit). A look read its PRs one afte
 and 4.4 s for a watcher cycle in the tests, now 83 and 3.0 s. Then (2026-11-09 16:35) before a write, the owner reads
 the target as it is now. What a person did by hand wins. See "No outbox: the door is the outbox, and a write that
 waits is a state of its owner's machine".
+
+Then (2026-12-17, topic check-rounds-and-github-calls): a check ends once its facts are sent. A rebase, a push or a
+session start runs on as a job of the PR's owner, one job for a PR at a time, and the next check does not act on a PR whose
+job still runs. The check panel says "started" for it, not "done". A repo that does not answer within 8 s keeps its last
+cards, with their age shown, and is read again at the next check. Why: 39 of the 64 rounds over 60 s that the act step
+made slow had a session start or end in them, and one slow repo held up every other. The maintainer said "ok" to both on
+2026-12-17 ([rounds-1], [rounds-2]). The downside: a check can read a PR while its job still runs, and on a slow day some
+cards are a few minutes old.

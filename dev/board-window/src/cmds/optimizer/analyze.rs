@@ -186,7 +186,7 @@ impl Analyzer {
         for (step, mut vals) in trace.samples(|line, self_ms| {
             (line.name != "stream").then(|| (TraceDay::step_of(line), self_ms))
         }) {
-            if step == "wait:gate" || step == "wait:paused" {
+            if matches!(step.as_str(), "wait:gate" | "wait:paused" | "wait:room") {
                 continue;
             }
             let key = format!("step:{step}");

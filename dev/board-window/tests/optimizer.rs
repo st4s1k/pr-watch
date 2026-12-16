@@ -225,6 +225,20 @@ fn split_lock_spans_tracked_separately_and_gate_or_paused_skipped() {
 }
 
 #[test]
+fn wait_room_spans_are_skipped_and_omitted_from_observed() {
+    let trace = [
+        r#"2026-12-15T08:00:00Z {"name":"wait","ms":29640000,"id":"1.1","for":"room","lane":"app"}"#,
+        r#"2026-12-15T09:00:00Z {"name":"wait","ms":7200000,"id":"1.2","for":"gate"}"#,
+        r#"2026-12-15T10:00:00Z {"name":"wait","ms":7200000,"id":"1.3","for":"paused"}"#,
+    ]
+    .join("\n");
+    let lines: Vec<Line> = trace.lines().filter_map(Line::parse).collect();
+    let analysis = Analyzer::analyze(&lines, "2026-12-15", &Budgets::default(), None, "", "");
+    assert_eq!(analysis.findings, []);
+    assert!(!analysis.observed.contains_key("step:wait:room"));
+}
+
+#[test]
 fn overhead_and_retry_rate_and_app_spans_and_slow_tests_analyzed() {
     let trace = [
         r#"2026-12-14T08:00:00Z {"name":"session","ms":600000,"id":"1.1","stage":"build","lane":"app","session":"20261214-080000-build","result":"FAILED"}"#,

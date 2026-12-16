@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed two unused dependencies of `prw-backend`
+
+- **Changed** Nothing changes for you. `prw-backend` no longer declares `tracing` and `mockall`, which it did not use.
+
 ### Set sprint on existing Jira tickets from chat and Update in Jira
 
 - **Added** Chats can now move an existing Jira ticket into the active or a named sprint with `ticket-workflow jira sprint <KEY> <active|name|id>`.

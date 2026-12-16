@@ -44,12 +44,10 @@ serde_json.workspace = true
 tokio.workspace = true
 tokio-util = { workspace = true, features = ["rt"] }
 thiserror.workspace = true
-tracing.workspace = true
 
 [lib]
 doctest = false
 
 [dev-dependencies]
-mockall.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
 tokio = { workspace = true, features = ["test-util"] }

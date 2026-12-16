@@ -4758,7 +4758,6 @@ name = "prw-backend"
 version = "0.1.0"
 dependencies = [
  "arc-swap",
- "mockall",
  "notify",
  "prw-action",
  "prw-activity",
@@ -4789,7 +4788,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
- "tracing",
 ]
 
 [[package]]

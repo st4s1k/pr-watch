@@ -426,16 +426,7 @@ impl ScaleWorld for RealAutoScale<'_> {
     }
 
     fn set_workers(&self, lane: LaneInfo, workers: u32) -> bool {
-        SetSetting::run(
-            &self.tools,
-            &[
-                lane.setting.to_string(),
-                "workers".to_string(),
-                workers.to_string(),
-            ],
-            false,
-        )
-        .is_ok()
+        SetSetting::set_workers(&self.tools, lane.setting, workers).is_ok()
     }
 
     fn start_lane(&self, lane: LaneInfo) {

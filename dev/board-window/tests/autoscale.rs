@@ -5,9 +5,11 @@ use prw_dev::cmds::setsetting::SetSetting;
 use prw_dev::reader::settings;
 use prw_dev::reader::Kept;
 use prw_dev::watchdog::autoscale::{
-    AutoScale, DownReason, LaneInfo, LaneSnapshot, ScaleAction, ScaleWorld, Snapshot,
-    PRIORITY_LANES,
+    AutoScale, DownReason, LaneInfo, LaneSnapshot, RealAutoScale, ScaleAction, ScaleWorld,
+    Snapshot, PRIORITY_LANES,
 };
+use prw_dev::watchdog::pressure::{PressureWorld, RealPressure};
+use prw_dev::watchdog::sessions::Sessions;
 use prw_dev::Recorder;
 use serde_json::json;
 use std::cell::{Cell, RefCell};
@@ -369,5 +371,100 @@ fn manual_worker_plus_and_minus_disable_auto_scale() {
             .accesskit_node()
             .toggled(),
         Some(eframe::egui::accesskit::Toggled::False)
+    );
+}
+
+struct NoSessions;
+
+impl Sessions for NoSessions {
+    fn session(&self, _: &str, _: &str) -> prw_dev::session::End {
+        unreachable!()
+    }
+    fn has(&self, _: &str) -> bool {
+        false
+    }
+    fn start(&self, _: &str, _: &str) {}
+    fn kill(&self, _: &str) {}
+    fn start_runner(&self, _: &str, _: &str) {}
+    fn start_loop(&self, _: &str) {}
+    fn running(&self, _: &str) -> bool {
+        false
+    }
+    fn end(&self, _: &str) {}
+    fn panes(&self) -> Vec<(String, String)> {
+        vec![]
+    }
+}
+
+#[test]
+fn watchdog_set_workers_keeps_auto_scale_enabled() {
+    let t = Tools::new("autoscale-watchdog-workers");
+    let home = t.path().join("home");
+    let read = || {
+        settings::read(
+            &mut Kept::default(),
+            &t.path().join("state"),
+            &t.path().join("sessions"),
+            &home,
+        )
+    };
+    SetSetting::run(t.path(), &["autoScaleWorkers".into(), "true".into()], false).unwrap();
+    assert!(read().auto_scale_workers);
+
+    let sessions = NoSessions;
+    let bugs = lane_info("bugs");
+    assert!(RealAutoScale::at(t.path(), &sessions).set_workers(bugs, 3));
+    let after_scale = read();
+    assert!(after_scale.auto_scale_workers);
+    assert_eq!(bugs.workers(&after_scale), 3);
+
+    RealPressure::at(t.path()).set_workers(bugs, 1);
+    let after_pressure = read();
+    assert!(after_pressure.auto_scale_workers);
+    assert_eq!(bugs.workers(&after_pressure), 1);
+
+    let log = std::fs::read_to_string(t.path().join("state/queue.log")).unwrap_or_default();
+    assert!(!log.contains("auto-scale workers: on → off"), "{log}");
+}
+
+#[test]
+fn manual_set_workers_logs_auto_scale_off_only_when_flipped() {
+    let t = Tools::new("autoscale-manual-log");
+    let home = t.path().join("home");
+    let read = || {
+        settings::read(
+            &mut Kept::default(),
+            &t.path().join("state"),
+            &t.path().join("sessions"),
+            &home,
+        )
+    };
+    SetSetting::run(t.path(), &["autoScaleWorkers".into(), "true".into()], false).unwrap();
+
+    SetSetting::run(
+        t.path(),
+        &["bugs".into(), "workers".into(), "2".into()],
+        false,
+    )
+    .unwrap();
+    assert!(!read().auto_scale_workers);
+    let log = std::fs::read_to_string(t.path().join("state/queue.log")).unwrap_or_default();
+    assert_eq!(
+        log.matches("setting: auto-scale workers: on → off").count(),
+        1,
+        "{log}"
+    );
+
+    SetSetting::run(
+        t.path(),
+        &["bugs".into(), "workers".into(), "3".into()],
+        false,
+    )
+    .unwrap();
+    let log = std::fs::read_to_string(t.path().join("state/queue.log")).unwrap_or_default();
+    assert_eq!(
+        log.matches("setting: auto-scale workers: on → off").count(),
+        1,
+        "{log}"
     );
 }

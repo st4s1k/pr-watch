@@ -45,6 +45,11 @@ fn agy_effort_allowed(cat: &agy::AgyCatalog, model: &str, effort: &str) -> bool 
     }
 }
 
+struct LaneEdit {
+    said: Option<(String, String, String)>,
+    flipped_auto_scale: bool,
+}
+
 impl SetSetting {
     fn wrong() -> Error {
         Error::Usage(USAGE.to_string())
@@ -286,7 +291,8 @@ impl SetSetting {
         runner: &str,
         part: &str,
         value: Option<&str>,
-    ) -> Result<Option<(String, String, String)>, Error> {
+        disable_auto_scale: bool,
+    ) -> Result<LaneEdit, Error> {
         let at = RUNNERS.iter().position(|r| *r == runner);
         if at.is_none()
             || !PARTS.contains(&part)
@@ -332,7 +338,8 @@ impl SetSetting {
                 "{runner} runs_on \"cloud\": only Claude subscription runs in the cloud"
             )));
         }
-        Self::edit(tools, |all| {
+        let mut flipped_auto_scale = false;
+        let said = Self::edit(tools, |all| {
             let got = all
                 .get(id)
                 .or_else(|| all.get(key))
@@ -357,11 +364,26 @@ impl SetSetting {
                 all.remove(key);
             }
             all.insert(id.into(), now);
-            if part == "workers" {
+            if part == "workers" && disable_auto_scale {
+                flipped_auto_scale = all
+                    .get("autoScaleWorkers")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
                 all.insert("autoScaleWorkers".into(), json!(false));
             }
             Some((format!("{runner} {part}"), was, after))
+        })?;
+        Ok(LaneEdit {
+            said,
+            flipped_auto_scale,
         })
+    }
+
+    pub fn set_workers(tools: &Path, runner: &str, workers: u32) -> Result<(), Error> {
+        let value = workers.to_string();
+        let edit = Self::lane_part(tools, runner, "workers", Some(&value), false)?;
+        Self::tell(tools, false, edit.said);
+        Ok(())
     }
 
     fn job_part(
@@ -498,6 +520,7 @@ impl SetSetting {
 
     pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
         let at = |i: usize| args.get(i).map(String::as_str);
+        let mut flipped_auto_scale = false;
         let said = match at(0).unwrap_or("") {
             "keep-logs-days" => Self::keep_days(tools, at(1).unwrap_or(""))?,
             "auto-update" => Self::auto_update(tools, at(1).unwrap_or(""))?,
@@ -523,9 +546,20 @@ impl SetSetting {
                     Self::job_part(tools, job, at(1).unwrap_or(""), at(2).unwrap_or(""))?
                 }
             }
-            runner => Self::lane_part(tools, runner, at(1).unwrap_or(""), at(2))?,
+            runner => {
+                let edit = Self::lane_part(tools, runner, at(1).unwrap_or(""), at(2), true)?;
+                flipped_auto_scale = edit.flipped_auto_scale;
+                edit.said
+            }
         };
         Self::tell(tools, board, said);
+        if flipped_auto_scale {
+            Self::tell(
+                tools,
+                board,
+                Some(("auto-scale workers".into(), "on".into(), "off".into())),
+            );
+        }
         Ok(String::new())
     }
 }

@@ -1,6 +1,6 @@
-use super::autoscale::{LaneInfo, RealAutoScale, ScaleWorld, PRIORITY_LANES};
-use super::sessions::Sessions;
+use super::autoscale::{LaneInfo, PRIORITY_LANES};
 use super::state::WatchState;
+use crate::cmds::setsetting::SetSetting;
 use crate::cmds::testsweep::TestSweep;
 use crate::control::holds::ALL;
 use crate::progress::Progress;
@@ -190,12 +190,11 @@ fn resume(state: &dyn WatchState, world: &dyn PressureWorld, pct: u64) {
 
 pub struct RealPressure<'a> {
     tools: &'a Path,
-    sessions: &'a dyn Sessions,
 }
 
 impl<'a> RealPressure<'a> {
-    pub fn at(tools: &'a Path, sessions: &'a dyn Sessions) -> Self {
-        Self { tools, sessions }
+    pub fn at(tools: &'a Path) -> Self {
+        Self { tools }
     }
 }
 
@@ -253,7 +252,7 @@ impl PressureWorld for RealPressure<'_> {
     }
 
     fn set_workers(&self, lane: LaneInfo, workers: u32) {
-        RealAutoScale::at(self.tools, self.sessions).set_workers(lane, workers);
+        let _ = SetSetting::set_workers(self.tools, lane.setting, workers);
     }
 
     fn sweep(&self) {

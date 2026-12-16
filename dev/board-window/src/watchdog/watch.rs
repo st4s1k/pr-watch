@@ -86,7 +86,7 @@ impl<'a> Watch<'a> {
             }
             self.guarded("process count", || {
                 let tools = self.state.tools();
-                let world = RealPressure::at(Path::new(&tools), self.sessions);
+                let world = RealPressure::at(Path::new(&tools));
                 pressure::tick(self.state, &world);
             });
             if !pressure::held(self.state) {

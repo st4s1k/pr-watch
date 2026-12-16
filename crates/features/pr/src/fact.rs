@@ -24,8 +24,10 @@ pub enum Fact {
     Answered,
     Findings,
     Unreviewed,
+    ChecksRunning,
     ReadyToMerge,
-    Level,
+    ReadyToMergeHeld,
+    WaitsForApproval,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,7 +46,7 @@ impl Answer {
 }
 
 impl Fact {
-    pub const ALL: [Fact; 15] = [
+    pub const ALL: [Fact; 17] = [
         Fact::Merged,
         Fact::Closed,
         Fact::Conflicts,
@@ -58,8 +60,10 @@ impl Fact {
         Fact::Answered,
         Fact::Findings,
         Fact::Unreviewed,
+        Fact::ChecksRunning,
         Fact::ReadyToMerge,
-        Fact::Level,
+        Fact::ReadyToMergeHeld,
+        Fact::WaitsForApproval,
     ];
 
     pub fn first(picture: &Picture) -> Fact {
@@ -80,8 +84,10 @@ impl Fact {
         if !p.mine {
             return if p.pass.active && !p.reviewed() {
                 Fact::Unreviewed
+            } else if p.checks_pending() {
+                Fact::ChecksRunning
             } else {
-                Fact::Level
+                Fact::WaitsForApproval
             };
         }
         if p.main_diff.conflicts {
@@ -106,10 +112,14 @@ impl Fact {
             Fact::Findings
         } else if !p.reviewed() && (p.pass.active || p.pass.coming) {
             Fact::Unreviewed
+        } else if p.checks_pending() {
+            Fact::ChecksRunning
         } else if p.ready_to_merge() && !p.merge_flags.hold {
             Fact::ReadyToMerge
+        } else if p.ready_to_merge() && p.merge_flags.hold {
+            Fact::ReadyToMergeHeld
         } else {
-            Fact::Level
+            Fact::WaitsForApproval
         }
     }
 
@@ -163,8 +173,10 @@ impl Fact {
             Fact::ChangeAsked => Pr::Reworking,
             Fact::ChecksRed => Pr::CheckFailing,
             Fact::Findings => Pr::Fixing,
+            Fact::ChecksRunning => Pr::ChecksRunning,
             Fact::ReadyToMerge => Pr::Merging,
-            Fact::Unsure | Fact::Level => Pr::WaitsForGitHub,
+            Fact::ReadyToMergeHeld => Pr::ReadyToMerge,
+            Fact::Unsure | Fact::WaitsForApproval => Pr::WaitsForApproval,
         }
     }
 }

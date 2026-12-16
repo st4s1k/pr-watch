@@ -224,7 +224,10 @@ impl Close<'_> {
 
 impl Of<'_, '_> {
     fn fix_job(&self, ctx: &mut Ctx) -> Result<String, Failure> {
-        FixSession(self.key).takes(ctx, &[Pr::WaitsForGitHub])?;
+        FixSession(self.key).takes(
+            ctx,
+            &[Pr::ChecksRunning, Pr::WaitsForApproval, Pr::ReadyToMerge],
+        )?;
         let kept = PullRequest::load(ctx, self.key)?.into_kept();
         if kept.job.starts_with("fix-") {
             return Ok(kept.job);

@@ -180,7 +180,7 @@ pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     Failure::from(why)
 }
 
-pub(crate) const STEPS: [&str; 24] = ["
+pub(crate) const STEPS: [&str; 25] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -313,6 +313,8 @@ CREATE TABLE ask_answers (
     body TEXT NOT NULL,
     at TEXT NOT NULL
 );
+", "
+UPDATE states SET state = 'waits_for_approval' WHERE tbl = 'pr' AND state = 'waits_for_github';
 "];
 
 pub const SCHEMA: usize = STEPS.len();

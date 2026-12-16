@@ -134,7 +134,10 @@ impl<'a> Stage<'a> {
         review: bool,
     ) -> Result<Staged, Failure> {
         let key = pr.to_string();
-        FixSession(&key).takes(ctx, &[Pr::WaitsForGitHub])?;
+        FixSession(&key).takes(
+            ctx,
+            &[Pr::ChecksRunning, Pr::WaitsForApproval, Pr::ReadyToMerge],
+        )?;
         let kept = PullRequest::load(ctx, &key)?.into_kept();
         let job = kept.job.clone();
         let ends = Ends {

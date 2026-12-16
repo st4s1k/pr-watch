@@ -125,7 +125,7 @@ fn a_living_owner_gets_no_move_even_when_github_says_another_state() {
     let found = read_again("living", Pr::Fixing, nothing_open, &alive());
     assert_eq!(found.to, None);
     assert!(
-        found.words.contains("GitHub says Waits for GitHub"),
+        found.words.contains("GitHub says Waits for approval"),
         "{}",
         found.words
     );

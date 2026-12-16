@@ -10,11 +10,15 @@ use prw_core::states;
 use prw_core::table::{Expect, Limit, Owner, StateDef, TableDef, Who};
 use prw_store::registry::Registry;
 
+pub const LEGACY_WAITS_FOR_GITHUB: &str = "waits_for_github";
+
 states!(Pr {
     Draft,
     InReview,
     Fixing,
-    WaitsForGitHub,
+    ChecksRunning,
+    WaitsForApproval,
+    ReadyToMerge,
     Pushing,
     Staged,
     YourCall,
@@ -70,10 +74,22 @@ pub const fn def(state: Pr) -> StateDef {
             Owner::Session(Kind::Fix),
             Limit::reread(70, "your_call"),
         ),
-        Pr::WaitsForGitHub => waits(
-            "waits_for_github",
-            "Waits for GitHub",
+        Pr::ChecksRunning => waits(
+            "checks_running",
+            "Checks running",
             Owner::Github,
+            Limit::Remind,
+        ),
+        Pr::WaitsForApproval => waits(
+            "waits_for_approval",
+            "Waits for approval",
+            Owner::Teammates,
+            Limit::Remind,
+        ),
+        Pr::ReadyToMerge => waits(
+            "ready_to_merge",
+            "Ready to merge",
+            Owner::You,
             Limit::Remind,
         ),
         Pr::Pushing => waits(
@@ -127,7 +143,12 @@ pub const fn def(state: Pr) -> StateDef {
     }
 }
 
-const QUIET_FROM: [Pr; 2] = [Pr::InReview, Pr::WaitsForGitHub];
+const QUIET_FROM: [Pr; 4] = [
+    Pr::InReview,
+    Pr::ChecksRunning,
+    Pr::WaitsForApproval,
+    Pr::ReadyToMerge,
+];
 
 pub const STOPPABLE: [Pr; 4] = [
     Pr::Fixing,
@@ -136,11 +157,14 @@ pub const STOPPABLE: [Pr; 4] = [
     Pr::Reworking,
 ];
 
-const DRAWN_PICKS: [(Pr, Pr); 5] = [
-    (Pr::WaitsForGitHub, Pr::Fixing),
-    (Pr::WaitsForGitHub, Pr::InReview),
-    (Pr::WaitsForGitHub, Pr::Merging),
-    (Pr::Pushing, Pr::WaitsForGitHub),
+const DRAWN_PICKS: [(Pr, Pr); 8] = [
+    (Pr::ChecksRunning, Pr::WaitsForApproval),
+    (Pr::WaitsForApproval, Pr::ReadyToMerge),
+    (Pr::WaitsForApproval, Pr::Merging),
+    (Pr::WaitsForApproval, Pr::Fixing),
+    (Pr::WaitsForApproval, Pr::InReview),
+    (Pr::ReadyToMerge, Pr::Merging),
+    (Pr::Pushing, Pr::ChecksRunning),
     (Pr::Pushing, Pr::Fixing),
 ];
 
@@ -161,6 +185,13 @@ impl State for Pr {
         def(self)
     }
 
+    fn parse(id: &str) -> Option<Self> {
+        if id == LEGACY_WAITS_FOR_GITHUB {
+            return Some(Pr::WaitsForApproval);
+        }
+        Self::ALL.iter().copied().find(|state| state.def().id == id)
+    }
+
     fn links(self) -> &'static [Link<Pr>] {
         match self {
             Pr::Draft => {
@@ -169,9 +200,11 @@ impl State for Pr {
                         link(PrEvent::MarkedReady, Pr::InReview, CHECK_OR_YOU),
                         link(
                             PrEvent::MarkedReadyReviewed,
-                            Pr::WaitsForGitHub,
+                            Pr::WaitsForApproval,
                             CHECK_OR_YOU,
                         ),
+                        link(PrEvent::ChecksRunning, Pr::ChecksRunning, CHECK_OR_YOU).quiet(),
+                        link(PrEvent::ReadyToMerge, Pr::ReadyToMerge, CHECK_OR_YOU).quiet(),
                         link(PrEvent::NewHead, Pr::InReview, APP).quiet(),
                     ]
                 }
@@ -181,7 +214,7 @@ impl State for Pr {
                     &[
                         link(PrEvent::Findings, Pr::Fixing, APP_OR_SESSION),
                         link(PrEvent::FixesStaged, Pr::Pushing, SESSION),
-                        link(PrEvent::NothingOpen, Pr::WaitsForGitHub, APP_OR_SESSION),
+                        link(PrEvent::NothingOpen, Pr::WaitsForApproval, APP_OR_SESSION),
                         link(PrEvent::YourCall, Pr::YourCall, APP).quiet(),
                     ]
                 }
@@ -191,12 +224,12 @@ impl State for Pr {
                     &[
                         link(PrEvent::FixesStaged, Pr::Staged, SESSION),
                         link(PrEvent::FixesStagedPush, Pr::Pushing, SESSION),
-                        link(PrEvent::NothingOpen, Pr::WaitsForGitHub, APP_OR_SESSION),
+                        link(PrEvent::NothingOpen, Pr::WaitsForApproval, APP_OR_SESSION),
                         link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
                     ]
                 }
             }
-            Pr::WaitsForGitHub => {
+            Pr::ChecksRunning | Pr::WaitsForApproval | Pr::ReadyToMerge => {
                 const { &[link(PrEvent::RebaseAgain, Pr::BehindMain, YOU).quiet()] }
             }
             Pr::Merged => &[],
@@ -304,14 +337,26 @@ impl State for Pr {
         const {
             &[
                 link(PrEvent::SeenDraft, Pr::Draft, CHECK).quiet(),
-                link(PrEvent::SeenOpen, Pr::WaitsForGitHub, CHECK).quiet(),
-                link(PrEvent::SeenReviewed, Pr::WaitsForGitHub, CHECK).quiet(),
+                link(PrEvent::SeenOpen, Pr::WaitsForApproval, CHECK).quiet(),
+                link(PrEvent::SeenReviewed, Pr::WaitsForApproval, CHECK).quiet(),
+                link(PrEvent::ChecksRunning, Pr::ChecksRunning, CHECK).quiet(),
+                link(PrEvent::ReadyToMerge, Pr::ReadyToMerge, CHECK).quiet(),
             ]
         }
     }
 
     fn shared() -> Vec<(Pr, Link<Pr>)> {
-        let holds = QUIET_FROM.map(|from| (from, link(PrEvent::Hold, Pr::Held, YOU)));
+        let holds = QUIET_FROM.map(|from| {
+            let hold = link(PrEvent::Hold, Pr::Held, YOU);
+            (
+                from,
+                if matches!(from, Pr::InReview | Pr::WaitsForApproval) {
+                    hold
+                } else {
+                    hold.quiet()
+                },
+            )
+        });
         let stops = STOPPABLE.map(|from| (from, link(PrEvent::Stop, Pr::Stopped, YOU).quiet()));
         let picks = Pr::ALL.iter().copied().flat_map(|from| {
             let mut tos: Vec<Pr> = Vec::new();
@@ -368,13 +413,22 @@ impl Pr {
         def(self).end
     }
 
+    pub fn is_waiting(self) -> bool {
+        matches!(
+            self,
+            Pr::ChecksRunning | Pr::WaitsForApproval | Pr::ReadyToMerge
+        )
+    }
+
     pub fn needs_your_call(self) -> bool {
         match self {
             Pr::YourCall => true,
             Pr::Draft
             | Pr::InReview
             | Pr::Fixing
-            | Pr::WaitsForGitHub
+            | Pr::ChecksRunning
+            | Pr::WaitsForApproval
+            | Pr::ReadyToMerge
             | Pr::Pushing
             | Pr::Staged
             | Pr::Held
@@ -391,7 +445,7 @@ impl Pr {
     }
 
     pub fn takes_a_review(self) -> bool {
-        matches!(self, Pr::InReview | Pr::WaitsForGitHub)
+        self == Pr::InReview || self.is_waiting()
     }
 
     pub fn is_set_aside(self) -> bool {
@@ -404,7 +458,9 @@ impl Pr {
             Pr::Draft
             | Pr::InReview
             | Pr::Fixing
-            | Pr::WaitsForGitHub
+            | Pr::ChecksRunning
+            | Pr::WaitsForApproval
+            | Pr::ReadyToMerge
             | Pr::YourCall
             | Pr::Held
             | Pr::Reworking
@@ -423,7 +479,9 @@ impl Pr {
             }
             Pr::Draft | Pr::Held | Pr::Stopped => Self::answer_unless_unsure(fact, Answer::Yours),
             Pr::Merged | Pr::Closed => Self::answer_unless_unsure(fact, Answer::Wait),
-            Pr::WaitsForGitHub => Self::answer_waiting(fact),
+            Pr::ChecksRunning | Pr::WaitsForApproval | Pr::ReadyToMerge => {
+                self.answer_waiting(fact)
+            }
             Pr::Merging => Self::answer_merging(fact),
             Pr::InReview => Self::answer_in_review(fact),
             Pr::BehindMain => Self::answer_behind_main(fact),
@@ -448,14 +506,17 @@ impl Pr {
             | Fact::Answered
             | Fact::Findings
             | Fact::Unreviewed
+            | Fact::ChecksRunning
             | Fact::ReadyToMerge
-            | Fact::Level => other,
+            | Fact::ReadyToMergeHeld
+            | Fact::WaitsForApproval => other,
         }
     }
 
-    fn answer_waiting(fact: Fact) -> Answer {
+    fn answer_waiting(self, fact: Fact) -> Answer {
         match fact {
-            Fact::Merged | Fact::Closed | Fact::Unsure | Fact::Level => Answer::Wait,
+            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+            _ if fact.state() == self => Answer::Wait,
             Fact::Conflicts | Fact::Behind => Answer::Twice,
             Fact::StagedUnread
             | Fact::StagedHeld
@@ -465,7 +526,10 @@ impl Pr {
             | Fact::Answered
             | Fact::Findings
             | Fact::Unreviewed
-            | Fact::ReadyToMerge => Answer::Take,
+            | Fact::ChecksRunning
+            | Fact::ReadyToMerge
+            | Fact::ReadyToMergeHeld
+            | Fact::WaitsForApproval => Answer::Take,
         }
     }
 
@@ -482,7 +546,9 @@ impl Pr {
             | Fact::Answered
             | Fact::Findings
             | Fact::Unreviewed
-            | Fact::Level => Answer::Take,
+            | Fact::ChecksRunning
+            | Fact::ReadyToMergeHeld
+            | Fact::WaitsForApproval => Answer::Take,
         }
     }
 
@@ -496,8 +562,10 @@ impl Pr {
             | Fact::ChangeAsked
             | Fact::ChecksRed
             | Fact::Findings
+            | Fact::ChecksRunning
             | Fact::ReadyToMerge
-            | Fact::Level => Answer::Take,
+            | Fact::ReadyToMergeHeld
+            | Fact::WaitsForApproval => Answer::Take,
         }
     }
 
@@ -513,8 +581,10 @@ impl Pr {
             | Fact::Answered
             | Fact::Findings
             | Fact::Unreviewed
+            | Fact::ChecksRunning
             | Fact::ReadyToMerge
-            | Fact::Level => Answer::Take,
+            | Fact::ReadyToMergeHeld
+            | Fact::WaitsForApproval => Answer::Take,
         }
     }
 
@@ -531,8 +601,10 @@ impl Pr {
             | Fact::Answered
             | Fact::Findings
             | Fact::Unreviewed
+            | Fact::ChecksRunning
             | Fact::ReadyToMerge
-            | Fact::Level => Answer::Take,
+            | Fact::ReadyToMergeHeld
+            | Fact::WaitsForApproval => Answer::Take,
         }
     }
 
@@ -549,8 +621,10 @@ impl Pr {
             | Fact::Answered
             | Fact::Findings
             | Fact::Unreviewed
+            | Fact::ChecksRunning
             | Fact::ReadyToMerge
-            | Fact::Level => Answer::Take,
+            | Fact::ReadyToMergeHeld
+            | Fact::WaitsForApproval => Answer::Take,
         }
     }
 
@@ -566,8 +640,10 @@ impl Pr {
             | Fact::Answered
             | Fact::Findings
             | Fact::Unreviewed
+            | Fact::ChecksRunning
             | Fact::ReadyToMerge
-            | Fact::Level => Answer::Take,
+            | Fact::ReadyToMergeHeld
+            | Fact::WaitsForApproval => Answer::Take,
         }
     }
 
@@ -598,7 +674,9 @@ impl Pr {
             Pr::Staged => p.staged.hold_push,
             Pr::BehindMain => p.main_diff.behind_main || p.main_diff.conflicts,
             Pr::ConflictsWithMain => p.main_diff.conflicts,
-            Pr::WaitsForGitHub
+            Pr::ChecksRunning
+            | Pr::WaitsForApproval
+            | Pr::ReadyToMerge
             | Pr::Draft
             | Pr::Fixing
             | Pr::Pushing
@@ -687,7 +765,11 @@ impl Pr {
             | Outcome::CheckFixStaged
             | Outcome::BuildStaged => match Fact::known(&p) {
                 fact if fact.state() == self || !p.sure() || fact.awaits_second_check(&p) => {
-                    Pr::WaitsForGitHub
+                    if p.checks_pending() {
+                        Pr::ChecksRunning
+                    } else {
+                        Pr::WaitsForApproval
+                    }
                 }
                 fact => fact.state(),
             },

@@ -88,6 +88,7 @@ pub enum Owner {
     You,
     App,
     Github,
+    Teammates,
     Session(Kind),
     Itself,
     Nobody,
@@ -97,7 +98,12 @@ impl Owner {
     pub fn session(self) -> Option<Kind> {
         match self {
             Owner::Session(kind) => Some(kind),
-            Owner::You | Owner::App | Owner::Github | Owner::Itself | Owner::Nobody => None,
+            Owner::You
+            | Owner::App
+            | Owner::Github
+            | Owner::Teammates
+            | Owner::Itself
+            | Owner::Nobody => None,
         }
     }
 
@@ -106,6 +112,7 @@ impl Owner {
             Owner::You => "you".into(),
             Owner::App => "app".into(),
             Owner::Github => "github".into(),
+            Owner::Teammates => "teammates".into(),
             Owner::Session(kind) => format!("{} session", kind.word()),
             Owner::Itself => "its session".into(),
             Owner::Nobody => "nobody".into(),

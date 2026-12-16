@@ -31,6 +31,7 @@ impl Stage<'_> {
             Owner::You => "yours",
             Owner::App => "PR Watch",
             Owner::Github => "waits for GitHub",
+            Owner::Teammates => "waits for teammates",
             Owner::Nobody => "",
         }
     }

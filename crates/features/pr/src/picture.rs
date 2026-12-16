@@ -775,6 +775,10 @@ impl Picture {
         !self.main.is_empty() && self.base == self.main
     }
 
+    pub fn checks_pending(&self) -> bool {
+        self.checks.pending > 0 || !self.missing_checks.is_empty()
+    }
+
     pub fn ready_to_merge(&self) -> bool {
         self.into_main()
             && self.approvals > 0

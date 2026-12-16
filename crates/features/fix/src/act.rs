@@ -421,7 +421,15 @@ impl Act<'_> {
             }
             Started::Has(id) => format!("{id} holds it already"),
         };
-        FixSession(key).takes(ctx, &[Pr::WaitsForGitHub, Pr::YourCall])?;
+        FixSession(key).takes(
+            ctx,
+            &[
+                Pr::ChecksRunning,
+                Pr::WaitsForApproval,
+                Pr::ReadyToMerge,
+                Pr::YourCall,
+            ],
+        )?;
         Ok(said)
     }
 

@@ -140,7 +140,7 @@ mod your_call_rebase {
         let state = check(&mut conn, &state_dir, &reg, NOW + 30, false);
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
-        assert_eq!(state, "waits_for_github");
+        assert_eq!(state, "waits_for_approval");
     }
 
     #[test]
@@ -292,7 +292,7 @@ mod gone_owner {
         let ended = Some(("fix", "ended", NOW));
         assert_eq!(
             run("gone-ended", "findings", ended),
-            ["fixing", "waits_for_github"]
+            ["fixing", "waits_for_approval"]
         );
     }
 
@@ -451,7 +451,10 @@ fn a_moved_pr_stays_until_asked_again() {
             .unwrap()
             .state
     };
-    assert_eq!(apply(&mut conn, "aaaa001", false, true), "waits_for_github");
+    assert_eq!(
+        apply(&mut conn, "aaaa001", false, true),
+        "waits_for_approval"
+    );
     {
         let mut ctx = Ctx {
             conn: &mut conn,
@@ -604,11 +607,70 @@ fn first_read(name: &str, draft: bool, marked: bool) -> (String, bool) {
 }
 
 #[test]
-fn a_marked_draft_is_first_seen_as_waiting_for_github() {
+fn a_marked_draft_is_first_seen_as_waiting_for_approval() {
     assert_eq!(
         first_read("marked-draft", true, true),
-        ("waits_for_github".to_string(), true)
+        ("waits_for_approval".to_string(), true)
     );
+}
+
+#[test]
+fn legacy_waits_for_github_rows_migrate_cleanly_on_next_check() {
+    for (tag, pending, approvals, expected) in [
+        ("legacy-checks", 2, 0, "checks_running"),
+        ("legacy-approval", 0, 0, "waits_for_approval"),
+        ("legacy-ready", 0, 1, "ready_to_merge"),
+    ] {
+        let (path, mut conn, reg, state_dir) = your_call_rebase::setup(tag, false, true, &[]);
+        conn.write(|tx| {
+            tx.exec(
+                "INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job, parked)
+                 VALUES ('pr', ?1, 'waits_for_github', 1, ?2, 'check', 'seen', '', 0)",
+                prw_store::store::params![your_call_rebase::KEY, your_call_rebase::NOW],
+            )
+        })
+        .unwrap();
+        let mut ctx = Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now: your_call_rebase::NOW + 30,
+            auto_work: prw_store::check::AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: prw_store::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+        };
+        let pic = Picture {
+            key: your_call_rebase::KEY.into(),
+            mine: true,
+            head: "aaaa001".parse().ok(),
+            base: "main".into(),
+            main: "main".into(),
+            approvals,
+            checks: crate::picture::Checks {
+                pending,
+                ..Default::default()
+            },
+            reviews: vec![crate::picture::Review {
+                mine: true,
+                head: "aaaa001".parse().ok(),
+                ..Default::default()
+            }],
+            ..Picture::default()
+        };
+        Pictures::of(&[pic]).apply(&mut ctx).unwrap();
+        let kept = door::Kept::read(ctx.conn, PR, your_call_rebase::KEY)
+            .unwrap()
+            .unwrap();
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+        assert_eq!(kept.state, expected, "{tag}");
+        assert!(!kept.parked, "{tag}");
+    }
 }
 
 #[test]

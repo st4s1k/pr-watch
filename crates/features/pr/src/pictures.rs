@@ -8,7 +8,7 @@ use crate::engine::{Answer, Ctx, Waits, HELD_ASKED, PR};
 use crate::event::PrEvent;
 use crate::fact::Fact;
 use crate::picture::Picture;
-use crate::pr::Pr;
+use crate::pr::{Pr, LEGACY_WAITS_FOR_GITHUB};
 use crate::request::PullRequest;
 
 enum CheckMove {
@@ -95,7 +95,26 @@ impl<'a> Pictures<'a> {
 
     fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
         let key = picture.key.as_str();
-        let seen_before = door::Kept::read(ctx.conn, PR, key)?.is_some();
+        let kept = door::Kept::read(ctx.conn, PR, key)?;
+        if kept
+            .as_ref()
+            .is_some_and(|row| row.state == LEGACY_WAITS_FOR_GITHUB)
+        {
+            ctx.conn
+                .write(|tx| {
+                    tx.exec(
+                        "UPDATE states SET state = ?1 WHERE tbl = ?2 AND key = ?3 AND state = ?4",
+                        prw_store::store::params![
+                            Pr::WaitsForApproval.id(),
+                            PR,
+                            key,
+                            LEGACY_WAITS_FOR_GITHUB
+                        ],
+                    )
+                })
+                .map_err(Failure::from)?;
+        }
+        let seen_before = kept.is_some();
         let mut answer = if seen_before {
             Answer::new(key, "")
         } else {
@@ -109,7 +128,7 @@ impl<'a> Pictures<'a> {
         answer.state = pr.id().into();
         crate::moves::Moves::of(key).settle_by_head(ctx, picture.head_str())?;
         let mut derived = ctx.picture(key)?;
-        if !seen_before && state == Pr::WaitsForGitHub {
+        if !seen_before && state.is_waiting() {
             derived.reviewed_now = Some(true);
         }
         derived.last_fact = Fact::first(&derived).checked(ctx.conn, key, pr.kept().since)?;
@@ -176,10 +195,12 @@ impl<'a> Pictures<'a> {
         }
         let (first, to) = if picture.your_draft() {
             (PrEvent::SeenDraft, Pr::Draft)
+        } else if picture.checks_pending() {
+            (PrEvent::ChecksRunning, Pr::ChecksRunning)
         } else if picture.reviewed() || picture.mine {
-            (PrEvent::SeenReviewed, Pr::WaitsForGitHub)
+            (PrEvent::SeenReviewed, Pr::WaitsForApproval)
         } else {
-            (PrEvent::SeenOpen, Pr::WaitsForGitHub)
+            (PrEvent::SeenOpen, Pr::WaitsForApproval)
         };
         PullRequest::first_seen(ctx, &picture.key, first, to).map(Some)
     }
@@ -200,8 +221,12 @@ fn ready(picture: &Picture) -> Option<Pr> {
 pub(crate) fn left_draft(picture: &Picture) -> Pr {
     if picture.mine && !picture.reviewed() {
         Pr::InReview
+    } else if picture.checks_pending() {
+        Pr::ChecksRunning
+    } else if picture.mine && picture.ready_to_merge() && picture.merge_flags.hold {
+        Pr::ReadyToMerge
     } else {
-        Pr::WaitsForGitHub
+        Pr::WaitsForApproval
     }
 }
 

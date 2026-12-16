@@ -195,7 +195,7 @@ fn an_answer_the_review_has_not_read_is_picked_before_fixing_and_a_debate_holds_
     };
     assert_eq!(
         read.pick(),
-        Pr::WaitsForGitHub,
+        Pr::WaitsForApproval,
         "a finding under debate is not ready to merge"
     );
     let settled = Picture {
@@ -229,7 +229,7 @@ fn a_pr_into_another_branch_or_before_the_default_branch_is_read_is_never_picked
             main: main.into(),
             ..ready.clone()
         };
-        assert_eq!(held.pick(), Pr::WaitsForGitHub, "{base} into {main:?}");
+        assert_eq!(held.pick(), Pr::WaitsForApproval, "{base} into {main:?}");
     }
 }
 
@@ -470,7 +470,7 @@ fn a_push_whose_only_open_thing_was_a_review_note_left_not_changed_waits_for_git
     left.picture.private_head = left.picture.head.clone();
     assert_eq!(
         Pr::Pushing.next(Outcome::Pushed, &left.picture),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
 }
 

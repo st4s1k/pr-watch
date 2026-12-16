@@ -231,7 +231,12 @@ impl Ticket {
                 .to;
             match table.state(to)?.owner {
                 Owner::Session(kind) => Some(kind.word()),
-                Owner::Itself | Owner::You | Owner::App | Owner::Github | Owner::Nobody => None,
+                Owner::Itself
+                | Owner::You
+                | Owner::App
+                | Owner::Github
+                | Owner::Teammates
+                | Owner::Nobody => None,
             }
         });
         let advance = self.machine.advance(event, who).why(why).job(job_kind);

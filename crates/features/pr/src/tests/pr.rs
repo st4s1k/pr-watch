@@ -47,7 +47,12 @@ fn pictures() -> Vec<Picture> {
         with(|p| p.checks.failing = 1),
         with(|p| p.findings = 1),
         with(|p| p.head = "bbbb002".parse().ok()),
+        with(|p| p.checks.pending = 1),
         with(|p| p.approvals = 1),
+        with(|p| {
+            p.approvals = 1;
+            p.merge_flags.hold = true;
+        }),
         with(|p| p.merged = true),
         with(|p| p.closed = true),
     ]
@@ -208,13 +213,13 @@ fn a_pr_left_in_merging_is_compared_again_at_the_next_check() {
         },
         ..ready
     };
-    assert_eq!(Pr::Merging.moved_by(&off), Some(Pr::WaitsForGitHub));
+    assert_eq!(Pr::Merging.moved_by(&off), Some(Pr::ReadyToMerge));
 }
 
 #[test]
 fn a_pr_in_behind_main_leaves_when_the_picture_is_level_and_stays_while_behind() {
     let level = mine();
-    assert_eq!(Pr::BehindMain.moved_by(&level), Some(Pr::WaitsForGitHub));
+    assert_eq!(Pr::BehindMain.moved_by(&level), Some(Pr::WaitsForApproval));
     let behind = Picture {
         main_diff: MainDiff {
             behind_main: true,
@@ -243,7 +248,7 @@ fn a_pr_in_conflicts_with_main_leaves_when_the_picture_has_no_conflict_and_stays
     let level = mine();
     assert_eq!(
         Pr::ConflictsWithMain.moved_by(&level),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
     let conflicting = Picture {
         main_diff: MainDiff {
@@ -320,7 +325,7 @@ fn a_push_still_wins_over_unsure() {
         },
         ..mine()
     };
-    assert_eq!(Pr::WaitsForGitHub.moved_by(&staged), Some(Pr::Pushing));
+    assert_eq!(Pr::WaitsForApproval.moved_by(&staged), Some(Pr::Pushing));
 }
 
 #[test]
@@ -342,7 +347,7 @@ fn a_done_job_on_an_unsure_picture_waits_for_github_not_for_a_level_pick() {
     };
     assert_eq!(
         Pr::InReview.next(Outcome::ReviewNothing, &unsure),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
 }
 
@@ -357,7 +362,7 @@ fn a_done_job_does_not_move_into_conflicts_or_behind_main_on_one_read() {
     };
     assert_eq!(
         Pr::Fixing.next(Outcome::FixNothing, &once),
-        Some(Pr::WaitsForGitHub),
+        Some(Pr::WaitsForApproval),
         "one read of a conflict waits for the next check"
     );
     let twice = Picture {
@@ -377,7 +382,7 @@ fn a_done_job_does_not_move_into_conflicts_or_behind_main_on_one_read() {
     };
     assert_eq!(
         Pr::Fixing.next(Outcome::FixNothing, &behind),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
     let behind_twice = Picture {
         last_fact: Some(Fact::Behind),
@@ -392,7 +397,7 @@ fn a_done_job_does_not_move_into_conflicts_or_behind_main_on_one_read() {
 #[test]
 fn in_review_leaves_only_when_no_pass_is_left_to_end_it() {
     let reviewed = mine();
-    assert_eq!(Pr::InReview.moved_by(&reviewed), Some(Pr::WaitsForGitHub));
+    assert_eq!(Pr::InReview.moved_by(&reviewed), Some(Pr::WaitsForApproval));
     let running = Picture {
         pass: PassFlags {
             active: true,
@@ -414,7 +419,7 @@ fn in_review_leaves_only_when_no_pass_is_left_to_end_it() {
         mine: false,
         ..new_head
     };
-    assert_eq!(Pr::InReview.moved_by(&theirs), Some(Pr::WaitsForGitHub));
+    assert_eq!(Pr::InReview.moved_by(&theirs), Some(Pr::WaitsForApproval));
     let ready = Picture {
         approvals: 1,
         ..reviewed
@@ -476,7 +481,7 @@ fn a_rebase_that_went_through_ends_the_conflict_read_for_the_old_head() {
     };
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &stale),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
     assert_eq!(
         Pr::BehindMain.next(Outcome::RebaseConflict, &stale),
@@ -494,26 +499,69 @@ fn held_is_a_wait_set_aside_by_you() {
 }
 
 #[test]
-fn only_in_review_and_waits_for_github_take_hold() {
+fn only_in_review_and_waiting_states_take_hold() {
     let table = table_of::<Pr>();
     let takes = |state: Pr| table.row(Some(state.id()), "hold", Who::You).is_some();
     for state in Pr::ALL {
-        let expected = matches!(state, Pr::InReview | Pr::WaitsForGitHub);
+        let expected = *state == Pr::InReview || state.is_waiting();
         assert_eq!(takes(*state), expected, "{state:?}");
     }
     assert!(table.row(Some("held"), "release", Who::You).is_some());
 }
 
 #[test]
-fn waits_for_github_takes_rebase_again_from_you_only() {
+fn waiting_states_take_rebase_again_from_you_only() {
     let table = table_of::<Pr>();
-    let from = Some(Pr::WaitsForGitHub.id());
-    let row = table.row(from, "rebase_again", Who::You).expect("a row");
-    assert_eq!(row.to, Pr::BehindMain.id());
-    assert!(table.row(from, "rebase_again", Who::App).is_none());
-    assert!(table
-        .row(from, "rebase_again", Who::Session("any"))
-        .is_none());
+    for state in [Pr::ChecksRunning, Pr::WaitsForApproval, Pr::ReadyToMerge] {
+        let from = Some(state.id());
+        let row = table.row(from, "rebase_again", Who::You).expect("a row");
+        assert_eq!(row.to, Pr::BehindMain.id());
+        assert!(table.row(from, "rebase_again", Who::App).is_none());
+        assert!(table
+            .row(from, "rebase_again", Who::Session("any"))
+            .is_none());
+    }
+}
+
+#[test]
+fn waiting_states_flow_by_owner_between_checks_approval_ready_and_merging() {
+    let checking = Picture {
+        checks: crate::picture::Checks {
+            pending: 1,
+            ..Default::default()
+        },
+        ..mine()
+    };
+    let unapproved = mine();
+    let ready_held = Picture {
+        approvals: 1,
+        merge_flags: MergeFlags {
+            hold: true,
+            ..Default::default()
+        },
+        ..mine()
+    };
+    let merging = Picture {
+        approvals: 1,
+        ..mine()
+    };
+    assert_eq!(Pr::ChecksRunning.moved_by(&checking), None);
+    assert_eq!(
+        Pr::ChecksRunning.moved_by(&unapproved),
+        Some(Pr::WaitsForApproval)
+    );
+    assert_eq!(Pr::WaitsForApproval.moved_by(&unapproved), None);
+    assert_eq!(
+        Pr::WaitsForApproval.moved_by(&ready_held),
+        Some(Pr::ReadyToMerge)
+    );
+    assert_eq!(Pr::WaitsForApproval.moved_by(&merging), Some(Pr::Merging));
+    assert_eq!(Pr::ReadyToMerge.moved_by(&ready_held), None);
+    assert_eq!(Pr::ReadyToMerge.moved_by(&merging), Some(Pr::Merging));
+    assert_eq!(
+        Pr::ReadyToMerge.moved_by(&checking),
+        Some(Pr::ChecksRunning)
+    );
 }
 
 #[test]
@@ -614,7 +662,7 @@ fn your_call_noted_conflicts_leaves_after_two_clean_checks() {
         None,
         "the last check showed the conflict"
     );
-    let two_clean = checked_twice(Fact::Level, noted.clone());
+    let two_clean = checked_twice(Fact::WaitsForApproval, noted.clone());
     assert_eq!(Pr::YourCall.moved_by(&two_clean), Some(noted.pick()));
     let unsure = checked_twice(Fact::Unsure, noted);
     assert_eq!(
@@ -626,14 +674,14 @@ fn your_call_noted_conflicts_leaves_after_two_clean_checks() {
 
 #[test]
 fn your_call_with_no_note_keeps_its_rule() {
-    let level = checked_twice(Fact::Level, mine());
+    let level = checked_twice(Fact::WaitsForApproval, mine());
     assert_eq!(
         Pr::YourCall.moved_by(&level),
         None,
         "two clean checks do not free a call nobody noted"
     );
     let called = checked_twice(
-        Fact::Level,
+        Fact::WaitsForApproval,
         Picture {
             check_flags: CheckFlags {
                 called: true,
@@ -665,7 +713,9 @@ fn a_move_into_conflicts_or_behind_needs_two_checks() {
     };
     for from in [
         Pr::InReview,
-        Pr::WaitsForGitHub,
+        Pr::ChecksRunning,
+        Pr::WaitsForApproval,
+        Pr::ReadyToMerge,
         Pr::Merging,
         Pr::MergeRefused,
     ] {
@@ -691,7 +741,7 @@ fn a_move_into_conflicts_or_behind_needs_two_checks() {
                 Some(to),
                 "{from:?} on the second {fact:?}"
             );
-            let other = checked_twice(Fact::Level, twice);
+            let other = checked_twice(Fact::WaitsForApproval, twice);
             assert_eq!(
                 from.moved_by(&other),
                 None,
@@ -721,7 +771,7 @@ fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
     };
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &behind),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
     let carried = Picture {
         staged: StagedFlags {
@@ -733,7 +783,7 @@ fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
     };
     assert_eq!(
         Pr::Pushing.next(Outcome::Pushed, &carried),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
     let pushed = Picture {
         staged: StagedFlags {
@@ -771,7 +821,7 @@ fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
         }],
         ..approved_green.clone()
     };
-    assert_eq!(Pr::WaitsForGitHub.moved_by(&reread), Some(Pr::Merging));
+    assert_eq!(Pr::WaitsForApproval.moved_by(&reread), Some(Pr::Merging));
     assert_eq!(
         Pr::InReview.next(Outcome::ReviewNothing, &approved_green),
         Some(Pr::Merging)
@@ -831,7 +881,7 @@ fn a_rebase_of_your_pr_in_a_repo_with_no_review_goes_to_waits_for_github() {
     };
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &no_review),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
 }
 
@@ -873,7 +923,7 @@ fn a_rebase_with_unchanged_patches_keeps_its_review() {
     };
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &kept),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
 }
 
@@ -894,7 +944,7 @@ fn a_rebase_of_others_pr_stays_unchanged() {
     };
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &no_pass),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
     let active_pass = Picture {
         pass: PassFlags {
@@ -957,7 +1007,7 @@ fn your_call_noted_for_findings_with_auto_merge_off_leaves_for_waits_for_github(
         },
         ..noted
     };
-    assert_eq!(left_after_two_checks(off), Some(Pr::WaitsForGitHub));
+    assert_eq!(left_after_two_checks(off), Some(Pr::ReadyToMerge));
 }
 
 #[test]
@@ -994,14 +1044,14 @@ fn a_gone_owner_follows_the_picture_at_the_second_check() {
         },
         ..mine()
     };
-    assert_eq!(Fact::first(&mine()), Fact::Level);
+    assert_eq!(Fact::first(&mine()), Fact::WaitsForApproval);
     assert_eq!(Fact::first(&answered), Fact::Answered);
     for state in OWNED {
         assert_eq!(state.moved_by(&gone(true, mine())), None, "{state:?}");
-        let twice = gone(true, checked_twice(Fact::Level, mine()));
+        let twice = gone(true, checked_twice(Fact::WaitsForApproval, mine()));
         assert_eq!(
             state.moved_by(&twice),
-            Some(Pr::WaitsForGitHub),
+            Some(Pr::WaitsForApproval),
             "{state:?}"
         );
         let twice = gone(true, checked_twice(Fact::Answered, answered.clone()));
@@ -1024,8 +1074,8 @@ fn a_live_owner_keeps_its_state_at_every_fact() {
 #[test]
 fn a_fact_that_does_not_hold_moves_nothing() {
     let gone_once = gone(true, checked_twice(Fact::Behind, mine()));
-    let two_facts = gone(true, checked_twice(Fact::Level, mine()));
-    assert_eq!(Fact::first(&gone_once), Fact::Level);
+    let two_facts = gone(true, checked_twice(Fact::WaitsForApproval, mine()));
+    assert_eq!(Fact::first(&gone_once), Fact::WaitsForApproval);
     for state in OWNED {
         assert_eq!(state.moved_by(&gone_once), None, "{state:?}");
         assert_eq!(
@@ -1091,7 +1141,9 @@ fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_store::store::Db,
             ("stop", "you"),
         ],
         other @ (Pr::Fixing
-        | Pr::WaitsForGitHub
+        | Pr::ChecksRunning
+        | Pr::WaitsForApproval
+        | Pr::ReadyToMerge
         | Pr::Pushing
         | Pr::BehindMain
         | Pr::ConflictsWithMain

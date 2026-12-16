@@ -59,10 +59,7 @@ impl DraftReady {
     }
 
     fn due(card: &Card) -> bool {
-        card.pic.by_app()
-            && card.pic.flags.draft
-            && card.state == Pr::WaitsForGitHub
-            && card.nothing_left()
+        card.pic.by_app() && card.pic.flags.draft && card.state.is_waiting() && card.nothing_left()
     }
 
     fn one(ctx: &mut Ctx, fixes: Fixes, card: &Card) {

@@ -117,7 +117,7 @@ impl<'a> ReviewPass<'a> {
 
     fn enter_review(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let pr = PullRequest::load(ctx, self.key)?;
-        if pr.waits_for_github() && !ctx.picture(self.key)?.mine {
+        if pr.is_waiting() && !ctx.picture(self.key)?.mine {
             pr.start_review(ctx, Who::App, "a pass is queued")?;
         }
         Ok(())

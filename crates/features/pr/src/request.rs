@@ -110,8 +110,8 @@ impl PullRequest {
         self.state == Pr::InReview
     }
 
-    pub fn waits_for_github(&self) -> bool {
-        self.state == Pr::WaitsForGitHub
+    pub fn is_waiting(&self) -> bool {
+        self.state.is_waiting()
     }
 
     pub fn is_held(&self) -> bool {
@@ -169,7 +169,12 @@ impl PullRequest {
         match def(self.state).owner {
             Owner::Session(kind) => Ok(!keep.session_lives(kind.word(), ticket, key)?
                 && keep.session_began(kind.word(), ticket, key, self.kept().since)?),
-            Owner::App | Owner::You | Owner::Github | Owner::Itself | Owner::Nobody => Ok(false),
+            Owner::App
+            | Owner::You
+            | Owner::Github
+            | Owner::Teammates
+            | Owner::Itself
+            | Owner::Nobody => Ok(false),
         }
     }
 
@@ -186,7 +191,14 @@ impl PullRequest {
         picture.findings =
             u32::try_from(ItemRow::open_findings(ctx, self.key())?.len()).unwrap_or(u32::MAX);
         let fact = Fact::first(&picture);
-        let nothing_open = matches!(fact, Fact::Unreviewed | Fact::ReadyToMerge | Fact::Level);
+        let nothing_open = matches!(
+            fact,
+            Fact::Unreviewed
+                | Fact::ChecksRunning
+                | Fact::ReadyToMerge
+                | Fact::ReadyToMergeHeld
+                | Fact::WaitsForApproval
+        );
         if nothing_open && picture.called_for.is_none() {
             self.enter(
                 ctx,
@@ -306,7 +318,9 @@ impl PullRequest {
             Pr::Draft
             | Pr::InReview
             | Pr::Fixing
-            | Pr::WaitsForGitHub
+            | Pr::ChecksRunning
+            | Pr::WaitsForApproval
+            | Pr::ReadyToMerge
             | Pr::Pushing
             | Pr::Staged
             | Pr::YourCall

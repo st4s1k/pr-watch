@@ -28,6 +28,7 @@ fn the_first_fact_follows_the_priority() {
         approvals: 1,
         ..mine()
     };
+    p.checks.pending = 1;
     let end = |change: fn(&mut Picture)| {
         let mut q = p.clone();
         change(&mut q);
@@ -50,7 +51,10 @@ fn the_first_fact_follows_the_priority() {
     }
     order.push(Fact::first(&p));
     p.head = "aaaa000".parse().ok();
+    order.push(Fact::first(&p));
     p.checks.pending = 0;
+    order.push(Fact::first(&p));
+    p.merge_flags.hold = true;
     order.push(Fact::first(&p));
     p.approvals = 0;
     order.push(Fact::first(&p));
@@ -59,6 +63,50 @@ fn the_first_fact_follows_the_priority() {
         .filter(|f| *f != Fact::Unsure)
         .collect();
     assert_eq!(order, want);
+}
+
+#[test]
+fn waiting_facts_split_by_checks_pending_approval_and_merge_hold() {
+    let pending = Picture {
+        checks: Checks {
+            pending: 2,
+            ..Checks::default()
+        },
+        approvals: 1,
+        ..mine()
+    };
+    assert_eq!(Fact::known(&pending), Fact::ChecksRunning);
+    assert_eq!(Fact::known(&pending).state(), Pr::ChecksRunning);
+
+    let missing = Picture {
+        missing_checks: vec!["ci/test".into()],
+        approvals: 1,
+        ..mine()
+    };
+    assert_eq!(Fact::known(&missing), Fact::ChecksRunning);
+    assert_eq!(Fact::known(&missing).state(), Pr::ChecksRunning);
+
+    let unapproved = mine();
+    assert_eq!(Fact::known(&unapproved), Fact::WaitsForApproval);
+    assert_eq!(Fact::known(&unapproved).state(), Pr::WaitsForApproval);
+
+    let held = Picture {
+        approvals: 1,
+        merge_flags: crate::picture::MergeFlags {
+            hold: true,
+            ..Default::default()
+        },
+        ..mine()
+    };
+    assert_eq!(Fact::known(&held), Fact::ReadyToMergeHeld);
+    assert_eq!(Fact::known(&held).state(), Pr::ReadyToMerge);
+
+    let merging = Picture {
+        approvals: 1,
+        ..mine()
+    };
+    assert_eq!(Fact::known(&merging), Fact::ReadyToMerge);
+    assert_eq!(Fact::known(&merging).state(), Pr::Merging);
 }
 
 #[test]
@@ -120,14 +168,17 @@ fn a_check_gives_the_fact_of_the_check_before_and_keeps_the_one_before_that() {
         Some(Fact::Conflicts)
     );
     assert_eq!(
-        Fact::Level.checked(&conn, key, 100).unwrap(),
+        Fact::WaitsForApproval.checked(&conn, key, 100).unwrap(),
         Some(Fact::Conflicts)
     );
     assert_eq!(
         Fact::noted(&conn, LAST_FACT, key, 100).unwrap(),
-        Some(Fact::Level)
+        Some(Fact::WaitsForApproval)
     );
-    assert_eq!(Fact::Level.checked(&conn, key, 160).unwrap(), None);
+    assert_eq!(
+        Fact::WaitsForApproval.checked(&conn, key, 160).unwrap(),
+        None
+    );
     assert_eq!(Fact::noted(&conn, BEFORE_FACT, key, 160).unwrap(), None);
     drop(std::fs::remove_dir_all(path));
 }

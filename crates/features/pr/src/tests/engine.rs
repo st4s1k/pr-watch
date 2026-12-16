@@ -207,7 +207,7 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
     assert!(!off.pass.coming);
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &off),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
 
     let level_none = picture_of_mine(
@@ -222,7 +222,7 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
     assert!(!level_none.pass.coming);
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &level_none),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
 
     let on = picture_of_mine(
@@ -253,7 +253,7 @@ fn picture_sets_pass_coming_from_the_prs_own_auto_review() {
     assert!(!set_off.pass.coming);
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &set_off),
-        Some(Pr::WaitsForGitHub)
+        Some(Pr::WaitsForApproval)
     );
 
     let set_on = picture_of_mine("own-on", &repo(false), Some(true));

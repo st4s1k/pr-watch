@@ -126,7 +126,12 @@ impl Facts<'_> {
             .find(|row| row.event == event.as_str())
             .and_then(|row| match table.state(row.to)?.owner {
                 Owner::Session(kind) => Some(kind.word()),
-                Owner::Itself | Owner::You | Owner::App | Owner::Github | Owner::Nobody => None,
+                Owner::Itself
+                | Owner::You
+                | Owner::App
+                | Owner::Github
+                | Owner::Teammates
+                | Owner::Nobody => None,
             });
         let mut actions = Vec::new();
         if let Some(row) = table.row(Some(from), event.as_str(), Who::Check) {

@@ -82,21 +82,52 @@ fn a_switch_is_saved_as_on_or_off_and_nothing_else_is() {
 }
 
 #[test]
-fn the_gap_is_a_number_above_zero_and_at_most_the_week() {
+fn the_gap_is_zero_to_hundred_or_empty() {
     let state_dir = world("gap", &json!({"me": "me", "usage": {}}));
+    assert_eq!(set(&state_dir, "usage.gap", "0")["ok"], json!(true));
+    assert_eq!(saved(&state_dir)["usage"]["gap"], json!(0));
     assert_eq!(set(&state_dir, "usage.gap", "2.5")["ok"], json!(true));
     assert_eq!(saved(&state_dir)["usage"]["gap"], json!(2.5));
     assert_eq!(set(&state_dir, "usage.gap", "3")["ok"], json!(true));
     assert_eq!(saved(&state_dir)["usage"]["gap"], json!(3));
-    for bad in ["0", "-1", "101", "a bit"] {
+    for bad in ["-1", "101", "a bit"] {
         let done = set(&state_dir, "usage.gap", bad);
         assert_eq!(
             done["errors"]["usage.gap"],
-            json!("a number above 0, up to 100, in % of your week, or empty for the default"),
+            json!("a number from 0 to 100, in % of your week, or empty for the default"),
             "{bad}"
         );
     }
     assert_eq!(saved(&state_dir)["usage"]["gap"], json!(3));
+    assert_eq!(set(&state_dir, "usage.gap", "")["ok"], json!(true));
+    assert!(saved(&state_dir)["usage"].get("gap").is_none());
+}
+
+#[test]
+fn pace_gate_keys_save_valid_values_and_refuse_out_of_bounds() {
+    let state_dir = world("pace-keys", &json!({"me": "me", "usage": {}}));
+    for (key, value, expected) in [
+        ("usage.mode", "calendar", json!("calendar")),
+        ("usage.follow_line", "true", json!(true)),
+        ("usage.points", "-12.5", json!(-12.5)),
+        ("usage.keep_day", "8", json!(8)),
+        ("usage.pause_start", "2.5", json!(2.5)),
+        ("usage.corner", "1.5", json!(1.5)),
+        ("usage.spend", "10", json!(10)),
+        ("usage.spend_at", "1793800000", json!(1_793_800_000)),
+        ("usage.spend_end", "1793803600", json!(1_793_803_600)),
+    ] {
+        let done = set(&state_dir, key, value);
+        assert_eq!(done["ok"], json!(true), "{key}: {done}");
+        let field = key.strip_prefix("usage.").unwrap();
+        assert_eq!(saved(&state_dir)["usage"][field], expected, "{key}");
+    }
+    assert_eq!(set(&state_dir, "usage.mode", "bad")["ok"], json!(false));
+    assert_eq!(set(&state_dir, "usage.corner", "11")["ok"], json!(false));
+    assert_eq!(set(&state_dir, "usage.spend", "55")["ok"], json!(false));
+    assert_eq!(set(&state_dir, "usage.points", "60")["ok"], json!(false));
+    assert_eq!(set(&state_dir, "usage.spend_at", "")["ok"], json!(true));
+    assert!(saved(&state_dir)["usage"].get("spend_at").is_none());
 }
 
 #[test]
@@ -105,6 +136,8 @@ fn turning_the_read_on_with_no_limit_set_starts_with_the_page_s_limits() {
     assert_eq!(set(&state_dir, "usage.read", "true")["ok"], json!(true));
     let usage = saved(&state_dir)["usage"].clone();
     assert_eq!(usage["read"], json!(true));
+    assert!(usage.get("week").is_none(), "{usage}");
+    assert!(usage.get("window").is_none(), "{usage}");
     for (key, value) in READ_STARTS_WITH {
         assert_eq!(usage[key], json!(value), "{key}");
     }
@@ -114,13 +147,32 @@ fn turning_the_read_on_with_no_limit_set_starts_with_the_page_s_limits() {
 fn turning_the_read_on_keeps_a_limit_that_was_set() {
     let state_dir = world(
         "keeps",
-        &json!({"me": "me", "usage": {"read": false, "window": 10}}),
+        &json!({"me": "me", "usage": {"read": false, "stop_window": 80}}),
     );
     set(&state_dir, "usage.read", "true");
     assert_eq!(
         saved(&state_dir)["usage"],
-        json!({"read": true, "window": 10})
+        json!({"read": true, "stop_window": 80})
     );
+}
+
+#[test]
+fn saving_spend_at_atomically_clears_spend_end() {
+    let state_dir = world(
+        "spend-atomic",
+        &json!({"me": "me", "usage": {"read": true, "spend": 10, "spend_end": 1_795_445_400}}),
+    );
+    let picked = set(&state_dir, "usage.spend_at", "1795452600");
+    assert_eq!(picked["ok"], json!(true), "{picked}");
+    let after_pick = saved(&state_dir)["usage"].clone();
+    assert_eq!(after_pick["spend_at"], json!(1_795_452_600));
+    assert!(after_pick.get("spend_end").is_none(), "{after_pick}");
+
+    let cleared = set(&state_dir, "usage.spend_at", "");
+    assert_eq!(cleared["ok"], json!(true), "{cleared}");
+    let after_clear = saved(&state_dir)["usage"].clone();
+    assert!(after_clear.get("spend_at").is_none(), "{after_clear}");
+    assert!(after_clear.get("spend_end").is_none(), "{after_clear}");
 }
 
 #[test]

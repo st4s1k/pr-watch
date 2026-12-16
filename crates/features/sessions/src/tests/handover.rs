@@ -280,3 +280,44 @@ fn agy_out_triggers_when_5h_bucket_is_zero_even_when_weekly_and_other_group_have
     assert!(Handover::agy_groups_reset(&groups, "claude-opus-5-5", 0).is_none());
     assert!(Handover::agy_groups_reset(&groups, "", 1_762_074_000).is_some());
 }
+
+#[test]
+fn starts_on_with_switches_from_claude_to_agy_when_only_claude_wait_is_stored() {
+    use prw_types::statedir::StateDir;
+    use prw_usage::agy::SourceId;
+    use prw_usage::held::Held;
+
+    let dir = std::env::temp_dir().join(format!("prw-handover-wait-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    prw_core::config::Settings::put(
+        &state_dir,
+        &["sessions", "usage_fallback"],
+        serde_json::json!(true),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let now = 1_793_793_600;
+    Held::put_wait(
+        &mut conn,
+        SourceId::Claude,
+        "review",
+        "pace gate",
+        now + 600,
+    )
+    .unwrap();
+
+    let picked = Handover::starts_on_with(
+        &conn,
+        &state_dir,
+        Pick::plain(Cli::Claude),
+        Kind::Review,
+        now,
+        &|_| true,
+    );
+    assert_eq!(picked.cli, Cli::Agy);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}

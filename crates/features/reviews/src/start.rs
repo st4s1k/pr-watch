@@ -132,13 +132,11 @@ impl RoundHolds {
         } else {
             None
         };
-        let usage_held = if local_usage {
-            prw_usage::hold::Hold::new(start.state_dir, start.link, start.notifier)
-                .check(ctx.conn, "review", now, &passes)?
-                .map(|held| (held.until, held.limit.into()))
-        } else {
-            None
-        };
+        let source = prw_usage::agy::SourceId::of_model(cli, &model);
+        let usage_held = prw_usage::hold::Hold::new(start.state_dir, start.link, start.notifier)
+            .with_agy(&prw_usage::answer::RealAgyUsage)
+            .check_for(ctx.conn, source, "review", now, &passes)?
+            .map(|held| (held.until, held.limit.into()));
         let needs_other = plan_reset.is_some() || agy_reset.is_some() || usage_held.is_some();
         let other_ready = if needs_other {
             Self::other_ready(start, ctx, &settings, cli, &passes)?
@@ -180,24 +178,24 @@ impl RoundHolds {
         if PlanLimit::until(ctx.conn, other, ctx.now)?.is_some() {
             return Ok(false);
         }
-        if other.provider().info().has_local_usage_hold() {
-            if prw_usage::hold::Hold::new(start.state_dir, start.link, start.notifier)
-                .check(ctx.conn, "review", ctx.now, passes)?
-                .is_some()
-            {
-                return Ok(false);
-            }
-        } else {
-            let fallback_model = settings.model_of(other, "full").0;
-            if prw_sessions::handover::Handover::agy_out_until(
+        let other_model = settings.model_of(other, "full").0;
+        let other_source = prw_usage::agy::SourceId::of_model(other, &other_model);
+        if prw_usage::hold::Hold::new(start.state_dir, start.link, start.notifier)
+            .with_agy(&prw_usage::answer::RealAgyUsage)
+            .peek_for(ctx.conn, other_source, "review", ctx.now, passes)?
+            .is_some()
+        {
+            return Ok(false);
+        }
+        if !other.provider().info().has_local_usage_hold()
+            && prw_sessions::handover::Handover::agy_out_until(
                 start.state_dir,
-                &fallback_model,
+                &other_model,
                 ctx.now,
             )
             .is_some()
-            {
-                return Ok(false);
-            }
+        {
+            return Ok(false);
         }
         Ok(true)
     }

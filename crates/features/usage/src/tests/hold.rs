@@ -139,3 +139,281 @@ fn waiting_reads_the_kept_wait_of_a_kind_only_until_it_ends() {
     assert!(Held::waiting(&w.conn, "plan", NOW).is_none());
     assert!(Held::waiting(&w.conn, "fix", NOW + 601).is_none());
 }
+
+mod pace_gate {
+    use super::*;
+    use crate::agy::{AgyUsage, SourceId};
+    use crate::series::Series;
+    use prw_core::cli::usagebucket::UsageBucket;
+    use prw_core::cli::usagegroup::UsageGroup;
+    use prw_core::plan::Plan;
+    use prw_store::keep;
+
+    const RESET: i64 = 1_794_182_400;
+    const START: i64 = RESET - 7 * DAY;
+
+    fn seed_claude(w: &mut World, week: f64, window: Option<f64>) -> MockProvider {
+        keep::Keep::on(&w.conn)
+            .note_put("usage-per-point", "week", "100")
+            .unwrap();
+        keep::Keep::on(&w.conn)
+            .note_put("usage-per-point", "window", "100")
+            .unwrap();
+        let plan = Plan {
+            week,
+            week_reset: prw_types::clock::stamp(RESET),
+            window,
+            window_reset: window.map(|_| prw_types::clock::stamp(NOW + 3600)),
+            kind: Some("max".into()),
+        };
+        let mut link = MockProvider::new();
+        link.expect_plan().returning(move || Ok(plan.clone()));
+        link
+    }
+
+    struct FakeAgy(Vec<UsageGroup>);
+
+    impl AgyUsage for FakeAgy {
+        fn groups(&self, _state_dir: &StateDir) -> Vec<UsageGroup> {
+            self.0.clone()
+        }
+    }
+
+    #[test]
+    fn three_mode_gate_holds_and_releases_with_hysteresis_and_hard_stops() {
+        let mut w = World::new("pace-modes", true);
+        Settings::put(&w.state_dir, &["notifications"], json!(false)).unwrap();
+        let mid = START + 3 * DAY;
+        let link = seed_claude(&mut w, 60.0, Some(50.0));
+        let notifier = MockNotifier::new();
+
+        Settings::put(&w.state_dir, &["usage", "mode"], json!("whole")).unwrap();
+        Settings::put(&w.state_dir, &["usage", "stop_week"], json!(90)).unwrap();
+        let whole_ok = Hold::new(&w.state_dir, &link, &notifier)
+            .check_for(&mut w.conn, SourceId::Claude, "review", mid, &[])
+            .unwrap();
+        assert_eq!(whole_ok, None);
+
+        Settings::put(&w.state_dir, &["usage", "mode"], json!("workdays")).unwrap();
+        Settings::put(&w.state_dir, &["usage", "keep_day"], json!(25)).unwrap();
+        let workdays_held = Hold::new(&w.state_dir, &link, &notifier)
+            .check_for(&mut w.conn, SourceId::Claude, "review", mid, &[])
+            .unwrap();
+        assert!(
+            workdays_held
+                .as_ref()
+                .is_some_and(|h| h.limit == "workday reserve"),
+            "{workdays_held:?}"
+        );
+
+        Settings::put(&w.state_dir, &["usage", "mode"], json!("calendar")).unwrap();
+        Settings::put(&w.state_dir, &["usage", "points"], json!(10)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "pause_start"], json!(2)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "corner"], json!(1)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "resume"], json!(true)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "gap"], json!(10)).unwrap();
+
+        let cal_held = Hold::new(&w.state_dir, &link, &notifier)
+            .check_for(&mut w.conn, SourceId::Claude, "review", mid, &[])
+            .unwrap();
+        assert!(
+            cal_held.as_ref().is_some_and(|h| h.limit == "pace gate"),
+            "{cal_held:?}"
+        );
+
+        Settings::put(&w.state_dir, &["usage", "spend"], json!(20)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "spend_end"], json!(mid + 3600)).unwrap();
+        let spend_lifted = Hold::new(&w.state_dir, &link, &notifier)
+            .check_for(&mut w.conn, SourceId::Claude, "review", mid, &[])
+            .unwrap();
+        assert_eq!(spend_lifted, None);
+
+        let mine_never = Hold::new(&w.state_dir, &link, &notifier)
+            .check_for(&mut w.conn, SourceId::Claude, "mine", mid, &[])
+            .unwrap();
+        assert_eq!(mine_never, None);
+
+        Settings::put(&w.state_dir, &["usage", "spend"], json!(0)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "stop_window"], json!(45)).unwrap();
+        let last_hours = RESET - 3600;
+        let stop_held = Hold::new(&w.state_dir, &link, &notifier)
+            .check_for(&mut w.conn, SourceId::Claude, "review", last_hours, &[])
+            .unwrap();
+        assert!(
+            stop_held.as_ref().is_some_and(|h| h.limit == "5 h stop"),
+            "{stop_held:?}"
+        );
+    }
+
+    #[test]
+    fn follow_line_and_agy_pool_gate_enforce_across_providers() {
+        let mut w = World::new("agy-gate", false);
+        Settings::put(&w.state_dir, &["notifications"], json!(false)).unwrap();
+        let mid = START + 3 * DAY;
+        Series::keep_source(
+            &mut w.conn,
+            SourceId::AgyClaude,
+            START,
+            mid - 3600,
+            62.0,
+            20.0,
+        )
+        .unwrap();
+        Settings::put(&w.state_dir, &["usage", "mode"], json!("calendar")).unwrap();
+        Settings::put(&w.state_dir, &["usage", "follow_line"], json!(true)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "resume"], json!(true)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "gap"], json!(5)).unwrap();
+
+        let agy = FakeAgy(vec![UsageGroup {
+            name: "Claude and GPT".into(),
+            description: String::new(),
+            buckets: vec![
+                UsageBucket {
+                    id: "c-5h".into(),
+                    name: "5-hour".into(),
+                    window: "5h".into(),
+                    remaining_fraction: 0.80,
+                    reset_time: prw_types::clock::stamp(mid + 3600),
+                },
+                UsageBucket {
+                    id: "c-7d".into(),
+                    name: "Weekly".into(),
+                    window: "7d".into(),
+                    remaining_fraction: 0.30,
+                    reset_time: prw_types::clock::stamp(RESET),
+                },
+            ],
+        }]);
+        let link = MockProvider::new();
+        let notifier = MockNotifier::new();
+        let held = Hold::new(&w.state_dir, &link, &notifier)
+            .with_agy(&agy)
+            .check_for(&mut w.conn, SourceId::AgyClaude, "review", mid, &[])
+            .unwrap();
+        assert!(
+            held.as_ref().is_some_and(|h| h.limit == "pace gate"),
+            "{held:?}"
+        );
+    }
+
+    #[test]
+    fn peek_for_does_not_write_waits_or_notify_and_waits_isolate_claude_and_agy() {
+        let mut w = World::new("peek-isolate", true);
+        Settings::put(&w.state_dir, &["usage", "mode"], json!("calendar")).unwrap();
+        Settings::put(&w.state_dir, &["usage", "points"], json!(10)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "resume"], json!(true)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "gap"], json!(5)).unwrap();
+
+        let mid = START + 3 * DAY;
+        let agy = FakeAgy(vec![UsageGroup {
+            name: "Claude and GPT".into(),
+            description: String::new(),
+            buckets: vec![UsageBucket {
+                id: "c-7d".into(),
+                name: "Weekly".into(),
+                window: "7d".into(),
+                remaining_fraction: 0.25,
+                reset_time: prw_types::clock::stamp(RESET),
+            }],
+        }]);
+        let mut link = MockProvider::new();
+        link.expect_plan().returning(|| {
+            Ok(Plan {
+                week: 70.0,
+                week_reset: prw_types::clock::stamp(RESET),
+                window: Some(20.0),
+                window_reset: Some(prw_types::clock::stamp(START + 3 * DAY + 3600)),
+                kind: None,
+            })
+        });
+        let mut notifier = MockNotifier::new();
+        notifier.expect_send().times(1).return_const(());
+        let hold = Hold::new(&w.state_dir, &link, &notifier).with_agy(&agy);
+
+        let peeked = hold
+            .peek_for(&mut w.conn, SourceId::AgyClaude, "review", mid, &[])
+            .unwrap();
+        assert!(peeked.is_some());
+        assert_eq!(
+            Held::waiting_for(&w.conn, SourceId::AgyClaude, "review", mid),
+            None
+        );
+        assert!(!Held::source_week(&w.conn, SourceId::AgyClaude).unwrap());
+
+        let checked = hold
+            .check_for(&mut w.conn, SourceId::Claude, "review", mid, &[])
+            .unwrap();
+        assert!(checked.is_some());
+        assert!(Held::waiting_for(&w.conn, SourceId::Claude, "review", mid).is_some());
+        assert_eq!(
+            Held::waiting_for(&w.conn, SourceId::AgyClaude, "review", mid),
+            None
+        );
+    }
+
+    #[test]
+    fn legacy_week_and_window_keys_do_not_silently_hold_passes() {
+        let mut w = World::new("no-legacy-caps", true);
+        Settings::put(&w.state_dir, &["notifications"], json!(false)).unwrap();
+        let mid = START + 3 * DAY;
+        let project = w.dir.join("claude").join("projects").join("-work");
+        std::fs::create_dir_all(&project).unwrap();
+        for (name, dt) in [("s-leg-1", 120), ("s-leg-2", 60)] {
+            std::fs::write(
+                project.join(format!("{name}.jsonl")),
+                format!(
+                    "{}\n",
+                    json!({
+                        "timestamp": prw_types::clock::stamp(mid - dt),
+                        "requestId": format!("req-{name}"),
+                        "message": {
+                            "id": format!("msg-{name}"),
+                            "model": "claude-opus-4",
+                            "usage": { "input_tokens": 100, "output_tokens": 0 }
+                        }
+                    })
+                ),
+            )
+            .unwrap();
+        }
+        let passes = [
+            crate::share::Pass {
+                kind: "review".into(),
+                claude: "s-leg-1".into(),
+                cli: prw_core::cli::Cli::Claude,
+                began: mid - 180,
+                live: false,
+                ended: Some(mid - 120),
+            },
+            crate::share::Pass {
+                kind: "review".into(),
+                claude: "s-leg-2".into(),
+                cli: prw_core::cli::Cli::Claude,
+                began: mid - 90,
+                live: false,
+                ended: Some(mid - 60),
+            },
+        ];
+        let link = seed_claude(&mut w, 20.0, Some(20.0));
+        let notifier = MockNotifier::new();
+
+        Settings::put(&w.state_dir, &["usage", "week"], json!(5)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "window"], json!(5)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "mode"], json!("whole")).unwrap();
+        Settings::put(&w.state_dir, &["usage", "stop_week"], json!(90)).unwrap();
+        Settings::put(&w.state_dir, &["usage", "stop_window"], json!(90)).unwrap();
+
+        let whole = Hold::new(&w.state_dir, &link, &notifier)
+            .check_for(&mut w.conn, SourceId::Claude, "review", mid, &passes)
+            .unwrap();
+        assert_eq!(whole, None);
+
+        let link_low = seed_claude(&mut w, 20.0, Some(20.0));
+        Settings::put(&w.state_dir, &["usage", "mode"], json!("calendar")).unwrap();
+        Settings::put(&w.state_dir, &["usage", "points"], json!(30)).unwrap();
+        let cal = Hold::new(&w.state_dir, &link_low, &notifier)
+            .check_for(&mut w.conn, SourceId::Claude, "review", mid, &passes)
+            .unwrap();
+        assert_eq!(cal, None);
+    }
+}

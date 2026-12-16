@@ -102,15 +102,21 @@ impl Handover {
         if Self::plan_until(conn, cli, now).is_some() {
             return Ok(Some(format!("{} reached its usage limit", cli.name())));
         }
-        if cli.provider().info().has_local_usage_hold() {
-            return SessionUsage::held(conn, state_dir, cli, kind, now, claude, notifier);
-        }
         let chosen = if pick.model.is_empty() {
             Settings::of(state_dir).model_of(cli, kind.model_row()).0
         } else {
             pick.model.clone()
         };
-        if Self::agy_out(state_dir, &chosen) {
+        let resolved = Pick {
+            model: chosen.clone(),
+            ..pick.clone()
+        };
+        if let Some(held) =
+            SessionUsage::held_pick(conn, state_dir, &resolved, kind, now, claude, notifier)?
+        {
+            return Ok(Some(held));
+        }
+        if !cli.provider().info().has_local_usage_hold() && Self::agy_out(state_dir, &chosen) {
             return Ok(Some(format!("{} reached its usage limit", cli.name())));
         }
         Ok(None)
@@ -139,14 +145,18 @@ impl Handover {
         if Self::plan_until(conn, cli, now).is_some() {
             return Some(out);
         }
-        if cli.provider().info().has_local_usage_hold() {
-            return Held::waiting(conn, kind.word(), now).map(|_| out);
-        }
         let chosen = if pick.model.is_empty() {
             Settings::of(state_dir).model_of(cli, kind.model_row()).0
         } else {
             pick.model.clone()
         };
+        let source = prw_usage::agy::SourceId::of_model(cli, &chosen);
+        if Held::waiting_for(conn, source, kind.word(), now).is_some() {
+            return Some(out);
+        }
+        if cli.provider().info().has_local_usage_hold() {
+            return None;
+        }
         Self::agy_out(state_dir, &chosen).then_some(out)
     }
 

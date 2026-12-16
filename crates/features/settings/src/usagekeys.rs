@@ -8,6 +8,13 @@ enum Takes {
     Switch,
     Pick(&'static [i64], &'static str),
     Gap,
+    Mode,
+    Range {
+        lo: f64,
+        hi: f64,
+        rule: &'static str,
+    },
+    Timestamp,
 }
 
 pub struct UsageKey {
@@ -15,7 +22,7 @@ pub struct UsageKey {
     takes: Takes,
 }
 
-const KEYS: [UsageKey; 7] = [
+const KEYS: [UsageKey; 16] = [
     UsageKey {
         name: "read",
         takes: Takes::Switch,
@@ -50,7 +57,71 @@ const KEYS: [UsageKey; 7] = [
         name: "gap",
         takes: Takes::Gap,
     },
+    UsageKey {
+        name: "mode",
+        takes: Takes::Mode,
+    },
+    UsageKey {
+        name: "follow_line",
+        takes: Takes::Switch,
+    },
+    UsageKey {
+        name: "points",
+        takes: Takes::Range {
+            lo: -100.0,
+            hi: 50.0,
+            rule: "a number from -100 to 50, in % of your week",
+        },
+    },
+    UsageKey {
+        name: "keep_day",
+        takes: Takes::Range {
+            lo: 0.0,
+            hi: 100.0,
+            rule: "a number from 0 to 100, in % of your week",
+        },
+    },
+    UsageKey {
+        name: "pause_start",
+        takes: Takes::Range {
+            lo: 0.0,
+            hi: 100.0,
+            rule: "a number from 0 to 100",
+        },
+    },
+    UsageKey {
+        name: "corner",
+        takes: Takes::Range {
+            lo: 0.0,
+            hi: 10.0,
+            rule: "a number from 0 to 10",
+        },
+    },
+    UsageKey {
+        name: "spend",
+        takes: Takes::Range {
+            lo: 0.0,
+            hi: 50.0,
+            rule: "a number from 0 to 50, in % of your week",
+        },
+    },
+    UsageKey {
+        name: "spend_at",
+        takes: Takes::Timestamp,
+    },
+    UsageKey {
+        name: "spend_end",
+        takes: Takes::Timestamp,
+    },
 ];
+
+fn clean_number(value: f64) -> Value {
+    if value.fract() == 0.0 && value.abs() < 1e12 {
+        json!(Whole::of(value))
+    } else {
+        json!(value)
+    }
+}
 
 impl UsageKey {
     pub fn of(key: &str) -> Option<&'static UsageKey> {
@@ -70,23 +141,46 @@ impl UsageKey {
                 "false" | "off" => Ok(json!(false)),
                 _ => Err("on or off"),
             },
-            Takes::Pick(_, _) | Takes::Gap if text.is_empty() => Ok(Value::Null),
+            Takes::Pick(_, _)
+            | Takes::Gap
+            | Takes::Mode
+            | Takes::Range { .. }
+            | Takes::Timestamp
+                if text.is_empty() =>
+            {
+                Ok(Value::Null)
+            }
             Takes::Pick(list, rule) => whole(&json!(text))
                 .filter(|n| list.contains(n))
                 .map(|n| json!(n))
                 .ok_or(rule),
             Takes::Gap => {
                 const RULE: &str =
-                    "a number above 0, up to 100, in % of your week, or empty for the default";
+                    "a number from 0 to 100, in % of your week, or empty for the default";
                 let gap: f64 = text.parse().map_err(|_| RULE)?;
-                if !(gap > 0.0 && gap <= 100.0) {
+                if !gap.is_finite() || !(0.0..=100.0).contains(&gap) {
                     return Err(RULE);
                 }
-                Ok(if gap.fract() == 0.0 {
-                    json!(Whole::of(gap))
-                } else {
-                    json!(gap)
-                })
+                Ok(clean_number(gap))
+            }
+            Takes::Mode => match text.to_ascii_lowercase().as_str() {
+                "whole" | "workdays" | "calendar" => Ok(json!(text.to_ascii_lowercase())),
+                _ => Err("whole, workdays or calendar"),
+            },
+            Takes::Range { lo, hi, rule } => {
+                let value: f64 = text.parse().map_err(|_| *rule)?;
+                if !value.is_finite() || value < *lo || value > *hi {
+                    return Err(rule);
+                }
+                Ok(clean_number(value))
+            }
+            Takes::Timestamp => {
+                const RULE: &str = "a positive epoch timestamp in seconds, or empty";
+                let ts: i64 = text.parse().map_err(|_| RULE)?;
+                if ts < 0 {
+                    return Err(RULE);
+                }
+                Ok(json!(ts))
             }
         }
     }

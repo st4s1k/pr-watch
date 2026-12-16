@@ -974,4 +974,84 @@ mod parts {
         assert_eq!(lines[0]["span"], "queue.step");
         assert_eq!(lines[0]["ok"], true);
     }
+
+    #[test]
+    fn other_ready_probing_does_not_clobber_primary_claude_wait() {
+        use crate::sessionworld::{World, NOW};
+        use prw_usage::agy::SourceId;
+        use prw_usage::held::Held;
+
+        let mut w = World::new("other-ready-no-clobber");
+        let state_dir = w.state_dir();
+        let empty_bin = w.dir.join("empty-bin");
+        std::fs::create_dir_all(&empty_bin).unwrap();
+        let prev_path = std::env::var_os("PATH");
+        let prev_places = std::env::var_os("PRW_PLACES");
+        std::env::set_var("PATH", &empty_bin);
+        std::env::set_var("PRW_PLACES", &empty_bin);
+        prw_core::cli::providers::Providers::clear_cache();
+
+        Settings::put(
+            &state_dir,
+            &["sessions", "usage_fallback"],
+            serde_json::json!(true),
+        )
+        .unwrap();
+        Settings::put(
+            &state_dir,
+            &["usage", "mode"],
+            serde_json::json!("calendar"),
+        )
+        .unwrap();
+        Settings::put(&state_dir, &["usage", "points"], serde_json::json!(10)).unwrap();
+        prw_store::keep::Keep::on(&w.conn)
+            .note_put(
+                "usage-agy",
+                "pools",
+                &serde_json::json!({
+                    "at": NOW,
+                    "pools": [{"source": "agy-claude", "week": 95.0, "week_reset": NOW + 86_400, "window": null, "window_reset": null, "at": NOW}]
+                })
+                .to_string(),
+            )
+            .unwrap();
+        Held::put_wait(
+            &mut w.conn,
+            SourceId::Claude,
+            "review",
+            "pace gate",
+            NOW + 600,
+        )
+        .unwrap();
+
+        let link = MockProvider::new();
+        let notifier = MockNotifier::new();
+        let ready = w.ctx(|sd, sessions, programs, ctx| {
+            let start = Start::of(sd, sessions, programs, &link, &notifier);
+            RoundHolds::other_ready(
+                &start,
+                ctx,
+                &Settings::of(sd),
+                prw_core::cli::Cli::Claude,
+                &[],
+            )
+            .unwrap()
+        });
+        match prev_path {
+            Some(v) => std::env::set_var("PATH", v),
+            None => std::env::remove_var("PATH"),
+        }
+        match prev_places {
+            Some(v) => std::env::set_var("PRW_PLACES", v),
+            None => std::env::remove_var("PRW_PLACES"),
+        }
+        prw_core::cli::providers::Providers::clear_cache();
+
+        assert!(!ready);
+        assert!(Held::waiting_for(&w.conn, SourceId::Claude, "review", NOW).is_some());
+        assert_eq!(
+            Held::waiting_for(&w.conn, SourceId::AgyClaude, "review", NOW),
+            None
+        );
+    }
 }

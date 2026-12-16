@@ -76,18 +76,18 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     .unwrap()["usage"]
         .clone();
     assert_eq!(
-        (
-            usage["week"].as_i64(),
-            usage["stop_week"].as_i64(),
-            usage["stop_window"].as_i64()
-        ),
-        (Some(20), Some(90), Some(90))
+        (usage["stop_week"].as_i64(), usage["stop_window"].as_i64()),
+        (Some(90), Some(90))
     );
+    assert!(usage["week"].is_null(), "{usage}");
     assert!(usage["window"].is_null(), "{usage}");
 
     let tab = api(&server, "/api/usage");
     assert_eq!(tab["read"], true);
-    assert_eq!(tab["lines"][0], "PR Watch: 17 % of the window");
+    assert_eq!(
+        tab["lines"][0],
+        "PR Watch: about 12 % of your week on this Mac, 17 % of the window"
+    );
     assert_eq!(
         tab["lines"][1],
         "Your whole week: 37 % used · resets Sun 00:00 · 5 h window 52 % · read 12:00"
@@ -96,11 +96,8 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         tab["kinds"][0],
         json!({"label": "Reviews", "facts": "1 pass · Opus", "share": "12 %"})
     );
-    assert_eq!(
-        tab["head"],
-        "PR Watch: week 12 % of its 20 % · under the budget line, now at 13 %"
-    );
-    assert_eq!(tab["limits"]["week"], 20);
+    assert_eq!(tab["head"], "");
+    assert!(tab["limits"]["week"].is_null(), "{}", tab["limits"]);
     assert_eq!(tab["limits"]["shares"], json!([5, 10, 20, 30, 50]));
     assert_eq!(tab["limits"]["stops"], json!([70, 80, 90]));
     assert_eq!(tab["failed"], Value::Null);
@@ -110,6 +107,20 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     assert!(
         agent.is_some_and(|agent| agent.starts_with("claude-code/")),
         "the plan read names itself like Claude Code"
+    );
+
+    let gate = json!({
+        "me": "me",
+        "repos": [{"repo": "acme/orders", "name": "orders"}],
+        "check_interval": 0,
+        "auto_review": {"on": true, "max_lines": 1000},
+        "usage": {"read": true, "mode": "calendar", "points": -5, "stop_week": 90, "stop_window": 90}
+    });
+    assert_eq!(
+        server
+            .api("POST", "/api/config", &json!({"config": gate}))
+            .json()["ok"],
+        true
     );
 
     let (args, log) = (w.log("b-args"), w.log("b"));
@@ -137,10 +148,11 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     let held = &card["queued"]["held"];
     assert_eq!(
         (held["reason"].as_str(), held["limit"].as_str()),
-        (Some("usage"), Some("week budget")),
+        (Some("usage"), Some("pace gate")),
         "{card}"
     );
-    assert_eq!(held["until"], "2026-11-07T12:00:00Z");
+    let until = held["until"].as_str().unwrap().to_string();
+    assert!(until.starts_with("2026-11-0"), "{until}");
     let page = api(&server, "/api/status");
     let waiting = page["repos"][0]["prs"]
         .as_array()
@@ -151,7 +163,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         .clone();
     assert_eq!(
         waiting["queued"]["usageWait"],
-        json!({"limit": "week budget", "until": "2026-11-07T12:00:00Z", "prompt": "Use the prw-pr-review skill on orders PR 202"}),
+        json!({"limit": "pace gate", "until": until, "prompt": "Use the prw-pr-review skill on orders PR 202"}),
         "{waiting}"
     );
     assert_eq!(
@@ -164,14 +176,18 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
             .is_none(),
         "nothing started"
     );
-    assert_eq!(
-        api(&server, "/api/usage")["waits"],
-        "Waits: week budget · goes on about Sat 12:00"
+    assert!(
+        api(&server, "/api/usage")["waits"]
+            .as_str()
+            .unwrap()
+            .starts_with("Waits: pace gate · goes on about "),
+        "{}",
+        api(&server, "/api/usage")["waits"]
     );
     assert_eq!(notified(&w), 1, "one a day");
     assert!(fs::read_to_string(w.log("notified"))
         .unwrap()
-        .contains("PR Watch waits for its week budget until about Sat 12:00"));
+        .contains("PR Watch waits for its pace gate until about "));
 
     let refused = w.run(
         &env,
@@ -190,7 +206,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     );
     assert_ne!(refused.code, 0);
     assert!(
-        refused.err.contains("PR Watch waits for its week budget"),
+        refused.err.contains("PR Watch waits for its pace gate"),
         "{}",
         refused.err
     );
@@ -210,7 +226,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     );
     assert_ne!(chat.code, 0);
     assert!(
-        chat.err.contains("PR Watch waits for its week budget"),
+        chat.err.contains("PR Watch waits for its pace gate"),
         "{}",
         chat.err
     );
@@ -260,7 +276,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         .contains("runs already"));
     assert_eq!(
         api(&server, "/api/status")["repos"][0]["prs"][0]["queued"]["usageWait"]["limit"],
-        "week budget",
+        "pace gate",
         "the PR stays in line"
     );
     server.stop();

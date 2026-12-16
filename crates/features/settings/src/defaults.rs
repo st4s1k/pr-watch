@@ -60,8 +60,12 @@ impl Defaults {
             ),
             (
                 "usage",
-                json!({"read": false, "week": null, "window": null, "stop_week": null, "stop_window": null,
-                    "resume": false, "gap": null}),
+                json!({
+                    "read": false, "mode": null, "follow_line": false, "points": null,
+                    "keep_day": null, "pause_start": null, "corner": null, "spend": null,
+                    "spend_at": null, "spend_end": null, "week": null, "window": null,
+                    "stop_week": null, "stop_window": null, "resume": false, "gap": null
+                }),
             ),
             (
                 "sessions",

@@ -38,8 +38,7 @@ const REPO: [&str; 10] = [
 
 pub const UNDO_BY: &str = "dashboard: Undo last save";
 
-pub const READ_STARTS_WITH: [(&str, i64); 3] =
-    [("week", 20), ("stop_week", 90), ("stop_window", 90)];
+pub const READ_STARTS_WITH: [(&str, i64); 2] = [("stop_week", 90), ("stop_window", 90)];
 
 pub struct Apply<'a> {
     state_dir: &'a StateDir,
@@ -66,11 +65,9 @@ impl<'a> Apply<'a> {
 
     fn read_turned_on(saved: Option<&Value>, clean: &mut Value) {
         let was_on = saved.is_some_and(|saved| saved["usage"]["read"] == json!(true));
-        let none_set = ["week", "window", "stop_week", "stop_window"]
-            .iter()
-            .all(|key| {
-                matches!(&clean["usage"][*key], Value::Null) || clean["usage"][*key] == json!("")
-            });
+        let none_set = ["mode", "stop_week", "stop_window"].iter().all(|key| {
+            matches!(&clean["usage"][*key], Value::Null) || clean["usage"][*key] == json!("")
+        });
         if was_on || clean["usage"]["read"] != json!(true) || !none_set {
             return;
         }
@@ -375,6 +372,9 @@ impl<'a> Apply<'a> {
             Self::remove(&mut merged, &path);
         } else {
             ConfigFile::put(&mut merged, &path, kept);
+        }
+        if usage.name == "spend_at" {
+            Self::remove(&mut merged, &["usage", "spend_end"]);
         }
         Self::read_turned_on(saved.as_ref(), &mut merged);
         self.written(&merged, by)

@@ -1,12 +1,14 @@
 use crate::Error;
 use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
+use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_store::check::Round;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
+use prw_usage::agy::{RealAgyUsage, SourceId};
 use prw_usage::hold::Hold;
 use prw_usage::Pass;
 
@@ -37,7 +39,13 @@ impl SessionUsage {
 
     pub fn keep_series(round: &mut Round) {
         let kept = Self::passes(round.conn).and_then(|passes| {
-            prw_usage::series::Series::keep(round.conn, round.state_dir, round.now, &passes)
+            prw_usage::series::Series::keep_all(
+                round.conn,
+                round.state_dir,
+                &RealAgyUsage,
+                round.now,
+                &passes,
+            )
         });
         if let Err(why) = kept {
             prw_core::log::action(&format!("usage chart: {}", why.line));
@@ -53,11 +61,33 @@ impl SessionUsage {
         claude: &dyn Provider,
         notifier: &dyn Notifier,
     ) -> Result<Option<String>, Error> {
-        if !cli.provider().info().has_local_usage_hold() {
+        let model = Settings::of(state_dir).model_of(cli, kind.model_row()).0;
+        let pick = prw_core::cli::pick::Pick {
+            cli,
+            model,
+            effort: String::new(),
+            why: String::new(),
+        };
+        Self::held_pick(conn, state_dir, &pick, kind, now, claude, notifier)
+    }
+
+    pub fn held_pick(
+        conn: &mut Db,
+        state_dir: &StateDir,
+        pick: &prw_core::cli::pick::Pick,
+        kind: Kind,
+        now: i64,
+        claude: &dyn Provider,
+        notifier: &dyn Notifier,
+    ) -> Result<Option<String>, Error> {
+        if kind == Kind::Mine {
             return Ok(None);
         }
         let passes = Self::passes(conn)?;
-        let held = Hold::new(state_dir, claude, notifier).check(conn, kind.word(), now, &passes)?;
+        let source = SourceId::of_model(pick.cli, &pick.model);
+        let held = Hold::new(state_dir, claude, notifier)
+            .with_agy(&RealAgyUsage)
+            .check_for(conn, source, kind.word(), now, &passes)?;
         Ok(held.map(|held| held.refusal(now)))
     }
 }

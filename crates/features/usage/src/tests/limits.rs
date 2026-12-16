@@ -40,3 +40,91 @@ fn a_limit_the_page_saved_as_text_is_a_number() {
     );
     assert!(found.resume && found.gap.is_none());
 }
+
+#[test]
+fn mode_parses_keys_and_legacy_aliases_and_defaults_to_whole() {
+    assert_eq!(Mode::of("whole"), Some(Mode::Whole));
+    assert_eq!(Mode::of("workdays"), Some(Mode::Workdays));
+    assert_eq!(Mode::of("calendar"), Some(Mode::Calendar));
+    assert_eq!(Mode::of("share"), Some(Mode::Workdays));
+    assert_eq!(Mode::of("budget"), Some(Mode::Calendar));
+    assert_eq!(Limits::default().mode, Mode::Whole);
+}
+
+#[test]
+fn softmin_and_pause_cal_match_board_curve_and_follow_line() {
+    assert!((Limits::softmin_of(10.0, 20.0, 0.0) - 10.0).abs() < 1e-9);
+    let soft = Limits::softmin_of(10.0, 10.0, 1.0);
+    assert!(soft < 10.0 && soft > 9.0, "{soft}");
+
+    let limits = Limits {
+        mode: Mode::Calendar,
+        points: 10.0,
+        pause_start: 2.0,
+        corner: 1.0,
+        ..Limits::default()
+    };
+    assert!(limits.pause_cal(0.0, 0, None, 0.0) < 0.01);
+    let mid = limits.pause_cal(50.0, 0, None, 0.0);
+    assert!((mid - 60.0).abs() < 0.1, "{mid}");
+    let dropped = limits.pause_cal(50.0, 0, None, 5.0);
+    assert!((dropped - 55.0).abs() < 0.1, "{dropped}");
+
+    let follow = Limits {
+        mode: Mode::Calendar,
+        follow_line: true,
+        ..Limits::default()
+    };
+    let line = follow.pause_cal(60.0, 0, Some([20.0, 40.0]), 0.0);
+    assert!((line - 70.0).abs() < 0.001, "{line}");
+}
+
+#[test]
+fn spend_now_slopes_linearly_over_twelve_hours_after_end() {
+    let limits = Limits {
+        mode: Mode::Calendar,
+        points: 5.0,
+        spend: 12.0,
+        spend_at: Some(1_000),
+        spend_end: Some(2_000),
+        ..Limits::default()
+    };
+    assert_eq!(limits.spend_now(1_500), 12.0);
+    assert_eq!(limits.spend_now(2_000), 12.0);
+    assert!((limits.spend_now(2_000 + Limits::SLOPE_SECS / 2) - 6.0).abs() < 0.01);
+    assert_eq!(limits.spend_now(2_000 + Limits::SLOPE_SECS), 0.0);
+    assert!((limits.effective_points(2_000 + Limits::SLOPE_SECS / 2) - 11.0).abs() < 0.01);
+
+    let follow = Limits {
+        follow_line: true,
+        ..limits
+    };
+    assert_eq!(follow.effective_points(1_500), 5.0);
+}
+
+#[test]
+fn workdays_kept_counts_weekdays_before_reset_and_until_pause_finds_catchup() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let monday_noon = 1_793_620_800;
+    let next_monday = monday_noon + 7 * 86_400 - 12 * 3600;
+    let limits = Limits {
+        mode: Mode::Workdays,
+        keep_day: 8.0,
+        ..Limits::default()
+    };
+    let days = Limits::workdays_left(monday_noon, next_monday);
+    assert!((days - 5.0).abs() < 0.01, "{days}");
+    assert!((limits.workdays_kept(monday_noon, next_monday) - 40.0).abs() < 0.01);
+
+    let cal = Limits {
+        mode: Mode::Calendar,
+        points: 10.0,
+        pause_start: 2.0,
+        corner: 1.0,
+        ..Limits::default()
+    };
+    let start = 0;
+    let reset = WEEK;
+    let until = cal.until_pause(start, reset, 45.0, start, None, 0.0);
+    assert!(until > start && until <= reset - i64::from(LAST_HOURS) * 3600);
+}

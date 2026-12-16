@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated development and dashboard docs for PR Watch Plus
+
+- **Changed** Nothing changes in the app. The release docs in `docs/development/README.md` now list PR Watch, PR Watch Plus, and PR Watch (Dev).
+- **Changed** The dashboard guide in `docs/using/README.md` now notes that **My PRs** and **My tickets** are in PR Watch Plus.
+
 ### Check rounds no longer wait for Antigravity's usage
 
 - **Fixed** A check round no longer stops to wait while Antigravity reports your usage. It reads the last saved

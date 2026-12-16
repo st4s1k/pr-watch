@@ -77,7 +77,7 @@ releases are in `changelog/<date>.md`.
 2. It checks that the upstream branch did not move meanwhile.
 3. It moves the `## Unreleased` section to `changelog/v1.2.0.md` as `## v1.2.0 · <date>`. It commits that as
    "Release v1.2.0", and tags that commit `v1.2.0`.
-4. It builds the desktop app and the developer edition from it, each as a DMG and a zip, plus `pr-watch` and `ticket-workflow`. Then it pushes the
+4. It builds PR Watch, PR Watch Plus, and PR Watch (Dev) from it, each as a DMG and a zip, plus `pr-watch` and `ticket-workflow`. Then it pushes the
    commit and the tag. The build checks each DMG opens (`hdiutil verify`); a broken one stops it.
 5. It creates the GitHub release with `prw-dev run github-release` (using the Keychain token) and that section as its
    notes, as a draft until the DMGs, the zips, `pr-watch`, `ticket-workflow` and their `.sha256` are attached, then publishes it.

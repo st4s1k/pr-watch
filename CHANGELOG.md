@@ -20,42 +20,9 @@ no line, or a file whose first heading differs from its line.
 - **Changed** Nothing changes in the app. The release docs in `docs/development/README.md` now list PR Watch, PR Watch Plus, and PR Watch (Dev).
 - **Changed** The dashboard guide in `docs/using/README.md` now notes that **My PRs** and **My tickets** are in PR Watch Plus.
 
-### Check rounds no longer wait for Antigravity's usage
-
-- **Fixed** A check round no longer stops to wait while Antigravity reports your usage. It reads the last saved
-  answer and asks for a new one in the background. Only the very first lookup is waited for.
-- **Fixed** Antigravity usage is read again when `agy usage` is slow. It gets 90 seconds instead of 20,
-  because it can take 45. Each timeout used to leave nothing saved, so the next step waited again.
-- **Changed** The usage figures for Antigravity can be a few minutes old. PR Watch asks again once they are
-  5 minutes old.
-
-### PR Watch and PR Watch Plus editions
-- **Added** PR Watch now ships in two main editions alongside `PR Watch (Dev)`.
-  Use `PR Watch` for PR reviews only, or `PR Watch Plus` for My PRs, Jira tickets, and automated fixes.
-- **Added** Your existing `~/.pr-watch/config.json` settings and `pr-watch.db` history stay intact when moving between editions.
-  In-app updates and a dismissible banner let Plus users move from `PR Watch` to `PR Watch Plus` in one click.
-- **Changed** Builds without the `plus` Cargo feature keep `Repos`, `PR reviews`, `Usage`, `Sessions`, and review panels active.
-  They hide `My PRs`, `My tickets`, Jira setup, and automated fix loops.
-
-### Updated Usage day navigation docs
-
-- **Fixed** Nothing changes in the app, only the docs. Updated `docs/configuration/usage/README.md` to
-  describe the adjacent day short-name links and **Back to the week** instead of **Prev** and **Next**.
-
-### Rewrote review and dashboard docs into scannable pages
-
-- **Changed** `docs/reviews/README.md` and `docs/using/README.md` now use tables, short flows, and folded details under 250 visible lines.
-- **Changed** `docs/using/README.md` now describes single-click selection and double-click or **Detail** to open the Detail pane.
-
-### Updated Activity docs and Jira ticket skill
-
-- **Changed** `docs/using/activity/README.md` now lists **Learned rules** as an Activity kind with **Undo**,
-  **Move to Every repo**, **Dismiss**, and amber **Repeat** rows.
-- **Changed** `skills-prw/prw-jira-ticket/SKILL.md` now names `ticket-workflow jira assign` and
-  `ticket-workflow jira sprint` in place of raw Jira REST calls.
-
 ## 2026-12
 
+- [v1.442.0](changelog/v1.442.0.md) · 2026-12-16 · Check rounds no longer wait for Antigravity's usage; PR Watch and PR Watch Plus editions; Updated Usage day navigation docs; Rewrote review and dashboard docs into scannable pages; Updated Activity docs and Jira ticket skill
 - [v1.441.0](changelog/v1.441.0.md) · 2026-12-16 · Added week, day, and 5h charts and pace gate to app Usage
 - [v1.440.0](changelog/v1.440.0.md) · 2026-12-16 · Updated ticket settings and state diagram docs; Save and adapt rules from PR comments into Your instructions; Stop warning that a release download is a slow GitHub call
 - [v1.439.0](changelog/v1.439.0.md) · 2026-12-16 · Fixed the menu bar panel's after-hours interval, contrast, and tile pick; Stop dev_panes frame ticks from reparsing settings on every live reading; Split PR waiting states into checks running, waits for approval, and ready to merge; Picture preview fits the image; Docs sweep for four docs pages; Removed two unused dependencies of `prw-backend`; Set sprint on existing Jira tickets from chat and Update in Jira; Changing the model in Dev chat works again; Split the sidebar repo list into smaller functions

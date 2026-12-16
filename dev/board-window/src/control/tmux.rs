@@ -11,6 +11,8 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+pub(crate) const MAX_SOCK_PATH_BYTES: usize = 103;
+
 static REFUSED: AtomicBool = AtomicBool::new(false);
 
 pub fn note_refusal(why: &std::io::Error) {
@@ -144,6 +146,19 @@ impl HostSessions {
 
     fn sock_path(&self, name: &str) -> PathBuf {
         self.sessions_dir().join(format!("{name}.sock"))
+    }
+
+    pub(crate) fn sock_path_refusal(&self, name: &str) -> Option<String> {
+        let sock = self.sock_path(name);
+        let len = sock.as_os_str().len();
+        if len > MAX_SOCK_PATH_BYTES {
+            Some(format!(
+                "refused: session socket path is {len} bytes (limit {MAX_SOCK_PATH_BYTES}): {}",
+                sock.display()
+            ))
+        } else {
+            None
+        }
     }
 
     fn read_pids(&self, name: &str) -> SessionPids {
@@ -443,6 +458,11 @@ impl Tmux for HostSessions {
         let Ok(id) = name.parse::<SessionId>() else {
             return;
         };
+        if let Some(msg) = self.sock_path_refusal(name) {
+            eprintln!("{msg}");
+            note_refusal(&std::io::Error::new(std::io::ErrorKind::InvalidInput, msg));
+            return;
+        }
         #[cfg(target_os = "macos")]
         if !self.direct {
             match self.start_via_launchd(&id, command) {
@@ -609,6 +629,20 @@ pub(crate) fn restart_detached_with(exe: &Path, tools: &Path, name: &str, comman
         .process_group(0)
         .spawn()
         .inspect_err(note_refusal);
+}
+
+#[cfg(test)]
+pub(crate) fn short_sock_root(base: &Path, tag: &str) -> PathBuf {
+    let leaf = format!("prw-{tag}-{}", std::process::id());
+    let short = Path::new("/tmp").join(&leaf);
+    let _ = std::fs::remove_dir_all(&short);
+    if std::fs::create_dir_all(&short).is_ok() {
+        return short;
+    }
+    let fallback = base.join(&leaf);
+    let _ = std::fs::remove_dir_all(&fallback);
+    std::fs::create_dir_all(&fallback).unwrap();
+    fallback
 }
 
 #[cfg(test)]

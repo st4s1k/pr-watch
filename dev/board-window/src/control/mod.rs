@@ -24,6 +24,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 pub use stopworld::Ends;
+#[cfg(test)]
+pub(crate) use tmux::short_sock_root;
 pub use tmux::{
     active_tmux, attach_hint, drain_legacy_tmux_on, host_available, mux, note_refusal,
     restart_detached, use_tmux, HostSessions, RealTmux, Tmux,

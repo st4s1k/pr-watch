@@ -45,9 +45,7 @@ fn attach_and_screen_reject_bad_usage_and_missing_session() {
 #[test]
 fn screen_prints_live_host_lines() {
     ensure_host_built();
-    let root = std::env::temp_dir().join(format!("prw-smux-l-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    let root = crate::control::short_sock_root(&std::env::temp_dir(), "smux-l");
     let state_path = root.join("h");
     let host = HostSessions::direct_at(state_path.clone(), root.join("host"));
     let state = StateDir::new(state_path);

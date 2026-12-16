@@ -46,9 +46,7 @@ fn a_named_dev_home_goes_into_the_new_session() {
 #[test]
 fn host_sessions_lifecycle_shell_wrap_and_marks_cleared() {
     ensure_host_built();
-    let root = std::env::temp_dir().join(format!("prw-hs-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    let root = short_sock_root(&std::env::temp_dir(), "hs");
     let out_file = root.join("env.out");
     let host = HostSessions::direct_at(root.join("h"), root.join("host"));
 
@@ -85,9 +83,7 @@ fn host_sessions_lifecycle_shell_wrap_and_marks_cleared() {
 #[test]
 fn detached_restart_replaces_running_session() {
     ensure_host_built();
-    let root = std::env::temp_dir().join(format!("prw-hs-rst-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    let root = short_sock_root(&std::env::temp_dir(), "hs-rst");
     let host = HostSessions::direct_at(root.join("h"), root.join("host"));
     let first_mark = root.join("first");
     let second_mark = root.join("second");
@@ -281,4 +277,46 @@ fn launchd_timeout_boots_out_and_removes_plist_without_double_start() {
     );
 
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn short_sock_root_keeps_socket_under_limit_for_long_base() {
+    ensure_host_built();
+    let long_base = std::env::temp_dir().join("a".repeat(100));
+    let root = short_sock_root(&long_base, "long");
+    let host = HostSessions::direct_at(root.join("h"), root.join("host"));
+    assert!(
+        host.sock_path("hs-restart").as_os_str().len() <= MAX_SOCK_PATH_BYTES,
+        "socket path too long: {}",
+        host.sock_path("hs-restart").display()
+    );
+    host.start("hs-x", "sleep 30");
+    assert!(host.has("hs-x"), "session should start under short root");
+    host.kill("hs-x");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn start_refuses_socket_path_over_limit_without_creating_files() {
+    let long_root = std::env::temp_dir().join(format!(
+        "prw-long-{}-{}",
+        "x".repeat(85),
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&long_root);
+    let host = HostSessions::direct_at(long_root.join("h"), long_root.join("host"));
+    let sock = host.sock_path("hs-too-long");
+    assert!(
+        sock.as_os_str().len() > MAX_SOCK_PATH_BYTES,
+        "test sock path should exceed limit: {}",
+        sock.as_os_str().len()
+    );
+    let msg = host
+        .sock_path_refusal("hs-too-long")
+        .expect("expected refusal");
+    assert!(msg.contains(&sock.as_os_str().len().to_string()), "{msg}");
+    assert!(msg.contains(&MAX_SOCK_PATH_BYTES.to_string()), "{msg}");
+    host.start("hs-too-long", "sleep 30");
+    assert!(!host.has("hs-too-long"), "refused session must not start");
+    assert!(!long_root.exists(), "refused start must not create files");
 }

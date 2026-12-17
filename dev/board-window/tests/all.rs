@@ -78,6 +78,7 @@ mod groomcheck;
 mod groomclock;
 mod groomrun;
 mod guard;
+mod handship;
 mod hangcargo;
 mod healthcheck;
 mod healthlook;

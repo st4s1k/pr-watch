@@ -1692,6 +1692,54 @@ fn git_ok(dir: &Path, args: &[&str]) {
 }
 
 #[test]
+fn a_hand_ships_folder_is_busy_while_it_runs_and_goes_once_its_process_is_gone() {
+    let dir = temp("hand-ship");
+    let clone = dir.join("clone");
+    let (tools, work, builds) = (
+        clone.join("dev"),
+        dir.join("pr-watch-work"),
+        dir.join("builds"),
+    );
+    fs::create_dir_all(&work).unwrap();
+    put(&clone.join("README.md"), "hi\n");
+    git_ok(&clone, &["init", "-b", "main"]);
+    git_ok(&clone, &["config", "user.name", "test"]);
+    git_ok(&clone, &["config", "user.email", "test@example.invalid"]);
+    git_ok(&clone, &["add", "README.md"]);
+    git_ok(&clone, &["commit", "-m", "init"]);
+    let names = [
+        format!("hand-abc1234-{}", std::process::id()),
+        "hand-abc1234-99999999".to_string(),
+        "hand-ship-own-folder".to_string(),
+    ];
+    let [runs, gone, builder] = names.map(|name| {
+        let at = work.join(&name);
+        let shown = at.to_string_lossy().to_string();
+        git_ok(&clone, &["worktree", "add", "--detach", &shown, "HEAD"]);
+        (folder(&at), folder(&builds.join(&name)))
+    });
+
+    TargetSweep::net_at(
+        &Fake {
+            free: 20.0,
+            builds,
+            builds_free: Some(50.0),
+            ..idle(0)
+        },
+        &tools,
+        std::slice::from_ref(&work),
+    );
+
+    assert!(runs.0.join("target").exists() && runs.1.join("target").exists());
+    assert!(
+        !gone.0.exists() && !gone.1.exists(),
+        "its process is gone: folder and build folder go, files left in them too"
+    );
+    assert!(builder.0.exists(), "a builder's worktree is no hand ship");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_net_prunes_clean_detached_idle_non_runner_worktrees_only() {
     let dir = temp("prune-worktrees");
     let clone = dir.join("clone");

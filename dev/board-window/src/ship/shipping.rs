@@ -21,6 +21,7 @@ use super::trainworld::TrainReal;
 use super::world::Real;
 use super::wrong::Wrong;
 use super::{short, Replayed, ShipJoins, ShipWorld, MAIN};
+use crate::cmds::targetsweep::{Real as Sweep, Worktrees};
 use crate::loops::prompts::On;
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -94,7 +95,11 @@ impl<'a> Shipping<'a> {
     ) -> Shipped {
         let span = tracing::info_span!(
             "ship",
-            lane = lane.folder.as_str(),
+            lane = if lane.is_hand() {
+                lane.env.as_str()
+            } else {
+                lane.folder.as_str()
+            },
             item = Empty,
             sha,
             result = Empty
@@ -442,29 +447,37 @@ impl<'a> Shipping<'a> {
         Cargo::cloud_covers(&Checks::of(&self.w.changed(sha)))
     }
 
-    fn onto_main(&self, sha: &str) -> Option<String> {
+    fn onto_main(&self, sha: &str) -> Result<Option<String>, Shipped> {
         self.git.fetch();
         if self.git.is_ancestor(MAIN, sha) {
-            return None;
+            return Ok(None);
         }
         let build = short(sha);
         let moved = match self.git.replay(sha) {
             Replayed::On(moved) => moved,
+            Replayed::Clashes => return Err(Shipped::Held),
             Replayed::WaitsForSource => {
                 self.release
                     .say("  the rebase onto main waits for a source: checked as it is");
-                return None;
+                return Ok(None);
             }
             Replayed::Failed => {
                 self.release.say(&format!(
                     "  {build} did not rebase onto main: checked as it is"
                 ));
-                return None;
+                return Ok(None);
             }
         };
         self.release
             .say(&format!("  {build} rebased onto main: {}", short(&moved)));
-        Some(moved)
+        Ok(Some(moved))
+    }
+
+    fn back_to_builder(&self, wrong: &Wrong) -> Shipped {
+        let said: Vec<&str> = wrong.said.split_whitespace().collect();
+        self.release
+            .say(&format!("  back to its builder: {}", said.join(" ")));
+        Shipped::Held
     }
 
     fn mended(
@@ -519,9 +532,15 @@ impl<'a> Shipping<'a> {
                 Ok(None)
             } else {
                 let mut cloud = std::mem::take(&mut cloud);
-                if let Some(moved) = (!cloud).then(|| self.onto_main(&sha)).flatten() {
-                    sha = moved;
-                    cloud = self.git.cloud_checked(&sha);
+                if !cloud {
+                    match self.onto_main(&sha) {
+                        Ok(Some(moved)) => {
+                            sha = moved;
+                            cloud = self.git.cloud_checked(&sha);
+                        }
+                        Ok(None) => {}
+                        Err(stopped) => return stopped,
+                    }
                 }
                 self.checked(lane, &sha, cloud)
             };
@@ -557,6 +576,12 @@ impl<'a> Shipping<'a> {
                 }
                 Err(stopped) => return stopped,
             };
+            if lane.is_hand() {
+                if joined.is_some() {
+                    self.joins.drop_joined(title);
+                }
+                return self.back_to_builder(&wrong);
+            }
             let tried = fixed.get(wrong.check).copied();
             if tried == Some(true) {
                 if Park::run(
@@ -616,20 +641,24 @@ impl<'a> Shipping<'a> {
                 fixed.remove(wrong.check);
                 continue;
             }
-            let result = if end.result.is_empty() {
-                "no result line"
-            } else {
-                &end.result
-            };
-            let log = Some(&wrong.log)
-                .filter(|log| !log.is_empty())
-                .map_or(String::new(), |log| format!("; log {log}"));
-            let why = format!("the fix session did not finish ({result}){log}");
-            return if Park::run(self.git, self.queue, self.release, &sha, &why, title) {
-                Shipped::Parked
-            } else {
-                Shipped::Stopping
-            };
+            return self.unfinished(&wrong, &end.result, &sha, title);
+        }
+    }
+
+    fn unfinished(&self, wrong: &Wrong, result: &str, sha: &str, title: &str) -> Shipped {
+        let result = if result.is_empty() {
+            "no result line"
+        } else {
+            result
+        };
+        let log = Some(&wrong.log)
+            .filter(|log| !log.is_empty())
+            .map_or(String::new(), |log| format!("; log {log}"));
+        let why = format!("the fix session did not finish ({result}){log}");
+        if Park::run(self.git, self.queue, self.release, sha, &why, title) {
+            Shipped::Parked
+        } else {
+            Shipped::Stopping
         }
     }
 
@@ -784,6 +813,9 @@ impl Shipping<'_> {
         QueueBy::by_runner();
         let mut real = Real::at(tools, "");
         real.answer = word(1).to_string();
+        if std::env::var_os("LANE").is_none_or(|lane| lane.is_empty()) {
+            real.lane = Lane::by_hand(word(0));
+        }
         real.say_disk_waits();
         let lane = real.lane.clone();
         let how = Shipping::new(&real, &real, &real, &real, &real, &real).ship_with_train(
@@ -792,8 +824,16 @@ impl Shipping<'_> {
             word(0),
             word(2),
         );
+        let mut answer = how.word().to_string();
+        if lane.is_hand() && how != Shipped::Shipped {
+            let said = real.said.borrow();
+            answer = format!("{answer}: {}", said.last().map_or("", |line| line.trim()));
+        }
         if !word(1).is_empty() {
-            let _ = std::fs::write(word(1), format!("{}\n", how.word()));
+            let _ = std::fs::write(word(1), format!("{answer}\n"));
+        }
+        if lane.is_hand() {
+            Worktrees::drop_hand(&Sweep::here(), tools, &real.q.branch.repo, &real.fix());
         }
         how.exit()
     }

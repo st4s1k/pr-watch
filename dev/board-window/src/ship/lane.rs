@@ -1,5 +1,8 @@
+use super::short;
 use crate::control::worker::LaneWorker;
 use crate::reader::doctors::{LANES, RUNNERS};
+
+const HAND: &str = "hand";
 
 #[derive(Clone)]
 pub struct Lane {
@@ -36,7 +39,7 @@ impl Lane {
             dev,
             fix,
             worker: n,
-            env: lane.to_string(),
+            env: if lane == "queue" { "" } else { lane }.to_string(),
             who: if who.is_empty() {
                 Self::runner(state).to_string()
             } else {
@@ -50,6 +53,32 @@ impl Lane {
                 folder.to_string()
             },
         }
+    }
+
+    pub fn by_hand(sha: &str) -> Lane {
+        let hex: String = sha.chars().filter(char::is_ascii_hexdigit).collect();
+        let own = format!("{HAND}-{}-{}", short(&hex), std::process::id());
+        Lane {
+            env: HAND.to_string(),
+            who: "a ship by hand".to_string(),
+            tag: format!("[{HAND}] "),
+            marks: own.clone(),
+            folder: own.clone(),
+            dev: own.clone(),
+            fix: own,
+            worker: 1,
+        }
+    }
+
+    pub fn hand_pid(folder: &str) -> Option<i32> {
+        let own = folder.strip_prefix(HAND)?.strip_prefix('-')?;
+        let (sha, pid) = own.split_once('-')?;
+        let pid = pid.parse().ok().filter(|pid| *pid > 0)?;
+        sha.bytes().all(|b| b.is_ascii_hexdigit()).then_some(pid)
+    }
+
+    pub fn is_hand(&self) -> bool {
+        self.env == HAND
     }
 
     pub(crate) fn is_runner(who: &str) -> bool {

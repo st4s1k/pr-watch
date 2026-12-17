@@ -16,7 +16,7 @@ use super::process::Process;
 use super::prw::Prw;
 use super::queue::ShipQueue;
 use super::queueby::QueueBy;
-use super::rebase::Rebase;
+use super::rebase::{Rebase, RebaseWorld as _};
 use super::release::{ReleaseCut, ShipRelease};
 use super::sessionend::SessionEnd;
 use super::suite::Suite;
@@ -365,6 +365,21 @@ impl Real {
         }
     }
 
+    fn replay_by_hand(&mut self, dir: &Path, sha: &str, onto: &str, from: &str) -> Replayed {
+        let session = &mut |_: &str, _: &str| End::default();
+        let mut clash = Clash { w: self, session };
+        if clash.rebase(dir, sha, onto, from) {
+            return Replayed::On(clash.head(dir));
+        }
+        let files = clash.conflicts(dir).join(" ");
+        clash.abort(dir);
+        if files.is_empty() {
+            return Replayed::Failed;
+        }
+        self.say(&format!("  {} clashes with main in {files}", short(sha)));
+        Replayed::Clashes
+    }
+
     pub(crate) fn replay_in(
         &mut self,
         dir: &Path,
@@ -373,6 +388,9 @@ impl Real {
         from: &str,
         held: bool,
     ) -> Replayed {
+        if self.lane.is_hand() {
+            return self.replay_by_hand(dir, sha, onto, from);
+        }
         let (tools, repo, flags) = (
             self.q.tools.clone(),
             self.q.branch.repo.clone(),
@@ -760,6 +778,9 @@ impl ShipQueue for Real {
     }
 
     fn queue_done(&self, folder: &str, title: &str, sha: &str) -> String {
+        if Lane::hand_pid(folder).is_some() {
+            return String::new();
+        }
         let names = self.q.exact(folder, title);
         let [name] = names.as_slice() else {
             let why = if names.is_empty() {
@@ -1003,6 +1024,9 @@ impl ShipRelease for Real {
     }
 
     fn shipped(&self, sha: &str) {
+        if self.lane.is_hand() {
+            return;
+        }
         if let Err(why) = LaneMark::run(
             &self.q.tools,
             &[
@@ -1113,6 +1137,9 @@ impl ShipRelease for Real {
     }
 
     fn set_flight(&self, folder: &str, record: Option<&Flight>) {
+        if Lane::hand_pid(folder).is_some() {
+            return;
+        }
         let file = self.flight_file(folder);
         let _ = match record.and_then(|r| serde_json::to_string(r).ok()) {
             Some(line) => fs::write(file, format!("{line}\n")),

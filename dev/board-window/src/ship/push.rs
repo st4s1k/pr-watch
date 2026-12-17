@@ -143,6 +143,7 @@ impl Push {
                     first = true;
                     continue;
                 }
+                Replayed::Clashes => return Err(None),
                 Replayed::Failed => String::new(),
             };
             if moved.is_empty() {

@@ -1,4 +1,5 @@
 use crate::cmds::files;
+use crate::ship::lane::Lane;
 use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
 use std::fs;
@@ -14,6 +15,7 @@ pub struct How {
     pub program: PathBuf,
     pub words: Vec<String>,
     pub again: u64,
+    pub lane: String,
 }
 
 impl How {
@@ -26,6 +28,7 @@ impl How {
                 .map(|word| word.to_string_lossy().to_string())
                 .collect(),
             again: AGAIN,
+            lane: Lane::state_of(&ship.lane.env).to_string(),
         }
     }
 
@@ -54,6 +57,7 @@ impl How {
                 .args(["ship", sha])
                 .arg(&end)
                 .arg(title)
+                .env("LANE", &self.lane)
                 .stdin(Stdio::inherit());
             if let Ok(err) = fs::File::create(&errs) {
                 part.stderr(err);

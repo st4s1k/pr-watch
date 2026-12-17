@@ -3,6 +3,8 @@ use super::disk::Disk;
 use super::{TargetSweep, World, IDLE};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::say;
+use crate::ship::lane::Lane;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::SystemTime;
@@ -93,6 +95,27 @@ impl Worktrees {
         })
     }
 
+    fn removed(tools: &Path, clone: &Path, folder: &Path, how: &[&str]) -> Option<String> {
+        let named = folder.to_string_lossy();
+        let args: Vec<&str> = ["worktree", "remove"]
+            .into_iter()
+            .chain(how.iter().copied())
+            .chain([named.as_ref()])
+            .collect();
+        Self::git(clone, &args).filter(|out| out.status.success())?;
+        let line = format!("target-sweep: pruned worktree {named}");
+        say(tools, &line);
+        Some(line)
+    }
+
+    pub fn drop_hand(w: &dyn World, tools: &Path, clone: &Path, folder: &Path) -> Option<String> {
+        Lane::hand_pid(folder.file_name()?.to_str()?).filter(|_| folder.is_dir())?;
+        if let Some(twin) = TargetSweep::twin(tools, folder, &w.builds_disk()) {
+            let _ = fs::remove_dir_all(twin);
+        }
+        Self::removed(tools, clone, folder, &["--force"])
+    }
+
     pub fn prune_at(
         w: &dyn World,
         tools: &Path,
@@ -118,6 +141,12 @@ impl Worktrees {
             if Self::is_runner(name) || !folder.join(".git").is_file() {
                 continue;
             }
+            if Lane::hand_pid(name).is_some() {
+                if !Busy::state_holds(&state, &folder) && !Busy::in_use(w, &folder) {
+                    pruned.extend(Self::drop_hand(w, tools, clone, &folder));
+                }
+                continue;
+            }
             let Some(newest) = Disk::newest(&folder) else {
                 continue;
             };
@@ -137,13 +166,7 @@ impl Worktrees {
                 continue;
             }
             TargetSweep::drop_at(w, tools, &folder);
-            if Self::git(clone, &["worktree", "remove", &folder.to_string_lossy()])
-                .is_some_and(|out| out.status.success())
-            {
-                let line = format!("target-sweep: pruned worktree {}", folder.display());
-                say(tools, &line);
-                pruned.push(line);
-            }
+            pruned.extend(Self::removed(tools, clone, &folder, &[]));
         }
         pruned
     }

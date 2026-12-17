@@ -514,7 +514,7 @@ impl<'a> Run<'a> {
                 ));
                 return Some(Next::Nap);
             }
-            Replayed::Failed => {
+            Replayed::Failed | Replayed::Clashes => {
                 self.pass.say(&format!(
                     "  parked build {} for \"{}\" does not rebase onto main, building again from its plan",
                     short(&parked),

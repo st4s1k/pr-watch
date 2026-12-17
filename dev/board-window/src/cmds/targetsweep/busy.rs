@@ -1,7 +1,9 @@
 use super::World;
 use crate::buildsdisk::BuildsDisk;
+use crate::cmds::files;
 use crate::loops::handholds::HandHolds;
 use crate::reader::procs::Proc;
+use crate::ship::lane::Lane;
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -163,6 +165,9 @@ impl Busy {
         };
         if HandHolds::holds_folder(state, name) {
             return true;
+        }
+        if let Some(pid) = Lane::hand_pid(name) {
+            return files::alive(pid);
         }
         if name == "ship" {
             return state.join(".ship.lock").exists();

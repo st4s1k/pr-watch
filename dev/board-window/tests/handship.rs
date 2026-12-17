@@ -1,0 +1,315 @@
+use crate::queueworld::{self, git, World};
+use crate::shipkit;
+use prw_dev::ship::lane::Lane;
+use prw_dev::ship::shipped::Shipped;
+use prw_dev::ship::shipping::Shipping;
+use prw_dev::ship::train::{StackedCar, TrainCar, TrainWorld};
+use prw_dev::ship::trainworld::TrainReal;
+use prw_dev::ship::world::Real as Ship;
+use serde_json::json;
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+const SESSION: &str = r#"#!/bin/sh
+echo "$*" >> "$CALLS"
+[ "$2" = session ] && printf '%s' '{"result":"FAILED fix · no","model":"opus","limitWait":{"seconds":0,"again":""}}' > "$5"
+exit 0
+"#;
+
+struct Hand {
+    w: World,
+    work: PathBuf,
+    answer: PathBuf,
+    calls: PathBuf,
+}
+
+fn commit(repo: &Path, file: &str, text: &str, subject: &str) -> String {
+    fs::write(repo.join(file), text).unwrap();
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", subject]);
+    git(repo, &["rev-parse", "HEAD"])
+}
+
+impl Hand {
+    fn new(name: &str) -> Hand {
+        let w = queueworld::ready(name);
+        let work = w.tmp.join("work");
+        fs::create_dir_all(&work).unwrap();
+        let (answer, calls) = (w.tmp.join("answer"), w.tmp.join("calls"));
+        let program = w.q.tools.join("board-window/target/release/prw-dev");
+        fs::create_dir_all(program.parent().unwrap()).unwrap();
+        fs::write(&program, SESSION).unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::write(w.clone.join(".git/info/exclude"), "/dev/board-window/\n").unwrap();
+        for name in ["PR_WATCH_REPO", "LANE", "WORKER", "WHO", "QUEUE_GIT"] {
+            std::env::remove_var(name);
+        }
+        std::env::set_var("PR_WATCH_WORK", &work);
+        std::env::set_var("HOME", w.tmp.join("home"));
+        std::env::set_var("PATH", "/usr/bin:/bin");
+        std::env::set_var("PRW_TRAIN_COALESCE", "0");
+        std::env::set_var("CALLS", &calls);
+        Hand {
+            w,
+            work,
+            answer,
+            calls,
+        }
+    }
+
+    fn built(&self, file: &str, text: &str, subject: &str) -> String {
+        git(&self.w.clone, &["checkout", "-q", "-B", "item", "main"]);
+        let sha = commit(&self.w.clone, file, text, subject);
+        git(&self.w.clone, &["checkout", "-q", "main"]);
+        sha
+    }
+
+    fn main_moves(&self, file: &str, text: &str) {
+        commit(&self.w.clone, file, text, "Main moved");
+        git(&self.w.clone, &["push", "-q", "origin", "main"]);
+    }
+
+    fn ship(&self, sha: &str, title: &str) -> i32 {
+        let answer = self.answer.display().to_string();
+        Shipping::main(&self.w.q.tools, &[sha.into(), answer, title.into()])
+    }
+
+    fn answered(&self) -> String {
+        fs::read_to_string(&self.answer).unwrap()
+    }
+
+    fn sessions(&self) -> usize {
+        let calls = fs::read_to_string(&self.calls).unwrap_or_default();
+        calls.matches("run session").count()
+    }
+
+    fn left(&self) -> Vec<String> {
+        let listed = git(&self.w.clone, &["worktree", "list", "--porcelain"]);
+        let mut left: Vec<String> = fs::read_dir(&self.work)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.starts_with("hand-"))
+            .collect();
+        left.extend(
+            listed
+                .lines()
+                .filter(|l| l.contains("/work/hand-"))
+                .map(String::from),
+        );
+        left
+    }
+
+    fn lanes_state(&self) -> Vec<String> {
+        fs::read_dir(self.w.q.tools.join("state"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|n| {
+                ["lane-", "shipping-", ".release"]
+                    .iter()
+                    .any(|s| n.starts_with(s))
+            })
+            .collect()
+    }
+
+    fn app_lane_rebasing(&self) -> (PathBuf, PathBuf, PathBuf) {
+        let fix = self.work.join("fix");
+        let at = fix.display().to_string();
+        git(
+            &self.w.clone,
+            &["worktree", "add", "-q", "--detach", &at, "origin/main"],
+        );
+        fs::write(fix.join("clash.txt"), "half settled\n").unwrap();
+        let going = PathBuf::from(git(&fix, &["rev-parse", "--git-path", "rebase-merge"]));
+        fs::create_dir_all(&going).unwrap();
+        let flight = self.w.q.tools.join("state/shipping-app.json");
+        let record = json!({"titles": ["The lane's item."], "sha": "0123456", "pushed": false});
+        fs::write(&flight, record.to_string()).unwrap();
+        (fix, flight, going)
+    }
+}
+
+#[test]
+fn a_red_ship_by_hand_ends_with_what_failed_and_touches_no_lane() {
+    let h = Hand::new("hand-red");
+    let (fix, flight, going) = h.app_lane_rebasing();
+    let record = fs::read_to_string(&flight).unwrap();
+    let sha = h.built("bad.sh", "if then (\n", "A broken script");
+    h.main_moves("other.txt", "other\n");
+
+    assert_eq!(h.ship(&sha, "A broken script."), 1);
+
+    assert_eq!(h.sessions(), 0, "no session on a ship by hand");
+    let answer = h.answered();
+    assert!(
+        answer.starts_with("held: ") && answer.lines().count() == 1,
+        "{answer}"
+    );
+    assert!(
+        answer.contains("do not parse (log: ") && answer.contains("/syntax-"),
+        "{answer}"
+    );
+    assert_eq!(fs::read_to_string(&flight).unwrap(), record);
+    assert_eq!(
+        fs::read_to_string(fix.join("clash.txt")).unwrap(),
+        "half settled\n"
+    );
+    assert!(going.is_dir(), "the lane's rebase goes on");
+    assert_eq!(h.left(), Vec::<String>::new());
+    let log = queueworld::log(&h.w.q);
+    let own: Vec<&str> = log.lines().filter(|l| l.contains("parse")).collect();
+    assert!(
+        own.len() >= 2 && own.iter().all(|l| l[17..].starts_with("[hand]   ")),
+        "{log}"
+    );
+}
+
+#[test]
+fn a_ship_by_hand_that_clashes_names_the_files_and_starts_no_session() {
+    let h = Hand::new("hand-clash");
+    h.main_moves("a.txt", "the fork's\n");
+    let sha = h.built("a.txt", "the item's\n", "The item");
+    h.main_moves("a.txt", "main's\n");
+
+    assert_eq!(h.ship(&sha, "The item."), 1);
+
+    assert_eq!(h.sessions(), 0);
+    let answer = h.answered();
+    assert!(
+        answer.starts_with("held: ") && answer.contains("clashes with main in a.txt"),
+        "{answer}"
+    );
+    assert!(!h.work.join("fix").exists(), "the app lane's folder");
+    assert_eq!(h.left(), Vec::<String>::new());
+    assert_eq!(
+        git(&h.w.origin, &["log", "-1", "--format=%s", "main"]),
+        "Main moved"
+    );
+}
+
+#[test]
+fn a_clean_ship_by_hand_lands_and_leaves_the_lanes_marks_alone() {
+    let h = Hand::new("hand-clean");
+    queueworld::put(
+        &h.w.q,
+        "queued",
+        "app",
+        "the-item",
+        "The item.",
+        json!({}),
+        true,
+    );
+    let sha = h.built("item.sh", "echo hi\n", "The item");
+
+    assert_eq!(h.ship(&sha, "The item."), 0);
+
+    assert_eq!(h.answered(), "shipped\n");
+    assert_eq!(git(&h.w.origin, &["rev-parse", "main"]), sha);
+    assert_eq!(h.lanes_state(), Vec::<String>::new());
+    assert_eq!(
+        queueworld::files(&h.w.q, "app"),
+        ["the-item.json"],
+        "the builder marks it done"
+    );
+    assert_eq!(h.left(), Vec::<String>::new());
+}
+
+#[test]
+fn a_failed_test_goes_back_to_the_builder_by_its_name_with_no_session() {
+    let mut w = shipkit::kit();
+    w.changed = vec!["crates/prw/src/lib.rs".into()];
+    w.cargos = vec![vec!["test: prw::jobs a_job_fails".into()]];
+    let lane = Lane::by_hand("abc1234def");
+    assert_eq!(
+        shipkit::ship(&mut w, &lane, "abc1234def", "First item."),
+        Shipped::Held
+    );
+    assert!(
+        w.prompts.is_empty() && w.steps_of("park").is_empty(),
+        "{:?}",
+        w.steps
+    );
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  back to its builder: Cargo fails on commit abc1234def (test: prw::jobs a_job_fails; log: /t/sessions/cargo-abc1234.log)."
+    );
+}
+
+#[test]
+fn a_new_part_is_told_to_the_builder_once() {
+    let mut w = shipkit::kit();
+    w.joined = Some("Pass a repeat too.".into());
+    let lane = Lane::by_hand("abc1234def");
+    assert_eq!(
+        shipkit::ship(&mut w, &lane, "abc1234def", "First item."),
+        Shipped::Held
+    );
+    assert!(w.dropped_joined && w.prompts.is_empty());
+    assert!(w.said.last().unwrap().ends_with("Pass a repeat too."));
+}
+
+#[test]
+fn two_ships_by_hand_have_two_folders_and_no_lanes() {
+    let (one, two) = (Lane::by_hand("abc1234def"), Lane::by_hand("def5678abc"));
+    assert_ne!(one.fix, two.fix);
+    let pid = i32::try_from(std::process::id()).unwrap();
+    assert_eq!(one.fix, format!("hand-abc1234-{pid}"));
+    assert_eq!(Lane::hand_pid(&one.fix), Some(pid));
+    for own in [&one.folder, &one.marks, &one.dev] {
+        assert_eq!(own, &one.fix, "one name for all it owns");
+    }
+    for other in ["fix", "bugs-2-fix", "hand-ship-own-folder", "hand-abc1234"] {
+        assert_eq!(Lane::hand_pid(other), None, "{other}");
+    }
+}
+
+#[test]
+fn a_train_led_by_a_lane_keeps_no_mark_for_a_car_by_hand() {
+    let h = Hand::new("hand-car");
+    let sha = h.built("item.txt", "hi\n", "The item");
+    let hand = Lane::by_hand(&sha);
+    let app = Ship::on(
+        queueworld::queue_of(&h.w.clone),
+        Lane::of("queue", "", "", ""),
+    );
+    let train = TrainReal::of(&app);
+    let car = TrainCar {
+        id: "hand-car".into(),
+        lane: hand.env,
+        folder: hand.folder,
+        sha: sha.clone(),
+        title: "The item.".into(),
+        titles: vec!["The item.".into()],
+        branch: String::new(),
+        queued_at: 0,
+        pid: 1,
+        marks: hand.marks,
+        base: String::new(),
+    };
+    let stacked = [StackedCar {
+        car,
+        tip: sha.clone(),
+    }];
+    assert_eq!(train.push_tip(&stacked), Some(sha.clone()));
+    train.mark_shipped(&stacked, &sha);
+    assert_eq!(h.lanes_state(), Vec::<String>::new());
+    let log = queueworld::log(&h.w.q);
+    assert!(!log.contains("could not mark"), "{log}");
+}
+
+#[test]
+fn the_app_lanes_red_ship_still_gets_its_fix_session() {
+    let h = Hand::new("app-red");
+    let sha = h.built("bad.sh", "if then (\n", "A broken script");
+    std::env::set_var("LANE", "queue");
+
+    assert_eq!(h.ship(&sha, "A broken script."), 1);
+
+    assert!(h.sessions() >= 1, "the app lane's fix session");
+    assert_eq!(h.answered(), "stopping\n");
+    assert_eq!(git(&h.work.join("fix"), &["rev-parse", "HEAD"]), sha);
+    assert!(
+        h.w.q.tools.join("state/shipping-app.json").exists()
+            && !queueworld::log(&h.w.q).contains("[hand]")
+    );
+}

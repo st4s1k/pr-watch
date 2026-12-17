@@ -14,6 +14,7 @@ const BUGS: &str = "[bugs] ";
 const TOOLS: &str = "[tools] ";
 const TESTFIX: &str = "[testfix] ";
 const REFACTOR: &str = "[refactor] ";
+const HAND: &str = "[hand] ";
 const ERRORS: &str = "errors: ";
 
 static STOP: LazyLock<&'static Regex> = LazyLock::new(|| {
@@ -130,7 +131,7 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
         let words = text(l);
         if job.contains(&i)
             || numbered(words)
-            || [ERRORS, TOOLS, TESTFIX, REFACTOR]
+            || [ERRORS, TOOLS, TESTFIX, REFACTOR, HAND]
                 .iter()
                 .any(|tag| words.starts_with(tag))
         {

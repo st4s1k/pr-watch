@@ -9,6 +9,7 @@ use prw_dev::loops::cmd::LoopCmd;
 use prw_dev::loops::passworld::LoopEnd;
 use prw_dev::loops::shipbeside::How;
 use prw_dev::queue::partfiles::PartFiles;
+use prw_dev::queue::Queue;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real as Ship;
 use queueworld::{git, json_of, log, put, queue_of, ready, World};
@@ -25,7 +26,7 @@ fn stand_in(dir: &Path, plan: &str) -> How {
         dir.join("go").display().to_string(),
     );
     let body = format!(
-        "echo \"$1 $2\" >> '{calls}'\nstep=$(echo '{plan}' | cut -d, -f\"$(wc -l < '{calls}' | tr -d ' ')\")\ncase \"$step\" in\n  fail) echo 'Error: boom' >&2; exit 1 ;;\n  wrong) exit 2 ;;\n  args) echo \"$2 $4\" > \"$3\" ;;\n  wait) while [ ! -f '{go}' ]; do sleep 0.1; done; echo shipped > \"$3\" ;;\n  *) echo \"$step\" > \"$3\" ;;\nesac\n"
+        "echo \"$1 $2\" >> '{calls}'\nstep=$(echo '{plan}' | cut -d, -f\"$(wc -l < '{calls}' | tr -d ' ')\")\ncase \"$step\" in\n  fail) echo 'Error: boom' >&2; exit 1 ;;\n  wrong) exit 2 ;;\n  args) echo \"$LANE $2 $4\" > \"$3\" ;;\n  wait) while [ ! -f '{go}' ]; do sleep 0.1; done; echo shipped > \"$3\" ;;\n  *) echo \"$step\" > \"$3\" ;;\nesac\n"
     );
     fs::create_dir_all(dir).unwrap();
     fs::write(dir.join("ship.sh"), body).unwrap();
@@ -33,6 +34,7 @@ fn stand_in(dir: &Path, plan: &str) -> How {
         program: "/bin/sh".into(),
         words: vec![dir.join("ship.sh").display().to_string()],
         again: 0,
+        lane: "queue".into(),
     }
 }
 
@@ -390,8 +392,15 @@ fn a_ship_beside_gives_its_answer() {
     );
     assert_eq!(
         shipped_as("args", "args", None),
-        ("sha1 First item.".to_string(), vec![])
+        ("queue sha1 First item.".to_string(), vec![]),
+        "the app lane names itself too"
     );
+    let ship = |lane: &str| {
+        let q = Queue::at(Path::new("/t/dev"));
+        How::own(&Ship::on(q, Lane::of(lane, "", "", ""))).lane
+    };
+    assert_eq!([ship(""), ship("bugs")], ["queue", "bugs"]);
+    assert_eq!(Lane::of("queue", "", "", "").env, "");
 }
 
 #[test]

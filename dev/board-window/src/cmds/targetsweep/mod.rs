@@ -4,6 +4,7 @@ mod room;
 mod worktrees;
 mod world;
 
+pub use worktrees::Worktrees;
 pub use world::{Real, World};
 
 use crate::cmds::devhome::DevHome;

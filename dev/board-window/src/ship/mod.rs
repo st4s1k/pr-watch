@@ -53,6 +53,7 @@ use crate::diskfull::DiskFull;
 pub enum Replayed {
     On(String),
     Failed,
+    Clashes,
     WaitsForSource,
 }
 

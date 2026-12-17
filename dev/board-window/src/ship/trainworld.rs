@@ -185,7 +185,7 @@ impl<'a> TrainReal<'a> {
 
     fn update_lane_marks(&self, stacked: &[StackedCar], tip: &str) {
         for item in stacked {
-            if item.car.lane == "tools" {
+            if item.car.lane == "tools" || Lane::hand_pid(&item.car.folder).is_some() {
                 continue;
             }
             let marks = if item.car.marks.is_empty() {

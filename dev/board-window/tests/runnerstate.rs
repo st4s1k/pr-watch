@@ -160,6 +160,12 @@ fn the_tests_jobs_lines_are_not_a_runners() {
 }
 
 #[test]
+fn a_ship_by_hands_lines_are_no_runners() {
+    let log = ["2026-12-17 13:00 [hand]   abc1234 parses (the tests job tests its release)".into()];
+    assert!(lanes::split(&log).iter().all(|(_, l)| l.is_empty()));
+}
+
+#[test]
 fn the_gates_file_pauses_every_runner() {
     let t = Tools::new("note");
     let mut case = Case::new(BOTH);

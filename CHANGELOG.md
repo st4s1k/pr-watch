@@ -11,6 +11,22 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The session guard refuses writes under .git, the rg hostname option and Maven deploy goals
+
+- **Fixed** Guarded sessions can no longer edit files under `.git`, pass `--hostname-bin` to `rg`, or run Maven deploy, publish, or release goals.
+
+### A session's file arguments to PR Watch's own words stay in the folders it may use
+
+- **Fixed** File arguments to PR Watch's own words now stay in the folders a session may use. Saving a job log into the session's own job folder now works.
+
+### The session guard refuses writes to agent settings and hook files
+
+- **Fixed** A session can no longer change the settings and hook files that the agent programs load. The refusal says so in plain words.
+
+### The session guard checks every file a read command names
+
+- **Fixed** A session's read commands now stay inside the folders it may read, follow symlinks, and refuse file-reading options.
+
 ### Fewer ticket reads and no idle page refreshes
 
 - **Changed** The app uses less CPU when you view tickets or leave the window open.

@@ -349,22 +349,33 @@ fn clean(path: &Path, cwd: &Path) -> PathBuf {
 }
 
 pub(crate) fn resolve(path: &Path, cwd: &Path) -> PathBuf {
-    let clean = clean(path, cwd);
-    let mut rest = Vec::new();
-    let mut head = clean.clone();
-    loop {
-        if let Ok(real) = head.canonicalize() {
-            return rest.iter().rev().fold(real, |path, part| path.join(part));
-        }
-        match (
-            head.file_name().map(std::borrow::ToOwned::to_owned),
-            head.parent(),
-        ) {
-            (Some(name), Some(parent)) => {
-                rest.push(name);
-                head = parent.to_path_buf();
+    resolve_depth(&cwd.join(path), 0)
+}
+
+fn resolve_depth(path: &Path, depth: u8) -> PathBuf {
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if let Ok(real) = out.canonicalize() {
+                    out = real;
+                }
+                out.pop();
             }
-            _ => return clean,
+            Component::Normal(name) => {
+                out.push(name);
+                if let Ok(real) = out.canonicalize() {
+                    out = real;
+                } else if depth < 40 {
+                    if let Ok(link) = std::fs::read_link(&out) {
+                        let base = out.parent().unwrap_or(Path::new("/")).to_path_buf();
+                        out = resolve_depth(&base.join(link), depth + 1);
+                    }
+                }
+            }
+            other => out.push(other),
         }
     }
+    out
 }

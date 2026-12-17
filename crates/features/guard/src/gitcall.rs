@@ -38,13 +38,19 @@ const BRANCH_FLAGS: [&str; 8] = [
 ];
 const BRANCH_AT: [&str; 2] = ["--contains", "--merged"];
 const CHMOD_ONLY: &str = "git update-index runs only as --chmod=+x <path> in your folder";
-const DENIED: [&str; 6] = [
+const DENIED: [&str; 12] = [
     "--output",
     "--upload-pack",
     "--open-files-in-pager",
     "--ext-diff",
     "--textconv",
     "--no-index",
+    "-O",
+    "--contents",
+    "--pathspec-from-file",
+    "--exclude-from",
+    "--exclude-per-directory",
+    "--ignore-revs-file",
 ];
 
 fn is_remote_read(rest: &[String]) -> bool {
@@ -138,9 +144,12 @@ impl<'a> GitCall<'a> {
         if sub == "checkout" || sub == "restore" {
             self.put_back()?;
         }
-        if let Some(option) = args
+        if let Some(option) = args[1..]
             .iter()
-            .find(|arg| DENIED.iter().any(|denied| arg.contains(denied)))
+            .take_while(|arg| arg.as_str() != "--")
+            .find(|arg| {
+                DENIED.iter().any(|denied| arg.starts_with(denied)) || has_short_orderfile(arg)
+            })
         {
             return Err(Error::DeniedOption(option.clone()));
         }
@@ -258,6 +267,27 @@ impl<'a> GitCall<'a> {
             None => "PR Watch pushes, you do not".into(),
         }
     }
+}
+
+fn has_short_orderfile(arg: &str) -> bool {
+    let Some(rest) = arg.strip_prefix('-') else {
+        return false;
+    };
+    if rest.is_empty() || rest.starts_with('-') {
+        return false;
+    }
+    for ch in rest.chars() {
+        if ch == 'O' {
+            return true;
+        }
+        if matches!(
+            ch,
+            'S' | 'G' | 'L' | 'U' | 'n' | 'C' | 'M' | 'B' | 'l' | 'X' | 'x'
+        ) {
+            return false;
+        }
+    }
+    false
 }
 
 #[cfg(test)]

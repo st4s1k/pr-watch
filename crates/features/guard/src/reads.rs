@@ -8,7 +8,7 @@ use crate::Error;
 pub const READS: [&str; 11] = [
     "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "diff", "stat", "tree",
 ];
-const DENIED: [&str; 15] = [
+const DENIED: [&str; 19] = [
     "--pre",
     "--filter",
     "--view",
@@ -24,6 +24,10 @@ const DENIED: [&str; 15] = [
     "-fprint",
     "-fls",
     "--hostname-bin",
+    "--from-file",
+    "--to-file",
+    "--files0-from",
+    "--ignore-file",
 ];
 
 pub const CHECKS: [&str; 7] = [
@@ -347,10 +351,12 @@ impl ReadCall<'_> {
         let outside = paths.into_iter().find(|arg| {
             let far =
                 arg.starts_with(['/', '~']) || arg.split(['/', '\\']).any(|part| part == "..");
+            let on_disk = cwd.join(expand(arg)).symlink_metadata().is_ok();
             let look = limits.spec.builds
                 && ["ls", "stat"].contains(&program)
                 && LOOK_ONLY.iter().any(|path| expand(path) == expand(arg));
-            far && !look
+            (far || on_disk)
+                && !look
                 && !limits.may_read(arg, cwd)
                 && !limits.is_own_tool_output(arg, cwd, session.as_ref())
         });

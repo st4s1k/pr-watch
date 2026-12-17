@@ -50,3 +50,7 @@ and the skill folders. On 2026-12-08 the turn searched the whole home folder for
 let PR Watch (Dev) reach Apple Music, Desktop, Documents, Downloads and Photos. A test holds that each Claude start of
 PR Watch carries the guard hook or this block, or is a chat.
 Then (2026-12-17) the limits stay, but the guard reads a command by what it does. See "A background session's allowed list stays tight", its Then of the same day.
+Then (2026-12-17, topic guard-refuses-harmless-steps) a write or edit under any `.git` folder is refused for every guarded kind, and `rg --hostname-bin` and a Maven goal whose part before the first `:` is deploy, publish or release are refused. Why: the dig of 2026-12-17 found all 3 passing.
+Then (2026-12-17, topic security-outside-text) the file operands of PR Watch's own words are judged like Read and Write (In is readable or own scratchpad, Out is writable), by the same function.
+Then (2026-12-17, topic security-outside-text) a write to a file an agent CLI loads settings, hooks or servers from is refused for every guarded kind.
+Then (2026-12-17, topic security-outside-text) a read program's every file operand is resolved and must be readable, and options that read another file are refused.

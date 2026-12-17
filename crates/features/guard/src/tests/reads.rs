@@ -306,3 +306,46 @@ fn rg_hostname_bin_is_refused() {
         }
     }
 }
+
+#[test]
+fn read_commands_follow_symlinks_and_refuse_file_reading_options() {
+    let (s, folder) = world();
+    std::fs::write(std::path::Path::new(&folder).join("b.txt"), "b\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let base = std::path::Path::new(&folder);
+        symlink("/etc/hosts", base.join("link")).unwrap();
+        symlink("/usr/bin", base.join("dirlink")).unwrap();
+    }
+
+    for kind in ["review", "plan", "build", "fix", "check", "local"] {
+        let own = limits(kind, &folder, &[]);
+        if cfg!(unix) {
+            for cmd in ["cat link", "cat dirlink/../x"] {
+                let out = bash(&s, &own, &folder, cmd);
+                assert!(refused(&out), "{kind}: {cmd}: {}", out.err);
+            }
+        }
+        for cmd in [
+            format!("diff --from-file={folder}/a.txt b.txt"),
+            format!("diff --from-file {folder}/a.txt b.txt"),
+            format!("diff --to-file={folder}/a.txt b.txt"),
+            format!("wc --files0-from={folder}/a.txt"),
+            format!("rg --ignore-file={folder}/a.txt x"),
+            format!("rg --ignore-file {folder}/a.txt x"),
+        ] {
+            let out = bash(&s, &own, &folder, &cmd);
+            assert!(refused(&out), "{kind}: {cmd}: {}", out.err);
+        }
+        for cmd in [
+            format!("cat {folder}/a.txt"),
+            "cat a.txt b.txt".to_string(),
+            "rg --hidden x".to_string(),
+            "wc -l a.txt".to_string(),
+        ] {
+            let out = bash(&s, &own, &folder, &cmd);
+            assert_eq!(out.code, 0, "{kind}: {cmd}: {}", out.err);
+        }
+    }
+}

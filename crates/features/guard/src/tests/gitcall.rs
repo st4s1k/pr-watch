@@ -261,3 +261,43 @@ fn a_fix_session_reads_the_history_of_a_clone_it_may_read_and_writes_nowhere_in_
     let write = pass(&s, &limits, &clone, &format!("touch {file}"));
     assert!(write.is_err(), "touch in a read-only clone");
 }
+
+#[test]
+fn git_refuses_file_reading_options_without_blocking_normal_reads() {
+    let (s, folder) = world();
+    for kind in ["review", "plan", "build", "fix", "check", "local"] {
+        let own = limits(kind, &folder, &[]);
+        for cmd in [
+            format!("git diff -O{folder}/a.txt"),
+            format!("git diff -O {folder}/a.txt"),
+            format!("git diff -pO{folder}/a.txt"),
+            format!("git diff -pO {folder}/a.txt"),
+            format!("git diff -wO{folder}/a.txt"),
+            format!("git blame --contents {folder}/a.txt -- a.txt"),
+            format!("git ls-files --exclude-from={folder}/a.txt"),
+            "git ls-files --exclude-per-directory=.gitignore".to_string(),
+            format!("git blame --ignore-revs-file={folder}/a.txt a.txt"),
+        ] {
+            let out = bash(&s, &own, &folder, &cmd);
+            assert!(refused(&out), "{kind}: {cmd}: {}", out.err);
+        }
+        for cmd in [
+            "git diff HEAD~1",
+            "git diff HEAD~1 -- src/foo-Order.java",
+            "git diff -SOrder HEAD~1",
+            "git diff -GOrder HEAD~1",
+            "git log -L1,2:Order.java",
+            "git blame a.txt",
+            "git ls-files",
+        ] {
+            let out = bash(&s, &own, &folder, cmd);
+            assert_eq!(out.code, 0, "{kind}: {cmd}: {}", out.err);
+        }
+    }
+    for kind in ["build", "fix", "conflict"] {
+        let own = limits(kind, &folder, &[]);
+        let cmd = format!("git add --pathspec-from-file={folder}/a.txt");
+        let out = bash(&s, &own, &folder, &cmd);
+        assert!(refused(&out), "{kind}: {cmd}: {}", out.err);
+    }
+}

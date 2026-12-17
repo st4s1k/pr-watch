@@ -210,7 +210,10 @@ impl<'a> ToolCall<'a> {
             (".gemini", _) => Some(".gemini"),
             (".mcp.json", _) => Some(".mcp.json"),
             (".claude", Some("hooks")) => Some(".claude/hooks"),
-            (".claude", Some(n)) if n.starts_with("settings") && n.ends_with(".json") => {
+            (".claude", Some(n))
+                if n.strip_suffix(".json")
+                    .is_some_and(|prefix| prefix.starts_with("settings")) =>
+            {
                 Some(".claude/settings.json")
             }
             (".agents", Some("hooks.json")) => Some(".agents/hooks.json"),
@@ -220,7 +223,10 @@ impl<'a> ToolCall<'a> {
             (".agents", Some("rules.json")) => Some(".agents/rules.json"),
             (".agents", Some("agents")) => Some(".agents/agents"),
             (".agents", Some("plugins")) => Some(".agents/plugins"),
-            (".agents", Some(n)) if n.starts_with("mcp") && n.ends_with(".json") => {
+            (".agents", Some(n))
+                if n.strip_suffix(".json")
+                    .is_some_and(|prefix| prefix.starts_with("mcp")) =>
+            {
                 Some(".agents/mcp.json")
             }
             (".antigravity-plugin" | ".claude-plugin", Some("plugin.json")) => Some("plugin.json"),

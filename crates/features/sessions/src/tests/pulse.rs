@@ -44,7 +44,11 @@ fn sid(id: &str) -> prw_types::SessionId {
     id.parse().unwrap()
 }
 
-fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Record {
+fn on(w: &mut World, id_kind: (&str, Kind), pr_key: (&str, &str)) -> Record {
+    on_in(w, id_kind, pr_key, "")
+}
+
+fn on_in(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str), folder: &str) -> Record {
     if kind == Kind::Fix {
         finding(w, pr, "f1", &[ItemEvent::Found]);
     }
@@ -53,6 +57,7 @@ fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Recor
         pr: pr.into(),
         key: crate::sessionkey::SessionKey::parse(key),
         conversation: format!("claude-{id}").parse().ok(),
+        folder: folder.into(),
         since: T0 - 3600,
         began: T0 - 3600,
         state: "starting".into(),
@@ -1012,4 +1017,204 @@ fn a_nudge_at_a_prompt_is_not_counted_and_goes_once_after_the_prompt() {
 
     assert_eq!(nudge(&mut w, Session::WaitsForApproval, T0 + 1000), 0);
     assert_eq!(nudge(&mut w, Session::Idle, T0 + 1100), 1);
+}
+
+fn home_of_claude(w: &World) -> std::path::PathBuf {
+    let projects = w.dir.join("claude-home").join("projects");
+    std::fs::create_dir_all(projects.join("one-folder")).unwrap();
+    std::fs::create_dir_all(projects.join("other-folder")).unwrap();
+    std::env::set_var("CLAUDE_CONFIG_DIR", w.dir.join("claude-home"));
+    projects
+}
+
+fn slug(path: &std::path::Path) -> String {
+    path.to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect()
+}
+
+fn log_at(projects: &std::path::Path, folder: &str, id: &str) -> std::path::PathBuf {
+    let dir = projects.join(folder);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(format!("claude-{id}.jsonl"));
+    std::fs::write(&path, "{}\n").unwrap();
+    path
+}
+
+fn written(path: &std::path::Path) -> i64 {
+    let time = std::fs::metadata(path).unwrap().modified().unwrap();
+    i64::try_from(
+        time.duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs(),
+    )
+    .unwrap()
+}
+
+fn beat_of(acts: &[Act]) -> i64 {
+    acts.iter()
+        .find_map(|act| {
+            if let Act::Beat(_, at) = act {
+                Some(*at)
+            } else {
+                None
+            }
+        })
+        .unwrap_or_else(|| panic!("no beat in {acts:?}"))
+}
+
+fn listed() -> usize {
+    prw_core::cli::log::SessionLog::folders_listed()
+}
+
+#[cfg(unix)]
+fn mark_of(w: &World, name: &str, pid: u32) -> std::path::PathBuf {
+    let marks = w.dir.join("macwait");
+    std::fs::create_dir_all(&marks).unwrap();
+    let mark = macwait::Mark {
+        pid,
+        since: clock::now(),
+        folder: format!("{}/work", w.dir.display()),
+        key: None,
+    };
+    let file = marks.join(name);
+    std::fs::write(&file, serde_json::to_string(&mark).unwrap()).unwrap();
+    file
+}
+
+#[cfg(unix)]
+const GONE: u32 = 2_000_000_000;
+
+#[cfg(unix)]
+#[test]
+fn a_look_with_no_live_session_opens_no_folder_and_reads_no_mark() {
+    let w = world("no-live");
+    home_of_claude(&w);
+    let dead = mark_of(&w, "dead.json", GONE);
+    let before = listed();
+    let mut w = w;
+    let acts = look_at(&mut w, T0 + MINUTE);
+    assert!(acts.is_empty(), "{acts:?}");
+    assert_eq!(listed(), before, "a folder under projects was listed");
+    assert!(dead.exists(), "a mark was read");
+}
+
+#[test]
+fn a_live_session_whose_log_is_at_its_own_path_is_found_and_no_folder_is_listed() {
+    let mut w = world("own-path");
+    let projects = home_of_claude(&w);
+    let work = w.dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let log = log_at(&projects, &slug(&work), "fix-1");
+    on_in(
+        &mut w,
+        ("fix-1", Kind::Fix),
+        ("acme-orders#171", ""),
+        &work.to_string_lossy(),
+    );
+    let before = listed();
+    let acts = look_at(&mut w, T0 + MINUTE);
+    assert_eq!(beat_of(&acts), written(&log), "{acts:?}");
+    assert_eq!(listed(), before, "the folders were scanned");
+}
+
+#[test]
+fn a_log_under_another_folder_is_found_by_one_scan_and_not_looked_for_again() {
+    let mut w = world("elsewhere");
+    let projects = home_of_claude(&w);
+    let log = log_at(&projects, "other-folder", "fix-1");
+    let work = w.dir.join("work").to_string_lossy().into_owned();
+    on_in(&mut w, ("fix-1", Kind::Fix), ("acme-orders#171", ""), &work);
+    let before = listed();
+    let first = look_at(&mut w, T0 + MINUTE);
+    assert_eq!(beat_of(&first), written(&log), "{first:?}");
+    assert_eq!(listed(), before + 1);
+    let second = look_at(&mut w, T0 + 2 * MINUTE);
+    assert_eq!(beat_of(&second), written(&log), "{second:?}");
+    assert_eq!(listed(), before + 1, "the second look scanned again");
+}
+
+#[test]
+fn a_session_with_no_log_yet_is_found_the_moment_its_file_appears_at_its_own_path() {
+    let mut w = world("appears");
+    let projects = home_of_claude(&w);
+    let work = w.dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    on_in(
+        &mut w,
+        ("fix-1", Kind::Fix),
+        ("acme-orders#171", ""),
+        &work.to_string_lossy(),
+    );
+    let first = look_at(&mut w, T0 + MINUTE);
+    assert_eq!(beat_of(&first), T0, "{first:?}");
+    let log = log_at(&projects, &slug(&work), "fix-1");
+    let second = look_at(&mut w, T0 + 2 * MINUTE);
+    assert_eq!(beat_of(&second), written(&log), "{second:?}");
+}
+
+#[test]
+fn a_log_not_found_anywhere_is_scanned_for_again_only_after_ten_minutes() {
+    let mut w = world("ten-minutes");
+    let projects = home_of_claude(&w);
+    let work = w.dir.join("work").to_string_lossy().into_owned();
+    on_in(&mut w, ("fix-1", Kind::Fix), ("acme-orders#171", ""), &work);
+    let before = listed();
+    look_at(&mut w, T0 + MINUTE);
+    look_at(&mut w, T0 + 5 * MINUTE);
+    assert_eq!(listed(), before + 1, "scanned again inside ten minutes");
+    let log = log_at(&projects, "other-folder", "fix-1");
+    let later = look_at(&mut w, T0 + 12 * MINUTE);
+    assert_eq!(listed(), before + 2);
+    assert_eq!(beat_of(&later), written(&log), "{later:?}");
+}
+
+#[test]
+fn a_kept_log_that_is_gone_from_the_disk_is_looked_for_again() {
+    let mut w = world("gone");
+    let projects = home_of_claude(&w);
+    let old = log_at(&projects, "other-folder", "fix-1");
+    let work = w.dir.join("work").to_string_lossy().into_owned();
+    on_in(&mut w, ("fix-1", Kind::Fix), ("acme-orders#171", ""), &work);
+    look_at(&mut w, T0 + MINUTE);
+    std::fs::remove_file(&old).unwrap();
+    let moved = log_at(&projects, "one-folder", "fix-1");
+    let again = look_at(&mut w, T0 + 2 * MINUTE);
+    assert_eq!(beat_of(&again), written(&moved), "{again:?}");
+}
+
+#[test]
+fn sessions_without_a_log_share_one_listing_of_the_folders() {
+    let mut w = world("one-listing");
+    home_of_claude(&w);
+    for n in 1..=5 {
+        let work = w
+            .dir
+            .join(format!("work-{n}"))
+            .to_string_lossy()
+            .into_owned();
+        on_in(
+            &mut w,
+            (&format!("fix-{n}"), Kind::Fix),
+            (&format!("acme-orders#{}", 170 + n), ""),
+            &work,
+        );
+    }
+    let before = listed();
+    look_at(&mut w, T0 + MINUTE);
+    assert_eq!(listed(), before + 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_look_deletes_the_mark_of_a_process_that_is_gone_and_keeps_a_live_one() {
+    let mut w = world("dead-mark");
+    home_of_claude(&w);
+    working(&mut w, "fix-1", Kind::Fix);
+    let dead = mark_of(&w, "dead.json", GONE);
+    let alive = mark_of(&w, "alive.json", std::process::id());
+    look_at(&mut w, T0 + MINUTE);
+    assert!(!dead.exists(), "the dead mark stayed");
+    assert!(alive.exists(), "the live mark was deleted");
 }

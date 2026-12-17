@@ -93,11 +93,16 @@ impl<'a> Macwait<'a> {
             .into_iter()
             .flatten()
             .flatten()
-            .filter_map(|entry| fs::read_to_string(entry.path()).ok())
-            .filter_map(|text| serde_json::from_str::<Mark>(&text).ok())
-            .filter(|mark| {
-                Computer::alive(mark.pid) && now - mark.since <= LIMIT_S.cast_signed() + 60
+            .filter_map(|entry| {
+                let text = fs::read_to_string(entry.path()).ok()?;
+                let mark = serde_json::from_str::<Mark>(&text).ok()?;
+                if !Computer::alive(mark.pid) {
+                    let _ = fs::remove_file(entry.path());
+                    return None;
+                }
+                Some(mark)
             })
+            .filter(|mark| now - mark.since <= LIMIT_S.cast_signed() + 60)
             .collect();
         marks.sort_by_key(|mark| mark.since);
         marks

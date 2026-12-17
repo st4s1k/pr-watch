@@ -979,3 +979,41 @@ fn an_agy_transcript_hides_the_opening_line_and_its_empty_answer() {
         ["I looked around."]
     );
 }
+
+fn claude_projects(name: &str, folders: &[&str]) -> std::path::PathBuf {
+    let home = std::env::temp_dir().join(format!("prw-claude-find-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    for folder in folders {
+        std::fs::create_dir_all(home.join("projects").join(folder)).unwrap();
+    }
+    std::env::set_var("CLAUDE_CONFIG_DIR", &home);
+    home
+}
+
+#[test]
+fn the_search_for_a_log_stops_at_the_folder_that_holds_the_last_missing_one() {
+    use super::log::SessionLog;
+
+    let home = claude_projects("stops", &["one", "two"]);
+    for folder in ["one", "two"] {
+        std::fs::write(home.join("projects").join(folder).join("abc.jsonl"), "{}\n").unwrap();
+    }
+    let id: prw_types::conversationid::ConversationId = "abc".parse().unwrap();
+    let before = SessionLog::folders_opened();
+    let found = SessionLog::claude_by_ids(&[&id]);
+    assert_eq!(found.len(), 1);
+    assert_eq!(SessionLog::folders_opened(), before + 1);
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
+fn the_search_for_no_log_opens_no_folder() {
+    use super::log::SessionLog;
+
+    let home = claude_projects("none", &["one"]);
+    let (listed, opened) = (SessionLog::folders_listed(), SessionLog::folders_opened());
+    assert!(SessionLog::claude_by_ids(&[]).is_empty());
+    assert_eq!(SessionLog::folders_listed(), listed);
+    assert_eq!(SessionLog::folders_opened(), opened);
+    std::fs::remove_dir_all(home).unwrap();
+}

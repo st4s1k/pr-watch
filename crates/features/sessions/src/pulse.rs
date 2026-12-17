@@ -1,8 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use prw_core::cli::provider::Provider;
-use prw_core::cli::Cli;
 use prw_core::macwait::Macwait;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -19,12 +18,12 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
-use prw_usage::units;
 
 use crate::end::End;
 use crate::judge::Judge;
 use crate::keepgoing::Nudges;
 use crate::launch::Launcher;
+use crate::logplace::LogPlace;
 use crate::now::Transcript;
 use crate::owed::Owed;
 use crate::ownstop::OwnStop;
@@ -159,14 +158,6 @@ impl<'a> Pulse<'a> {
         .sent(self.conn, session.began)
     }
 
-    fn log_of(logs: &[PathBuf], session: &Record) -> Option<PathBuf> {
-        let conv = session.conversation.as_ref()?;
-        match session.cli {
-            Cli::Claude => units::log_in(logs, conv.as_str()).cloned(),
-            Cli::Agy => Cli::Agy.conversation_log(Path::new(&session.folder), conv),
-        }
-    }
-
     fn is_asking(conn: &Db, id: &str) -> bool {
         keep::Keep::on(conn)
             .note_get(crate::event::ASKING, id)
@@ -189,8 +180,7 @@ impl<'a> Pulse<'a> {
     }
 
     pub fn holds(conn: &Db, session: &Record, now: i64) -> bool {
-        let logs = units::all_logs();
-        let transcript = Self::log_of(&logs, session);
+        let transcript = LogPlace::of(&[session], now).path(session);
         let calls = transcript.as_deref().map_or_else(Vec::new, |path| {
             Call::calls_for(session.cli, path, CALLS, session.began)
         });
@@ -216,8 +206,6 @@ impl<'a> Pulse<'a> {
     pub fn look(&self, now: i64) -> Vec<Act> {
         SessionFolder::sweep(self.state_dir, self.conn);
         let live = Record::live(self.conn).unwrap_or_default();
-        let logs = units::all_logs();
-        let marks = Macwait::new(self.state_dir).live();
         let mut acts = Vec::new();
         let watched: Vec<&Record> = live
             .iter()
@@ -228,8 +216,15 @@ impl<'a> Pulse<'a> {
                 !matches!(session.kind, Kind::Watch | Kind::Mine)
             })
             .collect();
+        let places = LogPlace::of(&watched, now);
+        LogPlace::keep_only(&watched);
+        let marks = if watched.is_empty() {
+            Vec::new()
+        } else {
+            Macwait::new(self.state_dir).live()
+        };
         let seen_at = |session: &Record| {
-            let transcript = Self::log_of(&logs, session);
+            let transcript = places.path(session);
             uncounted::awake(
                 Pulse::beat(session, Pulse::changed(transcript.as_ref())),
                 now,
@@ -244,7 +239,7 @@ impl<'a> Pulse<'a> {
                 .iter()
                 .all(|session| seen_at(session) > signs::SILENT);
         for session in watched {
-            let transcript = Self::log_of(&logs, session);
+            let transcript = places.path(session);
             let latest = Pulse::beat(session, Pulse::changed(transcript.as_ref()));
             let silent = uncounted::awake(latest, now);
             let calls = transcript.as_deref().map_or_else(Vec::new, |path| {

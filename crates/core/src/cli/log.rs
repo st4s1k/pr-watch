@@ -1,6 +1,9 @@
+use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+#[cfg(any(test, feature = "mocks"))]
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use prw_types::clock;
 use prw_types::conversationid::ConversationId;
@@ -8,6 +11,11 @@ use prw_types::conversationid::ConversationId;
 use super::logentry::LogEntry;
 use super::logwho::LogWho;
 use super::Cli;
+
+#[cfg(any(test, feature = "mocks"))]
+static LISTED: AtomicUsize = AtomicUsize::new(0);
+#[cfg(any(test, feature = "mocks"))]
+static OPENED: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionLog {
@@ -93,13 +101,58 @@ impl SessionLog {
         Some(String::from_utf8_lossy(&bytes).into_owned())
     }
 
+    #[cfg(any(test, feature = "mocks"))]
+    pub fn folders_listed() -> usize {
+        LISTED.load(Ordering::SeqCst)
+    }
+
+    #[cfg(any(test, feature = "mocks"))]
+    pub fn folders_opened() -> usize {
+        OPENED.load(Ordering::SeqCst)
+    }
+
+    pub fn claude_folders() -> Vec<PathBuf> {
+        #[cfg(any(test, feature = "mocks"))]
+        LISTED.fetch_add(1, Ordering::SeqCst);
+        let Some(dir) = Cli::claude_dir() else {
+            return Vec::new();
+        };
+        fs::read_dir(dir.join("projects"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|folder| folder.path())
+            .collect()
+    }
+
+    pub fn may_be_elsewhere(cli: Cli) -> bool {
+        cli == Cli::Claude
+    }
+
     fn claude_by_id(id: &ConversationId) -> Option<PathBuf> {
-        let projects = Cli::claude_dir()?.join("projects");
-        let name = format!("{id}.jsonl");
-        let folders = fs::read_dir(projects).into_iter().flatten().flatten();
-        folders
-            .flat_map(|folder| fs::read_dir(folder.path()).into_iter().flatten().flatten())
-            .map(|file| file.path())
-            .find(|path| path.file_name().is_some_and(|file| *file == *name))
+        Self::claude_by_ids(&[id]).remove(id.as_str())
+    }
+
+    pub fn claude_by_ids(ids: &[&ConversationId]) -> HashMap<String, PathBuf> {
+        let names: HashMap<String, &ConversationId> =
+            ids.iter().map(|id| (format!("{id}.jsonl"), *id)).collect();
+        let mut found = HashMap::new();
+        if names.is_empty() {
+            return found;
+        }
+        for folder in Self::claude_folders() {
+            #[cfg(any(test, feature = "mocks"))]
+            OPENED.fetch_add(1, Ordering::SeqCst);
+            for file in fs::read_dir(folder).into_iter().flatten().flatten() {
+                let name = file.file_name().to_string_lossy().into_owned();
+                if let Some(id) = names.get(&name) {
+                    found.entry(id.to_string()).or_insert_with(|| file.path());
+                }
+            }
+            if found.len() == names.len() {
+                break;
+            }
+        }
+        found
     }
 }

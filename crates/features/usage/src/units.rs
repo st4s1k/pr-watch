@@ -50,19 +50,12 @@ pub fn claude_dir() -> Option<PathBuf> {
 }
 
 pub fn all_logs() -> Vec<PathBuf> {
-    let Some(projects) = claude_dir().map(|dir| dir.join("projects")) else {
-        return Vec::new();
-    };
-    let folders = fs::read_dir(projects).into_iter().flatten().flatten();
-    folders
-        .flat_map(|folder| fs::read_dir(folder.path()).into_iter().flatten().flatten())
+    SessionLog::claude_folders()
+        .into_iter()
+        .flat_map(|folder| fs::read_dir(folder).into_iter().flatten().flatten())
         .map(|file| file.path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "jsonl"))
         .collect()
-}
-
-pub fn log_of(id: &str) -> Option<PathBuf> {
-    log_in(&all_logs(), id).cloned()
 }
 
 pub fn log_in<'a>(logs: &'a [PathBuf], id: &str) -> Option<&'a PathBuf> {

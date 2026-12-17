@@ -46,6 +46,10 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** Each page and each check read the list of all sessions again for each ticket and each button, which cost much processor time with many tickets. They now ask only for the sessions they need. Pages open faster and the app uses less processor time.
 
+### The one-minute session check no longer opens every conversation folder
+
+- **Fixed** On a Mac with many Claude conversations, a button press that writes could wait a minute or two, because each minute PR Watch opened every conversation folder to find its sessions' logs. It now looks only where a session's log is, opens the other folders at most once per session in ten minutes, and does not touch them when no session is running. It also deletes the wait marks of programs that have ended.
+
 ## 2026-12
 
 - [v1.444.0](changelog/v1.444.0.md) · 2026-12-17 · PR Watch says a week before that Claude's sign-in ends; A teammate's PR with open review findings no longer shows "Reviewed"; The 30-second session timer reads the pages only when it changed something; The chat's quote bar and bold text with code are drawn right; An Antigravity session never works without its hooks and its guard; A check ends while a rebase, a push or a session start still runs; My tickets and the PR cards find a story's sub-tasks in one pass; The review queue no longer sends its whole order with every card; A message to a session waits while the session asks you something; Inline code is a light box with a thin edge; A PR merges only when one list of conditions holds, and its card shows the same list; A comment or finding that is not really fixed is open work again, and its session is told; Hung commands now stop on time and failed saves are logged

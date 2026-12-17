@@ -121,7 +121,8 @@ runs:
       run: |
         for dir in . dev/board-window; do
           [ -d "$dir/target" ] || continue
-          (cd "$dir" && cargo clean $(cargo metadata --format-version 1 | jq -r '.packages[] | select(.source == null) | "-p " + .name' | tr -d '\r'))        done
+          (cd "$dir" && cargo clean $(cargo metadata --format-version 1 | jq -r '.packages[] | select(.source == null) | "-p " + .name' | tr -d '\r'))
+        done
 
     - name: Save dependencies
       if: inputs.save == 'true' && steps.kept.outputs.cache-hit != 'true'

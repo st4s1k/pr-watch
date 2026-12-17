@@ -239,8 +239,11 @@ async fn session_ticks_that_change_nothing_read_no_slices() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_quiet_write_that_changes_a_row_is_read_once() {
     let idle = Idle::start("quiet-write").await;
+    idle.runtime.drawn();
+    idle.settle().await;
     let before = idle.reads();
 
+    idle.runtime.drawn();
     idle.runtime
         .write_quiet(|db| {
             db.write(|tx| {

@@ -7,7 +7,7 @@ use prw_store::store::{Db, Store};
 use prw_store::Role;
 use prw_types::statedir::StateDir;
 use serde_json::json;
-use tokio::sync::{watch, Notify};
+use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
 use super::*;
@@ -176,7 +176,6 @@ struct Rig {
     frames: Arc<AtomicUsize>,
     held: Arc<AtomicBool>,
     eyes: Eyes,
-    checking: watch::Sender<bool>,
     press: Arc<Notify>,
     news: Arc<Notify>,
     cli: Db,
@@ -197,7 +196,6 @@ impl Rig {
         let frames = Arc::new(AtomicUsize::new(0));
         let held = Arc::new(AtomicBool::new(held));
         let eyes = Eyes::on_tokio_clock(Duration::from_secs(2));
-        let (checking, listening) = watch::channel(false);
         let press = Arc::new(Notify::new());
         let news = Arc::new(Notify::new());
         let (read_count, read_held) = (Arc::clone(&reads), Arc::clone(&held));
@@ -223,8 +221,7 @@ impl Rig {
         .with_wal_watch(false)
         .with_wake(Arc::clone(&press))
         .with_news(Arc::clone(&news))
-        .with_eyes(eyes.clone())
-        .with_checking(listening);
+        .with_eyes(eyes.clone());
         let stop = CancellationToken::new();
         let run_stop = stop.clone();
         let handle = tokio::spawn(async move { watcher.run(run_stop).await });
@@ -234,7 +231,6 @@ impl Rig {
             frames,
             held,
             eyes,
-            checking,
             press,
             news,
             cli,
@@ -265,10 +261,6 @@ impl Rig {
             .unwrap();
     }
 
-    fn check(&self, running: bool) {
-        self.checking.send_replace(running);
-    }
-
     fn reads(&self) -> usize {
         self.reads.load(Ordering::SeqCst)
     }
@@ -292,39 +284,39 @@ impl Rig {
 const SECOND: Duration = Duration::from_secs(1);
 
 #[tokio::test(start_paused = true)]
-async fn out_of_sight_in_a_check_five_commits_read_nothing_until_the_check_ends() {
+async fn out_of_sight_five_commits_read_once_30_seconds_after_the_first() {
     let rig = Rig::start("hidden-five", false).await;
     let base = rig.reads();
-    rig.check(true);
     for _ in 0..4 {
         rig.commit();
         rig.pass(SECOND).await;
         assert_eq!(rig.reads(), base);
     }
+    rig.pass(Duration::from_secs(24)).await;
     rig.commit();
-    rig.check(false);
-    rig.pass(SECOND).await;
+    rig.pass(Duration::from_secs(4)).await;
     assert_eq!(rig.reads(), base + 1);
-    rig.pass(Duration::from_secs(5)).await;
+    rig.pass(Duration::from_secs(60)).await;
     assert_eq!(rig.reads(), base + 1);
     rig.end().await;
 }
 
 #[tokio::test(start_paused = true)]
-async fn out_of_sight_with_no_check_a_commit_reads_at_once() {
+async fn out_of_sight_with_no_check_a_commit_waits_for_the_30_seconds_too() {
     let rig = Rig::start("hidden-idle", false).await;
     let base = rig.reads();
     rig.commit();
-    rig.pass(Duration::from_millis(400)).await;
+    rig.pass(Duration::from_secs(20)).await;
+    assert_eq!(rig.reads(), base);
+    rig.pass(Duration::from_secs(11)).await;
     assert_eq!(rig.reads(), base + 1);
     rig.end().await;
 }
 
 #[tokio::test(start_paused = true)]
-async fn in_sight_in_a_check_every_commit_reads() {
-    let rig = Rig::start("seen-check", false).await;
+async fn in_sight_every_commit_reads() {
+    let rig = Rig::start("seen", false).await;
     let base = rig.reads();
-    rig.check(true);
     for round in 1..=3 {
         rig.eyes.mark();
         rig.commit();
@@ -335,57 +327,38 @@ async fn in_sight_in_a_check_every_commit_reads() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_frame_after_old_parts_reads_at_once_before_the_check_ends() {
+async fn a_frame_after_old_parts_reads_at_once() {
     let rig = Rig::start("looked", false).await;
     let base = rig.reads();
-    rig.check(true);
     rig.commit();
     rig.pass(SECOND).await;
     assert_eq!(rig.reads(), base);
     rig.eyes.mark();
     rig.pass(Duration::from_millis(300)).await;
     assert_eq!(rig.reads(), base + 1);
-    rig.end().await;
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_check_that_never_ends_reads_once_30_seconds_after_the_first_commit() {
-    let rig = Rig::start("net", false).await;
-    let base = rig.reads();
-    rig.check(true);
-    rig.commit();
-    rig.pass(Duration::from_secs(10)).await;
-    rig.commit();
-    rig.pass(Duration::from_secs(10)).await;
-    rig.commit();
-    rig.pass(Duration::from_secs(9)).await;
-    assert_eq!(rig.reads(), base);
-    rig.pass(Duration::from_secs(2)).await;
+    rig.pass(Duration::from_secs(60)).await;
     assert_eq!(rig.reads(), base + 1);
     rig.end().await;
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_press_in_a_hidden_check_reads_at_once_and_the_end_adds_no_second_read() {
+async fn a_press_out_of_sight_reads_at_once_and_the_30_seconds_add_no_second_read() {
     let rig = Rig::start("press", false).await;
     let base = rig.reads();
-    rig.check(true);
     rig.commit();
     rig.pass(SECOND).await;
     rig.press.notify_one();
     rig.pass(Duration::from_millis(300)).await;
     assert_eq!(rig.reads(), base + 1);
-    rig.check(false);
-    rig.pass(Duration::from_secs(2)).await;
+    rig.pass(Duration::from_secs(60)).await;
     assert_eq!(rig.reads(), base + 1);
     rig.end().await;
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_commit_in_a_hidden_check_runs_the_asks_and_asks_for_a_frame_but_reads_nothing() {
+async fn a_commit_out_of_sight_runs_the_asks_and_asks_for_a_frame_but_reads_nothing() {
     let rig = Rig::start("asks", false).await;
     let (reads, asks, frames) = (rig.reads(), rig.asks(), rig.frames());
-    rig.check(true);
     rig.commit();
     rig.pass(Duration::from_millis(400)).await;
     assert_eq!(rig.asks(), asks + 1);
@@ -395,46 +368,31 @@ async fn a_commit_in_a_hidden_check_runs_the_asks_and_asks_for_a_frame_but_reads
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_read_in_flight_when_a_hidden_check_commits_is_not_followed_by_another_until_the_end() {
+async fn a_read_in_flight_when_a_commit_comes_out_of_sight_is_not_followed_by_another_at_once() {
     let rig = Rig::start("flight", true).await;
     let base = rig.reads();
-    rig.check(true);
     rig.commit();
     rig.pass(SECOND).await;
     rig.held.store(false, Ordering::SeqCst);
     rig.pass(Duration::from_secs(3)).await;
     assert_eq!(rig.reads(), base);
-    rig.check(false);
-    rig.pass(SECOND).await;
+    rig.pass(Duration::from_secs(30)).await;
     assert_eq!(rig.reads(), base + 1);
     rig.end().await;
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_job_end_without_a_commit_reads_at_the_check_end_or_at_once_with_no_check() {
+async fn a_job_end_without_a_commit_waits_out_of_sight_and_reads_at_once_in_sight() {
     let rig = Rig::start("job", false).await;
     let base = rig.reads();
-    rig.check(true);
     rig.news.notify_one();
     rig.pass(SECOND).await;
     assert_eq!(rig.reads(), base);
-    rig.check(false);
-    rig.pass(SECOND).await;
+    rig.pass(Duration::from_secs(30)).await;
     assert_eq!(rig.reads(), base + 1);
+    rig.eyes.mark();
     rig.news.notify_one();
     rig.pass(Duration::from_millis(300)).await;
     assert_eq!(rig.reads(), base + 2);
-    rig.end().await;
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_check_end_with_nothing_old_and_no_commit_reads_nothing() {
-    let rig = Rig::start("quiet-end", false).await;
-    let base = rig.reads();
-    rig.check(true);
-    rig.pass(Duration::from_secs(5)).await;
-    rig.check(false);
-    rig.pass(Duration::from_secs(2)).await;
-    assert_eq!(rig.reads(), base);
     rig.end().await;
 }

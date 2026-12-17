@@ -147,7 +147,7 @@ impl AppRuntime {
         });
 
         let mut tasks = Tasks::new(cancel.clone()).with_state_dir(state_dir.clone());
-        tasks.spawn("watcher", Arc::clone(&watcher).run(cancel.clone()));
+        tasks.spawn("watcher", watcher.run(cancel.clone()));
 
         let repaint = Self::repainting(Arc::clone(&on_change));
         let slice_rt = Arc::clone(&runtime);
@@ -163,8 +163,7 @@ impl AppRuntime {
         )
         .with_wake(Arc::clone(&watch_wake))
         .with_news(news_wake)
-        .with_eyes(eyes)
-        .with_checking(watcher.checking());
+        .with_eyes(eyes);
         tasks.spawn("dbwatch", dbwatch.run(cancel.clone()));
         tasks.spawn(
             "sessions",

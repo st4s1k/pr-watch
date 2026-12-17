@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### While the window is out of sight, the pages are read once in 30 seconds, not after every change
+
+- **Fixed** PR Watch no longer re-reads all its pages after each small change while its window is covered or closed, also when no check runs, for example while a session works. It reads them once, at the latest 30 seconds after the first change, and at once when the window is drawn again. This lowers the processor and battery use of the app.
+
 ### Merge waits until your teammate has read a "not changed" reply of yours
 
 - **Fixed** With "Post every reply" on, Merge no longer goes ahead before the teammate has read your "not changed" reply. The PR waits until they reply, resolve the thread or approve after it, or you mark the comment on the card, and the card says "waits for lena to read your reply". A comment by a bot, or by an account that is gone, holds nothing. Replies posted before this update hold nothing.
@@ -31,7 +35,7 @@ no line, or a file whose first heading differs from its line.
 
 ### While the window is out of sight, a check reads the pages once at its end
 
-- **Fixed** PR Watch no longer re-reads all its pages after each of the five or six small changes a check makes while its window is covered or closed. It reads them once when the check ends, at the latest 30 seconds after the first change. This lowers the processor and battery use of the app during checks.
+- **Fixed** PR Watch no longer re-reads all its pages after each of the five or six small changes a check makes while its window is covered or closed. It reads them once, at the latest 30 seconds after the first change. This lowers the processor and battery use of the app during checks.
 
 ### A session's end and its start each leave a clean record
 

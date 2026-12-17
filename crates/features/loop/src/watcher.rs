@@ -37,6 +37,7 @@ const UNWIND: Duration = Duration::from_secs(10);
 #[derive(Default)]
 struct Mark {
     begun: u64,
+    running: bool,
     last_end: Option<Instant>,
     last: Option<(i64, String, bool)>,
     paused: Option<Pause>,
@@ -59,7 +60,6 @@ pub struct Watcher {
     wake: Notify,
     mark: Mutex<Mark>,
     ended: watch::Sender<u64>,
-    checking: watch::Sender<bool>,
 }
 
 fn limit() -> Duration {
@@ -98,7 +98,6 @@ impl Watcher {
             wake: Notify::new(),
             mark: Mutex::new(Mark::default()),
             ended: watch::channel(0).0,
-            checking: watch::channel(false).0,
         })
     }
 
@@ -180,7 +179,7 @@ impl Watcher {
         let probe_github = {
             let mut mark = self.mark();
             mark.begun += 1;
-            self.checking.send_replace(true);
+            mark.running = true;
             mark.paused
                 .as_ref()
                 .is_some_and(|pause| pause.place == crate::net::Place::GitHub)
@@ -234,7 +233,7 @@ impl Watcher {
                     log::action(&pause.place.text());
                 }
             }
-            self.checking.send_replace(false);
+            mark.running = false;
             mark.last_end = Some(self.clock.begin());
             mark.last = Some((now, outcome.said, outcome.ok));
         }
@@ -336,17 +335,13 @@ impl Watcher {
         json!({"ok": ok, "message": message})
     }
 
-    pub fn checking(&self) -> watch::Receiver<bool> {
-        self.checking.subscribe()
-    }
-
     pub fn status(&self) -> Value {
         let (timing, minutes) = self.timing();
         let mark = self.mark();
         let facts = Facts {
             off: self.off.load(Ordering::SeqCst),
             asked: self.asked.load(Ordering::SeqCst),
-            checking: *self.checking.borrow(),
+            checking: mark.running,
             paused: mark
                 .paused
                 .as_ref()

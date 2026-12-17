@@ -6,7 +6,7 @@ use arc_swap::ArcSwap;
 use notify::event::{CreateKind, ModifyKind};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher as _};
 use serde_json::Value;
-use tokio::sync::{watch, Notify};
+use tokio::sync::Notify;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
 
@@ -31,7 +31,6 @@ pub struct DbWatch {
     external_wake: Arc<Notify>,
     news: Arc<Notify>,
     eyes: Option<Eyes>,
-    checking: Option<watch::Receiver<bool>>,
 }
 
 impl DbWatch {
@@ -52,7 +51,6 @@ impl DbWatch {
             external_wake: Arc::new(Notify::new()),
             news: Arc::new(Notify::new()),
             eyes: None,
-            checking: None,
         }
     }
 
@@ -77,12 +75,6 @@ impl DbWatch {
     #[must_use]
     pub fn with_eyes(mut self, eyes: Eyes) -> DbWatch {
         self.eyes = Some(eyes);
-        self
-    }
-
-    #[must_use]
-    pub fn with_checking(mut self, checking: watch::Receiver<bool>) -> DbWatch {
-        self.checking = Some(checking);
         self
     }
 
@@ -170,28 +162,13 @@ impl DbWatch {
     }
 
     fn looks_away(&self) -> bool {
-        let unseen = self.eyes.as_ref().is_some_and(|eyes| !eyes.is_seen());
-        unseen && self.checking.as_ref().is_some_and(|rx| *rx.borrow())
+        self.eyes.as_ref().is_some_and(|eyes| !eyes.is_seen())
     }
 
     async fn looked(&self) {
         match &self.eyes {
             Some(eyes) => eyes.looked().await,
             None => std::future::pending().await,
-        }
-    }
-
-    async fn check_ended(checking: &mut Option<watch::Receiver<bool>>) {
-        let Some(rx) = checking.as_mut() else {
-            return std::future::pending().await;
-        };
-        loop {
-            if rx.changed().await.is_err() {
-                return std::future::pending().await;
-            }
-            if !*rx.borrow_and_update() {
-                return;
-            }
         }
     }
 
@@ -226,7 +203,6 @@ impl DbWatch {
         let mut slice_job = Some(self.spawn_slices());
         let mut slice_dirty = false;
         let mut old: Option<Instant> = None;
-        let mut checking = self.checking.clone();
 
         let mut tick = tokio::time::interval(POLL);
         tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
@@ -268,15 +244,6 @@ impl DbWatch {
                     if self.eyes.as_ref().is_some_and(Eyes::is_seen) {
                         read = old.take().is_some();
                     }
-                }
-                () = Self::check_ended(&mut checking) => {
-                    let now = data.now();
-                    let moved = now != seen;
-                    seen = now;
-                    if moved && !self.run_asks(&stop).await {
-                        return;
-                    }
-                    read = old.take().is_some() || moved;
                 }
                 () = Self::net(old) => {
                     old = None;

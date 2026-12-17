@@ -1,5 +1,6 @@
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
+use crate::frames::Frames;
 use crate::reader::{Kept, Moment};
 use eframe::egui::Context;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
@@ -14,16 +15,25 @@ use std::time::{Duration, Instant};
 pub const MIN_GAP: Duration = Duration::from_millis(250);
 const QUIET: Duration = Duration::from_millis(60);
 const EVERY: Duration = Duration::from_secs(30);
+const SEEN_FOR: Duration = Duration::from_secs(2);
 const POLL_EVERY: Duration = Duration::from_millis(50);
 const WATCHED: [&str; 4] = ["state", "queue", "sessions", "topics"];
 
 #[derive(Clone, Copy)]
 pub struct Pace {
     pub net: Duration,
+    pub seen_for: Duration,
 }
 
 impl Pace {
-    pub const LIVE: Pace = Pace { net: EVERY };
+    pub const LIVE: Pace = Pace {
+        net: EVERY,
+        seen_for: SEEN_FOR,
+    };
+    pub const ALWAYS_SEEN: Pace = Pace {
+        net: EVERY,
+        seen_for: Duration::MAX,
+    };
 }
 
 pub type Reading = Result<Value, Error>;
@@ -150,6 +160,7 @@ pub struct Live {
     pub wake: Sender<()>,
     pub slow: Option<crate::slow::Slow>,
     pub took: Arc<AtomicU64>,
+    pub frames: Arc<Frames>,
 }
 
 pub fn its_own(path: &Path) -> bool {
@@ -226,10 +237,27 @@ fn watch_all<W: Watcher + Send + 'static>(mut watcher: W, tools: &Path) -> Box<d
     Box::new(watcher)
 }
 
-fn watching(tools: &Path, poll: bool, wake: Sender<()>) -> Option<Box<dyn Watcher + Send>> {
+#[derive(Clone)]
+struct Eyes {
+    wake: Sender<()>,
+    frames: Arc<Frames>,
+    ctx: Option<Context>,
+}
+
+impl Eyes {
+    fn news(&self) {
+        if self.frames.is_seen() {
+            let _ = self.wake.send(());
+        } else if let Some(ctx) = &self.ctx {
+            ctx.request_repaint();
+        }
+    }
+}
+
+fn watching(tools: &Path, poll: bool, eyes: Eyes) -> Option<Box<dyn Watcher + Send>> {
     let on_event = move |event: notify::Result<notify::Event>| {
         if event.is_ok_and(|e| wakes(&e.paths)) {
-            let _ = wake.send(());
+            eyes.news();
         }
     };
     if poll {
@@ -256,7 +284,7 @@ pub fn start_with(
     ctx: Option<Context>,
     read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
 ) -> Live {
-    run(tools, ctx, true, Pace::LIVE, read)
+    run(tools, ctx, true, Pace::ALWAYS_SEEN, read)
 }
 
 pub fn start_paced(
@@ -278,7 +306,13 @@ fn run(
     let (wake, woken) = channel::<()>();
     let keep = wake.clone();
     let (send, rx) = latest::<Reading>();
-    let mut _watcher = watching(tools, poll, wake.clone());
+    let frames = Arc::new(Frames::new(pace.seen_for, wake.clone()));
+    let eyes = Eyes {
+        wake: wake.clone(),
+        frames: Arc::clone(&frames),
+        ctx: ctx.clone(),
+    };
+    let mut _watcher = watching(tools, poll, eyes.clone());
     let tools = tools.to_path_buf();
     let took = Arc::new(AtomicU64::new(0));
     let timed = Arc::clone(&took);
@@ -303,7 +337,7 @@ fn run(
             }
             if DevHome::of(&tools) != home {
                 home = DevHome::of(&tools);
-                _watcher = watching(&tools, poll, wake.clone());
+                _watcher = watching(&tools, poll, eyes.clone());
             }
             let began = Instant::now();
             let reading = read(&tools, &mut kept);
@@ -332,5 +366,6 @@ fn run(
         wake: keep,
         slow: None,
         took,
+        frames,
     }
 }

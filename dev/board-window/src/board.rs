@@ -376,6 +376,9 @@ impl Board {
     }
 
     pub fn take(&mut self) {
+        if let Some(live) = &self.live {
+            live.frames.mark();
+        }
         while let Ok(log) = self.logs.1.try_recv() {
             self.suite = Some(log);
         }

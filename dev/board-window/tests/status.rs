@@ -330,12 +330,17 @@ fn fit_drops_follows_first_then_subtitle_cores_time() {
 fn the_read_row_shows_the_last_reads_time() {
     let (_send, rx) = prw_dev::live::latest();
     let (wake, _woken) = channel();
+    let wake_again = wake.clone();
     let mut board = Board::new(saved());
     board.follow(Live {
         rx,
         wake,
         slow: None,
         took: Arc::new(AtomicU64::new(220)),
+        frames: Arc::new(prw_dev::frames::Frames::new(
+            std::time::Duration::MAX,
+            wake_again,
+        )),
     });
     let mut h = drawn_from(board, WIDE);
     open_status(&mut h);

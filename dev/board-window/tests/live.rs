@@ -340,6 +340,7 @@ fn board_reading_keeps_prefilled_chart_when_settings_differ_from_previous() {
 fn board_take_skips_stale_queued_readings() {
     let (tx, rx) = live::latest();
     let (wake, _woken) = std::sync::mpsc::channel();
+    let wake_again = wake.clone();
     let mut stale = common::saved();
     stale["usage"]["chart"] = json!({"from": "stale"});
     stale["topics"] = json!([]);
@@ -356,6 +357,7 @@ fn board_take_skips_stale_queued_readings() {
         wake,
         slow: None,
         took: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        frames: Arc::new(prw_dev::frames::Frames::new(Duration::MAX, wake_again)),
     });
     board.take();
     assert_eq!(board.read["usage"]["chart"], json!({"from": "latest"}));
@@ -633,7 +635,10 @@ fn each_quiet_file_is_read_again_within_the_net() {
         let live = live::start_paced(
             w.path(),
             None,
-            live::Pace { net },
+            live::Pace {
+                net,
+                seen_for: Duration::MAX,
+            },
             move |_: &Path, _: &mut Kept| -> Reading {
                 Ok(json!({"seen": fs::read_to_string(&file).unwrap_or_default()}))
             },
@@ -648,4 +653,101 @@ fn each_quiet_file_is_read_again_within_the_net() {
             .unwrap_or_else(|_| panic!("{name} is never read again"));
         assert_eq!(next.unwrap()["seen"], json!("new"), "{name}");
     }
+}
+
+const SEEN_FOR: Duration = Duration::from_millis(150);
+
+fn unseen_live(w: &World, net: Duration, ctx: Option<egui::Context>) -> live::Live {
+    let live = live::start_paced(
+        w.path(),
+        ctx,
+        live::Pace {
+            net,
+            seen_for: SEEN_FOR,
+        },
+        counting(w.path().join("fail")),
+    );
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 1);
+    std::thread::sleep(SEEN_FOR * 3);
+    assert!(!live.frames.is_seen());
+    live
+}
+
+#[test]
+fn an_unseen_board_reads_at_most_once_per_net_however_often_a_file_changes() {
+    let w = World::new("unseen-net");
+    let net = Duration::from_millis(1200);
+    let live = unseen_live(&w, net, None);
+    let began = Instant::now();
+    let mut reads = 0;
+    let mut i = 0;
+    while began.elapsed() < net * 3 + net / 4 {
+        w.touch(&format!("f{i}"));
+        i += 1;
+        if live.rx.recv_timeout(Duration::from_millis(100)).is_ok() {
+            reads += 1;
+            assert!(
+                began.elapsed() >= net / 2,
+                "a change woke a read of an unseen board"
+            );
+        }
+    }
+    assert!((2..=4).contains(&reads), "{reads} reads in 3 nets");
+}
+
+#[test]
+fn a_press_reads_at_once_even_when_the_board_is_unseen() {
+    let w = World::new("unseen-press");
+    let live = unseen_live(&w, Duration::from_secs(20), None);
+    live.wake.send(()).unwrap();
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 2);
+}
+
+#[test]
+fn the_first_drawn_frame_after_unseen_wakes_one_read_at_once_and_no_more() {
+    let w = World::new("unseen-edge");
+    let live = unseen_live(&w, Duration::from_secs(20), None);
+    live.frames.mark();
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 2);
+    live.frames.mark();
+    live.frames.mark();
+    assert!(live.rx.recv_timeout(Duration::from_millis(800)).is_err());
+}
+
+#[test]
+fn a_drawn_board_reads_a_change_at_once_not_at_the_net() {
+    let w = World::new("seen-change");
+    let live = unseen_live(&w, Duration::from_secs(20), None);
+    live.frames.mark();
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 2);
+    w.touch("queue.log");
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 3);
+}
+
+#[test]
+fn a_change_while_unseen_asks_the_window_for_a_frame_so_an_idle_open_window_is_not_late() {
+    let w = World::new("unseen-asks");
+    let mut window = common::drawn_from(Board::new(json!({})), 1100.0);
+    window.run_steps(5);
+    let ctx = window.ctx.clone();
+    let _live = unseen_live(&w, Duration::from_secs(20), Some(ctx.clone()));
+    window.run_steps(5);
+    assert!(!ctx.has_requested_repaint());
+    w.touch("queue.log");
+    let end = Instant::now() + Duration::from_secs(3);
+    while !ctx.has_requested_repaint() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(ctx.has_requested_repaint(), "no frame was asked for");
+}
+
+#[test]
+fn a_board_taking_its_reading_counts_as_drawn() {
+    let w = World::new("take-marks");
+    let live = unseen_live(&w, Duration::from_secs(20), None);
+    let frames = Arc::clone(&live.frames);
+    let mut board = Board::new(serde_json::Value::Null);
+    board.follow(live);
+    board.take();
+    assert!(frames.is_seen());
 }

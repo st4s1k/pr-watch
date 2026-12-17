@@ -21,9 +21,8 @@ use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::item::ItemEvent;
-use prw_pr::items::ItemRow;
-use prw_pr::items::PrItem;
-use prw_pr::picture::Picture;
+use prw_pr::items::{ItemRow, PrItem};
+use prw_pr::picture::{Picture, Thread};
 use prw_pr::request::PullRequest;
 use prw_pr::treeread::TreeRead;
 use prw_store::keep::{self, SayEvent, SayMove};
@@ -353,12 +352,14 @@ impl<'a> Push<'a> {
                 keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &carried, ctx.now)?;
             }
             Outcome::LeaseLost => {
+                let written = keep::Replies::on(ctx.conn).written(key)?;
                 let lost = SayMove {
                     event: SayEvent::Drop,
                     who: Who::App,
                     why: "the push lost its lease",
                 };
                 keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &lost, ctx.now)?;
+                Self::reopen_dropped_comments(ctx, key, &written)?;
             }
             Outcome::Refused(_) => {}
         }
@@ -368,6 +369,28 @@ impl<'a> Push<'a> {
             Reword(key).forget(ctx)?;
             PushNote { post: self.post }.post_kept(ctx, repo, key);
             self.post.due(ctx, repo, key);
+        }
+        Ok(())
+    }
+
+    fn reopen_dropped_comments(
+        ctx: &mut Ctx,
+        key: &str,
+        written: &[keep::Reply],
+    ) -> Result<(), Failure> {
+        for reply in written {
+            let note = format!("{key}/{}", reply.thread);
+            let mark = keep::Keep::on(ctx.conn)
+                .note_get(Thread::SAID_FOR, &note)?
+                .unwrap_or_else(|| reply.thread.clone());
+            PrItem::of(key, &reply.thread).clear_said(ctx.conn)?;
+            Thread::clear_said_for(ctx.conn, key, &reply.thread)?;
+            keep::Keep::on(ctx.conn).note_del(Thread::READ, &format!("{key}/{mark}"))?;
+        }
+        if !written.is_empty() {
+            if let Some(session) = prw_sessions::tell::Tell::holder(ctx.conn, key) {
+                prw_sessions::tell::Tell::of(session.id.as_str(), key).forget_told(ctx.conn)?;
+            }
         }
         Ok(())
     }

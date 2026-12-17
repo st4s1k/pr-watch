@@ -168,6 +168,7 @@ impl State for Item {
                         link(ItemEvent::Stage, Item::Staged, SESSION),
                         link(ItemEvent::Applied, Item::Done, SESSION),
                         link(ItemEvent::NotFound, Item::Done, SESSION),
+                        link(ItemEvent::Unstage, Item::Open, APP),
                     ]
                 }
             }

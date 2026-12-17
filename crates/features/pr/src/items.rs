@@ -133,12 +133,26 @@ impl<'a> PrItem<'a> {
         keep::Keep::on(conn).note_put(SAID, &key_of(self.pr, self.item), text)
     }
 
+    pub fn clear_said(&self, conn: &Db) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(SAID, &key_of(self.pr, self.item))
+    }
+
     pub fn detail(&self, conn: &Db) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(DETAIL, &key_of(self.pr, self.item))
     }
 
     pub fn set_detail(&self, conn: &Db, detail: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(DETAIL, &key_of(self.pr, self.item), detail)
+    }
+
+    pub fn mark(&self, conn: &Db) -> String {
+        let openings =
+            door::MoveRow::entries(conn, ITEM, &key_of(self.pr, self.item), "open").unwrap_or(0);
+        if openings <= 1 {
+            self.item.to_string()
+        } else {
+            format!("{}@{openings}", self.item)
+        }
     }
 
     fn ready(&self, ctx: &mut Ctx, found: bool) -> Result<Machine<Item>, Failure> {

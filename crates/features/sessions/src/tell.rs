@@ -35,6 +35,10 @@ impl<'a> Tell<'a> {
 
     pub fn again(&self, conn: &mut Db) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(STOPPED, self.key)?;
+        self.forget_told(conn)
+    }
+
+    pub fn forget_told(&self, conn: &mut Db) -> Result<(), Failure> {
         let note = self.note();
         keep::Keep::on(conn).note_del(TOLD, &note)?;
         keep::Keep::on(conn).note_del(TOLD_AT, &note)

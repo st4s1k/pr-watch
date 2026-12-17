@@ -7,10 +7,13 @@ use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
+use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::call::{ENDED_FIXES, WAITS_FOR_CALL};
 use prw_pr::engine::{Ctx, PR};
-use prw_pr::picture::Picture;
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{PrItem, SAID};
+use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::fixsession::FixSession;
@@ -120,6 +123,39 @@ impl Act<'_> {
         Ok(found)
     }
 
+    fn open_for_fix(
+        ctx: &mut Ctx,
+        fixes: Fixes,
+        looked: &Looked,
+        key: &str,
+        kept: &Kept,
+        picture: &Picture,
+    ) -> Result<Option<Open>, Failure> {
+        let open = Open::read(ctx, key, picture)?.unsaid(ctx, key);
+        let none = |open: &Open, ctx: &Ctx| -> Result<bool, Failure> {
+            Ok(open.is_empty()
+                || open.only_already_there(ctx, key) && !FixSession(key).lives(ctx)?)
+        };
+        if !none(&open, ctx)? {
+            return Ok(Some(open));
+        }
+        let stay = Wait::of(ctx.conn, kept, key)?.since;
+        let held = Owner::of(
+            key,
+            picture.ticket.as_ref(),
+            &picture.branch,
+            Some(fixes.git),
+        )
+        .held_in(looked, ctx.conn, fixes.state_dir)
+        .is_some();
+        Held::hold(ctx, key, held, stay)?;
+        if !Self::nothing_to_fix(ctx, fixes, key, kept, picture, held)? {
+            return Ok(None);
+        }
+        let reopened = Open::read(ctx, key, picture)?.unsaid(ctx, key);
+        Ok((!none(&reopened, ctx)?).then_some(reopened))
+    }
+
     fn fixing(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
         let state_dir = fixes.state_dir;
         let fixing = Self::in_fixing(ctx)?;
@@ -128,23 +164,9 @@ impl Act<'_> {
         let looked = Looked::default();
         for (key, kept) in fixing {
             let picture = ctx.picture(&key)?;
-            let open = Open::read(ctx, &key, &picture)?.unsaid(ctx, &key);
-            let none_for_auto_fix = open.is_empty()
-                || open.only_already_there(ctx, &key) && !FixSession(&key).lives(ctx)?;
-            if none_for_auto_fix {
-                let stay = Wait::of(ctx.conn, &kept, &key)?.since;
-                let held = Owner::of(
-                    &key,
-                    picture.ticket.as_ref(),
-                    &picture.branch,
-                    Some(fixes.git),
-                )
-                .held_in(&looked, ctx.conn, state_dir)
-                .is_some();
-                Held::hold(ctx, &key, held, stay)?;
-                Self::nothing_to_fix(ctx, fixes, &key, &kept, &picture)?;
+            let Some(open) = Self::open_for_fix(ctx, fixes, &looked, &key, &kept, &picture)? else {
                 continue;
-            }
+            };
             if !Wait::on(ctx.conn, state_dir, &key)? {
                 Self::off_once(ctx, &key, &kept.job)?;
                 continue;
@@ -327,7 +349,8 @@ impl Act<'_> {
         key: &str,
         kept: &Kept,
         picture: &Picture,
-    ) -> Result<(), Failure> {
+        held: bool,
+    ) -> Result<bool, Failure> {
         let working = prw_sessions::record::Record::of_pr(ctx.conn, key)
             .map_err(usage)?
             .is_some_and(|session| session.state != "idle");
@@ -336,41 +359,91 @@ impl Act<'_> {
                 .iter()
                 .any(|row| row.state == "fixed_locally");
         if working || unstaged || picture.staged.fixes {
-            return Ok(());
+            return Ok(false);
         }
         if let Some(who) = Claim::held(ctx.conn, key)? {
             let line = format!("{key}: claimed by {who}: the open work waits for {who}");
-            return Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line);
+            Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line)?;
+            return Ok(false);
         }
         if !picture.needs_fix() {
             PullRequest::done(ctx, key, "nothing_to_fix", &kept.job)?;
             log::action(&format!("{key}: nothing to fix, {} ended", kept.job));
-            return Ok(());
+            return Ok(false);
         }
         let has_call = prw_pr::items::ItemRow::list(ctx, key)?
             .iter()
             .any(|row| row.kind == "finding" && row.state == "your_call")
             || picture.threads.iter().any(|thread| {
                 keep::Keep::on(ctx.conn)
-                    .note_get("said", &format!("{key}/{}", thread.id))
+                    .note_get(SAID, &format!("{key}/{}", thread.id))
                     .ok()
                     .flatten()
                     .is_some_and(|word| word.starts_with("your call"))
             });
-        if !has_call {
-            return Ok(());
+        if has_call {
+            let because = WAITS_FOR_CALL;
+            log::action(&format!("{key}: {because}"));
+            YourCall {
+                key,
+                job: &kept.job,
+                word: Pr::YourCall.id(),
+                because,
+                moves: true,
+            }
+            .send(ctx, fixes.git, fixes.branches)?;
+            return Ok(false);
         }
-        let because = WAITS_FOR_CALL;
-        log::action(&format!("{key}: {because}"));
-        YourCall {
-            key,
-            job: &kept.job,
-            word: Pr::YourCall.id(),
-            because,
-            moves: true,
+        Self::void_unpushed(ctx, key, kept, picture, held)
+    }
+
+    fn void_unpushed(
+        ctx: &mut Ctx,
+        key: &str,
+        kept: &Kept,
+        picture: &Picture,
+        held: bool,
+    ) -> Result<bool, Failure> {
+        let has_due_reply = keep::Replies::on(ctx.conn).of(key)?.iter().any(|one| {
+            matches!(
+                one.state,
+                keep::Say::Due | keep::Say::Sending | keep::Say::Unsure
+            )
+        });
+        if held
+            || FixSession(key).lives(ctx)?
+            || keep::Keep::on(ctx.conn).staged(key)?.is_some()
+            || has_due_reply
+        {
+            return Ok(false);
         }
-        .send(ctx, fixes.git, fixes.branches)?;
-        Ok(())
+        let mut voided = false;
+        for thread in Open::unanswered(&picture.threads) {
+            let item = PrItem::of(key, &thread.id);
+            let said = item.said(ctx.conn)?;
+            if said.is_some_and(|word| !word.starts_with("your call")) {
+                item.clear_said(ctx.conn)?;
+                Thread::clear_said_for(ctx.conn, key, &thread.id)?;
+                voided = true;
+            }
+        }
+        if !keep::Replies::on(ctx.conn).written(key)?.is_empty() {
+            let dropped = keep::SayMove {
+                event: keep::SayEvent::Drop,
+                who: Who::App,
+                why: "the fix never reached a push",
+            };
+            keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &dropped, ctx.now)?;
+            voided = true;
+        }
+        for row in prw_pr::items::ItemRow::list(ctx, key)?
+            .into_iter()
+            .filter(|row| row.state == "fixed_locally")
+        {
+            PrItem::of(key, &row.item).advance(ctx, ItemEvent::Unstage, Who::App, &kept.job)?;
+            voided = true;
+        }
+        Ok(voided)
     }
 
     pub fn start(

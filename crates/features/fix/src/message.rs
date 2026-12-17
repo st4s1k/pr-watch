@@ -7,7 +7,7 @@ use prw_store::story::Story;
 use prw_types::failure::Failure;
 use std::fmt::Write as _;
 
-use prw_pr::items::ItemRow;
+use prw_pr::items::{ItemRow, PrItem};
 
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
@@ -17,8 +17,15 @@ use crate::finding::Finding;
 pub(crate) const OPEN: [&str; 3] = ["open", "asked", "agreed"];
 
 #[derive(Clone)]
+pub struct OpenItem {
+    pub id: String,
+    pub kind: String,
+    pub mark: String,
+}
+
+#[derive(Clone)]
 pub struct Open {
-    pub items: Vec<(String, String)>,
+    pub items: Vec<OpenItem>,
     pub threads: Vec<Thread>,
 }
 
@@ -27,7 +34,14 @@ impl Open {
         let items = ItemRow::list(ctx, key)?
             .into_iter()
             .filter(|row| OPEN.contains(&row.state.as_str()))
-            .map(|row| (row.item, row.kind))
+            .map(|row| {
+                let mark = PrItem::of(key, &row.item).mark(ctx.conn);
+                OpenItem {
+                    id: row.item,
+                    kind: row.kind,
+                    mark,
+                }
+            })
             .collect();
         Ok(Open {
             items,
@@ -53,18 +67,18 @@ impl Open {
     }
 
     pub fn only_already_there(&self, ctx: &Ctx, key: &str) -> bool {
-        self.threads.is_empty() && self.items.iter().all(|(id, _)| ctx.existing(key, id))
+        self.threads.is_empty() && self.items.iter().all(|item| ctx.existing(key, &item.id))
     }
 
     pub fn ids(&self) -> String {
-        let mut ids: Vec<&str> = self.items.iter().map(|(id, _)| id.as_str()).collect();
+        let mut ids: Vec<&str> = self.items.iter().map(|item| item.id.as_str()).collect();
         ids.extend(self.threads.iter().map(|thread| thread.id.as_str()));
         ids.sort_unstable();
         ids.join(",")
     }
 
     pub fn marks(&self) -> Vec<String> {
-        let mut ids: Vec<String> = self.items.iter().map(|(id, _)| id.clone()).collect();
+        let mut ids: Vec<String> = self.items.iter().map(|item| item.mark.clone()).collect();
         ids.extend(self.threads.iter().map(Thread::mark));
         ids
     }
@@ -78,7 +92,8 @@ impl Open {
     #[must_use]
     pub fn only(mut self, ids: &[impl AsRef<str>], picture: &Picture) -> Open {
         let named = |id: &str| ids.iter().any(|named| named.as_ref() == id);
-        self.items.retain(|(id, _)| named(id));
+        self.items
+            .retain(|item| named(&item.id) || named(&item.mark));
         self.threads.retain(|thread| {
             named(&thread.id) || named(&thread.mark()) || named(&picture.label(&thread.id))
         });
@@ -159,10 +174,10 @@ impl Open {
             let of_kind: Vec<String> = self
                 .items
                 .iter()
-                .filter(|(_, item_kind)| item_kind == kind)
-                .map(|(id, _)| match Self::what(ctx, key, id, kind) {
-                    Some(what) => format!("{id} ({what})"),
-                    None => id.clone(),
+                .filter(|item| item.kind == kind)
+                .map(|item| match Self::what(ctx, key, &item.id, kind) {
+                    Some(what) => format!("{} ({what})", item.id),
+                    None => item.id.clone(),
                 })
                 .collect();
             if !of_kind.is_empty() {

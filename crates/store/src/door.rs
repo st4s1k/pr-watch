@@ -648,6 +648,17 @@ impl MoveRow {
         Ok(moves)
     }
 
+    pub fn entries(conn: &impl AsRx, tbl: &str, key: &str, to: &str) -> Result<u64, Failure> {
+        conn.as_rx()
+            .query_row(
+                "SELECT COUNT(*) FROM moves WHERE tbl = ?1 AND key = ?2 AND \"to\" = ?3 AND refused = 0",
+                params![tbl, key, to],
+                |row| row.get::<_, i64>(0),
+            )
+            .map(|count| u64::try_from(count).unwrap_or(0))
+            .map_err(broken)
+    }
+
     pub fn after_last(
         conn: &impl AsRx,
         tbl: &str,

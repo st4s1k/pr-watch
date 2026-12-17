@@ -267,6 +267,10 @@ impl Thread {
         keep::Keep::on(conn).note_put(Self::SAID_FOR, &format!("{key}/{}", self.id), &self.mark())
     }
 
+    pub fn clear_said_for(conn: &Db, key: &str, id: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(Self::SAID_FOR, &format!("{key}/{id}"))
+    }
+
     pub fn unread(&self) -> String {
         let newest = self.newest();
         let last = self.comments.iter().find(|say| say.id == newest);

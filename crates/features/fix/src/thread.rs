@@ -5,6 +5,7 @@ use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::session::Kind;
 use prw_pr::engine::Beats;
+use prw_pr::items::PrItem;
 use prw_sessions::owner::{Looked, Owner};
 use prw_sessions::record::Record;
 use prw_store::checkouts::Checkouts;
@@ -69,7 +70,7 @@ impl<'a> Told<'a> {
 }
 
 impl Lines {
-    fn open_work(card: &Value) -> Vec<Open> {
+    fn open_work(conn: &Db, key: &str, card: &Value) -> Vec<Open> {
         let findings = card["review"]["findings"].as_array().into_iter().flatten();
         let threads = card["fromReviewers"]["threads"]
             .as_array()
@@ -86,7 +87,11 @@ impl Lines {
                 })
                 .map(|(id, label, heard)| Open {
                     id: id.into(),
-                    mark: heard.unwrap_or(id).into(),
+                    mark: if comment {
+                        heard.unwrap_or(id).into()
+                    } else {
+                        heard.map_or_else(|| PrItem::of(key, id).mark(conn), String::from)
+                    },
                     key: label.unwrap_or(id).into(),
                     comment,
                 })
@@ -130,18 +135,13 @@ impl Lines {
             return waits;
         };
         let who = &told.session.id;
-        let heard = told
-            .heard
-            .iter()
-            .find(|heard| heard.split('@').next() == Some(one.id.as_str()))
-            .unwrap_or(&one.id);
         let read = keep::Keep::on(conn)
-            .note_get("read", &format!("{key}/{heard}"))
+            .note_get("read", &format!("{key}/{}", one.mark))
             .ok()
             .flatten()
             .and_then(|at| at.parse::<i64>().ok());
         let waiting = told.session.event == "approval";
-        let mut owner = match (read, told.at.filter(|_| told.heard.contains(heard))) {
+        let mut owner = match (read, told.at.filter(|_| told.heard.contains(&one.mark))) {
             (Some(since), _) if waiting => {
                 json!({"kind": "approval", "who": who, "since": stamp(since)})
             }
@@ -159,7 +159,7 @@ impl Lines {
             }
             (None, Some(at)) if now - at > ANSWER => {
                 json!({"kind": "stuck", "who": who, "since": stamp(at),
-                    "nudged": Nudge::when(conn, key, &one.id, at).map(stamp)})
+                    "nudged": Nudge::when(conn, key, &one.mark, at).map(stamp)})
             }
             (None, Some(at)) => json!({"kind": "sent", "who": who, "at": stamp(at)}),
             (None, None) => waits,
@@ -249,7 +249,7 @@ impl Lines {
             (Some(told), true) if told.session.kind == Kind::Fix => "started",
             (Some(_), true) => "telling",
         };
-        let work = Self::open_work(card);
+        let work = Self::open_work(conn, &key, card);
         let leftovers = Self::leftovers(state_dir, checkouts, &pass.live, &key, card);
         let ticket: Option<prw_types::TicketKey> =
             card["ticket"].as_str().and_then(|t| t.parse().ok());
@@ -293,9 +293,10 @@ impl Lines {
             told.heard
                 .iter()
                 .map(|id| {
+                    let bare = id.split('@').next().unwrap_or(id.as_str());
                     work.iter()
-                        .find(|one| one.id == *id)
-                        .map_or(id.as_str(), |one| one.key.as_str())
+                        .find(|one| one.mark == *id || one.id == bare)
+                        .map_or(bare, |one| one.key.as_str())
                 })
                 .collect()
         });

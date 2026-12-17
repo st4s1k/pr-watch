@@ -107,7 +107,7 @@ impl Items {
                 .threads
                 .iter()
                 .find(|thread| thread.named(id))
-                .map_or_else(|| id.clone(), Thread::mark);
+                .map_or_else(|| PrItem::of(key, id).mark(ctx.conn), Thread::mark);
             keep::Keep::on(ctx.conn).note_put(
                 Thread::READ,
                 &format!("{key}/{mark}"),

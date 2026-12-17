@@ -35,3 +35,11 @@ mod world;
 #[cfg(test)]
 #[path = "tests/hunt_net.rs"]
 mod hunt_net;
+
+#[cfg(test)]
+#[path = "tests/said.rs"]
+mod said;
+
+#[cfg(test)]
+#[path = "tests/reopened.rs"]
+mod reopened;

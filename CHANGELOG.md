@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A comment or finding that is not really fixed is open work again, and its session is told
+
+- **Fixed** A comment or finding marked fixed without a push now becomes open work again.
+  PR Watch drops the stale note and starts a fix session instead of leaving the PR stuck in Fixing.
+- **Fixed** When you open a finding again, the live fix session now hears about it on the next check.
+  If the session does not answer, PR Watch also reminds it on time.
+
 ### PR Watch shows one icon in the Dock, also after an update and after a closed chat
 
 - **Fixed** A chat you close, stop or clear in the Dev chat now ends its program within seconds, and an idle Dev chat ends it after 30 minutes, as other chats do.

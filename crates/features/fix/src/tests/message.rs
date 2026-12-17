@@ -53,7 +53,11 @@ fn first_prompt_names_the_story_work_folder_with_decisions() {
         ..Picture::default()
     };
     let open = Open {
-        items: vec![("f1".into(), "finding".into())],
+        items: vec![OpenItem {
+            id: "f1".into(),
+            kind: "finding".into(),
+            mark: "f1".into(),
+        }],
         threads: vec![],
     };
     let prompt = open.first_prompt(&ctx, "ops#310", &picture, None, None);

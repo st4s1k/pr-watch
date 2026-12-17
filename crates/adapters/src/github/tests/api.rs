@@ -596,3 +596,38 @@ fn read_retries_at_2_4_8_and_skips_4xx_graphql_and_writes() {
     let _ = api5.read("github.com", "capped", Duration::from_secs(3));
     assert_eq!(*waits.lock().unwrap(), [Duration::from_secs(2)]);
 }
+
+#[test]
+fn a_host_that_is_away_gets_one_try_a_call_until_it_answers() {
+    use std::sync::{Arc, Mutex};
+
+    let waits = Arc::new(Mutex::new(Vec::<u64>::new()));
+    let record_waits = Arc::clone(&waits);
+    let waited = || std::mem::take(&mut *waits.lock().unwrap());
+    let api = Api::new()
+        .expect("the client")
+        .with_sleep(move |dur| record_waits.lock().unwrap().push(dur.as_secs()));
+    let read = |host: &str| api.read(host, "user", Duration::from_secs(30));
+
+    let _s = testkit::Sandbox::answering(&json!([]));
+    let (url, handle) = drop_then_ok(6);
+    std::env::set_var("PRW_GITHUB_API", &url);
+    assert!(read("github.com").is_err());
+    assert_eq!(waited(), [2, 4, 8], "the first call tries again");
+    assert!(read("").is_err());
+    assert_eq!(waited(), [0u64; 0], "the next one does not");
+    assert!(read("ghe.example.com").is_ok());
+    assert_eq!(waited(), [2], "another host has its own tries");
+    assert_eq!(handle.join().unwrap(), 7);
+
+    let (url, handle) = drop_then_ok(0);
+    std::env::set_var("PRW_GITHUB_API", &url);
+    assert!(read("github.com").is_ok(), "back at the first try");
+    assert_eq!(handle.join().unwrap(), 1);
+
+    let (url, handle) = drop_then_ok(1);
+    std::env::set_var("PRW_GITHUB_API", &url);
+    assert!(read("github.com").is_ok());
+    assert_eq!(waited(), [2], "a host that answered gets its tries back");
+    assert_eq!(handle.join().unwrap(), 2);
+}

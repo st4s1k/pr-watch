@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use reqwest::blocking::Client;
@@ -21,6 +22,7 @@ const RETRY_WAITS: [Duration; 3] = [
 pub(super) struct Api {
     client: Client,
     sleep: Arc<dyn Fn(Duration) + Send + Sync>,
+    away: Mutex<HashSet<String>>,
 }
 
 struct SendErr {
@@ -103,6 +105,7 @@ impl Api {
         Ok(Api {
             client,
             sleep: Arc::new(|wait| std::thread::sleep(prw_types::clock::real(wait.as_secs_f64()))),
+            away: Mutex::default(),
         })
     }
 
@@ -352,6 +355,18 @@ impl Api {
         }
     }
 
+    fn named(host: &str) -> &str {
+        if host.is_empty() {
+            "github.com"
+        } else {
+            host
+        }
+    }
+
+    fn away(&self) -> MutexGuard<'_, HashSet<String>> {
+        self.away.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn send_with_retry(
         &self,
         host: &str,
@@ -365,22 +380,24 @@ impl Api {
             tries += 1;
             let left = limit.saturating_sub(began.elapsed());
             match self.send(host, token, call, left) {
-                Ok(answer) => return (Ok(answer), tries),
+                Ok(answer) => {
+                    self.away().remove(Self::named(host));
+                    return (Ok(answer), tries);
+                }
                 Err(err) => {
-                    let within_tries = usize::try_from(tries).is_ok_and(|n| n <= RETRY_WAITS.len());
                     let network = matches!(err.why, "connect" | "timeout" | "closed");
-                    if !(call.retryable && within_tries && network && !process::is_halted()) {
+                    if !(call.retryable && network && !process::is_halted()) {
                         return (Err(err), tries);
                     }
-                    let Some(&wait) = usize::try_from(tries - 1)
+                    let left = limit.saturating_sub(began.elapsed());
+                    let wait = usize::try_from(tries - 1)
                         .ok()
                         .and_then(|idx| RETRY_WAITS.get(idx))
-                    else {
+                        .filter(|wait| left > **wait && !self.away().contains(Self::named(host)));
+                    let Some(&wait) = wait else {
+                        self.away().insert(Self::named(host).to_string());
                         return (Err(err), tries);
                     };
-                    if limit.saturating_sub(began.elapsed()) <= wait {
-                        return (Err(err), tries);
-                    }
                     (self.sleep)(wait);
                 }
             }
@@ -556,7 +573,7 @@ impl Api {
     }
 
     fn failed(host: &str, why: &reqwest::Error) -> Failed {
-        let host = if host.is_empty() { "github.com" } else { host };
+        let host = Self::named(host);
         if why.is_connect() {
             if why.is_timeout() {
                 Failed::Said(format!("could not reach {host}"))

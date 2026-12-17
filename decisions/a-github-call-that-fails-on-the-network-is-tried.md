@@ -10,3 +10,7 @@ state: in force
 A 4xx or a GraphQL error is never tried again.
 Why: the maintainer: "the internet is spotty ... retry with exponential backoff"; a change that timed out after it
 was sent may have landed, and a second try would post it twice.
+Then (2026-12-17): only the first failing call to a host is tried again. Once it gives up, every later call to that
+host gets one try, until the host answers. Why: with GitHub away each of a check's six calls in a row waited its own
+14 s, so "can't reach GitHub" came minutes late. A check that met its time limit left error records. The dev chat added
+this.

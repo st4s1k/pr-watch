@@ -453,6 +453,75 @@ mod errors {
     }
 
     #[test]
+    fn a_check_with_github_and_jira_away_tries_again_only_at_its_first_call() {
+        let s = Sandbox::new(PRW);
+        s.jira_login();
+        s.config(&away_config());
+        pause(&s);
+        let server = serve(&s, &[("PRW_TIME_SCALE", "120")]);
+        assert!(wait(|| log(&s, "actions")
+            .iter()
+            .any(|line| line.ends_with("paused: can't reach GitHub"))));
+        let seen = s.github_seen();
+        assert!(seen.len() > 4, "{seen:?}");
+        assert!(seen[..4].iter().all(|call| *call == seen[0]), "{seen:?}");
+        assert!(
+            seen[4..]
+                .iter()
+                .filter(|call| *call != "GET rate_limit")
+                .enumerate()
+                .all(|(at, call)| !seen[4..4 + at].contains(call)),
+            "a call after the first was tried again: {seen:#?}"
+        );
+        assert_eq!(
+            get(&server, "/api/errors")["summary"],
+            json!({"open": 0, "worst": null})
+        );
+    }
+
+    #[test]
+    fn a_check_with_only_jira_away_ends_and_leaves_no_error_record() {
+        let s = Sandbox::new(PRW);
+        s.jira_login();
+        s.config(&away_config());
+        s.world(&world(0, None));
+        check_once(&s);
+        let actions = log(&s, "actions");
+        assert!(
+            actions.iter().any(|line| line.contains(" check: ")),
+            "{actions:?}"
+        );
+        assert!(open_errors(&s).is_empty(), "{:?}", open_errors(&s));
+    }
+
+    #[test]
+    fn github_back_after_the_first_call_lets_the_check_go_on_with_no_error_record() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let mut back: serde_json::Value = serde_json::from_str(&world(0, None)).unwrap();
+        back["answers"]
+            .as_array_mut()
+            .unwrap()
+            .insert(0, json!({"call": "GET user", "drop": true}));
+        s.world(&back.to_string());
+        let run = s.prw_with(&[("PRW_TIME_SCALE", "120")], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let actions = log(&s, "actions");
+        assert!(
+            actions.iter().any(|line| line.contains("1 repos, 1 PRs")),
+            "{actions:?}"
+        );
+        assert!(open_errors(&s).is_empty(), "{:?}", open_errors(&s));
+    }
+
+    fn away_config() -> String {
+        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let site = format!("http://{}", free.local_addr().unwrap());
+        json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 60, "jira_site": site})
+            .to_string()
+    }
+
+    #[test]
     fn no_health_problem_while_paused_for_the_network() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);

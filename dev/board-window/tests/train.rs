@@ -62,6 +62,7 @@ struct FakeTrain {
     own: RefCell<BTreeMap<String, Own>>,
     own_slots: Cell<usize>,
     own_started: RefCell<Vec<String>>,
+    own_at_checks: RefCell<Vec<Vec<String>>>,
     own_results: RefCell<Vec<Option<(String, Own)>>>,
     bases: BTreeMap<String, String>,
 }
@@ -100,6 +101,7 @@ impl FakeTrain {
             own: RefCell::new(BTreeMap::new()),
             own_slots: Cell::new(0),
             own_started: RefCell::new(vec![]),
+            own_at_checks: RefCell::new(vec![]),
             own_results: RefCell::new(vec![]),
             bases: BTreeMap::new(),
         }
@@ -158,6 +160,12 @@ impl TrainWorld for FakeTrain {
     fn check_tip(&self, stacked: &[StackedCar]) -> TrainCheck {
         let ids: Vec<String> = stacked.iter().map(|s| s.car.id.clone()).collect();
         self.checked_tips.borrow_mut().push(ids.clone());
+        self.own_at_checks.borrow_mut().push(
+            ids.iter()
+                .filter(|id| self.own.borrow().contains_key(*id))
+                .cloned()
+                .collect(),
+        );
         self.pushes_before_check
             .borrow_mut()
             .push(self.pushed.borrow().len());
@@ -381,6 +389,34 @@ fn a_proven_part_that_cannot_be_pushed_does_not_stop_the_rest() {
         Some(TrainResult::Conflict { tip: None, .. })
     ));
     assert_eq!(w.pushed.borrow().as_slice(), [vec!["c1", "c2"], vec!["c4"]]);
+}
+
+#[test]
+fn a_car_taken_alone_has_its_own_check_ended_before_the_train_check() {
+    let w = FakeTrain::new(1_000);
+    w.own.borrow_mut().insert("c1".to_string(), Own::Running);
+    MergeTrain::process_batch(&w, four_cars()[..1].to_vec());
+    assert_eq!(w.checked_tips.borrow().as_slice(), [["c1"]]);
+    assert_eq!(w.own_at_checks.borrow().as_slice(), [Vec::<&str>::new()]);
+}
+
+#[test]
+fn two_cars_keep_their_own_checks_while_the_train_is_checked() {
+    let mut w = FakeTrain::new(1_000);
+    w.failing_cars.insert("c2".into());
+    w.own.borrow_mut().insert("c1".to_string(), Own::Green);
+    w.own.borrow_mut().insert("c2".to_string(), red_alone("c2"));
+    MergeTrain::process_batch(&w, four_cars()[..2].to_vec());
+    assert_eq!(
+        w.checked_tips.borrow().as_slice(),
+        [vec!["c1", "c2"], vec!["c1"]]
+    );
+    assert_eq!(
+        w.own_at_checks.borrow().as_slice(),
+        [vec!["c1", "c2"], vec![]]
+    );
+    assert_eq!(w.read_result("c2"), Some(failed_alone("c2", "s2")));
+    assert_eq!(w.pushed.borrow().as_slice(), [["c1"]]);
 }
 
 #[test]
@@ -1303,7 +1339,7 @@ fn real_train_check_tip_keeps_ci_checked_after_clean_replay() {
     ship.work = w.tmp.join("work");
     ship.loud = false;
     let train = TrainReal::of(&ship);
-    let car1 = real_car("", "app", &c1, "Add a", "", &base);
+    let mut car1 = real_car("", "app", &c1, "Add a", "", &base);
     train.own_start(&car1);
     assert_eq!(train.own_of(&car1), Some(Own::Green));
     let lone = StackedCar {
@@ -1311,6 +1347,15 @@ fn real_train_check_tip_keeps_ci_checked_after_clean_replay() {
         tip: c1.clone(),
     };
     assert_eq!(train.check_tip(&[lone]), TrainCheck::Green);
+    let mut foreign = car1.clone();
+    foreign.pid = 1;
+    train.own_end(&foreign);
+    assert_eq!(
+        train.own_of(&car1),
+        Some(Own::Green),
+        "a car of another process keeps its check"
+    );
+    car1.pid = std::process::id();
     train.own_end(&car1);
     assert_eq!(train.own_of(&car1), None);
 

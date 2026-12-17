@@ -324,7 +324,8 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   and `tools` join `state/train/`. One leader waits up to 2 minutes or 6 commits, stacks them in `work/train`, and runs
   one check on the tip. On green, it pushes once to `main` and marks all items done. On red, it bisects the stack to
   isolate the failing commit, sends it to its fix session, and pushes the rest. A ship that waits for the train is
-  checked alone meanwhile (`ship/ownchecks.rs`), and the result is in `state/train-own/`. One that is red alone leaves
+  checked alone meanwhile (`ship/ownchecks.rs`), and the result is in `state/train-own/`. A car the leader takes alone
+  has its own check ended at once, because the train checks the same change. One that is red alone leaves
   the line and goes back to its builder. The leader boards the green ones first. When the tip is red, the leader waits
   for the own checks of its batch that still run. Every car that is red alone then leaves at once, and the rest gets one
   new check. It bisects only when none is red alone. The part before the failing commit, proven green by the bisect,

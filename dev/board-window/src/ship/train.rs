@@ -263,6 +263,9 @@ impl MergeTrain {
         let base = w.fetch_main();
         let mut stacked = Self::stack_all(w, &base, cars);
         while !stacked.is_empty() {
+            if let [only] = stacked.as_slice() {
+                w.own_end(&only.car);
+            }
             match w.check_tip(&stacked) {
                 TrainCheck::Green => {
                     Self::land_green(w, &stacked);

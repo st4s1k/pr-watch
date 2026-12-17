@@ -141,6 +141,9 @@ impl<'a> OwnReal<'a> {
     }
 
     pub(super) fn end(&self, car: &TrainCar) {
+        if car.pid != std::process::id() {
+            return;
+        }
         if let Turn::Going(mut going) = self.turn.replace(Turn::New) {
             going.run.cancel(&RealCi::from(self.real, &car.sha));
             TryLock::free(&self.slot(going.branch));

@@ -645,7 +645,7 @@ fn pictures_under(folder: &Path, root: &Path, found: &mut BTreeSet<String>) {
             .is_some_and(|kind| kind == "png" || kind == "svg")
         {
             let from_root = path.strip_prefix(root).expect("under the root");
-            found.insert(from_root.to_string_lossy().into_owned());
+            found.insert(from_root.to_string_lossy().replace('\\', "/"));
         }
     }
 }

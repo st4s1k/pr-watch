@@ -65,6 +65,10 @@ fn tracked_only(path: &Path) -> bool {
         .is_some_and(|name| name.to_str().is_some_and(|n| n.starts_with("tracked.")))
 }
 
+pub(crate) fn bash_path(path: &str) -> String {
+    path.replace('\\', "/")
+}
+
 pub(crate) fn world() -> (World, String) {
     let n = WORLDS.fetch_add(1, Ordering::Relaxed);
     let root = std::env::temp_dir().join(format!("prw-guard-{}-{n}", std::process::id()));

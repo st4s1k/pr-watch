@@ -2003,6 +2003,7 @@ mod fakes_build {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_sandboxs_fake_is_a_symlink_to_the_built_program() {
         let s = Sandbox::new(PRW);
@@ -3331,7 +3332,10 @@ mod run_leftovers {
     fn an_alone_prw_folder_goes_with_its_sandbox() {
         let s = Sandbox::alone(PRW);
         let root = s.root().to_path_buf();
-        assert!(root.join("alone").join("ticket-workflow").is_file());
+        assert!(root
+            .join("alone")
+            .join(format!("ticket-workflow{}", env::consts::EXE_SUFFIX))
+            .is_file());
         assert_eq!(s.prw(&["version"]).code, 0);
         drop(s);
         assert!(!root.exists(), "the sandbox and its alone folder are gone");
@@ -3641,7 +3645,7 @@ mod table_senders {
                     .chain(ENTERS.iter())
                     .any(|call| code.contains(call))
             })
-            .map(|(path, code)| (path.display().to_string(), code))
+            .map(|(path, code)| (path.to_string_lossy().replace('\\', "/"), code))
             .collect()
     }
 

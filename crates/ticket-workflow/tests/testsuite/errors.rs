@@ -463,7 +463,7 @@ pub(crate) mod errors_health {
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(
             opened(&s)[0]["path"],
-            s.state().join("logs/actions.log").to_str().unwrap()
+            s.state().join("logs").join("actions.log").to_str().unwrap()
         );
         assert_eq!(opened(&s)[0]["what"], "open");
         let revealed = post(

@@ -64,8 +64,20 @@ impl World {
                 fs::write(folder.join(extra), text).unwrap();
             }
         }
-        let bin = s.bin().to_string_lossy().into_owned();
-        let path = std::env::join_paths([bin.as_str(), "/usr/bin", "/bin"]).unwrap();
+        let mut entries = vec![s.bin()];
+        if let Some(git_dir) = std::env::var_os("PATH").and_then(|current| {
+            std::env::split_paths(&current).find(|dir| {
+                dir.join(format!("git{}", std::env::consts::EXE_SUFFIX))
+                    .is_file()
+            })
+        }) {
+            entries.push(git_dir);
+        }
+        if cfg!(unix) {
+            entries.push(Path::new("/usr/bin").to_path_buf());
+            entries.push(Path::new("/bin").to_path_buf());
+        }
+        let path = std::env::join_paths(&entries).unwrap();
         let env = vec![
             (
                 "PRW_RELEASE_DIR".into(),
@@ -103,7 +115,7 @@ fn snapshot(s: &Sandbox) -> BTreeMap<String, String> {
                 .strip_prefix(root)
                 .unwrap()
                 .to_string_lossy()
-                .into_owned();
+                .replace('\\', "/");
             if name.starts_with("state/logs")
                 || name.starts_with("state/pr-watch.db")
                 || name == "home/claude-starts.jsonl"

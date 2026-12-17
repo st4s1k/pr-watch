@@ -63,6 +63,7 @@ fn a_chat_with_a_name_arg_names_its_session_so() {
     assert_eq!(ChatSession::name(&state_dir, &conn, &chat), "pr-watch-dev");
     chat.args = json!({});
     assert_eq!(ChatSession::name(&state_dir, &conn, &chat), "0a1b2c3d-chat");
+    drop(conn);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

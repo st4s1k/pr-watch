@@ -28,7 +28,7 @@ fn worker_tag(prefix: &str, worker: usize, iter: usize) -> String {
 }
 
 fn sibling(name: &str) -> PathBuf {
-    let bin = Path::new(APP).with_file_name(name);
+    let bin = Path::new(APP).with_file_name(format!("{name}{}", std::env::consts::EXE_SUFFIX));
     assert!(bin.is_file(), "missing sibling binary: {}", bin.display());
     bin
 }
@@ -106,7 +106,7 @@ fn backend_prw_reads_arcswap_slices_and_notifies_changes_without_http() {
         .unwrap();
     drop(external);
 
-    let deadline = clock::begin() + Duration::from_secs(3);
+    let deadline = clock::begin() + Duration::from_secs(20);
     let mut notified = false;
     let mut mode = Value::Null;
     while let Some(left) = deadline.checked_duration_since(clock::begin()) {

@@ -1112,6 +1112,7 @@ mod refs {
                 copy.to_str().unwrap(),
             ],
         );
+        git_in(&copy, &["config", "core.autocrlf", "false"]);
         skill(&seed, "release two\n");
         std::fs::create_dir_all(seed.join("changelog")).unwrap();
         std::fs::write(
@@ -1360,6 +1361,7 @@ mod sessions {
             kept[0]["path"]
                 .as_str()
                 .unwrap()
+                .replace('\\', "/")
                 .ends_with(&format!("{place}.txt")),
             "{mine}"
         );
@@ -1367,6 +1369,7 @@ mod sessions {
             kept[1]["path"]
                 .as_str()
                 .unwrap()
+                .replace('\\', "/")
                 .ends_with(&format!("{place}.log")),
             "{mine}"
         );
@@ -1374,6 +1377,7 @@ mod sessions {
             kept[2]["path"]
                 .as_str()
                 .unwrap()
+                .replace('\\', "/")
                 .ends_with(&format!("{place}-2.log")),
             "{mine}"
         );

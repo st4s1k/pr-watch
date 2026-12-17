@@ -162,7 +162,10 @@ impl Sandbox {
         {
             let name = one.file_name();
             let text = name.to_string_lossy();
-            if one.path().is_file() && !text.starts_with("pr-watch-session") && !text.contains('.')
+            let stem = text.strip_suffix(env::consts::EXE_SUFFIX);
+            if one.path().is_file()
+                && !text.starts_with("pr-watch-session")
+                && stem.is_some_and(|part| !part.contains('.'))
             {
                 let to = folder.join(&name);
                 let _ = fs::hard_link(one.path(), &to)

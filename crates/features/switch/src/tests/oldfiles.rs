@@ -17,7 +17,9 @@ fn backup(world: &World, name: &str, days: u64) {
     fs::create_dir_all(file.parent().expect("a parent")).expect("backups");
     fs::write(&file, "{}\n").expect("a backup");
     let written = clock::now().unsigned_abs() - days * 24 * 3600;
-    fs::File::open(&file)
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&file)
         .expect("the backup")
         .set_modified(UNIX_EPOCH + Duration::from_secs(written))
         .expect("its time");

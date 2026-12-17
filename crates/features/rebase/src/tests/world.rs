@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use prw_core::cli::provider::MockProvider;
@@ -153,27 +153,42 @@ impl Mocks {
     }
 }
 
+static WORLDS: AtomicUsize = AtomicUsize::new(0);
+
+struct OwnedFolder(PathBuf);
+
+impl Drop for OwnedFolder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 pub(crate) struct World {
     pub folder: PathBuf,
     pub state_dir: StateDir,
     pub conn: Db,
     pub reg: Registry,
+    _owned: OwnedFolder,
 }
 
 impl World {
     pub fn new(name: &str) -> World {
-        let folder = std::env::temp_dir().join(format!("prw-rebase-{}-{name}", std::process::id()));
+        let n = WORLDS.fetch_add(1, Ordering::Relaxed);
+        let folder =
+            std::env::temp_dir().join(format!("prw-rebase-{}-{n}-{name}", std::process::id()));
         let state_dir = StateDir::new(&folder);
         std::env::set_var("HOME", &folder);
         std::env::set_var("CLAUDE_CONFIG_DIR", &folder);
         let conn = store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
         prw_pr::register(&mut reg);
+        let owned = OwnedFolder(folder.clone());
         let world = World {
             folder,
             state_dir,
             conn,
             reg,
+            _owned: owned,
         };
         let skill = world
             .state_dir
@@ -311,11 +326,5 @@ impl World {
     pub fn job(&mut self, key: &str) -> String {
         let pr = PullRequest::load(&self.ctx(NOW), key).unwrap();
         pr.kept().job.clone()
-    }
-}
-
-impl Drop for World {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.folder);
     }
 }

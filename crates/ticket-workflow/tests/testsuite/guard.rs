@@ -7,7 +7,7 @@ use prw_core::session::Kind;
 use serde_json::{json, Value};
 use testkit::{Run, Sandbox};
 
-use crate::common::guardworld::{bash, hook, limits, refused, world, KINDS};
+use crate::common::guardworld::{bash, hook, limits, prw_apart, refused, world, KINDS};
 use crate::common::{session_id, PRW};
 
 fn words(s: &Sandbox, kind: &str) -> Value {
@@ -316,11 +316,7 @@ fn a_review_may_write_in_the_tickets_folder_and_no_other_kind_may() {
         |kind: &str| json!({"kind": kind, "folders": [folder], "tickets_dir": "~/t"}).to_string();
     let write = |kind: &str, path: &Path| {
         let call = json!({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
-            &call.to_string(),
-            &["guard", &limits(kind)],
-        )
+        prw_apart(&s, &call.to_string(), &["guard", &limits(kind)])
     };
     assert_eq!(write("review", &tickets.join("X/WORK.md")).code, 0);
     assert!(refused(&write(
@@ -339,11 +335,7 @@ fn a_review_may_edit_its_own_skill_and_no_other_skill_or_kind() {
     let write = |kind: &str, path: &Path| {
         let limits = json!({"kind": kind, "folders": [folder]}).to_string();
         let call = json!({"tool_name": "Edit", "tool_input": {"file_path": path}, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
-            &call.to_string(),
-            &["guard", &limits],
-        )
+        prw_apart(&s, &call.to_string(), &["guard", &limits])
     };
     let read_md = skills.join("prw-pr-review/references/read.md");
     assert_eq!(write("review", &read_md).code, 0);
@@ -369,11 +361,7 @@ fn a_review_reads_the_teams_team_file_and_nothing_else_of_that_skill() {
         let limits = json!({"kind": kind, "folders": [folder]}).to_string();
         let call =
             json!({"tool_name": tool, "tool_input": {"file_path": team.join(file)}, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
-            &call.to_string(),
-            &["guard", &limits],
-        )
+        prw_apart(&s, &call.to_string(), &["guard", &limits])
     };
     assert_eq!(run("review", "Read", "TEAM.md").code, 0);
     assert!(refused(&run("review", "Write", "TEAM.md")));
@@ -395,11 +383,7 @@ fn a_session_reads_its_own_saved_tool_output_and_nothing_else_there() {
         let run = |tool: &str, path: &Path| {
             let call = json!({"tool_name": tool, "tool_input": {"file_path": path},
                 "cwd": folder, "session_id": "s1"});
-            s.prw_with(
-                &[("TMPDIR", "/var/empty")],
-                &call.to_string(),
-                &["guard", &limits],
-            )
+            prw_apart(&s, &call.to_string(), &["guard", &limits])
         };
         assert_eq!(run("Read", &own.join("big.txt")).code, 0, "{kind}");
         assert!(refused(&run("Write", &own.join("big.txt"))), "{kind}");
@@ -424,11 +408,7 @@ fn a_session_writes_in_its_own_scratchpad_and_not_a_siblings() {
         let run = |path: &str| {
             let call = json!({"tool_name": "Write", "tool_input": {"file_path": path},
                 "cwd": folder, "session_id": "s1"});
-            s.prw_with(
-                &[("TMPDIR", "/var/empty")],
-                &call.to_string(),
-                &["guard", &limits],
-            )
+            prw_apart(&s, &call.to_string(), &["guard", &limits])
         };
         assert_eq!(run(&pad("s1")).code, 0, "{kind}");
         assert!(refused(&run(&pad("s2"))), "{kind}");
@@ -447,11 +427,7 @@ fn a_review_saves_a_job_log_only_into_its_own_scratchpad() {
     let run = |command: &str| {
         let call = json!({"tool_name": "Bash", "tool_input": {"command": command},
             "cwd": folder, "session_id": "s1"});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
-            &call.to_string(),
-            &["guard", &review],
-        )
+        prw_apart(&s, &call.to_string(), &["guard", &review])
     };
     let own = run(&format!("pr-watch read job orders 671598 {}", pad("s1")));
     assert_eq!(own.code, 0, "{}", own.err);
@@ -478,11 +454,7 @@ fn a_review_saves_a_pr_file_only_into_its_own_scratchpad() {
     let run = |command: &str| {
         let call = json!({"tool_name": "Bash", "tool_input": {"command": command},
             "cwd": folder, "session_id": "s1"});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
-            &call.to_string(),
-            &["guard", &review],
-        )
+        prw_apart(&s, &call.to_string(), &["guard", &review])
     };
     let own = run(&format!(
         "pr-watch read save orders 7 docs/a.png {}",
@@ -515,11 +487,7 @@ fn a_session_reads_its_own_scratchpad_and_not_a_siblings() {
             };
             let call = json!({"tool_name": tool, "tool_input": input,
                 "cwd": folder, "session_id": "s1"});
-            s.prw_with(
-                &[("TMPDIR", "/var/empty")],
-                &call.to_string(),
-                &["guard", &limits],
-            )
+            prw_apart(&s, &call.to_string(), &["guard", &limits])
         };
         for tool in ["Read", "Bash"] {
             assert_eq!(run(tool, &pad("s1")).code, 0, "{kind} {tool}");
@@ -536,11 +504,7 @@ fn a_review_may_search_the_tickets_folder_and_read_a_repo_it_watches() {
     let limits = json!({"kind": "review", "folders": [folder], "tickets_dir": "~/t"}).to_string();
     let run = |command: &str| {
         let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
-            &call.to_string(),
-            &["guard", &limits],
-        )
+        prw_apart(&s, &call.to_string(), &["guard", &limits])
     };
     for command in [
         "grep -rn x ~/t",
@@ -565,11 +529,7 @@ fn a_fix_session_reads_the_rules_file_of_pr_implement() {
     .to_string();
     let run = |command: &str| {
         let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
-            &call.to_string(),
-            &["guard", &limits],
-        )
+        prw_apart(&s, &call.to_string(), &["guard", &limits])
     };
     assert_eq!(
         run("cat ~/.claude/skills/pr-implement/references/rules.md").code,
@@ -591,11 +551,7 @@ fn a_fix_session_reads_the_code_style_rules_skill_and_no_other_skill() {
     .to_string();
     let run = |tool: &str, input: serde_json::Value| {
         let call = json!({"tool_name": tool, "tool_input": input, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
-            &call.to_string(),
-            &["guard", &limits],
-        )
+        prw_apart(&s, &call.to_string(), &["guard", &limits])
     };
     let bash = |command: &str| run("Bash", json!({"command": command}));
     let at = |name: &str| format!("{}/{name}", skills.display());
@@ -637,9 +593,10 @@ fn a_build_or_fix_session_runs_a_script_git_tracks_in_its_folder() {
     for kind in ["build", "fix"] {
         let own = limits(kind, &folder, &[]);
         let run = |command: &str| bash(&s, &own, &folder, command);
+        let bash_folder = folder.replace('\\', "/");
         for command in [
             "bash register/refresh.sh check".to_string(),
-            format!("bash {folder}/register/refresh.sh"),
+            format!("bash {bash_folder}/register/refresh.sh"),
             "python3 -I register/register.py check".to_string(),
         ] {
             let said = run(&command);
@@ -699,11 +656,7 @@ fn a_review_session_reads_the_code_style_rules_skill_its_own_skill_sends_it_to()
     let run = |tool: &str, file: &str| {
         let path = format!("{}/{file}", skills.display());
         let call = json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
-            &call.to_string(),
-            &["guard", &limits],
-        )
+        prw_apart(&s, &call.to_string(), &["guard", &limits])
     };
     assert_eq!(run("Read", "code-style-rules/SKILL.md").code, 0);
     assert_eq!(
@@ -954,8 +907,8 @@ fn a_search_pattern_is_not_a_path_and_a_file_outside_stays_refused() {
     let (s, folder) = world();
     let run = |command: &str| {
         let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
+        prw_apart(
+            &s,
             &call.to_string(),
             &["guard", &limits("review", &folder, &[])],
         )
@@ -1001,8 +954,8 @@ fn a_read_refused_in_a_package_cache_names_prw_libfile() {
     }
     let run = |kind: &str, tool: &str, input: Value| {
         let call = json!({"tool_name": tool, "tool_input": input, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
+        prw_apart(
+            &s,
             &call.to_string(),
             &["guard", &limits(kind, &folder, &[])],
         )
@@ -1089,8 +1042,8 @@ fn a_read_refused_in_a_package_cache_is_info_in_errors() {
 
     let run = |kind: &str, command: &str| {
         let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
+        prw_apart(
+            &s,
             &call.to_string(),
             &["guard", &limits(kind, &folder, &[])],
         )
@@ -1122,34 +1075,33 @@ fn a_read_refused_in_a_reference_repo_names_prw_read_refs_and_is_info() {
 
     let run = |kind: &str, command: &str| {
         let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
+        prw_apart(
+            &s,
             &call.to_string(),
             &["guard", &limits(kind, &folder, &[])],
         )
     };
-    let found = run(
-        "review",
-        &format!(r#"find {} -name "Typed*""#, ref_dir.display()),
-    );
+    let ref_bash = ref_dir.to_string_lossy().replace('\\', "/");
+    let beside_bash = beside.to_string_lossy().replace('\\', "/");
+    let found = run("review", &format!(r#"find {ref_bash} -name "Typed*""#));
     assert!(refused(&found), "{}", found.err);
     assert!(found.err.contains("pr-watch read refs"), "{}", found.err);
-    let hint = nothing_to_add(&s, &format!("find {}", ref_dir.display()));
+    let hint = nothing_to_add(&s, &format!("find {ref_bash}"));
     assert!(hint.contains("pr-watch read refs"), "{hint}");
 
     let tag = run(
         "review",
-        &format!("git -C {} tag --sort=-creatordate", ref_dir.display()),
+        &format!("git -C {ref_bash} tag --sort=-creatordate"),
     );
     assert!(refused(&tag), "{}", tag.err);
     assert!(tag.err.contains("pr-watch read refs"), "{}", tag.err);
-    let hint = nothing_to_add(&s, &format!("git -C {} tag", ref_dir.display()));
+    let hint = nothing_to_add(&s, &format!("git -C {ref_bash} tag"));
     assert!(hint.contains("pr-watch read refs"), "{hint}");
 
-    let other = run("review", &format!("find {} -name x", beside.display()));
+    let other = run("review", &format!("find {beside_bash} -name x"));
     assert!(refused(&other), "{}", other.err);
     assert!(!other.err.contains("pr-watch read refs"), "{}", other.err);
-    let gap = refusal_record(&s, &format!("find {}", beside.display()));
+    let gap = refusal_record(&s, &format!("find {beside_bash}"));
     assert_eq!(gap["severity"], "warning", "{gap}");
 }
 
@@ -1158,7 +1110,7 @@ mod guard_own_output {
 
     use serde_json::json;
 
-    use crate::common::guardworld::{limits, refused, world, KINDS};
+    use crate::common::guardworld::{limits, prw_apart, refused, world, KINDS};
 
     fn tasks(session: &str) -> String {
         format!("/tmp/claude-1000/-proj/{session}/tasks/b1.output")
@@ -1176,11 +1128,7 @@ mod guard_own_output {
             let run = |command: &str| {
                 let call = json!({"tool_name": "Bash", "tool_input": {"command": command},
                 "cwd": folder, "session_id": "s1"});
-                s.prw_with(
-                    &[("TMPDIR", "/var/empty")],
-                    &call.to_string(),
-                    &["guard", &limits],
-                )
+                prw_apart(&s, &call.to_string(), &["guard", &limits])
             };
             for command in [
                 format!("cat {}", own.display()),
@@ -1214,11 +1162,7 @@ mod guard_own_output {
             let tool = |name: &str, session: &str| {
                 let call = json!({"tool_name": name, "tool_input": {"file_path": tasks(session)},
                 "cwd": folder, "session_id": "s1"});
-                s.prw_with(
-                    &[("TMPDIR", "/var/empty")],
-                    &call.to_string(),
-                    &["guard", &limits],
-                )
+                prw_apart(&s, &call.to_string(), &["guard", &limits])
             };
             assert_eq!(tool("Read", "s1").code, 0, "{kind}");
             assert!(refused(&tool("Read", "s2")), "{kind}");
@@ -1235,7 +1179,7 @@ mod leftovers_guard {
 
     use crate::common::fixworld::{at, thread, told_on, B};
     use crate::common::ghworld::{answer, node, world_for};
-    use crate::common::guardworld::{bash, limits, refused, world};
+    use crate::common::guardworld::{bash, limits, prw_apart, refused, world};
     use crate::common::World;
 
     fn github(w: &World) {
@@ -1267,15 +1211,10 @@ mod leftovers_guard {
             })
             .collect();
         let projects = s.home().join(".claude/projects");
-        let apart = tempfile_free(&s);
         let write = |path: String| {
             let call = json!({"tool_name": "Write", "tool_input": {"file_path": path, "content": "x"}, "cwd": folder});
             let guard = limits("fix", &folder, &[]);
-            s.prw_with(
-                &[("TMPDIR", apart.as_str())],
-                &call.to_string(),
-                &["guard", &guard],
-            )
+            prw_apart(&s, &call.to_string(), &["guard", &guard])
         };
         let own = write(format!("{}/{name}/memory/note.md", projects.display()));
         assert_eq!(own.code, 0, "{}", own.err);
@@ -1356,12 +1295,6 @@ mod leftovers_guard {
         );
     }
 
-    fn tempfile_free(s: &testkit::Sandbox) -> String {
-        let apart = s.root().join("apart");
-        fs::create_dir_all(&apart).unwrap();
-        apart.to_string_lossy().into_owned()
-    }
-
     #[test]
     fn a_read_with_a_pipe_in_its_quoted_pattern_is_one_command_and_a_dollar_in_double_quotes_is_told_apart(
     ) {
@@ -1414,14 +1347,9 @@ mod leftovers_guard {
             copy.display().to_string(),
         ];
         let guard = json!({"kind": "review", "folders": [folder], "read": read}).to_string();
-        let apart = tempfile_free(&s);
         let run = |tool: &str, input: serde_json::Value| {
             let call = json!({"tool_name": tool, "tool_input": input, "cwd": folder});
-            s.prw_with(
-                &[("TMPDIR", apart.as_str())],
-                &call.to_string(),
-                &["guard", &guard],
-            )
+            prw_apart(&s, &call.to_string(), &["guard", &guard])
         };
         let linked = skills.join("prw-pr-review/references/pass.md");
         let copied = copy.join("references/pass.md");
@@ -1457,7 +1385,7 @@ mod leftovers_guard {
 #[test]
 fn the_docker_socket_spelled_in_full_is_looked_at_by_a_build_session() {
     let (s, folder) = world();
-    let home = s.home().display().to_string();
+    let home = s.home().to_string_lossy().replace('\\', "/");
     let full = format!("ls -la {home}/.docker/run/docker.sock");
     let build = limits("build", &folder, &[]);
     let said = bash(&s, &build, &folder, &full);
@@ -1468,7 +1396,7 @@ fn the_docker_socket_spelled_in_full_is_looked_at_by_a_build_session() {
 fn a_build_session_runs_the_team_skills_cloudbeaver_query_and_nothing_else_of_python() {
     let (s, folder) = world();
     let script = "~/.claude/skills/ticket-workflow/cloudbeaver-query.py";
-    let home = s.home().display().to_string();
+    let home = s.home().to_string_lossy().replace('\\', "/");
     let build = limits("build", &folder, &[]);
     let run = |command: &str| bash(&s, &build, &folder, command);
     for command in [
@@ -1588,14 +1516,10 @@ mod agy {
     use serde_json::{json, Value};
     use testkit::{Run, Sandbox};
 
-    use crate::common::guardworld::{limits, world};
+    use crate::common::guardworld::{limits, prw_apart, world};
 
     fn agy_hook(s: &Sandbox, limits: &str, call: &Value) -> Run {
-        s.prw_with(
-            &[("TMPDIR", "/var/empty")],
-            &call.to_string(),
-            &["guard", "--cli", "agy", limits],
-        )
+        prw_apart(s, &call.to_string(), &["guard", "--cli", "agy", limits])
     }
 
     fn agy_run(s: &Sandbox, limits: &str, folder: &str, command: &str) -> Run {
@@ -1945,15 +1869,14 @@ fn each_kind_hooks_permissions_and_first_prompt_name_its_binary() {
         assert_prompt_binary(&block, bin, other, &format!("KindWords({kind:?})"));
 
         let hooks_bin = Path::new("/app/bin").join(bin);
+        let escaped_bin = serde_json::to_string(&hooks_bin.display().to_string()).unwrap();
+        let escaped_bin = escaped_bin.trim_matches('"');
         let claude = Hooks::claude_events(&hooks_bin, "s1", Some("guard")).to_string();
-        assert!(
-            claude.contains(&hooks_bin.display().to_string()),
-            "{claude}"
-        );
+        assert!(claude.contains(escaped_bin), "{claude}");
         assert!(!claude.contains(other), "{kind:?}: {claude}");
 
         let agy = Hooks::agy_file(&hooks_bin, "s1", Some("guard")).to_string();
-        assert!(agy.contains(&hooks_bin.display().to_string()), "{agy}");
+        assert!(agy.contains(escaped_bin), "{agy}");
         assert!(!agy.contains(other), "{kind:?}: {agy}");
 
         let job = Job {

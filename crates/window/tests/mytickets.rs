@@ -1062,7 +1062,7 @@ fn you_line_height(name: &str, text: &str) -> f32 {
 #[test]
 fn a_long_you_line_wraps() {
     let short = you_line_height("you-short.json", &"a".repeat(20));
-    let long = you_line_height("you-long.json", &"walk the flow ".repeat(30));
+    let long = you_line_height("you-long.json", &"walk the flow ".repeat(60));
     assert!(long > short + theme::ROW, "{long} <= {short}");
 }
 

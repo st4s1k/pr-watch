@@ -3,7 +3,7 @@ use std::path::Path;
 use prw_core::lent::{wanted, Lent};
 
 use crate::pass::Pass;
-use crate::world::{bash, limits, pass, refused, world};
+use crate::world::{bash, bash_path, limits, pass, refused, world};
 
 #[test]
 fn a_plan_session_may_read_its_remotes_and_not_change_them() {
@@ -13,7 +13,7 @@ fn a_plan_session_may_read_its_remotes_and_not_change_them() {
         let out = bash(&s, &plan, &folder, read);
         assert_eq!(out.code, 0, "{read}: {}", out.err);
     }
-    let dir = &folder;
+    let dir = bash_path(&folder);
     let named = bash(
         &s,
         &plan,
@@ -37,8 +37,9 @@ fn a_build_session_makes_a_script_executable_in_its_folder_and_nothing_else() {
     let build = limits("build", &folder, &[]);
     let run = |command: &str| bash(&s, &build, &folder, command);
     assert_eq!(run("git update-index --chmod=+x a.txt").code, 0);
+    let dir = bash_path(&folder);
     assert_eq!(
-        run(&format!("git -C {folder} update-index --chmod=+x a.txt")).code,
+        run(&format!("git -C {dir} update-index --chmod=+x a.txt")).code,
         0
     );
     for command in [
@@ -70,8 +71,9 @@ fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else(
     let fix = limits("fix", &folder, &[]);
     let run = |command: &str| bash(&s, &fix, &folder, command);
     assert_eq!(run("git checkout HEAD -- a.sh").code, 0);
+    let dir = bash_path(&folder);
     assert_eq!(
-        run(&format!("git -C {folder} checkout HEAD -- a.sh b.sh")).code,
+        run(&format!("git -C {dir} checkout HEAD -- a.sh b.sh")).code,
         0
     );
     assert_eq!(run("git restore a.sh").code, 0);

@@ -219,7 +219,7 @@ fn each_prw_command_in_a_group_has_its_own_line() {
 #[allow(clippy::disallowed_methods)]
 fn the_frame_a_hand_started_session_reads_names_the_folder_its_skill_is_in() {
     let path = std::env::temp_dir().join(format!("prw-kind-words-{}", std::process::id()));
-    let own = path.join("skills/prw-pr-implement");
+    let own = path.join("skills").join("prw-pr-implement");
     std::fs::create_dir_all(&own).unwrap();
     std::fs::write(own.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
     let said =

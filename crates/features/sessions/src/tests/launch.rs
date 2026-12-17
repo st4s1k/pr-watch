@@ -48,7 +48,9 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
                 "{kind:?} cannot read the link of {skill}"
             );
             assert!(
-                folders.contains(&format!("/s/skills/{skill}")),
+                folders
+                    .iter()
+                    .any(|one| one.replace('\\', "/") == format!("/s/skills/{skill}")),
                 "{kind:?} cannot read the copy of {skill}"
             );
         }
@@ -68,18 +70,25 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
         "~/.claude/skills/code-style-rules",
         "~/.claude/skills/verify-changes",
     ] {
-        assert!(fix.contains(&extra.to_string()), "{extra}");
+        assert!(
+            fix.iter().any(|one| one.replace('\\', "/") == extra),
+            "{extra}"
+        );
     }
+    let on_ticket: Vec<String> = Launcher::of(
+        &state,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        None,
+    )
+    .read_folders(Kind::Build, true)
+    .into_iter()
+    .map(|one| one.replace('\\', "/"))
+    .collect();
     assert_eq!(
-        Launcher::of(
-            &state,
-            &MockSessions::new(),
-            &MockPrograms::new(),
-            &MockProvider::new(),
-            &MockNotifier::new(),
-            None,
-        )
-        .read_folders(Kind::Build, true),
+        on_ticket,
         ["~/.claude/skills", "/s/skills", "/s/session-skills"]
     );
     assert!(!Launcher::of(
@@ -1510,7 +1519,9 @@ fn a_plan_job_gets_its_steps_page() {
         .expect("the page flag");
     let page = std::fs::read_to_string(&command[at + 1]).unwrap();
     assert!(page.starts_with("# Your step's page"), "{page}");
-    assert!(command[at + 1].contains("/instructions/pages/build-plan-orders.md"));
+    assert!(command[at + 1]
+        .replace('\\', "/")
+        .contains("/instructions/pages/build-plan-orders.md"));
 }
 
 #[test]

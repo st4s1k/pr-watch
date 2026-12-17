@@ -107,6 +107,7 @@ fn only_a_new_text_at_the_head_read_is_text_only() {
     assert!(only("abc", false));
     assert!(!only("def", false), "another head");
     assert!(!only("abc", true), "something else changed too");
+    drop(conn);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -132,6 +133,7 @@ fn a_text_read_before_the_pr_has_a_head_reads_back() {
         .note_put(crate::textpass::CHANGED, "orders#7", "edited")
         .unwrap();
     assert!(TextPass::text_only(&conn, "orders#7", "", false));
+    drop(conn);
     std::fs::remove_dir_all(dir).unwrap();
 }
 

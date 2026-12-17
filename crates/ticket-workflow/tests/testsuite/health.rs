@@ -304,12 +304,17 @@ mod health_flow {
 mod health_red_rows {
     use crate::common::PRW;
     use serde_json::Value;
+    #[cfg(unix)]
     use std::path::Path;
+    #[cfg(unix)]
     use std::process::Stdio;
-    use testkit::{Run, Sandbox};
+    #[cfg(unix)]
+    use testkit::Run;
+    use testkit::Sandbox;
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0}"#;
 
+    #[cfg(unix)]
     fn from_deleted_folder(s: &Sandbox, env: &[(&str, &str)], args: &[&str]) -> Run {
         let mut command = s.command(Path::new("/bin/sh"));
         command
@@ -350,6 +355,7 @@ mod health_red_rows {
             .cloned()
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_login_check_runs_in_the_state_folder_so_a_deleted_process_folder_is_no_problem() {
         let s = setup();
@@ -381,6 +387,7 @@ mod health_red_rows {
         assert_eq!(red["fix"], "Run claude auth login in a terminal.", "{red}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_server_started_from_a_deleted_folder_moves_to_its_own_folder_at_start() {
         let s = setup();

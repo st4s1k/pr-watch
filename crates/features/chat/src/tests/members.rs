@@ -115,6 +115,7 @@ fn a_chat_tells_the_story_fix_and_review_sessions_and_a_plan_that_went_on_is_the
     let (dir, conn, card) = world("tells");
     let members = Members::of(&conn, &card);
     assert_eq!(roles(&members), ["review#5", "fix#5", "story"]);
+    drop(conn);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -146,6 +147,7 @@ fn your_own_session_comes_first_among_the_same_sessions_with_its_state_and_no_te
     );
     assert!(members.list().contains("secret words"));
     assert!(members.states().iter().all(|line| !line.contains("secret")));
+    drop(conn);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -178,6 +180,7 @@ fn a_card_with_no_session_lists_none() {
     let (dir, conn) = kept("none", &[]);
     let members = Members::with_yours(&conn, &Card::default());
     assert_eq!(members.states(), Vec::<String>::new());
+    drop(conn);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -207,5 +210,6 @@ fn the_states_say_which_session_holds_the_ticket() {
         Some("yours, started outside PR Watch  PRJ-1 keys  holds the ticket  in /w/orders")
     );
     assert_eq!(members.states_holding(None), members.states());
+    drop(conn);
     std::fs::remove_dir_all(dir).unwrap();
 }

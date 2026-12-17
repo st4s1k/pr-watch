@@ -72,7 +72,8 @@ fn a_session_checks_a_scripts_syntax_with_bash_n_in_its_folder() {
     let build = limits("build", &folder, &[]);
     let run = |command: &str| bash(&s, &build, &folder, command);
     assert_eq!(run("bash -n a.txt").code, 0);
-    assert_eq!(run(&format!("bash -n {folder}/a.txt")).code, 0);
+    let dir = crate::world::bash_path(&folder);
+    assert_eq!(run(&format!("bash -n {dir}/a.txt")).code, 0);
     for command in [
         "bash a.txt",
         "bash -c ls",
@@ -94,7 +95,8 @@ fn a_session_renders_local_manifests_with_kubectl_kustomize_in_its_folder() {
     let run = |command: &str| bash(&s, &plan, &folder, command);
     assert_eq!(run("kubectl kustomize").code, 0);
     assert_eq!(run("kubectl kustomize storefront/overlays/sandbox").code, 0);
-    assert_eq!(run(&format!("kubectl kustomize {folder}/overlays")).code, 0);
+    let dir = crate::world::bash_path(&folder);
+    assert_eq!(run(&format!("kubectl kustomize {dir}/overlays")).code, 0);
     for command in [
         "kubectl get pods",
         "kubectl apply -f a.yaml",

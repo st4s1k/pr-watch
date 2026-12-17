@@ -8,7 +8,7 @@ use crate::world::World;
 
 fn planted(world: &World) -> (PathBuf, PathBuf) {
     let clone = world.state_dir.checkouts().join("orders");
-    let worktree = world.state_dir.checkouts().join(".dev/one");
+    let worktree = world.state_dir.checkouts().join(".dev").join("one");
     fs::create_dir_all(clone.join(".git/worktrees/one")).expect("a clone");
     fs::create_dir_all(&worktree).expect("a worktree");
     let pointer = format!("gitdir: {}\n", clone.join(".git/worktrees/one").display());

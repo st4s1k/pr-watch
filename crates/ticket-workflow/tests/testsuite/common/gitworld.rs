@@ -192,15 +192,16 @@ impl Remote {
 
 pub fn remote(s: &Sandbox) -> Remote {
     let dir = testkit::git_remote(&s.home());
+    let url = dir.to_string_lossy().replace('\\', "/");
     std::fs::write(
         s.home().join(".gitconfig"),
         format!(
             "[user]\n\tname = Me\n\temail = me@example.test\n[init]\n\tdefaultBranch = main\n\
-             [url \"{}\"]\n\tinsteadOf = https://github.com/acme/orders.git\n\
+             [core]\n\tautocrlf = false\n\
+             [url \"{url}\"]\n\tinsteadOf = https://github.com/acme/orders.git\n\
              \tinsteadOf = git@github.com:acme/orders.git\n\
              \tinsteadOf = https://ghe.test/acme/orders.git\n\
              \tinsteadOf = git@ghe.test:acme/orders.git\n",
-            dir.display()
         ),
     )
     .unwrap();
@@ -287,6 +288,7 @@ pub fn stage(s: &Sandbox, name: &str, text: &str) -> PathBuf {
 
 pub fn git_in(dir: &std::path::Path, args: &[&str]) {
     let out = std::process::Command::new("git")
+        .args(["-c", "core.autocrlf=false"])
         .args(args)
         .current_dir(dir)
         .env("GIT_CONFIG_NOSYSTEM", "1")

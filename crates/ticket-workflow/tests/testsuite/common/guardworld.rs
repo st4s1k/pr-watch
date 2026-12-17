@@ -150,6 +150,17 @@ pub fn bash(s: &Sandbox, limits: &str, folder: &str, command: &str) -> Run {
     )
 }
 
+pub fn prw_apart(s: &Sandbox, stdin: &str, args: &[&str]) -> Run {
+    let apart = s.root().join("apart");
+    fs::create_dir_all(&apart).expect("an apart temp folder");
+    let apart = apart.to_string_lossy();
+    s.prw_with(
+        &[("TMPDIR", &apart), ("TEMP", &apart), ("TMP", &apart)],
+        stdin,
+        args,
+    )
+}
+
 pub fn refused(run: &Run) -> bool {
     run.code == 2 && run.err.lines().count() == 1 && !run.err.trim().is_empty()
 }

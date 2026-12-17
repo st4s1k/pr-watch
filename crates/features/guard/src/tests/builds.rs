@@ -69,7 +69,8 @@ fn a_plan_session_removes_only_a_file_git_tracks_inside_its_checkout() {
     let plan = limits("plan", &folder, &[]);
     let run = |command: &str| bash_tracking(&s, &plan, &folder, command);
     assert_eq!(run("rm tracked.txt").code, 0);
-    assert_eq!(run(&format!("rm {folder}/sub/tracked.txt")).code, 0);
+    let bash_folder = crate::world::bash_path(&folder);
+    assert_eq!(run(&format!("rm {bash_folder}/sub/tracked.txt")).code, 0);
     for command in [
         "rm a.txt",
         "rm ignored.log",

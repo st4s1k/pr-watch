@@ -199,9 +199,10 @@ fn a_build_or_fix_session_runs_a_tracked_script_with_zsh() {
     let (s, folder) = world();
     for kind in ["build", "fix"] {
         let lim = limits(kind, &folder, &[]);
+        let bash_folder = crate::world::bash_path(&folder);
         for command in [
             "zsh tracked.sh check arg".to_string(),
-            format!("zsh {folder}/tracked.sh"),
+            format!("zsh {bash_folder}/tracked.sh"),
             "zsh tracked.zsh".to_string(),
         ] {
             let out = bash_tracking(&s, &lim, &folder, &command);

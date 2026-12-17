@@ -1236,7 +1236,13 @@ fn a_read_asks_only_for_the_lines_after_the_ones_it_has() {
 
 #[test]
 fn a_cut_session_line_shows_in_full_on_hover() {
+    let mut answer = sessions_world();
+    let long_detail =
+        "Reading the diff across every module · Bash · checking all six files in detail";
+    answer.rows[0].detail = long_detail.to_string();
+    let line = format!("{long_detail} · Find: 4 of 6 files read");
     let (prw, _) = Watching::new();
+    let prw = prw.session_answers(vec![Ok(answer)]);
     let mut harness = window_sized("sessions-cut.json", prw, eframe::egui::vec2(420.0, 600.0));
     harness.state_mut().frame.left_labels = false;
     harness.state_mut().frame.right_labels = false;
@@ -1244,15 +1250,14 @@ fn a_cut_session_line_shows_in_full_on_hover() {
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().focus_pane(Pane::Sessions);
     harness.run_steps(6);
-    let line = "Reading the diff · Bash · Find: 4 of 6 files read";
     assert!(
-        harness.query_by_label(line).is_none(),
+        harness.query_by_label(&line).is_none(),
         "line 2 is cut and not shown whole"
     );
     harness.get_by_label_contains("api #212 · review").hover();
     harness.run_steps(8);
     assert!(
-        harness.query_by_label(line).is_some(),
+        harness.query_by_label(&line).is_some(),
         "the hover shows the cut line whole"
     );
 }

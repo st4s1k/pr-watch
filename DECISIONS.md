@@ -391,8 +391,8 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[You talk to the app through one chat, docked on the right of the window with a tab per chat; the app gives that chat's session tools to do what you ask there. A chat differs only by its first context (2026-10-21, one chat 2026-11-22).](decisions/you-talk-to-a-part-of-the-app-through-its-chat-the.md)** — 2026-10-21
 - **[A part of the app with a chat gives its session the app's tools for that part; the session changes values with them, never the screen's controls alone (2026-10-21).](decisions/a-part-of-the-app-with-a-chat-gives-its-session.md)** — 2026-10-21
 - **[PR Watch creates or edits a Jira ticket only on your press, after its preview (2026-10-21).](decisions/pr-watch-creates-or-edits-a-jira-ticket-only-on.md)** — 2026-10-21
-- **[The Ticket chat moves its ticket's Jira status and edits its story's status comment when you ask (2026-11-21).](decisions/the-ticket-chat-moves-its-tickets-jira-status-and.md)** — 2026-11-21
-- **[A subtask's merge takes its lines off its story's Waiting on and Not changed, by PR Watch's own code (2026-11-21).](decisions/a-subtasks-merge-takes-its-lines-off-its-storys.md)** — 2026-11-21
+- **[The Ticket chat moves its ticket's Jira status when you ask, and then writes the changed words in its story's status comment by itself (2026-12-17).](decisions/the-ticket-chat-moves-its-tickets-jira-status-and.md)** — 2026-12-17
+- **[PR Watch's own code keeps the facts in a story's status comment true at each check (2026-12-17).](decisions/a-subtasks-merge-takes-its-lines-off-its-storys.md)** — 2026-12-17
 - **[Only the New ticket session drafts a ticket; a ticket's session only says one is needed (2026-10-21; any chat drafts what you ask 2026-11-19).](decisions/only-the-new-ticket-session-drafts-a-ticket-a.md)** — 2026-10-21
 - **[A teammate's comment that comes after your PR merged, inside its ticket: the session asks you first, a new PR on the same ticket or a new ticket (2026-10-29).](decisions/a-teammates-comment-that-comes-after-your-pr.md)** — 2026-10-29
 - **[A ticket that needs a second watched repo gets PR Watch's own session there; its PRs keep their order by themselves (2026-10-22).](decisions/a-ticket-that-needs-a-second-watched-repo-gets-pr.md)** — 2026-10-22
@@ -441,7 +441,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[My tickets: every subtask row stands 8 px apart from the next (2026-10-24).](decisions/my-tickets-every-subtask-row-stands-8-px-apart.md)** — 2026-10-24
 - **[The tab row is split over the side column on every tab, and My tickets gets a side column too (2026-10-24).](decisions/the-tab-row-is-split-over-the-side-column-on-every.md)** — 2026-10-24
 - **[My tickets' heading shows the read time in its own line; Add a decision lives in the side column (2026-10-24).](decisions/my-tickets-heading-shows-the-read-time-in-its-own.md)** — 2026-10-24
-- **[Releases ship with no SonarQube issues: clean as you code; the after-release scan is the net (2026-10-24).](decisions/releases-ship-with-no-sonarqube-issues-clean-as.md)** — 2026-10-24
+- **[A build runs no Sonar check; the scan after a release is the net (2026-12-17).](decisions/releases-ship-with-no-sonarqube-issues-clean-as.md)** — 2026-12-17
 - **[Each release is scanned by SonarQube after it ships; new reliability and security issues become bug items (2026-10-24).](decisions/each-release-is-scanned-by-sonarqube-after-it.md)** — 2026-10-24
 - **[Each runner and job runs on Order or one source, and every source has its own switch (2026-10-25, updated 2026-12-16).](decisions/each-runner-picks-one-source-subscription-api.md)** — 2026-10-25
 - **[A dev board card's status stays on its title line when it is open (2026-10-25).](decisions/a-dev-board-cards-status-stays-on-its-title-line.md)** — 2026-10-25

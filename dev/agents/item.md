@@ -15,11 +15,12 @@ Brief holds 6 things:
 - size: S, M, L, XL. none = M.
 - maintainer's yes, word for word. Away mode: "dev chat pick, maintainer away" + date + topic, no time; counts as a yes.
   Bug w/ one fix dev chat found needs no yes in any mode. Line = "dev chat pick, a bug with one fix" + date + topic; counts as a yes.
+  Operational item (dev tools, checks, speed) w/ no trade-off, no screen change, nothing outward: no yes in any mode either (dev/memory/queuing.md, 2026-12-14). Line = "dev chat pick, operational" + date + topic; counts as a yes.
 - mockup's path, if any.
 - topic's name, if item comes from a topic.
 - item's words.
 
-No yes, no away pick, no bug pick → end `FAILED no yes`. `queue-add` sets id from title: title's lowercase letters + digits joined w/ dashes, cut at 40 chars, no trailing dash.
+No yes, no away pick, no bug pick, no operational pick → end `FAILED no yes`. `queue-add` sets id from title: title's lowercase letters + digits joined w/ dashes, cut at 40 chars, no trailing dash.
 
 Below `run` = `dev/board-window/target/release/prw-dev run`.
 

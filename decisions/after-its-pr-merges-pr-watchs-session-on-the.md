@@ -52,3 +52,8 @@ paragraph per subtask, `By hand (<key>): <the plan's By hand text>`. PR Watch's 
 merge, replaces the rest of For QA and keeps these paragraphs; `prw jira comment --update` keeps them too. Adding the same subtask's line twice adds it once.
 Why: the story has one QA note written by one session, and the checks of earlier subtasks must not be lost when it
 is written; the maintainer, 2026-12-04: "too much manual intervention".
+
+Then (2026-12-17, topic jira-kept-current-by-itself): the facts of the status comment become PR Watch's own work, see "PR
+Watch's own code keeps the facts in a story's status comment true at each check". A session then writes only words there:
+Summary, Differs from the ticket, Not changed and For QA. Each part of that item takes its share of this text over when it
+is on main.

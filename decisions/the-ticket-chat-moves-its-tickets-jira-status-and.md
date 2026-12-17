@@ -1,11 +1,11 @@
 ---
 name: the-ticket-chat-moves-its-tickets-jira-status-and
-date: 2026-11-21
+date: 2026-12-17
 section: how-we-build
 state: in force
 ---
 
-# The Ticket chat moves its ticket's Jira status and edits its story's status comment when you ask (2026-11-21).
+# The Ticket chat moves its ticket's Jira status when you ask, and then writes the changed words in its story's status comment by itself (2026-12-17).
 
 On your ask, and never by itself, the Ticket chat runs `prw jira transition <KEY>` to move its ticket and
 `prw jira line`, `row` or `qa` to edit the story's one status comment. It is the same rule and the same wording as
@@ -20,3 +20,12 @@ comment?". The chat answered it may not write to Jira and gave steps to do by ha
 edits with `prw jira line` in seconds. The maintainer, 2026-11-12 11:45: "a guard only if it prompts a decision in chat
 with buttons and stuff, never block the user from something, it's bad". To the questions of this item, 2026-11-21:
 "your picks on every question". Item the-ticket-chat-moves-its (bugs).
+
+Then (2026-12-17, topic jira-kept-current-by-itself): the chat writes the words that a move or an answer changes into the
+story's status comment, in the same turn. It does not ask a second time, and it shows them in the
+chat with a link. A move of the ticket still needs your ask. Why: on 2026-12-17 a draft of such words waited 11 minutes for
+a press, and a comment can be edited later. The maintainer agreed on 2026-12-17 ([jira-true-2]). The downside: QA can read
+a wrong step before the maintainer does. It is a part of the item "PR Watch keeps the status comment in Jira true by
+itself".
+
+Was: The Ticket chat moves its ticket's Jira status and edits its story's status comment when you ask (2026-11-21).

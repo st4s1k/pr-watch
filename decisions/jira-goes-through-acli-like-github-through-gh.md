@@ -33,3 +33,10 @@ sign-ins in the Keychain, so the CLIs keep no sign-in off the Mac. Answers: [no-
 Then (2026-12-08, topic no-clis): there is no OAuth sign-in and no app registered anywhere. You paste a token in the app, as IntelliJ takes a GitHub token. Settings › Jira already works so. Settings › GitHub gets one row per host with a token field and a "Create a token" link. The link opens the host's token page with the scopes ticked, as Homebrew's link does. The app checks the token at once and shows who signed in. No environment variable is read. Why: the maintainer, 2026-12-08, "I don't like no-clis-3", "keep the token", "need a simple way to authorize jira and github from the app, least friction", "why not paste token into the app?". An app registered at the company shows to its admins, and each host needs steps from the maintainer. Answers: [no-clis-3] dropped, [no-clis-4] replaced by the pasted token.
 
 Was: Jira goes through Atlassian's acli, as GitHub goes through gh (2026-11-24).
+
+Then (2026-12-17, topic app-security): the Jira token leaves `~/.config/jira/credentials` and goes into the system's
+password store, where the GitHub token already is. On a system with no store, or with a locked one, both tokens go into a
+file that only the user can read. Settings says where each one is. Why: the Jira token lies in a plain file, although
+SECURITY.md says that tokens are in the store. The maintainer agreed on 2026-12-17 ([sec-updates-2]). The downside: any
+program of the same user can still ask the store. Until the item "Your GitHub and Jira tokens live in the system's password
+store" is on main, the file stays.

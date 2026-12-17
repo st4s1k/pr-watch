@@ -106,3 +106,10 @@ Then (2026-12-02): "Its PR opens" fires when a ticket's PR is ready on GitHub, n
 ticket's PR as a draft and marks it ready once the private review has nothing left. The ticket's step is "pr" from the
 draft on, but the Jira move and the status comment wait for the ready PR. Why: the team sees no PR, and Jira shows no
 review, before the private review is done (the maintainer, 2026-12-02, topic check-before-pr).
+
+Then (2026-12-17, topic jira-kept-current-by-itself): one exception to the rule that only the story is tested. All your
+subtasks of a story are finished, a teammate's subtask is still open, and For QA says that something can be tested: then
+your last finished subtask goes to Ready to Test, not to Closed. When the story itself goes to Ready to Test, that subtask
+closes, unless QA has taken it by then. Why: QA's board showed nothing although the work could be tested, and twice in three
+days a subtask was moved by hand. The maintainer agreed on 2026-12-17 ([jira-true-3]), and the dev chat added how the
+exception ends. The downside: one more rule, and QA tests a subtask while the steps stand on the story.

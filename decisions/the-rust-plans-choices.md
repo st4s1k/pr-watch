@@ -25,3 +25,7 @@ verdict until it is turned on again. Its last 19 runs were all cancelled.
 
 Then (2026-12-17, topic security-tokens-updates-network): no self-hosted runner is set up any more; Windows, Linux and
 macOS jobs run on GitHub's own machines. Why: the repo is public and a fork PR can run a job on a self-hosted runner.
+
+Then (2026-12-17 13:36): the two old self-hosted runners are gone from the maintainer's Mac. The macOS one went with its
+launch agent and its folder, the Linux one with its container, volume and image. They served the old private repo and had run no
+job since 2026-11-17.

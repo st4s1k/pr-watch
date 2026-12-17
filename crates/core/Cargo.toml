@@ -34,3 +34,6 @@ mockall.workspace = true
 proptest.workspace = true
 prw-types = { workspace = true, features = ["mocks"] }
 testkit = { path = "../testkit" }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true

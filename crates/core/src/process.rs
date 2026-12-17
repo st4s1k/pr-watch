@@ -3,12 +3,14 @@ use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::reach::{reach, says_network, Reach};
 
 const LOOK: Duration = Duration::from_millis(20);
+const OUTPUT_LIMIT: Duration = Duration::from_secs(10);
 
 static HALTED: AtomicBool = AtomicBool::new(false);
 
@@ -33,9 +35,26 @@ pub struct Reply {
 }
 
 #[derive(Debug)]
+pub struct Raw {
+    pub code: i32,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+    pub took: Duration,
+}
+
+#[derive(Debug)]
 pub enum Failed {
     TimedOut,
     Said(String),
+}
+
+impl std::fmt::Display for Failed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Failed::TimedOut => f.write_str(STOPPED),
+            Failed::Said(why) => f.write_str(why),
+        }
+    }
 }
 
 impl Failed {
@@ -56,6 +75,65 @@ impl Failed {
 
 pub fn run(command: Command, name: &str, limit: Duration) -> Result<Reply, Failed> {
     run_with_input(command, name, limit, "")
+}
+
+pub fn run_raw(command: Command, name: &str, limit: Duration) -> Result<Raw, Failed> {
+    spawn_and_wait(command, name, limit, "")
+}
+
+pub fn run_quiet(mut command: Command, name: &str, limit: Duration) -> Result<(), Failed> {
+    if is_halted() {
+        return Err(halted(name));
+    }
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|why| Failed::Said(format!("{name} cannot run: {why}")))?;
+    let status = wait_child(child, name, limit)?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Failed::Said(format!("{name} failed")))
+    }
+}
+
+pub fn wait_child(
+    mut child: std::process::Child,
+    name: &str,
+    limit: Duration,
+) -> Result<std::process::ExitStatus, Failed> {
+    if is_halted() {
+        kill_group(&mut child);
+        return Err(halted(name));
+    }
+    let began = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) if is_halted() => {
+                kill_group(&mut child);
+                return Err(halted(name));
+            }
+            Ok(None) if began.elapsed() >= limit => {
+                kill_group(&mut child);
+                return Err(Failed::TimedOut);
+            }
+            Ok(None) => thread::sleep(LOOK),
+            Err(why) => return Err(Failed::Said(format!("{name} cannot be waited for: {why}"))),
+        }
+    }
+}
+
+pub fn command_output(program: &str, args: &[&str]) -> String {
+    let mut command = Command::new(program);
+    command.args(args).env("LC_ALL", "C");
+    run_raw(command, program, OUTPUT_LIMIT)
+        .map(|raw| String::from_utf8_lossy(&raw.stdout).into_owned())
+        .unwrap_or_default()
 }
 
 pub fn run_with_input(
@@ -82,16 +160,71 @@ pub fn run_script(
 }
 
 fn finished(
-    mut command: Command,
+    command: Command,
     name: &str,
     limit: Duration,
     input: &str,
     said: impl FnOnce(&str, &str) -> String,
 ) -> Result<Reply, Failed> {
+    let raw = spawn_and_wait(command, name, limit, input)?;
+    if raw.code == 0 {
+        return Ok(Reply {
+            out: String::from_utf8_lossy(&raw.stdout).into_owned(),
+            took: raw.took,
+        });
+    }
+    let out = String::from_utf8_lossy(&raw.stdout);
+    let err = String::from_utf8_lossy(&raw.stderr);
+    Err(Failed::Said(said(&err, &out)))
+}
+
+fn kill_pgid(pid: u32) {
+    #[cfg(unix)]
+    if let Ok(pgid) = libc::pid_t::try_from(pid) {
+        if pgid > 0 {
+            unsafe {
+                libc::kill(-pgid, libc::SIGKILL);
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = pid;
+}
+
+fn kill_group(child: &mut std::process::Child) {
+    kill_pgid(child.id());
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+fn spawn_and_wait(
+    command: Command,
+    name: &str,
+    limit: Duration,
+    input: &str,
+) -> Result<Raw, Failed> {
+    spawn_and_wait_until(
+        command,
+        name,
+        input,
+        |began| began.elapsed() >= limit,
+        |began| limit.saturating_sub(began.elapsed()),
+    )
+}
+
+fn spawn_and_wait_until(
+    mut command: Command,
+    name: &str,
+    input: &str,
+    mut timed_out: impl FnMut(Instant) -> bool,
+    remaining: impl Fn(Instant) -> Duration,
+) -> Result<Raw, Failed> {
     if is_halted() {
         return Err(halted(name));
     }
     let began = Instant::now();
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut child = command
         .stdin(if input.is_empty() {
             Stdio::null()
@@ -102,6 +235,7 @@ fn finished(
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|why| Failed::Said(format!("{name} cannot run: {why}")))?;
+    let pid = child.id();
     if let Some(mut stdin) = child.stdin.take() {
         let input = input.to_string();
         thread::spawn(move || std::io::Write::write_all(&mut stdin, input.as_bytes()));
@@ -112,28 +246,39 @@ fn finished(
         match child.try_wait() {
             Ok(Some(status)) => break status,
             Ok(None) if is_halted() => {
-                let _ = child.kill();
-                let _ = child.wait();
+                kill_group(&mut child);
                 return Err(halted(name));
             }
-            Ok(None) if began.elapsed() >= limit => {
-                let _ = child.kill();
-                let _ = child.wait();
+            Ok(None) if timed_out(began) => {
+                kill_group(&mut child);
                 return Err(Failed::TimedOut);
             }
             Ok(None) => thread::sleep(LOOK),
             Err(why) => return Err(Failed::Said(format!("{name} cannot be waited for: {why}"))),
         }
     };
-    let out = out.join().unwrap_or_default();
-    if status.success() {
-        return Ok(Reply {
-            out,
-            took: began.elapsed(),
-        });
-    }
-    let err = err.join().unwrap_or_default();
-    Err(Failed::Said(said(&err, &out)))
+    let stdout = match out.recv_timeout(remaining(began)) {
+        Ok(bytes) => bytes,
+        Err(RecvTimeoutError::Timeout) => {
+            kill_pgid(pid);
+            return Err(Failed::TimedOut);
+        }
+        Err(RecvTimeoutError::Disconnected) => Vec::new(),
+    };
+    let stderr = match err.recv_timeout(remaining(began)) {
+        Ok(bytes) => bytes,
+        Err(RecvTimeoutError::Timeout) => {
+            kill_pgid(pid);
+            return Err(Failed::TimedOut);
+        }
+        Err(RecvTimeoutError::Disconnected) => Vec::new(),
+    };
+    Ok(Raw {
+        code: status.code().unwrap_or(-1),
+        stdout,
+        stderr,
+        took: began.elapsed(),
+    })
 }
 
 fn tail(err: &str, lines: usize) -> String {
@@ -189,14 +334,16 @@ fn answer_detail(out: &str) -> Option<String> {
     }
 }
 
-fn drain(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String> {
+fn drain(pipe: Option<impl Read + Send + 'static>) -> mpsc::Receiver<Vec<u8>> {
+    let (tx, rx) = mpsc::sync_channel(1);
     thread::spawn(move || {
-        let mut text = String::new();
+        let mut bytes = Vec::new();
         if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_string(&mut text);
+            let _ = pipe.read_to_end(&mut bytes);
         }
-        text
-    })
+        let _ = tx.send(bytes);
+    });
+    rx
 }
 
 #[cfg(test)]

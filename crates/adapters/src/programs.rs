@@ -15,6 +15,46 @@ const TMUX_SERVER: &str = "pr-watch";
 const TMUX_LIMIT: Duration = Duration::from_secs(30);
 const LAUNCHCTL_LIMIT: Duration = Duration::from_secs(90);
 const DOCKER_LIMIT: Duration = Duration::from_secs(20);
+const CODESIGN_LIMIT: Duration = Duration::from_secs(10);
+const SCUTIL_LIMIT: Duration = Duration::from_secs(10);
+
+fn verify_signature_with(program: &str, app: &Path, limit: Duration) -> Result<(), SignatureFault> {
+    let mut command = Command::new(program);
+    command.args(["--verify", "--deep", "--strict"]).arg(app);
+    let raw = process::run_raw(command, "codesign", limit).map_err(|why| match why {
+        Failed::TimedOut => SignatureFault::NotRun(format!("codesign {}", process::STOPPED)),
+        Failed::Said(said) => SignatureFault::NotRun(said),
+    })?;
+    if raw.code == 0 {
+        return Ok(());
+    }
+    let said = String::from_utf8_lossy(&raw.stderr);
+    Err(SignatureFault::Unverified(
+        said.lines().next().map(str::to_string),
+    ))
+}
+
+fn team_of_with(program: &str, app: &Path, limit: Duration) -> Option<String> {
+    let mut command = Command::new(program);
+    command.arg("-dv").arg(app);
+    let shown = process::run_raw(command, "codesign", limit).ok()?;
+    String::from_utf8_lossy(&shown.stderr)
+        .lines()
+        .find_map(|line| line.strip_prefix("TeamIdentifier=").map(str::to_string))
+        .filter(|team| team != "not set")
+}
+
+fn mac_name_with(program: &str, limit: Duration) -> String {
+    let mut command = Command::new(program);
+    command.args(["--get", "ComputerName"]);
+    let named = process::run(command, "scutil", limit)
+        .ok()
+        .map(|reply| reply.out.trim().to_string());
+    named
+        .filter(|name| !name.is_empty())
+        .or_else(|| std::env::var("COMPUTERNAME").ok())
+        .unwrap_or_else(|| "this Mac".to_string())
+}
 
 pub struct HostPrograms;
 
@@ -49,29 +89,14 @@ impl Programs for HostPrograms {
         if !cfg!(target_os = "macos") {
             return Ok(());
         }
-        let mut command = Command::new("codesign");
-        command.args(["--verify", "--deep", "--strict"]).arg(app);
-        let out = command
-            .output()
-            .map_err(|why| SignatureFault::NotRun(why.to_string()))?;
-        if out.status.success() {
-            return Ok(());
-        }
-        let said = String::from_utf8_lossy(&out.stderr);
-        Err(SignatureFault::Unverified(
-            said.lines().next().map(str::to_string),
-        ))
+        verify_signature_with("codesign", app, CODESIGN_LIMIT)
     }
 
     fn team_of(&self, app: &Path) -> Option<String> {
         if !cfg!(target_os = "macos") {
             return None;
         }
-        let shown = Command::new("codesign").arg("-dv").arg(app).output().ok()?;
-        String::from_utf8_lossy(&shown.stderr)
-            .lines()
-            .find_map(|line| line.strip_prefix("TeamIdentifier=").map(str::to_string))
-            .filter(|team| team != "not set")
+        team_of_with("codesign", app, CODESIGN_LIMIT)
     }
 
     fn run_check(
@@ -115,18 +140,7 @@ impl Programs for HostPrograms {
     }
 
     fn mac_name(&self) -> String {
-        let named = Command::new("/usr/sbin/scutil")
-            .args(["--get", "ComputerName"])
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .ok()
-            .filter(|out| out.status.success())
-            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string());
-        named
-            .filter(|name| !name.is_empty())
-            .or_else(|| std::env::var("COMPUTERNAME").ok())
-            .unwrap_or_else(|| "this Mac".to_string())
+        mac_name_with("/usr/sbin/scutil", SCUTIL_LIMIT)
     }
 
     fn spawn_piped(

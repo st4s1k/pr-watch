@@ -1,9 +1,11 @@
 use std::path::Path;
+use std::time::Duration;
 
 use crate::cause::Cause;
 use prw_core::git::Git;
 use prw_core::here::{self, Here};
 use prw_core::notifier::Notifier;
+use prw_core::process;
 use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::session::Tool;
@@ -21,6 +23,8 @@ use crate::look::Look;
 use crate::releases::{Edition, Release};
 use crate::saved::Saved;
 use crate::skilledits::SkillEdits;
+
+const SKILLS_LIMIT: Duration = Duration::from_secs(60);
 
 pub struct Apply<'a> {
     pub state_dir: &'a StateDir,
@@ -348,17 +352,24 @@ impl Apply<'_> {
     }
 
     fn skills_by_new_app(&self, release: &str) -> String {
+        self.skills_by_new_app_with(release, SKILLS_LIMIT)
+    }
+
+    fn skills_by_new_app_with(&self, release: &str, limit: Duration) -> String {
         let args = [
             "update".to_string(),
             "skills".to_string(),
             "--state-dir".to_string(),
             self.state_dir.to_string_lossy().into_owned(),
         ];
-        match self
+        let waited = self
             .programs
             .prw(Tool::TicketWorkflow, &args)
-            .and_then(|mut child| child.wait())
-        {
+            .map_err(|why| why.to_string())
+            .and_then(|child| {
+                process::wait_child(child, "update skills", limit).map_err(|why| why.to_string())
+            });
+        match waited {
             Ok(done) if done.success() => format!("skills: merged by {release}"),
             Ok(done) => format!("skills: not merged by {release} ({done})"),
             Err(why) => format!("skills: not merged by {release} ({why})"),

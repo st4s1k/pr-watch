@@ -5,6 +5,8 @@ disallowed-types = [
 
 disallowed-methods = [
     { path = "std::process::Command::new", reason = "programs start in core only" },
+    { path = "std::process::Command::output", reason = "wait through process::run, it has a limit" },
+    { path = "std::process::Command::status", reason = "wait through process::run, it has a limit" },
     { path = "std::time::SystemTime::now", reason = "the clock is owned by `Clock` in core" },
     { path = "std::time::Instant::now", reason = "the clock is owned by `Clock` in core" },
     { path = "chrono::Utc::now", reason = "the clock is owned by `Clock` in core" },

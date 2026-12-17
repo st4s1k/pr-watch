@@ -223,3 +223,66 @@ fn git_call_span_covers_remote_only_and_hides_credentials() {
     assert_eq!(lines[3]["what"], "clone");
     assert_eq!(lines[3]["ok"], true);
 }
+
+#[cfg(unix)]
+#[test]
+fn gitcli_read_save_and_merges_time_out_on_hanging_git() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::{Failed, Git};
+    use prw_core::GitError;
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+
+    let dir = std::env::temp_dir().join(format!("prw-gitcli-timeout-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("git");
+    std::fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
+    let mut perms = std::fs::metadata(&script).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&script, perms).unwrap();
+
+    let git = GitCli::with_program(script, Duration::from_millis(120));
+    assert!(matches!(
+        git.read(&dir, &["status"], &[]),
+        Err(Failed::TimedOut)
+    ));
+    assert!(matches!(
+        git.save(&dir, "HEAD", "f", &dir.join("out")),
+        Err(Failed::TimedOut)
+    ));
+    let merged = git.merges(&dir, "main", "HEAD");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        matches!(merged, Err(GitError::Git(ref msg)) if msg.contains("git took too long")),
+        "{merged:?}"
+    );
+}
+
+#[test]
+fn gitcli_read_returns_exit_code_one_and_five_megabytes_whole() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+
+    let dir = std::env::temp_dir().join(format!("prw-gitcli-5mb-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let git = GitCli::find().unwrap();
+    let run = |args: &[&str]| git.run(&dir, args).unwrap();
+    run(&["init", "--quiet"]);
+    run(&["config", "user.email", "a@b.c"]);
+    run(&["config", "user.name", "a"]);
+    let payload = vec![b'x'; 5 * 1024 * 1024];
+    std::fs::write(dir.join("big.bin"), &payload).unwrap();
+    run(&["add", "big.bin"]);
+    run(&["commit", "--quiet", "-m", "Big"]);
+
+    let saved = dir.join("saved.bin");
+    git.save(&dir, "HEAD", "big.bin", &saved).unwrap();
+    assert_eq!(std::fs::read(&saved).unwrap().len(), payload.len());
+
+    std::fs::write(dir.join("big.bin"), "changed").unwrap();
+    let (code, _) = git.read(&dir, &["diff", "--quiet"], &[1]).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(code, 1);
+}

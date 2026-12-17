@@ -33,3 +33,22 @@ fn only_the_app_this_copy_is_in_posts_a_notification_never_one_found_by_a_fixed_
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[cfg(unix)]
+#[test]
+fn run_system_times_out_on_hanging_notifier() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+
+    let dir = std::env::temp_dir().join(format!("prw-notify-timeout-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("hang");
+    std::fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
+    let mut perms = std::fs::metadata(&script).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&script, perms).unwrap();
+
+    run_system(&script, &json!({"title": "t"}), Duration::from_millis(100));
+    let _ = std::fs::remove_dir_all(&dir);
+}

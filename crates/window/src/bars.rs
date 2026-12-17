@@ -385,11 +385,9 @@ impl Bars<'_> {
     }
 
     fn standard_load_reading() -> prw_ui::loadreading::Reading {
-        prw_ui::loadreading::Reading::read_with(
-            prw_types::computer::Computer::command_output,
-            None,
-            |name| prw_core::cli::Cli::parse(name).is_some(),
-        )
+        prw_ui::loadreading::Reading::read_with(prw_core::process::command_output, None, |name| {
+            prw_core::cli::Cli::parse(name).is_some()
+        })
     }
 
     fn cached_text_width(
@@ -579,7 +577,7 @@ impl Bars<'_> {
                 prw_ui::loadmeter::MeterSource {
                     show_builds,
                     read_reading,
-                    run_command: prw_types::computer::Computer::command_output,
+                    run_command: prw_core::process::command_output,
                 },
             );
         }

@@ -4,6 +4,8 @@ disallowed-types = [
 ]
 
 disallowed-methods = [
+    { path = "std::process::Command::output", reason = "wait through process::run, it has a limit" },
+    { path = "std::process::Command::status", reason = "wait through process::run, it has a limit" },
     { path = "tokio::sync::mpsc::unbounded_channel", reason = "use bounded tokio::sync::mpsc::channel" },
     { path = "std::sync::mpsc::channel", reason = "unbounded: use sync_channel with a size, or a slot that keeps the newest" },
 ]

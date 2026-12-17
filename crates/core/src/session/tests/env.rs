@@ -85,3 +85,21 @@ fn trust_keeps_mode_across_two_calls() {
     assert_eq!(mode_of(&file), 0o600);
     let _ = fs::remove_dir_all(&home);
 }
+
+#[test]
+fn endpoint_times_out_without_hanging() {
+    let dir = std::env::temp_dir().join(format!("prw-env-timeout-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("docker");
+    fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let out = super::endpoint_with(
+        script.to_str().unwrap(),
+        "orbstack",
+        std::time::Duration::from_millis(100),
+    );
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(out, None);
+}

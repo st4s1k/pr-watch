@@ -19,6 +19,7 @@ const PLACES: [&str; 4] = [
 ];
 
 const LIMIT: Duration = Duration::from_secs(300);
+const LOCAL_LIMIT: Duration = Duration::from_secs(60);
 
 const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
 
@@ -65,6 +66,7 @@ fn signed(args: &[&str]) -> Vec<String> {
 
 pub struct GitCli {
     program: PathBuf,
+    local_limit: Duration,
 }
 
 impl GitCli {
@@ -83,6 +85,7 @@ impl GitCli {
     pub fn find() -> Result<GitCli, GitError> {
         Ok(GitCli {
             program: Self::locate()?,
+            local_limit: LOCAL_LIMIT,
         })
     }
 
@@ -100,6 +103,14 @@ impl GitCli {
             Failed::TimedOut => "timeout",
             Failed::Said(why) if why.contains(prw_core::process::STOPPED) => "halted",
             Failed::Said(_) => "failed",
+        }
+    }
+
+    #[cfg(all(test, unix))]
+    pub(crate) fn with_program(program: PathBuf, local_limit: Duration) -> GitCli {
+        GitCli {
+            program,
+            local_limit,
         }
     }
 
@@ -161,15 +172,11 @@ impl GitCli {
     }
 
     fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {
-        let out = self
-            .command(dir, args)
-            .output()
-            .map_err(|why| Failed::Said(format!("git cannot run: {why}")))?;
-        let code = out.status.code().unwrap_or(-1);
-        if code == 0 || also.contains(&code) {
-            return Ok((code, String::from_utf8_lossy(&out.stdout).into_owned()));
+        let raw = prw_core::process::run_raw(self.command(dir, args), "git", self.local_limit)?;
+        if raw.code == 0 || also.contains(&raw.code) {
+            return Ok((raw.code, String::from_utf8_lossy(&raw.stdout).into_owned()));
         }
-        let err = String::from_utf8_lossy(&out.stderr);
+        let err = String::from_utf8_lossy(&raw.stderr);
         Err(Failed::Said(
             err.lines()
                 .last()
@@ -446,12 +453,13 @@ impl Git for GitCli {
     }
 
     fn save(&self, dir: &Path, rev: &str, path: &str, file: &Path) -> Result<(), Failed> {
-        let out = self
-            .command(dir, &["show", &format!("{rev}:{path}")])
-            .output()
-            .map_err(|why| Failed::Said(format!("git cannot run: {why}")))?;
-        if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr);
+        let raw = prw_core::process::run_raw(
+            self.command(dir, &["show", &format!("{rev}:{path}")]),
+            "git",
+            self.local_limit,
+        )?;
+        if raw.code != 0 {
+            let err = String::from_utf8_lossy(&raw.stderr);
             return Err(Failed::Said(
                 err.lines()
                     .last()
@@ -460,7 +468,7 @@ impl Git for GitCli {
                     .to_string(),
             ));
         }
-        std::fs::write(file, &out.stdout)
+        std::fs::write(file, &raw.stdout)
             .map_err(|why| Failed::Said(format!("{} was not written ({why})", file.display())))
     }
 
@@ -564,8 +572,8 @@ impl Git for GitCli {
     }
 
     fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError> {
-        let out = self
-            .command(
+        let raw = prw_core::process::run_raw(
+            self.command(
                 dir,
                 &[
                     "merge-tree",
@@ -575,14 +583,19 @@ impl Git for GitCli {
                     base,
                     head,
                 ],
-            )
-            .output()
-            .map_err(GitError::GitNotRun)?;
-        match out.status.code() {
-            Some(0) => Ok(true),
-            Some(1) => Ok(false),
+            ),
+            "git",
+            self.local_limit,
+        )
+        .map_err(|why| match why {
+            Failed::TimedOut => GitError::Git(prw_core::git::said(Failed::TimedOut)),
+            Failed::Said(said) => GitError::Git(said),
+        })?;
+        match raw.code {
+            0 => Ok(true),
+            1 => Ok(false),
             _ => Err(GitError::Git(
-                String::from_utf8_lossy(&out.stderr).trim().to_string(),
+                String::from_utf8_lossy(&raw.stderr).trim().to_string(),
             )),
         }
     }

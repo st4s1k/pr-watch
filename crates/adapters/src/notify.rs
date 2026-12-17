@@ -62,17 +62,25 @@ fn program(here: &Here) -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "macos")]
+const NOTIFY_LIMIT: Duration = Duration::from_secs(10);
+#[cfg(any(target_os = "macos", all(test, unix)))]
+use std::path::Path;
+#[cfg(any(target_os = "macos", all(test, unix)))]
+use std::time::Duration;
+
+#[cfg(any(target_os = "macos", all(test, unix)))]
+fn run_system(program: &Path, line: &Value, limit: Duration) {
+    let mut command = std::process::Command::new(program);
+    command.args(["window", "notify", &line.to_string()]);
+    let _ = prw_core::process::run_quiet(command, "notify", limit);
+}
+
+#[cfg(target_os = "macos")]
 fn system(line: &Value) {
-    use std::process::{Command, Stdio};
     let Some(program) = Here::find().ok().and_then(|here| program(&here)) else {
         return;
     };
-    let _ = Command::new(program)
-        .args(["window", "notify", &line.to_string()])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+    run_system(&program, line, NOTIFY_LIMIT);
 }
 
 #[cfg(not(target_os = "macos"))]

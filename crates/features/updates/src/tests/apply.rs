@@ -118,6 +118,30 @@ fn a_new_app_that_cannot_merge_the_skills_says_not_merged() {
     assert!(said.starts_with("skills: not merged by v1.1.0"), "{said}");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_hung_skills_merge_stops_at_its_limit() {
+    use std::os::unix::process::CommandExt;
+    use std::time::Duration;
+
+    let mut world = World::new("new-app-skills-timeout");
+    let here = world.app("github.com/acme/pr-watch");
+    world.programs.expect_prw().returning(|_, _| {
+        let mut command = std::process::Command::new("sh");
+        command.args(["-c", "sleep 3600"]);
+        command.process_group(0);
+        command.spawn()
+    });
+
+    let said = apply(&world, &here).skills_by_new_app_with("v1.1.0", Duration::from_millis(100));
+
+    assert!(
+        said.starts_with("skills: not merged by v1.1.0")
+            && said.contains(prw_core::process::STOPPED),
+        "{said}"
+    );
+}
+
 fn publish_release(world: &mut World, version: &str) {
     let entry = json!([{
         "tag_name": version,

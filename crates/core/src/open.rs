@@ -1,12 +1,16 @@
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
+use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use crate::process::{self, Failed};
 use crate::OpenError;
 use prw_types::window::Window;
+
+const OPEN_LIMIT: Duration = Duration::from_secs(10);
 
 pub struct Target<'a>(pub &'a Path);
 
@@ -60,20 +64,17 @@ fn logged(line: &Value) -> Option<Result<(), OpenError>> {
     Some(write())
 }
 
+fn run_opener(command: Command, target: &Path, limit: Duration) -> Result<(), OpenError> {
+    match process::run_quiet(command, "open", limit) {
+        Ok(()) => Ok(()),
+        Err(Failed::TimedOut) => Err(OpenError::TimedOut(target.to_path_buf())),
+        Err(Failed::Said(_)) => Err(OpenError::OpenerFailed(target.to_path_buf())),
+    }
+}
+
 #[cfg(target_os = "macos")]
 fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
-    let status = Target(bundle)
-        .app_command(window)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(OpenError::OpenerNotStarted)?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(OpenError::OpenerFailed(bundle.to_path_buf()))
-    }
+    run_opener(Target(bundle).app_command(window), bundle, OPEN_LIMIT)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -87,9 +88,9 @@ fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
     };
     command
         .args(["--relaunched", window.word()])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
     command
@@ -102,18 +103,7 @@ fn run(what: &str, target: &Path) -> Result<(), OpenError> {
     if let Some(done) = logged(&json!({"what": what, "path": target})) {
         return done;
     }
-    let mut command = system(what == "reveal", target);
-    let status = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(OpenError::OpenerNotStarted)?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(OpenError::OpenerFailed(target.to_path_buf()))
-    }
+    run_opener(system(what == "reveal", target), target, OPEN_LIMIT)
 }
 
 #[cfg(target_os = "macos")]
@@ -139,3 +129,7 @@ fn system(reveal: bool, target: &Path) -> Command {
     command.arg(target.parent().filter(|_| reveal).unwrap_or(target));
     command
 }
+
+#[cfg(test)]
+#[path = "tests/open.rs"]
+mod tests;

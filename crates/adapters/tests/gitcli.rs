@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods)]
+
 use std::path::{Path, PathBuf};
 
 use prw_adapters::gitcli::GitCli;

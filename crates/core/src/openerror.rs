@@ -6,6 +6,8 @@ pub enum OpenError {
     OpenerNotStarted(#[source] std::io::Error),
     #[error("the system's opener failed for {}", .0.display())]
     OpenerFailed(PathBuf),
+    #[error("the system's opener {} for {}", crate::process::STOPPED, .0.display())]
+    TimedOut(PathBuf),
     #[error("{step}: {why}")]
     Io {
         step: &'static str,

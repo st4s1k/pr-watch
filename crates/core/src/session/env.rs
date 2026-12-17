@@ -3,6 +3,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+const DOCKER_LIMIT: Duration = Duration::from_secs(5);
 
 use serde_json::{json, Map, Value};
 
@@ -162,23 +165,27 @@ fn config_for(yours: &Value, source: &Path) -> Value {
     Value::Object(config)
 }
 
+fn endpoint_with(program: &str, name: &str, limit: Duration) -> Option<String> {
+    let mut command = Command::new(program);
+    command.args([
+        "context",
+        "inspect",
+        "--format",
+        "{{.Endpoints.docker.Host}}",
+        name,
+    ]);
+    crate::process::run(command, "docker", limit)
+        .ok()
+        .map(|reply| reply.out.trim().to_string())
+        .filter(|host| !host.is_empty())
+}
+
 fn endpoint(yours: &Value) -> Option<String> {
     let name = std::env::var("DOCKER_CONTEXT")
         .ok()
         .or_else(|| yours["currentContext"].as_str().map(str::to_string))
         .filter(|name| !name.is_empty() && name != "default")?;
-    let out = Command::new("docker")
-        .args([
-            "context",
-            "inspect",
-            "--format",
-            "{{.Endpoints.docker.Host}}",
-            &name,
-        ])
-        .output()
-        .ok()
-        .filter(|out| out.status.success())?;
-    Some(String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|host| !host.is_empty())
+    endpoint_with("docker", &name, DOCKER_LIMIT)
 }
 
 pub fn trust(folder: &Path) -> Result<(), EnvError> {

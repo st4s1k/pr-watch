@@ -134,6 +134,10 @@ fn the_other_errors_keep_their_words() {
             "the system's opener failed for /o".into(),
         ),
         (
+            OpenError::TimedOut("/o".into()).into(),
+            "the system's opener was stopped: its check ran past its limit for /o".into(),
+        ),
+        (
             HereError::NoOwnPlace(io()).into(),
             "prw's own place is not known: it is gone".into(),
         ),

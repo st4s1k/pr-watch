@@ -51,3 +51,141 @@ fn a_422_answer_body_gives_its_message_and_errors() {
             "gh: Unprocessable Entity (HTTP 422): Unprocessable Entity (Line must be part of the diff; Path is invalid)"
         );
 }
+
+#[cfg(unix)]
+#[test]
+fn sleeper_times_out_and_kills_its_process_group() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Instant;
+
+    let dir = std::env::temp_dir().join(format!("prw-proc-group-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let tmp_file = dir.join("child.pid.tmp");
+    let pid_file = dir.join("child.pid");
+    let script = dir.join("hang.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nsleep 3600 &\necho $! > '{}' && mv '{}' '{}'\nwait\n",
+            tmp_file.display(),
+            tmp_file.display(),
+            pid_file.display()
+        ),
+    )
+    .unwrap();
+    let mut perms = std::fs::metadata(&script).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&script, perms).unwrap();
+
+    let command = Command::new(&script);
+    let result = super::spawn_and_wait_until(
+        command,
+        "sleeper",
+        "",
+        |_| pid_file.exists(),
+        |_| Duration::from_secs(5),
+    );
+    assert!(matches!(result, Err(super::Failed::TimedOut)), "{result:?}");
+
+    let pid: u32 = std::fs::read_to_string(&pid_file)
+        .expect("child pid written")
+        .trim()
+        .parse()
+        .expect("numeric pid");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let alive = loop {
+        let mut ps = Command::new("ps");
+        ps.args(["-p", &pid.to_string(), "-o", "pid="]);
+        let ps_out = super::run_raw(ps, "ps", Duration::from_secs(5)).unwrap();
+        if String::from_utf8_lossy(&ps_out.stdout).trim().is_empty() {
+            break false;
+        }
+        if Instant::now() >= deadline {
+            break true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!alive, "descendant process {pid} still alive");
+}
+
+#[cfg(unix)]
+#[test]
+fn run_times_out_past_duration_limit() {
+    let mut command = Command::new("sh");
+    command.args(["-c", "sleep 3600"]);
+    let result = run(command, "sleeper", Duration::from_millis(80));
+    assert!(matches!(result, Err(super::Failed::TimedOut)), "{result:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn piped_child_forking_stdio_helper_times_out_and_kills_group() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Instant;
+
+    let dir = std::env::temp_dir().join(format!("prw-proc-fork-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let tmp_file = dir.join("child.pid.tmp");
+    let pid_file = dir.join("child.pid");
+    let script = dir.join("fork.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nsleep 3600 &\necho $! > '{}' && mv '{}' '{}'\nexit 0\n",
+            tmp_file.display(),
+            tmp_file.display(),
+            pid_file.display()
+        ),
+    )
+    .unwrap();
+    let mut perms = std::fs::metadata(&script).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&script, perms).unwrap();
+
+    let command = Command::new(&script);
+    let result = super::spawn_and_wait_until(
+        command,
+        "forker",
+        "",
+        |began| began.elapsed() >= Duration::from_secs(5),
+        |_| Duration::from_millis(120),
+    );
+    assert!(matches!(result, Err(super::Failed::TimedOut)), "{result:?}");
+
+    let pid: u32 = std::fs::read_to_string(&pid_file)
+        .expect("child pid written")
+        .trim()
+        .parse()
+        .expect("numeric pid");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let alive = loop {
+        let mut ps = Command::new("ps");
+        ps.args(["-p", &pid.to_string(), "-o", "pid="]);
+        let ps_out = super::run_raw(ps, "ps", Duration::from_secs(5)).unwrap();
+        if String::from_utf8_lossy(&ps_out.stdout).trim().is_empty() {
+            break false;
+        }
+        if Instant::now() >= deadline {
+            break true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!alive, "forked stdio child {pid} still alive");
+}
+
+#[cfg(unix)]
+#[test]
+fn run_raw_reads_five_megabytes_whole_and_returns_exit_code_one() {
+    let mut command = Command::new("sh");
+    command.args([
+        "-c",
+        "dd if=/dev/zero bs=1048576 count=5 2>/dev/null; exit 1",
+    ]);
+    let raw = super::run_raw(command, "dd", Duration::from_secs(10)).unwrap();
+    assert_eq!(raw.code, 1);
+    assert_eq!(raw.stdout.len(), 5 * 1024 * 1024);
+}

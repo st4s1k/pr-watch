@@ -1,6 +1,9 @@
 use prw_types::statedir::StateDir;
 use std::path::Path;
 use std::process::Command;
+use std::time::Duration;
+
+const LOCAL_GIT_LIMIT: Duration = Duration::from_secs(60);
 
 use serde_json::{json, Map, Value};
 
@@ -129,12 +132,21 @@ fn same(lent: &[&str], asked: &[String], folder: &Path) -> bool {
         })
 }
 
-fn branch(folder: &Path) -> String {
-    Command::new("git")
+fn branch_with(program: &str, folder: &Path, limit: Duration) -> String {
+    let mut command = Command::new(program);
+    command
         .arg("-C")
         .arg(folder)
-        .args(["symbolic-ref", "--short", "-q", "HEAD"])
-        .output()
-        .map(|done| String::from_utf8_lossy(&done.stdout).trim().to_string())
+        .args(["symbolic-ref", "--short", "-q", "HEAD"]);
+    crate::process::run(command, "git", limit)
+        .map(|reply| reply.out.trim().to_string())
         .unwrap_or_default()
 }
+
+fn branch(folder: &Path) -> String {
+    branch_with("git", folder, LOCAL_GIT_LIMIT)
+}
+
+#[cfg(test)]
+#[path = "tests/lent.rs"]
+mod tests;

@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::points;
 use crate::prs::Pr;
 use crate::read;
+use crate::storyfollow::StoryFollow;
 
 const KIND: &str = "story-lines";
 
@@ -21,6 +22,7 @@ pub(crate) struct MergedLines<'a> {
 impl MergedLines<'_> {
     pub(crate) fn follow(&self, conn: &Db, board: &dyn TicketBoard, read: &Value) -> Vec<String> {
         let theirs = points::foreign(read);
+        let drawn = StoryFollow::chosen(self.state_dir);
         let all = Pr::by_ticket_as(conn, false);
         let mut lines = Vec::new();
         let mut tried = Vec::new();
@@ -34,7 +36,11 @@ impl MergedLines<'_> {
                 .and_then(|prs| Pr::merged_at(conn, prs));
             let fresh = merged.is_some_and(|at| self.now - at < clock::DAY);
             let noted = keep::Keep::on(conn).note_get(KIND, key).ok().flatten();
-            if theirs.contains(story) || !fresh || noted.is_some() {
+            if theirs.contains(story)
+                || drawn.iter().any(|one| one == story)
+                || !fresh
+                || noted.is_some()
+            {
                 continue;
             }
             let rows = read::all(read);

@@ -1,0 +1,219 @@
+use std::collections::HashMap;
+
+use prw_core::config::Settings;
+use prw_core::jira::Fail;
+use prw_core::ticketboard::TicketBoard;
+use prw_errors::{Record, Report};
+use prw_jira::{Drawn, StatusEdit};
+use prw_store::keep;
+use prw_store::store::Db;
+use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
+use serde_json::Value;
+
+use crate::drawing::StoryDrawing;
+use crate::drawplan::Plan;
+use crate::factsof::FactsOf;
+use crate::keptlines::{KeptLines, KIND};
+use crate::read;
+use crate::rules::pullstate::PullState;
+use crate::rules::storyfacts::StoryFacts;
+use crate::storydue::Due;
+use crate::ticket::Ticket;
+
+const RULE: u32 = 1;
+const STORIES: usize = 10;
+const SOURCE: &str = "story-comment";
+
+pub(crate) struct StoryFollow<'a> {
+    pub state_dir: &'a StateDir,
+}
+
+impl StoryFollow<'_> {
+    pub(crate) fn chosen(state_dir: &StateDir) -> Vec<String> {
+        Settings::of(state_dir)
+            .setting("jira_draw")
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|one| one.as_str().map(String::from))
+            .collect()
+    }
+
+    fn updated(data: &Value, story: &str) -> String {
+        let rows = read::all(data);
+        let own = rows.iter().find(|row| row["key"] == story);
+        let mut stamps: Vec<&str> = match own {
+            Some(row) => row["updated"].as_str().into_iter().collect(),
+            None => rows
+                .iter()
+                .filter(|row| prw_store::claimed::story_in(row) == Some(story))
+                .filter_map(|row| row["updated"].as_str())
+                .collect(),
+        };
+        stamps.sort_unstable();
+        stamps.last().copied().unwrap_or_default().to_string()
+    }
+
+    fn half_a_picture(
+        facts: &StoryFacts,
+        read_repos: Option<&HashMap<String, Vec<String>>>,
+    ) -> bool {
+        facts.pulls.iter().any(|pull| {
+            matches!(pull.state, PullState::Open | PullState::Draft)
+                && !read_repos.is_some_and(|read| read.contains_key(&pull.repo))
+        })
+    }
+
+    fn due(
+        &self,
+        conn: &Db,
+        data: &Value,
+        story: &str,
+        read_repos: Option<&HashMap<String, Vec<String>>>,
+    ) -> Option<Due> {
+        let key = story.parse::<TicketKey>().ok()?;
+        if StoryDrawing::skip(data, story).is_some() {
+            return None;
+        }
+        let kept = KeptLines::read(conn, story);
+        let updated = Self::updated(data, story);
+        let named = kept
+            .as_ref()
+            .map(|one| one.named.clone())
+            .unwrap_or_default();
+        let facts = FactsOf {
+            state_dir: self.state_dir,
+            conn,
+            data,
+            before: kept.as_ref().map(|one| &one.facts),
+            named: &named,
+        }
+        .story(story)?;
+        let same = kept
+            .as_ref()
+            .is_some_and(|one| one.rule == RULE && one.updated == updated && one.facts == facts);
+        (!same && !Self::half_a_picture(&facts, read_repos)).then(|| Due {
+            story: story.to_string(),
+            key,
+            kept,
+            updated,
+            facts,
+            named,
+        })
+    }
+
+    fn draw(
+        &self,
+        conn: &Db,
+        board: &dyn TicketBoard,
+        data: &Value,
+        due: &Due,
+    ) -> Result<(Drawn, Option<Plan>), Fail> {
+        let drawing = StoryDrawing {
+            state_dir: self.state_dir,
+        };
+        let before = due.kept.as_ref().map(|one| &one.facts);
+        let mut seen: Option<Plan> = None;
+        let me = data["meId"].as_str().unwrap_or_default();
+        let drawn = StatusEdit {
+            board,
+            conn,
+            state_dir: self.state_dir,
+        }
+        .draw(&due.key, me, |nodes| {
+            let plan = drawing.plan(conn, data, &due.story, nodes, before)?;
+            let drawn = plan.drawn.clone();
+            seen = Some(plan);
+            drawn
+        })?;
+        Ok((drawn, seen))
+    }
+
+    fn remember(conn: &Db, due: Due, plan: Option<Plan>) {
+        let (facts, named) = match plan {
+            Some(plan) => (plan.facts, plan.named),
+            None => (due.facts, due.named),
+        };
+        let note = KeptLines {
+            rule: RULE,
+            updated: due.updated,
+            named,
+            facts,
+        };
+        if let Ok(text) = serde_json::to_string(&note) {
+            let _ = keep::Keep::on(conn).note_put(KIND, &due.story, &text);
+        }
+    }
+
+    pub(crate) fn follow(
+        &self,
+        conn: &Db,
+        board: &dyn TicketBoard,
+        data: &Value,
+        read_repos: Option<&HashMap<String, Vec<String>>>,
+    ) -> Vec<String> {
+        let mut lines = Vec::new();
+        let mut tried = Vec::new();
+        let mut reads = 0;
+        let chosen = if Ticket::finishes(self.state_dir) {
+            Self::chosen(self.state_dir)
+        } else {
+            Vec::new()
+        };
+        for story in chosen {
+            let Some(due) = self.due(conn, data, &story, read_repos) else {
+                continue;
+            };
+            if reads >= STORIES {
+                continue;
+            }
+            reads += 1;
+            let source = format!("{SOURCE}:{story}");
+            match self.draw(conn, board, data, &due) {
+                Ok((Drawn::Busy, _)) => {}
+                Ok((drawn, plan)) => {
+                    tried.push(source.clone());
+                    Record::recovered(self.state_dir, &source);
+                    Self::remember(conn, due, plan);
+                    if drawn == Drawn::Edited {
+                        lines.push(format!(
+                            "{story}: its status comment was brought up to date"
+                        ));
+                    }
+                }
+                Err(fail) => {
+                    tried.push(source.clone());
+                    lines.push(self.failed(&story, &source, &fail));
+                    if matches!(fail, Fail::Refused(_)) {
+                        break;
+                    }
+                }
+            }
+        }
+        self.forget_failures(conn, &tried);
+        lines
+    }
+
+    fn failed(&self, story: &str, source: &str, fail: &Fail) -> String {
+        let what = format!("{story}: its status comment was not brought up to date");
+        let mut error = Report::new(source, "error", &what);
+        error.detail = Some(fail.to_string());
+        error.fix_hint = Some("It is tried again at the next check.".into());
+        error.send(self.state_dir);
+        what
+    }
+
+    fn forget_failures(&self, conn: &Db, tried: &[String]) {
+        let prefix = format!("{SOURCE}:");
+        for record in Record::list(conn, false).unwrap_or_default() {
+            if record.source.starts_with(&prefix) && !tried.contains(&record.source) {
+                Record::recovered(self.state_dir, &record.source);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/storyfollow.rs"]
+mod tests;

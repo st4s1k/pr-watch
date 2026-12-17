@@ -4401,6 +4401,7 @@ mod adapter_id_types {
                 "transitions",
                 "add_comment",
                 "edit_comment",
+                "edit_comment_quietly",
                 "move_ticket",
                 "create_ticket",
                 "set_parent",

@@ -864,6 +864,19 @@ impl TicketBoard for RestBoard {
         Ok(Comment::from_rest(&raw))
     }
 
+    fn edit_comment_quietly(
+        &self,
+        key: &TicketKey,
+        id: &str,
+        body: &RichText,
+    ) -> Result<Comment, Fail> {
+        let raw = self.jira()?.put(
+            &format!("/rest/api/3/issue/{key}/comment/{id}?notifyUsers=false"),
+            &json!({"body": body}),
+        )?;
+        Ok(Comment::from_rest(&raw))
+    }
+
     fn move_ticket(&self, key: &TicketKey, transition_id: &str) -> Result<(), Fail> {
         let jira = self.jira()?;
         let path = format!("/rest/api/3/issue/{key}/transitions");

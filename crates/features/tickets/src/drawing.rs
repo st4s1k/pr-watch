@@ -10,12 +10,14 @@ use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;
 
+use crate::drawplan::Plan;
 use crate::factsof::FactsOf;
 use crate::keptlines::KeptLines;
 use crate::outline::Outline;
 use crate::points;
 use crate::read::{self, Read};
 use crate::rules::drawing::Drawing;
+use crate::rules::storyfacts::StoryFacts;
 use crate::ticket::Ticket;
 
 pub struct StoryDrawing<'a> {
@@ -86,22 +88,61 @@ impl StoryDrawing<'_> {
             .find(|one| Issue::status_text_of(one).is_some() && own.is_own(one))
     }
 
-    fn seen(&self, conn: &Db, board: &dyn TicketBoard, data: &Value, story: &str) -> Seen {
+    pub(crate) fn skip(data: &Value, story: &str) -> Option<&'static str> {
         let rows = read::all(data);
-        let own = rows.iter().find(|row| row["key"] == story);
-        let subtasks: Vec<&&Value> = rows
-            .iter()
-            .filter(|row| story_in(row) == Some(story))
-            .collect();
         if points::foreign(data).contains(story) {
-            return Seen::Skipped("a teammate's story".into());
+            return Some("a teammate's story");
         }
-        let closed = match own {
+        let closed = match rows.iter().find(|row| row["key"] == story) {
             Some(row) => read::done(row),
-            None => subtasks.iter().all(|row| read::done(row)),
+            None => rows
+                .iter()
+                .filter(|row| story_in(row) == Some(story))
+                .all(|row| read::done(row)),
         };
-        if closed {
-            return Seen::Skipped("done in Jira".into());
+        closed.then_some("done in Jira")
+    }
+
+    pub(crate) fn plan(
+        &self,
+        conn: &Db,
+        data: &Value,
+        story: &str,
+        nodes: &[Value],
+        before: Option<&StoryFacts>,
+    ) -> Option<Plan> {
+        let named = self.named(nodes);
+        let facts = FactsOf {
+            state_dir: self.state_dir,
+            conn,
+            data,
+            before,
+            named: &named,
+        };
+        let now = facts.story(story)?;
+        let known = facts.known();
+        let drawn = Drawing {
+            facts: &now,
+            before,
+            known: &known,
+        }
+        .of(nodes);
+        let whys = now
+            .pulls
+            .iter()
+            .filter_map(|pull| facts.why_dev(pull))
+            .collect();
+        Some(Plan {
+            facts: now,
+            named,
+            drawn,
+            whys,
+        })
+    }
+
+    fn seen(&self, conn: &Db, board: &dyn TicketBoard, data: &Value, story: &str) -> Seen {
+        if let Some(why) = Self::skip(data, story) {
+            return Seen::Skipped(why.into());
         }
         let Ok(key) = story.parse::<TicketKey>() else {
             return Seen::Skipped("not a ticket key".into());
@@ -121,29 +162,14 @@ impl StoryDrawing<'_> {
             .unwrap_or_default();
         let kept = KeptLines::read(conn, story);
         let before = kept.as_ref().map(|one| &one.facts);
-        let named = self.named(&nodes);
-        let facts = FactsOf {
-            state_dir: self.state_dir,
-            conn,
-            data,
-            before,
-            named: &named,
-        };
-        let Some(now) = facts.story(story) else {
+        let Some(plan) = self.plan(conn, data, story, &nodes, before) else {
             return Seen::Skipped("no facts of it".into());
         };
-        let known = facts.known();
-        let drawing = Drawing {
-            facts: &now,
-            before,
-            known: &known,
-        };
-        match drawing.of(&nodes) {
+        match plan.drawn {
             None => Seen::Same(Outline::of(&nodes).held("Pull requests")),
             Some(drawn) => {
                 let mut lines = Outline::of(&nodes).changes(&Outline::of(&drawn));
-                let whys = now.pulls.iter().filter_map(|pull| facts.why_dev(pull));
-                lines.extend(whys.map(|why| format!("  ? {why}")));
+                lines.extend(plan.whys.iter().map(|why| format!("  ? {why}")));
                 Seen::Changed(lines)
             }
         }

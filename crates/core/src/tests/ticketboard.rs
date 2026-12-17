@@ -173,6 +173,10 @@ impl TicketBoard for FakeSingle {
         Ok(Comment::default())
     }
 
+    fn edit_comment_quietly(&self, _: &TicketKey, _: &str, _: &RichText) -> Result<Comment, Fail> {
+        Ok(Comment::default())
+    }
+
     fn move_ticket(&self, _: &TicketKey, _: &str) -> Result<(), Fail> {
         Ok(())
     }
@@ -620,6 +624,14 @@ fn round_me_serializes_concurrent_me_calls() {
             unreachable!()
         }
         fn edit_comment(&self, _: &TicketKey, _: &str, _: &RichText) -> Result<Comment, Fail> {
+            unreachable!()
+        }
+        fn edit_comment_quietly(
+            &self,
+            _: &TicketKey,
+            _: &str,
+            _: &RichText,
+        ) -> Result<Comment, Fail> {
             unreachable!()
         }
         fn move_ticket(&self, _: &TicketKey, _: &str) -> Result<(), Fail> {

@@ -1,4 +1,5 @@
 use super::RestBoard;
+use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -66,4 +67,24 @@ fn rest_board_project_sprints_lists_deduplicated_active_and_future_sprints() {
     assert_eq!(sprints[1].id, Some(43));
     assert_eq!(sprints[1].name, "Sprint 43");
     assert_eq!(sprints[1].state, "future");
+}
+
+#[test]
+fn rest_board_edits_a_comment_quietly_only_when_asked_to() {
+    let jira = FakeJira::start(&[("PUT /rest/api/3/issue/PRJ-12/comment/9", r#"{"id": "9"}"#)]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let key: TicketKey = "PRJ-12".parse().unwrap();
+    let body = RichText::from(json!({"type": "doc", "version": 1, "content": []}));
+
+    board.edit_comment(&key, "9", &body).unwrap();
+    board.edit_comment_quietly(&key, "9", &body).unwrap();
+
+    let paths: Vec<String> = jira.writes().into_iter().map(|one| one.path).collect();
+    assert_eq!(
+        paths,
+        [
+            "/rest/api/3/issue/PRJ-12/comment/9",
+            "/rest/api/3/issue/PRJ-12/comment/9?notifyUsers=false"
+        ]
+    );
 }

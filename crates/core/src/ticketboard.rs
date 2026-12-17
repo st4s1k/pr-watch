@@ -149,6 +149,12 @@ pub trait TicketBoard: Send + Sync {
         parent_id: Option<i64>,
     ) -> Result<Comment, Fail>;
     fn edit_comment(&self, key: &TicketKey, id: &str, body: &RichText) -> Result<Comment, Fail>;
+    fn edit_comment_quietly(
+        &self,
+        key: &TicketKey,
+        id: &str,
+        body: &RichText,
+    ) -> Result<Comment, Fail>;
     fn move_ticket(&self, key: &TicketKey, transition_id: &str) -> Result<(), Fail>;
     fn create_ticket(&self, fields: &TicketFields) -> Result<TicketKey, Fail>;
     fn set_parent(&self, key: &TicketKey, parent_key: &TicketKey) -> Result<(), Fail> {

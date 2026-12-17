@@ -25,7 +25,6 @@ use crate::ended::Ended;
 use crate::finishlate::FinishLate;
 use crate::flow;
 use crate::mergeafters::MergeAfters;
-use crate::mergedlines::MergedLines;
 use crate::moves::Moves;
 use crate::newcomments::NewComments;
 use crate::onbase::OnBase;
@@ -34,6 +33,7 @@ use crate::parts::Parts;
 use crate::read::Read;
 use crate::remind::Remind;
 use crate::reread::Reread;
+use crate::storylines::StoryLines;
 use crate::strays::Strays;
 use crate::testing::Testing;
 use crate::ticketrun::TicketRun;
@@ -211,7 +211,7 @@ impl Check<'_> {
             branches,
         }
         .look_with(conn, &data, branches_prefetched);
-        lines.extend(MergedLines { state_dir, now }.follow(conn, board, &data));
+        lines.extend(StoryLines { state_dir, now }.follow(conn, board, &data, branches_prefetched));
         lines.extend(flow::Flow { run, reg, now }.follow(conn, &data));
         Others::close_done(state_dir, conn, &data);
         let claims = run.claims();

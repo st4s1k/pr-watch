@@ -6616,3 +6616,92 @@ fn sample() {
         );
     }
 }
+
+mod source_pick_owner {
+    use super::code_shape::{board_sources, code};
+
+    fn is_ident(b: u8) -> bool {
+        b.is_ascii_alphanumeric() || b == b'_'
+    }
+
+    fn has_token(text: &str, token: &str) -> bool {
+        let mut rest = text;
+        let bytes = token.as_bytes();
+        while let Some(pos) = rest.find(token) {
+            let before_ok = pos == 0 || !is_ident(rest.as_bytes()[pos - 1]);
+            let after_idx = pos + bytes.len();
+            let after_ok = after_idx >= rest.len() || !is_ident(rest.as_bytes()[after_idx]);
+            if before_ok && after_ok {
+                return true;
+            }
+            rest = &rest[pos + 1..];
+        }
+        false
+    }
+
+    fn allowed_for(token: &str, path: &str) -> bool {
+        let shared = [
+            "dev/board-window/src/session/sourcepick.rs",
+            "dev/board-window/src/session/world.rs",
+            "dev/board-window/src/reader/settings.rs",
+        ];
+        if shared.contains(&path) || path.starts_with("dev/board-window/src/reader/settings/") {
+            return true;
+        }
+        match token {
+            "step_exhausted_at" => path == "dev/board-window/src/session/quota.rs",
+            "credit_rests" => path == "dev/board-window/src/cmds/switches.rs",
+            "KeyRest::ready" => path == "dev/board-window/src/session/pool.rs",
+            "WalkRule" => false,
+            _ => false,
+        }
+    }
+
+    fn violations(files: &[(String, String, String)]) -> Vec<String> {
+        let tokens = [
+            "step_exhausted_at",
+            "credit_rests",
+            "KeyRest::ready",
+            "WalkRule",
+        ];
+        let mut out = Vec::new();
+        for (_, path, text) in files {
+            let blanked = code(text);
+            for token in tokens {
+                if has_token(&blanked, token) && !allowed_for(token, path) {
+                    out.push(format!("{path} names `{token}` outside SourcePick/loaders"));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn only_source_pick_and_loaders_decide_sources() {
+        let found = violations(&board_sources());
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_planted_source_decision_outside_owner_fails() {
+        let files = vec![
+            (
+                "board-window".to_string(),
+                "dev/board-window/src/session/sourcepick.rs".to_string(),
+                "fn ok() { let _ = WalkRule::default(); }".to_string(),
+            ),
+            (
+                "board-window".to_string(),
+                "dev/board-window/src/session/mod.rs".to_string(),
+                "fn bad() { let _ = WalkRule::default(); }".to_string(),
+            ),
+            (
+                "board-window".to_string(),
+                "dev/board-window/src/watchdog/world.rs".to_string(),
+                "fn bad2() { let _ = KeyRest::ready(p, s, n); }".to_string(),
+            ),
+        ];
+        let found = violations(&files);
+        assert_eq!(found.len(), 2, "{found:?}");
+    }
+}

@@ -13,6 +13,7 @@ use super::rampeak::RamPeak;
 use super::redact::Redact;
 use super::sessions::Sessions;
 use super::settingsline::SettingsLine;
+use super::sourcepick::{DiskSourceState, OnGate};
 use super::sources::{Room, SessionSources, StageOrder};
 use super::state::SessionState;
 use super::texts::Texts;
@@ -37,9 +38,11 @@ use crate::memory::Memory;
 use crate::progress::lines::Lines;
 use crate::reader::agy::{AgyCatalog, AGY_TAKES_CLAUDE_KEY};
 use crate::reader::doctors::LANES;
+use crate::reader::gateheld::GateHeld;
+use crate::reader::holds::iso;
 use crate::reader::itemcosts;
 use crate::reader::log::PastLog;
-use crate::reader::settings::{job, LaneSet, Source, JOB_SETTINGS};
+use crate::reader::settings::{job, HeldPool, LaneSet, Source, JOB_SETTINGS};
 use crate::reader::sources::{Orders, Pool, Step, Way};
 use crate::reader::when::When;
 use crate::ship::lane::Lane;
@@ -282,6 +285,52 @@ impl Real {
             .map(|dir| git(dir, &["rev-parse", "HEAD"]))
             .find(|head| head.starts_with(&start))
             .unwrap_or_default()
+    }
+    pub fn source_state(state: &Path, now: Timestamp) -> DiskSourceState {
+        let orders = Orders::read(state).0;
+        let zoned = now.to_zoned(TimeZone::system());
+        let credit_used_up_at = object(&state.join("api-credit.json"))
+            .get("used_up_at")
+            .and_then(Value::as_str)
+            .and_then(|t| t.parse::<Timestamp>().ok())
+            .map(Timestamp::as_second);
+        let week_full = fs::read_to_string(state.join(".progress-usage"))
+            .ok()
+            .and_then(|text| {
+                serde_json::from_str::<Result<usage::figures::Figures, String>>(&text).ok()
+            })
+            .and_then(Result::ok)
+            .is_some_and(|line| line.week_used.unwrap_or(line.week) >= 100.0);
+        let gate_held = object(&state.join("gate-pools.json"))
+            .iter()
+            .filter(|(_, held)| GateHeld::lasts(held, &zoned))
+            .filter_map(|(word, held)| {
+                let step = Step::parse(word)?;
+                let goes_on = held
+                    .get("goes_on")
+                    .and_then(Value::as_str)
+                    .and_then(iso)
+                    .map(Timestamp::as_second);
+                Some(HeldPool { step, goes_on })
+            })
+            .collect();
+        DiskSourceState {
+            masters: Masters::of(state),
+            key_rests: Step::ALL.map(|step| {
+                if step.is_agy() {
+                    KeyRest::until(state, step, now)
+                } else {
+                    None
+                }
+            }),
+            quota: crate::reader::quota::read_file(state),
+            credit_used_up_at,
+            week_full,
+            gate_held,
+            on_gate: OnGate::of(orders.gate_fallback),
+            pinned: orders.pinned,
+            now,
+        }
     }
 }
 
@@ -550,7 +599,7 @@ impl SessionSources for Real {
     }
 
     fn ready(&self, step: &Step) -> bool {
-        Chain::ready(step, &self.state(), Timestamp::now())
+        Self::source_state(&self.state(), Timestamp::now()).step_ready(*step)
     }
 
     fn agy_key(&self, step: &Step) -> bool {
@@ -595,20 +644,7 @@ impl SessionSources for Real {
     }
 
     fn agy_until(&self, steps: &[Step]) -> Option<i64> {
-        let now = Timestamp::now();
-        let state = self.state();
-        let rested = KeyRest::earliest(&state, steps, now);
-        let from_quota = crate::reader::quota::read_file(&state).and_then(|q| {
-            steps
-                .iter()
-                .filter(|step| super::quota::PoolQuota::step_exhausted_at(&q, **step, now))
-                .filter_map(|step| super::quota::PoolQuota::step_refill_at(&q, *step, now))
-                .min()
-        });
-        match (rested, from_quota) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        }
+        Self::source_state(&self.state(), Timestamp::now()).earliest_until(steps)
     }
 
     fn room_on(&self, pools: &[Step]) -> Room {

@@ -3,9 +3,10 @@ use super::models::{self, ModelRow};
 use super::sources::{default_equal, through_equal, EqualPair, Orders, Pool, Step, Way, NEON};
 use super::{record, Kept};
 use crate::cmds::files::{object, pretty, put_beside, with_lock};
-use crate::session::chain::{Chain, ChainSources, OnGate, Take, WalkRule};
+use crate::session::chain::{Chain, ChainSources};
 use crate::session::masters::{self, Masters};
 use crate::session::pool::KeyRest;
+use crate::session::sourcepick::{OnGate, SourcePick, SourceState};
 use crate::session::Settings as SessionSettings;
 use crate::Error;
 use serde::{Deserialize, Serialize};
@@ -587,10 +588,6 @@ pub struct Held {
 }
 
 impl Held {
-    pub fn holds(&self, step: Step) -> bool {
-        self.pools.iter().any(|p| p.step == step)
-    }
-
     pub fn paused(&self, step: Step) -> Option<Option<i64>> {
         self.pools
             .iter()
@@ -1310,20 +1307,34 @@ impl Settings {
         }
     }
 
-    fn step_ready(&self, step: Step, now: jiff::Timestamp) -> bool {
-        let now_sec = now.as_second();
-        match step {
-            Step::Api => {
-                self.on.is_on(step) && !matches!(self.used_up, Ok(Some(at)) if now_sec < at + 3600)
+    pub fn source_state<'a>(
+        &'a self,
+        steps: &'a [Step],
+        pick: Source,
+        job_waits: bool,
+        now: jiff::Timestamp,
+    ) -> SourceState<'a> {
+        let key_rests = Step::ALL.map(|step| {
+            if step.is_agy() {
+                self.rest_of(step).ahead(now.as_second())
+            } else {
+                None
             }
-            Step::Agy(..) => {
-                self.on.is_on(step)
-                    && self.rest_of(step).ahead(now_sec).is_none()
-                    && !self.quota.as_ref().is_some_and(|q| {
-                        crate::session::quota::PoolQuota::step_exhausted_at(q, step, now)
-                    })
-            }
-            Step::Subscription => self.on.is_on(step),
+        });
+        SourceState {
+            steps,
+            pick,
+            pinned: self.orders.pinned,
+            masters: self.on,
+            key_rests,
+            quota: self.quota.as_ref(),
+            credit_used_up_at: self.used_up.as_ref().ok().copied().flatten(),
+            week_full: self.held.week_full,
+            job_waits,
+            gate_held: &self.held.pools,
+            on_gate: OnGate::of(self.orders.gate_fallback),
+            urgent: false,
+            now,
         }
     }
 
@@ -1335,75 +1346,9 @@ impl Settings {
         cells: &[(Step, SessionSettings)],
         now: jiff::Timestamp,
     ) -> (Step, bool) {
-        self.first_of(
-            &self.chain_of(pick, stage, base, cells),
-            now,
-            true,
-            self.fallback_step(pick),
-        )
-    }
-
-    fn week_skipped(&self, steps: &[Step], step: Step) -> bool {
-        step == Step::Subscription && self.walk_rule().skips_subscription(steps)
-    }
-
-    fn walk_rule(&self) -> WalkRule {
-        WalkRule {
-            week_full: self.held.week_full,
-            on_gate: OnGate::of(self.orders.gate_fallback),
-            ..WalkRule::default()
-        }
-    }
-
-    fn walk_first(&self, steps: &[Step], now: jiff::Timestamp) -> Option<Step> {
-        let rule = self.walk_rule();
-        let room = || {
-            steps.iter().copied().find(|s| {
-                s.paced()
-                    && self.step_ready(*s, now)
-                    && !self.week_skipped(steps, *s)
-                    && !self.held.holds(*s)
-            })
-        };
-        let mut gated = false;
-        for &step in steps {
-            if !self.step_ready(step, now) {
-                continue;
-            }
-            match rule.take(steps, step, gated, room) {
-                Take::Yes => return Some(step),
-                Take::Skip => {}
-                Take::Gated => gated = true,
-                Take::Wait => return None,
-            }
-        }
-        None
-    }
-
-    fn first_of(
-        &self,
-        steps: &[Step],
-        now: jiff::Timestamp,
-        walk: bool,
-        fallback: Step,
-    ) -> (Step, bool) {
-        let ready = |step: &Step| self.step_ready(*step, now);
-        let picked = if walk {
-            self.walk_first(steps, now).or_else(|| {
-                Chain::first_ready(steps, |step| {
-                    ready(step) && !self.week_skipped(steps, *step)
-                })
-            })
-        } else {
-            Chain::first_ready(steps, ready)
-        }
-        .unwrap_or(fallback);
-        let has_fallback = steps
-            .iter()
-            .skip_while(|s| **s != picked)
-            .skip(1)
-            .any(|s| *s != picked);
-        (picked, has_fallback)
+        let steps = self.chain_of(pick, stage, base, cells);
+        SourcePick::new(self.source_state(&steps, pick, false, now))
+            .display_step(self.fallback_step(pick))
     }
 
     fn lane_pick(&self, lane_key: &str) -> Source {
@@ -1462,12 +1407,12 @@ impl Settings {
         size: &str,
         now: jiff::Timestamp,
     ) -> (Step, bool) {
-        self.first_of(
-            &self.lane_chain(lane_key, stage, size),
-            now,
-            true,
-            self.fallback_step(self.lane_pick(lane_key)),
-        )
+        let key = if lane_key == "queue" { "" } else { lane_key };
+        let job_waits = key != "doctor" && JOBS.iter().any(|(k, ..)| *k == key);
+        let pick = self.lane_pick(lane_key);
+        let steps = self.lane_chain(lane_key, stage, size);
+        SourcePick::new(self.source_state(&steps, pick, job_waits, now))
+            .display_step(self.fallback_step(pick))
     }
 
     pub fn first_step_open(
@@ -1477,12 +1422,17 @@ impl Settings {
         size: &str,
         now: jiff::Timestamp,
     ) -> (Step, bool) {
-        self.first_of(
-            &self.lane_chain(lane_key, stage, size),
-            now,
-            false,
-            self.fallback_step(self.lane_pick(lane_key)),
-        )
+        let pick = self.lane_pick(lane_key);
+        let steps = self.lane_chain(lane_key, stage, size);
+        let picked = SourcePick::new(self.source_state(&steps, pick, false, now))
+            .first_ready()
+            .unwrap_or_else(|| self.fallback_step(pick));
+        let has_fallback = steps
+            .iter()
+            .skip_while(|s| **s != picked)
+            .skip(1)
+            .any(|s| *s != picked);
+        (picked, has_fallback)
     }
 
     pub fn ready_steps(
@@ -1492,9 +1442,9 @@ impl Settings {
         size: &str,
         now: jiff::Timestamp,
     ) -> Vec<Step> {
-        let mut steps = self.lane_chain(lane_key, stage, size);
-        steps.retain(|step| self.step_ready(*step, now));
-        steps
+        let pick = self.lane_pick(lane_key);
+        let steps = self.lane_chain(lane_key, stage, size);
+        SourcePick::new(self.source_state(&steps, pick, false, now)).ready_steps()
     }
 
     pub fn unread(&self) -> Vec<String> {

@@ -50,7 +50,7 @@ impl SettingsLine {
             keys: chains.keys,
         };
         let steps = Chain::of(&src, pick, chains.masters, row);
-        match Chain::first_ready(&steps, chains.ready) {
+        match steps.iter().find(|step| (chains.ready)(step)).copied() {
             Some(Step::Api) => "api",
             Some(Step::Agy(..)) => "antigravity",
             _ => "subscription",
@@ -155,9 +155,9 @@ impl SettingsLine {
             .and_then(|text| serde_json::from_str(&text).ok());
         let now = jiff::Timestamp::now();
         let masters = Masters::of(&state);
-        let ready = |step: &Step| {
-            Chain::ready(step, &state, now) && (!Agy::on_key(step) || agy::key().is_some())
-        };
+        let ds = super::world::Real::source_state(&state, now);
+        let ready =
+            |step: &Step| ds.step_ready(*step) && (!Agy::on_key(step) || agy::key().is_some());
         Self::line_in(
             args,
             json.as_ref(),

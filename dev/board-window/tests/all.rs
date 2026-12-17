@@ -175,6 +175,7 @@ mod sizereminder;
 mod slow;
 mod sonarcheck;
 mod sonarlook;
+mod sourcepick;
 mod sources;
 mod sourcescard;
 mod splitchangelog;

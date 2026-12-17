@@ -537,6 +537,7 @@ pub fn dev_chat_provider_in(
 }
 
 pub fn agy_has_room_in(state: &Path, now: jiff::Timestamp) -> bool {
+    let ds = crate::session::world::Real::source_state(state, now);
     [
         crate::reader::sources::Step::Agy(
             crate::reader::sources::Pool::Claude,
@@ -548,5 +549,5 @@ pub fn agy_has_room_in(state: &Path, now: jiff::Timestamp) -> bool {
         ),
     ]
     .iter()
-    .any(|&step| crate::session::pool::KeyRest::ready(state, step, now))
+    .any(|&step| ds.step_ready(step))
 }

@@ -11,7 +11,6 @@ use prw_dev::reader::quota::{self, Limit, Quota, QuotaReading, Span};
 use prw_dev::reader::settings::{self, Settings as BoardSettings, Source};
 use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::reader::Kept;
-use prw_dev::session::chain::Chain;
 use prw_dev::session::clock::Clock;
 use prw_dev::session::config::SessionConfig;
 use prw_dev::session::masters::Masters;
@@ -19,6 +18,7 @@ use prw_dev::session::pool::KeyRest;
 use prw_dev::session::sessions::Sessions;
 use prw_dev::session::sources::SessionSources;
 use prw_dev::session::state::SessionState;
+use prw_dev::session::world::Real as SessionWorld;
 use prw_dev::session::{Opts, Session, Settings};
 use prw_dev::ship::macwait::Hold;
 use prw_dev::stalewait::StaleWait;
@@ -59,6 +59,11 @@ struct QuotaWorld {
     waits: RefCell<Vec<Option<i64>>>,
     no_room_sleeps: Cell<usize>,
     now: Cell<i64>,
+    gate_fallback: bool,
+    sub_ready: bool,
+    pinned: Option<Step>,
+    held_steps: Vec<Step>,
+    seen_pools: RefCell<Vec<Vec<Step>>>,
 }
 
 impl QuotaWorld {
@@ -87,6 +92,11 @@ impl QuotaWorld {
             waits: RefCell::new(Vec::new()),
             no_room_sleeps: Cell::new(0),
             now: Cell::new(1_800_000_000),
+            gate_fallback: false,
+            sub_ready: true,
+            pinned: None,
+            held_steps: Vec::new(),
+            seen_pools: RefCell::new(Vec::new()),
         }
     }
 
@@ -181,13 +191,16 @@ impl SessionConfig for QuotaWorld {
     fn mac_holds(&self, _h: &mut Hold) -> bool {
         false
     }
+    fn gate_fallback(&self) -> bool {
+        self.gate_fallback
+    }
 }
 
 impl SessionSources for QuotaWorld {
     fn order(&self, _stage: &str) -> prw_dev::session::sources::StageOrder {
         prw_dev::session::sources::StageOrder {
             steps: self.order.clone(),
-            pinned: None,
+            pinned: self.pinned,
         }
     }
     fn settings_of(&self, step: &Step, _stage: &str, _size: &str) -> Option<Settings> {
@@ -204,6 +217,9 @@ impl SessionSources for QuotaWorld {
         Masters::two(true, true)
     }
     fn ready(&self, step: &Step) -> bool {
+        if *step == Step::Subscription && !self.sub_ready {
+            return false;
+        }
         self.refused_until
             .borrow()
             .get(step)
@@ -221,10 +237,11 @@ impl SessionSources for QuotaWorld {
             .min()
     }
     fn room_on(&self, pools: &[Step]) -> prw_dev::session::sources::Room {
-        let step = pools
-            .iter()
-            .copied()
-            .find(|step| *step != Step::Subscription || self.no_room_sleeps.get() == 0);
+        self.seen_pools.borrow_mut().push(pools.to_vec());
+        let step = pools.iter().copied().find(|step| {
+            !self.held_steps.contains(step)
+                && (*step != Step::Subscription || self.no_room_sleeps.get() == 0)
+        });
         prw_dev::session::sources::Room {
             step,
             why: String::new(),
@@ -763,12 +780,12 @@ fn exhausted_signin_pool_writes_rest_and_falls_through_in_chain_settings_and_gat
     fs::write(state.join(quota::FILE), serde_json::to_string(&q).unwrap()).unwrap();
 
     assert!(
-        !Chain::ready(&gemini, &state, before),
-        "Chain::ready must treat an exhausted sign-in pool as not ready before refill"
+        !SessionWorld::source_state(&state, before).step_ready(gemini),
+        "SourcePick must treat an exhausted sign-in pool as not ready before refill"
     );
     assert!(
-        Chain::ready(&gemini, &state, after),
-        "Chain::ready must treat the pool as ready once its refill time passes"
+        SessionWorld::source_state(&state, after).step_ready(gemini),
+        "SourcePick must treat the pool as ready once its refill time passes"
     );
 
     let set = settings::read(
@@ -1784,4 +1801,50 @@ fn agy_rows_formats_decimal_and_whole_percent() {
         "got {}",
         rows[1].words
     );
+}
+
+#[test]
+fn fallback_on_gate_skips_live_exhausted_signin_pool_in_session() {
+    let body =
+        "Claude\t5-hour\t0%\t2027-02-01T07:00:00Z\nGemini\t5-hour\t80%\t2027-02-01T07:00:00Z";
+    let mut w = QuotaWorld::new(
+        "fallback-live-exhausted",
+        vec![
+            Step::Subscription,
+            Step::Agy(Pool::Claude, Way::Subscription),
+            Step::Agy(Pool::Gemini, Way::Subscription),
+        ],
+        vec![("READY abc1234 done\n", "", "gem-1\n")],
+        body,
+    );
+    w.gate_fallback = true;
+    w.held_steps = vec![Step::Subscription];
+    let end = Session::new(&w, &w, &w, &w, &w).run("Task", "build", Opts::default());
+    assert!(end.result.starts_with("READY "), "{}", end.result);
+    assert_eq!(w.bins.borrow().as_slice(), &["agy"]);
+    assert_eq!(
+        *w.seen_pools.borrow(),
+        vec![vec![
+            Step::Subscription,
+            Step::Agy(Pool::Gemini, Way::Subscription),
+        ]]
+    );
+}
+
+#[test]
+fn unready_subscription_respects_ready_flag_in_source_state() {
+    let body = "Gemini\t5-hour\t80%\t2027-02-01T07:00:00Z";
+    let mut w = QuotaWorld::new("unready-sub", vec![Step::Subscription], vec![], body);
+    w.pick = Source::Order;
+    w.pinned = Some(Step::Subscription);
+    w.sub_ready = false;
+    let end = Session::new(&w, &w, &w, &w, &w).run(
+        "Task",
+        "build",
+        Opts {
+            no_source_wait: true,
+            ..Opts::default()
+        },
+    );
+    assert!(end.waits(), "{:?}", end.result);
 }

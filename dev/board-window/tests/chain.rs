@@ -270,7 +270,7 @@ fn a_step_rests_by_its_own_sources_file_and_an_old_file_holds_no_step_back() {
     std::fs::create_dir_all(&dir).unwrap();
     let now = jiff::Timestamp::now();
     let step = GSUB;
-    let ready = || Chain::ready(&step, &dir, now);
+    let ready = || prw_dev::session::world::Real::source_state(&dir, now).step_ready(step);
     let holds = |name: &str, until: i64| {
         std::fs::write(dir.join(name), format!("{until}\n")).unwrap();
     };
@@ -299,7 +299,7 @@ fn a_step_rests_by_its_own_sources_file_and_an_old_file_holds_no_step_back() {
     );
     assert!(!ready(), "its own source rests");
     assert!(
-        Chain::ready(&Step::Subscription, &dir, now),
+        prw_dev::session::world::Real::source_state(&dir, now).step_ready(Step::Subscription),
         "the Claude subscription never rests by these files"
     );
     holds(
@@ -458,25 +458,47 @@ fn picked_provider_goes_first_and_falls_back_on_limit() {
         cells: &cells,
         keys: Keys::ALL,
     };
+    use prw_dev::session::sourcepick::{SourcePick, SourceState};
     let sub_steps = Chain::of(&src, Source::Subscription, ON, &row_at("opus", "high"));
+    let state_of = |steps: &'static [Step], masters: Masters| SourceState {
+        steps,
+        pick: Source::Order,
+        pinned: None,
+        masters,
+        key_rests: [None; 6],
+        quota: None,
+        credit_used_up_at: None,
+        week_full: false,
+        job_waits: false,
+        gate_held: &[],
+        on_gate: prw_dev::session::sourcepick::OnGate::Wait,
+        urgent: false,
+        now: jiff::Timestamp::now(),
+    };
+    let sub_steps: &'static [Step] = Box::leak(sub_steps.into_boxed_slice());
     assert_eq!(
-        Chain::first(&sub_steps, |s| *s != SUB),
+        SourcePick::new(state_of(sub_steps, ON.with(SUB, false)))
+            .first_ready()
+            .unwrap_or(SUB),
         CSUB,
         "when Claude subscription is out, falls back to Antigravity"
     );
     assert_eq!(
-        Chain::first(&sub_steps, |_| true),
+        SourcePick::new(state_of(sub_steps, ON))
+            .first_ready()
+            .unwrap_or(SUB),
         SUB,
         "returns to Claude subscription once ready"
     );
     let agy_steps = Chain::of(&src, Source::Antigravity, ON, &row_at("opus", "high"));
+    let agy_steps: &'static [Step] = Box::leak(agy_steps.into_boxed_slice());
     assert_eq!(
-        Chain::first_ready(&agy_steps, |s| !matches!(s, Step::Agy(..))),
+        SourcePick::new(state_of(agy_steps, Masters::NONE)).first_ready(),
         None,
         "when Antigravity is out, a held pick has no fallback"
     );
     assert_eq!(
-        Chain::first_ready(&agy_steps, |_| true),
+        SourcePick::new(state_of(agy_steps, ON)).first_ready(),
         Some(CSUB),
         "returns to Antigravity once ready"
     );
@@ -572,28 +594,48 @@ fn an_order_chain_ends_on_the_subscription_only_while_it_is_on() {
 
 #[test]
 fn walk_rule_waits_by_default_and_gates_when_fallback_on() {
-    use prw_dev::session::chain::{OnGate, Take, WalkRule};
+    use prw_dev::session::sourcepick::{OnGate, Pick, SourcePick, SourceState, WaitWhy};
 
     let steps = [CSUB, GSUB, SUB];
-    let default_rule = WalkRule::default();
-    assert_eq!(default_rule.on_gate, OnGate::Wait);
-    assert_eq!(default_rule.take(&steps, CSUB, false, || None), Take::Wait);
-    assert_eq!(
-        default_rule.take(&steps, CSUB, false, || Some(CSUB)),
-        Take::Yes
-    );
-
-    let fallback_rule = WalkRule {
-        on_gate: OnGate::Fallback,
-        ..WalkRule::default()
+    assert_eq!(OnGate::default(), OnGate::Wait);
+    let make = |on_gate| {
+        SourcePick::new(SourceState {
+            steps: &steps,
+            pick: Source::Order,
+            pinned: None,
+            masters: ON,
+            key_rests: [None; 6],
+            quota: None,
+            credit_used_up_at: None,
+            week_full: false,
+            job_waits: false,
+            gate_held: &[],
+            on_gate,
+            urgent: false,
+            now: jiff::Timestamp::now(),
+        })
     };
+    assert!(matches!(
+        make(OnGate::Wait).decide(|_| None),
+        Pick::Waits {
+            why: WaitWhy::Gate,
+            waiting_on: Some(CSUB),
+            ..
+        }
+    ));
     assert_eq!(
-        fallback_rule.take(&steps, CSUB, false, || Some(GSUB)),
-        Take::Gated
+        make(OnGate::Wait).decide(|_| Some(CSUB)),
+        Pick::Picked {
+            step: CSUB,
+            has_fallback: true
+        }
     );
     assert_eq!(
-        fallback_rule.take(&steps, GSUB, true, || Some(GSUB)),
-        Take::Yes
+        make(OnGate::Fallback).decide(|_| Some(GSUB)),
+        Pick::Picked {
+            step: GSUB,
+            has_fallback: true
+        }
     );
 }
 
@@ -735,7 +777,7 @@ fn chain_ready_settings_and_session_walk_agree_without_and_with_pin() {
             keys: Keys::ALL,
         };
         let steps = Chain::of(&src, case.pick, case.masters, &row_at("sonnet", "medium"));
-        let from_chain = Chain::first_ready(&steps, |step| Chain::ready(step, &dir, now));
+        let from_chain = prw_dev::session::world::Real::source_state(&dir, now).first_ready(&steps);
         assert_eq!(from_chain, case.want_ready, "{}: chain", case.name);
 
         let mut bs: BoardSettings = board_settings::read(

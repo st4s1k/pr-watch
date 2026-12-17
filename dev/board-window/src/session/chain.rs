@@ -1,14 +1,11 @@
 use super::agy::Agy;
 use super::masters::Masters;
-use super::pool::KeyRest;
+pub use super::sourcepick::OnGate;
 use super::Settings;
-use crate::cmds::switches::Switches;
 use crate::reader::agy::{AgyCatalog, Keys};
 use crate::reader::settings::{Source, JOB_SETTINGS};
 use crate::reader::sources::{Pool, Step, Way};
-use jiff::Timestamp;
 use prw_core::cli::Cli;
-use std::path::Path;
 
 pub struct ChainSources<'a> {
     pub order: &'a [Step],
@@ -19,71 +16,6 @@ pub struct ChainSources<'a> {
 }
 
 pub struct Chain;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum OnGate {
-    #[default]
-    Wait,
-    Fallback,
-}
-
-impl OnGate {
-    pub fn of(fallback: bool) -> Self {
-        if fallback {
-            Self::Fallback
-        } else {
-            Self::Wait
-        }
-    }
-}
-
-#[derive(Clone, Copy, Default)]
-pub struct WalkRule {
-    pub week_full: bool,
-    pub job_waits: bool,
-    pub urgent: bool,
-    pub on_gate: OnGate,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Take {
-    Yes,
-    Skip,
-    Gated,
-    Wait,
-}
-
-impl WalkRule {
-    pub fn skips_subscription(self, steps: &[Step]) -> bool {
-        self.week_full && (self.job_waits || Chain::has_fallback(steps))
-    }
-
-    pub fn take(
-        self,
-        steps: &[Step],
-        step: Step,
-        gated: bool,
-        room: impl FnOnce() -> Option<Step>,
-    ) -> Take {
-        if step == Step::Subscription && self.skips_subscription(steps) {
-            return Take::Skip;
-        }
-        if step.is_api() {
-            return if gated { Take::Skip } else { Take::Yes };
-        }
-        if !step.paced() || self.urgent || !Chain::has_fallback(steps) {
-            return Take::Yes;
-        }
-        if room() == Some(step) {
-            Take::Yes
-        } else {
-            match self.on_gate {
-                OnGate::Fallback => Take::Gated,
-                OnGate::Wait => Take::Wait,
-            }
-        }
-    }
-}
 
 impl Chain {
     pub fn claude_alias(model: &str) -> Option<&str> {
@@ -236,28 +168,8 @@ impl Chain {
         out
     }
 
-    pub fn ready(step: &Step, state: &Path, now: Timestamp) -> bool {
-        match step {
-            Step::Api => Masters::of(state).is_on(Step::Api) && !Switches::credit_rests(state, now),
-            Step::Agy(..) => {
-                KeyRest::ready(state, *step, now)
-                    && !crate::reader::quota::read_file(state)
-                        .is_some_and(|q| super::quota::PoolQuota::step_exhausted_at(&q, *step, now))
-            }
-            Step::Subscription => Masters::of(state).is_on(Step::Subscription),
-        }
-    }
-
     pub fn has_fallback(steps: &[Step]) -> bool {
         steps.iter().any(|step| *step != Step::Subscription)
-    }
-
-    pub fn first_ready(steps: &[Step], mut ready: impl FnMut(&Step) -> bool) -> Option<Step> {
-        steps.iter().find(|step| ready(step)).copied()
-    }
-
-    pub fn first(steps: &[Step], ready: impl FnMut(&Step) -> bool) -> Step {
-        Self::first_ready(steps, ready).unwrap_or(Step::Subscription)
     }
 
     pub fn stage(key: &str) -> &'static str {

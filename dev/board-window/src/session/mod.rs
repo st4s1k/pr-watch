@@ -193,6 +193,17 @@ struct StepMeta {
     step_review: Option<Settings>,
 }
 
+struct StepTurn<'a> {
+    prompt_tpl: &'a Prompt,
+    label: &'a str,
+    at: usize,
+    step: Step,
+    outcome: &'a RunOutcome,
+    answer: &'a str,
+    text: &'a str,
+    err: &'a str,
+}
+
 struct WalkEnv<'a> {
     prompt_tpl: &'a Prompt,
     label: &'a str,
@@ -214,6 +225,7 @@ struct FinishedTurn {
     answer: String,
     result: String,
 }
+
 impl<'a> Session<'a> {
     pub fn new(
         clock: &'a dyn Clock,
@@ -308,18 +320,17 @@ impl<'a> Session<'a> {
                 err: &err,
             };
             let ended = self.classify_end(&meta, &run, &outcome, &env, &output, done);
-            match self.advance(
-                ended,
-                &mut chain,
-                &mut run,
-                &prompt_tpl,
+            let turn = StepTurn {
+                prompt_tpl: &prompt_tpl,
                 label,
                 at,
-                meta.step,
-                &outcome,
-                &answer,
-                (&text, &err),
-            ) {
+                step: meta.step,
+                outcome: &outcome,
+                answer: &answer,
+                text: &text,
+                err: &err,
+            };
+            match self.advance(ended, &mut chain, &mut run, &turn) {
                 Ok(Some(result)) => {
                     return self.finish_end(
                         &meta,
@@ -329,7 +340,7 @@ impl<'a> Session<'a> {
                         FinishedTurn { answer, result },
                     );
                 }
-                Ok(None) => continue,
+                Ok(None) => {}
                 Err(end) => return end,
             }
         }
@@ -428,7 +439,7 @@ impl<'a> Session<'a> {
         done: &mut dyn FnMut() -> bool,
     ) -> Ended {
         Ended::classify(
-            ClassifyCtx {
+            &ClassifyCtx {
                 state: self.state,
                 sessions: self.sessions,
                 step: meta.step,
@@ -444,6 +455,7 @@ impl<'a> Session<'a> {
             done,
         )
     }
+
     fn finish_end(
         &self,
         meta: &StepMeta,
@@ -728,29 +740,25 @@ impl<'a> Session<'a> {
         ended: Ended,
         chain: &mut WalkChain,
         run: &mut Run,
-        prompt_tpl: &Prompt,
-        label: &str,
-        at: usize,
-        step: Step,
-        outcome: &RunOutcome,
-        answer: &str,
-        (text, err): (&str, &str),
+        turn: &StepTurn,
     ) -> Result<Option<String>, End> {
         match ended {
             Ended::Result(result) => {
-                if matches!(step, Step::Agy(..)) {
-                    self.sources.agy_ok(&step);
+                if matches!(turn.step, Step::Agy(..)) {
+                    self.sources.agy_ok(&turn.step);
                 }
                 Ok(Some(result))
             }
             Ended::Parked => {
-                self.state
-                    .say(&format!("  {label} session: stopped, its item was parked"));
-                Err(End::stopped(answer.to_string()))
+                self.state.say(&format!(
+                    "  {} session: stopped, its item was parked",
+                    turn.label
+                ));
+                Err(End::stopped(turn.answer.to_string()))
             }
-            Ended::CreditGone => self.advance_credit(chain, run, label, at, outcome),
+            Ended::CreditGone => Ok(self.advance_credit(chain, run, turn)),
             Ended::SubLimited => {
-                chain.tried[at] = true;
+                chain.tried[turn.at] = true;
                 if let Some(next_at) = self.next_ready_from(
                     0,
                     &chain.steps,
@@ -761,23 +769,25 @@ impl<'a> Session<'a> {
                 ) {
                     chain.picked = Some(next_at);
                     self.state.say(&format!(
-                        "  {label} session: the Claude week's limit is reached: it goes on at once {}",
+                        "  {} session: the Claude week's limit is reached: it goes on at once {}",
+                        turn.label,
                         Self::where_next(chain.steps[next_at])
                     ));
-                    run.resume_after_cut(&outcome.sid_text, &outcome.own_sid);
+                    run.resume_after_cut(&turn.outcome.sid_text, &turn.outcome.own_sid);
                     return Ok(None);
                 }
-                if let Some(on) = GoesOn::of(self.state, text, err, false)
-                    .filter(|_| run.cuts < MOST_CUTS && !outcome.sid_text.is_empty())
+                if let Some(on) = GoesOn::of(self.state, turn.text, turn.err, false)
+                    .filter(|_| run.cuts < MOST_CUTS && !turn.outcome.sid_text.is_empty())
                 {
-                    self.advance_goes_on(chain, run, on, label, at, outcome);
+                    self.advance_goes_on(chain, run, on, turn.label, turn.at, turn.outcome);
                     return Ok(None);
                 }
                 Ok(Some(String::new()))
             }
             Ended::FableLimited => {
                 self.state.say(&format!(
-                    "  {label} session: Fable's limit is reached; it runs again after the reset"
+                    "  {} session: Fable's limit is reached; it runs again after the reset",
+                    turn.label
                 ));
                 Ok(Some(String::new()))
             }
@@ -786,12 +796,10 @@ impl<'a> Session<'a> {
                 Ok(Some(String::new()))
             }
             Ended::GoesOn(on) => {
-                self.advance_goes_on(chain, run, on, label, at, outcome);
+                self.advance_goes_on(chain, run, on, turn.label, turn.at, turn.outcome);
                 Ok(None)
             }
-            Ended::AgyPartway => {
-                self.advance_agy_partway(chain, run, prompt_tpl, label, at, step, outcome, err)
-            }
+            Ended::AgyPartway => Ok(self.advance_agy_partway(chain, run, turn)),
             Ended::Done => Ok(Some(String::new())),
         }
     }
@@ -800,11 +808,9 @@ impl<'a> Session<'a> {
         &self,
         chain: &mut WalkChain,
         run: &mut Run,
-        label: &str,
-        at: usize,
-        outcome: &RunOutcome,
-    ) -> Result<Option<String>, End> {
-        chain.tried[at] = true;
+        turn: &StepTurn,
+    ) -> Option<String> {
+        chain.tried[turn.at] = true;
         let next_at = self.next_ready_from(
             0,
             &chain.steps,
@@ -820,27 +826,30 @@ impl<'a> Session<'a> {
         {
             self.sessions.credit_used_up("on a source once it opens");
             self.state.say(&format!(
-                "  {label} session: the API credit ran out: it waits for a source with room"
+                "  {} session: the API credit ran out: it waits for a source with room",
+                turn.label
             ));
-            run.resume_after_cut(&outcome.sid_text, &outcome.own_sid);
+            run.resume_after_cut(&turn.outcome.sid_text, &turn.outcome.own_sid);
             chain.picked = Some(chain.steps.len());
-            return Ok(None);
+            return None;
         }
         let Some(next_at) = next_at else {
             self.sessions.credit_used_up("nowhere (no step left)");
             self.state.say(&format!(
-                "  {label} session: the API credit ran out: no step left to run"
+                "  {} session: the API credit ran out: no step left to run",
+                turn.label
             ));
-            return Ok(Some(String::new()));
+            return Some(String::new());
         };
         chain.picked = Some(next_at);
         let next = Self::where_next(chain.steps[next_at]);
         self.sessions.credit_used_up(&next);
         self.state.say(&format!(
-            "  {label} session: the API credit ran out: it goes on at once {next}"
+            "  {} session: the API credit ran out: it goes on at once {next}",
+            turn.label
         ));
-        run.resume_after_cut(&outcome.sid_text, &outcome.own_sid);
-        Ok(None)
+        run.resume_after_cut(&turn.outcome.sid_text, &turn.outcome.own_sid);
+        None
     }
 
     fn advance_goes_on(
@@ -875,36 +884,33 @@ impl<'a> Session<'a> {
         &self,
         chain: &mut WalkChain,
         run: &mut Run,
-        prompt_tpl: &Prompt,
-        label: &str,
-        at: usize,
-        step: Step,
-        outcome: &RunOutcome,
-        err: &str,
-    ) -> Result<Option<String>, End> {
-        if !outcome.signed_in && (Agy::refused(err) || self.sources.agy_missed(&step) >= 2) {
-            let line = Some(Agy::refusal_line(err))
+        turn: &StepTurn,
+    ) -> Option<String> {
+        if !turn.outcome.signed_in
+            && (Agy::refused(turn.err) || self.sources.agy_missed(&turn.step) >= 2)
+        {
+            let line = Some(Agy::refusal_line(turn.err))
                 .filter(|line| !line.is_empty())
                 .unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
             run.out_till = Agy::refusal_until(&line, self.clock.now());
-            if step.is_agy_signin() {
+            if turn.step.is_agy_signin() {
                 chain.quota.last = self.sources.read_quota(true);
                 chain.quota.checked = true;
-                chain.quota.rested[at] = true;
+                chain.quota.rested[turn.at] = true;
             }
             if let Some(until) = chain
                 .quota
                 .last
                 .as_ref()
-                .and_then(|q| PoolQuota::step_refill_at(q, step, self.clock.now()))
+                .and_then(|q| PoolQuota::step_refill_at(q, turn.step, self.clock.now()))
             {
                 run.out_till = run.out_till.max(until);
-                self.sources.agy_exhausted(&step, run.out_till);
+                self.sources.agy_exhausted(&turn.step, run.out_till);
             } else {
-                self.sources.agy_refused(&step, &line, run.out_till);
+                self.sources.agy_refused(&turn.step, &line, run.out_till);
             }
         }
-        chain.tried[at] = true;
+        chain.tried[turn.at] = true;
         let Some(next_at) = self.next_ready_from(
             0,
             &chain.steps,
@@ -919,22 +925,24 @@ impl<'a> Session<'a> {
                 self.sources.masters(),
                 &chain.quota,
             ) {
-                run.afresh(prompt_tpl);
+                run.afresh(turn.prompt_tpl);
                 chain.picked = Some(chain.steps.len());
-                return Ok(None);
+                return None;
             }
             self.state.say(&format!(
-                "  {label} session: Antigravity stopped partway: no step left to run"
+                "  {} session: Antigravity stopped partway: no step left to run",
+                turn.label
             ));
-            return Ok(Some(String::new()));
+            return Some(String::new());
         };
         chain.picked = Some(next_at);
         self.state.say(&format!(
-            "  {label} session: Antigravity stopped partway: it goes on at once {}",
+            "  {} session: Antigravity stopped partway: it goes on at once {}",
+            turn.label,
             Self::goes(chain.steps[next_at])
         ));
-        run.afresh(prompt_tpl);
-        Ok(None)
+        run.afresh(turn.prompt_tpl);
+        None
     }
 
     pub fn stage_of(label: &str) -> &str {
@@ -1136,11 +1144,10 @@ impl<'a> Session<'a> {
                 room.step
             },
         );
-        self.record_decision(steps, &effective_tried, &decision, room_why, quota)
+        Self::record_decision(steps, &effective_tried, &decision, room_why, quota)
     }
 
     fn record_decision(
-        &self,
         steps: &[Step],
         tried: &[bool],
         decision: &Decision,

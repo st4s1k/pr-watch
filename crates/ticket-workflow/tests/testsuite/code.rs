@@ -6652,7 +6652,6 @@ mod source_pick_owner {
             "step_exhausted_at" => path == "dev/board-window/src/session/quota.rs",
             "credit_rests" => path == "dev/board-window/src/cmds/switches.rs",
             "KeyRest::ready" => path == "dev/board-window/src/session/pool.rs",
-            "WalkRule" => false,
             _ => false,
         }
     }

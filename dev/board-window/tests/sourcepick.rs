@@ -53,25 +53,26 @@ fn default_cells() -> Vec<(Step, Settings)> {
     ]
 }
 
-fn write_state_files(
-    dir: &Path,
-    order: &[Step],
+struct DiskFixture<'a> {
+    order: &'a [Step],
     pinned: Option<Step>,
     masters: Masters,
     rested: Option<Step>,
     quota: QuotaKind,
     credit: CreditKind,
     week_full: bool,
-    gate_held: &[Step],
+    gate_held: &'a [Step],
     gate_fallback: bool,
     now: jiff::Timestamp,
-) {
+}
+
+fn write_state_files(dir: &Path, f: &DiskFixture) {
     let orders = Orders {
-        plan: order.to_vec(),
-        build: order.to_vec(),
+        plan: f.order.to_vec(),
+        build: f.order.to_vec(),
         mirror: true,
-        gate_fallback,
-        pinned,
+        gate_fallback: f.gate_fallback,
+        pinned: f.pinned,
     };
     orders.write(dir).unwrap();
     std::fs::write(
@@ -92,7 +93,7 @@ fn write_state_files(
         .map(|step| {
             (
                 step.word().to_string(),
-                serde_json::json!(masters.is_on(step)),
+                serde_json::json!(f.masters.is_on(step)),
             )
         })
         .collect();
@@ -101,18 +102,18 @@ fn write_state_files(
         serde_json::Value::Object(on_map).to_string(),
     )
     .unwrap();
-    if let Some(rest) = rested {
+    if let Some(rest) = f.rested {
         let word = rest.word();
         std::fs::write(
             dir.join(format!("{word}-until")),
-            format!("{}\n", now.as_second() + 3600),
+            format!("{}\n", f.now.as_second() + 3600),
         )
         .unwrap();
     }
-    match quota {
+    match f.quota {
         QuotaKind::Ok => {
             let q = Quota {
-                at: now.as_second(),
+                at: f.now.as_second(),
                 limits: vec![
                     Limit {
                         family: "Claude".into(),
@@ -136,9 +137,9 @@ fn write_state_files(
             .unwrap();
         }
         QuotaKind::Empty => {
-            let refill = (now + jiff::SignedDuration::from_hours(1)).to_string();
+            let refill = (f.now + jiff::SignedDuration::from_hours(1)).to_string();
             let q = Quota {
-                at: now.as_second(),
+                at: f.now.as_second(),
                 limits: vec![
                     Limit {
                         family: "Claude".into(),
@@ -163,10 +164,10 @@ fn write_state_files(
         }
         QuotaKind::Unknown => {}
     }
-    let used_at = match credit {
+    let used_at = match f.credit {
         CreditKind::Ok => None,
-        CreditKind::UsedUp => Some(now - jiff::SignedDuration::from_mins(10)),
-        CreditKind::Expired => Some(now - jiff::SignedDuration::from_mins(70)),
+        CreditKind::UsedUp => Some(f.now - jiff::SignedDuration::from_mins(10)),
+        CreditKind::Expired => Some(f.now - jiff::SignedDuration::from_mins(70)),
     };
     if let Some(at) = used_at {
         let ts = at.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
@@ -176,7 +177,7 @@ fn write_state_files(
         )
         .unwrap();
     }
-    if week_full {
+    if f.week_full {
         let fig = Figures {
             week: 100.0,
             week_used: Some(100.0),
@@ -188,13 +189,13 @@ fn write_state_files(
         )
         .unwrap();
     }
-    if !gate_held.is_empty() {
-        let future = (now + jiff::SignedDuration::from_hours(2))
+    if !f.gate_held.is_empty() {
+        let future = (f.now + jiff::SignedDuration::from_hours(2))
             .strftime("%Y-%m-%dT%H:%M:%SZ")
             .to_string();
-        let look = now.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
+        let look = f.now.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
         let mut pools = serde_json::Map::new();
-        for step in gate_held {
+        for step in f.gate_held {
             pools.insert(
                 step.word().to_string(),
                 serde_json::json!({
@@ -297,16 +298,18 @@ fn source_pick_table_and_both_disk_loaders_agree() {
                                         std::fs::create_dir_all(&dir).unwrap();
                                         write_state_files(
                                             &dir,
-                                            order,
-                                            pinned,
-                                            masters,
-                                            rested,
-                                            quota,
-                                            credit,
-                                            week_full,
-                                            &held_vec,
-                                            on_gate == OnGate::Fallback,
-                                            now,
+                                            &DiskFixture {
+                                                order,
+                                                pinned,
+                                                masters,
+                                                rested,
+                                                quota,
+                                                credit,
+                                                week_full,
+                                                gate_held: &held_vec,
+                                                gate_fallback: on_gate == OnGate::Fallback,
+                                                now,
+                                            },
                                         );
                                         let bs: BoardSettings = board_settings::read(
                                             &mut prw_dev::reader::Kept::default(),

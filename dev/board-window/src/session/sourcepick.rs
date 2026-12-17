@@ -301,6 +301,7 @@ impl<'a> SourcePick<'a> {
             .map(|(_, s)| *s)
             .collect()
     }
+
     pub fn decide_with(
         &self,
         tried: &[bool],

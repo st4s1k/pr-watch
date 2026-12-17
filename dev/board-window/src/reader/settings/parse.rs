@@ -1,8 +1,17 @@
-use super::agy::{self, AgyCatalog};
-use super::models::{self, ModelRow};
-use super::sources::{default_equal, through_equal, EqualPair, Orders, Pool, Step, Way, NEON};
-use super::{record, Kept};
-use crate::cmds::files::{object, pretty, put_beside, with_lock};
+use super::defaults::{
+    agy_claude_effort, agy_claude_model, field, is_gemini, known, model_ok, shown, Known, Stage,
+    BY_SIZE, EFFORTS, FILE, JOBS, JOB_EFFORTS, JOB_SETTINGS, LANES, LANE_DEFAULTS,
+};
+use super::json::{by_size, BySizes};
+use crate::cmds::files::object;
+use crate::reader::agy::{self, AgyCatalog};
+use crate::reader::gateheld::GateHeld;
+use crate::reader::holds::iso;
+use crate::reader::items::Size;
+use crate::reader::models::{self, ModelRow};
+use crate::reader::quota::Quota;
+use crate::reader::sources::{Orders, Pool, Step};
+use crate::reader::{record, Kept};
 use crate::session::chain::{Chain, ChainSources};
 use crate::session::masters::{self, Masters};
 use crate::session::pool::KeyRest;
@@ -10,275 +19,10 @@ use crate::session::sourcepick::{OnGate, SourcePick, SourceState};
 use crate::session::Settings as SessionSettings;
 use crate::Error;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub(crate) const LANES: [(&str, &str); 5] = [
-    ("", "app"),
-    ("bugs", "bugs"),
-    ("testfix", "tests"),
-    ("tools", "tools"),
-    ("refactor", "refactor"),
-];
-pub const JOBS: [(&str, &str, &str); 8] = [
-    ("groom", "Groom", "plan"),
-    ("dig", "Dig", "plan"),
-    ("docsweep", "Docs sweep, release", "build"),
-    ("docsfull", "Docs sweep, full", "build"),
-    ("doctor", "Doctors", "plan"),
-    ("triage", "Errors triage", "plan"),
-    ("finder", "Refactor finder", "plan"),
-    ("optimizer", "Optimizer", "plan"),
-];
-pub const JOB_SETTINGS: [(&str, &str, &str); 10] = [
-    ("groom", "Groom", "plan"),
-    ("dig", "Dig", "plan"),
-    ("docsweep", "Docs sweep, release", "build"),
-    ("docsfull", "Docs sweep, full", "build"),
-    ("doctor", "Doctors", "plan"),
-    ("triage", "Errors triage", "plan"),
-    ("finder", "Refactor finder", "plan"),
-    ("optimizer", "Optimizer", "plan"),
-    ("retry", "Retry", "build"),
-    ("queue-add", "Queue proposal", "plan"),
-];
-pub const TIMERS: [(&str, &str); 3] = [
-    ("release", "Release cut"),
-    ("tests", "Full suite"),
-    ("systems", "Windows and Linux check"),
-];
-const EFFORTS: [&str; 7] = [
-    "default", "by-size", "low", "medium", "high", "xhigh", "max",
-];
-pub const JOB_EFFORTS: [&str; 6] = ["default", "low", "medium", "high", "xhigh", "max"];
-pub const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
-pub const BY_SIZE: &str = "by-size";
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct SizeRow {
-    pub size: &'static str,
-    pub model: &'static str,
-    pub effort: &'static str,
-}
-
-pub type SizeDefaults = [SizeRow];
-pub const BY_SIZE_PLAN: [SizeRow; 4] = [
-    SizeRow {
-        size: "S",
-        model: "sonnet",
-        effort: "medium",
-    },
-    SizeRow {
-        size: "M",
-        model: "opus",
-        effort: "medium",
-    },
-    SizeRow {
-        size: "L",
-        model: "opus",
-        effort: "high",
-    },
-    SizeRow {
-        size: "XL",
-        model: "fable",
-        effort: "high",
-    },
-];
-pub const BY_SIZE_BUILD: [SizeRow; 4] = [
-    SizeRow {
-        size: "S",
-        model: "sonnet",
-        effort: "low",
-    },
-    SizeRow {
-        size: "M",
-        model: "sonnet",
-        effort: "medium",
-    },
-    SizeRow {
-        size: "L",
-        model: "sonnet",
-        effort: "high",
-    },
-    SizeRow {
-        size: "XL",
-        model: "opus",
-        effort: "high",
-    },
-];
-pub const BY_SIZE_REVIEW: [SizeRow; 3] = [
-    SizeRow {
-        size: "M",
-        model: "opus",
-        effort: "medium",
-    },
-    SizeRow {
-        size: "L",
-        model: "opus",
-        effort: "high",
-    },
-    SizeRow {
-        size: "XL",
-        model: "fable",
-        effort: "high",
-    },
-];
-const LANE_DEFAULTS: [(&str, [&str; 4]); 5] = [
-    ("app", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
-    ("bugs", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
-    ("tests", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
-    ("tools", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
-    ("refactor", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
-];
-const FILE: &str = "state/sessions.json";
-
-pub fn review_model(m: &str) -> bool {
-    let m = m.to_lowercase();
-    !m.contains("sonnet") && !m.contains("haiku")
-}
-
-const GEMINI_SUBSCRIPTION_PLAN: [SizeRow; 4] = [
-    SizeRow {
-        size: "S",
-        model: NEON,
-        effort: "low",
-    },
-    SizeRow {
-        size: "M",
-        model: NEON,
-        effort: "medium",
-    },
-    SizeRow {
-        size: "L",
-        model: NEON,
-        effort: "high",
-    },
-    SizeRow {
-        size: "XL",
-        model: NEON,
-        effort: "xhigh",
-    },
-];
-const GEMINI_SUBSCRIPTION_BUILD: [SizeRow; 4] = [
-    SizeRow {
-        size: "S",
-        model: NEON,
-        effort: "low",
-    },
-    SizeRow {
-        size: "M",
-        model: NEON,
-        effort: "medium",
-    },
-    SizeRow {
-        size: "L",
-        model: "gemini-pro-orchestrator-neon",
-        effort: "high",
-    },
-    SizeRow {
-        size: "XL",
-        model: NEON,
-        effort: "high",
-    },
-];
-const GEMINI_SUBSCRIPTION_REVIEW: [SizeRow; 3] = [
-    SizeRow {
-        size: "M",
-        model: NEON,
-        effort: "medium",
-    },
-    SizeRow {
-        size: "L",
-        model: NEON,
-        effort: "high",
-    },
-    SizeRow {
-        size: "XL",
-        model: NEON,
-        effort: "xhigh",
-    },
-];
-
-pub fn by_size_defaults(stage: &str) -> &'static SizeDefaults {
-    match stage {
-        "plan" => &BY_SIZE_PLAN,
-        "build" => &BY_SIZE_BUILD,
-        _ => &BY_SIZE_REVIEW,
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SourceCell {
-    pub size: &'static str,
-    pub model: String,
-    pub effort: String,
-}
-
-pub type SourceCells = Vec<SourceCell>;
-
-pub fn agy_claude_model(alias: &str) -> &str {
-    match alias {
-        "sonnet" => "claude-sonnet-5-5",
-        "opus" | "fable" => "claude-opus-5-5",
-        other => other,
-    }
-}
-
-pub fn agy_claude_effort(effort: &str) -> &str {
-    match effort {
-        "default" | "max" => "high",
-        other => other,
-    }
-}
-
-pub fn source_defaults(word: &str, stage: &str) -> SourceCells {
-    let own = |rows: &SizeDefaults| -> SourceCells {
-        rows.iter()
-            .map(|row| SourceCell {
-                size: row.size,
-                model: row.model.to_string(),
-                effort: row.effort.to_string(),
-            })
-            .collect()
-    };
-    match Step::parse(word) {
-        Some(Step::Agy(Pool::Claude, _)) => by_size_defaults(stage)
-            .iter()
-            .map(|row| SourceCell {
-                size: row.size,
-                model: agy_claude_model(row.model).to_string(),
-                effort: agy_claude_effort(row.effort).to_string(),
-            })
-            .collect(),
-        Some(Step::Agy(Pool::Gemini, Way::Subscription)) => own(match stage {
-            "plan" => &GEMINI_SUBSCRIPTION_PLAN,
-            "build" => &GEMINI_SUBSCRIPTION_BUILD,
-            _ => &GEMINI_SUBSCRIPTION_REVIEW,
-        }),
-        Some(Step::Agy(Pool::Gemini, Way::Api)) => by_size_defaults(stage)
-            .iter()
-            .map(|row| {
-                let (model, effort) = through_equal(&default_equal(), row.model, row.effort);
-                SourceCell {
-                    size: row.size,
-                    model,
-                    effort,
-                }
-            })
-            .collect(),
-        _ => own(by_size_defaults(stage)),
-    }
-}
-
-fn is_gemini(word: &str) -> bool {
-    matches!(Step::parse(word), Some(Step::Agy(Pool::Gemini, _)))
-}
-
-pub(crate) fn cell_model(stage: &str, m: &str) -> bool {
-    model_ok(m) && m != BY_SIZE && (stage != "review" || review_model(m))
-}
-
-pub type Known = Result<String, String>;
 pub type Placed = Result<RunsWhere, String>;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
@@ -305,12 +49,6 @@ impl RunsWhere {
             _ => None,
         }
     }
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct Stage {
-    pub model: Known,
-    pub effort: Known,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -439,111 +177,6 @@ impl LaneSet {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct BySize {
-    pub plan: BTreeMap<String, Stage>,
-    pub build: BTreeMap<String, Stage>,
-    #[serde(default)]
-    pub review: BTreeMap<String, Stage>,
-}
-
-impl BySize {
-    pub fn row(&self, stage: &str) -> &BTreeMap<String, Stage> {
-        match stage {
-            "plan" => &self.plan,
-            "build" => &self.build,
-            _ => &self.review,
-        }
-    }
-
-    pub fn defaults_of(word: &str) -> BySize {
-        table_of(&Map::new(), word)
-    }
-
-    pub fn red(why: &str, word: &str) -> BySize {
-        let stage = Stage {
-            model: Err(why.to_string()),
-            effort: Err(why.to_string()),
-        };
-        let row = |name: &str| {
-            source_defaults(word, name)
-                .into_iter()
-                .map(|cell| (cell.size.to_string(), stage.clone()))
-                .collect()
-        };
-        BySize {
-            plan: row("plan"),
-            build: row("build"),
-            review: row("review"),
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct BySizes {
-    pub tables: BTreeMap<String, BySize>,
-}
-
-impl BySizes {
-    pub fn table(&self, word: &str) -> BySize {
-        self.tables
-            .get(word)
-            .cloned()
-            .unwrap_or_else(|| BySize::defaults_of(word))
-    }
-
-    pub fn stage(&self, word: &str, stage: &str, size: &str) -> Option<Stage> {
-        self.tables.get(word)?.row(stage).get(size).cloned()
-    }
-
-    pub fn cell(&self, word: &str, stage: &str, size: &str) -> (String, String) {
-        let defaults = source_defaults(word, stage);
-        let of = |size: &str| defaults.iter().find(|cell| cell.size == size);
-        let SourceCell {
-            size,
-            model,
-            effort,
-        } = of(size)
-            .or_else(|| of("M"))
-            .or_else(|| defaults.first())
-            .cloned()
-            .unwrap_or(SourceCell {
-                size: "M",
-                model: String::new(),
-                effort: String::new(),
-            });
-        let saved = self.stage(word, stage, size);
-        let own = |got: Option<&Known>, default: String| {
-            got.and_then(|k| k.as_deref().ok())
-                .map_or(default, str::to_string)
-        };
-        (
-            own(saved.as_ref().map(|s| &s.model), model),
-            own(saved.as_ref().map(|s| &s.effort), effort),
-        )
-    }
-
-    pub fn red(why: &str) -> BySizes {
-        BySizes {
-            tables: Step::ALL
-                .iter()
-                .map(|step| (step.word().to_string(), BySize::red(why, step.word())))
-                .collect(),
-        }
-    }
-}
-
-impl Default for BySizes {
-    fn default() -> Self {
-        BySizes {
-            tables: Step::ALL
-                .iter()
-                .map(|step| (step.word().to_string(), BySize::defaults_of(step.word())))
-                .collect(),
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Settings {
     pub lanes: BTreeMap<String, LaneSet>,
     #[serde(default)]
@@ -569,7 +202,7 @@ pub struct Settings {
     #[serde(default)]
     pub orders_unread: Option<String>,
     #[serde(default)]
-    pub quota: Option<super::quota::Quota>,
+    pub quota: Option<Quota>,
     #[serde(default)]
     pub held: Held,
 }
@@ -623,44 +256,6 @@ impl Default for Settings {
             quota: None,
             held: Held::default(),
         }
-    }
-}
-
-pub(crate) fn model_ok(m: &str) -> bool {
-    (1..=40).contains(&m.len())
-        && m.chars()
-            .all(|c| c.is_ascii_alphanumeric() || "._[]-".contains(c))
-}
-
-fn shown(v: &Value) -> String {
-    v.as_str().map_or(v.to_string(), String::from)
-}
-
-fn field<'a>(one: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
-    one.get(key).filter(|v| !v.is_null())
-}
-
-fn known(
-    one: &Map<String, Value>,
-    key: &str,
-    who: &str,
-    ok: impl Fn(&str) -> bool,
-    default: &str,
-) -> Result<String, Error> {
-    let Some(v) = field(one, key) else {
-        return Ok(default.into());
-    };
-    match v.as_str().filter(|s| ok(s)) {
-        Some(s) => Ok(s.into()),
-        None => Err(Error::Unread(format!(
-            "{FILE}: {who} \"{}\" is not {}",
-            shown(v),
-            if key == "model" {
-                "a model name"
-            } else {
-                "an effort"
-            }
-        ))),
     }
 }
 
@@ -748,173 +343,6 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
         workers: crate::control::worker::LaneWorker::count(Some(&Value::Object(got.clone()))),
         cache_ttl: cache_ttl(got),
     }
-}
-
-fn cells(got: &Map<String, Value>, stage: &str, word: &str) -> BTreeMap<String, Stage> {
-    let one = |cell: &SourceCell| {
-        let SourceCell {
-            size,
-            model,
-            effort,
-        } = cell;
-        let cell = match got.get(*size) {
-            Some(Value::Object(cell)) => cell.clone(),
-            Some(old) => Map::from_iter([("effort".to_string(), old.clone())]),
-            None => Map::new(),
-        };
-        let who = format!("by size {word} {stage} {size}");
-        let read = Stage {
-            model: known(
-                &cell,
-                "model",
-                &format!("{who} model"),
-                |m| cell_model(stage, m),
-                model,
-            )
-            .map_err(|why| why.to_string()),
-            effort: known(
-                &cell,
-                "effort",
-                &format!("{who} effort"),
-                |e| SIZE_EFFORTS.contains(&e),
-                effort,
-            )
-            .map_err(|why| why.to_string()),
-        };
-        ((*size).to_string(), read)
-    };
-    source_defaults(word, stage).iter().map(one).collect()
-}
-
-fn table_of(got: &Map<String, Value>, word: &str) -> BySize {
-    if !["plan", "build", "review"]
-        .iter()
-        .any(|key| got.contains_key(*key))
-    {
-        let empty = Map::new();
-        return BySize {
-            plan: cells(got, "plan", word),
-            build: cells(&empty, "build", word),
-            review: cells(&empty, "review", word),
-        };
-    }
-    let row = |stage| cells(&record(got.get(stage)), stage, word);
-    BySize {
-        plan: row("plan"),
-        build: row("build"),
-        review: row("review"),
-    }
-}
-
-pub(crate) fn by_size(all: &Map<String, Value>) -> BySizes {
-    let got = record(all.get("bySize"));
-    let per_source = Step::ALL.iter().any(|step| got.contains_key(step.word()));
-    let tables = Step::ALL
-        .iter()
-        .map(|step| {
-            let word = step.word();
-            let one = if per_source {
-                record(got.get(word))
-            } else if *step == Step::Subscription {
-                got.clone()
-            } else {
-                Map::new()
-            };
-            (word.to_string(), table_of(&one, word))
-        })
-        .collect();
-    BySizes { tables }
-}
-
-fn table_json(table: &BySize, word: &str) -> Value {
-    let row = |stage: &str| -> Map<String, Value> {
-        source_defaults(word, stage)
-            .into_iter()
-            .map(
-                |SourceCell {
-                     size,
-                     model,
-                     effort,
-                 }| {
-                    let saved = table.row(stage).get(size);
-                    let pick = |got: Option<&Known>, default: String| {
-                        got.and_then(|k| k.as_deref().ok())
-                            .map_or(default, str::to_string)
-                    };
-                    (
-                        size.to_string(),
-                        json!({
-                            "model": pick(saved.map(|s| &s.model), model),
-                            "effort": pick(saved.map(|s| &s.effort), effort),
-                        }),
-                    )
-                },
-            )
-            .collect()
-    };
-    json!({"plan": row("plan"), "build": row("build"), "review": row("review")})
-}
-
-pub fn sizes_json(sizes: &BySizes) -> Value {
-    Value::Object(
-        Step::ALL
-            .iter()
-            .map(|step| {
-                let word = step.word();
-                (word.to_string(), table_json(&sizes.table(word), word))
-            })
-            .collect(),
-    )
-}
-
-pub fn move_tables(state: &Path, equal: &[EqualPair]) {
-    let file = state.join("sessions.json");
-    let lock = state.join("sessions.json.lock");
-    let _ = with_lock(&lock, || {
-        let mut all = object(&file);
-        let got = record(all.get("bySize"));
-        if !all.contains_key("bySize") || Step::ALL.iter().any(|step| got.contains_key(step.word()))
-        {
-            return;
-        }
-        let old = table_of(&got, Step::Subscription.word());
-        let through = |stage: &str| -> BTreeMap<String, Stage> {
-            old.row(stage)
-                .iter()
-                .map(|(size, cell)| {
-                    let mapped = match (cell.model.as_deref(), cell.effort.as_deref()) {
-                        (Ok(model), Ok(effort)) => {
-                            let (model, effort) = through_equal(equal, model, effort);
-                            Stage {
-                                model: Ok(model),
-                                effort: Ok(effort),
-                            }
-                        }
-                        _ => cell.clone(),
-                    };
-                    (size.clone(), mapped)
-                })
-                .collect()
-        };
-        let gemini = BySize {
-            plan: through("plan"),
-            build: through("build"),
-            review: through("review"),
-        };
-        let tables = Step::ALL
-            .iter()
-            .map(|step| {
-                let table = if is_gemini(step.word()) {
-                    gemini.clone()
-                } else {
-                    old.clone()
-                };
-                (step.word().to_string(), table)
-            })
-            .collect();
-        all.insert("bySize".into(), sizes_json(&BySizes { tables }));
-        let _ = put_beside(&file, &(pretty(&Value::Object(all)) + "\n"));
-    });
 }
 
 pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
@@ -1151,13 +579,13 @@ fn gate_pools(kept: &mut Kept, state: &Path) -> Vec<HeldPool> {
         .map(|pools| {
             pools
                 .iter()
-                .filter(|(_, held)| super::gateheld::GateHeld::lasts(held, &now))
+                .filter(|(_, held)| GateHeld::lasts(held, &now))
                 .filter_map(|(word, held)| {
                     let step = Step::parse(word)?;
                     let goes_on = held
                         .get("goes_on")
                         .and_then(Value::as_str)
-                        .and_then(super::holds::iso)
+                        .and_then(iso)
                         .map(jiff::Timestamp::as_second);
                     Some(HeldPool { step, goes_on })
                 })
@@ -1168,8 +596,10 @@ fn gate_pools(kept: &mut Kept, state: &Path) -> Vec<HeldPool> {
 
 pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Settings {
     let (lanes, jobs, by_size) = sessions_json(kept, state);
-    let (orders, orders_unread) =
-        Orders::of_text(kept.read(&state.join(super::sources::FILE)).as_deref());
+    let (orders, orders_unread) = Orders::of_text(
+        kept.read(&state.join(crate::reader::sources::FILE))
+            .as_deref(),
+    );
     let (on, on_unread) = Masters::of_text(
         kept.read(&state.join(masters::FILE)).as_deref(),
         (
@@ -1200,7 +630,7 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         agy: agy::cached(models_read.as_deref()),
         orders,
         orders_unread,
-        quota: super::quota::read(kept, state),
+        quota: crate::reader::quota::read(kept, state),
         held: Held {
             week_full: week_full(kept, state),
             pools: gate_pools(kept, state),
@@ -1225,7 +655,7 @@ impl Settings {
     pub fn build_step(
         &self,
         lane_key: &str,
-        size: Option<super::items::Size>,
+        size: Option<Size>,
         now: jiff::Timestamp,
     ) -> Result<ResolvedBuild, Error> {
         let Some(size) = size else {

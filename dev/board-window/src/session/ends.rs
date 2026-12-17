@@ -140,7 +140,7 @@ pub struct EndCtx<'a> {
 }
 
 impl Ended {
-    pub fn classify(ctx: ClassifyCtx, done: &mut dyn FnMut() -> bool) -> Self {
+    pub fn classify(ctx: &ClassifyCtx, done: &mut dyn FnMut() -> bool) -> Self {
         let mut result = Session::sure_of_with(
             ctx.sessions,
             ctx.state,

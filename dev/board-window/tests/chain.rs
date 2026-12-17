@@ -3,6 +3,7 @@ use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::{Orders, Pool, Step, Way};
 use prw_dev::session::chain::{Chain, ChainSources};
 use prw_dev::session::masters::Masters;
+use prw_dev::session::sourcepick::{OnGate, Pick, SourcePick, SourceState, WaitWhy};
 use prw_dev::session::Settings;
 
 const ON: Masters = Masters::two(true, true);
@@ -458,7 +459,6 @@ fn picked_provider_goes_first_and_falls_back_on_limit() {
         cells: &cells,
         keys: Keys::ALL,
     };
-    use prw_dev::session::sourcepick::{SourcePick, SourceState};
     let sub_steps = Chain::of(&src, Source::Subscription, ON, &row_at("opus", "high"));
     let state_of = |steps: &'static [Step], masters: Masters| SourceState {
         steps,
@@ -594,8 +594,6 @@ fn an_order_chain_ends_on_the_subscription_only_while_it_is_on() {
 
 #[test]
 fn walk_rule_waits_by_default_and_gates_when_fallback_on() {
-    use prw_dev::session::sourcepick::{OnGate, Pick, SourcePick, SourceState, WaitWhy};
-
     let steps = [CSUB, GSUB, SUB];
     assert_eq!(OnGate::default(), OnGate::Wait);
     let make = |on_gate| {

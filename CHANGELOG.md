@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Claude's settings file keeps its private rights
+
+- **Fixed** PR Watch keeps the file rights of Claude's settings file in your home folder when it adds a trusted folder for a session.
+
 ### Faster check rounds with full timing
 
 - **Changed** Check rounds now read GitHub and Jira at the same time. Each repo combines its open pull

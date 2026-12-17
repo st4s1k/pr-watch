@@ -207,9 +207,26 @@ pub fn trust(folder: &Path) -> Result<(), EnvError> {
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
     fs::write(&temp, kept.to_string())
+        .and_then(|()| keep_permissions(&file, &temp))
         .and_then(|()| fs::rename(&temp, &file))
         .map_err(|why| {
             let _ = fs::remove_file(&temp);
             EnvError::CannotWrite { path: file, why }
         })
 }
+
+fn keep_permissions(existing: &Path, temp: &Path) -> std::io::Result<()> {
+    if let Ok(meta) = fs::metadata(existing) {
+        return fs::set_permissions(temp, meta.permissions());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(temp, fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "tests/env.rs"]
+mod tests;

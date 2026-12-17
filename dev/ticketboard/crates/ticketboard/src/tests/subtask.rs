@@ -250,7 +250,10 @@ fn every_open_follow_up_pr_shows_hand_over_is_the_subtasks_own_pr() {
     let mut p = prs();
     merged(&mut p, "feature/ABC-101", "2026-10-05");
     let mut refs = Fake::new().fact("refs");
-    for (n, b) in [(362, "feature/ABC-101-bundle"), (369, "feature/ABC-101-void")] {
+    for (n, b) in [
+        (362, "feature/ABC-101-bundle"),
+        (369, "feature/ABC-101-void"),
+    ] {
         p[b] = json!({"number": n, "state": "OPEN", "baseRefName": "main", "headRefOid": n.to_string(), "url": "u", "title": ""});
         refs["acme-platform"]
             .as_array_mut()

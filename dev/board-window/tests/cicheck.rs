@@ -1268,3 +1268,171 @@ fn windows_lint_checks_the_shipped_code_and_every_target_for_the_windows_target_
         "the kept build action adds the target: {kept}"
     );
 }
+
+struct KeptTree {
+    folder: PathBuf,
+}
+
+impl KeptTree {
+    fn with(name: &str, files: &[(&str, &str)]) -> Self {
+        let folder = std::env::temp_dir().join(format!("prw-kept-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let tree = Self { folder };
+        tree.git(&["init", "-q"]);
+        let mut all = vec![(
+            "Cargo.lock",
+            "[[package]]\nname = \"a\"\nsource = \"x\"\nchecksum = \"1\"\n",
+        )];
+        all.extend_from_slice(files);
+        for (file, text) in all {
+            let at = tree.folder.join(file);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+            tree.git(&["add", file]);
+        }
+        tree
+    }
+
+    fn git(&self, args: &[&str]) {
+        let done = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&self.folder)
+            .status()
+            .unwrap();
+        assert!(done.success(), "git {args:?}");
+    }
+
+    fn key(&self, kind: &str) -> String {
+        let kept = workflow(KEPT_BUILD);
+        let script = run_blocks(&kept)
+            .remove(0)
+            .trim_start_matches(' ')
+            .trim_start_matches('|')
+            .to_string();
+        let out = self.folder.join("out");
+        let env_file = self.folder.join("env");
+        let _ = std::fs::remove_file(&out);
+        let done = std::process::Command::new("bash")
+            .args(["-c", &script])
+            .current_dir(&self.folder)
+            .env("KIND", kind)
+            .env("RUNNER_OS", "Linux")
+            .env("HOME", &self.folder)
+            .env("GITHUB_OUTPUT", &out)
+            .env("GITHUB_ENV", &env_file)
+            .status()
+            .unwrap();
+        assert!(done.success(), "the step failed");
+        std::fs::read_to_string(out)
+            .unwrap()
+            .lines()
+            .find_map(|line| line.strip_prefix("key=").map(str::to_string))
+            .unwrap()
+    }
+}
+
+impl Drop for KeptTree {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+const APP_TOML: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n# the crates\n[dependencies]\nserde = { version = \"1\" }\n\n[features]\ndefault = []\n";
+const TESTKIT_TOML: &str = "[package]\nname = \"testkit\"\nversion = \"0.1.0\"\n\n[target.'cfg(windows)'.dependencies]\nwindows-sys = { version = \"0.61\", features = [\"Win32_System\"] }\n";
+
+#[test]
+fn a_feature_of_a_third_party_crate_changes_the_name_of_the_kept_build() {
+    let before = KeptTree::with(
+        "feature-a",
+        &[
+            ("crates/app/Cargo.toml", APP_TOML),
+            ("crates/testkit/Cargo.toml", TESTKIT_TOML),
+        ],
+    );
+    let more = TESTKIT_TOML.replace("\"Win32_System\"", "\"Win32_System\", \"Win32_Foundation\"");
+    let after = KeptTree::with(
+        "feature-b",
+        &[
+            ("crates/app/Cargo.toml", APP_TOML),
+            ("crates/testkit/Cargo.toml", &more),
+        ],
+    );
+    assert_ne!(before.key("lint"), after.key("lint"));
+}
+
+#[test]
+fn a_new_version_of_the_package_keeps_the_name_of_the_kept_build() {
+    let before = KeptTree::with(
+        "version-a",
+        &[
+            ("crates/app/Cargo.toml", APP_TOML),
+            ("Cargo.toml", "[workspace.package]\nversion = \"1.0.0\"\n"),
+        ],
+    );
+    let after = KeptTree::with(
+        "version-b",
+        &[
+            ("crates/app/Cargo.toml", &APP_TOML.replace("1.0.0", "1.0.1")),
+            ("Cargo.toml", "[workspace.package]\nversion = \"1.0.1\"\n"),
+        ],
+    );
+    assert_eq!(before.key("lint"), after.key("lint"));
+}
+
+#[test]
+fn the_order_of_the_files_and_the_line_ends_do_not_change_the_name_of_the_kept_build() {
+    let one = KeptTree::with(
+        "order-a",
+        &[
+            ("crates/app/Cargo.toml", APP_TOML),
+            ("crates/testkit/Cargo.toml", TESTKIT_TOML),
+        ],
+    );
+    let other = KeptTree::with(
+        "order-b",
+        &[
+            ("crates/testkit/Cargo.toml", TESTKIT_TOML),
+            ("crates/app/Cargo.toml", APP_TOML),
+        ],
+    );
+    assert_eq!(one.key("lint"), other.key("lint"));
+    let windows = KeptTree::with(
+        "order-c",
+        &[
+            ("crates/app/Cargo.toml", &APP_TOML.replace('\n', "\r\n")),
+            (
+                "crates/testkit/Cargo.toml",
+                &TESTKIT_TOML.replace('\n', "\r\n"),
+            ),
+        ],
+    );
+    assert_eq!(one.key("lint"), windows.key("lint"));
+}
+
+#[test]
+fn only_the_board_reads_the_dependencies_of_the_board() {
+    let board = (
+        "dev/board-window/Cargo.toml",
+        "[dependencies]\negui = \"0.37\"\n",
+    );
+    let before = KeptTree::with("board-a", &[("crates/app/Cargo.toml", APP_TOML), board]);
+    let after = KeptTree::with(
+        "board-b",
+        &[
+            ("crates/app/Cargo.toml", APP_TOML),
+            (
+                "dev/board-window/Cargo.toml",
+                "[dependencies]\negui = \"0.38\"\n",
+            ),
+        ],
+    );
+    assert_eq!(before.key("lint"), after.key("lint"));
+    assert_ne!(before.key("board"), after.key("board"));
+}
+
+#[test]
+fn the_saving_run_wakes_for_every_manifest() {
+    let saver = workflow("kept-builds.yml");
+    assert!(saver.contains("      - \"**/Cargo.toml\"\n"), "{saver}");
+}

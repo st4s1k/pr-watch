@@ -96,11 +96,11 @@ login):
   Every check on GitHub starts from a kept build of the dependencies. Its kinds are `lint`, `dev`, `linux`, `board`,
   `windows` and `macos`. `rust.yml` reads `windows` and `macos`, and its Linux job reads `linux`. The action
   `.github/actions/kept-build` owns the toolchain, the compiler's settings, and the name and folders of the kept builds.
-  A name is made of the kind, the toolchain, the optimization level and the third-party lines of `Cargo.lock`. `dev` and
-  `board` add the board's `Cargo.toml`. A check takes the exact name, else the newest older one of its kind.
+  A name is made of the kind, the toolchain, the optimization level and the third-party lines of `Cargo.lock` and the dependency, feature, profile and patch
+  lines of every `Cargo.toml` (a package's own `version` is not one, so a release keeps the name). Only `dev` and `board` read the board's. A check takes the exact name, else the newest older one of its kind.
 
   GitHub shows a kept build only to the branch that saved it, and those of `main` to all. So only
-  `.github/workflows/kept-builds.yml` saves, and only on `main`. It runs when `Cargo.lock`, the board's `Cargo.toml` or
+  `.github/workflows/kept-builds.yml` saves, and only on `main`. It runs when `Cargo.lock`, a `Cargo.toml` or
   the action changes, each night at 04:30 UTC, and by hand. A name that is there ends its job in seconds. A missing one
   is built with the flags of the jobs that read it, without the app's own crates and without a test. At most 3 of its
   jobs run at once, because the merge train comes first. The repo may keep 10 GB in all.

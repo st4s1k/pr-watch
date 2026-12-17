@@ -7,7 +7,7 @@ on:
     branches: ["main"]
     paths:
       - Cargo.lock
-      - dev/board-window/Cargo.toml
+      - "**/Cargo.toml"
       - .github/actions/kept-build/**
       - .github/workflows/kept-builds.yml
   schedule:

@@ -29,9 +29,16 @@ runs:
       run: |
         RUST_VERSION="1.99.1"
         OPT_LEVEL="1"
-        BOARD=""
-        case "$KIND" in dev|board) BOARD=dev/board-window/Cargo.toml ;; esac
-        THIRD_PARTY=$({ grep -E '^(source|checksum) = ' Cargo.lock; cat $BOARD < /dev/null; } | git hash-object --stdin | cut -c1-16)
+        BOARD=':!:dev/board-window/Cargo.toml'
+        case "$KIND" in dev|board) BOARD=':!:nothing' ;; esac
+        MANIFESTS=$(git ls-files -- '*Cargo.toml' "$BOARD" | LC_ALL=C sort | while IFS= read -r file; do
+          echo "== $file"
+          tr -d '\r' < "$file" | awk '
+            /^\[/ { keep = ($0 ~ /dependencies/ || $0 ~ /^\[(features|profile|patch)/) }
+            keep && !/^[ \t]*(#|$)/ { sub(/[ \t]+$/, ""); print }
+          '
+        done)
+        THIRD_PARTY=$({ grep -E '^(source|checksum) = ' Cargo.lock | tr -d '\r'; echo "$MANIFESTS"; } | git hash-object --stdin | cut -c1-16)
         PREFIX="kept-$KIND-$RUST_VERSION-opt$OPT_LEVEL-"
         echo "RUST_VERSION=$RUST_VERSION" >> "$GITHUB_ENV"
         echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"

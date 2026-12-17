@@ -35,8 +35,8 @@ fn board_of(comments: Vec<Comment>) -> MockTicketBoard {
     board
 }
 
-fn change(_: &[Value]) -> Option<Vec<Value>> {
-    Some(vec![paragraph("new")])
+fn change() -> impl FnOnce(&[Value]) -> Option<Vec<Value>> {
+    |_| Some(vec![paragraph("new")])
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn the_own_status_comment_is_edited_quietly_and_a_teammates_newer_one_is_left() 
     }
     .draw(&story(), "me-id", |nodes| {
         seen.borrow_mut().extend(nodes.iter().cloned());
-        change(nodes)
+        Some(vec![paragraph("new")])
     });
     assert_eq!(drawn.unwrap(), Drawn::Edited);
     assert_eq!(seen.borrow().len(), 2);
@@ -92,7 +92,7 @@ fn nothing_to_change_and_no_comment_of_yours_write_nothing() {
             .unwrap(),
         Drawn::NoComment
     );
-    assert!(kept(&conn).is_empty());
+    assert_eq!(kept(&conn), Vec::<String>::new());
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn a_held_lock_makes_it_busy_without_a_call_to_jira() {
         conn: &conn,
         state_dir: &dir,
     }
-    .draw(&story(), "me-id", change);
+    .draw(&story(), "me-id", change());
     assert_eq!(drawn.unwrap(), Drawn::Busy);
     drop(held);
 }
@@ -122,7 +122,7 @@ fn a_failed_write_comes_back_and_keeps_no_note() {
         conn: &conn,
         state_dir: &dir,
     }
-    .draw(&story(), "me-id", change);
+    .draw(&story(), "me-id", change());
     assert!(matches!(drawn, Err(Fail::Refused(_))));
-    assert!(kept(&conn).is_empty());
+    assert_eq!(kept(&conn), Vec::<String>::new());
 }

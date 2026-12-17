@@ -131,8 +131,8 @@ impl<'a> End<'a> {
             log_end_error(self.sessions.end(sid));
             self.wait_gone(sid, CLOSING);
         }
+        SessionFolder::remove_if_ended(self.state_dir, conn, &session.id);
         Worked::of(self.state_dir).log(conn, self.jira, session, None);
-        SessionFolder::remove(self.state_dir, &session.id);
         Images::of(self.state_dir, self.programs).prune();
     }
 

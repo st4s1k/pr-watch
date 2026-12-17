@@ -739,3 +739,137 @@ fn a_starting_session_whose_host_is_gone_past_the_grace_is_ended() {
         ("ended", "its window closed")
     );
 }
+
+fn worked_session(dir: &Dir, conn: &mut Db, cli: prw_core::cli::Cli) -> Record {
+    let claude = dir.0.join("claude");
+    std::env::set_var("CLAUDE_CONFIG_DIR", &claude);
+    let folder = dir.0.join("job");
+    std::fs::create_dir_all(&folder).unwrap();
+    let slug: String = folder
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let logs = claude.join("projects").join(slug);
+    std::fs::create_dir_all(&logs).unwrap();
+    let turn = |at: &str| {
+        json!({"type": "user", "timestamp": at, "message": {"content": "go"}}).to_string() + "\n"
+    };
+    std::fs::write(
+        logs.join("conv-1.jsonl"),
+        turn("2026-11-04T10:00:00.000Z") + &turn("2026-11-04T10:05:00.000Z"),
+    )
+    .unwrap();
+    let wanted = Record {
+        kind: prw_core::session::Kind::Build,
+        key: crate::sessionkey::SessionKey::parse("PRJ-2"),
+        job: "build".into(),
+        host: Some(sid("PRJ-2-orders-build")),
+        conversation: "conv-1".parse().ok(),
+        since: 1_000_000,
+        began: 1_000_000,
+        state: "starting".into(),
+        folder: folder.display().to_string(),
+        cli,
+        ..Record::new(sid("PRJ-2-orders-build"))
+    };
+    Record::claim(conn, &wanted, false).unwrap();
+    Record::get(conn, &wanted.id).unwrap().unwrap()
+}
+
+fn gone_host() -> MockSessions {
+    let mut sessions = MockSessions::new();
+    sessions.expect_end().returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions
+}
+
+fn subtask(key: &prw_types::ticketkey::TicketKey) -> prw_core::jira::ticket::Ticket {
+    prw_core::jira::ticket::Ticket {
+        parent: Some(prw_core::jira::ticket::TicketParent {
+            key: "PRJ-1".parse().unwrap(),
+            summary: String::new(),
+        }),
+        ..prw_core::jira::ticket::Ticket::stub(key.clone())
+    }
+}
+
+#[test]
+fn a_session_started_again_while_its_end_asks_jira_keeps_its_folder() {
+    let dir = Dir::new("again");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let session = worked_session(&dir, &mut conn, prw_core::cli::Cli::Claude);
+    let hooks = crate::sessionfolder::SessionFolder::at(&state_dir, &session.id)
+        .root()
+        .join("hooks.json");
+    let (again, again_hooks, again_state) = (session.clone(), hooks.clone(), StateDir::new(&dir.0));
+    let mut board = prw_core::ticketboard::MockTicketBoard::new();
+    board.expect_read_ticket().returning(move |key, _| {
+        let mut other = store::open(&again_state.db()).unwrap();
+        let claimed = Record::claim(&mut other, &again, true).unwrap();
+        assert_eq!(claimed, crate::record::Claim::Resumed(again.id.clone()));
+        std::fs::create_dir_all(again_hooks.parent().unwrap()).unwrap();
+        std::fs::write(&again_hooks, "{}").unwrap();
+        Ok(subtask(key))
+    });
+    board
+        .expect_log_work()
+        .returning(|_, _| Ok(prw_core::jira::Wrote::Posted("5".into())));
+
+    End::of(&state_dir, &gone_host(), &quiet_docker(), Some(&board))
+        .close(&mut conn, &session)
+        .unwrap();
+
+    let now = Record::get(&conn, &session.id).unwrap().unwrap();
+    assert_eq!(now.state, "starting");
+    assert!(
+        hooks.is_file(),
+        "the end of the last run removed the folder of the new one"
+    );
+}
+
+#[test]
+fn a_normal_end_removes_the_sessions_folder() {
+    let dir = Dir::new("normal-end-folder");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    insert_starting(&mut conn, "orders-167-review", &dir.0, 1_000_000);
+    let session = Record::get(&conn, &sid("orders-167-review"))
+        .unwrap()
+        .unwrap();
+    let folder = state_dir.session_agents(&session.id);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("hooks.json"), "{}").unwrap();
+
+    End::of(&state_dir, &gone_host(), &quiet_docker(), None)
+        .close(&mut conn, &session)
+        .unwrap();
+
+    assert!(!folder.exists());
+}
+
+#[test]
+fn a_failed_record_read_in_finish_keeps_the_sessions_folder() {
+    let dir = Dir::new("failed-read-finish");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let id = sid("orders-169-review");
+    let folder = state_dir.session_agents(&id);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("hooks.json"), "{}").unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began) VALUES ('orders-169-review', 'broken', '', '', '', '', '', 0, 'ended', 0)",
+            [],
+        )
+    })
+    .unwrap();
+    let session = Record::new(id);
+
+    End::of(&state_dir, &gone_host(), &quiet_docker(), None).finish(&mut conn, &session);
+
+    assert!(folder.is_dir());
+}

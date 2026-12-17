@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -43,6 +42,23 @@ impl SessionFolder {
             .join(skill)
             .join("SKILL.md");
         skillcheck::named(&file, skill)
+    }
+
+    pub fn may_remove(conn: &Db, id: &prw_types::SessionId) -> bool {
+        match Record::get(conn, id) {
+            Ok(None) => true,
+            Ok(Some(record)) => record.state == "ended",
+            Err(why) => {
+                log::action(&format!("{id}: session folder kept: {why}"));
+                false
+            }
+        }
+    }
+
+    pub fn remove_if_ended(state_dir: &StateDir, conn: &Db, id: &prw_types::SessionId) {
+        if Self::may_remove(conn, id) {
+            Self::remove(state_dir, id);
+        }
     }
 
     pub fn remove(state_dir: &StateDir, id: &prw_types::SessionId) {
@@ -137,20 +153,13 @@ impl SessionFolder {
         let Ok(entries) = fs::read_dir(&root) else {
             return;
         };
-        let live = match Record::live(conn) {
-            Ok(live) => live,
-            Err(why) => {
-                log::action(&format!("session folders: not swept: {why}"));
-                return;
-            }
-        };
-        let live: HashSet<String> = live
-            .into_iter()
-            .map(|record| record.id.to_string())
-            .collect();
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if !live.contains(&name) {
+            let remove = match name.parse::<prw_types::SessionId>() {
+                Ok(id) => Self::may_remove(conn, &id),
+                Err(_) => true,
+            };
+            if remove {
                 let _ = fs::remove_dir_all(entry.path());
             }
         }

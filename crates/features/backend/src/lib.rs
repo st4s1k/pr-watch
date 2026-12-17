@@ -13,6 +13,7 @@ pub mod dbwatch;
 mod error;
 mod errorslice;
 mod exportpress;
+pub mod eyes;
 mod fixpress;
 pub mod inflight;
 mod installpress;

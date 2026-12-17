@@ -25,6 +25,7 @@ pub struct Asked {
     pub presses: Vec<PanelPress>,
     pub update_checks: usize,
     pub whats_new: Vec<String>,
+    pub drawn: usize,
 }
 
 pub struct Panelled {
@@ -55,6 +56,10 @@ fn silent<T>() -> Reply<T> {
 }
 
 impl Prw for Panelled {
+    fn drawn(&self) {
+        self.asked.lock().unwrap().drawn += 1;
+    }
+
     fn panel(&self) -> Reply<PanelAnswer> {
         self.asked.lock().unwrap().panel_reads += 1;
         let mut worlds = self.worlds.lock().unwrap();

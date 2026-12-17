@@ -28,6 +28,7 @@ use crate::cards::CardRoutes;
 use crate::checker::Checker;
 use crate::dbwatch::DbWatch;
 use crate::error::{Read, Write};
+use crate::eyes::{Eyes, SEEN_FOR};
 use crate::inflight::InFlight;
 use crate::livework::LiveWork;
 use crate::parts::BackendParts;
@@ -64,6 +65,7 @@ pub struct AppRuntime {
     show_window: Mutex<Option<SyncSender<()>>>,
     quit_window: Mutex<Option<SyncSender<()>>>,
     watch_wake: Arc<Notify>,
+    eyes: Eyes,
     on_change: Arc<Mutex<Option<ChangeCallback>>>,
     stopped: AtomicBool,
 }
@@ -98,8 +100,10 @@ impl AppRuntime {
         Self::drop_asks_before(&writer, clock::stamp(lock.since())).await;
         let cancel = CancellationToken::new();
         let watch_wake = Arc::new(Notify::new());
+        let news_wake = Arc::new(Notify::new());
+        let eyes = Eyes::on_tokio_clock(SEEN_FOR);
         let inflight = InFlight::new();
-        let jobs = Self::jobs(&state_dir, &parts, &inflight, &cancel, &watch_wake);
+        let jobs = Self::jobs(&state_dir, &parts, &inflight, &cancel, &news_wake);
         let checker: Arc<dyn Check> = Arc::new(Checker {
             state_dir: state_dir.clone(),
             registry: Checker::registry_with(&parts, Arc::new(jobs.clone())),
@@ -137,24 +141,15 @@ impl AppRuntime {
             show_window: Mutex::new(show_window),
             quit_window: Mutex::new(quit_window),
             watch_wake: Arc::clone(&watch_wake),
+            eyes: eyes.clone(),
             on_change: Arc::clone(&on_change),
             stopped: AtomicBool::new(false),
         });
 
         let mut tasks = Tasks::new(cancel.clone()).with_state_dir(state_dir.clone());
-        tasks.spawn("watcher", watcher.run(cancel.clone()));
+        tasks.spawn("watcher", Arc::clone(&watcher).run(cancel.clone()));
 
-        let repaint_hook = Arc::clone(&on_change);
-        let repaint = Arc::new(move || {
-            let cb = repaint_hook
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .as_ref()
-                .map(Arc::clone);
-            if let Some(cb) = cb {
-                cb();
-            }
-        });
+        let repaint = Self::repainting(Arc::clone(&on_change));
         let slice_rt = Arc::clone(&runtime);
         let slice_reader = Arc::new(move || Sent::read(&slice_rt));
         let asks_rt = Arc::clone(&runtime);
@@ -166,7 +161,10 @@ impl AppRuntime {
             slice_reader,
             asks_handler,
         )
-        .with_wake(Arc::clone(&watch_wake));
+        .with_wake(Arc::clone(&watch_wake))
+        .with_news(news_wake)
+        .with_eyes(eyes)
+        .with_checking(watcher.checking());
         tasks.spawn("dbwatch", dbwatch.run(cancel.clone()));
         tasks.spawn(
             "sessions",
@@ -180,6 +178,19 @@ impl AppRuntime {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(tasks);
         runtime.nudge();
         Ok(runtime)
+    }
+
+    fn repainting(hook: Arc<Mutex<Option<ChangeCallback>>>) -> Arc<dyn Fn() + Send + Sync> {
+        Arc::new(move || {
+            let cb = hook
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
+                .map(Arc::clone);
+            if let Some(cb) = cb {
+                cb();
+            }
+        })
     }
 
     fn jobs(
@@ -222,6 +233,10 @@ impl AppRuntime {
             .on_change
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cb);
+    }
+
+    pub fn drawn(&self) {
+        self.eyes.mark();
     }
 
     pub fn nudge(&self) {

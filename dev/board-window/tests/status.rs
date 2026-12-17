@@ -337,9 +337,11 @@ fn the_read_row_shows_the_last_reads_time() {
         wake,
         slow: None,
         took: Arc::new(AtomicU64::new(220)),
-        frames: Arc::new(prw_dev::frames::Frames::new(
+        frames: Arc::new(prw_types::seen::Seen::clocked(
             std::time::Duration::MAX,
-            wake_again,
+            Box::new(move || {
+                let _ = wake_again.try_send(());
+            }),
         )),
     });
     let mut h = drawn_from(board, WIDE);

@@ -604,6 +604,9 @@ impl App {
 
     fn poll_panel(&mut self, ctx: &Context, now: f64) {
         crate::profile_fn!();
+        if !self.presence.is_hidden() || self.state.panel.open {
+            self.prw.drawn();
+        }
         self.state.panel.poll(&*self.prw, now);
         if let Some(bundle) = self.state.panel.take_switch_to() {
             self.switch_app(&bundle, ctx);

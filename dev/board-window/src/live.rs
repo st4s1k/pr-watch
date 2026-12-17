@@ -1,9 +1,9 @@
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
-use crate::frames::Frames;
 use crate::reader::{Kept, Moment};
 use eframe::egui::Context;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
+use prw_types::seen::Seen;
 use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
@@ -160,7 +160,7 @@ pub struct Live {
     pub wake: SyncSender<()>,
     pub slow: Option<crate::slow::Slow>,
     pub took: Arc<AtomicU64>,
-    pub frames: Arc<Frames>,
+    pub frames: Arc<Seen>,
 }
 
 pub fn its_own(path: &Path) -> bool {
@@ -240,7 +240,7 @@ fn watch_all<W: Watcher + Send + 'static>(mut watcher: W, tools: &Path) -> Box<d
 #[derive(Clone)]
 struct Eyes {
     wake: SyncSender<()>,
-    frames: Arc<Frames>,
+    frames: Arc<Seen>,
     ctx: Option<Context>,
 }
 
@@ -306,7 +306,13 @@ fn run(
     let (wake, woken) = sync_channel::<()>(1);
     let keep = wake.clone();
     let (send, rx) = latest::<Reading>();
-    let frames = Arc::new(Frames::new(pace.seen_for, wake.clone()));
+    let seen_wake = wake.clone();
+    let frames = Arc::new(Seen::clocked(
+        pace.seen_for,
+        Box::new(move || {
+            let _ = seen_wake.try_send(());
+        }),
+    ));
     let eyes = Eyes {
         wake: wake.clone(),
         frames: Arc::clone(&frames),

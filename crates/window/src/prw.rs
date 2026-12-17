@@ -608,4 +608,6 @@ pub trait Prw {
     }
 
     fn draw_lag(&self, _key: &str, _state: &str, _gap_secs: i64) {}
+
+    fn drawn(&self) {}
 }

@@ -18,6 +18,7 @@ pub mod prkey;
 pub mod reponame;
 pub mod reporef;
 pub mod reposlug;
+pub mod seen;
 pub mod sessionid;
 pub mod settings;
 mod settingserror;

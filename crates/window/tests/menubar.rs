@@ -181,3 +181,65 @@ fn a_launch_while_the_window_is_hidden_shows_it_and_brings_it_to_the_front() {
         "{commands:?}"
     );
 }
+
+fn drawn_marks(asked: &std::sync::Arc<std::sync::Mutex<panelled::Asked>>) -> usize {
+    asked.lock().unwrap().drawn
+}
+
+#[test]
+fn a_shown_window_marks_itself_drawn_at_each_frame() {
+    let (prw, asked) = Panelled::new(&[WORLD]);
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("menubar")
+        .join("drawn.json");
+    std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
+    let _ = std::fs::remove_file(&layout);
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(3);
+    let before = drawn_marks(&asked);
+    assert!(before >= 3, "{before}");
+    harness.step();
+    assert_eq!(drawn_marks(&asked), before + 1);
+}
+
+fn hidden_window(
+    name: &str,
+) -> (
+    Harness<'static, App>,
+    std::sync::Arc<std::sync::Mutex<panelled::Asked>>,
+) {
+    let (prw, asked) = Panelled::new(&[WORLD]);
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("menubar")
+        .join(name);
+    std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
+    let _ = std::fs::remove_file(&layout);
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(3);
+    close_asked(&mut harness);
+    assert!(harness.state().is_hidden());
+    (harness, asked)
+}
+
+#[test]
+fn a_hidden_window_does_not_mark_itself_drawn() {
+    let (mut harness, asked) = hidden_window("drawn-hidden.json");
+    let before = drawn_marks(&asked);
+    harness.run_steps(3);
+    assert_eq!(drawn_marks(&asked), before);
+}
+
+#[test]
+fn a_hidden_window_with_the_menu_bar_panel_open_marks_itself_drawn() {
+    let (mut harness, asked) = hidden_window("drawn-panel.json");
+    harness.state_mut().state.panel.open = true;
+    let before = drawn_marks(&asked);
+    harness.step();
+    assert_eq!(drawn_marks(&asked), before + 1);
+}

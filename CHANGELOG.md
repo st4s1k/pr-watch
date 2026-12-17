@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### While the window is out of sight, a check reads the pages once at its end
+
+- **Fixed** PR Watch no longer re-reads all its pages after each of the five or six small changes a check makes while its window is covered or closed. It reads them once when the check ends, at the latest 30 seconds after the first change. This lowers the processor and battery use of the app during checks.
+
 ### A session's end and its start each leave a clean record
 
 - **Fixed** A slow session host or one still starting now keeps its card and socket, so Stop still reaches it and no second session starts.

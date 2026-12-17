@@ -357,7 +357,12 @@ fn board_take_skips_stale_queued_readings() {
         wake,
         slow: None,
         took: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
-        frames: Arc::new(prw_dev::frames::Frames::new(Duration::MAX, wake_again)),
+        frames: Arc::new(prw_types::seen::Seen::clocked(
+            Duration::MAX,
+            Box::new(move || {
+                let _ = wake_again.try_send(());
+            }),
+        )),
     });
     board.take();
     assert_eq!(board.read["usage"]["chart"], json!({"from": "latest"}));

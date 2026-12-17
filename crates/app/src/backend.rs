@@ -821,6 +821,10 @@ impl Prw for BackendPrw {
         let (key, state) = (key.to_string(), state.to_string());
         self.on_thread(move |rt| Self::record_draw_lag(&rt.state_dir, &key, &state, gap_secs));
     }
+
+    fn drawn(&self) {
+        self.runtime.drawn();
+    }
 }
 
 #[cfg(test)]

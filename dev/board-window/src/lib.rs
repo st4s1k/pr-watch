@@ -36,7 +36,6 @@ pub mod fivehour;
 mod flight;
 pub mod flightfacts;
 pub mod fonts;
-pub mod frames;
 mod gate;
 mod gatebox;
 pub mod gatewords;

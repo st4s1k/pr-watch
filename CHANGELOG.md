@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The 30-second session timer reads the pages only when it changed something
+
+- **Fixed** PR Watch no longer re-reads all its pages every 30 seconds while nothing has changed. This lowers the processor and battery use of the app when it is at rest.
+
 ### The chat's quote bar and bold text with code are drawn right
 
 - **Fixed** A quote's bar in the chat now stands only beside the quote, no longer along the whole message over the first letters of the lines under it, and bold text with inline code in it no longer shows its stars.

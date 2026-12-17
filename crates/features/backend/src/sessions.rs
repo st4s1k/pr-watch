@@ -182,15 +182,23 @@ impl SessionRoutes {
     }
 
     pub async fn tick(runtime: Arc<AppRuntime>, stop: CancellationToken) {
+        Self::tick_every(runtime, stop, TICK).await;
+    }
+
+    pub(crate) async fn tick_every(
+        runtime: Arc<AppRuntime>,
+        stop: CancellationToken,
+        every: Duration,
+    ) {
         loop {
             tokio::select! {
                 () = stop.cancelled() => return,
-                () = tokio::time::sleep(TICK) => {}
+                () = tokio::time::sleep(every) => {}
             }
             let looking = Arc::clone(&runtime);
             let target = Arc::clone(&looking);
             looking
-                .write(move |db| {
+                .write_quiet(move |db| {
                     let state_dir = &target.state_dir;
                     let parts = &*target.parts;
                     let board = parts.board();

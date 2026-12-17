@@ -1,6 +1,8 @@
 use std::fs;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use prw_core::cli::provider::{MockProvider, Provider};
 use prw_core::git::{Git, MockGit};
@@ -16,9 +18,11 @@ use prw_store::asks::{Ask, AskRow};
 use prw_types::clocks::{Clock, Sleeping};
 use prw_types::statedir::StateDir;
 use serde_json::json;
+use tokio_util::sync::CancellationToken;
 
 use super::AppRuntime;
 use crate::parts::BackendParts;
+use crate::sessions::SessionRoutes;
 
 struct TestClock;
 
@@ -47,6 +51,7 @@ struct TestParts {
     claude: MockProvider,
     notifier: MockNotifier,
     board: MockTicketBoard,
+    reads: Arc<AtomicUsize>,
 }
 
 impl TestParts {
@@ -63,13 +68,14 @@ impl TestParts {
             claude: MockProvider::new(),
             notifier: MockNotifier::new(),
             board,
+            reads: Arc::new(AtomicUsize::new(0)),
         }
     }
 }
 
 impl BackendParts for TestParts {
     fn git(&self) -> Option<&dyn Git> {
-        Some(&self.git)
+        None
     }
 
     fn git_or(&self) -> Result<&dyn Git, &str> {
@@ -85,6 +91,7 @@ impl BackendParts for TestParts {
     }
 
     fn feed(&self) -> Option<&dyn ReleaseFeed> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
         None
     }
 
@@ -155,4 +162,99 @@ async fn finish_ask_failure_logs_and_quits() {
     let actions = fs::read_to_string(state_dir.log(log::ACTIONS)).unwrap_or_default();
     let _ = fs::remove_dir_all(&dir);
     assert!(actions.contains("save failed (finish ask)"), "{actions}");
+}
+
+struct Idle {
+    runtime: Arc<AppRuntime>,
+    reads: Arc<AtomicUsize>,
+    stop: CancellationToken,
+    dir: std::path::PathBuf,
+}
+
+impl Idle {
+    async fn start(name: &str) -> Idle {
+        let dir = std::env::temp_dir().join(format!("prw-runtime-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let state_dir = StateDir::new(&dir);
+        fs::write(state_dir.config(), "{}").unwrap();
+        Logs::new(&state_dir).init();
+        let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+        let parts = Arc::new(TestParts::new());
+        let reads = Arc::clone(&parts.reads);
+        let runtime = AppRuntime::start(state_dir, parts, lock, None, None)
+            .await
+            .unwrap();
+        let idle = Idle {
+            runtime,
+            reads,
+            stop: CancellationToken::new(),
+            dir,
+        };
+        idle.settle().await;
+        idle
+    }
+
+    async fn settle(&self) {
+        let mut last = usize::MAX;
+        let mut still = 0;
+        while still < 16 {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            still = if last == self.reads() { still + 1 } else { 0 };
+            last = self.reads();
+        }
+    }
+
+    fn reads(&self) -> usize {
+        self.reads.load(Ordering::SeqCst)
+    }
+
+    async fn end(self) {
+        self.stop.cancel();
+        self.runtime.shutdown("test").await;
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn session_ticks_that_change_nothing_read_no_slices() {
+    let idle = Idle::start("tick-idle").await;
+    let before = idle.reads();
+    assert!(before >= 1, "the first read comes at the start");
+
+    let ticks = tokio::spawn(SessionRoutes::tick_every(
+        Arc::clone(&idle.runtime),
+        idle.stop.clone(),
+        Duration::from_millis(40),
+    ));
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    idle.stop.cancel();
+    ticks.await.unwrap();
+    idle.settle().await;
+
+    assert_eq!(idle.reads(), before);
+    idle.end().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_quiet_write_that_changes_a_row_is_read_once() {
+    let idle = Idle::start("quiet-write").await;
+    let before = idle.reads();
+
+    idle.runtime
+        .write_quiet(|db| {
+            db.write(|tx| {
+                tx.exec(
+                    "INSERT OR REPLACE INTO memory (key, value, at) VALUES ('other', 'x', 1)",
+                    [],
+                )
+            })
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    idle.settle().await;
+
+    assert_eq!(idle.reads(), before + 1);
+    idle.end().await;
 }

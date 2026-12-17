@@ -251,6 +251,15 @@ impl AppRuntime {
         &self,
         job: impl FnOnce(&mut Db) -> T + Send + 'static,
     ) -> Result<T, Write> {
+        let result = self.write_quiet(job).await;
+        self.nudge();
+        result
+    }
+
+    pub async fn write_quiet<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, Write> {
         let loc = std::panic::Location::caller();
         let handle = self.write_handle()?;
         let began = clock::begin();
@@ -259,7 +268,6 @@ impl AppRuntime {
             &format!("DB job at {}:{}", loc.file(), loc.line()),
             Duration::from_secs_f64(clock::elapsed(began)),
         );
-        self.nudge();
         result
     }
 

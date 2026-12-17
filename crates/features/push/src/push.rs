@@ -343,19 +343,14 @@ impl<'a> Push<'a> {
                 log::action(&format!("{key}: item {} stays: {}", row.item, why.line));
             }
         }
-        keep::Keep::on(ctx.conn).clear_staged(key)?;
-        keep::Keep::on(ctx.conn).note_del(HOLD, key)?;
         match outcome {
             Outcome::Pushed => {
-                Reword(key).forget(ctx)?;
-                PushNote { post: self.post }.post_kept(ctx, repo, key);
                 let carried = SayMove {
                     event: SayEvent::Due,
                     who: Who::App,
                     why: "the push carried it",
                 };
                 keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &carried, ctx.now)?;
-                self.post.due(ctx, repo, key);
             }
             Outcome::LeaseLost => {
                 let lost = SayMove {
@@ -366,6 +361,13 @@ impl<'a> Push<'a> {
                 keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &lost, ctx.now)?;
             }
             Outcome::Refused(_) => {}
+        }
+        keep::Keep::on(ctx.conn).clear_staged(key)?;
+        keep::Keep::on(ctx.conn).note_del(HOLD, key)?;
+        if *outcome == Outcome::Pushed {
+            Reword(key).forget(ctx)?;
+            PushNote { post: self.post }.post_kept(ctx, repo, key);
+            self.post.due(ctx, repo, key);
         }
         Ok(())
     }

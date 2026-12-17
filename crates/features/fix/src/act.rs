@@ -468,7 +468,10 @@ impl Act<'_> {
             }
             if let Some(session) = Tell::holder(ctx.conn, key) {
                 let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
-                let _ = Sender::new(state_dir, sessions).send(&session, &text);
+                if let Err(why) = Sender::new(state_dir, sessions).send(&session, &text) {
+                    log::action(&format!("{key}: {} was not told: {why}", session.id));
+                    continue;
+                }
             }
             keep::Keep::on(ctx.conn).note_del("net", &name)?;
         }

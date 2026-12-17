@@ -139,3 +139,26 @@ fn a_red_base_is_kept_and_a_green_one_cleared() {
         assert_eq!(note.unwrap(), kept, "{failed} failed on the base");
     }
 }
+
+#[test]
+fn a_rerun_github_did_not_answer_is_asked_again_at_the_next_check() {
+    let mut world = World::new("rerun-unanswered");
+    world.pr(KEY, Pr::InReview, red(RUN));
+    let (reads, mut writes) = (failed_run(), MockGitHost::new());
+    let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = std::sync::Arc::clone(&asked);
+    writes.expect_rerun_failed().returning(move |_, _| {
+        if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+            Wrote::Unreached(prw_core::githost::Why("no network".into()))
+        } else {
+            Wrote::Done(String::new())
+        }
+    });
+    let checks = Checks {
+        reads: &reads,
+        writes: &writes,
+    };
+    checks.rerun(&mut world.ctx(NOW)).unwrap();
+    checks.rerun(&mut world.ctx(NOW)).unwrap();
+    assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 2);
+}

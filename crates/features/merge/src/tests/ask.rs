@@ -160,3 +160,52 @@ fn asks_reviewer_excluding_gh_login_without_me_in_config() {
     asks(&mut writes, 167, "ann");
     Ask::run(&mut world.ctx(NOW), &writes, &reads, Some(&account)).unwrap();
 }
+
+#[test]
+fn a_group_asked_halfway_is_asked_in_full_at_the_next_check() {
+    let mut world = World::new("ask-group-halfway");
+    std::fs::write(
+        world.state_dir.config(),
+        serde_json::json!({
+            "me": "me",
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "default_reviewer_group": "backend",
+            "groups": {"backend": ["ann", "bob"]},
+            "notifications": false
+        })
+        .to_string(),
+    )
+    .unwrap();
+    world.ticket_session("ORD-5");
+    world.pr("orders#167", Pr::InReview, on_ticket("a000167", "ORD-5"));
+    let mut writes = MockGitHost::new();
+    asks(&mut writes, 167, "ann");
+    writes
+        .expect_request_reviewers()
+        .withf(|_, _, logins| logins == ["bob".parse().unwrap()])
+        .times(1)
+        .returning(|_, _, _| Wrote::Unreached(prw_core::githost::Why("no network".into())));
+    run(&mut world, &writes, &MockGitHost::new());
+    writes.checkpoint();
+
+    let ann_asked = Picture {
+        requested: vec!["ann".into()],
+        ..on_ticket("a000167", "ORD-5")
+    };
+    world.picture("orders#167", ann_asked);
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = std::sync::Arc::clone(&asked);
+    writes
+        .expect_request_reviewers()
+        .returning(move |_, _, logins| {
+            seen.lock()
+                .unwrap()
+                .extend(logins.iter().map(ToString::to_string));
+            Wrote::Done(String::new())
+        });
+    run(&mut world, &writes, &MockGitHost::new());
+    assert!(
+        asked.lock().unwrap().contains(&"bob".to_string()),
+        "bob is never asked"
+    );
+}

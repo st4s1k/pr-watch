@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A step is noted as done only after it was done
+
+- **Fixed** PR Watch now finishes asking a reviewer group on the next check if a network error stops the first attempt halfway.
+- **Fixed** An unanswered rerun request no longer uses the one free rerun for a red check, so the next check tries again.
+- **Fixed** Queued PR replies still go out on the next check if the app stops while posting the push note.
+- **Fixed** PR Watch keeps the note that GitHub is back until the send succeeds, so the next check tells the fix session.
+
 ### A review session's words work only on the pull request it was started for
 
 - **Fixed** A review session now reads, comments on and approves only the pull request it was started for.

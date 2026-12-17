@@ -1,7 +1,7 @@
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
-use prw_core::githost::GitHost;
+use prw_core::githost::{GitHost, Wrote};
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -125,17 +125,28 @@ impl<'a> Checks<'a> {
                 }
             };
             let mut refused: Vec<(String, String)> = Vec::new();
+            let mut missed: Vec<String> = Vec::new();
             for id in &runs {
-                match self.writes.rerun_failed(&repo, id).landed() {
-                    Ok(_) => log::action(&format!("{key}: run {id} runs again")),
-                    Err(why) => {
+                match self.writes.rerun_failed(&repo, id) {
+                    Wrote::Done(_) | Wrote::Already => {
+                        log::action(&format!("{key}: run {id} runs again"));
+                    }
+                    Wrote::Refused(why) => {
                         log::action(&format!("{key}: run {id} was not run again: {why}"));
                         refused.push((id.clone(), why.to_string()));
+                    }
+                    Wrote::Unsure(why) | Wrote::Unreached(why) => {
+                        log::action(&format!("{key}: run {id} was not run again: {why}"));
+                        missed.push(id.clone());
                     }
                 }
             }
             for row in &picture.checks.rows {
-                let Some(run) = row.run().filter(|run| runs.iter().any(|id| id == run)) else {
+                let Some(run) = row
+                    .run()
+                    .filter(|run| runs.iter().any(|id| id == run))
+                    .filter(|run| !missed.iter().any(|id| id == run))
+                else {
                     continue;
                 };
                 let why = refused
@@ -152,7 +163,9 @@ impl<'a> Checks<'a> {
                 };
                 tried.put(ctx.conn, &key, &row.name)?;
             }
-            keep::Keep::on(ctx.conn).note_put(RERUN, &key, picture.head_str())?;
+            if missed.is_empty() {
+                keep::Keep::on(ctx.conn).note_put(RERUN, &key, picture.head_str())?;
+            }
         }
         Ok(())
     }

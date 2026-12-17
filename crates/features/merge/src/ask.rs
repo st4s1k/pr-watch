@@ -17,6 +17,7 @@ use crate::Error;
 use prw_pr::request::PullRequest;
 
 const AGAIN: &str = "asked-again";
+const GROUP_ASKED: &str = "asked-group";
 const TURN: &str = "review-turn";
 const DAYS: i64 = 30;
 const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
@@ -171,11 +172,14 @@ impl Ask<'_> {
         {
             return Ok(());
         }
+        let started = keep::Keep::on(ctx.conn)
+            .note_get(GROUP_ASKED, key)?
+            .is_some();
         let reviewed = picture
             .reviews
             .iter()
             .any(|review| person(&review.by, repo.me.as_ref()) && !review.mine);
-        if !picture.requested.is_empty() || reviewed {
+        if !started && (!picture.requested.is_empty() || reviewed) {
             return keep::Keep::on(ctx.conn).note_put(ASKED, key, "seen");
         }
         if let Some((group, logins)) = settings.reviewer_group(&repo.name) {
@@ -213,13 +217,25 @@ impl Ask<'_> {
 
     fn group(&self, ctx: &mut Ctx, group: &str, logins: Vec<String>) -> Result<(), Failure> {
         let key = self.picture.key.as_str();
-        let mut asked = Vec::new();
-        for login in logins
+        let kept = keep::Keep::on(ctx.conn)
+            .note_get(GROUP_ASKED, key)?
+            .unwrap_or_default();
+        let mut asked: Vec<String> = kept
+            .split(',')
+            .filter(|login| !login.is_empty())
+            .map(String::from)
+            .collect();
+        let due: Vec<String> = logins
             .into_iter()
             .filter(|login| person(login, self.repo.me.as_ref()))
-        {
+            .filter(|login| !asked.iter().any(|done| done.eq_ignore_ascii_case(login)))
+            .collect();
+        for login in due {
             match self.request(&login) {
-                Ok(true) => asked.push(login),
+                Ok(true) => {
+                    asked.push(login);
+                    keep::Keep::on(ctx.conn).note_put(GROUP_ASKED, key, &asked.join(","))?;
+                }
                 Ok(false) => {}
                 Err(why) => {
                     self.not_asked(ctx.state_dir, &why.to_string());
@@ -229,6 +245,7 @@ impl Ask<'_> {
         }
         prw_errors::Record::recovered(ctx.state_dir, &self.source());
         keep::Keep::on(ctx.conn).note_put(ASKED, key, group)?;
+        keep::Keep::on(ctx.conn).note_del(GROUP_ASKED, key)?;
         let people = asked.len();
         log::action(&format!(
             "{key}: asked the group {group}, {people} {}",

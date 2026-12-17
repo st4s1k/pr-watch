@@ -31,3 +31,7 @@ pub use holder::Held;
 #[cfg(test)]
 #[path = "tests/world.rs"]
 mod world;
+
+#[cfg(test)]
+#[path = "tests/hunt_net.rs"]
+mod hunt_net;

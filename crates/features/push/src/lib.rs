@@ -25,3 +25,7 @@ pub mod yourcall;
 
 pub use act::Act;
 pub use error::Error;
+
+#[cfg(test)]
+#[path = "tests/hunt_killed.rs"]
+mod hunt_killed;

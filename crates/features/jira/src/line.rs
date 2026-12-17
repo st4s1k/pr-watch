@@ -4,6 +4,7 @@ use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::store::{self, Db};
 use prw_types::failure::{refused, usage, Failure, Reply};
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::mention::Mentions;
@@ -16,6 +17,7 @@ use crate::Word;
 pub(crate) struct Line<'a> {
     board: &'a dyn TicketBoard,
     conn: &'a Db,
+    state_dir: &'a StateDir,
     key: &'a str,
     section: &'a str,
     old: &'a str,
@@ -42,11 +44,11 @@ impl<'a> Line<'a> {
                 ))
             }
         };
-        let board = word.open_board()?;
         let conn = store::open(&word.state_dir().db()).map_err(usage)?;
         let line = Line {
-            board,
+            board: word.open_board()?,
             conn: &conn,
+            state_dir: word.state_dir(),
             key,
             section,
             old,
@@ -62,6 +64,7 @@ impl<'a> Line<'a> {
         Status {
             board: self.board,
             conn: self.conn,
+            state_dir: self.state_dir,
             dry_run: self.dry_run,
         }
     }

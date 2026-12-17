@@ -7,7 +7,7 @@ use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, kept, memory, paragraph};
+use crate::docs::{doc, heading, kept, memory, paragraph, state};
 
 fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
@@ -38,9 +38,11 @@ fn the_status_comment_is_edited_once_and_kept_as_pr_watchs_own() {
         .times(1)
         .returning(|_, _, _| Ok(Comment::default()));
     let conn = memory();
+    let dir = state();
     let status = Status {
         board: &board,
         conn: &conn,
+        state_dir: &dir,
         dry_run: false,
     };
     let said = status
@@ -56,6 +58,7 @@ fn the_status_comment_is_edited_once_and_kept_as_pr_watchs_own() {
 #[test]
 fn a_subtask_edits_its_story_and_a_task_under_an_epic_its_own() {
     let conn = memory();
+    let dir = state();
     let rows = json!({"rows": [
         {"key": "PRJ-2", "subtask": true, "parent": {"key": "PRJ-1"}},
         {"key": "PRJ-6", "subtask": false, "parent": {"key": "PRJ-4"}},
@@ -72,6 +75,7 @@ fn a_subtask_edits_its_story_and_a_task_under_an_epic_its_own() {
         let status = Status {
             board: &board,
             conn: &conn,
+            state_dir: &dir,
             dry_run: false,
         };
         status.edit(key, |_| Ok(vec![paragraph("new")])).unwrap();
@@ -82,9 +86,11 @@ fn a_subtask_edits_its_story_and_a_task_under_an_epic_its_own() {
 fn a_dry_run_shows_the_document_and_sends_nothing() {
     let board = board("PRJ-1");
     let conn = memory();
+    let dir = state();
     let status = Status {
         board: &board,
         conn: &conn,
+        state_dir: &dir,
         dry_run: true,
     };
     let said = status
@@ -102,9 +108,11 @@ fn a_story_with_no_status_comment_refuses_and_sends_nothing() {
     let mut board = MockTicketBoard::new();
     board.expect_comments().returning(|_| Ok(Vec::new()));
     let conn = memory();
+    let dir = state();
     let status = Status {
         board: &board,
         conn: &conn,
+        state_dir: &dir,
         dry_run: false,
     };
     let refused = status
@@ -112,4 +120,57 @@ fn a_story_with_no_status_comment_refuses_and_sends_nothing() {
         .unwrap_err();
     assert_eq!(refused.code, 1);
     assert!(refused.line.contains("status comment"), "{}", refused.line);
+}
+
+#[test]
+fn an_edit_waits_while_another_holds_the_comment_lock_and_a_dry_run_does_not() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    let dir = state();
+    let held = prw_core::filelock::FileLock::wait(&dir.comment_lock()).unwrap();
+
+    let quiet = board("PRJ-1");
+    let conn = memory();
+    let status = Status {
+        board: &quiet,
+        conn: &conn,
+        state_dir: &dir,
+        dry_run: true,
+    };
+    status
+        .edit("PRJ-1", |_| Ok(vec![paragraph("new")]))
+        .unwrap();
+
+    let done = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&done);
+    let moved = dir.clone();
+    let writer = std::thread::spawn(move || {
+        let mut board = board("PRJ-1");
+        board
+            .expect_edit_comment()
+            .times(1)
+            .returning(|_, _, _| Ok(Comment::default()));
+        let conn = memory();
+        let dir = moved;
+        let status = Status {
+            board: &board,
+            conn: &conn,
+            state_dir: &dir,
+            dry_run: false,
+        };
+        status
+            .edit("PRJ-1", |_| Ok(vec![paragraph("new")]))
+            .unwrap();
+        seen.store(true, Ordering::SeqCst);
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(
+        !done.load(Ordering::SeqCst),
+        "the edit went ahead of the lock"
+    );
+    drop(held);
+    writer.join().unwrap();
+    assert!(done.load(Ordering::SeqCst));
 }

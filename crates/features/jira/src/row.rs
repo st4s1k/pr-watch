@@ -3,6 +3,7 @@ use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::store::{self, Db};
 use prw_types::failure::{refused, usage, Failure, Reply};
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::mention::Mentions;
@@ -14,6 +15,7 @@ use crate::Word;
 pub(crate) struct Row<'a> {
     board: &'a dyn TicketBoard,
     conn: &'a Db,
+    state_dir: &'a StateDir,
     key: &'a str,
     pr: &'a str,
     pull: Option<(String, prw_types::PrNumber)>,
@@ -28,11 +30,11 @@ impl<'a> Row<'a> {
             (None, true) => None,
             _ => return Err(usage("row <KEY> <PR> <file>|--remove [--dry-run]")),
         };
-        let board = word.open_board()?;
         let conn = store::open(&word.state_dir().db()).map_err(usage)?;
         let row = Row {
-            board,
+            board: word.open_board()?,
             conn: &conn,
+            state_dir: word.state_dir(),
             key,
             pr,
             pull: Self::pull_named(word, pr),
@@ -55,6 +57,7 @@ impl<'a> Row<'a> {
         Status {
             board: self.board,
             conn: self.conn,
+            state_dir: self.state_dir,
             dry_run: self.dry_run,
         }
     }

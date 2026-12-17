@@ -53,6 +53,10 @@ impl StateDir {
         self.join("push.lock")
     }
 
+    pub fn comment_lock(&self) -> PathBuf {
+        self.join("jira-comment.lock")
+    }
+
     pub fn db(&self) -> PathBuf {
         self.join("pr-watch.db")
     }

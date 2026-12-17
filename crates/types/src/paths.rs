@@ -4,7 +4,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 34] = [
+pub const ENTRIES: [Entry; 35] = [
     Entry {
         path: "app.lock",
         owner: "prw-store's app lock",
@@ -34,6 +34,11 @@ pub const ENTRIES: [Entry; 34] = [
         path: "push.lock",
         owner: "the push's one runner: a press, a stage or the check",
         lifetime: "locked while a push runs, so one runs it at a time; the system drops the lock with the process",
+    },
+    Entry {
+        path: "jira-comment.lock",
+        owner: "prw-jira's status comment edit",
+        lifetime: "locked while a command or the check edits a story's status comment, so one edit runs at a time; the system drops the lock with the process",
     },
     Entry {
         path: "logs/<name>.log",

@@ -6,7 +6,7 @@ use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, memory, paragraph};
+use crate::docs::{doc, heading, memory, paragraph, state};
 
 fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
@@ -52,6 +52,7 @@ fn a_by_hand_check_goes_under_for_qa_with_the_subtask_key() {
     ByHand {
         board: &board,
         conn: &memory(),
+        state_dir: &state(),
     }
     .carry("API-9", "API-1", "run the nightly job")
     .unwrap();
@@ -65,6 +66,7 @@ fn a_story_with_no_status_comment_carries_nothing_and_fails_not() {
     ByHand {
         board: &board,
         conn: &memory(),
+        state_dir: &state(),
     }
     .carry("API-9", "API-1", "run the nightly job")
     .unwrap();
@@ -90,6 +92,7 @@ fn the_same_check_is_added_once() {
     ByHand {
         board: &board,
         conn: &memory(),
+        state_dir: &state(),
     }
     .carry("API-9", "API-1", "run the nightly job")
     .unwrap();

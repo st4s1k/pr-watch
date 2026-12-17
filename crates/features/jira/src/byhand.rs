@@ -2,6 +2,7 @@ use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
@@ -16,6 +17,7 @@ const MARK: &str = "By hand (";
 pub struct ByHand<'a> {
     pub board: &'a dyn TicketBoard,
     pub conn: &'a Db,
+    pub state_dir: &'a StateDir,
 }
 
 impl ByHand<'_> {
@@ -39,6 +41,7 @@ impl ByHand<'_> {
         let status = Status {
             board: self.board,
             conn: self.conn,
+            state_dir: self.state_dir,
             dry_run: false,
         };
         status

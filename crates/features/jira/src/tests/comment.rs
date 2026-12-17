@@ -19,6 +19,7 @@ fn state() -> (StateDir, std::path::PathBuf) {
     let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let dir = std::env::temp_dir().join(format!("prw-comment-{}-{next}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     (StateDir::new(&dir), dir)
 }
 
@@ -246,4 +247,33 @@ fn an_edit_keeps_the_by_hand_lines_the_comment_already_has_under_for_qa() {
     edit.update = Some("77");
     edit.send(doc(&[heading("For QA"), paragraph("Open the page.")]))
         .unwrap();
+}
+
+#[test]
+fn a_comment_waits_while_another_holds_the_comment_lock() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    let (state_dir, dir) = state();
+    let held = prw_core::filelock::FileLock::wait(&state_dir.comment_lock()).unwrap();
+    let done = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&done);
+    let moved = state_dir.clone();
+    let writer = std::thread::spawn(move || {
+        let board = board(vec![mine("77", "A note")]);
+        comment(&board, &moved)
+            .send(doc(&[paragraph("A note")]))
+            .unwrap();
+        seen.store(true, Ordering::SeqCst);
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(
+        !done.load(Ordering::SeqCst),
+        "the post went ahead of the lock"
+    );
+    drop(held);
+    writer.join().unwrap();
+    assert!(done.load(Ordering::SeqCst));
+    let _ = fs::remove_dir_all(dir);
 }

@@ -2,6 +2,7 @@ use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::store::{self, Db};
 use prw_types::failure::{usage, Reply};
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::byhand::ByHand;
@@ -17,6 +18,7 @@ pub const NOT_YET: &str = "No: not yet";
 pub(crate) struct Qa<'a> {
     board: &'a dyn TicketBoard,
     conn: &'a Db,
+    state_dir: &'a StateDir,
     key: &'a str,
     dry_run: bool,
 }
@@ -76,6 +78,7 @@ impl Qa<'_> {
         Qa {
             board,
             conn: &conn,
+            state_dir: word.state_dir(),
             key,
             dry_run: word.args().has("--dry-run"),
         }
@@ -88,6 +91,7 @@ impl Qa<'_> {
         Status {
             board: self.board,
             conn: self.conn,
+            state_dir: self.state_dir,
             dry_run: self.dry_run,
         }
         .edit(self.key, |doc| Ok(Self::with_note(doc, note)))

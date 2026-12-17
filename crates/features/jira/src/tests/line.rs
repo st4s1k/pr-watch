@@ -6,7 +6,7 @@ use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, memory, paragraph};
+use crate::docs::{doc, heading, memory, paragraph, state};
 
 fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
@@ -57,9 +57,11 @@ fn board(nodes: Vec<Value>, sent: Option<Vec<Value>>) -> MockTicketBoard {
 
 fn edited(board: &MockTicketBoard, section: &str, old: &str, new: Option<&str>) -> Reply {
     let conn = memory();
+    let dir = state();
     let line = Line {
         board,
         conn: &conn,
+        state_dir: &dir,
         key: "PRJ-1",
         section,
         old,

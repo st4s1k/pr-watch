@@ -6,7 +6,7 @@ use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, memory, paragraph};
+use crate::docs::{doc, heading, memory, paragraph, state};
 
 fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
@@ -25,9 +25,11 @@ fn board() -> MockTicketBoard {
 
 fn written(board: &MockTicketBoard, note: &str) -> Reply {
     let conn = memory();
+    let dir = state();
     Qa {
         board,
         conn: &conn,
+        state_dir: &dir,
         key: "PRJ-1",
         dry_run: false,
     }

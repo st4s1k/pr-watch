@@ -5,7 +5,7 @@ use prw_core::ticketboard::MockTicketBoard;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, memory, words};
+use crate::docs::{doc, heading, memory, state, words};
 
 const PR_207: &str = "https://github.com/acme/orders/pull/207";
 
@@ -71,9 +71,11 @@ fn board(rows: &[Value]) -> (MockTicketBoard, Sent) {
 
 fn edited(board: &MockTicketBoard, pr: &str, line: Option<&str>) -> Reply {
     let conn = memory();
+    let dir = state();
     let row = Row {
         board,
         conn: &conn,
+        state_dir: &dir,
         key: "PRJ-1",
         pr,
         pull: pr

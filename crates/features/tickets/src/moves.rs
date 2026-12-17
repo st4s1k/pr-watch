@@ -430,12 +430,16 @@ impl Moves<'_> {
         ) else {
             return Ok(());
         };
-        prw_jira::ByHand { board, conn }
-            .carry(story, key, &text)
-            .map_err(|failure| Fail::Failed {
-                status: None,
-                line: failure.line,
-            })
+        prw_jira::ByHand {
+            board,
+            conn,
+            state_dir: self.state_dir,
+        }
+        .carry(story, key, &text)
+        .map_err(|failure| Fail::Failed {
+            status: None,
+            line: failure.line,
+        })
     }
 
     fn make(

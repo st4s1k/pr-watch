@@ -29,3 +29,14 @@ pub(crate) fn kept(conn: &Db) -> Vec<String> {
         .map(|(key, _)| key)
         .collect()
 }
+
+pub(crate) fn state() -> prw_types::statedir::StateDir {
+    static RUN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "prw-jira-{}-{}",
+        std::process::id(),
+        RUN.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&dir).expect("a folder");
+    prw_types::statedir::StateDir::new(dir)
+}

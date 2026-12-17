@@ -12,6 +12,7 @@ use crate::byhand::ByHand;
 use crate::mention::Mentions;
 use crate::qa::Qa;
 use crate::states::StatusTable;
+use crate::status::Status;
 use crate::wiki::Wiki;
 use crate::{failure, Word};
 
@@ -98,6 +99,7 @@ impl Comment<'_> {
                 Word::pretty(if parent_id.is_some() { &payload } else { &body })
             ));
         }
+        let _turn = Status::turn(self.state_dir)?;
         if update.is_none() {
             if let Some(id) = self.posted_already(&key, &body)? {
                 return Ok(format!(

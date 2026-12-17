@@ -91,16 +91,9 @@ fn a_backtick_text_is_code_with_no_marks() {
             *out.borrow_mut() = Some(code_job("the `prw` row", regular(BODY), Color32::WHITE, ui));
         });
     h.run();
-    let job = seen.borrow().clone().unwrap();
-    assert_eq!(job.text, "the prw row");
-    let families: Vec<_> = job
-        .sections
-        .iter()
-        .map(|s| s.format.font_id.family.clone())
-        .collect();
-    assert_eq!(families.len(), 3);
-    assert_eq!(families[1], FontFamily::Monospace);
-    assert_ne!(families[0], FontFamily::Monospace);
+    let job = seen.borrow_mut().take().unwrap();
+    assert_eq!(job.text(), "the prw row");
+    assert_eq!(job.marks(), [false, true, false]);
 }
 
 #[test]
@@ -137,18 +130,13 @@ fn an_odd_backtick_stays_plain_and_a_lone_run_still_draws() {
                 *out.borrow_mut() = Some(code_job(words, regular(BODY), Color32::WHITE, ui));
             });
         h.run();
-        let job = seen.borrow().clone().unwrap();
+        let job = seen.borrow_mut().take().unwrap();
         job
     };
     let job = job_of("a `b` c `d");
-    assert_eq!(job.text, "a b c `d");
-    let code: Vec<_> = job
-        .sections
-        .iter()
-        .filter(|s| s.format.font_id.family == FontFamily::Monospace)
-        .collect();
-    assert_eq!(code.len(), 1);
-    assert_eq!(job_of("```").text, "`");
+    assert_eq!(job.text(), "a b c `d");
+    assert_eq!(job.marks().iter().filter(|code| **code).count(), 1);
+    assert_eq!(job_of("```").text(), "`");
 }
 
 #[test]
@@ -215,8 +203,14 @@ fn a_line_break_after_a_wrapped_wide_piece_adds_no_empty_row() {
     };
     let wide = "a".repeat(120);
     let broken = measure(vec![Piece::Code(wide.clone()), Piece::Text("\nx".into())]);
-    let direct = measure(vec![Piece::Code(wide), Piece::Text("x".into())]);
-    assert_eq!(broken.height(), direct.height());
+    let alone = measure(vec![Piece::Code(wide)]);
+    let row = measure(vec![Piece::Text("x".into())]).height();
+    assert!(
+        (broken.height() - alone.height() - row).abs() < 2.0,
+        "one row for the line break: {} after {} with a row of {row}",
+        broken.height(),
+        alone.height()
+    );
 }
 
 fn drawn_log(count: usize) -> (egui::Rect, Harness<'static>) {
@@ -327,4 +321,24 @@ fn sidebar_badges_leave_breathing_room_and_fit_multi_digit_counts() {
             );
         });
     h.run();
+}
+
+#[test]
+fn a_cut_text_with_code_stays_one_row_in_its_room_and_keeps_its_time() {
+    let measure = |words: &'static str| {
+        let rect = Rc::new(std::cell::Cell::new(egui::Rect::NOTHING));
+        let out = Rc::clone(&rect);
+        let mut h = Harness::builder()
+            .with_size(vec2(110.0, 60.0))
+            .build_ui(move |ui| {
+                out.set(cut(ui, words, regular(BODY), Color32::WHITE).0.rect);
+            });
+        h.run();
+        (rect.get(), h.query_by_label("14:41").is_some())
+    };
+    let (with, kept) = measure("a long `prw` title cut in a small room 14:41");
+    let (without, _) = measure("a long prw title cut in a small room 14:41");
+    assert!(kept, "the time stays whole");
+    assert_eq!(with.height(), without.height(), "one row, as without code");
+    assert!(with.width() <= 110.0, "inside its room: {}", with.width());
 }

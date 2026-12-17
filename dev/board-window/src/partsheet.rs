@@ -2,8 +2,9 @@ use crate::controls::{self, Barred, Controls, Kind, QuietTip};
 use crate::parts::{self, fact};
 use crate::tables::{col, nothing, table, Cell, Row, Table};
 use crate::Board;
-use eframe::egui::{RichText, Ui};
+use eframe::egui::{RichText, TextWrapMode, Ui};
 use egui_extras::Column;
+use prw_ui::codespan;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH};
 
@@ -105,7 +106,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
         });
         part(ui, b, "code_job", NORMAL, |ui, _, _, _| {
             let job = parts::code_job("the `prw` row", regular(BODY), t.muted, ui);
-            ui.label(job);
+            codespan::label(ui, job, TextWrapMode::Wrap, false);
         });
         part(ui, b, "grid, row", NORMAL, |ui, _, _, id| {
             parts::grid(ui, id, 2, |ui| {

@@ -1,6 +1,7 @@
 #![allow(clippy::disallowed_methods)]
 
 mod chatbutton;
+mod codespan;
 mod collision;
 mod controls;
 mod foldhead;

@@ -444,3 +444,43 @@ fn harness_draws_every_scheme_with_its_own_visuals() {
         );
     }
 }
+
+fn code_grounds(p: &Palette) -> [(&'static str, Color32); 8] {
+    [
+        ("bg", p.bg),
+        ("panel", p.panel),
+        ("head", p.head),
+        ("story_band", p.story_band),
+        ("hover", p.hover),
+        ("selected", p.selected),
+        ("raised", p.raised),
+        ("blue_wash", p.blue_wash),
+    ]
+}
+
+#[test]
+fn inline_code_words_read_on_the_wash_and_the_edge_is_quiet_in_every_theme() {
+    let mut wrong = Vec::new();
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let wash = p.text.gamma_multiply(theme::CODE_WASH);
+        let edge = p.text.gamma_multiply(theme::CODE_EDGE);
+        for (name, ground) in code_grounds(p) {
+            let words = theme::contrast(p.text, theme::over(wash, ground));
+            let line = theme::contrast(theme::over(edge, ground), ground);
+            if words < 4.5 {
+                wrong.push(format!(
+                    "{} on {name}: words on the wash {words:.2}:1 (< 4.5)",
+                    scheme.name
+                ));
+            }
+            if !(1.3..=2.5).contains(&line) {
+                wrong.push(format!(
+                    "{} on {name}: edge on the ground {line:.2}:1 (outside 1.3 to 2.5)",
+                    scheme.name
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

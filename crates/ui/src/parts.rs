@@ -1,3 +1,4 @@
+use crate::codespan::{self, Coded};
 use crate::spin::Spin;
 use crate::theme::{self, regular, semibold, Tone, BODY, CONTROL_HIGH, PILL_CORNER, SMALL};
 use egui::{
@@ -5,9 +6,9 @@ use egui::{
     accesskit::Role,
     pos2,
     scroll_area::ScrollSource,
-    text::{LayoutJob, TextFormat, TextWrapping},
+    text::{LayoutJob, TextWrapping},
     vec2, Color32, Context, CursorIcon, FontId, Image, Label, Rect, Response, RichText, ScrollArea,
-    Sense, Stroke, Ui, WidgetInfo,
+    Sense, Stroke, TextWrapMode, Ui, WidgetInfo,
 };
 
 const SPINNER: f32 = 10.0;
@@ -209,71 +210,30 @@ pub fn time_tail(words: &str) -> Option<usize> {
     Some(words_at[first].0)
 }
 
-fn pieces(words: &str) -> Vec<(&str, bool)> {
-    let lone = if words.matches('`').count() % 2 == 1 {
-        words.rfind('`')
-    } else {
-        None
-    };
-    let (paired, rest) = words.split_at(lone.unwrap_or(words.len()));
-    let mut out: Vec<_> = paired
-        .split('`')
-        .enumerate()
-        .map(|(i, p)| (p, i % 2 == 1))
-        .collect();
-    out.push((rest, false));
-    out.retain(|(p, _)| !p.is_empty());
-    out
-}
-
-pub fn code_job(words: &str, font: FontId, colour: Color32, ui: &Ui) -> LayoutJob {
-    let mut job = LayoutJob::default();
-    let code_format = TextFormat {
-        font_id: FontId::monospace(font.size),
-        color: colour,
-        background: ui.visuals().code_bg_color,
-        ..Default::default()
-    };
-    let plain_format = TextFormat {
-        font_id: font,
-        color: colour,
-        background: Color32::TRANSPARENT,
-        ..Default::default()
-    };
-    for (piece, code) in pieces(words) {
-        let format = if code {
-            code_format.clone()
-        } else {
-            plain_format.clone()
-        };
-        job.append(piece, 0.0, format);
-    }
-    job
+pub fn code_job(words: &str, font: FontId, colour: Color32, ui: &Ui) -> Coded {
+    Coded::from_backticks(ui, words, font, colour)
 }
 
 fn plain(words: &str) -> String {
-    pieces(words).iter().map(|(p, _)| *p).collect()
+    codespan::backticks(words).iter().map(|(p, _)| *p).collect()
 }
 
 pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response, bool) {
-    let width = |ui: &Ui, w: &str, font: FontId| {
-        ui.fonts_mut(|f| f.layout_job(code_job(w, font, colour, ui)).size().x)
-    };
+    let width = |ui: &Ui, w: &str, font: FontId| code_job(w, font, colour, ui).width(ui);
     let room = ui.available_width();
     let fits = width(ui, words, font.clone()) <= room;
     let Some(at) = time_tail(words).filter(|_| !fits) else {
+        let job = code_job(words, font, colour, ui);
         return (
-            ui.add(Label::new(code_job(words, font, colour, ui)).truncate()),
+            codespan::label(ui, job, TextWrapMode::Truncate, true),
             !fits,
         );
     };
     let (head, tail) = words.split_at(at);
     let left = room - width(ui, tail, font.clone()) - AIR;
     if left < 0.0 {
-        return (
-            ui.add(Label::new(code_job(words, font, colour, ui)).truncate()),
-            true,
-        );
+        let job = code_job(words, font, colour, ui);
+        return (codespan::label(ui, job, TextWrapMode::Truncate, true), true);
     }
     let layout = egui::Layout::left_to_right(egui::Align::Center);
     let high = ui.fonts_mut(|f| f.row_height(&font));
@@ -283,15 +243,12 @@ pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response
             if left >= text_width(ui.ctx(), "…", font.clone()) {
                 let head_job = code_job(head, font.clone(), colour, ui);
                 ui.allocate_ui_with_layout(vec2(left, high), layout, |ui| {
-                    ui.add(
-                        Label::new(head_job)
-                            .truncate()
-                            .show_tooltip_when_elided(false),
-                    )
+                    codespan::label(ui, head_job, TextWrapMode::Truncate, false)
                 });
                 ui.add_space(AIR);
             }
-            ui.add(Label::new(code_job(tail, font, colour, ui)).extend())
+            let tail_job = code_job(tail, font, colour, ui);
+            codespan::label(ui, tail_job, TextWrapMode::Extend, false)
         })
         .response
         .on_hover_text(plain(words));

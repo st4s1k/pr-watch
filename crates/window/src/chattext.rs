@@ -1,13 +1,14 @@
 use crate::chataddress::ChatAddress;
-use crate::chatcopy::{ChatCopy, GalleyKind, RecordedSpan, TableCell, INLINE_CODE_PAD};
+use crate::chatcopy::{ChatCopy, GalleyKind, RecordedSpan, TableCell};
 use crate::chattable::Column;
-use eframe::egui::text::{LayoutJob, TextFormat};
+use eframe::egui::text::TextFormat;
 use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
     Align, Color32, CursorIcon, Frame, Label, Margin, Pos2, Response, RichText, Role, ScrollArea,
     Sense, Stroke, Ui, Vec2, WidgetInfo,
 };
 use prw_ui::codeblock::CodeBlock;
+use prw_ui::codespan::{CodeJob, Coded};
 use prw_ui::theme::{self, Palette};
 use std::sync::Arc;
 
@@ -355,10 +356,8 @@ fn combine(acc: Option<Response>, next: Option<Response>) -> Option<Response> {
     }
 }
 
-const INLINE_CODE_WASH: f32 = 0.10;
-
 struct BuiltJob<'a> {
-    job: LayoutJob,
+    coded: Coded,
     links: Vec<(usize, usize, &'a str)>,
     spans: Vec<RecordedSpan>,
 }
@@ -423,61 +422,38 @@ impl ChatView<'_> {
         .inner
     }
 
-    fn job<'a>(t: &Palette, lines: &'a [Vec<Span>], ink: Ink) -> BuiltJob<'a> {
-        let mut job = LayoutJob::default();
-        let breaks = lines.len().saturating_sub(1);
+    fn job<'a>(ui: &Ui, t: &Palette, lines: &'a [Vec<Span>], ink: Ink) -> BuiltJob<'a> {
+        let mut job = CodeJob::new(theme::regular(ink.size), theme::CODE_SIZE);
         let span_count: usize = lines.iter().map(Vec::len).sum();
-        job.sections.reserve(span_count + breaks);
-        job.text.reserve(
-            lines
-                .iter()
-                .flatten()
-                .map(|span| span.text.len())
-                .sum::<usize>()
-                + breaks,
-        );
         let mut links = Vec::new();
         let mut recorded = Vec::with_capacity(span_count);
         let mut chars = 0;
         for (at, line) in lines.iter().enumerate() {
             if at > 0 {
-                job.append(
-                    "\n",
-                    0.0,
-                    TextFormat::simple(theme::regular(ink.size), ink.text),
-                );
+                job.plain("\n", TextFormat::simple(theme::regular(ink.size), ink.text));
                 chars += 1;
             }
             for span in line {
-                let font = if span.code {
-                    eframe::egui::FontId::monospace(theme::CODE_SIZE)
-                } else if span.bold || ink.bold {
+                let font = if span.bold || ink.bold {
                     theme::semibold(ink.size)
                 } else {
                     theme::regular(ink.size)
                 };
                 let mut format = TextFormat::simple(font, ink.text);
-                if span.code {
-                    format.background = t.text.gamma_multiply(INLINE_CODE_WASH);
-                }
                 if span.link.is_some() {
                     format.color = t.blue;
                     format.underline = Stroke::new(1.0, t.blue);
                 }
-                let byte_start = job.text.len();
-                let length = if span.code {
-                    let padded = format!("{INLINE_CODE_PAD}{}{INLINE_CODE_PAD}", span.text);
-                    let count = padded.chars().count();
-                    job.append(&padded, 0.0, format);
-                    count
+                let byte_start = job.text_len();
+                if span.code {
+                    job.code(ui, &span.text, format);
                 } else {
-                    job.append(&span.text, 0.0, format);
-                    span.text.chars().count()
-                };
-                let byte_end = job.text.len();
+                    job.plain(&span.text, format);
+                }
+                let length = span.text.chars().count();
                 recorded.push(RecordedSpan {
                     start: byte_start,
-                    end: byte_end,
+                    end: job.text_len(),
                     bold: span.bold,
                     code: span.code,
                     link: span.link.clone(),
@@ -489,7 +465,7 @@ impl ChatView<'_> {
             }
         }
         BuiltJob {
-            job,
+            coded: job.finish(),
             links,
             spans: recorded,
         }
@@ -506,13 +482,16 @@ impl ChatView<'_> {
     fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink, kind: GalleyKind) -> Response {
         let t = theme::tokens(ui.ctx());
         let BuiltJob {
-            mut job,
+            coded,
             links,
             spans,
-        } = Self::job(t, lines, ink);
-        job.wrap.max_width = ui.available_width();
-        let galley = ui.painter().layout_job(job);
+        } = Self::job(ui, t, lines, ink);
+        let laid = coded.layout(ui, ui.available_width());
+        let galley = Arc::clone(&laid.galley);
         let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click_and_drag());
+        if ui.is_rect_visible(rect) {
+            laid.paint_boxes(ui.painter(), rect.min, t);
+        }
         ChatCopy::record(ui.ctx(), galley.text().to_string(), spans, kind, rect);
         let label = Self::plain_lines(lines);
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, label.as_str()));
@@ -630,8 +609,8 @@ impl ChatView<'_> {
         let mut columns = vec![Column::default(); all().map(|(row, _)| row.len()).max()?];
         for (row, ink) in all() {
             for (cell, column) in row.iter().zip(&mut columns) {
-                let built = Self::job(t, std::slice::from_ref(cell), ink);
-                column.fit(&ui.painter().layout_job(built.job));
+                let built = Self::job(ui, t, std::slice::from_ref(cell), ink);
+                column.fit(&built.coded.layout(ui, f32::INFINITY).galley);
             }
         }
         let table = ChatCopy::next_table(ui.ctx());
@@ -669,9 +648,15 @@ impl ChatView<'_> {
             merged
         };
         if total > available + 1.0 {
+            let hang = Margin {
+                left: theme::CODE_HANG,
+                ..Margin::ZERO
+            };
             ScrollArea::horizontal()
                 .id_salt(ui.next_auto_id())
-                .show(ui, draw_rows)
+                .show(ui, |ui| {
+                    Frame::new().inner_margin(hang).show(ui, draw_rows).inner
+                })
                 .inner
         } else {
             ui.scope(draw_rows).inner

@@ -4,6 +4,7 @@ use crate::prioritypill::PriorityPill;
 use crate::reader::parts::PartMark;
 use crate::rowmenu::{RowMenu, STOPS};
 use crate::tables::{jump_to, Cell, PauseMark, Row};
+use prw_ui::codespan;
 use prw_ui::icons::Icon;
 use prw_ui::parts::pill_width;
 use prw_ui::theme::{self, regular, Palette, Tone, BODY, GAP, MARK_BOX, SMALL};
@@ -12,7 +13,7 @@ use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{
     self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText,
-    Sense, Ui, WidgetInfo,
+    Sense, TextWrapMode, Ui, WidgetInfo,
 };
 
 pub const ROW_HIGH: f32 = prw_ui::tables::TableParts::ROW_HIGH;
@@ -223,7 +224,7 @@ impl<'a> Cells<'a> {
                 Self::fade(self.title_ink(t), self.faded),
                 ui,
             );
-            ui.add(Label::new(job).wrap());
+            codespan::label(ui, job, TextWrapMode::Wrap, false);
             if !self.row.note.is_empty() {
                 self.note(ui, t);
             }

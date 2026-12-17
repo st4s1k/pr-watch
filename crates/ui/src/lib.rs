@@ -1,6 +1,7 @@
 pub mod area;
 pub mod chatbutton;
 pub mod codeblock;
+pub mod codespan;
 pub mod collision;
 pub mod controls;
 pub mod daychart;

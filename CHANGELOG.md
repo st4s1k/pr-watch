@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Inline code is a light box with a thin edge
+
+- **Changed** Inline code in the chat, the cards and the details is now a light box with a thin edge, the same everywhere, and the words sit on the line of the text around them.
+
 ### A PR merges only when one list of conditions holds, and its card shows the same list
 
 - **Fixed** **Auto-merge** now merges a PR only when its card names nothing it waits for. Before, it could try a PR that GitHub

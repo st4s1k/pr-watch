@@ -1656,7 +1656,7 @@ fn clicking_a_row_opens_fold_and_plan_code_pieces() {
     );
 }
 
-fn code_pill_bounds_y(width: f32, pieces: Vec<UiPiece>) -> Option<(u32, u32)> {
+fn code_wash_bounds_y(width: f32, pieces: Vec<UiPiece>) -> Option<(u32, u32)> {
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(egui::vec2(width, 160.0))
@@ -1668,13 +1668,28 @@ fn code_pill_bounds_y(width: f32, pieces: Vec<UiPiece>) -> Option<(u32, u32)> {
             });
     harness.run_steps(2);
     let img = harness.render().expect("render inline pieces");
-    let pill = SPRING_NIGHT.raised.to_array();
+    let mut count = std::collections::BTreeMap::new();
+    for (_, _, px) in img.enumerate_pixels() {
+        *count.entry(px.0).or_insert(0_u32) += 1;
+    }
+    let (common, _) = count.into_iter().max_by_key(|(_, n)| *n).unwrap();
+    let ground = egui::Color32::from_rgb(common[0], common[1], common[2]);
+    let wash = SPRING_NIGHT.text.gamma_multiply(prw_ui::theme::CODE_WASH);
+    let pill = prw_ui::theme::over(wash, ground).to_array();
     let (mut min_y, mut max_y) = (u32::MAX, 0u32);
-    for (x, y, px) in img.enumerate_pixels() {
-        let _ = x;
-        if px.0 == pill {
-            min_y = min_y.min(y);
-            max_y = max_y.max(y);
+    for y in 0..img.height() {
+        let mut run = 0;
+        for x in 0..img.width() {
+            let px = img.get_pixel(x, y).0;
+            if px.iter().zip(pill).take(3).all(|(a, b)| a.abs_diff(b) <= 1) {
+                run += 1;
+            } else {
+                run = 0;
+            }
+            if run >= 8 {
+                min_y = min_y.min(y);
+                max_y = max_y.max(y);
+            }
         }
     }
     (min_y <= max_y).then_some((min_y, max_y))
@@ -1689,16 +1704,16 @@ fn code_piece_wraps_only_when_wider_than_pane() {
         UiPiece::Text(" adds it".into()),
     ];
 
-    let (med_min, med_max) = code_pill_bounds_y(210.0, pieces.clone())
-        .expect("code piece must paint its raised code background");
+    let (med_min, med_max) =
+        code_wash_bounds_y(210.0, pieces.clone()).expect("code piece must paint its wash");
     let med_h = med_max - med_min + 1;
     assert!(
         med_h <= 24,
         "code piece narrower than the pane must stay on one line, got pill height {med_h} px"
     );
 
-    let (narrow_min, narrow_max) = code_pill_bounds_y(96.0, pieces)
-        .expect("wrapped code piece must paint its raised code background");
+    let (narrow_min, narrow_max) =
+        code_wash_bounds_y(96.0, pieces).expect("wrapped code piece must paint its wash");
     let narrow_h = narrow_max - narrow_min + 1;
     assert!(
         narrow_h >= 28,

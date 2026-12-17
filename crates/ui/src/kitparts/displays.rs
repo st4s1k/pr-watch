@@ -613,7 +613,7 @@ impl Part for InlinePiecesPart {
     }
 
     fn note(&self) -> &'static str {
-        "Wrapped text with backticked code spans drawn in monospace on one line unless wider than the pane."
+        "Wrapped text with code pieces: a light box with a thin edge round each, in one look everywhere."
     }
 
     fn settings(&self) -> Vec<Setting> {

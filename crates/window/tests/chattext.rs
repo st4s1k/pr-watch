@@ -884,7 +884,7 @@ fn heading_has_more_top_breathing_room_than_a_paragraph_and_blocks_keep_clean_ga
 
 #[test]
 #[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
-fn inline_code_uses_softer_tint_instead_of_code_bg_and_entities_decode_as_plain_text() {
+fn inline_code_is_a_wash_with_an_edge_and_entities_decode_as_plain_text() {
     let spans = ChatText::spans("a &#42;b&#42; c and [x &#42;y&#42;](https://example.com)");
     assert_eq!(
         spans,
@@ -914,21 +914,35 @@ fn inline_code_uses_softer_tint_instead_of_code_bg_and_entities_decode_as_plain_
     });
     let ppp = harness.ctx.pixels_per_point();
     let image = harness.render().expect("render inline code");
-    let pixel = image
-        .get_pixel(
-            pixel_at((rect.left() + run_w + 4.0) * ppp),
-            pixel_at(rect.center().y * ppp),
-        )
-        .0;
-    assert_ne!(
-        pixel,
-        SPRING_NIGHT.code_bg.to_array(),
-        "inline code should not use stark code_bg"
+    let row = pixel_at(rect.center().y * ppp);
+    let at = |dx: f32| {
+        image
+            .get_pixel(pixel_at((rect.left() + run_w + dx) * ppp), row)
+            .0
+    };
+    let near = |a: [u8; 4], b: [u8; 4]| a.iter().zip(b).take(3).all(|(x, y)| x.abs_diff(y) <= 2);
+    let ground = SPRING_NIGHT.raised;
+    let wash = theme::over(SPRING_NIGHT.text.gamma_multiply(theme::CODE_WASH), ground);
+    assert!(
+        near(at(12.0), wash.to_array()),
+        "the inside of an inline code piece is the wash over the bubble"
+    );
+    let away = |pixel: [u8; 4]| -> u32 {
+        pixel
+            .iter()
+            .zip(ground.to_array())
+            .take(3)
+            .map(|(x, y)| u32::from(x.abs_diff(y)))
+            .sum()
+    };
+    assert!(
+        (0..9u8).any(|dx| away(at(f32::from(dx))) > away(wash.to_array()) + 3),
+        "the piece has an edge stronger than its wash"
     );
     assert_ne!(
-        pixel,
-        SPRING_NIGHT.raised.to_array(),
-        "inline code should still stand out from Claude bubble"
+        at(12.0),
+        SPRING_NIGHT.code_bg.to_array(),
+        "inline code does not use the block's code_bg"
     );
 }
 
@@ -937,13 +951,7 @@ fn recorded_galley(spans: &[Span], kind: GalleyKind) -> RecordedGalley {
     let mut recorded = Vec::new();
     for span in spans {
         let start = text.len();
-        if span.code {
-            text.push('\u{2009}');
-            text.push_str(&span.text);
-            text.push('\u{2009}');
-        } else {
-            text.push_str(&span.text);
-        }
+        text.push_str(&span.text);
         let end = text.len();
         recorded.push(RecordedSpan {
             start,
@@ -984,7 +992,7 @@ fn right_click(harness: &mut Harness<'static, Option<MessageGo>>, pos: egui::Pos
 }
 
 #[test]
-fn chat_copy_restores_inline_code_bold_and_links_and_strips_thin_spaces() {
+fn chat_copy_restores_inline_code_bold_and_links_and_has_no_thin_spaces() {
     let spans = ChatText::spans(
         "Run `cargo test` for **fast** [docs](https://example.com/d) and [`Foo.bar`](https://example.com/f).",
     );
@@ -996,11 +1004,9 @@ fn chat_copy_restores_inline_code_bold_and_links_and_strips_thin_spaces() {
     );
     let inner_code = ChatCopy::rewrite(std::slice::from_ref(&galley), "cargo test", None).unwrap();
     assert_eq!(inner_code, "`cargo test`");
-    let partial_code =
-        ChatCopy::rewrite(std::slice::from_ref(&galley), "\u{2009}cargo", None).unwrap();
+    let partial_code = ChatCopy::rewrite(std::slice::from_ref(&galley), "cargo", None).unwrap();
     assert_eq!(partial_code, "cargo");
-    let partial_link =
-        ChatCopy::rewrite(std::slice::from_ref(&galley), "\u{2009}Foo", None).unwrap();
+    let partial_link = ChatCopy::rewrite(std::slice::from_ref(&galley), "Foo", None).unwrap();
     assert_eq!(partial_link, "Foo");
 }
 
@@ -1009,7 +1015,7 @@ fn chat_copy_restores_headings_lists_quotes_fences_and_tables() {
     let mut quote = recorded_galley(&ChatText::spans("first **line**"), GalleyKind::Quote);
     quote.text.push('\n');
     let line2_start = quote.text.len();
-    quote.text.push_str("\u{2009}code\u{2009}");
+    quote.text.push_str("code");
     quote.spans.push(RecordedSpan {
         start: line2_start,
         end: quote.text.len(),
@@ -1074,7 +1080,7 @@ fn chat_copy_restores_headings_lists_quotes_fences_and_tables() {
     assert_eq!(alone_code, "let x = 1;");
     let mixed = ChatCopy::rewrite(
         &galleys,
-        "Plan\n\none \u{2009}a\u{2009}\ntwo\nstep\nfirst line\n\u{2009}code\u{2009}\n\nlet x = 1;",
+        "Plan\n\none a\ntwo\nstep\nfirst line\ncode\n\nlet x = 1;",
         None,
     )
     .unwrap();
@@ -1082,7 +1088,7 @@ fn chat_copy_restores_headings_lists_quotes_fences_and_tables() {
         mixed,
         "## Plan\n\n- one `a`\n- two\n1. step\n> first **line**\n> `code`\n\n```\nlet x = 1;\n```"
     );
-    let table = ChatCopy::rewrite(&galleys, "File Lines\n\u{2009}app.rs\u{2009} 12", None).unwrap();
+    let table = ChatCopy::rewrite(&galleys, "File Lines\napp.rs 12", None).unwrap();
     assert_eq!(table, "| File | Lines |\n| --- | --- |\n| `app.rs` | 12 |");
 }
 
@@ -1162,5 +1168,76 @@ fn mouse_select_preserves_list_prefixes_and_inline_formatting() {
         harness.state(),
         &Some(MessageGo::Quote(copied[0].clone())),
         "right-click Quote matches Cmd+C for lists"
+    );
+}
+
+fn opened_by_a_press_at(
+    text: &str,
+    label: &str,
+    dx: &dyn Fn(&egui::Context) -> f32,
+) -> Vec<String> {
+    let mut harness = bubble_harness("session", text, &SPRING_NIGHT);
+    let rect = harness
+        .query_all_by_label_contains(label)
+        .next()
+        .expect("the paragraph")
+        .rect();
+    let pos = egui::pos2(rect.left() + dx(&harness.ctx), rect.top() + 6.0);
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::PointerMoved(pos));
+    harness.step();
+    for pressed in [true, false] {
+        harness.input_mut().events.push(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.step();
+    }
+    harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            egui::OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_link_after_a_code_piece_opens_on_its_own_words_only() {
+    let words = |ctx: &egui::Context, text: &str, font: egui::FontId| {
+        ctx.fonts_mut(|fonts| {
+            fonts
+                .layout_no_wrap(text.into(), font, SPRING_NIGHT.text)
+                .size()
+                .x
+        })
+    };
+    let before = |ctx: &egui::Context| {
+        let room = theme::CODE_PAD_X + theme::CODE_GAP_X;
+        words(ctx, "Run ", theme::regular(theme::BODY))
+            + room
+            + words(ctx, "cargo test", egui::FontId::monospace(theme::CODE_SIZE))
+            + room
+            + words(ctx, " then ", theme::regular(theme::BODY))
+    };
+    let text = "Run `cargo test` then [the docs](https://example.com/d)";
+    let on_link = opened_by_a_press_at(text, "Run ", &|ctx| before(ctx) + 2.0);
+    assert_eq!(on_link, ["https://example.com/d"]);
+    let on_code = opened_by_a_press_at(text, "Run ", &|ctx| before(ctx) - 40.0);
+    assert!(
+        on_code.is_empty(),
+        "a press on the code opens nothing: {on_code:?}"
+    );
+    let before_link = opened_by_a_press_at(text, "Run ", &|ctx| before(ctx) - 8.0);
+    assert!(
+        before_link.is_empty(),
+        "a press just before the link opens nothing: {before_link:?}"
     );
 }

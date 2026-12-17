@@ -2,8 +2,6 @@ use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{Context, Event, OutputCommand, Plugin, Pos2, Rect, Ui, ViewportId};
 use std::collections::HashMap;
 
-pub(crate) const INLINE_CODE_PAD: &str = "\u{2009}";
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordedSpan {
     pub start: usize,
@@ -386,7 +384,7 @@ impl ChatCopy {
 
     fn format_spans(galley: &RecordedGalley, start: usize, end: usize) -> String {
         if galley.spans.is_empty() {
-            return galley.text[start..end].replace(INLINE_CODE_PAD, "");
+            return galley.text[start..end].to_string();
         }
         let mut out = String::new();
         let mut cursor = start;
@@ -418,17 +416,11 @@ impl ChatCopy {
         ov_end: usize,
         out: &mut String,
     ) {
-        let pad = INLINE_CODE_PAD.len();
-        let (inner_start, inner_end) = if span.code && span.end >= span.start + pad * 2 {
-            (span.start + pad, span.end - pad)
-        } else {
-            (span.start, span.end)
-        };
-        let full = ov_start <= inner_start && ov_end >= inner_end;
+        let full = ov_start <= span.start && ov_end >= span.end;
         let slice = &text[ov_start..ov_end];
         if let Some(url) = &span.link {
             if full {
-                let inner = &text[inner_start..inner_end];
+                let inner = &text[span.start..span.end];
                 if span.code {
                     out.push_str("[`");
                     out.push_str(inner);
@@ -445,18 +437,18 @@ impl ChatCopy {
                     out.push(')');
                 }
             } else {
-                out.push_str(&slice.replace(INLINE_CODE_PAD, ""));
+                out.push_str(slice);
             }
             return;
         }
         if span.code {
             if full {
-                let inner = &text[inner_start..inner_end];
+                let inner = &text[span.start..span.end];
                 out.push('`');
                 out.push_str(inner);
                 out.push('`');
             } else {
-                out.push_str(&slice.replace(INLINE_CODE_PAD, ""));
+                out.push_str(slice);
             }
             return;
         }

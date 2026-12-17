@@ -1,3 +1,7 @@
+use std::path::Path;
+
+use prw_core::cli::Cli;
+use prw_types::ConversationId;
 use serde_json::json;
 
 use crate::world::{
@@ -843,4 +847,176 @@ fn writes_under_git_are_refused_as_info() {
             }
         }
     }
+}
+
+#[test]
+fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
+    let (s, folder) = world();
+    let denied = [
+        format!("{folder}/.agents/hooks.json"),
+        format!("{folder}/.agents/plugins.json"),
+        format!("{folder}/.agents/skills.json"),
+        format!("{folder}/.agents/agents.json"),
+        format!("{folder}/.agents/rules.json"),
+        format!("{folder}/.agents/mcp.json"),
+        format!("{folder}/.agents/mcp_config.json"),
+        format!("{folder}/.agents/agents/a.md"),
+        format!("{folder}/.agents/plugins/p/x.json"),
+        format!("{folder}/.claude/settings.json"),
+        format!("{folder}/.claude/settings.local.json"),
+        format!("{folder}/.claude/hooks/x.sh"),
+        format!("{folder}/.mcp.json"),
+        format!("{folder}/.antigravity-plugin/plugin.json"),
+        format!("{folder}/.claude-plugin/plugin.json"),
+        format!("{folder}/.gemini/settings.json"),
+        format!("{folder}/sub/.claude/settings.json"),
+        format!("{folder}/src/../.claude/settings.json"),
+        format!("{folder}/.CLAUDE/settings.json"),
+    ];
+    let allowed = [
+        format!("{folder}/.claude/CLAUDE.md"),
+        format!("{folder}/.claude/skills/x/SKILL.md"),
+        format!("{folder}/.agents/notes.md"),
+        format!("{folder}/settings.json"),
+        format!("{folder}/src/settings.json"),
+    ];
+
+    for kind in crate::kinds::guarded() {
+        let own = limits(kind.word(), &folder, &[]);
+        for path in &denied {
+            for tool in ["Write", "Edit"] {
+                let out = hook(
+                    &s,
+                    &own,
+                    &json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder}),
+                );
+                assert!(refused(&out), "{} {tool} {path}: {}", kind.word(), out.err);
+                assert!(
+                    out.err.contains("read by the agent CLI"),
+                    "{path}: {}",
+                    out.err
+                );
+            }
+            for tool in ["write_file", "edit_file"] {
+                let out = agy_hook(
+                    &s,
+                    &own,
+                    &json!({"toolCall": {"name": tool, "args": {"Path": path}}, "cwd": folder}),
+                );
+                assert!(refused(&out), "{} {tool} {path}: {}", kind.word(), out.err);
+                assert!(
+                    out.err.contains("read by the agent CLI"),
+                    "{path}: {}",
+                    out.err
+                );
+            }
+        }
+        for path in &allowed {
+            for tool in ["Write", "Edit"] {
+                let out = hook(
+                    &s,
+                    &own,
+                    &json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder}),
+                );
+                assert_eq!(out.code, 0, "{} {tool} {path}: {}", kind.word(), out.err);
+            }
+            for tool in ["write_file", "edit_file"] {
+                let out = agy_hook(
+                    &s,
+                    &own,
+                    &json!({"toolCall": {"name": tool, "args": {"Path": path}}, "cwd": folder}),
+                );
+                assert_eq!(out.code, 0, "{} {tool} {path}: {}", kind.word(), out.err);
+            }
+        }
+    }
+
+    let review = limits("review", &folder, &[]);
+    let review_skill = hook(
+        &s,
+        &review,
+        &json!({
+            "tool_name": "Write",
+            "tool_input": {"file_path": "~/.claude/skills/prw-pr-review/x.md"},
+            "cwd": folder
+        }),
+    );
+    assert_eq!(review_skill.code, 0, "{}", review_skill.err);
+
+    let build = limits("build", &folder, &[]);
+    if let Some(memory) = Cli::Claude
+        .provider()
+        .memory_folder(&std::fs::canonicalize(&folder).unwrap())
+    {
+        let mem = hook(
+            &s,
+            &build,
+            &json!({
+                "tool_name": "Write",
+                "tool_input": {"file_path": memory.join("notes.md")},
+                "cwd": folder
+            }),
+        );
+        assert_eq!(mem.code, 0, "{}", mem.err);
+    }
+    let claude_pad = hook(
+        &s,
+        &build,
+        &json!({
+            "tool_name": "Write",
+            "tool_input": {"file_path": "/tmp/claude-1000/-proj/s1/scratchpad/notes.md"},
+            "cwd": folder,
+            "session_id": "s1"
+        }),
+    );
+    assert_eq!(claude_pad.code, 0, "{}", claude_pad.err);
+
+    let conv: ConversationId = "conv-1".parse().unwrap();
+    if let Some(pad) = Cli::Agy
+        .provider()
+        .scratchpad_folder(Path::new(&folder), Some(conv.clone()))
+    {
+        let ok = agy_hook(
+            &s,
+            &build,
+            &json!({
+                "toolCall": {"name": "write_file", "args": {"Path": pad.join("notes.md")}},
+                "cwd": folder,
+                "conversationId": conv.as_str()
+            }),
+        );
+        assert_eq!(ok.code, 0, "{}", ok.err);
+        for bad_tail in [".agents/hooks.json", ".gemini/x"] {
+            let bad = agy_hook(
+                &s,
+                &build,
+                &json!({
+                    "toolCall": {"name": "write_file", "args": {"Path": pad.join(bad_tail)}},
+                    "cwd": folder,
+                    "conversationId": conv.as_str()
+                }),
+            );
+            assert!(refused(&bad), "{bad_tail}: {}", bad.err);
+        }
+    }
+
+    let (s2, folder2) = world();
+    let build2 = limits("build", &folder2, &[]);
+    let review2 = limits("review", &folder2, &[]);
+    let out1 = bash(
+        &s2,
+        &build2,
+        &folder2,
+        &format!("ticket-workflow jira fetch PRJ-1 {folder2}/.claude/settings.json"),
+    );
+    assert!(refused(&out1), "{}", out1.err);
+    nothing_to_add(&s2, "ticket-workflow jira fetch PRJ-1");
+    let out2 = bash(
+        &s2,
+        &review2,
+        &folder2,
+        &format!("pr-watch jira fetch PRJ-1 {folder2}/.agents/hooks.json"),
+    );
+    assert!(refused(&out2), "{}", out2.err);
+    nothing_to_add(&s2, "pr-watch jira fetch PRJ-1");
 }

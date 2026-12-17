@@ -135,6 +135,14 @@ impl<'a> ToolCall<'a> {
                 "{path} is under .git; PR Watch runs git through it"
             )));
         }
+        let own_pad = limits
+            .scratchpad_folder(cwd, self.session.as_ref())
+            .map(|pad| crate::limits::resolve(&pad, cwd));
+        if let Some(name) = Self::agent_config(&target, own_pad.as_deref()) {
+            return Err(Error::KeptOff(format!(
+                "{name} is read by the agent CLI at its start; PR Watch sets it"
+            )));
+        }
         if let Some(state_dir) = self.state_dir {
             let root = crate::limits::resolve(&state_dir.join(""), cwd);
             if let Ok(rest) = target.strip_prefix(&root) {
@@ -178,6 +186,46 @@ impl<'a> ToolCall<'a> {
                     if name.to_str().is_some_and(|n| n.eq_ignore_ascii_case(".git"))
             )
         })
+    }
+
+    fn agent_config(target: &Path, own_pad: Option<&Path>) -> Option<&'static str> {
+        let path = own_pad
+            .and_then(|pad| target.strip_prefix(pad).ok())
+            .unwrap_or(target);
+        let parts: Vec<String> = path
+            .components()
+            .filter_map(|part| match part {
+                Component::Normal(name) => name.to_str().map(str::to_ascii_lowercase),
+                _ => None,
+            })
+            .collect();
+        parts
+            .iter()
+            .enumerate()
+            .find_map(|(i, dir)| Self::agent_entry(dir, parts.get(i + 1).map(String::as_str)))
+    }
+
+    fn agent_entry(dir: &str, next: Option<&str>) -> Option<&'static str> {
+        match (dir, next) {
+            (".gemini", _) => Some(".gemini"),
+            (".mcp.json", _) => Some(".mcp.json"),
+            (".claude", Some("hooks")) => Some(".claude/hooks"),
+            (".claude", Some(n)) if n.starts_with("settings") && n.ends_with(".json") => {
+                Some(".claude/settings.json")
+            }
+            (".agents", Some("hooks.json")) => Some(".agents/hooks.json"),
+            (".agents", Some("plugins.json")) => Some(".agents/plugins.json"),
+            (".agents", Some("skills.json")) => Some(".agents/skills.json"),
+            (".agents", Some("agents.json")) => Some(".agents/agents.json"),
+            (".agents", Some("rules.json")) => Some(".agents/rules.json"),
+            (".agents", Some("agents")) => Some(".agents/agents"),
+            (".agents", Some("plugins")) => Some(".agents/plugins"),
+            (".agents", Some(n)) if n.starts_with("mcp") && n.ends_with(".json") => {
+                Some(".agents/mcp.json")
+            }
+            (".antigravity-plugin" | ".claude-plugin", Some("plugin.json")) => Some("plugin.json"),
+            _ => None,
+        }
     }
 
     fn server(raw: &str) -> Result<(), Error> {

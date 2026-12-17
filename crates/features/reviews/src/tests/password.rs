@@ -374,3 +374,30 @@ fn status_and_tidy_stay_open_for_other_pr() {
     assert!(tidy.is_ok(), "{tidy:?}");
     std::env::remove_var("PR_WATCH_BACKGROUND");
 }
+
+#[test]
+fn a_repo_with_no_name_in_the_config_takes_it_from_the_store_not_from_github() {
+    prw_core::login::LoginCache::clear();
+    let mut w = World::new("login-from-store");
+    Settings::put(
+        &StateDir::new(&w.dir),
+        &["repos"],
+        serde_json::json!([{"name": "ledger", "repo": "acme/ledger"}]),
+    )
+    .unwrap();
+    prw_store::loginnote::LoginNote::on(&w.conn).keep(
+        "github.com",
+        &"alice".parse().unwrap(),
+        NOW - 600,
+    );
+    w.host.expect_login().never();
+
+    let status = w.run(
+        Pass::Status {
+            repo: "ledger",
+            pr: "5",
+        },
+        &[],
+    );
+    assert!(status.is_ok(), "{status:?}");
+}

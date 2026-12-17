@@ -11,6 +11,7 @@ use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
 use prw_pr::forreview::ForReview;
 use prw_sessions::record::Record;
+use prw_store::signedin::SignedIn;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
@@ -45,10 +46,16 @@ impl<'a> PassWord<'a> {
         Self { parts, args }
     }
 
-    fn watched(&self, name: &str) -> Result<Repo, Failure> {
+    pub(crate) fn watched(&self, ctx: &Ctx, name: &str) -> Result<Repo, Failure> {
         Settings::of(self.parts.state_dir)
             .repo_called(name)
-            .map(|repo| Settings::resolve_login(repo, self.parts.host.ok()))
+            .map(|repo| {
+                SignedIn {
+                    conn: Some(&*ctx.conn),
+                    account: self.parts.host.ok(),
+                }
+                .named(repo, ctx.now)
+            })
             .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
     }
 
@@ -129,12 +136,12 @@ impl<'a> PassWord<'a> {
         };
         match said? {
             Pass::Tidy => Ok(self.words(&close)?.tidy(ctx)),
-            Pass::Status { repo, pr } => SessionWords::status(
-                ctx,
-                &PrKey::said(self.watched(repo)?.name.as_str(), pr)?.to_string(),
-            ),
+            Pass::Status { repo, pr } => {
+                let key = PrKey::said(self.watched(ctx, repo)?.name.as_str(), pr)?.to_string();
+                SessionWords::status(ctx, &key)
+            }
             Pass::Resolve { repo, thread } => {
-                let repo = self.watched(repo)?;
+                let repo = self.watched(ctx, repo)?;
                 Self::own_repo(ctx.conn, &session_id, &repo)?;
                 self.words(&close)?.resolve_own(&repo, thread)
             }
@@ -144,13 +151,13 @@ impl<'a> PassWord<'a> {
                 thread,
                 file,
             } => {
-                let repo = self.watched(repo)?;
+                let repo = self.watched(ctx, repo)?;
                 let pr = PrKey::said(repo.name.as_str(), pr)?;
                 Self::own_pr(ctx.conn, &session_id, &pr)?;
                 self.words(&close)?.reply(&repo, &pr, thread, file)
             }
             Pass::OnPr { repo, pr, step } => {
-                let repo: Repo = self.watched(repo)?;
+                let repo: Repo = self.watched(ctx, repo)?;
                 let pr = PrKey::said(repo.name.as_str(), pr)?;
                 let id = in_session()?;
                 Self::own_pr(ctx.conn, id, &pr)?;

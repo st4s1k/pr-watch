@@ -16,8 +16,10 @@ use prw_pr::engine::Ctx;
 use prw_push::checkout::Press;
 use prw_store::daily::Daily;
 use prw_store::registry::Registry;
+use prw_store::signedin::SignedIn;
 use prw_store::store::{Db, Store};
 use prw_store::Role;
+use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -136,7 +138,14 @@ impl App {
     pub fn watched(&self, name: &str) -> Result<Repo, Failure> {
         Settings::of(&self.state_dir)
             .repo_called(name)
-            .map(|repo| Settings::resolve_login(repo, self.adapters.host()))
+            .map(|repo| {
+                let conn = self.open().ok();
+                SignedIn {
+                    conn: conn.as_ref(),
+                    account: self.adapters.host(),
+                }
+                .named(repo, clock::now())
+            })
             .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
     }
 

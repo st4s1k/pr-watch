@@ -189,6 +189,38 @@ fn cached_login_and_teams_skip_github_within_ttl_and_refetch_after() {
     );
 }
 
+#[test]
+fn a_new_account_in_the_process_replaces_the_name_kept_for_the_commands() {
+    use prw_core::login::LoginCache;
+    use prw_store::loginnote::LoginNote;
+    use prw_store::store;
+    use prw_types::settings;
+    use std::path::Path;
+
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let repo = settings::Repo {
+        repo: "acme/orders".parse().unwrap(),
+        name: "orders".parse().unwrap(),
+        host: String::new(),
+        me: None,
+        folder: String::new(),
+    };
+    let now = 1_800_000_000;
+    LoginCache::clear();
+    LoginNote::on(&conn).keep("github.com", &"old".parse().unwrap(), now - 100);
+    LoginCache::put("github.com", "new".parse().unwrap(), now - 50);
+
+    let read = Repos::resolve_logins(&conn, vec![repo], None, now);
+
+    assert_eq!(
+        read[0].me.as_ref().map(prw_types::GitLogin::as_str),
+        Some("new")
+    );
+    let notes = LoginNote::on(&conn);
+    assert_eq!(notes.name("github.com"), "new".parse().ok());
+    assert_eq!(notes.time("github.com"), Some(now));
+}
+
 fn read_at(now: i64, head: &str, earlier: Option<&Picture>) -> Picture {
     let mut read = picture("MERGEABLE");
     read.head = head.parse().ok();

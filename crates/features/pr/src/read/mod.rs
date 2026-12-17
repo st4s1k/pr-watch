@@ -25,6 +25,7 @@ use prw_core::process;
 use prw_core::reach::{reach, Reach};
 use prw_store::check::Place;
 use prw_store::keep;
+use prw_store::loginnote::LoginNote;
 use prw_store::store::Db;
 use prw_types::commitsha::CommitSha;
 use prw_types::failure::{usage, Failure};
@@ -39,8 +40,6 @@ use self::repo::{Got, Repo, Timed};
 const LIMIT_SECS: u64 = 240;
 const REPOS_AT_ONCE: usize = 4;
 const CACHE_TTL: i64 = 3600;
-const LOGIN_NOTE: &str = "github_login";
-const LOGIN_AT_NOTE: &str = "github_login_at";
 const TEAMS_NOTE: &str = "github_teams";
 
 #[derive(Serialize, Deserialize)]
@@ -87,16 +86,6 @@ pub struct Repos {
 impl Repos {
     pub fn main_shas(&self) -> &HashMap<String, CommitSha> {
         &self.main_shas
-    }
-
-    fn cached_login(conn: &Db, host: &str, now: i64) -> Option<(i64, prw_types::GitLogin)> {
-        let notes = keep::Keep::on(conn);
-        let at: i64 = notes.note_get(LOGIN_AT_NOTE, host).ok()??.parse().ok()?;
-        if now - at >= CACHE_TTL {
-            return None;
-        }
-        let login = notes.note_get(LOGIN_NOTE, host).ok()??.parse().ok()?;
-        Some((at, login))
     }
 
     fn cached_teams(conn: &Db, host: &str, now: i64) -> Option<Vec<String>> {
@@ -218,33 +207,29 @@ impl Repos {
             tracing::info_span!(target: "spans", "check.part", step = "github", part = "logins")
                 .entered();
         let mut cache: HashMap<String, Option<prw_types::GitLogin>> = HashMap::new();
+        let notes = LoginNote::on(conn);
         repos
             .into_iter()
             .map(|mut repo| {
                 let host = repo.host_or_default().to_string();
                 if let Some(me) = &repo.me {
-                    keep::Keep::on(conn)
-                        .note_put(LOGIN_NOTE, &host, me.as_str())
-                        .or_log("login note");
+                    notes.keep_name(&host, me);
                     return repo;
                 }
                 let login = cache.entry(host.clone()).or_insert_with(|| {
                     if let Some(mem) = prw_core::login::LoginCache::get(&host, now) {
+                        if notes.name(&host).as_ref() != Some(&mem) {
+                            notes.keep(&host, &mem, now);
+                        }
                         return Some(mem);
                     }
-                    if let Some((at, kept)) = Self::cached_login(conn, &host, now) {
+                    if let Some((at, kept)) = notes.fresh(&host, now) {
                         prw_core::login::LoginCache::put(&host, kept.clone(), at);
                         return Some(kept);
                     }
                     let fetched = account
                         .and_then(|a| prw_core::login::LoginCache::resolve(&host, a, now).ok())?;
-                    let notes = keep::Keep::on(conn);
-                    notes
-                        .note_put(LOGIN_NOTE, &host, fetched.as_str())
-                        .or_log("login note");
-                    notes
-                        .note_put(LOGIN_AT_NOTE, &host, &now.to_string())
-                        .or_log("login time note");
+                    notes.keep(&host, &fetched, now);
                     Some(fetched)
                 });
                 repo.me.clone_from(login);

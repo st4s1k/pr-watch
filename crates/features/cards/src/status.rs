@@ -5,9 +5,10 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::def;
 use prw_settings::actions::interval_text;
 use prw_settings::file::ConfigFile;
+use prw_store::door;
+use prw_store::loginnote::LoginNote;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use prw_store::{door, keep};
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
@@ -336,20 +337,9 @@ impl<'a> Status<'a> {
                             if let Some(cached) = prw_core::login::LoginCache::get(host, now) {
                                 return cached.to_string();
                             }
-                            let notes = keep::Keep::on(self.conn);
-                            if let Some(kept) = notes
-                                .note_get("github_login", host)
-                                .ok()
-                                .flatten()
-                                .and_then(|login| login.trim().parse::<prw_types::GitLogin>().ok())
-                            {
-                                if let Some(at) = notes
-                                    .note_get("github_login_at", host)
-                                    .ok()
-                                    .flatten()
-                                    .and_then(|stamp| stamp.parse::<i64>().ok())
-                                    .filter(|&at| now - at < prw_core::login::LoginCache::TTL)
-                                {
+                            let notes = LoginNote::on(self.conn);
+                            if let Some(kept) = notes.name(host) {
+                                if let Some((at, _)) = notes.fresh(host, now) {
                                     prw_core::login::LoginCache::put(host, kept.clone(), at);
                                 }
                                 return kept.to_string();

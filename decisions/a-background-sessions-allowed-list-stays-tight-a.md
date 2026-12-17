@@ -5,7 +5,7 @@ section: product
 state: in force
 ---
 
-# A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact spelling on the list, never a broader rule.
+# A background session's allowed list stays tight: the guard judges what a command does, and refuses what it cannot prove.
 
 Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on the
 Mac. The refused steps show in Errors, so a gap is seen and closed one command at a time.
@@ -52,3 +52,7 @@ Then (2026-12-10) a fix session also reads its story's notes folder (`$WORK`), r
 `ticket_work()` code, and its prompt names the path. It never writes there, and the maintainer's tickets folder stays
 off. Was: only plan, build and local sessions got the folder, so a fix session asked the maintainer to paste a saved
 file PR Watch already had. The maintainer picked this in a quiz on 2026-12-10. Topic unclear-your-go.
+
+Then (2026-12-17, topic guard-refuses-harmless-steps): the guard judges what a command does, not how it is written. A real shell parser splits a line into its parts, and the strictest part decides. Each program has one row, the same for every kind of session. The row says what each option reads, writes or runs. A program or an option without a row is refused. So a session may chain allowed reads, and may write in its own folders by command, as Write and Edit already may. Claude Code does not check again what the guard passed. A session may delete an untracked file only in its scratchpad, its job folder and `target/`. A refused step is always info, and a weekly count shows what was refused. Only a guard that breaks is a warning.
+Was: a refused step got its exact spelling on the list, and no list allowed a pipe.
+Why: in a month, 54 of 381 fixes were about a harmless step that a guard refused or warned about. About a third of the refused steps did what the session may do anyway.

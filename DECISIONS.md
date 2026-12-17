@@ -167,7 +167,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Every session PR Watch starts is kept 4 weeks, live or ended; a rogue one is red with End it.](decisions/every-session-pr-watch-starts-is-kept-4-weeks-live.md)** — 2026-10-06
 - **[Each kind of session has its own model and effort; the CLI's own by default, for every kind.](decisions/each-kind-of-session-has-its-own-model-and-effort.md)** — 2026-10-13
 - **[A Default choice in Settings says what it is: "Default (Opus 5.5)", "Default (high)", "Default (Full review)".](decisions/a-default-choice-in-settings-says-what-it-is.md)** — 2026-10-06
-- **[A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact spelling on the list, never a broader rule.](decisions/a-background-sessions-allowed-list-stays-tight-a.md)** — 2026-10-09
+- **[A background session's allowed list stays tight: the guard judges what a command does, and refuses what it cannot prove.](decisions/a-background-sessions-allowed-list-stays-tight-a.md)** — 2026-10-09
 - **[A hook of your own that rewrites Bash commands stays on in a background session; its lists hold the rewritten spelling too.](decisions/a-hook-of-your-own-that-rewrites-bash-commands.md)** — 2026-10-15
 - **[Reviews read the reference repos at their latest main](decisions/reviews-read-the-reference-repos-at-their-latest.md)** — 2026-11-10
 - **[The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS.](decisions/the-desktop-app-is-a-swift-app-today-and-moves-to.md)** — 2026-10-29

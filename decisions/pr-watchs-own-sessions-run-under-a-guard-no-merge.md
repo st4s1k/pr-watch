@@ -49,3 +49,4 @@ setting `permissions.blockReadsOutsideWorkingDirectories` refuses its reads outs
 and the skill folders. On 2026-12-08 the turn searched the whole home folder for a ticket folder. macOS then asked to
 let PR Watch (Dev) reach Apple Music, Desktop, Documents, Downloads and Photos. A test holds that each Claude start of
 PR Watch carries the guard hook or this block, or is a chat.
+Then (2026-12-17) the limits stay, but the guard reads a command by what it does. See "A background session's allowed list stays tight", its Then of the same day.

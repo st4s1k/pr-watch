@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fewer ticket reads and no idle page refreshes
+
+- **Changed** The app uses less CPU when you view tickets or leave the window open.
+- **Changed** A page read now parses the ticket list once instead of up to three times per ticket.
+- **Changed** The session pulse keeps its 60-second stamp in memory, so idle minutes no longer trigger full page reads.
+
 ### Published builds carry no folder names of the computer that built them
 
 - **Fixed** The app and its tools no longer contain the folder path of the Mac they were built on.

@@ -54,9 +54,9 @@ impl TeammateWait {
             if read::done(row) || row["mine"] == true {
                 continue;
             }
-            if !row["assignee"]
+            if row["assignee"]
                 .as_str()
-                .is_some_and(|name| !name.trim().is_empty())
+                .is_none_or(|name| name.trim().is_empty())
             {
                 continue;
             }

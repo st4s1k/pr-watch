@@ -911,3 +911,72 @@ fn ownstop_marked_idle_session_has_no_sign() {
         "marked session stays held for reap"
     );
 }
+
+#[test]
+fn pulse_run_keeps_stamp_in_memory_without_touching_db_and_respects_60s_window() {
+    let mut w = world("stamp-memory");
+    let reader = store::read(&w.dir.join("pr-watch.db")).unwrap();
+    let version_before = reader.rx().data_version().unwrap();
+    let stamp = AtomicI64::new(i64::MIN);
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+
+    let ran_first = Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        None,
+    )
+    .run_at(&stamp, T0);
+    assert!(ran_first, "first call runs at once");
+    assert_eq!(reader.rx().data_version().unwrap(), version_before);
+    assert_eq!(
+        keep::Keep::on(&w.conn).note_get("pulse", "all").unwrap(),
+        None
+    );
+
+    let ran_second = Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        None,
+    )
+    .run_at(&stamp, T0 + 30);
+    assert!(!ran_second, "second call within 60 s does nothing");
+    assert_eq!(reader.rx().data_version().unwrap(), version_before);
+
+    let ran_after_60s = Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        None,
+    )
+    .run_at(&stamp, T0 + 60);
+    assert!(ran_after_60s, "call after 60 s runs again");
+    assert_eq!(reader.rx().data_version().unwrap(), version_before);
+
+    let fresh_process_stamp = AtomicI64::new(i64::MIN);
+    let ran_fresh = Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        None,
+    )
+    .run_at(&fresh_process_stamp, T0 + 61);
+    assert!(ran_fresh, "fresh process runs at once");
+    assert_eq!(reader.rx().data_version().unwrap(), version_before);
+}

@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI64, Ordering};
 
 use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
@@ -38,10 +39,10 @@ const LOG_EVERY: i64 = 10 * 60;
 const LOOK_AFTER: i64 = 10 * 60;
 const HOLD_LIMIT: i64 = 30 * 60;
 const CALLS: usize = 20;
-const LAST_RUN: &str = "pulse";
 const SIGN: &str = "watchsign";
 const SKILL_TRY: &str = "skilltry";
 const NUDGES: &str = "watchnudge";
+static LAST_RUN: AtomicI64 = AtomicI64::new(i64::MIN);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
@@ -489,21 +490,20 @@ impl<'a> Pulse<'a> {
     }
 
     pub fn run(&mut self) {
-        let now = clock::now();
-        let last = keep::Keep::on(self.conn)
-            .note_get(LAST_RUN, "all")
-            .ok()
-            .flatten()
-            .and_then(|text| text.parse::<i64>().ok())
-            .unwrap_or(0);
-        if now - last < EVERY {
-            return;
+        self.run_at(&LAST_RUN, clock::now());
+    }
+
+    pub fn run_at(&mut self, last_run: &AtomicI64, now: i64) -> bool {
+        let last = last_run.load(Ordering::Relaxed);
+        if last != i64::MIN && now.saturating_sub(last) < EVERY {
+            return false;
         }
-        let _ = keep::Keep::on(self.conn).note_put(LAST_RUN, "all", &now.to_string());
+        last_run.store(now, Ordering::Relaxed);
         uncounted::tick();
         for act in self.look(now) {
             self.do_act(act, now);
         }
+        true
     }
 
     fn changed(path: Option<&std::path::PathBuf>) -> i64 {

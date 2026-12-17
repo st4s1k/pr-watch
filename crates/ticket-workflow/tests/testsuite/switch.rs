@@ -663,6 +663,25 @@ esac
 
     #[cfg(target_os = "macos")]
     #[test]
+    fn a_tar_that_still_writes_when_its_reader_has_left_does_not_stop_the_build() {
+        let build = Build::new();
+        fs::create_dir_all(build.s.bin()).unwrap();
+        let slow = build.s.bin().join("tar");
+        fs::write(
+            &slow,
+            "#!/bin/bash\n/usr/bin/tar \"$@\" || exit\ncase \" $* \" in *' -cf - '*) sleep 0.3; head -c 200000 /dev/zero ;; esac\n",
+        )
+        .unwrap();
+        fs::set_permissions(&slow, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let run = build.run(&[], "", "");
+        assert!(run.status.success(), "{}", said(&run));
+        let carried = build.out.join("PR Watch.app/Contents/Resources/pr-watch");
+        assert!(carried.join("CHANGELOG.md").exists());
+        assert!(carried.join("skills-prw").is_dir());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
     fn the_symbols_ship_without_the_relocations_that_name_the_build_folder() {
         let build = Build::new();
         let run = build.run(&[], "", "");

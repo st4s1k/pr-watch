@@ -168,7 +168,9 @@ plutil -lint -s "$APP/Contents/Info.plist"
 if [ -z "$LINK" ]; then
   RES="$APP/Contents/Resources/pr-watch"
   mkdir -p "$RES/bin"
-  release_files | tar -C "$REPO_DIR" --null -T - -cf - | tar -C "$RES" -xf -
+  # through a file, not a pipe: the unpacking tar leaves at the end mark, and the packing one's last bytes then fail the build
+  release_files | tar -C "$REPO_DIR" --null -T - -cf "$WORK/files.tar"
+  tar -C "$RES" -xf "$WORK/files.tar"
   install -m 755 "$WORK/pr-watch" "$RES/bin/pr-watch"
   install -m 755 "$WORK/ticket-workflow" "$RES/bin/ticket-workflow"
   install -m 755 "$WORK/pr-watch-session" "$RES/bin/pr-watch-session"

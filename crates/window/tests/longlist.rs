@@ -165,22 +165,19 @@ fn rows(height: fn(usize) -> f32, view: f32) -> Harness<'static, Rows> {
         content: 0.0,
         text: None,
     };
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, |_| {})
         .with_size(egui::vec2(WIDE, view))
-        .with_context_setup(|ctx| {
-            ctx.global_style_mut(|style| style.spacing.scroll.kinetic.rubber_band = false);
-        })
         .build_ui_state(|ui, rows: &mut Rows| rows.show(ui), rows);
     harness.run_steps(4);
     harness
 }
 
 fn even(_: usize) -> f32 {
-    20.0
+    prw_ui::theme::ROW
 }
 
 fn mixed(at: usize) -> f32 {
-    20.0 + float(at * 7 % 5) * 8.0
+    prw_ui::theme::ROW + float(at * 7 % 5) * 8.0
 }
 
 fn float(count: usize) -> f32 {

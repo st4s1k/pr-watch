@@ -273,9 +273,8 @@ impl Screen {
         let mut state = PanelState::default();
         state.poll(prw, 0.0);
         state.poll(prw, 0.0);
-        let mut harness = Harness::builder()
+        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, Window::setup)
             .with_size(egui::vec2(300.0, 760.0))
-            .with_context_setup(Window::setup)
             .build_ui(move |ui| {
                 PanelView::show(ui, &state, false);
             });
@@ -309,9 +308,8 @@ fn fresh(name: &str) -> PathBuf {
 
 pub fn window(name: &str, prw: Fixed, set_up: fn(&mut App)) -> Harness<'static, App> {
     let file = fresh(name);
-    Harness::builder()
+    prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, Window::setup)
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(file, Box::new(prw));
             set_up(&mut app);

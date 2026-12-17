@@ -20,9 +20,8 @@ pub fn window_served(prs: MyPrs) -> Fixed {
 
 pub fn drawn_window(feed: Fixed, selected: Option<String>) -> Harness<'static, App> {
     let layout = super::fresh("windowed.json");
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, super::setup)
         .with_size(vec2(1600.0, 900.0))
-        .with_context_setup(super::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(feed));

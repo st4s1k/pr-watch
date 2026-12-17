@@ -3,15 +3,14 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use num_traits::ToPrimitive;
 use prw_ui::stepbar::{step_bar, Seg};
-use prw_ui::theme::{self, Tone, SPRING_NIGHT, STEP_BAR_GAP};
+use prw_ui::theme::{Tone, SPRING_NIGHT, STEP_BAR_GAP};
 
 const ROOM: f32 = 200.0;
 const MARGIN: f32 = 8.0;
 
 fn bar_of(what: &'static str, segs: &'static [Seg]) -> Harness<'static> {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, |_| {})
         .with_size(vec2(ROOM, 24.0))
-        .with_context_setup(|ctx| theme::install(ctx, &SPRING_NIGHT))
         .build_ui(move |ui| {
             step_bar(ui, what, segs);
         });

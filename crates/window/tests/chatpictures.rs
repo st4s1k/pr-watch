@@ -293,10 +293,10 @@ fn chat_ticket_row_pictures() {
         prs.jira_signed_in = true;
         let fixed = Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD);
         let layout = common::watching::fresh(&format!("chat-ticket-row-{tone}.json"));
-        let mut harness = Harness::builder()
-            .with_size(eframe::egui::vec2(1400.0, 900.0))
-            .with_context_setup(crate::common::setup)
-            .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(eframe::egui::vec2(1400.0, 900.0))
+                .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
         harness.run_steps(3);
         harness.state_mut().close_pane(Pane::List);
         harness.state_mut().close_pane(Pane::Detail);
@@ -356,10 +356,10 @@ fn question_pictures() {
         prs.jira_signed_in = true;
         let fixed = Fixed::new(prs, ASKS_WORLD, REVIEWS_WORLD);
         let layout = common::watching::fresh(&format!("questions-{tone}.json"));
-        let mut harness = Harness::builder()
-            .with_size(eframe::egui::vec2(1400.0, 900.0))
-            .with_context_setup(crate::common::setup)
-            .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(eframe::egui::vec2(1400.0, 900.0))
+                .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
         harness.run_steps(3);
         harness.state_mut().close_pane(Pane::List);
         harness.state_mut().close_pane(Pane::Detail);

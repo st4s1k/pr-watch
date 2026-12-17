@@ -41,18 +41,18 @@ fn window(name: &str) -> (Harness<'static, App>, Held) {
     let data = world();
     let key = data.band.cards[0].key.clone();
     let (prw, held) = Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD).holding();
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(prw));
-            app.focus_pane(prw_window::pane::Pane::Detail);
-            app.state.selected = Some(key.clone());
-            for part in ["row f1", "row behind-1"] {
-                app.state.folds.keep(&Folds::part(&key, part), true);
-            }
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(prw));
+                app.focus_pane(prw_window::pane::Pane::Detail);
+                app.state.selected = Some(key.clone());
+                for part in ["row f1", "row behind-1"] {
+                    app.state.folds.keep(&Folds::part(&key, part), true);
+                }
+                app
+            });
     harness.run_steps(8);
     (harness, held)
 }

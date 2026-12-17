@@ -27,11 +27,11 @@ fn window(
     let feed = Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD);
     let calls = Arc::clone(&feed.calls);
     let hold = Arc::clone(&feed.hold_presses);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_accessibility_check(true)
-        .build_eframe(move |_cc| App::new(layout, Box::new(feed)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1600.0, 900.0))
+            .with_accessibility_check(true)
+            .build_eframe(move |_cc| App::new(layout, Box::new(feed)));
     harness
         .state_mut()
         .focus_pane(prw_window::pane::Pane::Detail);

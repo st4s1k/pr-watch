@@ -96,11 +96,11 @@ fn drawn_with(width: f32, window: Option<f64>) -> egui_kittest::Harness<'static>
         line: Ok(line),
         ..Usage::default()
     };
-    let mut h = egui_kittest::Harness::builder()
-        .with_size(vec2(width, 400.0))
-        .with_pixels_per_point(2.0)
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| UsageCard::figures(ui, &u));
+    let mut h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(vec2(width, 400.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(move |ui| UsageCard::figures(ui, &u));
     h.run_ok();
     assert!(h.query_by_label("This week").is_some());
     h
@@ -376,11 +376,13 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
         if rows {
             shown.extend(UsageCard::agy_rows(true, None, &SPRING_NIGHT));
         }
-        let mut h = egui_kittest::Harness::builder()
-            .with_size(vec2(600.0, 160.0))
-            .with_pixels_per_point(2.0)
-            .with_context_setup(crate::fonts::Fonts::install)
-            .build_ui(move |ui| UsageCard::sources(ui, &shown));
+        let mut h = prw_ui::kit_harness::builder(
+            &prw_ui::theme::SPRING_NIGHT,
+            crate::fonts::Fonts::install,
+        )
+        .with_size(vec2(600.0, 160.0))
+        .with_pixels_per_point(2.0)
+        .build_ui(move |ui| UsageCard::sources(ui, &shown));
         h.run_ok();
         assert_eq!(h.query_by_label("Extra usage").is_some(), rows);
         assert_eq!(h.query_by_label("Claude API credit").is_some(), rows);
@@ -483,11 +485,11 @@ fn pool_top_shows_head_facts_and_both_reset_times() {
         &[],
         &at.to_zoned(tz.clone()),
     );
-    let mut h = egui_kittest::Harness::builder()
-        .with_size(vec2(900.0, 240.0))
-        .with_pixels_per_point(2.0)
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| UsageCard::figures(ui, &u));
+    let mut h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(vec2(900.0, 240.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(move |ui| UsageCard::figures(ui, &u));
     h.run_ok();
     assert!(h.query_by_label("19 %").is_some());
     assert!(h.query_by_label("16.0 %").is_some());
@@ -642,11 +644,11 @@ fn pool_card_paces_the_pool() {
         read["pace"]["chart"]
     );
     let mut board = Board::new(read);
-    let mut harness = egui_kittest::Harness::builder()
-        .with_size(vec2(900.0, 900.0))
-        .with_pixels_per_point(2.0)
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| UsageCard::body(ui, &mut board));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(vec2(900.0, 900.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(move |ui| UsageCard::body(ui, &mut board));
     harness.run_ok();
     assert!(harness.query_by_label("Builds may use").is_some());
     assert!(harness
@@ -684,11 +686,11 @@ fn claude_in_use_keeps_existing_card_layout() {
         "usage": usage,
     });
     let mut board = Board::new(read);
-    let mut harness = egui_kittest::Harness::builder()
-        .with_size(vec2(900.0, 700.0))
-        .with_pixels_per_point(2.0)
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| UsageCard::usage(ui, &mut board));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(vec2(900.0, 700.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(move |ui| UsageCard::usage(ui, &mut board));
     harness.run_ok();
     assert!(harness.query_by_label("Max 5x").is_some());
     assert!(harness.query_by_label("Claude subscription").is_none());
@@ -704,46 +706,46 @@ fn narrow_card_keeps_left_axis_tag_inside_card() {
         None::<(f32, eframe::egui::Rect, Vec<eframe::egui::Rect>)>,
     ));
     let out = Rc::clone(&captured);
-    let mut h = egui_kittest::Harness::builder()
-        .with_size(vec2(300.0, 260.0))
-        .with_pixels_per_point(2.0)
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| {
-            let plot = WeekPlot {
-                id: "narrow-axis-tag",
-                top: 100.0,
-                week_colour: SPRING_NIGHT.muted,
-                day_marks: WeekAxis::days(),
-                lit_day: None,
-                staircase: vec![],
-                plan_lines: vec![],
-                week_line: vec![[50.0, 50.0], [100.0, 40.0]],
-                quiet_from: None,
-                free_at: None,
-                pause_line: vec![],
-                go_on_line: vec![],
-                spend: None,
-                ring: None,
-                extra: vec![],
-                extra_label: None,
-                allowed: None,
-                prwatch: vec![],
-                builds: vec![],
-                used: vec![[0.0, 0.0], [50.0, 50.0]],
-                ahead: vec![],
-                wait_dot: None,
-                run_out: None,
-                lit_line: None,
-                tags: vec![AxisTag {
-                    words: "7.7 % until 07:00".into(),
-                    colour: SPRING_NIGHT.red,
-                    y: 40.0,
-                }],
-            };
-            let card_left = ui.max_rect().left();
-            let outcome = SharedWeekChart::show(ui, &plot);
-            *out.borrow_mut() = Some((card_left, outcome.response.rect, outcome.tag_rects));
-        });
+    let mut h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(vec2(300.0, 260.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(move |ui| {
+                let plot = WeekPlot {
+                    id: "narrow-axis-tag",
+                    top: 100.0,
+                    week_colour: SPRING_NIGHT.muted,
+                    day_marks: WeekAxis::days(),
+                    lit_day: None,
+                    staircase: vec![],
+                    plan_lines: vec![],
+                    week_line: vec![[50.0, 50.0], [100.0, 40.0]],
+                    quiet_from: None,
+                    free_at: None,
+                    pause_line: vec![],
+                    go_on_line: vec![],
+                    spend: None,
+                    ring: None,
+                    extra: vec![],
+                    extra_label: None,
+                    allowed: None,
+                    prwatch: vec![],
+                    builds: vec![],
+                    used: vec![[0.0, 0.0], [50.0, 50.0]],
+                    ahead: vec![],
+                    wait_dot: None,
+                    run_out: None,
+                    lit_line: None,
+                    tags: vec![AxisTag {
+                        words: "7.7 % until 07:00".into(),
+                        colour: SPRING_NIGHT.red,
+                        y: 40.0,
+                    }],
+                };
+                let card_left = ui.max_rect().left();
+                let outcome = SharedWeekChart::show(ui, &plot);
+                *out.borrow_mut() = Some((card_left, outcome.response.rect, outcome.tag_rects));
+            });
     h.run_steps(2);
     let (card_left, rect, tag_rects) = captured.borrow().clone().unwrap();
     assert_eq!(tag_rects.len(), 1);
@@ -836,11 +838,11 @@ fn pool_card_read(settings: &Settings, usage: Usage) -> serde_json::Value {
 
 fn card_harness(read: serde_json::Value) -> egui_kittest::Harness<'static> {
     let mut board = Board::new(read);
-    let mut harness = egui_kittest::Harness::builder()
-        .with_size(vec2(900.0, 900.0))
-        .with_pixels_per_point(2.0)
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| UsageCard::usage(ui, &mut board));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(vec2(900.0, 900.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(move |ui| UsageCard::usage(ui, &mut board));
     harness.run_ok();
     harness
 }
@@ -941,11 +943,11 @@ fn pool_card_shows_week_day_toggle_and_renders_day_view() {
     });
     Chart::fill_in(&mut read, &TimeZone::system());
     let mut board = Board::new(read.clone());
-    let mut week = egui_kittest::Harness::builder()
-        .with_size(vec2(900.0, 900.0))
-        .with_pixels_per_point(2.0)
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| UsageCard::body(ui, &mut board));
+    let mut week =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(vec2(900.0, 900.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(move |ui| UsageCard::body(ui, &mut board));
     week.run_ok();
     assert!(week.query_by_label("Week").is_some());
     assert!(week.query_by_label("Day").is_some());
@@ -955,11 +957,11 @@ fn pool_card_shows_week_day_toggle_and_renders_day_view() {
 
     let mut day_board = Board::new(read);
     day_board.picks.insert("chart".into(), "Day".into());
-    let mut day = egui_kittest::Harness::builder()
-        .with_size(vec2(900.0, 900.0))
-        .with_pixels_per_point(2.0)
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| UsageCard::body(ui, &mut day_board));
+    let mut day =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(vec2(900.0, 900.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(move |ui| UsageCard::body(ui, &mut day_board));
     day.run_ok();
     assert!(day.query_by_label("Back to the week").is_some());
     assert!(day.query_all_by_label("Builds").count() >= 2);
@@ -1330,14 +1332,14 @@ fn api_source_shows_api_figures_hides_extra_credit_and_off_rows() {
     assert_eq!(facts[0].what, "in use");
 
     let mut board = Board::new(read.clone());
-    let harness = egui_kittest::Harness::builder()
-        .with_size(vec2(900.0, 500.0))
-        .with_pixels_per_point(2.0)
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| {
-            crate::header::Header::show(ui, &mut board);
-            UsageCard::body(ui, &mut board);
-        });
+    let harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(vec2(900.0, 500.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(move |ui| {
+                crate::header::Header::show(ui, &mut board);
+                UsageCard::body(ui, &mut board);
+            });
     let mut h = harness;
     h.run_ok();
     assert!(h.query_by_label("$1.50").is_some());
@@ -1377,14 +1379,14 @@ fn day_split_and_day_view_render_without_three_caller_zeros_when_who_null() {
     };
     let read = serde_json::json!({ "usage": u });
     let mut board = Board::new(read);
-    let mut h = egui_kittest::Harness::builder()
-        .with_size(vec2(900.0, 700.0))
-        .with_pixels_per_point(2.0)
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| {
-            crate::weekchart::WeekChart::day_split(ui, &u, &day);
-            crate::dayview::DayView::day(ui, &mut board, &u);
-        });
+    let mut h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(vec2(900.0, 700.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(move |ui| {
+                crate::weekchart::WeekChart::day_split(ui, &u, &day);
+                crate::dayview::DayView::day(ui, &mut board, &u);
+            });
     h.run_ok();
     assert!(h.query_by_label("Builds").is_none());
     assert!(h.query_by_label("PR Watch").is_none());
@@ -1510,11 +1512,13 @@ fn body_names_the_active_source_for_claude_and_antigravity_pools() {
         );
         let read = pool_card_read(&settings, Usage::default());
         let mut board = Board::new(read);
-        let mut harness = egui_kittest::Harness::builder()
-            .with_size(vec2(900.0, 900.0))
-            .with_pixels_per_point(2.0)
-            .with_context_setup(crate::fonts::Fonts::install)
-            .build_ui(move |ui| UsageCard::body(ui, &mut board));
+        let mut harness = prw_ui::kit_harness::builder(
+            &prw_ui::theme::SPRING_NIGHT,
+            crate::fonts::Fonts::install,
+        )
+        .with_size(vec2(900.0, 900.0))
+        .with_pixels_per_point(2.0)
+        .build_ui(move |ui| UsageCard::body(ui, &mut board));
         harness.run_ok();
         assert_eq!(
             harness

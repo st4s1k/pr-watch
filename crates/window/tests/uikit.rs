@@ -164,9 +164,8 @@ fn harness_in(name: &str) -> (Harness<'static, App>, PathBuf) {
     let dir = fresh_dir(name);
     let file = dir.join("layout.json");
     let app = App::new(file, Box::new(Quiet));
-    let harness = Harness::builder()
+    let harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
         .with_size(eframe::egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
         .with_accessibility_check(true)
         .build_eframe(|_cc| app);
     (harness, dir)
@@ -245,16 +244,16 @@ fn editing_a_setting_redraws_the_part_live() {
 
 #[test]
 fn full_width_parts_keep_setting_fields_inside_pane() {
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1040.0, 920.0))
-        .with_context_setup(crate::common::setup)
-        .with_accessibility_check(true)
-        .build_ui_state(
-            |ui, state: &mut UiKitState| {
-                UiKit { state }.ui(ui);
-            },
-            UiKitState::new(),
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1040.0, 920.0))
+            .with_accessibility_check(true)
+            .build_ui_state(
+                |ui, state: &mut UiKitState| {
+                    UiKit { state }.ui(ui);
+                },
+                UiKitState::new(),
+            );
     harness.run();
     let max_x = harness.ctx.viewport_rect().right();
 

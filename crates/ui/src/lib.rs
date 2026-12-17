@@ -13,6 +13,8 @@ pub mod gatecontrols;
 pub mod icons;
 pub mod inline;
 pub mod kit;
+#[cfg(feature = "kittest")]
+pub mod kit_harness;
 pub mod kitparts;
 pub mod loadmeter;
 pub mod loadpanel;

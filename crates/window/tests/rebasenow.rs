@@ -35,18 +35,18 @@ fn window(name: &str) -> (Harness<'static, App>, Held) {
     let data = world();
     let key = data.band.cards[0].key.clone();
     let (prw, held) = Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD).holding();
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(prw));
-            app.focus_pane(prw_window::pane::Pane::Detail);
-            app.state.selected = Some(key.clone());
-            app.state
-                .folds
-                .keep(&Folds::part(&key, "row behind-1"), true);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(prw));
+                app.focus_pane(prw_window::pane::Pane::Detail);
+                app.state.selected = Some(key.clone());
+                app.state
+                    .folds
+                    .keep(&Folds::part(&key, "row behind-1"), true);
+                app
+            });
     harness.run_steps(8);
     (harness, held)
 }
@@ -190,15 +190,15 @@ fn a_succeeded_switch_keeps_its_new_state_when_follow_up_read_fails() {
     let key = data.band.cards[0].key.clone();
     let (prw, held) = Fixed::new(data.clone(), TICKETS_WORLD, REVIEWS_WORLD).holding();
     let (prw, prs_held) = prw.holding_my_prs();
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(prw));
-            app.focus_pane(prw_window::pane::Pane::Detail);
-            app.state.selected = Some(key.clone());
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(prw));
+                app.focus_pane(prw_window::pane::Pane::Detail);
+                app.state.selected = Some(key.clone());
+                app
+            });
     harness.run_steps(2);
     prs_held.lock().unwrap()[0].send(Ok(data)).unwrap();
     harness.run_steps(8);
@@ -232,18 +232,18 @@ fn a_failed_rebase_ask_repaints_at_once_with_its_reason() {
     let data = world();
     let key = data.band.cards[0].key.clone();
     let (prw, rebase_held) = Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD).holding_rebase();
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(prw));
-            app.focus_pane(prw_window::pane::Pane::Detail);
-            app.state.selected = Some(key.clone());
-            app.state
-                .folds
-                .keep(&Folds::part(&key, "row behind-1"), true);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(prw));
+                app.focus_pane(prw_window::pane::Pane::Detail);
+                app.state.selected = Some(key.clone());
+                app.state
+                    .folds
+                    .keep(&Folds::part(&key, "row behind-1"), true);
+                app
+            });
     harness.run_steps(8);
     harness.get_by_label("Rebase now").click();
     harness.run_steps(2);
@@ -275,14 +275,14 @@ fn rebase_all_stays_hidden_until_the_list_reads_again() {
     data.band.rebase_all = vec![key0.clone(), "api#214".into()];
     let (prw, held) = Fixed::new(data.clone(), TICKETS_WORLD, REVIEWS_WORLD).holding();
     let (prw, prs_held) = prw.holding_my_prs();
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(prw));
-            app.state.selected = Some(key0.clone());
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(prw));
+                app.state.selected = Some(key0.clone());
+                app
+            });
     harness.run_steps(2);
     prs_held.lock().unwrap()[0].send(Ok(data)).unwrap();
     harness.run_steps(8);
@@ -343,10 +343,10 @@ fn rebase_all_says_why_in_the_band_when_the_ask_fails() {
     data.band.rebase_all = vec![key0.clone(), "api#214".into()];
     let (prw, held) = Fixed::new(data.clone(), TICKETS_WORLD, REVIEWS_WORLD).holding_rebase();
     let (prw, prs_held) = prw.holding_my_prs();
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(2);
     prs_held.lock().unwrap()[0].send(Ok(data)).unwrap();
     harness.run_steps(8);
@@ -404,17 +404,17 @@ fn rebase_question_for_one_and_several_prs_uses_calm_copy_main_button_and_keeps_
     let mut data = world();
     let key0 = data.band.cards[0].key.clone();
     data.band.rebase_all = vec![key0.clone(), "api#214".into()];
-    let mut all_harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
-            );
-            app.state.selected = Some(key0.clone());
-            app
-        });
+    let mut all_harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .build_eframe(move |_cc| {
+                let mut app = App::new(
+                    layout,
+                    Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
+                );
+                app.state.selected = Some(key0.clone());
+                app
+            });
     all_harness.run_steps(8);
     all_harness.get_by_label("Rebase all behind").click();
     all_harness.run_steps(4);

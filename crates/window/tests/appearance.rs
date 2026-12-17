@@ -215,18 +215,18 @@ fn open(
         keeps: Arc::clone(&keeps),
     };
     let layout = layout(name);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(prw));
-            if settings {
-                app.focus_pane(Pane::Settings);
-                app.state.settings.section = Section::Appearance;
-            }
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1600.0, 900.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(prw));
+                if settings {
+                    app.focus_pane(Pane::Settings);
+                    app.state.settings.section = Section::Appearance;
+                }
+                app
+            });
     harness.run_steps(4);
     Opened { harness, keeps }
 }

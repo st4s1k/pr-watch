@@ -1,2 +1,6 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+
+disallowed-methods = [
+    { path = "egui_kittest::HarnessBuilder::with_context_setup", reason = "use prw_ui::kit_harness::builder so light palettes get the light theme", allow-invalid = true },
+]

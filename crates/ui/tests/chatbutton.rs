@@ -1,6 +1,5 @@
 use egui::{vec2, Context};
 use egui_kittest::kittest::Queryable;
-use egui_kittest::Harness;
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::theme::{self, SPRING_NIGHT};
 
@@ -10,9 +9,8 @@ fn set_up(ctx: &Context) {
 }
 
 fn names(words: bool, unread: bool) -> Vec<&'static str> {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(200.0, 60.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             let _ = ChatButton {
                 about: "API-31",

@@ -57,15 +57,15 @@ fn prs_window(name: &str, pane: Pane) -> Harness<'static, App> {
     let _ = std::fs::remove_file(&layout);
     let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
     prs.jira_signed_in = true;
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            App::new(
-                layout,
-                Box::new(Fixed::new(prs, STAGES_TICKETS_WORLD, REVIEWS_WORLD)),
-            )
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| {
+                App::new(
+                    layout,
+                    Box::new(Fixed::new(prs, STAGES_TICKETS_WORLD, REVIEWS_WORLD)),
+                )
+            });
     harness.run_steps(3);
     harness.state_mut().focus_pane(pane);
     harness.state_mut().focus_pane(Pane::Detail);
@@ -769,26 +769,26 @@ fn body_harness(
         message: String::new(),
         rows: comments,
     }));
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(520.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_ui_state(
-            |ui, (row, view): &mut (TicketRow, ExpandView)| {
-                let t = theme::tokens(ui.ctx());
-                ui.painter().rect_filled(ui.max_rect(), 0.0, t.bg);
-                egui::Frame::new()
-                    .inner_margin(egui::Margin::symmetric(
-                        theme::DETAIL_PAD_X,
-                        theme::DETAIL_PAD_Y,
-                    ))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        TicketBody { row, view }.show(ui);
-                    });
-            },
-            (row, view),
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(520.0, 900.0))
+            .with_render_cursor(false)
+            .build_ui_state(
+                |ui, (row, view): &mut (TicketRow, ExpandView)| {
+                    let t = theme::tokens(ui.ctx());
+                    ui.painter().rect_filled(ui.max_rect(), 0.0, t.bg);
+                    egui::Frame::new()
+                        .inner_margin(egui::Margin::symmetric(
+                            theme::DETAIL_PAD_X,
+                            theme::DETAIL_PAD_Y,
+                        ))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            TicketBody { row, view }.show(ui);
+                        });
+                },
+                (row, view),
+            );
     theme::install(&harness.ctx, palette);
     harness.run_steps(4);
     harness

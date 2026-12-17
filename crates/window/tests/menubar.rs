@@ -18,10 +18,10 @@ fn open(name: &str) -> Harness<'static, App> {
         .join(name);
     std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
     let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
     harness
 }

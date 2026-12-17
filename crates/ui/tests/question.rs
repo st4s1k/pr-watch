@@ -30,9 +30,8 @@ fn asking_kind(first: bool, calm: bool) -> Harness<'static, Asked> {
         "Its session closes.".to_string(),
         "Nothing of it was on GitHub.".to_string(),
     ];
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(480.0, 320.0))
-        .with_context_setup(set_up)
         .build_ui_state(
             move |ui, asked: &mut Asked| {
                 let ctx = ui.ctx().clone();

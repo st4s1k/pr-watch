@@ -311,9 +311,8 @@ fn open(name: &str, dark: bool, answers: Vec<Told>) -> Harness<'static, App> {
     common::watching::fix_clock();
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.json"));
     let _ = std::fs::remove_file(&layout);
-    let mut h = Harness::builder()
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
         .with_size(egui::vec2(1060.0, 1250.0))
-        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     h.run_steps(3);
@@ -590,10 +589,9 @@ fn save_picture(dir: &PathBuf, name: &str, dark: bool) {
     common::watching::fix_clock();
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.json"));
     let _ = std::fs::remove_file(&layout);
-    let mut h = Harness::builder()
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
         .with_size(egui::vec2(1000.0, 1210.0))
         .with_pixels_per_point(2.0)
-        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     h.run_steps(3);

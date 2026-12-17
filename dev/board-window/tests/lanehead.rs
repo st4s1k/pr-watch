@@ -892,23 +892,21 @@ fn a_button_at_rest_has_no_fill_and_no_edge() {
             _ => false,
         }
     }
-    let mut h = egui_kittest::Harness::builder()
-        .with_size(eframe::egui::vec2(80.0, 40.0))
-        .with_context_setup(|ctx| {
-            theme::install(ctx, &SPRING_NIGHT);
-            prw_dev::fonts::Fonts::install(ctx);
-            egui_extras::install_image_loaders(ctx);
-        })
-        .build_ui(|ui| {
-            prw_ui::controls::quiet_button(
-                ui,
-                Icon::Refresh.image(theme::ICON_BOX),
-                "Refresh",
-                "",
-                true,
-                None,
-            );
-        });
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, |ctx| {
+        prw_dev::fonts::Fonts::install(ctx);
+        egui_extras::install_image_loaders(ctx);
+    })
+    .with_size(eframe::egui::vec2(80.0, 40.0))
+    .build_ui(|ui| {
+        prw_ui::controls::quiet_button(
+            ui,
+            Icon::Refresh.image(theme::ICON_BOX),
+            "Refresh",
+            "",
+            true,
+            None,
+        );
+    });
     h.run_ok();
     assert!(!h.output().shapes.iter().any(|s| has_rect(&s.shape)));
 }

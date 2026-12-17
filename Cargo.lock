@@ -5304,6 +5304,7 @@ dependencies = [
  "libc",
  "num-traits",
  "proptest",
+ "prw-ui",
  "serde_json",
  "testkit",
 ]

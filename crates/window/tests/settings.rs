@@ -374,11 +374,11 @@ impl Prw for Fake {
 
 fn harness(name: &str, prw: Fake) -> Harness<'static, App> {
     let layout = fresh(name);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_accessibility_check(true)
-        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .with_accessibility_check(true)
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
     harness
 }

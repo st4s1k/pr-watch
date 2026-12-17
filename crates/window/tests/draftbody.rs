@@ -15,12 +15,12 @@ fn body(world: &str) -> DraftBody {
 fn drawn(world: &str) -> Harness<'static> {
     let draft = body(world);
     let mut open = HashSet::new();
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(640.0, 520.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui(move |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| draft.show(ui, &mut open));
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(640.0, 520.0))
+            .build_ui(move |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| draft.show(ui, &mut open));
+            });
     harness.run();
     harness
 }

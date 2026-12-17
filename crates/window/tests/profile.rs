@@ -3,7 +3,6 @@ use crate::measured::Measured;
 use crate::screen::{self, layout, only, window, Screen};
 use eframe::egui::{self, Key};
 use egui_kittest::kittest::Queryable;
-use egui_kittest::Harness;
 use prw_window::app::App;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
@@ -221,9 +220,8 @@ fn a_save_that_cannot_write_says_so() {
 fn the_ui_kit_pane_is_a_scope_of_the_profile() {
     let mut profiler = Profiler::new(layout("ui-kit-scope").with_extension("puffin"));
     profiler.toggle();
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, Window::setup)
         .with_size(egui::vec2(1040.0, 920.0))
-        .with_context_setup(Window::setup)
         .build_ui_state(
             |ui, state: &mut UiKitState| {
                 UiKit { state }.ui(ui);

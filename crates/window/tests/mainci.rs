@@ -13,15 +13,15 @@ fn sidebar(watched: Vec<Watched>) -> Harness<'static, State> {
         watched,
         ..Default::default()
     });
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(320.0, 400.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                Sidebar { state }.ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(320.0, 400.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Sidebar { state }.ui(ui);
+                },
+                state,
+            );
     harness.run();
     harness
 }

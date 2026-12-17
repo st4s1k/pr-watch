@@ -1,5 +1,4 @@
 use egui::{vec2, Context, FontDefinitions, FontFamily, Ui};
-use egui_kittest::Harness;
 use prw_ui::kit::{
     Catalog, CatalogError, Fixture, Part, PartKind, PartState, PartStates, StateEntry,
 };
@@ -243,6 +242,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "splitrow.rs::switch_w",
     "splitrow.rs::text_w",
     "splitrow.rs::wrap",
+    "kit_harness.rs::builder",
     "whole.rs::of",
     "whole.rs::unsigned",
     "whole.rs::count",
@@ -424,9 +424,8 @@ fn a_part_with_no_states_cannot_be_listed() {
 
 fn render_part_with(part_id: &'static str, state: PartState, fixture: Fixture) -> Vec<u8> {
     let catalog = Catalog::toolkit();
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(460.0, 260.0))
-        .with_context_setup(set_up)
         .with_render_cursor(false)
         .with_accessibility_check(true)
         .build_ui_state(
@@ -522,9 +521,8 @@ fn table_parts_hover_uses_forced_hover_and_keeps_accent_bar() {
     let catalog = Catalog::toolkit();
     let part = catalog.by_id("table-parts").expect("table-parts exists");
     let fixture = Fixture::from_settings(&part.settings());
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(460.0, 260.0))
-        .with_context_setup(set_up)
         .with_render_cursor(false)
         .with_accessibility_check(true)
         .build_ui_state(
@@ -556,9 +554,8 @@ fn plot_parts_clamp_width_to_available_width() {
         let part = catalog.by_id(part_id).expect("part exists");
         let fixture = Fixture::from_settings(&part.settings());
         let mut measured = 0.0_f32;
-        let mut harness = Harness::builder()
+        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
             .with_size(vec2(500.0, 320.0))
-            .with_context_setup(set_up)
             .with_render_cursor(false)
             .build_ui_state(
                 move |ui, (cat, fix, out): &mut (Catalog, Fixture, f32)| {

@@ -74,6 +74,7 @@ rfd = { version = "0.15", default-features = false } # the "Stop all and quit" q
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot"] }
+prw-ui = { path = "../../crates/ui", features = ["kittest"] }
 syn = { version = "2", features = ["full", "visit"] }
 
 [profile.dev]

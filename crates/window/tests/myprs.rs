@@ -327,10 +327,10 @@ impl Prw for FakePrw {
 
 fn harness(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {
     let layout = fresh(name);
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
     harness.state_mut().focus_pane(Pane::Detail);
     harness.run_steps(2);
@@ -685,10 +685,10 @@ fn a_wait_asks_for_no_frame_before_its_answer() {
         ],
     );
     let layout = fresh("repaint-schedule.json");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1600.0, 900.0))
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
 
     harness.step();
     let after_answer = repaint_delay(&harness);
@@ -763,10 +763,10 @@ fn check_finishing_during_an_in_flight_read_triggers_a_fresh_read() {
         ],
     );
     let layout = fresh("overlap-check-read.json");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1600.0, 900.0))
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(2);
     assert!(harness.query_by_label("Before check").is_some());
     assert_eq!(handle.reads.load(Ordering::SeqCst), 1);
@@ -868,19 +868,19 @@ fn detail_head_keeps_link_and_calls_inside_a_narrow_pane() {
     state.my_prs = Some(data);
 
     let width = 240.0;
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(width, 200.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                Detail {
-                    state,
-                    view: MainView::MyPrs,
-                }
-                .ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(width, 200.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Detail {
+                        state,
+                        view: MainView::MyPrs,
+                    }
+                    .ui(ui);
+                },
+                state,
+            );
     harness.run();
 
     let link = harness.get_by_label("#42 ↗");
@@ -907,15 +907,15 @@ fn clicking_the_pr_number_link_on_a_row_opens_its_url_without_selecting_the_row(
     let mut state = State::new();
     state.my_prs = Some(calm_world(&card.title));
 
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 200.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                List { state }.ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(720.0, 200.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
     harness.run_steps(2);
 
     harness.get_by_label("repo #42 ↗").click();
@@ -1657,15 +1657,15 @@ fn clicking_a_row_opens_fold_and_plan_code_pieces() {
 }
 
 fn code_pill_bounds_y(width: f32, pieces: Vec<UiPiece>) -> Option<(u32, u32)> {
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(width, 160.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_ui(move |ui| {
-            egui::CentralPanel::default().show(ui, |ui| {
-                InlineText::draw(ui, &pieces, SPRING_NIGHT.text);
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(width, 160.0))
+            .with_render_cursor(false)
+            .build_ui(move |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    InlineText::draw(ui, &pieces, SPRING_NIGHT.text);
+                });
             });
-        });
     harness.run_steps(2);
     let img = harness.render().expect("render inline pieces");
     let pill = SPRING_NIGHT.raised.to_array();
@@ -1866,10 +1866,10 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
         initial: Arc::new(Mutex::new(Some(world_with(card)))),
     };
     let layout = fresh("revert-autofix.json");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1600.0, 900.0))
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
     harness.state_mut().focus_pane(Pane::Detail);
 
@@ -1903,10 +1903,10 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
         initial: Arc::new(Mutex::new(Some(world_with(card2)))),
     };
     let layout2 = fresh("revert-autopush.json");
-    let mut harness2 = Harness::builder()
-        .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(|_cc| App::new(layout2, Box::new(prw2)));
+    let mut harness2 =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1600.0, 900.0))
+            .build_eframe(|_cc| App::new(layout2, Box::new(prw2)));
     harness2.run_steps(3);
     harness2.state_mut().focus_pane(Pane::Detail);
 
@@ -1961,19 +1961,19 @@ fn ready_fold_still_renders_heads_and_optional_checks() {
     state.selected = Some(card.key.clone());
     state.folds.keep(&Folds::part(&card.key, "soft"), true);
     state.my_prs = Some(world_with(card));
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 400.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                Detail {
-                    state,
-                    view: MainView::MyPrs,
-                }
-                .ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(720.0, 400.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Detail {
+                        state,
+                        view: MainView::MyPrs,
+                    }
+                    .ui(ui);
+                },
+                state,
+            );
     harness.run_steps(2);
 
     assert!(
@@ -2105,19 +2105,19 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
     let mut state = State::new();
     state.selected = Some(card.key.clone());
     state.my_prs = Some(world_with(card));
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                Detail {
-                    state,
-                    view: MainView::MyPrs,
-                }
-                .ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(720.0, 900.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Detail {
+                        state,
+                        view: MainView::MyPrs,
+                    }
+                    .ui(ui);
+                },
+                state,
+            );
     harness.run_steps(2);
 
     for expected in [
@@ -2697,25 +2697,25 @@ fn an_open_story_draws_a_tree_line_stubs_and_corner_with_subtask_prs_one_level_i
         egui::pos2(0.0, sub_rect.max.y),
         egui::vec2(400.0, theme::CARD_ROW + 2.0 * theme::ROW_PAD),
     );
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(400.0, 200.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui(move |ui| {
-            let story_kids = [Kid::pr(pr_rect, 1), Kid::sub(sub_rect, 1, true)];
-            Branch::from_head(head.left(), head.center().y, 0, &story_kids).paint(ui);
-            let sub_kids = [Kid::pr(sub_pr_rect, 2)];
-            Branch::from_head(sub_rect.left(), sub_rect.center().y, 1, &sub_kids).paint(ui);
-            let mut lines = Vec::new();
-            let mut paths = Vec::new();
-            let layer = ui.layer_id();
-            ui.ctx().graphics(|graphics| {
-                for clipped in graphics.get(layer).unwrap().all_entries() {
-                    collect_branch_shapes(&clipped.shape, &mut lines, &mut paths);
-                }
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(400.0, 200.0))
+            .build_ui(move |ui| {
+                let story_kids = [Kid::pr(pr_rect, 1), Kid::sub(sub_rect, 1, true)];
+                Branch::from_head(head.left(), head.center().y, 0, &story_kids).paint(ui);
+                let sub_kids = [Kid::pr(sub_pr_rect, 2)];
+                Branch::from_head(sub_rect.left(), sub_rect.center().y, 1, &sub_kids).paint(ui);
+                let mut lines = Vec::new();
+                let mut paths = Vec::new();
+                let layer = ui.layer_id();
+                ui.ctx().graphics(|graphics| {
+                    for clipped in graphics.get(layer).unwrap().all_entries() {
+                        collect_branch_shapes(&clipped.shape, &mut lines, &mut paths);
+                    }
+                });
+                *out_lines.lock().unwrap() = lines;
+                *out_paths.lock().unwrap() = paths;
             });
-            *out_lines.lock().unwrap() = lines;
-            *out_paths.lock().unwrap() = paths;
-        });
     harness.run();
     let lines = seen_lines.lock().unwrap();
     let paths = seen_paths.lock().unwrap();
@@ -2746,15 +2746,15 @@ fn an_open_story_draws_a_tree_line_stubs_and_corner_with_subtask_prs_one_level_i
 
     let mut state = State::new();
     state.my_prs = Some(grouped());
-    let mut list_harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 720.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                List { state }.ui(ui);
-            },
-            state,
-        );
+    let mut list_harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(720.0, 720.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
     list_harness.run_steps(2);
     let x_flat = list_harness.get_by_label("api #219 ↗").rect().left();
     let x_story = list_harness.get_by_label("api #243 ↗").rect().left();
@@ -2819,15 +2819,15 @@ fn a_ticket_with_one_pr_is_a_plain_card_and_no_ticket_is_a_fold() {
 
     let mut state = State::new();
     state.my_prs = Some(grouped());
-    let mut list_harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 640.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                List { state }.ui(ui);
-            },
-            state,
-        );
+    let mut list_harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(720.0, 640.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
     list_harness.run_steps(2);
     let texts = painted_texts(&list_harness);
     assert!(
@@ -3151,10 +3151,10 @@ fn a_pressed_group_is_as_left_after_a_restart() {
     let layout = fresh("group-restart.json");
     let start = |layout: PathBuf| {
         let (prw, _, _, _) = FakePrw::recording(vec![], Ok(grouped()));
-        let mut harness = Harness::builder()
-            .with_size(egui::vec2(1600.0, 900.0))
-            .with_context_setup(crate::common::setup)
-            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(1600.0, 900.0))
+                .build_eframe(|_cc| App::new(layout, Box::new(prw)));
         harness.run_steps(3);
         harness
     };
@@ -3208,15 +3208,15 @@ fn caret_lines(harness: &Harness<'static, State>) -> usize {
 fn a_card_in_the_list_draws_no_chevron() {
     let mut state = State::new();
     state.my_prs = Some(world_with(opened_card()));
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 400.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                List { state }.ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(720.0, 400.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
     harness.run_steps(2);
     assert_eq!(caret_lines(&harness), 0, "a closed card has no chevron");
 
@@ -3264,15 +3264,15 @@ fn a_click_on_a_card_shows_its_details_in_detail_and_no_body_under_its_row() {
 fn the_pr_numbers_stand_first_in_one_column_across_the_cards() {
     let mut state = State::new();
     state.my_prs = Some(grouped());
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 720.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                List { state }.ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(720.0, 720.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
     harness.run_steps(2);
 
     let level1: Vec<f32> = ["api #243 ↗", "api #231 ↗", "web #88 ↗", "api #230 ↗"]
@@ -3307,15 +3307,15 @@ fn the_pr_numbers_stand_first_in_one_column_across_the_cards() {
 fn list_of(card: Card, width: f32) -> Harness<'static, State> {
     let mut state = State::new();
     state.my_prs = Some(world_with(card));
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(width, 200.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                List { state }.ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(width, 200.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
     harness.run_steps(2);
     harness
 }
@@ -3378,19 +3378,19 @@ fn detail_of(card: Card, width: f32) -> Harness<'static, State> {
     state.selected = Some(card.key.clone());
     data.band.cards.push(card);
     state.my_prs = Some(data);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(width, 400.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                Detail {
-                    state,
-                    view: MainView::MyPrs,
-                }
-                .ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(width, 400.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Detail {
+                        state,
+                        view: MainView::MyPrs,
+                    }
+                    .ui(ui);
+                },
+                state,
+            );
     harness.run();
     harness
 }
@@ -3636,15 +3636,15 @@ fn each_card_starts_where_the_one_above_ends() {
     data.band.count = 2;
     data.band.cards.push(second);
     state.my_prs = Some(data);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(900.0, 300.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                List { state }.ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(900.0, 300.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
     harness.run_steps(2);
     let first = harness.get_by_label("Retry upload on timeout").rect();
     let second = harness.get_by_label("Split the ledger writer").rect();
@@ -3760,15 +3760,15 @@ fn a_row_number_link_names_its_repo() {
     data.band.cards = vec![card];
     let mut state = State::new();
     state.my_prs = Some(data);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 200.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                List { state }.ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(720.0, 200.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
     harness.run_steps(2);
 
     harness.get_by_label("ledger #203 ↗").click();

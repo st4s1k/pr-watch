@@ -322,12 +322,12 @@ fn a_thread_is_read_with_each_messages_blocks_and_time() {
 fn a_run_of_text_is_named_by_its_plain_words() {
     let blocks =
         ChatText::blocks("See [the ticket](https://example.test/SHOP-1), **now**\nand `later`");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(640.0, 200.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui(move |ui| {
-            let _ = ChatView { blocks: &blocks }.show(ui);
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(640.0, 200.0))
+            .build_ui(move |ui| {
+                let _ = ChatView { blocks: &blocks }.show(ui);
+            });
     harness.run();
     harness.get_by_label("See the ticket, now\nand later");
 }
@@ -355,12 +355,8 @@ fn sized_bubble_harness(
     ]});
     let thread = Thread::parse(&body).expect("a valid thread");
     let message: Message = thread.messages.into_iter().next().unwrap();
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
         .with_size(egui::vec2(width, 260.0))
-        .with_context_setup(move |ctx| {
-            crate::common::setup(ctx);
-            theme::install(ctx, palette);
-        })
         .build_ui_state(
             move |ui, last: &mut Option<MessageGo>| {
                 let view = MessageView {
@@ -842,12 +838,8 @@ fn compacted_message_draws_line_with_time() {
         time: "01:46".into(),
         ..Message::default()
     };
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, crate::common::setup)
         .with_size(egui::vec2(480.0, 120.0))
-        .with_context_setup(|ctx| {
-            crate::common::setup(ctx);
-            theme::install(ctx, &SPRING_NIGHT);
-        })
         .build_ui(move |ui| {
             let view = MessageView {
                 message: &message,
@@ -869,12 +861,8 @@ fn heading_has_more_top_breathing_room_than_a_paragraph_and_blocks_keep_clean_ga
     let blocks = ChatText::blocks(
         "First paragraph\n\nSecond paragraph\n\n## Section head\n\nThird paragraph",
     );
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, crate::common::setup)
         .with_size(egui::vec2(520.0, 260.0))
-        .with_context_setup(|ctx| {
-            crate::common::setup(ctx);
-            theme::install(ctx, &SPRING_NIGHT);
-        })
         .build_ui(move |ui| {
             let _ = ChatView { blocks: &blocks }.show(ui);
         });

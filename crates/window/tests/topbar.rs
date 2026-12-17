@@ -35,10 +35,10 @@ fn open_over(name: &str, worlds: &[&str]) -> (Harness<'static, App>, Arc<Mutex<A
         .join(name);
     std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
     let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(4);
     (harness, asked)
 }
@@ -526,10 +526,10 @@ fn open_in(scheme: &Scheme, world: &str) -> Harness<'static, App> {
         .join(format!("chrome-{}.json", scheme.id));
     std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
     let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(6);
     harness
 }

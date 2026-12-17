@@ -263,9 +263,8 @@ fn app_at(file: &Path) -> (App, Arc<AtomicUsize>) {
 }
 
 fn harness(app: App) -> Harness<'static, App> {
-    Harness::builder()
+    prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| app)
 }
 
@@ -1144,10 +1143,10 @@ fn the_modal_has_its_fixed_size_and_does_not_move() {
 
     let (mut small_app, _) = app_at(&fresh("small-modal.json"));
     small_app.focus_pane(Pane::Settings);
-    let mut small = Harness::builder()
-        .with_size(eframe::egui::vec2(700.0, 500.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(|_cc| small_app);
+    let mut small =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(700.0, 500.0))
+            .build_eframe(|_cc| small_app);
     settle(&mut small);
     let rect = small.state().pane_rect(Pane::Settings).unwrap();
     let margin = theme::MODAL_EDGE + theme::MODAL_EDGE;
@@ -1758,14 +1757,14 @@ fn rail_labels_auto_fold_under_1100_without_changing_saved_flags() {
     use eframe::egui::vec2;
     let asked = Arc::new(AtomicUsize::new(0));
     let prw = Counting::with_bars(asked);
-    let mut narrow = Harness::builder()
-        .with_size(vec2(1099.0, 700.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(fresh("rail-auto-fold-narrow.json"), Box::new(prw));
-            app.frame.right_labels = true;
-            app
-        });
+    let mut narrow =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(vec2(1099.0, 700.0))
+            .build_eframe(move |_cc| {
+                let mut app = App::new(fresh("rail-auto-fold-narrow.json"), Box::new(prw));
+                app.frame.right_labels = true;
+                app
+            });
     narrow.run_steps(4);
 
     assert!(narrow.state().frame.left_labels);
@@ -1787,9 +1786,8 @@ fn rail_labels_auto_fold_under_1100_without_changing_saved_flags() {
 
     let asked = Arc::new(AtomicUsize::new(0));
     let prw = Counting::with_bars(asked);
-    let mut wide = Harness::builder()
+    let mut wide = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
         .with_size(vec2(1100.0, 700.0))
-        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(fresh("rail-auto-fold-wide.json"), Box::new(prw));
             app.frame.right_labels = true;
@@ -1809,9 +1807,8 @@ fn center_keeps_320_px_floor_and_clamps_side_title_need() {
     use eframe::egui::vec2;
     let asked = Arc::new(AtomicUsize::new(0));
     let prw = Counting::with_bars(asked);
-    let mut h = Harness::builder()
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
         .with_size(vec2(560.0, 700.0))
-        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(fresh("center-floor.json"), Box::new(prw));
             app.frame.open_tool(Tool::Detail);
@@ -1837,9 +1834,8 @@ fn narrow_window_hides_older_side_dock_and_keeps_saved_sizes() {
     use eframe::egui::vec2;
     let asked = Arc::new(AtomicUsize::new(0));
     let prw = Counting::with_bars(asked);
-    let mut h = Harness::builder()
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
         .with_size(vec2(700.0, 700.0))
-        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(fresh("exclusive-sides.json"), Box::new(prw));
             app.frame.sizes.left = 260.0;
@@ -1888,9 +1884,8 @@ fn top_bar_and_status_bar_have_no_text_overlap_at_800_and_600() {
                 hover: vec![],
             };
         }
-        let mut h = Harness::builder()
+        let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(vec2(width, height))
-            .with_context_setup(crate::common::setup)
             .build_eframe(move |_cc| {
                 let mut app = App::new(fresh(&format!("bars-clear-{width}.json")), Box::new(prw));
                 app.said.failed(
@@ -1909,9 +1904,8 @@ fn top_bar_and_status_bar_have_no_text_overlap_at_800_and_600() {
 
         let asked = Arc::new(AtomicUsize::new(0));
         let prw = Counting::plain(asked);
-        let mut lost = Harness::builder()
+        let mut lost = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(vec2(width, height))
-            .with_context_setup(crate::common::setup)
             .build_eframe(move |_cc| {
                 let mut app = App::new(fresh(&format!("bars-lost-{width}.json")), Box::new(prw));
                 app.state.panel.lost = Some(

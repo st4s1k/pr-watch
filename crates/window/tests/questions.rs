@@ -24,10 +24,10 @@ fn asks() -> (Harness<'static, App>, Calls) {
     let fixed = Fixed::new(prs, ASKS_WORLD, REVIEWS_WORLD);
     let calls = Arc::clone(&fixed.calls);
     let layout = common::watching::fresh("questions.json");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
     harness.run_steps(3);
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
@@ -191,10 +191,10 @@ fn with_tickets(world: &'static str, file: &str) -> (Harness<'static, App>, Call
     let fixed = Fixed::new(prs, world, REVIEWS_WORLD);
     let calls = Arc::clone(&fixed.calls);
     let layout = common::watching::fresh(file);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
     harness.run_steps(3);
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);

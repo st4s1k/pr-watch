@@ -424,3 +424,23 @@ fn a_mode_is_kept_by_its_word() {
     }
     assert_eq!(Mode::from_word("auto"), None);
 }
+
+#[test]
+fn harness_draws_every_scheme_with_its_own_visuals() {
+    for scheme in Scheme::ALL {
+        let palette = scheme.palette;
+        let fresh = egui::Context::default();
+        theme::install(&fresh, palette);
+        let mut expected = fresh.global_style().visuals.clone();
+        expected.text_cursor.blink = false;
+
+        let mut harness = prw_ui::kit_harness::builder(palette, |_| {}).build_ui(|_| {});
+        harness.step();
+        assert_eq!(
+            harness.ctx.global_style().visuals,
+            expected,
+            "{}",
+            scheme.name
+        );
+    }
+}

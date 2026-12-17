@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 
 use crate::common::watching::{fresh, window_on, Watching};
 use egui_kittest::kittest::Queryable;
-use egui_kittest::Harness;
 use prw_window::app::App;
 use prw_window::folds::Folds;
 use prw_window::history::{HistoryAnswer, HistoryPr, HistorySprint, HistoryStory, HistoryTicket};
@@ -212,20 +211,20 @@ fn my_prs_history_picture() {
     let _ = std::fs::remove_file(&layout);
     let (prw, _) = Watching::new();
     let prw = prw.history_answers(vec![Ok(sample_history())]);
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1400.0, 760.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(prw));
-            app.state.my_prs = Some(MyPrs::default());
-            app.state.history.answer = Some(sample_history());
-            app.state.folds.keep(&Folds::history("all"), true);
-            app.state
-                .folds
-                .keep(&Folds::history("story:23:KIT-140"), true);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1400.0, 760.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(prw));
+                app.state.my_prs = Some(MyPrs::default());
+                app.state.history.answer = Some(sample_history());
+                app.state.folds.keep(&Folds::history("all"), true);
+                app.state
+                    .folds
+                    .keep(&Folds::history("story:23:KIT-140"), true);
+                app
+            });
     harness.run_steps(6);
     let image = harness.render().expect("draw the window");
     let folder = Path::new(&folder);

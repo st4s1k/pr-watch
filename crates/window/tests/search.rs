@@ -621,11 +621,11 @@ fn built(name: &str, jira: bool, tickets_fail: Option<&'static str>, hold: bool)
         checks: Arc::clone(&checks),
         ticket_reads: Arc::clone(&ticket_reads),
     };
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_accessibility_check(true)
-        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .with_accessibility_check(true)
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
     World {
         harness,

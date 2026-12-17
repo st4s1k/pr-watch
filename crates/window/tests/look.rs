@@ -115,20 +115,20 @@ fn add_repo_picture() {
     };
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-add-repo.json");
     let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
-            );
-            let mut dialog = AddRepo::new();
-            dialog.filter = "api".into();
-            app.state.add_repo = Some(dialog);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(
+                    layout,
+                    Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                );
+                let mut dialog = AddRepo::new();
+                dialog.filter = "api".into();
+                app.state.add_repo = Some(dialog);
+                app
+            });
     harness.run_steps(3);
     let image = harness.render().expect("draw the window");
     std::fs::create_dir_all(&folder).unwrap();
@@ -153,19 +153,19 @@ fn settings_jira_signed_out_picture() {
     let layout =
         PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-settings-jira-signed-out.json");
     let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
-            );
-            app.focus_pane(Pane::Settings);
-            app.state.settings.section = Section::Jira;
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(
+                    layout,
+                    Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                );
+                app.focus_pane(Pane::Settings);
+                app.state.settings.section = Section::Jira;
+                app
+            });
     harness.run_steps(3);
     let image = harness.render().expect("draw the window");
     std::fs::create_dir_all(&folder).unwrap();
@@ -186,16 +186,16 @@ fn tickets_shot(tickets: &'static str, picture: &str, set_up: impl FnOnce(&mut A
     let _ = std::fs::remove_file(&layout);
     let mut data = world();
     data.jira_signed_in = true;
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(served(data, tickets, REVIEWS_WORLD)));
-            app.focus_pane(Pane::Tickets);
-            set_up(&mut app);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(served(data, tickets, REVIEWS_WORLD)));
+                app.focus_pane(Pane::Tickets);
+                set_up(&mut app);
+                app
+            });
     harness.run_steps(8);
     save_picture(&mut harness, Path::new(&folder), picture);
 }
@@ -337,16 +337,16 @@ pub(crate) fn pane_window_with(
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
     let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
-        .with_size(size)
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(feed));
-            app.focus_pane(pane);
-            set_up(&mut app);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(size)
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(feed));
+                app.focus_pane(pane);
+                set_up(&mut app);
+                app
+            });
     harness.run_steps(8);
     harness
 }
@@ -691,20 +691,20 @@ fn session_screen_picture() {
 fn keys_window(name: &str) -> Harness<'static, App> {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_os(OperatingSystem::Mac)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
-            );
-            app.focus_pane(Pane::Settings);
-            app.state.settings.section = Section::Shortcuts;
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .with_os(OperatingSystem::Mac)
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(
+                    layout,
+                    Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                );
+                app.focus_pane(Pane::Settings);
+                app.state.settings.section = Section::Shortcuts;
+                app
+            });
     harness.run_steps(3);
     harness
 }
@@ -743,19 +743,19 @@ fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
     let rows = Welcome::parse(rows).expect("valid welcome world fixture");
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
-            );
-            app.state.welcome.answer = Some(rows);
-            app.focus_pane(Pane::Welcome);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(
+                    layout,
+                    Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                );
+                app.state.welcome.answer = Some(rows);
+                app.focus_pane(Pane::Welcome);
+                app
+            });
     harness.run_steps(3);
     harness
 }
@@ -822,17 +822,18 @@ fn search_window(name: &str, data: MyPrs, query: &str) -> Harness<'static, App> 
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
     let query = query.to_string();
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(served(data, TICKETS_WORLD, REVIEWS_WORLD)));
-            let mut search = Search::new(Scope::All);
-            search.query = query;
-            app.state.search = Some(search);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app =
+                    App::new(layout, Box::new(served(data, TICKETS_WORLD, REVIEWS_WORLD)));
+                let mut search = Search::new(Scope::All);
+                search.query = query;
+                app.state.search = Some(search);
+                app
+            });
     harness.run_steps(5);
     harness
 }
@@ -862,16 +863,16 @@ fn search_mixed_picture() {
 fn ui_kit_shot(part_id: &'static str) -> RgbaImage {
     let mut state = UiKitState::new();
     state.select(part_id);
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1040.0, 920.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_ui_state(
-            |ui, state: &mut UiKitState| {
-                UiKit { state }.ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1040.0, 920.0))
+            .with_render_cursor(false)
+            .build_ui_state(
+                |ui, state: &mut UiKitState| {
+                    UiKit { state }.ui(ui);
+                },
+                state,
+            );
     harness.run();
     harness.render().expect("draw the UI kit pane")
 }
@@ -919,15 +920,15 @@ fn draft_diff_picture() {
     };
     let draft = DraftBody::parse(DRAFT_DIFF_WORLD).expect("valid draft-diff world fixture");
     let mut open = std::collections::HashSet::new();
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(760.0, 420.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_ui(move |ui| {
-            let fill = ui.visuals().panel_fill;
-            ui.painter().rect_filled(ui.max_rect(), 0.0, fill);
-            draft.show(ui, &mut open);
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(760.0, 420.0))
+            .with_render_cursor(false)
+            .build_ui(move |ui| {
+                let fill = ui.visuals().panel_fill;
+                ui.painter().rect_filled(ui.max_rect(), 0.0, fill);
+                draft.show(ui, &mut open);
+            });
     harness.run_steps(6);
     let image = harness.render().expect("draw the draft");
     std::fs::create_dir_all(&folder).unwrap();
@@ -948,20 +949,20 @@ fn stages_picture(
     let _ = std::fs::remove_file(&layout);
     let mut data = world();
     data.jira_signed_in = true;
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(served(data, STAGES_TICKETS_WORLD, REVIEWS_WORLD)),
-            );
-            app.focus_pane(Pane::Tickets);
-            app.state.folds.keep(&Folds::ticket("API-212"), true);
-            app.state.show = Some(show);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(
+                    layout,
+                    Box::new(served(data, STAGES_TICKETS_WORLD, REVIEWS_WORLD)),
+                );
+                app.focus_pane(Pane::Tickets);
+                app.state.folds.keep(&Folds::ticket("API-212"), true);
+                app.state.show = Some(show);
+                app
+            });
     harness.run_steps(8);
     press(&mut harness);
     harness.run_steps(4);
@@ -1013,18 +1014,18 @@ fn pane_shot_over(
     };
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
     let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
-        .with_size(size)
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
-            );
-            set_up(&mut app);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(size)
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(
+                    layout,
+                    Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                );
+                set_up(&mut app);
+                app
+            });
     harness.run_steps(8);
     save_picture(&mut harness, Path::new(&folder), picture);
 }
@@ -1066,16 +1067,16 @@ fn settings_section_shot(section: Section, height: f32) -> RgbaImage {
         &Folds::advanced(section.table_key().unwrap_or_default()),
         true,
     );
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1000.0, height))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_ui_state(
-            |ui, (state, folds): &mut (prw_window::settings::SettingsState, Folds)| {
-                prw_window::settings::Settings { state, folds }.ui(ui);
-            },
-            (state, folds),
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1000.0, height))
+            .with_render_cursor(false)
+            .build_ui_state(
+                |ui, (state, folds): &mut (prw_window::settings::SettingsState, Folds)| {
+                    prw_window::settings::Settings { state, folds }.ui(ui);
+                },
+                (state, folds),
+            );
     harness.run_steps(6);
     harness.render().expect("draw Settings")
 }
@@ -1251,16 +1252,16 @@ fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool
         &Folds::advanced(section.table_key().unwrap_or_default()),
         advanced,
     );
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1000.0, height))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_ui_state(
-            |ui, (state, folds): &mut (prw_window::settings::SettingsState, Folds)| {
-                prw_window::settings::Settings { state, folds }.ui(ui);
-            },
-            (state, folds),
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1000.0, height))
+            .with_render_cursor(false)
+            .build_ui_state(
+                |ui, (state, folds): &mut (prw_window::settings::SettingsState, Folds)| {
+                    prw_window::settings::Settings { state, folds }.ui(ui);
+                },
+                (state, folds),
+            );
     harness.run_steps(6);
     harness.render().expect("draw Settings")
 }
@@ -1303,18 +1304,18 @@ fn asks_picture(picture: &str, press: impl FnOnce(&mut Harness<'static, App>) + 
     let _ = std::fs::remove_file(&layout);
     let mut data = world();
     data.jira_signed_in = true;
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 1500.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut prw = served(data, ASKS_WORLD, REVIEWS_WORLD);
-            prw.needed = Some(NEEDED_WORLD);
-            let mut app = App::new(layout, Box::new(prw));
-            app.focus_pane(Pane::Tickets);
-            asks_open(&mut app);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, 1500.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut prw = served(data, ASKS_WORLD, REVIEWS_WORLD);
+                prw.needed = Some(NEEDED_WORLD);
+                let mut app = App::new(layout, Box::new(prw));
+                app.focus_pane(Pane::Tickets);
+                asks_open(&mut app);
+                app
+            });
     harness.run_steps(8);
     press(&mut harness);
     harness.run_steps(4);

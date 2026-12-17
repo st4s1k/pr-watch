@@ -859,11 +859,11 @@ pub fn window_sized(name: &str, prw: Watching, size: egui::Vec2) -> Harness<'sta
 
 pub fn window_on(layout: PathBuf, prw: Watching, size: egui::Vec2) -> Harness<'static, App> {
     fix_clock();
-    let mut harness = Harness::builder()
-        .with_size(size)
-        .with_context_setup(crate::common::setup)
-        .with_accessibility_check(true)
-        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(size)
+            .with_accessibility_check(true)
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
     harness
 }

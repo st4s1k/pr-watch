@@ -1284,19 +1284,8 @@ fn session_row_keeps_both_lines_inside_its_rect_in_every_theme() {
         for wide in [360.0_f32, 240.0_f32] {
             let palette = scheme.palette;
             let row_copy = row.clone();
-            let mut harness = Harness::builder()
+            let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
                 .with_size(eframe::egui::vec2(wide, 120.0))
-                .with_context_setup(move |ctx| {
-                    crate::common::setup(ctx);
-                    prw_ui::theme::install(ctx, palette);
-                    ctx.all_styles_mut(|style| {
-                        if let Some(font) =
-                            style.text_styles.get_mut(&eframe::egui::TextStyle::Body)
-                        {
-                            font.size = prw_ui::theme::BODY + 6.0;
-                        }
-                    });
-                })
                 .build_ui(move |ui| {
                     let pending = prw_window::pending::Pending::default();
                     let _ = prw_window::sessionrow::SessionRowView {
@@ -1306,6 +1295,11 @@ fn session_row_keeps_both_lines_inside_its_rect_in_every_theme() {
                     }
                     .show(ui);
                 });
+            harness.ctx.all_styles_mut(|style| {
+                if let Some(font) = style.text_styles.get_mut(&eframe::egui::TextStyle::Body) {
+                    font.size = prw_ui::theme::BODY + 6.0;
+                }
+            });
             harness.run_steps(2);
             let row_rect = harness.get_by_label_contains("api #212").rect();
             let export = harness.get_by_label("Export").rect();

@@ -107,27 +107,27 @@ fn picture(file: &str, height: f32, press: impl FnOnce(&mut Harness<'static, App
     let _ = std::fs::remove_file(&layout);
     let data = world();
     let key = data.band.cards[0].key.clone();
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, height))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
-            );
-            app.state.selected = Some(key.clone());
-            for part in [
-                "row f1",
-                "row t1",
-                "row check:test",
-                "row behind-1",
-                "row wait-1",
-            ] {
-                app.state.folds.keep(&Folds::part(&key, part), true);
-            }
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1600.0, height))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(
+                    layout,
+                    Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
+                );
+                app.state.selected = Some(key.clone());
+                for part in [
+                    "row f1",
+                    "row t1",
+                    "row check:test",
+                    "row behind-1",
+                    "row wait-1",
+                ] {
+                    app.state.folds.keep(&Folds::part(&key, part), true);
+                }
+                app
+            });
     harness.run_steps(8);
     press(&mut harness);
     harness.run_steps(6);

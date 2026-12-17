@@ -284,19 +284,19 @@ fn dialog<'a>(prw: Fake, filter: &str) -> Harness<'a, World> {
         prw,
         said: Vec::new(),
     };
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(900.0, 600.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, world: &mut World| {
-                if let Some(Picked::Watched(words)) =
-                    AddRepo::show(ui.ctx(), &mut world.slot, &world.prw)
-                {
-                    world.said.push(words);
-                }
-            },
-            world,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(900.0, 600.0))
+            .build_ui_state(
+                |ui, world: &mut World| {
+                    if let Some(Picked::Watched(words)) =
+                        AddRepo::show(ui.ctx(), &mut world.slot, &world.prw)
+                    {
+                        world.said.push(words);
+                    }
+                },
+                world,
+            );
     harness.run_steps(4);
     harness
 }
@@ -503,15 +503,15 @@ fn a_filter_that_matches_no_repo_says_no_repo_has_its_words() {
 
 #[test]
 fn the_plus_on_the_repos_line_opens_add_repo() {
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(300.0, 400.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                Sidebar { state }.ui(ui);
-            },
-            State::new(),
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(300.0, 400.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Sidebar { state }.ui(ui);
+                },
+                State::new(),
+            );
     harness.run();
     assert!(harness.state().add_repo.is_none());
     harness
@@ -563,15 +563,15 @@ fn the_sidebar_lists_the_repos_prw_watches() {
         ],
         ..Default::default()
     });
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(300.0, 400.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                Sidebar { state }.ui(ui);
-            },
-            state,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(300.0, 400.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Sidebar { state }.ui(ui);
+                },
+                state,
+            );
     harness.run();
     harness.get_by_label("All repos");
     for name in ["orders", "ledger", "web"] {
@@ -593,15 +593,15 @@ fn a_repo_switch_says_why_it_is_off_while_the_master_is_off() {
             auto_review: master,
             ..Default::default()
         });
-        let mut harness = Harness::builder()
-            .with_size(egui::vec2(300.0, 400.0))
-            .with_context_setup(crate::common::setup)
-            .build_ui_state(
-                |ui, state: &mut State| {
-                    Sidebar { state }.ui(ui);
-                },
-                state,
-            );
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(300.0, 400.0))
+                .build_ui_state(
+                    |ui, state: &mut State| {
+                        Sidebar { state }.ui(ui);
+                    },
+                    state,
+                );
         harness.run();
         let switch = harness.get_by_label("Auto review, orders");
         assert_eq!(switch.accesskit_node().is_disabled(), !master);
@@ -613,15 +613,15 @@ fn a_repo_switch_says_why_it_is_off_while_the_master_is_off() {
 
 #[test]
 fn the_sidebar_lists_no_repo_before_the_first_read() {
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(300.0, 400.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut State| {
-                Sidebar { state }.ui(ui);
-            },
-            State::new(),
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(300.0, 400.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Sidebar { state }.ui(ui);
+                },
+                State::new(),
+            );
     harness.run();
     harness.get_by_label("All repos");
     assert!(harness.query_by_label("api").is_none());
@@ -784,10 +784,10 @@ fn an_added_repo_shows_in_the_sidebar_at_once() {
     let prw = Whole {
         added: Arc::new(AtomicBool::new(false)),
     };
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1600.0, 900.0))
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(4);
     harness
         .get_by_role_and_label(egui::Role::Button, "Repos")

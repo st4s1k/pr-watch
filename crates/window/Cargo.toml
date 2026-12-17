@@ -52,6 +52,7 @@ egui_kittest.workspace = true
 proptest.workspace = true
 testkit = { path = "../testkit" }
 prw-types = { workspace = true, features = ["mocks"] }
+prw-ui = { workspace = true, features = ["kittest"] }
 
 [target.'cfg(unix)'.dev-dependencies]
 libc.workspace = true

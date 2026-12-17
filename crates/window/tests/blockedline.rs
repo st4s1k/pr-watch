@@ -102,9 +102,8 @@ fn a_pr_cards_merge_after_line_links_its_ticket_and_lists_each_on_hover() {
     });
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("merge-after-line.json");
     let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,

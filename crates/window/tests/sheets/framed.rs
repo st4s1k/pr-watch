@@ -189,11 +189,11 @@ impl Stage {
         } else {
             let _ = std::fs::remove_file(&layout);
         }
-        let mut harness = Harness::builder()
-            .with_size(WINDOW)
-            .with_context_setup(crate::common::setup)
-            .with_render_cursor(false)
-            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(WINDOW)
+                .with_render_cursor(false)
+                .build_eframe(|_cc| App::new(layout, Box::new(prw)));
         harness.run_steps(3);
         if matches!(self.pane, Pane::List | Pane::Detail | Pane::Tickets) {
             harness.state_mut().focus_pane(Pane::Detail);

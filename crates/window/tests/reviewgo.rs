@@ -674,17 +674,17 @@ fn my_prs_review_now_asks_the_same() {
     state.selected = Some(card.key.clone());
     data.band.cards.push(card);
     state.my_prs = Some(data);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(800.0, 600.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, (state, sent): &mut (State, Vec<CardAction>)| {
-                let view = MainView::MyPrs;
-                sent.extend(Detail { state, view }.ui(ui));
-                sent.extend(ReviewAsk::show(ui.ctx(), &mut state.review_ask));
-            },
-            (state, Vec::new()),
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(800.0, 600.0))
+            .build_ui_state(
+                |ui, (state, sent): &mut (State, Vec<CardAction>)| {
+                    let view = MainView::MyPrs;
+                    sent.extend(Detail { state, view }.ui(ui));
+                    sent.extend(ReviewAsk::show(ui.ctx(), &mut state.review_ask));
+                },
+                (state, Vec::new()),
+            );
     harness.run();
     harness
         .get_by_role_and_label(egui::Role::Link, "Review now")

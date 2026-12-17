@@ -1,6 +1,5 @@
 use egui::epaint::Shape;
 use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
-use egui_kittest::Harness;
 use prw_ui::theme::{self, SEMIBOLD, SPRING_NIGHT};
 use prw_ui::widgets::{fold_header, story_header, FoldNote};
 use std::sync::{Arc, Mutex};
@@ -33,9 +32,8 @@ fn painted(
     let out = Arc::clone(&seen);
     let kept = Arc::new(Mutex::new(Rect::NOTHING));
     let room = Arc::clone(&kept);
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(400.0, 60.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             let mut open = true;
             *room.lock().unwrap() = fold_header(ui, title, "2 PRs", note, link, &mut open);
@@ -184,9 +182,8 @@ fn the_link_stands_left_of_the_room_kept_for_a_control() {
 fn story_header_is_story_head_tall_and_fold_header_keeps_head_row() {
     let seen = Arc::new(Mutex::new((Rect::NOTHING, Rect::NOTHING, Vec::new())));
     let out = Arc::clone(&seen);
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(400.0, 100.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             let mut open_story = true;
             let mut open_fold = true;

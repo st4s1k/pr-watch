@@ -1,6 +1,6 @@
 use crate::panelled;
 
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::kittest::Queryable;
 use panelled::Panelled;
 use prw_window::updatecheck::UpdateCheck;
 use std::cell::RefCell;
@@ -11,15 +11,16 @@ fn the_link_looks_once_and_says_what_prw_found() {
     let (prw, asked) = Panelled::new(&["{}"]);
     let check = Rc::new(RefCell::new(UpdateCheck::default()));
     let shared = Rc::clone(&check);
-    let mut harness = Harness::builder()
-        .with_context_setup(crate::common::setup)
-        .build_ui(move |ui| {
-            let pressed = shared.borrow().ui(ui);
-            if pressed {
-                shared.borrow_mut().press(&prw);
-            }
-            shared.borrow_mut().poll();
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup).build_ui(
+            move |ui| {
+                let pressed = shared.borrow().ui(ui);
+                if pressed {
+                    shared.borrow_mut().press(&prw);
+                }
+                shared.borrow_mut().poll();
+            },
+        );
     harness.run();
     assert!(harness.query_by_label("up to date").is_none());
     harness.get_by_label("Check for updates").click();

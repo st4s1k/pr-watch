@@ -8,16 +8,16 @@ fn the_day_chart_grows_with_the_day() {
     let d = Rc::new(RefCell::new(day(1.9)));
     let top = Rc::new(Cell::new(0.0));
     let (seen, shown) = (Rc::clone(&d), Rc::clone(&top));
-    let mut h = egui_kittest::Harness::builder()
-        .with_size(egui::vec2(600.0, 400.0))
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| {
-            DayView::chart(ui, &Usage::default(), &seen.borrow());
-            let id = egui::Id::unique(("day chart", 1i64));
-            if let Some(m) = egui_plot::PlotMemory::load(ui.ctx(), id) {
-                shown.set(m.bounds().max()[1]);
-            }
-        });
+    let mut h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(egui::vec2(600.0, 400.0))
+            .build_ui(move |ui| {
+                DayView::chart(ui, &Usage::default(), &seen.borrow());
+                let id = egui::Id::unique(("day chart", 1i64));
+                if let Some(m) = egui_plot::PlotMemory::load(ui.ctx(), id) {
+                    shown.set(m.bounds().max()[1]);
+                }
+            });
     h.run_ok();
     assert!(
         top.get() >= 1.9,
@@ -60,13 +60,13 @@ fn day_view_and_week_chart_follow_the_charts_timezone() {
         "Mon 26 Oct"
     );
 
-    let mut h = egui_kittest::Harness::builder()
-        .with_size(egui::vec2(900.0, 600.0))
-        .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| {
-            let usage = crate::read::usage(&b.read);
-            DayView::day(ui, &mut b, &usage);
-        });
+    let mut h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(egui::vec2(900.0, 600.0))
+            .build_ui(move |ui| {
+                let usage = crate::read::usage(&b.read);
+                DayView::day(ui, &mut b, &usage);
+            });
     h.run_ok();
     assert!(
         h.query_by_label("Mon 26 Oct, 07:00 to 07:00").is_some(),

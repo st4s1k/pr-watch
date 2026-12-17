@@ -49,11 +49,11 @@ fn open_card(
     let key = prs.band.cards[0].key.clone();
     let feed = Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD);
     let calls = Arc::clone(&feed.calls);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_accessibility_check(true)
-        .build_eframe(move |_cc| App::new(layout, Box::new(feed)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1600.0, 900.0))
+            .with_accessibility_check(true)
+            .build_eframe(move |_cc| App::new(layout, Box::new(feed)));
     harness
         .state_mut()
         .focus_pane(prw_window::pane::Pane::Detail);
@@ -187,16 +187,15 @@ fn breathing_dot_does_not_animate_under_reduced_motion() {
     assert_eq!(controls::breath_alpha(1.0, true), 1.0);
 
     let frame = |reduced: bool, at: f64| {
-        let mut harness = Harness::builder()
-            .with_size(egui::vec2(64.0, 32.0))
-            .with_context_setup(move |ctx| {
-                crate::common::setup(ctx);
-                theme::set_reduced_motion(ctx, reduced);
-            })
-            .build_ui(|ui| {
-                let t = theme::tokens(ui.ctx());
-                controls::breathing_dot(ui, t.blue);
-            });
+        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, move |ctx| {
+            crate::common::setup(ctx);
+            theme::set_reduced_motion(ctx, reduced);
+        })
+        .with_size(egui::vec2(64.0, 32.0))
+        .build_ui(|ui| {
+            let t = theme::tokens(ui.ctx());
+            controls::breathing_dot(ui, t.blue);
+        });
         harness.input_mut().time = Some(at);
         harness.step();
         harness.render().expect("breathing dot frame").into_raw()

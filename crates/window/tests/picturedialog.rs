@@ -1,6 +1,5 @@
 use eframe::egui::{vec2, ImageSource};
 use egui_kittest::kittest::Queryable;
-use egui_kittest::Harness;
 use prw_window::picturedialog::PictureDialog;
 use std::io::Cursor;
 
@@ -20,15 +19,15 @@ fn header_width(width: u32, height: u32, uri: &'static str) -> f32 {
             bytes: png_bytes(width, height).into(),
         },
     });
-    let mut harness = Harness::builder()
-        .with_size(vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, state: &mut Option<PictureDialog>| {
-                PictureDialog::show(ui.ctx(), state);
-            },
-            slot,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(vec2(1400.0, 900.0))
+            .build_ui_state(
+                |ui, state: &mut Option<PictureDialog>| {
+                    PictureDialog::show(ui.ctx(), state);
+                },
+                slot,
+            );
     harness.run_steps(6);
     let title = harness
         .get_by_role_and_label(eframe::egui::accesskit::Role::Label, "shot.png")

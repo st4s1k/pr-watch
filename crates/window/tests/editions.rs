@@ -31,9 +31,8 @@ fn fixed_harness(
 ) -> (Harness<'static, App>, Arc<std::sync::Mutex<Vec<String>>>) {
     let calls = Arc::clone(&fixed.calls);
     let layout = temp_layout(name);
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
         .with_size(eframe::egui::vec2(1400.0, 900.0))
-        .with_context_setup(common::setup)
         .with_accessibility_check(true)
         .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
     harness.run_steps(4);

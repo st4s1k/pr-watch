@@ -1,6 +1,6 @@
 use egui::epaint::Shape;
 use egui::{vec2, Context, FontDefinitions, FontFamily, Pos2, Rect, RichText};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::kittest::Queryable;
 use prw_ui::collision;
 use prw_ui::density::Density;
 use prw_ui::splitrow::SplitRow;
@@ -23,9 +23,8 @@ fn set_up(ctx: &Context) {
 #[test]
 fn single_line_fit_keeps_left_and_right_on_one_row() {
     let width = 480.0;
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(width, 60.0))
-        .with_context_setup(set_up)
         .build_ui(|ui| {
             let right_w = SplitRow::main_button_w(ui, "Apply");
             SplitRow::single(right_w).show(
@@ -53,9 +52,8 @@ fn single_line_fit_keeps_left_and_right_on_one_row() {
 #[test]
 fn tight_single_line_truncates_left_and_stays_inside_frame() {
     let width = 200.0;
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(width, 60.0))
-        .with_context_setup(set_up)
         .build_ui(|ui| {
             let right_w = SplitRow::main_button_w(ui, "Acknowledge all");
             SplitRow::single(right_w).show(
@@ -86,9 +84,8 @@ fn wrap_mode_moves_right_to_line_two_without_double_invoking_closures() {
     let right_calls = Arc::new(AtomicUsize::new(0));
     let left_count = Arc::clone(&left_calls);
     let right_count = Arc::clone(&right_calls);
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(width, 100.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             let right_w = SplitRow::sum_w(
                 ui,
@@ -145,9 +142,8 @@ fn wrap_mode_wraps_long_left_text_inside_left_room_instead_of_truncating() {
     let width = 500.0;
     let height = 120.0;
     let message = "Automatic reviews are paused until tomorrow morning because the daily quota ran out, so new pull requests wait in the queue.";
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(width, height))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             let right_w = SplitRow::link_w(ui, "Got it", false);
             SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(

@@ -285,3 +285,28 @@ fn window_builds_no_raw_button() {
         hits.join("\n")
     );
 }
+
+#[test]
+fn no_direct_with_context_setup_outside_kit_harness() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = vec![];
+    for dir in ["crates", "dev"] {
+        board_sources(&root.join(dir), &mut files);
+    }
+    let mut hits = vec![];
+    for file in files {
+        let rel = rel_path(&root, &file);
+        if rel == "crates/ui/src/kit_harness.rs" || rel == "crates/ui/tests/rules.rs" {
+            continue;
+        }
+        let text = fs::read_to_string(&file).unwrap();
+        if text.contains("with_context_setup") {
+            hits.push(rel);
+        }
+    }
+    assert!(
+        hits.is_empty(),
+        "use prw_ui::kit_harness::builder instead of with_context_setup:\n{}",
+        hits.join("\n")
+    );
+}

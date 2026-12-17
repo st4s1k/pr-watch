@@ -220,17 +220,17 @@ mod panel {
         );
         let outside = Rc::new(RefCell::new(Vec::new()));
         let (shared, collected) = (Rc::clone(&state), Rc::clone(&outside));
-        let harness = Harness::builder()
-            .with_size(egui::vec2(300.0, 760.0))
-            .with_context_setup(crate::common::setup)
-            .build_ui(move |ui| {
-                let go = PanelView::show(ui, &shared.borrow(), false);
-                if let Some(go) = go {
-                    if let Some(out) = shared.borrow_mut().go(go, &prw) {
-                        collected.borrow_mut().push(out);
+        let harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(300.0, 760.0))
+                .build_ui(move |ui| {
+                    let go = PanelView::show(ui, &shared.borrow(), false);
+                    if let Some(go) = go {
+                        if let Some(out) = shared.borrow_mut().go(go, &prw) {
+                            collected.borrow_mut().push(out);
+                        }
                     }
-                }
-            });
+                });
         Shown {
             state,
             outside,

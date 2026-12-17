@@ -1,7 +1,6 @@
 use crate::common;
 use eframe::egui::{self, accesskit::Role, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
-use egui_kittest::Harness;
 use prw_dev::donebutton::{rows, since};
 use prw_dev::lanehead::LaneHead;
 use prw_dev::read::lanes;
@@ -82,10 +81,9 @@ fn set_up(ctx: &egui::Context) {
 #[test]
 fn runners_head_keeps_pause_all_and_stop_all_on_one_line() {
     for width in [140.0, 220.0] {
-        let mut harness = Harness::builder()
+        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
             .with_size(vec2(width, 220.0))
             .with_pixels_per_point(2.0)
-            .with_context_setup(set_up)
             .build_ui_state(
                 |ui, b: &mut Board| {
                     b.logic(ui.ctx());
@@ -109,10 +107,9 @@ fn runners_head_keeps_pause_all_and_stop_all_on_one_line() {
 #[test]
 fn done_button_keeps_its_label_on_one_line() {
     for width in [60.0, 80.0] {
-        let mut harness = Harness::builder()
+        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
             .with_size(vec2(width, 120.0))
             .with_pixels_per_point(2.0)
-            .with_context_setup(set_up)
             .build_ui_state(
                 |ui, b: &mut Board| {
                     b.logic(ui.ctx());

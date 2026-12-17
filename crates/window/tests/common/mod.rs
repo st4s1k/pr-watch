@@ -368,9 +368,8 @@ pub fn reads_of(reads: &Reads) -> Vec<TicketsRead> {
 }
 
 pub fn window_at(layout: PathBuf, prw: Jira) -> Harness<'static, App> {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, setup)
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(setup)
         .with_accessibility_check(true)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);

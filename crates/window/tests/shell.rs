@@ -524,10 +524,10 @@ fn the_refusal_is_the_only_thing_the_window_draws_and_its_quit_ends_the_app() {
         title: "Move PR Watch to Applications first".into(),
         text: "Drag it.".into(),
     };
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1000.0, 700.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_refusal(refusal));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1000.0, 700.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_refusal(refusal));
     harness.run_steps(3);
     harness.get_by_label("Move PR Watch to Applications first");
     harness.get_by_label("Drag it.");
@@ -789,14 +789,14 @@ fn running(name: &str, world: &str, login: FakeLogin) -> Running {
     );
     let heard = shell.heard_to();
     let tray = Tray::new(Box::new(FakeBar(bars.clone())));
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            App::new(layout, Box::new(prw))
-                .with_tray(tray)
-                .with_shell(shell)
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| {
+                App::new(layout, Box::new(prw))
+                    .with_tray(tray)
+                    .with_shell(shell)
+            });
     harness.run_steps(3);
     Running {
         harness,
@@ -1082,10 +1082,10 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
         Login::new(Box::new(login), dir.join("login-asked")),
         swapped,
     );
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_shell(shell));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_shell(shell));
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().focus_pane(Pane::Settings);
@@ -1146,14 +1146,14 @@ fn power_on_in_the_menu_presses_the_same_word_as_the_panel() {
         swapped,
     );
     let tray = Tray::new(Box::new(FakeBar(bars.clone())));
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            App::new(layout, Box::new(prw))
-                .with_tray(tray)
-                .with_shell(shell)
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| {
+                App::new(layout, Box::new(prw))
+                    .with_tray(tray)
+                    .with_shell(shell)
+            });
     harness.run_steps(3);
     let sender = bars.choices.lock().unwrap().clone().unwrap();
     sender.send(Choice::PowerOn).unwrap();
@@ -1199,11 +1199,11 @@ fn app_dialog_pictures() {
         &program,
     )
     .unwrap();
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(900.0, 520.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_refusal(refusal));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(900.0, 520.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_refusal(refusal));
     harness.run_steps(6);
     harness
         .render()
@@ -1320,14 +1320,14 @@ fn install_plus_completion_releases_lock_via_shell_switch_to() {
         swapped,
     );
     let tray = Tray::new(Box::new(FakeBar(bars)));
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            App::new(layout, Box::new(fixed))
-                .with_tray(tray)
-                .with_shell(shell)
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| {
+                App::new(layout, Box::new(fixed))
+                    .with_tray(tray)
+                    .with_shell(shell)
+            });
     harness.run_steps(4);
     harness.get_by_label("Install PR Watch Plus").click();
     harness.run_steps(4);

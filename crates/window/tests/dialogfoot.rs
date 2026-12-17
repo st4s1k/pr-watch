@@ -66,16 +66,16 @@ fn uninstall(name: &str) -> Harness<'static, App> {
 }
 
 fn login_failed() -> Harness<'static, ()> {
-    let mut harness = Harness::builder()
-        .with_size(vec2(900.0, 600.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui(|ui| {
-            let failed = LoginFailed {
-                way: "on",
-                detail: "not in a bundle".into(),
-            };
-            let _ = failed.show(ui.ctx());
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(vec2(900.0, 600.0))
+            .build_ui(|ui| {
+                let failed = LoginFailed {
+                    way: "on",
+                    detail: "not in a bundle".into(),
+                };
+                let _ = failed.show(ui.ctx());
+            });
     harness.run_steps(4);
     harness
 }
@@ -90,15 +90,15 @@ fn rebase() -> Harness<'static, Option<Ask>> {
         },
     };
     let ask = Ask::calm("Rebase api #1 on main?", "CI runs again.", "Rebase", action);
-    let mut harness = Harness::builder()
-        .with_size(vec2(900.0, 600.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, asking: &mut Option<Ask>| {
-                let _ = Ask::show(ui.ctx(), asking);
-            },
-            Some(ask),
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(vec2(900.0, 600.0))
+            .build_ui_state(
+                |ui, asking: &mut Option<Ask>| {
+                    let _ = Ask::show(ui.ctx(), asking);
+                },
+                Some(ask),
+            );
     harness.run_steps(4);
     harness
 }

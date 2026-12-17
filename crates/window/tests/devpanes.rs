@@ -451,15 +451,15 @@ fn dev_stop_now_from_tray_asks_before_running_even_without_dev_pane_open() {
     let board = Board::running(board_fixture(), Arc::clone(&recorder) as Arc<_>);
     let (prw, _) = Watching::new();
     let layout = common::watching::fresh("dev-stop-now-confirm.json");
-    let mut harness = Harness::builder()
-        .with_size(vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_accessibility_check(true)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(prw)).with_tray(Tray::new(Box::new(bar)));
-            app.state.dev_panes.set_board(board);
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(vec2(1400.0, 900.0))
+            .with_accessibility_check(true)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(prw)).with_tray(Tray::new(Box::new(bar)));
+                app.state.dev_panes.set_board(board);
+                app
+            });
     harness.run_steps(4);
 
     let sender = choices_tx.lock().unwrap().clone().unwrap();
@@ -556,14 +556,14 @@ fn dev_restart_quits_without_stopping_watcher() {
         swapped,
     );
     let (prw, _) = Watching::new();
-    let mut harness = Harness::builder()
-        .with_size(vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(prw)).with_shell(shell);
-            app.state.dev_panes.set_board(Board::new(board_fixture()));
-            app
-        });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(prw)).with_shell(shell);
+                app.state.dev_panes.set_board(Board::new(board_fixture()));
+                app
+            });
     harness.run_steps(2);
     prw_dev::restart::answered(
         harness.state_mut().state.dev_panes.board_mut().unwrap(),

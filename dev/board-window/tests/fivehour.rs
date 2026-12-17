@@ -12,7 +12,7 @@ use prw_dev::reader::usage::{PaceLine, Usage};
 use prw_dev::session::masters::Masters;
 use prw_dev::usage::UsageCard;
 use prw_dev::Board;
-use prw_ui::theme::{self, Palette, SPRING_NIGHT};
+use prw_ui::theme::{Palette, SPRING_NIGHT};
 use prw_ui::themes::LIGHT;
 use serde_json::json;
 
@@ -125,13 +125,9 @@ fn harness(
 ) -> egui_kittest::Harness<'static> {
     let mut board = Board::new(read);
     board.picks.insert("chart".into(), chart.into());
-    let mut h = egui_kittest::Harness::builder()
+    let mut h = prw_ui::kit_harness::builder(palette, prw_dev::fonts::Fonts::install)
         .with_size(vec2(900.0, 900.0))
         .with_pixels_per_point(2.0)
-        .with_context_setup(move |ctx| {
-            theme::install(ctx, palette);
-            prw_dev::fonts::Fonts::install(ctx);
-        })
         .build_ui(move |ui| UsageCard::body(ui, &mut board));
     h.run_ok();
     h

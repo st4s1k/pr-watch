@@ -30,9 +30,8 @@ fn draw_pick_face(fallback: bool) -> Harness<'static, ()> {
     } else {
         "Full review"
     };
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(320.0, 220.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             let t = theme::tokens(ui.ctx());
             ui.scope(|ui| {
@@ -75,9 +74,8 @@ fn painted_in_combo(harness: &Harness<'static, ()>) -> Vec<(String, egui::Color3
 
 #[test]
 fn a_disabled_link_that_waits_keeps_the_busy_fade() {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(320.0, 120.0))
-        .with_context_setup(set_up)
         .build_ui(|ui| {
             widgets::pending(ui, true, |ui| {
                 ui.add_enabled_ui(false, |ui| widgets::stop_link(ui, "Stopping"))
@@ -108,9 +106,8 @@ fn a_disabled_link_that_waits_keeps_the_busy_fade() {
 
 #[test]
 fn a_link_disabled_twice_over_paints_solid() {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(320.0, 120.0))
-        .with_context_setup(set_up)
         .build_ui(|ui| {
             ui.add_enabled_ui(false, |ui| {
                 ui.add_enabled_ui(false, |ui| widgets::stop_link(ui, "Stopping"))
@@ -197,25 +194,23 @@ fn render_on_panel(
     palette: &'static Palette,
     mut draw: impl FnMut(&mut egui::Ui) + 'static,
 ) -> Vec<Shape> {
-    let mut harness = Harness::builder()
-        .with_size(vec2(260.0, 90.0))
-        .with_context_setup(move |ctx| {
-            theme::install(ctx, palette);
-            let mut defs = egui::FontDefinitions::default();
-            let regular = defs.families[&egui::FontFamily::Proportional].clone();
-            defs.families
-                .insert(egui::FontFamily::Name(theme::SEMIBOLD.into()), regular);
-            ctx.set_fonts(defs);
-        })
-        .build_ui(move |ui| {
-            let t = theme::tokens(ui.ctx());
-            Frame::new()
-                .fill(t.panel)
-                .inner_margin(12.0)
-                .show(ui, |ui| {
-                    draw(ui);
-                });
-        });
+    let mut harness = prw_ui::kit_harness::builder(palette, |ctx| {
+        let mut defs = egui::FontDefinitions::default();
+        let regular = defs.families[&egui::FontFamily::Proportional].clone();
+        defs.families
+            .insert(egui::FontFamily::Name(theme::SEMIBOLD.into()), regular);
+        ctx.set_fonts(defs);
+    })
+    .with_size(vec2(260.0, 90.0))
+    .build_ui(move |ui| {
+        let t = theme::tokens(ui.ctx());
+        Frame::new()
+            .fill(t.panel)
+            .inner_margin(12.0)
+            .show(ui, |ui| {
+                draw(ui);
+            });
+    });
     harness.run_steps(2);
     let mut shapes = Vec::new();
     for clipped in &harness.output().shapes {
@@ -452,9 +447,8 @@ fn status_draws_a_dot_and_body_or_muted_words() {
 #[test]
 fn tooltip_stays_outside_recorded_header_and_closes_on_escape() {
     let header = egui::Rect::from_min_max(egui::pos2(0.0, 34.0), egui::pos2(360.0, 58.0));
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(360.0, 140.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             widgets::record_header(ui.ctx(), header);
             ui.horizontal(|ui| {
@@ -505,9 +499,8 @@ fn tooltip_stays_outside_recorded_header_and_closes_on_escape() {
 fn dropdown_tooltip_stays_outside_recorded_header_and_closes_on_escape() {
     let header = egui::Rect::from_min_max(egui::pos2(0.0, 34.0), egui::pos2(480.0, 58.0));
     let options = ["1 min", "5 min"];
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(480.0, 140.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             widgets::record_header(ui.ctx(), header);
             ui.horizontal(|ui| {
@@ -567,9 +560,8 @@ fn dropdown_tooltip_stays_outside_recorded_header_and_closes_on_escape() {
 
 #[test]
 fn closed_tooltip_skips_text_layout() {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(320.0, 120.0))
-        .with_context_setup(set_up)
         .build_ui_state(
             move |ui, added_while_closed: &mut usize| {
                 let ask = ui.button("Ask");
@@ -602,9 +594,8 @@ fn single_line_button_max(ctx: &Context) -> f32 {
 
 #[test]
 fn button_face_keeps_its_label_on_one_line_and_moves_whole() {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(120.0, 120.0))
-        .with_context_setup(set_up)
         .build_ui(|ui| {
             let t = theme::tokens(ui.ctx());
             ui.horizontal_wrapped(|ui| {
@@ -636,9 +627,8 @@ fn button_face_keeps_its_label_on_one_line_and_moves_whole() {
 
 #[test]
 fn walk_keeps_its_label_on_one_line_and_moves_whole() {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(120.0, 120.0))
-        .with_context_setup(set_up)
         .build_ui(|ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Ok");
@@ -665,9 +655,8 @@ fn walk_keeps_its_label_on_one_line_and_moves_whole() {
 
 #[test]
 fn button_helpers_keep_their_labels_on_one_line() {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(120.0, 140.0))
-        .with_context_setup(set_up)
         .build_ui(|ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Ok");
@@ -695,9 +684,8 @@ fn button_helpers_keep_their_labels_on_one_line() {
 
 #[test]
 fn a_dropdown_draws_the_down_chevron() {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(320.0, 120.0))
-        .with_context_setup(set_up)
         .build_ui(|ui| {
             let _ = controls::dropdown_with(
                 ui,

@@ -1294,18 +1294,8 @@ fn levels_harness(
     };
     state.tickets.answer = Some(tickets);
     state.tickets.picked = Some("API-104".into());
-    let shade = if theme::is_dark(palette) {
-        egui::Theme::Dark
-    } else {
-        egui::Theme::Light
-    };
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
         .with_size(egui::vec2(840.0, 960.0))
-        .with_theme(shade)
-        .with_context_setup(move |ctx| {
-            crate::common::setup(ctx);
-            theme::install(ctx, palette);
-        })
         .with_render_cursor(false)
         .build_eframe(move |_cc| state);
     harness.run_steps(3);

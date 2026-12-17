@@ -45,9 +45,8 @@ fn read_slow() -> Reading {
 
 fn meter_with(read: fn() -> Reading, high: f32) -> Harness<'static> {
     let panel = LoadPanel::new(read);
-    Harness::builder()
+    prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, prw_dev::fonts::Fonts::install)
         .allow_missing_glyphs()
-        .with_context_setup(prw_dev::fonts::Fonts::install)
         .with_size(vec2(700.0, high))
         .with_pixels_per_point(2.0)
         .build_ui(move |ui| {
@@ -236,12 +235,8 @@ fn meter_with_palette(
     palette: &'static prw_ui::theme::Palette,
 ) -> Harness<'static> {
     let panel = LoadPanel::new(read);
-    Harness::builder()
+    prw_ui::kit_harness::builder(palette, prw_dev::fonts::Fonts::install)
         .allow_missing_glyphs()
-        .with_context_setup(move |ctx| {
-            prw_dev::fonts::Fonts::install(ctx);
-            prw_ui::theme::install(ctx, palette);
-        })
         .with_size(vec2(700.0, high))
         .with_pixels_per_point(2.0)
         .build_ui(move |ui| {

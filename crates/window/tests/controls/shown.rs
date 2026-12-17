@@ -63,10 +63,10 @@ impl Shown {
             .unwrap_or_default();
         let layout = dir.join(format!("{name}{walker}.json"));
         let _ = std::fs::remove_file(&layout);
-        let mut harness = Harness::builder()
-            .with_size(egui::vec2(1400.0, 900.0))
-            .with_context_setup(crate::common::setup)
-            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(1400.0, 900.0))
+                .build_eframe(|_cc| App::new(layout, Box::new(prw)));
         harness.run_steps(3);
         harness.state_mut().focus_pane(pane);
         harness.run_steps(8);
@@ -79,18 +79,18 @@ impl Shown {
         state.borrow_mut().poll(&prw, 0.0);
         let shared = Rc::clone(&state);
         let calls = Arc::clone(&prw.calls);
-        let mut harness = Harness::builder()
-            .with_size(egui::vec2(300.0, 760.0))
-            .with_context_setup(crate::common::setup)
-            .build_ui(move |ui| {
-                let go = PanelView::show(ui, &shared.borrow(), false);
-                if let Some(go) = go {
-                    let outside = shared.borrow_mut().go(go, &prw);
-                    if let Some(words) = outside.as_ref().and_then(Self::said) {
-                        calls.lock().unwrap().push(words);
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(300.0, 760.0))
+                .build_ui(move |ui| {
+                    let go = PanelView::show(ui, &shared.borrow(), false);
+                    if let Some(go) = go {
+                        let outside = shared.borrow_mut().go(go, &prw);
+                        if let Some(words) = outside.as_ref().and_then(Self::said) {
+                            calls.lock().unwrap().push(words);
+                        }
                     }
-                }
-            });
+                });
         harness.run();
         Shown::Panel(Box::new(harness))
     }

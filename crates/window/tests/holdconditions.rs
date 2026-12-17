@@ -26,9 +26,8 @@ fn hold() -> Harness<'static, State> {
         named("api#214", true, "https://github.example/acme/api/pull/214"),
         named("app#197", false, APP),
     ];
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
         .with_size(egui::vec2(720.0, 300.0))
-        .with_context_setup(common::setup)
         .build_ui_state(
             move |ui, state: &mut State| {
                 let (card, mut outs) = Outs::of(state);

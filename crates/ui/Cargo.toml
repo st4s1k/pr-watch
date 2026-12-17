@@ -11,12 +11,16 @@ autotests = false
 name = "all"
 path = "tests/all.rs"
 
+[features]
+kittest = ["dep:egui_kittest"]
+
 [lints]
 workspace = true
 
 [dependencies]
 egui.workspace = true
 egui_extras.workspace = true
+egui_kittest = { workspace = true, optional = true }
 egui_plot.workspace = true
 fontique.workspace = true
 num-traits.workspace = true
@@ -29,4 +33,5 @@ libc.workspace = true
 egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest.workspace = true
 proptest.workspace = true
+prw-ui = { path = ".", features = ["kittest"] }
 testkit = { path = "../testkit" }

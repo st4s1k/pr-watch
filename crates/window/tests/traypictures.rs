@@ -30,14 +30,14 @@ impl PanelShot {
         }
         let height = Rc::new(Cell::new(0.0f32));
         let measured = Rc::clone(&height);
-        let mut harness = Harness::builder()
-            .with_size(egui::vec2(300.0, 640.0))
-            .with_context_setup(crate::common::setup)
-            .with_render_cursor(false)
-            .build_ui(move |ui| {
-                PanelView::show(ui, &state, false);
-                measured.set(ui.min_rect().height());
-            });
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(300.0, 640.0))
+                .with_render_cursor(false)
+                .build_ui(move |ui| {
+                    PanelView::show(ui, &state, false);
+                    measured.set(ui.min_rect().height());
+                });
         harness.run_steps(6);
         PanelShot { harness, height }
     }

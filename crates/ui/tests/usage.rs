@@ -1,7 +1,6 @@
 use egui::epaint::Shape;
 use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
 use egui_kittest::kittest::Queryable;
-use egui_kittest::Harness;
 use prw_ui::theme::{install, Tone, SEMIBOLD, SPRING_NIGHT};
 use prw_ui::usage::{figures, Figure, FigurePill};
 use prw_ui::weekchart::{AxisTag, RunOut, WeekChart, WeekPlot};
@@ -59,9 +58,8 @@ fn sample_figures() -> Vec<Figure> {
 fn figures_fit_in_one_row_when_wide_and_stack_when_narrow() {
     let names = ["5-hour window", "This week", "Calendar", "Runs out"];
 
-    let mut wide = Harness::builder()
+    let mut wide = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(1070.0, 260.0))
-        .with_context_setup(set_up)
         .build_ui(|ui| figures(ui, &sample_figures()));
     wide.run_ok();
     let row: Vec<_> = names.iter().map(|n| wide.get_by_label(n).rect()).collect();
@@ -73,9 +71,8 @@ fn figures_fit_in_one_row_when_wide_and_stack_when_narrow() {
         assert!(pair[0].min.x < pair[1].min.x, "x rises: {pair:?}");
     }
 
-    let mut narrow = Harness::builder()
+    let mut narrow = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(420.0, 320.0))
-        .with_context_setup(set_up)
         .build_ui(|ui| figures(ui, &sample_figures()));
     narrow.run_ok();
     let col: Vec<_> = names
@@ -97,9 +94,8 @@ fn week_plot_draws_series_and_reports_hover() {
     let hovered = Rc::new(RefCell::new(None));
     let rect_out = Rc::clone(&rect);
     let hovered_out = Rc::clone(&hovered);
-    let mut h = Harness::builder()
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(640.0, 260.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             let plot = WeekPlot {
                 id: "week-test",
@@ -158,48 +154,46 @@ fn week_plot_draws_series_and_reports_hover() {
 fn week_plot_restores_the_prior_text_color_override() {
     let after = Rc::new(Cell::new(None));
     let after_out = Rc::clone(&after);
-    let mut h = Harness::builder()
-        .with_size(vec2(640.0, 260.0))
-        .with_context_setup(|ctx| {
-            install(ctx, &SPRING_NIGHT);
-            let mut defs = FontDefinitions::default();
-            let regular = defs.families[&FontFamily::Proportional].clone();
-            defs.families
-                .insert(FontFamily::Name(SEMIBOLD.into()), regular);
-            ctx.set_fonts(defs);
-        })
-        .build_ui(move |ui| {
-            assert_eq!(ui.visuals().override_text_color, Some(SPRING_NIGHT.text));
-            let plot = WeekPlot {
-                id: "week-restore",
-                top: 104.0,
-                week_colour: SPRING_NIGHT.amber,
-                day_marks: vec![],
-                lit_day: None,
-                staircase: vec![],
-                plan_lines: vec![],
-                week_line: vec![],
-                quiet_from: None,
-                free_at: None,
-                pause_line: vec![],
-                go_on_line: vec![],
-                spend: None,
-                ring: None,
-                extra: vec![],
-                extra_label: None,
-                allowed: None,
-                prwatch: vec![],
-                builds: vec![],
-                used: vec![[0.0, 0.0], [20.0, 24.0]],
-                ahead: vec![],
-                wait_dot: None,
-                run_out: None,
-                lit_line: None,
-                tags: vec![],
-            };
-            let _ = WeekChart::show(ui, &plot);
-            after_out.set(ui.visuals().override_text_color);
-        });
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, |ctx| {
+        let mut defs = FontDefinitions::default();
+        let regular = defs.families[&FontFamily::Proportional].clone();
+        defs.families
+            .insert(FontFamily::Name(SEMIBOLD.into()), regular);
+        ctx.set_fonts(defs);
+    })
+    .with_size(vec2(640.0, 260.0))
+    .build_ui(move |ui| {
+        assert_eq!(ui.visuals().override_text_color, Some(SPRING_NIGHT.text));
+        let plot = WeekPlot {
+            id: "week-restore",
+            top: 104.0,
+            week_colour: SPRING_NIGHT.amber,
+            day_marks: vec![],
+            lit_day: None,
+            staircase: vec![],
+            plan_lines: vec![],
+            week_line: vec![],
+            quiet_from: None,
+            free_at: None,
+            pause_line: vec![],
+            go_on_line: vec![],
+            spend: None,
+            ring: None,
+            extra: vec![],
+            extra_label: None,
+            allowed: None,
+            prwatch: vec![],
+            builds: vec![],
+            used: vec![[0.0, 0.0], [20.0, 24.0]],
+            ahead: vec![],
+            wait_dot: None,
+            run_out: None,
+            lit_line: None,
+            tags: vec![],
+        };
+        let _ = WeekChart::show(ui, &plot);
+        after_out.set(ui.visuals().override_text_color);
+    });
     h.run_steps(2);
     assert_eq!(
         after.get(),
@@ -212,9 +206,8 @@ fn week_plot_restores_the_prior_text_color_override() {
 fn the_axis_fits_the_widest_tag() {
     let seen = Rc::new(RefCell::new(None::<(egui::Rect, Vec<egui::Rect>)>));
     let out = Rc::clone(&seen);
-    let mut h = Harness::builder()
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(300.0, 260.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             let plot = WeekPlot {
                 id: "week-axis",
@@ -261,9 +254,8 @@ fn the_axis_fits_the_widest_tag() {
 
 #[test]
 fn the_week_floor_label_stays_and_clears_the_first_day() {
-    let mut h = Harness::builder()
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(300.0, 260.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             let plot = WeekPlot {
                 id: "week-floor",
@@ -322,9 +314,8 @@ fn chart_pick_day_chart_five_hour_chart_and_gate_controls_render_collision_free_
 
     let picked = Rc::new(Cell::new(None::<&'static str>));
     let picked_out = Rc::clone(&picked);
-    let mut pick_h = Harness::builder()
+    let mut pick_h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(420.0, 120.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             if let Some(p) = chart_pick(ui, "Week", true) {
                 picked_out.set(Some(p));
@@ -358,9 +349,8 @@ fn chart_pick_day_chart_five_hour_chart_and_gate_controls_render_collision_free_
             "13:00".into(),
             "14:00".into(),
         ];
-        let mut h = Harness::builder()
+        let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
             .with_size(vec2(width, 900.0))
-            .with_context_setup(set_up)
             .build_ui(move |ui| {
                 watch(ui.ctx());
                 let _ = chart_pick(ui, "Day", true);
@@ -476,9 +466,8 @@ fn partial_day_renders_only_its_hours_starting_from_start_hour() {
             sessions: 0.6,
         })
         .collect();
-    let mut h = Harness::builder()
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(540.0, 420.0))
-        .with_context_setup(set_up)
         .build_ui(move |ui| {
             watch(ui.ctx());
             let day = DayPlot {

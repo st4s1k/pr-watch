@@ -18,10 +18,10 @@ fn pane_window(name: &str, pane: Pane) -> Harness<'static, App> {
     let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world");
     prs.jira_signed_in = true;
     let prw = Fixed::new(prs, STAGES_TICKETS_WORLD, REVIEWS_CARDS_WORLD);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(4);
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().focus_pane(pane);

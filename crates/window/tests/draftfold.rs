@@ -72,18 +72,18 @@ fn draft_harness(
     asks.flush(&prw);
     asks.poll(&prw);
 
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(520.0, 420.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_ui_state(
-            |ui, (draft, folds, asks): &mut (DraftRef, Folds, TicketAsks)| {
-                let t = theme::tokens(ui.ctx());
-                ui.painter().rect_filled(ui.max_rect(), 0.0, t.bg);
-                DraftFold { draft }.show(ui, folds, asks);
-            },
-            (draft, folds, asks),
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(520.0, 420.0))
+            .with_render_cursor(false)
+            .build_ui_state(
+                |ui, (draft, folds, asks): &mut (DraftRef, Folds, TicketAsks)| {
+                    let t = theme::tokens(ui.ctx());
+                    ui.painter().rect_filled(ui.max_rect(), 0.0, t.bg);
+                    DraftFold { draft }.show(ui, folds, asks);
+                },
+                (draft, folds, asks),
+            );
     theme::install(&harness.ctx, palette);
     harness.run_steps(4);
     harness

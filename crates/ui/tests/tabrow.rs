@@ -164,21 +164,19 @@ fn narrow_tab_strip_truncates_single_active_tab_without_collision() {
         ],
     ] {
         let picked = tabs.len() - 1;
-        let mut harness = Harness::builder()
-            .with_size(Vec2::new(width, 80.0))
-            .with_context_setup(|ctx| {
-                theme::install(ctx, &SPRING_NIGHT);
-                egui_extras::install_image_loaders(ctx);
-                collision::watch(ctx);
-            })
-            .build_ui(move |ui| {
-                let _ = TabStrip {
-                    tabs: &tabs,
-                    picked,
-                    dot: None,
-                }
-                .show(ui);
-            });
+        let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, |ctx| {
+            egui_extras::install_image_loaders(ctx);
+            collision::watch(ctx);
+        })
+        .with_size(Vec2::new(width, 80.0))
+        .build_ui(move |ui| {
+            let _ = TabStrip {
+                tabs: &tabs,
+                picked,
+                dot: None,
+            }
+            .show(ui);
+        });
         harness.run();
         assert!(harness.get_by_label("New chat").rect().right() <= width);
         if let Some(more) = harness.query_by_label("More chats") {

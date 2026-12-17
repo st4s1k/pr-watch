@@ -513,10 +513,10 @@ fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
     let fixed = Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD);
     let calls = Arc::clone(&fixed.calls);
     let layout = common::watching::fresh("chat-tickets.json");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
     harness.run_steps(3);
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
@@ -693,10 +693,10 @@ fn the_ticket_a_session_asked_for_opens_its_chat_in_the_chat_pane() {
     fixed.needed = Some(NEEDED_WORLD);
     let calls = Arc::clone(&fixed.calls);
     let layout = common::watching::fresh("chat-needed-open.json");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
     harness.run_steps(3);
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);

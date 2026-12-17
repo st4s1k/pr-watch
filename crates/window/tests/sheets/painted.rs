@@ -65,18 +65,8 @@ impl Painted {
     pub fn new(scheme: &'static Scheme) -> Self {
         let palette = scheme.palette;
         let pad = f32::from(theme::KIT_CARD_PAD);
-        let shade = if scheme.dark {
-            egui::Theme::Dark
-        } else {
-            egui::Theme::Light
-        };
-        let harness = Harness::builder()
+        let harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
             .with_size(egui::vec2(CELL_WIDE + pad * 2.0, CELL_HIGH))
-            .with_theme(shade)
-            .with_context_setup(move |ctx| {
-                crate::common::setup(ctx);
-                theme::install(ctx, palette);
-            })
             .with_render_cursor(false)
             .build_eframe(move |_cc| CellApp {
                 scheme,

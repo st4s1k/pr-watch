@@ -25,9 +25,8 @@ fn check_click_hides_then_rehover_shows(
     tip: &str,
     draw: impl FnMut(&mut egui::Ui, &mut Board),
 ) {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(320.0, 140.0))
-        .with_context_setup(set_up)
         .build_ui_state(draw, Board::new(common::saved()));
     harness.run_steps(2);
     let pos = harness

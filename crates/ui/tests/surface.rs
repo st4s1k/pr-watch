@@ -58,9 +58,8 @@ fn column(children: Vec<Node>) -> Node {
 }
 
 fn showing(root: Node, pressed: &[&str]) -> Harness<'static, Shown> {
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(480.0, 360.0))
-        .with_context_setup(set_up)
         .with_accessibility_check(true)
         .build_ui_state(
             |ui, shown: &mut Shown| {

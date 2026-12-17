@@ -45,9 +45,8 @@ fn harness_for(row: FoldRow) -> Harness<'static, State> {
     let prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
     state.selected = prs.band.cards.first().map(|card| card.key.clone());
     state.my_prs = Some(prs);
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
         .with_size(egui::vec2(720.0, 300.0))
-        .with_context_setup(common::setup)
         .build_ui_state(
             move |ui, state: &mut State| {
                 let (card, mut outs) = Outs::of(state);
@@ -114,9 +113,8 @@ fn detail_wraps_long_your_go_tip_and_opens_your_go_row() {
     });
     state.selected = Some(card.key.clone());
     state.my_prs = Some(prs);
-    let mut harness = Harness::builder()
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
         .with_size(egui::vec2(320.0, 600.0))
-        .with_context_setup(common::setup)
         .build_ui_state(
             move |ui, state: &mut State| {
                 Detail {

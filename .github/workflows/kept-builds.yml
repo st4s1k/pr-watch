@@ -4,7 +4,7 @@ name: kept-builds
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "ci/check/kept-builds"]
     paths:
       - Cargo.lock
       - dev/board-window/Cargo.toml
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   keep:
     name: keep ${{ matrix.kind }}
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/check/kept-builds'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -32,12 +32,12 @@ jobs:
       max-parallel: 3
       matrix:
         include:
+          - {kind: windows, os: windows-latest}
+          - {kind: macos, os: macos-latest}
+          - {kind: linux, os: ubuntu-latest}
           - {kind: lint, os: ubuntu-latest}
           - {kind: dev, os: ubuntu-latest}
-          - {kind: linux, os: ubuntu-latest}
           - {kind: board, os: ubuntu-latest}
-          - {kind: macos, os: macos-latest}
-          - {kind: windows, os: windows-latest}
     steps:
       - uses: actions/checkout@v4
 

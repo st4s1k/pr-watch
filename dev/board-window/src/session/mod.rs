@@ -9,6 +9,7 @@ pub mod cmd;
 pub mod config;
 pub mod end;
 pub mod ends;
+mod files;
 pub mod flags;
 mod goeson;
 pub mod keychain;
@@ -16,10 +17,12 @@ pub mod limitwait;
 pub mod masters;
 pub mod opts;
 pub mod pool;
+mod prompt;
 pub mod quota;
 pub mod rampeak;
 pub mod redact;
 pub mod reset;
+mod run;
 pub mod sessions;
 pub mod settings;
 pub mod settingsline;
@@ -40,28 +43,27 @@ pub use texts::{
     WAIT_TOOLS, WORKFLOWS_NOTE,
 };
 
-use crate::reader::agy::Keys;
-use crate::reader::cloudcompare::Compare;
+use crate::reader::agy::{AgyCatalog, Keys};
 use crate::reader::quota::Quota;
 use crate::reader::settings::{Source, JOBS, JOB_SETTINGS};
 use crate::reader::sources::{Pool, Step};
 use crate::reader::when::When;
-use agy::{Agy, AGY_GOES_ON};
+use agy::Agy;
 use chain::{Chain, ChainSources};
 use clock::Clock;
-use cloud::{Cloud, CloudEnd, BLOCKER};
 use config::SessionConfig;
-use ends::Ends;
+use ends::{ClassifyCtx, EndCtx, Ended};
+use files::{BeforeCtx, FinishCtx, SessionFiles};
 use goeson::GoesOn;
 use jiff::tz::TimeZone;
 use limitwait::LimitWait;
+use prompt::Prompt;
 use prw_core::cli::headless::Headless;
 use prw_core::cli::Cli;
 use quota::PoolQuota;
-use rampeak::RamPeak;
+use run::{Run, RunOutcome, StartCtx};
 use serde_json::Value;
 use sessions::Sessions;
-use sourcefile::SourceFile;
 use sourcepick::{Decision, OnGate, Pick, SourcePick, SourceState};
 use sources::SessionSources;
 use span::SessionSpan;
@@ -141,6 +143,77 @@ impl QuotaPick {
     }
 }
 
+struct WalkChain {
+    order: Vec<Step>,
+    cells: Vec<(Step, Settings)>,
+    rev_cells: Vec<(Step, Settings)>,
+    listed: AgyCatalog,
+    base_set: Settings,
+    base_review: Option<Settings>,
+    keys: Keys,
+    masters: masters::Masters,
+    steps: Vec<Step>,
+    walk: Walk,
+    tried: Vec<bool>,
+    quota: QuotaPick,
+    told: Option<tracing::Span>,
+    skip_told: bool,
+    start_at: usize,
+    picked: Option<usize>,
+}
+
+impl WalkChain {
+    fn src(&self) -> ChainSources<'_> {
+        ChainSources {
+            order: &self.order,
+            pinned: self.walk.pinned,
+            cat: &self.listed,
+            cells: &self.cells,
+            keys: self.keys,
+        }
+    }
+
+    fn rev_src(&self) -> ChainSources<'_> {
+        ChainSources {
+            order: &self.order,
+            pinned: self.walk.pinned,
+            cat: &self.listed,
+            cells: &self.rev_cells,
+            keys: self.keys,
+        }
+    }
+}
+
+struct StepMeta {
+    step: Step,
+    step_s: Settings,
+    on_agy: bool,
+    agy_model: String,
+    skip_why: String,
+    step_review: Option<Settings>,
+}
+
+struct WalkEnv<'a> {
+    prompt_tpl: &'a Prompt,
+    label: &'a str,
+    stage: &'a str,
+    folder: &'a str,
+    lane: &'a str,
+    pauses: &'a str,
+    costs: &'a str,
+    base_flows: &'a str,
+    item: String,
+}
+
+struct TurnOutput<'a> {
+    text: &'a str,
+    err: &'a str,
+}
+
+struct FinishedTurn {
+    answer: String,
+    result: String,
+}
 impl<'a> Session<'a> {
     pub fn new(
         clock: &'a dyn Clock,
@@ -175,83 +248,249 @@ impl<'a> Session<'a> {
             Some(own) => own,
             None => self.config.settings(stage, &opts.size),
         };
-        let ran_of = |model: &str, effort: &str, on_agy: bool| {
-            let mut parts = vec![
-                Settings::shown(model).to_string(),
-                Settings::shown(effort).to_string(),
-            ];
-            if !on_agy {
-                parts.push(format!(
-                    "workflows {}",
-                    if s.flows.is_empty() {
-                        "off"
-                    } else {
-                        s.flows.as_str()
-                    }
-                ));
-            }
-            parts.join(" · ")
-        };
-        let has_review = label == "build" && Self::reviewed(&opts.size, opts.multi_part);
-        let base_review = has_review.then(|| self.config.settings("review", &opts.size));
-        let listed = self.sessions.agy_catalog();
-        let base_set = s.clone();
-        let costs = if opts.plans.is_empty() && opts.before.is_empty() {
-            String::new()
-        } else {
-            format!("{}\n{}\n", opts.plans.join(" "), opts.before.join(" "))
-        };
-        let base_task = if opts.fallback_task.is_empty() {
-            task
-        } else {
-            opts.fallback_task.as_str()
-        };
-        let mut parts = vec![
-            self.config.charter().trim().to_string(),
-            base_task.to_string(),
-            SCREEN_RULE.to_string(),
-        ];
-        if label == "build" || label == "fix" {
-            parts.push(s.model_note());
-        }
-        let base = parts
-            .into_iter()
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n\n");
-        let mut never = || false;
-        let over: &mut dyn FnMut() -> bool = match opts.over.take() {
-            Some(over) => over,
-            None => &mut never,
-        };
-        let mut never_done = || false;
-        let done: &mut dyn FnMut() -> bool = match opts.done.take() {
-            Some(done) => done,
-            None => &mut never_done,
-        };
+        let costs = SessionFiles::costs_of(&opts);
+        let prompt_tpl = Prompt::new(
+            &self.config.charter(),
+            task,
+            label,
+            &s,
+            &opts,
+            self.sessions.agy_note(),
+        );
         let (lane, pauses, held) = (self.config.lane(), self.config.pauses(), self.config.held());
         let folder = crate::read::folder(crate::ship::lane::Lane::state_of(&lane));
         SessionSpan::stage(
             stage,
             (!lane.is_empty() || !opts.item.is_empty()).then_some(folder),
         );
-        let (mut prompt, mut sid, mut sid_agy, mut sid_dir) = match opts.resume.as_ref() {
-            Some(r) if !r.sid.is_empty() => {
-                (task.to_string(), r.sid.clone(), r.agy, r.guard_dir.clone())
-            }
-            _ => (base.clone(), String::new(), false, String::new()),
+        let mut run = Run::new(&prompt_tpl);
+        let mut chain = match self.init_chain(label, stage, &opts, &s) {
+            Ok(chain) => chain,
+            Err(end) => return end,
         };
-        let mut last_sid: Option<end::ResumeSid> = None;
-        let mut sids: Vec<String> = vec![];
+        let env = WalkEnv {
+            prompt_tpl: &prompt_tpl,
+            label,
+            stage,
+            folder,
+            lane: &lane,
+            pauses: &pauses,
+            costs: &costs,
+            base_flows: &s.flows,
+            item: opts.item.clone(),
+        };
+        let mut never = || false;
+        let over: &mut dyn FnMut() -> bool = opts.over.take().unwrap_or(&mut never);
+        let mut never_done = || false;
+        let done: &mut dyn FnMut() -> bool = opts.done.take().unwrap_or(&mut never_done);
         let mut answer = String::new();
-        let mut result;
-        let mut cuts = 0;
-        let mut on_agy;
-        let mut in_cloud;
-        let mut ram;
-        let mut out_till = 0;
+        loop {
+            let at = match self.pick_step(&mut chain, &env, &opts, &held, &answer, over) {
+                Ok(idx) => idx,
+                Err(end) => return end,
+            };
+            let meta = self.step_meta(&mut chain, label, at);
+            if !run.sid.is_empty() && run.sid_agy != meta.on_agy {
+                run.afresh(&prompt_tpl);
+            }
+            answer = self.config.answer_file(label);
+            self.write_before(&chain, &run, &meta, &env, &answer);
+            let outcome = self.run_start(&mut run, &chain, &meta, &env, &answer, &mut opts);
+            if let Some(end) = outcome.cloud_stopped {
+                return end;
+            }
+            let (text, err) = (
+                self.state.read(&answer),
+                self.state.read(&format!("{answer}.err")),
+            );
+            let output = TurnOutput {
+                text: &text,
+                err: &err,
+            };
+            let ended = self.classify_end(&meta, &run, &outcome, &env, &output, done);
+            match self.advance(
+                ended,
+                &mut chain,
+                &mut run,
+                &prompt_tpl,
+                label,
+                at,
+                meta.step,
+                &outcome,
+                &answer,
+                (&text, &err),
+            ) {
+                Ok(Some(result)) => {
+                    return self.finish_end(
+                        &meta,
+                        &run,
+                        &outcome,
+                        &env,
+                        FinishedTurn { answer, result },
+                    );
+                }
+                Ok(None) => continue,
+                Err(end) => return end,
+            }
+        }
+    }
+
+    fn step_meta(&self, chain: &mut WalkChain, label: &str, at: usize) -> StepMeta {
+        let step = chain.steps[at];
+        let step_s = Chain::step_level(&step, &chain.base_set, &chain.src());
+        let on_agy = matches!(step, Step::Agy(..));
+        let agy_model = if on_agy {
+            step_s.model.clone()
+        } else {
+            String::new()
+        };
+        let skip_why =
+            self.gate_skip_why(label, step, &agy_model, &chain.quota, &mut chain.skip_told);
+        let step_review = chain
+            .base_review
+            .as_ref()
+            .map(|base| Chain::step_level(&step, base, &chain.rev_src()));
+        StepMeta {
+            step,
+            step_s,
+            on_agy,
+            agy_model,
+            skip_why,
+            step_review,
+        }
+    }
+
+    fn write_before(
+        &self,
+        chain: &WalkChain,
+        run: &Run,
+        meta: &StepMeta,
+        env: &WalkEnv,
+        answer: &str,
+    ) {
+        SessionFiles::before(&BeforeCtx {
+            state: self.state,
+            config: self.config,
+            stage: env.stage,
+            folder: env.folder,
+            lane: env.lane,
+            pauses: env.pauses,
+            costs: env.costs,
+            item: &env.item,
+            answer,
+            step: meta.step,
+            step_s: &meta.step_s,
+            agy_model: &meta.agy_model,
+            out_till: run.out_till,
+            step_review: meta.step_review.as_ref(),
+            listed: &chain.listed,
+            skip_why: &meta.skip_why,
+            base_flows: env.base_flows,
+        });
+    }
+
+    fn run_start(
+        &self,
+        run: &mut Run,
+        chain: &WalkChain,
+        meta: &StepMeta,
+        env: &WalkEnv,
+        answer: &str,
+        opts: &mut Opts,
+    ) -> RunOutcome {
+        run.start(
+            &StartCtx {
+                clock: self.clock,
+                state: self.state,
+                config: self.config,
+                sources: self.sources,
+                sessions: self.sessions,
+                prompt_tpl: env.prompt_tpl,
+                listed: &chain.listed,
+                label: env.label,
+                lane: env.lane,
+                step: meta.step,
+                step_s: &meta.step_s,
+                agy_model: &meta.agy_model,
+                answer,
+            },
+            opts,
+        )
+    }
+
+    fn classify_end(
+        &self,
+        meta: &StepMeta,
+        run: &Run,
+        outcome: &RunOutcome,
+        env: &WalkEnv,
+        output: &TurnOutput,
+        done: &mut dyn FnMut() -> bool,
+    ) -> Ended {
+        Ended::classify(
+            ClassifyCtx {
+                state: self.state,
+                sessions: self.sessions,
+                step: meta.step,
+                step_s: &meta.step_s,
+                label: env.label,
+                item: &env.item,
+                on_agy: meta.on_agy,
+                cuts: run.cuts,
+                sid_text: &outcome.sid_text,
+                text: output.text,
+                err: output.err,
+            },
+            done,
+        )
+    }
+    fn finish_end(
+        &self,
+        meta: &StepMeta,
+        run: &Run,
+        outcome: &RunOutcome,
+        env: &WalkEnv,
+        finished: FinishedTurn,
+    ) -> End {
+        SessionFiles::finish(&FinishCtx {
+            state: self.state,
+            sessions: self.sessions,
+            label: env.label,
+            stage: env.stage,
+            answer: &finished.answer,
+            step: meta.step,
+            step_s: &meta.step_s,
+            agy_model: &meta.agy_model,
+            base_flows: env.base_flows,
+            on_agy: meta.on_agy,
+            in_cloud: outcome.in_cloud,
+            ram: outcome.ram,
+            sids: &run.sids,
+            result: &finished.result,
+        });
+        Ended::into_end(EndCtx {
+            clock: self.clock,
+            state: self.state,
+            answer: finished.answer,
+            step_model: &meta.step_s.model,
+            result: finished.result,
+            in_cloud: outcome.in_cloud,
+            last_sid: run.last_sid.clone(),
+        })
+    }
+
+    fn init_chain(
+        &self,
+        label: &str,
+        stage: &str,
+        opts: &Opts,
+        base: &Settings,
+    ) -> Result<WalkChain, End> {
+        let has_review = label == "build" && Self::reviewed(&opts.size, opts.multi_part);
+        let base_review = has_review.then(|| self.config.settings("review", &opts.size));
+        let listed = self.sessions.agy_catalog();
         let stage_order = self.sources.order(stage);
-        let (order, pinned, pick, mut masters) = (
+        let (order, pinned, pick, masters) = (
             stage_order.steps,
             stage_order.pinned,
             self.sources.pick(stage),
@@ -277,59 +516,75 @@ impl<'a> Session<'a> {
         } else {
             vec![]
         };
-        let mut src = ChainSources {
-            order: &order,
-            pinned,
-            cat: &listed,
-            cells: &cells,
+        let mut chain = WalkChain {
+            order,
+            cells,
+            rev_cells,
+            listed,
+            base_set: base.clone(),
+            base_review,
             keys: Keys::ALL,
+            masters,
+            steps: vec![],
+            walk: Walk {
+                urgent: false,
+                job_waits: label != "doctor" && JOBS.iter().any(|(key, ..)| *key == label),
+                pick,
+                pinned,
+            },
+            tried: vec![],
+            quota: QuotaPick::new(0),
+            told: None,
+            skip_told: false,
+            start_at: 0,
+            picked: None,
         };
         if masters.any_agy() {
-            for step in Chain::api_agy(&src, masters) {
+            for step in Chain::api_agy(&chain.src(), masters) {
                 let held = self.sources.agy_key(&step);
                 match step {
-                    Step::Agy(Pool::Gemini, _) => src.keys.gemini = held,
-                    _ => src.keys.claude = held,
+                    Step::Agy(Pool::Gemini, _) => chain.keys.gemini = held,
+                    _ => chain.keys.claude = held,
                 }
-                if !src.keys.holds(&step) {
+                if !chain.keys.holds(&step) {
                     self.state.say(&format!(
                         "  {label} session: {} has no key in the keychain, so it is skipped",
                         step.label()
                     ));
                 }
             }
-            for (skipped, model) in Chain::skipped_unlisted(&src, masters, &base_set) {
+            for (skipped, model) in Chain::skipped_unlisted(&chain.src(), masters, base) {
                 self.state.say(&format!(
                     "  {label} session: {} dropped, {model} is not in agy's model list",
                     skipped.label()
                 ));
             }
         }
-        let mut steps = Chain::of(&src, pick, masters, &base_set);
-        let job_waits = label != "doctor" && JOBS.iter().any(|(key, ..)| *key == label);
-        let mut walk = Walk {
-            urgent: false,
-            job_waits,
-            pick,
-            pinned,
-        };
-        if steps.is_empty() && !walk.waits(masters) {
+        chain.steps = Chain::of(&chain.src(), pick, masters, base);
+        if chain.steps.is_empty() && !chain.walk.waits(masters) {
             self.state
                 .say(&format!("  {label} session: no step left to run"));
-            return End {
+            return Err(End {
                 result: format!("FAILED {label} · no step left to run"),
                 limit_wait: LimitWait::none(),
                 ..End::default()
-            };
+            });
         }
-        let mut picked: Option<usize> = None;
-        let mut tried = vec![false; steps.len()];
-        let mut told = None;
-        let mut skip_told = false;
-        let mut quota = QuotaPick::new(steps.len());
-        let mut step;
-        let mut step_s;
-        let mut agy_model;
+        chain.tried = vec![false; chain.steps.len()];
+        chain.quota = QuotaPick::new(chain.steps.len());
+        Ok(chain)
+    }
+
+    fn pick_step(
+        &self,
+        chain: &mut WalkChain,
+        env: &WalkEnv,
+        opts: &Opts,
+        held: &str,
+        last_answer: &str,
+        over: &mut dyn FnMut() -> bool,
+    ) -> Result<usize, End> {
+        let (label, stage) = (env.label, env.stage);
         loop {
             if !Waits::ready(
                 self.clock,
@@ -337,11 +592,11 @@ impl<'a> Session<'a> {
                 self.config,
                 &Wait {
                     file: &opts.ends,
-                    held: &held,
+                    held,
                     item: &opts.item,
                     wait_only: true,
                 },
-                &mut *over,
+                over,
             ) {
                 let why = if !opts.item.is_empty() && self.state.item_parked(&opts.item) {
                     "not started again, its item was parked"
@@ -351,499 +606,335 @@ impl<'a> Session<'a> {
                     "not started again, the runner's STOP came while it waited"
                 };
                 self.state.say(&format!("  {label} session: {why}"));
-                return End::stopped(answer);
+                return Err(End::stopped(last_answer.to_string()));
             }
-            walk.urgent = self.config.urgent(&opts.item);
-            let at = match picked.take() {
+            chain.walk.urgent = self.config.urgent(&opts.item);
+            let at = match chain.picked.take() {
                 Some(idx) => idx,
-                None => match self.next_ready(&steps, &tried, walk, masters, &mut quota) {
-                    Some(idx) => {
-                        if quota.sub_passed_for_week && steps.get(idx) == Some(&Step::Api) {
-                            self.state.say(
-                                "  the Claude week is full: the session goes on to the API credit",
-                            );
-                        }
-                        idx
-                    }
-                    None => steps.len(),
-                },
+                None => self
+                    .next_ready_from(
+                        chain.start_at,
+                        &chain.steps,
+                        &chain.tried,
+                        chain.walk,
+                        chain.masters,
+                        &mut chain.quota,
+                    )
+                    .unwrap_or(chain.steps.len()),
             };
-            if at >= steps.len() {
-                let live = self.sources.masters();
-                let live_pin = self.sources.order(stage).pinned;
-                if live != masters || live_pin != walk.pinned {
-                    masters = live;
-                    walk.pinned = live_pin;
-                    src.pinned = live_pin;
-                    steps = self.rechain(&mut src, pick, masters, &base_set, &mut quota);
-                    quota.fresh_walk();
-                    picked = None;
-                    tried = vec![false; steps.len()];
-                    continue;
+            if at < chain.steps.len() {
+                if chain.quota.sub_passed_for_week && chain.steps.get(at) == Some(&Step::Api) {
+                    self.state
+                        .say("  the Claude week is full: the session goes on to the API credit");
                 }
+                if chain.told.take().is_some() {
+                    self.state.say(&format!("  {label} session: {ROOM_AGAIN}"));
+                }
+                chain.start_at = at;
+                return Ok(at);
             }
-            if at >= steps.len() && self.no_source_yet(&steps, walk, masters, &quota) {
-                let job_week_only = walk.job_waits
-                    && self.sources.week_full()
-                    && !steps
-                        .iter()
-                        .any(|s| *s != Step::Subscription && self.sources.ready(s));
-                if !held.is_empty() || opts.no_source_wait {
-                    if job_week_only && held.is_empty() {
-                        self.state.say(&format!(
-                            "  {label} session: the Claude week is at 100 %: no source wait"
-                        ));
-                    } else {
-                        let why = if held.is_empty() {
-                            "the caller does not wait"
-                        } else {
-                            "the lock's holder waits for one"
-                        };
-                        self.state
-                            .say(&format!("  {label} session: no source has room, {why}"));
-                    }
-                    return End::waits_for_source();
-                }
-                if told.is_none() {
-                    if walk.waits(masters) {
-                        let line = self.held_wait_line(label, pick, walk.pinned, masters, &steps);
-                        self.state.say(&line);
-                    } else if job_week_only {
-                        self.state.say(&format!(
-                            "  {label} session: the Claude week is at 100 %: it waits for the reset"
-                        ));
-                    } else {
-                        let back = self.refill(&steps);
-                        let full = self.sources.week_full();
-                        self.sources.waits_for_room(label, back, full, &quota.why);
-                    }
-                    told = Some(SessionSpan::room_wait(label));
-                }
-                self.clock.sleep(ROOM_LOOK);
-                if walk.waits(masters) {
-                    masters = self.sources.masters();
-                    walk.pinned = self.sources.order(stage).pinned;
-                    src.pinned = walk.pinned;
-                    steps = self.rechain(&mut src, pick, masters, &base_set, &mut quota);
-                }
-                quota.fresh_walk();
-                picked = None;
-                tried = vec![false; steps.len()];
+            let live = self.sources.masters();
+            let live_pin = self.sources.order(stage).pinned;
+            if live != chain.masters || live_pin != chain.walk.pinned {
+                chain.masters = live;
+                chain.walk.pinned = live_pin;
+                chain.steps = self.rechain(chain);
+                chain.quota.fresh_walk();
+                chain.picked = None;
+                chain.start_at = 0;
+                chain.tried = vec![false; chain.steps.len()];
                 continue;
             }
-            if at >= steps.len() {
+            if !self.no_source_yet(&chain.steps, chain.walk, chain.masters, &chain.quota) {
                 self.state
                     .say(&format!("  {label} session: no step ready to run"));
-                return End {
+                return Err(End {
                     result: format!("FAILED {label} · no step ready to run"),
                     limit_wait: LimitWait::none(),
                     ..End::default()
-                };
-            }
-            if told.take().is_some() {
-                self.state.say(&format!("  {label} session: {ROOM_AGAIN}"));
-            }
-            step = steps[at];
-            step_s = Chain::step_level(&step, &base_set, &src);
-            on_agy = matches!(step, Step::Agy(..));
-            agy_model = if on_agy {
-                step_s.model.clone()
-            } else {
-                String::new()
-            };
-            let skip_why = self.gate_skip_why(label, step, &agy_model, &quota, &mut skip_told);
-            if !sid.is_empty() && sid_agy != on_agy {
-                sid.clear();
-                sid_dir.clear();
-                last_sid = None;
-                prompt = format!("{AGY_GOES_ON}\n\n{base}");
-            }
-            answer = self.config.answer_file(label);
-            let how = format!(
-                "{stage} · {}",
-                ran_of(&step_s.model, &step_s.effort, on_agy)
-            );
-            self.state.write(
-                &format!("{answer}.how"),
-                &format!(
-                    "{how}\n{}\n{pauses}\n{costs}",
-                    if lane.is_empty() {
-                        "runner"
-                    } else {
-                        lane.as_str()
-                    }
-                ),
-            );
-            self.config.started(&answer);
-            let rev_src = ChainSources {
-                order: &order,
-                pinned: walk.pinned,
-                cat: &listed,
-                cells: &rev_cells,
-                keys: src.keys,
-            };
-            let step_review = base_review
-                .as_ref()
-                .map(|base| Chain::step_level(&step, base, &rev_src));
-            self.state.write(
-                &format!("{answer}.source"),
-                &SourceFile::of(
-                    step,
-                    &step_s,
-                    &agy_model,
-                    out_till,
-                    step_review.as_ref(),
-                    &listed,
-                    &skip_why,
-                ),
-            );
-            if !opts.item.is_empty() {
-                self.state.write(
-                    &format!("{answer}.item"),
-                    &format!("{folder}\n{}\n", opts.item),
-                );
-                self.state.item_session(folder, &opts.item, &answer, step);
-            }
-            ram = 0;
-            in_cloud = if step == Step::Subscription && label == "build" {
-                match self.in_the_cloud(&mut opts, &answer, &mut ram) {
-                    Ok(ran) => ran,
-                    Err(end) => return end,
-                }
-            } else {
-                false
-            };
-            let mut guard_dir = String::new();
-            if on_agy {
-                if self.sources.agy_key(&step) {
-                    let told = if sid.is_empty() {
-                        format!("{prompt}\n\n{}", self.sessions.agy_note())
-                    } else {
-                        prompt.clone()
-                    };
-                    guard_dir = self.sessions.agy_guard_dir(&answer, &sid_dir);
-                    ram = self.sessions.claude(
-                        &answer,
-                        label,
-                        &Agy::args(&told, &sid, &agy_model, &step_s, &listed, &step, &guard_dir),
-                        Agy::bin(&step),
-                    );
-                    self.sessions.agy_guard_drop(&guard_dir);
-                } else {
-                    self.state.say(&format!(
-                        "  {}: no key read from the keychain, agy not started",
-                        step.label()
-                    ));
-                }
-            } else if !in_cloud {
-                let (guard, mcp) = (self.config.guard(), self.config.mcp());
-                let claude_prompt = if sid.is_empty() && s.flows == "on" && label == "build" {
-                    format!("{prompt}\n\n{WORKFLOWS_NOTE}")
-                } else {
-                    prompt.clone()
-                };
-                ram = self.sessions.claude(
-                    &answer,
-                    label,
-                    &Self::claude_args(
-                        &claude_prompt,
-                        &sid,
-                        &step_s,
-                        &guard,
-                        &Self::name(&lane, label),
-                        &mcp,
-                        label,
-                    ),
-                    if step == Step::Api {
-                        "api"
-                    } else {
-                        Cli::Claude.word()
-                    },
-                );
-            }
-            let signed_in = Agy::on_key(&step) && self.sessions.agy_signed_in(&answer, step);
-            let sid_text = self.state.read(&format!("{answer}.sid"));
-            let own = sid_text.split('\n').next().unwrap_or("").to_string();
-            if !own.is_empty() && !in_cloud {
-                last_sid = Some(end::ResumeSid {
-                    sid: own.clone(),
-                    agy: on_agy,
-                    guard_dir: guard_dir.clone(),
                 });
             }
-            if !own.is_empty() && !on_agy && !sids.contains(&own) {
-                sids.push(own.clone());
-            }
-            let (text, err) = (
-                self.state.read(&answer),
-                self.state.read(&format!("{answer}.err")),
-            );
-            result = self.sure_of(&Self::result_of(&text), label);
-            if result.is_empty() && done() {
-                result = format!("READY {label}");
-            }
-            if !result.is_empty() {
-                if on_agy {
-                    self.sources.agy_ok(&step);
-                }
-                break;
-            }
-            if !opts.item.is_empty() && self.state.item_parked(&opts.item) {
-                self.state
-                    .say(&format!("  {label} session: stopped, its item was parked"));
-                return End::stopped(answer);
-            }
-            if step == Step::Api && Ends::credit_gone(&text, &err) {
-                tried[at] = true;
-                let next_at = self.next_ready(&steps, &tried, walk, masters, &mut quota);
-                let live = self.sources.masters();
-                if next_at.is_none()
-                    && (walk.waits(live) || self.no_source_yet(&steps, walk, live, &quota))
-                {
-                    self.sessions.credit_used_up("on a source once it opens");
-                    self.state.say(&format!("  {label} session: the API credit ran out: it waits for a source with room"));
-                    if !sid_text.is_empty() {
-                        prompt = Texts::cut_off(false);
-                        sid = own;
-                    }
-                    sid_agy = false;
-                    picked = Some(steps.len());
-                    continue;
-                }
-                let Some(next_at) = next_at else {
-                    self.sessions.credit_used_up("nowhere (no step left)");
-                    self.state.say(&format!(
-                        "  {label} session: the API credit ran out: no step left to run"
-                    ));
-                    break;
-                };
-                picked = Some(next_at);
-                let next = Self::where_next(steps[next_at]);
-                self.sessions.credit_used_up(&next);
-                self.state.say(&format!(
-                    "  {label} session: the API credit ran out: it goes on at once {next}"
-                ));
-                if !sid_text.is_empty() {
-                    prompt = Texts::cut_off(false);
-                    sid = own;
-                }
-                sid_agy = false;
-                continue;
-            }
-            if step == Step::Subscription
-                && Ends::limited(&text, &err)
-                && !Settings::is_fable(&step_s.model)
-            {
-                tried[at] = true;
-                if let Some(next_at) = self.next_ready(&steps, &tried, walk, masters, &mut quota) {
-                    picked = Some(next_at);
-                    self.state.say(&format!("  {label} session: the Claude week's limit is reached: it goes on at once {}", Self::where_next(steps[next_at])));
-                    if !sid_text.is_empty() {
-                        prompt = Texts::cut_off(false);
-                        sid = own;
-                    }
-                    sid_agy = false;
-                    continue;
-                }
-            }
-            if !on_agy && Settings::is_fable(&step_s.model) && Ends::fable_limited(&text, &err) {
-                self.state.say(&format!(
-                    "  {label} session: Fable's limit is reached; it runs again after the reset"
-                ));
-                break;
-            }
-            if !on_agy && Ends::login_end(&text, &err) {
-                Waits::login_failed(self.clock, self.state);
-                break;
-            }
-            if let Some(on) = GoesOn::of(self.state, &text, &err, on_agy)
-                .filter(|_| cuts < MOST_CUTS && !sid_text.is_empty())
-            {
-                (sid, sid_agy, sid_dir) = (own, on_agy, guard_dir);
-                cuts += 1;
-                self.state.say(&format!(
-                    "  {label} session {}: it goes on in the same session when it is green",
-                    on.said
-                ));
-                prompt = on.prompt;
-                if on.wait > 0 {
-                    self.clock.sleep(on.wait);
-                }
-                picked = Some(at);
-                continue;
-            }
-            if !on_agy {
-                break;
-            }
-            if !signed_in && (Agy::refused(&err) || self.sources.agy_missed(&step) >= 2) {
-                let line = Some(Agy::refusal_line(&err))
-                    .filter(|line| !line.is_empty())
-                    .unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
-                out_till = Agy::refusal_until(&line, self.clock.now());
-                if step.is_agy_signin() {
-                    quota.last = self.sources.read_quota(true);
-                    quota.checked = true;
-                    quota.rested[at] = true;
-                }
-                if let Some(until) = quota
-                    .last
-                    .as_ref()
-                    .and_then(|q| PoolQuota::step_refill_at(q, step, self.clock.now()))
-                {
-                    out_till = out_till.max(until);
-                    self.sources.agy_exhausted(&step, out_till);
-                } else {
-                    self.sources.agy_refused(&step, &line, out_till);
-                }
-            }
-            tried[at] = true;
-            let Some(next_at) = self.next_ready(&steps, &tried, walk, masters, &mut quota) else {
-                if self.no_source_yet(&steps, walk, self.sources.masters(), &quota) {
-                    prompt = format!("{AGY_GOES_ON}\n\n{base}");
-                    sid.clear();
-                    sid_dir.clear();
-                    last_sid = None;
-                    sid_agy = false;
-                    cuts = 0;
-                    picked = Some(steps.len());
-                    continue;
-                }
-                self.state.say(&format!(
-                    "  {label} session: Antigravity stopped partway: no step left to run"
-                ));
-                break;
-            };
-            picked = Some(next_at);
-            self.state.say(&format!(
-                "  {label} session: Antigravity stopped partway: it goes on at once {}",
-                Self::goes(steps[next_at])
-            ));
-            prompt = format!("{AGY_GOES_ON}\n\n{base}");
-            sid.clear();
-            sid_dir.clear();
-            last_sid = None;
-            sid_agy = false;
-            cuts = 0;
-        }
-        let used = if on_agy {
-            Agy::tokens_line(
-                self.state
-                    .read(&format!("{answer}.tokens"))
-                    .trim()
-                    .parse()
-                    .unwrap_or(0),
-            )
-        } else if in_cloud {
-            Compare::about(Compare::estimate(
-                &self.state.log(),
-                &ran_of(&step_s.model, &step_s.effort, false),
-            ))
-        } else {
-            self.sessions.usage(&sids)
-        };
-        let shown = match &step {
-            Step::Agy(..) => ran_of(&agy_model, &step_s.effort, true),
-            _ if in_cloud => format!("Cloud · {}", ran_of(&step_s.model, &step_s.effort, false)),
-            _ => ran_of(&step_s.model, &step_s.effort, false),
-        };
-        let said = if result.is_empty() {
-            format!("no result line (see {answer})")
-        } else {
-            result.clone()
-        };
-        SessionSpan::ran(
-            &answer,
-            step,
-            (
-                if on_agy { &agy_model } else { &step_s.model },
-                &step_s.effort,
-            ),
-            ram,
-        );
-        let ram = RamPeak::words(ram);
-        self.state.say(&format!(
-            "  {label} session: {said} · {used} · {}{ram}",
-            if stage == label {
-                shown
-            } else {
-                format!("{stage} · {shown}")
-            }
-        ));
-        let (text, err) = (
-            self.state.read(&answer),
-            self.state.read(&format!("{answer}.err")),
-        );
-        let model = if step_s.model.is_empty() {
-            self.state
-                .read(&format!("{answer}.model"))
-                .trim()
-                .to_string()
-        } else {
-            step_s.model.clone()
-        };
-        let silent = result.is_empty();
-        End {
-            limited: silent && Ends::limited(&text, &err),
-            offline: silent && Ends::offline(&text, &err),
-            cutoff: end::Cutoff {
-                fable_limit: silent && Ends::fable_limited(&text, &err),
-                login: silent && Ends::login_end(&text, &err),
-                credit: silent && Ends::credit_gone(&text, &err),
-            },
-            limit_wait: LimitWait::after(&Ends::limit_line(&text, &err), self.clock.now()),
-            result,
-            answer,
-            model,
-            stopped: false,
-            resume: if in_cloud {
-                None
-            } else {
-                last_sid.map(Box::new)
-            },
+            self.wait_for_source(chain, label, stage, held, opts.no_source_wait)?;
         }
     }
 
-    fn in_the_cloud(&self, opts: &mut Opts, answer: &str, ram: &mut u64) -> Result<bool, End> {
-        let Some(cloud) = opts.cloud.take() else {
-            return Ok(false);
-        };
-        let item = opts.item.as_str();
-        let (end, peak) = Cloud::run(
-            self.clock,
-            self.state,
-            self.config,
-            self.sessions,
-            &cloud,
-            (answer, &opts.ends, item),
-        );
-        *ram = peak;
-        match end {
-            CloudEnd::Built(sha) => self.state.write(answer, &format!("READY {sha} {item}\n")),
-            CloudEnd::Failed(why) if Cloud::names_macos(&why) => {
+    fn wait_for_source(
+        &self,
+        chain: &mut WalkChain,
+        label: &str,
+        stage: &str,
+        held: &str,
+        no_source_wait: bool,
+    ) -> Result<(), End> {
+        let job_week_only = chain.walk.job_waits
+            && self.sources.week_full()
+            && !chain
+                .steps
+                .iter()
+                .any(|s| *s != Step::Subscription && self.sources.ready(s));
+        if !held.is_empty() || no_source_wait {
+            if job_week_only && held.is_empty() {
                 self.state.say(&format!(
-                    "  build session: the cloud build needs macOS ({why}): it builds on this machine"
+                    "  {label} session: the Claude week is at 100 %: no source wait"
                 ));
-                return Ok(false);
-            }
-            CloudEnd::Failed(why) => self
-                .state
-                .write(answer, &format!("FAILED {item} · {why}\n")),
-            CloudEnd::NeedsApp => {
-                self.state.say(&format!(
-                    "  build session: no cloud session started: {BLOCKER}"
-                ));
-                self.sessions.cloud_blocked(BLOCKER);
-                return Ok(false);
-            }
-            CloudEnd::Blocked(why) => {
+            } else {
+                let why = if held.is_empty() {
+                    "the caller does not wait"
+                } else {
+                    "the lock's holder waits for one"
+                };
                 self.state
-                    .say(&format!("  build session: no cloud session started: {why}"));
-                return Ok(false);
+                    .say(&format!("  {label} session: no source has room, {why}"));
             }
-            CloudEnd::Silent => return Ok(false),
-            CloudEnd::Stopped => return Err(End::stopped(answer.to_string())),
+            return Err(End::waits_for_source());
         }
-        Ok(true)
+        if chain.told.is_none() {
+            if chain.walk.waits(chain.masters) {
+                let line = self.held_wait_line(
+                    label,
+                    chain.walk.pick,
+                    chain.walk.pinned,
+                    chain.masters,
+                    &chain.steps,
+                );
+                self.state.say(&line);
+            } else if job_week_only {
+                self.state.say(&format!(
+                    "  {label} session: the Claude week is at 100 %: it waits for the reset"
+                ));
+            } else {
+                let back = self.refill(&chain.steps);
+                let full = self.sources.week_full();
+                self.sources
+                    .waits_for_room(label, back, full, &chain.quota.why);
+            }
+            chain.told = Some(SessionSpan::room_wait(label));
+        }
+        self.clock.sleep(ROOM_LOOK);
+        if chain.walk.waits(chain.masters) {
+            chain.masters = self.sources.masters();
+            chain.walk.pinned = self.sources.order(stage).pinned;
+            chain.steps = self.rechain(chain);
+        }
+        chain.quota.fresh_walk();
+        chain.picked = None;
+        chain.start_at = 0;
+        chain.tried = vec![false; chain.steps.len()];
+        Ok(())
+    }
+
+    fn advance(
+        &self,
+        ended: Ended,
+        chain: &mut WalkChain,
+        run: &mut Run,
+        prompt_tpl: &Prompt,
+        label: &str,
+        at: usize,
+        step: Step,
+        outcome: &RunOutcome,
+        answer: &str,
+        (text, err): (&str, &str),
+    ) -> Result<Option<String>, End> {
+        match ended {
+            Ended::Result(result) => {
+                if matches!(step, Step::Agy(..)) {
+                    self.sources.agy_ok(&step);
+                }
+                Ok(Some(result))
+            }
+            Ended::Parked => {
+                self.state
+                    .say(&format!("  {label} session: stopped, its item was parked"));
+                Err(End::stopped(answer.to_string()))
+            }
+            Ended::CreditGone => self.advance_credit(chain, run, label, at, outcome),
+            Ended::SubLimited => {
+                chain.tried[at] = true;
+                if let Some(next_at) = self.next_ready_from(
+                    0,
+                    &chain.steps,
+                    &chain.tried,
+                    chain.walk,
+                    chain.masters,
+                    &mut chain.quota,
+                ) {
+                    chain.picked = Some(next_at);
+                    self.state.say(&format!(
+                        "  {label} session: the Claude week's limit is reached: it goes on at once {}",
+                        Self::where_next(chain.steps[next_at])
+                    ));
+                    run.resume_after_cut(&outcome.sid_text, &outcome.own_sid);
+                    return Ok(None);
+                }
+                if let Some(on) = GoesOn::of(self.state, text, err, false)
+                    .filter(|_| run.cuts < MOST_CUTS && !outcome.sid_text.is_empty())
+                {
+                    self.advance_goes_on(chain, run, on, label, at, outcome);
+                    return Ok(None);
+                }
+                Ok(Some(String::new()))
+            }
+            Ended::FableLimited => {
+                self.state.say(&format!(
+                    "  {label} session: Fable's limit is reached; it runs again after the reset"
+                ));
+                Ok(Some(String::new()))
+            }
+            Ended::LoginFailed => {
+                Waits::login_failed(self.clock, self.state);
+                Ok(Some(String::new()))
+            }
+            Ended::GoesOn(on) => {
+                self.advance_goes_on(chain, run, on, label, at, outcome);
+                Ok(None)
+            }
+            Ended::AgyPartway => {
+                self.advance_agy_partway(chain, run, prompt_tpl, label, at, step, outcome, err)
+            }
+            Ended::Done => Ok(Some(String::new())),
+        }
+    }
+
+    fn advance_credit(
+        &self,
+        chain: &mut WalkChain,
+        run: &mut Run,
+        label: &str,
+        at: usize,
+        outcome: &RunOutcome,
+    ) -> Result<Option<String>, End> {
+        chain.tried[at] = true;
+        let next_at = self.next_ready_from(
+            0,
+            &chain.steps,
+            &chain.tried,
+            chain.walk,
+            chain.masters,
+            &mut chain.quota,
+        );
+        let live = self.sources.masters();
+        if next_at.is_none()
+            && (chain.walk.waits(live)
+                || self.no_source_yet(&chain.steps, chain.walk, live, &chain.quota))
+        {
+            self.sessions.credit_used_up("on a source once it opens");
+            self.state.say(&format!(
+                "  {label} session: the API credit ran out: it waits for a source with room"
+            ));
+            run.resume_after_cut(&outcome.sid_text, &outcome.own_sid);
+            chain.picked = Some(chain.steps.len());
+            return Ok(None);
+        }
+        let Some(next_at) = next_at else {
+            self.sessions.credit_used_up("nowhere (no step left)");
+            self.state.say(&format!(
+                "  {label} session: the API credit ran out: no step left to run"
+            ));
+            return Ok(Some(String::new()));
+        };
+        chain.picked = Some(next_at);
+        let next = Self::where_next(chain.steps[next_at]);
+        self.sessions.credit_used_up(&next);
+        self.state.say(&format!(
+            "  {label} session: the API credit ran out: it goes on at once {next}"
+        ));
+        run.resume_after_cut(&outcome.sid_text, &outcome.own_sid);
+        Ok(None)
+    }
+
+    fn advance_goes_on(
+        &self,
+        chain: &mut WalkChain,
+        run: &mut Run,
+        on: GoesOn,
+        label: &str,
+        at: usize,
+        outcome: &RunOutcome,
+    ) {
+        let said = on.said;
+        let wait = on.wait;
+        let on_agy = matches!(chain.steps[at], Step::Agy(..));
+        run.continue_on(
+            on,
+            outcome.own_sid.clone(),
+            on_agy,
+            outcome.guard_dir.clone(),
+        );
+        self.state.say(&format!(
+            "  {label} session {said}: it goes on in the same session when it is green"
+        ));
+        if wait > 0 {
+            self.clock.sleep(wait);
+        }
+        chain.picked = None;
+        chain.start_at = at;
+    }
+
+    fn advance_agy_partway(
+        &self,
+        chain: &mut WalkChain,
+        run: &mut Run,
+        prompt_tpl: &Prompt,
+        label: &str,
+        at: usize,
+        step: Step,
+        outcome: &RunOutcome,
+        err: &str,
+    ) -> Result<Option<String>, End> {
+        if !outcome.signed_in && (Agy::refused(err) || self.sources.agy_missed(&step) >= 2) {
+            let line = Some(Agy::refusal_line(err))
+                .filter(|line| !line.is_empty())
+                .unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
+            run.out_till = Agy::refusal_until(&line, self.clock.now());
+            if step.is_agy_signin() {
+                chain.quota.last = self.sources.read_quota(true);
+                chain.quota.checked = true;
+                chain.quota.rested[at] = true;
+            }
+            if let Some(until) = chain
+                .quota
+                .last
+                .as_ref()
+                .and_then(|q| PoolQuota::step_refill_at(q, step, self.clock.now()))
+            {
+                run.out_till = run.out_till.max(until);
+                self.sources.agy_exhausted(&step, run.out_till);
+            } else {
+                self.sources.agy_refused(&step, &line, run.out_till);
+            }
+        }
+        chain.tried[at] = true;
+        let Some(next_at) = self.next_ready_from(
+            0,
+            &chain.steps,
+            &chain.tried,
+            chain.walk,
+            chain.masters,
+            &mut chain.quota,
+        ) else {
+            if self.no_source_yet(
+                &chain.steps,
+                chain.walk,
+                self.sources.masters(),
+                &chain.quota,
+            ) {
+                run.afresh(prompt_tpl);
+                chain.picked = Some(chain.steps.len());
+                return Ok(None);
+            }
+            self.state.say(&format!(
+                "  {label} session: Antigravity stopped partway: no step left to run"
+            ));
+            return Ok(Some(String::new()));
+        };
+        chain.picked = Some(next_at);
+        self.state.say(&format!(
+            "  {label} session: Antigravity stopped partway: it goes on at once {}",
+            Self::goes(chain.steps[next_at])
+        ));
+        run.afresh(prompt_tpl);
+        Ok(None)
     }
 
     pub fn stage_of(label: &str) -> &str {
@@ -879,7 +970,12 @@ impl<'a> Session<'a> {
             .unwrap_or_default()
     }
 
-    pub fn sure_of(&self, result: &str, label: &str) -> String {
+    pub(crate) fn sure_of_with(
+        sessions: &dyn Sessions,
+        state: &dyn SessionState,
+        result: &str,
+        label: &str,
+    ) -> String {
         let mut words = result.splitn(3, ' ');
         let (word, sha, rest) = (
             words.next().unwrap_or(""),
@@ -890,19 +986,25 @@ impl<'a> Session<'a> {
         if word != "READY" || !is_sha {
             return result.to_string();
         }
-        let real = self.sessions.commit_of(sha);
+        let real = sessions.commit_of(sha);
         if real == sha {
             return result.to_string();
         }
         if real.is_empty() {
             return format!("FAILED {label} · the READY sha {sha} is not a commit");
         }
-        self.state.say(&format!("  {label} session: the READY sha {sha} is not a commit, its folder's HEAD {real} starts the same: used"));
+        state.say(&format!(
+            "  {label} session: the READY sha {sha} is not a commit, its folder's HEAD {real} starts the same: used"
+        ));
         [Some(word), Some(real.as_str()), rest]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
             .join(" ")
+    }
+
+    pub fn sure_of(&self, result: &str, label: &str) -> String {
+        Self::sure_of_with(self.sessions, self.state, result, label)
     }
 
     pub fn name(lane: &str, label: &str) -> String {
@@ -1002,8 +1104,9 @@ impl<'a> Session<'a> {
         }
     }
 
-    fn next_ready(
+    fn next_ready_from(
         &self,
+        start_at: usize,
         steps: &[Step],
         tried: &[bool],
         walk: Walk,
@@ -1011,11 +1114,15 @@ impl<'a> Session<'a> {
         quota: &mut QuotaPick,
     ) -> Option<usize> {
         quota.fresh_walk();
+        let mut effective_tried = tried.to_vec();
+        for slot in effective_tried.iter_mut().take(start_at) {
+            *slot = true;
+        }
         let state = self.source_state(steps, walk, masters, None, self.clock.now());
         let pick = SourcePick::new(state);
         let mut room_why = String::new();
         let decision = pick.decide_with(
-            tried,
+            &effective_tried,
             |idx, step| {
                 if step.is_agy_signin() {
                     self.pool_open(step, idx, quota)
@@ -1029,7 +1136,7 @@ impl<'a> Session<'a> {
                 room.step
             },
         );
-        self.record_decision(steps, tried, &decision, room_why, quota)
+        self.record_decision(steps, &effective_tried, &decision, room_why, quota)
     }
 
     fn record_decision(
@@ -1080,26 +1187,24 @@ impl<'a> Session<'a> {
         true
     }
 
-    fn rechain(
-        &self,
-        src: &mut ChainSources,
-        pick: Source,
-        masters: masters::Masters,
-        base_set: &Settings,
-        quota: &mut QuotaPick,
-    ) -> Vec<Step> {
-        if masters.any_agy() {
-            for step in Chain::api_agy(src, masters) {
+    fn rechain(&self, chain: &mut WalkChain) -> Vec<Step> {
+        if chain.masters.any_agy() {
+            for step in Chain::api_agy(&chain.src(), chain.masters) {
                 let has_key = self.sources.agy_key(&step);
                 match step {
-                    Step::Agy(Pool::Gemini, _) => src.keys.gemini = has_key,
-                    _ => src.keys.claude = has_key,
+                    Step::Agy(Pool::Gemini, _) => chain.keys.gemini = has_key,
+                    _ => chain.keys.claude = has_key,
                 }
             }
         }
-        let steps = Chain::of(src, pick, masters, base_set);
-        quota.rested = vec![false; steps.len()];
-        quota.checked = false;
+        let steps = Chain::of(
+            &chain.src(),
+            chain.walk.pick,
+            chain.masters,
+            &chain.base_set,
+        );
+        chain.quota.rested = vec![false; steps.len()];
+        chain.quota.checked = false;
         steps
     }
 

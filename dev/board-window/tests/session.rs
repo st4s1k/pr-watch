@@ -3987,3 +3987,267 @@ fn subscription_skip_is_logged_once_across_multiple_looks() {
         .collect();
     assert_eq!(skips.len(), 1, "{:?}", w.said);
 }
+
+#[test]
+fn log_lines_match_byte_for_byte_across_all_end_kinds() {
+    use prw_dev::session::cloud::CloudTask;
+
+    let mut ready = world(&[answered(READY)]);
+    run(&mut ready, "Do it.", "build");
+    assert_eq!(
+        ready.said,
+        ["  build session: READY abc1234 build · $0.42 of [] · opus · max · workflows off"]
+    );
+
+    let mut failed_end = world(&[answered("FAILED build · broken\n")]);
+    run(&mut failed_end, "Do it.", "build");
+    assert_eq!(
+        failed_end.said,
+        ["  build session: FAILED build · broken · $0.42 of [] · opus · max · workflows off"]
+    );
+
+    let mut limit = world(&[answered("You've reached your usage limit\n")]);
+    run(&mut limit, "Do it.", "build");
+    assert_eq!(
+        limit.said,
+        [format!(
+            "  build session: no result line (see {ANSWER}) · $0.42 of [] · opus · max · workflows off"
+        )]
+    );
+
+    let mut offline = world(&[failed("API Error: ECONNRESET\n", "s1\n"), answered(READY)]);
+    run(&mut offline, "Do it.", "build");
+    assert_eq!(
+        offline.said,
+        [
+            "  build session cut off (the network or the API): it goes on in the same session when it is green",
+            "  build session: READY abc1234 build · $0.42 of [s1] · opus · max · workflows off",
+        ]
+    );
+
+    let mut login = world(&[answered(
+        "Your organization has disabled Claude subscription access for Claude Code\n",
+    )]);
+    run(&mut login, "Do it.", "build");
+    assert_eq!(
+        login.said,
+        [format!(
+            "  build session: no result line (see {ANSWER}) · $0.42 of [] · opus · max · workflows off"
+        )]
+    );
+    assert_eq!(login.login, "17:32\n1000\n");
+
+    let mut credit = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Api, Step::Subscription]),
+        api_ready: true,
+        ..world(&[
+            Run {
+                answer: "Credit balance is too low\n",
+                sid: "s1\n",
+                ..Run::default()
+            },
+            answered(READY),
+        ])
+    };
+    run(&mut credit, "Do it.", "build");
+    assert_eq!(
+        credit.said,
+        [
+            "credit flag off",
+            "  build session: the API credit ran out: it goes on at once on the subscription",
+            "  build session: READY abc1234 build · $0.42 of [s1] · opus · max · workflows off",
+        ]
+    );
+
+    let mut cloud = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription]),
+        cloud_out: ["Session ID: session_01AB\nView: https://claude.ai/code/session_01AB\n"].into(),
+        cloud_tips: [Some(("abc1234", "Fix a test\n\nREADY"))].into(),
+        ..world(&[])
+    };
+    run_session(
+        &mut cloud,
+        "Do it.",
+        "build",
+        Opts {
+            item: "Fix a test".into(),
+            cloud: Some(CloudTask {
+                task: "BUILD IT".into(),
+                branch: "cloud/testfix/fix-1".into(),
+                wait_minutes: 3.0,
+            }),
+            ..Opts::default()
+        },
+    );
+    assert_eq!(
+        cloud.said,
+        [
+            "  build session: cloud https://claude.ai/code/session_01AB on cloud/testfix/fix-1",
+            "  build session: READY abc1234 Fix a test · no Mac item to compare · Cloud · opus · max · workflows off",
+        ]
+    );
+
+    let mut retry = world(&[answered(READY)]);
+    run_session(
+        &mut retry,
+        "Retry it.",
+        "build",
+        Opts {
+            retry: true,
+            ..Opts::default()
+        },
+    );
+    assert_eq!(
+        retry.said,
+        ["  build session: READY abc1234 build · $0.42 of [] · retry · opus · max · workflows off"]
+    );
+}
+
+#[test]
+fn cut_off_resume_rechecks_switches_and_gate_via_next_ready() {
+    use prw_dev::session::sources::Room;
+
+    let mut switch_off = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription, GEMINI_SUB]),
+        agy: true,
+        ready_override: Some(|w, step| {
+            (*step == Step::Subscription && !w.calls.is_empty()).then_some(false)
+        }),
+        ..world(&[
+            failed("API Error: ECONNRESET\n", "s1\n"),
+            Run {
+                answer: READY,
+                tokens: 5,
+                ..Run::default()
+            },
+        ])
+    };
+    let end = run(&mut switch_off, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&switch_off), ["claude", "agy"]);
+
+    let mut gated_on_resume = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription, GEMINI_SUB]),
+        agy: true,
+        on_gate: prw_dev::session::chain::OnGate::Fallback,
+        room_override: Some(|w, pools| {
+            (!w.calls.is_empty()).then(|| Room {
+                step: pools.iter().copied().find(|s| *s != Step::Subscription),
+                why: "gated on resume".into(),
+            })
+        }),
+        ..world(&[
+            failed("API Error: ECONNRESET\n", "s1\n"),
+            Run {
+                answer: READY,
+                tokens: 5,
+                ..Run::default()
+            },
+        ])
+    };
+    let end = run(&mut gated_on_resume, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&gated_on_resume), ["claude", "agy"]);
+}
+
+#[test]
+fn cut_off_stopped_or_parked_keeps_prior_answer_path() {
+    let mut parked = Fake {
+        looks: [false, true, true].into(),
+        item_parked: |item, _, slept| item == "My item." && slept > 0,
+        ..world(&[failed("", "s9"), answered(READY)])
+    };
+    let end = run_session(
+        &mut parked,
+        "Do it.",
+        "build",
+        Opts {
+            item: "My item.".into(),
+            ..Opts::default()
+        },
+    );
+    assert!(end.stopped);
+    assert_eq!(end.answer, ANSWER);
+
+    let mut stopped = Fake {
+        looks: [false, true, true].into(),
+        came: |stop, slept| stop == "app" && slept > 0,
+        ..world(&[failed("API Error: ECONNRESET\n", "s1\n"), answered(READY)])
+    };
+    let end = run_session(
+        &mut stopped,
+        "Do it.",
+        "build",
+        Opts {
+            ends: "app".into(),
+            ..Opts::default()
+        },
+    );
+    assert!(end.stopped);
+    assert_eq!(end.answer, ANSWER);
+}
+
+#[test]
+fn fallback_after_agy_partway_over_subscription_keeps_skip_why_week_log_and_single_room_call() {
+    let gate_why =
+        "Build waits for room: 31.3 % of the week is used, the calendar is at 11.4 % (19.9 % ahead).";
+    let claude_sub = Step::Agy(Pool::Claude, Way::Subscription);
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![claude_sub, Step::Subscription, GEMINI_SUB]),
+        agy: true,
+        no_room: true,
+        no_room_why: gate_why,
+        on_gate: prw_dev::session::chain::OnGate::Fallback,
+        cells: vec![
+            (claude_sub, "opus high off"),
+            (GEMINI_SUB, "gemini-4-neon high off"),
+        ],
+        ..world(&[
+            failed(QUOTA, ""),
+            Run {
+                answer: READY,
+                tokens: 5,
+                ..Run::default()
+            },
+        ])
+    };
+    let end = run(&mut w, "Build it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert!(
+        w.said
+            .iter()
+            .any(|l| l.contains("Claude subscription is skipped, the usage gate has no room")),
+        "{:?}",
+        w.said
+    );
+    let source: Value = serde_json::from_str(&file(&w, &format!("{ANSWER}.source"))).unwrap();
+    let skip_why = source["skip_why"].as_str().unwrap_or("");
+    assert!(
+        skip_why.contains("Claude subscription skipped: usage gate"),
+        "{source}"
+    );
+    assert_eq!(w.room_calls, 2);
+
+    let mut week = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![GEMINI_SUB, Step::Subscription, Step::Api]),
+        agy: true,
+        api_ready: true,
+        week_full_looks: 10,
+        ..world(&[failed(QUOTA, ""), answered(READY)])
+    };
+    let end = run(&mut week, "Build it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert!(
+        week.said
+            .iter()
+            .any(|l| l == "  the Claude week is full: the session goes on to the API credit"),
+        "{:?}",
+        week.said
+    );
+}

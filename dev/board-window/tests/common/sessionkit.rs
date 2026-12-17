@@ -69,6 +69,9 @@ pub struct ItemFlags {
     pub urgent: bool,
 }
 
+pub type ReadyFn = fn(&Fake, &Step) -> Option<bool>;
+pub type RoomFn = fn(&Fake, &[Step]) -> Option<Room>;
+
 pub struct Fake {
     pub runs: VecDeque<Run>,
     pub settings: &'static str,
@@ -81,6 +84,8 @@ pub struct Fake {
     pub agy: bool,
     pub on: VecDeque<Masters>,
     pub on_read: Masters,
+    pub ready_override: Option<ReadyFn>,
+    pub room_override: Option<RoomFn>,
     pub pick: Option<Source>,
     pub api_ready: bool,
     pub api_back: usize,
@@ -111,6 +116,7 @@ pub struct Fake {
     pub no_room_why: &'static str,
     pub held_pools: Vec<Step>,
     pub on_gate: prw_dev::session::chain::OnGate,
+    pub room_calls: usize,
     pub no_room_looks: usize,
     pub full_waits: Vec<bool>,
     pub wait_whys: Vec<String>,
@@ -143,6 +149,8 @@ pub fn world(runs: &[Run]) -> Fake {
         agy: false,
         on: VecDeque::new(),
         on_read: Masters::ALL,
+        ready_override: None,
+        room_override: None,
         pick: None,
         api_ready: false,
         api_back: usize::MAX,
@@ -173,6 +181,7 @@ pub fn world(runs: &[Run]) -> Fake {
         no_room_why: "",
         held_pools: vec![],
         on_gate: prw_dev::session::chain::OnGate::Wait,
+        room_calls: 0,
         no_room_looks: 0,
         full_waits: vec![],
         wait_whys: vec![],
@@ -446,6 +455,11 @@ impl SessionSources for Roles {
     }
     fn ready(&self, step: &Step) -> bool {
         let w = self.borrow();
+        if let Some(override_fn) = w.ready_override {
+            if let Some(res) = override_fn(&w, step) {
+                return res;
+            }
+        }
         match step {
             Step::Api => w.api_ready,
             Step::Agy(..) => w.agy && !w.rests(*step),
@@ -476,7 +490,13 @@ impl SessionSources for Roles {
             .then_some(1793000000)
     }
     fn room_on(&self, pools: &[Step]) -> Room {
-        let w = self.borrow();
+        let mut w = self.borrow_mut();
+        w.room_calls += 1;
+        if let Some(override_fn) = w.room_override {
+            if let Some(room) = override_fn(&w, pools) {
+                return room;
+            }
+        }
         let gated = w.no_room || w.slept.len() < w.no_room_looks;
         let held =
             |step: &Step| gated && (*step == Step::Subscription || w.held_pools.contains(step));

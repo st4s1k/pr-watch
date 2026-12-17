@@ -19,6 +19,7 @@ use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::words::Words;
 use crate::work::Work;
+use prw_pr::opening::Opening;
 
 pub struct FirstPr<'a> {
     pub title: &'a str,
@@ -191,22 +192,13 @@ impl FirstPr<'_> {
             .open_pr_on(watched, branch)?)
     }
 
-    fn keep_opened(
-        conn: &mut Db,
-        repo: &str,
-        address: &str,
-        ticket: &TicketKey,
-        now: i64,
-        drafted: bool,
-    ) -> Result<(), Error> {
-        if let Some((_, number)) = settings::Repo::pull_of(address) {
-            let key = repo
-                .parse()
+    fn pr_key(repo: &str, address: &str) -> Option<String> {
+        let (_, number) = settings::Repo::pull_of(address)?;
+        Some(
+            repo.parse()
                 .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
-                .to_string();
-            Picture::opened(conn, &key, ticket, now, drafted)?;
-        }
-        Ok(())
+                .to_string(),
+        )
     }
 
     fn pushed(&self, landing: &Landing, named: Option<String>) -> Result<String, FirstPrError> {
@@ -222,6 +214,76 @@ impl FirstPr<'_> {
                 ))
             })?;
         Ok(base)
+    }
+
+    fn inputs(
+        &self,
+        key: &str,
+        part: bool,
+        step: Option<&str>,
+    ) -> Result<(PathBuf, PathBuf), Error> {
+        if !part && !matches!(step, Some("pr" | "test")) {
+            return Err(Error::Refused(format!(
+                "{key} is in {}: say `ticket-workflow step {key} test` first",
+                step.unwrap_or("no step")
+            )));
+        }
+        if self.title.trim().is_empty() {
+            return Err(Error::Refused(
+                "the PR needs a title: --title \"<summary>\"".into(),
+            ));
+        }
+        Ok((
+            Self::file(self.message_file, "the commit message")?,
+            Self::file(self.body_file, "the description")?,
+        ))
+    }
+
+    fn watched(state_dir: &StateDir, repo: &str) -> Result<settings::Repo, Error> {
+        repo.parse()
+            .ok()
+            .and_then(|name| Settings::of(state_dir).repo(&name))
+            .ok_or_else(|| InstructionsError::NotYourRepo(repo.to_string()).into())
+    }
+
+    fn found(
+        &self,
+        watched: &settings::Repo,
+        repo: &str,
+        branch: &str,
+        open: Option<String>,
+    ) -> Result<Option<Found>, FirstPrError> {
+        Ok(match open {
+            Some(pr) => Some(Found {
+                pr: Some(pr.clone()),
+                shown: pr,
+            }),
+            None => self.listed(watched, branch)?.map(|url| Found {
+                pr: Self::pr_key(repo, &url),
+                shown: url,
+            }),
+        })
+    }
+
+    fn created(
+        &self,
+        conn: &mut Db,
+        unit: &Unit,
+        watched: &settings::Repo,
+        base: &str,
+        body: &Path,
+    ) -> Result<String, Error> {
+        Opening::on(conn).keep(unit.key, unit.repo, unit.branch)?;
+        let title = Self::titled(unit.ticket.as_str(), self.title);
+        self.create(watched, unit.branch, base, &title, body)
+            .inspect_err(|why| {
+                if matches!(why, FirstPrError::Github(_)) {
+                    Opening::on(conn)
+                        .forget(unit.key)
+                        .or_log("forget pr-opening");
+                }
+            })
+            .map_err(Error::from)
     }
 
     pub fn open(
@@ -248,53 +310,21 @@ impl FirstPr<'_> {
                 "{key} has no repo and no folder yet: nothing to open a PR from"
             )));
         };
+        let branch = here.branch_or(ticket);
         let open = Self::open_one(conn, ticket, &here.repo);
-        if let Some(pr) = open {
+        if let Some(pr) = &open {
             if part || step.as_deref() == Some("pr") {
+                if Opening::on(conn).claim(&here.repo, branch)? {
+                    Picture::opened(conn, pr, &ticket_key, now, true)?;
+                }
                 return Ok(format!("{key}: {pr} is open, no second PR"));
             }
         }
-        if !part {
-            match step.as_deref() {
-                Some("pr" | "test") => {}
-                other => {
-                    return Err(Error::Refused(format!(
-                        "{key} is in {}: say `ticket-workflow step {key} test` first",
-                        other.unwrap_or("no step")
-                    )))
-                }
-            }
-        }
-        if self.title.trim().is_empty() {
-            return Err(Error::Refused(
-                "the PR needs a title: --title \"<summary>\"".into(),
-            ));
-        }
-        let (message, body) = (
-            Self::file(self.message_file, "the commit message")?,
-            Self::file(self.body_file, "the description")?,
-        );
-        let watched = here
-            .repo
-            .parse()
-            .ok()
-            .and_then(|name| Settings::of(state_dir).repo(&name))
-            .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.clone()))?;
-        if step.as_deref() == Some("pr") {
-            if let Some(url) = self.listed(&watched, here.branch_or(ticket))? {
-                Self::keep_opened(conn, &here.repo, &url, &ticket_key, now, false)?;
-                return Ok(format!("{key}: {url} is open, no second PR"));
-            }
-        }
+        let (message, body) = self.inputs(key, part, step.as_deref())?;
+        let watched = Self::watched(state_dir, &here.repo)?;
+        let found = self.found(&watched, &here.repo, branch, open)?;
         let folder = PathBuf::from(&here.folder);
-        if !folder.join(".git").exists() {
-            return Err(Error::Refused(format!(
-                "{} is no worktree of {}",
-                folder.display(),
-                here.repo
-            )));
-        }
-        let branch = here.branch_or(ticket);
+        let has_folder = folder.join(".git").exists();
         let base_file = Self::base_file(repo_part.as_ref());
         let landing = Landing {
             watched: &watched,
@@ -306,23 +336,86 @@ impl FirstPr<'_> {
                 .filter(|fix| !fix.is_empty())
                 .and_then(|_| Pr::merged_branch(conn, ticket)),
         };
-        let base = self.pushed(&landing, Self::base_named(state_dir, key))?;
-        let address = self.create(
-            &watched,
+        let unit = Unit {
+            key,
+            ticket: &ticket_key,
+            repo: &here.repo,
             branch,
-            &base,
-            &Self::titled(ticket, self.title),
-            &body,
+            folder: &folder,
+            step: step.as_deref(),
+            part,
+            session,
+            now,
+        };
+        if let Some(found) = found {
+            if has_folder && self.git.is_some_and(|git| git.staged(&folder)) {
+                self.pushed(&landing, Self::base_named(state_dir, key))?;
+            }
+            unit.ended(self.git, reg, conn, found.pr.as_deref(), false)?;
+            return Ok(format!("{key}: {} is open, no second PR", found.shown));
+        }
+        if !has_folder {
+            return Err(Error::Refused(format!(
+                "{} is no worktree of {}",
+                folder.display(),
+                here.repo
+            )));
+        }
+        let base = self.pushed(&landing, Self::base_named(state_dir, key))?;
+        let address = self.created(conn, &unit, &watched, &base, &body)?;
+        unit.ended(
+            self.git,
+            reg,
+            conn,
+            Self::pr_key(&here.repo, &address).as_deref(),
+            true,
         )?;
-        Self::keep_opened(conn, &here.repo, &address, &ticket_key, now, true)?;
-        if let Some(git) = self.git {
-            git.detach(&folder, "HEAD").or_log("detach head");
-        }
-        if !part && step.as_deref() != Some("pr") {
-            Words { session, key }.reached(reg, conn, "pr", now)?;
-        }
         log::action(&format!("tickets: {key}: PR opened {address}"));
         Ok(format!("{key}: PR opened {address}"))
+    }
+}
+
+struct Found {
+    pr: Option<String>,
+    shown: String,
+}
+
+struct Unit<'a> {
+    key: &'a str,
+    ticket: &'a TicketKey,
+    repo: &'a str,
+    branch: &'a str,
+    folder: &'a Path,
+    step: Option<&'a str>,
+    part: bool,
+    session: &'a str,
+    now: i64,
+}
+
+impl Unit<'_> {
+    fn ended(
+        &self,
+        git: Option<&dyn Git>,
+        reg: &Registry,
+        conn: &mut Db,
+        pr: Option<&str>,
+        created: bool,
+    ) -> Result<(), Error> {
+        let claimed = Opening::on(conn).claim(self.repo, self.branch)?;
+        if let Some(pr) = pr {
+            Picture::opened(conn, pr, self.ticket, self.now, created || claimed)?;
+        }
+        if let Some(git) = git {
+            git.detach(self.folder, "HEAD").or_log("detach head");
+        }
+        if !self.part && self.step != Some("pr") {
+            Words {
+                session: self.session,
+                key: self.key,
+            }
+            .reached(reg, conn, "pr", self.now)?;
+        }
+        Ok(())
     }
 }
 

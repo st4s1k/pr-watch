@@ -5,6 +5,7 @@ use prw_core::git::{Failed, MockGit};
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Why, Wrote};
 use prw_core::state::table_of;
+use prw_pr::picture::PrFlags;
 use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
@@ -163,6 +164,7 @@ fn opening_a_first_pr_commits_pushes_creates_detaches_and_moves_step_to_pr() {
         .returning(|_, _| Ok(()));
 
     let mut branches = MockGitHost::new();
+    branches.expect_open_pr_on().returning(|_, _| Ok(None));
     branches
         .expect_create_pr()
         .times(1)
@@ -206,7 +208,8 @@ fn nothing_staged_and_no_commits_ahead_refuses_before_push() {
         .returning(|_, _| "abc1230".parse().ok());
     git.expect_staged().returning(|_| false);
     git.expect_count().returning(|_, _, _| Ok(0));
-    let branches = MockGitHost::new();
+    let mut branches = MockGitHost::new();
+    branches.expect_open_pr_on().returning(|_, _| Ok(None));
 
     let err = env
         .open("Add check", Some(&git), Some(&branches), "")
@@ -232,6 +235,7 @@ fn a_merged_plan_base_branch_is_refused_with_fix_words() {
     git.expect_default_branch().returning(|_| "main".into());
 
     let mut branches = MockGitHost::new();
+    branches.expect_open_pr_on().returning(|_, _| Ok(None));
     branches
         .expect_base_merged()
         .times(1)
@@ -273,7 +277,8 @@ fn staged_changes_off_target_carry_over_stash_and_pop() {
     git.expect_stash_pop_index()
         .times(2)
         .returning(|_| Err(Failed::Said("conflict in a.txt".into())));
-    let branches = MockGitHost::new();
+    let mut branches = MockGitHost::new();
+    branches.expect_open_pr_on().returning(|_, _| Ok(None));
 
     let err = env
         .open("Add check", Some(&git), Some(&branches), "")
@@ -293,7 +298,9 @@ fn retry_in_step_pr_reuses_an_already_open_pr_marks_its_draft_and_unsure_create_
         "retry",
         &["plan", "written", "build_it", "test", "pr_opened"],
     );
-    let git = MockGit::new();
+    let mut git = MockGit::new();
+    git.expect_staged().returning(|_| false);
+    git.expect_detach().returning(|_, _| Ok(()));
     let mut branches = MockGitHost::new();
     branches
         .expect_open_pr_on()
@@ -322,6 +329,7 @@ fn retry_in_step_pr_reuses_an_already_open_pr_marks_its_draft_and_unsure_create_
         .returning(|_| Some("PRJ-1".into()));
     git2.expect_push_branch().returning(|_, _| Ok(()));
     let mut branches2 = MockGitHost::new();
+    branches2.expect_open_pr_on().returning(|_, _| Ok(None));
     branches2
         .expect_create_pr()
         .returning(|_, _, _, _, _, _| Wrote::Unsure(Why("timeout".into())));
@@ -342,7 +350,8 @@ fn missing_base_refuses_and_open_non_main_base_or_lost_pr_opens_the_pr() {
     let mut git = MockGit::new();
     git.expect_fetch_prune().times(1).returning(|_| Ok(()));
     git.expect_resolve().returning(|_, _| None);
-    let branches = MockGitHost::new();
+    let mut branches = MockGitHost::new();
+    branches.expect_open_pr_on().returning(|_, _| Ok(None));
     let err = missing
         .open("Add check", Some(&git), Some(&branches), "")
         .unwrap_err()
@@ -435,7 +444,7 @@ fn a_refused_base_names_the_file_it_was_read_from() {
     git.expect_fetch_prune().returning(|_| Ok(()));
     git.expect_resolve().returning(|_, _| None);
     let err = plain
-        .open("Add check", Some(&git), Some(&MockGitHost::new()), "")
+        .open("Add check", Some(&git), Some(&none_listed()), "")
         .unwrap_err()
         .to_string();
     assert!(err.contains("Change plan.md's `Base:` line"), "{err}");
@@ -459,7 +468,7 @@ fn a_refused_base_names_the_file_it_was_read_from() {
             "PRJ-1@orders",
             "Add check",
             Some(&git),
-            Some(&MockGitHost::new()),
+            Some(&none_listed()),
             "",
         )
         .unwrap_err()
@@ -486,6 +495,7 @@ fn a_count_that_fails_refuses_instead_of_reading_as_nothing_ahead() {
         .returning(|_, _, _| Err(Failed::Said("bad object".into())));
     git.expect_push_branch().times(0);
     let mut branches = MockGitHost::new();
+    branches.expect_open_pr_on().returning(|_, _| Ok(None));
     branches.expect_create_pr().times(0);
 
     let err = env
@@ -495,4 +505,250 @@ fn a_count_that_fails_refuses_instead_of_reading_as_nothing_ahead() {
 
     assert!(err.contains("bad object"), "{err}");
     assert!(!err.contains("nothing is staged"), "{err}");
+}
+
+const URL_99: &str = "https://github.com/acme/orders/pull/99";
+
+fn none_listed() -> MockGitHost {
+    let mut branches = MockGitHost::new();
+    branches.expect_open_pr_on().returning(|_, _| Ok(None));
+    branches
+}
+
+fn finds(branches: &mut MockGitHost) {
+    branches
+        .expect_open_pr_on()
+        .times(1)
+        .withf(|repo, branch| repo.name.as_str() == "orders" && branch == "PRJ-1")
+        .returning(|_, _| Ok(Some(URL_99.into())));
+    branches.expect_create_pr().times(0);
+}
+
+fn ends_at_head(git: &mut MockGit, folder: &Path) {
+    git.expect_detach()
+        .times(1)
+        .with(eq(folder.to_path_buf()), eq("HEAD"))
+        .returning(|_, _| Ok(()));
+}
+
+fn a_check_has_read_the_draft(env: &Env, key: &str) {
+    let picture = Picture {
+        key: key.into(),
+        mine: true,
+        branch: "PRJ-1".into(),
+        flags: PrFlags {
+            draft: true,
+            ..PrFlags::default()
+        },
+        ..Picture::default()
+    };
+    prw_store::keep::Keep::on(&env.conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            key,
+            1_000_001,
+            &serde_json::to_string(&picture).unwrap(),
+        )
+        .unwrap();
+}
+
+fn opening_note(env: &Env) -> Option<String> {
+    prw_store::keep::Keep::on(&env.conn)
+        .note_get("pr-opening", "PRJ-1")
+        .unwrap()
+}
+
+#[test]
+fn a_pr_github_has_at_step_test_is_taken_with_nothing_pushed_or_created() {
+    let mut env = Env::new("found-test", &["plan", "written", "build_it", "test"]);
+    let mut git = MockGit::new();
+    git.expect_staged().returning(|_| false);
+    git.expect_push_branch().times(0);
+    ends_at_head(&mut git, &env.folder);
+    let mut branches = MockGitHost::new();
+    finds(&mut branches);
+
+    let said = env
+        .open("Add check", Some(&git), Some(&branches), "PRJ-1-build")
+        .unwrap();
+
+    assert_eq!(said, format!("PRJ-1: {URL_99} is open, no second PR"));
+    assert_eq!(Ticket::of(&env.conn, "PRJ-1").kept_state(), Some("pr"));
+    assert!(app_drafted(&env.conn, "orders#99"));
+}
+
+#[test]
+fn a_pr_github_has_for_a_part_is_taken_and_the_tickets_step_stays() {
+    let mut env = Env::new("found-part", &["plan", "written", "build_it", "test"]);
+    Work {
+        repo: "orders".into(),
+        folder: env.folder.display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut env.conn, "PRJ-1@orders")
+    .unwrap();
+    let mut git = MockGit::new();
+    git.expect_staged().returning(|_| false);
+    git.expect_push_branch().times(0);
+    ends_at_head(&mut git, &env.folder);
+    let mut branches = MockGitHost::new();
+    branches
+        .expect_open_pr_on()
+        .times(1)
+        .withf(|repo, branch| repo.name.as_str() == "orders" && branch == "PRJ-1")
+        .returning(|_, _| Ok(Some(URL_99.into())));
+    branches.expect_create_pr().times(0);
+
+    let said = env
+        .open_key(
+            "PRJ-1@orders",
+            "Add check",
+            Some(&git),
+            Some(&branches),
+            "PRJ-1-build",
+        )
+        .unwrap();
+
+    assert_eq!(
+        said,
+        format!("PRJ-1@orders: {URL_99} is open, no second PR")
+    );
+    assert_eq!(Ticket::of(&env.conn, "PRJ-1").kept_state(), Some("test"));
+    assert!(app_drafted(&env.conn, "orders#99"));
+}
+
+#[test]
+fn a_pr_github_has_and_a_staged_change_pushes_the_change_and_creates_nothing() {
+    let mut env = Env::new("found-staged", &["plan", "written", "build_it", "test"]);
+    let mut git = MockGit::new();
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_fetch_prune().returning(|_| Ok(()));
+    git.expect_resolve()
+        .returning(|_, _| "abc1230".parse().ok());
+    git.expect_current_branch()
+        .returning(|_| Some("PRJ-1".into()));
+    git.expect_staged().returning(|_| true);
+    git.expect_commit_file()
+        .times(1)
+        .with(eq(env.folder.clone()), eq(env.message.clone()))
+        .returning(|_, _| Ok(()));
+    git.expect_push_branch()
+        .times(1)
+        .with(eq(env.folder.clone()), eq("PRJ-1"))
+        .returning(|_, _| Ok(()));
+    ends_at_head(&mut git, &env.folder);
+    let mut branches = MockGitHost::new();
+    finds(&mut branches);
+
+    env.open("Add check", Some(&git), Some(&branches), "PRJ-1-build")
+        .unwrap();
+
+    assert_eq!(Ticket::of(&env.conn, "PRJ-1").kept_state(), Some("pr"));
+}
+
+#[test]
+fn a_lost_answer_is_taken_at_the_next_word_with_one_create_and_the_draft_mark() {
+    let mut env = Env::new("lost", &["plan", "written", "build_it", "test"]);
+    let mut git = MockGit::new();
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_fetch_prune().returning(|_| Ok(()));
+    git.expect_resolve()
+        .returning(|_, _| "abc1230".parse().ok());
+    git.expect_current_branch()
+        .returning(|_| Some("PRJ-1".into()));
+    git.expect_staged().returning(|_| false);
+    git.expect_count().returning(|_, _, _| Ok(1));
+    git.expect_push_branch().times(1).returning(|_, _| Ok(()));
+    ends_at_head(&mut git, &env.folder);
+    let mut branches = MockGitHost::new();
+    let mut listed = 0;
+    branches
+        .expect_open_pr_on()
+        .times(2)
+        .returning(move |_, _| {
+            listed += 1;
+            Ok((listed > 1).then(|| URL_99.to_string()))
+        });
+    branches
+        .expect_create_pr()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Unsure(Why("timeout".into())));
+
+    let first = env
+        .open("Add check", Some(&git), Some(&branches), "PRJ-1-build")
+        .unwrap_err()
+        .to_string();
+    assert!(first.contains("say the word again"), "{first}");
+    assert_eq!(opening_note(&env).as_deref(), Some("orders PRJ-1"));
+
+    a_check_has_read_the_draft(&env, "orders#99");
+    assert!(!app_drafted(&env.conn, "orders#99"));
+    env.open("Add check", Some(&git), Some(&branches), "PRJ-1-build")
+        .unwrap();
+
+    assert!(app_drafted(&env.conn, "orders#99"));
+    assert_eq!(opening_note(&env), None);
+}
+
+#[test]
+fn a_pr_of_yours_on_the_branch_with_no_opening_note_is_not_marked_as_the_apps() {
+    let mut env = Env::new("by-hand", &["plan", "written", "build_it", "test"]);
+    a_check_has_read_the_draft(&env, "orders#99");
+    let mut git = MockGit::new();
+    git.expect_staged().returning(|_| false);
+    ends_at_head(&mut git, &env.folder);
+    let mut branches = MockGitHost::new();
+    finds(&mut branches);
+
+    env.open("Add check", Some(&git), Some(&branches), "PRJ-1-build")
+        .unwrap();
+
+    assert!(!app_drafted(&env.conn, "orders#99"));
+}
+
+#[test]
+fn a_refusal_from_github_drops_the_opening_note() {
+    let mut env = Env::new("refused", &["plan", "written", "build_it", "test"]);
+    let mut git = MockGit::new();
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_fetch_prune().returning(|_| Ok(()));
+    git.expect_resolve()
+        .returning(|_, _| "abc1230".parse().ok());
+    git.expect_current_branch()
+        .returning(|_| Some("PRJ-1".into()));
+    git.expect_staged().returning(|_| false);
+    git.expect_count().returning(|_, _, _| Ok(1));
+    git.expect_push_branch().returning(|_, _| Ok(()));
+    let mut branches = MockGitHost::new();
+    branches.expect_open_pr_on().returning(|_, _| Ok(None));
+    branches
+        .expect_create_pr()
+        .returning(|_, _, _, _, _, _| Wrote::Refused(Why("no commits between".into())));
+
+    let err = env
+        .open("Add check", Some(&git), Some(&branches), "PRJ-1-build")
+        .unwrap_err()
+        .to_string();
+
+    assert!(err.contains("no commits between"), "{err}");
+    assert_eq!(opening_note(&env), None);
+}
+
+#[test]
+fn a_failed_look_for_the_pr_commits_pushes_and_creates_nothing() {
+    let mut env = Env::new("look-fails", &["plan", "written", "build_it", "test"]);
+    let git = MockGit::new();
+    let mut branches = MockGitHost::new();
+    branches
+        .expect_open_pr_on()
+        .returning(|_, _| Err(HostError::from_line("gh went away".into())));
+    branches.expect_create_pr().times(0);
+
+    let err = env
+        .open("Add check", Some(&git), Some(&branches), "PRJ-1-build")
+        .unwrap_err()
+        .to_string();
+
+    assert!(err.contains("gh went away"), "{err}");
+    assert_eq!(opening_note(&env), None);
 }

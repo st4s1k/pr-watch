@@ -26,6 +26,7 @@ pub mod met;
 pub mod missing;
 pub mod moves;
 pub mod named;
+pub mod opening;
 pub mod outcome;
 pub mod picture;
 pub mod pictures;

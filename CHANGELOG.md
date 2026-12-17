@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A first PR that GitHub opened is found again when its answer was lost
+
+- **Fixed** When GitHub opened a ticket's first PR but PR Watch never heard the answer, saying the word again failed with "already exists". PR Watch now finds that PR, takes it and moves the ticket on.
+- **Fixed** Such a PR stays PR Watch's own draft, so it is marked ready once its review has nothing left. This holds when a check read it first, too.
+
 ### A session reads a PR's code from its copy on this Mac
 
 - **Fixed** A review session fetched from GitHub before each file it read, about 3 seconds each, and 8 reads at once waited in a line. A session now reads the head it works on straight from its copy, and other reads fetch at most once in 30 seconds.

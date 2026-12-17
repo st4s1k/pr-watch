@@ -1441,7 +1441,7 @@ mod tickets_first_pr {
         };
 
         w.s.world(
-            &json!({"answers": [{"call": "POST repos/acme/orders/pulls", "body": {"html_url": URL}}]})
+            &json!({"answers": [common::ghworld::pr_list(&json!([]), &[]), {"call": "POST repos/acme/orders/pulls", "body": {"html_url": URL}}]})
                 .to_string(),
         );
         let early = said("Add the gift flag");
@@ -1578,7 +1578,7 @@ mod tickets_first_pr {
 
         fn answers_create(&self) {
             self.w.s.world(
-                &json!({"answers": [{"call": "POST repos/acme/orders/pulls", "body": {"html_url": URL}}]})
+                &json!({"answers": [common::ghworld::pr_list(&json!([]), &[]), {"call": "POST repos/acme/orders/pulls", "body": {"html_url": URL}}]})
                     .to_string(),
             );
         }
@@ -6808,7 +6808,7 @@ mod tickets_reopen {
         std::fs::write(&body, "What: the fix.\nWhy: PRJ-2.\n").unwrap();
         let url = "https://github.com/acme/orders/pull/168";
         w.s.world(
-            &json!({"answers": [{"call": "POST repos/acme/orders/pulls", "body": {"html_url": url}}]})
+            &json!({"answers": [common::ghworld::pr_list(&json!([]), &[]), {"call": "POST repos/acme/orders/pulls", "body": {"html_url": url}}]})
                 .to_string(),
         );
         let opened = say(

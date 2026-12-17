@@ -239,6 +239,20 @@ fn wait_room_spans_are_skipped_and_omitted_from_observed() {
 }
 
 #[test]
+fn wait_fix_spans_are_skipped_omitted_from_observed_and_subtract_from_ship() {
+    let trace = [
+        r#"2026-12-16T08:00:00Z {"name":"ship","ms":3600000,"id":"1.1","lane":"app","result":"shipped"}"#,
+        r#"2026-12-16T08:00:01Z {"name":"wait","ms":2400000,"id":"1.2","parent":"1.1","for":"fix","lane":"app"}"#,
+    ]
+    .join("\n");
+    let lines: Vec<Line> = trace.lines().filter_map(Line::parse).collect();
+    let analysis = Analyzer::analyze(&lines, "2026-12-16", &Budgets::default(), None, "", "");
+    assert_eq!(analysis.findings, []);
+    assert!(!analysis.observed.contains_key("step:wait:fix"));
+    assert_eq!(analysis.metrics.ship_min.p95, 20);
+}
+
+#[test]
 fn overhead_and_retry_rate_and_app_spans_and_slow_tests_analyzed() {
     let trace = [
         r#"2026-12-14T08:00:00Z {"name":"session","ms":600000,"id":"1.1","stage":"build","lane":"app","session":"20261214-080000-build","result":"FAILED"}"#,

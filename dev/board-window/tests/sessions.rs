@@ -535,9 +535,7 @@ fn an_idle_session_named_by_hand_is_not_in_clean_up() {
 
 #[test]
 fn the_log_shows_30_lines_newest_first_cut_at_240() {
-    let now: Zoned = "2026-10-31T09:00:00+02:00[Europe/Athens]"
-        .parse()
-        .unwrap();
+    let now: Zoned = "2026-10-31T09:00:00+02:00[Europe/Athens]".parse().unwrap();
     let mut lines: Vec<String> = (0..40)
         .map(|i| format!("2026-10-31 08:{i:02} line {i}"))
         .collect();
@@ -557,9 +555,7 @@ fn the_log_shows_30_lines_newest_first_cut_at_240() {
 
 #[test]
 fn a_gone_queue_log_is_red() {
-    let now: Zoned = "2026-10-31T09:00:00+02:00[Europe/Athens]"
-        .parse()
-        .unwrap();
+    let now: Zoned = "2026-10-31T09:00:00+02:00[Europe/Athens]".parse().unwrap();
     let got = PastLog::card(&[], false, &now);
     assert!(got.unwrap_err().to_string().contains("queue.log"));
     assert_eq!(

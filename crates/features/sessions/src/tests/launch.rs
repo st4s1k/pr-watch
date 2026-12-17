@@ -1589,3 +1589,30 @@ fn a_missing_review_piece_starts_no_review_session() {
         "Could not start: your layer is gone: text be-fair"
     );
 }
+
+#[test]
+fn resume_with_fails_still_running_on_timeout_and_leaves_record_ended() {
+    let (world, id) = ended_session_in_worktree("resume-timeout");
+    let mut git = prw_core::git::MockGit::new();
+    git.expect_rebasing().returning(|_| false);
+    git.expect_merging().returning(|_| false);
+    git.expect_files().returning(|_, _| Ok(Vec::new()));
+    let mut sessions = MockSessions::new();
+    sessions.expect_info().returning(|id| {
+        Err(prw_core::session::ClientError::Session {
+            id: id.to_string(),
+            why: std::io::Error::new(std::io::ErrorKind::TimedOut, "no answer in 10s"),
+        })
+    });
+    sessions.expect_start().times(0);
+    let programs = MockPrograms::new();
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let launcher =
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+
+    let err = launcher.resume_with(&id, "continue").unwrap_err();
+
+    assert!(matches!(err, Error::StillRunning(_)), "{err}");
+    let conn = store::open(&world.state.db()).unwrap();
+    assert_eq!(Record::get(&conn, &id).unwrap().unwrap().state, "ended");
+}

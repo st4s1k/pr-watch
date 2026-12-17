@@ -9,8 +9,7 @@ use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::session::ClientError;
-use prw_core::session::Kind;
+use prw_core::session::{ClientError, Kind, Life};
 use prw_core::sessions::Sessions;
 use prw_sessions::end::End;
 use prw_sessions::handover::Handover;
@@ -420,7 +419,7 @@ impl<'a> ChatSession<'a> {
             record
                 .host
                 .as_ref()
-                .is_some_and(|host| self.sessions.info(host).is_ok())
+                .is_some_and(|host| self.sessions.life(host) != Life::Gone)
         })
     }
 
@@ -438,17 +437,6 @@ impl<'a> ChatSession<'a> {
             }
         };
         End::of(state_dir, sessions, programs, None).finish(&mut conn, record);
-        let still_ended = Record::get(&conn, &record.id)
-            .ok()
-            .flatten()
-            .is_some_and(|now| now.state == "ended");
-        let alive = record
-            .host
-            .as_ref()
-            .is_some_and(|host| sessions.info(host).is_ok());
-        if still_ended && alive {
-            log::action(&format!("{}: its host did not go", record.id));
-        }
     }
 
     pub fn ensure(&self, conn: &mut Db, now: i64) -> Result<(Record, bool), Error> {

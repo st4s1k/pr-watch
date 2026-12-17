@@ -176,4 +176,32 @@ mod parts {
             assert_eq!(free, at_once - workers.len(), "{state}");
         }
     }
+
+    #[test]
+    fn a_slow_host_is_counted_as_attached_and_a_gone_host_is_not() {
+        let mut slow = World::new("slow-attached");
+        let slow_session = slow.live(ID, Kind::Review, "idle", NOW - 300);
+        slow.sessions.expect_info().returning(|id| {
+            Err(prw_core::session::ClientError::Session {
+                id: id.to_string(),
+                why: std::io::Error::new(std::io::ErrorKind::TimedOut, "no answer in 10s"),
+            })
+        });
+        let slow_dir = slow.state_dir();
+        assert_eq!(
+            Close::of(&slow_dir, &slow.sessions, &slow.programs).blocked(&slow_session, NOW - 60),
+            Some("open_in_terminal")
+        );
+
+        let mut gone = World::new("gone-attached");
+        let gone_session = gone.live(ID, Kind::Review, "idle", NOW - 300);
+        gone.sessions
+            .expect_info()
+            .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+        let gone_dir = gone.state_dir();
+        assert_eq!(
+            Close::of(&gone_dir, &gone.sessions, &gone.programs).blocked(&gone_session, NOW - 60),
+            None
+        );
+    }
 }

@@ -8,7 +8,7 @@ use prw_adapters::session::client::Client;
 use prw_adapters::session::launch::Launch;
 use prw_cards::Card;
 use prw_core::session::start;
-use prw_core::session::Kind;
+use prw_core::session::{Kind, Life};
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
@@ -208,7 +208,9 @@ impl SessionsWords<'_> {
         let end = End::of(state_dir, adapters.sessions(), adapters.programs(), jira);
         let went = end.close(&mut conn, &session).and_then(|()| {
             if let Some(ref host) = session.host {
-                end.wait_gone(host, std::time::Duration::from_secs(30));
+                if end.wait_gone(host, std::time::Duration::from_secs(30)) != Life::Gone {
+                    return Err(prw_sessions::Error::StillRunning(sid.to_string()));
+                }
             }
             Launcher::resume_only(
                 state_dir,

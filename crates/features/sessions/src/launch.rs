@@ -14,7 +14,7 @@ use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::env::DockerEnv;
-use prw_core::session::{env, start};
+use prw_core::session::{env, start, Life};
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::fable::Fable;
@@ -468,8 +468,7 @@ impl<'a> Launcher<'a> {
         }
         if args.resume {
             if let Some(ref host) = session.host {
-                self.end().wait_gone(host, Duration::from_secs(5));
-                if self.sessions.info(host).is_ok() {
+                if self.end().wait_gone(host, Duration::from_secs(5)) != Life::Gone {
                     Record::set_state(conn, &session.id, Session::Ended)?;
                     return Err(Error::StillRunning(session.id.to_string()));
                 }

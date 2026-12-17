@@ -39,6 +39,7 @@ impl Drop for Dir {
 
 struct FakeHost {
     running: RefCell<bool>,
+    stays_alive: bool,
     lines: RefCell<Vec<String>>,
     trusted: RefCell<Vec<PathBuf>>,
     pressed: RefCell<Vec<Vec<u8>>>,
@@ -53,6 +54,7 @@ impl FakeHost {
     fn new(lines: &[&str]) -> Self {
         Self {
             running: RefCell::new(true),
+            stays_alive: false,
             lines: RefCell::new(lines.iter().map(|s| (*s).to_string()).collect()),
             trusted: RefCell::new(Vec::new()),
             pressed: RefCell::new(Vec::new()),
@@ -89,10 +91,18 @@ impl Host for FakeHost {
 
     fn end(&self, _host: &prw_types::SessionId) {
         *self.ended.borrow_mut() += 1;
-        *self.running.borrow_mut() = false;
+        if !self.stays_alive {
+            *self.running.borrow_mut() = false;
+        }
     }
 
-    fn wait_gone(&self, _host: &prw_types::SessionId, _limit: Duration) {}
+    fn wait_gone(&self, _host: &prw_types::SessionId, _limit: Duration) -> Life {
+        if *self.running.borrow() {
+            Life::There
+        } else {
+            Life::Gone
+        }
+    }
 
     fn trust(&self, folder: &Path) {
         self.trusted.borrow_mut().push(folder.to_path_buf());
@@ -653,7 +663,9 @@ impl Host for SilentHost {
 
     fn end(&self, _host: &prw_types::SessionId) {}
 
-    fn wait_gone(&self, _host: &prw_types::SessionId, _limit: Duration) {}
+    fn wait_gone(&self, host: &prw_types::SessionId, _limit: Duration) -> Life {
+        Life::of(&self.info(host))
+    }
 
     fn trust(&self, _folder: &Path) {}
 
@@ -872,4 +884,48 @@ fn a_failed_record_read_in_finish_keeps_the_sessions_folder() {
     End::of(&state_dir, &gone_host(), &quiet_docker(), None).finish(&mut conn, &session);
 
     assert!(folder.is_dir());
+}
+
+#[test]
+fn wait_gone_treats_timeout_as_silent_not_gone() {
+    let dir = Dir::new("wait-gone-silent");
+    let state_dir = StateDir::new(&dir.0);
+    let mut sessions = MockSessions::new();
+    sessions.expect_info().returning(|id| {
+        Err(ClientError::Session {
+            id: id.to_string(),
+            why: std::io::Error::new(std::io::ErrorKind::TimedOut, "no answer in 10s"),
+        })
+    });
+
+    let life = End::of(&state_dir, &sessions, &quiet_docker(), None)
+        .wait_gone(&sid("orders-167-review"), Duration::from_millis(30));
+
+    assert_eq!(life, Life::Silent);
+}
+
+#[test]
+fn overdue_close_logs_when_host_does_not_go() {
+    let dir = Dir::new("overdue-stays");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    insert_starting(&mut conn, "orders-167-review", &dir.0, began);
+    let mut host = FakeHost::new(&["Claude Code v1", "Loading..."]);
+    host.stays_alive = true;
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 601));
+
+    let ((), said) = prw_core::log::captured(|| {
+        End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+            .reap_with(&mut conn, &host)
+            .unwrap();
+    });
+
+    assert_eq!(
+        said.iter()
+            .filter(|line| line.as_str() == "orders-167-review: its host did not go")
+            .count(),
+        1,
+        "{said:?}"
+    );
 }

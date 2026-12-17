@@ -1,6 +1,6 @@
 use prw_core::log;
 use prw_core::programs::Programs;
-use prw_core::session::Kind;
+use prw_core::session::{Kind, Life};
 use prw_core::sessions::Sessions;
 use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
@@ -87,9 +87,12 @@ impl<'a> Close<'a> {
 
     fn attached(&self, session: &Record) -> bool {
         session.host.as_ref().is_some_and(|host| {
-            self.sessions
-                .info(host)
-                .is_ok_and(|info| info["attached"] == true)
+            let info = self.sessions.info(host);
+            match Life::of(&info) {
+                Life::Gone => false,
+                Life::Silent => true,
+                Life::There => info.is_ok_and(|info| info["attached"] == true),
+            }
         })
     }
 

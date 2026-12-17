@@ -39,7 +39,7 @@ pub(crate) trait Host {
     fn screen(&self, host: &SessionId) -> Result<serde_json::Value, ClientError>;
     fn press(&self, host: &SessionId, keys: &[u8]) -> Result<(), ClientError>;
     fn end(&self, host: &SessionId);
-    fn wait_gone(&self, host: &SessionId, limit: Duration);
+    fn wait_gone(&self, host: &SessionId, limit: Duration) -> Life;
     fn trust(&self, folder: &Path);
     fn open(&self, session: &Record) -> Result<(), ClientError>;
     fn restart(&self, id: &SessionId) -> Result<(), Error>;
@@ -72,8 +72,8 @@ impl Host for RealHost<'_> {
         log_end_error(self.0.sessions.end(host));
     }
 
-    fn wait_gone(&self, host: &SessionId, limit: Duration) {
-        self.0.wait_gone(host, limit);
+    fn wait_gone(&self, host: &SessionId, limit: Duration) -> Life {
+        self.0.wait_gone(host, limit)
     }
 
     fn trust(&self, folder: &Path) {
@@ -129,16 +129,22 @@ impl<'a> End<'a> {
         let _span = tracing::info_span!(target: "spans", "session.end").entered();
         if let Some(ref sid) = session.host {
             log_end_error(self.sessions.end(sid));
-            self.wait_gone(sid, CLOSING);
+            if self.wait_gone(sid, CLOSING) != Life::Gone {
+                log::action(&format!("{}: its host did not go", session.id));
+            }
         }
         SessionFolder::remove_if_ended(self.state_dir, conn, &session.id);
         Worked::of(self.state_dir).log(conn, self.jira, session, None);
         Images::of(self.state_dir, self.programs).prune();
     }
 
-    pub fn wait_gone(&self, id: &SessionId, limit: Duration) {
+    pub fn wait_gone(&self, id: &SessionId, limit: Duration) -> Life {
         let began = clock::begin();
-        while self.sessions.info(id).is_ok() && began.elapsed() < limit {
+        loop {
+            let life = self.sessions.life(id);
+            if life == Life::Gone || began.elapsed() >= limit {
+                return life;
+            }
             std::thread::sleep(Duration::from_millis(25));
         }
     }
@@ -187,11 +193,13 @@ impl<'a> End<'a> {
             .flatten();
         let since = session.since.to_string();
         if restarted.as_deref() != Some(since.as_str()) {
+            host.end(sid);
+            if host.wait_gone(sid, CLOSING) != Life::Gone {
+                return false;
+            }
             keep::Keep::on(conn)
                 .note_put(TRUST_RESTARTED, session.id.as_str(), &since)
                 .or_log("trust restarted note");
-            host.end(sid);
-            host.wait_gone(sid, CLOSING);
             match host.restart(&session.id) {
                 Ok(()) => {
                     log::action(&format!(
@@ -298,7 +306,9 @@ impl<'a> End<'a> {
                 Record::end_as(conn, &session.id, &why)?;
                 if let Some(ref sid) = session.host {
                     host.end(sid);
-                    host.wait_gone(sid, CLOSING);
+                    if host.wait_gone(sid, CLOSING) != Life::Gone {
+                        log::action(&format!("{}: its host did not go", session.id));
+                    }
                 }
                 Worked::of(self.state_dir).log(conn, self.jira, &session, None);
                 Images::of(self.state_dir, self.programs).prune();

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A text that is only an inline code piece sits level with the words beside it
+
+- **Fixed** A cell, title or line that holds nothing but an inline code piece now keeps the height of a line of words, so it no longer sits a little higher than the text next to it.
+
 ### A ticket's first PR keeps every commit made in its folder
 
 - **Fixed** A commit made by hand in a ticket's folder is no longer lost when PR Watch opens the first PR. Before, the PR came out empty or without that commit, and nobody was told. The PR now has the commit, and the staged change as a second commit.

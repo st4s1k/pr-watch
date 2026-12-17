@@ -43,6 +43,7 @@ prw-store = { path = "../../crates/store" }
 prw-types = { path = "../../crates/types" }
 prw-updates = { path = "../../crates/features/updates" }
 egui_commonmark = { version = "0.26", default-features = false, features = ["pulldown_cmark"] }
+pulldown-cmark = { version = "0.13", default-features = false }
 egui_plot = "0.38"
 egui_extras = { version = "0.37", features = ["svg"] }
 egui_system_font_provider = "0.37"

@@ -59,6 +59,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("icons.rs::image", "icon"),
     ("inline.rs::draw", "inline-pieces"),
     ("codespan.rs::label", "inline-pieces"),
+    ("codespan.rs::show", "inline-pieces"),
     ("codespan.rs::paint_boxes", "inline-pieces"),
     ("parts.rs::facts", "facts"),
     ("parts.rs::pill", "pill"),

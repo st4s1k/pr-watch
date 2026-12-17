@@ -939,12 +939,10 @@ fn an_open_rows_markdown_draws_formatted() {
         heading.width() / 7.0 > one.width() / 3.0,
         "the heading is not bigger than a list line: {heading:?} {one:?}"
     );
-    let (why, expected) = (
-        h.get_by_label_contains("Why: first").rect(),
-        h.get_by_label_contains("Expected: second").rect(),
-    );
-    assert!(
-        expected.min.y > why.min.y + 4.0,
+    assert_eq!(
+        h.query_all_by_label_contains("Why: first\nExpected: second")
+            .count(),
+        1,
         "single line breaks run together"
     );
     assert!(

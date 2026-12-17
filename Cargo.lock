@@ -4905,6 +4905,7 @@ dependencies = [
  "prw-types",
  "prw-ui",
  "prw-updates",
+ "pulldown-cmark 0.13.6",
  "regex",
  "reqwest",
  "resvg",

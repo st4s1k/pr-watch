@@ -169,7 +169,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   and the Week or Day pick with its day. A table that shows part of its rows has a footer, "1–4 of 59" with Rows, `<` and `>`;
   a click on it selects it (a 1 px accent border); only a selected table takes the wheel, a row at a time, and the footer follows, and at its first or last page it keeps the wheel, the pane does not move; a table with one page, or not selected, leaves the wheel to the pane; the first click anywhere in an unselected table (a row, a column head, a page arrow) only selects it and does nothing else, except the Rows menu, which works at once (the maintainer, 2026-11-04 02:07); a click elsewhere or Esc deselects it (`wheel.rs`). An open row has its
   link (`links.rs`): a release's page, or the commit's page for the board's and tools' own releases; a queue item's
-  spec; an error's record; In flight's commit once pushed. An open Queue, Parked or Later row shows its item's text as Markdown (`egui_commonmark`; the read
+  spec; an error's record; In flight's commit once pushed. An open Queue, Parked or Later row shows its item's text as Markdown (`markdown.rs` parses it with `pulldown-cmark` and draws its running text and table cells with `prw-ui`'s `codespan`, so an inline code piece has the same light box with a thin edge as in the chat; `egui_commonmark` draws only fenced code blocks; the read
   carries it as `md`); an open Done row shows its item's Markdown, else "No text kept for this item."
 - **Its tests:** `tests/run.rs` presses each card's controls into a recorder, `tests/live.rs` reads with a stand-in
   command, `tests/board.rs`, `top.rs`, `usage.rs` and `look.rs` draw the board and press hover, fold, sort and

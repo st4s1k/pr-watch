@@ -49,17 +49,21 @@ impl CodeJob {
         }
     }
 
-    fn baseline_line(&self, ui: &Ui) -> f32 {
+    fn baseline_line(&mut self, ui: &Ui) -> f32 {
         let code_font = FontId::monospace(self.code_size);
-        ui.ctx().fonts_mut(|f| {
+        let mut row_height = 0.0;
+        let line = ui.ctx().fonts_mut(|f| {
             let a = f.layout_no_wrap("x".into(), self.plain_font.clone(), Color32::TRANSPARENT);
             let b = f.layout_no_wrap("x".into(), code_font, Color32::TRANSPARENT);
             let (ga, gb) = (&a.rows[0].glyphs[0], &b.rows[0].glyphs[0]);
             let row = ga.line_height;
+            row_height = row;
             let want = ga.pos.y;
             let line = 2.0 * (gb.font_face_ascent + row - 0.5 * gb.font_face_height - want);
             line.clamp(self.code_size / 2.0, row)
-        })
+        });
+        self.job.first_row_min_height = row_height;
+        line
     }
 
     pub fn plain(&mut self, text: &str, format: TextFormat) -> &mut Self {
@@ -91,8 +95,11 @@ impl CodeJob {
     }
 
     fn push(&mut self, text: &str, lead: f32, format: TextFormat, code: bool) {
+        let before = self.job.sections.len();
         self.job.append(text, lead, format);
-        self.code.push(code);
+        if self.job.sections.len() > before {
+            self.code.push(code);
+        }
     }
 
     pub fn text_len(&self) -> usize {
@@ -370,14 +377,28 @@ pub fn paint_boxes(
     boxes
 }
 
+pub struct Shown {
+    pub response: Response,
+    pub pos: Pos2,
+    pub galley: Arc<Galley>,
+}
+
 pub fn label(ui: &mut Ui, coded: Coded, mode: TextWrapMode, tip: bool) -> Response {
+    show(ui, coded, mode, tip).response
+}
+
+pub fn show(ui: &mut Ui, coded: Coded, mode: TextWrapMode, tip: bool) -> Shown {
     let Coded { job, code } = coded;
     let (pos, galley, mut response) = Label::new(job).wrap_mode(mode).layout_in_ui(ui);
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), galley.text())
     });
     if !ui.is_rect_visible(response.rect) {
-        return response;
+        return Shown {
+            response,
+            pos,
+            galley,
+        };
     }
     if tip && galley.elided {
         let full = LayoutJob {
@@ -391,9 +412,21 @@ pub fn label(ui: &mut Ui, coded: Coded, mode: TextWrapMode, tip: bool) -> Respon
     paint_boxes(ui.painter(), pos, &galley, &code, p);
     let colour = ui.visuals().text_color();
     if ui.style().interaction.selectable_labels {
-        LabelSelectionState::label_text_selection(ui, &response, pos, galley, colour, Stroke::NONE);
+        LabelSelectionState::label_text_selection(
+            ui,
+            &response,
+            pos,
+            Arc::clone(&galley),
+            colour,
+            Stroke::NONE,
+        );
     } else {
-        ui.painter().add(TextShape::new(pos, galley, colour));
+        ui.painter()
+            .add(TextShape::new(pos, Arc::clone(&galley), colour));
     }
-    response
+    Shown {
+        response,
+        pos,
+        galley,
+    }
 }

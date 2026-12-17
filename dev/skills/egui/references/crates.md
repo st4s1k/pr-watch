@@ -12,7 +12,7 @@ whole window to an old egui. Check with
 
 | Crate | Version | egui | For |
 |---|---|---|---|
-| egui_commonmark | 0.26.0 | 0.37 | an item's Markdown text, shown formatted when its row opens |
+| egui_commonmark | 0.26.0 | 0.37 | an item's fenced code blocks only (the rest of the Markdown text is drawn by `markdown.rs` with `pulldown-cmark`) |
 | egui_tiles | 0.18.0 | 0.37 | panels dragged to resize and rearrange; for later: the board stays one column, like the terminal board |
 
 ## Looked at, not taken

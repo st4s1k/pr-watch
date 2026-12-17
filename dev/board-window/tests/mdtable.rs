@@ -276,3 +276,254 @@ fn flight_card_with_table_picture() {
     let (mut h, frame) = open_flight_text(TABLE_MD, 900.0);
     common::picture(&mut h, "flight-table", Some(frame));
 }
+
+const PROSE_MD: &str = "\
+## Heading two
+
+First paragraph has `code` and **bold** words.
+
+Second paragraph is plain.
+
+### Heading three
+
+1. First step
+2. Second step
+   - nested bullet
+
+- A bullet
+
+> A quote line
+
+---
+
+```
+let x = 1;
+```
+
+Last paragraph.";
+
+const PROSE_PLACES: [(&str, f32, f32); 13] = [
+    ("Heading two", 33.0, 144.0),
+    ("First paragraph", 33.0, 177.0),
+    ("Second paragraph", 33.0, 208.0),
+    ("Heading three", 33.0, 239.0),
+    ("1.", 38.0625, 271.59375),
+    ("First step", 51.625, 271.6875),
+    ("2.", 36.125, 287.09375),
+    ("Second step", 51.625, 287.1875),
+    ("nested bullet", 66.25, 302.6875),
+    ("A bullet", 51.625, 333.6875),
+    ("A quote line", 43.0, 380.0),
+    ("let x = 1;", 41.0, 459.5),
+    ("Last paragraph", 33.0, 492.5),
+];
+
+const PROSE_MARKS: [&str; 4] = [
+    "circle 54.94,310.34 r2.55",
+    "circle 40.31,341.34 r2.55",
+    "line 33.00,439.00 407.00,439.00",
+    "line 33.00,369.50 33.00,406.00",
+];
+
+const LIST_ROW_SHIFT: f32 = 0.2;
+
+fn drawn_marks(h: &H, frame: Rect) -> Vec<String> {
+    fn walk(shape: &Shape, frame: Rect, out: &mut Vec<String>) {
+        match shape {
+            Shape::LineSegment { points, .. } if frame.contains(points[0]) => out.push(format!(
+                "line {:.2},{:.2} {:.2},{:.2}",
+                points[0].x - frame.min.x,
+                points[0].y - frame.min.y,
+                points[1].x - frame.min.x,
+                points[1].y - frame.min.y
+            )),
+            Shape::Circle(c) if frame.contains(c.center) => out.push(format!(
+                "circle {:.2},{:.2} r{:.2}",
+                c.center.x - frame.min.x,
+                c.center.y - frame.min.y,
+                c.radius
+            )),
+            Shape::Vec(all) => all.iter().for_each(|s| walk(s, frame, out)),
+            _ => {}
+        }
+    }
+    let mut out = vec![];
+    for clipped in &h.output().shapes {
+        walk(&clipped.shape, frame, &mut out);
+    }
+    out
+}
+
+#[test]
+fn prose_keeps_the_places_it_had_before_the_inline_code_look() {
+    let (h, frame) = open_queue_row(PROSE_MD, 500.0);
+    let texts: Vec<PaintedText> = painted_texts(&h)
+        .into_iter()
+        .filter(|t| frame.contains(t.rect.center()))
+        .collect();
+    for (snippet, x, y) in PROSE_PLACES {
+        let at = texts
+            .iter()
+            .find(|t| t.text.starts_with(snippet))
+            .unwrap_or_else(|| panic!("{snippet:?} is drawn"));
+        let (dx, dy) = (
+            at.rect.min.x - frame.min.x - x,
+            at.rect.min.y - frame.min.y - y,
+        );
+        assert!(
+            dx.abs() < 0.01 && dy.abs() <= LIST_ROW_SHIFT,
+            "{snippet:?} moved by {dx:.2}, {dy:.2}"
+        );
+    }
+    let marks = drawn_marks(&h, frame);
+    for want in PROSE_MARKS {
+        let near = |mark: &String| {
+            let (a, b) = (want.split(&[' ', ','][..]), mark.split(&[' ', ','][..]));
+            a.zip(b).all(|(a, b)| {
+                match (
+                    a.trim_start_matches('r').parse::<f32>(),
+                    b.trim_start_matches('r').parse::<f32>(),
+                ) {
+                    (Ok(a), Ok(b)) => (a - b).abs() <= LIST_ROW_SHIFT,
+                    _ => a == b,
+                }
+            })
+        };
+        assert!(marks.iter().any(near), "{want} is drawn: {marks:?}");
+    }
+}
+
+const CODE_MD: &str = "\
+The `Sweeper` job runs after **every `release` build** and a [link with `link code`](https://example.com/x).
+
+| Name | Note |
+| --- | --- |
+| `cell_code_name` | plain `second` cell |";
+
+const NARROW_CODE_MD: &str = "\
+| Kind | What it does |
+| --- | --- |
+| code | the `an_unbreakable_code_piece` and more words follow here |";
+
+fn wash_boxes(h: &H, frame: Rect) -> usize {
+    fn walk(shape: &Shape, wash: egui::Color32, frame: Rect, count: &mut usize) {
+        match shape {
+            Shape::Rect(r) if r.fill == wash && frame.contains(r.rect.center()) => *count += 1,
+            Shape::Vec(all) => all.iter().for_each(|s| walk(s, wash, frame, count)),
+            _ => {}
+        }
+    }
+    let wash = prw_ui::theme::tokens(&h.ctx)
+        .text
+        .gamma_multiply(prw_ui::theme::CODE_WASH);
+    let mut count = 0;
+    for clipped in &h.output().shapes {
+        walk(&clipped.shape, wash, frame, &mut count);
+    }
+    count
+}
+
+#[test]
+fn code_in_bold_in_a_link_and_in_a_cell_has_its_box_and_shows_no_marks() {
+    let (h, frame) = open_queue_row(CODE_MD, 700.0);
+    for t in painted_texts(&h)
+        .iter()
+        .filter(|t| frame.contains(t.rect.center()))
+    {
+        assert!(
+            !t.text.contains('`') && !t.text.contains("**"),
+            "marks are drawn: {:?}",
+            t.text
+        );
+    }
+    assert_eq!(wash_boxes(&h, frame), 5, "one box for each code piece");
+}
+
+#[test]
+fn a_press_on_a_link_opens_it_and_a_press_beside_it_opens_nothing() {
+    let (mut h, frame) = open_queue_row(CODE_MD, 700.0);
+    let line = painted_texts(&h)
+        .into_iter()
+        .find(|t| frame.contains(t.rect.center()) && t.text.starts_with("The Sweeper"))
+        .expect("the paragraph");
+    let press = |h: &mut common::H, at: egui::Pos2| {
+        h.hover_at(at);
+        h.step();
+        for pressed in [true, false] {
+            h.input_mut().events.push(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        h.step();
+        h.output()
+            .platform_output
+            .commands
+            .iter()
+            .filter_map(|cmd| match cmd {
+                egui::OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let y = line.rect.center().y;
+    assert_eq!(
+        press(&mut h, egui::pos2(line.rect.min.x + 6.0, y)),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        press(&mut h, egui::pos2(line.rect.max.x - 14.0, y)),
+        vec!["https://example.com/x".to_string()]
+    );
+}
+
+#[test]
+fn a_code_piece_in_a_narrow_cell_stays_whole() {
+    let (h, frame) = open_queue_row(NARROW_CODE_MD, 380.0);
+    let cell = painted_texts(&h)
+        .into_iter()
+        .find(|t| frame.contains(t.rect.center()) && t.text.starts_with("the an_unbreakable"))
+        .expect("the cell");
+    assert!(
+        cell.lines
+            .iter()
+            .any(|line| line.contains("an_unbreakable_code_piece")),
+        "the piece is cut: {:?}",
+        cell.lines
+    );
+    assert!(cell.lines.len() > 1, "the cell wraps at this width");
+}
+
+const PICTURE_MD: &str = "\
+## What happens
+
+The `Sweeper` job runs after **every `release` build** and writes to a [link with `docs`](https://example.com/docs).
+
+1. Edit `crates/ui/src/theme.rs` and run `prw-dev run check` on it
+2. Open the row with `Enter`: a long line that wraps around the edge of the card so that a code piece like `codespan::label` may break at the end of a row
+
+| Kind | Where |
+| --- | --- |
+| `code` | `crates/ui` and the **devboard** |";
+
+#[test]
+fn inline_code_pictures() {
+    let Ok(folder) = std::env::var("BOARD_PICTURES") else {
+        return;
+    };
+    let tag = std::env::var("PICTURE_TAG").unwrap_or_else(|_| "after".into());
+    let _ = folder;
+    for (name, palette) in [
+        ("dark", &prw_ui::theme::SPRING_NIGHT),
+        ("light", &prw_ui::themes::SPRING),
+    ] {
+        let (mut h, _) = open_queue_row(PICTURE_MD, 760.0);
+        prw_ui::theme::install(&h.ctx, palette);
+        settle(&mut h);
+        settle(&mut h);
+        let frame = card(&h, "FEATURES QUEUE").frame;
+        common::picture(&mut h, &format!("{tag}-{name}"), Some(frame));
+    }
+}

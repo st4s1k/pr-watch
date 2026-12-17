@@ -366,6 +366,8 @@ fn stdin_script(cmd: &str) -> bool {
 }
 
 fn wait_loop(cmd: &str) -> bool {
+    let stripped = strip_heredocs(cmd);
+    let cmd = stripped.as_str();
     let loop_re = lazy_regex::regex!(r#"(?:^|[;&|(\n\s'"])(?:until|while)\b"#);
     let timeout_re = lazy_regex::regex!(r"\btimeout\s+\d+");
     let do_re = lazy_regex::regex!(r"\bdo\b");
@@ -387,4 +389,37 @@ fn wait_loop(cmd: &str) -> bool {
         let body = done_re.find(rest).map_or(rest, |d| &rest[..d.start()]);
         sleep_re.is_match(body)
     })
+}
+
+fn strip_heredocs(cmd: &str) -> String {
+    let open_re =
+        lazy_regex::regex!(r#"(?:^|[^<])<<(-?)\s*(?:'([^']+)'|"([^"]+)"|\\?([A-Za-z0-9_.-]+))"#);
+    let mut out = Vec::new();
+    let mut pending: std::collections::VecDeque<(String, bool)> = std::collections::VecDeque::new();
+    for line in cmd.lines() {
+        if let Some((delim, strip_tabs)) = pending.front() {
+            let trimmed = if *strip_tabs {
+                line.trim_start_matches('\t')
+            } else {
+                line
+            };
+            if trimmed == delim {
+                pending.pop_front();
+            }
+            continue;
+        }
+        out.push(line);
+        for cap in open_re.captures_iter(line) {
+            let strip_tabs = cap.get(1).is_some_and(|m| m.as_str() == "-");
+            if let Some(delim) = cap
+                .get(2)
+                .or_else(|| cap.get(3))
+                .or_else(|| cap.get(4))
+                .map(|m| m.as_str().to_string())
+            {
+                pending.push_back((delim, strip_tabs));
+            }
+        }
+    }
+    out.join("\n")
 }

@@ -432,3 +432,21 @@ fn a_wait_loop_without_a_time_limit_is_refused() {
         json!({"tool_name": "Bash", "tool_input": {"command": until, "run_in_background": true}});
     assert!(Guard::refusal(&bg).is_some_and(|why| why.starts_with("wait-loop:")));
 }
+
+#[test]
+fn a_heredoc_body_does_not_trigger_wait_loop() {
+    let md_heredoc = "cat > item.md <<'EOF'\nwhile the window is not seen, events do not wake it\nno sleep, done\nEOF";
+    assert!(Guard::refusal(&bash(md_heredoc)).is_none());
+
+    let py_then_for = "cat > tot.py <<'E'\nwhile time.time() < 540:\n    time.sleep(0.4)\nE\nfor i in 1 2 3; do sleep 45; done";
+    assert!(Guard::refusal(&bash(py_then_for)).is_none());
+
+    let tabbed = "cat <<-EOF\n\twhile true; do sleep 1; done\n\tEOF";
+    assert!(Guard::refusal(&bash(tabbed)).is_none());
+
+    let after = "cat > a.txt <<'EOF'\nhello\nEOF\nuntil test -f ok; do sleep 5; done";
+    assert!(Guard::refusal(&bash(after)).is_some_and(|why| why.starts_with("wait-loop:")));
+
+    let herestring = "grep -q x <<< \"foo\"\nuntil test -f ok; do sleep 5; done";
+    assert!(Guard::refusal(&bash(herestring)).is_some_and(|why| why.starts_with("wait-loop:")));
+}

@@ -48,7 +48,7 @@ impl<'a> Launch<'a> {
         self
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     #[must_use]
     pub(crate) fn within(mut self, ready: Duration) -> Self {
         self.ready = ready;

@@ -826,7 +826,6 @@ mod release_cut {
                 .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
                 .env("PRW", self.s.root().join("stub/prw"))
                 .env("RELEASE_WAIT", "0")
-                // a computer may have a scan of its own for real files: it can't read the fake ones
                 .env("RELEASE_SCAN", self.s.root().join("no-scan"))
                 .envs(env.iter().copied())
                 .env("GIT_AUTHOR_NAME", "t")

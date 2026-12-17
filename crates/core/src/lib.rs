@@ -34,6 +34,7 @@ pub mod process;
 pub mod programs;
 mod programserror;
 pub mod reach;
+pub mod redact;
 pub mod release;
 mod releaseerror;
 pub mod releasefeed;

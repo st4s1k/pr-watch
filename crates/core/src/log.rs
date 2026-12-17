@@ -134,7 +134,8 @@ pub fn event(line: &str) {
 
 impl Logs<'_> {
     pub fn line(&self, name: &str, text: &str) {
-        let one_line: String = text
+        let safe = crate::redact::Redact(text).text();
+        let one_line: String = safe
             .chars()
             .map(|c| if c == '\n' || c == '\r' { ' ' } else { c })
             .take(LONGEST)

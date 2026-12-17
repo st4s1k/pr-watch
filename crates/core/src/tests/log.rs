@@ -87,3 +87,52 @@ fn the_8th_day_s_spans_archive_goes() {
     assert!(!state.archive().join("spans-2026-12-01.log.gz").exists());
     assert!(state.archive().join("spans-2026-12-02.log.gz").exists());
 }
+
+#[test]
+fn log_lines_redact_secrets_and_keep_plain_lines_under_limit() {
+    let state =
+        StateDir::new(std::env::temp_dir().join(format!("prw-log-redact-{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(state.join(""));
+    std::fs::create_dir_all(state.join("")).unwrap();
+    let atlassian = "ATATT3xFfGF0aBcDeFgHiJkLmNoPqR==";
+    let url_tok = "tok987654321";
+    let anthropic = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz";
+    let google = "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz0123456";
+    let long_plain = "a".repeat(1200);
+
+    let subscriber = tracing_subscriber::registry().with(Logs::new(&state).layer());
+    tracing::subscriber::with_default(subscriber, || {
+        action(&format!("jira {atlassian} failed"));
+        Logs::new(&state).line(
+            ACTIONS,
+            &format!("clone https://{url_tok}@host.example/org/repo.git"),
+        );
+        event(&format!("orders #1: key {anthropic}"));
+        action(&format!("app: panicked at src/main.rs:1: key={google}"));
+        action("plain line stays");
+        Logs::new(&state).line(ACTIONS, &long_plain);
+    });
+
+    let actions = std::fs::read_to_string(state.log(ACTIONS)).unwrap();
+    let events = std::fs::read_to_string(state.log(EVENTS)).unwrap();
+    for secret in [atlassian, url_tok, google] {
+        assert!(
+            !actions.contains(secret),
+            "actions leaked {secret}: {actions}"
+        );
+    }
+    assert!(
+        !events.contains(anthropic),
+        "events leaked {anthropic}: {events}"
+    );
+    assert!(actions.contains("<secret>"), "{actions}");
+    assert!(events.contains("<secret>"), "{events}");
+    assert!(
+        actions
+            .lines()
+            .any(|line| line.ends_with(" plain line stays")),
+        "{actions}"
+    );
+    let last_payload = actions.lines().last().unwrap().split_once(' ').unwrap().1;
+    assert_eq!(last_payload.chars().count(), LONGEST);
+}

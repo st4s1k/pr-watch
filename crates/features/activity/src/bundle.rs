@@ -2,7 +2,8 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::PathBuf;
 
-use prw_errors::{Message, Record};
+use prw_core::redact::Redact;
+use prw_errors::Record;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -26,7 +27,7 @@ impl Bundle<'_> {
         let mut zip = zip::ZipWriter::new(File::create(&file).map_err(Error::NotBundled)?);
         let mut add = |name: &str, text: &str| -> Result<(), Error> {
             zip.start_file(name, SimpleFileOptions::default())?;
-            zip.write_all(Message(text).redacted().as_bytes())
+            zip.write_all(Redact(text).text().as_bytes())
                 .map_err(Error::NotBundled)
         };
         add(

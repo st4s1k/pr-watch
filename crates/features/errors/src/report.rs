@@ -3,6 +3,7 @@ use std::sync::{Arc, OnceLock};
 use prw_core::budget::Over;
 use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
+use prw_core::redact::Redact;
 use prw_store::power::Power;
 use prw_store::store::{self, params, Db, SqlResult};
 use prw_types::clock;
@@ -142,8 +143,8 @@ impl Report {
         } else {
             "error"
         };
-        let message = Message(&Message(&given.message).redacted()).one_line();
-        let detail = Some(Message(&given.detail.clone().unwrap_or_default()).redacted())
+        let message = Message(&Redact(&given.message).text()).one_line();
+        let detail = Some(Redact(&given.detail.clone().unwrap_or_default()).text())
             .map(|detail| Self::shortened(detail.trim()))
             .filter(|detail| !detail.is_empty());
         let key = Message(&message).key(&given.source, given.repo.as_deref());
@@ -207,8 +208,8 @@ impl Report {
             record.fix_hint = given
                 .fix_hint
                 .as_deref()
-                .map(|hint| Message(&Message(hint).redacted()).one_line());
-            record.link = link.map(|link| Message(link).redacted()).or(record.link);
+                .map(|hint| Message(&Redact(hint).text()).one_line());
+            record.link = link.map(|link| Redact(link).text()).or(record.link);
             record.pr = given.pr.or(record.pr);
             record.reporter.clone_from(&given.reporter);
             record.count += 1;

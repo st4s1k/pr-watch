@@ -5,8 +5,8 @@ use std::time::Duration;
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
-use prw_core::session::env;
-use prw_core::session::ClientError;
+use prw_core::session::start::READY;
+use prw_core::session::{env, ClientError, Life};
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
@@ -24,9 +24,13 @@ use crate::trust::Trust;
 use crate::worked::Worked;
 use crate::Session;
 
-const START_GRACE: i64 = 30;
+const START_GRACE_MARGIN: i64 = 30;
 const UNHEARD: i64 = 60;
 const CLOSING: Duration = Duration::from_secs(3);
+
+fn start_grace() -> i64 {
+    i64::try_from(READY.as_secs()).unwrap_or(60) + START_GRACE_MARGIN
+}
 const TRUST_ASKED: &str = "trust-asked";
 const TRUST_RESTARTED: &str = "trust-restarted";
 
@@ -251,12 +255,13 @@ impl<'a> End<'a> {
         let now = clock::now();
         let settings = Settings::of(self.state_dir);
         for session in Record::live(conn)? {
-            let starting = session.state == "starting" && session.began + START_GRACE > now;
+            let starting = session.state == "starting" && session.began + start_grace() > now;
             let info = match session.host {
                 Some(ref sid) => host.info(sid),
                 None => Err(ClientError::NotRunning(String::new())),
             };
-            if !starting && info.is_err() {
+            let life = Life::of(&info);
+            if !starting && life == Life::Gone {
                 if !session.pr.is_empty() {
                     log::action(&format!(
                         "{}: cleared stale session record {}",
@@ -271,7 +276,7 @@ impl<'a> End<'a> {
             }
             if session.cli == prw_core::cli::Cli::Claude
                 && session.state == "starting"
-                && info.is_ok()
+                && life == Life::There
                 && Self::trust_check(conn, &session, host)
             {
                 continue;

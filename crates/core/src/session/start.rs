@@ -1,6 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use crate::here::Here;
 use crate::session::kind::{Kind, Tool};
@@ -20,6 +21,8 @@ pub struct Setup {
 }
 
 static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
+
+pub const READY: Duration = Duration::from_secs(60);
 
 pub fn use_program(path: PathBuf) {
     let _ = PROGRAM.set(path);

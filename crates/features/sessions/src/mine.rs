@@ -115,6 +115,7 @@ impl<'a> Mine<'a> {
             Claim::Resumed(id) => (id, true),
         };
         let session = Record::get(&conn, &id)?.ok_or_else(|| Error::NotKept(id.to_string()))?;
+        let resume = resume && session.has_conversation(folder);
         let mut command = vec![
             claude.display().to_string(),
             if resume { "--resume" } else { "--session-id" }.into(),

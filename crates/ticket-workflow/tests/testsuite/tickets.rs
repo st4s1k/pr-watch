@@ -827,12 +827,15 @@ mod subtasks {
     fn a_question_the_session_has_read_the_answer_of_leaves_the_list() {
         let (w, server, _jira) = asked();
         let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "t");
-        let answered = post(
-            &server,
-            "/api/tickets/question",
-            &json!({"key": "PRJ-2121", "id": "q1", "text": "Default false", "link": "https://chat.example.test/t/1"}),
-        );
-        assert_eq!(answered["ok"], true, "{answered}");
+        let answered = w.s.prw(&[
+            "press",
+            "question",
+            "PRJ-2121",
+            "q1",
+            "Default false",
+            "https://chat.example.test/t/1",
+        ]);
+        assert_eq!(answered.code, 0, "{}", answered.err);
         let read = say(&w, id, &["decided", "PRJ-2121", "q1", "read it"]);
         assert_eq!(read.code, 0, "{}", read.err);
         let tab = server.get("/api/tickets").json();
@@ -5290,7 +5293,7 @@ mod tickets_work {
         let version = stage(&w, "PRJ-2121")["version"].clone();
         let resumed = post(
             &server,
-            "/api/tickets/resume",
+            "/api/tickets/start",
             &json!({"key": "PRJ-2121", "version": version}),
         );
         assert_eq!(resumed["ok"], true, "{resumed}");

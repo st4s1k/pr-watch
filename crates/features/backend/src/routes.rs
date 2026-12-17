@@ -245,16 +245,12 @@ impl Backend {
             "/api/tickets/start" => Some(TicketWord::Start),
             "/api/tickets/mine" => Some(TicketWord::Mine),
             "/api/tickets/stop" => Some(TicketWord::Stop),
-            "/api/tickets/resume" => Some(TicketWord::Resume),
             "/api/tickets/answer" => Some(TicketWord::Answer),
             "/api/tickets/mark" => Some(TicketWord::Mark),
             "/api/tickets/steps" => Some(TicketWord::Steps),
-            "/api/tickets/comment-seen" => Some(TicketWord::CommentSeen),
             "/api/tickets/auto" => Some(TicketWord::Auto),
             "/api/tickets/choose" => Some(TicketWord::Choose),
-            "/api/tickets/question" => Some(TicketWord::Question),
             "/api/tickets/question-dismiss" => Some(TicketWord::QuestionDismiss),
-            "/api/tickets/decision" => Some(TicketWord::Decision),
             _ => None,
         }
     }
@@ -262,10 +258,6 @@ impl Backend {
     fn post_route(route: &str) -> Option<PostHandler> {
         match route {
             "/api/ui" => Some(|rt, req| Self::save_look(rt, req)),
-            "/api/quit" => Some(|rt, _| {
-                rt.request_quit();
-                (200, json!({"ok": true}))
-            }),
             "/api/teamcomments/post" => Some(|rt, req| FixPress::post(rt, req)),
             "/api/teamcomments/mark" => Some(|rt, req| FixPress::mark(rt, req)),
             "/api/settings/set" => Some(|rt, req| AccountRoutes::set(&rt.state_dir, req)),
@@ -306,7 +298,6 @@ impl Backend {
             "/api/errors/acknowledge" => Some(|rt, req| Reports::acknowledge(rt, req)),
             "/api/activity/learned/undo" => Some(|rt, req| Reports::learned_undo(rt, req)),
             "/api/activity/learned/promote" => Some(|rt, req| Reports::learned_promote(rt, req)),
-            "/api/page-error" => Some(|rt, req| Reports::page_error(&rt.state_dir, req)),
             "/api/repos/add" => Some(|rt, req| RepoRoutes::add(&rt.state_dir, req)),
             "/api/sessions/size" => Some(|rt, req| SessionRoutes::size(&*rt.parts, req)),
             "/api/sessions/keys" => Some(|rt, req| SessionRoutes::keys(&*rt.parts, req)),
@@ -315,12 +306,6 @@ impl Backend {
             "/api/config/rollback" => {
                 Some(|rt, req| SettingsPress::rollback(&rt.state_dir, &*rt.parts, req))
             }
-            "/api/rules/check" => Some(|_, req| SettingsPress::rules_check(req)),
-            "/api/presets/preview" => {
-                Some(|rt, req| SettingsPress::preset_preview(&rt.state_dir, req))
-            }
-            "/api/refs/fetch" => Some(|rt, _| SettingsPress::refs_fetch(&rt.state_dir, &*rt.parts)),
-            "/api/setup/rules" => Some(|rt, _| SettingsPress::add_rules(&rt.state_dir)),
             "/api/settings/repos" => {
                 Some(|rt, req| ToolRoutes::repos_press(&rt.state_dir, &*rt.parts, req))
             }
@@ -374,16 +359,12 @@ impl Backend {
     fn has_post(route: &str) -> bool {
         matches!(route, "/api/action" | "/api/setup/uninstall")
             || MergePress::has_route(route)
-            || SettingsPress::has_preset_route(route)
             || Self::post_ticket(route).is_some()
             || Self::post_route(route).is_some()
     }
 
     fn post_sync(runtime: &Arc<AppRuntime>, route: &str, request: &Value) -> (u16, Value) {
         if let Some(reply) = MergePress::handle(runtime, route, request) {
-            return reply;
-        }
-        if let Some(reply) = SettingsPress::preset_change(&runtime.state_dir, route, request) {
             return reply;
         }
         if let Some(word) = Self::post_ticket(route) {

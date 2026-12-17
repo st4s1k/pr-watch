@@ -473,39 +473,6 @@ mod controls_own {
     }
 
     #[test]
-    fn the_rules_check_reads_the_form_and_names_a_wrong_rule() {
-        let s = Sandbox::new(PRW);
-        s.config(CONFIG);
-        let server = Server::start(&s, &[]);
-        let repos = json!([{"repo": "acme/orders", "name": "orders"}]);
-
-        let fine = server.api(
-        "POST",
-        "/api/rules/check",
-        &json!({"config": {"repos": repos, "rules": [{"repo": "orders", "review_level": "none"}]}}),
-    );
-        assert_eq!(fine.code, 200, "{}", fine.body);
-        assert_eq!(fine.json()["ok"], true);
-        assert_eq!(fine.json()["problem"], Value::Null, "{}", fine.body);
-
-        let wrong = server.api(
-        "POST",
-        "/api/rules/check",
-        &json!({"config": {"repos": repos, "rules": [{"repo": "orders", "review_level": "sometimes"}]}}),
-    );
-        assert_eq!(wrong.code, 200, "{}", wrong.body);
-        let problem = &wrong.json()["problem"];
-        assert!(
-            problem["field"].is_string() && problem["text"].is_string(),
-            "{}",
-            wrong.body
-        );
-
-        let nothing = server.api("POST", "/api/rules/check", &json!({}));
-        assert_eq!(nothing.code, 400, "{}", nothing.body);
-    }
-
-    #[test]
     fn the_logs_folder_opens_through_the_systems_opener() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);

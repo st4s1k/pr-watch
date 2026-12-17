@@ -823,7 +823,7 @@ mod refs {
         let gone = s.home().join("gone");
         s.config(&refs_config(&gone));
         let server = serve(&s, &[]);
-        server.api("POST", "/api/refs/fetch", &json!({}));
+        server.api("POST", "/api/settings/repos", &json!({"do": "refs.fetch"}));
         let kept = std::fs::read_to_string(s.state().join("refs.json")).unwrap_or_default();
         assert!(
             kept.contains("folder not found"),
@@ -836,7 +836,7 @@ mod refs {
             "the failure is in the Errors panel: {errors:?}"
         );
         s.config(&refs_config(&remote.teammate));
-        server.api("POST", "/api/refs/fetch", &json!({}));
+        server.api("POST", "/api/settings/repos", &json!({"do": "refs.fetch"}));
         assert!(
             open_errors(&s).is_empty(),
             "it works again, so the record closes"
@@ -863,7 +863,9 @@ mod refs {
         let server = serve(&s, &[]);
         std::thread::scope(|scope| {
             for _ in 0..2 {
-                scope.spawn(|| server.api("POST", "/api/refs/fetch", &json!({})));
+                scope.spawn(|| {
+                    server.api("POST", "/api/settings/repos", &json!({"do": "refs.fetch"}))
+                });
             }
         });
         let (mut open, mut most) = (0, 0);

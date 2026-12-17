@@ -2,7 +2,6 @@ use serde_json::{json, Map, Value};
 use std::cmp::Reverse;
 
 use crate::defaults::Defaults;
-use crate::effective::table;
 use crate::pattern::{self, Pattern};
 
 pub const LEVEL_NAMES: [&str; 4] = ["full", "comments", "ask", "none"];
@@ -214,22 +213,5 @@ impl Rows {
             return Some(Self::say("repo_name", &[]));
         }
         (!host.is_empty() && !pattern::HOST.fits(host)).then(|| Self::say("repo_host", &[]))
-    }
-
-    pub fn check(request: &Value) -> (u16, Value) {
-        let Some(form) = request["config"].as_object() else {
-            return (
-                400,
-                json!({"ok": false, "message": "send {\"config\": <the Settings form's config>}"}),
-            );
-        };
-        let form = Value::Object(form.clone());
-        let (_, _, problem) = Self::review_rules(&form);
-        let mut answer = table(&Defaults::expanded(&form));
-        answer["ok"] = json!(true);
-        answer["problem"] =
-            json!(problem.map(|problem| json!({"field": problem.field, "text": problem.text})));
-        answer["builtins"] = json!({"repos": {}, "everyone": {"note": ""}});
-        (200, answer)
     }
 }

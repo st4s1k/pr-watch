@@ -212,23 +212,9 @@ pub(crate) mod errors_health {
         let id = listed["errors"][0]["id"].as_str().unwrap();
         assert_eq!(s.prw(&["errors-ack", id]).code, 0);
         assert_eq!(s.prw(&["errors", "--json"]).json()["summary"]["open"], 0);
-        let page = post(
-            &server,
-            "/api/page-error",
-            &json!({"message": "x is not defined", "stack": "TypeError"}),
-        );
-        assert_eq!(page["ok"], true, "{page}");
-        let sources: Vec<Value> = get(&server, "/api/errors")["errors"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|e| e["source"].clone())
-            .collect();
-        assert!(sources.contains(&json!("dashboard")), "{sources:?}");
-        assert_eq!(s.prw(&["errors-ack", "--all"]).code, 0);
 
         let history = get(&server, "/api/logs?name=errors");
-        assert_eq!(history["lines"].as_array().unwrap().len(), 4, "{history}");
+        assert_eq!(history["lines"].as_array().unwrap().len(), 3, "{history}");
         assert_eq!(history["lines"][0]["message"], said);
         server.stop();
     }

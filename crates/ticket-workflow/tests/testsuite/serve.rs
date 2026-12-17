@@ -2850,13 +2850,7 @@ mod json_answers {
         "/api/newticket/title",
         "/api/newticket/unlink",
         "/api/newticket/update",
-        "/api/page-error",
-        "/api/presets/delete",
-        "/api/presets/preview",
-        "/api/presets/save",
-        "/api/refs/fetch",
         "/api/repos/add",
-        "/api/rules/check",
         "/api/sessions/keys",
         "/api/sessions/size",
         "/api/settings/ai-provider/reveal",
@@ -2869,15 +2863,12 @@ mod json_answers {
         "/api/settings/set",
         "/api/settings/sign-in/cancel",
         "/api/settings/sign-in/code",
-        "/api/setup/rules",
         "/api/teamcomments/mark",
         "/api/teamcomments/post",
         "/api/terminal/export",
         "/api/tickets/answer",
         "/api/tickets/auto",
         "/api/tickets/choose",
-        "/api/tickets/comment-seen",
-        "/api/tickets/decision",
         "/api/tickets/instructions/add",
         "/api/tickets/instructions/edit",
         "/api/tickets/instructions/learned/edit",
@@ -2887,7 +2878,6 @@ mod json_answers {
         "/api/tickets/jiramoves/read",
         "/api/tickets/mark",
         "/api/tickets/mine",
-        "/api/tickets/question",
         "/api/tickets/question-dismiss",
         "/api/tickets/read",
         "/api/tickets/steps",
@@ -2903,7 +2893,6 @@ mod json_answers {
     ];
 
     const SKIPPED: &[(&str, &str)] = &[
-        ("/api/quit", "stops the app"),
         ("/api/settings/github/token", "checks and saves a token"),
         ("/api/settings/sign-in", "starts a CLI sign-in"),
         ("/api/update", "starts the update"),
@@ -2911,7 +2900,6 @@ mod json_answers {
         ("/api/setup/uninstall", "removes the install"),
         ("/api/tickets/build", "starts a build session"),
         ("/api/tickets/start", "starts a session on a ticket"),
-        ("/api/tickets/resume", "resumes a session"),
         ("/api/tickets/jiramove", "writes to Jira"),
     ];
 
@@ -3004,8 +2992,16 @@ mod json_answers {
 
     #[test]
     fn every_ticket_post_is_a_press_or_says_why_not() {
-        let mut listed: Vec<String> = prw_action::action::TicketWord::ALL
+        use prw_action::action::TicketWord;
+        const CLI_ONLY: &[TicketWord] = &[
+            TicketWord::Resume,
+            TicketWord::CommentSeen,
+            TicketWord::Question,
+            TicketWord::Decision,
+        ];
+        let mut listed: Vec<String> = TicketWord::ALL
             .iter()
+            .filter(|word| !CLI_ONLY.contains(word))
             .map(|word| format!("/api/tickets/{}", word.as_str()))
             .collect();
         listed.extend(NOT_A_PRESS.iter().map(|(path, _)| path.to_string()));

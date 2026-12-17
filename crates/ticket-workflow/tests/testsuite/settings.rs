@@ -160,46 +160,8 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     assert_eq!(back.json()["ok"], true, "{}", back.body);
     assert_eq!(saved(&s)["check_interval"], 90);
 
-    let preset = json!({"title": "Billing", "host": "github.com", "jira_team": "",
-        "repos": [{"repo": "acme/billing", "name": "billing", "auto_review": true, "evidence": ""}]});
-    let made = server
-        .api(
-            "POST",
-            "/api/presets/save",
-            &json!({"title": "", "preset": preset}),
-        )
-        .json();
-    assert_eq!(made["ok"], true, "{made}");
-    assert!(s.state().join("presets.json").is_file());
     let listed = server.api("GET", "/api/presets", &json!({})).json();
-    assert!(listed["presets"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|p| p["title"] == "Billing"));
-    let (file, kept) = (
-        config_file(&s),
-        fs::read_to_string(s.state().join("presets.json")).unwrap(),
-    );
-    let shown = server
-        .api("POST", "/api/presets/preview", &json!({"title": "Billing"}))
-        .json();
-    assert_eq!(shown["ok"], true, "{shown}");
-    assert_eq!(shown["changes"]["added"][0]["name"], "billing");
-    assert_eq!(config_file(&s), file, "a preview writes nothing");
-    assert_eq!(
-        fs::read_to_string(s.state().join("presets.json")).unwrap(),
-        kept
-    );
-    let hid = server
-        .api("POST", "/api/presets/delete", &json!({"title": "Billing"}))
-        .json();
-    assert_eq!(hid["ok"], true);
-    assert!(hid["presets"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|p| p["title"] != "Billing"));
+    assert!(listed["presets"].is_array(), "{listed}");
 
     assert_eq!(s.prw(&["auto-fix-off"]).code, 0);
     assert_eq!(saved(&s)["auto_fix"]["on"], false);
@@ -269,7 +231,9 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         r#"{"permissions": {"allow": ["Bash(ls:*)"]}, "model": "x"}"#,
     )
     .unwrap();
-    let added = server.api("POST", "/api/setup/rules", &json!({})).json();
+    let added = server
+        .api("POST", "/api/settings/ai-provider/rules", &json!({}))
+        .json();
     assert_eq!(added["ok"], true, "{added}");
     let now: Value =
         serde_json::from_str(&fs::read_to_string(claude.join("settings.json")).unwrap()).unwrap();
@@ -277,8 +241,11 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     assert!(now["permissions"]["allow"].as_array().unwrap().len() > 1);
     let backups: Vec<_> = fs::read_dir(s.state().join("backups")).unwrap().collect();
     assert_eq!(backups.len(), 1, "the old file is kept first");
-    let again = server.api("POST", "/api/setup/rules", &json!({})).json();
-    assert_eq!(again["status"], "present");
+    let again = server
+        .api("POST", "/api/settings/ai-provider/rules", &json!({}))
+        .json();
+    assert_eq!(again["ok"], true, "{again}");
+    assert_eq!(again["message"], "The rules are already there.");
 
     let bare = s.home().join("ref.git");
     let work = s.home().join("arch");
@@ -322,7 +289,9 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         .contains("not fetched yet"));
     let listed = server.api("GET", "/api/refs", &json!({})).json();
     assert_eq!(listed["repos"][0]["name"], "arch");
-    let fetched = server.api("POST", "/api/refs/fetch", &json!({})).json();
+    let fetched = server
+        .api("POST", "/api/settings/repos", &json!({"do": "refs.fetch"}))
+        .json();
     assert_eq!(fetched["ok"], true, "{fetched}");
     assert!(s
         .prw(&["read", "refs", "sync"])
@@ -528,7 +497,9 @@ mod act_rules_write {
     use testkit::Sandbox;
 
     fn press(server: &Server) -> Value {
-        server.api("POST", "/api/setup/rules", &json!({})).json()
+        server
+            .api("POST", "/api/settings/ai-provider/rules", &json!({}))
+            .json()
     }
 
     fn backups(s: &Sandbox) -> usize {
@@ -544,7 +515,7 @@ mod act_rules_write {
 
         let made = press(&server);
         assert_eq!(made["ok"], true, "{made}");
-        assert_eq!(made["status"], "added");
+        assert!(made["message"].as_str().unwrap().starts_with("Added to "));
         assert_eq!(backups(&s), 0);
         fs::remove_file(&file).unwrap();
 
@@ -588,7 +559,8 @@ mod act_rules_write {
         assert_eq!(now["permissions"]["allow"].as_array().unwrap().len(), 3);
 
         let again = press(&server);
-        assert_eq!(again["status"], "present");
+        assert_eq!(again["ok"], true, "{again}");
+        assert_eq!(again["message"], "The rules are already there.");
         assert_eq!(backups(&s), 1);
         assert_eq!(
             now,

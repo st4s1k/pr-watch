@@ -5,7 +5,7 @@ use prw_activity::sheet::Sheet;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
-use prw_errors::{Record, Report};
+use prw_errors::Record;
 use prw_sessions::learned::LearnedRules;
 use prw_store::registry::Registry;
 use prw_store::store::Store;
@@ -16,9 +16,6 @@ use serde_json::{json, Value};
 use crate::error::Read;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
-
-const START_HINT: &str = "Press Reload on its line. If it stays, quit PR Watch and open it again.";
-const LATE_HINT: &str = "Reload the page. If it comes back, the card that broke needs a fix.";
 
 pub struct Reports;
 
@@ -86,44 +83,6 @@ impl Reports {
                 Some(&format!("Acknowledged {done} errors")),
             ),
         }
-    }
-
-    pub fn page_error(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-        let cut = |text: &str, most: usize| {
-            text.split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ")
-                .chars()
-                .take(most)
-                .collect::<String>()
-        };
-        let message = cut(request["message"].as_str().unwrap_or("no message"), 300);
-        let page = if request["page"] == "panel" {
-            "The menu-bar panel"
-        } else {
-            "The page"
-        };
-        let late = request["late"] == true;
-        let mut report = Report::new(
-            "dashboard",
-            "error",
-            &format!(
-                "{page} {}: {message}",
-                if late {
-                    "hit an error"
-                } else {
-                    "could not start"
-                }
-            ),
-        );
-        report.detail = request["stack"]
-            .as_str()
-            .map(|stack| stack.chars().take(4000).collect())
-            .filter(|s: &String| !s.is_empty());
-        report.fix_hint = Some(if late { LATE_HINT } else { START_HINT }.into());
-        report.reporter = "the page".into();
-        report.send(state_dir);
-        (200, json!({"ok": true}))
     }
 
     pub fn health(

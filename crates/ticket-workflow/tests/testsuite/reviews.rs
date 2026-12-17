@@ -4612,14 +4612,9 @@ mod reviews_private_ticket_reads {
         (w, server)
     }
 
-    fn decide(server: &common::server::Server, text: &str) -> Value {
-        let added = post(
-            server,
-            "/api/tickets/decision",
-            &json!({"key": "ORD-5", "text": text, "link": LINK}),
-        );
-        assert_eq!(added["ok"], true, "{added}");
-        added
+    fn decide(w: &common::World, text: &str) {
+        let added = w.s.prw(&["decision", "ORD-5", text, "--link", LINK]);
+        assert_eq!(added.code, 0, "{}", added.err);
     }
 
     fn card(server: &common::server::Server) -> Value {
@@ -4645,7 +4640,7 @@ mod reviews_private_ticket_reads {
         assert!(!first.contains("Ops runs a canary first"), "{first}");
         assert!(!first.contains("the story's decisions:"), "{first}");
 
-        decide(&server, FLAG);
+        decide(&w, FLAG);
         let second = round(&w, &server, &json!([{"id": "d1", "verdict": "agree"}]));
         assert!(second.contains("the story's decisions:"), "{second}");
         assert!(
@@ -4664,7 +4659,7 @@ mod reviews_private_ticket_reads {
             card(&server)
         );
 
-        decide(&server, "Shops opt in");
+        decide(&w, "Shops opt in");
         check(&w, T2);
         let now = card(&server);
         assert_eq!(now["changedSince"], "ORD-5's decisions changed", "{now}");
@@ -4681,7 +4676,7 @@ mod reviews_private_ticket_reads {
     #[test]
     fn an_against_verdict_is_asked_of_the_architect_once_and_the_answer_settles_the_decision() {
         let (w, server) = world();
-        decide(&server, FLAG);
+        decide(&w, FLAG);
         let against = json!([{"id": "d1", "verdict": "against",
         "says": "The architecture removed the flag. Shops all share it.", "link": ADR}]);
 
@@ -4708,13 +4703,17 @@ mod reviews_private_ticket_reads {
         round(&w, &server, &against.clone());
         assert_eq!(questions(&server).len(), 1);
 
-        let answered = post(
-            &server,
-            "/api/tickets/question",
-            &json!({"key": "ORD-5", "id": "q1", "text": "The architecture holds: no flag", "link": ADR}),
-        );
-        assert_eq!(answered["ok"], true, "{answered}");
-        let kept = row_in(&answered["answer"], "ORD-5")["side"]["decisions"]
+        let answered = w.s.prw(&[
+            "press",
+            "question",
+            "ORD-5",
+            "q1",
+            "The architecture holds: no flag",
+            ADR,
+        ]);
+        assert_eq!(answered.code, 0, "{}", answered.err);
+        let tab = server.get("/api/tickets").json();
+        let kept = row_in(&tab, "ORD-5")["side"]["decisions"]
             .as_array()
             .unwrap()
             .clone();
@@ -4762,7 +4761,7 @@ mod reviews_private_ticket_reads {
         let server = serve(&w, "rev");
         github(&w, &[(167, "ORD-6", "open")]);
         check(&w, T1);
-        decide(&server, FLAG);
+        decide(&w, FLAG);
         let finding = json!({"file": "b.txt", "line": 1, "title": "Wrong name", "problem": "The name lies.",
         "fix": "let total = 1;", "severity": "minor"});
         let first = json!({"findings": [finding],
@@ -4821,7 +4820,7 @@ mod reviews_private_ticket_reads {
     fn a_new_decision_on_the_story_marks_the_review_and_its_pass_is_a_recheck_that_keeps_the_criteria(
     ) {
         let (w, server, _jira, _remote) = subtask_world();
-        decide(&server, "Shops opt in");
+        decide(&w, "Shops opt in");
         check(&w, T2);
         let now = card(&server);
         assert_eq!(now["changedSince"], "ORD-5's decisions changed", "{now}");

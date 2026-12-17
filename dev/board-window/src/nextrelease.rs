@@ -115,8 +115,13 @@ impl NextReleaseStrip {
         t: &Palette,
     ) -> bool {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
-        let row = ui.interact(rect, Id::unique(("header", FOLD)), Sense::click());
+        let mut row = ui.interact(rect, Id::unique(("header", FOLD)), Sense::click());
         row.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Next release"));
+        if nr.cutting_minutes.is_none() {
+            if let Some(said) = &nr.scan_stopped {
+                row = row.on_hover_text(said);
+            }
+        }
         let mut inner = ui.new_child(
             UiBuilder::new()
                 .max_rect(rect)
@@ -254,6 +259,10 @@ impl NextReleaseStrip {
             }
             return;
         }
+        if let Some(said) = &nr.scan_stopped {
+            Self::scan_stopped_block(ui, said, nr.failed_log.as_deref(), amber, t);
+            return;
+        }
         if let Some(log) = &nr.failed_log {
             ui.label(
                 RichText::new("Release cut failed")
@@ -306,6 +315,25 @@ impl NextReleaseStrip {
                 .font(regular(BODY))
                 .color(t.faint),
         );
+    }
+
+    fn scan_stopped_block(ui: &mut Ui, said: &str, log: Option<&str>, amber: Color32, t: &Palette) {
+        ui.label(
+            RichText::new("Stopped by the file scan")
+                .font(semibold(BODY))
+                .color(amber),
+        );
+        ui.add_space(TIGHT_GAP);
+        let (res, elided) = cut(ui, said, regular(BODY), t.muted);
+        if elided {
+            res.on_hover_text(said);
+        }
+        if let Some(log) = log {
+            let (res, elided) = cut(ui, log, regular(BODY), t.faint);
+            if elided {
+                res.on_hover_text(log);
+            }
+        }
     }
 
     fn blocker_row(ui: &mut Ui, blocker: &Blocker, t: &Palette) {
@@ -365,6 +393,9 @@ impl NextReleaseStrip {
     fn header_status(nr: &NextRelease, t: &Palette) -> (String, Color32) {
         if let Some(mins) = nr.cutting_minutes {
             return (format!("Cutting DMG · {mins} min"), Tone::Blue.colour(t));
+        }
+        if nr.scan_stopped.is_some() {
+            return ("Stopped by the file scan".into(), Tone::Amber.colour(t));
         }
         if nr.failed_log.is_some() {
             return ("Failed".into(), Tone::Amber.colour(t));

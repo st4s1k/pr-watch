@@ -6,7 +6,7 @@ use super::clock::Clock;
 use super::cloudcheck::CloudCheck;
 use super::flight::Flight;
 use super::freeze::Freeze;
-use super::git::Git;
+use super::git::{CutEnd, Git};
 use super::held::{CutLock, LandingTurn, RunsSince};
 use super::hold::{LockWorld, Slot, Step};
 use super::lane::Lane;
@@ -18,7 +18,7 @@ use super::prw::Prw;
 use super::queue::ShipQueue;
 use super::queueby::QueueBy;
 use super::rebase::{Rebase, RebaseWorld as _};
-use super::release::{ReleaseCut, ShipRelease};
+use super::release::{ReleaseCut, ScanStop, ShipRelease};
 use super::sessionend::SessionEnd;
 use super::suite::Suite;
 use super::trylock::TryLock;
@@ -72,6 +72,8 @@ pub(crate) const LOCK: &str = ".ship.lock";
 pub(crate) const LANDING: &str = ".landing.lock";
 pub(crate) const KIND: &str = ".release-kind";
 const CUT: &str = ".release.lock";
+pub(crate) const SCAN_STOPPED: &str = ".release-scan-stopped";
+const SCAN_STOPPED_EXIT: i32 = 3;
 const ASK_LIMIT: Duration = Duration::from_secs(10);
 const LOOK: Duration = Duration::from_secs(30);
 const ROOM_LOOK: u64 = 60;
@@ -682,16 +684,16 @@ impl Git for Real {
         self.quiet(&["push", "-q", "origin", &format!("{sha}:main")])
     }
 
-    fn cut(&self, version: &str, sha: &str, _behind: bool) -> bool {
+    fn cut(&self, version: &str, sha: &str, _behind: bool) -> CutEnd {
         let rel = self.work.join("release");
         let folder = rel.display().to_string();
         let log = self.release_log(version);
         let _ = fs::create_dir_all(DevHome::of(&self.q.tools).join("sessions"));
         let Ok(file) = fs::File::create(&log) else {
-            return false;
+            return CutEnd::Failed;
         };
         let Ok(errors) = file.try_clone() else {
-            return false;
+            return CutEnd::Failed;
         };
         let first = Cargo::slots_in(&self.home.join(".cargo"))[0].clone();
         let _slot = self.take_slot(
@@ -744,7 +746,23 @@ impl Git for Real {
                 "GIT_CONFIG_VALUE_1",
                 format!("{run} changelog-merge %O %A %B"),
             );
-        script.status().is_ok_and(|s| s.success())
+        match script.status() {
+            Ok(status) if status.success() => CutEnd::Released,
+            Ok(status) if status.code() == Some(SCAN_STOPPED_EXIT) => {
+                let said = fs::read_to_string(&log)
+                    .ok()
+                    .and_then(|text| {
+                        text.lines()
+                            .rev()
+                            .map(str::trim)
+                            .find(|line| !line.is_empty())
+                            .map(String::from)
+                    })
+                    .unwrap_or_else(|| "it said nothing".to_string());
+                CutEnd::ScanStopped(said)
+            }
+            _ => CutEnd::Failed,
+        }
     }
 }
 
@@ -1055,6 +1073,23 @@ impl CutLock for Real {
 
     fn free_cut(&self) {
         TryLock::free(&self.state(CUT));
+    }
+}
+
+impl ScanStop for Real {
+    fn scan_stopped(&self) -> String {
+        fs::read_to_string(self.state(SCAN_STOPPED))
+            .unwrap_or_default()
+            .trim()
+            .to_string()
+    }
+
+    fn keep_scan_stopped(&self, sha: &str) {
+        let _ = if sha.is_empty() {
+            fs::remove_file(self.state(SCAN_STOPPED))
+        } else {
+            fs::write(self.state(SCAN_STOPPED), format!("{sha}\n"))
+        };
     }
 }
 

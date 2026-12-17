@@ -249,11 +249,13 @@ git add -- CHANGELOG.md "changelog/$VERSION.md"
 git commit --quiet -m "Release $VERSION"
 git tag -a "$VERSION" -m "Release $VERSION"
 take_back() {
+  local code=${3:-1}
   git merge --abort >/dev/null 2>&1 || true
   git tag -d "$VERSION" >/dev/null
   git reset --quiet --hard "$BASE"
-  fail "$1, so nothing is released; the commit and the tag $VERSION are taken back here.
-$2"
+  echo "✗ $1, so nothing is released; the commit and the tag $VERSION are taken back here.
+$2" >&2
+  exit "$code"
 }
 push_release() {
   local try=0
@@ -284,7 +286,7 @@ if [ $DMG = 1 ]; then
   scan=${RELEASE_SCAN:-$HOME/.pr-watch-dev/release-scan}
   if [ -x "$scan" ]; then
     said=$("$scan" "$DIST"/*"$VERSION"* 2>&1 | tail -n 1) \
-      || take_back "the scan of the built files stopped it" "${said:-it said nothing}"
+      || take_back "the scan of the built files stopped it" "${said:-it said nothing}" 3
     say "the built files are clean: $said"
   fi
 fi

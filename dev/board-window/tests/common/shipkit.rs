@@ -7,7 +7,7 @@ use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::{Flight, ItemChange};
 use prw_dev::ship::freeze::Freeze;
-use prw_dev::ship::git::Git;
+use prw_dev::ship::git::{CutEnd, Git};
 use prw_dev::ship::handpush::{Checkout, HandPush};
 use prw_dev::ship::held::{CutLock, LandingTurn, RunsSince};
 use prw_dev::ship::lane::Lane;
@@ -16,7 +16,7 @@ use prw_dev::ship::park::Park;
 use prw_dev::ship::parsed::Parsed;
 use prw_dev::ship::push::{Landing, Push};
 use prw_dev::ship::queue::ShipQueue;
-use prw_dev::ship::release::{ReleaseCut, ShipRelease};
+use prw_dev::ship::release::{ReleaseCut, ScanStop, ShipRelease};
 use prw_dev::ship::sessionend::SessionEnd;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
@@ -46,7 +46,8 @@ pub struct Kit {
     pub cut_takes: usize,
     pub landing_kind: Option<String>,
     pub second_cuts: usize,
-    pub cuts: Vec<bool>,
+    pub cuts: Vec<CutEnd>,
+    pub scan_stopped: String,
     pub heads: Vec<String>,
     pub item: (String, String),
     pub matches: fn(&str) -> bool,
@@ -140,6 +141,7 @@ pub fn kit() -> Kit {
         landing_kind: None,
         second_cuts: 0,
         cuts: vec![],
+        scan_stopped: String::new(),
         heads: vec![],
         item: ("First item.".into(), "first-item".into()),
         matches: |_| true,
@@ -533,7 +535,7 @@ impl Git for Roles {
     fn tag_out(&self, version: &str) -> bool {
         self.borrow().origin_tags.iter().any(|tag| tag == version)
     }
-    fn cut(&self, version: &str, sha: &str, behind: bool) -> bool {
+    fn cut(&self, version: &str, sha: &str, behind: bool) -> CutEnd {
         let mut w = self.borrow_mut();
         let suffix = if behind { " (behind)" } else { "" };
         w.step(format!("cut {version} at {sha}{suffix}"));
@@ -549,7 +551,7 @@ impl Git for Roles {
             w = self.borrow_mut();
         }
         if w.cuts.is_empty() {
-            true
+            CutEnd::Released
         } else {
             w.cuts.remove(0)
         }
@@ -683,6 +685,15 @@ impl CutLock for Roles {
     }
     fn free_cut(&self) {
         self.borrow_mut().cut_held = 0;
+    }
+}
+
+impl ScanStop for Roles {
+    fn scan_stopped(&self) -> String {
+        self.borrow().scan_stopped.clone()
+    }
+    fn keep_scan_stopped(&self, sha: &str) {
+        self.borrow_mut().scan_stopped = sha.into();
     }
 }
 

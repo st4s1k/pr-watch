@@ -2,7 +2,7 @@ use super::cargo::Checks;
 use super::clock::Clock;
 use super::flight::Flight;
 use super::freeze::Freeze;
-use super::git::Git;
+use super::git::{CutEnd, Git};
 use super::held::{Cut, CutLock, LandingTurn, RunsSince};
 use super::macwait::{Hold, MacWait};
 use super::push::Push;
@@ -16,7 +16,12 @@ use crate::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub trait ShipRelease: LandingTurn + CutLock {
+pub trait ScanStop {
+    fn scan_stopped(&self) -> String;
+    fn keep_scan_stopped(&self, sha: &str);
+}
+
+pub trait ShipRelease: LandingTurn + CutLock + ScanStop {
     fn hold(&self, what: &str, next: &str);
     fn let_go(&self);
     fn say(&self, line: &str);
@@ -128,6 +133,10 @@ impl ReleaseCut {
         release: &dyn ShipRelease,
         look: bool,
     ) -> Option<String> {
+        let stopped = release.scan_stopped();
+        if !stopped.is_empty() && stopped == git.main_head() {
+            return Some("  nothing to release: the scan stopped this commit".into());
+        }
         Freeze::hold(clock, queue, release, look)
             .or_else(|| Suite::waits(clock, git, queue, release, look))
     }
@@ -164,6 +173,13 @@ impl ReleaseCut {
         let mut checked_waits = false;
         let (passed, next, kind) = loop {
             let kind = release.kind_left();
+            let stopped = release.scan_stopped();
+            if !stopped.is_empty() {
+                if stopped == head {
+                    return release.say("  nothing to release: the scan stopped this commit");
+                }
+                release.keep_scan_stopped("");
+            }
             if git.shipped_since(&head).is_empty() {
                 Self::spend(release, &kind);
                 return release.say("  nothing to release: no file the app ships changed");
@@ -215,11 +231,20 @@ impl ReleaseCut {
         let mut behind = false;
         let mut recuts = 0;
         loop {
-            let cut_ok = git.cut(next, &cut_at, behind);
-            if cut_ok {
-                Self::spend(release, kind);
-                Freeze::reset(queue);
-                return release.say(&format!("  released {next}"));
+            match git.cut(next, &cut_at, behind) {
+                CutEnd::Released => {
+                    Self::spend(release, kind);
+                    Freeze::reset(queue);
+                    return release.say(&format!("  released {next}"));
+                }
+                CutEnd::ScanStopped(said) => {
+                    let log = release.keep_failed(next);
+                    release.keep_scan_stopped(&cut_at);
+                    return release.say(&format!(
+                        "  release {next} stopped by the scan of its files: {said} (see {log})"
+                    ));
+                }
+                CutEnd::Failed => {}
             }
             let log = release.keep_failed(next);
             git.fetch();

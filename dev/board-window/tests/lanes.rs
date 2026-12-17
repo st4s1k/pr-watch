@@ -1291,3 +1291,35 @@ fn next_release_strip_click_expands_two_column_drawer() {
         );
     }
 }
+
+#[test]
+fn next_release_strip_scan_stopped_shows_stopped_row() {
+    let mut r = saved();
+    r["next_release"] = json!({
+        "latest_tag": "v1.429.0",
+        "next_tag": "v1.429.1",
+        "changes": ["One fix"],
+        "bugs": [],
+        "suite_blockers": [],
+        "suite_running": null,
+        "suite_passed": true,
+        "cutting_minutes": null,
+        "failed_log": "/t/sessions/release-v1.429.1-failed-1539.log",
+        "scan_stopped": "STOP: found token",
+    });
+    let h = common::drawn_from(Board::new(r), common::WIDE);
+    let strip = card(&h, "NEXT RELEASE").frame;
+    for text in [
+        "Next release",
+        "v1.429.1",
+        "Stopped by the file scan",
+        "● Publish",
+    ] {
+        assert!(
+            words(&h, text)
+                .iter()
+                .any(|t| strip.contains(t.rect.center())),
+            "missing {text} in scan-stopped strip"
+        );
+    }
+}

@@ -1,6 +1,13 @@
 use super::cicheck::CiOutcome;
 use super::Replayed;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CutEnd {
+    Released,
+    ScanStopped(String),
+    Failed,
+}
+
 pub trait Git {
     fn fetch(&self);
     fn main_head(&self) -> String;
@@ -13,7 +20,7 @@ pub trait Git {
     fn changed_in(&self, range: &str) -> Vec<String>;
     fn push(&self, sha: &str) -> bool;
     fn ship_at(&self, sha: &str) -> bool;
-    fn cut(&self, version: &str, sha: &str, behind: bool) -> bool;
+    fn cut(&self, version: &str, sha: &str, behind: bool) -> CutEnd;
     fn tag_out(&self, version: &str) -> bool;
     fn cloud_checked(&self, sha: &str) -> bool;
     fn ci_check(&self, _sha: &str) -> CiOutcome {

@@ -701,5 +701,43 @@ fn next_release_failed_cut_sets_publish_step_held_with_log() {
         got.failed_log.as_deref(),
         Some("/tmp/release-v1.429.1-failed.log")
     );
+    assert_eq!(got.scan_stopped, None);
+    assert_eq!(got.steps(), [Seg::Done, Seg::Done, Seg::Done, Seg::Held]);
+}
+
+#[test]
+fn next_release_scan_stopped_sets_publish_step_held_with_reason_and_log() {
+    let t = Tools::new("next-scan-stopped");
+    commit_files(&t, "Release v1.429.0", &[("a.txt", "a")]);
+    tag_head(&t, "v1.429.0");
+    commit_files(
+        &t,
+        "Add change",
+        &[(
+            "CHANGELOG.md",
+            "# Changelog\n\n## Unreleased\n\n### One fix\n\n- **Fixed** Done.\n",
+        )],
+    );
+    push(&t);
+    let log = vec![
+        "2026-12-17 15:39   release v1.429.1 stopped by the scan of its files: STOP: leaked token (see /tmp/release-v1.429.1-failed-1539.log)"
+            .to_string(),
+    ];
+    let got = releases::read_next(
+        &mut Kept::default(),
+        &NextInputs {
+            tools: t.path(),
+            log: &log,
+            procs: &[],
+            queues: &[],
+            parked: &[],
+            now: at("2026-12-17 15:45"),
+        },
+    );
+    assert_eq!(got.scan_stopped.as_deref(), Some("STOP: leaked token"));
+    assert_eq!(
+        got.failed_log.as_deref(),
+        Some("/tmp/release-v1.429.1-failed-1539.log")
+    );
     assert_eq!(got.steps(), [Seg::Done, Seg::Done, Seg::Done, Seg::Held]);
 }

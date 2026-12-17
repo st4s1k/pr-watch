@@ -1,6 +1,7 @@
 use crate::queueworld;
 use crate::shipkit;
 use num_traits::ToPrimitive;
+use prw_dev::ship::git::CutEnd;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{MacWait, POLL};
 use prw_dev::ship::release::{ReleaseCut, RECUTS};
@@ -64,7 +65,7 @@ fn a_cut_is_fetched_cut_and_said() {
 #[test]
 fn a_failed_cut_with_main_in_place_is_not_cut_again_and_names_the_kept_log() {
     let mut w = kit();
-    w.cuts = vec![false];
+    w.cuts = vec![CutEnd::Failed];
     shipkit::release_cut(&mut w);
     assert_eq!(
         w.steps,
@@ -109,7 +110,7 @@ fn a_cut_that_works_clears_the_kind_and_a_failed_one_keeps_it() {
 
     let mut failed = kit();
     failed.kind = "minor".into();
-    failed.cuts = vec![false];
+    failed.cuts = vec![CutEnd::Failed];
     shipkit::release_cut(&mut failed);
     assert_eq!(failed.kind, "minor");
 }
@@ -118,7 +119,7 @@ fn a_cut_that_works_clears_the_kind_and_a_failed_one_keeps_it() {
 fn a_failed_cut_whose_tag_is_out_spends_the_kind() {
     let mut w = kit();
     w.kind = "minor".into();
-    w.cuts = vec![false];
+    w.cuts = vec![CutEnd::Failed];
     w.tag_out = true;
     w.origin_tags = vec!["v1.3.0".into()];
     shipkit::release_cut(&mut w);
@@ -130,7 +131,7 @@ fn a_failed_cut_whose_tag_is_out_spends_the_kind() {
 fn main_moved_by_dev_only_cuts_new_head_with_one_suite() {
     let mut w = kit();
     w.heads = vec!["main0".into(), "main1abcdef".into()];
-    w.cuts = vec![false];
+    w.cuts = vec![CutEnd::Failed];
     w.changed = vec!["dev/a.rs".into()];
     w.kind = "patch".into();
     shipkit::release_cut(&mut w);
@@ -159,7 +160,7 @@ fn main_moved_by_dev_only_cuts_new_head_with_one_suite() {
 fn main_moved_by_shipped_file_cuts_passed_commit_with_one_suite() {
     let mut w = kit();
     w.heads = vec!["main0".into(), "main1abcdef".into()];
-    w.cuts = vec![false];
+    w.cuts = vec![CutEnd::Failed];
     w.changed = vec!["crates/prw/src/lib.rs".into()];
     w.kind = "patch".into();
     shipkit::release_cut(&mut w);
@@ -190,7 +191,7 @@ fn main_moves_every_time_so_the_cut_runs_again_three_times_at_most() {
     w.heads = ["main0", "main1", "main2", "main3", "main4"]
         .map(String::from)
         .to_vec();
-    w.cuts = vec![false; 4];
+    w.cuts = vec![CutEnd::Failed; 4];
     shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("suite").len(), 1);
     assert_eq!(w.steps_of("cut ").len(), RECUTS + 1);
@@ -358,7 +359,7 @@ fn the_cut_lock_is_let_go_after_a_cut_a_failed_cut_and_nothing_to_release() {
     assert_eq!((done.cut_takes, done.cut_held), (1, 0));
 
     let mut failed = kit();
-    failed.cuts = vec![false];
+    failed.cuts = vec![CutEnd::Failed];
     shipkit::release_cut(&mut failed);
     assert_eq!((failed.cut_takes, failed.cut_held), (1, 0));
 
@@ -391,7 +392,7 @@ fn a_kind_a_landing_kept_while_the_cut_ran_is_still_there_after_it() {
     failed.kind = "patch".into();
     failed.landing_kind = Some("minor".into());
     failed.origin_tags = vec!["v1.2.4".into()];
-    failed.cuts = vec![false];
+    failed.cuts = vec![CutEnd::Failed];
     shipkit::release_cut(&mut failed);
     assert_eq!(failed.kind, "minor");
 }
@@ -400,7 +401,7 @@ fn a_kind_a_landing_kept_while_the_cut_ran_is_still_there_after_it() {
 fn a_failed_cut_with_a_local_tag_of_a_second_cut_keeps_the_kind() {
     let mut w = kit();
     w.kind = "minor".into();
-    w.cuts = vec![false];
+    w.cuts = vec![CutEnd::Failed];
     w.tag_out = true;
     shipkit::release_cut(&mut w);
     assert_eq!(w.kind, "minor");
@@ -463,7 +464,7 @@ fn keep_failed_keeps_two_failed_logs_of_one_minute_under_two_names() {
     assert_eq!(ReleaseCut::keep_failed(&log, at), log);
 }
 
-const SCRIPT: &str = "#!/bin/sh\necho \"cut $* on $(git rev-parse --abbrev-ref HEAD)\"\necho \"tests: $RELEASE_TESTS\"\necho \"incremental: $CARGO_INCREMENTAL lane: ${LANE-none} tools: ${PR_WATCH_TOOLS-none} lock_for: ${SHIP_LOCK_FOR-none}\"\n[ \"$1\" != v9.9.9 ]\n";
+const SCRIPT: &str = "#!/bin/sh\necho \"cut $* on $(git rev-parse --abbrev-ref HEAD)\"\necho \"tests: $RELEASE_TESTS\"\necho \"incremental: $CARGO_INCREMENTAL lane: ${LANE-none} tools: ${PR_WATCH_TOOLS-none} lock_for: ${SHIP_LOCK_FOR-none}\"\nif [ \"$1\" = v9.9.8 ]; then echo 'STOP: found token' >&2; exit 3; fi\n[ \"$1\" != v9.9.9 ]\n";
 
 #[test]
 fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
@@ -494,7 +495,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     w.work = tmp.join("work");
     fs::create_dir_all(&w.work).unwrap();
 
-    assert!(w.cut("v1.3.0", &sha, false));
+    assert_eq!(w.cut("v1.3.0", &sha, false), CutEnd::Released);
     assert!(!tools.join("state/.ship.lock").exists());
     let said = fs::read_to_string(tools.join("sessions/release-v1.3.0.log")).unwrap();
     let rel = w.work.join("release");
@@ -508,19 +509,165 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
 
     fs::write(rel.join("bin/release.sh"), format!("{SCRIPT}# staged\n")).unwrap();
     queueworld::git(&rel, &["add", "-A"]);
-    assert!(w.cut("v1.3.1", &sha, false));
+    assert_eq!(w.cut("v1.3.1", &sha, false), CutEnd::Released);
     assert_eq!(
         queueworld::git(&rel, &["status", "--porcelain"]),
         "",
         "a cut starts clean: what a failed cut left staged is dropped"
     );
 
-    assert!(!w.cut("v9.9.9", &sha, false));
+    assert_eq!(
+        w.cut("v9.9.8", &sha, false),
+        CutEnd::ScanStopped("STOP: found token".into())
+    );
+
+    assert_eq!(w.cut("v9.9.9", &sha, false), CutEnd::Failed);
     let kept = w.keep_failed("v9.9.9");
     assert!(
         kept.contains("/sessions/release-v9.9.9-failed-") && Path::new(&kept).exists(),
         "{kept}"
     );
+}
+
+#[test]
+fn a_scan_stop_while_main_moves_is_not_cut_again_and_keeps_the_stopped_sha() {
+    let mut w = kit();
+    w.heads = vec!["main0".into(), "main1abcdef".into()];
+    w.cuts = vec![CutEnd::ScanStopped("STOP: secret in DMG".into())];
+    w.changed = vec!["crates/prw/src/lib.rs".into()];
+    shipkit::release_cut(&mut w);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "suite at main0",
+            "cut v1.3.0 at main0",
+            "keep the log of v1.3.0"
+        ]
+    );
+    assert_eq!(
+        told(&w),
+        [
+            "  release v1.3.0 stopped by the scan of its files: STOP: secret in DMG (see /t/sessions/release-v1.3.0-failed-1146.log)"
+        ]
+    );
+    assert_eq!(w.scan_stopped, "main0");
+}
+
+#[test]
+fn cut_main_skips_the_scan_stopped_commit_and_clears_it_on_a_newer_head() {
+    let mut skipped = kit();
+    skipped.heads = vec!["main0".into()];
+    skipped.scan_stopped = "main0".into();
+    shipkit::release_cut(&mut skipped);
+    assert_eq!(skipped.steps, ["fetch"]);
+    assert_eq!(
+        told(&skipped),
+        ["  nothing to release: the scan stopped this commit"]
+    );
+    assert_eq!(skipped.scan_stopped, "main0");
+
+    let mut moved = kit();
+    moved.heads = vec!["main1".into()];
+    moved.scan_stopped = "main0".into();
+    shipkit::release_cut(&mut moved);
+    assert_eq!(
+        moved.steps,
+        ["fetch", "suite at main1", "cut v1.3.0 at main1"]
+    );
+    assert_eq!(told(&moved), ["  released v1.3.0"]);
+    assert_eq!(moved.scan_stopped, "");
+}
+
+#[test]
+fn release_sh_exits_3_on_scan_stop_and_1_on_build_failure() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let queueworld::World {
+        tmp,
+        origin: _origin,
+        clone,
+        q: _q,
+    } = queueworld::world("release-sh-scan");
+    let script_src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bin/release.sh");
+    fs::create_dir_all(clone.join("bin")).unwrap();
+    fs::copy(&script_src, clone.join("bin/release.sh")).unwrap();
+    fs::set_permissions(
+        clone.join("bin/release.sh"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    let build_app = "#!/bin/sh\n\
+        [ \"${FAIL_BUILD:-0}\" = 1 ] && { echo \"build failed\" >&2; exit 1; }\n\
+        v=\"\" out=\"\"\n\
+        while [ $# -gt 0 ]; do case \"$1\" in --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
+        for f in PR-Watch-$v.dmg PR-Watch-$v.dmg.sha256 PR-Watch-$v.zip PR-Watch-$v.zip.sha256 \
+                 PR-Watch-Plus-$v.dmg PR-Watch-Plus-$v.dmg.sha256 PR-Watch-Plus-$v.zip PR-Watch-Plus-$v.zip.sha256 \
+                 pr-watch-$v pr-watch-$v.sha256 ticket-workflow-$v ticket-workflow-$v.sha256 \
+                 PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do\n\
+          echo built > \"$out/$f\"\n\
+        done\n";
+    fs::write(clone.join("bin/build-app.sh"), build_app).unwrap();
+    fs::set_permissions(
+        clone.join("bin/build-app.sh"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    fs::write(
+        clone.join("CHANGELOG.md"),
+        "# Changelog\n\n## Unreleased\n\n### One fix\n\n- **Fixed** A thing.\n",
+    )
+    .unwrap();
+    queueworld::git(&clone, &["add", "-A"]);
+    queueworld::git(&clone, &["commit", "-q", "-m", "setup release"]);
+    queueworld::git(&clone, &["tag", "-a", "v1.0.0", "-m", "v1.0.0"]);
+    queueworld::git(&clone, &["push", "-q", "origin", "main", "v1.0.0"]);
+    let base = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+
+    let stub = tmp.join("stub");
+    fs::create_dir_all(&stub).unwrap();
+    let prw_dev = stub.join("prw-dev");
+    fs::write(&prw_dev, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&prw_dev, fs::Permissions::from_mode(0o755)).unwrap();
+    let cargo = stub.join("cargo");
+    fs::write(&cargo, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let scan = stub.join("scan");
+    fs::write(&scan, "#!/bin/sh\necho 'STOP: found token'\nexit 1\n").unwrap();
+    fs::set_permissions(&scan, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let run = |extra: &[(&str, &str)]| {
+        let mut cmd = Command::new("bash");
+        cmd.arg("bin/release.sh")
+            .arg("v1.0.1")
+            .current_dir(&clone)
+            .env("PRW_DEV", &prw_dev)
+            .env("CARGO", &cargo)
+            .env("RELEASE_TESTS", "true")
+            .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
+            .env("RELEASE_SCAN", &scan)
+            .env("GIT_AUTHOR_NAME", "t")
+            .env("GIT_AUTHOR_EMAIL", "t@example.com")
+            .env("GIT_COMMITTER_NAME", "t")
+            .env("GIT_COMMITTER_EMAIL", "t@example.com");
+        for (k, v) in extra {
+            cmd.env(k, v);
+        }
+        cmd.output().unwrap()
+    };
+
+    let scanned = run(&[]);
+    assert_eq!(scanned.status.code(), Some(3), "{scanned:?}");
+    let stderr = String::from_utf8_lossy(&scanned.stderr);
+    assert!(stderr.contains("STOP: found token"), "{stderr}");
+    assert_eq!(queueworld::git(&clone, &["rev-parse", "HEAD"]), base);
+    assert_eq!(queueworld::git(&clone, &["tag", "-l", "v1.0.1"]), "");
+
+    let failed = run(&[("FAIL_BUILD", "1")]);
+    assert_eq!(failed.status.code(), Some(1), "{failed:?}");
+    assert_eq!(queueworld::git(&clone, &["rev-parse", "HEAD"]), base);
+    assert_eq!(queueworld::git(&clone, &["tag", "-l", "v1.0.1"]), "");
 }
 
 fn told(w: &Kit) -> Vec<&str> {

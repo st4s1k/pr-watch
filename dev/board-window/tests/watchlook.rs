@@ -249,6 +249,31 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
 }
 
 #[test]
+fn a_scan_stopped_release_starts_no_doctor_and_no_release_again() {
+    let mut w = Made {
+        log: vec![ago(
+            1,
+            "  release v1.443.0 stopped by the scan of its files: STOP: found token (see /t/sessions/release-v1.443.0-failed-1539.log)",
+        )],
+        ..world()
+    };
+    w.alive(&["pr-watch-tests", "pr-watch-queue"]);
+    watchkit::look_once(&mut w);
+    assert!(w.tasks.is_empty(), "{:?}", w.tasks);
+    assert!(w.started.is_empty(), "{:?}", w.started);
+
+    let mut plain = Made {
+        results: [doc("READY - doctor · fixed")].into(),
+        log: vec![ago(1, "  release v1.443.0 failed (see /t/sessions/x.log)")],
+        ..world()
+    };
+    plain.alive(&["pr-watch-tests", "pr-watch-queue"]);
+    watchkit::look_once(&mut plain);
+    assert_eq!(plain.tasks, ["doctor"]);
+    assert_eq!(plain.started.len(), 1);
+}
+
+#[test]
 fn a_third_workers_failed_release_is_cut_again_as_worker_3() {
     let mut w = Made {
         results: [doc("READY - doctor · ok")].into(),

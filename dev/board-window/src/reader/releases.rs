@@ -318,6 +318,19 @@ pub struct Blocker {
     pub state: BlockerState,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CutStop {
+    Failed {
+        tag: String,
+        log: String,
+    },
+    ScanStopped {
+        tag: String,
+        said: String,
+        log: String,
+    },
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
 #[serde(default)]
 pub struct NextRelease {
@@ -330,6 +343,7 @@ pub struct NextRelease {
     pub suite_passed: bool,
     pub cutting_minutes: Option<u64>,
     pub failed_log: Option<String>,
+    pub scan_stopped: Option<String>,
 }
 
 impl NextRelease {
@@ -347,14 +361,15 @@ impl NextRelease {
         } else {
             Seg::Done
         };
-        let bugs = if self.cutting_minutes.is_some() || self.failed_log.is_some() {
+        let stopped = self.failed_log.is_some() || self.scan_stopped.is_some();
+        let bugs = if self.cutting_minutes.is_some() || stopped {
             Seg::Done
         } else if !self.bugs.is_empty() {
             Seg::Held
         } else {
             Seg::Done
         };
-        let suite = if self.cutting_minutes.is_some() || self.failed_log.is_some() {
+        let suite = if self.cutting_minutes.is_some() || stopped {
             Seg::Done
         } else if !self.suite_blockers.is_empty() {
             Seg::Held
@@ -367,7 +382,7 @@ impl NextRelease {
         };
         let publish = if self.cutting_minutes.is_some() {
             Seg::Now
-        } else if self.failed_log.is_some() {
+        } else if stopped {
             Seg::Held
         } else {
             Seg::Wait
@@ -391,7 +406,7 @@ impl NextRelease {
             .collect()
     }
 
-    pub fn failed_cut(log: &[String]) -> Option<(String, String)> {
+    pub fn cut_stop(log: &[String]) -> Option<CutStop> {
         for line in log.iter().rev() {
             let words = if stamped(line) {
                 log_text(line)
@@ -403,9 +418,23 @@ impl NextRelease {
                 return None;
             }
             if let Some(rest) = trimmed.strip_prefix("release ") {
+                if let Some((tag, after)) = rest.split_once(" stopped by the scan of its files: ") {
+                    if let Some((said, log_after)) = after.rsplit_once(" (see ") {
+                        if let Some(path) = log_after.trim_end().strip_suffix(')') {
+                            return Some(CutStop::ScanStopped {
+                                tag: tag.trim().to_string(),
+                                said: said.trim().to_string(),
+                                log: path.trim().to_string(),
+                            });
+                        }
+                    }
+                }
                 if let Some((tag, after)) = rest.split_once(" failed (see ") {
                     if let Some(path) = after.trim_end().strip_suffix(')') {
-                        return Some((tag.trim().to_string(), path.trim().to_string()));
+                        return Some(CutStop::Failed {
+                            tag: tag.trim().to_string(),
+                            log: path.trim().to_string(),
+                        });
                     }
                 }
             }
@@ -568,12 +597,20 @@ pub fn read_next(kept: &mut Kept, inputs: &NextInputs<'_>) -> NextRelease {
             next_tag.clone_from(&rel.version);
         }
     }
-    let failed_log = if cutting_minutes.is_some() {
-        None
+    let (failed_log, scan_stopped) = if cutting_minutes.is_some() {
+        (None, None)
     } else {
-        NextRelease::failed_cut(inputs.log)
-            .filter(|(tag, _)| next_tag.is_empty() || *tag == next_tag)
-            .map(|(_, path)| path)
+        match NextRelease::cut_stop(inputs.log) {
+            Some(CutStop::Failed { tag, log }) if next_tag.is_empty() || tag == next_tag => {
+                (Some(log), None)
+            }
+            Some(CutStop::ScanStopped { tag, said, log })
+                if next_tag.is_empty() || tag == next_tag =>
+            {
+                (Some(log), Some(said))
+            }
+            _ => (None, None),
+        }
     };
     NextRelease {
         latest_tag,
@@ -585,5 +622,6 @@ pub fn read_next(kept: &mut Kept, inputs: &NextInputs<'_>) -> NextRelease {
         suite_passed,
         cutting_minutes,
         failed_log,
+        scan_stopped,
     }
 }

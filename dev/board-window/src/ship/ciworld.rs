@@ -9,6 +9,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::systemsrun::{self, Step, COPY};
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
+use crate::error::Error;
 use crate::github::Github;
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -97,6 +98,15 @@ impl<'a> RealCi<'a> {
         systemsrun::first_error(&steps, text)
     }
 
+    fn why_refused(said: &str) -> String {
+        let lines = || said.lines().map(str::trim).filter(|l| !l.is_empty());
+        lines()
+            .find(|l| l.contains("rejected]") || l.starts_with("fatal: "))
+            .or_else(|| lines().next_back())
+            .unwrap_or("git gave no reason")
+            .to_string()
+    }
+
     fn failed_details(&self, failed: &[&Value]) -> (Vec<String>, String) {
         let (mut bad, mut joined) = (vec![], String::new());
         for job in failed {
@@ -129,12 +139,15 @@ impl CiWorld for RealCi<'_> {
         (!tree.is_empty()).then_some(tree)
     }
 
-    fn push_ref(&self, sha: &str, branch: &str) -> bool {
+    fn push_ref(&self, sha: &str, branch: &str) -> Result<(), Error> {
         let target = format!("{sha}:refs/heads/{branch}");
-        let cred = Github::git_credential_args(&self.real.q.tools);
-        let mut args: Vec<&str> = cred.iter().map(String::as_str).collect();
-        args.extend_from_slice(&["push", "-q", "origin", &target, "--force"]);
-        self.real.quiet(&args)
+        let git = &self.real.q.branch;
+        let ran = git.run(&git.repo, &["push", "-q", "origin", &target, "--force"], "");
+        if ran.ok() {
+            Ok(())
+        } else {
+            Err(Error::Refused(Self::why_refused(&ran.stderr)))
+        }
     }
 
     fn list_runs(&self, sha: &str) -> Option<Vec<String>> {

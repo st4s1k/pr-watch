@@ -104,6 +104,8 @@ login):
   only `lint` and `dev` run, without the dev tests, and its green records nothing. This Mac does it only when the cloud
   is not reachable. When all required jobs of a full check pass, git records `refs/ci-checked/<sha7>` with `CHECKED <tree>` and `READY`. Pushes then skip Mac cargo slots. When GitHub
   or Actions is unavailable, checks fall back to this Mac, and the Errors card shows a "Linux CI unavailable" row.
+  Two ships that push at the same moment can refuse each other, so a push is tried 3 times, 5 seconds apart. After the
+  third refusal the line in the log says what git said.
   A merge train does not run that fallback itself. It frees the train, and each of its commits ships on its own.
 
   On this Mac, the app tests run only for the crates a change touches and the crates that use them. A change outside

@@ -167,3 +167,33 @@ fn record_checked_prunes_old_ci_checked_refs() {
     assert!(world.cloud_checked(&last_sha));
     std::fs::remove_dir_all(&base).unwrap();
 }
+
+#[test]
+fn a_refused_push_says_what_git_said() {
+    let base = std::env::temp_dir().join(format!("prw-ci-push-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let dir = base.join("repo");
+    std::fs::create_dir_all(&dir).unwrap();
+    let run = |args: &[&str]| git(&dir, &ago(0), args);
+    run(&["init", "-q", "-b", "main"]);
+    run(&["commit", "-q", "--allow-empty", "-m", "base"]);
+    let world = Real::at(&dir.join("dev"), "");
+    let push = || {
+        let sha = run(&["rev-parse", "HEAD"]);
+        RealCi::from(&world, &sha).push_ref(&sha, "ci/check/ship")
+    };
+    let why = push().unwrap_err().to_string();
+    assert!(why.starts_with("fatal: "), "{why}");
+
+    let origin = base.join("origin.git");
+    let at = origin.display().to_string();
+    run(&["init", "-q", "--bare", "-b", "main", &at]);
+    run(&["remote", "add", "origin", &at]);
+    push().unwrap();
+    std::fs::write(origin.join("refs/heads/ci/check/ship.lock"), "").unwrap();
+    run(&["commit", "-q", "--allow-empty", "-m", "next"]);
+    let why = push().unwrap_err().to_string();
+    assert!(why.starts_with("! [remote rejected] "), "{why}");
+    assert!(!why.contains('\n'), "{why}");
+    std::fs::remove_dir_all(&base).unwrap();
+}

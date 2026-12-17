@@ -1,9 +1,10 @@
 use prw_dev::cmds::systemsrun::COPY;
+use prw_dev::error::Error;
 use prw_dev::errors::runner::RunnerErrors;
 use prw_dev::ship::cargo::{Cargo, GUARD_TESTS, RULES_TESTS};
 use prw_dev::ship::cicheck::{
     CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, FIND_POLL_SECS, FIND_SECS, POLL_SECS,
-    REPLAY_BRANCH, SHIP_BRANCH, TRAIN_BRANCH,
+    PUSH_WAIT_SECS, REPLAY_BRANCH, SHIP_BRANCH, TRAIN_BRANCH,
 };
 use prw_dev::ship::ciworld::RealCi;
 use prw_dev::ship::world::Real;
@@ -16,7 +17,7 @@ use std::thread;
 
 struct FakeCi {
     tree: Option<String>,
-    push_ok: bool,
+    refusals: Cell<u32>,
     runs: RefCell<Vec<Option<Vec<String>>>>,
     statuses: RefCell<Vec<CiRunStatus>>,
     stopped: bool,
@@ -33,7 +34,7 @@ impl FakeCi {
     fn new(tree: Option<&str>) -> Self {
         Self {
             tree: tree.map(String::from),
-            push_ok: true,
+            refusals: Cell::new(0),
             runs: RefCell::new(vec![]),
             statuses: RefCell::new(vec![]),
             stopped: false,
@@ -52,11 +53,18 @@ impl CiWorld for FakeCi {
     fn tree_of(&self, _sha: &str) -> Option<String> {
         self.tree.clone()
     }
-    fn push_ref(&self, sha: &str, branch: &str) -> bool {
+    fn push_ref(&self, sha: &str, branch: &str) -> Result<(), Error> {
         self.pushed
             .borrow_mut()
             .push((sha.to_string(), branch.to_string()));
-        self.push_ok
+        let left = self.refusals.get();
+        self.refusals.set(left.saturating_sub(1));
+        if left == 0 {
+            Ok(())
+        } else {
+            let why = format!("! [remote rejected] {sha} (cannot lock ref)");
+            Err(Error::Refused(why))
+        }
     }
     fn list_runs(&self, _sha: &str) -> Option<Vec<String>> {
         let mut runs = self.runs.borrow_mut();
@@ -115,7 +123,7 @@ impl CiWorld for FakeCi {
 fn an_unavailable_ci_logs_why_and_a_train_in_flight_keeps_its_branch() {
     let w = FakeCi {
         in_flight: true,
-        push_ok: false,
+        refusals: Cell::new(u32::MAX),
         ..FakeCi::new(Some("tree1"))
     };
     *w.runs.borrow_mut() = vec![Some(vec![])];
@@ -141,9 +149,38 @@ fn an_unavailable_ci_logs_why_and_a_train_in_flight_keeps_its_branch() {
 }
 
 #[test]
+fn a_refused_push_is_tried_three_times_before_this_mac_checks() {
+    for (refusals, tries) in [(0, 1), (1, 2), (2, 3)] {
+        let w = FakeCi {
+            refusals: Cell::new(refusals),
+            ..FakeCi::new(Some("tree1"))
+        };
+        *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["10".into()])];
+        *w.statuses.borrow_mut() = vec![CiRunStatus::Green];
+        let out = CiCheck::run(&w, "aaabbbccc");
+        assert!(matches!(out, CiOutcome::Green { .. }), "{refusals} {out:?}");
+        assert_eq!(w.pushed.borrow().len(), tries);
+        assert_eq!(*w.slept.borrow(), vec![PUSH_WAIT_SECS; tries - 1]);
+    }
+
+    let w = FakeCi {
+        refusals: Cell::new(3),
+        ..FakeCi::new(Some("tree1"))
+    };
+    assert_eq!(
+        CiCheck::run(&w, "aaabbbccc"),
+        CiOutcome::Unavailable(
+            "could not push ci/check/train: ! [remote rejected] aaabbbccc (cannot lock ref)".into()
+        )
+    );
+    assert_eq!(w.pushed.borrow().len(), 3);
+    assert_eq!(*w.slept.borrow(), [PUSH_WAIT_SECS; 2]);
+}
+
+#[test]
 fn ci_unavailable_reports_error_on_second_consecutive_and_resets_on_green_or_red() {
     let w = FakeCi {
-        push_ok: false,
+        refusals: Cell::new(u32::MAX),
         ..FakeCi::new(Some("tree1"))
     };
     *w.runs.borrow_mut() = vec![Some(vec![])];
@@ -174,8 +211,7 @@ fn ci_unavailable_reports_error_on_second_consecutive_and_resets_on_green_or_red
         "{rows:?}"
     );
 
-    let mut w = w;
-    w.push_ok = true;
+    w.refusals.set(0);
     *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["10".into()])];
     *w.statuses.borrow_mut() = vec![CiRunStatus::Green];
     assert!(matches!(
@@ -185,7 +221,7 @@ fn ci_unavailable_reports_error_on_second_consecutive_and_resets_on_green_or_red
     assert_eq!(w.unavailable_streak(), 0);
     assert_eq!(errors_now(&w), Vec::<serde_json::Value>::new());
 
-    w.push_ok = false;
+    w.refusals.set(u32::MAX);
     *w.runs.borrow_mut() = vec![Some(vec![])];
     assert!(matches!(
         CiCheck::run(&w, "ddd4444"),
@@ -195,9 +231,11 @@ fn ci_unavailable_reports_error_on_second_consecutive_and_resets_on_green_or_red
         CiCheck::run(&w, "eee5555"),
         CiOutcome::Unavailable(_)
     ));
-    assert_eq!(errors_now(&w).len(), 1);
+    let again = errors_now(&w);
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0]["id"], rows[0]["id"]);
 
-    w.push_ok = true;
+    w.refusals.set(0);
     *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
     *w.statuses.borrow_mut() = vec![CiRunStatus::Red {
         bad: vec!["x".into()],
@@ -258,7 +296,7 @@ fn ci_check_surfaces_red_failures_and_falls_back_on_unavailable() {
     assert!(red.recorded.borrow().is_empty());
 
     let push_fail = FakeCi {
-        push_ok: false,
+        refusals: Cell::new(u32::MAX),
         ..FakeCi::new(Some("tree1"))
     };
     *push_fail.runs.borrow_mut() = vec![Some(vec![])];

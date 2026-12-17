@@ -51,8 +51,9 @@ impl RunnerErrors {
             if streak >= u64::from(crate::ship::cicheck::UNAVAILABLE_LIMIT) {
                 let time = text(&data["ci_unavailable"], "time");
                 let why = text(&data["ci_unavailable"], "why");
+                let kind = why.split(": ").next().unwrap_or("");
                 out.push(Self::record(
-                    &format!("ci-unavailable:{why}"),
+                    &format!("ci-unavailable:{kind}"),
                     "error",
                     "Runner",
                     &format!("Linux CI unavailable ({streak}x): {why}"),

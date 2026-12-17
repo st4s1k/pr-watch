@@ -1,4 +1,5 @@
 use super::short;
+use crate::error::Error;
 
 pub const WORKFLOW: &str = "linux-check.yml";
 pub const TRAIN_BRANCH: &str = "ci/check/train";
@@ -8,6 +9,8 @@ pub const FIND_SECS: u64 = 120;
 pub const WAIT_SECS: u64 = 35 * 60;
 pub const POLL_SECS: u64 = 15;
 pub const FIND_POLL_SECS: u64 = 10;
+pub const PUSH_WAIT_SECS: u64 = 5;
+const PUSH_TRIES: u32 = 3;
 pub const UNAVAILABLE_FILE: &str = "ci-unavailable.json";
 pub const UNAVAILABLE_LIMIT: u32 = 2;
 
@@ -35,7 +38,7 @@ pub enum CiRunStatus {
 
 pub trait CiWorld {
     fn tree_of(&self, sha: &str) -> Option<String>;
-    fn push_ref(&self, sha: &str, branch: &str) -> bool;
+    fn push_ref(&self, sha: &str, branch: &str) -> Result<(), Error>;
     fn list_runs(&self, sha: &str) -> Option<Vec<String>>;
     fn run_status(&self, run_id: &str) -> CiRunStatus;
     fn record_checked(&self, sha: &str, tree: &str) -> bool;
@@ -108,10 +111,20 @@ impl CiCheck {
             return CiOutcome::Unavailable("github actions unreachable".to_string());
         };
         w.say(&format!("  {} pushes to Linux CI ({branch})", short(sha)));
-        if !w.push_ref(sha, branch) {
-            return CiOutcome::Unavailable(format!("could not push {branch}"));
+        if let Err(why) = Self::push(w, sha, branch) {
+            return CiOutcome::Unavailable(format!("could not push {branch}: {why}"));
         }
         Self::watch(w, sha, &tree, &old)
+    }
+
+    fn push(w: &dyn CiWorld, sha: &str, branch: &str) -> Result<(), Error> {
+        for _ in 1..PUSH_TRIES {
+            if w.push_ref(sha, branch).is_ok() {
+                return Ok(());
+            }
+            w.sleep(PUSH_WAIT_SECS);
+        }
+        w.push_ref(sha, branch)
     }
 
     fn watch(w: &dyn CiWorld, sha: &str, tree: &str, old: &[String]) -> CiOutcome {

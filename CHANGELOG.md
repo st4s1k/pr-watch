@@ -70,6 +70,7 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** The time of a session that ended while Jira was away, or while you were signed out, is now logged on its subtask at the next check that reaches Jira, once. Time is kept for 30 days.
 - **Fixed** The error "its time in Jira failed" now closes by itself once the time is in. After 30 days it says to log the time by hand.
+- **Changed** Closing a session no longer waits for Jira.
 
 ### A session's end and its start each leave a clean record
 

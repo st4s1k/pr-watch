@@ -64,5 +64,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 
 Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
 crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums).
+`code_shape` also holds `long_lines` per crate (lines above 100 in each non-test function, including `board-window` and `ticketboard`).
+`code_shape` also holds `near_same_lines` per crate (non-test functions of 40+ word tokens sharing over 1/3 of 6-token runs, excluding `ticketboard`).
 `code.rs` block `code_comments` fails on any comment in a Rust file under `crates/` or `dev/`. Clippy bans `Gh::find`,
 `Command::new` and the clock reads (`crates/clippy.toml`); `core`, `store`, `types` and `adapters` are exempt.

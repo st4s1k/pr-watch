@@ -395,7 +395,7 @@ mod code_shape {
         (in_src && !is_test_path(rest)).then(|| name.to_string())
     }
 
-    fn is_test_path(parts: &[&str]) -> bool {
+    pub(crate) fn is_test_path(parts: &[&str]) -> bool {
         parts
             .iter()
             .any(|part| *part == "tests" || *part == "tests.rs")
@@ -596,6 +596,10 @@ mod code_shape {
         pub fat_libs: Vec<String>,
         pub inline_tests: Vec<String>,
         pub allow_lines: Vec<String>,
+        pub long_lines: usize,
+        pub long_places: Vec<String>,
+        pub near_same_lines: usize,
+        pub near_same_places: Vec<String>,
     }
 
     pub(crate) fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
@@ -847,26 +851,41 @@ made with thiserror, never a `String`. Nobody raises a number (DECISIONS \
     type Numbers = BTreeMap<String, BTreeMap<&'static str, usize>>;
 
     fn totals() -> (Numbers, BTreeMap<String, Counts>) {
-        count(sources().into_iter().chain(board_sources()))
+        count(
+            sources()
+                .into_iter()
+                .chain(board_sources())
+                .chain(super::code_growth::ticketboard_sources()),
+        )
     }
 
     fn count(
         files: impl IntoIterator<Item = (String, String, String)>,
     ) -> (Numbers, BTreeMap<String, Counts>) {
         let mut found: BTreeMap<String, Counts> = BTreeMap::new();
+        let mut blanked_files = Vec::new();
         for (key, path, text) in files {
             let blanked = code(&text);
-            let counted = key != "board-window";
-            let all = found.entry(key).or_default();
-            all.allow_lines.extend(allow_lines(&path, &blanked));
-            if !counted {
-                continue;
+            let all = found.entry(key.clone()).or_default();
+            if key != "ticketboard" {
+                all.allow_lines.extend(allow_lines(&path, &blanked));
+                if key != "board-window" {
+                    let one = shape(&path, &blanked);
+                    all.context_first.extend(one.context_first);
+                    all.collection_aliases.extend(one.collection_aliases);
+                    all.tuple_args.extend(one.tuple_args);
+                    all.string_errors.extend(one.string_errors);
+                }
             }
-            let one = shape(&path, &blanked);
-            all.context_first.extend(one.context_first);
-            all.collection_aliases.extend(one.collection_aliases);
-            all.tuple_args.extend(one.tuple_args);
-            all.string_errors.extend(one.string_errors);
+            blanked_files.push((key, path, blanked));
+        }
+        let (growth, _) = super::code_growth::analyze(&blanked_files);
+        for (key, g) in growth {
+            let all = found.entry(key).or_default();
+            all.long_lines = g.long_lines;
+            all.long_places = g.long_places;
+            all.near_same_lines = g.near_same_lines;
+            all.near_same_places = g.near_same_places;
         }
         for (key, layout) in super::code_layout::layouts() {
             let all = found.entry(key).or_default();
@@ -878,17 +897,33 @@ made with thiserror, never a `String`. Nobody raises a number (DECISIONS \
         let numbers = found
             .iter()
             .map(|(key, c)| {
-                let row = BTreeMap::from([
-                    ("context_first", c.context_first.len()),
-                    ("collection_aliases", c.collection_aliases.len()),
-                    ("tuple_args", c.tuple_args.len()),
-                    ("string_errors", c.string_errors.len()),
-                    ("files_without_type", c.files_without_type.len()),
-                    ("impls_outside_type_file", c.impls_outside_type_file.len()),
-                    ("fat_libs", c.fat_libs.len()),
-                    ("inline_tests", c.inline_tests.len()),
-                    ("allow_lines", c.allow_lines.len()),
-                ]);
+                let row = if key == "ticketboard" {
+                    BTreeMap::from([("long_lines", c.long_lines)])
+                } else if key == "board-window" {
+                    BTreeMap::from([
+                        ("allow_lines", c.allow_lines.len()),
+                        ("fat_libs", c.fat_libs.len()),
+                        ("files_without_type", c.files_without_type.len()),
+                        ("impls_outside_type_file", c.impls_outside_type_file.len()),
+                        ("inline_tests", c.inline_tests.len()),
+                        ("long_lines", c.long_lines),
+                        ("near_same_lines", c.near_same_lines),
+                    ])
+                } else {
+                    BTreeMap::from([
+                        ("context_first", c.context_first.len()),
+                        ("collection_aliases", c.collection_aliases.len()),
+                        ("tuple_args", c.tuple_args.len()),
+                        ("string_errors", c.string_errors.len()),
+                        ("files_without_type", c.files_without_type.len()),
+                        ("impls_outside_type_file", c.impls_outside_type_file.len()),
+                        ("fat_libs", c.fat_libs.len()),
+                        ("inline_tests", c.inline_tests.len()),
+                        ("allow_lines", c.allow_lines.len()),
+                        ("long_lines", c.long_lines),
+                        ("near_same_lines", c.near_same_lines),
+                    ])
+                };
                 (key.clone(), row)
             })
             .filter(|(_, row)| row.values().any(|n| *n > 0))
@@ -967,6 +1002,8 @@ let s = "#[allow(x)]";
                     "inline_tests" => &found[key].inline_tests,
                     "string_errors" => &found[key].string_errors,
                     "allow_lines" => &found[key].allow_lines,
+                    "long_lines" => &found[key].long_places,
+                    "near_same_lines" => &found[key].near_same_places,
                     _ => &found[key].tuple_args,
                 };
                 lines.extend(off_line(key, what, *now, was, places));
@@ -987,8 +1024,9 @@ let s = "#[allow(x)]";
         }
         assert!(
             lines.is_empty(),
-            "{}\n{NOBODY}\nThe baseline now:\n{}",
+            "{}\n{NOBODY}\n{}\nThe baseline now:\n{}",
             lines.join("\n"),
+            super::code_growth::RULE_TEXT,
             serde_json::to_string_pretty(&numbers).unwrap()
         );
     }
@@ -4996,5 +5034,459 @@ mod no_gh {
             }
         }
         assert!(hits.is_empty(), "gh still in src:\n{}", hits.join("\n"));
+    }
+}
+
+mod code_growth {
+    use super::code_shape::{
+        board_sources, code, ident_at, is_ident, is_test_path, off_line, parens, root, skip_space,
+        sources, starts_word, tracked,
+    };
+    use std::collections::{BTreeMap, HashMap};
+    use std::fmt::Write as _;
+
+    const LONG_LIMIT: usize = 100;
+    const MIN_TOKENS: usize = 40;
+    const SHINGLE_LEN: usize = 6;
+    const SHARE_NUM: usize = 1;
+    const SHARE_DEN: usize = 3;
+
+    pub(crate) const RULE_TEXT: &str = "long_lines: per crate, sum over non-test fns of (lines - 100) where lines > 100, \
+counting from the `fn` line to its matching closing brace (nested closures count once inside their fn). \
+near_same_lines: non-test fns of 40+ word tokens (strings and comments blanked, names kept), compared by 6-token runs; \
+a pair counts when Jaccard overlap exceeds 1/3 (shared / union > 1/3), adding the shorter fn's lines to each crate in the pair (ticketboard excluded).";
+
+    #[derive(Default)]
+    pub(crate) struct Growth {
+        pub long_lines: usize,
+        pub long_places: Vec<String>,
+        pub near_same_lines: usize,
+        pub near_same_places: Vec<String>,
+    }
+
+    struct Func {
+        crate_key: String,
+        file: String,
+        line: usize,
+        name: String,
+        lines: usize,
+        shingles: Vec<u64>,
+    }
+
+    pub(crate) fn ticketboard_sources() -> Vec<(String, String, String)> {
+        tracked()
+            .into_iter()
+            .filter(|path| {
+                path.starts_with("dev/ticketboard/")
+                    && std::path::Path::new(path)
+                        .extension()
+                        .is_some_and(|e| e == "rs")
+            })
+            .filter(|path| {
+                let parts: Vec<&str> = path.split('/').collect();
+                parts.contains(&"src") && !is_test_path(&parts)
+            })
+            .filter_map(|path| {
+                let text = std::fs::read_to_string(root().join(&path)).ok()?;
+                Some(("ticketboard".to_string(), path, text))
+            })
+            .collect()
+    }
+
+    fn skip_generics(b: &[u8], mut k: usize) -> usize {
+        if b.get(k) != Some(&b'<') {
+            return k;
+        }
+        let mut depth = 0usize;
+        while k < b.len() {
+            match b[k] {
+                b'<' => depth += 1,
+                b'>' if k > 0 && b[k - 1] != b'-' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            k += 1;
+            if depth == 0 {
+                break;
+            }
+        }
+        k
+    }
+
+    fn fn_span(b: &[u8], at: usize) -> Option<(&str, usize)> {
+        let start = skip_space(b, at + 2);
+        let name = ident_at(b, start);
+        if name.is_empty() {
+            return None;
+        }
+        let mut k = skip_space(b, skip_generics(b, skip_space(b, start + name.len())));
+        if b.get(k) != Some(&b'(') {
+            return None;
+        }
+        (_, k) = parens(b, k);
+        let mut paren_depth = 0usize;
+        let body_open = loop {
+            if k >= b.len() {
+                return None;
+            }
+            match b[k] {
+                b'(' | b'[' => paren_depth += 1,
+                b')' | b']' => paren_depth = paren_depth.saturating_sub(1),
+                b';' if paren_depth == 0 => return None,
+                b'{' if paren_depth == 0 => break k,
+                _ => {}
+            }
+            k += 1;
+        };
+        let mut depth = 0usize;
+        for (pos, &byte) in b.iter().enumerate().skip(body_open) {
+            match byte {
+                b'{' => depth += 1,
+                b'}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some((name, pos));
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    fn tokenize(b: &[u8]) -> Vec<&[u8]> {
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < b.len() {
+            if is_ident(b[i]) {
+                let start = i;
+                while i < b.len() && is_ident(b[i]) {
+                    i += 1;
+                }
+                out.push(&b[start..i]);
+            } else {
+                i += 1;
+            }
+        }
+        out
+    }
+
+    fn hash_token(tok: &[u8]) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for &byte in tok {
+            h ^= u64::from(byte);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        h
+    }
+
+    fn hash_shingle(window: &[u64]) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for &tok in window {
+            h ^= tok;
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        h
+    }
+
+    fn shingles_of(b: &[u8]) -> Vec<u64> {
+        let tokens = tokenize(b);
+        if tokens.len() < MIN_TOKENS {
+            return Vec::new();
+        }
+        let hashed: Vec<u64> = tokens.iter().map(|t| hash_token(t)).collect();
+        let mut out: Vec<u64> = hashed.windows(SHINGLE_LEN).map(hash_shingle).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    fn extract_fns(crate_key: &str, file: &str, blanked: &str) -> Vec<Func> {
+        let b = blanked.as_bytes();
+        let mut out = Vec::new();
+        let (mut i, mut line) = (0usize, 1usize);
+        while i < b.len() {
+            if b[i] == b'\n' {
+                line += 1;
+                i += 1;
+                continue;
+            }
+            if starts_word(b, i, "fn") {
+                if let Some((name, close)) = fn_span(b, i) {
+                    let span_newlines = b[i..=close]
+                        .iter()
+                        .fold(0usize, |n, &c| n + usize::from(c == b'\n'));
+                    let lines = span_newlines + 1;
+                    let shingles = if crate_key == "ticketboard" {
+                        Vec::new()
+                    } else {
+                        shingles_of(&b[i..=close])
+                    };
+                    out.push(Func {
+                        crate_key: crate_key.to_string(),
+                        file: file.to_string(),
+                        line,
+                        name: name.to_string(),
+                        lines,
+                        shingles,
+                    });
+                    line += span_newlines;
+                    i = close + 1;
+                    continue;
+                }
+            }
+            i += 1;
+        }
+        out
+    }
+
+    pub(crate) fn analyze(files: &[(String, String, String)]) -> (BTreeMap<String, Growth>, usize) {
+        let mut fns = Vec::new();
+        for (crate_key, path, blanked) in files {
+            fns.extend(extract_fns(crate_key, path, blanked));
+        }
+        fns.sort_by(|a, b| {
+            a.file
+                .cmp(&b.file)
+                .then(a.line.cmp(&b.line))
+                .then(a.name.cmp(&b.name))
+        });
+
+        let mut by_crate: BTreeMap<String, Growth> = BTreeMap::new();
+        let mut long_entries: BTreeMap<String, Vec<(usize, String)>> = BTreeMap::new();
+        for f in &fns {
+            if f.lines > LONG_LIMIT {
+                let excess = f.lines - LONG_LIMIT;
+                let g = by_crate.entry(f.crate_key.clone()).or_default();
+                g.long_lines += excess;
+                long_entries.entry(f.crate_key.clone()).or_default().push((
+                    excess,
+                    format!(
+                        "{}:{} {} (+{excess}, {} lines)",
+                        f.file, f.line, f.name, f.lines
+                    ),
+                ));
+            }
+        }
+        for (k, mut entries) in long_entries {
+            entries.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+            by_crate.entry(k).or_default().long_places =
+                entries.into_iter().map(|(_, s)| s).collect();
+        }
+
+        let eligible: Vec<&Func> = fns.iter().filter(|f| !f.shingles.is_empty()).collect();
+        let mut index: HashMap<u64, Vec<usize>> = HashMap::new();
+        for (idx, f) in eligible.iter().enumerate() {
+            for &h in &f.shingles {
+                index.entry(h).or_default().push(idx);
+            }
+        }
+
+        let mut counts = vec![0usize; eligible.len()];
+        let mut touched = Vec::new();
+        let mut pair_entries: BTreeMap<String, Vec<(usize, String)>> = BTreeMap::new();
+        let mut pair_count = 0usize;
+
+        for (a, fa) in eligible.iter().enumerate() {
+            for &h in &fa.shingles {
+                if let Some(list) = index.get(&h) {
+                    for &b in list {
+                        if b <= a {
+                            continue;
+                        }
+                        if counts[b] == 0 {
+                            touched.push(b);
+                        }
+                        counts[b] += 1;
+                    }
+                }
+            }
+            for b in touched.drain(..) {
+                let shared = counts[b];
+                counts[b] = 0;
+                let fb = eligible[b];
+                let union = fa.shingles.len() + fb.shingles.len() - shared;
+                if shared * SHARE_DEN > union * SHARE_NUM {
+                    pair_count += 1;
+                    let shorter = fa.lines.min(fb.lines);
+                    let place = format!(
+                        "{}:{} {} <-> {}:{} {} ({shorter} lines)",
+                        fa.file, fa.line, fa.name, fb.file, fb.line, fb.name
+                    );
+                    by_crate
+                        .entry(fa.crate_key.clone())
+                        .or_default()
+                        .near_same_lines += shorter;
+                    pair_entries
+                        .entry(fa.crate_key.clone())
+                        .or_default()
+                        .push((shorter, place.clone()));
+                    if fb.crate_key != fa.crate_key {
+                        by_crate
+                            .entry(fb.crate_key.clone())
+                            .or_default()
+                            .near_same_lines += shorter;
+                        pair_entries
+                            .entry(fb.crate_key.clone())
+                            .or_default()
+                            .push((shorter, place));
+                    }
+                }
+            }
+        }
+        for (k, mut entries) in pair_entries {
+            entries.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+            by_crate.entry(k).or_default().near_same_places =
+                entries.into_iter().map(|(_, s)| s).collect();
+        }
+
+        (by_crate, pair_count)
+    }
+
+    fn fn_of_lines(name: &str, total: usize) -> String {
+        let mut out = format!("fn {name}() {{\n");
+        for i in 0..total.saturating_sub(2) {
+            let _ = writeln!(out, "    let v{i} = {i};");
+        }
+        out.push_str("}\n");
+        out
+    }
+
+    fn body_of_tokens(prefix: &str, statements: usize, lit: &str) -> String {
+        let mut out = String::new();
+        for i in 0..statements {
+            let _ = writeln!(out, "    let {prefix}_{i} = {lit};");
+        }
+        out
+    }
+
+    #[test]
+    fn a_planted_long_fn_and_closure_are_counted() {
+        let mut with_closure = String::from("fn closed() {\n    let f = || {\n");
+        for i in 0..108 {
+            let _ = writeln!(with_closure, "        let x{i} = {i};");
+        }
+        with_closure.push_str("    };\n    f();\n}\n");
+        let text = format!(
+            "{}\n{}\n{}",
+            fn_of_lines("long_one", 130),
+            fn_of_lines("at_limit", 100),
+            with_closure
+        );
+        let files = vec![(
+            "core".to_string(),
+            "crates/core/src/x.rs".to_string(),
+            code(&text),
+        )];
+        let (found, _) = analyze(&files);
+        let core = &found["core"];
+        assert_eq!(core.long_lines, 30 + 13);
+        assert_eq!(core.long_places.len(), 2);
+    }
+
+    #[test]
+    fn planted_near_same_pairs_follow_the_rules() {
+        let same_a = format!("fn a() {{\n{}}}\n", body_of_tokens("item", 20, "\"first\""));
+        let same_b = format!(
+            "fn b() {{\n{}}}\n",
+            body_of_tokens("item", 20, "\"second\"")
+        );
+        let diff_names = format!(
+            "fn c() {{\n{}}}\n",
+            body_of_tokens("other", 20, "\"third\"")
+        );
+        let short_a = format!(
+            "fn sa() {{\n{}    tail;\n}}\n",
+            body_of_tokens("tiny", 18, "\"x\"")
+        );
+        let short_b = format!(
+            "fn sb() {{\n{}    tail;\n}}\n",
+            body_of_tokens("tiny", 18, "\"y\"")
+        );
+        assert_eq!(tokenize(code(&short_a).as_bytes()).len(), 39);
+        assert_eq!(tokenize(code(&short_b).as_bytes()).len(), 39);
+        let files_ab = vec![
+            (
+                "alpha".to_string(),
+                "crates/alpha/src/a.rs".to_string(),
+                code(&format!("{same_a}{short_a}")),
+            ),
+            (
+                "beta".to_string(),
+                "crates/beta/src/b.rs".to_string(),
+                code(&format!("{same_b}{diff_names}{short_b}")),
+            ),
+        ];
+        let mut files_ba = files_ab.clone();
+        files_ba.reverse();
+        let (found_ab, pairs_ab) = analyze(&files_ab);
+        let (found_ba, pairs_ba) = analyze(&files_ba);
+        assert_eq!(pairs_ab, 1);
+        assert_eq!(pairs_ba, 1);
+        assert_eq!(found_ab["alpha"].near_same_lines, 22);
+        assert_eq!(found_ab["beta"].near_same_lines, 22);
+        assert_eq!(
+            found_ab["alpha"].near_same_places,
+            found_ba["alpha"].near_same_places
+        );
+        assert_eq!(
+            found_ab["beta"].near_same_places,
+            found_ba["beta"].near_same_places
+        );
+        let single = vec![(
+            "alpha".to_string(),
+            "crates/alpha/src/a.rs".to_string(),
+            code(&same_a),
+        )];
+        let (_, self_pairs) = analyze(&single);
+        assert_eq!(self_pairs, 0);
+    }
+
+    #[test]
+    fn off_line_reports_both_places_on_rise_and_lower_on_drop() {
+        let places = vec!["crates/a/src/x.rs:1 a <-> crates/b/src/y.rs:1 b (12 lines)".to_string()];
+        let over = off_line("alpha", "near_same_lines", 12, 0, &places).unwrap();
+        assert!(over.contains("alpha"));
+        assert!(over.contains("crates/a/src/x.rs:1 a"));
+        assert!(over.contains("crates/b/src/y.rs:1 b"));
+        assert!(over.contains("12"));
+        assert!(over.contains('0'));
+        let under = off_line("alpha", "near_same_lines", 0, 12, &[]).unwrap();
+        assert!(under
+            .contains("lower `alpha.near_same_lines` to 0 in the baseline file in this change"));
+    }
+
+    #[test]
+    fn devboard_counts_both_and_ticketboard_counts_long_lines_only() {
+        let body = body_of_tokens("item", 20, "\"a\"");
+        let pair_text = format!(
+            "fn a() {{\n{body}}}\nfn b() {{\n{body}}}\n{}",
+            fn_of_lines("big", 115)
+        );
+        let files = vec![
+            (
+                "board-window".to_string(),
+                "dev/board-window/src/x.rs".to_string(),
+                code(&pair_text),
+            ),
+            (
+                "ticketboard".to_string(),
+                "dev/ticketboard/crates/ticketboard/src/y.rs".to_string(),
+                code(&pair_text),
+            ),
+        ];
+        let (found, _) = analyze(&files);
+        assert_eq!(found["board-window"].long_lines, 15);
+        assert!(found["board-window"].near_same_lines > 0);
+        assert_eq!(found["ticketboard"].long_lines, 15);
+        assert_eq!(found["ticketboard"].near_same_lines, 0);
+        let tb = ticketboard_sources();
+        assert!(tb
+            .iter()
+            .any(|(k, p, _)| k == "ticketboard" && !p.contains("/tests/")));
+        assert!(tb
+            .iter()
+            .all(|(k, p, _)| k == "ticketboard" && !p.contains("/tests/")));
+        assert!(board_sources().iter().any(|(k, _, _)| k == "board-window"));
+        assert!(sources().iter().any(|(k, _, _)| k == "core"));
     }
 }

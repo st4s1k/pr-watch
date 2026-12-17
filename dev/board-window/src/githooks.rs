@@ -1,6 +1,7 @@
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::cmds::strings::Strings;
+use crate::cmds::windowstest::BRANCH_PREFIX;
 use crate::decisionswriting::DecisionsWriting;
 use crate::error::IoAt;
 use crate::program::Program;
@@ -510,7 +511,9 @@ fn formatted(root: &Path) -> bool {
 }
 
 fn guarded_push_ref(remote_ref: &str) -> bool {
-    remote_ref == "refs/heads/main" || remote_ref.starts_with("refs/heads/ci/check/")
+    remote_ref == "refs/heads/main"
+        || remote_ref.starts_with("refs/heads/ci/check/")
+        || remote_ref.starts_with(&format!("refs/heads/{BRANCH_PREFIX}"))
 }
 
 fn all_zeros(sha: &str) -> bool {

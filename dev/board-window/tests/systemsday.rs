@@ -1,15 +1,17 @@
 use crate::queueworld;
+use prw_dev::cmds::brokentests::Broken;
 use prw_dev::cmds::queueadd::add_job;
 use prw_dev::cmds::refactorfind::{find_item, Kind, Measure};
 use prw_dev::cmds::systemsday::{
-    duplicate_bug, fix_item, systems_check, systems_day, DayWorld, ExistingBug, Real,
-    QUEUE_FIX_ITEMS,
+    duplicate_bug, duplicate_tests, fix_item, systems_check, systems_day, tests_item, DayWorld,
+    ExistingBug, Real, MOST_ITEM_TESTS, QUEUE_FIX_ITEMS,
 };
 use prw_dev::reader::systems;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real as Ship;
 use queueworld::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::fs;
 
 const HEAD: &str = "a1b2c3d4e5f6a7b8";
@@ -23,6 +25,10 @@ struct Made {
     files: Vec<String>,
     answer: BTreeMap<String, String>,
     errors: BTreeMap<String, String>,
+    tests: BTreeMap<String, Broken>,
+    lists: BTreeMap<String, Vec<String>>,
+    topics: BTreeSet<String>,
+    opened: Vec<(String, String, String)>,
     open: Vec<ExistingBug>,
     refuse: bool,
     ran: Vec<(String, String)>,
@@ -47,6 +53,10 @@ fn made(of: [&str; 3]) -> Made {
         files,
         answer: answer(of),
         errors: BTreeMap::new(),
+        tests: BTreeMap::new(),
+        lists: BTreeMap::new(),
+        topics: BTreeSet::new(),
+        opened: vec![],
         open: vec![],
         refuse: false,
         ran: vec![],
@@ -79,6 +89,27 @@ impl DayWorld for Made {
     }
     fn system_error(&mut self, system: &str) -> String {
         self.errors.get(system).cloned().unwrap_or_default()
+    }
+    fn system_tests(&mut self, system: &str) -> Option<Broken> {
+        self.tests.get(system).cloned()
+    }
+    fn listed(&mut self, system: &str) -> Vec<String> {
+        self.lists.get(system).cloned().unwrap_or_default()
+    }
+    fn list(&mut self, system: &str, names: &[String]) {
+        self.lists.insert(system.to_string(), names.to_vec());
+    }
+    fn list_path(&mut self, system: &str) -> String {
+        format!("/t/state/systems-{system}-tests.txt")
+    }
+    fn topic_open(&mut self, topic: &str) -> bool {
+        self.topics.contains(topic)
+    }
+    fn open_topic(&mut self, topic: &str, text: &str, brief: &str) -> (bool, String) {
+        self.topics.insert(topic.to_string());
+        self.opened
+            .push((topic.to_string(), text.to_string(), brief.to_string()));
+        (true, "opened".to_string())
     }
     fn systems_log(&mut self, sha: &str) -> String {
         format!("/t/sessions/systems-{}.log", &sha[..7])
@@ -371,6 +402,7 @@ fn real(q: prw_dev::queue::Queue) -> Real {
     Real {
         w: Ship::on(q, Lane::of("refactor", "", "", "")),
         errors: BTreeMap::new(),
+        broken: BTreeMap::new(),
     }
 }
 
@@ -482,4 +514,202 @@ fn real_open_bugs_reads_queued_and_parked_bugs() {
     assert!(duplicate_bug(&open, "windows", err_win).is_some());
     assert!(duplicate_bug(&open, "linux", err_lin).is_some());
     assert!(duplicate_bug(&open, "macos", err_win).is_none());
+}
+
+fn failing(count: usize, hung: usize) -> Broken {
+    let mut log = format!(
+        "2026-12-17T06:00:00.1Z     Starting {} tests across 1 binaries\n",
+        count + 5
+    );
+    for n in 0..count {
+        let kind = if n < hung { "TIMEOUT" } else { "FAIL" };
+        let _ = writeln!(
+            log,
+            "2026-12-17T06:00:01.1Z {kind:>12} [   1.0s] ({:>3}/{}) prw-app::all test_{n:02}",
+            n + 1,
+            count + 5
+        );
+    }
+    Broken::of(&log)
+}
+
+fn broken_windows(count: usize) -> Made {
+    let mut w = made(["failure", "success", "success"]);
+    w.tests.insert("windows".to_string(), failing(count, 1));
+    w
+}
+
+fn named(count: usize) -> Vec<String> {
+    let mut names: Vec<String> = (0..count)
+        .map(|n| format!("prw-app::all::test_{n:02}"))
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn one_to_ten_new_failed_tests_open_one_bug_that_names_them_and_the_list_is_kept() {
+    assert_eq!(MOST_ITEM_TESTS, 10);
+    let mut w = broken_windows(3);
+    systems_day(&mut w, true);
+    assert!(
+        w.said.contains(&format!(
+            "systems a1b2c3d: windows: 2 fail, 1 hang, 5 never ran (cut at 45 min), log {LOG}"
+        )),
+        "{:?}",
+        w.said
+    );
+    assert_eq!(w.added.len(), 1, "{:?}", w.said);
+    let (name, title, text) = tests_item("windows", HEAD, LOG, "2026-10-30 04:12", &named(3));
+    assert_eq!(
+        (w.added[0].0.as_str(), w.added[0].2.as_str()),
+        (name.as_str(), "bugs")
+    );
+    assert_eq!(w.added[0].1, text);
+    assert_eq!(title, "windows fails on a1b2c3d.");
+    assert!(
+        text.starts_with("**windows fails on a1b2c3d.** *(S · bug)*"),
+        "{text}"
+    );
+    for test in named(3) {
+        assert!(text.contains(&test), "{text}");
+    }
+    assert!(
+        text.contains("{DEV_HOME}/sessions/systems-a1b2c3d.log"),
+        "{text}"
+    );
+    assert_eq!(w.opened, []);
+    assert_eq!(w.lists["windows"], named(3));
+}
+
+#[test]
+fn no_new_failed_test_says_the_line_and_opens_nothing() {
+    let mut w = broken_windows(3);
+    w.lists.insert("windows".to_string(), named(3));
+    systems_day(&mut w, true);
+    assert!(
+        w.said.iter().any(|l| l.contains("windows: 2 fail, 1 hang")),
+        "{:?}",
+        w.said
+    );
+    assert!(w.added.is_empty() && w.opened.is_empty(), "{:?}", w.said);
+}
+
+#[test]
+fn more_than_ten_new_failed_tests_open_a_waiting_topic_with_the_list_and_no_item() {
+    let mut w = broken_windows(MOST_ITEM_TESTS + 1);
+    systems_day(&mut w, true);
+    assert!(w.added.is_empty(), "{:?}", w.added);
+    assert_eq!(w.opened.len(), 1);
+    let (topic, text, brief) = &w.opened[0];
+    assert_eq!(topic, "systems-windows");
+    assert!(text.starts_with("# systems-windows\n"), "{text}");
+    assert!(text.contains("State: open. Opened: 2026-10-30"), "{text}");
+    assert!(
+        text.contains("/t/state/systems-windows-tests.txt"),
+        "{text}"
+    );
+    assert!(
+        brief.contains("/t/state/systems-windows-tests.txt"),
+        "{brief}"
+    );
+    assert!(brief.contains("queued item"), "{brief}");
+    assert_eq!(w.lists["windows"].len(), MOST_ITEM_TESTS + 1);
+
+    let mut open = broken_windows(MOST_ITEM_TESTS + 1);
+    open.topics.insert("systems-windows".to_string());
+    systems_day(&mut open, true);
+    assert!(open.opened.is_empty() && open.added.is_empty());
+}
+
+#[test]
+fn the_same_list_at_the_next_head_opens_nothing_again() {
+    let mut w = broken_windows(MOST_ITEM_TESTS + 1);
+    systems_day(&mut w, true);
+    w.head = "b1b2c3d4e5f6a7b8".to_string();
+    w.topics.clear();
+    systems_day(&mut w, true);
+    assert_eq!((w.opened.len(), w.added.len()), (1, 0));
+}
+
+#[test]
+fn a_test_already_named_by_an_open_bug_opens_no_second_one_whatever_the_error_text() {
+    let (_, title, text) = tests_item(
+        "windows",
+        "1111111111111111",
+        LOG,
+        "2026-12-10 04:00",
+        &named(1),
+    );
+    let open = vec![ExistingBug {
+        title: title.clone(),
+        body: text,
+    }];
+    assert_eq!(
+        duplicate_tests(&open, "windows", &named(1)),
+        Some(title.as_str())
+    );
+    assert_eq!(duplicate_tests(&open, "linux", &named(1)), None);
+    assert_eq!(duplicate_tests(&open, "windows", &named(2)), None);
+
+    let mut w = broken_windows(1);
+    w.tests.insert("windows".to_string(), failing(1, 0));
+    w.open = open;
+    systems_day(&mut w, true);
+    assert!(w.added.is_empty(), "{:?}", w.added);
+    assert!(
+        w.said
+            .contains(&format!("  windows: skipped, already open ({title})")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn a_bad_test_that_never_ran_in_a_cut_run_stays_listed_and_is_not_new_when_it_is_bad_again() {
+    let mut w = broken_windows(2);
+    systems_day(&mut w, true);
+    assert_eq!(w.added.len(), 1);
+    w.head = "b1b2c3d4e5f6a7b8".to_string();
+    w.answer = answer(["cancelled", "success", "success"]);
+    w.tests.clear();
+    systems_day(&mut w, true);
+    assert_eq!(w.lists["windows"], named(2));
+    assert_eq!(w.added.len(), 1);
+    w.head = "c1b2c3d4e5f6a7b8".to_string();
+    w.answer = answer(["failure", "success", "success"]);
+    w.tests.insert("windows".to_string(), failing(2, 1));
+    systems_day(&mut w, true);
+    assert_eq!(w.added.len(), 1, "{:?}", w.said);
+}
+
+#[test]
+fn a_failure_with_no_failed_test_in_its_log_is_today_s_item_and_the_list_stays() {
+    let mut w = made(["failure", "success", "success"]);
+    w.lists.insert("windows".to_string(), named(2));
+    w.errors.insert(
+        "windows".to_string(),
+        "Clippy: unused, crates/a.rs:1".to_string(),
+    );
+    systems_day(&mut w, true);
+    let (_, _, text) = fix_item(
+        "windows",
+        HEAD,
+        LOG,
+        "2026-10-30 04:12",
+        "Clippy: unused, crates/a.rs:1",
+    );
+    assert_eq!(w.added.len(), 1);
+    assert_eq!(w.added[0].1, text);
+    assert_eq!(w.lists["windows"], named(2));
+}
+
+#[test]
+fn a_green_system_empties_its_list_and_a_silent_one_keeps_it() {
+    let mut w = made(["success", "", "success"]);
+    w.lists.insert("windows".to_string(), named(2));
+    w.lists.insert("linux".to_string(), named(1));
+    systems_day(&mut w, true);
+    assert_eq!(w.lists["windows"], Vec::<String>::new());
+    assert_eq!(w.lists["linux"], named(1));
 }

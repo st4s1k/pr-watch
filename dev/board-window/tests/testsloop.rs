@@ -1556,3 +1556,43 @@ fn latest_run_reads_only_own_repo_and_own_events() {
     done.store(true, Ordering::Relaxed);
     server.join().unwrap();
 }
+
+#[test]
+fn a_finished_windows_test_run_of_the_same_commit_is_not_taken_for_the_release_suite() {
+    let w = queueworld::ready("actions-windows-test-run");
+    let sha = commit_file(&w.clone, "a.txt");
+    let sha_json = sha.clone();
+    let (base, done, server) = serve_http(move |first| {
+        if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs?head_sha={sha_json}"
+        )) {
+            (
+                "200 OK",
+                "application/json",
+                r#"{"workflow_runs":[{"id":1104,"status":"completed","conclusion":"success","head_branch":"windows-test/tools-x-1a2b3c4d"}]}"#
+                    .into(),
+            )
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let log_path = w.tmp.join("suite.log");
+    let suite = ActionsClient::new(&ship)
+        .with_test_options(
+            Duration::from_secs(1),
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+        )
+        .run_suite(&sha, &log_path.display().to_string(), &mut || false);
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    assert!(
+        matches!(&suite, ActionsSuite::Unavailable(why) if why.contains("did not start")),
+        "{suite:?}"
+    );
+}

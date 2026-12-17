@@ -188,6 +188,7 @@ fn the_lanes_that_build_rust_have_the_cargo_words() {
         CARGO_NOTE.contains("released at once")
             && CARGO_NOTE.contains("## Unreleased")
             && CARGO_NOTE.contains("linux-test")
+            && CARGO_NOTE.contains("windows-test")
     );
     assert!(
         REFACTOR_OWN.contains("names its gain as a number")

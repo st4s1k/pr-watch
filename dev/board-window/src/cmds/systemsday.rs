@@ -1,3 +1,6 @@
+use super::brokenlist::BrokenList;
+use super::brokentests::Broken;
+use super::optimizer::open_waiting_topic;
 use super::{queueadd, systemsrun};
 use crate::cmds::devhome::DevHome;
 use crate::queue::ran::Ran;
@@ -12,7 +15,7 @@ use std::path::Path;
 
 pub const SYSTEMS: [&str; 3] = ["windows", "linux", "macos"];
 pub const WAIT_MINUTES: u64 = 60;
-const SILENT: [&str; 2] = ["cancelled", "timed_out"];
+pub const SILENT: [&str; 2] = ["cancelled", "timed_out"];
 pub const QUEUE_FIX_ITEMS: bool = true;
 const SEEN: &str = ".systems-day";
 
@@ -28,6 +31,12 @@ pub trait DayWorld {
     fn changed(&mut self, sha: &str) -> Vec<String>;
     fn systems(&mut self, sha: &str, log: &str) -> BTreeMap<String, String>;
     fn system_error(&mut self, system: &str) -> String;
+    fn system_tests(&mut self, system: &str) -> Option<Broken>;
+    fn listed(&mut self, system: &str) -> Vec<String>;
+    fn list(&mut self, system: &str, names: &[String]);
+    fn list_path(&mut self, system: &str) -> String;
+    fn topic_open(&mut self, topic: &str) -> bool;
+    fn open_topic(&mut self, topic: &str, text: &str, brief: &str) -> (bool, String);
     fn systems_log(&mut self, sha: &str) -> String;
     fn open_bugs(&mut self) -> Vec<ExistingBug>;
     fn add(&mut self, name: &str, text: &str, lane: &str) -> (bool, String);
@@ -37,6 +46,7 @@ pub trait DayWorld {
 
 pub struct Found {
     pub bad: Vec<String>,
+    pub green: Vec<String>,
     pub quiet: Vec<String>,
     pub log: String,
 }
@@ -45,6 +55,7 @@ pub fn systems_check(w: &mut dyn DayWorld, sha: &str) -> Found {
     if !w.changed(sha).iter().any(|path| Cargo::is_rust(path)) {
         return Found {
             bad: vec![],
+            green: vec![],
             quiet: vec![],
             log: String::new(),
         };
@@ -74,11 +85,13 @@ pub fn systems_check(w: &mut dyn DayWorld, sha: &str) -> Found {
         ));
     }
     let green = bad.is_empty() && quiet.is_empty();
+    let passed = names(&|s| of(s) == "success");
     if green {
         w.say(&format!("{at} {all} green"));
     }
     Found {
         bad,
+        green: passed,
         quiet,
         log: if green { String::new() } else { log },
     }
@@ -108,6 +121,125 @@ pub fn fix_item(
     (format!("systems-{system}-{sha7}"), title, text)
 }
 
+pub const MOST_ITEM_TESTS: usize = 10;
+
+pub fn tests_item(
+    system: &str,
+    sha: &str,
+    log: &str,
+    at: &str,
+    names: &[String],
+) -> (String, String, String) {
+    let sha7 = short(sha);
+    let title = format!("{system} fails on {sha7}.");
+    let file = log.rsplit('/').next().unwrap_or(log);
+    let text = format!(
+        "**{title}** *(S · bug)* Found by the check of the three systems on main's head {sha7} ({at}): \
+         {} tests fail or hang on {system} that the check before did not list: {}. The failed job's log is {{DEV_HOME}}/sessions/{file}: \
+         read it for each test's message and find the cause. Fix the code for that system, and keep what differs per system behind the core adapter \
+         (dev/specs/rust-migration.md, rule 4). Add a test that fails without the fix, where this Mac can run it. The next check runs after the next \
+         release and checks {system} again.\n",
+        names.len(),
+        names.join("; ")
+    );
+    (format!("systems-{system}-{sha7}"), title, text)
+}
+
+pub fn duplicate_tests<'a>(
+    existing: &'a [ExistingBug],
+    system: &str,
+    names: &[String],
+) -> Option<&'a str> {
+    let prefix = format!("{} fails on ", system.to_ascii_lowercase());
+    existing
+        .iter()
+        .find(|bug| {
+            bug.title.to_ascii_lowercase().starts_with(&prefix)
+                && names.iter().all(|name| bug.body.contains(name))
+        })
+        .map(|bug| bug.title.as_str())
+}
+
+fn tests_topic(
+    system: &str,
+    sha: &str,
+    at: &str,
+    log: &str,
+    list: &str,
+    broken: &Broken,
+    new: usize,
+) -> (String, String, String) {
+    let topic = format!("systems-{system}");
+    let day = at.split(' ').next().unwrap_or(at);
+    let sha7 = short(sha);
+    let line = broken.line();
+    let text = format!(
+        "# {topic}\n\n\
+         State: open. Opened: {day}\n\n\
+         {new} new failed or hung tests on {system} at main's head {sha7}, more than {MOST_ITEM_TESTS}: one item cannot hold them.\n\n\
+         ## Facts\n\n\
+         - The check of the three systems on {sha7} said for {system}: {line}.\n\
+         - The list of every failed and hung {system} test, one a line: {list}. The run's log: {log}.\n"
+    );
+    let brief = format!(
+        "Read the list of failed and hung {system} tests at {list} (the run's log: {log}). Group the tests by cause, app faults first, \
+         and queue one item per cause; leave out tests that a queued item already names (`prw-dev run overlap`, the queue's folders)."
+    );
+    (topic, text, brief)
+}
+
+fn report_tests(
+    w: &mut dyn DayWorld,
+    system: &str,
+    head: &str,
+    log: &str,
+    existing: &[ExistingBug],
+    broken: &Broken,
+) {
+    let before = w.listed(system);
+    let new = broken.new_since(&before);
+    w.list(system, &broken.listed_after(&before));
+    w.say(&format!(
+        "systems {}: {system}: {}, log {log}",
+        short(head),
+        broken.line()
+    ));
+    if new.is_empty() {
+        return;
+    }
+    if new.len() <= MOST_ITEM_TESTS {
+        if let Some(title) = duplicate_tests(existing, system, &new) {
+            return w.say(&format!("  {system}: skipped, already open ({title})"));
+        }
+        let (name, _, text) = tests_item(system, head, log, &w.now(), &new);
+        let (_, said) = w.add(&name, &text, "bugs");
+        return w.say(&format!("  {system}: {said}"));
+    }
+    let list = w.list_path(system);
+    let (topic, text, brief) = tests_topic(system, head, &w.now(), log, &list, broken, new.len());
+    if w.topic_open(&topic) {
+        return w.say(&format!("  {system}: topic {topic} is open already"));
+    }
+    let (_, said) = w.open_topic(&topic, &text, &brief);
+    w.say(&format!("  {system}: {said}"));
+}
+
+fn report_error(
+    w: &mut dyn DayWorld,
+    system: &str,
+    head: &str,
+    log: &str,
+    existing: &[ExistingBug],
+) {
+    let error = w.system_error(system);
+    if let Some(title) = duplicate_bug(existing, system, &error) {
+        return w.say(&format!("  {system}: skipped, already open ({title})"));
+    }
+    let (name, _, text) = fix_item(system, head, log, &w.now(), &error);
+    let (_, said) = w.add(&name, &text, "bugs");
+    w.say(&format!("  {system}: {said}"));
+}
+
 pub fn duplicate_bug<'a>(
     existing: &'a [ExistingBug],
     system: &str,
@@ -130,17 +262,20 @@ pub fn systems_day(w: &mut dyn DayWorld, fix_items: bool) {
         return;
     }
     let found = systems_check(w, &head);
-    if fix_items && !found.bad.is_empty() {
-        let existing = w.open_bugs();
-        for system in &found.bad {
-            let error = w.system_error(system);
-            if let Some(title) = duplicate_bug(&existing, system, &error) {
-                w.say(&format!("  {system}: skipped, already open ({title})"));
-                continue;
+    if fix_items {
+        for system in &found.green {
+            if !w.listed(system).is_empty() {
+                w.list(system, &[]);
             }
-            let (name, _, text) = fix_item(system, &head, &found.log, &w.now(), &error);
-            let (_, said) = w.add(&name, &text, "bugs");
-            w.say(&format!("  {system}: {said}"));
+        }
+        if !found.bad.is_empty() {
+            let existing = w.open_bugs();
+            for system in &found.bad {
+                match w.system_tests(system).filter(|b| !b.names().is_empty()) {
+                    Some(broken) => report_tests(w, system, &head, &found.log, &existing, &broken),
+                    None => report_error(w, system, &head, &found.log, &existing),
+                }
+            }
         }
     }
     w.see(&head);
@@ -149,6 +284,7 @@ pub fn systems_day(w: &mut dyn DayWorld, fix_items: bool) {
 pub struct Real {
     pub w: Ship,
     pub errors: BTreeMap<String, String>,
+    pub broken: BTreeMap<String, Broken>,
 }
 
 impl Real {
@@ -156,6 +292,7 @@ impl Real {
         Real {
             w: Ship::at(tools, ""),
             errors: BTreeMap::new(),
+            broken: BTreeMap::new(),
         }
     }
 }
@@ -211,15 +348,52 @@ impl DayWorld for Real {
         let (q, tag, loud) = (&self.w.q, &self.w.lane.tag, self.w.loud);
         let at = format!("systems {}:", short(sha));
         self.errors.clear();
-        let errors = &mut self.errors;
-        systemsrun::run_systems(q, sha, Path::new(log), &mut |system, text| {
-            errors.insert(system.to_string(), text.to_string());
-            Ship::line_out(&q.tools, tag, &format!("{at} {system}: {text}"), loud);
-        })
+        self.broken.clear();
+        let (errors, broken) = (&mut self.errors, &mut self.broken);
+        systemsrun::run_systems(
+            q,
+            sha,
+            Path::new(log),
+            &mut |system, text| {
+                errors.insert(system.to_string(), text.to_string());
+                Ship::line_out(&q.tools, tag, &format!("{at} {system}: {text}"), loud);
+            },
+            &mut |system, found| {
+                broken.insert(system.to_string(), found);
+            },
+        )
     }
 
     fn system_error(&mut self, system: &str) -> String {
         self.errors.get(system).cloned().unwrap_or_default()
+    }
+
+    fn system_tests(&mut self, system: &str) -> Option<Broken> {
+        self.broken.get(system).cloned()
+    }
+
+    fn listed(&mut self, system: &str) -> Vec<String> {
+        BrokenList::of(&self.w.q.tools).read(system)
+    }
+
+    fn list(&mut self, system: &str, names: &[String]) {
+        BrokenList::of(&self.w.q.tools).write(system, names);
+    }
+
+    fn list_path(&mut self, system: &str) -> String {
+        BrokenList::of(&self.w.q.tools)
+            .path(system)
+            .display()
+            .to_string()
+    }
+
+    fn topic_open(&mut self, topic: &str) -> bool {
+        crate::topics::read(&self.w.q.tools, topic).is_some_and(|t| !t.closed())
+    }
+
+    fn open_topic(&mut self, topic: &str, text: &str, brief: &str) -> (bool, String) {
+        let added = open_waiting_topic(&self.w.q.tools, topic, text, brief);
+        (added.ok, added.said)
     }
 
     fn systems_log(&mut self, sha: &str) -> String {

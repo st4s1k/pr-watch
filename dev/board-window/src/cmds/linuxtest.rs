@@ -21,7 +21,6 @@ const ASK: Duration = Duration::from_secs(30);
 const BUILD: Duration = Duration::from_mins(15);
 pub const WAIT: Duration = Duration::from_mins(8);
 const LOOK: Duration = Duration::from_secs(10);
-const ENDED: &str = "Linux: ";
 const STILL: i32 = 3;
 const COPY: &str = "mkdir /w && tar -C /src --exclude=target --exclude=.git -cf - . | tar -C /w -xmf - && cd /w && git init -q . && git add -A || exit 1\nexport PR_WATCH_TOOLS=/w/dev\nred=0\n";
 
@@ -39,6 +38,21 @@ static SIGNAL: AtomicI32 = AtomicI32::new(0);
 
 extern "C" fn signalled(signal: libc::c_int) {
     SIGNAL.store(signal, Ordering::SeqCst);
+}
+
+pub fn trap_signals() {
+    for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+        unsafe {
+            libc::signal(
+                signal,
+                signalled as extern "C" fn(libc::c_int) as libc::sighandler_t,
+            )
+        };
+    }
+}
+
+pub fn signal_seen() -> i32 {
+    SIGNAL.load(Ordering::SeqCst)
 }
 
 pub fn parse_docker_size_gb(size: &str) -> Option<f64> {
@@ -182,29 +196,41 @@ pub trait LinuxJob {
     fn say(&mut self, line: &str);
 }
 
-fn result_of(log: &str) -> Option<&str> {
-    log.lines().last().filter(|line| line.starts_with(ENDED))
+fn result_of<'a>(log: &'a str, ended: &str) -> Option<&'a str> {
+    log.lines().last().filter(|line| line.starts_with(ended))
 }
 
 pub fn awaited(j: &mut dyn LinuxJob) -> i32 {
-    if !j.running() && j.log().as_deref().and_then(result_of).is_none() {
+    awaited_as(j, "Linux")
+}
+
+pub fn awaited_as(j: &mut dyn LinuxJob, word: &str) -> i32 {
+    let ended = format!("{word}: ");
+    if !j.running()
+        && j.log()
+            .as_deref()
+            .and_then(|log| result_of(log, &ended))
+            .is_none()
+    {
         j.forget();
         j.start();
     }
     if !j.wait() {
-        j.say("Linux: still running, run the same command again to wait");
+        j.say(&format!(
+            "{word}: still running, run the same command again to wait"
+        ));
         return STILL;
     }
     let log = j.log().unwrap_or_default();
     for line in log.lines() {
         j.say(line);
     }
-    let last = result_of(&log);
+    let last = result_of(&log, &ended);
     if last.is_none() {
-        j.say("Linux: skipped, the run ended with no result");
+        j.say(&format!("{word}: skipped, the run ended with no result"));
     }
     j.forget();
-    i32::from(last != Some("Linux: green"))
+    i32::from(last != Some(format!("{word}: green").as_str()))
 }
 
 fn safe_part(text: &str) -> String {
@@ -232,6 +258,10 @@ fn path_tag(folder: &Path) -> String {
 }
 
 pub fn container_name(lane: &str, folder: &Path) -> String {
+    named(CONTAINER_PREFIX, lane, folder)
+}
+
+pub fn named(prefix: &str, lane: &str, folder: &Path) -> String {
     let lane = safe_part(lane);
     let lane = if lane.is_empty() { "dev" } else { &lane };
     let leaf = folder
@@ -241,9 +271,9 @@ pub fn container_name(lane: &str, folder: &Path) -> String {
         .unwrap_or_default();
     let tag = path_tag(folder);
     if leaf.is_empty() {
-        format!("{CONTAINER_PREFIX}{lane}-{tag}")
+        format!("{prefix}{lane}-{tag}")
     } else {
-        format!("{CONTAINER_PREFIX}{lane}-{leaf}-{tag}")
+        format!("{prefix}{lane}-{leaf}-{tag}")
     }
 }
 
@@ -462,15 +492,17 @@ impl LinuxWorld for Real {
     }
 }
 
-struct InMux {
-    mux: Box<dyn Tmux>,
-    name: String,
-    lane: String,
-    folder: PathBuf,
-    log: PathBuf,
+pub struct InMux {
+    pub mux: Box<dyn Tmux>,
+    pub name: String,
+    pub lane: String,
+    pub folder: PathBuf,
+    pub log: PathBuf,
+    pub command: String,
+    pub rest: Vec<String>,
 }
 
-fn shell_quote(text: &str) -> String {
+pub fn shell_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
@@ -483,11 +515,14 @@ impl LinuxJob for InMux {
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
+        let mut words = vec![shell_quote(&self.folder.display().to_string())];
+        words.extend(self.rest.iter().map(|word| shell_quote(word)));
         let command = format!(
-            "LANE={} {} run linux-test {} --here {}",
+            "LANE={} {} run {} {} --here {}",
             shell_quote(&self.lane),
             shell_quote(&exe.display().to_string()),
-            shell_quote(&self.folder.display().to_string()),
+            self.command,
+            words.join(" "),
             shell_quote(&self.log.display().to_string()),
         );
         self.mux.start(&self.name, &command);
@@ -526,6 +561,8 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
                 lane,
                 folder,
                 log,
+                command: "linux-test".to_string(),
+                rest: vec![],
             })
         }
         [folder, here, log] if here == "--here" => {
@@ -538,21 +575,14 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     }
 }
 
-fn resolved(folder: &str) -> PathBuf {
+pub fn resolved(folder: &str) -> PathBuf {
     let path = std::path::absolute(folder).unwrap_or_else(|_| PathBuf::from(folder));
     fs::canonicalize(&path).unwrap_or(path)
 }
 
 fn run_here(_tools: &Path, folder: &Path, lane: &str, log: PathBuf) -> i32 {
     let docker = DockerTarget::here().docker;
-    for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
-        unsafe {
-            libc::signal(
-                signal,
-                signalled as extern "C" fn(libc::c_int) as libc::sighandler_t,
-            )
-        };
-    }
+    trap_signals();
     let mut world = Real {
         docker,
         rust: Cargo::rust_root(folder),

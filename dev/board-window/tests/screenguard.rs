@@ -61,6 +61,7 @@ fn a_docker_run_or_create_is_refused_linux_test_and_a_docker_word_in_text_go_thr
     }
     for command in [
         "prw-dev run linux-test ../x",
+        "prw-dev run windows-test ../x 'test(a_small_skill_you_deleted_stays_gone)'",
         "docker ps",
         "git commit -m \"no docker run here\"",
         "grep -n docker run.sh",

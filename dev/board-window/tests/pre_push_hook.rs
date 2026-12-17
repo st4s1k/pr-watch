@@ -476,3 +476,51 @@ fn replay_and_cherry_pick_reset_foreign_author_to_repo_user() {
     );
     let _ = std::fs::remove_dir_all(&repo);
 }
+
+#[test]
+fn a_commit_with_a_forbidden_string_is_refused_on_a_windows_test_branch_and_a_clean_one_goes() {
+    let repo = home().join("windows-test-strings");
+    let _ = std::fs::remove_dir_all(&repo);
+    std::fs::create_dir_all(&repo).unwrap();
+    git_in(&repo, &["init", "-q", "-b", "main"], &[]);
+    git_in(&repo, &["config", "user.name", "st4s1k"], &[]);
+    git_in(
+        &repo,
+        &["config", "user.email", "x@users.noreply.github.com"],
+        &[],
+    );
+    std::fs::write(repo.join("a.txt"), "base\n").unwrap();
+    git_in(&repo, &["add", "a.txt"], &[]);
+    git_in(&repo, &["commit", "-q", "-m", "base"], &[]);
+    let base = git_in(&repo, &["rev-parse", "HEAD"], &[]);
+    let lock = home().join("windows-test-lock");
+    let nothing = "0000000000000000000000000000000000000000";
+    let branch = format!(
+        "refs/heads/{}tools-x-1a2b3c4d",
+        prw_dev::cmds::windowstest::BRANCH_PREFIX
+    );
+
+    std::fs::write(repo.join("a.txt"), "change\n").unwrap();
+    git_in(&repo, &["add", "a.txt"], &[]);
+    git_in(
+        &repo,
+        &["commit", "-q", "-m", "a zorblax in the words"],
+        &[],
+    );
+    let bad = git_in(&repo, &["rev-parse", "HEAD"], &[]);
+    let (code, said) = hook_in(&repo, &lock, &bad, &branch, nothing);
+    assert_eq!(code, Some(1), "{said}");
+    assert!(said.contains("rejected"), "{said}");
+    let (code, _) = hook_in(&repo, &lock, &bad, "refs/heads/other", nothing);
+    assert_eq!(code, Some(0));
+
+    git_in(&repo, &["reset", "-q", "--hard", &base], &[]);
+    std::fs::write(repo.join("a.txt"), "clean\n").unwrap();
+    git_in(&repo, &["add", "a.txt"], &[]);
+    git_in(&repo, &["commit", "-q", "-m", "a clean change"], &[]);
+    let clean = git_in(&repo, &["rev-parse", "HEAD"], &[]);
+    let (code, said) = hook_in(&repo, &lock, &clean, &branch, nothing);
+    assert_eq!(code, Some(0), "{said}");
+    let _ = std::fs::remove_dir_all(&repo);
+    let _ = std::fs::remove_file(repo.with_extension("words"));
+}

@@ -1,4 +1,5 @@
-use prw_dev::cmds::systemsrun::{after_run, first_error, watch_run, RunWorld, Step};
+use prw_dev::cmds::brokentests::Broken;
+use prw_dev::cmds::systemsrun::{after_run, first_error, runs_of, watch_run, RunWorld, Step};
 use serde_json::{json, Value};
 
 const LOG: &str = "2026-11-07T18:43:01.1234567Z ##[group]Run cargo clippy\n\
@@ -13,6 +14,8 @@ struct Fake {
     calls: Vec<String>,
     clock: u64,
     log: String,
+    runs: String,
+    broke: Vec<(String, Broken)>,
 }
 
 fn fake(looks: Vec<Value>, api: &str) -> Fake {
@@ -23,6 +26,8 @@ fn fake(looks: Vec<Value>, api: &str) -> Fake {
         calls: vec![],
         clock: 0,
         log: String::new(),
+        runs: String::new(),
+        broke: vec![],
     }
 }
 
@@ -33,6 +38,8 @@ impl RunWorld for Fake {
             let jobs = &self.looks[self.look.min(self.looks.len() - 1)];
             self.look += 1;
             json!({ "jobs": jobs }).to_string()
+        } else if path.contains("/runs?head_sha=") {
+            self.runs.clone()
         } else if path.ends_with("/logs") {
             self.api.clone()
         } else {
@@ -51,6 +58,9 @@ impl RunWorld for Fake {
     }
     fn log(&mut self, text: &str) {
         self.log.push_str(text);
+    }
+    fn broke(&mut self, system: &str, broken: Broken) {
+        self.broke.push((system.to_string(), broken));
     }
 }
 
@@ -204,4 +214,113 @@ fn first_error_names_the_step_the_error_and_its_file() {
     );
     assert_eq!(answer["macos"], "success");
     assert_eq!(said, ["linux: no log for linux"]);
+}
+
+const CUT_LOG: &str = "2026-12-17T06:43:18.1058534Z     Starting 10 tests across 3 binaries\n\
+2026-12-17T06:43:19.1058534Z         PASS [   0.600s] (  1/10) prw-app::all a_test_that_passes\n\
+2026-12-17T06:43:20.1058534Z         FAIL [   0.280s] (  2/10) prw-app::all a_test_that_fails\n\
+2026-12-17T06:43:21.1058534Z   stderr ───\n\
+2026-12-17T06:43:22.1058534Z     thread 'a_test_that_fails' panicked at crates/app/tests/all.rs:31:5:\n\
+2026-12-17T06:43:23.1058534Z     missing sibling binary\n\
+2026-12-17T06:43:24.1058534Z      TIMEOUT [ 180.019s] (  3/10) prw-chat members::a_test_that_hangs\n\
+2026-12-17T06:43:25.1058534Z ##[error]The operation was canceled.\n";
+
+const ONLY_PASSES: &str = "2026-12-17T06:43:18.1058534Z     Starting 10 tests across 3 binaries\n\
+2026-12-17T06:43:19.1058534Z         PASS [   0.600s] (  1/10) prw-app::all a_test_that_passes\n";
+
+fn windows_is(conclusion: &str) -> Value {
+    json!([
+        job("windows", "completed", conclusion, 5, "Test"),
+        job("linux", "completed", "success", 6, ""),
+        job("macos", "completed", "success", 7, "")
+    ])
+}
+
+#[test]
+fn a_cut_job_with_failed_or_hung_tests_in_its_log_is_a_failure_that_names_them() {
+    for cut in ["cancelled", "timed_out", "failure"] {
+        let mut w = fake(vec![windows_is(cut)], CUT_LOG);
+        let mut said: Vec<String> = vec![];
+        let answer = watch_run(
+            &mut w,
+            "41",
+            &mut |system, text| said.push(format!("{system}: {text}")),
+            0,
+            30,
+        );
+        assert_eq!(answer["windows"], "failure", "{cut}");
+        assert_eq!(answer["linux"], "success", "{cut}");
+        assert!(said.is_empty(), "{cut}: {said:?}");
+        assert_eq!(w.broke.len(), 1, "{cut}");
+        assert_eq!(w.broke[0].0, "windows");
+        assert_eq!(
+            w.broke[0].1.names(),
+            [
+                "prw-app::all::a_test_that_fails",
+                "prw-chat::members::a_test_that_hangs"
+            ]
+        );
+        assert_eq!(
+            w.broke[0].1.line(),
+            "1 fail, 1 hang, 7 never ran (cut at 45 min)"
+        );
+        assert!(w.log.contains("== windows =="), "{}", w.log);
+        assert!(w
+            .calls
+            .contains(&"GET repos/st4s1k/pr-watch/actions/jobs/5/logs".to_string()));
+    }
+}
+
+#[test]
+fn a_cut_job_with_no_log_or_only_passes_stays_no_answer_and_says_nothing() {
+    for log in [
+        "",
+        ONLY_PASSES,
+        "2026-12-17T06:43:25.1Z ##[error]The operation was canceled.",
+    ] {
+        for cut in ["cancelled", "timed_out"] {
+            let mut w = fake(vec![windows_is(cut)], log);
+            let answer = watch_run(
+                &mut w,
+                "41",
+                &mut |system, text| panic!("{system}: {text}"),
+                0,
+                30,
+            );
+            assert_eq!(answer["windows"], cut);
+            assert_eq!(w.broke, []);
+        }
+    }
+}
+
+#[test]
+fn a_failure_with_no_failed_test_in_its_log_is_said_as_before() {
+    let mut w = fake(vec![windows_is("failure")], LOG);
+    let mut said: Vec<String> = vec![];
+    let answer = watch_run(
+        &mut w,
+        "41",
+        &mut |system, text| said.push(format!("{system}: {text}")),
+        0,
+        30,
+    );
+    assert_eq!(answer["windows"], "failure");
+    assert_eq!(w.broke, []);
+    assert_eq!(
+        said,
+        ["windows: Test: method `options` is never used, crates/core/src/notify.rs:27"]
+    );
+}
+
+#[test]
+fn a_run_of_a_windows_test_branch_is_not_one_of_the_commit_s_runs() {
+    let mut w = fake(vec![], "");
+    w.runs = json!({ "workflow_runs": [
+        { "id": 1, "head_branch": "ci/abc1234" },
+        { "id": 2, "head_branch": "windows-test/tools-x-1a2b3c4d" },
+        { "id": 3, "head_branch": "main" },
+        { "id": 4 }
+    ]})
+    .to_string();
+    assert_eq!(runs_of(&mut w, "abc"), ["1", "3", "4"]);
 }

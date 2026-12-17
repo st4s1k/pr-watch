@@ -1,6 +1,7 @@
 # Rust builds and runs its tests on Windows, Linux and macOS on st4s1k/pr-watch: once a day (03:00 UTC), on ci/**
 # pushes, and for release suites on ci/release (dev/board-window/src/cmds/systemsday.rs,
-# dev/board-window/src/testsjob/actions.rs); each job named by its system on GitHub-hosted runners.
+# dev/board-window/src/testsjob/actions.rs); each job named by its system on GitHub-hosted runners. A dispatch with the inputs
+# system and tests runs only that system and only those tests (prw-dev run windows-test).
 name: rust
 
 on:
@@ -9,6 +10,15 @@ on:
   schedule:
     - cron: "0 3 * * *"
   workflow_dispatch:
+    inputs:
+      system:
+        description: "windows, linux or macos: only that system runs (empty: all three)"
+        required: false
+        default: ""
+      tests:
+        description: "a nextest filter: only those tests run, no fmt, Clippy, dev window tests or doctests (empty: all of it)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -25,10 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: windows, os: windows-latest }
-          - { name: linux, os: ubuntu-latest }
-          - { name: macos, os: macos-latest }
+        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"windows","os":"windows-latest"}]' || inputs.system == 'linux' && '[{"name":"linux","os":"ubuntu-latest"}]' || inputs.system == 'macos' && '[{"name":"macos","os":"macos-latest"}]' || '[{"name":"windows","os":"windows-latest"},{"name":"linux","os":"ubuntu-latest"},{"name":"macos","os":"macos-latest"}]') }}
     defaults:
       run:
         shell: bash
@@ -77,6 +84,19 @@ jobs:
           curl -LsSf "https://get.nexte.st/0.9.150/$os" | tar zxf - -C "$HOME/.cargo/bin"
 
       - uses: actions/cache@v4
+        if: ${{ !inputs.tests }}
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-
+            ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-
+
+      - uses: actions/cache/restore@v4
+        if: ${{ inputs.tests }}
         with:
           path: |
             ~/.cargo/registry
@@ -88,19 +108,29 @@ jobs:
             ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-
 
       - name: Format
+        if: ${{ !inputs.tests }}
         run: '"$HOME/.cargo/bin/cargo" fmt --check'
 
       - name: Clippy
+        if: ${{ !inputs.tests }}
         run: |
           "$HOME/.cargo/bin/cargo" clippy --lib --bins -- -D warnings
           "$HOME/.cargo/bin/cargo" clippy --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
 
       - name: Test
-        run: '"$HOME/.cargo/bin/cargo" nextest run --no-fail-fast'
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: |
+          if [ -n "$TESTS" ]; then
+            "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast --no-tests=fail -E "$TESTS"
+          else
+            "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast
+          fi
 
       - name: Dev window tests
-        if: runner.os == 'macOS' || runner.os == 'Linux'
+        if: (runner.os == 'macOS' || runner.os == 'Linux') && !inputs.tests
         run: '"$HOME/.cargo/bin/cargo" nextest run --no-fail-fast -p prw-window --features dev'
 
       - name: Doctests                               # nextest runs none
+        if: ${{ !inputs.tests }}
         run: '"$HOME/.cargo/bin/cargo" test --doc'

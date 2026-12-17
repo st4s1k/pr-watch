@@ -138,6 +138,18 @@ pub fn open_topic(tools: &Path, topic: &str, text: &str) -> Result<(), Error> {
     Ok(())
 }
 
+pub fn open_waiting_topic(tools: &Path, topic: &str, text: &str, brief: &str) -> AddResult {
+    let queued = open_topic(tools, topic, text).and_then(|()| DigAdd::add(tools, topic, brief));
+    AddResult {
+        ok: queued.is_ok(),
+        id: topic.to_string(),
+        said: match queued {
+            Ok(()) => format!("opened topic {topic} and queued dig"),
+            Err(why) => why.to_string(),
+        },
+    }
+}
+
 struct Real(Ship);
 
 impl Real {
@@ -210,16 +222,7 @@ impl OptimizerWorld for Real {
     }
 
     fn open_waiting_topic(&mut self, topic: &str, text: &str, brief: &str) -> AddResult {
-        let tools = &self.0.q.tools;
-        let queued = open_topic(tools, topic, text).and_then(|()| DigAdd::add(tools, topic, brief));
-        AddResult {
-            ok: queued.is_ok(),
-            id: topic.to_string(),
-            said: match queued {
-                Ok(()) => format!("opened topic {topic} and queued dig"),
-                Err(why) => why.to_string(),
-            },
-        }
+        open_waiting_topic(&self.0.q.tools, topic, text, brief)
     }
 
     fn close_topic(&mut self, topic: &str, _note: &str) {

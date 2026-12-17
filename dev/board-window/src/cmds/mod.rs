@@ -1,4 +1,6 @@
 pub mod agentspan;
+pub mod brokenlist;
+pub mod brokentests;
 pub mod buildcost;
 pub mod check;
 pub mod devedition;
@@ -62,6 +64,7 @@ pub mod trace;
 pub mod tracetally;
 pub mod unpark;
 pub mod usage;
+pub mod windowstest;
 
 use crate::control;
 use crate::loops::digs;
@@ -107,6 +110,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("sonar-rescan", "[--quiet] [--project <key>] [--dir <path>] [--only <a,b>]", "scans origin/main (or a folder) into the local SonarQube and prints the open Reliability, Security and Maintainability counts and the gate; --quiet: the scan only; exit 3: Docker or the server is down, 1: the scan failed."),
     ("sonar-check", "<worktree>", "the SonarQube look of a build, on its worktree: one line per new issue, then a last line that starts with Sonar:.\nAlways exit 0."),
     ("linux-test", "<worktree>", "cargo test of the folder's Rust workspace on Linux in one named Docker container (prw-linux-test-<lane>-<folder>-<hash>), always removed: at the end, on a failure, past its limit, or when the run is stopped.\nThe run goes in the pr-watch-session prw-linux-test-<lane>-<folder>-<hash>. A call waits up to 8 minutes.\nLast line: Linux: green, fails, timed out, skipped or still running. Exit 0 green, 1 not, 3 still running: run the same line again.\nThe whole output of the last run is in state/prw-linux-test-<lane>-<folder>-<hash>.out."),
+    ("windows-test", "<worktree> '<nextest filter>'", "the chosen tests of the folder's HEAD on GitHub's Windows, the twin of linux-test: HEAD goes to a branch windows-test/<lane>-<folder>-<hash> (through the pre-push strings check), rust.yml is dispatched with system windows and the filter, and the branch is always removed. Prints the failed and hung tests with their messages. A call waits up to 8 minutes; the run goes in the pr-watch-session prw-windows-test-<lane>-<folder>-<hash>. Uncommitted changes are not tested.\nLast line: Windows: green, fails, timed out, stopped or skipped, or still running. Exit 0 green, 1 not, 3 still running: run the same line again. GitHub refuses the dispatch (422) while the folder's rust.yml has no inputs: rebase onto main first. The whole log of the last run is in state/prw-windows-test-<lane>-<folder>-<hash>.out."),
     ("systems-day", "", "the three systems' run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a devboard notification (and a fix item in the App bugs lane when QUEUE_FIX_ITEMS in cmds/systemsday.rs is on),\none that is silent a line in the log. The watchdog starts it after each release (a new tag), in session pr-watch-systems."),
     ("refactor-find", "", "the Refactor lane's finder pass: with under 3 Refactor items queued, the worst code-health measures (long and complex functions, the shape guard's strays, unused dependencies, clippy pedantic lints, and biggest files) fill the lane to 3, each item with its gain as a number, and once a week a session reads the three worst crates (Refactor finder in Jobs).\nThe watchdog starts it once a day, in session pr-watch-finder."),
     ("optimizer", "[start]", "the daily Optimizer pass: updates state/perf-scorecard.json, checks shipped fixes, opens S-bug tools items for failing steps and hook refusals, digs the top bottleneck, and auto-queues up to 2 dev-only tools items at high priority (Optimizer in Jobs). start: the devboard's Run now in session pr-watch-optimizer."),
@@ -288,6 +292,17 @@ pub fn own_folder(word: &str) -> Option<PathBuf> {
     (a == b).then_some(tools)
 }
 
+fn early(name: &str, args: &[String]) -> Option<i32> {
+    match name {
+        "screenguard" => Some(ScreenGuard::main()),
+        "github-release" => {
+            crate::nowindow::NoWindow::stay_out_of_the_dock();
+            Some(githubrelease::GithubRelease::main(&args[1..]))
+        }
+        _ => None,
+    }
+}
+
 pub fn main(args: &[String]) -> i32 {
     let Some(name) = args.first() else {
         println!("{}", HELP.iter().map(block).collect::<Vec<_>>().join("\n"));
@@ -302,12 +317,8 @@ pub fn main(args: &[String]) -> i32 {
         println!("{}", shown.join("\n"));
         return 0;
     }
-    if name == "screenguard" {
-        return ScreenGuard::main();
-    }
-    if name == "github-release" {
-        crate::nowindow::NoWindow::stay_out_of_the_dock();
-        return githubrelease::GithubRelease::main(&args[1..]);
+    if let Some(code) = early(name, args) {
+        return code;
     }
     crate::nowindow::NoWindow::stay_out_of_the_dock();
     let Some(tools) = tools_folder() else {
@@ -325,6 +336,7 @@ pub fn main(args: &[String]) -> i32 {
         "sonar-check" => return sonarcheck::main(&tools, &args[1..]),
         "dev-edition" => return devedition::DevEdition::main(&tools, &args[1..]),
         "linux-test" => return linuxtest::main(&tools, &args[1..]),
+        "windows-test" => return windowstest::main(&tools, &args[1..]),
         "systems-day" => return systemsday::main(&tools),
         "refactor-find" => return refactorfind::main(&tools),
         "optimizer" => return optimizer::main(&tools, &args[1..]),

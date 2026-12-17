@@ -534,8 +534,175 @@ fn release_workflow_builds_windows_and_linux_with_checksums() {
         "0 3 * * *",
         "-${{ github.run_id }}",
         "prw-window --features dev",
-        "if: runner.os == 'macOS' || runner.os == 'Linux'",
+        "if: (runner.os == 'macOS' || runner.os == 'Linux') && !inputs.tests",
     ] {
         assert!(rust.contains(expected), "rust.yml misses {expected}");
     }
+}
+
+fn workflow(name: &str) -> String {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../.github/workflows")
+        .join(name);
+    std::fs::read_to_string(file).unwrap()
+}
+
+fn run_blocks(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut blocks = vec![];
+    for (at, line) in lines.iter().enumerate() {
+        let Some(rest) = line.trim_start().strip_prefix("run:") else {
+            continue;
+        };
+        let indent = line.len() - line.trim_start().len();
+        let mut block = rest.to_string();
+        for next in &lines[at + 1..] {
+            let deeper = next.len() - next.trim_start().len() > indent;
+            if !next.trim().is_empty() && !deeper {
+                break;
+            }
+            block.push('\n');
+            block.push_str(next);
+        }
+        blocks.push(block);
+    }
+    blocks
+}
+
+fn step(text: &str, name: &str) -> String {
+    let start = text
+        .find(&format!("      - name: {name}"))
+        .unwrap_or_else(|| panic!("no step {name}"));
+    let rest = &text[start + 8..];
+    let end = rest.find("\n      - ").map_or(rest.len(), |n| n + 1);
+    text[start..start + 8 + end].to_string()
+}
+
+#[test]
+fn the_windows_tests_end_after_sixty_seconds_but_the_three_long_tests_keep_their_own_limit() {
+    let text = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/nextest.toml"),
+    )
+    .unwrap();
+    let windows = text
+        .find("platform = 'cfg(windows)'")
+        .expect("a Windows override");
+    assert!(
+        text[windows..]
+            .lines()
+            .take(3)
+            .any(|l| l == "slow-timeout = { period = \"30s\", terminate-after = 2 }"),
+        "{text}"
+    );
+    for long in [
+        "a_control_the_window_has_presses_and_sends_what_its_line_names",
+        "=docs::docs_pictures",
+        "=profile::profiles_all_seventeen_screens_over_long_lists",
+    ] {
+        assert!(
+            text.find(long).unwrap() < windows,
+            "{long} comes after the Windows override"
+        );
+    }
+    assert!(
+        text.find("[[profile.default.overrides]]\nplatform")
+            .is_some(),
+        "the Windows override is its own block"
+    );
+}
+
+#[test]
+fn rust_yml_runs_one_system_and_the_chosen_tests_on_a_dispatch_and_all_of_it_otherwise() {
+    let rust = workflow("rust.yml");
+    let dispatch = rust.split("workflow_dispatch:").nth(1).unwrap();
+    let inputs = dispatch.split("permissions:").next().unwrap();
+    assert!(
+        inputs.contains("inputs:")
+            && inputs.contains("\n      system:")
+            && inputs.contains("\n      tests:"),
+        "{inputs}"
+    );
+    assert!(
+        rust.contains("cron: \"0 3 * * *\"")
+            && rust.contains("branches: [\"ci/**\", \"!ci/check/**\"]")
+    );
+    for block in run_blocks(&rust) {
+        assert!(
+            !block.contains("${{ inputs") && !block.contains("${{inputs"),
+            "{block}"
+        );
+    }
+    assert!(step(&rust, "Test").contains("TESTS: ${{ inputs.tests }}"));
+    assert!(step(&rust, "Test").contains("-E \"$TESTS\""));
+    let matrix = rust
+        .split("matrix:")
+        .nth(1)
+        .unwrap()
+        .split("defaults:")
+        .next()
+        .unwrap();
+    for system in ["windows", "linux", "macos"] {
+        assert_eq!(
+            matrix.matches(&format!("\"name\":\"{system}\"")).count(),
+            2,
+            "{system}: its own row and the row of all three: {matrix}"
+        );
+        assert!(
+            matrix.contains(&format!("inputs.system == '{system}'")),
+            "{matrix}"
+        );
+    }
+    assert!(matrix.trim_end().ends_with("}}"), "{matrix}");
+    assert!(
+        !rust.contains("if: ${{ matrix"),
+        "a job-level if cannot read the matrix"
+    );
+    for name in ["Format", "Clippy", "Doctests"] {
+        assert!(
+            step(&rust, name).contains("if: ${{ !inputs.tests }}"),
+            "{name}"
+        );
+    }
+    assert!(step(&rust, "Dev window tests").contains("&& !inputs.tests"));
+    for name in ["Stubs and git", "Rust", "Nextest", "Test"] {
+        assert!(
+            !step(&rust, name).contains("if: ${{ !inputs"),
+            "{name} must run on every run"
+        );
+    }
+}
+
+#[test]
+fn a_dispatch_with_chosen_tests_only_restores_the_cache() {
+    let rust = workflow("rust.yml");
+    assert_eq!(rust.matches("uses: actions/cache@v4").count(), 1);
+    assert_eq!(rust.matches("uses: actions/cache/restore@v4").count(), 1);
+    let saving = &rust[rust.find("uses: actions/cache@v4").unwrap()..];
+    assert!(
+        saving
+            .lines()
+            .take(3)
+            .any(|l| l.trim() == "if: ${{ !inputs.tests }}"),
+        "{saving}"
+    );
+    let restoring = &rust[rust.find("uses: actions/cache/restore@v4").unwrap()..];
+    assert!(
+        restoring
+            .lines()
+            .take(3)
+            .any(|l| l.trim() == "if: ${{ inputs.tests }}"),
+        "{restoring}"
+    );
+}
+
+#[test]
+fn the_test_timeout_the_failed_tests_line_says_is_the_workflow_s_limit() {
+    let rust = workflow("rust.yml");
+    assert!(
+        rust.contains(&format!(
+            "timeout-minutes: {}",
+            prw_dev::cmds::brokentests::CUT_MINUTES
+        )),
+        "the line says `cut at N min` from brokentests::CUT_MINUTES"
+    );
 }

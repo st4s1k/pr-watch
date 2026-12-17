@@ -74,6 +74,14 @@ login):
   ignored off macOS, with its reason. Each docker call runs under a time limit (`limited.rs`). The screen guard
   refuses a session's own `docker run`. This check takes no Mac cargo slot (`board-window/src/cmds/linuxtest.rs`).
 
+- Windows tests (dev chat, 2026-12-17, topic windows-tests-never-finish): `prw-dev run windows-test <folder> '<nextest filter>'` is the Windows twin of
+  `linux-test` (`board-window/src/cmds/windowstest.rs`). It pushes the folder's HEAD (uncommitted changes are not tested) to the branch
+  `windows-test/<lane>-<folder>-<hash>` through the pre-push strings check (the repo is public), dispatches `rust.yml` with the inputs
+  `system` = windows and `tests` = the filter, prints each failed and hung test with its message, and always removes the branch (a stop also
+  cancels the run; a branch a dead process left goes at the next call). Same waiting and last lines as `linux-test`: `Windows: green` exit 0,
+  `Windows: fails` exit 1, still running exit 3 (run the same line again). GitHub refuses the dispatch while the folder's `rust.yml` has no
+  inputs (HTTP 422): rebase onto main first. The release suite and the systems run leave runs of that branch prefix out.
+
 - Off-Mac Linux CI checks (`board-window/src/ship/cicheck.rs`, `.github/workflows/linux-check.yml`). `Cargo::RUST_VERSION`
   pins `1.99.1` across both GitHub workflows and `linux-test`. Before running cargo on this Mac, the merge train,
   `Shipping`, and `ToolsLand` push ready commits to `ci/check/train`. They keep that branch so every run shares a warm
@@ -99,7 +107,7 @@ and the split"): a Refactor item ships on this Mac's cargo, never on the other s
 the watchdog starts `prw-dev run systems-day` (session `pr-watch-systems`, `board-window/src/cmds/systemsday.rs`): when main's head changed `crates/` since the
 last run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
 (`board-window/src/cmds/systemsrun.rs`). The workflow also runs nightly at 03:00 UTC on `main` and runs `prw-window --features dev` tests on macOS and Linux. A system that fails is one line in queue.log and one notification on the dev board, once per sha;
-one that does not answer is a line and nothing more. `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` is on: each failing system queues one `S · bug` item in `bugs`, skipped when an open or parked `bugs` item already covers that system and error.
+A job cut at the 45 minute limit is read like a failed one: when its log holds failed or hung tests, the system counts as failing and one line names the counts (`windows: 149 fail, 26 hang, 882 never ran (cut at 45 min)`, `board-window/src/cmds/brokentests.rs`); one with none is "no answer" and a line. The failed and hung tests of each system are kept in `state/systems-<system>-tests.txt` (`brokenlist.rs`): 1 to 10 tests new since the run before queue one `bugs` item that names them, more than 10 open the waiting topic `systems-<system>` with that file's path and a dig, none while that topic is open. A test that never ran in a cut run stays listed until a log shows it passed. A failure with no failed test in its log (fmt, Clippy, build) stays as before, with its error text. `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` is on: each failing system queues one `S · bug` item in `bugs`, skipped when an open or parked `bugs` item already covers that system and error. On Windows nextest ends a test after 60 s (`.config/nextest.toml`), so a run with hangs still ends inside the limit.
 
 ## Layout
 

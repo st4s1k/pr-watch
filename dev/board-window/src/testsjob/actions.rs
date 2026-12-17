@@ -1,5 +1,6 @@
 use super::world::Real as TestsReal;
 use crate::cmds::systemsrun::{self, Step, COPY};
+use crate::cmds::windowstest::runs_of_commit;
 use crate::github::Github;
 use crate::ship::cargo::Cargo;
 use crate::ship::ciworld::RealCi;
@@ -325,7 +326,12 @@ impl<'a> ActionsClient<'a> {
             .map_err(|why| Error::Unread(format!("bad github json: {why}")))?;
         Ok(json["workflow_runs"]
             .as_array()
-            .cloned()
+            .map(|runs| {
+                runs.iter()
+                    .filter(|run| runs_of_commit(run))
+                    .cloned()
+                    .collect()
+            })
             .unwrap_or_default())
     }
 
@@ -499,7 +505,7 @@ fn run_id(value: &Value) -> Option<String> {
         .or_else(|| value["id"].as_str().map(String::from))
 }
 
-fn strip_timestamps(log: &str) -> String {
+pub fn strip_timestamps(log: &str) -> String {
     log.split('\n')
         .map(|l| regex!(r"^\S+Z\s+").replace(l, "").trim_end().to_string())
         .collect::<Vec<_>>()

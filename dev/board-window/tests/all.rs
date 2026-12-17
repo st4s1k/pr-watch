@@ -15,6 +15,7 @@ mod agylog;
 mod autoscale;
 mod batch;
 mod board;
+mod brokentests;
 mod bugitems;
 mod buildcosts;
 mod buildloop;
@@ -222,6 +223,7 @@ mod watchreal;
 mod watchstuck;
 mod whatsnew;
 mod wheel;
+mod windowstest;
 mod workertab;
 mod world_roles;
 

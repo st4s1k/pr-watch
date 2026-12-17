@@ -1,4 +1,6 @@
-use super::systemsday::{SYSTEMS, WAIT_MINUTES};
+use super::brokentests::Broken;
+use super::systemsday::{SILENT, SYSTEMS, WAIT_MINUTES};
+use super::windowstest::runs_of_commit;
 use crate::github::Github;
 use crate::queue::Queue;
 use lazy_regex::regex;
@@ -68,6 +70,7 @@ pub trait RunWorld {
     fn pause(&mut self, seconds: u64);
     fn now(&mut self) -> u64;
     fn log(&mut self, text: &str);
+    fn broke(&mut self, _system: &str, _broken: Broken) {}
 }
 
 fn jobs_of(w: &mut dyn RunWorld, id: &str) -> Vec<Value> {
@@ -86,7 +89,12 @@ fn silent() -> BTreeMap<String, String> {
         .collect()
 }
 
-fn save_failed(w: &mut dyn RunWorld, job: &Value, say: &mut dyn FnMut(&str, &str)) {
+fn save_failed(
+    w: &mut dyn RunWorld,
+    job: &Value,
+    cut: bool,
+    say: &mut dyn FnMut(&str, &str),
+) -> bool {
     let name = job["name"].as_str().unwrap_or("");
     w.log(&format!("== {name} ==\n"));
     let text = w.get(
@@ -94,9 +102,20 @@ fn save_failed(w: &mut dyn RunWorld, job: &Value, say: &mut dyn FnMut(&str, &str
         &format!("repos/{COPY}/actions/jobs/{}/logs", job["id"]),
     );
     if text.is_empty() {
-        return say(name, &format!("no log for {name}"));
+        if !cut {
+            say(name, &format!("no log for {name}"));
+        }
+        return false;
     }
     w.log(&format!("{text}\n"));
+    let broken = Broken::of(&text);
+    if !broken.names().is_empty() {
+        w.broke(name, broken);
+        return true;
+    }
+    if cut {
+        return false;
+    }
     let word = |step: &Value, key: &str| step[key].as_str().unwrap_or("").to_string();
     let steps: Vec<Step> = job["steps"]
         .as_array()
@@ -118,6 +137,7 @@ fn save_failed(w: &mut dyn RunWorld, job: &Value, say: &mut dyn FnMut(&str, &str
             &error
         },
     );
+    false
 }
 
 pub fn watch_run(
@@ -137,12 +157,14 @@ pub fn watch_run(
                 job["name"].as_str().unwrap_or(""),
                 job["conclusion"].as_str().unwrap_or(""),
             );
-            if conclusion == "failure" && !seen.iter().any(|s| s == name) {
+            let cut = SILENT.contains(&conclusion);
+            let mut broke = false;
+            if (conclusion == "failure" || cut) && !seen.iter().any(|s| s == name) {
                 seen.push(name.to_string());
-                save_failed(w, job, say);
+                broke = save_failed(w, job, cut, say);
             }
             if let Some(said) = answer.get_mut(name) {
-                *said = conclusion.to_string();
+                *said = if broke && cut { "failure" } else { conclusion }.to_string();
             }
         }
         if answer.values().all(|a| !a.is_empty()) || w.now() + every > until {
@@ -163,7 +185,7 @@ pub fn after_run(
     answer
 }
 
-fn runs_of(w: &mut dyn RunWorld, sha: &str) -> Vec<String> {
+pub fn runs_of(w: &mut dyn RunWorld, sha: &str) -> Vec<String> {
     let printed = w.get(
         60,
         &format!("repos/{COPY}/actions/workflows/rust.yml/runs?head_sha={sha}&per_page=20"),
@@ -173,6 +195,7 @@ fn runs_of(w: &mut dyn RunWorld, sha: &str) -> Vec<String> {
         .as_array()
         .map(|runs| {
             runs.iter()
+                .filter(|r| runs_of_commit(r))
                 .filter_map(|r| {
                     r["id"]
                         .as_u64()
@@ -197,6 +220,7 @@ fn find_run(w: &mut dyn RunWorld, sha: &str, old: &[String]) -> Option<String> {
 struct Real {
     github: Github,
     log: PathBuf,
+    broken: Vec<(String, Broken)>,
 }
 
 impl RunWorld for Real {
@@ -232,6 +256,10 @@ impl RunWorld for Real {
             .map_or(0, |d| d.as_secs())
     }
 
+    fn broke(&mut self, system: &str, broken: Broken) {
+        self.broken.push((system.to_string(), broken));
+    }
+
     fn log(&mut self, text: &str) {
         if let Ok(mut file) = fs::OpenOptions::new()
             .create(true)
@@ -248,12 +276,14 @@ pub fn run_systems(
     sha: &str,
     log: &Path,
     say: &mut dyn FnMut(&str, &str),
+    broke: &mut dyn FnMut(&str, Broken),
 ) -> BTreeMap<String, String> {
     let _ = log.parent().map(fs::create_dir_all);
     let _ = fs::write(log, "");
     let mut w = Real {
         github: Github::new(),
         log: log.to_path_buf(),
+        broken: vec![],
     };
     let url = format!("https://github.com/{COPY}.git");
     let branch = format!("ci/{}", crate::ship::short(sha));
@@ -286,5 +316,8 @@ pub fn run_systems(
         &["push", &url, "--delete", &branch],
         &format!("--delete {branch}"),
     );
+    for (system, broken) in w.broken.drain(..) {
+        broke(&system, broken);
+    }
     answer
 }

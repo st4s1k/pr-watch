@@ -2,6 +2,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::compilers::CompilerLimit;
 use crate::cmds::files;
 use crate::cmds::strings::Strings;
+use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::windowstest::BRANCH_PREFIX;
 use crate::decisionswriting::DecisionsWriting;
 use crate::error::IoAt;
@@ -337,6 +338,16 @@ impl GitHooks {
             .unwrap_or_default()
     }
 
+    fn sweep_main_target(tools: &Path, step: &str) {
+        let Some(repo) = tools.parent() else {
+            return;
+        };
+        let folder = repo.display().to_string();
+        if let Err(why) = TargetSweep::run(tools, &[step.to_string(), folder]) {
+            eprintln!("live-after: target-sweep {step}: {why}");
+        }
+    }
+
     pub fn live_after(tools: &Path, args: &[String]) -> i32 {
         let (sha, parts) = args
             .split_first()
@@ -362,6 +373,7 @@ impl GitHooks {
         let already =
             !head.is_empty() && std::fs::read_to_string(&mark).is_ok_and(|s| s.trim() == head);
         if !already {
+            Self::sweep_main_target(tools, "stamp");
             let manifest = tools.join("board-window/Cargo.toml");
             let mut build = Command::new(Program::cargo());
             build

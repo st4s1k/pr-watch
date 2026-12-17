@@ -9,6 +9,7 @@ use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_sessions::handover::Handover;
 use prw_sessions::launch::Launcher;
+use prw_sessions::planhold::PlanHold;
 use prw_sessions::record::Record;
 use prw_store::fable::{self, Fable};
 use prw_store::pass::PassEvent;
@@ -26,7 +27,6 @@ use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::screen::Screen;
 
-const HOLD: &str = "plan-until";
 const STOPPED: &str = "plan-stopped";
 const SOURCE: &str = "plan-limit";
 
@@ -45,17 +45,7 @@ impl PlanLimit {
     }
 
     pub fn until(conn: &Db, cli: Cli, now: i64) -> Result<Option<i64>, Failure> {
-        let keep = keep::Keep::on(conn);
-        let kept = keep.note_get(HOLD, cli.word())?.or_else(|| {
-            cli.provider()
-                .info()
-                .has_local_usage_hold()
-                .then(|| keep.note_get(HOLD, "all").ok().flatten())
-                .flatten()
-        });
-        Ok(kept
-            .and_then(|text| text.parse::<i64>().ok())
-            .filter(|until| *until > now))
+        PlanHold::until(conn, cli, now)
     }
 
     pub fn stopped_until(conn: &Db, key: &str) -> Option<i64> {
@@ -206,16 +196,7 @@ impl PlanLimit {
         launcher: &Launcher,
     ) -> Result<(), Failure> {
         for cli in Cli::ALL {
-            let legacy = cli.provider().info().has_local_usage_hold()
-                && keep::Keep::on(ctx.conn).note_get(HOLD, "all")?.is_some();
-            let has_own = keep::Keep::on(ctx.conn)
-                .note_get(HOLD, cli.word())?
-                .is_some();
-            if (has_own || legacy) && Self::until(ctx.conn, cli, ctx.now)?.is_none() {
-                keep::Keep::on(ctx.conn).note_del(HOLD, cli.word())?;
-                if legacy {
-                    keep::Keep::on(ctx.conn).note_del(HOLD, "all")?;
-                }
+            if PlanHold::clear_expired(ctx.conn, cli, ctx.now)? {
                 prw_errors::Record::recovered(state_dir, &Self::source(cli));
             }
         }
@@ -251,9 +232,9 @@ impl PlanLimit {
         said: &str,
         reset: i64,
     ) -> Result<(), Failure> {
-        let kept = keep::Keep::on(ctx.conn).note_get(HOLD, cli.word())?;
+        let kept = PlanHold::get(ctx.conn, cli)?;
         if reset > ctx.now && kept.as_deref() != Some(reset.to_string().as_str()) {
-            keep::Keep::on(ctx.conn).note_put(HOLD, cli.word(), &reset.to_string())?;
+            PlanHold::set(ctx.conn, cli, reset)?;
             let source = Self::source(cli);
             let mut error = Report::new(
                 &source,

@@ -189,7 +189,7 @@ impl Found {
                 }
             };
             let text = serde_json::to_string(one).unwrap_or_default();
-            keep::Keep::on(ctx.conn).note_put(DETAIL, &format!("{key}/{id}"), &text)?;
+            PrItem::of(key, &id).set_detail(ctx.conn, &text)?;
             named.push(id);
         }
         if read == Read::References {
@@ -284,7 +284,7 @@ impl Found {
                 keep::Keep::on(ctx.conn).note_put("picked", &format!("{key}/{id}"), side)
             }
             (None, "") => Ok(()),
-            (None, why) => keep::Keep::on(ctx.conn).note_put("said", &format!("{key}/{id}"), why),
+            (None, why) => PrItem::of(&key, id).set_said(ctx.conn, why),
         };
         if let Err(why) = kept {
             return Said::no(format!("{toast}: {}", why.line));

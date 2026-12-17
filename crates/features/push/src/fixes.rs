@@ -9,7 +9,7 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
-use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
+use prw_pr::engine::{Answer, Ctx, StagedUnread};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
@@ -224,9 +224,9 @@ impl<'a> Stage<'a> {
             .iter()
             .any(|row| row.kind == "finding" && row.state == "staged");
         if review && finding_staged {
-            keep::Keep::on(ctx.conn).note_put(STAGED_UNREAD, key, "1")
+            StagedUnread::set(ctx.conn, key, "1")
         } else {
-            keep::Keep::on(ctx.conn).note_del(STAGED_UNREAD, key)
+            StagedUnread::clear(ctx.conn, key)
         }
     }
 

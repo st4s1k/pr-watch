@@ -96,6 +96,90 @@ impl PassEnded {
         keep::Keep::on(conn).note_put(PASS_ENDED, key, head)?;
         keep::Keep::on(conn).note_put(PASS_ENDED_AT, key, &clock::stamp(now))
     }
+
+    pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(PASS_ENDED, key)
+    }
+}
+
+pub struct Asked;
+
+impl Asked {
+    pub fn get(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
+        keep::Keep::on(conn).note_get(ASKED, key)
+    }
+
+    pub fn set(conn: &Db, key: &str, value: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(ASKED, key, value)
+    }
+}
+
+pub struct AppReady;
+
+impl AppReady {
+    pub fn set(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(APP_READY, key, "1")
+    }
+
+    pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(APP_READY, key)
+    }
+}
+
+pub struct PushNote;
+
+impl PushNote {
+    pub fn get(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
+        keep::Keep::on(conn).note_get(PUSH_NOTE, key)
+    }
+
+    pub fn set(conn: &Db, key: &str, text: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(PUSH_NOTE, key, text)
+    }
+
+    pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(PUSH_NOTE, key)
+    }
+}
+
+pub struct StagedMessage;
+
+impl StagedMessage {
+    pub fn get(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
+        keep::Keep::on(conn).note_get(STAGED_MESSAGE, key)
+    }
+
+    pub fn set(conn: &Db, key: &str, text: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(STAGED_MESSAGE, key, text)
+    }
+
+    pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(STAGED_MESSAGE, key)
+    }
+}
+
+pub struct StagedUnread;
+
+impl StagedUnread {
+    pub fn set(conn: &Db, key: &str, value: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(STAGED_UNREAD, key, value)
+    }
+
+    pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(STAGED_UNREAD, key)
+    }
+}
+
+pub struct TicketQuestions;
+
+impl TicketQuestions {
+    pub fn get(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
+        keep::Keep::on(conn).note_get(QUESTIONS, key)
+    }
+
+    pub fn set(conn: &Db, key: &str, text: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(QUESTIONS, key, text)
+    }
 }
 
 pub const PASS_MARK: &str = "pass-mark";

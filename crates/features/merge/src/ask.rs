@@ -6,7 +6,7 @@ use prw_core::config::Settings;
 use prw_core::githost::Wrote;
 use prw_core::log;
 use prw_errors::Report;
-use prw_pr::engine::{Ctx, ASKED, REBASED_SAME};
+use prw_pr::engine::{Asked, Ctx, REBASED_SAME};
 use prw_pr::picture::{Picture, Review};
 use prw_store::keep;
 use prw_types::clock;
@@ -160,7 +160,7 @@ impl Ask<'_> {
     fn first(&self, ctx: &mut Ctx, settings: &Settings) -> Result<(), Failure> {
         let (repo, picture) = (self.repo, self.picture);
         let key = picture.key.as_str();
-        if keep::Keep::on(ctx.conn).note_get(ASKED, key)?.is_some() {
+        if Asked::get(ctx.conn, key)?.is_some() {
             return Ok(());
         }
         let Some(ref ticket) = picture.ticket else {
@@ -180,7 +180,7 @@ impl Ask<'_> {
             .iter()
             .any(|review| person(&review.by, repo.me.as_ref()) && !review.mine);
         if !started && (!picture.requested.is_empty() || reviewed) {
-            return keep::Keep::on(ctx.conn).note_put(ASKED, key, "seen");
+            return Asked::set(ctx.conn, key, "seen");
         }
         if let Some((group, logins)) = settings.reviewer_group(&repo.name) {
             return self.group(ctx, &group, logins);
@@ -207,12 +207,12 @@ impl Ask<'_> {
             prw_errors::Record::recovered(ctx.state_dir, &self.source());
             keep::Keep::on(ctx.conn).note_put(TURN, repo.name.as_str(), &login)?;
             if asked {
-                keep::Keep::on(ctx.conn).note_put(ASKED, key, &login)?;
+                Asked::set(ctx.conn, key, &login)?;
                 log::action(&format!("{key}: asked {login} to review"));
                 return Ok(());
             }
         }
-        keep::Keep::on(ctx.conn).note_put(ASKED, key, "nobody")
+        Asked::set(ctx.conn, key, "nobody")
     }
 
     fn group(&self, ctx: &mut Ctx, group: &str, logins: Vec<String>) -> Result<(), Failure> {
@@ -244,7 +244,7 @@ impl Ask<'_> {
             }
         }
         prw_errors::Record::recovered(ctx.state_dir, &self.source());
-        keep::Keep::on(ctx.conn).note_put(ASKED, key, group)?;
+        Asked::set(ctx.conn, key, group)?;
         keep::Keep::on(ctx.conn).note_del(GROUP_ASKED, key)?;
         let people = asked.len();
         log::action(&format!(

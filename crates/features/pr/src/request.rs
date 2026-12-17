@@ -5,7 +5,10 @@ use prw_store::door::{self, Kept, Machine, Moved};
 use prw_store::keep::{self, Done};
 use prw_types::failure::{refused, usage, Failure};
 
-use crate::engine::{Answer, Ctx, Start, HELD_ASKED, PR, PUSH_NOTE, STAGED_MESSAGE, STOPPED_FROM};
+use crate::engine::{
+    Answer, Ctx, PushNote, StagedMessage, Start, HELD_ASKED, PR, PUSH_NOTE, STAGED_MESSAGE,
+    STOPPED_FROM,
+};
 use crate::event::PrEvent;
 use crate::fact::Fact;
 use crate::items::ItemRow;
@@ -431,8 +434,8 @@ impl PullRequest {
     fn forget_unsent(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         keep::Replies::on(ctx.conn).ended(ctx.reg, key, ctx.now)?;
         keep::Keep::on(ctx.conn).clear_staged(key)?;
-        keep::Keep::on(ctx.conn).note_del(PUSH_NOTE, key)?;
-        keep::Keep::on(ctx.conn).note_del(STAGED_MESSAGE, key)
+        PushNote::clear(ctx.conn, key)?;
+        StagedMessage::clear(ctx.conn, key)
     }
 
     pub fn sweep_unsent(ctx: &mut Ctx) -> Result<(), Failure> {

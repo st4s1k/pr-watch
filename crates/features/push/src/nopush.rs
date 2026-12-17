@@ -5,7 +5,7 @@ use std::path::Path;
 
 use prw_core::git::Git;
 use prw_core::table::Who;
-use prw_pr::engine::{Ctx, PrivateHead, PASS_ENDED};
+use prw_pr::engine::{Ctx, PassEnded, PrivateHead};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem, FIXED_AT};
 use prw_pr::picture::Thread;
@@ -106,7 +106,7 @@ impl NoPush<'_> {
         }
         if !pushed.is_empty() {
             PrivateHead::clear(ctx.conn, key)?;
-            keep::Keep::on(ctx.conn).note_del(PASS_ENDED, key)?;
+            PassEnded::clear(ctx.conn, key)?;
         }
         let unchanged = SayMove {
             event: SayEvent::Due,

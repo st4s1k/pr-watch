@@ -5,7 +5,7 @@ use prw_types::optid::OptionId;
 use prw_types::{CommitSha, TicketKey};
 use serde::{Deserialize, Serialize};
 
-use crate::engine::{Ctx, APP_DRAFT, APP_READY, PR};
+use crate::engine::{Ctx, APP_DRAFT, PR};
 use crate::fact::Fact;
 use crate::outcome::Outcome;
 use crate::pr::Pr;
@@ -599,7 +599,7 @@ impl Picture {
         if kept.note_get(APP_DRAFT, key)?.is_some() {
             kept.note_del(APP_DRAFT, key)?;
             if ready {
-                kept.note_put(APP_READY, key, "1")?;
+                crate::engine::AppReady::set(conn, key)?;
             }
         }
         Ok(())

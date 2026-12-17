@@ -6,7 +6,7 @@ use prw_types::failure::Failure;
 
 use crate::engine::Ctx;
 use crate::item::ItemEvent;
-use crate::items::{ItemRow, PrItem, SAID};
+use crate::items::{ItemRow, PrItem};
 
 pub const ROUNDS: u32 = 3;
 const ROUNDS_KEPT: &str = "rounds";
@@ -40,8 +40,9 @@ impl<'a> Debate<'a> {
         job: &str,
     ) -> Result<(), Failure> {
         let pr = self.pr;
-        PrItem::of(pr, item).advance(ctx, ItemEvent::YourCall, who, job)?;
-        keep::Keep::on(ctx.conn).note_put(SAID, &format!("{pr}/{item}"), why)
+        let item_ref = PrItem::of(pr, item);
+        item_ref.advance(ctx, ItemEvent::YourCall, who, job)?;
+        item_ref.set_said(ctx.conn, why)
     }
 
     pub fn answered(

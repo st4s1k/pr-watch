@@ -7,7 +7,7 @@ use prw_core::lent::{self, Lent};
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{PrItem, DETAIL, OPEN_FINDING};
+use prw_pr::items::{PrItem, OPEN_FINDING};
 use prw_pr::moves::{Moves, WHAT};
 use prw_pr::request::PullRequest;
 use prw_store::keep;
@@ -80,7 +80,7 @@ impl Hand<'_> {
         keep::Keep::on(ctx.conn).note_put(WHAT, &format!("{key}/{id}"), what)?;
         let why = why.map(|why| why.split_whitespace().collect::<Vec<_>>().join(" "));
         let detail = json!({"what": what, "why": why, "by": by, "at": clock::stamp(ctx.now), "finding": finding});
-        keep::Keep::on(ctx.conn).note_put(DETAIL, &format!("{key}/{id}"), &detail.to_string())?;
+        PrItem::of(&key, &id).set_detail(ctx.conn, &detail.to_string())?;
         if let Some(finding) = finding {
             keep::Keep::on(ctx.conn).note_put(RIDES, &format!("{key}/{id}"), finding)?;
         }

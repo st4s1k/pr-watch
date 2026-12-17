@@ -1,10 +1,9 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_pr::engine::{Ctx, ASKED};
+use prw_pr::engine::{Asked, Ctx};
 use prw_pr::picture::Picture;
 use prw_pr::prchange::{PrChange, Reviewers};
-use prw_store::keep;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 
@@ -83,10 +82,9 @@ impl ReviewersPress<'_> {
         group: Option<&str>,
     ) -> Result<(), Failure> {
         Picture::reviewers_changed(ctx, key, &asked.add, &asked.remove)?;
-        let notes = keep::Keep::on(ctx.conn);
         match group {
-            Some(group) => notes.note_put(ASKED, key, group),
-            None if notes.note_get(ASKED, key)?.is_none() => notes.note_put(ASKED, key, "seen"),
+            Some(group) => Asked::set(ctx.conn, key, group),
+            None if Asked::get(ctx.conn, key)?.is_none() => Asked::set(ctx.conn, key, "seen"),
             None => Ok(()),
         }
     }

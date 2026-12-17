@@ -125,6 +125,22 @@ impl<'a> PrItem<'a> {
         Machine::read(conn, &key_of(self.pr, self.item))
     }
 
+    pub fn said(&self, conn: &Db) -> Result<Option<String>, Failure> {
+        keep::Keep::on(conn).note_get(SAID, &key_of(self.pr, self.item))
+    }
+
+    pub fn set_said(&self, conn: &Db, text: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(SAID, &key_of(self.pr, self.item), text)
+    }
+
+    pub fn detail(&self, conn: &Db) -> Result<Option<String>, Failure> {
+        keep::Keep::on(conn).note_get(DETAIL, &key_of(self.pr, self.item))
+    }
+
+    pub fn set_detail(&self, conn: &Db, detail: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(DETAIL, &key_of(self.pr, self.item), detail)
+    }
+
     fn ready(&self, ctx: &mut Ctx, found: bool) -> Result<Machine<Item>, Failure> {
         let (pr, item) = (self.pr, self.item);
         if found {

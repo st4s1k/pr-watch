@@ -100,19 +100,13 @@ impl<'a> Pictures<'a> {
             .as_ref()
             .is_some_and(|row| row.state == LEGACY_WAITS_FOR_GITHUB)
         {
-            ctx.conn
-                .write(|tx| {
-                    tx.exec(
-                        "UPDATE states SET state = ?1 WHERE tbl = ?2 AND key = ?3 AND state = ?4",
-                        prw_store::store::params![
-                            Pr::WaitsForApproval.id(),
-                            PR,
-                            key,
-                            LEGACY_WAITS_FOR_GITHUB
-                        ],
-                    )
-                })
-                .map_err(Failure::from)?;
+            door::Kept::rename_state(
+                ctx.conn,
+                PR,
+                key,
+                LEGACY_WAITS_FOR_GITHUB,
+                Pr::WaitsForApproval.id(),
+            )?;
         }
         let seen_before = kept.is_some();
         let mut answer = if seen_before {

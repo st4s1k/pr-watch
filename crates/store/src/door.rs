@@ -452,6 +452,24 @@ impl Kept {
         Ok(gone)
     }
 
+    pub fn rename_state(
+        conn: &mut Db,
+        tbl: &str,
+        key: &str,
+        from: &str,
+        to: &str,
+    ) -> Result<bool, Failure> {
+        let moved = conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE states SET state = ?1 WHERE tbl = ?2 AND key = ?3 AND state = ?4",
+                    params![to, tbl, key, from],
+                )
+            })
+            .map_err(broken)?;
+        Ok(moved > 0)
+    }
+
     pub fn prune(
         conn: &mut Db,
         reg: &Registry,

@@ -14,7 +14,7 @@ use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
-use crate::engine::QUESTIONS;
+use crate::engine::TicketQuestions;
 
 const RULES: &str = "ticket's rules: your user's rules for this ticket, read only; read them, and the skills they name, before any finding. A finding never asks for what they rule out (a title, a PR state, a layout they set)";
 const ARCHITECT: &str = "architect";
@@ -196,8 +196,7 @@ impl ForReview<'_> {
     }
 
     fn questions(conn: &Db, key: &str) -> Vec<Value> {
-        keep::Keep::on(conn)
-            .note_get(QUESTIONS, key)
+        TicketQuestions::get(conn, key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
@@ -247,11 +246,7 @@ impl ForReview<'_> {
             found.push(q_id);
         }
         if !found.is_empty() {
-            keep::Keep::on(conn).note_put(
-                QUESTIONS,
-                ticket.as_str(),
-                &Value::Array(all).to_string(),
-            )?;
+            TicketQuestions::set(conn, ticket.as_str(), &Value::Array(all).to_string())?;
         }
         Ok(found)
     }

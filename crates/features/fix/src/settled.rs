@@ -5,7 +5,7 @@ use prw_core::table::Who;
 use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{ItemRow, PrItem, FIXED_AT, SAID};
+use prw_pr::items::{ItemRow, PrItem, FIXED_AT};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::fixsession::FixSession;
@@ -256,7 +256,7 @@ impl Of<'_, '_> {
         } else {
             self.close.why
         };
-        keep::Keep::on(ctx.conn).note_put(SAID, &format!("{}/{id}", self.key), text)
+        PrItem::of(self.key, id).set_said(ctx.conn, text)
     }
 
     fn message_moved(&self, ctx: &Ctx, thread: &prw_pr::picture::Thread) -> Result<bool, Failure> {
@@ -442,7 +442,7 @@ impl Of<'_, '_> {
     fn no_change(&self, ctx: &mut Ctx, row: &ItemRow) -> Result<String, Failure> {
         let (key, id) = (self.key, row.item.as_str());
         if row.kind == "check" {
-            keep::Keep::on(ctx.conn).note_put(SAID, &format!("{key}/{id}"), self.close.why)?;
+            PrItem::of(key, id).set_said(ctx.conn, self.close.why)?;
             keep::Keep::on(ctx.conn).note_put(
                 SAID_AT,
                 &format!("{key}/{id}"),
@@ -466,9 +466,7 @@ impl Of<'_, '_> {
         match row.state.as_str() {
             "open" | "asked" | "debating" => {}
             "your_call" => {
-                let why = keep::Keep::on(ctx.conn)
-                    .note_get(SAID, &format!("{key}/{id}"))?
-                    .unwrap_or_default();
+                let why = PrItem::of(key, id).said(ctx.conn)?.unwrap_or_default();
                 return Err(refused(format!(
                     "{id} went to you ({why}): answer it no more, you pick on the card"
                 )));

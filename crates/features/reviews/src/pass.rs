@@ -2,7 +2,7 @@ use prw_core::state::table_of;
 use prw_core::table::{TableDef, Who};
 use prw_pr::debate::Debate;
 use prw_pr::engine::{
-    Ctx, PassEnded, PASS_ENDED, PASS_MARK, PASS_SESSION, PASS_SHORT, STAGED_UNREAD,
+    Ctx, PassEnded, StagedUnread, PASS_ENDED, PASS_MARK, PASS_SESSION, PASS_SHORT,
 };
 use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
@@ -216,7 +216,7 @@ impl<'a> ReviewPass<'a> {
         {
             return keep::Keep::on(ctx.conn).note_del(PASS_SHORT, key);
         }
-        keep::Keep::on(ctx.conn).note_del(STAGED_UNREAD, key)?;
+        StagedUnread::clear(ctx.conn, key)?;
         let began = keep::Keep::on(ctx.conn)
             .note_get(PASS_MARK, key)?
             .and_then(|mark| serde_json::from_str::<Mark>(&mark).ok())

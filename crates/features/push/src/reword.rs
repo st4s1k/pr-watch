@@ -1,5 +1,4 @@
-use prw_pr::engine::{Ctx, STAGED_MESSAGE};
-use prw_store::keep;
+use prw_pr::engine::{Ctx, StagedMessage};
 use prw_types::failure::{refused, usage, Failure};
 
 pub struct Reword<'a>(pub &'a str);
@@ -23,15 +22,15 @@ impl Reword<'_> {
                 self.0
             )));
         }
-        keep::Keep::on(ctx.conn).note_put(STAGED_MESSAGE, self.0, text)
+        StagedMessage::set(ctx.conn, self.0, text)
     }
 
     pub fn kept(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
-        keep::Keep::on(ctx.conn).note_get(STAGED_MESSAGE, self.0)
+        StagedMessage::get(ctx.conn, self.0)
     }
 
     pub fn forget(&self, ctx: &Ctx) -> Result<(), Failure> {
-        keep::Keep::on(ctx.conn).note_del(STAGED_MESSAGE, self.0)
+        StagedMessage::clear(ctx.conn, self.0)
     }
 }
 

@@ -3,7 +3,7 @@ use prw_core::table::Who;
 use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{ItemRow, PrItem, SAID};
+use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::request::PullRequest;
 use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
@@ -78,9 +78,7 @@ impl Settle {
             .find(|row| row.item == id && row.kind == "finding")
             .ok_or_else(|| refused(format!("{key} has no finding {id}")))?;
         if row.state == "your_call" {
-            let why = keep::Keep::on(ctx.conn)
-                .note_get(SAID, &format!("{key}/{id}"))?
-                .unwrap_or_default();
+            let why = PrItem::of(key, id).said(ctx.conn)?.unwrap_or_default();
             return Err(refused(format!(
                 "{id} went to you ({why}): you pick on the card"
             )));
@@ -118,11 +116,11 @@ impl Settle {
             Who::Session(session),
             PullRequest::load(ctx, key)?.into_kept().job,
         );
-        let at = format!("{key}/{id}");
         Debate::of(key).read(ctx.conn, id)?;
         let ends = |ctx: &mut Ctx, event: ItemEvent| {
-            PrItem::of(key, id).advance(ctx, event, by, &job)?;
-            keep::Keep::on(ctx.conn).note_put(SAID, &at, &texts[0])
+            let item = PrItem::of(key, id);
+            item.advance(ctx, event, by, &job)?;
+            item.set_said(ctx.conn, &texts[0])
         };
         let said = match word {
             "agreed" => {
@@ -140,6 +138,7 @@ impl Settle {
                 format!("left as is: {}", texts[0])
             }
             _ => {
+                let at = format!("{key}/{id}");
                 let again = Self::said_again(ctx, &at, &texts)? || word == "repeated";
                 if again {
                     let why = "a position repeated";

@@ -9,7 +9,7 @@ use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::Report;
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, StagedUnread};
 use prw_pr::request::PullRequest;
 use prw_sessions::{end::End, launch::Launcher, record::Record};
 use prw_settings::prauto::PrAuto;
@@ -370,7 +370,7 @@ impl Act {
         }
         if !Self::by_itself(ctx, state_dir, key) {
             prw_pr::debate::Debate::of(key).forget(ctx.conn)?;
-            return keep::Keep::on(ctx.conn).note_del(prw_pr::engine::STAGED_UNREAD, key);
+            return StagedUnread::clear(ctx.conn, key);
         }
         if let Some(why) = rules.too_big(picture.size) {
             return keep::Keep::on(ctx.conn).note_put(NOT_STARTED, key, &why);

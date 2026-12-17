@@ -5490,3 +5490,391 @@ a pair counts when Jaccard overlap exceeds 1/3 (shared / union > 1/3), adding th
         assert!(sources().iter().any(|(k, _, _)| k == "core"));
     }
 }
+
+mod note_owners {
+    use super::code_shape::{is_ident, literal_end, sources};
+    use std::collections::{BTreeMap, BTreeSet};
+
+    fn strip_comments_and_tests(text: &str) -> String {
+        let mut bytes = text.as_bytes().to_vec();
+        let src = bytes.clone();
+        let mut i = 0;
+        while i < src.len() {
+            if src[i] == b'/' && matches!(src.get(i + 1), Some(b'/' | b'*')) {
+                if let Some(end) = literal_end(&src, i) {
+                    let limit = end.min(bytes.len());
+                    for b in &mut bytes[i..limit] {
+                        if *b != b'\n' {
+                            *b = b' ';
+                        }
+                    }
+                    i = end.max(i + 1);
+                    continue;
+                }
+            }
+            if let Some(end) = literal_end(&src, i) {
+                i = end.max(i + 1);
+            } else {
+                i += 1;
+            }
+        }
+        let s = String::from_utf8_lossy(&bytes);
+        if let Some(at) = s.find("#[cfg(test)]") {
+            let mut depth = 0usize;
+            let mut end = bytes.len();
+            let mut in_body = false;
+            for (k, &b) in bytes.iter().enumerate().skip(at + 12) {
+                match b {
+                    b';' if !in_body && depth == 0 => {
+                        end = k + 1;
+                        break;
+                    }
+                    b'{' => {
+                        in_body = true;
+                        depth += 1;
+                    }
+                    b'}' if in_body => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = k + 1;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            for b in &mut bytes[at..end] {
+                if *b != b'\n' {
+                    *b = b' ';
+                }
+            }
+        }
+        String::from_utf8(bytes).unwrap_or_default()
+    }
+
+    fn stem(path: &str) -> String {
+        let file = path.rsplit('/').next().unwrap_or(path);
+        let name = file.strip_suffix(".rs").unwrap_or(file);
+        if name == "mod" {
+            path.rsplit('/').nth(1).unwrap_or(name).to_ascii_lowercase()
+        } else {
+            name.to_ascii_lowercase()
+        }
+    }
+
+    fn collect_consts(files: &[(String, String, String)]) -> Consts {
+        let mut out = Consts::default();
+        for (crate_key, path, text) in files {
+            let cleaned = strip_comments_and_tests(text);
+            let st = stem(path);
+            let mut rest = cleaned.as_str();
+            while let Some(pos) = rest.find("const ") {
+                let after = &rest[pos + 6..];
+                let name: String = after
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !name.is_empty() {
+                    if let Some(eq) = after.find('=') {
+                        let header = &after[name.len()..eq];
+                        let rhs = after[eq + 1..].trim_start();
+                        if header.contains("str") && rhs.starts_with('"') {
+                            if let Some(end) = literal_end(rhs.as_bytes(), 0) {
+                                let val = rhs[1..end - 1].to_string();
+                                out.per_file
+                                    .insert((path.clone(), name.clone()), val.clone());
+                                out.by_mod
+                                    .entry((st.clone(), name.clone()))
+                                    .or_default()
+                                    .insert(val.clone());
+                                out.by_crate
+                                    .entry((crate_key.clone(), name.clone()))
+                                    .or_default()
+                                    .insert(val.clone());
+                                out.by_ident.entry(name).or_default().insert(val);
+                            }
+                        }
+                    }
+                }
+                rest = after;
+            }
+        }
+        out
+    }
+
+    #[derive(Default)]
+    struct Consts {
+        per_file: BTreeMap<(String, String), String>,
+        by_mod: BTreeMap<(String, String), BTreeSet<String>>,
+        by_crate: BTreeMap<(String, String), BTreeSet<String>>,
+        by_ident: BTreeMap<String, BTreeSet<String>>,
+    }
+
+    fn split_use_items(inner: &str) -> Vec<&str> {
+        let mut out = Vec::new();
+        let mut depth = 0usize;
+        let mut start = 0usize;
+        for (i, ch) in inner.char_indices() {
+            match ch {
+                '{' => depth += 1,
+                '}' => depth = depth.saturating_sub(1),
+                ',' if depth == 0 => {
+                    out.push(&inner[start..i]);
+                    start = i + 1;
+                }
+                _ => {}
+            }
+        }
+        out.push(&inner[start..]);
+        out
+    }
+
+    fn find_in_use_tree(prefix: &str, tree: &str, ident: &str) -> Option<String> {
+        let tree = tree.trim();
+        if tree.is_empty() {
+            return None;
+        }
+        if let Some(open) = tree.find('{') {
+            let close = tree.rfind('}')?;
+            let head = tree[..open].trim().trim_end_matches("::").trim();
+            let next_prefix = match (prefix.is_empty(), head.is_empty()) {
+                (true, _) => head.to_string(),
+                (false, true) => prefix.to_string(),
+                (false, false) => format!("{prefix}::{head}"),
+            };
+            for item in split_use_items(&tree[open + 1..close]) {
+                if let Some(found) = find_in_use_tree(&next_prefix, item, ident) {
+                    return Some(found);
+                }
+            }
+            return None;
+        }
+        let (path, alias) = tree
+            .split_once(" as ")
+            .map_or((tree, None), |(p, a)| (p.trim(), Some(a.trim())));
+        let local = alias.unwrap_or_else(|| path.rsplit("::").next().unwrap_or(path).trim());
+        if local != ident {
+            return None;
+        }
+        let full = if prefix.is_empty() {
+            path.to_string()
+        } else {
+            format!("{prefix}::{path}")
+        };
+        let mut parts: Vec<&str> = full.split("::").map(str::trim).collect();
+        parts.pop();
+        parts.pop().map(str::to_ascii_lowercase)
+    }
+
+    fn imported_mod(cleaned: &str, ident: &str) -> Option<String> {
+        let b = cleaned.as_bytes();
+        let mut i = 0usize;
+        while i < b.len() {
+            if b[i..].starts_with(b"use")
+                && (i == 0 || !is_ident(b[i - 1]))
+                && b.get(i + 3).is_some_and(u8::is_ascii_whitespace)
+            {
+                let start = i + 3;
+                if let Some(rel_end) = cleaned[start..].find(';') {
+                    let stmt = &cleaned[start..start + rel_end];
+                    if let Some(found) = find_in_use_tree("", stmt, ident) {
+                        return Some(found);
+                    }
+                    i = start + rel_end + 1;
+                    continue;
+                }
+            }
+            i += 1;
+        }
+        None
+    }
+
+    fn resolve(
+        consts: &Consts,
+        crate_key: &str,
+        path: &str,
+        cleaned: &str,
+        arg: &str,
+    ) -> Option<String> {
+        let arg = arg.trim();
+        if arg.starts_with('"') && arg.ends_with('"') && arg.len() >= 2 {
+            return Some(arg[1..arg.len() - 1].to_string());
+        }
+        let ident = arg.rsplit("::").next()?.trim();
+        if !ident.chars().all(|c| c.is_ascii_uppercase() || c == '_') {
+            return None;
+        }
+        if let Some(qual) = arg.rsplit("::").nth(1) {
+            let q = qual.trim().to_ascii_lowercase();
+            if q != "self" {
+                if let Some(vals) = consts.by_mod.get(&(q, ident.to_string())) {
+                    if vals.len() == 1 {
+                        return vals.iter().next().cloned();
+                    }
+                }
+            }
+        }
+        if let Some(val) = consts.per_file.get(&(path.to_string(), ident.to_string())) {
+            return Some(val.clone());
+        }
+        if let Some(m) = imported_mod(cleaned, ident) {
+            if let Some(vals) = consts.by_mod.get(&(m, ident.to_string())) {
+                if vals.len() == 1 {
+                    return vals.iter().next().cloned();
+                }
+            }
+        }
+        if let Some(vals) = consts
+            .by_crate
+            .get(&(crate_key.to_string(), ident.to_string()))
+        {
+            if vals.len() == 1 {
+                return vals.iter().next().cloned();
+            }
+        }
+        consts
+            .by_ident
+            .get(ident)
+            .filter(|vals| vals.len() == 1)
+            .and_then(|vals| vals.iter().next().cloned())
+    }
+
+    fn violations(files: &[(String, String, String)]) -> Vec<String> {
+        let filtered: Vec<(String, String, String)> = files
+            .iter()
+            .filter(|(_, p, _)| p != "crates/store/src/door.rs" && p != "crates/store/src/keep.rs")
+            .cloned()
+            .collect();
+        let consts = collect_consts(&filtered);
+        let mut writes: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
+        for (crate_key, path, text) in &filtered {
+            let cleaned = strip_comments_and_tests(text);
+            let b = cleaned.as_bytes();
+            let mut i = 0;
+            while i < b.len() {
+                if b[i] == b'"' || (b[i] == b'r' && b.get(i + 1) == Some(&b'"')) {
+                    if let Some(end) = literal_end(b, i) {
+                        i = end.max(i + 1);
+                        continue;
+                    }
+                }
+                for method in ["note_put", "note_del_under", "note_del", "note_claim"] {
+                    if b[i..].starts_with(method.as_bytes()) && (i == 0 || !is_ident(b[i - 1])) {
+                        let mut k = i + method.len();
+                        while k < b.len() && b[k].is_ascii_whitespace() {
+                            k += 1;
+                        }
+                        if b.get(k) == Some(&b'(') {
+                            let arg_start = k + 1;
+                            let mut depth = 0usize;
+                            let mut arg_end = b.len();
+                            for (p, &ch) in b.iter().enumerate().skip(arg_start) {
+                                match ch {
+                                    b'(' => depth += 1,
+                                    b')' | b',' if depth == 0 => {
+                                        arg_end = p;
+                                        break;
+                                    }
+                                    b')' => depth -= 1,
+                                    _ => {}
+                                }
+                            }
+                            let arg = &cleaned[arg_start..arg_end];
+                            if let Some(kind) = resolve(&consts, crate_key, path, &cleaned, arg) {
+                                let line = cleaned[..i].matches('\n').count() + 1;
+                                writes
+                                    .entry(kind)
+                                    .or_default()
+                                    .entry(crate_key.clone())
+                                    .or_default()
+                                    .push(format!("{path}:{line}"));
+                            }
+                        }
+                    }
+                }
+                i += 1;
+            }
+        }
+        writes
+            .into_iter()
+            .filter(|(_, by_crate)| by_crate.len() >= 2)
+            .map(|(kind, by_crate)| {
+                let places: Vec<String> = by_crate
+                    .into_iter()
+                    .map(|(c, ls)| format!("{c} ({})", ls.join(", ")))
+                    .collect();
+                format!("note `{kind}` written by 2+ crates: {}", places.join("; "))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn each_note_kind_has_one_writer_crate() {
+        let found = violations(&sources());
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_planted_two_crate_note_write_fails() {
+        let same_crate = vec![
+            (
+                "alpha".to_string(),
+                "crates/alpha/src/a.rs".to_string(),
+                "fn f() { keep.note_put(\"mine\", k, v); }".to_string(),
+            ),
+            (
+                "alpha".to_string(),
+                "crates/alpha/src/b.rs".to_string(),
+                "fn g() { keep.note_del(\"mine\", k); }".to_string(),
+            ),
+        ];
+        assert_eq!(violations(&same_crate), Vec::<String>::new());
+
+        let cross = vec![
+            (
+                "alpha".to_string(),
+                "crates/alpha/src/a.rs".to_string(),
+                "const SHARED: &str = \"shared\";\nfn f() { keep.note_put(SHARED, k, v); }"
+                    .to_string(),
+            ),
+            (
+                "beta".to_string(),
+                "crates/beta/src/b.rs".to_string(),
+                "fn g() { keep.note_del(\"shared\", k); }".to_string(),
+            ),
+        ];
+        let found = violations(&cross);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("shared"), "{}", found[0]);
+        assert!(found[0].contains("alpha"), "{}", found[0]);
+        assert!(found[0].contains("beta"), "{}", found[0]);
+    }
+
+    #[test]
+    fn a_planted_multiline_use_of_non_unique_const_fails() {
+        let files = vec![
+            (
+                "alpha".to_string(),
+                "crates/alpha/src/a.rs".to_string(),
+                "pub const ASKED: &str = \"asked\";\nfn f() { keep.note_put(ASKED, k, v); }"
+                    .to_string(),
+            ),
+            (
+                "gamma".to_string(),
+                "crates/gamma/src/g.rs".to_string(),
+                "const ASKED: &str = \"other-asked\";".to_string(),
+            ),
+            (
+                "beta".to_string(),
+                "crates/beta/src/b.rs".to_string(),
+                "use prw_alpha::a::{\n    Ctx,\n    ASKED,\n};\nfn g() { keep.note_del(ASKED, k); }"
+                    .to_string(),
+            ),
+        ];
+        let found = violations(&files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("asked"), "{}", found[0]);
+        assert!(found[0].contains("alpha"), "{}", found[0]);
+        assert!(found[0].contains("beta"), "{}", found[0]);
+    }
+}

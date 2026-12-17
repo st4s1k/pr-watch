@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::log;
-use prw_pr::autofix;
+use prw_pr::autofix::{self, FixOwner};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
@@ -109,30 +109,28 @@ impl Held<'_> {
                 .by_in(&looked, ctx.conn, state_dir);
             match holder {
                 Some(name) if existing.get(key) != Some(&name) => {
-                    keep::Keep::on(ctx.conn).note_put(autofix::HELD_BY, key, &name)?;
+                    FixOwner::set_held_by(ctx.conn, key, &name)?;
                 }
                 None if existing.contains_key(key) => {
-                    keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, key)?;
+                    FixOwner::clear_held_by(ctx.conn, key)?;
                 }
                 _ => {}
             }
         }
         for key in existing.keys() {
             if !open.contains(key) {
-                keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, key)?;
+                FixOwner::clear_held_by(ctx.conn, key)?;
             }
         }
         Ok(())
     }
 
     pub fn take(ctx: &mut Ctx, key: &str, stay: i64) -> Result<(), Failure> {
-        let kept = keep::Keep::on(ctx.conn)
-            .note_get(autofix::TAKEN, key)?
-            .and_then(|at| at.parse::<i64>().ok());
+        let kept = FixOwner::taken(ctx.conn, key)?;
         if kept.is_some_and(|at| at >= stay) {
             return Ok(());
         }
-        keep::Keep::on(ctx.conn).note_put(autofix::TAKEN, key, &ctx.now.to_string())
+        FixOwner::set_taken(ctx.conn, key, ctx.now)
     }
 
     pub fn tell(

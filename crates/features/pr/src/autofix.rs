@@ -29,6 +29,28 @@ impl<'a> FixOwner<'a> {
         FixOwner { conn, global }
     }
 
+    pub fn taken(conn: &Db, key: &str) -> Result<Option<i64>, Failure> {
+        Ok(keep::Keep::on(conn)
+            .note_get(TAKEN, key)?
+            .and_then(|at| at.parse::<i64>().ok()))
+    }
+
+    pub fn set_taken(conn: &Db, key: &str, at: i64) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(TAKEN, key, &at.to_string())
+    }
+
+    pub fn clear_taken(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(TAKEN, key)
+    }
+
+    pub fn set_held_by(conn: &Db, key: &str, name: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(HELD_BY, key, name)
+    }
+
+    pub fn clear_held_by(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(HELD_BY, key)
+    }
+
     pub fn took_ticket(conn: &Db, ticket: Option<&TicketKey>) -> bool {
         let Some(ticket) = ticket else {
             return false;

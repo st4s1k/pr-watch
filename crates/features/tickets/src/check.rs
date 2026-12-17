@@ -11,7 +11,6 @@ use prw_sessions::handover::Handover;
 use prw_sessions::keys::Keys;
 use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
-use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -282,11 +281,7 @@ impl Check<'_> {
             };
             if let Ok(Some(next_id)) = Handover::continue_on_other(launcher, conn, &session, now) {
                 let reset = now + 3600;
-                let _ = keep::Keep::on(conn).note_put(
-                    "plan-until",
-                    session.cli.word(),
-                    &reset.to_string(),
-                );
+                let _ = prw_sessions::planhold::PlanHold::set(conn, session.cli, reset);
                 let line = format!(
                     "{}: {} hit its limit ({said}), continued as {next_id}",
                     session.key,

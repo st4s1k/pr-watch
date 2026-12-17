@@ -171,7 +171,7 @@ impl Claims<'_> {
         let own = claim.own();
         let reached = Self::reach(conn, key);
         for one in &reached {
-            keep::Keep::on(conn).note_del(autofix::TAKEN, one)?;
+            autofix::FixOwner::clear_taken(conn, one)?;
         }
         let rows = Read::kept(conn);
         let rows = read::all(&rows);
@@ -212,7 +212,7 @@ impl Claims<'_> {
         };
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
-                keep::Keep::on(ctx.conn).note_del(autofix::TAKEN, &pr.key())?;
+                autofix::FixOwner::clear_taken(ctx.conn, &pr.key())?;
                 pr.leave_fixing(
                     &mut ctx,
                     sessions,
@@ -352,11 +352,11 @@ impl GiveBack<'_> {
             .collect();
         if take {
             if Claims::held(conn, key).is_none() {
-                keep::Keep::on(conn).note_put(autofix::TAKEN, key, &now.to_string())?;
+                autofix::FixOwner::set_taken(conn, key, now)?;
             }
             for pr in &open_prs {
-                keep::Keep::on(conn).note_put(autofix::TAKEN, &pr.key(), &now.to_string())?;
-                keep::Keep::on(conn).note_del(autofix::HELD_BY, &pr.key())?;
+                autofix::FixOwner::set_taken(conn, &pr.key(), now)?;
+                autofix::FixOwner::clear_held_by(conn, &pr.key())?;
             }
         }
         let mut ctx = Ctx {

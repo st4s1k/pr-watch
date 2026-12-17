@@ -12,7 +12,6 @@ use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
-use prw_store::keep;
 use prw_store::store::{self, Db};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -21,11 +20,11 @@ use prw_usage::agy::{AgyAnswer, RealAgyUsage};
 use prw_usage::held::Held;
 
 use crate::launch::Launcher;
+use crate::planhold::PlanHold;
 use crate::record::Record;
 use crate::usage::SessionUsage;
 use crate::Error;
 
-const HOLD: &str = "plan-until";
 const TURNS: usize = 6;
 const TURN_CHARS: usize = 600;
 const TAIL: u64 = 64 * 1024;
@@ -34,16 +33,7 @@ pub struct Handover;
 
 impl Handover {
     pub fn plan_until(conn: &Db, cli: Cli, now: i64) -> Option<i64> {
-        let keep = keep::Keep::on(conn);
-        let kept = keep.note_get(HOLD, cli.word()).ok().flatten().or_else(|| {
-            cli.provider()
-                .info()
-                .has_local_usage_hold()
-                .then(|| keep.note_get(HOLD, "all").ok().flatten())
-                .flatten()
-        });
-        kept.and_then(|text| text.parse::<i64>().ok())
-            .filter(|until| *until > now)
+        PlanHold::until(conn, cli, now).ok().flatten()
     }
 
     pub(crate) fn agy_groups_reset(groups: &[UsageGroup], model: &str, now: i64) -> Option<i64> {

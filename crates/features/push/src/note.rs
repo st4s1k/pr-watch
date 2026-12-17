@@ -1,7 +1,7 @@
 use prw_core::log;
 use prw_core::table::Who;
-use prw_pr::engine::{Ctx, PUSH_NOTE};
-use prw_store::keep::{self, Say, SayEvent, SayMove};
+use prw_pr::engine::{self, Ctx};
+use prw_store::keep::{Say, SayEvent, SayMove};
 use prw_types::failure::{usage, Failure};
 use prw_types::footer::Footer;
 use prw_types::prkey::PrKey;
@@ -25,7 +25,7 @@ impl PushNote<'_> {
         if text.trim().is_empty() {
             return Ok(());
         }
-        keep::Keep::on(ctx.conn).note_put(PUSH_NOTE, key, text)?;
+        engine::PushNote::set(ctx.conn, key, text)?;
         Self::written(ctx, key)
     }
 
@@ -49,7 +49,7 @@ impl PushNote<'_> {
     }
 
     fn send_kept(&self, ctx: &mut Ctx, repo: &Repo, key: &str) -> Result<(), Failure> {
-        let Some(text) = keep::Keep::on(ctx.conn).note_get(PUSH_NOTE, key)? else {
+        let Some(text) = engine::PushNote::get(ctx.conn, key)? else {
             return Ok(());
         };
         let number = key.parse::<PrKey>()?.number();
@@ -68,8 +68,8 @@ impl PushNote<'_> {
             return Ok(());
         }
         log::action(&format!("{key}: the push note is posted"));
-        if keep::Keep::on(ctx.conn).note_get(PUSH_NOTE, key)? == Some(text) {
-            keep::Keep::on(ctx.conn).note_del(PUSH_NOTE, key)
+        if engine::PushNote::get(ctx.conn, key)? == Some(text) {
+            engine::PushNote::clear(ctx.conn, key)
         } else {
             Self::written(ctx, key)
         }

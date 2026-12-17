@@ -5,7 +5,7 @@ use prw_core::events;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
 use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
-use prw_pr::engine::QUESTIONS;
+use prw_pr::engine::TicketQuestions;
 use prw_store::chat::Chat;
 use prw_store::door::{self, Machine};
 use prw_store::keep;
@@ -193,8 +193,7 @@ impl Question {
     }
 
     pub fn all(conn: &Db, key: &str) -> Vec<Value> {
-        keep::Keep::on(conn)
-            .note_get(QUESTIONS, key)
+        TicketQuestions::get(conn, key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
@@ -208,8 +207,7 @@ impl Question {
     }
 
     pub fn keep_all(conn: &mut Db, key: &str, all: &[Value]) -> Result<(), Error> {
-        keep::Keep::on(conn)
-            .note_put(QUESTIONS, key, &Value::Array(all.to_vec()).to_string())
+        TicketQuestions::set(conn, key, &Value::Array(all.to_vec()).to_string())
             .map_err(Error::from)
     }
 

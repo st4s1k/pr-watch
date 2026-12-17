@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
+use prw_pr::items::PrItem;
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_push::post::{Post, Sent, TAKEN};
@@ -53,7 +54,7 @@ impl Comments {
         } else {
             format!("{word}: {why}")
         };
-        keep::Keep::on(ctx.conn).note_put("said", &format!("{key}/{}", open.id), &note)?;
+        PrItem::of(key, &open.id).set_said(ctx.conn, &note)?;
         open.keep_said_for(ctx.conn, key)?;
         Ok(match reply {
             Some(text) => {

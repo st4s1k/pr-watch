@@ -5,7 +5,7 @@ use prw_core::git::{said, Git};
 use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_pr::engine::{Ctx, PrivateHead, CARRIED};
-use prw_pr::items::DETAIL;
+use prw_pr::items::PrItem;
 use prw_pr::pictures::Pictures;
 use prw_pr::rangediff::{Compared, Span};
 use prw_store::check::Round;
@@ -57,9 +57,9 @@ impl Carry<'_> {
             if kind != "finding" {
                 continue;
             }
-            let at = format!("{key}/{item}");
-            let Some(mut found) = keep::Keep::on(ctx.conn)
-                .note_get(DETAIL, &at)?
+            let pr_item = PrItem::of(key, &item);
+            let Some(mut found) = pr_item
+                .detail(ctx.conn)?
                 .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
             else {
                 continue;
@@ -70,7 +70,7 @@ impl Carry<'_> {
             );
             if let (false, Some(line)) = (file.is_empty(), line) {
                 found["line"] = map.moved(&file, line).into();
-                keep::Keep::on(ctx.conn).note_put(DETAIL, &at, &found.to_string())?;
+                pr_item.set_detail(ctx.conn, &found.to_string())?;
             }
         }
         PrivateHead::set(ctx.conn, key, new)?;

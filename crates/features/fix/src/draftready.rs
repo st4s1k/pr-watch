@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::session::Kind;
 use prw_errors::{Record as Errors, Report};
-use prw_pr::engine::{Ctx, APP_DRAFT, APP_READY};
+use prw_pr::engine::{AppReady, Ctx, APP_DRAFT, APP_READY};
 use prw_pr::picture::Picture;
 use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
@@ -42,7 +42,7 @@ impl DraftReady {
 
     fn words(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
         for key in Self::keys(ctx, APP_READY)? {
-            Keep::on(ctx.conn).note_del(APP_READY, &key)?;
+            AppReady::clear(ctx.conn, &key)?;
             let Ok(pic) = ctx.picture(&key) else {
                 continue;
             };

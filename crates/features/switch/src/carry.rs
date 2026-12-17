@@ -4,7 +4,7 @@ use std::path::Path;
 use prw_core::table::Who;
 
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{PrItem, DETAIL};
+use prw_pr::items::PrItem;
 use prw_pr::waits::Mark;
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -216,7 +216,7 @@ impl Final {
         }
         keep::Keep::on(conn).put_item(&self.pr, &self.id, "finding")?;
         if let Some(detail) = &self.detail {
-            keep::Keep::on(conn).note_put(DETAIL, item.key(), &detail.to_string())?;
+            PrItem::of(&self.pr, &self.id).set_detail(conn, &detail.to_string())?;
         }
         for (event, who) in [(ItemEvent::Found, Who::App), (self.event, Who::You)] {
             PrItem::of(&self.pr, &self.id)

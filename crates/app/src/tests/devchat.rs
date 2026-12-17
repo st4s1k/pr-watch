@@ -452,3 +452,166 @@ fn dev_chat_model_route_updates_pick_and_handle_read_preserves_it() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+struct HeldHost {
+    sessions: std::sync::Arc<dyn prw_core::sessions::Sessions>,
+    release: std::sync::mpsc::SyncSender<()>,
+    ended: std::sync::mpsc::Receiver<String>,
+}
+
+fn held_host(ends: usize) -> HeldHost {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{mpsc, Arc, Mutex};
+
+    let gone = Arc::new(AtomicBool::new(false));
+    let (release, wait) = mpsc::sync_channel::<()>(1);
+    let (told, ended) = mpsc::sync_channel::<String>(1);
+    let wait = Mutex::new(wait);
+    let told = Mutex::new(told);
+    let mut sessions = prw_core::sessions::MockSessions::new();
+    let alive = Arc::clone(&gone);
+    sessions.expect_info().returning(move |id| {
+        if alive.load(Ordering::SeqCst) {
+            Err(prw_core::session::ClientError::NotRunning(id.to_string()))
+        } else {
+            Ok(json!({}))
+        }
+    });
+    sessions.expect_end().times(ends).returning(move |id| {
+        let _ = wait.lock().unwrap().recv();
+        gone.store(true, Ordering::SeqCst);
+        let _ = told.lock().unwrap().send(id.to_string());
+        Ok(())
+    });
+    HeldHost {
+        sessions: Arc::new(sessions),
+        release,
+        ended,
+    }
+}
+
+fn chat_with_host(api: &DevChatApi, checkout: &std::path::Path) -> Chat {
+    let mut conn = store::open(&api.dev_state_dir().db()).unwrap();
+    let chat = Chat::open_record(
+        &mut conn,
+        &json!({"folder": checkout, "name": "pr-watch-dev"}),
+        100,
+    )
+    .unwrap();
+    conn.write(|tx| tx.exec(
+        "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from) VALUES ('sess-1', 'chat', '', '', '', 'sess-1', '', 10, 'working', '/tmp', 10, 'once', 'claude', '', '', '', '')",
+        [],
+    ))
+    .unwrap();
+    Chat::set(&mut conn, &chat.id, Some("sess-1"), "started", "").unwrap();
+    chat
+}
+
+fn presses_while_host_stays_up(path: &str, ends: usize) {
+    let (root, app_state, dev_home, checkout) =
+        temp_world(&format!("end{}", path.replace('/', "-")));
+    let held = held_host(ends);
+    let api = DevChatApi::with_paths(app_state, dev_home, checkout.clone())
+        .with_hosts(std::sync::Arc::clone(&held.sessions), quiet_programs());
+    let chat = chat_with_host(&api, &checkout);
+
+    let told = api
+        .handle_post(path, &json!({"id": chat.id}))
+        .expect("the press is handled");
+
+    assert!(told.ok, "{:?}", told.body);
+    assert!(
+        held.ended.try_recv().is_err(),
+        "the press answered before the host went"
+    );
+    held.release.send(()).unwrap();
+    let host = held
+        .ended
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the host is ended in the background");
+    assert_eq!(host, "sess-1");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn closing_the_dev_chat_ends_its_host_after_the_press_answered() {
+    presses_while_host_stays_up("/api/chat/close", 1);
+}
+
+#[test]
+fn stopping_the_dev_chat_ends_its_host_after_the_press_answered() {
+    presses_while_host_stays_up("/api/chat/stop", 1);
+}
+
+#[test]
+fn clearing_the_dev_chat_ends_the_old_host_after_the_press_answered_and_opens_a_new_chat() {
+    presses_while_host_stays_up("/api/chat/clear", 1);
+}
+
+fn quiet_programs() -> std::sync::Arc<dyn prw_core::programs::Programs> {
+    let mut programs = prw_core::programs::MockPrograms::new();
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    std::sync::Arc::new(programs)
+}
+
+fn sweeps_after(minutes: i64, ends: usize) {
+    let (root, app_state, dev_home, checkout) = temp_world(&format!("sweep{minutes}"));
+    let held = held_host(ends);
+    held.release.send(()).unwrap();
+    let api = DevChatApi::with_paths(app_state, dev_home, checkout.clone())
+        .with_hosts(std::sync::Arc::clone(&held.sessions), quiet_programs());
+    let chat = chat_with_host(&api, &checkout);
+
+    api.sweep(chat.last + minutes * 60);
+
+    let ended = held.ended.try_recv().ok();
+    assert_eq!(ended.is_some(), ends == 1, "{minutes} idle minutes");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_dev_chat_idle_for_30_minutes_has_its_host_ended() {
+    sweeps_after(30, 1);
+}
+
+#[test]
+fn a_dev_chat_idle_for_29_minutes_keeps_its_host() {
+    sweeps_after(29, 0);
+}
+
+#[test]
+fn the_app_adds_the_dev_chat_sweep_to_its_check() {
+    use prw_backend::BackendParts;
+    use prw_store::check::Place;
+    use prw_store::registry::Registry;
+
+    let (root, app_state, _, _) = temp_world("own-steps");
+    let mut registry = Registry::default();
+
+    crate::parts::AppParts::new(&app_state).own_steps(&mut registry);
+
+    assert_eq!(registry.steps(Place::After).count(), 1);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_dev_chat_host_left_behind_by_a_closed_chat_is_ended_at_start() {
+    let (root, app_state, dev_home, checkout) = temp_world("leftover");
+    let mut sessions = prw_core::sessions::MockSessions::new();
+    sessions
+        .expect_list()
+        .returning(|| vec![json!({"id": "sess-1", "attached": false})]);
+    sessions.expect_end().times(1).returning(|_| Ok(()));
+    let api = DevChatApi::with_paths(app_state, dev_home, checkout.clone())
+        .with_hosts(std::sync::Arc::new(sessions), quiet_programs());
+    chat_with_host(&api, &checkout);
+    let mut conn = store::open(&api.dev_state_dir().db()).unwrap();
+    Record::set_state(&mut conn, &"sess-1".parse().unwrap(), Session::Ended).unwrap();
+    drop(conn);
+
+    api.end_leftovers();
+
+    let _ = fs::remove_dir_all(&root);
+}

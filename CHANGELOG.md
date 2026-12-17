@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch shows one icon in the Dock, also after an update and after a closed chat
+
+- **Fixed** A chat you close, stop or clear in the Dev chat now ends its program within seconds, and an idle Dev chat ends it after 30 minutes, as other chats do.
+- **Fixed** PR Watch ends sessions left running with no live chat or task behind them when it starts, so they no longer keep an old icon in the Dock.
+
 ### An answer to a teammate waits only for its own comment, and its thread is resolved after the answer is posted
 
 - **Fixed** An answer to a conversation comment now posts even when another teammate writes a newer comment on the PR.

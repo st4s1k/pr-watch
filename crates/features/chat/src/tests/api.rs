@@ -1,7 +1,7 @@
 #![allow(clippy::disallowed_methods)]
 use super::*;
 use crate::view::View;
-use crate::world::{World, NOW};
+use crate::world::{World, MINE, NOW};
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -38,7 +38,8 @@ fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept()
         &mut conn,
         200,
     )
-    .clear(&json!({"id": old.id}));
+    .clear(&json!({"id": old.id}))
+    .answered(|_| {});
 
     assert_eq!(status, 200, "{answer}");
     let clean = answer["chat"]["id"].as_str().unwrap();
@@ -376,7 +377,8 @@ fn open_returns_before_chips_turn_and_clear_asks_again() {
         NOW + 10,
     )
     .with_chips(Arc::clone(&provider), Arc::clone(&notifier))
-    .clear(&json!({"id": first_id}));
+    .clear(&json!({"id": first_id}))
+    .answered(|_| {});
     assert_eq!(status, 200);
     let second_id = cleared["chat"]["id"].as_str().unwrap().to_string();
     assert_ne!(second_id, first_id);
@@ -521,4 +523,93 @@ fn two_quick_opens_claim_once_and_start_one_turn() {
     assert!(found.is_some());
     std::thread::sleep(Duration::from_millis(50));
     assert_eq!(counter.calls.load(Ordering::SeqCst), 1);
+}
+
+fn host_up() -> MockSessions {
+    let mut sessions = MockSessions::new();
+    sessions.expect_info().returning(|_| Ok(json!({})));
+    sessions
+}
+
+fn host_gone() -> MockSessions {
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+}
+
+fn to_finish(
+    w: &mut World,
+    sessions: &MockSessions,
+    press: impl FnOnce(Api<'_>) -> Closed,
+) -> (Vec<String>, (u16, Value)) {
+    let (programs, provider, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let api = Api::new(
+        &w.state_dir,
+        sessions,
+        &programs,
+        &provider,
+        &notifier,
+        &mut w.conn,
+        NOW,
+    );
+    let mut handed = Vec::new();
+    let answer = press(api).answered(|record| handed.push(record.id.to_string()));
+    (handed, answer)
+}
+
+#[test]
+fn closing_a_chat_hands_back_its_record_while_its_host_is_up() {
+    let mut w = World::new("close-hands-back");
+    w.live("chat", "working");
+    let id = w.chat.id.clone();
+
+    let (handed, answer) = to_finish(&mut w, &host_up(), |mut api| api.close(&json!({"id": id})));
+
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(handed, [MINE]);
+    assert_eq!(w.record(MINE).state, "ended");
+}
+
+#[test]
+fn stopping_a_chat_hands_back_its_record_while_its_host_is_up() {
+    let mut w = World::new("stop-hands-back");
+    w.live("chat", "working");
+    let id = w.chat.id.clone();
+
+    let (handed, answer) = to_finish(&mut w, &host_up(), |mut api| api.stop(&json!({"id": id})));
+
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(handed, [MINE]);
+}
+
+#[test]
+fn clearing_a_chat_hands_back_the_closed_chats_record_not_the_new_ones() {
+    let mut w = World::new("clear-hands-back");
+    w.live("chat", "working");
+    let id = w.chat.id.clone();
+
+    let (handed, answer) = to_finish(&mut w, &host_up(), |mut api| api.clear(&json!({"id": id})));
+
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(handed, [MINE]);
+    assert_ne!(answer.1["chat"]["id"], id);
+}
+
+#[test]
+fn a_chat_whose_host_is_gone_hands_back_nothing() {
+    let mut w = World::new("close-gone-host");
+    w.live("chat", "working");
+    let id = w.chat.id.clone();
+
+    let (handed, _) = to_finish(&mut w, &host_gone(), |mut api| {
+        api.close(&json!({"id": id}))
+    });
+
+    assert_eq!(handed, Vec::<String>::new());
 }

@@ -66,6 +66,7 @@ impl Checker {
 
     pub fn full_registry(parts: &Arc<dyn BackendParts>) -> Arc<Registry> {
         let mut registry = Self::default_registry();
+        parts.own_steps(&mut registry);
         Self::register_steps(&mut registry, parts);
         Arc::new(registry)
     }

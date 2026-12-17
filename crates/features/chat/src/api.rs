@@ -5,6 +5,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
+use prw_sessions::record::Record;
 use prw_store::chat::Chat;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -17,6 +18,21 @@ use crate::session::{ChatSession, Typing};
 use crate::spec::Spec;
 use crate::undo::Undo;
 use crate::widget::{Press, Widget};
+
+#[must_use = "a closed chat's program ends only when the caller finishes this"]
+pub struct Closed {
+    answer: (u16, Value),
+    unfinished: Option<Record>,
+}
+
+impl Closed {
+    pub fn answered(self, finish: impl FnOnce(Record)) -> (u16, Value) {
+        if let Some(record) = self.unfinished {
+            finish(record);
+        }
+        self.answer
+    }
+}
 
 pub struct Api<'a> {
     state_dir: &'a StateDir,
@@ -257,27 +273,59 @@ impl<'a> Api<'a> {
         }
     }
 
-    pub fn stop(&mut self, request: &Value) -> (u16, Value) {
+    fn unfinished(&self, id: &str) -> Option<Record> {
+        Chat::get(self.conn, id).and_then(|chat| {
+            ChatSession::of(
+                self.state_dir,
+                self.sessions,
+                self.programs,
+                self.claude,
+                self.notifier,
+                &chat,
+            )
+            .unfinished(self.conn)
+        })
+    }
+
+    fn end(&mut self, request: &Value, closes: bool) -> Closed {
         let chat = match self.chat_of(request) {
             Ok(chat) => chat,
-            Err(missing) => return missing,
+            Err(missing) => {
+                return Closed {
+                    answer: missing,
+                    unfinished: None,
+                }
+            }
         };
-        match ChatSession::of(
+        let id = chat.id.clone();
+        let session = ChatSession::of(
             self.state_dir,
             self.sessions,
             self.programs,
             self.claude,
             self.notifier,
             &chat,
-        )
-        .stop(self.conn, self.now)
-        {
+        );
+        let done = if closes {
+            session.close(self.conn, self.now)
+        } else {
+            session.stop(self.conn, self.now)
+        };
+        let answer = match done {
             Ok(()) => (
                 200,
                 json!({"ok": true, "chat": Spec::public(&Chat::get(self.conn, &chat.id).unwrap_or(chat))}),
             ),
             Err(why) => Self::answer(409, &why.to_string()),
+        };
+        Closed {
+            answer,
+            unfinished: self.unfinished(&id),
         }
+    }
+
+    pub fn stop(&mut self, request: &Value) -> Closed {
+        self.end(request, false)
     }
 
     pub fn model(&mut self, request: &Value) -> (u16, Value) {
@@ -316,35 +364,22 @@ impl<'a> Api<'a> {
         }
     }
 
-    pub fn close(&mut self, request: &Value) -> (u16, Value) {
-        let chat = match self.chat_of(request) {
-            Ok(chat) => chat,
-            Err(missing) => return missing,
-        };
-        match ChatSession::of(
-            self.state_dir,
-            self.sessions,
-            self.programs,
-            self.claude,
-            self.notifier,
-            &chat,
-        )
-        .close(self.conn, self.now)
-        {
-            Ok(()) => (
-                200,
-                json!({"ok": true, "chat": Spec::public(&Chat::get(self.conn, &chat.id).unwrap_or(chat))}),
-            ),
-            Err(why) => Self::answer(409, &why.to_string()),
-        }
+    pub fn close(&mut self, request: &Value) -> Closed {
+        self.end(request, true)
     }
 
-    pub fn clear(&mut self, request: &Value) -> (u16, Value) {
+    pub fn clear(&mut self, request: &Value) -> Closed {
         let chat = match self.chat_of(request) {
             Ok(chat) => chat,
-            Err(missing) => return missing,
+            Err(missing) => {
+                return Closed {
+                    answer: missing,
+                    unfinished: None,
+                }
+            }
         };
-        if let Err(why) = ChatSession::of(
+        let id = chat.id.clone();
+        let closed = ChatSession::of(
             self.state_dir,
             self.sessions,
             self.programs,
@@ -352,16 +387,20 @@ impl<'a> Api<'a> {
             self.notifier,
             &chat,
         )
-        .close(self.conn, self.now)
-        {
-            return Self::answer(409, &why.to_string());
-        }
-        match Chat::open_record(self.conn, &json!({}), self.now) {
-            Ok(clean) => {
-                self.ask_chips(&clean, "");
-                (200, json!({"ok": true, "chat": Spec::public(&clean)}))
-            }
-            Err(why) => Self::answer(500, &why.to_string()),
+        .close(self.conn, self.now);
+        let answer = match closed {
+            Err(why) => Self::answer(409, &why.to_string()),
+            Ok(()) => match Chat::open_record(self.conn, &json!({}), self.now) {
+                Ok(clean) => {
+                    self.ask_chips(&clean, "");
+                    (200, json!({"ok": true, "chat": Spec::public(&clean)}))
+                }
+                Err(why) => Self::answer(500, &why.to_string()),
+            },
+        };
+        Closed {
+            answer,
+            unfinished: self.unfinished(&id),
         }
     }
 

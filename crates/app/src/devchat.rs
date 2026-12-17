@@ -3,6 +3,7 @@ use prw_adapters::programs::HostPrograms;
 use prw_adapters::provider::HostProvider;
 use prw_adapters::session::sessionhost::SessionHost;
 use prw_chat::api::Api;
+use prw_chat::session::ChatSession;
 use prw_chat::undo::Undo;
 use prw_chat::view::View;
 use prw_cli::adapters::Adapters;
@@ -11,10 +12,13 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::here::Here;
+use prw_core::log;
+use prw_core::programs::Programs;
 use prw_core::session::start::use_program;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_sessions::record::Record;
+use prw_sessions::rogue::Rogue;
 use prw_sessions::Session;
 use prw_store::chat::Chat;
 use prw_store::store::{self, Db};
@@ -36,6 +40,8 @@ pub struct DevChatApi {
     checkout: PathBuf,
     program: Option<PathBuf>,
     chips: Option<Arc<dyn Provider>>,
+    sessions: Arc<dyn Sessions>,
+    programs: Arc<dyn Programs>,
 }
 
 impl DevChatApi {
@@ -53,10 +59,59 @@ impl DevChatApi {
         DevChatApi {
             app_state_dir,
             dev_home,
+            sessions: Arc::new(SessionHost::new(&dev_state_dir)),
+            programs: Arc::new(HostPrograms),
             dev_state_dir,
             checkout,
             program: None,
             chips: None,
+        }
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub fn with_hosts(mut self, sessions: Arc<dyn Sessions>, programs: Arc<dyn Programs>) -> Self {
+        self.sessions = sessions;
+        self.programs = programs;
+        self
+    }
+
+    pub fn end_leftovers(&self) {
+        if self.dev_state_dir.db().exists() {
+            Rogue::end_leftovers(&self.dev_state_dir, &*self.sessions);
+        }
+    }
+
+    pub fn sweep(&self, now: i64) {
+        if !self.dev_state_dir.db().exists() {
+            return;
+        }
+        let Ok(mut conn) = store::open(&self.dev_state_dir.db()) else {
+            return;
+        };
+        self.configure_program();
+        ChatSession::sweep(
+            &self.dev_state_dir,
+            &*self.sessions,
+            &*self.programs,
+            &HostProvider,
+            &HostNotifier,
+            &mut conn,
+            now,
+        );
+    }
+
+    fn finish_later(&self, record: Record) {
+        let state_dir = self.dev_state_dir.clone();
+        let sessions = Arc::clone(&self.sessions);
+        let programs = Arc::clone(&self.programs);
+        let spawned = std::thread::Builder::new()
+            .name("prw-dev-chat-end".into())
+            .spawn(move || {
+                ChatSession::finish(&state_dir, &*sessions, &*programs, &record);
+            });
+        if let Err(why) = spawned {
+            log::action(&format!("dev chat: its session did not end: {why}"));
         }
     }
 
@@ -196,7 +251,7 @@ impl DevChatApi {
     ) -> (Cli, String, String) {
         let (active, model, effort) = self.pick_provider_with_room(claude_has_room, agy_has_room);
         self.sync_settings(active, &model, &effort);
-        let sessions = SessionHost::new(&self.dev_state_dir);
+        let sessions = &self.sessions;
         if let Some(id) = chat_id {
             if let Some(chat) = Chat::get(conn, id) {
                 if let Ok(sid) = chat.session.parse::<SessionId>() {
@@ -227,12 +282,11 @@ impl DevChatApi {
 
     fn route_post(&self, conn: &mut Db, path: &str, body: &Value, active: Cli) -> (u16, Value) {
         self.configure_program();
-        let sessions = SessionHost::new(&self.dev_state_dir);
         let first = DevChat::first_words_for(&self.checkout, &self.dev_home, active);
         let mut api = Api::new(
             &self.dev_state_dir,
-            &sessions,
-            &HostPrograms,
+            &*self.sessions,
+            &*self.programs,
             &HostProvider,
             &HostNotifier,
             conn,
@@ -245,15 +299,15 @@ impl DevChatApi {
         match path {
             "/api/chat/open" => api.open(&self.normalized_open_body(body), ""),
             "/api/chat/send" => api.send_and_type(body),
-            "/api/chat/stop" => api.stop(body),
+            "/api/chat/stop" => api.stop(body).answered(|record| self.finish_later(record)),
             "/api/chat/model" => api.model(body),
-            "/api/chat/close" => api.close(body),
+            "/api/chat/close" => api.close(body).answered(|record| self.finish_later(record)),
             "/api/chat/seen" => api.seen(body),
             "/api/chat/widget" => api.widget_action(body),
             "/api/chat/widget/close" => api.widget_close(body),
             "/api/chat/undo" => api.undo(body, |_, _, _| Err(Undo::Gone)),
             "/api/chat/clear" => {
-                let closed = api.close(body);
+                let closed = api.close(body).answered(|record| self.finish_later(record));
                 if closed.0 >= 300 {
                     return closed;
                 }

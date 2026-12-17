@@ -12,6 +12,7 @@ use prw_cli::settings::SharedSettings;
 use prw_core::here::Here;
 use prw_core::log::{self, Logs};
 use prw_core::spans::Spans;
+use prw_sessions::rogue::Rogue;
 use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, Asks};
 use prw_store::store::Store;
@@ -213,6 +214,19 @@ impl Runner {
         tokio.spawn(async move {
             let _ = tokio::task::spawn_blocking(move || {
                 OldFiles::new(&old_dir, old_parts.programs(), old_parts.git()).on_listen();
+            })
+            .await;
+        });
+
+        let left_dir = state_dir.clone();
+        let left_parts = Arc::clone(&parts);
+        tokio.spawn(async move {
+            let _ = tokio::task::spawn_blocking(move || {
+                Rogue::end_leftovers(&left_dir, left_parts.sessions());
+                #[cfg(feature = "dev")]
+                if let Some(dev) = crate::devchat::DevChatApi::for_tools(&left_dir) {
+                    dev.end_leftovers();
+                }
             })
             .await;
         });

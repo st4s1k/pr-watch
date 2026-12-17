@@ -8,6 +8,7 @@ use prw_chat::view::View;
 use prw_core::log;
 use prw_newticket::api::NewTicketApi;
 use prw_reads::cardtext::CardText;
+use prw_sessions::record::Record;
 use prw_store::chat::Chat;
 use prw_store::registry::Registry;
 use prw_store::store::{Db, Store};
@@ -334,15 +335,7 @@ impl ChatRoutes {
             .unwrap_or_else(|why| (500, json!({"ok": false, "message": why.to_string()})))
     }
 
-    fn finish(runtime: &AppRuntime, conn: &Db, request: &Value) {
-        let Some(chat) = request["id"].as_str().and_then(|id| Chat::get(conn, id)) else {
-            return;
-        };
-        let Some(record) =
-            Self::session_of(&runtime.state_dir, &*runtime.parts, &chat).unfinished(conn)
-        else {
-            return;
-        };
+    fn finish(runtime: &AppRuntime, record: Record) {
         let state_dir = runtime.state_dir.clone();
         let parts = Arc::clone(&runtime.parts);
         runtime.tokio.spawn_blocking(move || {
@@ -355,9 +348,9 @@ impl ChatRoutes {
         let body = request.clone();
         runtime
             .write_blocking(move |conn| {
-                let answer = Self::api(&rt.state_dir, &*rt.parts, conn, clock::now()).stop(&body);
-                Self::finish(&rt, conn, &body);
-                answer
+                Self::api(&rt.state_dir, &*rt.parts, conn, clock::now())
+                    .stop(&body)
+                    .answered(|record| Self::finish(&rt, record))
             })
             .unwrap_or_else(|why| (500, json!({"ok": false, "message": why.to_string()})))
     }
@@ -382,9 +375,9 @@ impl ChatRoutes {
         let body = request.clone();
         runtime
             .write_blocking(move |conn| {
-                let answer = Self::api(&rt.state_dir, &*rt.parts, conn, clock::now()).close(&body);
-                Self::finish(&rt, conn, &body);
-                answer
+                Self::api(&rt.state_dir, &*rt.parts, conn, clock::now())
+                    .close(&body)
+                    .answered(|record| Self::finish(&rt, record))
             })
             .unwrap_or_else(|why| (500, json!({"ok": false, "message": why.to_string()})))
     }
@@ -393,8 +386,9 @@ impl ChatRoutes {
         let rt = Arc::clone(runtime);
         let body = request.clone();
         let cleared = runtime.write_blocking(move |conn| {
-            let answer = Self::api(&rt.state_dir, &*rt.parts, conn, clock::now()).clear(&body);
-            Self::finish(&rt, conn, &body);
+            let answer = Self::api(&rt.state_dir, &*rt.parts, conn, clock::now())
+                .clear(&body)
+                .answered(|record| Self::finish(&rt, record));
             let need_chips = answer.1["chat"]["id"]
                 .as_str()
                 .and_then(|id| Chat::get(conn, id))

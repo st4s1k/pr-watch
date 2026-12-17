@@ -73,4 +73,13 @@ impl BackendParts for AppParts {
     fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
         self.0.watcher_host()
     }
+
+    #[cfg(feature = "dev")]
+    fn own_steps(&self, registry: &mut prw_store::registry::Registry) {
+        registry.add_step(prw_store::check::Place::After, |round| {
+            if let Some(dev) = crate::devchat::DevChatApi::for_tools(round.state_dir) {
+                dev.sweep(round.now);
+            }
+        });
+    }
 }

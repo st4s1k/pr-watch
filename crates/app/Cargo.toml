@@ -46,6 +46,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+prw-core = { workspace = true, features = ["mocks"] }
 prw-pr.workspace = true
 prw-reviews.workspace = true
 rusqlite.workspace = true

@@ -95,7 +95,7 @@
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "long_lines": 0,
-    "near_same_lines": 42,
+    "near_same_lines": 20,
     "string_errors": 0,
     "tuple_args": 0
   },

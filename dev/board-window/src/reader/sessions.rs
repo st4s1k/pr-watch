@@ -283,6 +283,7 @@ pub fn read_with_cwds(
     let mut runner = runner_sessions(kept, dirs, table, panes, models);
     runner.extend(handover_sessions(kept, dirs, table, panes));
     runner.extend(cloud_sessions(
+        kept,
         dirs,
         models,
         now,
@@ -314,7 +315,7 @@ fn runner_sessions(
     models: &[ModelRow],
 ) -> Vec<RunnerSession> {
     let labels = procs::labels(table);
-    let answers = answers(&DevHome::of(&dirs.tools).join("sessions"));
+    let answers = answers(kept, &DevHome::of(&dirs.tools).join("sessions"));
     let found: Vec<(&Proc, &String, &PathBuf)> = table
         .iter()
         .filter(|p| is_session(&p.command))
@@ -438,18 +439,18 @@ fn handover_sessions(
 }
 
 fn cloud_sessions(
+    kept: &mut Kept,
     dirs: &Dirs,
     models: &[ModelRow],
     now: Timestamp,
     log: &[String],
 ) -> Vec<RunnerSession> {
     let folder = DevHome::of(&dirs.tools).join("sessions");
-    let mut names: Vec<String> = fs::read_dir(&folder)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
+    let listed = kept.listed.names(&folder);
+    let mut names: Vec<String> = listed
+        .iter()
         .filter(|n| n.ends_with(".txt.cloud") && !n.starts_with('.'))
+        .cloned()
         .collect();
     names.sort();
     names
@@ -493,14 +494,13 @@ fn cloud_sessions(
         .collect()
 }
 
-fn answers(folder: &Path) -> HashMap<String, PathBuf> {
-    let mut names: Vec<String> = fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
+fn answers(kept: &mut Kept, folder: &Path) -> HashMap<String, PathBuf> {
+    let listed = kept.listed.names(folder);
+    let mut names: Vec<String> = listed
+        .iter()
+        .filter(|n| Path::new(n).extension().is_some_and(|e| e == "pid") && !n.starts_with('.'))
+        .cloned()
         .collect();
-    names.retain(|n| Path::new(n).extension().is_some_and(|e| e == "pid") && !n.starts_with('.'));
     names.sort();
     let mut by = HashMap::new();
     for name in names {

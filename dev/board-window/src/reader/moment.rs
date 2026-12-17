@@ -157,6 +157,12 @@ impl Moment {
     }
 
     pub fn overlay(&self, kept: &mut Kept, read: &mut Value) {
+        kept.listed.begin();
+        self.overlay_listed(kept, read);
+        kept.listed.end();
+    }
+
+    fn overlay_listed(&self, kept: &mut Kept, read: &mut Value) {
         let (at, tools): (&Moment, &Path) = (self, &self.tools);
         let Some(read) = read.as_object_mut() else {
             return;

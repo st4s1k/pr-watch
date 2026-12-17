@@ -153,14 +153,12 @@ pub(crate) fn without_big(words: &str) -> &str {
 }
 
 fn from_sessions(kept: &mut Kept, sessions: &Path) -> Vec<Option<String>> {
-    let mut names: Vec<String> = std::fs::read_dir(sessions)
-        .map(|d| {
-            d.flatten()
-                .filter_map(|e| e.file_name().into_string().ok())
-                .collect()
-        })
-        .unwrap_or_default();
-    names.retain(|n| Path::new(n).extension().is_some_and(|e| e == "how") && !n.starts_with('.'));
+    let listed = kept.listed.names(sessions);
+    let mut names: Vec<String> = listed
+        .iter()
+        .filter(|n| Path::new(n).extension().is_some_and(|e| e == "how") && !n.starts_with('.'))
+        .cloned()
+        .collect();
     names.sort_by(|a, b| b.cmp(a));
     let mut found: Vec<Option<String>> = vec![None; ALIASES.len()];
     for file in names.into_iter().take(LOOKED) {

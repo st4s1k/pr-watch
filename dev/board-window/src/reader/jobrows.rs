@@ -15,7 +15,6 @@ use crate::watchdog::trouble::CUT;
 use jiff::civil::DateTime;
 use jiff::{tz::TimeZone, Timestamp, Zoned};
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::Path;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -68,17 +67,12 @@ fn stamp(name: &str) -> Option<Timestamp> {
     Some(dt.to_zoned(TimeZone::system()).ok()?.timestamp())
 }
 
-fn last_session(tools: &Path, label: &str, now: &Zoned) -> String {
+fn last_session(kept: &mut Kept, tools: &Path, label: &str, now: &Zoned) -> String {
     let suffix = format!("-{label}.txt");
-    let newest = fs::read_dir(DevHome::of(tools).join("sessions"))
-        .ok()
-        .into_iter()
-        .flatten()
-        .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter(|n| n.ends_with(&suffix))
-        .max();
+    let names = kept.listed.names(&DevHome::of(tools).join("sessions"));
+    let newest = names.iter().filter(|n| n.ends_with(&suffix)).max();
     newest
-        .as_deref()
+        .map(String::as_str)
         .and_then(stamp)
         .map_or_else(|| "not yet".into(), |t| When::said(t, now))
 }
@@ -317,7 +311,7 @@ pub fn read(
                     "Idle".into()
                 },
                 running: session_runs,
-                last: last_session(tools, key, now),
+                last: last_session(kept, tools, key, now),
                 ..idle(
                     key,
                     name,

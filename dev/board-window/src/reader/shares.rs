@@ -1,7 +1,7 @@
 use super::kept::save;
 use super::procs::Proc;
 use super::sources::Pool;
-use super::transcripts::{agy_log_of, agy_model_replies, chunk_on, logs_of, with_agents, Place};
+use super::transcripts::{agy_model_replies, chunk_on, logs_of, with_agents, Place};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::Error;
@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
 
 const PARTS: usize = 6;
 const BEFORE: i64 = 12 * 3600;
@@ -120,19 +119,14 @@ fn store_of(kept: &mut Kept, file: &Path, start: i64) -> Store {
     }
 }
 
-fn names_of(answers: &Path, start: i64, tz: &TimeZone) -> Vec<String> {
+fn names_of(kept: &mut Kept, answers: &Path, start: i64, tz: &TimeZone) -> Vec<String> {
     let from = Timestamp::from_second(start - BEFORE).map_or(String::new(), |t| {
         t.to_zoned(tz.clone()).strftime("%Y%m%d-%H%M%S").to_string()
     });
-    let mut names: Vec<String> = fs::read_dir(answers)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
-        .collect();
-    names.retain(|n| n.ends_with(".txt.sid") && !n.starts_with('.'));
-    let mut names: Vec<String> = names
+    let listed = kept.listed.names(answers);
+    let mut names: Vec<String> = listed
         .iter()
+        .filter(|n| n.ends_with(".txt.sid") && !n.starts_with('.'))
         .map(|n| n[..n.len() - ".sid".len()].to_string())
         .filter(|n| *n >= from)
         .collect();
@@ -283,7 +277,7 @@ pub fn read(
     let answers = DevHome::of(tools).join("sessions");
     let mut store = store_of(kept, &file, start);
     let before = kept.read(&file);
-    let names = names_of(&answers, store.start, tz);
+    let names = names_of(kept, &answers, store.start, tz);
     add_names(kept, &answers, &mut store, &names);
     let running: HashSet<&str> = alive.iter().map(|p| p.pid.as_str()).collect();
     let since = Timestamp::from_second(store.start)?;
@@ -392,7 +386,7 @@ pub fn read_agy(
     tz: &TimeZone,
 ) -> Result<Option<ByRunner>, Error> {
     let answers = DevHome::of(tools).join("sessions");
-    let names = names_of(&answers, start, tz);
+    let names = names_of(kept, &answers, start, tz);
     let mut owners: HashMap<String, (String, String)> = HashMap::new();
     for name in &names {
         let ids = kept
@@ -415,28 +409,17 @@ pub fn read_agy(
         .unwrap_or_default();
     let job_keys = super::settings::JOBS.map(|(k, _, _)| k);
     let mut by = ByRunner::default();
-    if let Ok(entries) = fs::read_dir(brain) {
-        for entry in entries.flatten() {
-            let sid = entry.file_name().to_string_lossy().to_string();
-            let Some(log) = agy_log_of(brain, &sid) else {
-                continue;
-            };
-            let Ok(meta) = fs::metadata(&log) else {
-                continue;
-            };
-            let mtime = meta
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .and_then(|d| i64::try_from(d.as_secs()).ok())
-                .unwrap_or(0);
-            if mtime < start {
+    let logs = kept.listed.brain(brain);
+    if brain.is_dir() {
+        for found in logs.iter() {
+            let (sid, log) = (found.sid.clone(), &found.log);
+            if found.mtime < start {
                 continue;
             }
-            let stamp = format!("{}:{mtime}", meta.len());
+            let stamp = found.stamp();
             let replies = if let Some(hit) = cache.get(&sid).filter(|c| c.stamp == stamp) {
                 hit.replies.clone()
-            } else if let Ok(text) = fs::read_to_string(&log) {
+            } else if let Ok(text) = fs::read_to_string(log) {
                 agy_model_replies(&text)
             } else {
                 continue;

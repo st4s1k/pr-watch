@@ -436,14 +436,16 @@ fn session_base(file: &str) -> Option<&str> {
     }
 }
 
-fn collect_session_candidates(answers: &Path, window: TimeWindow) -> BTreeMap<String, i64> {
+fn collect_session_candidates(
+    kept: &mut Kept,
+    answers: &Path,
+    window: TimeWindow,
+) -> BTreeMap<String, i64> {
     let mut out = BTreeMap::new();
     let lower = window.start - ENDED * 2;
-    for entry in fs::read_dir(answers).into_iter().flatten().flatten() {
-        let Ok(file) = entry.file_name().into_string() else {
-            continue;
-        };
-        let Some(base) = session_base(&file) else {
+    let listed = kept.listed.names(answers);
+    for file in listed.iter() {
+        let Some(base) = session_base(file) else {
             continue;
         };
         if base.get(..15).is_none_or(|s| s < OLD_CUTOFF) {
@@ -513,7 +515,7 @@ pub(super) fn pool_spans_in(
         return Vec::new();
     }
     let brain = brain_dir();
-    let candidates = collect_session_candidates(answers, window);
+    let candidates = collect_session_candidates(kept, answers, window);
     let mut out = Vec::new();
     for (name, began) in candidates {
         let answer = answers.join(&name);
@@ -563,7 +565,7 @@ pub(super) fn plan_minutes(kept: &mut Kept, tools: &Path, size: &str) -> f64 {
     let answers = home.join("sessions");
     let file = home.join("state").join(".board-plan-sizes.json");
     let mut sizes: BTreeMap<String, String> = stored(kept, &file);
-    let names = planstep::items_in(&answers);
+    let names = planstep::items_in(kept, &answers);
     let names = &names[names.len().saturating_sub(KEPT)..];
     let before = sizes.len();
     sizes.retain(|n, _| names.contains(n));
@@ -1111,13 +1113,12 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
     );
     let costs = state.join(".board-build-costs.json");
     let mut store: BTreeMap<String, Entry> = stored(kept, &costs);
-    let mut names: Vec<String> = fs::read_dir(&answers)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
+    let listed = kept.listed.names(&answers);
+    let mut names: Vec<String> = listed
+        .iter()
+        .filter(|n| n.ends_with("-build.txt.sid") && !n.starts_with('.'))
+        .cloned()
         .collect();
-    names.retain(|n| n.ends_with("-build.txt.sid") && !n.starts_with('.'));
     for n in &mut names {
         n.truncate(n.len() - ".sid".len());
     }

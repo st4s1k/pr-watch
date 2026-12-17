@@ -1,5 +1,6 @@
 use super::{cloud_sessions, Dirs};
 use crate::cmds::devhome::DevHome;
+use crate::reader::Kept;
 use jiff::Timestamp;
 use std::fs;
 
@@ -52,7 +53,7 @@ fn cloud_sessions_reads_worker_key_and_falls_back_to_how() {
         tools,
     };
     let now = Timestamp::from_second(1700000300).unwrap();
-    let got = cloud_sessions(&dirs, &[], now, &[]);
+    let got = cloud_sessions(&mut Kept::default(), &dirs, &[], now, &[]);
     let _ = fs::remove_dir_all(&dir);
     let lanes: Vec<&str> = got.iter().map(|s| s.lane.as_str()).collect();
     assert_eq!(lanes, vec!["refactor", "refactor2", "bugs"]);

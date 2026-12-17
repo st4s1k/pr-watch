@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use super::listings::Listings;
 use super::transcripts::Places;
 
 pub(crate) type Mark = Option<(SystemTime, u64)>;
@@ -17,6 +18,7 @@ pub(crate) struct BackfillMark {
 pub struct Kept {
     files: HashMap<PathBuf, (Mark, Option<String>)>,
     pub reads: usize,
+    pub listed: Listings,
     pub(crate) places: Places,
     pub(crate) asks: HashMap<String, String>,
     pub(crate) tags: HashMap<String, String>,

@@ -7,7 +7,6 @@ use super::Kept;
 use crate::cmds::devhome::DevHome;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 const ITEM: &str = "-plan.txt.item";
@@ -49,13 +48,12 @@ fn words(model: &str, effort: &str) -> String {
     format!("{model} {effort}").trim().to_string()
 }
 
-pub(super) fn items_in(answers: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(answers)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
+pub(super) fn items_in(kept: &mut Kept, answers: &Path) -> Vec<String> {
+    let listed = kept.listed.names(answers);
+    let mut names: Vec<String> = listed
+        .iter()
         .filter(|n| n.ends_with(ITEM) && !n.starts_with('.'))
+        .cloned()
         .collect();
     names.sort();
     names
@@ -138,15 +136,18 @@ pub fn seen(
     }
     let began = start.and_then(|i| stamp_at(&lines[i]));
     let answers = DevHome::of(tools).join("sessions");
-    let answer = items_in(&answers).into_iter().rev().find_map(|name| {
-        let said = kept.read(&answers.join(&name))?;
-        let (its_lane, title) = lane_and_title(&said)?;
-        let answer = answers.join(name.trim_end_matches(".item"));
-        let in_time = began.is_none_or(|began| {
-            buildcosts::span(&answer)
-                .is_some_and(|(from, _)| from + SignedDuration::from_secs(59) >= began)
-        });
-        (its_lane == lane && same_title(title, item) && in_time).then_some(answer)
-    })?;
+    let answer = items_in(kept, &answers)
+        .into_iter()
+        .rev()
+        .find_map(|name| {
+            let said = kept.read(&answers.join(&name))?;
+            let (its_lane, title) = lane_and_title(&said)?;
+            let answer = answers.join(name.trim_end_matches(".item"));
+            let in_time = began.is_none_or(|began| {
+                buildcosts::span(&answer)
+                    .is_some_and(|(from, _)| from + SignedDuration::from_secs(59) >= began)
+            });
+            (its_lane == lane && same_title(title, item) && in_time).then_some(answer)
+        })?;
     ended(kept, &answer)
 }

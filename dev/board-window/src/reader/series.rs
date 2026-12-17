@@ -11,7 +11,6 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::Path;
-use std::time::UNIX_EPOCH;
 
 const BEFORE_SECS: i64 = 12 * 3600;
 const GRID_STEP: i64 = 900;
@@ -151,21 +150,25 @@ struct QuotaSpan {
     to_u: f64,
 }
 
-pub fn agy_callers(tools: &Path, prw_db: &Path, start: i64, tz: &TimeZone) -> AgyCallers {
+pub fn agy_callers(
+    kept: &mut Kept,
+    tools: &Path,
+    prw_db: &Path,
+    start: i64,
+    tz: &TimeZone,
+) -> AgyCallers {
     let from = Timestamp::from_second(start - BEFORE_SECS)
         .map(|t| t.to_zoned(tz.clone()).strftime("%Y%m%d-%H%M%S").to_string())
         .unwrap_or_default();
     let mut builds = HashSet::new();
-    for entry in fs::read_dir(DevHome::of(tools).join("sessions"))
-        .into_iter()
-        .flatten()
-        .flatten()
-    {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if !name.ends_with(".txt.sid") || name.starts_with('.') || name < from {
+    let sessions = DevHome::of(tools).join("sessions");
+    let names = kept.listed.names(&sessions);
+    for name in names.iter() {
+        if !name.ends_with(".txt.sid") || name.starts_with('.') || *name < from {
             continue;
         }
-        for line in fs::read_to_string(entry.path())
+        for line in kept
+            .read(&sessions.join(name))
             .unwrap_or_default()
             .lines()
             .map(str::trim)
@@ -207,33 +210,22 @@ pub fn read_agy_rows(
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
     let mut changed = false;
-    let callers = agy_callers(tools, prw_db, window.start, tz);
+    let callers = agy_callers(kept, tools, prw_db, window.start, tz);
     let mut rows = Vec::new();
-    if let Ok(entries) = fs::read_dir(brain) {
+    let logs = kept.listed.brain(brain);
+    if brain.is_dir() {
         let mut seen = HashSet::new();
-        for entry in entries.flatten() {
-            let sid = entry.file_name().to_string_lossy().to_string();
-            let Some(log) = transcripts::agy_log_of(brain, &sid) else {
-                continue;
-            };
-            let Ok(meta) = fs::metadata(&log) else {
-                continue;
-            };
-            let mtime = meta
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .and_then(|d| i64::try_from(d.as_secs()).ok())
-                .unwrap_or(0);
-            if mtime < window.start {
+        for found in logs.iter() {
+            let (sid, log) = (found.sid.clone(), &found.log);
+            if found.mtime < window.start {
                 continue;
             }
             seen.insert(sid.clone());
-            let stamp = format!("{}:{mtime}", meta.len());
+            let stamp = found.stamp();
             let replies = if let Some(hit) = cache.get(&sid).filter(|c| c.stamp == stamp) {
                 hit.replies.clone()
             } else {
-                let Ok(text) = fs::read_to_string(&log) else {
+                let Ok(text) = fs::read_to_string(log) else {
                     continue;
                 };
                 let parsed = transcripts::agy_model_replies(&text);

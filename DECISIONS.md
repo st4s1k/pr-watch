@@ -25,6 +25,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[PR Watch calls the Jira and GitHub APIs itself, with a token you paste in the app, and needs neither acli nor gh (2026-12-08).](decisions/jira-goes-through-acli-like-github-through-gh.md)** — 2026-11-24
 - **[The word stays "check"](decisions/the-word-stays-check.md)** — 2026-10-03
 - **[Automatic review has no default limits.](decisions/automatic-review-has-no-default-limits.md)** — 2026-10-03
+- **[Security is weighed against ease of use: a fix costs you a prompt or a press only when the harm is likely (2026-12-17).](decisions/security-is-weighed-against-ease-of-use.md)** — 2026-12-17
 - **[Everything from the dashboard.](decisions/everything-from-the-dashboard.md)** — 2026-09-25
 - **[Every option says what it gives and when you need it, first, in plain words.](decisions/every-option-says-what-it-gives-and-when-you-need.md)** — 2026-09-26
 - **[One switch table names every switch.](decisions/one-switch-table-names-every-switch.md)** — 2026-10-27

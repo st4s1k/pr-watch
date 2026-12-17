@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_pr::autofix::{self, FixOwner};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -217,7 +217,9 @@ impl Held<'_> {
         if let Err(why) = Messenger::of(state_dir, link).send(one, &Nudge::words(&ids, earliest)) {
             log::action(&format!("{key}: {} was not reminded: {why}", one.name));
             for (id, _) in due {
-                let _ = keep::Keep::on(ctx.conn).note_del(NUDGED, &format!("{key}/{id}"));
+                keep::Keep::on(ctx.conn)
+                    .note_del(NUDGED, &format!("{key}/{id}"))
+                    .or_log("nudged note");
             }
         }
     }

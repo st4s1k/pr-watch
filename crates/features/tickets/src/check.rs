@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use prw_core::jira::Fail;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::reach::says_network;
 use prw_core::session::Kind;
 use prw_core::ticketboard::{RoundMe, TicketBoard};
@@ -281,7 +281,8 @@ impl Check<'_> {
             };
             if let Ok(Some(next_id)) = Handover::continue_on_other(launcher, conn, &session, now) {
                 let reset = now + 3600;
-                let _ = prw_sessions::planhold::PlanHold::set(conn, session.cli, reset);
+                prw_sessions::planhold::PlanHold::set(conn, session.cli, reset)
+                    .or_log("plan-until note");
                 let line = format!(
                     "{}: {} hit its limit ({said}), continued as {next_id}",
                     session.key,

@@ -1,4 +1,4 @@
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -103,7 +103,9 @@ impl LocalWork {
 
     pub(crate) fn clear(state_dir: &StateDir, conn: &Db, key: &str) {
         let _ = std::fs::remove_file(Self::file(state_dir, key));
-        let _ = keep::Keep::on(conn).note_del(NOTE, key);
+        keep::Keep::on(conn)
+            .note_del(NOTE, key)
+            .or_log("local work note");
     }
 
     pub(crate) fn of(state_dir: &StateDir, key: &str) -> Option<Self> {
@@ -187,7 +189,9 @@ impl LocalWork {
         if kept["state"].as_str() == Some(folder_state) {
             return true;
         }
-        let _ = keep::Keep::on(conn).note_del(NOTE, key);
+        keep::Keep::on(conn)
+            .note_del(NOTE, key)
+            .or_log("local work note");
         false
     }
 
@@ -227,13 +231,17 @@ impl LocalWork {
             });
             let line = match launcher.launch(&work, state_dir, row, &hand, &merged) {
                 Ok(said) => {
-                    let _ = keep::Keep::on(conn).note_put(NOTE, key, "started");
+                    keep::Keep::on(conn)
+                        .note_put(NOTE, key, "started")
+                        .or_log("local work note");
                     said
                 }
                 Err(why) => {
                     if let WorkError::Sessions(prw_sessions::Error::SkillMissing(ref skill)) = why {
                         let note = json!({"skill": skill, "state": folder_state}).to_string();
-                        let _ = keep::Keep::on(conn).note_put(NOTE, key, &note);
+                        keep::Keep::on(conn)
+                            .note_put(NOTE, key, &note)
+                            .or_log("local work note");
                     }
                     format!("{key}: its local work did not start: {why}")
                 }

@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_core::table::Who;
 use prw_store::chat::Chat;
 use prw_store::store::Db;
@@ -23,7 +24,7 @@ impl Mirror<'_> {
         if kind == "plan" && fields["build"].is_null() {
             fields["build"] = json!(key);
         }
-        let _ = Chat::add(conn, &chat.id, who, kind, text, &fields, now);
+        Chat::add(conn, &chat.id, who, kind, text, &fields, now).or_log("mirror chat message");
     }
 
     fn args(&self, conn: &Db) -> Option<Value> {

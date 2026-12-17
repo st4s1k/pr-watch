@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
@@ -55,7 +55,9 @@ impl FinishLate<'_> {
             limit / 3600
         ));
         error.send(self.state_dir);
-        let _ = keep::Keep::on(conn).note_put(LATE_KIND, key, &since.to_string());
+        keep::Keep::on(conn)
+            .note_put(LATE_KIND, key, &since.to_string())
+            .or_log("late note");
         log::action(&what);
         what
     }

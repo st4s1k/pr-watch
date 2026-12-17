@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -88,7 +89,9 @@ impl Columns {
         }
         let columns = Self::read(state_dir, conn, board, sprint, now)?;
         all[&slot] = json!({"at": now, "columns": columns.0});
-        let _ = keep::Keep::on(conn).serve_put(KEY, &all.to_string());
+        keep::Keep::on(conn)
+            .serve_put(KEY, &all.to_string())
+            .or_log("sprint columns");
         Some(columns)
     }
 

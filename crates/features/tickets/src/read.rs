@@ -3,6 +3,7 @@ use std::cell::Cell;
 
 use prw_core::jira::ticket::{LinkSide, Sprint, Ticket};
 use prw_core::jira::Fail;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::{RoundMe, TicketBoard};
 use prw_store::keep;
 use prw_store::store::Db;
@@ -227,7 +228,9 @@ impl Read {
     }
 
     pub fn keep(conn: &mut Db, read: &Value) {
-        let _ = prw_store::claimed::Claims(conn).keep_read(read);
+        prw_store::claimed::Claims(conn)
+            .keep_read(read)
+            .or_log("ticket read");
     }
 }
 
@@ -238,3 +241,7 @@ pub fn all(read: &Value) -> Vec<&Value> {
 pub fn done(row: &Value) -> bool {
     row["category"] == DONE
 }
+
+#[cfg(test)]
+#[path = "tests/read.rs"]
+mod tests;

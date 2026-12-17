@@ -2,7 +2,7 @@ use prw_core::cli::Cli;
 use std::collections::BTreeSet;
 
 use prw_core::config::Settings;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_pr::waits::Mark;
 use prw_sessions::launch::Launcher;
@@ -77,11 +77,13 @@ impl Parts<'_> {
     }
 
     fn keep_it(conn: &mut Db, unit: &str, now: &Kept) {
-        let _ = keep::Keep::on(conn).note_put(
-            NOTE,
-            unit,
-            &json!({"built": now.built, "ended": now.ended}).to_string(),
-        );
+        keep::Keep::on(conn)
+            .note_put(
+                NOTE,
+                unit,
+                &json!({"built": now.built, "ended": now.ended}).to_string(),
+            )
+            .or_log("parts note");
     }
 
     fn live_parts(conn: &Db) -> Vec<(String, String, Record)> {

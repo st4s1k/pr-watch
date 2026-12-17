@@ -1,6 +1,7 @@
 use crate::read::Read;
 use crate::Error;
 use crate::Heard;
+use prw_core::log::OrLog;
 use prw_store::store::Db;
 use prw_store::story::{Decision, Story};
 use prw_types::clock;
@@ -128,7 +129,7 @@ impl Others<'_> {
                 }
             }
             if changed {
-                let _ = Question::keep_all(conn, key, &all);
+                Question::keep_all(conn, key, &all).or_log("close done questions");
             }
         }
     }

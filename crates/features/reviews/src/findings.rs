@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
@@ -293,7 +294,7 @@ impl Found {
         if let Err(why) = Self::leave_after_change(ctx, &key, id) {
             return Said::no(format!("{toast}: {id} marked, but {}", why.line));
         }
-        let _ = close.check(ctx, &key);
+        close.check(ctx, &key).or_log("close review check");
         let word = if mark.is_empty() { "open again" } else { mark };
         Said::new(true, format!("{toast}: {id} marked {word}"))
     }

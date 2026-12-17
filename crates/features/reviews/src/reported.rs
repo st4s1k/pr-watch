@@ -1,4 +1,4 @@
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_errors::Report;
@@ -98,7 +98,9 @@ impl<'a> Reported<'a> {
                 }
             };
             if done {
-                let _ = keep::Keep::on(conn).note_del(UNTOLD, &id);
+                keep::Keep::on(conn)
+                    .note_del(UNTOLD, &id)
+                    .or_log("untold report note");
             }
         }
     }
@@ -116,7 +118,9 @@ impl<'a> Reported<'a> {
         match Sender::new(self.state_dir, self.sessions).send(&session, &said) {
             Ok(Sent::NotNow) => {
                 let held = format!("{ticket}\n{said}");
-                let _ = keep::Keep::on(conn).note_put(UNTOLD, id, &held);
+                keep::Keep::on(conn)
+                    .note_put(UNTOLD, id, &held)
+                    .or_log("untold report note");
                 None
             }
             Ok(Sent::Typed) => {

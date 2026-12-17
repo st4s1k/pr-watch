@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use prw_core::log::OrLog;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_store::keep;
@@ -58,10 +59,11 @@ impl FirstLook {
             }
         }
         if done.len() != before {
-            let _ = std::fs::write(
+            std::fs::write(
                 Self::file(state_dir),
                 serde_json::to_string(&done).unwrap_or_default(),
-            );
+            )
+            .or_log("first look");
         }
         Ok(())
     }

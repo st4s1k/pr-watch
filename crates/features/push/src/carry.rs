@@ -3,7 +3,7 @@ use std::path::Path;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
 use prw_core::githost::GitHost;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_pr::engine::{Ctx, PrivateHead, CARRIED};
 use prw_pr::items::PrItem;
 use prw_pr::pictures::Pictures;
@@ -217,14 +217,16 @@ impl Carry<'_> {
             new,
         } = *heads;
         if !old.parse().is_ok_and(|sha| git.has_commit(folder, &sha)) {
-            let _ = git.fetch(folder, &[old.to_string()]);
+            git.fetch(folder, &[old.to_string()])
+                .or_log("fetch old commit");
         }
         if git.is_ancestor(folder, old, new) {
             return Ok(());
         }
         let main = format!("refs/remotes/origin/{base}");
         if git.resolve(folder, &main).is_none() {
-            let _ = git.fetch(folder, &[base.to_string()]);
+            git.fetch(folder, &[base.to_string()])
+                .or_log("fetch base commit");
         }
         let bases = |head: &str| {
             git.merge_base(folder, head, &main)

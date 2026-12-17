@@ -1,5 +1,6 @@
 use prw_core::cli::Cli;
 use prw_core::jira::ticket::Comment;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -88,7 +89,9 @@ impl Back<'_> {
                 }
             }
             if seen != Some(newest) {
-                let _ = keep::Keep::on(conn).note_put(NOTE, &key, &newest.to_string());
+                keep::Keep::on(conn)
+                    .note_put(NOTE, &key, &newest.to_string())
+                    .or_log("back note");
             }
         }
         lines

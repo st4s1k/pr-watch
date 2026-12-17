@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use prw_core::log::OrLog;
 use prw_pr::engine::Ctx;
 use prw_pr::items::ItemRow;
 use prw_pr::picture::Picture;
@@ -118,8 +119,9 @@ impl StoryLine {
             );
             if !lines.is_empty() {
                 let path = &story.path;
-                let _ = std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")));
-                let _ = std::fs::write(path, lines.join("\n") + "\n");
+                std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))
+                    .and_then(|()| std::fs::write(path, lines.join("\n") + "\n"))
+                    .or_log("storyline");
             }
         }
     }

@@ -1,5 +1,6 @@
 use prw_core::filelock::FileLock;
 use prw_core::jira::Fail;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
@@ -52,7 +53,9 @@ impl StatusEdit<'_> {
         let body = json!({"type": "doc", "version": 1, "content": drawn});
         self.board
             .edit_comment_quietly(story, &comment.id, &RichText::from(body))?;
-        let _ = keep::Keep::on(self.conn).note_put(OWN, &format!("{story} {}", comment.id), "1");
+        keep::Keep::on(self.conn)
+            .note_put(OWN, &format!("{story} {}", comment.id), "1")
+            .or_log("own comment note");
         Ok(Drawn::Edited)
     }
 }

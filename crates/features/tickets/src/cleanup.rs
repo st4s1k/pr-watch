@@ -4,6 +4,7 @@ use prw_core::githost::GitHost;
 use std::path::Path;
 
 use prw_core::git::{Files, Git};
+use prw_core::log::OrLog;
 use prw_core::{log, GitError, HostError};
 use prw_sessions::record::Record;
 use prw_store::checkouts;
@@ -50,12 +51,13 @@ impl Cleanup<'_> {
             }
             match self.remove(key, &work) {
                 Ok(true) => {
-                    let _ = Work {
+                    Work {
                         repo: work.repo.clone(),
                         folder: String::new(),
                         branch: work.branch.clone(),
                     }
-                    .keep(conn, key);
+                    .keep(conn, key)
+                    .or_log("clear work folder");
                     let line = format!("{key}: its checkout in {} is removed", work.repo);
                     log::action(&line);
                     lines.push(line);

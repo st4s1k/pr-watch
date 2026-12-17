@@ -1,5 +1,6 @@
 use crate::newcomment::{CommentEvent, NewComment, KEPT, PRINT};
 use crate::Error;
+use prw_core::log::OrLog;
 use prw_core::table::Who;
 use prw_store::chat::Chat;
 use prw_store::registry::Registry;
@@ -49,7 +50,7 @@ impl CommentSeen<'_> {
         );
         let fields = json!({"from": "Jira", "comment": comment["id"]});
         if Chat::add(conn, chat_id, "session", "say", &text, &fields, now).is_ok() {
-            let _ = self.press(conn);
+            self.press(conn).or_log("comment seen");
         }
     }
 }

@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
+use prw_core::log::OrLog;
 use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
@@ -427,19 +428,19 @@ impl<'a> PrivateReview<'a> {
             "findings"
         };
         PullRequest::done(ctx, key, word, &job)?;
-        let how = runs::How::Finished {
-            findings: open.len(),
-        };
-        let _ = Runs::end(
+        Runs::end(
             ctx,
             key,
             &runs::Ended {
                 session,
                 head: &head,
                 private: true,
-                how,
+                how: runs::How::Finished {
+                    findings: open.len(),
+                },
             },
-        );
+        )
+        .or_log("end review run");
         View::write(ctx, state_dir, self.close)?;
         Ok(format!(
             "{key}: reviewed at {head}, {} open, {} already there{}\n",

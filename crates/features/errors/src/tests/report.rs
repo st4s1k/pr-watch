@@ -114,3 +114,31 @@ fn error_severity_matches_rules_severities() {
     .map(ErrorSeverity::word);
     assert_eq!(words, crate::rules::SEVERITIES);
 }
+
+#[test]
+fn same_failed_save_ten_times_keeps_one_row_count_ten() {
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    for step in 0..10 {
+        let report = Report::save_failure("refused note", "readonly (branch.rs:107)");
+        let (record, _, said) = report
+            .keep(&mut conn, NOON + step, 0, report.quiet, None)
+            .unwrap();
+        assert!(!said);
+        assert!(report.quiet);
+        assert_eq!(record.count, step + 1);
+    }
+    let rows: i64 = conn
+        .rx()
+        .query_row("SELECT COUNT(*) FROM errors", [], |row| row.get(0))
+        .unwrap();
+    let count: i64 = conn
+        .rx()
+        .query_row(
+            "SELECT count FROM errors WHERE source = 'save'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(rows, 1);
+    assert_eq!(count, 10);
+}

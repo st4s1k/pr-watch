@@ -1,4 +1,4 @@
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_store::door::{Moved, Sent};
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -44,7 +44,7 @@ impl Shell<'_> {
         let sent = match conn.write(|tx| self.apply(tx, &decision.changes)) {
             Ok(sent) => sent,
             Err(Undo::Stale(sent)) => {
-                let _ = sent.told();
+                sent.told().or_log("stale move");
                 return Err(Error::Stale);
             }
             Err(Undo::Broken(why)) => return Err(Error::from(why)),

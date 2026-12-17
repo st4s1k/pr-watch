@@ -1,4 +1,5 @@
 use prw_core::jira::ticket::Sprint;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_store::keep;
 use prw_store::store::Db;
@@ -22,10 +23,14 @@ impl Left<'_> {
         let key = row["key"].as_str().unwrap_or("");
         match row["sprint"]["name"].as_str() {
             Some(name) if row["sprint"]["state"] == "active" => {
-                let _ = keep::Keep::on(conn).note_put(SPRINT, key, name);
+                keep::Keep::on(conn)
+                    .note_put(SPRINT, key, name)
+                    .or_log("sprint note");
             }
             _ => {
-                let _ = keep::Keep::on(conn).note_del(SPRINT, key);
+                keep::Keep::on(conn)
+                    .note_del(SPRINT, key)
+                    .or_log("sprint note");
             }
         }
     }

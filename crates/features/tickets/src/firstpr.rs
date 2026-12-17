@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_core::githost::Wrote;
+use prw_core::log::OrLog;
 use prw_core::{log, GitError, HostError};
 use prw_pr::picture::Picture;
 use prw_store::registry::Registry;
@@ -297,7 +298,7 @@ impl FirstPr<'_> {
         )?;
         Self::keep_opened(conn, &here.repo, &address, &ticket_key, now, true)?;
         if let Some(git) = self.git {
-            let _ = git.detach(&folder, "HEAD");
+            git.detach(&folder, "HEAD").or_log("detach head");
         }
         if !part && step.as_deref() != Some("pr") {
             Words { session, key }.reached(reg, conn, "pr", now)?;

@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use prw_core::githost::GitHost;
 use prw_core::githost::{HostReview, Post, Posted};
 use prw_core::log;
+use prw_core::log::OrLog;
 use prw_errors::Report;
 use prw_pr::lockline;
 use prw_pr::pictures::Pictures;
@@ -254,10 +255,11 @@ impl<'a> OldGuard<'a> {
             }
         }
         if swept.len() != before {
-            let _ = std::fs::write(
+            std::fs::write(
                 Self::file(state_dir),
                 serde_json::to_string(&swept).unwrap_or_default(),
-            );
+            )
+            .or_log("old guard");
         }
     }
 }

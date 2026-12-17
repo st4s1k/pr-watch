@@ -1,7 +1,7 @@
 use crate::claimer::Claimer;
 use crate::read::Read;
 use crate::Error;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::table::Who;
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
@@ -189,9 +189,9 @@ impl Claims<'_> {
                 ticket.advance(conn, reg, StepEvent::Claimed, &why, BY, now)
             {
                 for session in ticket.sessions(conn) {
-                    let _ =
-                        prw_sessions::end::End::of(state_dir, sessions, programs, self.run.jira)
-                            .close(conn, &session);
+                    prw_sessions::end::End::of(state_dir, sessions, programs, self.run.jira)
+                        .close(conn, &session)
+                        .or_log("close ticket session");
                 }
             }
         }
@@ -408,7 +408,7 @@ impl GiveBack<'_> {
             if let Ok(Moved::Moved { .. }) =
                 ticket.advance(conn, reg, StepEvent::BackOnIt, &why, by, now)
             {
-                let _ = self.run.begin_plan(conn, &one, row);
+                self.run.begin_plan(conn, &one, row).or_log("begin plan");
             }
         }
         if let Some(session) = running_holder {

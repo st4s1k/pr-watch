@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use prw_core::config::Settings;
 use prw_core::jira::Fail;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::claimed::story_in;
@@ -100,21 +100,27 @@ impl Moves<'_> {
     }
 
     fn put(conn: &Db, key: &str, flag: &Value) {
-        let _ = keep::Keep::on(conn).note_put(KIND, key, &flag.to_string());
+        keep::Keep::on(conn)
+            .note_put(KIND, key, &flag.to_string())
+            .or_log("ticket move flag");
     }
 
     fn clear(&self, conn: &Db, key: &str) {
         if Self::flag(conn, key).is_some_and(|flag| flag["error"] == true) {
             prw_errors::Record::recovered(self.state_dir, &source(key));
         }
-        let _ = keep::Keep::on(conn).note_del(KIND, key);
+        keep::Keep::on(conn)
+            .note_del(KIND, key)
+            .or_log("ticket move flag");
     }
 
     fn forget_old(&self, conn: &Db) {
         for (name, _) in keep::Keep::on(conn).notes(KIND).unwrap_or_default() {
             if name.contains(':') {
                 prw_errors::Record::recovered(self.state_dir, &source(&name));
-                let _ = keep::Keep::on(conn).note_del(KIND, &name);
+                keep::Keep::on(conn)
+                    .note_del(KIND, &name)
+                    .or_log("ticket move flag");
             }
         }
     }

@@ -5,7 +5,7 @@ use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use std::path::PathBuf;
 
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -171,14 +171,15 @@ impl Worktree<'_> {
         let key = picture.key.as_str();
         if let Ok(kept) = PullRequest::load(ctx, key).map(PullRequest::into_kept) {
             let because = format!("{REBASE_STOPPED}: {err}. Keep or Throw away");
-            let _ = YourCall {
+            YourCall {
                 key,
                 job: &kept.job,
                 word: Pr::YourCall.id(),
                 because: &because,
                 moves: true,
             }
-            .send(ctx, self.git, self.branches);
+            .send(ctx, self.git, self.branches)
+            .or_log("your call");
         }
         found
     }

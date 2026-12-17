@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::sessions::Sessions;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -118,9 +118,9 @@ impl Last {
         for (key, line) in keep::Keep::on(ctx.conn).notes(HELD).unwrap_or_default() {
             match ctx.picture(&key) {
                 Ok(picture) => Self::tell_ticket(ctx, state_dir, sessions, &picture, &line),
-                Err(_) => {
-                    let _ = keep::Keep::on(ctx.conn).note_del(HELD, &key);
-                }
+                Err(_) => keep::Keep::on(ctx.conn)
+                    .note_del(HELD, &key)
+                    .or_log("held rebase note"),
             }
         }
     }
@@ -143,7 +143,9 @@ impl Last {
                 session.state != "ended" && !Tell::of(session.id.as_str(), key).stopped(ctx.conn)
             })
         else {
-            let _ = keep::Keep::on(ctx.conn).note_del(HELD, key);
+            keep::Keep::on(ctx.conn)
+                .note_del(HELD, key)
+                .or_log("held rebase note");
             return;
         };
         if !keep::Keep::on(ctx.conn)
@@ -155,12 +157,12 @@ impl Last {
             return;
         }
         match Sender::new(state_dir, sessions).send(&session, line) {
-            Ok(Sent::Typed) => {
-                let _ = keep::Keep::on(ctx.conn).note_del(HELD, key);
-            }
-            Ok(Sent::NotNow) => {
-                let _ = keep::Keep::on(ctx.conn).note_put(HELD, key, line);
-            }
+            Ok(Sent::Typed) => keep::Keep::on(ctx.conn)
+                .note_del(HELD, key)
+                .or_log("held rebase note"),
+            Ok(Sent::NotNow) => keep::Keep::on(ctx.conn)
+                .note_put(HELD, key, line)
+                .or_log("held rebase note"),
             Err(why) => log::action(&format!(
                 "{key}: the session {} was not told of the rebase: {why}",
                 session.id

@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::githost::Wrote;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_pr::engine::{Ctx, BRANCH_DELETED, MERGED_GONE};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
@@ -104,11 +104,15 @@ impl Branch<'_> {
             Wrote::Already => format!("{branch} was already deleted on GitHub"),
             Wrote::Unsure(why) | Wrote::Unreached(why) | Wrote::Refused(why) => {
                 let why = why.to_string();
-                let _ = keep::Keep::on(ctx.conn).note_put(REFUSED, key, &why);
+                keep::Keep::on(ctx.conn)
+                    .note_put(REFUSED, key, &why)
+                    .or_log("refused note");
                 return Self::said(502, false, format!("{branch} not deleted: {why}"));
             }
         };
-        let _ = keep::Keep::on(ctx.conn).note_del(REFUSED, key);
+        keep::Keep::on(ctx.conn)
+            .note_del(REFUSED, key)
+            .or_log("refused note");
         if let Err(why) = keep::Keep::on(ctx.conn).note_put(BRANCH_DELETED, key, "1") {
             return Self::said(500, false, why.line);
         }

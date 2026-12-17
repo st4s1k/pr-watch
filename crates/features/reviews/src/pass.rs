@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_core::state::table_of;
 use prw_core::table::{TableDef, Who};
 use prw_pr::debate::Debate;
@@ -323,7 +324,7 @@ impl ReviewPass<'_> {
 
     pub(crate) fn keep_run(&self, ctx: &mut Ctx, claim: &Claim) {
         let findings = Runs::posted(ctx.conn, self.key()).unwrap_or_default();
-        let _ = Runs::end(
+        Runs::end(
             ctx,
             self.key(),
             &Ended {
@@ -332,7 +333,8 @@ impl ReviewPass<'_> {
                 private: false,
                 how: How::Finished { findings },
             },
-        );
+        )
+        .or_log("end review run");
     }
 
     pub fn end_pending(&self, ctx: &Ctx) -> bool {

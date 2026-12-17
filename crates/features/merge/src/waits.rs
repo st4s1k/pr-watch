@@ -1,4 +1,4 @@
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::fact::Fact;
@@ -125,7 +125,7 @@ impl Waits {
             if duplicate {
                 continue;
             }
-            let _ = Chat::add(
+            Chat::add(
                 ctx.conn,
                 &chat.id,
                 "session",
@@ -133,7 +133,8 @@ impl Waits {
                 &text,
                 &json!({"from": from, "wait": at}),
                 ctx.now,
-            );
+            )
+            .or_log("wait chat message");
         }
     }
 

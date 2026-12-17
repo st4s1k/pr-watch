@@ -80,6 +80,22 @@ impl Report {
         });
     }
 
+    pub fn save_failure(what: &str, detail: &str) -> Report {
+        let mut report = Report::new("save", "warning", &format!("Could not save {what}"));
+        report.detail = Some(detail.to_string());
+        report.reporter = "PR Watch".into();
+        report.quiet = true;
+        report
+    }
+
+    pub fn save_failed(state_dir: &StateDir, what: &str, detail: &str) {
+        let report = Self::save_failure(what, detail);
+        let state_dir = state_dir.clone();
+        std::thread::spawn(move || {
+            let _ = report.send(&state_dir);
+        });
+    }
+
     pub fn notices_through(notifier: Arc<dyn Notifier>) {
         let _ = NOTIFIER.set(notifier);
     }

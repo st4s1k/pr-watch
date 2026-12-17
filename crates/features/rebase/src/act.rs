@@ -2,7 +2,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -41,8 +41,9 @@ impl Act<'_> {
     pub fn run(&self, round: &mut Round) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
-        let _ = prw_sessions::end::End::of(state_dir, self.sessions, self.programs, self.jira)
-            .reap(ctx.conn);
+        prw_sessions::end::End::of(state_dir, self.sessions, self.programs, self.jira)
+            .reap(ctx.conn)
+            .or_log("reap rebase sessions");
         let (Some(git), Some(reads), Some(writes), Some(branches), Some(account)) = (
             self.git,
             self.reads,

@@ -41,6 +41,7 @@ impl Start {
         Store::set_process_role(self.role());
         let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
         Spans::over_budget_to(prw_errors::Report::over_budget);
+        prw_core::log::save_failed_to(prw_errors::Report::save_failed);
         Logs::new(&state_dir).init();
         prw_errors::Report::release_from(Adapters::running_version);
         app(state_dir, &args, command)

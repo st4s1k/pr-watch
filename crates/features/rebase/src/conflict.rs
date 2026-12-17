@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use prw_core::git::Git;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
@@ -244,7 +244,7 @@ impl<'a> ConflictJob<'a> {
         let folder = Self::place(state_dir, &key, folder)?;
         Rebase::repo_of(state_dir, &key, None)?;
         if git.rebasing(&folder) {
-            let _ = git.rebase_abort(&folder);
+            git.rebase_abort(&folder).or_log("rebase abort");
         }
         prw_sessions::called::Called { pr: &key, why }.keep(ctx)?;
         Start::clear(ctx, &key)?;

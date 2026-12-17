@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_pr::engine::{Ctx, REVIEW_MOVES};
 use prw_sessions::did::Done;
 use prw_store::pass::PRIVATE;
@@ -198,7 +199,7 @@ impl Runs {
                 why: why.to_string(),
             },
         };
-        let _ = Self::end(ctx, key, &ended);
+        Self::end(ctx, key, &ended).or_log("end review run");
     }
 
     pub fn list(conn: &Db, key: &str) -> Result<Vec<Value>, Failure> {

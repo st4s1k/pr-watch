@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use prw_core::config::Settings;
 use prw_core::jira::Fail;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::{Record, Report};
 use prw_jira::{Drawn, StatusEdit};
@@ -142,7 +143,9 @@ impl StoryFollow<'_> {
             facts,
         };
         if let Ok(text) = serde_json::to_string(&note) {
-            let _ = keep::Keep::on(conn).note_put(KIND, &due.story, &text);
+            keep::Keep::on(conn)
+                .note_put(KIND, &due.story, &text)
+                .or_log("story lines note");
         }
     }
 

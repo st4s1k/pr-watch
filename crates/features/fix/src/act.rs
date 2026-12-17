@@ -1,7 +1,7 @@
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
@@ -158,10 +158,16 @@ impl Act<'_> {
         Ok((!none(&reopened, ctx)?).then_some(reopened))
     }
 
+    fn reap_ended(ctx: &mut Ctx, fixes: Fixes) {
+        End::of(fixes.state_dir, fixes.sessions, fixes.programs, fixes.jira)
+            .reap(ctx.conn)
+            .or_log("reap ended sessions");
+    }
+
     fn fixing(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
         let state_dir = fixes.state_dir;
         let fixing = Self::in_fixing(ctx)?;
-        let _ = End::of(state_dir, fixes.sessions, fixes.programs, fixes.jira).reap(ctx.conn);
+        Self::reap_ended(ctx, fixes);
         Claim::clear_gone(ctx.conn, &PullRequest::open_keys(ctx)?)?;
         let looked = Looked::default();
         for (key, kept) in fixing {

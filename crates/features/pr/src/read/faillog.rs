@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -30,7 +31,9 @@ impl<'a> Faillog<'a> {
 
     pub fn failed(&self, conn: &mut Db, why: &str, now: i64) -> Option<(String, bool)> {
         let repo = self.repo;
-        let _ = keep::Keep::on(conn).note_put(keep::READ_TRIED, repo, &now.to_string());
+        keep::Keep::on(conn)
+            .note_put(keep::READ_TRIED, repo, &now.to_string())
+            .or_log("read tried note");
         let (since, said) = match self.kept(conn) {
             Some((since, logged, old)) if old == why => {
                 if now - logged < REMIND {
@@ -40,7 +43,9 @@ impl<'a> Faillog<'a> {
             }
             _ => (now, false),
         };
-        let _ = keep::Keep::on(conn).note_put(KIND, repo, &format!("{since}|{now}|{why}"));
+        keep::Keep::on(conn)
+            .note_put(KIND, repo, &format!("{since}|{now}|{why}"))
+            .or_log("read fail note");
         let line = if said {
             format!(
                 "{repo} still failing since {} UTC: {why}",
@@ -55,8 +60,12 @@ impl<'a> Faillog<'a> {
     pub fn worked(&self, conn: &mut Db) -> Option<String> {
         let repo = self.repo;
         let (since, _, _) = self.kept(conn)?;
-        let _ = keep::Keep::on(conn).note_del(KIND, repo);
-        let _ = keep::Keep::on(conn).note_del(keep::READ_TRIED, repo);
+        keep::Keep::on(conn)
+            .note_del(KIND, repo)
+            .or_log("read fail note");
+        keep::Keep::on(conn)
+            .note_del(keep::READ_TRIED, repo)
+            .or_log("read tried note");
         Some(format!(
             "{repo} recovered (failing since {} UTC)",
             Self::hour_minute(since)

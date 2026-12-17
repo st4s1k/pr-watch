@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use prw_core::git::{self, Files, Git};
+use prw_core::log::OrLog;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
@@ -73,7 +74,7 @@ impl<'a> Stopped<'a> {
             Some(_) => self.holds_only_the_rebase(),
         };
         if ours_to_give_up {
-            let _ = self.git.rebase_abort(self.folder);
+            self.git.rebase_abort(self.folder).or_log("rebase abort");
         }
     }
 }

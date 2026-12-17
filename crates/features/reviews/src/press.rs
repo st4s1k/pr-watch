@@ -2,6 +2,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
+use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
@@ -215,7 +216,7 @@ impl<'a> Press<'a> {
             (_, Err(why)) => return Self::failed(toast, why.line),
             _ => {}
         }
-        let _ = Stops::clear(ctx.conn, key);
+        Stops::clear(ctx.conn, key).or_log("clear stops");
         if let Ok(pr) = PullRequest::load(ctx, key) {
             if pr.is_held() {
                 if let Err(why) =
@@ -268,7 +269,7 @@ impl<'a> Press<'a> {
                 .unwrap_or_default()
         };
         let done = |ctx: &mut Ctx| {
-            let _ = View::write(ctx, state_dir, &close);
+            View::write(ctx, state_dir, &close).or_log("review view");
         };
         if at(ctx) == "running" {
             done(ctx);
@@ -437,7 +438,7 @@ impl<'a> Press<'a> {
             } else {
                 ReviewPass::of(&on.key).resume_next(ctx, Some(""))
             };
-            let _ = View::write(ctx, state_dir, &close);
+            View::write(ctx, state_dir, &close).or_log("review view");
             return match done {
                 Ok(()) if free => Said::new(true, format!("{}: goes on", on.toast)),
                 Ok(()) => Said::new(
@@ -471,7 +472,7 @@ impl<'a> Press<'a> {
                 .note_del(REVIEW_STOPPED, &on.key)
                 .and_then(|()| ReviewPass::of(&on.key).queue(ctx))
         }) {
-            let _ = keep::Keep::on(ctx.conn).note_put(REVIEW_STOPPED, &on.key, &raw_saved);
+            Self::keep_stopped(ctx, &on.key, &raw_saved);
             return Self::failed(&on.toast, why.line);
         }
         let same_head = on.picture.head_str() == saved.head && !saved.claude.is_empty();
@@ -494,7 +495,7 @@ impl<'a> Press<'a> {
                 Self::rollback_resume(ctx, &on.key, &raw_saved);
                 return Self::failed(&on.toast, why.line);
             }
-            let _ = View::write(ctx, state_dir, &close);
+            View::write(ctx, state_dir, &close).or_log("review view");
             return Said::new(
                 true,
                 format!("{}: queued to resume at the next free worker", on.toast),
@@ -523,15 +524,23 @@ impl<'a> Press<'a> {
                 Self::failed(&on.toast, why.to_string())
             }
         };
-        let _ = View::write(ctx, state_dir, &close);
+        View::write(ctx, state_dir, &close).or_log("review view");
         said
     }
 
     fn rollback_resume(ctx: &mut Ctx, key: &str, raw_saved: &str) {
         if ReviewPass::of(key).state(ctx).ok().flatten().as_deref() == Some("queued") {
-            let _ = ReviewPass::of(key).advance(ctx, PassEvent::Drop, Who::App);
+            ReviewPass::of(key)
+                .advance(ctx, PassEvent::Drop, Who::App)
+                .or_log("rollback review pass");
         }
-        let _ = keep::Keep::on(ctx.conn).note_put(REVIEW_STOPPED, key, raw_saved);
+        Self::keep_stopped(ctx, key, raw_saved);
+    }
+
+    fn keep_stopped(ctx: &Ctx, key: &str, raw_saved: &str) {
+        keep::Keep::on(ctx.conn)
+            .note_put(REVIEW_STOPPED, key, raw_saved)
+            .or_log("review stopped note");
     }
 
     fn claim_or_lock_warning(ctx: &Ctx, on: &Target) -> Option<String> {
@@ -596,11 +605,13 @@ impl<'a> Press<'a> {
         if !mine {
             if let Some(head) = head.filter(|head| !head.is_empty()) {
                 let note = StoppedNote { head, claude };
-                let _ = keep::Keep::on(ctx.conn).note_put(
-                    REVIEW_STOPPED,
-                    &key,
-                    &serde_json::to_string(&note).unwrap_or_default(),
-                );
+                keep::Keep::on(ctx.conn)
+                    .note_put(
+                        REVIEW_STOPPED,
+                        &key,
+                        &serde_json::to_string(&note).unwrap_or_default(),
+                    )
+                    .or_log("review stopped note");
             }
         }
         self.next_and_write(ctx);
@@ -652,7 +663,7 @@ impl<'a> Press<'a> {
             }
         }
         let line = self.busy_answer(ctx, &on.key, how);
-        let _ = View::write(ctx, state_dir, &self.start.close());
+        View::write(ctx, state_dir, &self.start.close()).or_log("review view");
         match line {
             Ok(line) => Said::new(true, format!("{}: {line}", on.toast)),
             Err(why) => Self::failed(&on.toast, why),
@@ -677,10 +688,10 @@ impl<'a> Press<'a> {
             let rank = wanted.iter().position(|name| *name == key.as_str());
             if let Ok(Some(mut entry)) = Entry::get(ctx.conn, key) {
                 entry.placed = rank.and_then(|rank| u32::try_from(rank).ok());
-                let _ = entry.put(ctx.conn, key);
+                entry.put(ctx.conn, key).or_log("review queue order");
             }
         }
-        let _ = View::write(ctx, self.start.state_dir, &self.start.close());
+        View::write(ctx, self.start.state_dir, &self.start.close()).or_log("review view");
         if reset {
             return Said::new(true, "Queue back to the automatic order");
         }
@@ -756,10 +767,10 @@ impl<'a> Press<'a> {
 
     fn next_and_write(&self, ctx: &mut Ctx) {
         let close = self.start.close();
-        let _ = self
-            .start
+        self.start
             .next(ctx)
-            .and_then(|()| View::write(ctx, self.start.state_dir, &close));
+            .and_then(|()| View::write(ctx, self.start.state_dir, &close))
+            .or_log("next review pass");
     }
 
     fn question(&self, ctx: &Ctx, key: &str) -> Result<Value, Failure> {

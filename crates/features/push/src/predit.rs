@@ -6,7 +6,7 @@ use std::path::Path;
 use prw_action::wire::Args;
 use prw_core::git::Git;
 use prw_core::githost::Edit;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 use prw_pr::prchange::{PrChange, Reviewers};
@@ -32,7 +32,9 @@ impl Edited<'_> {
     }
 
     pub fn used(&self, conn: &mut prw_store::store::Db) {
-        let _ = keep::Keep::on(conn).note_del(EDITED, self.0);
+        keep::Keep::on(conn)
+            .note_del(EDITED, self.0)
+            .or_log("edited note");
     }
 }
 

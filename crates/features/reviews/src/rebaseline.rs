@@ -1,6 +1,7 @@
 use prw_core::git::{said, Git};
 use prw_core::githost::Facts;
 use prw_core::githost::GitHost;
+use prw_core::log::OrLog;
 use prw_pr::rangediff::{Compared, Span};
 use prw_store::checkouts;
 use prw_types::settings::Repo;
@@ -40,10 +41,12 @@ impl<'a> RebaseLine<'a> {
         };
         let new = &facts.head;
         if !old.parse().is_ok_and(|sha| git.has_commit(&clone, &sha)) {
-            let _ = git.fetch(&clone, &[old.to_string()]);
+            git.fetch(&clone, &[old.to_string()])
+                .or_log("fetch rebaseline commit");
         }
         if !git.has_commit(&clone, new) {
-            let _ = git.fetch(&clone, &[new.to_string()]);
+            git.fetch(&clone, &[new.to_string()])
+                .or_log("fetch rebaseline commit");
         }
         let before = |one: &str, other: &str| git.is_ancestor(&clone, one, other);
         let pr_ref = format!("refs/remotes/pr/{number}");

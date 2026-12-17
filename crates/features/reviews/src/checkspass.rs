@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::log::OrLog;
 use prw_pr::engine::Ctx;
 use prw_store::keep;
 use prw_types::failure::{refused, Failure};
@@ -58,7 +59,7 @@ impl ChecksPass {
         keep::Keep::on(ctx.conn).note_put(NAMES, &key, &names.join("\n"))?;
         let file = Kind::file_of(state_dir, session, FILE);
         if let Some(folder) = file.parent() {
-            let _ = std::fs::create_dir_all(folder);
+            std::fs::create_dir_all(folder).or_log("checks folder");
         }
         let _ = std::fs::remove_file(&file);
         let mut out = format!(

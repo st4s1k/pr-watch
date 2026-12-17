@@ -1,5 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
+use prw_core::log::OrLog;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_pr::mergeafter::MergeAfter;
 use prw_pr::mergeafterread::MergeAfterRead;
@@ -55,7 +56,7 @@ impl MergeAfters<'_> {
             .into_iter()
             .filter(|key| !held.contains(key))
         {
-            let _ = MergeAfterRead::forget(conn, &gone);
+            MergeAfterRead::forget(conn, &gone).or_log("merge-afters");
         }
         let asked: Vec<TicketKey> = held.iter().filter_map(|key| key.parse().ok()).collect();
         if asked.is_empty() {
@@ -63,7 +64,7 @@ impl MergeAfters<'_> {
         }
         let read = self.read(&asked);
         for key in &held {
-            let _ = Self::keep(conn, key, read.get(key));
+            Self::keep(conn, key, read.get(key)).or_log("merge-afters");
         }
     }
 }

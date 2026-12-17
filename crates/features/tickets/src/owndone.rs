@@ -1,4 +1,4 @@
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::table::Who;
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -46,7 +46,9 @@ impl OwnDone<'_> {
         for key in self.ended(conn) {
             match back.key(conn, &key) {
                 Ok(line) => {
-                    let _ = keep::Keep::on(conn).note_del(REFUSED, &key);
+                    keep::Keep::on(conn)
+                        .note_del(REFUSED, &key)
+                        .or_log("refused give-back note");
                     log::action(&line);
                     lines.push(line);
                 }
@@ -54,7 +56,9 @@ impl OwnDone<'_> {
                     let why = why.to_string();
                     let said = keep::Keep::on(conn).note_get(REFUSED, &key).ok().flatten();
                     if said.as_deref() != Some(why.as_str()) {
-                        let _ = keep::Keep::on(conn).note_put(REFUSED, &key, &why);
+                        keep::Keep::on(conn)
+                            .note_put(REFUSED, &key, &why)
+                            .or_log("refused give-back note");
                         log::action(&format!("{key}: stays your own task: {why}"));
                     }
                 }

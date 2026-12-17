@@ -1,6 +1,7 @@
 use crate::remind::Remind;
 use crate::Error;
 use prw_core::events;
+use prw_core::log::OrLog;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
 use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
@@ -88,7 +89,9 @@ impl NewComment {
     }
 
     pub(crate) fn put(conn: &Db, kind: &str, key: &str, value: &Value) {
-        let _ = keep::Keep::on(conn).note_put(kind, key, &value.to_string());
+        keep::Keep::on(conn)
+            .note_put(kind, key, &value.to_string())
+            .or_log("new comment note");
     }
 
     pub(crate) fn send(

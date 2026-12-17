@@ -9,6 +9,7 @@ use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use prw_core::githost::Wrote;
+use prw_core::log::OrLog;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -106,7 +107,9 @@ impl Press {
         let ids = open.ids();
         match Sender::new(state_dir, sessions).send(&session, &text) {
             Ok(Sent::NotNow) => {
-                let _ = keep::Keep::on(ctx.conn).note_put(HELD, &key, &ids);
+                keep::Keep::on(ctx.conn)
+                    .note_put(HELD, &key, &ids)
+                    .or_log("held comment note");
                 (
                     false,
                     format!(
@@ -116,12 +119,12 @@ impl Press {
                 )
             }
             Ok(Sent::Typed) => {
-                let _ = keep::Keep::on(ctx.conn).note_del(HELD, &key);
-                let _ = tell::Tell::of(session.id.as_str(), &key).heard(
-                    ctx.conn,
-                    &open.heard(),
-                    ctx.now,
-                );
+                keep::Keep::on(ctx.conn)
+                    .note_del(HELD, &key)
+                    .or_log("held comment note");
+                tell::Tell::of(session.id.as_str(), &key)
+                    .heard(ctx.conn, &open.heard(), ctx.now)
+                    .or_log("heard comment");
                 (
                     true,
                     format!(

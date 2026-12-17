@@ -1,5 +1,6 @@
 use prw_core::git::{said, Git};
 use prw_core::githost::GitHost;
+use prw_core::log::OrLog;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_store::checkouts;
@@ -155,7 +156,7 @@ impl<'a> ConflictPass<'a> {
         keep.note_put(BASE, &key, &onto)?;
         let file = Kind::file_of(self.state_dir, session, FILE);
         if let Some(folder) = file.parent() {
-            let _ = std::fs::create_dir_all(folder);
+            std::fs::create_dir_all(folder).or_log("conflict folder");
         }
         let _ = std::fs::remove_file(&file);
         let short_sha = |sha: &str| sha[..sha.len().min(12)].to_string();

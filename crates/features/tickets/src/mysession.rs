@@ -4,7 +4,7 @@ use crate::Error;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_sessions::compose::Compose;
 use prw_sessions::mine::Mine;
@@ -134,7 +134,7 @@ impl MySession<'_> {
             }
             Err(why) => {
                 if made {
-                    let _ = claims.release(reg, conn, key, now);
+                    claims.release(reg, conn, key, now).or_log("release claim");
                 }
                 Err(Error::Refused(format!("Your session did not open: {why}")))
             }

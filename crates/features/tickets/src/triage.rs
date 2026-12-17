@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use prw_core::cli::provider::Provider;
 use prw_core::jira::adf;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
@@ -166,7 +166,9 @@ impl Triage {
     }
 
     fn put(conn: &mut Db, answers: &Value) {
-        let _ = keep::Keep::on(conn).serve_put(KEY, &answers.to_string());
+        keep::Keep::on(conn)
+            .serve_put(KEY, &answers.to_string())
+            .or_log("triage answers");
     }
 
     fn untouched<'a>(conn: &Db, prs: &TicketPrs, rows: &[&'a Value]) -> Vec<Story<'a>> {

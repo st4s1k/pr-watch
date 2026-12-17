@@ -2,7 +2,7 @@ use crate::claims::Claims;
 use crate::steps::Steps;
 use crate::ticketrun::TicketRun;
 use prw_core::config::Settings;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::notify::Notice;
 use prw_pr::autofix::FixOwner;
 use prw_sessions::record::Record;
@@ -147,8 +147,9 @@ impl Remind<'_> {
                 },
             );
             let record = json!({"since": since, "at": now});
-            let _ =
-                keep::Keep::on(conn).note_put(KIND, &slot(&one.tbl, &one.key), &record.to_string());
+            keep::Keep::on(conn)
+                .note_put(KIND, &slot(&one.tbl, &one.key), &record.to_string())
+                .or_log("remind note");
             let line = format!(
                 "{} {}: reminded in {} after {waited} h",
                 one.tbl, one.key, one.state

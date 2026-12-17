@@ -1,4 +1,4 @@
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -39,8 +39,12 @@ impl LeftByHand<'_> {
     pub(crate) fn clear(claims: &Claims<'_>, reg: &Registry, conn: &mut Db, key: &str, now: i64) {
         let kept = keep::Keep::on(conn).note_get(KIND, key).ok().flatten();
         if kept.is_some() {
-            let _ = keep::Keep::on(conn).note_del(KIND, key);
-            let _ = claims.release(reg, conn, key, now);
+            keep::Keep::on(conn)
+                .note_del(KIND, key)
+                .or_log("left-hand note");
+            claims
+                .release(reg, conn, key, now)
+                .or_log("left-hand claim");
         }
     }
 
@@ -68,8 +72,12 @@ impl LeftByHand<'_> {
         if kept.as_deref() == Some(said.as_str()) {
             return None;
         }
-        let _ = claims.own(reg, conn, key, BY, &what, now);
-        let _ = keep::Keep::on(conn).note_put(KIND, key, &said);
+        claims
+            .own(reg, conn, key, BY, &what, now)
+            .or_log("left-hand claim");
+        keep::Keep::on(conn)
+            .note_put(KIND, key, &said)
+            .or_log("left-hand note");
         let line = format!("{key}: left in {status}, a part by hand is left: {what}");
         log::action(&line);
         Some(line)

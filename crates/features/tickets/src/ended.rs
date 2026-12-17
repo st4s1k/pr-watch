@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_sessions::end::End;
 use prw_sessions::record::Record;
 use prw_store::keep;
@@ -80,7 +81,9 @@ impl Ended<'_> {
         now: i64,
     ) -> Vec<String> {
         let state_dir = self.state_dir;
-        let _ = End::of(state_dir, run.sessions, run.programs, run.jira).reap(conn);
+        End::of(state_dir, run.sessions, run.programs, run.jira)
+            .reap(conn)
+            .or_log("reap ended sessions");
         let auto = Auto { state_dir };
         let again = auto.switch("auto_plan") && auto.working(now);
         let shell = Shell { reg, now };

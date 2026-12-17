@@ -480,3 +480,52 @@ fn a_kept_base_line_waits_at_a_prompt_and_is_told_once_after_it() {
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn reset_hard_to_failure_names_reset_and_folder() {
+    use prw_core::git::{Failed, MockGit};
+    use prw_store::store;
+
+    let root = std::env::temp_dir().join(format!("prw-onbase-reset-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let dir = StateDir::new(&root);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let folder = root.join("checkout");
+    let work = Work {
+        repo: "orders".into(),
+        folder: folder.display().to_string(),
+        branch: String::new(),
+    };
+
+    let mut git = MockGit::new();
+    git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
+    git.expect_fetch_prune().returning(|_| Ok(()));
+    git.expect_resolve()
+        .returning(|_, _| "aaaa333".parse().ok());
+    git.expect_head()
+        .returning(|_| Ok("0000999".parse().unwrap()));
+    git.expect_is_ancestor().returning(|_, _, _| false);
+    git.expect_rebasing().returning(|_| false);
+    git.expect_files()
+        .returning(|_, _| Ok(vec!["big.txt".into()]));
+    git.expect_cherry_ahead().returning(|_, _| Ok(false));
+    git.expect_stash_tracked().times(1).returning(|_| Ok(()));
+    git.expect_detach().times(1).returning(|_, _| Ok(()));
+    git.expect_stash_pop_index()
+        .times(1)
+        .returning(|_| Err(Failed::Said("CONFLICT".into())));
+    git.expect_reset_hard_to()
+        .times(1)
+        .returning(|_, _| Err(Failed::Said("index.lock exists".into())));
+
+    let line = OnBase::put(&work, &mut conn, Some(&git), "PRJ-5", "main", true)
+        .line()
+        .unwrap();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(
+        line.contains("reset_hard_to") && line.contains(&folder.display().to_string()),
+        "{line}"
+    );
+}

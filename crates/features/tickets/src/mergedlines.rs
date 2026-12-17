@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::Report;
 use prw_jira::MergedSubtask;
@@ -76,7 +77,9 @@ impl MergedLines<'_> {
         match (MergedSubtask { board, conn }).take_lines(story, key, open) {
             Ok(sent) => {
                 prw_errors::Record::recovered(self.state_dir, &source);
-                let _ = keep::Keep::on(conn).note_put(KIND, key, "1");
+                keep::Keep::on(conn)
+                    .note_put(KIND, key, "1")
+                    .or_log("merged lines note");
                 sent.then(|| format!("{key}: its lines left {story}'s status comment"))
             }
             Err(fail) => {

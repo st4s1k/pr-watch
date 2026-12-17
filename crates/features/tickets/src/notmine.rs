@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
 use serde_json::Value;
@@ -23,7 +24,7 @@ impl NotMine {
                 continue;
             };
             if row["mine"] == true {
-                let _ = keep.note_del(NOTE, key);
+                keep.note_del(NOTE, key).or_log("not-mine note");
                 continue;
             }
             let working = steps
@@ -36,7 +37,7 @@ impl NotMine {
             if keep.note_get(NOTE, key).ok().flatten().is_some() {
                 strayed.insert(key.to_string());
             } else {
-                let _ = keep.note_put(NOTE, key, "1");
+                keep.note_put(NOTE, key, "1").or_log("not-mine note");
             }
         }
         strayed

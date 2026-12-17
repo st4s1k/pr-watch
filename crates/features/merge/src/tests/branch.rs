@@ -62,3 +62,21 @@ fn an_unknown_pr_is_not_found() {
     let (status, said) = delete(&mut world, &branches, "orders#999");
     assert_eq!(status, 404, "{said}");
 }
+
+#[test]
+fn refused_note_put_failure_logs_and_still_returns_502() {
+    let mut world = merged("note-put-fails");
+    let mut branches = open_on_it(&[]);
+    branches
+        .expect_delete_branch()
+        .returning(|_, _| Wrote::Refused("branch protected".into()));
+    world.conn = prw_store::store::Store::open_read(&world.state_dir.db()).unwrap();
+    let ((status, said), lines) = prw_core::log::captured(|| delete(&mut world, &branches, KEY));
+    assert_eq!(status, 502, "{said}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("save failed (refused note)")),
+        "{lines:?}"
+    );
+}

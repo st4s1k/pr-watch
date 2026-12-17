@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::claimed::projects;
 use prw_store::keep;
@@ -82,7 +83,9 @@ impl Statuses<'_> {
             }
         }
         let found = json!({"at": now, "site": site, "projects": projects, "names": names, "ids": ids, "cats": cats});
-        let _ = keep::Keep::on(conn).serve_put(KEY, &found.to_string());
+        keep::Keep::on(conn)
+            .serve_put(KEY, &found.to_string())
+            .or_log("ticket statuses");
         found
     }
 

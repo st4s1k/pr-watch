@@ -4,6 +4,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
+use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
@@ -155,7 +156,7 @@ impl TicketRun<'_> {
                 Ok(said)
             }
             Err(why) => {
-                let _ = ticket.forget(conn);
+                ticket.forget(conn).or_log("forget ticket");
                 Err(why.into())
             }
         }
@@ -290,7 +291,7 @@ impl TicketRun<'_> {
             for pr in prs.iter().filter(|one| one.open()) {
                 if let Ok(Some(card)) = PullRequest::read(&ctx, &pr.key()) {
                     if card.kept().state == PrState::Reworking.id() {
-                        let _ = card.stop(&mut ctx);
+                        card.stop(&mut ctx).or_log("stop pr");
                     }
                 }
             }
@@ -398,14 +399,9 @@ impl TicketRun<'_> {
             Err(Error::Refused(format!("{key}: no build session to resume")))
         };
         if let (true, true, Some(t)) = (was_stopped, outcome.is_err(), ticket.as_ref()) {
-            let _ = Ticket::of(ctx.conn, t.as_str()).move_as(
-                ctx.conn,
-                ctx.reg,
-                StepEvent::Stop,
-                Who::You,
-                None,
-                ctx.now,
-            );
+            Ticket::of(ctx.conn, t.as_str())
+                .move_as(ctx.conn, ctx.reg, StepEvent::Stop, Who::You, None, ctx.now)
+                .or_log("stop ticket");
         }
         outcome
     }
@@ -432,7 +428,9 @@ impl TicketRun<'_> {
             None => self.fresh_plan(conn, key),
         };
         if resumed.is_err() {
-            let _ = Ticket::of(conn, key).move_as(conn, reg, StepEvent::Stop, Who::You, None, now);
+            Ticket::of(conn, key)
+                .move_as(conn, reg, StepEvent::Stop, Who::You, None, now)
+                .or_log("stop ticket");
         } else {
             let mut ctx = Self::pr_ctx(self.state_dir, reg, conn, now);
             if let Some(prs) = Pr::by_ticket(ctx.conn).get(key) {
@@ -442,8 +440,9 @@ impl TicketRun<'_> {
                         if card.is_stopped()
                             && card.left(&ctx).ok().flatten() == Some(PrState::Reworking)
                         {
-                            let _ = card.resume(&mut ctx);
-                            let _ = PullRequest::forget_stopped(&mut ctx, &pr_key);
+                            card.resume(&mut ctx).or_log("resume pr");
+                            PullRequest::forget_stopped(&mut ctx, &pr_key)
+                                .or_log("forget stopped pr");
                         }
                     }
                 }
@@ -587,7 +586,9 @@ impl TicketRun<'_> {
             if Ticket::of(conn, &key).step_word().as_deref() == Some("finishing") {
                 lines.extend(self.tell_to_finish(conn, &key));
             } else {
-                let _ = keep::Keep::on(conn).note_del(OWES_FINISH, &key);
+                keep::Keep::on(conn)
+                    .note_del(OWES_FINISH, &key)
+                    .or_log("owed finish note");
             }
         }
         lines
@@ -606,11 +607,15 @@ impl TicketRun<'_> {
         let word = merged_word(key, &Pr::merged_number(conn, key), &story, cli);
         Some(match self.tell_merged(conn, key, &word) {
             Ok(Heard::Typed(id)) => {
-                let _ = keep::Keep::on(conn).note_del(OWES_FINISH, key);
+                keep::Keep::on(conn)
+                    .note_del(OWES_FINISH, key)
+                    .or_log("owed finish note");
                 format!("{key}: finishing: session {id} told")
             }
             Ok(Heard::Waits(id)) => {
-                let _ = keep::Keep::on(conn).note_put(OWES_FINISH, key, "1");
+                keep::Keep::on(conn)
+                    .note_put(OWES_FINISH, key, "1")
+                    .or_log("owed finish note");
                 format!("{key}: finishing: session {id} waits for your approval, told after")
             }
             Err(why) => format!("{key}: the session was not told: {why}"),

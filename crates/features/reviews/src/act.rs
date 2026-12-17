@@ -2,7 +2,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -188,7 +188,9 @@ impl Act {
         notifier: &dyn Notifier,
         board: Option<&dyn TicketBoard>,
     ) -> Result<(), Failure> {
-        let _ = End::of(state_dir, sessions, programs, board).reap(ctx.conn);
+        End::of(state_dir, sessions, programs, board)
+            .reap(ctx.conn)
+            .or_log("reap review sessions");
         let hung = Hung::of(state_dir, sessions, programs);
         let launcher = Launcher::of(state_dir, sessions, programs, claude, notifier, board);
         PlanLimit::run(ctx, state_dir, &Screen::of(sessions), &hung, &launcher)?;

@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use flate2::write::GzEncoder;
 use flate2::Compression;
@@ -30,6 +30,32 @@ pub const SPANS: &str = "spans";
 const LONGEST: usize = 1000;
 
 static ACTIVE_DIR: Mutex<Option<StateDir>> = Mutex::new(None);
+static SAVE_FAIL: OnceLock<SaveFailHook> = OnceLock::new();
+
+pub type SaveFailHook = fn(&StateDir, &str, &str);
+
+pub fn save_failed_to(hook: SaveFailHook) {
+    let _ = SAVE_FAIL.set(hook);
+}
+
+pub trait OrLog {
+    #[track_caller]
+    fn or_log(self, what: &str);
+}
+
+impl<T, E: std::fmt::Display> OrLog for Result<T, E> {
+    #[track_caller]
+    fn or_log(self, what: &str) {
+        if let Err(why) = self {
+            let at = std::panic::Location::caller();
+            let place = format!("{}:{}", at.file(), at.line());
+            action(&format!("save failed ({what}) at {place}: {why}"));
+            if let (Some(dir), Some(hook)) = (active_dir(), SAVE_FAIL.get()) {
+                hook(&dir, what, &format!("{why} ({place})"));
+            }
+        }
+    }
+}
 
 pub(crate) fn active_dir() -> Option<StateDir> {
     ACTIVE_DIR
@@ -226,3 +252,7 @@ fn append_gzip(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(test)]
 #[path = "tests/log.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/orlog.rs"]
+mod orlog_tests;

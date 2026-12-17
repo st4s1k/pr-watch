@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -31,7 +32,9 @@ impl Testing {
     }
 
     pub fn keep(conn: &Db, put: &Value) {
-        let _ = keep::Keep::on(conn).serve_put(KEPT, &put.to_string());
+        keep::Keep::on(conn)
+            .serve_put(KEPT, &put.to_string())
+            .or_log("testing note");
     }
 
     pub fn fetch(

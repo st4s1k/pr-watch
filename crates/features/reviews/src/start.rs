@@ -2,6 +2,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
+use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -688,7 +689,9 @@ impl<'a> Start<'a> {
             .and_then(|()| Entry::del(ctx.conn, key))
             .and_then(|()| Hold::clear(ctx.conn, key))
             .and_then(|()| Day::count_start(ctx.conn, ctx.now))?;
-        let _ = keep::Keep::on(ctx.conn).note_del(crate::press::REVIEW_STOPPED, key);
+        keep::Keep::on(ctx.conn)
+            .note_del(crate::press::REVIEW_STOPPED, key)
+            .or_log("review stopped note");
         if let Some(kind) = short {
             Record::relabel(ctx.conn, id, kind.session)?;
         }
@@ -735,16 +738,22 @@ impl<'a> Start<'a> {
         let Some(host) = Self::host_of(ctx, key) else {
             return;
         };
-        let sent = Sender::new(self.state_dir, self.sessions).to_host(&host, GO_ON);
-        if matches!(sent, Ok(Sent::NotNow)) {
-            let _ = keep::Keep::on(ctx.conn).note_put(CONTINUE_HELD, key, GO_ON);
+        match Sender::new(self.state_dir, self.sessions).to_host(&host, GO_ON) {
+            Ok(Sent::NotNow) => keep::Keep::on(ctx.conn)
+                .note_put(CONTINUE_HELD, key, GO_ON)
+                .or_log("held continue note"),
+            sent => sent.or_log("tell review session"),
         }
     }
 
     pub fn escape(&self, ctx: &Ctx, key: &str) {
-        let _ = keep::Keep::on(ctx.conn).note_del(CONTINUE_HELD, key);
+        keep::Keep::on(ctx.conn)
+            .note_del(CONTINUE_HELD, key)
+            .or_log("held continue note");
         if let Some(host) = Self::host_of(ctx, key) {
-            let _ = self.sessions.press(&host, b"\x1b");
+            self.sessions
+                .press(&host, b"\x1b")
+                .or_log("escape review session");
         }
     }
 
@@ -757,12 +766,16 @@ impl<'a> Start<'a> {
                 ReviewPass::of(&key).state(ctx).ok().flatten().as_deref() == Some("running");
             let host = Self::host_of(ctx, &key).filter(|_| running);
             let Some(host) = host else {
-                let _ = keep::Keep::on(ctx.conn).note_del(CONTINUE_HELD, &key);
+                keep::Keep::on(ctx.conn)
+                    .note_del(CONTINUE_HELD, &key)
+                    .or_log("held continue note");
                 continue;
             };
             let sent = Sender::new(self.state_dir, self.sessions).to_host(&host, GO_ON);
             if matches!(sent, Ok(Sent::Typed)) {
-                let _ = keep::Keep::on(ctx.conn).note_del(CONTINUE_HELD, &key);
+                keep::Keep::on(ctx.conn)
+                    .note_del(CONTINUE_HELD, &key)
+                    .or_log("held continue note");
             }
         }
     }
@@ -928,7 +941,9 @@ impl<'a> Start<'a> {
         );
         error.detail = Some(why.to_string());
         error.send(self.state_dir);
-        let _ = keep::Keep::on(ctx.conn).note_put(FAULT_KIND, key, &since.to_string());
+        keep::Keep::on(ctx.conn)
+            .note_put(FAULT_KIND, key, &since.to_string())
+            .or_log("review fault note");
     }
 }
 

@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::githost::{Facts, Inline, Thread};
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
@@ -177,7 +177,7 @@ impl<'a> SessionWords<'a> {
             &Claim::new(session, head, facts.author.as_str(), ctx.now),
             full,
         )?;
-        let _ = Runs::begin(ctx, &key, session, 1);
+        Runs::begin(ctx, &key, session, 1).or_log("begin review run");
         Ok(format!("{key}: claimed at {head}\n"))
     }
 
@@ -245,8 +245,8 @@ impl<'a> SessionWords<'a> {
             if let Err(why) = self.writes.fold_old_reviews(repo, pr.number(), &lock.id) {
                 prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
             }
-            let _ = Runs::begin(ctx, &key, session, 1);
-            let _ = Runs::moved(ctx, &key, 2);
+            Runs::begin(ctx, &key, session, 1).or_log("begin review run");
+            Runs::moved(ctx, &key, 2).or_log("move review run");
             lock
         };
         let picture = ctx.picture(&key).unwrap_or_default();
@@ -315,7 +315,7 @@ impl<'a> SessionWords<'a> {
         self.locks()
             .refresh(&mut lock, ctx.conn, repo, pr, ctx.now)
             .map_err(refused)?;
-        let _ = Runs::moved(ctx, &key, lock.step as usize);
+        Runs::moved(ctx, &key, lock.step as usize).or_log("move review run");
         let step = lock.step.clamp(1, 6);
         let checklist = if step == 6 {
             Self::checklist()
@@ -451,7 +451,7 @@ impl<'a> SessionWords<'a> {
         } else {
             inline.len()
         };
-        let _ = Runs::commented(ctx, &key, findings);
+        Runs::commented(ctx, &key, findings).or_log("review run findings");
         Ok(format!(
             "{key}: {findings} comments posted in review {id}\n"
         ))
@@ -535,7 +535,7 @@ impl<'a> SessionWords<'a> {
             if stopped_early {
                 ReviewPass::of(&key).done(ctx, session)?;
                 Close::pass_ended(ctx, &key)?;
-                let _ = Stops::record(ctx, &key, cause.unwrap_or(StopCause::Unknown))?;
+                Stops::record(ctx, &key, cause.unwrap_or(StopCause::Unknown))?;
             } else {
                 ReviewPass::of(&key).settle(ctx, session, &held.head)?;
             }
@@ -562,8 +562,8 @@ impl<'a> SessionWords<'a> {
                 }
             }
         }
-        let _ = Claim::release(ctx.conn, &key, session);
-        let _ = Runs::clear(ctx.conn, &key, session);
+        Claim::release(ctx.conn, &key, session).or_log("release review claim");
+        Runs::clear(ctx.conn, &key, session).or_log("clear review run");
     }
 
     pub fn rebind_start(conn: &mut Db, key: &str, from: &str, to: &str) -> Result<(), Failure> {
@@ -619,9 +619,9 @@ impl<'a> SessionWords<'a> {
             if live && !ReviewPass::of(&key).end_pending(ctx) {
                 let mut lock = lock;
                 if ctx.now - lock.at >= lock::REFRESH {
-                    let _ = self
-                        .locks()
-                        .refresh(&mut lock, ctx.conn, &repo, &pr, ctx.now);
+                    self.locks()
+                        .refresh(&mut lock, ctx.conn, &repo, &pr, ctx.now)
+                        .or_log("refresh review lock");
                 }
             } else if !live {
                 let cause = Self::stop_cause(ctx.conn, &key, &lock);

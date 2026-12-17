@@ -17,7 +17,7 @@ use crate::picture::Picture;
 use crate::request::PullRequest;
 use crate::Error;
 use prw_core::githost::GitHost;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::notify::Notice;
 use prw_core::process;
 use prw_core::reach::{reach, Reach};
@@ -128,7 +128,9 @@ impl Repos {
                         at: now,
                         teams: slugs.clone(),
                     }) {
-                        let _ = keep::Keep::on(conn).note_put(TEAMS_NOTE, host_key, &text);
+                        keep::Keep::on(conn)
+                            .note_put(TEAMS_NOTE, host_key, &text)
+                            .or_log("teams note");
                     }
                     Some(slugs)
                 }
@@ -219,7 +221,9 @@ impl Repos {
             .map(|mut repo| {
                 let host = repo.host_or_default().to_string();
                 if let Some(me) = &repo.me {
-                    let _ = keep::Keep::on(conn).note_put(LOGIN_NOTE, &host, me.as_str());
+                    keep::Keep::on(conn)
+                        .note_put(LOGIN_NOTE, &host, me.as_str())
+                        .or_log("login note");
                     return repo;
                 }
                 let login = cache.entry(host.clone()).or_insert_with(|| {
@@ -233,8 +237,12 @@ impl Repos {
                     let fetched = account
                         .and_then(|a| prw_core::login::LoginCache::resolve(&host, a, now).ok())?;
                     let notes = keep::Keep::on(conn);
-                    let _ = notes.note_put(LOGIN_NOTE, &host, fetched.as_str());
-                    let _ = notes.note_put(LOGIN_AT_NOTE, &host, &now.to_string());
+                    notes
+                        .note_put(LOGIN_NOTE, &host, fetched.as_str())
+                        .or_log("login note");
+                    notes
+                        .note_put(LOGIN_AT_NOTE, &host, &now.to_string())
+                        .or_log("login time note");
                     Some(fetched)
                 });
                 repo.me.clone_from(login);

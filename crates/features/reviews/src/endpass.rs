@@ -7,7 +7,7 @@ use std::process::Child;
 use std::time::Duration;
 
 use prw_core::githost::{ReviewEvent, Thread, Wrote};
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::session::Tool;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
@@ -248,7 +248,7 @@ impl<'a> EndPass<'a> {
                 if ask.no_mark {
                     pass.advance(ctx, PassEvent::Done, Who::App)?;
                     Claim::release(ctx.conn, &key, &claim.session)?;
-                    let _ = Stops::record(ctx, &key, early.unwrap_or(StopCause::Unknown))?;
+                    Stops::record(ctx, &key, early.unwrap_or(StopCause::Unknown))?;
                 } else {
                     pass.keep_run(ctx, &claim);
                     pass.settle(ctx, &claim.session, &claim.head)?;
@@ -257,7 +257,8 @@ impl<'a> EndPass<'a> {
             }
             Err(line) => {
                 log::action(&format!("{key}: the pass did not end: {line}"));
-                let _ = pass.receipt(ctx, PassEvent::Fail, ending.version, &line.to_string());
+                pass.receipt(ctx, PassEvent::Fail, ending.version, &line.to_string())
+                    .or_log("fail receipt");
             }
         }
         View::write(ctx, self.state_dir, self.close)
@@ -280,7 +281,8 @@ impl<'a> EndPass<'a> {
                     .repo_name()
                     .and_then(|name| settings.repo_with_login(&name, self.account)),
             ) {
-                let _ = self.finish(ctx, &repo, &pr_key);
+                self.finish(ctx, &repo, &pr_key)
+                    .or_log("finish abandoned review");
             }
         }
     }

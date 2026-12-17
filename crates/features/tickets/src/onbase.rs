@@ -2,8 +2,8 @@ use std::path::Path;
 
 use prw_core::cli::log::SessionLog;
 use prw_core::git::{self, Files, Git};
+use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
-use prw_core::{log, GitError};
 use prw_sessions::now::Transcript;
 use prw_sessions::record::Record;
 use prw_store::keep;
@@ -110,7 +110,9 @@ impl OnBase {
                 if carry && said.as_deref() == Some(&mark) {
                     return OnBase::Stayed;
                 }
-                let _ = keep::Keep::on(conn).note_put(NOTE, key, &mark);
+                keep::Keep::on(conn)
+                    .note_put(NOTE, key, &mark)
+                    .or_log("on-base mark");
                 OnBase::NotMoved {
                     base: base.into(),
                     why,
@@ -165,12 +167,14 @@ impl OnBase {
             match live.iter().find(|one| one.key.to_string() == key) {
                 Some(session) => {
                     if let Ok(Heard::Typed(_)) = run.tell_session(conn, session, &line) {
-                        let _ = keep::Keep::on(conn).note_del(HELD, &key);
+                        keep::Keep::on(conn)
+                            .note_del(HELD, &key)
+                            .or_log("held base note");
                     }
                 }
-                None => {
-                    let _ = keep::Keep::on(conn).note_del(HELD, &key);
-                }
+                None => keep::Keep::on(conn)
+                    .note_del(HELD, &key)
+                    .or_log("held base note"),
             }
         }
         for session in live {
@@ -193,8 +197,11 @@ impl OnBase {
             let Some(line) = OnBase::put(&here, conn, run.git, &key_str, &base, true).line() else {
                 continue;
             };
-            if let Ok(Heard::Waits(_)) = run.tell_session(conn, &session, &line) {
-                let _ = keep::Keep::on(conn).note_put(HELD, &key_str, &line);
+            match run.tell_session(conn, &session, &line) {
+                Ok(Heard::Waits(_)) => keep::Keep::on(conn)
+                    .note_put(HELD, &key_str, &line)
+                    .or_log("held base note"),
+                told => told.or_log("tell session"),
             }
             lines.push(format!("{key_str}: {line}"));
         }
@@ -219,7 +226,9 @@ type Tried = Result<OnBase, NotMoved>;
 
 impl Try<'_> {
     fn run(&self) -> Tried {
-        let git = self.git.ok_or_else(|| fail(&GitError::NoGit.to_string()))?;
+        let git = self
+            .git
+            .ok_or_else(|| fail(&prw_core::GitError::NoGit.to_string()))?;
         let marked = if self.carry {
             git.intent_to_add(self.folder).unwrap_or_default()
         } else {
@@ -231,7 +240,8 @@ impl Try<'_> {
         }
         let tried = self.move_onto(git);
         if !marked.is_empty() {
-            let _ = git.add_intent(self.folder, &marked);
+            git.add_intent(self.folder, &marked)
+                .or_log("git add intent");
         }
         tried
     }
@@ -306,9 +316,9 @@ impl Try<'_> {
                     .or_else(|_| git.short_sha(self.folder, head))
                     .map(|sha| sha.to_string())
                     .unwrap_or_default();
-                let _ = git.rebase_abort(self.folder);
+                git.rebase_abort(self.folder).or_log("rebase abort");
                 if dirty {
-                    let _ = git.stash_pop_index(self.folder);
+                    git.stash_pop_index(self.folder).or_log("stash pop");
                 }
                 crate::Error::Refused(format!(
                     "Its commit {stopped} does not fit on {target}: {}",
@@ -318,7 +328,7 @@ impl Try<'_> {
         } else {
             git.detach(self.folder, target).map_err(|said| {
                 if dirty {
-                    let _ = git.stash_pop_index(self.folder);
+                    git.stash_pop_index(self.folder).or_log("stash pop");
                 }
                 crate::Error::Refused(git::said(said))
             })
@@ -330,8 +340,20 @@ impl Try<'_> {
             Ok(())
         };
         if let Err(said) = popped {
-            let _ = git.reset_hard_to(self.folder, head);
-            let _ = git.stash_pop_index(self.folder);
+            if let Err(reset_err) = git.reset_hard_to(self.folder, head) {
+                let why = format!(
+                    "Its change does not fit on {target} ({}), and reset_hard_to failed in {}: {}",
+                    git::said(said),
+                    self.folder.display(),
+                    git::said(reset_err)
+                );
+                log::action(&format!(
+                    "save failed (reset_hard_to) in {}: {why}",
+                    self.folder.display()
+                ));
+                return Err(crate::Error::Refused(why));
+            }
+            git.stash_pop_index(self.folder).or_log("stash pop");
             return Err(crate::Error::Refused(format!(
                 "Its change does not fit on {target}. {}",
                 git::said(said)

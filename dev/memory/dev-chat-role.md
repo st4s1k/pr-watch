@@ -17,7 +17,7 @@ How:
 - Quick read of this chat's own tools stays an agent; a question on what this chat's tools just did = a dig too: answer in 1 line, then send an agent (2026-11-05 10 min of transcripts read here for why a resume ran twice).
 - A job ask's dig + build start at once as their plain type.
 - Stop a finished agent (TaskStop) once its report is checked; its background shells run on until then (2026-12-07 names build agent reported, was never stopped; its 30 wait loops ran 14 h, screen said a build waited on 30 shells).
-- Release-dependent steps only after the release is published, `gh release list` (2026-11-02 4 resends; 2026-11-06 v1.301.2, v1.301.3 never published).
+- Release-dependent steps only after the release is published, `released v...` in queue.log (2026-11-02 4 resends; 2026-11-06 v1.301.2, v1.301.3 never published).
 - Start every job as an agent (Agent tool), never a background shell that starts a session: maintainer can open an agent, not a shell (2026-11-18 3 `prw-dev run item` writers ran unseen in tmux 35 min, the board's Pause waited on them). A shell only waits, e.g. dev watch, host check.
 
 ## Agents: model, name, type

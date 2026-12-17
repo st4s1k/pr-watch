@@ -12,7 +12,8 @@ metadata:
 
 - github.com/st4s1k/pr-watch = origin since 2026-11-17, fetch + push, no 2nd push address. Runners, lock ref, tags, releases live there; installed app's `UPSTREAM` points there. Its 2 workflows disabled, files stay (2026-11-17). DECISIONS "PR Watch's own code, queue and releases live on the personal github.com copy".
 - It's the only copy since 2026-11-18 (every ref, release, issue, PR checked then). v1.358.6 there is an unfinished draft release.
-- Claude pushes origin main there via gh's HTTPS login.
+- Claude pushes origin main there w/ plain git (its kept login).
+- No `gh` on this Mac any more (seen 2026-12-17; app + dev tools call the API themselves, DECISIONS "PR Watch calls the Jira and GitHub APIs itself"); older lines that name it are from before. Read this repo by hand: `curl -s https://api.github.com/repos/st4s1k/pr-watch/actions/runs/<id>/jobs`, no login, 60 calls an hour.
 - What goes public is clean first, in every commit: 1 author name (mailmap), no Co-Authored-By + "Generated with Claude Code" lines (2026-10-15), `prw-dev run strings` passes; a rewrite = filter-repo. Suggest unasked what else to clean.
 
 ## Commits, deletes, gh

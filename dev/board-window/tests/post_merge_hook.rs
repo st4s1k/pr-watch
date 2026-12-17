@@ -402,7 +402,7 @@ fn live_after_builds_first_and_a_failed_build_runs_no_setup() {
     let (code, said) = live_after(&c, 0, &[]);
     assert_eq!(code, Some(0), "{said}");
     assert!(
-        said.contains(" abc1234: build ==") && !said.contains("setup"),
+        said.contains(" abc1234: build ==") && !said.contains(", then prw-dev run setup"),
         "{said}"
     );
     assert!(
@@ -433,4 +433,29 @@ fn a_change_to_the_wrapper_crate_runs_the_board_part() {
     let c = Clone::new("wrapper-part");
     c.pull_files(&[("slot count", "dev/cargo-slot/src/slots.rs")], &c.repo);
     assert_eq!(c.ran(), [format!("run live-after {} board", c.short())]);
+}
+
+#[test]
+fn live_after_names_no_part_to_set_up_with_or_without_the_sweeper() {
+    let c = Clone::new("live-after-sweeper");
+    let (_, without) = live_after(&c, 0, &[]);
+    assert!(
+        without.contains("cargo-sweep is not installed")
+            && !without.contains(", then prw-dev run setup"),
+        "{without}"
+    );
+    let sweeper = c.repo.join("home/.cargo/bin/cargo-sweep");
+    std::fs::write(&sweeper, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(
+        &sweeper,
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    let (code, with) = live_after(&c, 0, &[]);
+    assert_eq!(code, Some(0), "{with}");
+    assert!(
+        !with.contains("cargo-sweep is not installed")
+            && !with.contains(", then prw-dev run setup"),
+        "{with}"
+    );
 }

@@ -328,7 +328,7 @@ fn fit_drops_follows_first_then_subtitle_cores_time() {
 
 #[test]
 fn the_read_row_shows_the_last_reads_time() {
-    let (_send, rx) = channel();
+    let (_send, rx) = prw_dev::live::latest();
     let (wake, _woken) = channel();
     let mut board = Board::new(saved());
     board.follow(Live {

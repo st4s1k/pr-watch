@@ -7,8 +7,8 @@ use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
-use std::sync::Arc;
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 pub const MIN_GAP: Duration = Duration::from_millis(250);
@@ -27,8 +27,117 @@ fn same(a: &Reading, b: &Reading) -> bool {
     }
 }
 
+struct Inner<T> {
+    value: Option<T>,
+    closed: bool,
+}
+
+struct Slot<T> {
+    inner: Mutex<Inner<T>>,
+    ready: Condvar,
+}
+
+pub struct Latest<T> {
+    slot: Arc<Slot<T>>,
+}
+
+pub struct LatestSender<T> {
+    slot: Weak<Slot<T>>,
+}
+
+pub fn latest<T>() -> (LatestSender<T>, Latest<T>) {
+    let slot = Arc::new(Slot {
+        inner: Mutex::new(Inner {
+            value: None,
+            closed: false,
+        }),
+        ready: Condvar::new(),
+    });
+    let tx = LatestSender {
+        slot: Arc::downgrade(&slot),
+    };
+    (tx, Latest { slot })
+}
+
+impl<T> LatestSender<T> {
+    pub fn put(&self, value: T) -> Result<(), T> {
+        let Some(slot) = self.slot.upgrade() else {
+            return Err(value);
+        };
+        let replaced = {
+            let mut inner = slot
+                .inner
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let old = inner.value.replace(value);
+            slot.ready.notify_one();
+            old
+        };
+        drop(replaced);
+        Ok(())
+    }
+}
+
+impl<T> Drop for LatestSender<T> {
+    fn drop(&mut self) {
+        if let Some(slot) = self.slot.upgrade() {
+            let mut inner = slot
+                .inner
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            inner.closed = true;
+            slot.ready.notify_all();
+        }
+    }
+}
+
+impl<T> Latest<T> {
+    pub fn try_take(&self) -> Option<T> {
+        self.slot
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .value
+            .take()
+    }
+
+    pub fn recv_timeout(&self, timeout: Duration) -> Result<T, RecvTimeoutError> {
+        let deadline = Instant::now() + timeout;
+        let mut inner = self
+            .slot
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        loop {
+            if let Some(value) = inner.value.take() {
+                return Ok(value);
+            }
+            if inner.closed {
+                return Err(RecvTimeoutError::Disconnected);
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(RecvTimeoutError::Timeout);
+            }
+            let (guard, wait) = self
+                .slot
+                .ready
+                .wait_timeout(inner, left)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            inner = guard;
+            if wait.timed_out() && inner.value.is_none() {
+                return Err(if inner.closed {
+                    RecvTimeoutError::Disconnected
+                } else {
+                    RecvTimeoutError::Timeout
+                });
+            }
+        }
+    }
+}
+
 pub struct Live {
-    pub rx: Receiver<Reading>,
+    pub rx: Latest<Reading>,
     pub wake: Sender<()>,
     pub slow: Option<crate::slow::Slow>,
     pub took: Arc<AtomicU64>,
@@ -130,7 +239,7 @@ fn run(
 ) -> Live {
     let (wake, woken) = channel::<()>();
     let keep = wake.clone();
-    let (send, rx) = channel::<Reading>();
+    let (send, rx) = latest::<Reading>();
     let mut _watcher = watching(tools, poll, wake.clone());
     let tools = tools.to_path_buf();
     let took = Arc::new(AtomicU64::new(0));
@@ -172,7 +281,7 @@ fn run(
                 Ok(read) => Ok(read.clone()),
                 Err(why) => Err(why.again()),
             });
-            if send.send(reading).is_err() {
+            if send.put(reading).is_err() {
                 return;
             }
             if let Some(ctx) = &ctx {

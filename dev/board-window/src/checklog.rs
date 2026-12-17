@@ -1,5 +1,6 @@
 use crate::cards::{part, Head};
 use crate::controls::Controls;
+use crate::live::{self, Latest};
 use crate::parts::{self, pill, quiet};
 use crate::reader::checklog::{self, CheckLog};
 use crate::reader::stagelog::Want;
@@ -9,7 +10,6 @@ use eframe::egui::{FontId, Label, RichText, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, semibold, Tone, BODY, SMALL};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -28,7 +28,7 @@ pub struct Open {
     want: Want,
     live: Arc<AtomicBool>,
     got: Got,
-    rx: Receiver<Option<CheckLog>>,
+    rx: Latest<Option<CheckLog>>,
 }
 
 impl Open {
@@ -64,7 +64,7 @@ impl Open {
     }
 
     pub fn read(b: &Board, at: &str, want: &Want, pick: Option<String>) -> Open {
-        let (send, rx) = channel();
+        let (send, rx) = live::latest();
         let live = Arc::new(AtomicBool::new(want.live));
         let (tools, again, mine, flag) = (
             b.tools.clone(),
@@ -76,7 +76,7 @@ impl Open {
             let got = tools
                 .as_deref()
                 .and_then(|t| checklog::read(t, &mine, pick.as_deref()));
-            if send.send(got).is_err() {
+            if send.put(got).is_err() {
                 return;
             }
             if let Some(ctx) = again
@@ -106,7 +106,7 @@ impl Open {
             want,
             live: Arc::new(AtomicBool::new(false)),
             got: Got::Ready(log),
-            rx: channel().1,
+            rx: live::latest().1,
         }
     }
 
@@ -114,7 +114,7 @@ impl Open {
         let Some(open) = b.check.as_mut().filter(|o| o.is_at(at)) else {
             return;
         };
-        while let Ok(got) = open.rx.try_recv() {
+        if let Some(got) = open.rx.try_take() {
             open.got = match got {
                 Some(log) => Got::Ready(log),
                 None => Got::Empty,

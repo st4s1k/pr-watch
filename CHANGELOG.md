@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Dev app's memory no longer grows while its window is hidden
+
+- **Fixed** The Dev app now holds only the newest unread board reading and check log while its window is hidden.
+  Older unread readings are replaced and freed on the reader thread instead of piling up in an unbounded channel.
+
 ### Removed unused chart, diagram, route and mockup code
 
 - **Changed** Nothing changes for you on any screen.

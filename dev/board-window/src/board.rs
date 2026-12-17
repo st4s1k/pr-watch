@@ -379,13 +379,7 @@ impl Board {
         while let Ok(log) = self.logs.1.try_recv() {
             self.suite = Some(log);
         }
-        let mut latest = None;
-        while let Some(reading) = self.live.as_ref().and_then(|l| l.rx.try_recv().ok()) {
-            if let Some(skipped) = latest.replace(reading) {
-                self.discard.later(skipped);
-            }
-        }
-        if let Some(reading) = latest {
+        if let Some(reading) = self.live.as_ref().and_then(|l| l.rx.try_take()) {
             self.reading(reading);
         }
         self.read_ms = self

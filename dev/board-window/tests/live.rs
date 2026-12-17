@@ -107,7 +107,7 @@ fn write_then_read(name: &str) -> (Duration, serde_json::Value) {
         first["log"]
     );
     std::thread::sleep(PAUSE.max(started.elapsed() * 2));
-    while live.rx.try_recv().is_ok() {}
+    let _ = live.rx.try_take();
     let wrote = Instant::now();
     let mut log = fs::read_to_string(t.path().join("state/queue.log")).unwrap();
     log.push_str("2026-10-31 09:05 [bugs] start: A bug\n");
@@ -338,7 +338,7 @@ fn board_reading_keeps_prefilled_chart_when_settings_differ_from_previous() {
 
 #[test]
 fn board_take_skips_stale_queued_readings() {
-    let (tx, rx) = std::sync::mpsc::channel();
+    let (tx, rx) = live::latest();
     let (wake, _woken) = std::sync::mpsc::channel();
     let mut stale = common::saved();
     stale["usage"]["chart"] = json!({"from": "stale"});
@@ -346,8 +346,8 @@ fn board_take_skips_stale_queued_readings() {
     let mut latest = common::saved();
     latest["usage"]["chart"] = json!({"from": "latest"});
 
-    tx.send(Ok(stale)).unwrap();
-    tx.send(Ok(latest)).unwrap();
+    tx.put(Ok(stale)).unwrap();
+    tx.put(Ok(latest)).unwrap();
 
     let mut board = Board::new(serde_json::Value::Null);
     board.tools = Some(std::path::PathBuf::from("/nonexistent"));
@@ -459,4 +459,99 @@ fn a_new_reading_leaves_freeing_the_old_one_to_another_thread() {
     release.send(()).unwrap();
     freed.recv_timeout(Duration::from_secs(10)).unwrap();
     assert!(old.upgrade().is_none());
+}
+
+#[test]
+fn latest_slot_holds_at_most_one_value() {
+    let (tx, rx) = live::latest::<(usize, Arc<()>)>();
+    let marker = Arc::new(());
+    for i in 0..1_000 {
+        tx.put((i, Arc::clone(&marker))).unwrap();
+        assert!(Arc::strong_count(&marker) <= 2);
+    }
+    assert_eq!(Arc::strong_count(&marker), 2);
+    let (got, held) = rx.try_take().unwrap();
+    assert_eq!(got, 999);
+    drop(held);
+    assert_eq!(Arc::strong_count(&marker), 1);
+    assert!(rx.try_take().is_none());
+
+    tx.put((1_000, Arc::clone(&marker))).unwrap();
+    assert_eq!(Arc::strong_count(&marker), 2);
+    assert_eq!(rx.try_take().unwrap().0, 1_000);
+    assert!(rx.try_take().is_none());
+}
+
+#[test]
+fn latest_slot_drops_replaced_value_on_sender_thread() {
+    #[derive(Debug)]
+    struct DropOn {
+        drops: Arc<std::sync::Mutex<Vec<std::thread::ThreadId>>>,
+    }
+    impl Drop for DropOn {
+        fn drop(&mut self) {
+            self.drops.lock().unwrap().push(std::thread::current().id());
+        }
+    }
+
+    let (tx, rx) = live::latest::<DropOn>();
+    let drops = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let taker_id = std::thread::current().id();
+    let drops_in = Arc::clone(&drops);
+    let sender_id = std::thread::spawn(move || {
+        tx.put(DropOn {
+            drops: Arc::clone(&drops_in),
+        })
+        .unwrap();
+        tx.put(DropOn { drops: drops_in }).unwrap();
+        std::thread::current().id()
+    })
+    .join()
+    .unwrap();
+
+    let recorded = drops.lock().unwrap().clone();
+    assert_eq!(recorded, vec![sender_id]);
+    assert_ne!(sender_id, taker_id);
+    drop(rx.try_take());
+}
+
+#[test]
+fn unread_readings_do_not_pile_up_when_nobody_takes_them() {
+    let w = World::new("no-pile");
+    let count = Arc::new(AtomicI64::new(0));
+    let seen = Arc::clone(&count);
+    let live = live::start_with(w.path(), None, move |_, _| {
+        let n = seen.fetch_add(1, Ordering::SeqCst) + 1;
+        Ok(json!({"n": n}))
+    });
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while count.load(Ordering::SeqCst) < 20 && Instant::now() < deadline {
+        let _ = live.wake.send(());
+        std::thread::sleep(Duration::from_millis(80));
+    }
+    let last = count.load(Ordering::SeqCst);
+    assert!(last >= 20, "only {last} reads ran");
+    let got = n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap());
+    assert_eq!(got, last);
+    assert!(live.rx.try_take().is_none());
+}
+
+#[test]
+fn dropping_live_ends_the_reader_thread() {
+    let w = World::new("drop-live");
+    let (done_tx, done_rx) = channel();
+    let guard = Reached(done_tx);
+    let runs = AtomicI64::new(0);
+    let live = live::start_with(w.path(), None, move |_, _| {
+        let _keep = &guard;
+        let n = runs.fetch_add(1, Ordering::SeqCst) + 1;
+        Ok(json!({"n": n}))
+    });
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 1);
+    drop(live);
+    std::thread::sleep(PAUSE);
+    w.touch("after-drop");
+    done_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("reader thread should exit when Live is dropped");
 }

@@ -808,10 +808,10 @@ impl Prw for BackendPrw {
     }
 
     fn changes(&self) -> Option<Receiver<()>> {
-        let (send, receive) = std::sync::mpsc::channel();
+        let (send, receive) = std::sync::mpsc::sync_channel(1);
         let wake = self.wake.clone();
         self.runtime.set_change_hook(Arc::new(move || {
-            let _ = send.send(());
+            let _ = send.try_send(());
             wake.now();
         }));
         Some(receive)

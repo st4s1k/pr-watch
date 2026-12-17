@@ -2,7 +2,7 @@ use crate::around::Around;
 use crate::heard::Heard;
 use crate::loginitem::{Login, LoginFailed, LoginGo};
 use crate::quit::Quit;
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Told {
@@ -16,14 +16,14 @@ pub struct Shell {
     quit: Quit,
     swapped: Receiver<()>,
     heard: Receiver<Heard>,
-    heard_to: Sender<Heard>,
+    heard_to: SyncSender<Heard>,
     failed: Option<LoginFailed>,
     uninstalled: bool,
 }
 
 impl Shell {
     pub fn new(around: Box<dyn Around>, login: Login, swapped: Receiver<()>) -> Self {
-        let (heard_to, heard) = channel();
+        let (heard_to, heard) = sync_channel(64);
         Shell {
             around,
             login,
@@ -36,7 +36,7 @@ impl Shell {
         }
     }
 
-    pub fn heard_to(&self) -> Sender<Heard> {
+    pub fn heard_to(&self) -> SyncSender<Heard> {
         self.heard_to.clone()
     }
 

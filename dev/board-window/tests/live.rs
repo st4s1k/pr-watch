@@ -339,7 +339,7 @@ fn board_reading_keeps_prefilled_chart_when_settings_differ_from_previous() {
 #[test]
 fn board_take_skips_stale_queued_readings() {
     let (tx, rx) = live::latest();
-    let (wake, _woken) = std::sync::mpsc::channel();
+    let (wake, _woken) = std::sync::mpsc::sync_channel(1);
     let wake_again = wake.clone();
     let mut stale = common::saved();
     stale["usage"]["chart"] = json!({"from": "stale"});

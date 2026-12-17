@@ -13,7 +13,7 @@ use objc2_user_notifications::{
     UNUserNotificationCenterDelegate,
 };
 use std::ptr::NonNull;
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{sync_channel, SyncSender};
 use std::time::Duration;
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -51,11 +51,11 @@ impl Notifier {
 
     pub fn post(banner: &Banner) -> Posted {
         let center = UNUserNotificationCenter::currentNotificationCenter();
-        let (told, answer) = channel();
+        let (told, answer) = sync_channel(1);
         let sent = told.clone();
         let settings = RcBlock::new(move |settings: NonNull<UNNotificationSettings>| {
             let status = unsafe { settings.as_ref() }.authorizationStatus();
-            let _ = sent.send(status);
+            let _ = sent.try_send(status);
         });
         center.getNotificationSettingsWithCompletionHandler(&settings);
         match answer.recv_timeout(WAIT) {
@@ -87,9 +87,9 @@ impl Notifier {
             &content,
             None,
         );
-        let (added, result) = channel();
+        let (added, result) = sync_channel(1);
         let done = RcBlock::new(move |error: *mut NSError| {
-            let _ = added.send(error.is_null());
+            let _ = added.try_send(error.is_null());
         });
         center.addNotificationRequest_withCompletionHandler(&request, Some(&done));
         match result.recv_timeout(WAIT) {
@@ -98,7 +98,7 @@ impl Notifier {
         }
     }
 
-    pub fn listen(heard: Sender<Heard>, wake: Context) {
+    pub fn listen(heard: SyncSender<Heard>, wake: Context) {
         let delegate = Clicks::make(heard, wake);
         UNUserNotificationCenter::currentNotificationCenter()
             .setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
@@ -107,7 +107,7 @@ impl Notifier {
 }
 
 struct Tell {
-    heard: Sender<Heard>,
+    heard: SyncSender<Heard>,
     wake: Context,
 }
 
@@ -146,7 +146,7 @@ define_class!(
                 .targetContentIdentifier()
                 .map(|text| text.to_string());
             let tell = self.ivars();
-            let _ = tell.heard.send(Heard::of(target.as_deref()));
+            let _ = tell.heard.try_send(Heard::of(target.as_deref()));
             tell.wake.request_repaint();
             done.call(());
         }
@@ -154,7 +154,7 @@ define_class!(
 );
 
 impl Clicks {
-    fn make(heard: Sender<Heard>, wake: Context) -> Retained<Clicks> {
+    fn make(heard: SyncSender<Heard>, wake: Context) -> Retained<Clicks> {
         let this = Clicks::alloc().set_ivars(Tell { heard, wake });
         unsafe { msg_send![super(this), init] }
     }

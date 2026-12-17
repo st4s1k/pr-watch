@@ -1140,3 +1140,66 @@ fn check_now_hides_when_errors_is_folded_and_sends_command_when_open() {
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls()[0], "errorwatch --check-now");
 }
+
+#[test]
+fn full_jobs_channel_keeps_every_press_without_blocking() {
+    use prw_dev::{Error, Runner};
+    use std::sync::{Arc, Mutex};
+    use std::time::Instant;
+
+    struct SlowRunner {
+        entered: std::sync::mpsc::SyncSender<()>,
+        release: Mutex<std::sync::mpsc::Receiver<()>>,
+        seen: Mutex<Vec<String>>,
+    }
+
+    impl Runner for SlowRunner {
+        fn run(&self, args: &[String]) -> Result<String, Error> {
+            if args.first().map(String::as_str) == Some("gate") {
+                let _ = self.entered.try_send(());
+                let _ = self
+                    .release
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(5));
+            }
+            self.seen.lock().unwrap().push(args.join(" "));
+            Ok(String::new())
+        }
+    }
+
+    let (entered_tx, entered_rx) = std::sync::mpsc::sync_channel(1);
+    let (release_tx, release_rx) = std::sync::mpsc::sync_channel(1);
+    let runner = Arc::new(SlowRunner {
+        entered: entered_tx,
+        release: Mutex::new(release_rx),
+        seen: Mutex::new(Vec::new()),
+    });
+    let mut board = Board::running(saved(), Arc::clone(&runner) as Arc<_>);
+    board.press("gate", vec![vec!["gate".into()]]);
+    entered_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+
+    let total = 80usize;
+    let started = Instant::now();
+    for i in 0..total {
+        board.press(format!("p{i}"), vec![vec![format!("cmd-{i}")]]);
+    }
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "press() must not block when jobs channel is full"
+    );
+
+    let _ = release_tx.send(());
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        board.take();
+        if runner.seen.lock().unwrap().len() == total + 1 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    let mut expected = vec!["gate".to_string()];
+    expected.extend((0..total).map(|i| format!("cmd-{i}")));
+    assert_eq!(*runner.seen.lock().unwrap(), expected);
+}

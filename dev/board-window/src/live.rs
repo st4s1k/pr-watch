@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
@@ -157,7 +157,7 @@ impl<T> Latest<T> {
 
 pub struct Live {
     pub rx: Latest<Reading>,
-    pub wake: Sender<()>,
+    pub wake: SyncSender<()>,
     pub slow: Option<crate::slow::Slow>,
     pub took: Arc<AtomicU64>,
     pub frames: Arc<Frames>,
@@ -239,7 +239,7 @@ fn watch_all<W: Watcher + Send + 'static>(mut watcher: W, tools: &Path) -> Box<d
 
 #[derive(Clone)]
 struct Eyes {
-    wake: Sender<()>,
+    wake: SyncSender<()>,
     frames: Arc<Frames>,
     ctx: Option<Context>,
 }
@@ -247,7 +247,7 @@ struct Eyes {
 impl Eyes {
     fn news(&self) {
         if self.frames.is_seen() {
-            let _ = self.wake.send(());
+            let _ = self.wake.try_send(());
         } else if let Some(ctx) = &self.ctx {
             ctx.request_repaint();
         }
@@ -303,7 +303,7 @@ fn run(
     pace: Pace,
     read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
 ) -> Live {
-    let (wake, woken) = channel::<()>();
+    let (wake, woken) = sync_channel::<()>(1);
     let keep = wake.clone();
     let (send, rx) = latest::<Reading>();
     let frames = Arc::new(Frames::new(pace.seen_for, wake.clone()));

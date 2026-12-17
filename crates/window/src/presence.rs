@@ -1,5 +1,5 @@
 use eframe::egui::{Context, ViewportCommand, ViewportId};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 
 const SETTLING: u8 = 3;
 
@@ -13,7 +13,7 @@ pub struct Presence {
     hidden: bool,
     quitting: bool,
     dock: Receiver<Knock>,
-    sender: Sender<Knock>,
+    sender: SyncSender<Knock>,
     painted_at: Option<f64>,
     settling: u8,
     ends_on_close: bool,
@@ -21,7 +21,7 @@ pub struct Presence {
 
 impl Default for Presence {
     fn default() -> Self {
-        let (sender, dock) = channel();
+        let (sender, dock) = sync_channel(64);
         Presence {
             hidden: false,
             quitting: false,
@@ -47,7 +47,7 @@ impl Presence {
         ctx.send_viewport_cmd_to(ViewportId::ROOT, command);
     }
 
-    pub fn knocks(&self) -> Sender<Knock> {
+    pub fn knocks(&self) -> SyncSender<Knock> {
         self.sender.clone()
     }
 

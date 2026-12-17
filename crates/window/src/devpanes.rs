@@ -193,7 +193,7 @@ impl DevPanes {
         }
         if self.live == Live::Ready {
             self.live = Live::Connected;
-            let (tx, rx) = std::sync::mpsc::channel();
+            let (tx, rx) = std::sync::mpsc::sync_channel(1);
             let bg_ctx = ctx.clone();
             std::thread::spawn(move || {
                 let connected = Self::tools_dir().map(|tools| {

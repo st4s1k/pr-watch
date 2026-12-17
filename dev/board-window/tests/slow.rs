@@ -130,7 +130,7 @@ fn a_gate_change_runs_usage_again() {
         list_dir: w.path().to_path_buf(),
         catalog: |_| Err(Error::Failed("no agy in a test".into())),
     };
-    let (wake, _woken) = std::sync::mpsc::channel();
+    let (wake, _woken) = std::sync::mpsc::sync_channel(1);
     let _slow = slow::start_polling(w.path(), calls, wake);
     assert!(until(3, || lines(&w, "ran") == 1), "the first run");
     std::thread::sleep(Duration::from_millis(300));
@@ -157,7 +157,7 @@ fn a_stale_list_is_read_and_kept() {
     let kept = || fs::read_to_string(state.join("agy-models.json")).ok();
     let now = || jiff::Timestamp::now().as_second();
     assert!(agy::stale(&state, now()), "no list is kept yet");
-    let (wake, woken) = std::sync::mpsc::channel();
+    let (wake, woken) = std::sync::mpsc::sync_channel(4);
     let _slow = slow::start_polling(w.path(), calls, wake);
     assert!(until(5, || kept().is_some()), "the list was not kept");
     let list = agy::cached(kept().as_deref());
@@ -196,7 +196,7 @@ fn with_the_switch_off_a_stale_list_is_not_read() {
     };
     let state = w.path().join("state");
     let kept = || fs::read_to_string(state.join("agy-models.json")).ok();
-    let (wake, woken) = std::sync::mpsc::channel();
+    let (wake, woken) = std::sync::mpsc::sync_channel(4);
     let _slow = slow::start_polling(w.path(), calls, wake);
     assert!(!until(2, || kept().is_some()), "the switch is off");
     fs::write(w.path().join("release"), "").unwrap();
@@ -238,7 +238,7 @@ fn a_stale_list_is_not_read_while_every_antigravity_source_is_off() {
     )
     .unwrap();
     let kept = || fs::read_to_string(state.join("agy-models.json")).ok();
-    let (wake, woken) = std::sync::mpsc::channel();
+    let (wake, woken) = std::sync::mpsc::sync_channel(4);
     let _slow = slow::start_polling(w.path(), calls, wake);
     assert!(!until(2, || kept().is_some()), "every source is off");
     fs::write(w.path().join("release"), "").unwrap();

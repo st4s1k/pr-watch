@@ -3,14 +3,14 @@ use objc2::runtime::{AnyObject, Bool, ClassBuilder, NSObject};
 use objc2::{msg_send, sel, ClassType};
 use prw_window::dock::Dock;
 use prw_window::presence::Knock;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::sync_channel;
 
 #[test]
 fn a_click_on_the_dock_icon_reaches_the_window_through_the_delegate() {
     let builder = ClassBuilder::new(c"WinitApplicationDelegate", NSObject::class())
         .expect("the stand-in delegate class");
     let class = builder.register();
-    let (clicks, heard) = channel();
+    let (clicks, heard) = sync_channel(4);
     assert!(
         Dock::listen(clicks, Context::default()),
         "the method is added to the delegate"
@@ -36,7 +36,7 @@ fn cmd_q_is_cancelled_in_the_delegate_and_sent_to_the_window_as_a_quit() {
     let builder = ClassBuilder::new(c"WinitApplicationDelegate", NSObject::class())
         .expect("the stand-in delegate class");
     let class = builder.register();
-    let (clicks, heard) = channel();
+    let (clicks, heard) = sync_channel(4);
     assert!(Dock::listen(clicks, Context::default()));
     assert!(class.responds_to(sel!(applicationShouldTerminate:)));
     let delegate: *mut AnyObject = unsafe { msg_send![class, new] };

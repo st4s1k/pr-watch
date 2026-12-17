@@ -7,7 +7,7 @@ use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender, TrySendError};
 use std::time::{Duration, Instant};
 
 pub const FETCH_EVERY: Duration = Duration::from_secs(300);
@@ -127,18 +127,18 @@ pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
     }
 }
 
-pub fn start(tools: &Path, calls: Calls, wake: Sender<()>) -> Slow {
+pub fn start(tools: &Path, calls: Calls, wake: SyncSender<()>) -> Slow {
     start_watching(tools, calls, wake, false)
 }
 
-pub fn start_polling(tools: &Path, calls: Calls, wake: Sender<()>) -> Slow {
+pub fn start_polling(tools: &Path, calls: Calls, wake: SyncSender<()>) -> Slow {
     start_watching(tools, calls, wake, true)
 }
 
-fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, poll: bool) -> Slow {
+fn start_watching(tools: &Path, calls: Calls, wake: SyncSender<()>, poll: bool) -> Slow {
     let tools = tools.to_path_buf();
-    let (gate_tx, gate_rx) = channel::<()>();
-    let (err_tx, err_rx) = channel::<()>();
+    let (gate_tx, gate_rx) = sync_channel::<()>(1);
+    let (err_tx, err_rx) = sync_channel::<()>(1);
     let on_event = move |event: notify::Result<notify::Event>| {
         let named = |want: &str| {
             event.as_ref().is_ok_and(|e| {
@@ -148,10 +148,10 @@ fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, poll: bool) -> S
             })
         };
         if named("gate.json") {
-            let _ = gate_tx.send(());
+            let _ = gate_tx.try_send(());
         }
         if named("errors.json") {
-            let _ = err_tx.send(());
+            let _ = err_tx.try_send(());
         }
     };
     let watcher: Option<Box<dyn Watcher + Send>> = if poll {
@@ -188,7 +188,7 @@ fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, poll: bool) -> S
                 catalog(&list_dir),
                 jiff::Timestamp::now().as_second(),
             );
-            if list_wake.send(()).is_err() {
+            if matches!(list_wake.try_send(()), Err(TrySendError::Disconnected(()))) {
                 return;
             }
         }
@@ -199,7 +199,7 @@ fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, poll: bool) -> S
         loop {
             run(&calls.fetch, &fetch_in, FETCH_LIMIT);
             crate::reader::landed::keep(&mut kept, &fetch_in);
-            if fetch_wake.send(()).is_err() {
+            if matches!(fetch_wake.try_send(()), Err(TrySendError::Disconnected(()))) {
                 return;
             }
             let end = Instant::now() + FETCH_EVERY;
@@ -209,7 +209,7 @@ fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, poll: bool) -> S
                     Ok(()) => {
                         while err_rx.recv_timeout(QUIET).is_ok() {}
                         crate::reader::landed::keep(&mut kept, &fetch_in);
-                        if fetch_wake.send(()).is_err() {
+                        if matches!(fetch_wake.try_send(()), Err(TrySendError::Disconnected(()))) {
                             return;
                         }
                     }
@@ -231,7 +231,7 @@ fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, poll: bool) -> S
         if !series.trim().is_empty() {
             keep(&tools, ".progress-series", series.trim());
         }
-        if wake.send(()).is_err() {
+        if matches!(wake.try_send(()), Err(TrySendError::Disconnected(()))) {
             return;
         }
         match gate_rx.recv_timeout(USAGE_EVERY) {

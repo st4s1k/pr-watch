@@ -181,7 +181,7 @@ impl App {
         self
     }
 
-    pub fn heard_to(&self) -> Option<std::sync::mpsc::Sender<Heard>> {
+    pub fn heard_to(&self) -> Option<std::sync::mpsc::SyncSender<Heard>> {
         self.shell.as_ref().map(Shell::heard_to)
     }
 
@@ -197,7 +197,7 @@ impl App {
         self.state.settings.appearance.keep(look, &*self.prw);
     }
 
-    pub fn knocks(&self) -> std::sync::mpsc::Sender<crate::presence::Knock> {
+    pub fn knocks(&self) -> std::sync::mpsc::SyncSender<crate::presence::Knock> {
         self.presence.knocks()
     }
 

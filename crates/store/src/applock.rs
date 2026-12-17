@@ -1,7 +1,7 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::{self, SyncSender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -18,7 +18,7 @@ pub struct AppLock {
     path: PathBuf,
     pid: u32,
     since: i64,
-    stop: Option<Sender<()>>,
+    stop: Option<SyncSender<()>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -36,7 +36,7 @@ impl AppLock {
         let path = state_dir.app_lock();
         let pid = std::process::id();
         let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<bool, Failure>>(1);
-        let (stop_tx, stop_rx) = mpsc::channel::<()>();
+        let (stop_tx, stop_rx) = mpsc::sync_channel::<()>(1);
         let lock_path = path.clone();
         let thread = std::thread::Builder::new()
             .name("prw-applock".into())

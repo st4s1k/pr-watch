@@ -4,17 +4,17 @@ use objc2::ffi::class_addMethod;
 use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
 use objc2::{sel, Encode};
 use std::ffi::CString;
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::SyncSender;
 use std::sync::OnceLock;
 
 const DELEGATE: &std::ffi::CStr = c"WinitApplicationDelegate";
 
-static CLICKS: OnceLock<(Sender<Knock>, Context)> = OnceLock::new();
+static CLICKS: OnceLock<(SyncSender<Knock>, Context)> = OnceLock::new();
 
 pub struct Dock;
 
 impl Dock {
-    pub fn listen(clicks: Sender<Knock>, wake: Context) -> bool {
+    pub fn listen(clicks: SyncSender<Knock>, wake: Context) -> bool {
         type Reopen = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject, Bool) -> Bool;
         type Terminate = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject) -> usize;
         if CLICKS.set((clicks, wake)).is_err() {
@@ -58,7 +58,7 @@ impl Dock {
 
 fn knock(knock: Knock) {
     if let Some((clicks, wake)) = CLICKS.get() {
-        let _ = clicks.send(knock);
+        let _ = clicks.try_send(knock);
         wake.request_repaint();
     }
 }

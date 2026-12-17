@@ -437,7 +437,7 @@ fn dev_stop_now_from_tray_asks_before_running_even_without_dev_pane_open() {
         fn set_app_menu(&self, _menu: &AppMenu) {}
     }
 
-    struct CaptureBar(Arc<Mutex<Option<std::sync::mpsc::Sender<Choice>>>>);
+    struct CaptureBar(Arc<Mutex<Option<std::sync::mpsc::SyncSender<Choice>>>>);
     impl Bar for CaptureBar {
         fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {
             *self.0.lock().unwrap() = Some(listen.choices);

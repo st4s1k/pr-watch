@@ -17,7 +17,7 @@ use serde_json::Value;
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{sync_channel, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -111,7 +111,7 @@ impl View {
     }
 
     pub fn from_entries(at: &str, label: &str, entries: &[Value]) -> View {
-        let mut view = View::new(at, label, channel().1);
+        let mut view = View::new(at, label, sync_channel(0).1);
         for e in entries {
             steps::add(&mut view.steps, e);
         }
@@ -124,7 +124,7 @@ impl View {
         t: Target,
         ctx: Arc<Mutex<Option<egui::Context>>>,
     ) -> View {
-        let (tx, rx) = channel();
+        let (tx, rx) = sync_channel(256);
         let (label, target, claude) = (t.label.clone(), t.clone(), claude.to_path_buf());
         std::thread::spawn(move || {
             let send = |m: Msg| {

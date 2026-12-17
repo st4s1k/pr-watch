@@ -30,7 +30,7 @@ impl Wake {
         &self,
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Receiver<T> {
-        let (send, receive) = mpsc::channel();
+        let (send, receive) = mpsc::sync_channel(1);
         let wake = self.clone();
         std::thread::spawn(move || {
             if let Ok(answer) = panic::catch_unwind(AssertUnwindSafe(work)) {

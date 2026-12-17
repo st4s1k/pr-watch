@@ -14,7 +14,7 @@ impl Desk for SystemDesk {
     }
 
     fn pick_files(&self) -> Receiver<Vec<PathBuf>> {
-        let (send, receive) = mpsc::channel();
+        let (send, receive) = mpsc::sync_channel(1);
         let picked = AsyncFileDialog::new().pick_files();
         thread::spawn(move || {
             let paths = pollster::block_on(picked)

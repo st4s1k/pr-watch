@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)]
 mod common;
 #[path = "common/queueworld.rs"]
 mod queueworld;

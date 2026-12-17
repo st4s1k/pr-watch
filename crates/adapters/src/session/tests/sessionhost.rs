@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)]
 use super::*;
 use crate::session::frame::{Frame, Kind, PROTOCOL};
 use std::os::unix::net::UnixListener;

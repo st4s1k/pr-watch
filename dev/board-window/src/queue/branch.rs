@@ -27,7 +27,7 @@ impl Branch {
     }
 
     fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<String> {
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = mpsc::sync_channel(1);
         std::thread::spawn(move || {
             let mut text = String::new();
             let _ = from.read_to_string(&mut text);

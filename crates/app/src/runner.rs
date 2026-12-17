@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::sync_channel;
 use std::sync::Arc;
 
 use prw_action::action::{Action, Word};
@@ -198,8 +198,8 @@ impl Runner {
                 .build()
                 .map_err(|why| usage(format!("no runtime: {why}")))?,
         );
-        let (show_tx, show_rx) = channel();
-        let (quit_tx, quit_rx) = channel();
+        let (show_tx, show_rx) = sync_channel(1);
+        let (quit_tx, quit_rx) = sync_channel(1);
         let runtime = tokio.block_on(AppRuntime::start(
             state_dir.clone(),
             Arc::clone(&parts),

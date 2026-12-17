@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)]
 use super::*;
 use std::os::unix::net::UnixListener;
 use std::sync::mpsc;

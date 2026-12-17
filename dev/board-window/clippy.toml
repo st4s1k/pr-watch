@@ -1,3 +1,17 @@
+disallowed-types = [
+    { path = "std::sync::RwLock", reason = "use Mutex or an actor owning the state" },
+]
+
+disallowed-methods = [
+    { path = "std::sync::mpsc::channel", reason = "unbounded: use sync_channel with a size, or a slot that keeps the newest" },
+    { path = "rusqlite::Connection::transaction", reason = "devboard reads pr-watch.db only", allow-invalid = true },
+    { path = "rusqlite::Connection::transaction_with_behavior", reason = "devboard reads pr-watch.db only", allow-invalid = true },
+    { path = "rusqlite::Connection::unchecked_transaction", reason = "devboard reads pr-watch.db only", allow-invalid = true },
+    { path = "rusqlite::Connection::execute", reason = "devboard reads pr-watch.db only", allow-invalid = true },
+    { path = "rusqlite::Connection::execute_batch", reason = "devboard reads pr-watch.db only", allow-invalid = true },
+    { path = "rusqlite::Transaction::execute", reason = "devboard reads pr-watch.db only", allow-invalid = true },
+]
+
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 

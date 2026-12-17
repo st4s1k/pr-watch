@@ -1173,7 +1173,7 @@ fn top_bar_drops_view_and_help_and_native_menu_carries_their_entries() {
     }
     struct FakeBar {
         calls: Rc<RefCell<usize>>,
-        sender: Rc<RefCell<Option<mpsc::Sender<MenuAction>>>>,
+        sender: Rc<RefCell<Option<mpsc::SyncSender<MenuAction>>>>,
     }
     impl Bar for FakeBar {
         fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {

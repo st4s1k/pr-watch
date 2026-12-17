@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 pub const FILE: &str = prw_core::cli::models::Models::CACHE_FILE;
@@ -360,7 +360,7 @@ impl AcpConfig {
             .stderr(Stdio::null());
         let mut child = run.spawn().at("agy acp")?;
         let (stdin, stdout) = (child.stdin.take(), child.stdout.take());
-        let (tx, lines) = channel();
+        let (tx, lines) = sync_channel(256);
         std::thread::spawn(move || {
             for line in stdout
                 .into_iter()

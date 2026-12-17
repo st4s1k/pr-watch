@@ -4,7 +4,7 @@ use crate::menuicon::{IconLook, Ink, MenuIcon};
 use crate::traymenu::{Choice, Entry};
 use eframe::egui::Context;
 use num_traits::ToPrimitive;
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Click {
@@ -34,9 +34,9 @@ pub trait Item {
 }
 
 pub struct Listen {
-    pub clicks: Sender<Click>,
-    pub choices: Sender<Choice>,
-    pub menu_actions: Sender<MenuAction>,
+    pub clicks: SyncSender<Click>,
+    pub choices: SyncSender<Choice>,
+    pub menu_actions: SyncSender<MenuAction>,
     pub wake: Context,
 }
 
@@ -62,9 +62,9 @@ pub struct Tray {
     clicks: Receiver<Click>,
     choices: Receiver<Choice>,
     menu_actions: Receiver<MenuAction>,
-    sender: Sender<Click>,
-    chooser: Sender<Choice>,
-    action_sender: Sender<MenuAction>,
+    sender: SyncSender<Click>,
+    chooser: SyncSender<Choice>,
+    action_sender: SyncSender<MenuAction>,
 }
 
 impl Tray {
@@ -74,9 +74,9 @@ impl Tray {
     pub const AUTOSAVE_NAME: &'static str = "PRWatchStatusItem";
 
     pub fn new(bar: Box<dyn Bar>) -> Self {
-        let (sender, clicks) = channel();
-        let (chooser, choices) = channel();
-        let (action_sender, menu_actions) = channel();
+        let (sender, clicks) = sync_channel(64);
+        let (chooser, choices) = sync_channel(64);
+        let (action_sender, menu_actions) = sync_channel(64);
         Tray {
             bar,
             item: None,

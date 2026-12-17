@@ -5,6 +5,7 @@ disallowed-types = [
 
 disallowed-methods = [
     { path = "tokio::sync::mpsc::unbounded_channel", reason = "use bounded tokio::sync::mpsc::channel" },
+    { path = "std::sync::mpsc::channel", reason = "unbounded: use sync_channel with a size, or a slot that keeps the newest" },
 ]
 
 allow-unwrap-in-tests = true

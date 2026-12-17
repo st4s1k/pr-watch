@@ -5,6 +5,7 @@ disallowed-types = [
 
 disallowed-methods = [
     { path = "tokio::sync::mpsc::unbounded_channel", reason = "use bounded tokio::sync::mpsc::channel", allow-invalid = true },
+    { path = "std::sync::mpsc::channel", reason = "unbounded: use sync_channel with a size, or a slot that keeps the newest" },
     { path = "rusqlite::Connection::transaction", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
     { path = "rusqlite::Connection::transaction_with_behavior", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
     { path = "rusqlite::Connection::unchecked_transaction", reason = "write only through prw_store::store::Db::write", allow-invalid = true },

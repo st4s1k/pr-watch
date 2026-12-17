@@ -8,7 +8,7 @@ use crate::swap::{Swap, EVERY};
 use crate::wake::Wake;
 use eframe::egui::Context;
 use std::path::PathBuf;
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
 
 pub struct AppStart {
     pub around: Box<dyn Around>,
@@ -29,13 +29,18 @@ impl AppStart {
         }
     }
 
-    fn forward(receiver: Option<Receiver<()>>, knocks: Sender<Knock>, knock: Knock, ctx: Context) {
+    fn forward(
+        receiver: Option<Receiver<()>>,
+        knocks: SyncSender<Knock>,
+        knock: Knock,
+        ctx: Context,
+    ) {
         let Some(receiver) = receiver else {
             return;
         };
         std::thread::spawn(move || {
             while receiver.recv().is_ok() {
-                if knocks.send(knock).is_err() {
+                if matches!(knocks.try_send(knock), Err(TrySendError::Disconnected(_))) {
                     break;
                 }
                 ctx.request_repaint();
@@ -61,7 +66,7 @@ impl AppStart {
             ctx.clone(),
         );
         let swapped = if self.checkout {
-            channel().1
+            crate::prw::never()
         } else {
             Swap::watch(self.program, EVERY, ctx.clone())
         };

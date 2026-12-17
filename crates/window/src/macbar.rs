@@ -38,7 +38,7 @@ impl Bar for MacBar {
             else {
                 return;
             };
-            let _ = clicks.send(Click::physical(
+            let _ = clicks.try_send(Click::physical(
                 rect.position.x,
                 rect.position.y,
                 rect.size.width,
@@ -48,10 +48,10 @@ impl Bar for MacBar {
         }));
         MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
             if let Some(choice) = Choice::named(event.id.as_ref()) {
-                let _ = choices.send(choice);
+                let _ = choices.try_send(choice);
                 wake_menu.request_repaint();
             } else if let Some(action) = MenuAction::from_id(event.id.as_ref()) {
-                let _ = menu_actions.send(action);
+                let _ = menu_actions.try_send(action);
                 wake_menu.request_repaint();
             }
         })));

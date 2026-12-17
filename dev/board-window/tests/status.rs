@@ -16,7 +16,7 @@ use prw_dev::{summary, Board};
 use prw_ui::theme::{Tone, SPRING_NIGHT};
 use serde_json::{json, Value};
 use std::sync::atomic::AtomicU64;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::sync_channel;
 use std::sync::Arc;
 
 fn row(key: &str, tone: Row, what: &str) -> StuckRow {
@@ -329,7 +329,7 @@ fn fit_drops_follows_first_then_subtitle_cores_time() {
 #[test]
 fn the_read_row_shows_the_last_reads_time() {
     let (_send, rx) = prw_dev::live::latest();
-    let (wake, _woken) = channel();
+    let (wake, _woken) = sync_channel(1);
     let wake_again = wake.clone();
     let mut board = Board::new(saved());
     board.follow(Live {

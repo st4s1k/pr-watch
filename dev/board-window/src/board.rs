@@ -20,10 +20,10 @@ use crate::{
 use eframe::egui::{self, style::ScrollAnimation, Context, Id, Key, Modifiers, Ui};
 use num_traits::ToPrimitive;
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 
 pub struct Board {
@@ -63,7 +63,8 @@ pub struct Board {
     pub discuss: Option<crate::discuss::Discuss>,
     pub discard: Discard,
     cut_settler: Arc<dyn CutSettler>,
-    jobs: Sender<Job>,
+    jobs: SyncSender<Job>,
+    pending_jobs: VecDeque<Job>,
     answers: Receiver<Done>,
     logs: SuiteLogChannel,
     undo: HashMap<String, Value>,
@@ -74,7 +75,7 @@ pub struct Board {
 }
 
 type SuiteLogChannel = (
-    Sender<Result<SuiteLog, Error>>,
+    SyncSender<Result<SuiteLog, Error>>,
     Receiver<Result<SuiteLog, Error>>,
 );
 
@@ -131,8 +132,8 @@ impl Board {
     }
 
     pub fn running(read: Value, runner: Arc<dyn Runner>) -> Self {
-        let (jobs, waiting) = channel::<Job>();
-        let (done, answers) = channel::<Done>();
+        let (jobs, waiting) = sync_channel::<Job>(64);
+        let (done, answers) = sync_channel::<Done>(64);
         let ctx: Arc<Mutex<Option<egui::Context>>> = Arc::default();
         let again = Arc::clone(&ctx);
         std::thread::spawn(move || {
@@ -207,8 +208,9 @@ impl Board {
             discard: Discard::default(),
             cut_settler: Arc::new(NoopCutSettler),
             jobs,
+            pending_jobs: VecDeque::new(),
             answers,
-            logs: channel(),
+            logs: sync_channel(16),
             undo: HashMap::new(),
             holds: hold::Holds::default(),
             live: None,
@@ -259,6 +261,30 @@ impl Board {
         self.discuss.take()
     }
 
+    fn enqueue_job(&mut self, job: Job) {
+        if self.pending_jobs.is_empty() {
+            if let Err(TrySendError::Full(job)) = self.jobs.try_send(job) {
+                self.pending_jobs.push_back(job);
+            }
+            return;
+        }
+        self.pending_jobs.push_back(job);
+        self.flush_jobs();
+    }
+
+    fn flush_jobs(&mut self) {
+        while let Some(job) = self.pending_jobs.pop_front() {
+            match self.jobs.try_send(job) {
+                Ok(()) => {}
+                Err(TrySendError::Full(job)) => {
+                    self.pending_jobs.push_front(job);
+                    break;
+                }
+                Err(TrySendError::Disconnected(_)) => break,
+            }
+        }
+    }
+
     pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {
         if let Some(args) = steps.first() {
             let read = Arc::make_mut(&mut self.read);
@@ -270,7 +296,7 @@ impl Board {
             }
             self.holds.note(what, args);
         }
-        let _ = self.jobs.send(Job {
+        self.enqueue_job(Job {
             what: what.to_string(),
             work: Work::Cmd(steps),
             then,
@@ -301,7 +327,7 @@ impl Board {
             list.retain(|x| x["title"].as_str() != Some(title));
         }
         self.undo.insert(what.to_string(), old);
-        let _ = self.jobs.send(Job {
+        self.enqueue_job(Job {
             what: what.to_string(),
             work: Work::SettleCut {
                 settler: Arc::clone(&self.cut_settler),
@@ -379,6 +405,7 @@ impl Board {
         if let Some(live) = &self.live {
             live.frames.mark();
         }
+        self.flush_jobs();
         while let Ok(log) = self.logs.1.try_recv() {
             self.suite = Some(log);
         }
@@ -401,7 +428,7 @@ impl Board {
                 self.holds.failed(&d.what);
             }
             if let Some(live) = &self.live {
-                let _ = live.wake.send(());
+                let _ = live.wake.try_send(());
             }
             match (d.answer, d.then) {
                 (Err(why), _) => {
@@ -559,7 +586,7 @@ impl Board {
         };
         let (tag, send, again) = (tag.to_string(), self.logs.0.clone(), Arc::clone(&self.ctx));
         std::thread::spawn(move || {
-            let _ = send.send(suitelog::read(&tools, &tag));
+            let _ = send.try_send(suitelog::read(&tools, &tag));
             let wakeup = again
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)

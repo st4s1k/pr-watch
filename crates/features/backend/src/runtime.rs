@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -58,8 +58,8 @@ pub struct AppRuntime {
     tasks: Mutex<Option<Tasks>>,
     writer: Mutex<Option<DbWriter>>,
     app_lock: Mutex<Option<AppLock>>,
-    show_window: Mutex<Option<Sender<()>>>,
-    quit_window: Mutex<Option<Sender<()>>>,
+    show_window: Mutex<Option<SyncSender<()>>>,
+    quit_window: Mutex<Option<SyncSender<()>>>,
     watch_wake: Arc<Notify>,
     on_change: Arc<Mutex<Option<ChangeCallback>>>,
     stopped: AtomicBool,
@@ -82,8 +82,8 @@ impl AppRuntime {
         state_dir: StateDir,
         parts: Arc<dyn BackendParts>,
         lock: AppLock,
-        show_window: Option<Sender<()>>,
-        quit_window: Option<Sender<()>>,
+        show_window: Option<SyncSender<()>>,
+        quit_window: Option<SyncSender<()>>,
     ) -> Result<Arc<AppRuntime>, Failure> {
         Self::settle();
         let wanted =
@@ -262,7 +262,7 @@ impl AppRuntime {
             .as_ref()
             .cloned();
         if let Some(sender) = sender {
-            let _ = sender.send(());
+            let _ = sender.try_send(());
         }
     }
 
@@ -274,7 +274,7 @@ impl AppRuntime {
             .as_ref()
             .cloned();
         if let Some(sender) = sender {
-            let _ = sender.send(());
+            let _ = sender.try_send(());
         } else {
             let rt = Arc::clone(self);
             self.tokio.spawn(async move {

@@ -162,7 +162,7 @@ impl TicketAsks {
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) -> bool {
-        let never = || std::sync::mpsc::channel().1;
+        let never = crate::prw::never;
         for feed in self.drafts.values_mut() {
             feed.poll(never);
         }

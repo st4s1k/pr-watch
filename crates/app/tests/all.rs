@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)]
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -268,7 +269,7 @@ fn twenty_processes_write_and_ask_concurrently_without_sqlite_busy() {
 
 fn started(
     state_dir: &StateDir,
-    quit_window: Option<std::sync::mpsc::Sender<()>>,
+    quit_window: Option<std::sync::mpsc::SyncSender<()>>,
 ) -> (tokio::runtime::Runtime, Arc<AppRuntime>) {
     let lock = AppLock::acquire(state_dir, false)
         .unwrap()
@@ -299,7 +300,7 @@ fn a_quit_left_from_before_the_start_does_not_run() {
         .enqueue(Ask::Quit, &json!({}), "2020-01-01T00:00:00Z")
         .unwrap();
     drop(db);
-    let (quit_tx, quit_rx) = std::sync::mpsc::channel();
+    let (quit_tx, quit_rx) = std::sync::mpsc::sync_channel(1);
 
     let (tokio, runtime) = started(&state_dir, Some(quit_tx));
 

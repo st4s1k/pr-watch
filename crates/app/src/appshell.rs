@@ -1,7 +1,7 @@
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{sync_channel, Receiver};
 use std::sync::Arc;
 
 use prw_backend::AppRuntime;
@@ -50,7 +50,7 @@ impl AppAround {
         reason: &str,
         then: impl FnOnce(&StateDir) + Send + 'static,
     ) -> Receiver<String> {
-        let (done, said) = channel();
+        let (done, said) = sync_channel(1);
         let tokio = Arc::clone(&self.tokio);
         let runtime = Arc::clone(&self.runtime);
         let state_dir = self.state_dir.clone();

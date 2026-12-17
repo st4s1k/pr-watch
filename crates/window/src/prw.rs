@@ -355,59 +355,67 @@ pub enum ToldError {
         why: serde_json::Error,
     },
 }
+pub(crate) fn never<T>() -> Receiver<T> {
+    std::sync::mpsc::sync_channel(0).1
+}
+
+fn no_answer<T>(value: T) -> Receiver<T> {
+    let (send, receive) = std::sync::mpsc::sync_channel(1);
+    let _ = send.send(value);
+    receive
+}
+
 pub trait Prw {
     fn check_now(&self) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn reviews(&self) -> Receiver<Result<Reviews, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn panel(&self) -> Receiver<Result<PanelAnswer, String>> {
-        let (send, receive) = std::sync::mpsc::channel();
-        let _ = send.send(Err("no answer".into()));
-        receive
+        no_answer(Err("no answer".into()))
     }
 
     fn panel_press(&self, _press: PanelPress) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn review_now(&self, _pr: PrKey) -> Receiver<Result<Pressed, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn accounts(&self) -> Receiver<Result<Accounts, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn fields(&self) -> Receiver<Result<Fields, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn fields_found(&self, _find: String) -> Receiver<Result<Fields, String>> {
@@ -415,15 +423,15 @@ pub trait Prw {
     }
 
     fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn sign_in_target(&self, _target: String) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn save_github_token(&self, _host: String, _token: String) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn send_sign_in_code(
@@ -431,19 +439,19 @@ pub trait Prw {
         _target: String,
         _code: String,
     ) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn send_sign_in_enter(&self, _target: String) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn cancel_sign_in(&self, _target: String) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn check_access(&self) -> Receiver<Result<Access, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn test_jira(
@@ -452,63 +460,63 @@ pub trait Prw {
         _email: String,
         _token: String,
     ) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn look(&self) -> Receiver<Result<Appearance, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn keep_look(&self, _look: Appearance) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn welcome(&self) -> Receiver<Result<Welcome, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn tickets(&self, _read: TicketsRead) -> Receiver<Result<Tickets, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn acknowledge_errors(&self, _which: Acknowledge) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn health(&self, _fresh: bool) -> Receiver<Result<Health, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn activity(&self, _ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn logs(&self, _ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn sessions(&self, _page: usize) -> Receiver<Result<SessionsAnswer, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn session_screen(&self, _id: String, _since: String) -> Receiver<Result<Screen, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn session_size(
@@ -517,35 +525,35 @@ pub trait Prw {
         _cols: u16,
         _rows: u16,
     ) -> Receiver<Result<ScreenSize, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn session_keys(&self, _id: String, _keys: String) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn update_line(&self) -> Receiver<Result<UpdateLine, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn merged(&self, _repo: Option<String>) -> Receiver<Result<MergedAnswer, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn history(&self, _open: bool) -> Receiver<Result<HistoryAnswer, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn merged_press(&self, _press: MergedPress) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn recent(&self, _ask: RecentAsk) -> Receiver<Result<RecentAnswer, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn update_now(&self) -> Receiver<Result<InstallDone, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn update_now_edition(
@@ -556,47 +564,43 @@ pub trait Prw {
     }
 
     fn install_plus(&self) -> Receiver<Result<InstallDone, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn update_check(&self) -> Receiver<Result<String, String>> {
-        let (send, receive) = std::sync::mpsc::channel();
-        let _ = send.send(Err("no answer".into()));
-        receive
+        no_answer(Err("no answer".into()))
     }
 
     fn whats_new(&self, _version: String) -> Receiver<Result<WhatsNew, String>> {
-        let (send, receive) = std::sync::mpsc::channel();
-        let _ = send.send(Err("no answer".into()));
-        receive
+        no_answer(Err("no answer".into()))
     }
 
     fn stages(&self, _key: String) -> Receiver<Result<StagesAnswer, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn rebase_ask(&self, _keys: Vec<String>) -> Receiver<Result<RebaseFacts, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn claim_ask(&self, _key: String) -> Receiver<Result<ClaimQuestion, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn comments(&self, _key: String) -> Receiver<Result<Comments, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn reveal(&self, _reveal: Reveal) -> Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn tool_read(&self, _path: String) -> Receiver<Told> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn tool_post(&self, _path: String, _body: serde_json::Value) -> Receiver<Told> {
-        std::sync::mpsc::channel().1
+        never()
     }
 
     fn changes(&self) -> Option<Receiver<()>> {

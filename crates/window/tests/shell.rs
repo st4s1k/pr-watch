@@ -728,8 +728,8 @@ fn a_window_that_opens_hidden_tells_its_window_to_hide_after_eframes_first_show(
 
 #[derive(Clone, Default)]
 struct Bars {
-    choices: Arc<Mutex<Option<Sender<Choice>>>>,
-    actions: Arc<Mutex<Option<Sender<MenuAction>>>>,
+    choices: Arc<Mutex<Option<std::sync::mpsc::SyncSender<Choice>>>>,
+    actions: Arc<Mutex<Option<std::sync::mpsc::SyncSender<MenuAction>>>>,
     menus: Arc<Mutex<Vec<Vec<Entry>>>>,
     removed: Arc<Mutex<usize>>,
 }
@@ -768,7 +768,7 @@ struct Running {
     login: Arc<Mutex<LoginState>>,
     login_asked: Asks,
     swap: Sender<()>,
-    heard: Sender<Heard>,
+    heard: std::sync::mpsc::SyncSender<Heard>,
     commands: Vec<ViewportCommand>,
     opened: Vec<String>,
 }

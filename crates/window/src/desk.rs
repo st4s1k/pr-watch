@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::Receiver;
 
 pub trait Desk {
     fn copied_files(&self) -> Vec<PathBuf> {
@@ -7,9 +7,7 @@ pub trait Desk {
     }
 
     fn pick_files(&self) -> Receiver<Vec<PathBuf>> {
-        let (send, receive) = mpsc::channel();
-        drop(send);
-        receive
+        crate::prw::never()
     }
 }
 

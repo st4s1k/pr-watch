@@ -1,6 +1,6 @@
 use eframe::egui::Context;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{sync_channel, Receiver};
 use std::time::{Duration, SystemTime};
 
 pub const EVERY: Duration = Duration::from_secs(2);
@@ -9,7 +9,7 @@ pub struct Swap;
 
 impl Swap {
     pub fn watch(program: PathBuf, every: Duration, wake: Context) -> Receiver<()> {
-        let (told, swapped) = channel();
+        let (told, swapped) = sync_channel(1);
         let first = Self::stamp(&program);
         std::thread::spawn(move || loop {
             std::thread::sleep(every);

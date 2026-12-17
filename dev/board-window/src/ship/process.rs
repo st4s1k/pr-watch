@@ -72,7 +72,7 @@ impl Process {
             .stderr(Stdio::piped())
             .spawn()?;
         let pid = child.id();
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = mpsc::sync_channel(1);
         std::thread::spawn(move || drop(tx.send(child.wait_with_output())));
         if let Ok(out) = rx.recv_timeout(limit) {
             out.map(Some)

@@ -413,6 +413,20 @@ fn the_jobs_of_the_check_run_every_cloud_step_and_every_part_of_the_tests() {
 }
 
 #[test]
+fn every_test_step_keeps_its_files_in_memory() {
+    let file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/linux-check.yml");
+    let linux = std::fs::read_to_string(file).unwrap();
+    for name in ["dev", "linux", "board"] {
+        let step = job(&linux, name)
+            .split("\n\n")
+            .find(|step| step.contains("nextest run --no-fail-fast"))
+            .unwrap();
+        assert!(step.contains("TMPDIR: /dev/shm\n"), "{step}");
+    }
+}
+
+#[test]
 fn the_guard_tests_run_for_every_change_and_for_a_replay() {
     let file =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/linux-check.yml");

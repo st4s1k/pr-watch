@@ -315,7 +315,7 @@
       "match_as_str": 1
     },
     "guard": {
-      "contains_as_str": 4
+      "contains_as_str": 3
     },
     "health": {
       "contains_as_str": 4

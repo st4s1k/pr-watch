@@ -181,7 +181,10 @@ impl BuildCall<'_> {
         if !starts_build(program, args) {
             return Err(None);
         }
-        if let Some(step) = args.iter().find(|arg| NEVER.contains(&arg.as_str())) {
+        if let Some(step) = args
+            .iter()
+            .find(|arg| NEVER.contains(&arg.split(':').next().unwrap_or(arg.as_str())))
+        {
             return Err(Some(Error::Refused(format!(
                 "{step} ships the build; PR Watch does that"
             ))));

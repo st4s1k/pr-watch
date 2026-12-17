@@ -287,3 +287,22 @@ fn a_session_formats_dates_with_read_only_date_only() {
         }
     }
 }
+
+#[test]
+fn rg_hostname_bin_is_refused() {
+    let (s, folder) = world();
+    for kind in ["review", "plan", "build"] {
+        let own = limits(kind, &folder, &[]);
+        for cmd in [
+            "rg --hostname-bin ./run.sh x",
+            "rg --hostname-bin=./run.sh x",
+        ] {
+            let out = bash(&s, &own, &folder, cmd);
+            assert!(refused(&out), "{kind}: {cmd}: {}", out.err);
+        }
+        for cmd in ["rg x", "rg --hidden x"] {
+            let out = bash(&s, &own, &folder, cmd);
+            assert_eq!(out.code, 0, "{kind}: {cmd}: {}", out.err);
+        }
+    }
+}

@@ -772,3 +772,74 @@ fn a_refused_wrong_binary_call_is_info_with_nothing_to_add() {
     assert!(hint.contains("has a prw command to use instead"), "{hint}");
     assert_eq!(refusal_records(&s), 2);
 }
+
+#[test]
+fn writes_under_git_are_refused_as_info() {
+    let (s, folder) = world();
+    let denied = [
+        format!("{folder}/.git"),
+        format!("{folder}/.git/hooks/pre-push"),
+        format!("{folder}/.git/config"),
+        format!("{folder}/sub/.git/config"),
+        format!("{folder}/src/../.git/config"),
+        format!("{folder}/.GIT/config"),
+    ];
+    let allowed = [
+        format!("{folder}/.gitignore"),
+        format!("{folder}/.gitattributes"),
+        format!("{folder}/.github/workflows/x.yml"),
+        format!("{folder}/src/a.rs"),
+    ];
+    let review = limits("review", &folder, &[]);
+    let first = hook(
+        &s,
+        &review,
+        &json!({"tool_name": "Write", "tool_input": {"file_path": &denied[1]}, "cwd": folder}),
+    );
+    assert!(refused(&first), "{}", first.err);
+    assert!(first.err.contains(".git"), "{}", first.err);
+    let hint = nothing_to_add(&s, "A review session: a step was refused: Write");
+    assert!(hint.contains(".git"), "{hint}");
+
+    for kind in crate::kinds::guarded() {
+        let own = limits(kind.word(), &folder, &[]);
+        for path in &denied {
+            for tool in ["Write", "Edit"] {
+                let out = hook(
+                    &s,
+                    &own,
+                    &json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder}),
+                );
+                assert!(refused(&out), "{} {tool} {path}: {}", kind.word(), out.err);
+                assert!(out.err.contains(".git"), "{path}: {}", out.err);
+            }
+            for tool in ["write_file", "edit_file"] {
+                let out = agy_hook(
+                    &s,
+                    &own,
+                    &json!({"toolCall": {"name": tool, "args": {"Path": path}}, "cwd": folder}),
+                );
+                assert!(refused(&out), "{} {tool} {path}: {}", kind.word(), out.err);
+                assert!(out.err.contains(".git"), "{path}: {}", out.err);
+            }
+        }
+        for path in &allowed {
+            for tool in ["Write", "Edit"] {
+                let out = hook(
+                    &s,
+                    &own,
+                    &json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder}),
+                );
+                assert_eq!(out.code, 0, "{} {tool} {path}: {}", kind.word(), out.err);
+            }
+            for tool in ["write_file", "edit_file"] {
+                let out = agy_hook(
+                    &s,
+                    &own,
+                    &json!({"toolCall": {"name": tool, "args": {"Path": path}}, "cwd": folder}),
+                );
+                assert_eq!(out.code, 0, "{} {tool} {path}: {}", kind.word(), out.err);
+            }
+        }
+    }
+}

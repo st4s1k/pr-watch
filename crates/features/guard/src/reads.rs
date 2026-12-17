@@ -8,7 +8,7 @@ use crate::Error;
 pub const READS: [&str; 11] = [
     "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "diff", "stat", "tree",
 ];
-const DENIED: [&str; 14] = [
+const DENIED: [&str; 15] = [
     "--pre",
     "--filter",
     "--view",
@@ -23,6 +23,7 @@ const DENIED: [&str; 14] = [
     "-rm",
     "-fprint",
     "-fls",
+    "--hostname-bin",
 ];
 
 pub const CHECKS: [&str; 7] = [

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 
 use prw_action::action::Word;
 use prw_core::cli::call::Call;
@@ -129,9 +129,14 @@ impl<'a> ToolCall<'a> {
                 "{path} is outside your folders; write only inside them"
             )));
         }
+        let target = crate::limits::resolve(&crate::limits::expand(path), cwd);
+        if Self::is_under_git(&target) {
+            return Err(Error::KeptOff(format!(
+                "{path} is under .git; PR Watch runs git through it"
+            )));
+        }
         if let Some(state_dir) = self.state_dir {
             let root = crate::limits::resolve(&state_dir.join(""), cwd);
-            let target = crate::limits::resolve(&crate::limits::expand(path), cwd);
             if let Ok(rest) = target.strip_prefix(&root) {
                 let allowed = match rest
                     .components()
@@ -163,6 +168,16 @@ impl<'a> ToolCall<'a> {
                 "{path} is outside your folders; write only inside them"
             )))
         }
+    }
+
+    fn is_under_git(target: &Path) -> bool {
+        target.components().any(|part| {
+            matches!(
+                part,
+                Component::Normal(name)
+                    if name.to_str().is_some_and(|n| n.eq_ignore_ascii_case(".git"))
+            )
+        })
     }
 
     fn server(raw: &str) -> Result<(), Error> {

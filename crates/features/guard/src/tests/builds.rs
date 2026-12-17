@@ -129,3 +129,30 @@ fn a_build_session_runs_mvnw_or_gradlew_inside_a_subfolder_and_refuses_escapes()
     let review = limits("review", &folder, &[]);
     assert!(refused(&bash(&s, &review, &folder, "svc/mvnw test")));
 }
+
+#[test]
+fn maven_deploy_publish_release_goals_are_refused() {
+    let (s, folder) = world();
+    for kind in ["build", "fix", "conflict", "check"] {
+        let own = limits(kind, &folder, &[]);
+        for (cmd, goal) in [
+            ("mvn deploy:deploy-file", "deploy:deploy-file"),
+            ("./mvnw release:prepare", "release:prepare"),
+            ("mvn clean deploy:deploy -DskipTests", "deploy:deploy"),
+            ("mvn publish:local", "publish:local"),
+        ] {
+            let out = bash(&s, &own, &folder, cmd);
+            assert!(refused(&out), "{kind}: {cmd}: {}", out.err);
+            assert!(out.err.contains(goal), "{kind}: {cmd}: {}", out.err);
+        }
+        for cmd in [
+            "mvn test",
+            "mvn -Dx=a:b test",
+            "mvn -Dx=a:deploy test",
+            "mvn surefire:test",
+        ] {
+            let out = bash(&s, &own, &folder, cmd);
+            assert_eq!(out.code, 0, "{kind}: {cmd}: {}", out.err);
+        }
+    }
+}

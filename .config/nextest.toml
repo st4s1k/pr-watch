@@ -42,6 +42,11 @@ command = "cargo run --quiet -p testkit --bin sweep-leftovers"
 [scripts.setup.warm]
 command = "cargo run --quiet -p testkit --bin warm-fakes"
 
+# Every package whose tests start a Sandbox (it puts fake-tty and fake-agy in its bin) or install a fake gets the setup,
+# so no test finds a fake unbuilt and reaches the real program (2026-12-17: prw-adapters ran the real docker, claude and
+# launchctl on a fresh target; the Sandbox now stops the test instead). The test targets only, where only they use one:
+# ticket-workflow, prw-core, pr-watch. prw-app and prw-adapters use it in unit tests too. Add a package here the day
+# its tests first use a Sandbox; the testkit test names the missing fake otherwise.
 [[profile.default.scripts]]
-filter = '(package(ticket-workflow) & kind(test)) | (package(prw-core) & kind(test)) | (package(prw-app) & kind(test))'
+filter = '(package(ticket-workflow) & kind(test)) | (package(prw-core) & kind(test)) | (package(pr-watch) & kind(test)) | package(prw-app) | package(prw-adapters)'
 setup = ['fakes', 'sweep', 'warm']

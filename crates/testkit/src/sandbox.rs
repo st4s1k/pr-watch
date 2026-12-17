@@ -12,6 +12,9 @@ use crate::github::FakeGithub;
 
 pub const TOKEN: &str = "test-token";
 
+const BUILD_FAKES: &str =
+    "cargo build -p testkit -p prw-host -p pr-watch -p ticket-workflow --bins";
+
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 static BUILT: Once = Once::new();
 
@@ -279,7 +282,13 @@ impl Sandbox {
     }
 
     pub fn install(&self, fake: &str, name: &str) {
-        put(&self.fake(fake), &self.bin().join(exe(name)));
+        let built = self.fake(fake);
+        assert!(
+            built.is_file(),
+            "the stand-in program {fake} is not built ({}): the real {name} would run instead. Build the fakes: {BUILD_FAKES}",
+            built.display()
+        );
+        put(&built, &self.bin().join(exe(name)));
     }
 
     pub fn remove(&self, name: &str) {

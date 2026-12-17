@@ -179,7 +179,7 @@ mod own_task {
                 &StateDir::new("/nowhere"),
                 &row,
                 Some("not_yours"),
-                &[],
+                &TicketPrs::default(),
                 crate::button::ButtonFlags::default(),
             )
         };

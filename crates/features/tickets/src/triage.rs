@@ -21,7 +21,7 @@ use serde_json::{json, Value};
 
 use crate::button::Button;
 use crate::claims::Claims;
-use crate::prs::Pr;
+use crate::prs::TicketPrs;
 use crate::read;
 use crate::ticket::Ticket;
 use crate::Instructions;
@@ -169,13 +169,13 @@ impl Triage {
         let _ = keep::Keep::on(conn).serve_put(KEY, &answers.to_string());
     }
 
-    fn untouched<'a>(conn: &Db, rows: &[&'a Value]) -> Vec<Story<'a>> {
+    fn untouched<'a>(conn: &Db, prs: &TicketPrs, rows: &[&'a Value]) -> Vec<Story<'a>> {
         let steps = Ticket::with_steps(conn, rows);
         let nobody = |row: &Value| {
             let one = key(row);
             !steps.contains_key(one)
                 && Claims::held(conn, one).is_none()
-                && Button { conn, key: one }.nobody(Pr::has_any(conn, one))
+                && Button { conn, key: one }.nobody(prs, prs.has_any(one))
         };
         rows.iter()
             .filter(|row| row["mine"] == true && row["subtask"] == false && !read::done(row))
@@ -264,13 +264,14 @@ impl Triage {
 
     fn assign(
         conn: &mut Db,
+        prs: &TicketPrs,
         board: &dyn TicketBoard,
         data: &Value,
         now: i64,
     ) -> (Vec<String>, Option<String>) {
         let me: Option<prw_types::AccountId> = data["meId"].as_str().and_then(|id| id.parse().ok());
         let mut all = Self::kept(conn);
-        let todo: Vec<TicketKey> = Self::untouched(conn, &read::all(data))
+        let todo: Vec<TicketKey> = Self::untouched(conn, prs, &read::all(data))
             .iter()
             .flat_map(|story| story.subs.iter())
             .map(|one| key(one))
@@ -324,19 +325,23 @@ impl Triage {
         .ok();
         let rows = read::all(data);
         let answers = Self::kept(conn);
+        let mut prs = TicketPrs::read(conn);
         let next = active.and_then(|active_pick| {
-            Self::untouched(conn, &rows).into_iter().find_map(|story| {
-                let left = due(&story, &answers);
-                (!left.is_empty()).then_some((story, left, active_pick.clone()))
-            })
+            Self::untouched(conn, &prs, &rows)
+                .into_iter()
+                .find_map(|story| {
+                    let left = due(&story, &answers);
+                    (!left.is_empty()).then_some((story, left, active_pick.clone()))
+                })
         });
         if let Some((story, left, active_pick)) = next {
             match Self::sort(state_dir, conn, claude, &story, &left, &active_pick, now) {
                 Ok(line) => lines.push(line),
                 Err(why) => failure = Some(why.to_string()),
             }
+            prs = TicketPrs::read(conn);
         }
-        let (assigned, broke) = Self::assign(conn, board, data, now);
+        let (assigned, broke) = Self::assign(conn, &prs, board, data, now);
         lines.extend(assigned);
         match failure.or(broke) {
             Some(why) => {
@@ -353,7 +358,7 @@ impl Triage {
         lines
     }
 
-    pub fn words(conn: &Db, data: &Value) -> HashMap<String, String> {
+    pub fn words(conn: &Db, prs: &TicketPrs, data: &Value) -> HashMap<String, String> {
         let answers = Self::kept(conn);
         let rows = read::all(data);
         let mut shown = HashMap::new();
@@ -374,7 +379,7 @@ impl Triage {
             };
             shown.insert(key(row).to_string(), text);
         }
-        for story in Self::untouched(conn, &rows) {
+        for story in Self::untouched(conn, prs, &rows) {
             for one in due(&story, &answers) {
                 shown.insert(key(one).to_string(), SORTING.to_string());
             }

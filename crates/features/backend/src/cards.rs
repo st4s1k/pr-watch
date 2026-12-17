@@ -735,7 +735,7 @@ impl CardRoutes {
                 conn: &conn,
                 key: &key,
             }
-            .stopped(state_dir);
+            .stopped(state_dir, &prw_tickets::TicketPrs::read(&conn));
         which
             .map(&conn, registry, &key, stopped)
             .map_err(Read::from)

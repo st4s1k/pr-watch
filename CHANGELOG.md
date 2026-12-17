@@ -35,6 +35,11 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** Queued PR replies still go out on the next check if the app stops while posting the push note.
 - **Fixed** PR Watch keeps the note that GitHub is back until the send succeeds, so the next check tells the fix session.
 
+### My tickets and each check stay fast with many pull requests
+
+- **Fixed** My tickets and each check now read the saved pull requests once, not once per ticket. Before, the time
+  grew with the number of tickets times the number of pull requests.
+
 ### A review session's words work only on the pull request it was started for
 
 - **Fixed** A review session now reads, comments on and approves only the pull request it was started for.

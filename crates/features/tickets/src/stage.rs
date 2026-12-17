@@ -10,7 +10,7 @@ use crate::claims::Claims;
 use crate::ended::Ended;
 use crate::lefthand::LeftByHand;
 use crate::localwork::LocalWork;
-use crate::prs::Pr;
+use crate::prs::{Pr, TicketPrs};
 use crate::question::Question;
 use crate::remind::Remind;
 use crate::step;
@@ -22,6 +22,7 @@ use crate::work::Work;
 pub struct Stage<'a> {
     pub conn: &'a Db,
     pub key: &'a str,
+    pub prs: &'a TicketPrs,
 }
 
 impl Stage<'_> {
@@ -43,7 +44,7 @@ impl Stage<'_> {
         by_itself: bool,
         teammate: Option<&TeammateWait>,
     ) -> Option<Value> {
-        let Self { conn, key } = *self;
+        let Self { conn, key, prs } = *self;
         let ticket = Ticket::of(conn, key);
         let (state, since) = (ticket.step_word()?, ticket.since()?);
         let table = step::table();
@@ -51,7 +52,7 @@ impl Stage<'_> {
         let claimed = (state == "not_yours")
             .then(|| Claimer::row_of(conn, key))
             .flatten();
-        let whose = if (Ended { state_dir }).of(conn, key).is_some() {
+        let whose = if (Ended { state_dir }).of(conn, prs, key).is_some() {
             "yours"
         } else if ticket.starting(conn).is_some() {
             "session Starting"

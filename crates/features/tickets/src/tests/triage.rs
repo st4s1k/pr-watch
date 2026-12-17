@@ -15,6 +15,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::Triage;
+use crate::prs::TicketPrs;
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 const NOW: i64 = 1_762_074_000;
@@ -113,7 +114,10 @@ fn an_untouched_storys_unassigned_subtasks_are_sorted_once_and_yours_is_assigned
     Triage::follow(
         &state_dir, &mut conn, &board, &claude, &notifier, &read, NOW,
     );
-    assert_eq!(Triage::words(&conn, &read)["PRJ-12"], "For devops");
+    assert_eq!(
+        Triage::words(&conn, &TicketPrs::read(&conn), &read)["PRJ-12"],
+        "For devops"
+    );
     assert_eq!(Triage::after(&conn)["PRJ-12"], vec!["PRJ-11".to_string()]);
 
     Triage::follow(
@@ -183,6 +187,48 @@ fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_
 }
 
 #[test]
+fn a_pr_that_arrives_while_the_turn_sorts_keeps_the_subtask_unassigned() {
+    for mine in [true, false] {
+        let (state_dir, mut conn) = world("pr-in-turn");
+        let read = data(&[sub("PRJ-11", "")]);
+        let db = state_dir.db();
+        let mut claude = MockProvider::new();
+        claude.expect_turn().times(1).returning(move |_| {
+            let picture = Picture {
+                mine,
+                author: "ana".into(),
+                ticket: "PRJ-11".parse().ok(),
+                ..Picture::default()
+            };
+            keep::Keep::on(&store::open(&db).unwrap())
+                .put_picture(
+                    PR,
+                    "orders#41",
+                    NOW,
+                    &serde_json::to_string(&picture).unwrap(),
+                )
+                .unwrap();
+            Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
+        });
+        let mut board = MockTicketBoard::new();
+        board.expect_read_ticket().times(0);
+        board.expect_assign_ticket().times(0);
+
+        let lines = Triage::follow(
+            &state_dir,
+            &mut conn,
+            &board,
+            &claude,
+            &MockNotifier::new(),
+            &read,
+            NOW,
+        );
+        assert_eq!(lines, ["PRJ-1: sorted its subtasks: PRJ-11 for you"]);
+        let _ = fs::remove_dir_all(&state_dir);
+    }
+}
+
+#[test]
 fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tried_again() {
     let (state_dir, mut conn) = world("unsure");
     let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", "")]);
@@ -215,7 +261,7 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
         &state_dir, &mut conn, &board, &claude, &notifier, &read, NOW,
     );
     assert_eq!(
-        Triage::words(&conn, &read)["PRJ-12"],
+        Triage::words(&conn, &TicketPrs::read(&conn), &read)["PRJ-12"],
         "Unsure if yours: assign it in Jira if it is"
     );
     let errors = prw_errors::Record::list(&conn, false).unwrap();
@@ -409,6 +455,9 @@ fn the_sorting_prompt_names_the_storys_ticket_folder_and_the_turn_may_read_the_t
         NOW,
     );
 
-    assert_eq!(Triage::words(&conn, &read)["PRJ-11"], "For devops");
+    assert_eq!(
+        Triage::words(&conn, &TicketPrs::read(&conn), &read)["PRJ-11"],
+        "For devops"
+    );
     let _ = fs::remove_dir_all(&state_dir);
 }

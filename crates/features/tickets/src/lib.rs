@@ -123,6 +123,7 @@ pub use newcomments::NewComments;
 pub use others::Others;
 pub use points::qa_waits;
 pub use press::Press;
+pub use prs::TicketPrs;
 pub use prw_pr::check::JiraStep as Step;
 pub use reopen::Reopen;
 pub use repomove::{RepoMove, Restart};

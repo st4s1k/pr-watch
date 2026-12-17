@@ -83,7 +83,7 @@ fn term_of_card(ended: bool) -> Value {
     let card = Card {
         state_dir: &dir,
         family: &family,
-        prs: &[],
+        prs: &TicketPrs::default(),
     }
     .of(&conn, None);
     drop(conn);
@@ -155,7 +155,7 @@ fn card_sends_criteria_repo_why_and_question_as_pieces() {
     let card = Card {
         state_dir: &dir,
         family: &family,
-        prs: &[],
+        prs: &TicketPrs::default(),
     }
     .of(&conn, None);
     drop(conn);

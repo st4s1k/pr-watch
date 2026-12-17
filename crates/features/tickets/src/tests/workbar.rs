@@ -98,6 +98,7 @@ fn a_story_shows_its_worked_subtask() {
     let bar = WorkBar {
         conn: &conn,
         state_dir: &dir,
+        prs: &TicketPrs::default(),
     }
     .of(&family)
     .unwrap();
@@ -125,6 +126,7 @@ fn a_ticket_with_no_subtask_shows_its_own_bar_and_none_after_its_pr() {
         WorkBar {
             conn,
             state_dir: &dir,
+            prs: &TicketPrs::default(),
         }
         .of(&family)
     };

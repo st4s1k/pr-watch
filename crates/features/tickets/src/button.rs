@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use crate::claims::{Claims, Yours};
 use crate::ended::Ended;
-use crate::prs::Pr;
+use crate::prs::TicketPrs;
 use crate::read;
 use crate::reopen::Reopen;
 use crate::ticket::Ticket;
@@ -40,23 +40,16 @@ impl Button<'_> {
         })
     }
 
-    pub fn nobody(&self, has_pr: bool) -> bool {
-        !has_pr
-            && self.no_session()
-            && OnTicket {
-                conn: self.conn,
-                key: self.key,
-            }
-            .line()
-            .is_none()
+    pub fn nobody(&self, prs: &TicketPrs, has_pr: bool) -> bool {
+        !has_pr && self.no_session() && OnTicket { prs, key: self.key }.line(self.conn).is_none()
     }
 
-    pub fn stopped(&self, state_dir: &StateDir) -> bool {
+    pub fn stopped(&self, state_dir: &StateDir, prs: &TicketPrs) -> bool {
         let Self { conn, key } = *self;
         Ticket::of(conn, key)
             .step_word()
             .is_some_and(|step| step == "stopped")
-            || Ended { state_dir }.of(conn, key).is_some()
+            || Ended { state_dir }.of(conn, prs, key).is_some()
     }
 
     fn claim(found: &Yours) -> Value {
@@ -73,7 +66,7 @@ impl Button<'_> {
         state_dir: &StateDir,
         row: &Value,
         step: Option<&str>,
-        prs: &[Pr],
+        prs: &TicketPrs,
         flags: ButtonFlags,
     ) -> Value {
         let Self { conn, key } = *self;
@@ -85,7 +78,7 @@ impl Button<'_> {
             .is_ok_and(|ticket| claimed::Claims(conn).kept(&ticket).is_some())
         {
             return if Claims::own_task(conn, key).is_none() {
-                Self::claim(&Yours::of(conn, key, prs))
+                Self::claim(&Yours::of(prs, key))
             } else {
                 Value::Null
             };
@@ -95,12 +88,12 @@ impl Button<'_> {
         }
         let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
         match step {
-            Some("plan") if (Reopen { state_dir, key }).waits(conn) => Self::labeled("Start"),
-            Some(_) if self.stopped(state_dir) => Self::labeled("Resume"),
+            Some("plan") if (Reopen { state_dir, key }).waits(conn, prs) => Self::labeled("Start"),
+            Some(_) if self.stopped(state_dir, prs) => Self::labeled("Resume"),
             Some("plan_ready") if !flags.by_itself => {
                 json!({"label": "Build it", "act": "build", "primary": true})
             }
-            None if startable && !flags.nested && self.nobody(!prs.is_empty()) => {
+            None if startable && !flags.nested && self.nobody(prs, !prs.of(key).is_empty()) => {
                 Self::labeled("Start")
             }
             _ => Value::Null,

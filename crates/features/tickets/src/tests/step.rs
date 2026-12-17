@@ -1,4 +1,5 @@
 use super::*;
+use crate::prs::TicketPrs;
 
 #[test]
 fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
@@ -92,6 +93,7 @@ fn a_waiting_subtask_names_its_sibling_once() {
     let stage = crate::stage::Stage {
         conn: &conn,
         key: "S-2",
+        prs: &TicketPrs::default(),
     }
     .of(&dir, Some("S-1"), false, None)
     .unwrap();
@@ -128,6 +130,7 @@ fn only_a_plain_yours_stage_says_yours() {
         crate::stage::Stage {
             conn: &conn,
             key: "S-3",
+            prs: &TicketPrs::default(),
         }
         .of(&dir, None, by_itself, None)
         .unwrap()

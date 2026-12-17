@@ -34,7 +34,7 @@ use crate::event::StepEvent;
 use crate::left::Left;
 use crate::localwork::Launches;
 use crate::points::Story as StoryRows;
-use crate::prs::Pr;
+use crate::prs::{Pr, TicketPrs};
 use crate::read::{self, Read};
 use crate::reopen::Reopen;
 use crate::step::Step;
@@ -98,10 +98,15 @@ impl TicketRun<'_> {
         match ticket.step_word().as_deref() {
             None => {}
             Some("stopped") if who == Who::You => return self.resume(reg, conn, key, version, now),
-            Some("plan") if (Reopen { state_dir, key }).waits(conn) => {
+            Some("plan") if (Reopen { state_dir, key }).waits(conn, &TicketPrs::read(conn)) => {
                 return (Reopen { state_dir, key }).start(conn, self)
             }
-            Some(_) if who == Who::You && (Ended { state_dir }).of(conn, key).is_some() => {
+            Some(_)
+                if who == Who::You
+                    && (Ended { state_dir })
+                        .of(conn, &TicketPrs::read(conn), key)
+                        .is_some() =>
+            {
                 return (Ended { state_dir }).resume(conn, self, key)
             }
             Some(state) => {
@@ -117,8 +122,8 @@ impl TicketRun<'_> {
         if let Some(line) = ticket.pr_hold(conn) {
             return Err(Error::Refused(line));
         }
-        let on_ticket = OnTicket { conn, key };
-        if let Some(line) = on_ticket.teammate_pr() {
+        let prs = TicketPrs::read(conn);
+        if let Some(line) = (OnTicket { prs: &prs, key }).teammate_pr() {
             return Err(Error::Refused(line));
         }
         let data = Read::kept(conn);
@@ -352,6 +357,7 @@ impl TicketRun<'_> {
             if let Some(line) = Ticket::of(ctx.conn, t.as_str()).found(
                 self.state_dir,
                 ctx.conn,
+                &TicketPrs::read(ctx.conn),
                 self.branches,
                 false,
             )? {

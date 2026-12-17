@@ -10,7 +10,7 @@ use crate::lefthand::LeftByHand;
 use crate::localwork::LocalWork;
 use crate::moves::Moves;
 use crate::plan::Plan;
-use crate::prs::Pr;
+use crate::prs::{Pr, TicketPrs};
 use crate::question::Question;
 use crate::rules::moves::lowered;
 use crate::step::Step;
@@ -26,7 +26,7 @@ pub struct OwnerLine<'a> {
     pub state_dir: &'a StateDir,
     pub key: &'a str,
     pub plan: &'a Plan,
-    pub prs: &'a [Pr],
+    pub prs: &'a TicketPrs,
 }
 
 impl OwnerLine<'_> {
@@ -158,7 +158,7 @@ impl OwnerLine<'_> {
             Self::moving(conn, key, Step::YourCall)
         } else if step == Some("moving_jira") {
             Self::moving(conn, key, Step::MovingJira)
-        } else if ended.of(conn, key).is_some() {
+        } else if ended.of(conn, prs, key).is_some() {
             (
                 "its session ended. Resume goes on from its plan.".to_string(),
                 true,
@@ -197,8 +197,8 @@ impl OwnerLine<'_> {
                 ),
                 Some("build") => (Self::building(plan), false),
                 Some("test") => ("it runs the repo's tests.".to_string(), false),
-                Some("pr") => (Self::opened(prs), false),
-                Some("finishing") => (Self::finishing(conn, key, prs), false),
+                Some("pr") => (Self::opened(prs.of(key)), false),
+                Some("finishing") => (Self::finishing(conn, key, prs.of(key)), false),
                 Some("local") => (
                     "its local work session does the part by hand on this Mac.".to_string(),
                     false,

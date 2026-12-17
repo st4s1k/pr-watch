@@ -19,6 +19,7 @@ use crate::event::StepEvent;
 use crate::flow::Flow;
 use crate::left::Left;
 use crate::plan::Plan;
+use crate::prs::TicketPrs;
 use crate::read::Read;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
@@ -166,7 +167,7 @@ fn open_teammate_subtask_shows_wait_on_card_and_row() {
         state_dir: &dir,
         key: "PRJ-10",
         plan: &plan,
-        prs: &[],
+        prs: &TicketPrs::default(),
     }
     .of(&conn, wait.as_ref());
     assert_eq!(said["say"], "Waits on Alex Doe: PRJ-12, Open");
@@ -177,6 +178,7 @@ fn open_teammate_subtask_shows_wait_on_card_and_row() {
     let stage = Stage {
         conn: &conn,
         key: "PRJ-10",
+        prs: &TicketPrs::default(),
     }
     .of(&dir, None, false, wait.as_ref())
     .unwrap();
@@ -214,7 +216,7 @@ fn open_teammate_subtask_wins_over_not_yours() {
         state_dir: &dir,
         key: "PRJ-10",
         plan: &plan,
-        prs: &[],
+        prs: &TicketPrs::default(),
     }
     .of(&conn, wait.as_ref());
     assert_eq!(said["say"], "Waits on Alex Doe: PRJ-12, Open");
@@ -224,6 +226,7 @@ fn open_teammate_subtask_wins_over_not_yours() {
     let stage = Stage {
         conn: &conn,
         key: "PRJ-10",
+        prs: &TicketPrs::default(),
     }
     .of(&dir, None, false, wait.as_ref())
     .unwrap();
@@ -307,7 +310,7 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
         state_dir: &dir,
         key: "PRJ-10",
         plan: &plan,
-        prs: &[],
+        prs: &TicketPrs::default(),
     }
     .of(&conn, TeammateWait::of(&conn, "PRJ-10").as_ref());
     assert_eq!(said["say"], "the delivery is done.");

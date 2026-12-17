@@ -9,6 +9,7 @@ use prw_store::store::Db;
 use std::fmt::Write as _;
 
 use crate::flow::TABLE;
+use crate::prs::TicketPrs;
 use crate::reopen::Reopen;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
@@ -23,6 +24,7 @@ impl Reread<'_> {
         let Self { run, now } = *self;
         let state_dir = run.state_dir;
         let settings = Settings::of(state_dir);
+        let prs = TicketPrs::read(conn);
         let mut lines = Vec::new();
         for one in door::KeyState::list(conn, reg, Some(TABLE)).unwrap_or_default() {
             if Judge::watching(conn, &one.key) {
@@ -45,7 +47,7 @@ impl Reread<'_> {
                 state_dir,
                 key: &one.key,
             }
-            .waits(conn);
+            .waits(conn, &prs);
             let found = if waiting {
                 Found {
                     words: "Jira reopened it: it waits for Start or its chat".into(),

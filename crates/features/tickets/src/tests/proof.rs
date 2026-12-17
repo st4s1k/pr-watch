@@ -31,6 +31,7 @@ use crate::event::StepEvent;
 use crate::flow::TABLE;
 use crate::lefthand::LeftByHand;
 use crate::moves::Moves;
+use crate::prs::TicketPrs;
 use crate::stage::Stage;
 use crate::step::{self, Step};
 use crate::ticket::Ticket;
@@ -501,6 +502,7 @@ fn assert_step_rules(
     let stage = Stage {
         conn: &world.conn,
         key,
+        prs: &TicketPrs::read(&world.conn),
     }
     .of(&world.state_dir, None, false, None)
     .unwrap_or_else(|| panic!("rule 1 ({context}): Stage::of returned None for {step:?}"));
@@ -767,6 +769,7 @@ fn done_ticket_with_by_hand_part_and_no_local_work_never_reads_done_nobody() {
     let stage = Stage {
         conn: &world.conn,
         key: KEY,
+        prs: &TicketPrs::read(&world.conn),
     }
     .of(&world.state_dir, None, false, None)
     .unwrap();

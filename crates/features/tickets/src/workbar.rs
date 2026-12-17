@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use crate::ended::Ended;
 use crate::family::Family;
+use crate::prs::TicketPrs;
 use crate::question::Question;
 use crate::step::Step;
 use crate::ticket::Ticket;
@@ -13,6 +14,7 @@ const NAMES: [&str; 5] = ["Read", "Plan", "Build", "Test", "PR"];
 pub struct WorkBar<'a> {
     pub conn: &'a Db,
     pub state_dir: &'a StateDir,
+    pub prs: &'a TicketPrs,
 }
 
 impl WorkBar<'_> {
@@ -60,7 +62,7 @@ impl WorkBar<'_> {
             || Ended {
                 state_dir: self.state_dir,
             }
-            .of(self.conn, key)
+            .of(self.conn, self.prs, key)
             .is_some()
     }
 

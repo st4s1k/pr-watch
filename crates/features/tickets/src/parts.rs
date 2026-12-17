@@ -290,12 +290,10 @@ impl Parts<'_> {
         lines
     }
 
-    fn order(&self, conn: &mut Db, ticket: &str) -> Vec<String> {
+    fn order(&self, conn: &mut Db, ticket: &str, found: &[Pr]) -> Vec<String> {
         let Some(first) = Plan::of(self.run.state_dir, ticket).first else {
             return Vec::new();
         };
-        let all = Pr::by_ticket(conn);
-        let found = all.get(ticket).map_or(&[][..], Vec::as_slice);
         let head = newest(found, &first);
         if head.is_some_and(|head| !head.open()) {
             return Vec::new();
@@ -347,8 +345,10 @@ impl Parts<'_> {
                     .map(|(one, _)| one.to_string())
             })
             .collect();
+        let all = Pr::by_ticket(conn);
         for ticket in tickets {
-            lines.extend(self.order(conn, &ticket));
+            let found = all.get(&ticket).map_or(&[][..], Vec::as_slice);
+            lines.extend(self.order(conn, &ticket, found));
         }
         lines
     }

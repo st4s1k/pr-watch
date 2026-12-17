@@ -202,7 +202,9 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
     let lines = ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 60);
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].contains("started again"), "{lines:?}");
-    assert!(ended.line(&env.conn, KEY).is_none());
+    assert!(ended
+        .line(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .is_none());
 
     Record::set_state(
         &mut env.conn,
@@ -232,7 +234,9 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
         Vec::<String>::new()
     );
     assert_eq!(env.errors().len(), 1);
-    let line = ended.line(&env.conn, KEY).unwrap();
+    let line = ended
+        .line(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .unwrap();
     assert_eq!(line["text"], "Its session ended");
     assert_eq!(line["tone"], "you");
 
@@ -264,7 +268,9 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
     let resumed = ended.resume(&mut env.conn, &run_resume, KEY).unwrap();
     assert!(resumed.contains("resumed"), "{resumed}");
     ended.follow(&env.reg, &mut env.conn, &run_resume, &data, T0 + 960);
-    assert!(ended.line(&env.conn, KEY).is_none());
+    assert!(ended
+        .line(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .is_none());
     assert!(env.errors().is_empty(), "recovered");
 }
 
@@ -348,7 +354,9 @@ fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
     let second = ended.follow(&env.reg, &mut env.conn, &run_second, &data, T0 + 1320);
     assert!(second[0].contains("ended a second time"), "{second:?}");
     assert_eq!(
-        ended.line(&env.conn, KEY).unwrap()["text"],
+        ended
+            .line(&env.conn, &TicketPrs::read(&env.conn), KEY)
+            .unwrap()["text"],
         "Its session ended"
     );
 }
@@ -427,7 +435,9 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
     let second = ended.follow(&env.reg, &mut env.conn, &run_second, &data, T0 + 360);
     assert!(second[0].contains("ended a second time"), "{second:?}");
     assert_eq!(
-        ended.line(&env.conn, KEY).unwrap()["text"],
+        ended
+            .line(&env.conn, &TicketPrs::read(&env.conn), KEY)
+            .unwrap()["text"],
         "Its session ended"
     );
 
@@ -458,7 +468,9 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
     };
     ended.resume(&mut env.conn, &run_third, KEY).unwrap();
     ended.follow(&env.reg, &mut env.conn, &run_third, &data, T0 + 960);
-    assert!(ended.line(&env.conn, KEY).is_none());
+    assert!(ended
+        .line(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .is_none());
 }
 
 #[test]
@@ -495,7 +507,9 @@ fn a_session_closed_idle_with_its_question_open_goes_on_asking_you_with_no_start
     };
     let lines = ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 2160);
     assert!(lines.is_empty(), "{lines:?}");
-    assert!(ended.line(&env.conn, KEY).is_none());
+    assert!(ended
+        .line(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .is_none());
     assert!(env.errors().is_empty());
     assert_eq!(
         Question::asked(&env.conn, KEY).as_deref(),
@@ -553,8 +567,18 @@ fn an_ended_session_on_a_ticket_in_testing_or_with_a_merged_pr_stays_quiet() {
         Vec::<String>::new()
     );
     for key in ["PRJ-1850", "PRJ-1934"] {
-        assert!(ended.of(&env.conn, key).is_none(), "{key}");
-        assert!(ended.line(&env.conn, key).is_none(), "{key}");
+        assert!(
+            ended
+                .of(&env.conn, &TicketPrs::read(&env.conn), key)
+                .is_none(),
+            "{key}"
+        );
+        assert!(
+            ended
+                .line(&env.conn, &TicketPrs::read(&env.conn), key)
+                .is_none(),
+            "{key}"
+        );
     }
     assert!(prw_errors::Record::list(&env.conn, false)
         .unwrap()
@@ -593,9 +617,13 @@ fn an_ended_session_on_a_delivered_ticket_stays_quiet_with_no_merged_pr_kept() {
     };
     ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 360);
 
-    assert!(ended.line(&env.conn, "PRJ-1934").is_none());
+    assert!(ended
+        .line(&env.conn, &TicketPrs::read(&env.conn), "PRJ-1934")
+        .is_none());
     assert_eq!(
-        ended.line(&env.conn, "PRJ-1849").unwrap()["text"],
+        ended
+            .line(&env.conn, &TicketPrs::read(&env.conn), "PRJ-1849")
+            .unwrap()["text"],
         "Its session ended"
     );
     assert!(prw_errors::Record::list(&env.conn, false)
@@ -636,7 +664,9 @@ fn an_ended_session_on_a_ticket_whose_merged_pr_is_no_longer_kept_stays_quiet() 
         ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 360),
         Vec::<String>::new()
     );
-    assert!(ended.line(&env.conn, KEY).is_none());
+    assert!(ended
+        .line(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .is_none());
     assert!(env.errors().is_empty());
 }
 
@@ -725,13 +755,19 @@ fn a_ticket_waiting_on_an_open_question_for_others_is_not_treated_as_ended() {
     let ended = Ended {
         state_dir: &env.dir,
     };
-    assert!(ended.of(&env.conn, KEY).is_none());
-    assert!(ended.line(&env.conn, KEY).is_none());
+    assert!(ended
+        .of(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .is_none());
+    assert!(ended
+        .line(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .is_none());
 
     let mut all = Question::all(&env.conn, KEY);
     all[0]["decided"] = json!("Use v2");
     Question::keep_all(&mut env.conn, KEY, &all).unwrap();
-    assert!(ended.of(&env.conn, KEY).is_some());
+    assert!(ended
+        .of(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .is_some());
 }
 
 #[test]
@@ -757,5 +793,7 @@ fn a_ticket_with_only_a_note_for_others_is_still_treated_as_ended() {
     let ended = Ended {
         state_dir: &env.dir,
     };
-    assert!(ended.of(&env.conn, KEY).is_some());
+    assert!(ended
+        .of(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .is_some());
 }

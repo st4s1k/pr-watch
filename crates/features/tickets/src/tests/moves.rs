@@ -23,6 +23,7 @@ use serde_json::{json, Value};
 use super::Moves;
 use crate::claims::Claims;
 use crate::event::StepEvent;
+use crate::prs::TicketPrs;
 use crate::read::Read;
 use crate::standing::Slot;
 use crate::step::{self, Step};
@@ -1028,7 +1029,7 @@ fn done_moves_by_the_merge_row_and_clears_the_line() {
         state_dir: &state_dir,
         key: "PRJ-3",
         plan: &plan,
-        prs: &[],
+        prs: &TicketPrs::read(&conn),
     }
     .of(&conn, None);
     assert_ne!(said["owner"], "You:", "{said}");

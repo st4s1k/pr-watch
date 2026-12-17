@@ -454,6 +454,81 @@ mod plan_by_itself {
     }
 
     #[test]
+    fn a_pr_that_arrives_after_the_pass_began_still_stops_the_start_of_its_ticket() {
+        for (mine, why) in [
+            (true, "PRJ-41 already has a PR: orders #41"),
+            (
+                false,
+                "PRJ-41: someone is on it, PR #41 by ana in orders names it",
+            ),
+        ] {
+            let data = json!({
+                "rows": [
+                    {"key": "PRJ-40", "title": "Free one in orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []},
+                    {"key": "PRJ-41", "title": "Late one in orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []}
+                ]
+            });
+            let (path, dir, mut conn, reg) = setup("pr-late", 4, false, &data);
+            let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
+
+            let git = git_for_worktrees();
+            let branches = MockGitHost::new();
+            let db = dir.db();
+            let mut sessions = MockSessions::new();
+            sessions
+                .expect_start()
+                .times(1)
+                .withf(|id, _, _, _| id.as_str() == "PRJ-40-orders-plan")
+                .returning(move |_, _, _, _| {
+                    let picture = Picture {
+                        mine,
+                        author: "ana".into(),
+                        ticket: "PRJ-41".parse().ok(),
+                        ..Picture::default()
+                    };
+                    keep::Keep::on(&store::open(&db).unwrap())
+                        .put_picture(
+                            PR,
+                            "orders#41",
+                            1_000,
+                            &serde_json::to_string(&picture).unwrap(),
+                        )
+                        .unwrap();
+                    Ok(())
+                });
+            let mut programs = MockPrograms::new();
+            programs
+                .expect_find()
+                .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+            let claude = MockProvider::new();
+            let notifier = MockNotifier::new();
+            let run = TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: Some(&git),
+                branches: Some(&branches),
+                reads: None,
+            };
+
+            let lines = Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);
+            assert_eq!(
+                lines[1],
+                format!("PRJ-41: Plan by itself did not start it: {why}")
+            );
+            assert_eq!(Ticket::of(&conn, "PRJ-40").kept_state(), Some("read"));
+            assert_eq!(Ticket::of(&conn, "PRJ-41").kept_state(), None);
+
+            std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+            drop(conn);
+            let _ = std::fs::remove_dir_all(path);
+        }
+    }
+
+    #[test]
     fn a_ticket_with_a_pr_in_any_state_is_skipped_by_plan_by_itself_and_refused_by_start() {
         let data = json!({
             "rows": [

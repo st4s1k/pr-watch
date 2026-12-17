@@ -432,7 +432,15 @@ mod start_tests {
             .into_iter()
             .map(|key| (key.into(), json!({})))
             .collect();
-        StoryStart::shown(&conn, &refs, &steps, &needs, "PRJ-11", &mut lines);
+        StoryStart::shown(
+            &conn,
+            &TicketPrs::read(&conn),
+            &refs,
+            &steps,
+            &needs,
+            "PRJ-11",
+            &mut lines,
+        );
         assert_eq!(lines["PRJ-11"]["stop"], json!(true));
         assert_eq!(lines["PRJ-11"]["button"], Value::Null);
         assert_eq!(lines["PRJ-13"]["turn"]["place"], json!("next"));
@@ -443,7 +451,15 @@ mod start_tests {
             .into_iter()
             .map(|key| (key.into(), json!({})))
             .collect();
-        StoryStart::shown(&conn, &refs, &steps, &needs, "PRJ-11", &mut after);
+        StoryStart::shown(
+            &conn,
+            &TicketPrs::read(&conn),
+            &refs,
+            &steps,
+            &needs,
+            "PRJ-11",
+            &mut after,
+        );
         assert_eq!(after["PRJ-11"]["stop"], Value::Null);
         assert_eq!(after["PRJ-11"]["button"], Value::Null);
 

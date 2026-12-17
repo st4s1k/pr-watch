@@ -17,7 +17,7 @@ use crate::testing::Testing;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::Error;
-use crate::{prs::Pr, read};
+use crate::{prs::TicketPrs, read};
 
 const SESSION_STEPS: [Step; 4] = [Step::Read, Step::Plan, Step::Build, Step::Test];
 
@@ -26,7 +26,7 @@ pub struct Ended<'a> {
 }
 
 impl Ended<'_> {
-    fn over(&self, conn: &Db, key: &str) -> bool {
+    fn over(&self, conn: &Db, prs: &TicketPrs, key: &str) -> bool {
         let data = Read::kept(conn);
         let Some(row) = read::all(&data).into_iter().find(|row| row["key"] == key) else {
             return true;
@@ -34,10 +34,10 @@ impl Ended<'_> {
         row["mine"] != true
             || read::done(row)
             || Testing::given(self.state_dir).delivered(row["status"].as_str().unwrap_or(""))
-            || Pr::delivered(conn, key)
+            || prs.delivered(key)
     }
 
-    pub fn of(&self, conn: &Db, key: &str) -> Option<Record> {
+    pub fn of(&self, conn: &Db, prs: &TicketPrs, key: &str) -> Option<Record> {
         let ticket = Ticket::of(conn, key);
         ticket.step().filter(|step| SESSION_STEPS.contains(step))?;
         if !ticket.sessions(conn).is_empty()
@@ -49,11 +49,11 @@ impl Ended<'_> {
         ticket
             .last_session(conn)
             .filter(|one| one.state == "ended" && !one.done_since(conn).unwrap_or(true))
-            .filter(|_| !self.over(conn, key))
+            .filter(|_| !self.over(conn, prs, key))
     }
 
-    pub fn line(&self, conn: &Db, key: &str) -> Option<Value> {
-        self.of(conn, key).map(|_| {
+    pub fn line(&self, conn: &Db, prs: &TicketPrs, key: &str) -> Option<Value> {
+        self.of(conn, prs, key).map(|_| {
             json!({"kind": "ended", "tone": "you", "text": "Its session ended",
             "title": "Its session ended with no Stop of yours. Resume goes on from its plan"})
         })
@@ -61,7 +61,7 @@ impl Ended<'_> {
 
     pub fn resume(&self, conn: &mut Db, run: &TicketRun<'_>, key: &str) -> Result<String, Error> {
         let session = self
-            .of(conn, key)
+            .of(conn, &TicketPrs::read(conn), key)
             .ok_or_else(|| Error::Refused(format!("{key} has no ended session to resume")))?;
         if let Some(line) = Ticket::of(conn, key).on_it(self.state_dir, conn, run.branches)? {
             return Err(Error::Refused(line));
@@ -84,9 +84,10 @@ impl Ended<'_> {
         let auto = Auto { state_dir };
         let again = auto.switch("auto_plan") && auto.working(now);
         let shell = Shell { reg, now };
+        let prs = TicketPrs::read(conn);
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
-            let session = self.of(conn, key);
+            let session = self.of(conn, &prs, key);
             let ending = Ending {
                 key,
                 restarted: session.as_ref().map(|one| one.restarted),

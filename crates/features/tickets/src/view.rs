@@ -18,7 +18,7 @@ use crate::mysession::MySession;
 use crate::newcomment::NewComment;
 use crate::order::Needs;
 use crate::others::Others;
-use crate::prs::{self, Pr};
+use crate::prs::{self, Pr, TicketPrs};
 use crate::read;
 use crate::read::Read;
 use crate::stage::Stage;
@@ -99,6 +99,7 @@ struct Kept<'a> {
     state_dir: &'a StateDir,
     conn: &'a Db,
     me: &'a str,
+    all_prs: &'a TicketPrs,
     prs: &'a [Pr],
     blocker: Option<&'a str>,
     by_itself: bool,
@@ -173,6 +174,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let stage_line = Stage {
         conn: kept.conn,
         key,
+        prs: kept.all_prs,
     }
     .of(kept.state_dir, kept.blocker, kept.by_itself, kept.teammate);
     let stage_state = stage_line
@@ -184,7 +186,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let card = Card {
         state_dir: kept.state_dir,
         family: &kept.family,
-        prs: kept.prs,
+        prs: kept.all_prs,
     }
     .of(kept.conn, kept.teammate);
     let now = if let Some(wait) = kept.teammate.filter(|_| theirs) {
@@ -196,7 +198,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
             .or(kept.sorted)
             .unwrap_or(NOBODY);
         json!({"kind": "theirs", "tone": "", "text": whose, "title": "Not yours: PR Watch leaves it alone"})
-    } else if let Some(line) = ended.line(kept.conn, key) {
+    } else if let Some(line) = ended.line(kept.conn, kept.all_prs, key) {
         line
     } else if let Some(line) = Card::asking(&card, key) {
         line
@@ -216,10 +218,10 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         .no_session()
     {
         OnTicket {
-            conn: kept.conn,
+            prs: kept.all_prs,
             key,
         }
-        .line()
+        .line(kept.conn)
         .or_else(|| kept.queued.map(|(place, most)| queued(place, most)))
         .unwrap_or(Value::Null)
     } else {
@@ -228,7 +230,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), kept.prs, ButtonFlags { head: kept.head, nested: kept.nested && row["subtask"] == true, by_itself: kept.by_itself }), "card": card, "menu": MySession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, &Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
+        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), kept.all_prs, ButtonFlags { head: kept.head, nested: kept.nested && row["subtask"] == true, by_itself: kept.by_itself }), "card": card, "menu": MySession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, &Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
     });
     let waits_for = kept
         .blocker
@@ -273,6 +275,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let bar = WorkBar {
         conn: kept.conn,
         state_dir: kept.state_dir,
+        prs: kept.all_prs,
     };
     bar_of(&mut drawn, &kept.family, bar.of(&kept.family));
     if drawn["card"]["stop"] == true {
@@ -781,6 +784,69 @@ fn sort_group_rows(group: &mut Value) {
     group["rows"] = json!(rows);
 }
 
+struct Page<'a> {
+    state_dir: &'a StateDir,
+    conn: &'a Db,
+    data: &'a Value,
+    rows: &'a [&'a Value],
+    steps: &'a HashMap<String, Ticket>,
+    keys: &'a HashSet<&'a str>,
+    by_itself: bool,
+}
+
+impl Page<'_> {
+    fn lines(&self, units: &[Unit], whole: bool) -> HashMap<String, Value> {
+        let (state_dir, conn, rows) = (self.state_dir, self.conn, self.rows);
+        let prs = TicketPrs::read(conn);
+        let needs = Needs::of(conn, rows);
+        let heads = Tab::heads_of(rows);
+        let auto = Auto { state_dir };
+        let (queue, most) = (auto.queue(conn, &prs, self.data), auto.most());
+        let sorted = Triage::words(conn, &prs, self.data);
+        let families = family::all(rows);
+        let teammates = TeammateWait::by_story(rows);
+        let mut lines: HashMap<String, Value> = rows
+            .iter()
+            .map(|row| {
+                let key = row["key"].as_str().unwrap_or("").to_string();
+                let subtasks = families.get(&key).map_or(&[][..], Vec::as_slice);
+                let family = Family::new(&key, subtasks);
+                let kept = Kept {
+                    head: heads.contains(key.as_str()),
+                    nested: Tab::is_nested(row, self.keys),
+                    state_dir,
+                    conn,
+                    me: self.data["me"].as_str().unwrap_or(""),
+                    all_prs: &prs,
+                    prs: prs.of(&key),
+                    blocker: needs.blocker(rows, self.steps, &key),
+                    by_itself: self.by_itself,
+                    queued: queue
+                        .iter()
+                        .position(|one| *one == key)
+                        .map(|at| (at + 1, most)),
+                    sorted: sorted.get(&key).map(String::as_str),
+                    family,
+                    stand: family.pr_line(conn, prs.own()),
+                    teammate: teammates.get(&key),
+                };
+                let said = Moves::line(conn, &key, self.steps.get(&key).and_then(Ticket::step));
+                (key.clone(), line(row, said.as_ref(), &kept))
+            })
+            .collect();
+        lift_owner(units, &mut lines);
+        if whole {
+            quiet_priority(&mut lines);
+        }
+        for story in rows.iter().filter_map(|row| row["key"].as_str()) {
+            if heads.contains(story) {
+                StoryStart::shown(conn, &prs, rows, self.steps, &needs, story, &mut lines);
+            }
+        }
+        lines
+    }
+}
+
 pub struct Tab;
 
 impl Tab {
@@ -828,55 +894,20 @@ impl Tab {
         }
         let all = read::all(&data);
         let rows = data["rows"].as_array().cloned().unwrap_or_default();
-        let prs = Pr::by_ticket(conn);
         let steps = Ticket::with_steps(conn, &all);
-        let needs = Needs::of(conn, &all);
         let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
         let key_set: HashSet<&str> = keys.iter().copied().collect();
-        let heads = Self::heads_of(&all);
-        let (queue, most) = {
-            let auto = Auto { state_dir };
-            (auto.queue(conn, &data), auto.most())
-        };
-        let sorted = Triage::words(conn, &data);
-        let families = family::all(&all);
-        let teammates = TeammateWait::by_story(&all);
-        let mut lines: HashMap<String, Value> = all
-            .iter()
-            .map(|row| {
-                let key = row["key"].as_str().unwrap_or("").to_string();
-                let subtasks = families.get(&key).map_or(&[][..], Vec::as_slice);
-                let family = Family::new(&key, subtasks);
-                let kept = Kept {
-                    head: heads.contains(key.as_str()),
-                    nested: Self::is_nested(row, &key_set),
-                    state_dir,
-                    conn,
-                    me: data["me"].as_str().unwrap_or(""),
-                    prs: prs.get(&key).map_or(&[], Vec::as_slice),
-                    blocker: needs.blocker(&all, &steps, &key),
-                    by_itself: flow["build"] == true,
-                    queued: queue
-                        .iter()
-                        .position(|one| *one == key)
-                        .map(|at| (at + 1, most)),
-                    sorted: sorted.get(&key).map(String::as_str),
-                    family,
-                    stand: family.pr_line(conn, &prs),
-                    teammate: teammates.get(&key),
-                };
-                let said = Moves::line(conn, &key, steps.get(&key).and_then(Ticket::step));
-                (key.clone(), line(row, said.as_ref(), &kept))
-            })
-            .collect();
         let units = Self::units(&rows, &all, &key_set);
-        lift_owner(&units, &mut lines);
-        quiet_priority(&mut lines);
-        for story in &keys {
-            if heads.contains(story) {
-                StoryStart::shown(conn, &all, &steps, &needs, story, &mut lines);
-            }
+        let lines = Page {
+            state_dir,
+            conn,
+            data: &data,
+            rows: &all,
+            steps: &steps,
+            keys: &key_set,
+            by_itself: flow["build"] == true,
         }
+        .lines(&units, true);
         let mut shown = groups(&units, &lines, &data, &Folds::kept(state_dir, conn, &data));
         let versions: serde_json::Map<String, Value> = steps
             .iter()
@@ -985,50 +1016,16 @@ impl Tab {
                 .iter()
                 .flat_map(|unit| std::iter::once(unit.head).chain(unit.subtasks.iter().copied()))
                 .collect();
-            let flow = Settings::of(state_dir).setting("tickets");
-            let by_itself = flow["auto_build"] == true;
-            let prs = Pr::by_ticket(conn);
-            let needs = Needs::of(conn, &subset_rows);
-            let heads = Self::heads_of(&subset_rows);
-            let (queue, most) = {
-                let auto = Auto { state_dir };
-                (auto.queue(conn, &data), auto.most())
-            };
-            let sorted = Triage::words(conn, &data);
-            let families = family::all(&subset_rows);
-            let teammates = TeammateWait::by_story(&subset_rows);
-            for row in &subset_rows {
-                let key = row["key"].as_str().unwrap_or("").to_string();
-                let subtasks = families.get(&key).map_or(&[][..], Vec::as_slice);
-                let family = Family::new(&key, subtasks);
-                let kept = Kept {
-                    head: heads.contains(key.as_str()),
-                    nested: Self::is_nested(row, &all_keys),
-                    state_dir,
-                    conn,
-                    me: data["me"].as_str().unwrap_or(""),
-                    prs: prs.get(&key).map_or(&[], Vec::as_slice),
-                    blocker: needs.blocker(&subset_rows, &all_steps, &key),
-                    by_itself,
-                    queued: queue
-                        .iter()
-                        .position(|one| *one == key)
-                        .map(|at| (at + 1, most)),
-                    sorted: sorted.get(&key).map(String::as_str),
-                    family,
-                    stand: family.pr_line(conn, &prs),
-                    teammate: teammates.get(&key),
-                };
-                let said = Moves::line(conn, &key, all_steps.get(&key).and_then(Ticket::step));
-                let drawn = line(row, said.as_ref(), &kept);
-                lines.insert(key, drawn);
+            lines = Page {
+                state_dir,
+                conn,
+                data: &data,
+                rows: &subset_rows,
+                steps: &all_steps,
+                keys: &all_keys,
+                by_itself: Settings::of(state_dir).setting("tickets")["auto_build"] == true,
             }
-            lift_owner(&subset_units, &mut lines);
-            for unit in &subset_units {
-                if let Some(story) = unit.head["key"].as_str().filter(|k| heads.contains(k)) {
-                    StoryStart::shown(conn, &subset_rows, &all_steps, &needs, story, &mut lines);
-                }
-            }
+            .lines(&subset_units, false);
         }
         let mut keys: Vec<String> = asked.iter().map(std::string::ToString::to_string).collect();
         keys.extend(

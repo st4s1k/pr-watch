@@ -1,5 +1,6 @@
 use super::*;
 use crate::flow::TABLE;
+use crate::prs::TicketPrs;
 use crate::ticketrun::TicketRun;
 use crate::words::Words;
 use prw_core::cli::provider::MockProvider;
@@ -342,12 +343,13 @@ fn card(world: &World) -> (String, String) {
         state_dir: &world.dir,
         key: KEY,
         plan: &plan,
-        prs: &[],
+        prs: &TicketPrs::default(),
     }
     .of(&world.conn, None);
     let stage = crate::stage::Stage {
         conn: &world.conn,
         key: KEY,
+        prs: &TicketPrs::default(),
     }
     .of(&world.dir, None, false, None)
     .unwrap();

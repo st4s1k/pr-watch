@@ -1,9 +1,12 @@
+#[cfg(test)]
+use std::cell::Cell;
+
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use prw_core::session::Kind;
 use prw_core::table::Who;
@@ -17,6 +20,21 @@ use prw_store::store::{AsRx, Db};
 use prw_store::{door, keep};
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::statedir::StateDir;
+
+#[cfg(test)]
+thread_local! {
+    static PICTURE_PARSES: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn reset_picture_parses() {
+    PICTURE_PARSES.set(0);
+}
+
+#[cfg(test)]
+pub(crate) fn picture_parses() -> usize {
+    PICTURE_PARSES.get()
+}
 
 #[derive(Clone, Debug)]
 pub struct Pr {
@@ -42,42 +60,12 @@ impl Pr {
             .max()
     }
 
+    fn place(&self) -> (&str, PrNumber) {
+        (&self.repo, self.number)
+    }
+
     pub(crate) fn by_ticket_as(conn: &impl AsRx, kept: bool) -> HashMap<String, Vec<Pr>> {
-        let mut found: HashMap<String, Vec<Pr>> = HashMap::new();
-        for key in keep::Keep::on(conn).picture_keys(PR).unwrap_or_default() {
-            let Some(picture) = keep::Keep::on(conn)
-                .picture(PR, &key)
-                .ok()
-                .flatten()
-                .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
-            else {
-                continue;
-            };
-            if !picture.mine {
-                continue;
-            }
-            let Some(ticket) = picture.ticket else {
-                continue;
-            };
-            let Ok(named) = key.parse::<PrKey>() else {
-                continue;
-            };
-            let state = kept
-                .then(|| door::Kept::read(conn, PR, &key).ok().flatten())
-                .flatten()
-                .map(|kept| kept.state);
-            let ended = |word: &str| state.as_deref() == Some(word);
-            found.entry(ticket.to_string()).or_default().push(Pr {
-                repo: named.repo().into(),
-                number: named.number(),
-                merged: picture.merged || ended("merged"),
-                closed: picture.closed || ended("closed"),
-            });
-        }
-        for prs in found.values_mut() {
-            prs.sort_by_key(|pr| (pr.repo.clone(), pr.number));
-        }
-        found
+        TicketPrs::walk(conn, kept).own
     }
 
     pub(crate) fn repos_of<'a>(
@@ -190,49 +178,6 @@ impl Pr {
         Self::by_ticket_as(conn, true)
     }
 
-    pub fn teammate(conn: &impl AsRx, key: &str) -> Option<(Pr, String)> {
-        let mut found: Vec<(Pr, String)> = keep::Keep::on(conn)
-            .picture_keys(PR)
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|id| {
-                let facts = keep::Keep::on(conn).picture(PR, &id).ok().flatten()?;
-                let picture = serde_json::from_str::<Picture>(&facts).ok()?;
-                if picture.mine
-                    || picture
-                        .ticket
-                        .as_ref()
-                        .is_none_or(|ticket| ticket.as_str() != key)
-                    || picture.merged
-                    || picture.closed
-                {
-                    return None;
-                }
-                let named: PrKey = id.parse().ok()?;
-                let pr = Self {
-                    repo: named.repo().into(),
-                    number: named.number(),
-                    merged: false,
-                    closed: false,
-                };
-                Some((pr, picture.author))
-            })
-            .collect();
-        found.sort_by_key(|(pr, _)| (pr.repo.clone(), pr.number));
-        found.into_iter().next()
-    }
-
-    pub fn delivered(conn: &impl AsRx, key: &str) -> bool {
-        Self::by_ticket(conn)
-            .get(key)
-            .is_some_and(|prs| prs.iter().any(|pr| pr.merged))
-            || keep::Keep::on(conn)
-                .note_get(MERGED_NOTE, key)
-                .ok()
-                .flatten()
-                .is_some()
-    }
-
     pub fn merged_number(conn: &Db, key: &str) -> String {
         Self::by_ticket(conn)
             .get(key)
@@ -253,12 +198,100 @@ impl Pr {
             .map(|picture| picture.branch)
             .filter(|branch| !branch.is_empty())
     }
+}
 
-    pub fn has_any(conn: &Db, key: &str) -> bool {
-        Self::by_ticket(conn)
-            .get(key)
-            .is_some_and(|prs| !prs.is_empty())
-            || Self::delivered(conn, key)
+#[derive(Debug, Default)]
+pub struct TicketPrs {
+    own: HashMap<String, Vec<Pr>>,
+    teammates: HashMap<String, (Pr, String)>,
+    merged: HashSet<String>,
+}
+
+impl TicketPrs {
+    pub fn read(conn: &impl AsRx) -> Self {
+        let merged = keep::Keep::on(conn)
+            .notes(MERGED_NOTE)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(ticket, _)| ticket)
+            .collect();
+        Self {
+            merged,
+            ..Self::walk(conn, true)
+        }
+    }
+
+    fn walk(conn: &impl AsRx, kept: bool) -> Self {
+        let mut found = Self::default();
+        for key in keep::Keep::on(conn).picture_keys(PR).unwrap_or_default() {
+            let Some(picture) = keep::Keep::on(conn)
+                .picture(PR, &key)
+                .ok()
+                .flatten()
+                .and_then(|facts| {
+                    #[cfg(test)]
+                    PICTURE_PARSES.set(PICTURE_PARSES.get() + 1);
+                    serde_json::from_str::<Picture>(&facts).ok()
+                })
+            else {
+                continue;
+            };
+            let Some(ticket) = picture.ticket.as_ref().map(ToString::to_string) else {
+                continue;
+            };
+            let Ok(named) = key.parse::<PrKey>() else {
+                continue;
+            };
+            let pr = Pr {
+                repo: named.repo().into(),
+                number: named.number(),
+                merged: picture.merged,
+                closed: picture.closed,
+            };
+            if picture.mine {
+                let state = kept
+                    .then(|| door::Kept::read(conn, PR, &key).ok().flatten())
+                    .flatten()
+                    .map(|kept| kept.state);
+                let ended = |word: &str| state.as_deref() == Some(word);
+                found.own.entry(ticket).or_default().push(Pr {
+                    merged: pr.merged || ended("merged"),
+                    closed: pr.closed || ended("closed"),
+                    ..pr
+                });
+            } else if pr.open()
+                && found
+                    .teammates
+                    .get(&ticket)
+                    .is_none_or(|(first, _)| pr.place() < first.place())
+            {
+                found.teammates.insert(ticket, (pr, picture.author));
+            }
+        }
+        for prs in found.own.values_mut() {
+            prs.sort_by(|one, other| one.place().cmp(&other.place()));
+        }
+        found
+    }
+
+    pub(crate) fn own(&self) -> &HashMap<String, Vec<Pr>> {
+        &self.own
+    }
+
+    pub fn of(&self, key: &str) -> &[Pr] {
+        self.own.get(key).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn teammate(&self, key: &str) -> Option<&(Pr, String)> {
+        self.teammates.get(key)
+    }
+
+    pub fn delivered(&self, key: &str) -> bool {
+        self.of(key).iter().any(|pr| pr.merged) || self.merged.contains(key)
+    }
+
+    pub fn has_any(&self, key: &str) -> bool {
+        !self.of(key).is_empty() || self.delivered(key)
     }
 }
 

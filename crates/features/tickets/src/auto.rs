@@ -21,7 +21,7 @@ use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::who::OnTicket;
-use crate::{prs::Pr, read};
+use crate::{prs::TicketPrs, read};
 
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
 const DEFAULT_AT_ONCE: u64 = 1;
@@ -77,8 +77,8 @@ fn plannable(row: &Value, parents: &HashMap<&str, &str>) -> bool {
 }
 
 impl Auto<'_> {
-    fn fresh(conn: &Db, steps: &HashMap<String, Ticket>, key: &str) -> bool {
-        !steps.contains_key(key) && Claims::held(conn, key).is_none() && !Pr::has_any(conn, key)
+    fn fresh(conn: &Db, prs: &TicketPrs, steps: &HashMap<String, Ticket>, key: &str) -> bool {
+        !steps.contains_key(key) && Claims::held(conn, key).is_none() && !prs.has_any(key)
     }
 
     pub(crate) fn switch(&self, name: &str) -> bool {
@@ -96,9 +96,9 @@ impl Auto<'_> {
             .clamp(1, 4) as usize
     }
 
-    fn idle(&self, conn: &Db, branches: Option<&dyn GitHost>, key: &str) -> bool {
-        !Pr::has_any(conn, key)
-            && OnTicket { conn, key }.teammate_pr().is_none()
+    fn idle(&self, conn: &Db, prs: &TicketPrs, branches: Option<&dyn GitHost>, key: &str) -> bool {
+        !prs.has_any(key)
+            && OnTicket { prs, key }.teammate_pr().is_none()
             && Button { conn, key }.no_session()
             && Branches {
                 state_dir: self.state_dir,
@@ -108,7 +108,7 @@ impl Auto<'_> {
             .is_ok_and(|found| found.is_empty())
     }
 
-    pub fn queue(&self, conn: &Db, data: &Value) -> Vec<String> {
+    pub fn queue(&self, conn: &Db, prs: &TicketPrs, data: &Value) -> Vec<String> {
         if !self.switch("auto_plan") || !data["failedAt"].is_null() {
             return Vec::new();
         }
@@ -120,9 +120,10 @@ impl Auto<'_> {
             .filter(|row| plannable(row, &parents))
             .filter_map(|row| row["key"].as_str().map(|key| (row, key)))
             .filter(|(row, key)| {
-                Self::fresh(conn, &steps, key)
+                Self::fresh(conn, prs, &steps, key)
                     && needs.blocker(&rows, &steps, key).is_none()
-                    && (row["category"] != read::PROGRESS || Button { conn, key }.nobody(false))
+                    && (row["category"] != read::PROGRESS
+                        || Button { conn, key }.nobody(prs, false))
             })
             .map(|(_, key)| key.to_string())
             .collect()
@@ -140,6 +141,7 @@ impl Auto<'_> {
         let steps = Ticket::with_steps(conn, &rows);
         let needs = Needs::of(conn, &rows);
         let parents = parents(&rows);
+        let prs = TicketPrs::read(conn);
         let busy = steps
             .values()
             .filter(|ticket| BUSY.contains(&ticket.id()))
@@ -150,14 +152,14 @@ impl Auto<'_> {
             let key = row["key"].as_str().unwrap_or("");
             let mut planned = Planned {
                 key,
-                fresh: Self::fresh(conn, &steps, key),
+                fresh: Self::fresh(conn, &prs, &steps, key),
                 blocked: needs.blocker(&rows, &steps, key).is_some(),
                 by_hand: row["category"] == read::PROGRESS,
                 room,
                 idle: None,
             };
             let decision = planned.decide().unwrap_or_else(|NeedsIdle| {
-                planned.idle = Some(self.idle(conn, run.branches, key));
+                planned.idle = Some(self.idle(conn, &prs, run.branches, key));
                 planned.decide().unwrap_or_default()
             });
             for action in &decision.actions {

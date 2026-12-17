@@ -282,7 +282,8 @@ fn order_marks_second_pr_to_merge_after_the_first() {
             reads: None,
         },
     };
-    let lines = parts.order(&mut conn, "PRJ-1");
+    let found = Pr::by_ticket(&conn);
+    let lines = parts.order(&mut conn, "PRJ-1", &found["PRJ-1"]);
     assert_eq!(lines, vec!["ops#168: merges after orders#167"]);
     assert_eq!(
         keep::Keep::on(&conn)

@@ -1,32 +1,30 @@
-use prw_store::store::{AsRx, Db};
+use prw_store::store::Db;
 use serde_json::{json, Value};
 
 use crate::branches::Branches;
-use crate::prs::Pr;
+use crate::prs::TicketPrs;
 
-pub struct OnTicket<'a, C: AsRx = Db> {
-    pub conn: &'a C,
+pub struct OnTicket<'a> {
+    pub prs: &'a TicketPrs,
     pub key: &'a str,
 }
 
-impl<C: AsRx> OnTicket<'_, C> {
+impl OnTicket<'_> {
     pub fn teammate_pr(&self) -> Option<String> {
         let key = self.key;
-        let (pr, author) = Pr::teammate(self.conn, key)?;
+        let (pr, author) = self.prs.teammate(key)?;
         Some(format!(
             "{key}: someone is on it, PR #{} by {author} in {} names it",
             pr.number, pr.repo
         ))
     }
-}
 
-impl OnTicket<'_, Db> {
-    pub fn line(&self) -> Option<Value> {
-        if let Some((pr, author)) = Pr::teammate(self.conn, self.key) {
+    pub fn line(&self, conn: &Db) -> Option<Value> {
+        if let Some((pr, author)) = self.prs.teammate(self.key) {
             return Some(json!({"kind": "teammate", "tone": "",
             "text": format!("PR #{} by {author}", pr.number), "href": format!("#{}/{}", pr.repo, pr.number)}));
         }
-        let found = Branches::kept_for(self.conn, self.key);
+        let found = Branches::kept_for(conn, self.key);
         let first = found.first()?;
         let branch = first
             .split_once(": ")

@@ -9,7 +9,7 @@ use crate::localwork::LocalWork;
 use crate::notmine::NotMine;
 use crate::order::Needs;
 use crate::parts::Parts;
-use crate::prs::Pr;
+use crate::prs::TicketPrs;
 use crate::read;
 use crate::reopen::Reopen;
 use crate::rules::flow::{At, Facts, TicketFlags, WorkFlags};
@@ -57,7 +57,7 @@ impl Flow<'_> {
             NotMine::read(conn, rows, &steps)
         };
         let needs = Needs::of(conn, rows);
-        let prs = Pr::by_ticket(conn);
+        let prs = TicketPrs::read(conn);
         let teammates = TeammateWait::by_story(rows);
         let finishes = Ticket::finishes(state_dir);
         let mut lines = Vec::new();
@@ -73,7 +73,7 @@ impl Flow<'_> {
             let mut facts = Facts {
                 mine: row["mine"] == true,
                 done: read::done(row),
-                prs: prs.get(key).map_or(&[], Vec::as_slice),
+                prs: prs.of(key),
                 blocker,
                 claimed: Claims::held(conn, key).is_some(),
                 on_it: None,
@@ -93,11 +93,11 @@ impl Flow<'_> {
             };
             if step != Step::Done {
                 let fixing = Reopen::fixing(conn, key);
-                facts.work.fixing = fixing && !Reopen { state_dir, key }.waits(conn);
+                facts.work.fixing = fixing && !Reopen { state_dir, key }.waits(conn, &prs);
             }
             let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
             if free && facts.mine && !facts.claimed && !facts.done {
-                match ticket.found(state_dir, conn, branches, true) {
+                match ticket.found(state_dir, conn, &prs, branches, true) {
                     Ok(found) => facts.on_it = found,
                     Err(why) => {
                         lines.push(format!("{key}: stays where it is: {why}"));

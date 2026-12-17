@@ -12,7 +12,7 @@ fn button(step: &str, by_itself: bool) -> Value {
         &StateDir::new("/nowhere"),
         &row,
         Some(step),
-        &[],
+        &TicketPrs::default(),
         ButtonFlags {
             by_itself,
             ..ButtonFlags::default()
@@ -60,7 +60,7 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
         &StateDir::new("/nowhere"),
         &row,
         Some("not_yours"),
-        &[],
+        &TicketPrs::default(),
         ButtonFlags::default(),
     );
     assert_eq!(offered["label"], "Claim");
@@ -82,7 +82,7 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
         &StateDir::new("/nowhere"),
         &row,
         Some("not_yours"),
-        &[],
+        &TicketPrs::default(),
         ButtonFlags::default(),
     );
     assert_eq!(own, Value::Null);

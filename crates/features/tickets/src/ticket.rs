@@ -24,7 +24,7 @@ use crate::event::StepEvent;
 use crate::flow::TABLE;
 use crate::onbase::OnBase;
 use crate::points::Story as StoryRows;
-use crate::prs::{self, Pr};
+use crate::prs::{self, Pr, TicketPrs};
 use crate::question::Question;
 use crate::reopen::Reopen;
 use crate::step::Step;
@@ -163,12 +163,15 @@ impl Ticket {
 
     pub fn pr_hold(&self, conn: &Db) -> Option<String> {
         let key = self.key();
-        match Pr::by_ticket(conn).get(key).and_then(|prs| prs.first()) {
+        let prs = TicketPrs::read(conn);
+        match prs.of(key).first() {
             Some(pr) => Some(format!(
                 "{key} already has a PR: {} #{}",
                 pr.repo, pr.number
             )),
-            None => Pr::delivered(conn, key).then(|| format!("{key} already has a merged PR")),
+            None => prs
+                .delivered(key)
+                .then(|| format!("{key} already has a merged PR")),
         }
     }
 
@@ -317,52 +320,48 @@ impl Ticket {
         }))
     }
 
-    pub fn on_it_by_pr(&self, conn: &impl AsRx) -> Option<String> {
-        let key = self.key();
-        if let Some(pr) = Pr::by_ticket(conn)
-            .get(key)
-            .and_then(|list| prs::shown(list))
-        {
-            return Some(format!("{key}: on it by hand: {} #{}", pr.repo, pr.number));
-        }
-        OnTicket { conn, key }.teammate_pr()
+    fn on_it_by_pr(&self, prs: &TicketPrs) -> Option<String> {
+        self.by_hand(prs::shown(prs.of(self.key())), prs)
     }
 
     pub fn on_it_before_plan(&self, conn: &impl AsRx) -> Option<String> {
-        if Reopen::delivered(conn, self) || Reopen::fixing(conn, self.key()) {
-            return self.on_it_now(conn);
+        let prs = TicketPrs::read(conn);
+        if Reopen::delivered(&prs, self) || Reopen::fixing(conn, self.key()) {
+            return self.on_it_now(&prs);
         }
-        Claims::held(conn, self.key()).or_else(|| self.on_it_by_pr(conn))
+        Claims::held(conn, self.key()).or_else(|| self.on_it_by_pr(&prs))
     }
 
-    pub fn on_it_now(&self, conn: &impl AsRx) -> Option<String> {
+    pub fn on_it_now(&self, prs: &TicketPrs) -> Option<String> {
+        self.by_hand(prs::open(prs.of(self.key())), prs)
+    }
+
+    fn by_hand(&self, own: Option<&Pr>, prs: &TicketPrs) -> Option<String> {
         let key = self.key();
-        if let Some(pr) = Pr::by_ticket(conn)
-            .get(key)
-            .and_then(|list| prs::open(list))
-        {
-            return Some(format!("{key}: on it by hand: {} #{}", pr.repo, pr.number));
+        match own {
+            Some(pr) => Some(format!("{key}: on it by hand: {} #{}", pr.repo, pr.number)),
+            None => OnTicket { prs, key }.teammate_pr(),
         }
-        OnTicket { conn, key }.teammate_pr()
     }
 
     pub fn found(
         &self,
         state_dir: &StateDir,
         conn: &Db,
+        prs: &TicketPrs,
         branches: Option<&dyn GitHost>,
         own_pr_counts: bool,
     ) -> Result<Option<String>, Error> {
         let key = self.key();
         let by_pr = if own_pr_counts {
-            self.on_it_by_pr(conn)
+            self.on_it_by_pr(prs)
         } else {
-            OnTicket { conn, key }.teammate_pr()
+            OnTicket { prs, key }.teammate_pr()
         };
         if by_pr.is_some() {
             return Ok(by_pr);
         }
-        if Pr::by_ticket(conn).contains_key(key) || !(Button { conn, key }).no_session() {
+        if !prs.of(key).is_empty() || !(Button { conn, key }).no_session() {
             return Ok(None);
         }
         self.on_origin(state_dir, branches)
@@ -376,7 +375,7 @@ impl Ticket {
     ) -> Result<Option<String>, Error> {
         match Claims::held(conn, self.key()) {
             Some(line) => Ok(Some(line)),
-            None => self.found(state_dir, conn, branches, true),
+            None => self.found(state_dir, conn, &TicketPrs::read(conn), branches, true),
         }
     }
 

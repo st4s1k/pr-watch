@@ -12,7 +12,7 @@ use crate::auto::ordinal;
 use crate::autofix::AutoFix;
 use crate::button::Button;
 use crate::order::{Needs, ENDED};
-use crate::prs::Pr;
+use crate::prs::TicketPrs;
 use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
@@ -125,6 +125,7 @@ impl StoryStart<'_> {
 
     pub(crate) fn shown(
         conn: &Db,
+        prs: &TicketPrs,
         rows: &[&Value],
         steps: &HashMap<String, Ticket>,
         needs: &Needs,
@@ -155,7 +156,7 @@ impl StoryStart<'_> {
             row_of(rows, key).is_some_and(|row| {
                 row["category"] == read::TODO || row["category"] == read::PROGRESS
             }) && step_of(steps, key).is_none()
-                && Button { conn, key }.nobody(Pr::has_any(conn, key))
+                && Button { conn, key }.nobody(prs, prs.has_any(key))
         };
         let story_open = row_of(rows, story).is_some_and(|row| !read::done(row));
         if story_open && first.is_some_and(startable) {

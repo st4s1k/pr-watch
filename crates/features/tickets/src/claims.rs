@@ -17,7 +17,7 @@ use prw_types::{clock, TicketKey};
 use std::fmt::Write as _;
 
 use crate::event::StepEvent;
-use crate::prs::{self, Pr};
+use crate::prs::{self, Pr, TicketPrs};
 use crate::read;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
@@ -277,10 +277,10 @@ pub(crate) enum Yours<'a> {
 }
 
 impl<'a> Yours<'a> {
-    pub(crate) fn of(conn: &Db, key: &str, prs: &'a [Pr]) -> Self {
-        match prs::open(prs) {
+    pub(crate) fn of(prs: &'a TicketPrs, key: &str) -> Self {
+        match prs::open(prs.of(key)) {
             Some(pr) => Self::Open(pr),
-            None if prs.is_empty() && !Pr::delivered(conn, key) => Self::Nothing,
+            None if !prs.has_any(key) => Self::Nothing,
             None => Self::Ended,
         }
     }
@@ -309,9 +309,8 @@ impl GiveBack<'_> {
                 .get(one)
                 .is_some_and(|ticket| ticket.id() == "not_yours")
         };
-        let all_prs = Pr::by_ticket(conn);
-        let prs_of = |one: &str| all_prs.get(one).map_or(&[][..], Vec::as_slice);
-        if at_not_yours(key) && matches!(Yours::of(conn, key, prs_of(key)), Yours::Ended) {
+        let prs = TicketPrs::read(conn);
+        if at_not_yours(key) && matches!(Yours::of(&prs, key), Yours::Ended) {
             return Err(Error::Refused(format!(
                 "{key}: its PRs all merged or closed. It stays Not yours until Jira shows Done."
             )));
@@ -319,7 +318,7 @@ impl GiveBack<'_> {
         for one in Claims::reach(conn, key) {
             if at_not_yours(&one) {
                 if let Some(line) =
-                    Ticket::of(conn, &one).found(state_dir, conn, self.run.branches, false)?
+                    Ticket::of(conn, &one).found(state_dir, conn, &prs, self.run.branches, false)?
                 {
                     return Err(Error::Refused(line));
                 }
@@ -348,7 +347,7 @@ impl GiveBack<'_> {
             .collect();
         let open_prs: Vec<Pr> = freed
             .iter()
-            .flat_map(|one| prs_of(one).iter().filter(|pr| pr.open()).cloned())
+            .flat_map(|one| prs.of(one).iter().filter(|pr| pr.open()).cloned())
             .collect();
         if take {
             if Claims::held(conn, key).is_none() {
@@ -388,7 +387,7 @@ impl GiveBack<'_> {
             ) else {
                 continue;
             };
-            match Yours::of(conn, &one, prs_of(&one)) {
+            match Yours::of(&prs, &one) {
                 Yours::Open(pr) => {
                     let why = if by == Who::Check {
                         format!("a PR of yours opened: #{}", pr.number)

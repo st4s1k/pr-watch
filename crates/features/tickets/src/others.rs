@@ -7,7 +7,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::answer::Answer;
-use crate::prs::Pr;
+use crate::prs::{Pr, TicketPrs};
 use crate::question::Question;
 use crate::questioncopy::QuestionCopy;
 use crate::read;
@@ -100,6 +100,7 @@ impl Others<'_> {
     }
 
     pub fn close_done(state_dir: &StateDir, conn: &mut Db, data: &Value) {
+        let prs = TicketPrs::read(conn);
         for row in read::all(data) {
             if !read::done(row) {
                 continue;
@@ -113,7 +114,7 @@ impl Others<'_> {
             }
             if ticket.step().is_some_and(|s| s != Step::Done)
                 && Reopen::fixing(conn, key)
-                && !(Reopen { state_dir, key }).waits(conn)
+                && !(Reopen { state_dir, key }).waits(conn, &prs)
             {
                 continue;
             }

@@ -12,7 +12,7 @@ use crate::drafts::Drafts;
 use crate::event::StepEvent;
 use crate::family::Family;
 use crate::plan::Plan;
-use crate::prs::Pr;
+use crate::prs::{Pr, TicketPrs};
 use crate::question::Question;
 use crate::round::Round;
 use crate::say::OwnerLine;
@@ -25,7 +25,7 @@ use crate::work::Work;
 pub struct Card<'a> {
     pub state_dir: &'a StateDir,
     pub family: &'a Family<'a>,
-    pub prs: &'a [Pr],
+    pub prs: &'a TicketPrs,
 }
 
 fn stoppable(step: &str) -> bool {
@@ -133,7 +133,7 @@ impl Card<'_> {
         .of(conn, teammate);
         let criteria = Self::criteria_of(&plan);
         let planning = matches!(
-            Stage { conn, key }
+            Stage { conn, key, prs }
                 .of(state_dir, None, false, teammate)
                 .and_then(|one| one["state"].as_str().map(String::from))
                 .as_deref(),
@@ -152,7 +152,7 @@ impl Card<'_> {
             .map(|why| format!("Tests not run here: {why}"))
             .unwrap_or_default();
         let ticket = Ticket::of(conn, key);
-        let merged = merged_of(prs, ticket.step());
+        let merged = merged_of(prs.of(key), ticket.step());
         let live = ticket.sessions(conn);
         let term = live
             .first()

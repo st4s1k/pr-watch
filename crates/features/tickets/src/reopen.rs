@@ -6,7 +6,7 @@ use prw_types::statedir::StateDir;
 use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::localwork::LocalWork;
-use crate::prs::{self, Pr};
+use crate::prs::{self, Pr, TicketPrs};
 use crate::read::{self, Read};
 use crate::step::Step;
 use crate::steps::Steps;
@@ -36,14 +36,12 @@ impl Reopen<'_> {
         })
     }
 
-    pub fn waits(&self, conn: &Db) -> bool {
+    pub fn waits(&self, conn: &Db, prs: &TicketPrs) -> bool {
         let key = self.key;
         let ticket = Ticket::of(conn, key);
         ticket.step() == Some(Step::Plan)
             && Self::fixing(conn, key)
-            && Pr::by_ticket(conn)
-                .get(key)
-                .is_none_or(|list| prs::open(list).is_none())
+            && prs::open(prs.of(key)).is_none()
             && ticket.sessions(conn).is_empty()
     }
 
@@ -76,7 +74,7 @@ impl Reopen<'_> {
     ) -> Result<(), Error> {
         let key = self.key;
         let ticket = Ticket::of(conn, key);
-        if !Self::delivered(conn, &ticket) {
+        if !Self::delivered(&TicketPrs::read(conn), &ticket) {
             return Err(Error::Refused(Self::not_done(&ticket, key)));
         }
         ticket.advance(conn, reg, StepEvent::Reopened, why, who, now)?;
@@ -85,7 +83,8 @@ impl Reopen<'_> {
 
     fn free(&self, conn: &Db) -> Result<(), Error> {
         let key = self.key;
-        let on_it = Claims::held(conn, key).or_else(|| Ticket::of(conn, key).on_it_now(conn));
+        let on_it = Claims::held(conn, key)
+            .or_else(|| Ticket::of(conn, key).on_it_now(&TicketPrs::read(conn)));
         on_it.map_or(Ok(()), |line| Err(Error::Refused(line)))
     }
 
@@ -130,17 +129,17 @@ impl Reopen<'_> {
         run: &TicketRun<'_>,
         now: i64,
     ) -> Result<String, Error> {
-        if !self.waits(conn) {
+        if !self.waits(conn, &TicketPrs::read(conn)) {
             self.free(conn)?;
             self.back(conn, reg, Who::You, "you asked for its fix", now)?;
         }
         self.start(conn, run)
     }
 
-    pub(crate) fn delivered(conn: &impl AsRx, ticket: &Ticket) -> bool {
+    pub(crate) fn delivered(prs: &TicketPrs, ticket: &Ticket) -> bool {
         match ticket.step() {
             Some(step) => step == Step::Done,
-            None => Pr::delivered(conn, ticket.key()),
+            None => prs.delivered(ticket.key()),
         }
     }
 

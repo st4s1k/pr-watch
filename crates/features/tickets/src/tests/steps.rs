@@ -1,5 +1,6 @@
 use super::*;
 use crate::flow::TABLE;
+use crate::prs::TicketPrs;
 use crate::read::Read;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
@@ -158,7 +159,7 @@ fn an_own_task_with_steps_says_yours() {
         state_dir: &world.dir,
         key: KEY,
         plan: &plan,
-        prs: &[],
+        prs: &TicketPrs::default(),
     }
     .of(&world.conn, None);
     assert_eq!(said["owner"], "Yours ·");
@@ -168,6 +169,7 @@ fn an_own_task_with_steps_says_yours() {
     let stage = Stage {
         conn: &world.conn,
         key: KEY,
+        prs: &TicketPrs::default(),
     }
     .of(&world.dir, None, false, None)
     .unwrap();

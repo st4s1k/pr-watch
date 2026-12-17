@@ -96,7 +96,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - A Then goes into the decision's file in `decisions/`. A Then that changes a rule rewrites that rule's title in the
   file and in its line of DECISIONS.md, in the same commit (DECISIONS.md, top).
 - Nobody writes an item into BUILDING.md. A runner build hands its CHANGELOG lines to `prw-dev run ship-docs --changelog`;
-  a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 363cae195`
+  a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 322bc6cdf`
   does; test fix or dev tools (`dev/`): none.
 - Mark the item done in the same commit, or a runner builds it again: its file moves to `~/.pr-watch-dev/queue/done/<lane>/`
   (`./dev/board-window/target/release/prw-dev run queuedir done <lane> <name> <sha7>`); no Done line anywhere. `~/.pr-watch-dev/queue/` is the worktree of

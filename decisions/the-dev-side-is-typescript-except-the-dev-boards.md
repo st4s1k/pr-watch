@@ -11,7 +11,7 @@ Everything under `dev/` (the runner, the dev board, its readers and tools) is Ty
 PR Watch itself (`bin/`, `dashboard/`, `skills/`) stays Python and plain JS (ships with nothing to install). A queued
 tools item names TypeScript modules, never a Python file to extend. A build that changes a Python file under `dev/`
 ports it in the same build when it is small, else queues its port next. The Python copies of a job that has a
-TypeScript twin go. Why: the long-run plan ("yes to all", 2026-10-06; the runner's port began 2026-10-07, d873d18a8)
+TypeScript twin go. Why: the long-run plan ("yes to all", 2026-10-06; the runner's port began 2026-10-07, b1b723723)
 lived only in a memory note. So no groom checked items against it. New Python kept landing beside its TypeScript
 twins (groom, queuedir). The queue as a folder, part 2, took 138 min and 35 files for one lane. The maintainer,
 2026-10-22: "let's finish the migrations it's giving me a headache", "when I added new items to queues I expected them

@@ -19,7 +19,7 @@ grey note after the title. The building item sits under In flight. VIP is one di
 row. Kind shows only when it is not "bug" (the maintainer, on the Rust Queue table: "yes, place 1 to
 40"; queued as `devboard-queue-table-reads-plainly`). Then (2026-11-03): Kind stays as it is while nearly every row
 is "bug". It fills once the kind parity marks the Rust copy work, so only real bugs stay blank (items-kind-parity).
-The maintainer: "yes". Then (2026-11-04): Kind shows for every kind, a bug too (8b60e6a14). Confirmed: the
+The maintainer: "yes". Then (2026-11-04): Kind shows for every kind, a bug too (0736d56fd). Confirmed: the
 maintainer, 2026-11-04 01:58: "should always display value, not blank for a bug". Why: the maintainer, 2026-10-30:
 "hard to distinguish which queue is which quickly visually, I'm wondering with
 my eyes trying to find the title, maybe the title is not the only thing that can be helpful for visual navigation";
@@ -38,13 +38,13 @@ Then (2026-11-05): In flight shows a VIP item with a VIP pill right of its title
 label" rule is about queue rows only. Why: the maintainer asked to see at once that a VIP item is building; by hand,
 the comfort pause lifted for this one change.
 Then (2026-11-05): In flight finds a VIP item by its id, so a part title and builder 2's item show the pill too
-(04904ef42). Was: found by title, and no item being built ever matched. Why: the maintainer saw no pill on part 7
+(9cd7b81bd). Was: found by title, and no item being built ever matched. Why: the maintainer saw no pill on part 7
 of 8 of a VIP item.
 Then (2026-11-08 04:04). A VIP builds past a shut usage gate, and the first item that is not VIP shows the pause. It
 gets the amber mark and "goes on HH:MM". The VIP rows above it stay unfaded. Why: the maintainer saw no pause line
 at all while a
-VIP built, and said "first in line non VIP should be paused if runners are paused by usage". Built in 754accd6d and
-5891c020a. Was: the VIP start ended the pause on the devboard, and the mark went on row 0 only.
+VIP built, and said "first in line non VIP should be paused if runners are paused by usage". Built in 1dde7fb1f and
+75c184e83. Was: the VIP start ended the pause on the devboard, and the mark went on row 0 only.
 Then (2026-11-08, the dev chat added it): the pause also stays when the runner's wait ended on a gate change. The
 runner
 now says `VIP "<title>" builds past the shut usage gate` (pass.ts vipPastGate), and the devboard keeps the mark from

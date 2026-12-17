@@ -15,7 +15,7 @@ item that owns its work, by the table in dev/specs/rust-migration.md ("The shell
 script calls the command, and the shipped skills hold no `.sh` and no `.py` file (rust-install's test checks it).
 `bin/watch-events.sh` goes with no replacement. prw starts every review session itself, in a host. So a session you
 opened has no use for the fallback that followed the events and armed a Monitor. The dev tools' scripts are the next
-plan's. Why: "Rust for everything but UI" (4b132707e) rules out shell and Python, and Windows has neither by default.
+plan's. Why: "Rust for everything but UI" (c29f3f4c1) rules out shell and Python, and Windows has neither by default.
 Then (2026-10-30): writing-std's reference fetcher (the five scripts of its references/) is a dev tool, not a `prw`
 command. Only the maintainer runs it, so it moves with the dev tools (devtools-rust). `prw writing check` stays. Was:
 the five scripts were `prw writing fetch` in rust-install.

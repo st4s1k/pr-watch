@@ -20,7 +20,7 @@ It checks each one in prw. A control prw lacks becomes a line in rust-switch's c
 switch. It is a list read against the code, not a run beside the old app (rust-switch; the spec's "The switch").
 Why: the maintainer, 2026-10-30, after asking for "good and questionable decisions", answered a quiz, "Which cheap
 safety nets go into the Rust plan?", with "Test each irreversible act (Recommended)" and "Controls list before switch
-(Recommended)". The list answers a loss found by chance that day. The board's move to the egui window (25eb5cbb0)
+(Recommended)". The list answers a loss found by chance that day. The board's move to the egui window (6738a1013)
 silently lost the usage number boxes.
 Skipped: a third proposal, "switch with the writes off, one turned on per day" (Auto-push, Auto-merge and automatic
 reviews off at the switch), got "Skip it". So did a smaller version, three switches off for one day. Why: "the one

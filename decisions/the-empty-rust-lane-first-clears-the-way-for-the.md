@@ -12,7 +12,7 @@ The maintainer said yes to five picks on
 (1) Start now. Four tools items go first. The Rust 2 note names its own folders. A parked item leaves no base for the
 next one. A run of `tests/run.sh` with no such file passes with no test. The cargo check finds the workspace at the
 root or in `rust/`. Then "Parity check, once" part 3 is unparked, with these as its needs. It runs the old app, and the
-Python's end deletes that app. Then python-goes runs. Commit b5f7c48 is its part 1 and is replayed, not built again.
+Python's end deletes that app. Then python-goes runs. Commit 21af1de is its part 1 and is replayed, not built again.
 Its part 2 renames `rust/` to the usual layout, with Cargo.toml and Cargo.lock at the root and the parts under
 `crates/`. It touches `dev/` for the paths. It needs the parity run and the three runner fixes. Every fold and cut the
 dig listed for Later is done with it.

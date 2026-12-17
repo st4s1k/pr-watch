@@ -418,7 +418,7 @@ The places are `crates/features/sessions/src/options.rs:146` and `crates/feature
 ### 3.3 The devboard and the runners (`dev/board-window`)
 
 The devboard is ahead of the app. One source already runs `agy -p`. The six sources build is changing these files now.
-The lines below are from main at 9a27beb2b, before that build landed. Read the files again after it lands.
+The lines below are from main at 29c024db9, before that build landed. Read the files again after it lands.
 
 #### What the agy path already does
 

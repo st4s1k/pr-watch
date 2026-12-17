@@ -15,4 +15,4 @@ clone and a build from main. On a schema other than its own, it stops with a pla
 Why: on 2026-12-09 at 05:25, `prw-dev` was rebuilt from main. It opened the live database and moved it to schema 22,
 while the installed app ran schema 20. Every check of the app failed for 7.5 hours, until the maintainer sent a
 picture. On 2026-12-10 the shell's `prw` was still a build of 2026-12-06, older than the database, and its card read
-failed. The bugs item of commit 9e5016e865 built the guard. Topic app-db-ahead.
+failed. The bugs item of commit ea52f82fa2 built the guard. Topic app-db-ahead.

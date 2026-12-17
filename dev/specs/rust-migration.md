@@ -400,10 +400,10 @@ Source: Claude Code's page on cross-session messaging, read 2026-12-08.
 ## The switch
 
 No run beside the old app comes first. The switch happens when the Rust items are done and their tests pass on this Mac;
-what breaks after it is fixed forward (DECISIONS dd9afdcb1).
+what breaks after it is fixed forward (DECISIONS 2b66712ac).
 
 **The controls list comes first** (the maintainer, 2026-10-30, quiz: "Controls list before switch (Recommended)"). The
-board's move to the egui window (25eb5cbb0) silently lost the usage number boxes, found by chance. The page must not
+board's move to the egui window (6738a1013) silently lost the usage number boxes, found by chance. The page must not
 lose a control the same way. Before anything below, one agent pass reads today's page card by card and lists every
 control: each button, switch, input, menu and link, from `dashboard/` and its routes, with the address or action word it
 sends. It checks each one in prw: the route answers, the fields it reads and writes are there, and a test covers it. The
@@ -573,7 +573,7 @@ state machine and rust-* items among them).
 
 ## Decided
 
-The maintainer, 2026-10-29 evening, "yes to all five and the split" (DECISIONS a935071cc):
+The maintainer, 2026-10-29 evening, "yes to all five and the split" (DECISIONS da7ab5c4f):
 
 1. A Rust item ships when cargo fmt, clippy and its tests pass on this Mac; Windows and Linux run after each release on main's
    head, a red system becomes a fix item. (Later that night, "I wanna see as much progress as possible on mac first": a

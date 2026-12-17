@@ -186,7 +186,7 @@ step at a time.
 
 **5. An hourly Claude turn checks one number.** Today's usage watch is a session cron: each hour a Claude turn reads
 the week's use and pauses the runners past 87 %. That is 24 turns a day for one if, and it stops when that session
-ends. The gate's "keep" line does the same in code (tools, fb5695e), but `dev/state/gate.json` has no "keep" yet.
+ends. The gate's "keep" line does the same in code (tools, b9d5129), but `dev/state/gate.json` has no "keep" yet.
 Fix: turn on the board's keep row at today's 12 %, and end the cron.
 
 ## 5. Order

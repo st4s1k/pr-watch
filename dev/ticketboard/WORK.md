@@ -4,7 +4,7 @@
 
 Done 2026-10-09: 0.28.4, Refresh in the Stories view takes clicks and spins beside itself; 0.29.0, the start
 question asks in the pane, and `/ticketboard KEY` asks too for a story with no branch; both checked with real mouse
-events in tmux; 0.29.1, a subtask's state says "no branch", "drafted" or "ready for PR"; see DECISIONS.md. pr-watch-dev took devboard's same fault (queued in pr-watch-tools work.md, a6ac6ff)
+events in tmux; 0.29.1, a subtask's state says "no branch", "drafted" or "ready for PR"; see DECISIONS.md. pr-watch-dev took devboard's same fault (queued in pr-watch-tools work.md, 45b776e)
 and added the fault and the tmux click check to create-mod; it reports back only if its fix differs.
 
 Done 2026-10-10: 0.30.0, a click on any card's heading folds the card, remembered for every session (the
@@ -30,7 +30,7 @@ ABC-7833-platform, PRC-652-pricing, BIL-637-billing); no reply asked. Nothing in
 0.37.2, pr-watch-dev's read-under-way fault: a read asked for while one runs gets one more after it (the Jira card
 after a pick, a planning step); "Starting" no longer ends on the last story's board. No reply asked.
 0.37.3, no real names or machine paths in the current files, for the move into pr-watch (pr-watch-dev's ask).
-The dev board's press counter (pr-watch-tools 20d8e2e) is not mirrored: here only read() writes the board's data, so
+The dev board's press counter (pr-watch-tools 5d6edcc) is not mirrored: here only read() writes the board's data, so
 an old read never replaces a press's result; the pin guard and 0.37.2's read-again cover the rest.
 
 Plan 2026-11-11 (the item ticketboard-logic-to-prw), since 2026-11-22 the program `ticketboard`, a crate of its own
@@ -133,6 +133,6 @@ Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/tick
 - A linked ticket's PRs (0.36.0), known limits, left until a real case (the maintainer, 2026-10-13: "skip it"): the
   search asks gh's default host only (prw, part 3, asks the origin's host), so a repo on another GitHub address shows
   no PRs; a deploy is only a workflow whose name says deploy; the search is not limited to an org.
-- Moved into the pr-watch repo 2026-10-13 22:55 (pushed as d5cbb490), with its history. Keep
+- Moved into the pr-watch repo 2026-10-13 22:55 (pushed as 99f16039), with its history. Keep
   `.claude-plugin/marketplace.json`: the ticket-tools registration uses it, and PR Watch will later install the board
   through its own marketplace (pr-watch-dev).

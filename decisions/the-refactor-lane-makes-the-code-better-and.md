@@ -25,7 +25,7 @@ typed-pr-step-events, one-private-door-per-machine, job-trait, pr-ticket-types. 
 the errors loop queue now goes to the bugs lane. Older lines here that say the Rust lane mean this lane before the
 rename. The lane's finder pass (new items from clippy's pedantic lints, the slowest checks and requests, the biggest
 files and functions) is not built yet.
-Then (2026-11-10, the dev chat): the finder pass shipped on 2026-11-08 (f204f39e1, `dev/runner/ts/finder.ts`). It
+Then (2026-11-10, the dev chat): the finder pass shipped on 2026-11-08 (9ce3608ef, `dev/runner/ts/finder.ts`). It
 runs only on an empty lane and reads the lints and file sizes, with no model.
 Why: the maintainer, 2026-11-08 00:32: "move rust items to the other queues, including parked and later, and rename the
 rust queue to Improvements how we planned, cause we got rid of python already". The item first picked the name Improve.

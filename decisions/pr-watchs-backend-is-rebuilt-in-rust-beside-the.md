@@ -55,7 +55,7 @@ Nothing checks the whole before the switch. Why: the Rust lane had shipped nothi
 way to migrate to the new devboard and the new rust backend", then "yes to all five and the split".
 Then (2026-10-30): the test rules' "coverage aims at 100 %" is measured, with no target. It is one end-to-end test per
 item and unit tests only for the state machine and the time math ("The Rust move is ripped off like a bandaid",
-badade290).
+6cd17073f).
 And (5)'s page stays except the setup screens and Settings. The setup item builds them as HTML and CSS with htmx
 before the switch ("The first run is one screen, two when something blocks, and Settings holds the rest").
 Was: one piece per item, with its Python caller switched to `prw` in the same item so the app works after every item.

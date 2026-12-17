@@ -21,6 +21,6 @@ runner starts no item and no build session, and ships and releases nothing. It w
 bugs queued"), and goes on by itself when Bugs is empty. The bug, tests and tools runners go on as before; bug fixes
 still release. This reverses "features never wait for bug fixes". Why: the maintainer (2026-10-26): "bugs are more
 important than new features btw", then "no release and new feature until bug queue is empty"; asked whether the one
-feature in its last tests (the tinted Stages button, 4e87457) may still ship: "Let Stages ship, rule from now".
+feature in its last tests (the tinted Stages button, a8e95ff) may still ship: "Let Stages ship, rule from now".
 Then (2026-11-09 19:41) the feature runner waits only for the bugs above the release mark, not for bugs queued
 after it. Why: the maintainer said yes at 19:41, since new bugs kept the feature lane shut (topic bug-freeze-line).

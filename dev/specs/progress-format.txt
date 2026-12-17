@@ -13,7 +13,7 @@ Running now
            11 in its list
 
 Needs your answer
-  1. Drop bug "stage line draws its circles over the line"? Fixed in 37281a8.
+  1. Drop bug "stage line draws its circles over the line"? Fixed in ac86995.
   2. Drop bug "test_send_to_my_session … fails on v1.97.0"? It has passed every run since v1.98.0.
 
 Usage

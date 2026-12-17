@@ -18,7 +18,7 @@ Then (2026-11-23): no phone for now. Part 36b deleted the phone's page, so the a
 nothing. Settings › Phone leaves the egui window and `prw serve` stops its phone listener. The keys (`phone_access`
 and the rest) stay as they are, unread, so nothing is lost. The phone docs say the phone is set aside for later.
 The phone gets a page again only on the maintainer's word. The later item "The phone gets a page again" holds the
-old behaviour as its reference. That is the deleted `dashboard/` at commit 08de67952 and this entry. This entry stays in force
+old behaviour as its reference. That is the deleted `dashboard/` at commit 12505a39b and this entry. This entry stays in force
 for then. Only the listener and the section are off meanwhile. Why: the maintainer, 2026-11-23, from the live try of
 the egui window, "no phone for now, move it into later".
 Retired 2026-12-01: the server and its phone listener go away ("There is no server"). A phone app, if it comes, gets a

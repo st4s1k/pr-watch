@@ -40,9 +40,9 @@ app item with neither a "Speeds:" line nor "Placed: last". Comfort goes to `late
 `--force` skips the check, as the runners' own adds use it (tools item queue-add-comfort-to-later). Why: comfort
 items went into tools twice on 2026-11-04, and their kind does not tell comfort from speed. The maintainer said yes.
 Then (2026-11-06, 13:55, from review-card-look). One exception to the hold. The running review card's look A2
-(review-card-look-a2, chosen 2026-10-26) builds now, after the card's data fix 6b0c89bbe. Why: the maintainer
+(review-card-look-a2, chosen 2026-10-26) builds now, after the card's data fix cc3073e5c. Why: the maintainer
 called the card "not polished/beautiful" on 2026-11-06. Quiz pick "Build A2 now".
-Then (2026-11-07, 01:47). The port works as before. The parity run (4a5cf70, 2026-11-06) found eight differences. Seven
+Then (2026-11-07, 01:47). The port works as before. The parity run (98ca44a, 2026-11-06) found eight differences. Seven
 are built. The eighth is settled as the Rust way, above under "Behind main is the app's rebase". So the 2026-11-03 hold
 on comfort work ends by its own words. Later items may come back, and the groom decides the order (queue-groom).
 Then (2026-11-07): the hold has ended, so queue-add asks for no "Speeds:" line and comfort no longer goes to

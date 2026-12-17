@@ -30,5 +30,5 @@ Then (2026-12-06): the developer edition is a build of its own. Each release bui
 with the `dev` feature and from the same tag. It goes next to the app's DMG on the release. The developer edition
 installs and updates from that DMG, so nobody builds it by hand on the Mac. Why: the maintainer, 2026-12-06,
 "developer edition should be a separate build / dmg / exe whatever". That evening the standalone devboard went
-(b618dfee4) before a developer edition could be built. `prw-dev run dev-edition` builds only from a release, and
+(e0ef0a902) before a developer edition could be built. `prw-dev run dev-edition` builds only from a release, and
 v1.405.0 is older than the dev panes.

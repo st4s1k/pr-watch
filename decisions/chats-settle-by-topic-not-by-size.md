@@ -17,7 +17,7 @@ later, where settling is a new thread. Why: the maintainer, "start any chat from
 automatically have all the required context to address one single issue", "a single command that does
 handover+clear+resume ... or somehow do it yourself", "notes could be split in separate files by topics/threads, after
 they're finished"; quiz "On a new topic", "Ghostty now, T3 later" (tools items topic-files, settle-command).
-Then (2026-11-02): /settle shipped first (39915d8). It writes the topic files, moves a finished one to done and saves
+Then (2026-11-02): /settle shipped first (f6cb39e). It writes the topic files, moves a finished one to done and saves
 the hand-over. The item topic-files keeps only the rest. That is the open topics listed when a chat starts, the chat
 named after its topic, resume-here.md gone. The maintainer, quiz: "Cut it to what /settle lacks".
 Then (2026-11-03): a waiting topic is dug into at once. While one topic is open, each waiting topic gets a
@@ -38,13 +38,13 @@ and submits "resume", and a probe showed a half typed message stays in the box. 
 `settle stop`. The mod is the one TypeScript exception in "Rust for everything but UI". Why: the maintainer, "you
 wrote clear when I was typing"; quiz "Now, in tools" (tools item settle-clears-by-mod).
 Then (2026-11-05): one resume per chat start. `settle resume` takes each session id once, and only the newest
-start asks (0c9c6193d). Was: each start after a clear sent one, so two clears 0.5 s apart sent two. Why: the
+start asks (fe0154ae5). Was: each start after a clear sent one, so two clears 0.5 s apart sent two. Why: the
 maintainer saw "resume" twice after one settle.
 Then (2026-11-06): no prompt and no topic file renames the dev chat. The UserPromptSubmit hook `topics prompt` is
 gone and the open-topics list no longer says the chat takes a topic's name. The notes files of the modes
 (dev/topics/away.md, overnight.md) are never listed as topics. Was: typing "away mode" renamed the chat "away".
 Why: the maintainer, 11:36: "never rename this session, you're pr-watch-dev".
-Then (2026-11-10): "resume" goes only to the dev chat, and by a grant. The rule came at 16:58 (dc26c930c). Only the
+Then (2026-11-10): "resume" goes only to the dev chat, and by a grant. The rule came at 16:58 (5846c1662). Only the
 session named pr-watch-dev gets a resume after a clear. That fix read the name from the mod's ask, and a mod
 loaded before it passed none. At 17:55 /settle cleared the dev chat and no resume came for 74 seconds. Now the
 start hook (`topics start`) leaves a grant for the session id after the dev chat's clear. `settle resume` prints

@@ -15,4 +15,4 @@ plan is a topic file in dev/topics/. Git keeps every deleted file.
 Why: the maintainer, 2026-11-17 02:11, asked why dev/specs was so full and what it was for. It held 322 files and 56 MB,
 and 149 of its 200 specs were named nowhere, since their items had shipped. At 02:12 they said yes to deleting the
 unused files. They also said yes to deleting a spec when its item ships, and at 02:24 to dev/notes going. Built in
-e9464eeed and 574fced51.
+e9464eeed and 922ea7dd0.

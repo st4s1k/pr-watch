@@ -74,7 +74,7 @@ that fixes; the push tests cover it).
 
 ## The table: each scenario, what differs, and the item (2026-11-06)
 
-All eight scenarios run on the build at `3894ae8d4`. "Same" lines are the proof that a done item holds.
+All eight scenarios run on the build at `6a6170395`. "Same" lines are the proof that a done item holds.
 
 | Scenario | What differs | Item |
 |---|---|---|
@@ -130,7 +130,7 @@ Method: each line below was run as `prw` with the fake gh, the fake Jira and rea
 kit in `crates/testkit` and `crates/prw/tests/testsuite/common`), and compared with the old Python (`bin/`). A gap found is
 an ignored test that names its item; the item removes the `#[ignore]`. Built so far: part 1, the irreversible acts; part 2,
 the 111 other `unsure` lines of Part A to D (rows below, tests in `parity_loop*.rs`, `parity_reviews*.rs`,
-`parity_pushes*.rs`, `parity_tickets*.rs`); part 3 (2026-11-04): the Python commits after 03cc96464, the live bugs since
+`parity_pushes*.rs`, `parity_tickets*.rs`); part 3 (2026-11-04): the Python commits after bf08b9309, the live bugs since
 the switch, the spot-checks of the `in Rust` lines that named no test, and the questions as one quiz (below).
 
 Guards of the irreversible acts (old app: `bin/minesteps.py`, `bin/automerge`, `bin/rebase`, `bin/reviewask`):
@@ -231,7 +231,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 773 | settings rules | missing | `the_repo_s_own_rule_is_a_row_of_the_rules_list`: with a repo's own Auto review off, the Rules box has no locked row for it | rust-parity-page-fields |
 | 782 | settings label | not a Rust thing | `no_settings_page_has_a_launch_agent_label_field` passes: no page shows `label`; the LaunchAgent is gone. The key is still in defaults and checked on Save | - (question 6) |
 | 136 | branchhold | different | no hold file: one state per PR, in an order (conflict, push, staged, rebase, ...); existing `a_rebase_waits_for_staged_fixes_and_follows_their_push` (rebase waits, then follows the push). The card says the state, not "the fixes job holds the branch" | - (question 1) |
-| 164 | checksession | in Rust (fixed in this base) | existing `a_private_review_with_nothing_left_to_answer_closes_its_session` and `a_sessions_hooks_move_its_state_and_a_done_closes_it_and_a_finding_resumes_it`: both run green; a session with its done is closed at its stop, a clean private pass at the next check (commit 130885cdf, item rust-private-review-session-ends). Timing differs from the old minute: closed at the stop, not a minute after | - |
+| 164 | checksession | in Rust (fixed in this base) | existing `a_private_review_with_nothing_left_to_answer_closes_its_session` and `a_sessions_hooks_move_its_state_and_a_done_closes_it_and_a_finding_resumes_it`: both run green; a session with its done is closed at its stop, a clean private pass at the next check (commit abe123a11, item rust-private-review-session-ends). Timing differs from the old minute: closed at the stop, not a minute after | - |
 | 206 | handed | in Rust | `the_review_has_no_word_to_answer_a_handed_change_and_the_fix_session_has`: the guard refuses `change-done`, `ack`, `comment` to a review, allows them to the fix session | - |
 | 227 | myprs | missing | `the_private_review_keeps_the_ticket_criterion_by_criterion`: the findings file's `acs` rows are dropped, the card's review has no criteria table (severity and `ac` per finding are kept) | rust-parity-private-review |
 | 232 | myprs | in Rust | `a_title_of_twelve_words_is_kept_whole_and_findings_get_the_next_ids`: the title is asked for (skill: 8 words), never cut or refused, as the old app; ids number on (existing `reviews_part_three_the_private_review_of_your_own_pr`: f3 after f1, f2) | - |
@@ -311,14 +311,14 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 
 ## Part 3 results (2026-11-04): the later Python, the live bugs, the spot-checks
 
-### Python commits after the first check (03cc96464)
+### Python commits after the first check (bf08b9309)
 
 | Commit | What it changed | Rust | Test or item |
 |---|---|---|---|
-| 2cef4c46e | pr-implement asks every blocking question in one round, each with a recommended answer (`ticketctl`, `work.py`, skill) | in Rust | tickets_round.rs `a_round_shows_as_questions_and_goes_to_the_session_as_one_message` |
-| f8f979a54 | My tickets: Accept the recommended answer, one message for the round (`answerround.py`) | in Rust | tickets_round.rs `accept_all_keeps_a_written_answer_and_unask_clears_the_round`, `a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again` |
+| a9f6953ad | pr-implement asks every blocking question in one round, each with a recommended answer (`ticketctl`, `work.py`, skill) | in Rust | tickets_round.rs `a_round_shows_as_questions_and_goes_to_the_session_as_one_message` |
+| 847f4b2dc | My tickets: Accept the recommended answer, one message for the round (`answerround.py`) | in Rust | tickets_round.rs `accept_all_keeps_a_written_answer_and_unask_clears_the_round`, `a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again` |
 | "A PR has one row in Rust" (11-03) | A PR has one row: rows under a repo's old long name fold into the short-name row | Rust only (a Rust fix; the old app never had two rows) | reviews_one_row.rs |
-| b0349bf6e, bf1a84298, 86f8f2153, 03a1b7998 | Test-only fixes of Python tests | no line: nothing the app does changed | none |
+| 972562372, 57e02f7d0, f2ec9b1a5, 0c81bea6f | Test-only fixes of Python tests | no line: nothing the app does changed | none |
 
 ### Bugs found live since the switch (the app's Errors with source `report`, and the Rust items queued 2026-11-01 to 11-03 from live finds)
 
@@ -977,7 +977,7 @@ build-app.sh, release.sh | Build desktop app and DMG; cut a release | not a Rust
 Method: every address the page calls (grep of api.get/api.post/fetch/EventSource in dashboard/) against the routes in
 crates/features/serve/src and crates/features/pages/src; then the fields each component reads against the keys the Rust
 code builds (grep of the field name, camelCase and snake_case, in crates/ outside tests). The old Settings page is gone
-from the tree; its fields come from `git show c8f28b730^:dashboard/index.html` (FIELDS, repoLine, drawConfig) plus
+from the tree; its fields come from `git show 74b3a5d99^:dashboard/index.html` (FIELDS, repoLine, drawConfig) plus
 bin/settings/*.py. Checksteps (bin/checksteps) not listed, as agreed.
 Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/shapes/*.json (a test reads those fields).
 

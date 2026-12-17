@@ -1,6 +1,6 @@
 # Replayable simulation runs: what they would cost
 
-A read-only study, 2026-11-26, on base `bc0002a2f`. Tool facts were read that day. Log counts cover `queue.log` from
+A read-only study, 2026-11-26, on base `0439aa454`. Tool facts were read that day. Log counts cover `queue.log` from
 2026-11-19 to 2026-11-26 14:21.
 
 **Answer first: no, do not build it now.** The queued refactor "Each type is tested alone" removes most of the same
@@ -92,10 +92,10 @@ The tests lane ran 27 sessions on timing or flaky failures. They cost 2.75 M uni
 
 | Cause | Sessions | Cost | Would a seed replay it? | Does "tested alone" remove it? |
 |---|---|---|---|---|
-| A fake session's hook landed late (`7f6f091b`, `8e8c00ac`, `4ac859b9`, `90295af8`) | 11 | 1.26 M + 285 k | Yes | Mostly yes: a unit test starts no process. |
-| A server or watcher thread was not ready (`970caa7d`, `58e8e405`, `f20fe2a4`) | 3 | 0.27 M | Only with the server in the run | Partly |
-| Page tests with fixed sleeps (`da3cb0ae`, `71c191c5`, `66ac34ac`) | 4 | 0.34 M | No: a browser | No. They go with the old pages. |
-| Shared files, process list, list order (`bc43d36c`, `8ea6a0f6`, `0b5b19dc`) | 3 | 0.17 M + 251 k | No, except `0b5b19dc` | Partly |
+| A fake session's hook landed late (`aaccd808`, `61d1931c`, `4a7d1c55`, `f17375eb`) | 11 | 1.26 M + 285 k | Yes | Mostly yes: a unit test starts no process. |
+| A server or watcher thread was not ready (`f91fa5a9`, `23663661`, `fdf04c4f`) | 3 | 0.27 M | Only with the server in the run | Partly |
+| Page tests with fixed sleeps (`da3cb0ae`, `b2d96cff`, `b7a70b72`) | 4 | 0.34 M | No: a browser | No. They go with the old pages. |
+| Shared files, process list, list order (`cc939eca`, `00f3dd75`, `bac0352d`) | 3 | 0.17 M + 251 k | No, except `bac0352d` | Partly |
 | No flake found. Two of these were a full disk. | 6 | 0.71 M | No | Partly |
 
 A failed check that passes alone is not in this table. It reruns tests and uses no agent.
@@ -104,10 +104,10 @@ Real app faults a seed could have found:
 
 | Fault | Cost seen | Note |
 |---|---|---|
-| A late hook wrote `working` over an ended session (`90295af8`) | 0.15 M | Found by a flaky test. |
+| A late hook wrote `working` over an ended session (`f17375eb`) | 0.15 M | Found by a flaky test. |
 | A session that ends between the read and `resume` can start again (`features/sessions/src/event.rs:159`) | none yet | That commit's message says it is still open. |
-| A cut Jira answer showed as an error, twice (`bf6b5a2fc`, `c01a2fa78`) | 2 sessions, 0.20 M | The queued property test covers this class. |
-| A pass end could post twice or lose its lock (`5106c9ead`) | not in this log | A restart mid-pass is a plain seed event. |
+| A cut Jira answer showed as an error, twice (`56f40b2be`, `519025611`) | 2 sessions, 0.20 M | The queued property test covers this class. |
+| A pass end could post twice or lose its lock (`8c9321f48`) | not in this log | A restart mid-pass is a plain seed event. |
 | A ticket stayed a week in PR open over one lost "done" (API-8071) | not in this log | Already fixed: each check sends the whole picture. |
 
 What it would not catch:
@@ -117,7 +117,7 @@ What it would not catch:
 - Drawing delay and look in the window, such as `window-shows-state-late`.
 - A fake that is wrong about GitHub, Jira, git or Claude. The seed then replays a wrong world.
 - A busy Mac, a full disk, real tmux, launchctl and two real processes on one SQLite file.
-- A logic fault that happens in every order, such as the fix session that blocked its own rebase (`bb1e2d117`). A rule
+- A logic fault that happens in every order, such as the fix session that blocked its own rebase (`b57da74ad`). A rule
   finds it only if someone wrote that rule.
 
 ## 6. Recommendation

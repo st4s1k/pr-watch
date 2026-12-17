@@ -18,7 +18,7 @@ Why: #153 (2026-10-06). GitHub Enterprise deleted #152's merged branch but left 
 base, showed its old head and DIRTY after the push, got no CI, and its note said "#152 was rebased on main". The
 maintainer (2026-10-08): "maybe PR watch should learn a thing or two from ticket workflow", then "queue 123".
 Then (2026-11-05) it also runs for a PR in Conflicts with main, before any conflict session. Why: #139 sat in
-Conflicts after #138 merged and its branch was deleted, since only Behind main set the base (6a0237a66).
+Conflicts after #138 merged and its branch was deleted, since only Behind main set the base (55b817186).
 Then (2026-11-10) a PR Watch session never sets that base or rebases itself. A team rule in the maintainer's own
 skills says the session does it at once. That rule holds only for sessions the maintainer runs by hand.
 Why: a build session planned `gh pr edit --base main` for after the merge. The guard refuses its rebase and push, so

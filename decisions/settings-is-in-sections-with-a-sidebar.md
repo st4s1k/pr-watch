@@ -28,9 +28,9 @@ toggles should go away in My PRs/tickets". The My tickets stepper names the firs
 off". The page grows about 2.2 KB (the component, the tour's stops): `dashboard_bytes` raised. Then (2026-10-27): your
 instructions live in Claude Code, not Tickets. Claude Code is how Claude works for you, the sessions PR Watch starts
 and the ones you open. The maintainer: the instructions in Tickets "seem unfitting". Then (2026-11-05): the Rust
-Settings and setup pages take the look of the last page before htmx (c8f28b730^), with every later change kept on top.
+Settings and setup pages take the look of the last page before htmx (74b3a5d99^), with every later change kept on top.
 They link the main page's own live styles through `/look.css`, so both pages share one look and one set of tokens.
-Only the styles of Settings alone came back from git (5ccd4cce9). Why: the switch deleted those styles and the new
+Only the styles of Settings alone came back from git (da987264d). Why: the switch deleted those styles and the new
 pages were written plain. The maintainer: "port the layout, don't reinvent", "the latest version before HTMX", "plus
 improvements on top of it". Then (2026-11-05): its controls come back as the old page had them. Every choice is our
 own list, never the system's. It is drawn as a word with a dotted underline and a small caret, no box and no fill. An

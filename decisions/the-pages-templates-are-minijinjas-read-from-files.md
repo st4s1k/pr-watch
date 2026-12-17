@@ -17,7 +17,7 @@ crates.io that day, are minijinja, minijinja-autoreload and minijinja-embed 2.24
 3.0 is three weeks old, and its autoreload crate is still an alpha. Also tower-livereload 0.10.3
 (dev/specs/rust-migration.md, "Crates"). It replaces askama 0.16.1 ("The page moves to htmx, card by card"). askama
 compiles the templates into prw, so each HTML change needs a rebuild and a restart. So "with hot reloading, its
-changes are made live on the real page" ("The Rust move is ripped off like a bandaid", badade290) would not hold.
+changes are made live on the real page" ("The Rust move is ripped off like a bandaid", 6cd17073f) would not hold.
 minijinja reads them at run time, like Thymeleaf.
 Why: the maintainer, 2026-10-30, quiz on the templates: "minijinja (Recommended)", after "I also like hot reloading,
 no need for mockups".

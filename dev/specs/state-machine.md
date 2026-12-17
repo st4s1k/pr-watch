@@ -196,7 +196,7 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
    change, table), the docs page drawn from the tables. No waiting week, no counts (the maintainer, 2026-10-20: "a week
    is too long dude, this is not production code it's a pet project", "we can analyze it as we use it").
 2. (Dropped: the counts' reading. What step 1 logs is read as we go.) Shipped under this number on 2026-10-20
-   (8087b22c9): the session words through the door, and every click carries the page's version.
+   (fb6ef9893): the session words through the door, and every click carries the page's version.
 3. The table decides the clicks (the maintainer, 2026-10-27: "step 3 = the table decides the clicks"): Start, Resume,
    Stop and Build it are each one move by you, with the page's version, written before they act; one with no row is
    refused with one line and nothing starts or stops. Build it moves Plan ready to Building. The answer is a message,

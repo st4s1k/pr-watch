@@ -17,6 +17,7 @@ pub const WORKFLOW: &str = "rust.yml";
 pub const RELEASE_BRANCH: &str = "ci/release";
 pub const RELEASE_GATE_JOBS: [&str; 1] = ["macos"];
 pub const SEEN_FILE: &str = ".actions-run";
+const OWN_EVENTS: [&str; 3] = ["push", "schedule", "workflow_dispatch"];
 const HOST: &str = "github.com";
 const API_WAIT_SECS: u64 = 60;
 const LOG_WAIT_SECS: u64 = 120;
@@ -254,16 +255,15 @@ impl<'a> ActionsClient<'a> {
             .get(
                 HOST,
                 &format!(
-                    "repos/{COPY}/actions/workflows/{WORKFLOW}/runs?branch=main&status=completed&per_page=5"
+                    "repos/{COPY}/actions/workflows/{WORKFLOW}/runs?branch=main&status=completed&per_page=30"
                 ),
                 Duration::from_secs(API_WAIT_SECS),
             )
             .ok()?;
         let json: Value = serde_json::from_str(&printed).ok()?;
-        let run = json["workflow_runs"]
-            .as_array()?
-            .iter()
-            .find(|r| matches!(r["conclusion"].as_str(), Some("success" | "failure")))?;
+        let run = json["workflow_runs"].as_array()?.iter().find(|r| {
+            matches!(r["conclusion"].as_str(), Some("success" | "failure")) && is_own_run(r)
+        })?;
         let id = run_id(run)?;
         let sha = run["head_sha"].as_str().unwrap_or("").to_string();
         if sha.is_empty() {
@@ -478,6 +478,18 @@ fn gating_done(jobs: &[Value]) -> bool {
 
 fn all_done(jobs: &[Value]) -> bool {
     jobs.iter().all(|j| j["status"] == "completed")
+}
+
+fn is_own_run(run: &Value) -> bool {
+    let Some(event) = run["event"].as_str() else {
+        return false;
+    };
+    if !OWN_EVENTS.contains(&event) {
+        return false;
+    }
+    run["head_repository"]["full_name"]
+        .as_str()
+        .is_some_and(|repo| repo.eq_ignore_ascii_case(COPY))
 }
 
 fn run_id(value: &Value) -> Option<String> {

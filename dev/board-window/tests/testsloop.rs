@@ -1150,7 +1150,7 @@ fn actions_client_reuses_completed_run_and_latest_run_reads_main() {
                 "200 OK",
                 "application/json",
                 format!(
-                    r#"{{"workflow_runs":[{{"id":1105,"head_sha":"{sha_json}","status":"completed","conclusion":"failure"}}]}}"#
+                    r#"{{"workflow_runs":[{{"id":1105,"head_sha":"{sha_json}","status":"completed","conclusion":"failure","event":"schedule","head_repository":{{"full_name":"{COPY}"}}}}]}}"#
                 ),
             )
         } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1105/jobs")) {
@@ -1321,7 +1321,7 @@ fn latest_run_marks_incomplete_run_seen_without_queuing_or_refetching() {
                 "200 OK",
                 "application/json",
                 format!(
-                    r#"{{"workflow_runs":[{{"id":1108,"head_sha":"{sha_json}","status":"completed","conclusion":"failure"}}]}}"#
+                    r#"{{"workflow_runs":[{{"id":1108,"head_sha":"{sha_json}","status":"completed","conclusion":"failure","event":"schedule","head_repository":{{"full_name":"{COPY}"}}}}]}}"#
                 ),
             )
         } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1108/jobs")) {
@@ -1394,4 +1394,165 @@ fn latest_run_marks_incomplete_run_seen_without_queuing_or_refetching() {
     assert!(matches!(look.look(), Look::Nap));
     assert_eq!(look.calls, Vec::<String>::new());
     assert_eq!(look.said, Vec::<String>::new());
+}
+
+#[test]
+fn latest_run_reads_only_own_repo_and_own_events() {
+    let w = queueworld::ready("actions-own-only");
+    let sha = commit_file(&w.clone, "a.txt");
+    let sha_json = sha.clone();
+    let step = Arc::new(AtomicUsize::new(0));
+    let step_c = Arc::clone(&step);
+    let own_upper = COPY.to_uppercase();
+    let (base, done, server) = serve_http(move |first| {
+        if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs?branch=main&status=completed&per_page=30 "
+        )) {
+            let body = match step_c.fetch_add(1, Ordering::Relaxed) {
+                0 => json!({
+                    "workflow_runs": [
+                        {
+                            "id": 2001,
+                            "head_sha": sha_json,
+                            "status": "completed",
+                            "conclusion": "failure",
+                            "event": "pull_request",
+                            "head_repository": { "full_name": "someone/pr-watch" }
+                        },
+                        {
+                            "id": 2002,
+                            "head_sha": sha_json,
+                            "status": "completed",
+                            "conclusion": "success",
+                            "event": "schedule",
+                            "head_repository": { "full_name": own_upper }
+                        }
+                    ]
+                }),
+                1 => json!({
+                    "workflow_runs": [
+                        {
+                            "id": 2003,
+                            "head_sha": sha_json,
+                            "status": "completed",
+                            "conclusion": "failure",
+                            "event": "pull_request",
+                            "head_repository": { "full_name": COPY }
+                        },
+                        {
+                            "id": 2004,
+                            "head_sha": sha_json,
+                            "status": "completed",
+                            "conclusion": "success",
+                            "event": "push",
+                            "head_repository": { "full_name": COPY }
+                        }
+                    ]
+                }),
+                2 => json!({
+                    "workflow_runs": [
+                        {
+                            "id": 2005,
+                            "head_sha": sha_json,
+                            "status": "completed",
+                            "conclusion": "success",
+                            "event": "workflow_dispatch",
+                            "head_repository": { "full_name": COPY }
+                        }
+                    ]
+                }),
+                3 => {
+                    let foreign: Vec<_> = (0..30)
+                        .map(|i| {
+                            json!({
+                                "id": 2100 + i,
+                                "head_sha": sha_json,
+                                "status": "completed",
+                                "conclusion": "failure",
+                                "event": "pull_request",
+                                "head_repository": { "full_name": "someone/pr-watch" }
+                            })
+                        })
+                        .collect();
+                    json!({ "workflow_runs": foreign })
+                }
+                _ => json!({
+                    "workflow_runs": [
+                        {
+                            "id": 2201,
+                            "head_sha": sha_json,
+                            "status": "completed",
+                            "conclusion": "failure",
+                            "head_repository": { "full_name": COPY }
+                        },
+                        {
+                            "id": 2202,
+                            "head_sha": sha_json,
+                            "status": "completed",
+                            "conclusion": "failure",
+                            "event": "schedule"
+                        }
+                    ]
+                }),
+            };
+            ("200 OK", "application/json", body.to_string())
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/2002/jobs")) {
+            (
+                "200 OK",
+                "application/json",
+                r#"{"jobs":[{"id":702,"name":"macos","status":"completed","conclusion":"success","steps":[]}]}"#.into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/702/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-17T01:00:01Z      Summary [ 1.0s] 40 tests run: 40 passed\n".into(),
+            )
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let client = ActionsClient::new(&ship).with_test_options(
+        Duration::from_secs(2),
+        Duration::from_secs(5),
+        Duration::from_millis(10),
+    );
+    let log_path = w.tmp.join("own.log");
+    let first_run = client.latest_run("", &mut |_| log_path.display().to_string());
+    assert_eq!(
+        first_run,
+        Some(ActionsRun {
+            id: "2002".into(),
+            sha: sha.clone(),
+            passed: true,
+            incomplete: false,
+            tests: Some(40),
+            failed: vec![],
+            log: log_path.display().to_string(),
+        })
+    );
+
+    let pushed = client.latest_run("2004", &mut |_| panic!("seen run should not write log"));
+    assert_eq!(pushed.as_ref().map(|r| r.id.as_str()), Some("2004"));
+
+    let dispatched = client.latest_run("2005", &mut |_| panic!("seen run should not write log"));
+    assert_eq!(dispatched.as_ref().map(|r| r.id.as_str()), Some("2005"));
+
+    assert_eq!(
+        client.latest_run("", &mut |_| panic!("foreign runs should not write log")),
+        None
+    );
+    assert_eq!(
+        client.latest_run("", &mut |_| panic!(
+            "incomplete metadata should not write log"
+        )),
+        None
+    );
+
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
 }

@@ -93,10 +93,7 @@ fn a_session_renders_local_manifests_with_kubectl_kustomize_in_its_folder() {
     let plan = limits("plan", &folder, &[]);
     let run = |command: &str| bash(&s, &plan, &folder, command);
     assert_eq!(run("kubectl kustomize").code, 0);
-    assert_eq!(
-        run("kubectl kustomize storefront/overlays/sandbox").code,
-        0
-    );
+    assert_eq!(run("kubectl kustomize storefront/overlays/sandbox").code, 0);
     assert_eq!(run(&format!("kubectl kustomize {folder}/overlays")).code, 0);
     for command in [
         "kubectl get pods",

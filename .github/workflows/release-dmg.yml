@@ -3,6 +3,8 @@
 # ticket-workflow-<tag>) and their .sha256 to that release (bin/release.sh creates it; its own DMG and tools, built on
 # the maintainer's Mac, are replaced by these: the .sha256 files go first, so no app or checkout meets one build's
 # file with the other's .sha256).
+# Off unless the repo variable RELEASE_BUILDS is `on`: a release carries what bin/release.sh built on the maintainer's
+# Mac. The switch "Disable workflow" on GitHub is not enough: it goes when the workflow's last run is deleted.
 # The runner: GitHub's macos-latest, or a self-hosted macOS runner whose label is in the repo variable
 # MACOS_RUNNER (an Enterprise host often has no GitHub-hosted macOS runners).
 # Signed and notarized only when these secrets exist: MACOS_CERTIFICATE (a Developer ID Application .p12, base64),
@@ -24,6 +26,7 @@ env:
 
 jobs:
   dmg:
+    if: vars.RELEASE_BUILDS == 'on'
     runs-on: ${{ vars.MACOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 60
     env:
@@ -92,6 +95,7 @@ jobs:
           gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256" "dist/PR-Watch-$TAG.zip" "dist/PR-Watch-$TAG.zip.sha256" "dist/PR-Watch-Plus-$TAG.dmg" "dist/PR-Watch-Plus-$TAG.dmg.sha256" "dist/PR-Watch-Plus-$TAG.zip" "dist/PR-Watch-Plus-$TAG.zip.sha256" "dist/PR-Watch-Dev-$TAG.dmg" "dist/PR-Watch-Dev-$TAG.dmg.sha256" "dist/PR-Watch-Dev-$TAG.zip" "dist/PR-Watch-Dev-$TAG.zip.sha256" "dist/pr-watch-$TAG" "dist/pr-watch-$TAG.sha256" "dist/pr-watch-$TAG.dSYM.zip" "dist/ticket-workflow-$TAG" "dist/ticket-workflow-$TAG.sha256" "dist/ticket-workflow-$TAG.dSYM.zip"
 
   windows:
+    if: vars.RELEASE_BUILDS == 'on'
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -175,6 +179,7 @@ jobs:
             "dist/ticket-workflow-$TAG-windows-x86_64.exe.sha256"
 
   linux:
+    if: vars.RELEASE_BUILDS == 'on'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

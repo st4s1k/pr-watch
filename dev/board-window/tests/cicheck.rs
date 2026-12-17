@@ -485,6 +485,32 @@ fn ci_check_records_ci_child_span_under_ship() {
 }
 
 #[test]
+fn the_release_workflow_stays_off_until_the_repo_variable_says_on() {
+    let file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/release-dmg.yml");
+    let text = std::fs::read_to_string(file).unwrap();
+    let (_, jobs) = text.split_once("\njobs:\n").unwrap();
+    let starts: Vec<usize> = jobs
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| {
+            line.len() > 2 && line.starts_with("  ") && !line[2..].starts_with([' ', '#'])
+        })
+        .map(|(at, _)| at)
+        .collect();
+    assert!(starts.len() >= 3, "{starts:?}");
+    let lines: Vec<&str> = jobs.lines().collect();
+    for at in starts {
+        assert_eq!(
+            lines[at + 1].trim(),
+            "if: vars.RELEASE_BUILDS == 'on'",
+            "the job{} runs on every tag",
+            lines[at]
+        );
+    }
+}
+
+#[test]
 fn release_workflow_builds_windows_and_linux_with_checksums() {
     let workflows = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
     let release = std::fs::read_to_string(workflows.join("release-dmg.yml")).unwrap();

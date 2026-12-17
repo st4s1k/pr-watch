@@ -19,8 +19,8 @@
 # its notes, a draft until `prw-dev run github-release upload` has attached the DMG and its .sha256 (no app sees a
 # release without them), and then publishes it. So a release always has its DMG, also where GitHub Actions has no macOS
 # runner
-# (.github/workflows/release-dmg.yml replaces it with its own build, signed when it can, and also builds and attaches
-# Windows and Linux release artifacts on the pushed tag). A build or a push that
+# (with the repo variable RELEASE_BUILDS set to on, .github/workflows/release-dmg.yml replaces it with its own build,
+# signed when it can, and also builds and attaches Windows and Linux files on the pushed tag). A build or a push that
 # fails takes the commit and the tag back here: nothing is released, run it again. A DMG that does not build, attach
 # or publish also goes to the dashboard's Errors panel (`ticket-workflow report`), with what to do. While GitHub is not reachable
 # (a `git ls-remote` of the remote fails; RELEASE_REACH is another probe), a create, an upload or a publish that fails
@@ -341,7 +341,7 @@ bin/release.sh printed."
   }
 fi
 say "released $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta): bin/release.sh --promote $VERSION once its tests pass")"
-say "tag $VERSION triggers .github/workflows/release-dmg.yml for macOS, Windows and Linux release artifacts"
+say "with the repo variable RELEASE_BUILDS set to on, the tag $VERSION also starts .github/workflows/release-dmg.yml (macOS, Windows and Linux files)"
 # a clone's own step after each release (git config prwatch.afterRelease, e.g. copying it to a second host); the
 # release names no tool folder of its own; a failure only warns
 after=$(git config --get prwatch.afterRelease || true)

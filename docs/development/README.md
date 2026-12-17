@@ -48,10 +48,10 @@ the egui window and in-process backend; it is built with cargo, with the session
 stops it (`prw-dev run setup rust` installs it). No Swift, no Xcode. The app carries `pr-watch-app`, `pr-watch`, `ticket-workflow`, the session host,
 `skills-prw/` and a few data files; no script and no Python and no web page.
 
-Each release gets its desktop and CLI files on GitHub Actions (`.github/workflows/release-dmg.yml`):
+Each release gets its desktop and CLI files:
 
 - `bin/release.sh` builds the macOS DMG and tools on your Mac and attaches them.
-- `.github/workflows/release-dmg.yml` builds the macOS app on `macos-latest` (or `MACOS_RUNNER`), signed and notarized when Developer ID secrets exist, and replaces the macOS files.
+- `.github/workflows/release-dmg.yml` is off. With the repo variable `RELEASE_BUILDS` set to `on` it builds the macOS app on `macos-latest` (or `MACOS_RUNNER`), signed and notarized when Developer ID secrets exist, and replaces the macOS files.
 - The workflow also builds `PR-Watch-<tag>-windows-x86_64.zip`, `PR-Watch-<tag>-linux-x86_64.tar.gz`, standalone CLI binaries, and `.sha256` checksums on `windows-latest` and `ubuntu-latest`.
 
 ## The changelog

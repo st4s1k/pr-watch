@@ -14,3 +14,6 @@ Then (2026-11-17): no GitHub Actions workflow builds the DMG again. release-dmg 
 its runs failed, and the maintainer kept it so on 2026-11-17. The DMG built on this Mac is the release's DMG, on the
 github.com copy ("PR Watch's own code, queue and releases live on the personal github.com copy"). Was: the GitHub
 Actions workflow builds it again on a macOS runner and replaces it, signed when the Developer ID secrets are set.
+
+Then (2026-12-17): the workflow file itself keeps it off: no job runs unless the repo variable `RELEASE_BUILDS` is `on`. GitHub's
+own switch was lost when the workflow's old runs were deleted, and the next tag would have started it.

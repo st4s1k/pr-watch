@@ -105,7 +105,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   company names in shipped files (`prw-dev run strings`; its words are in `~/.pr-watch-dev/strings.txt`, in no repo): write "the maintainer", never a name. No personal or company
   strings in tracked files, except the pictures, the fonts and `Cargo.lock`. The same check reads the real ticket titles and
   numbers on this Mac and refuses them too, and phone numbers: in a test or a doc, invent both.
-- Push: `prw-dev run hand-push`. It waits its turn at the landing lock and the ship lock, then fetches, rebases with `--autostash`, checks the moved commit and pushes HEAD to main. Never force-push.
+- Push: `prw-dev run hand-push`. It waits its turn at the landing lock, then fetches, rebases with `--autostash`, checks the commit in full (the cloud's check, else cargo here) and pushes HEAD to main under the ship lock. Never force-push.
 
 ### Release
 

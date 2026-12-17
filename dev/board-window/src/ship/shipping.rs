@@ -9,8 +9,7 @@ use super::git::Git;
 use super::lane::Lane;
 use super::macwait::{Hold, MacWait};
 use super::park::Park;
-use super::push::Broke;
-use super::push::Push;
+use super::push::{Broke, Push, Who};
 use super::queue::ShipQueue;
 use super::queueby::QueueBy;
 use super::release::ShipRelease;
@@ -756,14 +755,18 @@ impl<'a> Shipping<'a> {
                 Flight::note_held(self.git, self.release, &lane.folder, &each.sha);
                 return Ok(Shipped::Held);
             }
+            let who = Who {
+                lane: &lane.env,
+                noted: Some(&lane.folder),
+                unchecked: false,
+            };
             let landed = match Push::land(
                 self.clock,
                 self.git,
                 self.queue,
                 self.release,
-                &lane.env,
+                &who,
                 &each.sha,
-                Some(&lane.folder),
             ) {
                 Ok(landed) => landed,
                 Err(Some(broke)) => return Err(broke),

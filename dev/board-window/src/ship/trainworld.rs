@@ -13,7 +13,7 @@ use super::release::ShipRelease;
 use super::savedchecks::SavedChecks;
 use super::short;
 use super::train::{
-    MergeTrain, StackedCar, TrainCar, TrainCheck, TrainLog, TrainResult, TrainWorld,
+    Landed, MergeTrain, StackedCar, TrainCar, TrainCheck, TrainLog, TrainResult, TrainWorld,
 };
 use super::trylock::TryLock;
 use super::world::{Real, CLEAN_IGNORED};
@@ -126,7 +126,7 @@ impl<'a> TrainReal<'a> {
             || (stacked.len() == 1
                 && tip != &last.car.sha
                 && self.real.cloud_checked(&last.car.sha)
-                && self.check_moved(&last.car.sha, tip).is_some());
+                && Push::moved(self.real, &last.car.sha, tip).is_empty());
         if !checks.is_empty() && !already_checked {
             match self.real.ci_check(tip, stop)? {
                 CiOutcome::Green { .. } => {}
@@ -369,24 +369,17 @@ impl<'a> TrainReal<'a> {
             && !TryLock::dead(&lock)
     }
 
-    fn restack_all(&self, stacked: &[StackedCar]) -> Option<String> {
+    fn restack_all(&self, stacked: &[StackedCar]) -> Option<Vec<StackedCar>> {
         let mut base = self.real.main_head();
+        let mut moved = Vec::with_capacity(stacked.len());
         for item in stacked {
             base = self.stack_car(&base, &item.car)?;
+            moved.push(StackedCar {
+                car: item.car.clone(),
+                tip: base.clone(),
+            });
         }
-        Some(base)
-    }
-
-    fn check_moved(&self, old_tip: &str, new_tip: &str) -> Option<bool> {
-        let checks = Push::moved(self.real, old_tip, new_tip);
-        if !checks.frees() {
-            return Some(false);
-        }
-        if !self.real.ship_at(new_tip) {
-            return None;
-        }
-        let checked = Push::free_checked(self.real, self.real, new_tip, checks);
-        checked.is_ok().then_some(true)
+        Some(moved)
     }
 }
 
@@ -520,8 +513,12 @@ impl TrainWorld for TrainReal<'_> {
                     .any(|item| matches!(self.own_of(&item.car), Some(Own::Red(_))))
         })
     }
-    fn push_tip(&self, stacked: &[StackedCar]) -> Option<String> {
-        let last = stacked.last()?;
+
+    fn push_tip(&self, stacked: &[StackedCar]) -> Landed {
+        let Some(last) = stacked.last() else {
+            return Landed::Refused;
+        };
+        let mut cars = stacked.to_vec();
         let mut tip = last.tip.clone();
         let mut replays = 0;
         let _door = Door::take(
@@ -533,11 +530,29 @@ impl TrainWorld for TrainReal<'_> {
         loop {
             if !self.real.is_ancestor(MAIN, &tip) {
                 if replays == TRAIN_REPLAYS {
-                    return None;
+                    return Landed::Refused;
                 }
-                let moved = self.restack_all(stacked)?;
-                replays += u32::from(self.check_moved(&tip, &moved)?);
-                tip = moved;
+                let Some(moved) = self.restack_all(&cars) else {
+                    return Landed::Refused;
+                };
+                let Some(moved_tip) = moved.last().map(|item| item.tip.clone()) else {
+                    return Landed::Refused;
+                };
+                let changed = !Push::moved(self.real, &tip, &moved_tip).is_empty();
+                replays += u32::from(changed);
+                cars = moved;
+                tip = moved_tip;
+                if changed {
+                    match self.check_tip(&cars) {
+                        Ok(TrainCheck::Green) => {}
+                        checked => {
+                            return Landed::Rechecked {
+                                stacked: cars,
+                                checked,
+                            }
+                        }
+                    }
+                }
             }
             let held = Held::take(
                 self.real,
@@ -550,10 +565,10 @@ impl TrainWorld for TrainReal<'_> {
                 continue;
             }
             if !self.real.push(&tip) {
-                return None;
+                return Landed::Refused;
             }
             self.real.say(&format!("  pushed {} to main", short(&tip)));
-            for item in stacked {
+            for item in &cars {
                 if item.car.lane != "tools" {
                     Flight::note_pushed_for(
                         self.real,
@@ -565,7 +580,7 @@ impl TrainWorld for TrainReal<'_> {
                 }
             }
             let mut kind = self.real.kind_left();
-            for item in stacked {
+            for item in &cars {
                 if Push::bumps(&item.car.lane) {
                     let bump = Push::bump_of(
                         self.real,
@@ -579,8 +594,8 @@ impl TrainWorld for TrainReal<'_> {
                 }
             }
             self.real.keep_kind(&kind);
-            self.update_lane_marks(stacked, &tip);
-            return Some(tip);
+            self.update_lane_marks(&cars, &tip);
+            return Landed::Pushed(tip);
         }
     }
 

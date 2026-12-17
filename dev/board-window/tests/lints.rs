@@ -84,12 +84,13 @@ fn the_ships_clippy_step_fails_on_a_warning_and_its_log_names_it() {
         log: &log,
         program: &cargo,
     }
-    .free(
+    .run(
         &Checks {
             app: true,
             ..Default::default()
         },
         &mut |run| run(),
+        &mut |_| {},
     );
     assert_eq!(bad, ["clippy"]);
     let said = fs::read_to_string(&log).unwrap();
@@ -113,7 +114,7 @@ fn the_ships_clippy_step_keeps_no_copy_of_clippys_json_when_it_fails_or_passes()
         log: &log,
         program: &cargo,
     };
-    assert_eq!(failing.free(&app, &mut |run| run()), ["clippy"]);
+    assert_eq!(failing.run(&app, &mut |run| run(), &mut |_| {}), ["clippy"]);
     assert!(!copy.exists(), "kept after a failing step");
     let clean = clean_cargo(&dir);
     let passing = Cargo {
@@ -121,7 +122,10 @@ fn the_ships_clippy_step_keeps_no_copy_of_clippys_json_when_it_fails_or_passes()
         log: &log,
         program: &clean,
     };
-    assert_eq!(passing.free(&app, &mut |run| run()), Vec::<String>::new());
+    assert_eq!(
+        passing.run(&app, &mut |run| run(), &mut |_| {}),
+        Vec::<String>::new()
+    );
     assert!(!copy.exists(), "kept after a passing step");
 }
 
@@ -202,12 +206,13 @@ fn the_ships_free_steps_also_run_clippy_with_the_dev_feature_and_a_failure_names
         log: &log,
         program: &cargo,
     }
-    .free(
+    .run(
         &Checks {
             app: true,
             ..Default::default()
         },
         &mut |run| run(),
+        &mut |_| {},
     );
     assert_eq!(bad, ["dev clippy"]);
     let said = fs::read_to_string(dir.join("said")).unwrap();
@@ -233,12 +238,13 @@ fn a_baseline_file_left_in_a_folder_hides_no_warning() {
         log: &log,
         program: &cargo,
     }
-    .free(
+    .run(
         &Checks {
             app: true,
             ..Default::default()
         },
         &mut |run| run(),
+        &mut |_| {},
     );
     assert_eq!(bad, ["clippy"]);
     let said = fs::read_to_string(&log).unwrap();

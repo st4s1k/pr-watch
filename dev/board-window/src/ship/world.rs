@@ -611,11 +611,6 @@ impl Git for Real {
         self.quiet(&["fetch", "-q", "origin"]);
     }
 
-    fn ship_at(&self, sha: &str) -> bool {
-        let tree = self.replay_tree();
-        self.tree_at(&tree, sha)
-    }
-
     fn main_head(&self) -> String {
         self.out(&["rev-parse", MAIN])
     }
@@ -1181,44 +1176,10 @@ impl ShipRelease for Real {
         true
     }
 
-    fn free_cargo(&self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
-        if RealCi::has_github_origin(self) {
-            match CiCheck::quick(&RealCi::from(self, sha), sha) {
-                CiOutcome::Green { .. } => return (vec![], String::new()),
-                CiOutcome::Red { bad, log } => return (bad, log),
-                CiOutcome::Unavailable(_) => {}
-            }
-        }
-        let log = DevHome::of(&self.q.tools)
-            .join("sessions")
-            .join(format!("cargo-{}.log", short(sha)));
-        let first = Cargo::slots_in(&Cargo::home())[0].clone();
-        let mut around = |run: &mut Run| {
-            self.say(&format!("  {} waits for the cargo lock", short(sha)));
-            let _slot = self.take_slot(
-                &first,
-                &format!("cargo checks of {}", short(sha)),
-                "runs its cargo checks",
-                Some(&log),
-            );
-            self.say(&format!(
-                "  {} runs cargo (clippy, guard tests)",
-                short(sha)
-            ));
-            run()
-        };
-        let tree = if self.locked.borrow().is_some() {
-            self.work.join("ship")
-        } else {
-            self.fix()
-        };
-        let bad = Cargo {
-            root: &Cargo::rust_root(&tree),
-            log: &log,
-            program: &Program::cargo(),
-        }
-        .free(checks, &mut around);
-        (bad, log.display().to_string())
+    fn full_cargo(&self, sha: &str, checks: &Checks) -> Option<(Vec<String>, String)> {
+        let log = self.log_of("cargo", sha);
+        self.fix_tree(sha)
+            .then(|| (self.cargo(sha, &log, checks), log))
     }
 
     fn flight(&self, folder: &str) -> Option<Flight> {

@@ -1,4 +1,5 @@
 use super::cargo::{Cargo, Checks, BOARD_CRATE, CARGO_MISSING};
+use super::cicheck::{CiCheck, CiOutcome};
 use super::clock::Clock;
 use super::flight::Flight;
 use super::git::Git;
@@ -21,6 +22,13 @@ pub struct Broke {
 }
 
 pub type Landing = Result<String, Option<Broke>>;
+
+#[derive(Clone, Copy)]
+pub struct Who<'a> {
+    pub lane: &'a str,
+    pub noted: Option<&'a str>,
+    pub unchecked: bool,
+}
 
 pub struct Push;
 
@@ -72,34 +80,41 @@ impl Push {
         new: &str,
     ) -> Result<bool, Option<Broke>> {
         let checks = Self::moved(git, old, new);
-        let needed = checks.frees();
-        Self::free_checked(clock, release, new, checks)?;
+        let needed = !checks.is_empty();
+        Self::fully_checked(clock, git, release, new, checks)?;
         Ok(needed)
     }
 
-    pub(crate) fn free_checked(
+    pub(crate) fn own_checked(
         clock: &dyn Clock,
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        old: &str,
+        new: &str,
+    ) -> Result<(), Option<Broke>> {
+        let carried = git.cloud_checked(old) && Self::moved(git, old, new).is_empty();
+        let checks = Checks::of(&git.changed_in(&format!("{MAIN}...{new}")));
+        if carried {
+            return Ok(());
+        }
+        Self::fully_checked(clock, git, release, new, checks)
+    }
+
+    fn fully_checked(
+        clock: &dyn Clock,
+        git: &dyn Git,
         release: &dyn ShipRelease,
         sha: &str,
         checks: Checks,
     ) -> Result<(), Option<Broke>> {
-        if !checks.frees() {
+        if checks.is_empty() || git.cloud_checked(sha) {
             return Ok(());
         }
-        let (bad, log) = loop {
-            let (bad, log) = release.free_cargo(sha, &checks);
-            if !Cargo::no_room(&bad) {
-                break (bad, log);
-            }
-            wait_for_room(clock, release, sha);
+        let (bad, log) = match CiCheck::settled(git.ci_check(sha, &|| false)) {
+            CiOutcome::Green { .. } => return Ok(()),
+            CiOutcome::Red { bad, log } => (bad, log),
+            CiOutcome::Unavailable(_) => Self::cargo_here(clock, release, sha, &checks)?,
         };
-        if bad.first().is_some_and(|step| step == CARGO_MISSING) {
-            release.say(&format!(
-                "  cargo is not installed for {}: stopping",
-                short(sha)
-            ));
-            return Err(None);
-        }
         if bad.is_empty() {
             return Ok(());
         }
@@ -110,6 +125,34 @@ impl Push {
             log,
             checks,
         }))
+    }
+
+    fn cargo_here(
+        clock: &dyn Clock,
+        release: &dyn ShipRelease,
+        sha: &str,
+        checks: &Checks,
+    ) -> Result<(Vec<String>, String), Option<Broke>> {
+        loop {
+            let Some((bad, log)) = release.full_cargo(sha, checks) else {
+                release.say(&format!(
+                    "  the fix folder could not be put at {} for cargo: stopping",
+                    short(sha)
+                ));
+                return Err(None);
+            };
+            if bad.first().is_some_and(|step| step == CARGO_MISSING) {
+                release.say(&format!(
+                    "  cargo is not installed for {}: stopping",
+                    short(sha)
+                ));
+                return Err(None);
+            }
+            if !Cargo::no_room(&bad) {
+                return Ok((bad, log));
+            }
+            wait_for_room(clock, release, sha);
+        }
     }
 
     fn over_main(
@@ -245,10 +288,14 @@ impl Push {
         git: &dyn Git,
         queue: &dyn ShipQueue,
         release: &dyn ShipRelease,
-        lane: &str,
+        who: &Who,
         sha: &str,
-        noted: Option<&str>,
     ) -> Landing {
+        let Who {
+            lane,
+            noted,
+            mut unchecked,
+        } = *who;
         let mut sha = sha.to_string();
         let mut replays = 0;
         let mut tries = 1;
@@ -257,6 +304,9 @@ impl Push {
             if door.is_none() {
                 door = Some(Self::door(release, &sha));
                 git.fetch();
+                if std::mem::take(&mut unchecked) {
+                    Self::own_checked(clock, git, release, &sha, &sha)?;
+                }
             }
             sha = Self::over_main(clock, git, release, &sha, &mut replays)?;
             let build = short(&sha);
@@ -299,18 +349,6 @@ impl Push {
         )
     }
 
-    pub fn and_note(
-        clock: &dyn Clock,
-        git: &dyn Git,
-        queue: &dyn ShipQueue,
-        release: &dyn ShipRelease,
-        lane: &str,
-        sha: &str,
-        noted: Option<&str>,
-    ) -> Option<String> {
-        Self::land(clock, git, queue, release, lane, sha, noted).ok()
-    }
-
     pub fn and_mark(
         clock: &dyn Clock,
         git: &dyn Git,
@@ -320,22 +358,14 @@ impl Push {
         own: &str,
         sha: &str,
     ) -> bool {
-        let build = short(sha);
-        let _door = Self::door(release, sha);
-        let held = Held::take(
-            release,
-            &format!("push of {build}"),
-            &format!("pushes {build}"),
-        );
-        let Ok(pushed) = Self::landed(clock, git, release, sha) else {
+        let who = Who {
+            lane,
+            noted: None,
+            unchecked: true,
+        };
+        let Ok(pushed) = Self::land(clock, git, queue, release, &who, sha) else {
             return false;
         };
-        if Self::bumps(lane) {
-            let bump = Self::bump_of(git, queue, release, lane, None, &pushed);
-            let kind = Self::bigger(&release.kind_left(), bump);
-            release.keep_kind(&kind);
-        }
-        drop(held);
         let folders: Vec<&str> = lanes().map(|(folder, _)| folder).collect();
         Flight::mark_pushed_in(git, queue, release, own, &folders, &pushed);
         true

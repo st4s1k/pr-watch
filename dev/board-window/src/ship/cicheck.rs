@@ -5,7 +5,6 @@ use crate::error::Error;
 pub const WORKFLOW: &str = "linux-check.yml";
 pub const TRAIN_BRANCH: &str = "ci/check/train";
 pub const SHIP_BRANCH: &str = "ci/check/ship";
-pub const REPLAY_BRANCH: &str = "ci/check/replay";
 pub const OWN_BRANCHES: [&str; 2] = ["ci/check/own-1", "ci/check/own-2"];
 pub const FIND_SECS: u64 = 120;
 pub const WAIT_SECS: u64 = 35 * 60;
@@ -100,10 +99,6 @@ impl CiCheck {
         let outcome = run.look(w)?;
         Self::record(w, run.sha(), &outcome);
         Some(outcome)
-    }
-
-    pub fn quick(w: &dyn CiWorld, sha: &str) -> CiOutcome {
-        Self::settled(Self::run_on(w, sha, REPLAY_BRANCH, &|| false))
     }
 
     pub fn settled(run: Result<CiOutcome, RunCancelled>) -> CiOutcome {

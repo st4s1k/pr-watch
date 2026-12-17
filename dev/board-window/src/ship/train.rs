@@ -63,6 +63,16 @@ pub enum TrainResult {
     Stopping,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum Landed {
+    Pushed(String),
+    Refused,
+    Rechecked {
+        stacked: Vec<StackedCar>,
+        checked: Result<TrainCheck, RunCancelled>,
+    },
+}
+
 pub trait TrainLog {
     fn say(&self, _line: &str) {}
 }
@@ -77,7 +87,7 @@ pub trait TrainWorld: TrainLog + OwnChecks {
     fn fetch_main(&self) -> String;
     fn stack_car(&self, base: &str, car: &TrainCar) -> Option<String>;
     fn check_tip(&self, stacked: &[StackedCar]) -> Result<TrainCheck, RunCancelled>;
-    fn push_tip(&self, stacked: &[StackedCar]) -> Option<String>;
+    fn push_tip(&self, stacked: &[StackedCar]) -> Landed;
     fn mark_shipped(&self, stacked: &[StackedCar], sha: &str);
     fn sleep(&self, seconds: u64);
     fn now(&self) -> i64;
@@ -268,18 +278,21 @@ impl MergeTrain {
     pub fn process_batch(w: &dyn TrainWorld, cars: Vec<TrainCar>) {
         let base = w.fetch_main();
         let mut stacked = Self::stack_all(w, &base, cars);
+        let mut again = None;
         while !stacked.is_empty() {
             if let [only] = stacked.as_slice() {
                 w.own_end(&only.car);
             }
-            let Ok(checked) = w.check_tip(&stacked) else {
+            let Ok(checked) = again.take().unwrap_or_else(|| w.check_tip(&stacked)) else {
                 Self::take_out_known_red(w, &mut stacked);
                 continue;
             };
             match checked {
                 TrainCheck::Green => {
-                    Self::land_green(w, &stacked);
-                    return;
+                    again = Self::land_green(w, &mut stacked);
+                    if again.is_none() {
+                        return;
+                    }
                 }
                 TrainCheck::NoCi => {
                     Self::write_all(w, &stacked, &TrainResult::NoCi);
@@ -308,8 +321,11 @@ impl MergeTrain {
                     let car = stacked.remove(hit.index).car;
                     w.write_result(&car.id, &Self::failed(&car, hit.fail));
                     let tail = stacked.split_off(hit.index);
-                    if !stacked.is_empty() {
-                        Self::land_green(w, &stacked);
+                    let proven = stacked.len();
+                    if !stacked.is_empty() && Self::land_green(w, &mut stacked).is_some() {
+                        stacked.extend(tail);
+                        Self::restack(w, &mut stacked, proven);
+                        continue;
                     }
                     stacked = tail;
                     Self::restack(w, &mut stacked, 0);
@@ -411,22 +427,37 @@ impl MergeTrain {
         })
     }
 
-    fn land_green(w: &dyn TrainWorld, stacked: &[StackedCar]) {
-        if let Some(pushed) = w.push_tip(stacked) {
-            w.mark_shipped(stacked, &pushed);
-            Self::write_all(w, stacked, &TrainResult::Shipped { sha: pushed });
-        } else {
-            Self::write_all(
-                w,
-                stacked,
-                &TrainResult::Conflict {
-                    why: "train push failed".to_string(),
-                    tip: match stacked {
-                        [only] => Some(only.tip.clone()),
-                        _ => None,
+    fn land_green(
+        w: &dyn TrainWorld,
+        stacked: &mut Vec<StackedCar>,
+    ) -> Option<Result<TrainCheck, RunCancelled>> {
+        match w.push_tip(stacked) {
+            Landed::Pushed(pushed) => {
+                w.mark_shipped(stacked, &pushed);
+                Self::write_all(w, stacked, &TrainResult::Shipped { sha: pushed });
+                None
+            }
+            Landed::Refused => {
+                Self::write_all(
+                    w,
+                    stacked,
+                    &TrainResult::Conflict {
+                        why: "train push failed".to_string(),
+                        tip: match stacked.as_slice() {
+                            [only] => Some(only.tip.clone()),
+                            _ => None,
+                        },
                     },
-                },
-            );
+                );
+                None
+            }
+            Landed::Rechecked {
+                stacked: moved,
+                checked,
+            } => {
+                *stacked = moved;
+                Some(checked)
+            }
         }
     }
 

@@ -14,7 +14,7 @@ use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::ship::park::Park;
 use prw_dev::ship::parsed::Parsed;
-use prw_dev::ship::push::{Landing, Push};
+use prw_dev::ship::push::{Landing, Push, Who};
 use prw_dev::ship::queue::ShipQueue;
 use prw_dev::ship::release::{ReleaseCut, ScanStop, ShipRelease};
 use prw_dev::ship::sessionend::SessionEnd;
@@ -102,7 +102,6 @@ pub struct Kit {
     pub cloud_checked: Vec<String>,
     pub ci_checks: Vec<CiOutcome>,
     pub ci_calls: Vec<String>,
-    pub no_ship_trees: Vec<String>,
 }
 
 pub fn ended(result: &str, model: &str) -> SessionEnd {
@@ -196,7 +195,6 @@ pub fn kit() -> Kit {
         cloud_checked: vec![],
         ci_checks: vec![],
         ci_calls: vec![],
-        no_ship_trees: vec![],
     }
 }
 
@@ -286,11 +284,24 @@ pub fn push_only(w: &mut Kit, sha: &str) -> Option<String> {
 }
 
 pub fn push_land(w: &mut Kit, lane: &str, sha: &str, noted: Option<&str>) -> Landing {
-    with_kit(w, |c| Push::land(c, c, c, c, lane, sha, noted))
+    with_kit(w, |c| {
+        Push::land(
+            c,
+            c,
+            c,
+            c,
+            &Who {
+                lane,
+                noted,
+                unchecked: false,
+            },
+            sha,
+        )
+    })
 }
 
 pub fn push_and_note(w: &mut Kit, lane: &str, sha: &str, noted: Option<&str>) -> Option<String> {
-    with_kit(w, |c| Push::and_note(c, c, c, c, lane, sha, noted))
+    push_land(w, lane, sha, noted).ok()
 }
 
 pub fn push_and_mark(w: &mut Kit, lane: &str, own: &str, sha: &str) -> bool {
@@ -458,11 +469,6 @@ impl Git for Roles {
         } else {
             w.ci_checks.remove(0)
         })
-    }
-    fn ship_at(&self, sha: &str) -> bool {
-        let mut w = self.borrow_mut();
-        w.step(format!("ship at {sha}"));
-        !w.no_ship_trees.iter().any(|on| on == sha)
     }
     fn fetch(&self) {
         self.borrow_mut().step("fetch".into());
@@ -768,21 +774,21 @@ impl ShipRelease for Roles {
         }
         room
     }
-    fn free_cargo(&self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
+    fn full_cargo(&self, sha: &str, checks: &Checks) -> Option<(Vec<String>, String)> {
         let crates: String = checks.crates.iter().fold(String::new(), |mut out, c| {
             let _ = write!(out, " {c}");
             out
         });
         let mut w = self.borrow_mut();
-        w.step(format!("cargo free{crates} {sha}"));
-        (
+        w.step(format!("cargo full{crates} {sha}"));
+        Some((
             if w.cargos.is_empty() {
                 vec![]
             } else {
                 w.cargos.remove(0)
             },
             "/t/sessions/cargo.log".into(),
-        )
+        ))
     }
     fn flight(&self, folder: &str) -> Option<Flight> {
         self.borrow()

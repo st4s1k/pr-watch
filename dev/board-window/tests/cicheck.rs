@@ -4,8 +4,7 @@ use prw_dev::errors::runner::RunnerErrors;
 use prw_dev::ship::cargo::{Cargo, GUARD_TESTS, RULES_TESTS};
 use prw_dev::ship::cicheck::{
     CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, RunCancelled, FIND_POLL_SECS,
-    FIND_SECS, OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, REPLAY_BRANCH, SHIP_BRANCH,
-    TRAIN_BRANCH,
+    FIND_SECS, OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, SHIP_BRANCH, TRAIN_BRANCH,
 };
 use prw_dev::ship::ciworld::RealCi;
 use prw_dev::ship::world::Real;
@@ -641,11 +640,20 @@ fn the_jobs_of_the_check_run_every_cloud_step_and_every_part_of_the_tests() {
             )),
             "{held}"
         );
-        assert!(
-            held.contains(&format!("github.ref_name != '{REPLAY_BRANCH}'")),
-            "{held}"
-        );
     }
+}
+
+#[test]
+fn no_job_of_the_check_has_a_condition_on_the_branch_name() {
+    let linux = workflow("linux-check.yml");
+    assert!(
+        !linux.contains("github.ref_name"),
+        "a job reads the branch name"
+    );
+    assert!(
+        !linux.contains("ci/check/replay"),
+        "the replay branch is back"
+    );
 }
 
 fn started_by(files: &[&str]) -> Vec<String> {
@@ -699,10 +707,7 @@ fn a_change_of_only_the_small_crates_starts_no_half_of_the_tests() {
     assert_eq!(started_by(&[]), ["linux", "board", "small"]);
     let linux = workflow("linux-check.yml");
     let (head, _) = job(&linux, "dev").split_once("    steps:\n").unwrap();
-    assert!(
-        head.contains("needs.changes.outputs.small == 'true'"),
-        "a replay of a small crate has no check: {head}"
-    );
+    assert!(!head.contains("if:"), "the dev job always runs: {head}");
 }
 
 #[test]
@@ -891,25 +896,6 @@ fn real_ci_run_status_treats_skipped_gated_job_as_green() {
     ]);
     let api = FakeApi::start("skipped", &[jobs_page("77", &jobs)]);
     assert_eq!(api.status("77"), CiRunStatus::Green);
-}
-
-#[test]
-fn the_quick_check_of_a_replay_uses_its_own_branch_and_records_no_full_check() {
-    let w = FakeCi {
-        in_flight: true,
-        ..FakeCi::new(Some("tree123"))
-    };
-    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
-    *w.statuses.borrow_mut() = vec![CiRunStatus::Green];
-    assert!(matches!(
-        CiCheck::quick(&w, "abcdef1234567"),
-        CiOutcome::Green { .. }
-    ));
-    assert_eq!(
-        w.pushed.borrow().as_slice(),
-        [("abcdef1234567".into(), REPLAY_BRANCH.into())]
-    );
-    assert!(w.recorded.borrow().is_empty());
 }
 
 #[test]
@@ -1235,9 +1221,7 @@ fn windows_lint_checks_the_shipped_code_and_every_target_for_the_windows_target_
     let target = "x86_64-pc-windows-msvc";
     assert!(held.contains("needs: changes\n"), "{held}");
     assert!(
-        held.contains(
-            "if: needs.changes.outputs.linux == 'true' && github.ref_name != 'ci/check/replay'\n"
-        ),
+        held.contains("if: needs.changes.outputs.linux == 'true'\n"),
         "{held}"
     );
     assert!(

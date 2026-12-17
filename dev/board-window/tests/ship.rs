@@ -2186,16 +2186,17 @@ fn a_build_not_cloud_checked_runs_its_first_cargo_check() {
 }
 
 #[test]
-fn a_cloud_checked_build_still_replays_over_main_and_runs_the_free_check() {
+fn a_cloud_checked_build_still_replays_over_main_and_asks_the_full_check_of_the_moved_sha() {
+    use prw_dev::ship::cicheck::CiOutcome;
+
     let mut w = cloud_built(RUST_FILE);
     w.ancestors = vec![false, true, true];
+    w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
     shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
-    assert_eq!(
-        w.steps_of("cargo"),
-        ["cargo free abc1234def'"],
-        "{:?}",
-        w.steps
-    );
+    assert_eq!(w.ci_calls, ["abc1234def'"]);
+    assert_eq!(w.steps_of("cargo"), Vec::<&str>::new(), "{:?}", w.steps);
     assert_eq!(w.steps_of("replay"), ["replay abc1234def"]);
 }
 
@@ -2392,8 +2393,11 @@ impl prw_dev::ship::train::TrainWorld for FakeShipTrain {
     ) -> Result<prw_dev::ship::train::TrainCheck, prw_dev::ship::cicheck::RunCancelled> {
         Ok(prw_dev::ship::train::TrainCheck::Green)
     }
-    fn push_tip(&self, _stacked: &[prw_dev::ship::train::StackedCar]) -> Option<String> {
-        None
+    fn push_tip(
+        &self,
+        _stacked: &[prw_dev::ship::train::StackedCar],
+    ) -> prw_dev::ship::train::Landed {
+        prw_dev::ship::train::Landed::Refused
     }
     fn mark_shipped(&self, _stacked: &[prw_dev::ship::train::StackedCar], _sha: &str) {}
     fn sleep(&self, _seconds: u64) {}
@@ -2495,8 +2499,11 @@ impl prw_dev::ship::train::TrainWorld for RecordingShipTrain<'_> {
     ) -> Result<prw_dev::ship::train::TrainCheck, prw_dev::ship::cicheck::RunCancelled> {
         Ok(prw_dev::ship::train::TrainCheck::Green)
     }
-    fn push_tip(&self, _stacked: &[prw_dev::ship::train::StackedCar]) -> Option<String> {
-        None
+    fn push_tip(
+        &self,
+        _stacked: &[prw_dev::ship::train::StackedCar],
+    ) -> prw_dev::ship::train::Landed {
+        prw_dev::ship::train::Landed::Refused
     }
     fn mark_shipped(&self, _stacked: &[prw_dev::ship::train::StackedCar], _sha: &str) {}
     fn sleep(&self, _seconds: u64) {}

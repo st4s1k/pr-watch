@@ -2,6 +2,7 @@ use crate::queueworld;
 use crate::shipkit;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
+use prw_dev::ship::cicheck::CiOutcome;
 use prw_dev::ship::handpush::{Checkout, Here};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::push::Push;
@@ -245,13 +246,13 @@ fn main_moves_again_and_again_stops_at_the_third_replay() {
         [
             "fetch",
             "replay item",
-            "cargo free item'",
+            "cargo full item'",
             "fetch",
             "replay item'",
-            "cargo free item''",
+            "cargo full item''",
             "fetch",
             "replay item''",
-            "cargo free item'''"
+            "cargo full item'''"
         ]
     );
     assert_eq!(
@@ -315,7 +316,7 @@ fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
     assert_eq!(shipkit::push_and_note(&mut w, "", "item", None), None);
     assert_eq!(
         w.steps,
-        ["enter", "fetch", "replay item", "cargo free item'", "leave"]
+        ["enter", "fetch", "replay item", "cargo full item'", "leave"]
     );
     assert_eq!(w.said.last().unwrap(), "  item' fails cargo: clippy");
 }
@@ -329,7 +330,7 @@ fn main_moved_with_rust_and_clippy_passes_pushed() {
         [
             "fetch",
             "replay item",
-            "cargo free item'",
+            "cargo full item'",
             "push item'",
             "shipped item'"
         ]
@@ -347,7 +348,7 @@ fn main_moved_with_only_docs_pushed_and_cargo_never_called() {
 fn main_moved_with_devboard_rust_runs_its_free_steps() {
     let mut w = moved(&["dev/board-window/src/x.rs"]);
     assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item'"));
-    assert_eq!(w.steps_of("cargo"), ["cargo free dev/board-window item'"]);
+    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
 }
 
 #[test]
@@ -409,7 +410,7 @@ fn a_real_push_over_a_moved_main() {
         format!("{moved} Fix the test")
     );
     assert_eq!(
-        queueworld::git(&w.work.join("ship"), &["rev-parse", "HEAD"]),
+        queueworld::git(&w.work.join("testfix-fix"), &["rev-parse", "HEAD"]),
         landed
     );
     let marks: Value =
@@ -754,12 +755,13 @@ fn a_free_check_of_an_app_commit_runs_the_guard_tests() {
         log: &log,
         program: &cargo,
     }
-    .free(
+    .run(
         &Checks {
             app: true,
             ..Default::default()
         },
         &mut |run| run(),
+        &mut |_| {},
     );
     assert_eq!(bad, ["guard test"]);
 }
@@ -772,11 +774,11 @@ fn a_hand_push_takes_its_turn_then_fetches_rebases_and_pushes() {
         w.steps,
         [
             "enter",
-            "hold",
             "fetch",
             "head",
             "rebase",
             "head",
+            "hold",
             "push HEAD",
             "let go",
             "leave"
@@ -795,7 +797,7 @@ fn a_hand_push_that_clashes_pushes_nothing_and_names_the_files() {
     w.clash = vec!["a.rs".into(), "b.md".into()];
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert!(w.steps_of("push HEAD").is_empty(), "{:?}", w.steps);
-    assert_eq!(w.steps[w.steps.len() - 2..], ["let go", "leave"]);
+    assert_eq!(w.steps[w.steps.len() - 2..], ["rebase", "leave"]);
     assert_eq!(
         w.said,
         ["  the rebase on main clashes in a.rs, b.md: rebase undone, nothing pushed"]
@@ -817,18 +819,21 @@ fn a_hand_push_whose_rebased_commit_fails_cargo_pushes_nothing() {
         w.steps,
         [
             "enter",
-            "hold",
             "fetch",
             "head",
             "rebase",
             "head",
-            "ship at item'",
-            "cargo free item'",
-            "let go",
+            "cargo full item'",
             "leave"
         ]
     );
-    assert_eq!(w.said.last().unwrap(), "  item' fails cargo: clippy");
+    assert_eq!(
+        w.said,
+        [
+            "  item' fails cargo: clippy",
+            "  the full check did not pass: nothing pushed"
+        ]
+    );
 }
 
 #[test]
@@ -839,13 +844,165 @@ fn a_hand_push_whose_rebase_moved_only_docs_pushes_with_no_cargo() {
     assert_eq!(w.steps_of("push HEAD").len(), 1);
 }
 
-#[test]
-fn a_hand_push_whose_rebase_moved_nothing_pushes_with_no_check() {
+fn hand_push_of_code() -> Kit {
     let mut w = kit();
     w.changed = vec!["crates/prw/src/help.rs".into()];
+    w
+}
+
+#[test]
+fn a_hand_push_of_code_with_no_green_check_runs_the_full_check_before_it_takes_the_ship_lock() {
+    let mut w = hand_push_of_code();
     assert_eq!(shipkit::hand_push(&mut w), 0);
-    assert!(w.steps_of("ship at").is_empty(), "{:?}", w.steps);
+    assert_eq!(w.ci_calls, ["item"]);
+    assert_eq!(
+        w.steps,
+        [
+            "enter",
+            "fetch",
+            "head",
+            "rebase",
+            "head",
+            "cargo full item",
+            "hold",
+            "push HEAD",
+            "let go",
+            "leave"
+        ]
+    );
+}
+
+#[test]
+fn a_hand_push_whose_full_check_is_red_names_the_tests_and_pushes_nothing() {
+    let mut w = hand_push_of_code();
+    w.ci_checks = vec![CiOutcome::Red {
+        bad: vec!["prw help::a_test".into()],
+        log: "/t/ci.log".into(),
+    }];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert!(w.steps_of("push HEAD").is_empty(), "{:?}", w.steps);
+    assert!(w.steps_of("hold").is_empty(), "{:?}", w.steps);
+    assert_eq!(
+        w.said,
+        [
+            "  item fails cargo: prw help::a_test",
+            "  the full check did not pass: nothing pushed"
+        ]
+    );
+}
+
+#[test]
+fn a_hand_push_with_a_green_cloud_check_runs_it_once_and_no_cargo() {
+    let mut w = hand_push_of_code();
+    w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(w.ci_calls, ["item"]);
     assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn a_hand_push_of_a_head_that_is_green_already_runs_no_check() {
+    let mut w = hand_push_of_code();
+    w.cloud_checked = vec!["item".into()];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn a_hand_push_of_words_only_runs_no_check() {
+    let mut w = kit();
+    w.changed = vec!["docs/a.md".into()];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn a_rebased_hand_push_whose_old_head_was_green_and_whose_move_was_words_carries_the_green_over() {
+    let mut w = hand_push_moved(&["docs/a.md"]);
+    w.cloud_checked = vec!["item".into()];
+    w.changed_ranges = vec![
+        ("item..item'".into(), vec!["docs/a.md".into()]),
+        (
+            "origin/main...item'".into(),
+            vec!["crates/prw/src/help.rs".into()],
+        ),
+    ];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn the_doctors_push_of_code_with_no_green_check_checks_it_even_when_main_did_not_move() {
+    let mut w = hand_push_of_code();
+    assert!(shipkit::push_and_mark(&mut w, "", "app", "item"));
+    assert_eq!(w.ci_calls, ["item"]);
+    assert_eq!(w.steps_of("cargo"), ["cargo full item"]);
+    let steps = &w.steps;
+    let at = |what: &str| steps.iter().position(|s| s == what).unwrap();
+    assert!(at("cargo full item") < at("hold"), "{steps:?}");
+}
+
+#[test]
+fn the_doctors_push_whose_check_is_red_pushes_nothing() {
+    let mut w = hand_push_of_code();
+    w.ci_checks = vec![CiOutcome::Red {
+        bad: vec!["prw help::a_test".into()],
+        log: "/t/ci.log".into(),
+    }];
+    assert!(!shipkit::push_and_mark(&mut w, "", "app", "item"));
+    assert!(w.steps_of("push").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn a_replay_over_code_asks_the_full_check_of_the_moved_sha_and_a_red_names_its_tests() {
+    let mut w = moved(&["crates/prw/src/help.rs"]);
+    w.ci_checks = vec![CiOutcome::Red {
+        bad: vec!["prw help::a_test".into()],
+        log: "/t/ci.log".into(),
+    }];
+    let Err(Some(broke)) = shipkit::push_land(&mut w, "", "item", None) else {
+        panic!("a red check must come back as Broke");
+    };
+    assert_eq!(
+        (broke.sha.as_str(), broke.bad),
+        ("item'", vec!["prw help::a_test".to_string()])
+    );
+    assert_eq!(w.ci_calls, ["item'"]);
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+    assert!(w.steps_of("push").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn a_replay_over_code_with_a_green_cloud_check_pushes_and_runs_no_cargo() {
+    let mut w = moved(&["crates/prw/src/help.rs"]);
+    w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
+    assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(w.ci_calls, ["item'"]);
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn a_replay_over_code_that_the_cloud_checked_already_asks_nothing() {
+    let mut w = moved(&["crates/prw/src/help.rs"]);
+    w.cloud_checked = vec!["item'".into()];
+    assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item'"));
+    assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn a_replay_over_code_with_no_cloud_runs_the_full_cargo_here_once() {
+    let mut w = moved(&["crates/prw/src/help.rs"]);
+    assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(w.ci_calls, ["item'"]);
+    assert_eq!(w.steps_of("cargo"), ["cargo full item'"]);
 }
 
 #[test]
@@ -921,7 +1078,7 @@ fn push_moved_skips_free_cargo_on_docs_or_disjoint_tools_and_scopes_devboard() {
     let shared = run(&["dev/board-window/src/x.rs"], &["crates/ui/src/lib.rs"]);
     assert_eq!(
         shared.steps_of("cargo"),
-        ["cargo free dev/board-window item'"],
+        ["cargo full dev/board-window item'"],
         "{:?}",
         shared.steps
     );
@@ -942,12 +1099,12 @@ fn push_land_holds_ship_lock_only_for_final_push_and_retries_if_main_moved() {
             "enter",
             "fetch",
             "replay item",
-            "cargo free item'",
+            "cargo full item'",
             "hold",
             "fetch",
             "let go",
             "replay item'",
-            "cargo free item''",
+            "cargo full item''",
             "hold",
             "fetch",
             "push item''",
@@ -1004,6 +1161,6 @@ fn a_landing_whose_push_fails_lets_the_others_land_while_it_waits() {
 fn the_doctors_push_is_a_landing_too() {
     let mut w = kit();
     assert!(shipkit::push_and_mark(&mut w, "", "app", "item"));
-    assert_eq!(w.steps[..2], ["enter", "hold"]);
+    assert_eq!(w.steps[..2], ["enter", "fetch"]);
     assert_eq!(w.steps_of("leave").len(), 1);
 }

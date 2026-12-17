@@ -78,7 +78,6 @@ impl HandPush {
         here: &dyn Checkout,
     ) -> i32 {
         let _door = Door::take(release, "landing by hand", "lands on main");
-        let _held = Held::take(release, "push to main", "pushes to main");
         git.fetch();
         let old = here.head();
         if let Err(files) = here.rebase() {
@@ -89,18 +88,11 @@ impl HandPush {
             return 1;
         }
         let new = here.head();
-        if new != old {
-            if !git.ship_at(&new) {
-                release.say(&format!(
-                    "  the ship folder cannot check out {}: nothing pushed",
-                    short(&new)
-                ));
-                return 1;
-            }
-            if Push::replay_checked(clock, git, release, &old, &new).is_err() {
-                return 1;
-            }
+        if Push::own_checked(clock, git, release, &old, &new).is_err() {
+            release.say("  the full check did not pass: nothing pushed");
+            return 1;
         }
+        let _held = Held::take(release, "push to main", "pushes to main");
         if !here.push() {
             release.say("  the push to main failed: nothing pushed");
             return 1;

@@ -3,7 +3,7 @@ use crate::shipkit;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
-use prw_dev::ship::train::{StackedCar, TrainCar, TrainWorld};
+use prw_dev::ship::train::{Landed, StackedCar, TrainCar, TrainWorld};
 use prw_dev::ship::trainworld::TrainReal;
 use prw_dev::ship::world::Real as Ship;
 use serde_json::json;
@@ -290,7 +290,7 @@ fn a_train_led_by_a_lane_keeps_no_mark_for_a_car_by_hand() {
         car,
         tip: sha.clone(),
     }];
-    assert_eq!(train.push_tip(&stacked), Some(sha.clone()));
+    assert_eq!(train.push_tip(&stacked), Landed::Pushed(sha.clone()));
     train.mark_shipped(&stacked, &sha);
     assert_eq!(h.lanes_state(), Vec::<String>::new());
     let log = queueworld::log(&h.w.q);

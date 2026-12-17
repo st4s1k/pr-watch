@@ -148,10 +148,6 @@ impl Checks {
     pub fn is_empty(&self) -> bool {
         !self.app && !self.guard && !self.devboard && self.crates.is_empty()
     }
-
-    pub fn frees(&self) -> bool {
-        self.app || !self.crates.is_empty()
-    }
 }
 
 type Step = (&'static str, Vec<String>);
@@ -228,7 +224,7 @@ fn dir_has_doctests(dir: &Path, in_src: bool) -> bool {
     false
 }
 
-fn phases(checks: &Checks, tests: bool, packages: &Packages, doctests: bool) -> [Vec<Step>; 3] {
+fn phases(checks: &Checks, packages: &Packages, doctests: bool) -> [Vec<Step>; 3] {
     let (mut fmt, mut quick, mut slow) = (vec![], vec![], vec![]);
     if checks.app {
         fmt.push(owned(FMT));
@@ -243,18 +239,16 @@ fn phases(checks: &Checks, tests: bool, packages: &Packages, doctests: bool) -> 
         quick.push(("guard test", packages.guard_test(GUARD_TESTS)));
         quick.push(("guard test", RULES_ARGS.map(String::from).to_vec()));
     }
-    if tests && checks.app {
+    if checks.app {
         slow.push(("test", packages.app_test(&checks.touched)));
         slow.push(("dev test", packages.dev_test()));
         if doctests {
             slow.push(owned(DOCTEST));
         }
     }
-    if tests {
-        let small = checks.crates.iter().filter(|dir| **dir != BOARD_CRATE);
-        slow.extend(small.map(|dir| crate_test("crate test", dir)));
-    }
-    if tests && checks.devboard {
+    let small = checks.crates.iter().filter(|dir| **dir != BOARD_CRATE);
+    slow.extend(small.map(|dir| crate_test("crate test", dir)));
+    if checks.devboard {
         slow.push(crate_test("devboard test", BOARD_CRATE));
     }
     [fmt, quick, slow]
@@ -274,7 +268,7 @@ impl Cargo<'_> {
     }
 
     pub fn cloud_steps() -> Vec<String> {
-        phases(&cloud_checks(), true, &Packages::default(), false)
+        phases(&cloud_checks(), &Packages::default(), false)
             .into_iter()
             .flatten()
             .map(|(_, args)| {
@@ -520,20 +514,11 @@ impl Cargo<'_> {
         self.run_steps(
             &phases(
                 checks,
-                true,
                 &Packages::read(self.root),
                 Self::has_doctests(self.root),
             ),
             around,
             on_flakes,
-        )
-    }
-
-    pub fn free(&self, checks: &Checks, around: &mut Around) -> Vec<String> {
-        self.run_steps(
-            &phases(checks, false, &Packages::read(self.root), false),
-            around,
-            &mut |_| {},
         )
     }
 

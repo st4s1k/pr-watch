@@ -34,7 +34,7 @@ pub trait ShipRelease: LandingTurn + CutLock + ScanStop {
     fn keep_failed(&self, version: &str) -> String;
     fn mac_waits(&self) -> Result<Vec<MacWait>, Error>;
     fn wait_for_source(&self) -> bool;
-    fn free_cargo(&self, sha: &str, checks: &Checks) -> (Vec<String>, String);
+    fn full_cargo(&self, sha: &str, checks: &Checks) -> Option<(Vec<String>, String)>;
     fn flight(&self, folder: &str) -> Option<Flight>;
     fn set_flight(&self, folder: &str, record: Option<&Flight>);
     fn suite(&self, sha: &str) -> Suite;

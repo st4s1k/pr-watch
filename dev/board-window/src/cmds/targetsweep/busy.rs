@@ -4,16 +4,23 @@ use crate::cmds::files;
 use crate::loops::handholds::HandHolds;
 use crate::reader::procs::Proc;
 use crate::ship::lane::Lane;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 const BUILDERS: [&str; 3] = ["cargo", "cargo-nextest", "rustc"];
 
+struct Cmd {
+    pid: String,
+    text: String,
+}
+
 struct Live {
     pids: HashSet<String>,
-    commands: Vec<String>,
-    cwds: Vec<PathBuf>,
+    commands: Vec<Cmd>,
+    cwds: Vec<(String, PathBuf)>,
+    ships: HashMap<String, String>,
+    quiet: HashSet<String>,
 }
 
 pub struct Busy(Option<Live>);
@@ -24,12 +31,19 @@ impl Busy {
             return Busy(None);
         };
         let mine = Self::mine(&table);
+        let ships = Self::ships(&table);
+        let ship_pids: HashSet<String> = ships.keys().cloned().collect();
+        let mut quiet = Self::shells_above(&table, &ship_pids);
+        quiet.extend(ship_pids);
         let mut pids = HashSet::new();
         let mut commands = Vec::new();
         for p in table {
             if !mine.contains(&p.pid) {
-                pids.insert(p.pid);
-                commands.push(p.command);
+                pids.insert(p.pid.clone());
+                commands.push(Cmd {
+                    pid: p.pid,
+                    text: p.command,
+                });
             }
         }
         Busy(Some(Live {
@@ -38,13 +52,51 @@ impl Busy {
             cwds: cwds
                 .into_iter()
                 .filter(|(pid, _)| !mine.contains(pid))
-                .map(|(_, cwd)| cwd)
                 .collect(),
+            ships,
+            quiet,
         }))
     }
 
     pub fn in_use(w: &dyn World, folder: &Path) -> bool {
         Self::of(w).holds(folder)
+    }
+
+    fn program(command: &str) -> Option<&str> {
+        Path::new(command.split_whitespace().next()?)
+            .file_name()?
+            .to_str()
+    }
+
+    fn ships(table: &[Proc]) -> HashMap<String, String> {
+        table
+            .iter()
+            .filter(|p| Self::program(&p.command) == Some("prw-dev"))
+            .filter_map(|p| {
+                let mut tokens = p.command.split_whitespace().skip_while(|t| *t != "run");
+                (tokens.next().is_some() && tokens.next() == Some("ship"))
+                    .then(|| (p.pid.clone(), tokens.next().unwrap_or_default().to_string()))
+            })
+            .collect()
+    }
+
+    fn shells_above(table: &[Proc], ships: &HashSet<String>) -> HashSet<String> {
+        let mut found = HashSet::new();
+        for ship in ships {
+            let mut pid = ship.clone();
+            while let Some(parent) = table
+                .iter()
+                .find(|p| p.pid == pid)
+                .and_then(|p| table.iter().find(|up| up.pid == p.ppid))
+                .filter(|up| matches!(Self::program(&up.command), Some("sh" | "bash" | "zsh")))
+            {
+                pid = parent.pid.clone();
+                if !found.insert(pid.clone()) {
+                    break;
+                }
+            }
+        }
+        found
     }
 
     fn mine(table: &[Proc]) -> HashSet<String> {
@@ -65,7 +117,7 @@ impl Busy {
         };
         live.commands
             .iter()
-            .filter_map(|c| Path::new(c.split_whitespace().next()?).file_name())
+            .filter_map(|c| Path::new(c.text.split_whitespace().next()?).file_name())
             .any(|name| BUILDERS.iter().any(|b| name == *b))
     }
 
@@ -74,7 +126,7 @@ impl Busy {
             return true;
         };
         let live_cmd = live.commands.iter().any(|c| {
-            let tokens: Vec<&str> = c.split_whitespace().collect();
+            let tokens: Vec<&str> = c.text.split_whitespace().collect();
             tokens.windows(2).any(|pair| pair == ["run", "live"])
                 && tokens
                     .last()
@@ -111,7 +163,7 @@ impl Busy {
             })
     }
 
-    pub fn holds(&self, folder: &Path) -> bool {
+    fn used_by(&self, folder: &Path, who: impl Fn(&Live, &str) -> bool) -> bool {
         let (Some(live), Ok(real)) = (&self.0, folder.canonicalize()) else {
             return true;
         };
@@ -121,11 +173,35 @@ impl Busy {
         let names = [folder.display().to_string(), real.display().to_string()];
         live.commands
             .iter()
-            .any(|c| names.iter().any(|n| c.contains(n.as_str())))
+            .filter(|c| who(live, &c.pid))
+            .any(|c| names.iter().any(|n| c.text.contains(n.as_str())))
             || live
                 .cwds
                 .iter()
-                .any(|cwd| cwd.starts_with(&real) || cwd.starts_with(folder))
+                .filter(|(pid, _)| who(live, pid))
+                .any(|(_, cwd)| cwd.starts_with(&real) || cwd.starts_with(folder))
+    }
+
+    pub fn holds(&self, folder: &Path) -> bool {
+        self.used_by(folder, |_, _| true)
+    }
+
+    pub fn holds_work(&self, folder: &Path) -> bool {
+        self.used_by(folder, |live, pid| !live.quiet.contains(pid))
+    }
+
+    pub fn ship_commits_in(&self, folder: &Path) -> Vec<String> {
+        let Some(live) = &self.0 else {
+            return vec![];
+        };
+        if !folder.is_dir() {
+            return vec![];
+        }
+        live.ships
+            .iter()
+            .filter(|(ship, _)| self.used_by(folder, |_, pid| pid == ship.as_str()))
+            .map(|(_, sha)| sha.clone())
+            .collect()
     }
 
     fn is_worker_fix(name: &str, prefix: &str) -> bool {
@@ -160,12 +236,17 @@ impl Busy {
     }
 
     pub fn state_holds(state: &Path, folder: &Path) -> bool {
+        let hand = folder
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|name| HandHolds::holds_folder(state, name));
+        hand || Self::lane_holds(state, folder)
+    }
+
+    pub fn lane_holds(state: &Path, folder: &Path) -> bool {
         let Some(name) = folder.file_name().and_then(|n| n.to_str()) else {
             return false;
         };
-        if HandHolds::holds_folder(state, name) {
-            return true;
-        }
         if let Some(pid) = Lane::hand_pid(name) {
             return files::alive(pid);
         }

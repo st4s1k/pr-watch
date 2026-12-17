@@ -57,13 +57,20 @@ const CLONE_TARGETS: [&str; 5] = [
     "dev/ticketboard/crates/ticketboard/target",
 ];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Clone,
+    Folder,
+    Waiting,
+}
+
 struct Candidate {
     newest: Option<SystemTime>,
     folder: PathBuf,
     target: PathBuf,
     why: String,
     low: bool,
-    in_clone: bool,
+    kind: Kind,
     on_builds: bool,
 }
 
@@ -268,6 +275,34 @@ impl TargetSweep {
         };
         say(tools, &line);
         Some(line)
+    }
+
+    fn delete_but_release(tools: &Path, target: &Path, why: &str) -> Option<String> {
+        if !target.ends_with("dev/board-window/target") {
+            return Self::delete(tools, target, why);
+        }
+        let mut size = 0;
+        for entry in fs::read_dir(target).ok()?.flatten() {
+            if entry.file_name() == "release" {
+                continue;
+            }
+            let path = entry.path();
+            size += Disk::size(&path);
+            let _ = if path.is_dir() {
+                fs::remove_dir_all(&path)
+            } else {
+                fs::remove_file(&path)
+            };
+        }
+        let line = format!(
+            "target-sweep: deleted {} but release, {} GB freed ({why})",
+            target.display(),
+            Disk::gb(size)
+        );
+        (size > 0).then(|| {
+            say(tools, &line);
+            line
+        })
     }
 
     pub fn drop_at(w: &dyn World, tools: &Path, folder: &Path) -> String {
@@ -493,7 +528,7 @@ impl TargetSweep {
                 target,
                 why: String::new(),
                 low: false,
-                in_clone: true,
+                kind: Kind::Clone,
                 on_builds: false,
             })
             .collect()
@@ -503,6 +538,7 @@ impl TargetSweep {
         w: &dyn World,
         tools: &Path,
         places: &[PathBuf],
+        low_main: bool,
         seen: &mut Option<Busy>,
     ) -> Vec<Candidate> {
         let state = DevHome::of(tools).join("state");
@@ -524,9 +560,17 @@ impl TargetSweep {
             if targets.is_empty() {
                 continue;
             }
-            if Busy::state_holds(&state, &folder)
-                || seen.get_or_insert_with(|| Busy::of(w)).holds(&folder)
-            {
+            let busy = seen.get_or_insert_with(|| Busy::of(w));
+            let ships = low_main && {
+                let commits = busy.ship_commits_in(&folder);
+                !commits.is_empty() && worktrees::Worktrees::waits_clean(&folder, &commits)
+            };
+            let held = if ships {
+                Busy::lane_holds(&state, &folder)
+            } else {
+                Busy::state_holds(&state, &folder)
+            };
+            if held || busy.holds_work(&folder) {
                 continue;
             }
             found.extend(targets.into_iter().map(|target| Candidate {
@@ -536,7 +580,7 @@ impl TargetSweep {
                 target,
                 why: String::new(),
                 low: false,
-                in_clone: false,
+                kind: if ships { Kind::Waiting } else { Kind::Folder },
             }));
         }
         found
@@ -584,13 +628,19 @@ impl TargetSweep {
             if c.low && Room::read(w, places).reached(c.on_builds) {
                 continue;
             }
-            let ok = if c.in_clone {
+            let ok = if c.kind == Kind::Clone {
                 !Busy::in_use(w, &c.target)
+            } else if c.kind == Kind::Waiting {
+                !Busy::lane_holds(&state, &c.folder) && !Busy::of(w).holds_work(&c.folder)
             } else {
                 !Busy::state_holds(&state, &c.folder) && !Busy::in_use(w, &c.folder)
             };
             if ok {
-                said.extend(Self::delete(tools, &c.target, &c.why));
+                said.extend(if c.kind == Kind::Waiting {
+                    Self::delete_but_release(tools, &c.target, &c.why)
+                } else {
+                    Self::delete(tools, &c.target, &c.why)
+                });
             }
         }
         said
@@ -609,7 +659,7 @@ impl TargetSweep {
             say(tools, &format!("target-sweep: {}: {why}", mark.display()));
         }
         let mut seen: Option<Busy> = None;
-        let mut entries = Self::folder_candidates(w, tools, places, &mut seen);
+        let mut entries = Self::folder_candidates(w, tools, places, room.main < LOW_GB, &mut seen);
         entries.extend(Self::clone_candidates(w, tools, &mut seen));
         let picked = Self::picked(entries, &room, now);
         said.extend(Self::delete_oldest(w, tools, places, picked));

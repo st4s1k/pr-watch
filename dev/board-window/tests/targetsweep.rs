@@ -2124,3 +2124,158 @@ fn a_hand_builds_folder_between_two_cargo_calls_keeps_its_target() {
     assert!(hand.join("target").exists(), "the work folder's own target");
     let _ = fs::remove_dir_all(&dir);
 }
+
+fn parented(pid: &str, ppid: &str, command: &str) -> Proc {
+    Proc {
+        ppid: ppid.into(),
+        ..proc(pid, command)
+    }
+}
+
+struct Waiting {
+    dir: PathBuf,
+    tools: PathBuf,
+    work: PathBuf,
+    asleep: PathBuf,
+    seed: PathBuf,
+}
+
+impl Waiting {
+    fn new(name: &str) -> Waiting {
+        let dir = temp(name);
+        let tools = dir.join("clone/dev");
+        let work = dir.join("pr-watch-work");
+        let asleep = full_folder(&work.join("asleep"), 9);
+        put(
+            &asleep.join("dev/board-window/target/release/prw-dev"),
+            "bin",
+        );
+        put(&asleep.join(".gitignore"), "target\n");
+        git_ok(&asleep, &["init", "-b", "main"]);
+        git_ok(&asleep, &["config", "user.name", "test"]);
+        git_ok(&asleep, &["config", "user.email", "test@example.invalid"]);
+        git_ok(&asleep, &["add", "."]);
+        git_ok(&asleep, &["commit", "-m", "init"]);
+        let seed = full_folder(&work.join("seed"), 1);
+        let hold = prw_dev::loops::handholds::HandHolds::put(
+            &tools.join("state"),
+            "asleep",
+            &asleep.display().to_string(),
+        );
+        assert!(hold);
+        Waiting {
+            dir,
+            tools,
+            work,
+            asleep,
+            seed,
+        }
+    }
+
+    fn world(free: f64, procs: Vec<Proc>, folder_users: &[(&str, &Path)]) -> Fake {
+        Fake {
+            free,
+            procs: Ok(procs),
+            cwds: Ok(folder_users
+                .iter()
+                .map(|(pid, at)| ((*pid).to_string(), at.to_path_buf()))
+                .collect()),
+            ..idle(0)
+        }
+    }
+
+    fn head(&self) -> String {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(&self.asleep)
+            .args(["rev-parse", "--short", "HEAD"])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    fn ship(&self) -> Vec<Proc> {
+        self.ship_of(&self.head())
+    }
+
+    fn ship_of(&self, sha: &str) -> Vec<Proc> {
+        let ship = format!(
+            "{}/dev/board-window/target/release/prw-dev run ship {sha} /x/answer title",
+            self.asleep.display()
+        );
+        vec![
+            parented("49", "1", "/bin/zsh -c build"),
+            parented("50", "49", &ship),
+        ]
+    }
+
+    fn run(&self, w: &Fake) {
+        TargetSweep::net_at(w, &self.tools, std::slice::from_ref(&self.work));
+    }
+}
+
+#[test]
+fn a_folder_where_only_a_ship_waits_goes_on_a_low_disk_but_keeps_its_release() {
+    let t = Waiting::new("ship-waits");
+    let users = [("50", t.asleep.as_path()), ("49", t.asleep.as_path())];
+    t.run(&Waiting::world(20.0, t.ship(), &users));
+    assert!(!t.asleep.join("target").exists());
+    let board = t.asleep.join("dev/board-window/target");
+    assert!(
+        board.join("release/prw-dev").exists(),
+        "a red ship starts again"
+    );
+    assert!(!board.join("debug").exists());
+    assert!(
+        t.seed.join("target").exists(),
+        "the newest full target stays"
+    );
+    let _ = fs::remove_dir_all(&t.dir);
+}
+
+#[test]
+fn a_hand_hold_keeps_its_folder_on_a_low_disk_when_no_ship_waits() {
+    let t = Waiting::new("hand-held");
+    t.run(&Waiting::world(20.0, vec![], &[]));
+    assert!(t.asleep.join("target").exists());
+    let _ = fs::remove_dir_all(&t.dir);
+}
+
+#[test]
+fn a_ship_waiting_folder_stays_while_the_disk_has_room() {
+    let t = Waiting::new("ship-room");
+    let users = [("50", t.asleep.as_path())];
+    t.run(&Waiting::world(100.0, t.ship(), &users));
+    assert!(t.asleep.join("target").exists());
+    let _ = fs::remove_dir_all(&t.dir);
+}
+
+#[test]
+fn a_cargo_in_a_ship_waiting_folder_keeps_it() {
+    let t = Waiting::new("ship-and-cargo");
+    let mut procs = t.ship();
+    procs.push(parented("60", "1", "cargo test"));
+    let users = [("50", t.asleep.as_path()), ("60", t.asleep.as_path())];
+    t.run(&Waiting::world(20.0, procs, &users));
+    assert!(t.asleep.join("target").exists());
+    let _ = fs::remove_dir_all(&t.dir);
+}
+
+#[test]
+fn a_folder_with_edits_not_in_the_waiting_commit_stays() {
+    let t = Waiting::new("ship-dirty");
+    put(&t.asleep.join("src/main.rs"), "fn main() { more(); }\n");
+    let users = [("50", t.asleep.as_path()), ("49", t.asleep.as_path())];
+    t.run(&Waiting::world(20.0, t.ship(), &users));
+    assert!(t.asleep.join("target").exists(), "the agent still edits");
+    let _ = fs::remove_dir_all(&t.dir);
+}
+
+#[test]
+fn a_ship_of_another_commit_does_not_free_the_folder() {
+    let t = Waiting::new("ship-other");
+    let users = [("50", t.asleep.as_path()), ("49", t.asleep.as_path())];
+    t.run(&Waiting::world(20.0, t.ship_of("deadbee"), &users));
+    assert!(t.asleep.join("target").exists(), "the agent builds on");
+    let _ = fs::remove_dir_all(&t.dir);
+}

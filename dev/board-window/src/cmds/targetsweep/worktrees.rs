@@ -116,6 +116,16 @@ impl Worktrees {
         Self::removed(tools, clone, folder, &["--force"])
     }
 
+    pub fn waits_clean(folder: &Path, commits: &[String]) -> bool {
+        let Some(head) = Self::git_stdout(folder, &["rev-parse", "HEAD"]) else {
+            return false;
+        };
+        let waits = commits.iter().any(|sha| {
+            !sha.is_empty() && (head.starts_with(sha.as_str()) || sha.starts_with(&head))
+        });
+        waits && Self::git_stdout(folder, &["status", "--porcelain"]).is_some_and(|s| s.is_empty())
+    }
+
     pub fn prune_at(
         w: &dyn World,
         tools: &Path,

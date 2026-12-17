@@ -715,6 +715,9 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
   rules. It keeps `dev/board-window/target/release` and skips only a target that a running process works in or names.
   It also prunes clean detached non-runner worktrees under the work folder that are idle for over 24 hours and have no
   active state or process.
+  Under 30 GB free on the main disk a folder where only a `prw-dev run ship` of the commit it holds waits, with no unsaved edit (the ship and the shells
+  above it are no use of the folder), goes too, hand hold or not, except its `dev/board-window/target/release`, so a red ship
+  starts again. A cargo, rustc or test program in the folder keeps it.
 A folder that a process works in or names is kept. So is one where the check fails. `net` checks again just before
 each delete, so a build that starts while it deletes keeps its folder. A folder outside the work folder
 and the agent worktrees has no twin on the builds disk, so a test never touches the disk.

@@ -22,7 +22,11 @@ pub const RULES_TESTS: &str = "test(/^rules::/)";
 pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
 const LOST: &str = "[double-spawn] failed to exec";
-pub(crate) const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
+pub(crate) const CRATES: [&str; 3] = [
+    "dev/board-window",
+    "dev/ticketboard/crates/ticketboard",
+    "dev/cargo-slot",
+];
 pub(super) const BOARD_CRATE: &str = "dev/board-window";
 pub const BOARD_CRATES: [&str; 10] = [
     "crates/ui",

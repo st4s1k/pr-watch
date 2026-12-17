@@ -1,4 +1,5 @@
 use crate::cmds::devhome::DevHome;
+use crate::cmds::devsetup::compilers::CompilerLimit;
 use crate::cmds::files;
 use crate::cmds::strings::Strings;
 use crate::cmds::windowstest::BRANCH_PREFIX;
@@ -362,11 +363,15 @@ impl GitHooks {
             !head.is_empty() && std::fs::read_to_string(&mark).is_ok_and(|s| s.trim() == head);
         if !already {
             let manifest = tools.join("board-window/Cargo.toml");
-            let built = Command::new(Program::cargo())
+            let mut build = Command::new(Program::cargo());
+            build
                 .args(["build", "--release", "--manifest-path"])
                 .arg(&manifest)
-                .current_dir(tools)
-                .output();
+                .current_dir(tools);
+            if let Some(program) = CompilerLimit::present(tools) {
+                build.env("RUSTC_WRAPPER", program);
+            }
+            let built = build.output();
             match built {
                 Ok(out) if out.status.success() => {
                     if let Some(repo) = tools.parent() {

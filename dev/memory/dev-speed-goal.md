@@ -13,7 +13,7 @@ Dig of that day found 2 limits:
 - Claude week: built item ≈ 0.22 % of week → ~450 items/week; 100x items needs 100x week.
 → goal = less waiting + less usage per item.
 
-Step 1 queued high in Tools 2026-12-08: cloud build of App bugs + Refactor runs the item's full check; Mac runs only the replay's short check (DECISIONS "At most two cargo builds at once on this Mac", Then 2026-12-08). Parked b/c devboard doesn't build on Linux; came back as 1 L item w/ the Linux work in it.
+Step 1 queued high in Tools 2026-12-08: cloud build of App bugs + Refactor runs the item's full check; Mac runs only the replay's short check (DECISIONS "At most two cargo checks at once on this Mac, and builds share one number of compilers (2026-12-17)", Then 2026-12-08). Parked b/c devboard doesn't build on Linux; came back as 1 L item w/ the Linux work in it.
 
 Progress measured 2026-12-09:
 - Pushes to main: 23 (12-02), 41 (12-06), 54 (12-07), 53 (12-08). Goal hasn't moved them yet.

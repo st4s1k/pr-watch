@@ -566,7 +566,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Two tools, kept apart in the code: `pr-watch` reviews, `ticket-workflow` delivers; both ship inside the app, never on PATH (2026-12-01).](decisions/two-tools-prw-reviews-others-prs-dlvr-delivers-yours.md)** — 2026-12-01
 - **[There is no server: the app is one process that holds the window and the loops (2026-12-01).](decisions/there-is-no-server-the-app-is-one-process-that.md)** — 2026-12-01
 - **[The runners' cargo builds on a disk of its own, whose fsevents log is off](decisions/the-runners-cargo-builds-on-a-disk-of-its-own.md)** — 2026-11-24
-- **[At most two cargo builds at once on this Mac](decisions/at-most-two-cargo-builds-at-once-on-this-mac.md)** — 2026-11-24
+- **[At most two cargo checks at once on this Mac, and builds share one number of compilers (2026-12-17)](decisions/at-most-two-cargo-builds-at-once-on-this-mac.md)** — 2026-11-24
 - **[The window never waits: a wait on GitHub, Jira, git or a session shows a marker in its own place (2026-11-24).](decisions/the-window-never-waits-whatever-waits-on-github-ji.md)** — 2026-11-24
 - **[The status bar's left words show only a wait or a failure (2026-12-03).](decisions/the-status-bars-left-words-show-only-a-wait-or-a.md)** — 2026-12-03
 - **[The dev tools' local files live in ~/.pr-watch-dev](decisions/the-dev-tools-local-files-live-in-pr-watch-dev.md)** — 2026-11-24

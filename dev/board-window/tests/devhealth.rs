@@ -84,6 +84,7 @@ fn world() -> Facts {
         builds_compact_failed: None,
         builds_compact_runs: 0,
         free_gb: 100.0,
+        compiler_gone: None,
         parked: vec![],
         clone_behind: false,
         agy_telemetry: AgyTelemetry::Off,
@@ -1053,4 +1054,18 @@ fn a_stopped_worker_line_clears_when_the_worker_runs_or_is_gone() {
     let two = r#"{"tools":{"workers":2}}"#;
     assert_eq!(facts(two, &["pr-watch-tools-runner-2"]), 0);
     assert_eq!(facts(two, &["pr-watch-tools-runner"]), 1);
+}
+
+#[test]
+fn a_compiler_wrapper_that_is_gone_is_one_line() {
+    assert_eq!(lines(Facts::compiler_wrapper, &world()), none());
+    let gone = Facts {
+        compiler_gone: Some("/h/.pr-watch-dev/bin/prw-cargo-slot".into()),
+        ..world()
+    };
+    assert_eq!(
+        lines(Facts::compiler_wrapper, &gone),
+        ["every build fails: cargo's compiler wrapper /h/.pr-watch-dev/bin/prw-cargo-slot is gone (prw-dev run setup board) · dev session"]
+    );
+    assert_eq!(gone.problems().len(), 1);
 }

@@ -1,3 +1,4 @@
+use super::compilers::CompilerLimit;
 use super::exclude::Exclude;
 use super::Setup;
 use crate::cmds::devhome::DevHome;
@@ -201,6 +202,7 @@ impl BoardTools {
         let manifest = s.t.join("board-window/Cargo.toml");
         s.build_release("board", "window", "prw-dev", &manifest);
         Self::build_host(s);
+        CompilerLimit::ensure(s);
     }
 
     pub fn install_host(repo: &Path, tools: &Path) -> Result<PathBuf, crate::Error> {
@@ -223,15 +225,20 @@ impl BoardTools {
                 String::from_utf8_lossy(&out.stderr).trim().to_string(),
             ));
         }
-        let built = repo.join("target/release/pr-watch-session");
-        let bin_dir = DevHome::of(tools).join("bin");
-        fs::create_dir_all(&bin_dir).map_err(|why| crate::Error::Failed(why.to_string()))?;
-        let dest = bin_dir.join("pr-watch-session");
-        let tmp = bin_dir.join(format!("pr-watch-session.tmp.{}", std::process::id()));
-        fs::copy(&built, &tmp).map_err(|why| crate::Error::Failed(why.to_string()))?;
-        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755));
-        fs::rename(&tmp, &dest).map_err(|why| crate::Error::Failed(why.to_string()))?;
+        let dest = DevHome::of(tools).join("bin/pr-watch-session");
+        Self::put_program(&repo.join("target/release/pr-watch-session"), &dest)?;
         Ok(dest)
+    }
+
+    pub(super) fn put_program(built: &Path, dest: &Path) -> Result<(), crate::Error> {
+        let fail = |why: std::io::Error| crate::Error::Failed(why.to_string());
+        let dir = dest.parent().unwrap_or(dest);
+        fs::create_dir_all(dir).map_err(fail)?;
+        let name = dest.file_name().unwrap_or_default().to_string_lossy();
+        let tmp = dir.join(format!("{name}.tmp.{}", std::process::id()));
+        fs::copy(built, &tmp).map_err(fail)?;
+        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755));
+        fs::rename(&tmp, dest).map_err(fail)
     }
 
     fn build_host(s: &mut Setup) {

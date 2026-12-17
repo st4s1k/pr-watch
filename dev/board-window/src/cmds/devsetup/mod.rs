@@ -1,6 +1,7 @@
 pub(crate) mod agent;
 pub mod board;
 mod builds;
+pub mod compilers;
 pub mod exclude;
 mod folders;
 pub mod hooks;
@@ -41,7 +42,17 @@ const PARTS: [(&str, &str); 13] = [
 const AUTO_PARTS: [(&str, &[&str]); 6] = [
     ("builds", &["dev/board-window/src/cmds/devsetup/builds.rs"]),
     ("agent", &["dev/board-window/src/cmds/devsetup/agent.rs"]),
-    ("board", &["dev/board-window/src/cmds/devsetup/board.rs"]),
+    (
+        "board",
+        &[
+            "dev/board-window/src/cmds/devsetup/board.rs",
+            "dev/board-window/src/cmds/devsetup/compilers.rs",
+            "dev/cargo-slot/src/call.rs",
+            "dev/cargo-slot/src/lib.rs",
+            "dev/cargo-slot/src/main.rs",
+            "dev/cargo-slot/src/slots.rs",
+        ],
+    ),
     ("hooks", &["dev/board-window/src/cmds/devsetup/hooks.rs"]),
     (
         "ticketboard",

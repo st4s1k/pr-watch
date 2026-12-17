@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# At most two cargo builds at once on this Mac
+# At most two cargo checks at once on this Mac, and builds share one number of compilers (2026-12-17)
 
 The one cargo lock is two slots: `~/.cargo/prw-test.lock` and `~/.cargo/prw-test.lock.2`. A build takes whichever
 is free and waits when both are held, saying "waits for the cargo lock" in queue.log and the check's log, with who holds
@@ -15,7 +15,9 @@ the tools check, `linux-test`, a build's recheck and the window part of `prw-dev
 `Process::own_env` prepares says its caller holds a slot (`PRW_CARGO_SLOT_HELD`), so a check inside a check takes no
 second one.
 
-A cargo run by hand in a build session is not wrapped; only `prw-dev run check` waits.
+A cargo run by hand in a build session takes no check slot; only `prw-dev run check` waits. Its compilers are limited since 2026-12-17 (see the last Then).
+
+Was: At most two cargo builds at once on this Mac
 
 The debug info stays at `debug = 0`, already below line tables, so `[profile.dev]` did not change (see "Rust builds here
 carry no debug info").
@@ -26,3 +28,5 @@ or linker at 1 to 3 GB. The dev chat added this on 2026-11-24.
 Then (2026-12-08 23:08, topic dev-speed): a cloud session that builds an App bugs or Refactor item also runs the item's full check. It runs the same cargo steps as the ship on the Mac. The ship then takes the cloud's green result for the same tree. On the Mac it runs only the replay over main and its short second check in a slot. A test that needs macOS does not run in the cloud, and the release suite on the Mac runs it. The other lanes follow when these two run well. Why: on 2026-12-08 an item waited 67 minutes for a slot and then held it for 41. Cloud checks make the two slots go about 15 times further. The maintainer said "ok your pick" to the dev chat's pick.
 
 Then (2026-12-10, topic ship-lock-waits): off-Mac Linux checks no longer depend on the Claude subscription. Ready commits or the merge-train tip push to a CI branch and run on Linux with a pinned toolchain matching the Mac (1.99.1). Every lane trusts a green tree check without taking a Mac cargo slot. Why: zero of 14 ships used cloud checks when Antigravity ran first. The maintainer picked off-Mac Linux checks in quiz [speed-1].
+
+Then (2026-12-17, dev chat, topic hunt-speed-and-stability): every build under the hand worktrees' folder (`../pr-watch-work.noindex`, so the lane and hand worktrees) shares one number of compilers. Cargo's `build.rustc-wrapper` there is `~/.pr-watch-dev/bin/prw-cargo-slot` (`dev/cargo-slot`, a crate of its own with no dependency). It takes one of N lock files in `~/.cargo/prw-rustc-slots/`, runs rustc as its own process with the lock file as rustc's stdin, so the lock is held until rustc ends, also by kill -9, and the exit code, output and signals are rustc's own. N = half the cores in mode normal, all cores in mode away, read at each start from `~/.pr-watch/dev-mode.json`; a missing file means half (`Slots::count_for`, the one place of the numbers). A call that only asks (`-vV`, `--print ...`, `- --crate-name ___`) passes without a slot. All slots taken: it looks again after 20 to 100 ms; a wait never fails a build. `prw-dev run setup board` builds the program, copies it to `~/.pr-watch-dev/bin` (no sweep empties it), writes `../pr-watch-work.noindex/.cargo/config.toml` and takes the stopgap `jobs = 1` out; `prw-dev run health` says when the config names a program that is gone. The post-merge release build in the main checkout gets it through `RUSTC_WRAPPER`. Never in the repo's own `.cargo/config.toml`: other people build this repo. The two check slots stay as they are; the compiler slots are the second, finer limit under them. Downside: a build that runs beside others takes longer, and a build that runs alone on a Mac in mode normal uses half the cores. Why: 2026-12-17 13:38 to 14:05 about 9 cargo runs went at once (hand builds, lane sessions, ship checks): load 157 on 10 cores, 8.7 GB swap, and PR Watch's own check took 338 s and 493 s (normal 30 s). A cargo run by hand was not wrapped by the two check slots.

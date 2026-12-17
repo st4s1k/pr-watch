@@ -359,7 +359,7 @@ fn live_after(c: &Clone, cargo: i32, words: &[&str]) -> (Option<i32>, String) {
     std::fs::create_dir_all(home.join(".cargo/bin")).unwrap();
     std::fs::write(
         home.join(".cargo/bin/cargo"),
-        format!("#!/bin/sh\necho 'cargo says' >&2\nexit {cargo}\n"),
+        format!("#!/bin/sh\necho 'cargo says wrapper='$RUSTC_WRAPPER >&2\nexit {cargo}\n"),
     )
     .unwrap();
     std::fs::set_permissions(
@@ -371,6 +371,7 @@ fn live_after(c: &Clone, cargo: i32, words: &[&str]) -> (Option<i32>, String) {
     program
         .args(["run", "live-after", "abc1234"])
         .args(words)
+        .env_remove("RUSTC_WRAPPER")
         .env("HOME", &home)
         .env("PR_WATCH_TOOLS", c.repo.join("dev"));
     let out = program.output().unwrap();
@@ -410,4 +411,26 @@ fn live_after_builds_first_and_a_failed_build_runs_no_setup() {
     );
     assert_eq!(live_after(&c, 0, &["board", "hooks"]).0, Some(0));
     assert_eq!(c.ran(), ["run setup board hooks"]);
+}
+
+#[test]
+fn live_after_builds_with_the_compiler_wrapper_only_when_it_is_installed() {
+    let c = Clone::new("live-after-wrapper");
+    let (_, said) = live_after(&c, 1, &[]);
+    assert!(said.contains("cargo says wrapper=\n"), "{said}");
+    let program = prw_dev::cmds::devsetup::compilers::CompilerLimit::installed(&c.repo.join("dev"));
+    std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+    std::fs::write(&program, "").unwrap();
+    let (_, said) = live_after(&c, 1, &[]);
+    assert!(
+        said.contains(&format!("cargo says wrapper={}\n", program.display())),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_change_to_the_wrapper_crate_runs_the_board_part() {
+    let c = Clone::new("wrapper-part");
+    c.pull_files(&[("slot count", "dev/cargo-slot/src/slots.rs")], &c.repo);
+    assert_eq!(c.ran(), [format!("run live-after {} board", c.short())]);
 }

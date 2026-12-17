@@ -5,6 +5,7 @@ use super::worker::{LaneWorker, BUILD_LANES};
 use super::World;
 use crate::buildsdisk::{BuildsDisk, COMPACTED_MARK, WASTE_GB};
 use crate::cmds::devhome::DevHome;
+use crate::cmds::devsetup::compilers::CompilerLimit;
 use crate::cmds::told::Told;
 use crate::diskfull::{DiskFull, LOW_GB};
 use crate::queue::Queue;
@@ -73,6 +74,7 @@ pub struct Facts {
     pub builds_compact_failed: Option<String>,
     pub builds_compact_runs: u32,
     pub free_gb: f64,
+    pub compiler_gone: Option<std::path::PathBuf>,
     pub parked: Vec<(String, String)>,
     pub clone_behind: bool,
     pub agy_telemetry: AgyTelemetry,
@@ -720,6 +722,23 @@ impl Facts {
         out
     }
 
+    pub fn compiler_wrapper(&self) -> Vec<Problem> {
+        self.compiler_gone
+            .iter()
+            .map(|program| {
+                Problem::new(
+                    "compilers",
+                    format!(
+                        "every build fails: cargo's compiler wrapper {} is gone (prw-dev run setup board)",
+                        program.display()
+                    ),
+                    "dev session",
+                    String::new(),
+                )
+            })
+            .collect()
+    }
+
     pub fn disk_room(&self) -> Vec<Problem> {
         if self.free_gb >= LOW_GB {
             return vec![];
@@ -824,6 +843,7 @@ impl Facts {
             Facts::logs_clean,
             Facts::builds_disk,
             Facts::disk_room,
+            Facts::compiler_wrapper,
             Facts::agy_telemetry,
             Facts::sources_run,
             Facts::serve_answers,
@@ -991,6 +1011,7 @@ impl Facts {
                 .parse()
                 .unwrap_or(0),
             free_gb: DiskFull::main_free_gb(),
+            compiler_gone: CompilerLimit::gone(&crate::reader::sessions::work_of(w.tools)),
             parked: Self::parked_items(w),
             clone_behind: Self::clone_behind(w),
             agy_telemetry: AgyTelemetry::read(

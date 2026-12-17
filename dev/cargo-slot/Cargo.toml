@@ -1,0 +1,40 @@
+# The compiler count's gate: cargo's rustc-wrapper that lets only so many compilers run at once on this Mac, never
+# shipped, not in the PR Watch workspace, no dependencies so it builds in a second (DECISIONS "At most two cargo builds at
+# once on this Mac").
+[package]
+name = "prw-cargo-slot"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+too_many_lines = "allow"
+similar_names = "allow"
+doc_markdown = "allow"
+unreadable_literal = "allow"
+clone_on_ref_ptr = "warn"
+rc_buffer = "warn"
+todo = "warn"
+dbg_macro = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "prw-cargo-slot"
+path = "src/main.rs"

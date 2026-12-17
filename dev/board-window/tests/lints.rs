@@ -150,6 +150,7 @@ fn every_crate_takes_the_one_lint_table() {
         for own in [
             "dev/board-window/Cargo.toml",
             "dev/ticketboard/crates/ticketboard/Cargo.toml",
+            "dev/cargo-slot/Cargo.toml",
         ] {
             assert_eq!(table(&manifest(own), name), lines, "{own} {name}");
         }

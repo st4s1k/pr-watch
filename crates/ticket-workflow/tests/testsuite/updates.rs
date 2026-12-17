@@ -826,6 +826,8 @@ mod release_cut {
                 .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
                 .env("PRW", self.s.root().join("stub/prw"))
                 .env("RELEASE_WAIT", "0")
+                // a computer may have a scan of its own for real files: it can't read the fake ones
+                .env("RELEASE_SCAN", self.s.root().join("no-scan"))
                 .envs(env.iter().copied())
                 .env("GIT_AUTHOR_NAME", "t")
                 .env("GIT_AUTHOR_EMAIL", "t@example.com")
@@ -1201,6 +1203,57 @@ mod release_cut {
         assert!(!out.status.success(), "{log}");
         assert_eq!(w.remote_tags(), "v1.0.0");
         assert!(!w.api_log().contains("create "), "{}", w.api_log());
+    }
+
+    #[test]
+    fn a_find_in_the_built_files_takes_the_release_back() {
+        let w = World::new(CHANGES);
+        let before = said(&git(&w.work, &["rev-parse", "main"]));
+        let scan = w.s.root().join("stub/scan");
+        program(
+            &scan,
+            "echo a-line-of-the-report\necho 'STOP: 1 find'\nexit 1\n",
+        );
+        let out = w.release_with(&["v1.1.0"], &[("RELEASE_SCAN", scan.to_str().unwrap())]);
+        let log = printed(&out);
+        assert!(!out.status.success(), "{log}");
+        assert!(log.contains("STOP: 1 find"), "{log}");
+        assert_eq!(w.remote_tags(), "v1.0.0");
+        assert_eq!(said(&git(&w.work, &["tag", "-l"])), "v1.0.0");
+        assert_eq!(said(&git(&w.work, &["rev-parse", "main"])), before);
+        assert!(!w.api_log().contains("create "), "{}", w.api_log());
+    }
+
+    #[test]
+    fn the_scan_gets_every_file_that_is_uploaded() {
+        let w = World::new(CHANGES);
+        let scan = w.s.root().join("stub/scan");
+        let seen = w.s.root().join("scanned");
+        program(
+            &scan,
+            &format!("basename -a \"$@\" > '{}'\necho CLEAN\n", seen.display()),
+        );
+        let out = w.release_with(&["v1.1.0"], &[("RELEASE_SCAN", scan.to_str().unwrap())]);
+        let log = printed(&out);
+        assert!(out.status.success(), "{log}");
+        assert!(log.contains("the built files are clean: CLEAN"), "{log}");
+        let seen = fs::read_to_string(&seen).unwrap();
+        let calls = w.api_log();
+        let upload = calls
+            .lines()
+            .find(|line| line.starts_with("upload v1.1.0"))
+            .unwrap_or_else(|| panic!("no upload in:\n{calls}"));
+        let uploaded: Vec<&str> = upload
+            .split_whitespace()
+            .filter_map(|word| word.rsplit_once('/').map(|(_, name)| name))
+            .collect();
+        assert!(uploaded.len() > 10, "{upload}");
+        for name in uploaded {
+            assert!(
+                seen.lines().any(|line| line == name),
+                "{name} was not scanned:\n{seen}"
+            );
+        }
     }
 
     #[test]

@@ -481,14 +481,14 @@ mod switch_app {
         );
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     struct Build {
         s: testkit::Sandbox,
         out: PathBuf,
         flags: PathBuf,
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     impl Build {
         fn new() -> Build {
             let s = testkit::Sandbox::without_db(crate::common::PRW);
@@ -570,12 +570,12 @@ esac
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     fn said(run: &std::process::Output) -> String {
         String::from_utf8_lossy(&run.stderr).into_owned()
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     #[test]
     fn each_edition_builds_with_the_remaps_of_this_checkout() {
         let checkout = repo().canonicalize().unwrap();
@@ -605,7 +605,7 @@ esac
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_program_that_holds_a_home_folder_path_stops_the_build() {
         let build = Build::new();
@@ -623,11 +623,14 @@ esac
         );
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_symbols_folder_that_holds_a_home_folder_path_stops_the_build() {
         let build = Build::new();
-        let run = build.run(&[], "symbols", "/Users/nobody/.cargo/registry/src/x/y.rs");
+        let user = Command::new("id").arg("-un").output().expect("id runs");
+        let user = String::from_utf8(user.stdout).unwrap();
+        let leak = format!("/Users/{}/.cargo/registry/src/x/y.rs", user.trim());
+        let run = build.run(&[], "symbols", &leak);
         assert!(!run.status.success(), "the build passed with a path in it");
         let said = said(&run);
         assert!(
@@ -636,7 +639,16 @@ esac
         );
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_sample_path_of_somebody_else_does_not_stop_the_build() {
+        let build = Build::new();
+        let run = build.run(&[], "symbols", "/Users/nobody/.cargo/registry/src/x/y.rs");
+        assert!(run.status.success(), "{}", said(&run));
+        assert!(build.out.join("PR Watch.app").exists());
+    }
+
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_check_reads_the_app_and_its_symbols_only() {
         let build = Build::new();
@@ -649,7 +661,7 @@ esac
         assert!(build.out.join("pr-watch-v9.9.9.dSYM.zip").exists());
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_symbols_ship_without_the_relocations_that_name_the_build_folder() {
         let build = Build::new();

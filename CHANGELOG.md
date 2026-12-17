@@ -33,45 +33,9 @@ no line, or a file whose first heading differs from its line.
 - **Changed** A page read now parses the ticket list once instead of up to three times per ticket.
 - **Changed** The session pulse keeps its 60-second stamp in memory, so idle minutes no longer trigger full page reads.
 
-### Published builds carry no folder names of the computer that built them
-
-- **Fixed** The app and its tools no longer contain the folder path of the Mac they were built on.
-
-### Show already-there review findings in Detail
-
-- **Fixed** A pull request with only already-there review findings now shows them in Detail.
-  The Review fold starts open and includes the findings count in its header.
-- **Fixed** The clear summary in Detail no longer lists Review as clear when review findings are present.
-
-### Include My tickets on the left rail in the README dashboard screenshot
-
-- **Fixed** Nothing changes for you in the app, only the documentation screenshots. `docs/using/dashboard-all.png` and
-  `docs/using/window.png` now show **My tickets** in the left rail.
-
-### Fixed Windows Clippy unused imports in session host tests
-
-- **Fixed** Nothing changes for you, only a test. Imports used only by the Unix session host test now live inside that test so Windows Clippy passes.
-
-### Preserve markdown formatting when copying chat text
-
-- **Fixed** Dragging across chat text and pressing Cmd+C now keeps markdown formatting.
-  Inline code keeps backticks without stray thin spaces, bold text keeps `**` markers, and links
-  keep their URLs. Headings, lists, quotes, mixed code blocks, and tables also keep their markdown
-  markers.
-- **Fixed** Right-clicking selected chat text and picking `Copy` or `Quote` now matches Cmd+C.
-  The context menu also keeps your selected slice instead of falling back to the whole message.
-
-### Keep dev_panes frame ticks from freeing old board readings
-
-- **Fixed** Dev panes frame ticks no longer drop old board readings on the UI thread. Freeing old readings now runs on a background thread, so live updates do not block a window frame.
-
-### Updated development and dashboard docs for PR Watch Plus
-
-- **Changed** Nothing changes in the app. The release docs in `docs/development/README.md` now list PR Watch, PR Watch Plus, and PR Watch (Dev).
-- **Changed** The dashboard guide in `docs/using/README.md` now notes that **My PRs** and **My tickets** are in PR Watch Plus.
-
 ## 2026-12
 
+- [v1.442.1](changelog/v1.442.1.md) · 2026-12-17 · Published builds carry no folder names of the computer that built them; Show already-there review findings in Detail; Include My tickets on the left rail in the README dashboard screenshot; Fixed Windows Clippy unused imports in session host tests; Preserve markdown formatting when copying chat text; Keep dev_panes frame ticks from freeing old board readings; Updated development and dashboard docs for PR Watch Plus
 - [v1.442.0](changelog/v1.442.0.md) · 2026-12-16 · Check rounds no longer wait for Antigravity's usage; PR Watch and PR Watch Plus editions; Updated Usage day navigation docs; Rewrote review and dashboard docs into scannable pages; Updated Activity docs and Jira ticket skill
 - [v1.441.0](changelog/v1.441.0.md) · 2026-12-16 · Added week, day, and 5h charts and pace gate to app Usage
 - [v1.440.0](changelog/v1.440.0.md) · 2026-12-16 · Updated ticket settings and state diagram docs; Save and adapt rules from PR comments into Your instructions; Stop warning that a release download is a slow GitHub call

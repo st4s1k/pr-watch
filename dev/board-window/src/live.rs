@@ -5,7 +5,7 @@ use eframe::egui::Context;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, Weak};
@@ -16,6 +16,15 @@ const QUIET: Duration = Duration::from_millis(60);
 const EVERY: Duration = Duration::from_secs(30);
 const POLL_EVERY: Duration = Duration::from_millis(50);
 const WATCHED: [&str; 4] = ["state", "queue", "sessions", "topics"];
+
+#[derive(Clone, Copy)]
+pub struct Pace {
+    pub net: Duration,
+}
+
+impl Pace {
+    pub const LIVE: Pace = Pace { net: EVERY };
+}
 
 pub type Reading = Result<Value, Error>;
 
@@ -160,6 +169,25 @@ pub fn its_own(path: &Path) -> bool {
         || name.starts_with("suite-")
 }
 
+pub fn quiet(path: &Path) -> bool {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    path.extension().is_some_and(|e| e == "lock")
+        || name.starts_with(".mac-")
+        || matches!(
+            name,
+            ".watchdog-up" | ".watchdog-pids" | ".gate-ask" | "health.json" | "health-logins.json"
+        )
+        || path.components().any(|c| {
+            c.as_os_str()
+                .to_str()
+                .is_some_and(|s| s.ends_with(".lock.d"))
+        })
+}
+
+pub fn wakes(paths: &[PathBuf]) -> bool {
+    !paths.iter().all(|p| its_own(p) || quiet(p))
+}
+
 pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
     guarded(|| {
         let mut read = json!({});
@@ -200,7 +228,7 @@ fn watch_all<W: Watcher + Send + 'static>(mut watcher: W, tools: &Path) -> Box<d
 
 fn watching(tools: &Path, poll: bool, wake: Sender<()>) -> Option<Box<dyn Watcher + Send>> {
     let on_event = move |event: notify::Result<notify::Event>| {
-        if event.is_ok_and(|e| !e.paths.iter().all(|p| its_own(p))) {
+        if event.is_ok_and(|e| wakes(&e.paths)) {
             let _ = wake.send(());
         }
     };
@@ -220,7 +248,7 @@ fn watching(tools: &Path, poll: bool, wake: Sender<()>) -> Option<Box<dyn Watche
 
 pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
     crate::quota_beat::QuotaBeat::start(tools);
-    run(tools, ctx, false, read)
+    run(tools, ctx, false, Pace::LIVE, read)
 }
 
 pub fn start_with(
@@ -228,13 +256,23 @@ pub fn start_with(
     ctx: Option<Context>,
     read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
 ) -> Live {
-    run(tools, ctx, true, read)
+    run(tools, ctx, true, Pace::LIVE, read)
+}
+
+pub fn start_paced(
+    tools: &Path,
+    ctx: Option<Context>,
+    pace: Pace,
+    read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
+) -> Live {
+    run(tools, ctx, true, pace, read)
 }
 
 fn run(
     tools: &Path,
     ctx: Option<Context>,
     poll: bool,
+    pace: Pace,
     read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
 ) -> Live {
     let (wake, woken) = channel::<()>();
@@ -252,7 +290,7 @@ fn run(
         let mut home = DevHome::of(&tools);
         loop {
             if last.is_some() {
-                match woken.recv_timeout(EVERY) {
+                match woken.recv_timeout(pace.net) {
                     Ok(()) => {
                         while woken.recv_timeout(QUIET).is_ok() {}
                         if let Some(at) = last {

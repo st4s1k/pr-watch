@@ -555,3 +555,97 @@ fn dropping_live_ends_the_reader_thread() {
         .recv_timeout(Duration::from_secs(10))
         .expect("reader thread should exit when Live is dropped");
 }
+
+const QUIET_FILES: [&str; 9] = [
+    "ship.lock",
+    "ship.lock.d/pid",
+    ".watchdog-up",
+    ".watchdog-pids",
+    ".mac-sleep",
+    ".mac-dark",
+    ".gate-ask",
+    "health.json",
+    "health-logins.json",
+];
+
+fn put(w: &World, name: &str, text: &str) {
+    let path = w.path().join("state").join(name);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+#[test]
+fn lock_and_heartbeat_events_wake_no_read_and_news_and_mixed_events_do() {
+    for name in QUIET_FILES {
+        let path = Path::new("/t/state").join(name);
+        assert!(!live::wakes(&[path]), "{name} would wake the reader");
+    }
+    for (folder, name) in [
+        ("state", "queue.log"),
+        ("queue/tools", "an-item.md"),
+        ("sessions", "2026-12-17-1000-build.txt"),
+        ("topics", "x.md"),
+        ("state", "ship.lock.txt"),
+        ("state", "health.jsonl"),
+    ] {
+        let path = Path::new("/t").join(folder).join(name);
+        assert!(live::wakes(&[path]), "{folder}/{name} is news");
+    }
+    let mixed = [
+        PathBuf::from("/t/state/.watchdog-up"),
+        PathBuf::from("/t/state/queue.log"),
+    ];
+    assert!(live::wakes(&mixed));
+    let own_and_quiet = [
+        PathBuf::from("/t/state/.watchdog-up"),
+        PathBuf::from("/t/state/live.log"),
+    ];
+    assert!(!live::wakes(&own_and_quiet));
+}
+
+#[test]
+fn touching_lock_and_heartbeat_files_wakes_no_read() {
+    let w = World::new("quiet-touch");
+    for name in QUIET_FILES {
+        put(&w, name, "first");
+    }
+    let live = live::start_with(w.path(), None, counting(w.path().join("fail")));
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 1);
+    std::thread::sleep(PAUSE);
+    for name in QUIET_FILES {
+        put(&w, name, "beat");
+    }
+    assert!(
+        live.rx.recv_timeout(Duration::from_millis(1500)).is_err(),
+        "a lock or heartbeat file woke a read"
+    );
+    w.touch("queue.log");
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 2);
+}
+
+#[test]
+fn each_quiet_file_is_read_again_within_the_net() {
+    let net = Duration::from_millis(600);
+    for name in QUIET_FILES {
+        let w = World::new("quiet-net");
+        put(&w, name, "old");
+        let file = w.path().join("state").join(name);
+        let live = live::start_paced(
+            w.path(),
+            None,
+            live::Pace { net },
+            move |_: &Path, _: &mut Kept| -> Reading {
+                Ok(json!({"seen": fs::read_to_string(&file).unwrap_or_default()}))
+            },
+        );
+        let first = live.rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(first.unwrap()["seen"], json!("old"));
+        std::thread::sleep(PAUSE);
+        put(&w, name, "new");
+        let next = live
+            .rx
+            .recv_timeout(net * 4)
+            .unwrap_or_else(|_| panic!("{name} is never read again"));
+        assert_eq!(next.unwrap()["seen"], json!("new"), "{name}");
+    }
+}

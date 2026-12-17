@@ -578,6 +578,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Every visual component has a style sheet in every theme, and a test holds its contrast (2026-12-03).](decisions/every-visual-component-has-a-style-sheet-in-every.md)** — 2026-12-03
 - **[PR Watch moves to a pure core one flow at a time, the ticket flow first, behind three ports shaped by its needs (2026-12-06).](decisions/pr-watch-moves-to-a-pure-core-one-flow-at-a-time.md)** — 2026-12-06
 - **[Text that only sessions read is written in programmer shorthand, and every rule keeps its why (2026-12-09).](decisions/text-between-sessions-is-programmer-shorthand.md)** — 2026-12-09
+- **[No file in the repo quotes the maintainer or describes them as a person (2026-12-17).](decisions/no-file-in-the-repo-quotes-the-maintainer.md)** — 2026-12-17
 - **[Only the installed app moves the database's schema; any other build that opens it stops on a mismatch (2026-12-09).](decisions/only-the-installed-app-moves-the-databases-schema.md)** — 2026-12-09
 - **[Topics use two fixed buckets, `Needs you` and `Open`, and settled topics are deleted once saved (2026-12-12).](decisions/topics-use-two-fixed-buckets-and-delete-settled.md)** — 2026-12-12
 - **[User docs stay scannable, under 250 lines visible, with tables instead of bullet walls and no pixel or internal trivia.](decisions/user-docs-stay-scannable-under-250-lines-visible.md)** — 2026-12-15

@@ -82,7 +82,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 - Act for PR Watch on GitHub or Jira (reviews, comments, merges, ticket moves).
 - Delete anything without the maintainer's word; then delete outright, git is the backup.
 - Edit `DECISIONS.md` or `decisions/` except to record a decision the maintainer just made, the same day, with a Why
-  line that quotes them: a new file `decisions/<name>.md` and its line in `DECISIONS.md`, as that file's top says.
+  line that gives the essence of their words, never a quote: a new file `decisions/<name>.md` and its line in `DECISIONS.md`, as that file's top says.
 
 ## When you stop
 

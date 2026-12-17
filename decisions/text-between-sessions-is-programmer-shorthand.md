@@ -17,3 +17,5 @@ The maintainer and the dev chat talk plain English. The dev chat and the dev too
 Why: the maintainer asked on 2026-12-09 to cut the tokens of an item without a weaker model (topic item-tokens). One instruction took 87 tokens in shorthand and 115 in our STE English, and the model needs no key for shorthand.
 
 Then (2026-12-09, topic item-tokens): the dev chat's own notes are shorthand too. It rereads them after every clear, and the maintainer hears its recap of them. They are the memory notes and their index, the topic files, the hand-over, `away.md` and `handover-agy.md`. The maintainer's words in them stay as said. A rewrite says each idea once and keeps every rule, its why and its date.
+
+Then (2026-12-17): the notes in this repo no longer keep the maintainer's words as said. They give the essence (see "No file in the repo quotes the maintainer or describes them as a person (2026-12-17)").

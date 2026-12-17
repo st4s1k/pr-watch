@@ -62,9 +62,12 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | look | `Palette` (`theme.rs`) | ui | 0 raw colours, 90 raw sizes and 0 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
 | egui window | `Window`, `App` | window | none: every pane reads `prw-backend` in-process through `Prw` (no HTTP server; the sample lines of `data.rs` went with part 34, when Recent moved) | none queued |
 
-Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
-crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums).
-`code_shape` also holds `long_lines` per crate (lines above 100 in each non-test function, including `board-window` and `ticketboard`).
-`code_shape` also holds `near_same_lines` per crate (non-test functions of 40+ word tokens sharing over 1/3 of 6-token runs, excluding `ticketboard`).
+Two tests keep the counts from rising: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
+crate) and `code.rs` block `owners` (`.as_str()` matches and `_ =>` arms on our own enums; crate edges and depth stay in `owners.json`).
+No file holds a count. Each test counts the change's files and the files of its base (the merge-base with `origin/main`, read from git;
+in the cloud `PRW_SHAPE_BASE` carries it) and fails when a count of any crate rose. A copy without a main says it did not compare;
+a base sha that cannot be read fails. A train compares its tip with the base, so one car that shrinks can hide one that grows; the sum still falls.
+`code_shape` also counts `long_lines` per crate (lines above 100 in each non-test function, including `board-window` and `ticketboard`).
+`code_shape` also counts `near_same_lines` per crate (non-test functions of 40+ word tokens sharing over 1/3 of 6-token runs, excluding `ticketboard`).
 `code.rs` block `code_comments` fails on any comment in a Rust file under `crates/` or `dev/`. Clippy bans `Gh::find`,
 `Command::new` and the clock reads (`crates/clippy.toml`); `core`, `store`, `types` and `adapters` are exempt.

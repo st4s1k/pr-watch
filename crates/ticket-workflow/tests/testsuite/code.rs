@@ -27,8 +27,503 @@ mod app_root {
     }
 }
 
+mod planted {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static COUNT: AtomicUsize = AtomicUsize::new(0);
+
+    pub(crate) struct Planted {
+        root: PathBuf,
+    }
+
+    impl Planted {
+        pub(crate) fn new() -> Self {
+            let root = std::env::temp_dir().join(format!(
+                "prw-planted-{}-{}",
+                std::process::id(),
+                COUNT.fetch_add(1, Ordering::SeqCst)
+            ));
+            drop(fs::remove_dir_all(&root));
+            fs::create_dir_all(&root).expect("the planted folder");
+            let planted = Planted { root };
+            planted.git(&["init", "-q", "-b", "main"]);
+            planted
+        }
+
+        pub(crate) fn root(&self) -> &Path {
+            &self.root
+        }
+
+        pub(crate) fn write(&self, path: &str, text: &str) {
+            let file = self.root.join(path);
+            fs::create_dir_all(file.parent().expect("a parent")).expect("a planted folder");
+            fs::write(file, text).expect("a planted file");
+        }
+
+        pub(crate) fn git(&self, args: &[&str]) -> String {
+            let out = Command::new("git")
+                .arg("-C")
+                .arg(&self.root)
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+                .args([
+                    "-c",
+                    "commit.gpgsign=false",
+                    "-c",
+                    "core.hooksPath=/dev/null",
+                ])
+                .args(args)
+                .env_remove("GIT_DIR")
+                .env_remove("GIT_WORK_TREE")
+                .env_remove("GIT_INDEX_FILE")
+                .output()
+                .expect("git runs");
+            assert!(
+                out.status.success(),
+                "git {args:?}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        }
+
+        pub(crate) fn commit(&self, what: &str) -> String {
+            self.git(&["add", "-A"]);
+            self.git(&["commit", "-q", "-m", what]);
+            self.git(&["rev-parse", "HEAD"])
+        }
+
+        pub(crate) fn main_is(&self, sha: &str) {
+            self.git(&["update-ref", "refs/remotes/origin/main", sha]);
+        }
+    }
+
+    impl Drop for Planted {
+        fn drop(&mut self) {
+            drop(fs::remove_dir_all(&self.root));
+        }
+    }
+}
+
+mod shape_base {
+    use super::code_shape::{key_of, off_line};
+    use std::collections::BTreeMap;
+    use std::fmt::Write as _;
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, Stdio};
+
+    pub(crate) type Keyed = (String, String, String);
+
+    pub(crate) const BASE_ENV: &str = "PRW_SHAPE_BASE";
+
+    pub(crate) struct Cell {
+        pub count: usize,
+        pub places: Vec<String>,
+    }
+
+    pub(crate) type Table = BTreeMap<String, BTreeMap<&'static str, Cell>>;
+
+    pub(crate) struct Judged {
+        pub red: Vec<String>,
+        pub note: String,
+    }
+
+    impl Judged {
+        fn said(note: String) -> Self {
+            Judged { red: vec![], note }
+        }
+
+        fn red(line: String) -> Self {
+            Judged {
+                note: line.clone(),
+                red: vec![line],
+            }
+        }
+    }
+
+    struct Blob {
+        key: String,
+        path: String,
+        sha: String,
+    }
+
+    pub(crate) struct Repo {
+        root: PathBuf,
+    }
+
+    impl Repo {
+        pub(crate) fn here() -> Self {
+            Self::at(&super::code_shape::root())
+        }
+
+        pub(crate) fn at(root: &Path) -> Self {
+            Repo {
+                root: root.to_path_buf(),
+            }
+        }
+
+        pub(crate) fn handed() -> Option<String> {
+            std::env::var(BASE_ENV).ok()
+        }
+
+        fn command(&self, args: &[&str]) -> Command {
+            let mut git = Command::new("git");
+            git.arg("-C")
+                .arg(&self.root)
+                .args(args)
+                .env_remove("GIT_DIR")
+                .env_remove("GIT_WORK_TREE")
+                .env_remove("GIT_INDEX_FILE");
+            git
+        }
+
+        fn git(&self, args: &[&str]) -> Option<Vec<u8>> {
+            let out = self.command(args).output().ok()?;
+            out.status.success().then_some(out.stdout)
+        }
+
+        fn listed(&self) -> Vec<String> {
+            let listed = self.git(&["ls-files", "-z"]).expect("git ls-files failed");
+            String::from_utf8(listed)
+                .unwrap()
+                .split('\0')
+                .filter(|path| !path.is_empty())
+                .map(String::from)
+                .collect()
+        }
+
+        pub(crate) fn tracked(&self) -> Vec<String> {
+            self.listed()
+                .into_iter()
+                .filter(|path| self.root.join(path).is_file())
+                .collect()
+        }
+
+        fn working(&self) -> Vec<Keyed> {
+            self.listed()
+                .into_iter()
+                .filter_map(|path| {
+                    let key = key_of(&path)?;
+                    let text = std::fs::read_to_string(self.root.join(&path)).ok()?;
+                    Some((key, path, text))
+                })
+                .collect()
+        }
+
+        fn merge_base(&self) -> Option<String> {
+            let out = self.git(&["merge-base", "HEAD", "origin/main"])?;
+            let sha = String::from_utf8(out).ok()?.trim().to_string();
+            (!sha.is_empty()).then_some(sha)
+        }
+
+        fn readable(&self, sha: &str) -> bool {
+            self.git(&["cat-file", "-e", &format!("{sha}^{{commit}}")])
+                .is_some()
+        }
+
+        fn counted_changes(&self, base: &str) -> Option<usize> {
+            let diff = self.git(&["diff", "--name-only", "--no-renames", "-z", base])?;
+            let diff = String::from_utf8(diff).ok()?;
+            Some(
+                diff.split('\0')
+                    .filter(|path| key_of(path).is_some())
+                    .count(),
+            )
+        }
+
+        fn blobs(&self, base: &str) -> Option<Vec<Blob>> {
+            let tree = String::from_utf8(self.git(&["ls-tree", "-r", "-z", base])?).ok()?;
+            let mut found = Vec::new();
+            for entry in tree.split('\0').filter(|entry| !entry.is_empty()) {
+                let (meta, path) = entry.split_once('\t')?;
+                if let Some(key) = key_of(path) {
+                    let sha = meta.split(' ').nth(2)?.to_string();
+                    found.push(Blob {
+                        key,
+                        path: path.to_string(),
+                        sha,
+                    });
+                }
+            }
+            Some(found)
+        }
+
+        fn at_base(&self, base: &str) -> Option<Vec<Keyed>> {
+            let blobs = self.blobs(base)?;
+            let mut child = self
+                .command(&["cat-file", "--batch"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .ok()?;
+            let mut stdin = child.stdin.take()?;
+            let mut stdout = BufReader::new(child.stdout.take()?);
+            let wanted = blobs.iter().fold(String::new(), |mut out, blob| {
+                let _ = writeln!(out, "{}", blob.sha);
+                out
+            });
+            let files = std::thread::scope(|scope| {
+                scope.spawn(move || stdin.write_all(wanted.as_bytes()));
+                let mut files = Vec::new();
+                for blob in blobs {
+                    let mut head = String::new();
+                    stdout.read_line(&mut head).ok()?;
+                    let size: usize = head.split(' ').nth(2)?.trim().parse().ok()?;
+                    let mut body = vec![0; size + 1];
+                    stdout.read_exact(&mut body).ok()?;
+                    body.truncate(size);
+                    if let Ok(text) = String::from_utf8(body) {
+                        files.push((blob.key, blob.path, text));
+                    }
+                }
+                Some(files)
+            });
+            child.wait().ok()?;
+            files
+        }
+
+        pub(crate) fn judge(
+            &self,
+            handed: Option<&str>,
+            count: impl Fn(&[Keyed]) -> Table,
+        ) -> Judged {
+            let base = match handed {
+            Some(sha) if self.readable(sha) => sha.to_string(),
+            Some(sha) => {
+                return Judged::red(format!(
+                    "the base `{sha}` handed over in {BASE_ENV} is not readable here: nothing was compared"
+                ))
+            }
+            None => match self.merge_base() {
+                Some(sha) => sha,
+                None => {
+                    return Judged::said(
+                        "no main to compare with in this copy: the guard did not compare".into(),
+                    )
+                }
+            },
+        };
+            match self.counted_changes(&base) {
+                None => Judged::red(format!("git could not compare the files with {base}")),
+                Some(0) => Judged::said(format!("no counted file differs from base {base}")),
+                Some(_) => self.compared(&base, &count),
+            }
+        }
+
+        fn compared(&self, base: &str, count: &impl Fn(&[Keyed]) -> Table) -> Judged {
+            let now = count(&self.working());
+            match self.at_base(base).map(|files| count(&files)) {
+                None => Judged::red(format!("the files of base {base} could not be read")),
+                Some(was) => Judged {
+                    red: rises(&now, &was),
+                    note: format!("compared with base {base}"),
+                },
+            }
+        }
+    }
+
+    fn rises(now: &Table, was: &Table) -> Vec<String> {
+        let mut lines = Vec::new();
+        for (key, row) in now {
+            for (what, cell) in row {
+                let before = was
+                    .get(key)
+                    .and_then(|base| base.get(what))
+                    .map_or(0, |base| base.count);
+                lines.extend(off_line(key, what, cell.count, before, &cell.places));
+            }
+        }
+        lines
+    }
+
+    mod planted_repo {
+        use super::super::code_shape::{table, Memo};
+        use super::super::planted::Planted;
+        use super::{Judged, Repo};
+        use std::fmt::Write as _;
+
+        fn long_fn(name: &str, lines: usize) -> String {
+            let mut out = format!("fn {name}() {{\n");
+            for i in 0..lines.saturating_sub(2) {
+                let _ = writeln!(out, "    let {name}_{i} = {i};");
+            }
+            out.push_str("}\n");
+            out
+        }
+
+        fn file_with(extra: &str) -> String {
+            format!("pub struct A;\n{extra}")
+        }
+
+        fn based(body: &str) -> (Planted, String) {
+            let planted = Planted::new();
+            planted.write("crates/x/src/a.rs", body);
+            let base = planted.commit("base");
+            planted.main_is(&base);
+            (planted, base)
+        }
+
+        fn judged(planted: &Planted, handed: Option<&str>) -> Judged {
+            let memo = Memo::default();
+            Repo::at(planted.root()).judge(handed, |files| table(files, &memo))
+        }
+
+        #[test]
+        fn a_shorter_long_function_is_green_and_no_file_is_edited() {
+            let (planted, base) = based(&file_with(&long_fn("long_one", 130)));
+            planted.write("crates/x/src/a.rs", &file_with(&long_fn("long_one", 120)));
+            planted.commit("shorter");
+            let found = judged(&planted, None);
+            assert!(found.red.is_empty(), "{:?}", found.red);
+            assert!(found.note.contains(&base), "{}", found.note);
+            assert_eq!(
+                planted.git(&["diff", "--name-only", &base, "HEAD"]),
+                "crates/x/src/a.rs"
+            );
+        }
+
+        #[test]
+        fn one_line_more_in_a_long_function_is_red_with_crate_count_and_place() {
+            let (planted, _) = based(&file_with(&long_fn("long_one", 130)));
+            planted.write("crates/x/src/a.rs", &file_with(&long_fn("long_one", 131)));
+            planted.commit("longer");
+            let found = judged(&planted, None);
+            assert_eq!(found.red.len(), 1, "{:?}", found.red);
+            assert!(
+                found.red[0].contains("`x` has 31 `long_lines`, base 30"),
+                "{}",
+                found.red[0]
+            );
+            assert!(found.red[0].contains("crates/x/src/a.rs:2 long_one"));
+        }
+
+        #[test]
+        fn an_equal_count_is_green() {
+            let (planted, _) = based(&file_with(&long_fn("long_one", 130)));
+            planted.write("crates/x/src/a.rs", &file_with(&long_fn("long_two", 130)));
+            planted.commit("renamed");
+            let found = judged(&planted, None);
+            assert!(found.red.is_empty(), "{:?}", found.red);
+            assert!(
+                found.note.starts_with("compared with base"),
+                "{}",
+                found.note
+            );
+        }
+
+        #[test]
+        fn a_new_crate_with_a_stray_is_red_against_a_base_of_zero() {
+            let (planted, _) = based(&file_with(""));
+            planted.write(
+                "crates/y/src/b.rs",
+                "pub struct Thing;\nfn a(state_dir: &Path) {}\n",
+            );
+            planted.commit("new crate");
+            let found = judged(&planted, None);
+            assert!(
+                found
+                    .red
+                    .iter()
+                    .any(|line| line.contains("`y` has 1 `context_first`, base 0")),
+                "{:?}",
+                found.red
+            );
+        }
+
+        #[test]
+        fn no_base_is_green_and_said() {
+            let planted = Planted::new();
+            planted.write("crates/x/src/a.rs", &file_with(&long_fn("long_one", 130)));
+            planted.commit("only");
+            let found = judged(&planted, None);
+            assert!(found.red.is_empty(), "{:?}", found.red);
+            assert!(found.note.contains("did not compare"), "{}", found.note);
+        }
+
+        #[test]
+        fn a_base_handed_over_but_not_readable_is_red() {
+            let (planted, _) = based(&file_with(""));
+            for sha in ["1234567890123456789012345678901234567890", ""] {
+                let found = judged(&planted, Some(sha));
+                assert_eq!(found.red.len(), 1, "{sha:?}");
+                assert!(found.red[0].contains("not readable"), "{}", found.red[0]);
+            }
+        }
+
+        #[test]
+        fn an_uncommitted_rise_is_red() {
+            let (planted, base) = based(&file_with(&long_fn("long_one", 130)));
+            planted.write("crates/x/src/a.rs", &file_with(&long_fn("long_one", 131)));
+            let found = judged(&planted, Some(&base));
+            assert_eq!(found.red.len(), 1, "{:?}", found.red);
+            assert!(found.red[0].contains("`x` has 31 `long_lines`, base 30"));
+        }
+
+        #[test]
+        fn a_layout_count_that_rises_is_red() {
+            let (planted, _) = based(&file_with(""));
+            planted.write(
+                "crates/x/src/a.rs",
+                &file_with("#[cfg(test)]\nmod tests {\n    fn t() {}\n}\n"),
+            );
+            planted.commit("inline tests");
+            let found = judged(&planted, None);
+            assert!(
+                found
+                    .red
+                    .iter()
+                    .any(|line| line.contains("`x` has 1 `inline_tests`, base 0")),
+                "{:?}",
+                found.red
+            );
+        }
+
+        #[test]
+        fn two_branches_that_each_shorten_a_long_function_merge_without_a_clash_and_main_is_green()
+        {
+            let both = |first: usize, second: usize| {
+                file_with(&format!(
+                    "{}\nfn gap_a() {{}}\nfn gap_b() {{}}\nfn gap_c() {{}}\nfn gap_d() {{}}\n{}",
+                    long_fn("first", first),
+                    long_fn("second", second)
+                ))
+            };
+            let (planted, base) = based(&both(130, 140));
+            planted.git(&["checkout", "-q", "-b", "one"]);
+            planted.write("crates/x/src/a.rs", &both(120, 140));
+            planted.commit("one");
+            planted.git(&["checkout", "-q", "main"]);
+            planted.git(&["checkout", "-q", "-b", "two"]);
+            planted.write("crates/x/src/a.rs", &both(130, 125));
+            planted.commit("two");
+            planted.git(&["checkout", "-q", "main"]);
+            planted.git(&["merge", "-q", "--no-edit", "one"]);
+            planted.git(&["merge", "-q", "--no-edit", "two"]);
+            let merged = planted.git(&["rev-parse", "HEAD"]);
+            let found = judged(&planted, Some(&base));
+            assert!(found.red.is_empty(), "{:?}", found.red);
+            assert!(
+                found.note.starts_with("compared with base"),
+                "{}",
+                found.note
+            );
+            planted.main_is(&merged);
+            let itself = judged(&planted, None);
+            assert!(itself.red.is_empty(), "{:?}", itself.red);
+            assert!(
+                itself.note.contains("no counted file differs"),
+                "{}",
+                itself.note
+            );
+        }
+    }
+}
+
 mod code_layout {
-    use super::code_shape::{board_sources, code, sources};
+    use super::code_shape::{board_sources, code};
     use std::collections::BTreeMap;
 
     const LISTS: [&str; 3] = ["lib.rs", "main.rs", "mod.rs"];
@@ -84,7 +579,7 @@ mod code_layout {
         path.rsplit("::").next().unwrap_or("")
     }
 
-    #[derive(Default)]
+    #[derive(Default, Clone)]
     pub(crate) struct Declared {
         pub types: Vec<String>,
         pub impls: Vec<(String, usize)>,
@@ -114,7 +609,10 @@ mod code_layout {
     }
 
     pub(crate) fn declared(text: &str) -> Declared {
-        let code = &code(text);
+        declared_in(text, &code(text))
+    }
+
+    pub(crate) fn declared_in(text: &str, code: &str) -> Declared {
         let b = code.as_bytes();
         let (mut found, mut depth, mut line) = (Declared::default(), 0usize, 1);
         for i in 0..b.len() {
@@ -209,21 +707,7 @@ mod code_layout {
         pub inline_tests: Vec<String>,
     }
 
-    pub(crate) fn layouts() -> BTreeMap<String, Layout> {
-        let mut by_crate: BTreeMap<String, Vec<(String, Declared)>> = BTreeMap::new();
-        for (key, path, text) in sources().into_iter().chain(board_sources()) {
-            by_crate
-                .entry(key)
-                .or_default()
-                .push((path, declared(&text)));
-        }
-        by_crate
-            .into_iter()
-            .map(|(key, files)| (key, layout_of(&files)))
-            .collect()
-    }
-
-    fn layout_of(files: &[(String, Declared)]) -> Layout {
+    pub(crate) fn layout_of(files: &[(String, Declared)]) -> Layout {
         let mut homes: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for (path, one) in files {
             for name in &one.types {
@@ -356,29 +840,37 @@ mod code_layout {
 }
 
 mod code_shape {
-    use serde_json::Value;
-    use std::collections::BTreeMap;
+    use super::code_growth::{extract_fns, Func};
+    use super::code_layout::{declared_in, layout_of, Declared};
+    use super::shape_base::{Cell, Keyed, Repo, Table};
+    use std::collections::{BTreeMap, HashMap};
     use std::path::{Path, PathBuf};
-    use std::process::Command;
+    use std::sync::{Arc, Mutex};
 
     pub(crate) fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
     pub(crate) fn tracked() -> Vec<String> {
-        let listed = Command::new("git")
-            .arg("-C")
-            .arg(root())
-            .args(["ls-files", "-z"])
-            .output()
-            .expect("git runs");
-        assert!(listed.status.success(), "git ls-files failed");
-        String::from_utf8(listed.stdout)
-            .unwrap()
-            .split('\0')
-            .filter(|path| !path.is_empty() && root().join(path).is_file())
-            .map(String::from)
-            .collect()
+        Repo::here().tracked()
+    }
+
+    pub(crate) fn key_of(path: &str) -> Option<String> {
+        if let Some(name) = crate_of(path) {
+            return Some(name);
+        }
+        let parts: Vec<&str> = path.split('/').collect();
+        let rust = Path::new(path).extension().is_some_and(|e| e == "rs");
+        if !rust || is_test_path(&parts) {
+            return None;
+        }
+        if path.starts_with("dev/board-window/src/") {
+            Some("board-window".to_string())
+        } else if path.starts_with("dev/ticketboard/") && parts.contains(&"src") {
+            Some("ticketboard".to_string())
+        } else {
+            None
+        }
     }
 
     fn crate_of(path: &str) -> Option<String> {
@@ -449,18 +941,16 @@ mod code_shape {
     }
 
     pub(crate) fn board_sources() -> Vec<(String, String, String)> {
+        keyed_sources("board-window")
+    }
+
+    pub(crate) fn keyed_sources(key: &str) -> Vec<(String, String, String)> {
         tracked()
             .into_iter()
-            .filter(|path| {
-                path.starts_with("dev/board-window/src/")
-                    && std::path::Path::new(path)
-                        .extension()
-                        .is_some_and(|e| e == "rs")
-            })
-            .filter(|path| !is_test_path(&path.split('/').collect::<Vec<_>>()))
+            .filter(|path| key_of(path).is_some_and(|found| found == key))
             .filter_map(|path| {
                 let text = std::fs::read_to_string(root().join(&path)).ok()?;
-                Some(("board-window".to_string(), path, text))
+                Some((key.to_string(), path, text))
             })
             .collect()
     }
@@ -599,6 +1089,24 @@ mod code_shape {
         pub long_places: Vec<String>,
         pub near_same_lines: usize,
         pub near_same_places: Vec<String>,
+    }
+
+    impl Counts {
+        pub(crate) fn places(&self, what: &str) -> &[String] {
+            match what {
+                "context_first" => &self.context_first,
+                "collection_aliases" => &self.collection_aliases,
+                "files_without_type" => &self.files_without_type,
+                "impls_outside_type_file" => &self.impls_outside_type_file,
+                "fat_libs" => &self.fat_libs,
+                "inline_tests" => &self.inline_tests,
+                "string_errors" => &self.string_errors,
+                "allow_lines" => &self.allow_lines,
+                "long_lines" => &self.long_places,
+                "near_same_lines" => &self.near_same_places,
+                _ => &self.tuple_args,
+            }
+        }
     }
 
     pub(crate) fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
@@ -822,8 +1330,8 @@ mod code_shape {
 
     pub(crate) const NOBODY: &str = "Write the type, not the function: a method on the type that owns the state folder, \
 connection, Ctx, repo or card (DECISIONS \"The code is types with methods\"). An error is the crate's `Error` enum \
-made with thiserror, never a `String`. Nobody raises a number (DECISIONS \
-\"The architecture check is never raised\").";
+made with thiserror, never a `String`. A change may not raise a count above the main it was made on, and \
+no file holds a number to raise (DECISIONS \"The architecture check is never raised\").";
 
     pub(crate) fn off_line(
         name: &str,
@@ -832,53 +1340,136 @@ made with thiserror, never a `String`. Nobody raises a number (DECISIONS \
         was: usize,
         places: &[String],
     ) -> Option<String> {
-        match now.cmp(&was) {
-            std::cmp::Ordering::Greater => {
-                let first: Vec<&str> = places.iter().take(3).map(String::as_str).collect();
-                Some(format!(
-                    "`{name}` has {now} `{what}`, baseline {was}: {}",
-                    first.join(", ")
-                ))
-            }
-            std::cmp::Ordering::Less => Some(format!(
-                "lower `{name}.{what}` to {now} in the baseline file in this change"
-            )),
-            std::cmp::Ordering::Equal => None,
-        }
+        (now > was).then(|| {
+            let first: Vec<&str> = places.iter().take(3).map(String::as_str).collect();
+            format!(
+                "`{name}` has {now} `{what}`, base {was}: {}",
+                first.join(", ")
+            )
+        })
     }
 
     type Numbers = BTreeMap<String, BTreeMap<&'static str, usize>>;
 
-    fn totals() -> (Numbers, BTreeMap<String, Counts>) {
-        count(
-            sources()
-                .into_iter()
-                .chain(board_sources())
-                .chain(super::code_growth::ticketboard_sources()),
-        )
+    struct Seen {
+        allow: Vec<String>,
+        shape: Counts,
+        declared: Option<Declared>,
+        fns: Vec<Func>,
     }
 
-    fn count(
-        files: impl IntoIterator<Item = (String, String, String)>,
-    ) -> (Numbers, BTreeMap<String, Counts>) {
-        let mut found: BTreeMap<String, Counts> = BTreeMap::new();
-        let mut blanked_files = Vec::new();
-        for (key, path, text) in files {
-            let blanked = code(&text);
-            let all = found.entry(key.clone()).or_default();
+    impl Seen {
+        fn of((key, path, text): &Keyed) -> Seen {
+            let blanked = code(text);
+            let mut seen = Seen {
+                allow: Vec::new(),
+                shape: Counts::default(),
+                declared: None,
+                fns: extract_fns(key, path, &blanked),
+            };
             if key != "ticketboard" {
-                all.allow_lines.extend(allow_lines(&path, &blanked));
+                seen.allow = allow_lines(path, &blanked);
+                seen.declared = Some(declared_in(text, &blanked));
                 if key != "board-window" {
-                    let one = shape(&path, &blanked);
-                    all.context_first.extend(one.context_first);
-                    all.collection_aliases.extend(one.collection_aliases);
-                    all.tuple_args.extend(one.tuple_args);
-                    all.string_errors.extend(one.string_errors);
+                    seen.shape = shape(path, &blanked);
                 }
             }
-            blanked_files.push((key, path, blanked));
+            seen
         }
-        let (growth, _) = super::code_growth::analyze(&blanked_files);
+    }
+
+    struct Known {
+        text: String,
+        seen: Arc<Seen>,
+    }
+
+    #[derive(Default)]
+    pub(crate) struct Memo {
+        known: Mutex<HashMap<String, Vec<Known>>>,
+    }
+
+    impl Memo {
+        fn of(&self, file: &Keyed) -> Arc<Seen> {
+            let (_, path, text) = file;
+            let known = self.known.lock().unwrap().get(path).and_then(|texts| {
+                texts
+                    .iter()
+                    .find(|one| &one.text == text)
+                    .map(|one| Arc::clone(&one.seen))
+            });
+            known.unwrap_or_else(|| {
+                let made = Arc::new(Seen::of(file));
+                self.known
+                    .lock()
+                    .unwrap()
+                    .entry(path.clone())
+                    .or_default()
+                    .push(Known {
+                        text: text.clone(),
+                        seen: Arc::clone(&made),
+                    });
+                made
+            })
+        }
+
+        fn all(&self, files: &[Keyed]) -> Vec<Arc<Seen>> {
+            let threads = std::thread::available_parallelism().map_or(1, usize::from);
+            let each = files.len().div_ceil(threads).max(1);
+            std::thread::scope(|scope| {
+                let started: Vec<_> = files
+                    .chunks(each)
+                    .map(|chunk| {
+                        scope.spawn(|| chunk.iter().map(|file| self.of(file)).collect::<Vec<_>>())
+                    })
+                    .collect();
+                started
+                    .into_iter()
+                    .flat_map(|done| done.join().expect("a file was read"))
+                    .collect()
+            })
+        }
+    }
+
+    pub(crate) fn table(files: &[Keyed], memo: &Memo) -> Table {
+        let (numbers, found) = count(files, memo);
+        numbers
+            .into_iter()
+            .map(|(key, row)| {
+                let cells = row
+                    .into_iter()
+                    .map(|(what, count)| {
+                        let places = found[&key].places(what).to_vec();
+                        (what, Cell { count, places })
+                    })
+                    .collect();
+                (key, cells)
+            })
+            .collect()
+    }
+
+    fn count(files: &[Keyed], memo: &Memo) -> (Numbers, BTreeMap<String, Counts>) {
+        let mut found: BTreeMap<String, Counts> = BTreeMap::new();
+        let mut fns = Vec::new();
+        let mut declared: BTreeMap<String, Vec<(String, Declared)>> = BTreeMap::new();
+        for ((key, path, _), seen) in files.iter().zip(memo.all(files)) {
+            let all = found.entry(key.clone()).or_default();
+            if let Some(parsed) = &seen.declared {
+                declared
+                    .entry(key.clone())
+                    .or_default()
+                    .push((path.clone(), parsed.clone()));
+            }
+            all.allow_lines.extend(seen.allow.iter().cloned());
+            all.context_first
+                .extend(seen.shape.context_first.iter().cloned());
+            all.collection_aliases
+                .extend(seen.shape.collection_aliases.iter().cloned());
+            all.tuple_args.extend(seen.shape.tuple_args.iter().cloned());
+            all.string_errors
+                .extend(seen.shape.string_errors.iter().cloned());
+            fns.extend(seen.fns.iter().cloned());
+        }
+        let (growth, _) = super::code_growth::analyze_fns(fns);
         for (key, g) in growth {
             let all = found.entry(key).or_default();
             all.long_lines = g.long_lines;
@@ -886,8 +1477,9 @@ made with thiserror, never a `String`. Nobody raises a number (DECISIONS \
             all.near_same_lines = g.near_same_lines;
             all.near_same_places = g.near_same_places;
         }
-        for (key, layout) in super::code_layout::layouts() {
-            let all = found.entry(key).or_default();
+        for (key, parsed) in &declared {
+            let layout = layout_of(parsed);
+            let all = found.entry(key.clone()).or_default();
             all.files_without_type = layout.files_without_type;
             all.impls_outside_type_file = layout.impls_outside_type_file;
             all.fat_libs = layout.fat_libs;
@@ -978,55 +1570,23 @@ let s = "#[allow(x)]";
             "dev/board-window/src/x.rs".to_string(),
             "#[allow(dead_code)]\nfn a() {}\n".to_string(),
         );
-        assert_eq!(count([planted]).0["board-window"]["allow_lines"], 1);
+        assert_eq!(
+            count(&[planted], &Memo::default()).0["board-window"]["allow_lines"],
+            1
+        );
     }
 
     #[test]
-    fn each_crate_holds_its_baseline() {
-        let (numbers, found) = totals();
-        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite/code_shape.json");
-        let baseline: Value =
-            serde_json::from_str(&std::fs::read_to_string(file).unwrap_or_else(|_| "{}".into()))
-                .unwrap();
-        let mut lines = Vec::new();
-        for (key, row) in &numbers {
-            for (what, now) in row {
-                let was = usize::try_from(baseline[key][what].as_u64().unwrap_or(0)).unwrap();
-                let places = match *what {
-                    "context_first" => &found[key].context_first,
-                    "collection_aliases" => &found[key].collection_aliases,
-                    "files_without_type" => &found[key].files_without_type,
-                    "impls_outside_type_file" => &found[key].impls_outside_type_file,
-                    "fat_libs" => &found[key].fat_libs,
-                    "inline_tests" => &found[key].inline_tests,
-                    "string_errors" => &found[key].string_errors,
-                    "allow_lines" => &found[key].allow_lines,
-                    "long_lines" => &found[key].long_places,
-                    "near_same_lines" => &found[key].near_same_places,
-                    _ => &found[key].tuple_args,
-                };
-                lines.extend(off_line(key, what, *now, was, places));
-            }
-        }
-        for (key, row) in baseline.as_object().unwrap() {
-            for (what, was) in row.as_object().unwrap() {
-                if !numbers
-                    .get(key)
-                    .is_some_and(|r| r.contains_key(what.as_str()))
-                    && was.as_u64() != Some(0)
-                {
-                    lines.push(format!(
-                        "lower `{key}.{what}` to 0 in the baseline file in this change"
-                    ));
-                }
-            }
-        }
+    fn no_crate_has_more_strays_than_the_main_it_was_made_on() {
+        let memo = Memo::default();
+        let judged = Repo::here().judge(Repo::handed().as_deref(), |files| table(files, &memo));
+        eprintln!("shape guard: {}", judged.note);
         assert!(
-            lines.is_empty(),
-            "{}\n{NOBODY}\n{}\nThe baseline now:\n{}",
-            lines.join("\n"),
+            judged.red.is_empty(),
+            "{}\n{NOBODY}\n{}\n{}",
+            judged.red.join("\n"),
             super::code_growth::RULE_TEXT,
-            serde_json::to_string_pretty(&numbers).unwrap()
+            judged.note
         );
     }
 }
@@ -1783,7 +2343,8 @@ mod one_program {
 }
 
 mod owners {
-    use super::code_shape::{code, sources, NOBODY};
+    use super::code_shape::{code, NOBODY};
+    use super::shape_base::{Cell, Keyed, Repo, Table};
     use serde_json::{json, Value};
     use std::collections::{BTreeMap, BTreeSet, HashMap};
     use std::path::{Path, PathBuf};
@@ -1866,7 +2427,7 @@ mod owners {
 
     const TEXTS: [&str; 3] = ["match_as_str", "contains_as_str", "wildcard_own_enum"];
 
-    fn enum_names(sources: &[(String, String, String)]) -> BTreeSet<String> {
+    fn enum_names<'a>(sources: impl IntoIterator<Item = &'a Keyed>) -> BTreeSet<String> {
         let mut names = BTreeSet::new();
         for (_, _, text) in sources {
             let blanked = code(text);
@@ -1941,21 +2502,32 @@ mod owners {
         found
     }
 
-    fn text_counts() -> BTreeMap<String, BTreeMap<&'static str, Vec<String>>> {
-        let all = sources();
-        let enums = enum_names(&all);
-        let mut found: BTreeMap<String, BTreeMap<&'static str, Vec<String>>> = BTreeMap::new();
-        for (key, path, text) in &all {
-            for (what, mut places) in text_places(path, &code(text), &enums) {
-                found
+    fn text_table(files: &[Keyed]) -> Table {
+        let crates = || {
+            files
+                .iter()
+                .filter(|(key, _, _)| key != "board-window" && key != "ticketboard")
+        };
+        let enums = enum_names(crates());
+        let mut table = Table::new();
+        for (key, path, text) in crates() {
+            for (what, places) in text_places(path, &code(text), &enums) {
+                if places.is_empty() {
+                    continue;
+                }
+                let cell = table
                     .entry(key.clone())
                     .or_default()
                     .entry(what)
-                    .or_default()
-                    .append(&mut places);
+                    .or_insert(Cell {
+                        count: 0,
+                        places: vec![],
+                    });
+                cell.count += places.len();
+                cell.places.extend(places);
             }
         }
-        found
+        table
     }
 
     fn baseline() -> Value {
@@ -2157,47 +2729,19 @@ enum Which { A }
         );
         fail(
             &lines,
-            &json!({ "depth": deepest, "edges": now, "parts": was["parts"], "text": was["text"] }),
+            &json!({ "depth": deepest, "edges": now, "parts": was["parts"] }),
         );
     }
 
     #[test]
-    fn each_crate_holds_its_text_counts() {
-        let found = text_counts();
-        let was = baseline();
-        let mut now: BTreeMap<&str, BTreeMap<&str, usize>> = BTreeMap::new();
-        let mut lines = Vec::new();
-        for (key, row) in &found {
-            for (what, places) in row {
-                if places.is_empty() {
-                    continue;
-                }
-                now.entry(key).or_default().insert(what, places.len());
-            }
-        }
-        let keys: BTreeSet<&str> = now
-            .keys()
-            .copied()
-            .chain(
-                was["text"]
-                    .as_object()
-                    .into_iter()
-                    .flat_map(|o| o.keys().map(String::as_str)),
-            )
-            .collect();
-        for key in keys {
-            for what in TEXTS {
-                let count = now.get(key).and_then(|r| r.get(what)).copied().unwrap_or(0);
-                let before = usize::try_from(was["text"][key][what].as_u64().unwrap_or(0)).unwrap();
-                let places: &[String] = found.get(key).and_then(|r| r.get(what)).map_or(&[], |p| p);
-                lines.extend(super::code_shape::off_line(
-                    key, what, count, before, places,
-                ));
-            }
-        }
-        fail(
-            &lines,
-            &json!({ "depth": was["depth"], "edges": was["edges"], "parts": was["parts"], "text": now }),
+    fn no_crate_has_more_text_matches_than_the_main_it_was_made_on() {
+        let judged = Repo::here().judge(Repo::handed().as_deref(), text_table);
+        eprintln!("text guard: {}", judged.note);
+        assert!(
+            judged.red.is_empty(),
+            "{}\n{NOBODY}\n{}",
+            judged.red.join("\n"),
+            judged.note
         );
     }
 }
@@ -5086,8 +5630,8 @@ mod no_gh {
 
 mod code_growth {
     use super::code_shape::{
-        board_sources, code, ident_at, is_ident, is_test_path, off_line, parens, root, skip_space,
-        sources, starts_word, tracked,
+        board_sources, code, ident_at, is_ident, keyed_sources, off_line, parens, skip_space,
+        sources, starts_word,
     };
     use std::collections::{BTreeMap, HashMap};
     use std::fmt::Write as _;
@@ -5111,7 +5655,8 @@ a pair counts when Jaccard overlap exceeds 1/3 (shared / union > 1/3), adding th
         pub near_same_places: Vec<String>,
     }
 
-    struct Func {
+    #[derive(Clone)]
+    pub(crate) struct Func {
         crate_key: String,
         file: String,
         line: usize,
@@ -5121,23 +5666,7 @@ a pair counts when Jaccard overlap exceeds 1/3 (shared / union > 1/3), adding th
     }
 
     pub(crate) fn ticketboard_sources() -> Vec<(String, String, String)> {
-        tracked()
-            .into_iter()
-            .filter(|path| {
-                path.starts_with("dev/ticketboard/")
-                    && std::path::Path::new(path)
-                        .extension()
-                        .is_some_and(|e| e == "rs")
-            })
-            .filter(|path| {
-                let parts: Vec<&str> = path.split('/').collect();
-                parts.contains(&"src") && !is_test_path(&parts)
-            })
-            .filter_map(|path| {
-                let text = std::fs::read_to_string(root().join(&path)).ok()?;
-                Some(("ticketboard".to_string(), path, text))
-            })
-            .collect()
+        keyed_sources("ticketboard")
     }
 
     fn skip_generics(b: &[u8], mut k: usize) -> usize {
@@ -5247,7 +5776,7 @@ a pair counts when Jaccard overlap exceeds 1/3 (shared / union > 1/3), adding th
         out
     }
 
-    fn extract_fns(crate_key: &str, file: &str, blanked: &str) -> Vec<Func> {
+    pub(crate) fn extract_fns(crate_key: &str, file: &str, blanked: &str) -> Vec<Func> {
         let b = blanked.as_bytes();
         let mut out = Vec::new();
         let (mut i, mut line) = (0usize, 1usize);
@@ -5291,6 +5820,10 @@ a pair counts when Jaccard overlap exceeds 1/3 (shared / union > 1/3), adding th
         for (crate_key, path, blanked) in files {
             fns.extend(extract_fns(crate_key, path, blanked));
         }
+        analyze_fns(fns)
+    }
+
+    pub(crate) fn analyze_fns(mut fns: Vec<Func>) -> (BTreeMap<String, Growth>, usize) {
         fns.sort_by(|a, b| {
             a.file
                 .cmp(&b.file)
@@ -5489,17 +6022,16 @@ a pair counts when Jaccard overlap exceeds 1/3 (shared / union > 1/3), adding th
     }
 
     #[test]
-    fn off_line_reports_both_places_on_rise_and_lower_on_drop() {
+    fn off_line_reports_both_places_on_rise_and_nothing_on_drop() {
         let places = vec!["crates/a/src/x.rs:1 a <-> crates/b/src/y.rs:1 b (12 lines)".to_string()];
         let over = off_line("alpha", "near_same_lines", 12, 0, &places).unwrap();
         assert!(over.contains("alpha"));
         assert!(over.contains("crates/a/src/x.rs:1 a"));
         assert!(over.contains("crates/b/src/y.rs:1 b"));
         assert!(over.contains("12"));
-        assert!(over.contains('0'));
-        let under = off_line("alpha", "near_same_lines", 0, 12, &[]).unwrap();
-        assert!(under
-            .contains("lower `alpha.near_same_lines` to 0 in the baseline file in this change"));
+        assert!(over.contains("base 0"));
+        assert_eq!(off_line("alpha", "near_same_lines", 0, 12, &[]), None);
+        assert_eq!(off_line("alpha", "near_same_lines", 12, 12, &places), None);
     }
 
     #[test]

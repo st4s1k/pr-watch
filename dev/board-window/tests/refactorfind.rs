@@ -1,5 +1,5 @@
 use prw_dev::cmds::refactorfind::{
-    find_item, finder_pass, functions_of, lints_of, read_answer, shape_of, unused_of, worst_crates,
+    find_item, finder_pass, functions_of, lints_of, read_answer, unused_of, worst_crates,
     worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS, MOST_ITEMS,
 };
 use prw_dev::reader::jobclock::{DAY, WEEK};
@@ -318,24 +318,6 @@ fn long_and_complex_functions_are_read_from_clippy_s_lines() {
 }
 
 #[test]
-fn each_crate_s_strays_come_from_the_shape_counts() {
-    let json = r#"{"a": {"x": 1, "y": 2}, "b": {"x": 0, "y": 0}, "c": {"x": 5}, "d": {"x": 1}, "e": {"x": 1, "y": 1}}"#;
-    let got: Vec<(Kind, String, u64)> = shape_of(json)
-        .into_iter()
-        .map(|m| (m.kind, m.what, m.number))
-        .collect();
-    assert_eq!(
-        got,
-        [
-            (Kind::Shape, "c".to_string(), 5),
-            (Kind::Shape, "a".to_string(), 3),
-            (Kind::Shape, "e".to_string(), 2)
-        ]
-    );
-    assert_eq!(shape_of("not json"), []);
-}
-
-#[test]
 fn unused_dependencies_are_counted_by_crate() {
     let printed = "Analyzing dependencies of crates in this directory...\ncargo-machete found the following unused dependencies in this directory:\n\
                    prw -- ./crates/prw/Cargo.toml:\n\tserde\n\tregex\ncore -- ./crates/core/Cargo.toml:\n\tlibc\nDone!\n";
@@ -361,7 +343,7 @@ fn the_measures_take_turns_by_kind() {
             measure(Kind::Function, "f2", 2),
         ],
         vec![],
-        vec![measure(Kind::Shape, "s1", 1)],
+        vec![measure(Kind::Complex, "s1", 1)],
         vec![
             measure(Kind::Unused, "t1", 4),
             measure(Kind::Unused, "t2", 3),
@@ -493,7 +475,7 @@ fn the_worst_crates_are_the_ones_the_measures_name_most() {
         measure(Kind::File, "crates/a/src/x.rs", 100),
         measure(Kind::Function, "crates/b/src/y.rs::f", 20),
         measure(Kind::Function, "crates/a/src/z.rs::g", 10),
-        measure(Kind::Shape, "c", 5),
+        measure(Kind::Unused, "prw-c", 5),
         measure(Kind::Unused, "prw-d", 0),
         measure(Kind::Lint, "clippy::pedantic", 30),
         measure(Kind::Complex, "crates/c/src/w.rs::h", 7),

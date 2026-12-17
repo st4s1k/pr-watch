@@ -1,121 +1,9 @@
 use crate::error::{Error, IoAt};
-use serde_json::{Map, Number, Value};
-use std::fmt::Write as _;
 use std::fs;
 
 pub struct MergeDriver;
 
 impl MergeDriver {
-    pub fn python_json(v: Option<&Value>, indent: usize, level: usize) -> String {
-        let ascii = |s: &str| {
-            let quoted = serde_json::to_string(s).unwrap_or_default();
-            quoted.chars().fold(String::new(), |mut out, c| {
-                if c as u32 >= 0x7f {
-                    for unit in c.encode_utf16(&mut [0; 2]) {
-                        let _ = write!(out, "\\u{unit:04x}");
-                    }
-                } else {
-                    out.push(c);
-                }
-                out
-            })
-        };
-        let pad = format!("\n{}", " ".repeat(indent * (level + 1)));
-        let end = format!("\n{}", " ".repeat(indent * level));
-        match v {
-            None | Some(Value::Null) => "null".to_string(),
-            Some(Value::String(s)) => ascii(s),
-            Some(Value::Array(items)) if items.is_empty() => "[]".to_string(),
-            Some(Value::Array(items)) => {
-                let parts: Vec<String> = items
-                    .iter()
-                    .map(|x| Self::python_json(Some(x), indent, level + 1))
-                    .collect();
-                format!("[{pad}{}{end}]", parts.join(&format!(",{pad}")))
-            }
-            Some(Value::Object(map)) if map.is_empty() => "{}".to_string(),
-            Some(Value::Object(map)) => {
-                let mut keys: Vec<&String> = map.keys().collect();
-                keys.sort();
-                let parts: Vec<String> = keys
-                    .iter()
-                    .map(|k| {
-                        format!(
-                            "{}: {}",
-                            ascii(k),
-                            Self::python_json(map.get(*k), indent, level + 1)
-                        )
-                    })
-                    .collect();
-                format!("{{{pad}{}{end}}}", parts.join(&format!(",{pad}")))
-            }
-            Some(other) => other.to_string(),
-        }
-    }
-
-    fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
-        Self::python_json(a, 0, 0) == Self::python_json(b, 0, 0)
-    }
-
-    fn number(whole: Option<i64>, float: f64) -> Value {
-        whole.map_or_else(
-            || Number::from_f64(float).map_or(Value::Null, Value::Number),
-            Value::from,
-        )
-    }
-
-    fn counts(o: &Number, t: &Number, b: Option<&Number>) -> Value {
-        let (of, tf) = (o.as_f64().unwrap_or(0.0), t.as_f64().unwrap_or(0.0));
-        match b {
-            Some(b) => Self::number(
-                o.as_i64()
-                    .zip(t.as_i64())
-                    .zip(b.as_i64())
-                    .map(|((x, y), z)| x + y - z),
-                of + tf - b.as_f64().unwrap_or(0.0),
-            ),
-            None => Self::number(
-                o.as_i64().zip(t.as_i64()).map(|(x, y)| x.max(y)),
-                of.max(tf),
-            ),
-        }
-    }
-
-    pub fn ratchet_merge(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Option<Value> {
-        let dict = |x: Option<&Value>| x.and_then(Value::as_object).cloned().unwrap_or_default();
-        if o.is_some_and(Value::is_object) || t.is_some_and(Value::is_object) {
-            let (bd, od, td) = (dict(b), dict(o), dict(t));
-            let mut keys: Vec<&String> = od.keys().chain(td.keys()).collect();
-            keys.sort();
-            keys.dedup();
-            let mut out = Map::new();
-            for k in keys {
-                let (base, ours, theirs) = (bd.get(k), od.get(k), td.get(k));
-                if theirs.is_none() && base.is_some() && Self::same(ours, base) {
-                    continue;
-                }
-                if ours.is_none() && base.is_some() && Self::same(theirs, base) {
-                    continue;
-                }
-                let merged = if ours.is_some() && theirs.is_some() {
-                    Self::ratchet_merge(base, ours, theirs)
-                } else {
-                    ours.or(theirs).cloned()
-                };
-                out.insert(k.clone(), merged.unwrap_or(Value::Null));
-            }
-            return Some(Value::Object(out));
-        }
-        if let (Some(Value::Number(x)), Some(Value::Number(y))) = (o, t) {
-            return Some(Self::counts(x, y, b.and_then(Value::as_number)));
-        }
-        if Self::same(t, b) {
-            o.cloned()
-        } else {
-            t.cloned()
-        }
-    }
-
     fn line_starts(text: &str) -> impl Iterator<Item = usize> + '_ {
         std::iter::once(0)
             .chain(text.match_indices('\n').map(|(i, _)| i + 1))
@@ -189,7 +77,7 @@ impl MergeDriver {
     }
 
     pub fn main(name: &str, args: &[String]) -> i32 {
-        match Self::merge(name, args) {
+        match Self::merge(args) {
             Ok(()) => 0,
             Err(why) => {
                 eprintln!("{name}: {why}");
@@ -198,19 +86,13 @@ impl MergeDriver {
         }
     }
 
-    fn merge(name: &str, args: &[String]) -> Result<(), Error> {
+    fn merge(args: &[String]) -> Result<(), Error> {
         let [base, ours, theirs] = args else {
             return Err(Error::Refused("needs the three files %O %A %B".to_string()));
         };
         let read = |path: &String| fs::read_to_string(path).at(path.as_str());
         let (b, o, t) = (read(base)?, read(ours)?, read(theirs)?);
-        let text = if name == "ratchet-merge" {
-            let json = |text: &str| serde_json::from_str::<Value>(text);
-            let merged = Self::ratchet_merge(Some(&json(&b)?), Some(&json(&o)?), Some(&json(&t)?));
-            Self::python_json(merged.as_ref(), 2, 0) + "\n"
-        } else {
-            Self::changelog_merge(&b, &o, &t)?
-        };
+        let text = Self::changelog_merge(&b, &o, &t)?;
         fs::write(ours, text).at(ours.as_str())
     }
 }

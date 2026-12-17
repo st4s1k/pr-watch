@@ -17,3 +17,9 @@ when that is reasonable. The move-outs are queue items, one component or module 
 clock counts read only the app's code. A plugin's own tests (`bin/<name>/tests/`) are left out, as `tests/` is.
 Their expected words, such as `["gh", "pr", "merge", "1"]` in the guard's tests, start no `gh`.
 Why: the same; a rule that no test holds drifts.
+
+Then (2026-12-17, the dev chat's pick, item the-shape-guard-compares-a-change-with-t): the Rust guards `code_shape` and
+`owners` (its text counts) no longer keep ceilings in `code_shape.json` or `owners.json`. They count the change's files
+and the files of the merge-base with main, and fail when a count rose. The cloud hands the base's sha to the test
+(`PRW_SHAPE_BASE`); a sha that cannot be read is red, and a copy with no main says it did not compare. A train compares its
+tip with the base: one car that shrinks can hide one that grows, and the sum still falls. The `ratchet-merge` driver went.

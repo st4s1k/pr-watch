@@ -59,10 +59,7 @@ impl WindowTests {
     }
 
     fn shape_changed(tools: &Path) -> bool {
-        Check::changed(tools, |path| {
-            Cargo::is_devboard_source(path)
-                || path == "crates/ticket-workflow/tests/testsuite/code_shape.json"
-        })
+        Check::changed(tools, Cargo::is_devboard_source)
     }
 
     pub fn devpanes_touched(path: &str) -> bool {

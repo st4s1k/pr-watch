@@ -22,7 +22,6 @@ pub const MOST_ITEMS: usize = 3;
 const TOP: usize = 3;
 const CLIPPY_LIMIT: Duration = Duration::from_secs(600);
 const MACHETE_LIMIT: Duration = Duration::from_secs(120);
-const SHAPE: &str = "crates/ticket-workflow/tests/testsuite/code_shape.json";
 const LANE: &str = "refactor";
 pub const READ_STAMP: &str = ".finder-read";
 
@@ -32,7 +31,6 @@ pub enum Kind {
     File,
     Function,
     Complex,
-    Shape,
     Unused,
 }
 
@@ -81,11 +79,6 @@ fn ask(m: &Measure) -> (&'static str, String, String) {
             "complex",
             format!("Make {what} simpler."),
             format!("cognitive complexity {n} goes down"),
-        ),
-        Kind::Shape => (
-            "shape",
-            format!("Clear the shape guard's strays in {what}."),
-            format!("{n} strays cleared in code_shape.json"),
         ),
         Kind::Unused => (
             "unused",
@@ -149,7 +142,6 @@ pub fn finder_pass(w: &mut dyn FinderWorld) {
 
 fn crate_of(m: &Measure) -> Option<String> {
     match m.kind {
-        Kind::Shape => Some(m.what.clone()),
         Kind::Unused => Some(m.what.strip_prefix("prw-").unwrap_or(&m.what).to_string()),
         Kind::Function | Kind::Complex | Kind::File => m
             .what
@@ -369,27 +361,6 @@ fn leading_number(text: &str) -> u64 {
         .unwrap_or(0)
 }
 
-pub fn shape_of(json: &str) -> Vec<Measure> {
-    let Ok(Value::Object(crates)) = serde_json::from_str::<Value>(json) else {
-        return vec![];
-    };
-    let sum = |counts: &Value| {
-        counts
-            .as_object()
-            .map_or(0, |c| c.values().filter_map(Value::as_u64).sum())
-    };
-    worst(
-        crates
-            .iter()
-            .map(|(what, counts)| Measure {
-                kind: Kind::Shape,
-                what: what.clone(),
-                number: sum(counts),
-            })
-            .collect(),
-    )
-}
-
 pub fn unused_of(printed: &str) -> Vec<Measure> {
     let mut crates: Vec<Measure> = vec![];
     let mut in_crate = false;
@@ -505,18 +476,10 @@ impl FinderWorld for Real {
         let (complex, functions): (Vec<_>, Vec<_>) = functions_of(&clippy)
             .into_iter()
             .partition(|m| m.kind == Kind::Complex);
-        let shape = fs::read_to_string(self.w.q.branch.repo.join(SHAPE)).map_or_else(
-            |e| {
-                self.unread.push(format!("{SHAPE}: {e}"));
-                vec![]
-            },
-            |json| shape_of(&json),
-        );
         let unused = self.unused();
         worst_first(vec![
             functions,
             complex,
-            shape,
             unused,
             lints_of(&clippy),
             self.files(),

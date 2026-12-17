@@ -25,6 +25,7 @@ jobs:
     outputs:
       linux: ${{ steps.filter.outputs.linux }}
       board: ${{ steps.filter.outputs.board }}
+      base: ${{ steps.filter.outputs.base }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,6 +36,8 @@ jobs:
       - id: filter
         run: |
           git fetch --no-tags origin main || true
+          BASE=$(git merge-base origin/main HEAD)
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
           FILES=$(git diff --name-only origin/main...HEAD 2>/dev/null || true)
           if [ -z "$FILES" ]; then
             echo "linux=true" >> "$GITHUB_OUTPUT"
@@ -129,6 +132,15 @@ jobs:
       - name: Dev clippy
         if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
         run: cargo clippy -p prw-app -p prw-window --all-targets --features dev -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
+
+      - name: Guard base
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          echo "PRW_SHAPE_BASE=$BASE" >> "$GITHUB_ENV"
+          echo "the guard tests compare with the base $BASE"
 
       - name: Guard tests
         if: ${{ !cancelled() }}

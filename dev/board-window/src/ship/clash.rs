@@ -24,7 +24,6 @@ impl Clash<'_> {
             format!("core.attributesFile={t}/runner/changelog.attributes"),
             format!("merge.changelog.driver={run} changelog-merge %O %A %B"),
             "merge.keepmain.driver=true".to_string(),
-            format!("merge.ratchet.driver={run} ratchet-merge %O %A %B"),
         ];
         pairs
             .into_iter()
@@ -42,6 +41,14 @@ impl Clash<'_> {
                 .to_string();
             !path.is_empty() && dir.join(path).is_dir()
         })
+    }
+
+    const RETIRED: [&'static str; 1] = ["crates/ticket-workflow/tests/testsuite/code_shape.json"];
+
+    fn settles(path: &str) -> bool {
+        Self::RETIRED.contains(&path)
+            || (path.starts_with("docs/")
+                && Path::new(path).extension().is_some_and(|e| e == "png"))
     }
 
     fn pictures(q: &Queue, dir: &Path) -> bool {
@@ -75,13 +82,12 @@ impl Clash<'_> {
                 }
                 return false;
             }
-            if clashes.iter().any(|(_, path)| {
-                !path.starts_with("docs/") || Path::new(path).extension().is_none_or(|e| e != "png")
-            }) {
+            if clashes.iter().any(|(_, path)| !Self::settles(path)) {
                 return false;
             }
             for (code, path) in clashes {
                 match code {
+                    _ if Self::RETIRED.contains(&path) => git(&["rm", "-q", "--", path]),
                     "UD" | "DD" => git(&["rm", "-q", "--", path]),
                     "DU" => {
                         git(&["checkout", "-q", "--theirs", "--", path])

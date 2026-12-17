@@ -201,9 +201,8 @@ in queue.log, and the watchdog tries again in 2 min.
 The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder`
 (the maintainer, 2026-11-08 00:32, "go!" to the rename item that names it). `board-window/src/cmds/refactorfind.rs` does nothing while the
 Refactor lane holds 3 items. Under 3, it fills the lane to 3 S items (a lane with 2 gets 1). Each item names its gain as a number.
-It reads six code-health measures and they take turns, the worst of each first.
+It reads five code-health measures and they take turns, the worst of each first.
 - Long functions and complex functions, from clippy.
-- The shape guard's strays per crate, from `code_shape.json`.
 - Unused dependencies per crate, from cargo machete.
 - Clippy pedantic lints counted by name, and the biggest `.rs` files under `crates/`.
 

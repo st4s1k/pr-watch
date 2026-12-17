@@ -918,3 +918,24 @@ fn the_test_timeout_the_failed_tests_line_says_is_the_workflow_s_limit() {
         "the line says `cut at N min` from brokentests::CUT_MINUTES"
     );
 }
+
+#[test]
+fn the_cloud_hands_the_guard_tests_the_base_the_change_was_made_on() {
+    let linux = workflow("linux-check.yml");
+    assert!(
+        linux.contains("git merge-base origin/main HEAD"),
+        "the changes job finds the base"
+    );
+    assert!(
+        linux.contains("base: ${{ steps.filter.outputs.base }}"),
+        "the changes job hands the base over"
+    );
+    assert!(
+        linux.contains("PRW_SHAPE_BASE=$BASE") && linux.contains("needs.changes.outputs.base"),
+        "the guard tests get the base's sha, and fetch it"
+    );
+    assert!(
+        linux.contains("git fetch --no-tags --depth=1 origin \"$BASE\""),
+        "the base is fetched as one commit"
+    );
+}

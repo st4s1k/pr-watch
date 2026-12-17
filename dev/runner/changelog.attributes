@@ -1,3 +1,2 @@
 CHANGELOG.md merge=changelog
 docs/**/*.png merge=keepmain
-tests/architecture.json merge=ratchet

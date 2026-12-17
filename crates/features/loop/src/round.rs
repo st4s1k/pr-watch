@@ -11,6 +11,7 @@ use prw_types::statedir::StateDir;
 
 use crate::events;
 use crate::gauge::Gauge;
+use crate::loginends::LoginEndsNotice;
 use crate::net::Place;
 use crate::steps::Steps;
 use crate::teller::Teller;
@@ -71,6 +72,7 @@ impl Outcome {
         let teller = Teller::new(Settings::of(state_dir), clock.now(), notifier);
         teller.events(&found);
         teller.main(&report.main);
+        LoginEndsNotice::tell(state_dir, clock.now(), &teller);
         log::action(&steps.finish(report, &found, clock.now()));
         let told = |lines: Vec<&str>| lines.join("; ");
         let (said, ok) = if !report.failed.is_empty() {

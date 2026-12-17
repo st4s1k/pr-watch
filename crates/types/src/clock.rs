@@ -241,6 +241,12 @@ fn weekday_index(day: i64) -> usize {
     usize::try_from((day + 3).rem_euclid(7)).unwrap_or_default()
 }
 
+pub fn parse_rfc3339(text: &str) -> Option<i64> {
+    chrono::DateTime::parse_from_rfc3339(text)
+        .ok()
+        .map(|when| when.timestamp())
+}
+
 pub fn weekday(text: &str) -> Option<String> {
     chrono::DateTime::parse_from_rfc3339(text)
         .ok()

@@ -130,13 +130,25 @@ impl Health {
         for one in &self.listed {
             let found: Vec<&Problem> = self.problems.iter().filter(|p| p.id == one.id).collect();
             if found.is_empty() {
-                let (level, text) = match &one.warning {
-                    Some(why) => ("amber", why.as_str()),
-                    None => ("green", "ok"),
+                let (level, text, fix, sign_in, command) = match &one.warning {
+                    Some(why) => (
+                        "amber",
+                        why.as_str(),
+                        one.fix.as_str(),
+                        one.sign_in.as_deref().unwrap_or(""),
+                        one.command.as_deref().unwrap_or(""),
+                    ),
+                    None => ("green", "ok", "", "", ""),
                 };
-                shown.push(
-                    json!({"id": one.id, "level": level, "name": one.name, "text": text, "fix": if level == "green" { "" } else { one.fix.as_str() }}),
-                );
+                shown.push(json!({
+                    "id": one.id,
+                    "level": level,
+                    "name": one.name,
+                    "text": text,
+                    "fix": fix,
+                    "signIn": sign_in,
+                    "command": command,
+                }));
             }
             shown.extend(found.iter().map(|p| red(p, &one.name, &one.fix)));
         }

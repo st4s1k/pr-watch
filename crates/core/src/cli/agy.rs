@@ -242,7 +242,7 @@ impl CliProvider for Agy {
         env::quiet(&mut command).args(["models"]).current_dir(state);
         match process::run(command, "agy", LIMIT) {
             Ok(reply) if !reply.out.trim().is_empty() => {
-                LoginStatus::SignedIn("Signed in".to_string())
+                LoginStatus::SignedIn("Signed in".to_string(), None)
             }
             Ok(_) => LoginStatus::SignedOut(LOGGED_OUT.into()),
             Err(Failed::TimedOut) => LoginStatus::SignedOut("agy did not answer in time".into()),

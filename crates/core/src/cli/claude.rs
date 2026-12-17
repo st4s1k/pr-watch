@@ -203,7 +203,7 @@ impl Claude {
         })
     }
 
-    pub fn parse_account_label(raw: &str) -> Option<String> {
+    pub fn parse_account(raw: &str) -> Option<(String, Option<i64>)> {
         let val: Value = serde_json::from_str(raw).ok()?;
         if val["loggedIn"] == false {
             return None;
@@ -227,12 +227,20 @@ impl Claude {
                     format!("{title} plan")
                 }
             });
-        match (email, plan) {
-            (Some(email), Some(plan)) => Some(format!("{email} · {plan}")),
-            (Some(email), None) => Some(email.to_string()),
-            (None, Some(plan)) => Some(plan),
-            (None, None) => Some("Signed in".to_string()),
-        }
+        let label = match (email, plan) {
+            (Some(email), Some(plan)) => format!("{email} · {plan}"),
+            (Some(email), None) => email.to_string(),
+            (None, Some(plan)) => plan,
+            (None, None) => "Signed in".to_string(),
+        };
+        let expires_at = val["loginExpiresAt"]
+            .as_str()
+            .and_then(prw_types::clock::parse_rfc3339);
+        Some((label, expires_at))
+    }
+
+    pub fn parse_account_label(raw: &str) -> Option<String> {
+        Self::parse_account(raw).map(|(label, _)| label)
     }
 
     fn content_text(content: &Value) -> String {
@@ -288,9 +296,11 @@ impl CliProvider for Claude {
             Ok(reply) if reply.out.replace(' ', "").contains("\"loggedIn\":false") => {
                 LoginStatus::SignedOut(LOGGED_OUT.into())
             }
-            Ok(reply) => LoginStatus::SignedIn(
-                Self::parse_account_label(&reply.out).unwrap_or_else(|| "Signed in".to_string()),
-            ),
+            Ok(reply) => {
+                let (label, expires_at) = Self::parse_account(&reply.out)
+                    .unwrap_or_else(|| ("Signed in".to_string(), None));
+                LoginStatus::SignedIn(label, expires_at)
+            }
             Err(Failed::TimedOut) => LoginStatus::SignedOut("claude did not answer in time".into()),
             Err(Failed::Said(why)) => {
                 LoginStatus::SignedOut(why.split_whitespace().collect::<Vec<_>>().join(" "))

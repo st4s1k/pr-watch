@@ -35,8 +35,12 @@ impl<'a> Teller<'a> {
         }
     }
 
+    pub fn can_tell(&self) -> bool {
+        self.settings.notifications_on() && self.working
+    }
+
     pub fn main(&self, notices: &[Notice]) {
-        if !(self.settings.notifications_on() && self.working) {
+        if !self.can_tell() {
             return;
         }
         for notice in notices {

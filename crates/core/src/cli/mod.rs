@@ -13,6 +13,7 @@ pub mod limithit;
 pub mod log;
 pub mod logcall;
 pub mod logentry;
+pub mod loginends;
 pub mod loginstatus;
 pub mod logresult;
 pub mod logtokens;

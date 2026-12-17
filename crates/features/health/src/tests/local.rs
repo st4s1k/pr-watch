@@ -142,12 +142,16 @@ fn health_checks_list_one_background_row_per_used_cli() {
     std::env::set_var("CLAUDE_CONFIG_DIR", folder.join("claude"));
     Providers::clear_cache();
 
+    let mut account = prw_core::githost::MockGitHost::new();
+    account
+        .expect_quick_login()
+        .returning(|_| Ok("me".parse().ok()));
     let mut sessions = prw_core::sessions::MockSessions::new();
     sessions.expect_list().returning(Vec::new);
     let json = crate::health::Health::check(
         &state_dir,
         &prw_store::registry::Registry::default(),
-        Err("skip"),
+        Ok(&account),
         &sessions,
         |_| None,
     )
@@ -178,4 +182,134 @@ fn health_checks_list_one_background_row_per_used_cli() {
     assert_eq!(bg[0]["id"], "background:agy");
     assert_eq!(bg[0]["name"], "Background reviews (Antigravity)");
     assert_eq!(bg[0]["level"], "red");
+}
+
+#[cfg(unix)]
+fn check_with_fake_claude(
+    name: &str,
+    config: &str,
+    claude_out: &str,
+    now: i64,
+) -> serde_json::Value {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = std::env::temp_dir().join(format!("prw-health-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    let bin = folder.join("bin");
+    let state_path = folder.join("state");
+    fs::create_dir_all(&bin).unwrap();
+    fs::create_dir_all(&state_path).unwrap();
+    let fake_claude = bin.join("claude");
+    fs::write(&fake_claude, format!("#!/bin/sh\necho '{claude_out}'\n")).unwrap();
+    fs::set_permissions(&fake_claude, fs::Permissions::from_mode(0o755)).unwrap();
+    if config.contains("agy") {
+        let fake_agy = bin.join("agy");
+        fs::write(&fake_agy, "#!/bin/sh\necho 'model-a'\n").unwrap();
+        fs::set_permissions(&fake_agy, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    let state_dir = StateDir::new(&state_path);
+    fs::write(state_dir.config(), config).unwrap();
+
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    prw_types::clock::fix(&prw_types::clock::stamp(now));
+    Providers::clear_cache();
+
+    let mut account = prw_core::githost::MockGitHost::new();
+    account
+        .expect_quick_login()
+        .returning(|_| Ok("me".parse().ok()));
+    let mut sessions = prw_core::sessions::MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    let json = crate::health::Health::check(
+        &state_dir,
+        &prw_store::registry::Registry::default(),
+        Ok(&account),
+        &sessions,
+        |_| None,
+    )
+    .json();
+
+    Providers::clear_cache();
+    let _ = fs::remove_dir_all(&folder);
+    json
+}
+
+#[cfg(unix)]
+#[test]
+fn claude_login_expiring_within_seven_days_shows_amber_health_row() {
+    let end = 1_798_064_014;
+    let day = 86_400;
+    let out =
+        r#"{"loggedIn":true,"email":"lena@acme.test","loginExpiresAt":"2026-12-23T22:13:34.371Z"}"#;
+
+    let amber = check_with_fake_claude("amber", "{}", out, end - 7 * day);
+    let row = amber["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "background")
+        .unwrap();
+    assert_eq!(row["level"], "amber");
+    assert_eq!(
+        row["text"],
+        "Claude Code's sign-in ends between 20 Dec and 23 Dec"
+    );
+    assert_eq!(row["fix"], "Run claude auth login in a terminal.");
+    assert_eq!(row["signIn"], "claude");
+    assert_eq!(row["command"], "claude auth login");
+    assert_eq!(amber["green"], true);
+    assert_eq!(amber["problems"], serde_json::json!([]));
+
+    let green = check_with_fake_claude("green", "{}", out, end - 8 * day);
+    let row = green["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "background")
+        .unwrap();
+    assert_eq!(row["level"], "green");
+    assert_eq!(row["text"], "ok");
+
+    let renewed_out =
+        r#"{"loggedIn":true,"email":"lena@acme.test","loginExpiresAt":"2027-01-22T22:13:34.371Z"}"#;
+    let renewed = check_with_fake_claude("renewed", "{}", renewed_out, end - 7 * day);
+    let row = renewed["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "background")
+        .unwrap();
+    assert_eq!(row["level"], "green");
+
+    let out_logged_out = r#"{"loggedIn":false}"#;
+    let red = check_with_fake_claude("red", "{}", out_logged_out, end - 7 * day);
+    let row = red["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "background")
+        .unwrap();
+    assert_eq!(row["level"], "red");
+    assert_eq!(red["green"], false);
+
+    let past = check_with_fake_claude("past", "{}", out, end + 60);
+    let row = past["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "background")
+        .unwrap();
+    assert_eq!(row["level"], "green");
+
+    let agy = check_with_fake_claude("agy", r#"{"sessions":{"cli":"agy"}}"#, out, end - 7 * day);
+    let row = agy["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "background:agy")
+        .unwrap();
+    assert_eq!(row["level"], "green");
 }

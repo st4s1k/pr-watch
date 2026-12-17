@@ -67,7 +67,7 @@ impl<'a> Accounts<'a> {
             .collect();
         let net = Providers::new(self.state_dir);
         let provider_row = |cli: Cli| match net.login_status_for(cli) {
-            LoginStatus::SignedIn(account) => {
+            LoginStatus::SignedIn(account, _) => {
                 json!({"signedIn": true, "why": "", "account": account, "signIn": null})
             }
             LoginStatus::SignedOut(why) => json!({

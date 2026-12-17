@@ -469,3 +469,181 @@ fn a_round_carries_the_version_that_was_running_at_the_start() {
     assert_eq!(rounds[0]["v"], "v1.442.1");
     assert_eq!(rounds[1]["v"], "v1.442.1");
 }
+
+#[cfg(unix)]
+fn setup_login_ends_env(
+    name: &str,
+    config: &str,
+    claude_out: &str,
+) -> (std::path::PathBuf, StateDir) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-loop-login-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    let state_path = dir.join("state");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&state_path).unwrap();
+    let fake_claude = bin.join("claude");
+    std::fs::write(&fake_claude, format!("#!/bin/sh\necho '{claude_out}'\n")).unwrap();
+    std::fs::set_permissions(&fake_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let state_dir = StateDir::new(&state_path);
+    std::fs::write(state_dir.config(), config).unwrap();
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    prw_core::cli::providers::Providers::clear_cache();
+    (dir, state_dir)
+}
+
+#[cfg(unix)]
+#[test]
+fn login_ends_notice_tells_once_per_day_in_working_hours() {
+    let end = 1_798_064_014;
+    let day = 86_400;
+    let out =
+        r#"{"loggedIn":true,"email":"lena@acme.test","loginExpiresAt":"2026-12-23T22:13:34.371Z"}"#;
+    let (dir, state_dir) = setup_login_ends_env("daily", "{}", out);
+
+    let sent = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
+    let sent_clone = std::sync::Arc::clone(&sent);
+    let mut notifier = MockNotifier::new();
+    notifier.expect_send().returning(move |_, notice| {
+        sent_clone.lock().unwrap().push(notice.message.clone());
+    });
+
+    let now = end - 2 * day;
+    Outcome::run(
+        &state_dir,
+        &FourSteps,
+        &FixedClock(now),
+        &notifier,
+        None,
+        false,
+        &Scripted::gauge(&[], None),
+    );
+    Outcome::run(
+        &state_dir,
+        &FourSteps,
+        &FixedClock(now + 3600),
+        &notifier,
+        None,
+        false,
+        &Scripted::gauge(&[], None),
+    );
+    Outcome::run(
+        &state_dir,
+        &FourSteps,
+        &FixedClock(now + day),
+        &notifier,
+        None,
+        false,
+        &Scripted::gauge(&[], None),
+    );
+
+    let messages = sent.lock().unwrap().clone();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    assert_eq!(
+        messages[0],
+        "Claude Code's sign-in ends between 20 Dec and 23 Dec. Run claude auth login before then."
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn login_ends_notice_respects_notifications_off_and_working_hours_and_window() {
+    let end = 1_798_064_014;
+    let day = 86_400;
+    let out =
+        r#"{"loggedIn":true,"email":"lena@acme.test","loginExpiresAt":"2026-12-23T22:13:34.371Z"}"#;
+
+    let (dir_off, state_off) =
+        setup_login_ends_env("off", r#"{"notifications":{"on":false}}"#, out);
+    let mut notifier = MockNotifier::new();
+    notifier.expect_send().times(0);
+    Outcome::run(
+        &state_off,
+        &FourSteps,
+        &FixedClock(end - 2 * day),
+        &notifier,
+        None,
+        false,
+        &Scripted::gauge(&[], None),
+    );
+    let conn = prw_store::store::open(&state_off.db()).unwrap();
+    assert!(prw_store::keep::Keep::on(&conn)
+        .note_get("login-ends-told", "claude")
+        .unwrap()
+        .is_none());
+    let _ = std::fs::remove_dir_all(&dir_off);
+
+    let (dir_hrs, state_hrs) = setup_login_ends_env(
+        "hrs",
+        r#"{"working_hours":{"on":true,"from":"09:00","to":"17:00"}}"#,
+        out,
+    );
+    let sent = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
+    let sent_clone = std::sync::Arc::clone(&sent);
+    let mut notifier = MockNotifier::new();
+    notifier.expect_send().returning(move |_, notice| {
+        sent_clone.lock().unwrap().push(notice.message.clone());
+    });
+    let night = 1_797_897_600;
+    let morning = 1_797_933_600;
+    Outcome::run(
+        &state_hrs,
+        &FourSteps,
+        &FixedClock(night),
+        &notifier,
+        None,
+        false,
+        &Scripted::gauge(&[], None),
+    );
+    assert!(sent.lock().unwrap().is_empty());
+    let conn = prw_store::store::open(&state_hrs.db()).unwrap();
+    assert!(prw_store::keep::Keep::on(&conn)
+        .note_get("login-ends-told", "claude")
+        .unwrap()
+        .is_none());
+    Outcome::run(
+        &state_hrs,
+        &FourSteps,
+        &FixedClock(morning),
+        &notifier,
+        None,
+        false,
+        &Scripted::gauge(&[], None),
+    );
+    assert_eq!(sent.lock().unwrap().len(), 1);
+    let _ = std::fs::remove_dir_all(&dir_hrs);
+
+    let (dir_far, state_far) = setup_login_ends_env("far", "{}", out);
+    let mut notifier = MockNotifier::new();
+    notifier.expect_send().times(0);
+    Outcome::run(
+        &state_far,
+        &FourSteps,
+        &FixedClock(end - 8 * day),
+        &notifier,
+        None,
+        false,
+        &Scripted::gauge(&[], None),
+    );
+    let _ = std::fs::remove_dir_all(&dir_far);
+
+    let (dir_none, state_none) = setup_login_ends_env("none", "{}", r#"{"loggedIn":true}"#);
+    let mut notifier = MockNotifier::new();
+    notifier.expect_send().times(0);
+    Outcome::run(
+        &state_none,
+        &FourSteps,
+        &FixedClock(end - 2 * day),
+        &notifier,
+        None,
+        false,
+        &Scripted::gauge(&[], None),
+    );
+    let _ = std::fs::remove_dir_all(&dir_none);
+}

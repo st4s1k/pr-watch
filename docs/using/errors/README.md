@@ -58,10 +58,10 @@ for a few seconds (a part changed when its colour did, or it came or went), or *
 
 - **Each repo**: it reads, or it is red.
 - **GitHub login on each host**: signed in as you, or red; **cannot reach github.com** while the network is out.
-- **Background reviews**, while on: whether one can start, and which one runs.
+- **Background reviews**, while on: whether one can start, and which one runs. Turns amber from a week before Claude Code's sign-in ends, with a button to sign in again.
 - **State folder**: can it be written, also on a full disk.
 - **Config**: `config.json` checked as ⚙ Settings checks it.
-- **Updates**: the last look for a new release; the only line that goes amber.
+- **Updates**: the last look for a new release; goes amber when an update check fails.
 
 The menu-bar panel's **Errors** row opens the window's **Errors**: see [The menu-bar panel](../menu-bar-panel/README.md).
 

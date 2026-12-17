@@ -2,6 +2,7 @@ mod changes;
 mod chip;
 mod events;
 mod gauge;
+mod loginends;
 mod net;
 mod pause;
 mod reads;

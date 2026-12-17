@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch says a week before that Claude's sign-in ends
+
+- **Added** From seven days before Claude Code's sign-in ends, Health shows an amber warning row. It names the date range and offers a sign-in button.
+- **Added** While that warning stands, PR Watch sends one Mac notification per day during working hours.
+
 ### A teammate's PR with open review findings no longer shows "Reviewed"
 
 - **Fixed** A teammate's PR whose review ended with findings of yours still open now shows them in amber, for example "2 findings", where it showed a green "Reviewed".

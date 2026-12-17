@@ -1,13 +1,13 @@
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LoginStatus {
-    SignedIn(String),
+    SignedIn(String, Option<i64>),
     SignedOut(String),
 }
 
 impl LoginStatus {
     pub fn problem(self) -> Option<String> {
         match self {
-            LoginStatus::SignedIn(_) => None,
+            LoginStatus::SignedIn(_, _) => None,
             LoginStatus::SignedOut(why) => Some(why),
         }
     }

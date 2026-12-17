@@ -358,6 +358,53 @@ fn default_for_returns_valid_model_and_effort_for_every_row() {
 }
 
 #[test]
+fn claude_parse_account_reads_label_and_expiry() {
+    assert_eq!(
+        super::claude::Claude::parse_account(
+            r#"{"loggedIn":true,"email":"lena@acme.test","subscriptionType":"pro","loginExpiresAt":"2026-12-23T22:13:34.371Z"}"#
+        ),
+        Some(("lena@acme.test · Pro plan".to_string(), Some(1_798_064_014)))
+    );
+    assert_eq!(
+        super::claude::Claude::parse_account(
+            r#"{"loggedIn":true,"email":"lena@acme.test","subscriptionType":"pro"}"#
+        ),
+        Some(("lena@acme.test · Pro plan".to_string(), None))
+    );
+    for raw in [
+        r#"{"loggedIn":true,"email":"lena@acme.test","loginExpiresAt":"soon"}"#,
+        r#"{"loggedIn":true,"email":"lena@acme.test","loginExpiresAt":123}"#,
+        r#"{"loggedIn":true,"email":"lena@acme.test","loginExpiresAt":null}"#,
+    ] {
+        assert_eq!(
+            super::claude::Claude::parse_account(raw),
+            Some(("lena@acme.test".to_string(), None)),
+            "{raw}"
+        );
+    }
+}
+
+#[test]
+fn login_ends_words_follow_window_and_local_zone() {
+    let end = 1_798_064_014;
+    let day = 86_400;
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    assert_eq!(
+        super::loginends::LoginEnds::words(end, end - 7 * day),
+        Some("Claude Code's sign-in ends between 20 Dec and 23 Dec".to_string())
+    );
+    assert_eq!(super::loginends::LoginEnds::words(end, end - 8 * day), None);
+    assert_eq!(super::loginends::LoginEnds::words(end, end), None);
+    assert_eq!(super::loginends::LoginEnds::words(end, end + 60), None);
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "180");
+    assert_eq!(
+        super::loginends::LoginEnds::words(end, end - 7 * day),
+        Some("Claude Code's sign-in ends between 21 Dec and 24 Dec".to_string())
+    );
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}
+
+#[test]
 fn claude_parse_account_label_formats_email_and_plan() {
     assert_eq!(
         super::claude::Claude::parse_account_label(
@@ -399,7 +446,7 @@ fn claude_login_status_caches_account_label_without_respawning() {
     std::fs::write(
         &fake_claude,
         format!(
-            "#!/bin/sh\necho x >> '{}'\necho '{{\"loggedIn\":true,\"email\":\"lena@acme.test\",\"subscriptionType\":\"pro\"}}'\n",
+            "#!/bin/sh\necho x >> '{}'\necho '{{\"loggedIn\":true,\"email\":\"lena@acme.test\",\"subscriptionType\":\"pro\",\"loginExpiresAt\":\"2026-12-23T22:13:34.371Z\"}}'\n",
             count_file.display()
         ),
     )
@@ -442,18 +489,92 @@ fn claude_login_status_caches_account_label_without_respawning() {
 
     assert_eq!(
         first,
-        super::loginstatus::LoginStatus::SignedIn("lena@acme.test · Pro plan".to_string())
+        super::loginstatus::LoginStatus::SignedIn(
+            "lena@acme.test · Pro plan".to_string(),
+            Some(1_798_064_014)
+        )
     );
     assert_eq!(
         second,
-        super::loginstatus::LoginStatus::SignedIn("lena@acme.test · Pro plan".to_string())
+        super::loginstatus::LoginStatus::SignedIn(
+            "lena@acme.test · Pro plan".to_string(),
+            Some(1_798_064_014)
+        )
     );
     assert_eq!(
         third,
-        super::loginstatus::LoginStatus::SignedIn("lena@acme.test · Pro plan".to_string())
+        super::loginstatus::LoginStatus::SignedIn(
+            "lena@acme.test · Pro plan".to_string(),
+            Some(1_798_064_014)
+        )
     );
     assert_eq!(runs_before_clear, 1);
     assert_eq!(runs_after_clear, 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn agy_login_status_has_no_expiry() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-agy-login-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    let state_path = dir.join("state");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&state_path).unwrap();
+    let fake_agy = bin.join("agy");
+    std::fs::write(&fake_agy, "#!/bin/sh\necho 'model-a'\n").unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    crate::cli::providers::Providers::clear_cache();
+
+    let state = StateDir::new(&state_path);
+    let status = Cli::Agy.provider().login_status(&state);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        status,
+        super::loginstatus::LoginStatus::SignedIn("Signed in".to_string(), None)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn claude_expiring_soon_does_not_hold_sessions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-claude-exp-hold-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    let state_path = dir.join("state");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&state_path).unwrap();
+    let fake_claude = bin.join("claude");
+    std::fs::write(
+        &fake_claude,
+        "#!/bin/sh\necho '{\"loggedIn\":true,\"email\":\"lena@acme.test\",\"loginExpiresAt\":\"2026-12-23T22:13:34.371Z\"}'\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    crate::cli::providers::Providers::clear_cache();
+
+    let state = StateDir::new(&state_path);
+    std::fs::write(state.config(), "{}").unwrap();
+    let net = crate::cli::providers::Providers::new(&state);
+    assert!(net.login_state_for(Cli::Claude).is_none());
+    assert!(net.login_problem().is_none());
+    assert_eq!(net.active_cli(), Cli::Claude);
+    let settings = Settings::of(&state);
+    assert_eq!(
+        Cli::default_for(&settings, &|cli| net.login_state_for(cli).is_none()),
+        Cli::Claude
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 fn no_state() -> StateDir {

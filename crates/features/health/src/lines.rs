@@ -1,5 +1,8 @@
+use prw_core::cli::loginends::LoginEnds;
+use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
+use prw_types::clock;
 use prw_types::statedir::StateDir;
 
 use crate::local::Local;
@@ -10,6 +13,8 @@ pub struct Line {
     pub name: String,
     pub fix: String,
     pub warning: Option<String>,
+    pub sign_in: Option<String>,
+    pub command: Option<String>,
 }
 
 impl Line {
@@ -19,6 +24,8 @@ impl Line {
             name: name.into(),
             fix: fix.into(),
             warning: None,
+            sign_in: None,
+            command: None,
         }
     }
 
@@ -68,13 +75,22 @@ impl Line {
             crate::health::fix_of("state"),
         ));
         let net = Providers::new(state_dir);
+        let now = clock::now();
         if net.wanted() && settings.setting("auto_review")["background"] != false {
             for cli in net.used_clis() {
-                lines.push(Line::new(
+                let mut line = Line::new(
                     Local::background_id(cli),
                     &format!("Background reviews ({})", cli.name()),
                     format!("Run {} in a terminal.", cli.sign_in_command_text()),
-                ));
+                );
+                if let LoginStatus::SignedIn(_, Some(end)) = net.login_status_for(cli) {
+                    if let Some(words) = LoginEnds::words(end, now) {
+                        line.warning = Some(words);
+                        line.sign_in = Some(cli.word().to_string());
+                        line.command = Some(cli.sign_in_command_text());
+                    }
+                }
+                lines.push(line);
             }
         }
         let mut updates = Line::new("updates", "Updates", "Check for updates looks now.");

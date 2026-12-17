@@ -7,8 +7,11 @@ use prw_store::store::Db;
 use prw_types::claim::{Claim, Holder};
 use prw_types::clock;
 use serde_json::{json, Value};
+use std::cell::OnceCell;
 
 use crate::mysession;
+
+type Sessions = (Vec<Record>, Vec<Listed>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Live {
@@ -119,7 +122,22 @@ impl<'a> Claimer<'a> {
         )
     }
 
+    pub fn on_cards(conn: &Db, answer: &mut Value) {
+        let sessions = OnceCell::new();
+        for pr in answer["myPrs"].as_array_mut().into_iter().flatten() {
+            if let Some(ticket) = pr["ticket"].as_str().filter(|t| !t.is_empty()) {
+                if let Some(claim) = Self::card_in(conn, ticket, &sessions) {
+                    pr["ticketClaim"] = claim;
+                }
+            }
+        }
+    }
+
     pub fn card_of(conn: &Db, ticket: &str) -> Option<Value> {
+        Self::card_in(conn, ticket, &OnceCell::new())
+    }
+
+    fn card_in(conn: &Db, ticket: &str, sessions: &OnceCell<Option<Sessions>>) -> Option<Value> {
         let ticket: prw_types::TicketKey = ticket.parse().ok()?;
         let claims = claimed::Claims(conn);
         let held = claims.holder(&ticket)?;
@@ -127,13 +145,18 @@ impl<'a> Claimer<'a> {
         if claim.own().is_some() {
             return None;
         }
-        let records = Record::all(conn).ok()?;
-        let running = Listed::with_mine(&records);
+        let (records, running) = sessions
+            .get_or_init(|| {
+                let records = Record::all(conn).ok()?;
+                let running = Listed::with_mine(&records);
+                Some((records, running))
+            })
+            .as_ref()?;
         let claimer = Claimer {
             key: held.as_str(),
             claim: &claim,
-            records: &records,
-            running: &running,
+            records,
+            running,
         };
         let name = claimer.name();
         let line = match (&claim.holder, claimer.live()) {

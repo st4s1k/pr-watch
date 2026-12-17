@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Pages and checks load once what they used to load again for each ticket
+
+- **Fixed** Each page and each check read the list of all sessions again for each ticket and each button, which cost much processor time with many tickets. They now ask only for the sessions they need. Pages open faster and the app uses less processor time.
+
 ### PR Watch says a week before that Claude's sign-in ends
 
 - **Added** From seven days before Claude Code's sign-in ends, Health shows an amber warning row. It names the date range and offers a sign-in button.

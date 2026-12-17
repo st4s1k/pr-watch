@@ -6,6 +6,7 @@ use prw_store::door::{self, Kept, Machine, Moved};
 use prw_store::keep::{self, Done};
 use prw_store::prjob::{Enqueued, PrWork};
 use prw_types::failure::{refused, usage, Failure};
+use prw_types::loads::{Load, Loads};
 
 use crate::engine::{
     Answer, Ctx, PushNote, StagedMessage, Start, HELD_ASKED, PR, PUSH_NOTE, STAGED_MESSAGE,
@@ -465,6 +466,7 @@ impl PullRequest {
     }
 
     pub fn open_keys(ctx: &Ctx) -> Result<Vec<String>, Failure> {
+        Loads::note(Load::OpenKeys);
         let table = ctx.table()?;
         Ok(door::KeyState::list(ctx.conn, ctx.reg, Some(PR))?
             .into_iter()

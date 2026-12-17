@@ -12,6 +12,7 @@ use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
 use prw_store::pass::Pass;
 use prw_store::store::{params, AsRx, Db, Row, SqlError, SqlResult, SqlType};
+use prw_types::loads::{Load, Loads};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{ConversationId, SessionId, TicketKey};
@@ -516,6 +517,7 @@ impl Record {
     }
 
     pub fn all(conn: &impl AsRx) -> Result<Vec<Record>, Error> {
+        Loads::note(Load::Sessions);
         conn.as_rx()
             .query_map(
                 &format!("SELECT {COLUMNS} FROM sessions ORDER BY began DESC, id"),
@@ -523,6 +525,60 @@ impl Record {
                 Self::read,
             )
             .map_err(Error::Db)
+    }
+
+    pub fn last_on_ticket(conn: &impl AsRx, key: &str) -> Result<Option<Record>, Error> {
+        let [first, second, third] = Kind::ON_TICKET;
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN (?2, ?3, ?4)
+                     ORDER BY kind = ?5 DESC, began DESC, id DESC LIMIT 1"
+                ),
+                params![key, first, second, third, Kind::Build],
+                Self::read,
+            )
+            .map_err(Error::Db)
+    }
+
+    pub fn last_build_on_ticket(conn: &impl AsRx, key: &str) -> Result<Option<Record>, Error> {
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind = ?2
+                     ORDER BY began DESC, id DESC LIMIT 1"
+                ),
+                params![key, Kind::Build],
+                Self::read,
+            )
+            .map_err(Error::Db)
+    }
+
+    pub fn has_ticket_session(conn: &impl AsRx, key: &str) -> Result<bool, Error> {
+        conn.as_rx()
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM sessions WHERE key = ?1 AND kind IN (?2, ?3, ?4))",
+                params![key, Kind::Plan, Kind::Build, Kind::Mine],
+                |row| row.get(0),
+            )
+            .map_err(Error::Db)
+    }
+
+    pub fn solving(conn: &impl AsRx) -> Result<Vec<Record>, Error> {
+        conn.as_rx()
+            .query_map(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE kind = ?1 AND state != 'ended' AND pr != ''
+                     ORDER BY began DESC, id"
+                ),
+                params![Kind::Conflict],
+                Self::read,
+            )
+            .map_err(Error::Db)
+    }
+
+    pub fn is_solving(&self) -> bool {
+        self.kind == Kind::Conflict && self.state != "ended" && !self.pr.is_empty()
     }
 
     pub fn change(conn: &mut Db, id: &SessionId, change: &Change, at: i64) -> Result<(), Error> {

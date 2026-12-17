@@ -7,6 +7,7 @@ use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::log::{self, Logs};
 use prw_types::computer::Computer;
+use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -25,6 +26,7 @@ impl<'a> ConfigFile<'a> {
     }
 
     pub fn read_raw(&self) -> Result<Option<Value>, Error> {
+        Loads::note(Load::Config);
         let text = match fs::read_to_string(self.state_dir.config()) {
             Ok(text) => text,
             Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(None),

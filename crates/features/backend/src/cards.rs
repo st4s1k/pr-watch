@@ -474,13 +474,7 @@ impl CardRoutes {
             clock::now(),
             &mut answer,
         )?;
-        for pr in answer["myPrs"].as_array_mut().into_iter().flatten() {
-            if let Some(ticket) = pr["ticket"].as_str().filter(|t| !t.is_empty()) {
-                if let Some(claim) = prw_tickets::Claimer::card_of(conn, ticket) {
-                    pr["ticketClaim"] = claim;
-                }
-            }
-        }
+        prw_tickets::Claimer::on_cards(conn, &mut answer);
         prw_cards::minestate::on_cards(&mut answer, clock::now());
         if let Some(last) = last {
             last.keep(started, &answer);
@@ -752,4 +746,4 @@ impl CardRoutes {
 
 #[cfg(test)]
 #[path = "tests/cards.rs"]
-mod tests;
+pub(crate) mod tests;

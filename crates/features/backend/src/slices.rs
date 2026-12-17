@@ -144,3 +144,7 @@ impl Sent {
         changed
     }
 }
+
+#[cfg(test)]
+#[path = "tests/loads.rs"]
+mod loads;

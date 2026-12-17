@@ -101,8 +101,10 @@ impl Kind {
         Kind::ALL.into_iter().find(|kind| kind.word() == word)
     }
 
+    pub const ON_TICKET: [Kind; 3] = [Kind::Plan, Kind::Build, Kind::Local];
+
     pub fn on_ticket(self) -> bool {
-        matches!(self, Kind::Plan | Kind::Build | Kind::Local)
+        Self::ON_TICKET.contains(&self)
     }
 
     pub fn tool(self) -> Tool {

@@ -125,7 +125,7 @@ impl Clock for FakeClock {
     }
 }
 
-struct FakeParts {
+pub(crate) struct FakeParts {
     git: MockGit,
     sessions: MockSessions,
     programs: MockPrograms,
@@ -135,7 +135,7 @@ struct FakeParts {
 }
 
 impl FakeParts {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let sha: prw_types::commitsha::CommitSha =
             "1111111111111111111111111111111111111111".parse().unwrap();
         let mut git = MockGit::new();
@@ -153,6 +153,9 @@ impl FakeParts {
         git.expect_upstream_branch()
             .returning(|_| Ok("origin/main".into()));
         git.expect_files().returning(|_, _| Ok(Vec::new()));
+        git.expect_expanded_url().returning(|_| None);
+        git.expect_remote_url().returning(|_| None);
+        git.expect_fetch_from().returning(|_, _, _| Ok(()));
         let mut sessions = MockSessions::new();
         sessions.expect_list().returning(Vec::new);
         let mut board = MockTicketBoard::new();
@@ -166,6 +169,18 @@ impl FakeParts {
             notifier: MockNotifier::new(),
             board,
         }
+    }
+}
+
+impl FakeParts {
+    pub(crate) fn signed_in_at(site: &str) -> Self {
+        let mut parts = Self::new();
+        let mut board = MockTicketBoard::new();
+        let kept = site.to_string();
+        board.expect_site().returning(move || kept.clone());
+        board.expect_signed_in().returning(|| true);
+        parts.board = board;
+        parts
     }
 }
 
@@ -223,13 +238,13 @@ impl BackendParts for FakeParts {
     }
 }
 
-struct EnvGuard {
+pub(crate) struct EnvGuard {
     key: &'static str,
     prev: Option<std::ffi::OsString>,
 }
 
 impl EnvGuard {
-    fn set(key: &'static str, value: &std::path::Path) -> Self {
+    pub(crate) fn set(key: &'static str, value: &std::path::Path) -> Self {
         let prev = std::env::var_os(key);
         std::env::set_var(key, value);
         Self { key, prev }

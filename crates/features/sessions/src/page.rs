@@ -584,13 +584,14 @@ impl Page {
     }
 
     pub fn solving(conn: &Db) -> Result<HashMap<String, (String, i64)>, Error> {
-        Ok(Record::all(conn)?
+        Ok(Self::solved_by(Record::solving(conn)?))
+    }
+
+    fn solved_by(records: impl IntoIterator<Item = Record>) -> HashMap<String, (String, i64)> {
+        records
             .into_iter()
-            .filter(|record| {
-                record.kind == Kind::Conflict && record.state != "ended" && !record.pr.is_empty()
-            })
             .map(|record| (record.pr, (record.id.to_string(), record.began)))
-            .collect())
+            .collect()
     }
 
     fn name_solver(card: &mut Value, who: &str) {
@@ -610,8 +611,8 @@ impl Page {
     }
 
     pub fn on_cards(conn: &Db, state: &mut Value) -> Result<(), Error> {
-        let solving = Self::solving(conn)?;
         let records = Record::all(conn)?;
+        let solving = Self::solved_by(records.iter().filter(|record| record.is_solving()).cloned());
         let mut lines: HashMap<String, Vec<(i64, Value)>> = HashMap::new();
         let mut past: HashMap<String, Value> = HashMap::new();
         for record in &records {

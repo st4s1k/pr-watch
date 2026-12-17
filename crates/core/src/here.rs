@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::changelog::Changelog;
 use crate::git::{self, Git};
 use crate::{GitError, HereError};
+use prw_types::loads::{Load, Loads};
 
 pub const BUILT_FOR: Option<&str> = option_env!("PRW_BUILT_FOR");
 
@@ -113,8 +114,10 @@ impl Here {
     }
 
     pub fn changelog(&self) -> String {
+        Loads::note(Load::Changelog);
         let index = fs::read_to_string(self.dir.join("CHANGELOG.md")).unwrap_or_default();
         Changelog(&index).text(None, |name| {
+            Loads::note(Load::Changelog);
             fs::read_to_string(self.dir.join("changelog").join(format!("{name}.md"))).ok()
         })
     }

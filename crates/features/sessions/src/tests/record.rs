@@ -417,3 +417,146 @@ fn pre_change_sqlite_rows_read_session_id_host_and_continued_from() {
     assert_eq!(empty.host, None);
     assert_eq!(empty.continued_from, None);
 }
+
+fn put(conn: &mut Db, id: &str, kind: Kind, key: &str, pr: &str, state: &str, began: i64) {
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass)
+             VALUES (?1, ?2, ?3, ?4, '', ?1, '', ?5, ?6, '', ?5, '')",
+            params![id, kind, key, pr, began, state],
+        )?;
+        Ok::<(), prw_store::store::SqlError>(())
+    })
+    .unwrap();
+}
+
+fn mixed() -> Db {
+    let mut conn = memory();
+    let keys = ["PRJ-4", "PRJ-4@orders", "PRJ-5", ""];
+    let mut at = 0;
+    for kind in Kind::ALL {
+        for (round, key) in keys.iter().enumerate() {
+            for state in ["ended", "working"] {
+                at += 1;
+                let id = format!("{}-{round}-{state}-{at}", kind.word());
+                let pr = if key.is_empty() { "orders#1" } else { "" };
+                put(&mut conn, &id, kind, key, pr, state, 100 + at / 3);
+            }
+        }
+    }
+    put(
+        &mut conn,
+        "solve-b",
+        Kind::Conflict,
+        "",
+        "orders#2",
+        "working",
+        500,
+    );
+    put(
+        &mut conn,
+        "solve-a",
+        Kind::Conflict,
+        "",
+        "orders#2",
+        "working",
+        500,
+    );
+    put(
+        &mut conn,
+        "solve-c",
+        Kind::Conflict,
+        "",
+        "orders#3",
+        "working",
+        400,
+    );
+    put(&mut conn, "same-a", Kind::Plan, "PRJ-6", "", "ended", 700);
+    put(&mut conn, "same-b", Kind::Plan, "PRJ-6", "", "ended", 700);
+    put(&mut conn, "same-c", Kind::Build, "PRJ-7", "", "ended", 700);
+    put(&mut conn, "same-d", Kind::Build, "PRJ-7", "", "ended", 700);
+    conn
+}
+
+const KEYS: [&str; 7] = [
+    "PRJ-4",
+    "PRJ-4@orders",
+    "PRJ-5",
+    "PRJ-6",
+    "PRJ-7",
+    "PRJ-9",
+    "",
+];
+
+#[test]
+fn the_last_session_on_a_ticket_is_what_the_filter_over_all_rows_picked() {
+    let conn = mixed();
+    let all = Record::all(&conn).unwrap();
+    for key in KEYS {
+        let wanted = all
+            .iter()
+            .filter(|one| one.key.to_string() == key && one.kind.on_ticket())
+            .max_by_key(|one| (one.kind == Kind::Build, one.began));
+        assert_eq!(
+            Record::last_on_ticket(&conn, key).unwrap().as_ref(),
+            wanted,
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn the_last_build_on_a_ticket_is_what_the_filter_over_all_rows_picked() {
+    let conn = mixed();
+    let all = Record::all(&conn).unwrap();
+    for key in KEYS {
+        let wanted = all
+            .iter()
+            .filter(|one| one.key.to_string() == key && one.kind == Kind::Build)
+            .max_by_key(|one| one.began);
+        assert_eq!(
+            Record::last_build_on_ticket(&conn, key).unwrap().as_ref(),
+            wanted,
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn a_ticket_has_a_session_when_a_plan_a_build_or_a_mine_row_names_it() {
+    let conn = mixed();
+    let all = Record::all(&conn).unwrap();
+    for key in KEYS {
+        let wanted = all.iter().any(|one| {
+            one.key.to_string() == key && matches!(one.kind, Kind::Plan | Kind::Build | Kind::Mine)
+        });
+        assert_eq!(
+            Record::has_ticket_session(&conn, key).unwrap(),
+            wanted,
+            "{key}"
+        );
+    }
+    let mut local = memory();
+    put(
+        &mut local,
+        "only-local",
+        Kind::Local,
+        "PRJ-1",
+        "",
+        "working",
+        1,
+    );
+    assert!(!Record::has_ticket_session(&local, "PRJ-1").unwrap());
+}
+
+#[test]
+fn the_solving_sessions_are_the_live_conflict_rows_of_a_pr_in_the_order_of_all_rows() {
+    let conn = mixed();
+    let wanted: Vec<Record> = Record::all(&conn)
+        .unwrap()
+        .into_iter()
+        .filter(Record::is_solving)
+        .collect();
+    assert!(wanted.len() > 3);
+    assert_eq!(Record::solving(&conn).unwrap(), wanted);
+}

@@ -328,3 +328,37 @@ fn the_app_s_open_takes_an_older_database_to_this_schema() {
         i64::try_from(super::SCHEMA).unwrap()
     );
 }
+
+#[test]
+fn the_app_s_open_adds_the_index_on_the_session_key_and_keeps_the_rows() {
+    let folder = Folder::new("session-key-index");
+    make_older(&folder, super::SCHEMA - 1);
+    rusqlite::Connection::open(folder.db())
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass)
+             VALUES ('s-1', 'plan', 'PRJ-4', '', '', 's-1', '', 1, 'ended', '', 1, '')",
+        )
+        .unwrap();
+
+    let conn = super::open_app_at(&folder.db()).unwrap();
+
+    let kept: i64 = conn
+        .rx()
+        .query_row(
+            "SELECT count(*) FROM sessions WHERE key = 'PRJ-4'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept, 1);
+    let plan: String = conn
+        .rx()
+        .query_row(
+            "EXPLAIN QUERY PLAN SELECT id FROM sessions WHERE key = 'PRJ-4'",
+            [],
+            |row| row.get(3),
+        )
+        .unwrap();
+    assert!(plan.contains("sessions_key"), "{plan}");
+}

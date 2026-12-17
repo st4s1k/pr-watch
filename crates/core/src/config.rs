@@ -7,6 +7,7 @@ use serde::Deserialize;
 use crate::githost::GitHost;
 use crate::login::LoginCache;
 use prw_types::clock;
+use prw_types::loads::{Load, Loads};
 
 use crate::cli::Cli;
 use crate::environment::Environment;
@@ -66,6 +67,7 @@ impl Settings {
     }
 
     fn read(state: &StateDir) -> serde_json::Value {
+        Loads::note(Load::Config);
         let Ok(text) = fs::read_to_string(state.config()) else {
             Self::remember(state, None);
             return serde_json::Value::default();

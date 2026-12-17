@@ -1,4 +1,5 @@
 use super::*;
+use prw_core::session::Kind;
 
 #[test]
 fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {

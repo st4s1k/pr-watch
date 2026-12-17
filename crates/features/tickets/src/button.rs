@@ -1,4 +1,3 @@
-use prw_core::session::Kind;
 use prw_sessions::record::Record;
 use prw_store::claimed;
 use prw_store::store::Db;
@@ -31,13 +30,7 @@ impl Button<'_> {
     }
 
     pub fn no_session(&self) -> bool {
-        let key = self.key;
-        Record::all(self.conn).is_ok_and(|all| {
-            all.iter().all(|one| {
-                one.key.to_string() != key
-                    || !matches!(one.kind, Kind::Plan | Kind::Build | Kind::Mine)
-            })
-        })
+        Record::has_ticket_session(self.conn, self.key).is_ok_and(|has| !has)
     }
 
     pub fn nobody(&self, prs: &TicketPrs, has_pr: bool) -> bool {

@@ -5,7 +5,6 @@ use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::session::Kind;
 use prw_core::table::{Owner, Who};
 use prw_pr::reread::Found;
 use prw_sessions::record::Record;
@@ -380,11 +379,7 @@ impl Ticket {
     }
 
     pub fn last_session(&self, conn: &Db) -> Option<Record> {
-        Record::all(conn)
-            .ok()?
-            .into_iter()
-            .filter(|one| one.key.to_string() == self.key() && one.kind.on_ticket())
-            .max_by_key(|one| (one.kind == Kind::Build, one.began))
+        Record::last_on_ticket(conn, self.key()).ok().flatten()
     }
 
     pub fn reread(&self, conn: &Db) -> Found<StepEvent> {
@@ -455,11 +450,9 @@ impl Ticket {
     }
 
     fn build_record(&self, conn: &Db) -> Option<Record> {
-        Record::all(conn)
-            .ok()?
-            .into_iter()
-            .filter(|one| one.key.to_string() == self.key() && one.kind == Kind::Build)
-            .max_by_key(|one| one.began)
+        Record::last_build_on_ticket(conn, self.key())
+            .ok()
+            .flatten()
     }
 }
 

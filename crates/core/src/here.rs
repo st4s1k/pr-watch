@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::changelog::Changelog;
+use crate::changelogkept::ChangelogKept;
 use crate::git::{self, Git};
 use crate::{GitError, HereError};
 use prw_types::loads::{Load, Loads};
@@ -114,6 +115,10 @@ impl Here {
     }
 
     pub fn changelog(&self) -> String {
+        ChangelogKept::text(&self.dir, || self.read_changelog())
+    }
+
+    fn read_changelog(&self) -> String {
         Loads::note(Load::Changelog);
         let index = fs::read_to_string(self.dir.join("CHANGELOG.md")).unwrap_or_default();
         Changelog(&index).text(None, |name| {

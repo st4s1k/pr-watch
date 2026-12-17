@@ -1,5 +1,6 @@
 pub mod budget;
 pub mod changelog;
+mod changelogkept;
 pub mod claude;
 mod claudeerror;
 pub mod cli;

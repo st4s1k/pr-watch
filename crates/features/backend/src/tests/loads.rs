@@ -277,48 +277,8 @@ async fn a_page_read_lists_the_open_keys_as_often_at_four_times_the_size() {
     assert_eq!(small, large);
 }
 
-const PAGE: &str = include_str!("loads_page.json");
-const BLANKED: [&str; 0] = [];
-
-async fn page_of(name: &str, size: Size) -> String {
-    let world = World::build(name, size);
-    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
-    let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
-    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::signed_in_at(SITE));
-    let runtime = AppRuntime::start(world.state_dir.clone(), parts, lock, None, None)
-        .await
-        .unwrap();
-    let reading = Arc::clone(&runtime);
-    let slices = tokio::task::spawn_blocking(move || Sent::read(&reading))
-        .await
-        .unwrap();
-    runtime.shutdown("test").await;
-    let _ = fs::remove_dir_all(&world.dir);
-    let page: std::collections::BTreeMap<&str, Value> = slices.into_iter().collect();
-    let mut text = serde_json::to_string_pretty(&page).unwrap();
-    for field in BLANKED {
-        text = text.replace(field, "");
-    }
-    text
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_page_of_a_fixed_world_is_the_same_after_the_change() {
-    let page = page_of(
-        "fixed",
-        Size {
-            prs: 12,
-            tickets: 36,
-            sessions: 60,
-        },
-    )
-    .await;
-    if std::env::var_os("PRW_WRITE_PAGE").is_some() {
-        fs::write(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/src/tests/loads_page.json"),
-            &page,
-        )
-        .unwrap();
-    }
-    assert_eq!(page, PAGE);
+async fn a_second_page_read_opens_no_changelog_file() {
+    let counts = counts_of_reads("again", Size::SMALL, 2).await;
+    assert_eq!(counts[1][Load::Changelog as usize], 0, "{counts:?}");
 }

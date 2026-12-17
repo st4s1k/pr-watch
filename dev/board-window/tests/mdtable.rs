@@ -1,8 +1,10 @@
 use crate::common;
 use common::{card, saved, settle, H};
 use eframe::egui::{self, vec2, Rect, Shape};
+use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use egui_kittest::Harness;
 use prw_dev::flightfacts::FlightFacts;
+use prw_dev::markdown::Markdown;
 use prw_dev::reader::flight::{Flight, InFlight};
 use prw_dev::reader::items::{Kind, Size};
 use prw_dev::reader::queue::QueueRow;
@@ -31,7 +33,7 @@ struct PaintedText {
     rect: Rect,
 }
 
-fn painted_texts(h: &H) -> Vec<PaintedText> {
+fn painted_texts<S>(h: &Harness<'_, S>) -> Vec<PaintedText> {
     fn walk(shape: &Shape, out: &mut Vec<PaintedText>) {
         match shape {
             Shape::Text(t) => {
@@ -302,94 +304,138 @@ let x = 1;
 
 Last paragraph.";
 
-const PROSE_PLACES: [(&str, f32, f32); 13] = [
-    ("Heading two", 33.0, 144.0),
-    ("First paragraph", 33.0, 177.0),
-    ("Second paragraph", 33.0, 208.0),
-    ("Heading three", 33.0, 239.0),
-    ("1.", 38.0625, 271.59375),
-    ("First step", 51.625, 271.6875),
-    ("2.", 36.125, 287.09375),
-    ("Second step", 51.625, 287.1875),
-    ("nested bullet", 66.25, 302.6875),
-    ("A bullet", 51.625, 333.6875),
-    ("A quote line", 43.0, 380.0),
-    ("let x = 1;", 41.0, 459.5),
-    ("Last paragraph", 33.0, 492.5),
+const PROSE_SNIPPETS: [&str; 13] = [
+    "Heading two",
+    "First paragraph",
+    "Second paragraph",
+    "Heading three",
+    "1.",
+    "First step",
+    "2.",
+    "Second step",
+    "nested bullet",
+    "A bullet",
+    "A quote line",
+    "let x = 1;",
+    "Last paragraph",
 ];
 
-const PROSE_MARKS: [&str; 4] = [
-    "circle 54.94,310.34 r2.55",
-    "circle 40.31,341.34 r2.55",
-    "line 33.00,439.00 407.00,439.00",
-    "line 33.00,369.50 33.00,406.00",
-];
+const PIXELS_PER_POINT: f32 = 2.0;
+const ONE_PIXEL: f32 = 1.0 / PIXELS_PER_POINT + 0.01;
+const SAME_PLACE: f32 = 0.01;
 
-const LIST_ROW_SHIFT: f32 = 0.2;
+struct Mark {
+    circle: bool,
+    coords: Vec<f32>,
+}
 
-fn drawn_marks(h: &H, frame: Rect) -> Vec<String> {
-    fn walk(shape: &Shape, frame: Rect, out: &mut Vec<String>) {
+fn drawn_marks<S>(h: &Harness<'_, S>) -> Vec<Mark> {
+    fn walk(shape: &Shape, out: &mut Vec<Mark>) {
         match shape {
-            Shape::LineSegment { points, .. } if frame.contains(points[0]) => out.push(format!(
-                "line {:.2},{:.2} {:.2},{:.2}",
-                points[0].x - frame.min.x,
-                points[0].y - frame.min.y,
-                points[1].x - frame.min.x,
-                points[1].y - frame.min.y
-            )),
-            Shape::Circle(c) if frame.contains(c.center) => out.push(format!(
-                "circle {:.2},{:.2} r{:.2}",
-                c.center.x - frame.min.x,
-                c.center.y - frame.min.y,
-                c.radius
-            )),
-            Shape::Vec(all) => all.iter().for_each(|s| walk(s, frame, out)),
+            Shape::LineSegment { points, .. } => out.push(Mark {
+                circle: false,
+                coords: vec![points[0].x, points[0].y, points[1].x, points[1].y],
+            }),
+            Shape::Circle(c) => out.push(Mark {
+                circle: true,
+                coords: vec![c.center.x, c.center.y, c.radius],
+            }),
+            Shape::Vec(all) => all.iter().for_each(|s| walk(s, out)),
             _ => {}
         }
     }
     let mut out = vec![];
     for clipped in &h.output().shapes {
-        walk(&clipped.shape, frame, &mut out);
+        walk(&clipped.shape, &mut out);
     }
     out
 }
 
-#[test]
-fn prose_keeps_the_places_it_had_before_the_inline_code_look() {
-    let (h, frame) = open_queue_row(PROSE_MD, 500.0);
-    let texts: Vec<PaintedText> = painted_texts(&h)
-        .into_iter()
-        .filter(|t| frame.contains(t.rect.center()))
-        .collect();
-    for (snippet, x, y) in PROSE_PLACES {
-        let at = texts
-            .iter()
-            .find(|t| t.text.starts_with(snippet))
-            .unwrap_or_else(|| panic!("{snippet:?} is drawn"));
-        let (dx, dy) = (
-            at.rect.min.x - frame.min.x - x,
-            at.rect.min.y - frame.min.y - y,
-        );
-        assert!(
-            dx.abs() < 0.01 && dy.abs() <= LIST_ROW_SHIFT,
-            "{snippet:?} moved by {dx:.2}, {dy:.2}"
-        );
-    }
-    let marks = drawn_marks(&h, frame);
-    for want in PROSE_MARKS {
-        let near = |mark: &String| {
-            let (a, b) = (want.split(&[' ', ','][..]), mark.split(&[' ', ','][..]));
-            a.zip(b).all(|(a, b)| {
-                match (
-                    a.trim_start_matches('r').parse::<f32>(),
-                    b.trim_start_matches('r').parse::<f32>(),
-                ) {
-                    (Ok(a), Ok(b)) => (a - b).abs() <= LIST_ROW_SHIFT,
-                    _ => a == b,
+fn drawn_prose(by_egui_commonmark: bool) -> (Vec<PaintedText>, Vec<Mark>) {
+    let mut set_up = false;
+    let mut h = Harness::builder()
+        .with_size(vec2(500.0, 900.0))
+        .with_pixels_per_point(PIXELS_PER_POINT)
+        .build_ui_state(
+            move |ui, marks: &mut CommonMarkCache| {
+                if !set_up {
+                    prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
+                    prw_ui::fonts::SystemFont::install(ui.ctx());
+                    set_up = true;
                 }
-            })
+                if by_egui_commonmark {
+                    ui.scope(|ui| {
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+                        ui.spacing_mut().interact_size.y =
+                            ui.text_style_height(&egui::TextStyle::Body);
+                        CommonMarkViewer::new().show(ui, marks, &Markdown::line_breaks(PROSE_MD));
+                    });
+                } else {
+                    Markdown::show(ui, marks, PROSE_MD);
+                }
+            },
+            CommonMarkCache::default(),
+        );
+    h.run_steps(4);
+    (painted_texts(&h), drawn_marks(&h))
+}
+
+fn y_coords(circle: bool) -> &'static [usize] {
+    if circle {
+        &[1]
+    } else {
+        &[1, 3]
+    }
+}
+
+#[test]
+fn prose_keeps_the_places_egui_commonmark_gave_it() {
+    let (old_texts, old_marks) = drawn_prose(true);
+    let (new_texts, new_marks) = drawn_prose(false);
+    let mut drifts: Vec<(f32, f32)> = vec![];
+    let mut before = 0.0;
+    for snippet in PROSE_SNIPPETS {
+        let find = |texts: &[PaintedText]| {
+            texts
+                .iter()
+                .find(|t| t.text.starts_with(snippet))
+                .map_or_else(|| panic!("{snippet:?} is drawn"), |t| t.rect.min)
         };
-        assert!(marks.iter().any(near), "{want} is drawn: {marks:?}");
+        let (old, new) = (find(&old_texts), find(&new_texts));
+        let drift = new.y - old.y;
+        assert!(
+            (old.x - new.x).abs() < SAME_PLACE && (drift - before).abs() <= ONE_PIXEL,
+            "{snippet:?} moved from {old:?} to {new:?}, after {before:.2}"
+        );
+        drifts.push((old.y, drift));
+        before = drift;
+    }
+    assert_eq!(old_marks.len(), new_marks.len(), "bullets, rule and bar");
+    assert!(old_marks.len() >= 4, "bullets, rule and bar are drawn");
+    for old in &old_marks {
+        let ys = y_coords(old.circle);
+        let above = drifts
+            .iter()
+            .rev()
+            .find(|(y, _)| *y <= old.coords[ys[0]])
+            .map_or(0.0, |(_, drift)| *drift);
+        assert!(
+            new_marks.iter().any(|new| {
+                new.circle == old.circle
+                    && new.coords.len() == old.coords.len()
+                    && new
+                        .coords
+                        .iter()
+                        .zip(&old.coords)
+                        .enumerate()
+                        .all(|(i, (a, b))| {
+                            let drift = if ys.contains(&i) { above } else { 0.0 };
+                            (a - b - drift).abs() <= ONE_PIXEL
+                        })
+            }),
+            "a mark at {:?} is not drawn at its place",
+            old.coords
+        );
     }
 }
 

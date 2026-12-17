@@ -87,7 +87,7 @@ impl Markdown {
         }
     }
 
-    pub(crate) fn line_breaks(md: &str) -> String {
+    pub fn line_breaks(md: &str) -> String {
         let mut code = false;
         let mut out = String::with_capacity(md.len());
         for line in md.lines() {

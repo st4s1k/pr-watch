@@ -61,7 +61,7 @@ pub mod livestate;
 pub use prw_ui::loadmeter;
 pub use prw_ui::loadpanel;
 pub use prw_ui::loadreading;
-mod markdown;
+pub mod markdown;
 pub use prw_ui::memory;
 pub mod nextrelease;
 pub mod node;

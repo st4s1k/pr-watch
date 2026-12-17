@@ -45,6 +45,8 @@ pub enum Error {
     MineIsNoKind,
     #[error("session {0} is still running")]
     StillRunning(String),
+    #[error("session {0} runs already")]
+    RunsAlready(String),
     #[error("your session on it runs already")]
     MineRuns,
     #[error("unknown skill {0}: the plugin folder has no such skill, no session started")]

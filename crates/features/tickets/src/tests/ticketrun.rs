@@ -1155,3 +1155,101 @@ fn a_teammates_comment_at_a_prompt_is_not_marked_seen_and_is_told_once_at_the_ch
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn resume_while_session_runs_already_succeeds_and_keeps_ticket_out_of_stopped() {
+    use prw_core::git::MockGit;
+    use prw_core::session::ClientError;
+
+    let path =
+        std::env::temp_dir().join(format!("prw-ticketrun-runs-already-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::env::set_var("HOME", &path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+    let folder = path.join("checkout");
+    std::fs::create_dir_all(&folder).unwrap();
+    let project_name: String = folder
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let project = path.join("claude/projects").join(project_name);
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("claude-running-1.jsonl"), "{}\n").unwrap();
+    let dir = StateDir::new(&path);
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    for (event, by) in [("read", "you"), ("stop", "you")] {
+        Call {
+            tbl: TABLE,
+            key: "PRJ-89",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, T0)
+        .unwrap();
+    }
+    let sid: prw_types::SessionId = "PRJ-89-orders-plan".parse().unwrap();
+    let record = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse("PRJ-89"),
+        host: Some(sid.clone()),
+        folder: folder.display().to_string(),
+        conversation: "claude-running-1".parse().ok(),
+        state: "working".into(),
+        ..Record::new(sid)
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'working' WHERE id = ?1",
+            ["PRJ-89-orders-plan"],
+        )
+    })
+    .unwrap();
+
+    let mut git = MockGit::new();
+    git.expect_fetch()
+        .times(1)
+        .with(eq(folder.clone()), eq(Vec::<String>::new()))
+        .returning(|_, _| Ok(()));
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions.expect_start().times(0);
+    let programs = MockPrograms::new();
+    let branches = prw_core::githost::MockGitHost::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: Some(&git),
+        branches: Some(&branches),
+        reads: None,
+    };
+    let said = run
+        .resume(&reg, &mut conn, "PRJ-89", &Value::Null, T0 + 10)
+        .unwrap();
+    assert!(
+        said.contains("resumed, session PRJ-89-orders-plan goes on"),
+        "{said}"
+    );
+    assert_eq!(Ticket::of(&conn, "PRJ-89").kept_state(), Some("read"));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

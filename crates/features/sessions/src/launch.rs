@@ -31,7 +31,7 @@ use crate::end::End;
 use crate::handover::Handover;
 use crate::keys::Keys;
 use crate::options::{Job, Options};
-use crate::record::{Claim, Record};
+use crate::record::{Claim, Record, Restarted};
 use crate::sessionfolder::SessionFolder;
 use crate::skillcheck;
 use crate::watchlog::WatchLog;
@@ -287,6 +287,9 @@ impl<'a> Launcher<'a> {
     pub fn resume_with(&self, id: &SessionId, input: &str) -> Result<(), Error> {
         let mut conn = store::open(&self.state_dir.db())?;
         let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.to_string()))?;
+        if session.state != "ended" {
+            return Err(Error::RunsAlready(id.to_string()));
+        }
         let input = if input.is_empty() {
             session.first_or("")
         } else {
@@ -320,7 +323,9 @@ impl<'a> Launcher<'a> {
             effort,
             why: session.cli_why.clone(),
         };
-        Record::restart(&mut conn, id, clock::now())?;
+        if Record::restart(&mut conn, id, clock::now())? == Restarted::RunsAlready {
+            return Err(Error::RunsAlready(id.to_string()));
+        }
         let args = RunArgs {
             job: &job,
             session: &session,

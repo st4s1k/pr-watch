@@ -200,18 +200,22 @@ impl<'a> End<'a> {
             keep::Keep::on(conn)
                 .note_put(TRUST_RESTARTED, session.id.as_str(), &since)
                 .or_log("trust restarted note");
+            if let Err(why) = Record::set_state(conn, &session.id, Session::Ended) {
+                log::action(&format!("{}: trust restart failed: {why}", session.id));
+                return true;
+            }
             match host.restart(&session.id) {
                 Ok(()) => {
                     log::action(&format!(
                         "{}: restarted after the trust question stayed",
                         session.id
                     ));
-                    return true;
                 }
                 Err(why) => {
                     log::action(&format!("{}: trust restart failed: {why}", session.id));
                 }
             }
+            return true;
         }
         false
     }

@@ -430,6 +430,7 @@ impl<'a> Event<'a> {
             return Record::change(conn, &session.id, &over, at);
         }
         let again = Change {
+            state: Some(Session::Ended),
             restarted: Some(true),
             ..gone
         };
@@ -442,7 +443,6 @@ impl<'a> Event<'a> {
             &session.id,
             "",
         )
-        .inspect_err(|_| drop(Record::set_state(conn, &session.id, Session::Ended)))
     }
 }
 

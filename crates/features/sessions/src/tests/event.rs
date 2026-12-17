@@ -1116,3 +1116,67 @@ fn a_second_opening_line_after_the_task_changes_nothing() {
         );
     }
 }
+
+#[test]
+fn end_event_without_done_restarts_session_once_and_marks_restarted() {
+    let dir = Dir::new("end-restarts");
+    let state_dir = StateDir::new(&dir.0);
+    let home = dir.0.join("home");
+    let bin = home.join(".local/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(bin.join("claude"), "#!/bin/sh\n").unwrap();
+    let work = dir.0.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let release = dir.0.join("release");
+    let skill = release.join("skills/prw-pr-review");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: prw-pr-review\n---\nbody\n",
+    )
+    .unwrap();
+    std::env::set_var("HOME", &home);
+    std::env::set_var("CLAUDE_CONFIG_DIR", dir.0.join("claude"));
+    std::env::set_var("PRW_RELEASE_DIR", &release);
+    std::env::set_var("PRW_PLACES", &bin);
+
+    {
+        let mut conn = store::open(&state_dir.db()).unwrap();
+        let sid: prw_types::SessionId = "orders-11-review".parse().unwrap();
+        let rec = Record {
+            kind: Kind::Review,
+            pr: "orders#11".into(),
+            job: "review".into(),
+            host: Some(sid.clone()),
+            conversation: "conv-end-11".parse().ok(),
+            since: 1_000_000,
+            began: 1_000_000,
+            state: "working".into(),
+            folder: work.display().to_string(),
+            cli: Cli::Claude,
+            ..Record::new(sid)
+        };
+        Record::claim(&mut conn, &rec, false).unwrap();
+    }
+
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let programs = MockPrograms::new();
+
+    Event::of(&state_dir, &sessions, &programs, None, "orders-11-review")
+        .apply("end", "{}")
+        .unwrap();
+
+    let conn = store::open(&state_dir.db()).unwrap();
+    let rec = Record::get(&conn, &"orders-11-review".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(rec.state, "starting");
+    assert!(rec.restarted);
+}

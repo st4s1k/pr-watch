@@ -48,6 +48,7 @@ struct FakeHost {
     opened: RefCell<usize>,
     up_since: i64,
     restart_ok: bool,
+    db: Option<PathBuf>,
 }
 
 impl FakeHost {
@@ -63,7 +64,13 @@ impl FakeHost {
             restart_ok: true,
             opened: RefCell::new(0),
             up_since: 0,
+            db: None,
         }
+    }
+
+    fn with_db(mut self, db: PathBuf) -> Self {
+        self.db = Some(db);
+        self
     }
 }
 
@@ -113,10 +120,14 @@ impl Host for FakeHost {
         Ok(())
     }
 
-    fn restart(&self, _id: &prw_types::SessionId) -> Result<(), Error> {
+    fn restart(&self, id: &prw_types::SessionId) -> Result<(), Error> {
         *self.restarted.borrow_mut() += 1;
         if self.restart_ok {
             *self.running.borrow_mut() = true;
+            if let Some(ref db) = self.db {
+                let mut conn = store::open(db)?;
+                Record::set_state(&mut conn, id, Session::Starting)?;
+            }
             Ok(())
         } else {
             Err(Error::NoSession("boom".into()))
@@ -182,7 +193,7 @@ fn reap_answers_trust_question_writes_trust_and_keeps_session_open() {
     insert_starting(&mut conn, "orders-167-review", &job_dir, began);
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
 
-    let host = FakeHost::new(&TRUST_SCREEN);
+    let host = FakeHost::new(&TRUST_SCREEN).with_db(state_dir.db());
     End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
         .reap_with(&mut conn, &host)
         .unwrap();
@@ -208,7 +219,7 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
     let began = 1_000_000;
     insert_starting(&mut conn, "orders-167-review", &job_dir, began);
 
-    let host = FakeHost::new(&TRUST_SCREEN);
+    let host = FakeHost::new(&TRUST_SCREEN).with_db(state_dir.db());
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 60));
     End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
         .reap_with(&mut conn, &host)
@@ -928,4 +939,73 @@ fn overdue_close_logs_when_host_does_not_go() {
         1,
         "{said:?}"
     );
+}
+
+#[test]
+fn reap_trust_restart_through_real_host_claims_and_starts_once() {
+    use std::sync::{
+        atomic::{AtomicBool, Ordering as AtomicOrdering},
+        Arc,
+    };
+
+    let dir = Dir::new("real-trust-restart");
+    let state_dir = StateDir::new(&dir.0);
+    let home = dir.0.join("home");
+    let bin = home.join(".local/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(bin.join("claude"), "#!/bin/sh\n").unwrap();
+    let release = dir.0.join("release");
+    let skill = release.join("skills/prw-pr-review");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: prw-pr-review\n---\nbody\n",
+    )
+    .unwrap();
+    std::env::set_var("HOME", &home);
+    std::env::set_var("CLAUDE_CONFIG_DIR", dir.0.join("claude"));
+    std::env::set_var("PRW_RELEASE_DIR", &release);
+    std::env::set_var("PRW_PLACES", &bin);
+
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let job_dir = dir.0.join("orders-167-review");
+    std::fs::create_dir_all(&job_dir).unwrap();
+    let began = 1_000_000;
+    insert_starting(&mut conn, "orders-167-review", &job_dir, began);
+
+    let running = Arc::new(AtomicBool::new(true));
+    let info_running = Arc::clone(&running);
+    let end_running = Arc::clone(&running);
+    let mut sessions = MockSessions::new();
+    sessions.expect_info().returning(move |id| {
+        if info_running.load(AtomicOrdering::SeqCst) {
+            Ok(json!({"id": id.as_str(), "attached": false}))
+        } else {
+            Err(ClientError::NotRunning(id.to_string()))
+        }
+    });
+    sessions
+        .expect_screen()
+        .returning(|_| Ok(json!({"lines": TRUST_SCREEN})));
+    sessions.expect_press().returning(|_, _| Ok(()));
+    sessions.expect_end().returning(move |_| {
+        end_running.store(false, AtomicOrdering::SeqCst);
+        Ok(())
+    });
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+
+    let end = End::of(&state_dir, &sessions, &quiet_docker(), None);
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 60));
+    end.reap(&mut conn).unwrap();
+
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 120));
+    end.reap(&mut conn).unwrap();
+
+    let kept = Record::get(&conn, &sid("orders-167-review"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.state, "starting");
 }

@@ -698,13 +698,20 @@ impl Record {
         })
     }
 
-    pub fn restart(conn: &mut Db, id: &SessionId, began: i64) -> Result<(), Error> {
+    pub fn restart(conn: &mut Db, id: &SessionId, began: i64) -> Result<Restarted, Error> {
         conn.write(|tx| {
-            tx.exec(
-                &format!("UPDATE sessions SET state = 'starting', host = id, began = ?2, {FRESH_RUN} WHERE id = ?1"),
+            let rows = tx.exec(
+                &format!(
+                    "UPDATE sessions SET state = 'starting', host = id, began = ?2, {FRESH_RUN}
+                     WHERE id = ?1 AND state = 'ended'"
+                ),
                 params![id, began],
             )?;
-            Ok(())
+            Ok(if rows > 0 {
+                Restarted::Claimed
+            } else {
+                Restarted::RunsAlready
+            })
         })
     }
 
@@ -767,6 +774,13 @@ pub enum Claim {
     Placed(SessionId),
     Resumed(SessionId),
     Has(SessionId),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use]
+pub enum Restarted {
+    Claimed,
+    RunsAlready,
 }
 
 const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt, pass, cli, cli_why, cli_model, cli_effort, continued_from, ended_why";

@@ -235,7 +235,7 @@ impl TicketRun<'_> {
         let state_dir = self.state_dir;
         let git = self.git.ok_or(&GitError::NoGit);
         if session.has_conversation(Path::new(&session.folder)) {
-            if session.kind == Kind::Build && ticket.is_working() {
+            let said = if session.kind == Kind::Build && ticket.is_working() {
                 let text = Ticket::with_base_line(
                     state_dir,
                     conn,
@@ -243,23 +243,28 @@ impl TicketRun<'_> {
                     &session.key.to_string(),
                     text,
                 );
-                return Ok(session.go_on(
+                session.go_on(
                     state_dir,
                     self.sessions,
                     self.programs,
                     self.jira,
                     git,
                     &text,
-                )?);
+                )
+            } else {
+                session.go_on(
+                    state_dir,
+                    self.sessions,
+                    self.programs,
+                    self.jira,
+                    git,
+                    text,
+                )
+            };
+            match said {
+                Ok(()) | Err(prw_sessions::Error::RunsAlready(_)) => Ok(()),
+                Err(why) => Err(why.into()),
             }
-            Ok(session.go_on(
-                state_dir,
-                self.sessions,
-                self.programs,
-                self.jira,
-                git,
-                text,
-            )?)
         } else {
             self.fresh_plan(conn, ticket.key()).map(drop)
         }
@@ -379,17 +384,19 @@ impl TicketRun<'_> {
         }
         let outcome = if let Some(session) = session {
             if session.state == "ended" {
-                session
-                    .go_on(
-                        self.state_dir,
-                        self.sessions,
-                        self.programs,
-                        self.jira,
-                        self.git.ok_or(&GitError::NoGit),
-                        session.go_on_words(),
-                    )
-                    .map_err(Error::from)
-                    .map(|()| format!("{key}: session {} goes on", session.id))
+                match session.go_on(
+                    self.state_dir,
+                    self.sessions,
+                    self.programs,
+                    self.jira,
+                    self.git.ok_or(&GitError::NoGit),
+                    session.go_on_words(),
+                ) {
+                    Ok(()) | Err(prw_sessions::Error::RunsAlready(_)) => {
+                        Ok(format!("{key}: session {} goes on", session.id))
+                    }
+                    Err(why) => Err(Error::from(why)),
+                }
             } else {
                 Ok(format!("{key}: session {} goes on", session.id))
             }

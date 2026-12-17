@@ -1616,3 +1616,24 @@ fn resume_with_fails_still_running_on_timeout_and_leaves_record_ended() {
     let conn = store::open(&world.state.db()).unwrap();
     assert_eq!(Record::get(&conn, &id).unwrap().unwrap().state, "ended");
 }
+
+#[test]
+fn resume_with_on_a_working_record_returns_runs_already_and_touches_nothing() {
+    let (world, id) = ended_session_in_worktree("resume-working");
+    let mut conn = store::open(&world.state.db()).unwrap();
+    Record::set_state(&mut conn, &id, Session::Working).unwrap();
+    let mut git = prw_core::git::MockGit::new();
+    git.expect_rebasing().times(0);
+    git.expect_rebase_abort().times(0);
+    let mut sessions = MockSessions::new();
+    sessions.expect_start().times(0);
+    let programs = MockPrograms::new();
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let launcher =
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+
+    let err = launcher.resume_with(&id, "continue").unwrap_err();
+
+    assert!(matches!(err, Error::RunsAlready(_)), "{err}");
+    assert_eq!(Record::get(&conn, &id).unwrap().unwrap().state, "working");
+}

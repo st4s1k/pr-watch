@@ -620,7 +620,10 @@ fn restart_clears_last_run_fields_and_keeps_restarted_and_first_prompt() {
     .unwrap();
     Record::end_as(&mut conn, &id, "old reason").unwrap();
 
-    Record::restart(&mut conn, &id, 200).unwrap();
+    assert_eq!(
+        Record::restart(&mut conn, &id, 200).unwrap(),
+        Restarted::Claimed
+    );
 
     let after = Record::get(&conn, &id).unwrap().unwrap();
     assert_eq!(after.state, "starting");
@@ -634,4 +637,28 @@ fn restart_clears_last_run_fields_and_keeps_restarted_and_first_prompt() {
     assert_eq!(after.ended_why, "");
     assert!(after.restarted);
     assert_eq!(after.first, "keep me");
+}
+
+#[test]
+fn restarting_an_ended_record_twice_claims_only_once() {
+    let mut conn = memory();
+    let id = sid("PRJ-3-orders-fix");
+    let wanted = Record {
+        kind: Kind::Fix,
+        pr: "orders#3".into(),
+        state: "starting".into(),
+        began: 10,
+        ..Record::new(id.clone())
+    };
+    Record::claim(&mut conn, &wanted, false).unwrap();
+    Record::set_state(&mut conn, &id, Session::Ended).unwrap();
+
+    assert_eq!(
+        Record::restart(&mut conn, &id, 100).unwrap(),
+        Restarted::Claimed
+    );
+    assert_eq!(
+        Record::restart(&mut conn, &id, 200).unwrap(),
+        Restarted::RunsAlready
+    );
 }

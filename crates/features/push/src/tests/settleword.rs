@@ -13,6 +13,7 @@ use super::*;
 #[derive(Default)]
 struct Heard {
     holds: std::cell::Cell<bool>,
+    runs_already: std::cell::Cell<bool>,
     told: RefCell<Vec<String>>,
     reopened: RefCell<Vec<(String, String)>>,
 }
@@ -27,6 +28,11 @@ impl Hears for Heard {
     }
 
     fn reopen(&self, session: &Record, text: &str) -> Result<(), Error> {
+        if self.runs_already.get() {
+            return Err(Error::Sessions(prw_sessions::Error::RunsAlready(
+                session.id.to_string(),
+            )));
+        }
         self.reopened
             .borrow_mut()
             .push((session.id.to_string(), text.into()));
@@ -187,4 +193,24 @@ fn a_word_to_a_session_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
 
     assert_eq!(held, 0);
     assert_eq!(heard.told.borrow().len(), 1);
+}
+
+#[test]
+fn a_reopen_that_finds_the_session_runs_already_unclaims_its_threads() {
+    let world = closed("settle-runs-already", &[]);
+    let heard = Heard::default();
+    heard.runs_already.set(true);
+    word(&world, &heard);
+    assert!(heard.reopened.borrow().is_empty());
+    assert!(keep::Keep::on(&world.conn)
+        .note_get(TOLD, &format!("{KEY}/thread-one"))
+        .unwrap()
+        .is_none());
+
+    heard.runs_already.set(false);
+    word(&world, &heard);
+    let reopened = heard.reopened.borrow();
+    assert_eq!(reopened.len(), 1);
+    assert!(reopened[0].1.contains("thread-one"));
+    assert!(reopened[0].1.contains("thread-two"));
 }

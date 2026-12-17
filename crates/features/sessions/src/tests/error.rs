@@ -54,6 +54,10 @@ fn the_sessions_errors_keep_their_words() {
         said(&Error::StillRunning("s1".into())),
         "session s1 is still running"
     );
+    assert_eq!(
+        said(&Error::RunsAlready("s1".into())),
+        "session s1 runs already"
+    );
     assert_eq!(said(&Error::MineRuns), "your session on it runs already");
     assert_eq!(said(&Error::Held("limit".into())), "limit");
     assert_eq!(

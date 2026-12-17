@@ -1010,3 +1010,72 @@ fn reap_trust_restart_through_real_host_claims_and_starts_once() {
         .unwrap();
     assert_eq!(kept.state, "starting");
 }
+
+fn seconds_logged_when_the_ticket_moves(conn: &mut Db, state_dir: &StateDir) -> i64 {
+    use std::sync::atomic::AtomicI64;
+    use std::sync::Arc;
+    let logged = Arc::new(AtomicI64::new(0));
+    let seen = Arc::clone(&logged);
+    let mut board = prw_core::ticketboard::MockTicketBoard::new();
+    board
+        .expect_read_ticket()
+        .returning(|key, _| Ok(subtask(key)));
+    board.expect_log_work().returning(move |_, work| {
+        seen.fetch_add(work.seconds, Ordering::SeqCst);
+        Ok(prw_core::jira::Wrote::Posted("5".into()))
+    });
+    Worked::of(state_dir).log_live(conn, &board, "PRJ-2");
+    logged.load(Ordering::SeqCst)
+}
+
+#[test]
+fn time_jira_did_not_take_at_the_end_is_logged_at_the_tickets_next_move() {
+    let dir = Dir::new("jira-down");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let session = worked_session(&dir, &mut conn, prw_core::cli::Cli::Claude);
+    let mut down = prw_core::ticketboard::MockTicketBoard::new();
+    down.expect_read_ticket().times(1).returning(|_, _| {
+        Err(prw_core::jira::Fail::Failed {
+            status: None,
+            line: "could not connect".into(),
+        })
+    });
+    End::of(&state_dir, &gone_host(), &quiet_docker(), Some(&down))
+        .close(&mut conn, &session)
+        .unwrap();
+
+    assert_eq!(
+        seconds_logged_when_the_ticket_moves(&mut conn, &state_dir),
+        300
+    );
+}
+
+#[test]
+fn time_of_a_session_closed_with_no_board_is_logged_at_the_tickets_next_move() {
+    let dir = Dir::new("no-board");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let session = worked_session(&dir, &mut conn, prw_core::cli::Cli::Claude);
+    End::of(&state_dir, &gone_host(), &quiet_docker(), None)
+        .close(&mut conn, &session)
+        .unwrap();
+
+    assert_eq!(
+        seconds_logged_when_the_ticket_moves(&mut conn, &state_dir),
+        300
+    );
+}
+
+#[test]
+fn the_time_of_a_live_session_is_logged_at_the_tickets_next_move() {
+    let dir = Dir::new("live-move");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    worked_session(&dir, &mut conn, prw_core::cli::Cli::Claude);
+
+    assert_eq!(
+        seconds_logged_when_the_ticket_moves(&mut conn, &state_dir),
+        300
+    );
+}

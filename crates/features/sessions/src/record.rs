@@ -15,12 +15,14 @@ use prw_store::store::{params, AsRx, Db, Row, SqlError, SqlResult, SqlType};
 use prw_types::loads::{Load, Loads};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use prw_types::{ConversationId, SessionId, TicketKey};
+use prw_types::{clock, ConversationId, SessionId, TicketKey};
 
+use crate::debt::Debt;
 use crate::launch::Launcher;
 use crate::options;
 use crate::sessionkey::SessionKey;
 use crate::wait::Wait;
+use crate::worked::Worked;
 use crate::Session;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -399,6 +401,9 @@ impl Record {
 
     pub fn set_state(conn: &mut Db, id: &SessionId, state: Session) -> Result<(), Error> {
         conn.write(|tx| {
+            if state == Session::Ended {
+                Debt::begin(tx, id, clock::now())?;
+            }
             tx.exec(
                 "UPDATE sessions SET state = ?2 WHERE id = ?1",
                 params![id, state.id()],
@@ -409,6 +414,7 @@ impl Record {
 
     pub fn end_as(conn: &mut Db, id: &SessionId, why: &str) -> Result<(), Error> {
         conn.write(|tx| {
+            Debt::begin(tx, id, clock::now())?;
             tx.exec(
                 "UPDATE sessions SET state = 'ended', ended_why = ?2 WHERE id = ?1",
                 params![id, why],
@@ -585,6 +591,9 @@ impl Record {
 
     pub fn change(conn: &mut Db, id: &SessionId, change: &Change, at: i64) -> Result<(), Error> {
         conn.write(|tx| {
+            if change.state == Some(Session::Ended) {
+                Debt::begin(tx, id, at)?;
+            }
             tx.exec(
                 "UPDATE sessions SET state = COALESCE(?2, state), event = ?3, event_at = ?4, now = COALESCE(?5, now),
                      tool = COALESCE(?6, tool), tool_at = IIF(?6 IS NULL, tool_at, ?4),
@@ -654,6 +663,8 @@ impl Record {
                     params![id, new],
                 )?;
             }
+            Debt::carry(tx, id, new)?;
+            Worked::carry_marks(tx, id, new)?;
             Ok(())
         })
     }

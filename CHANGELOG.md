@@ -41,6 +41,11 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** PR Watch no longer re-reads all its pages after each of the five or six small changes a check makes while its window is covered or closed. It reads them once, at the latest 30 seconds after the first change. This lowers the processor and battery use of the app during checks.
 
+### The hours of a session reach Jira also when Jira was away at its end
+
+- **Fixed** The time of a session that ended while Jira was away, or while you were signed out, is now logged on its subtask at the next check that reaches Jira, once. Time is kept for 30 days.
+- **Fixed** The error "its time in Jira failed" now closes by itself once the time is in. After 30 days it says to log the time by hand.
+
 ### A session's end and its start each leave a clean record
 
 - **Fixed** A slow session host or one still starting now keeps its card and socket, so Stop still reaches it and no second session starts.

@@ -18,3 +18,9 @@ from the API-8073 session: "in reality it should log the real time from plan sta
 are changes comments addressed in-between, fix sessions, etc, that time should be added to the ticket time ... to be
 automated". Then picked session time without waits, and splitting a fix session's time by the PRs it pushed
 (2026-11-04 00:20).
+
+Then (2026-12-18, dev chat pick, a bug with one fix): a session that ends keeps its time as owed, in the same write as its
+end, and the next check that reaches Jira logs it, then moves the ticket. So a time Jira did not take at the end, or that
+no ticket board could post (a session closed by a review start), is no longer lost. An owed time is tried once per check
+for at most 30 days, the days Claude Code keeps a conversation file; then it is dropped and a failed post's error says to log
+it by hand. The kept mark and a look in Jira first stay the guards against a double entry.

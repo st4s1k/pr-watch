@@ -72,8 +72,9 @@ when Jira reaches the target, offers a way again, or you press Not now. A ticket
 Watch's (a PR you opened by hand) is moved as before, from its merged PR.
 
 PR Watch also logs the time worked on each subtask, by itself: a session's work, minus every stretch of over 15
-minutes with no turn, goes on its subtask when the session ends and before the move to Pending, which Jira refuses
-for a subtask with no time. A fix session splits its time over the tickets of the PRs it pushed. A story gets none.
+minutes with no turn, goes on its subtask at the first check that reaches Jira after the session ends, and before the
+move to Pending, which Jira refuses for a subtask with no time. Time Jira could not take is tried again at each check,
+for 30 days at most. A fix session splits its time over the tickets of the PRs it pushed. A story gets none.
 `ticket-workflow jira worklog <KEY> <time>` logs time by hand, for a correction.
 
 Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`, `story`, `hand`; how `auto` or `ask`). A ticket whose plan has a You step not ticked takes the

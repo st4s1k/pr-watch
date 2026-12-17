@@ -3,6 +3,7 @@ pub mod afterword;
 pub mod atomicfile;
 pub mod called;
 pub mod compose;
+pub mod debt;
 pub mod did;
 mod doing;
 pub mod end;

@@ -12,10 +12,12 @@ use prw_errors::Report;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::keep;
-use prw_store::store::Db;
+use prw_store::store::{AsRx, Db, Tx};
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
+use prw_types::SessionId;
 
+use crate::debt::{Debt, Owing};
 use crate::record::Record;
 use crate::stretch::Stretch;
 
@@ -49,7 +51,7 @@ impl<'a> Worked<'a> {
         log.entries().into_iter().filter_map(|e| e.at).collect()
     }
 
-    fn tickets_of(conn: &Db, session: &Record) -> Vec<String> {
+    pub(crate) fn tickets_of(conn: &impl AsRx, session: &Record) -> Vec<String> {
         if !LOGS.contains(&session.kind) {
             return Vec::new();
         }
@@ -82,7 +84,7 @@ impl<'a> Worked<'a> {
         format!("{}:{key}", session.id)
     }
 
-    fn marks(conn: &Db, session: &Record) -> Vec<(String, i64)> {
+    fn marks(conn: &impl AsRx, session: &Record) -> Vec<(String, i64)> {
         let under = format!("{}:", session.id);
         keep::Keep::on(conn)
             .notes_under(NOTE, &under)
@@ -95,23 +97,29 @@ impl<'a> Worked<'a> {
             .collect()
     }
 
-    fn begins(marks: &[(String, i64)], session: &Record, key: &str) -> i64 {
-        let own = marks
+    pub(crate) fn fallback(conn: &impl AsRx, session: &Record) -> i64 {
+        Self::marks(conn, session)
             .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, upto)| *upto);
-        own.or_else(|| marks.iter().map(|(_, upto)| *upto).max())
+            .map(|(_, upto)| *upto)
+            .max()
             .unwrap_or(session.since)
     }
 
-    fn source(session: &Record, key: &str) -> String {
-        format!("jira-worklog:{}", Self::note_key(session, key))
+    fn begins(marks: &[(String, i64)], key: &str, fallback: i64) -> i64 {
+        marks
+            .iter()
+            .find(|(name, _)| name == key)
+            .map_or(fallback, |(_, upto)| *upto)
+    }
+
+    fn source(id: &SessionId, key: &str) -> String {
+        format!("jira-worklog:{id}:{key}")
     }
 
     fn recovered(&self, session: &Record, key: &str) {
-        prw_errors::Record::recovered(self.state_dir, &Self::source(session, key));
+        prw_errors::Record::recovered(self.state_dir, &Self::source(&session.id, key));
         if session.key.ticket().is_some_and(|own| own.as_str() == key) {
-            let unit = Self::source(session, &session.key.to_string());
+            let unit = Self::source(&session.id, &session.key.to_string());
             prw_errors::Record::recovered(self.state_dir, &unit);
         }
     }
@@ -166,22 +174,45 @@ impl<'a> Worked<'a> {
             .map_err(Error::from)
     }
 
-    pub fn log_with(
+    pub(crate) fn carry_marks(tx: &Tx<'_>, id: &SessionId, new: &SessionId) -> Result<(), Error> {
+        if id == new {
+            return Ok(());
+        }
+        let under = format!("{id}:");
+        for (name, note) in keep::Keep::on(tx).notes_under(NOTE, &under)? {
+            let renamed = format!("{new}:{}", &name[under.len()..]);
+            keep::put_note(tx, NOTE, &renamed, &note)?;
+            keep::clear_note(tx, NOTE, &name)?;
+        }
+        Ok(())
+    }
+
+    fn stops(fail: &Fail) -> bool {
+        !matches!(
+            fail,
+            Fail::Failed { status: Some(status), .. } if *status < 500 && *status != 429
+        )
+    }
+
+    fn log_with(
         &self,
         conn: &mut Db,
         board: &dyn TicketBoard,
         session: &Record,
+        keys: &[String],
+        from: Option<i64>,
         only: Option<&str>,
-    ) {
-        let keys = Self::tickets_of(conn, session);
+    ) -> Result<(), Fail> {
         let times = Self::times_of(session);
         let kept = Self::marks(conn, session);
+        let from = from.unwrap_or_else(|| Self::fallback(conn, session));
         let count = i64::try_from(keys.len()).unwrap_or(1);
+        let mut left = Ok(());
         for key in keys
             .iter()
             .filter(|key| only.is_none_or(|one| one == key.as_str()))
         {
-            let Some(stretch) = Stretch::of(&times, Self::begins(&kept, session, key)) else {
+            let Some(stretch) = Stretch::of(&times, Self::begins(&kept, key, from)) else {
                 continue;
             };
             let share = stretch.seconds / count;
@@ -189,7 +220,7 @@ impl<'a> Worked<'a> {
                 continue;
             }
             let (name, what) = (
-                Self::source(session, key),
+                Self::source(&session.id, key),
                 format!("{key}: its time in Jira failed"),
             );
             match Self::post(board, session, key, share, stretch.first) {
@@ -208,37 +239,104 @@ impl<'a> Worked<'a> {
                 Err(fail) => {
                     let mut error = Report::new(&name, "error", &what);
                     error.detail = Some(fail.to_string());
-                    error.fix_hint =
-                        Some("It is tried again when the session ends or the ticket moves.".into());
+                    error.fix_hint = Some("PR Watch tries it again at a later check.".into());
                     error.send(self.state_dir);
+                    let stop = Self::stops(&fail);
+                    left = Err(fail);
+                    if stop {
+                        break;
+                    }
                 }
             }
         }
+        left
     }
 
-    pub fn log(
-        &self,
-        conn: &mut Db,
-        board: Option<&dyn TicketBoard>,
-        session: &Record,
-        only: Option<&str>,
-    ) {
-        if Self::tickets_of(conn, session).is_empty() {
-            return;
-        }
-        if let Some(board) = board {
-            self.log_with(conn, board, session, only);
+    pub fn log(&self, conn: &mut Db, board: Option<&dyn TicketBoard>, session: &Record) {
+        let keys = Self::tickets_of(conn, session);
+        if let (Some(board), false) = (board, keys.is_empty()) {
+            let _ = self.log_with(conn, board, session, &keys, None, None);
         }
     }
 
     pub fn log_live(&self, conn: &mut Db, board: &dyn TicketBoard, key: &str) {
         for session in Record::live(conn).unwrap_or_default() {
-            if Self::tickets_of(conn, &session)
+            let keys = Self::tickets_of(conn, &session);
+            if keys.iter().any(|one| one == key) {
+                let _ = self.log_with(conn, board, &session, &keys, None, Some(key));
+            }
+        }
+        for owing in Debt::of_key(conn, key) {
+            if let Some(session) = Record::get(conn, &owing.id).ok().flatten() {
+                let _ = self.log_with(
+                    conn,
+                    board,
+                    &session,
+                    &owing.debt.keys,
+                    Some(owing.debt.from),
+                    Some(key),
+                );
+            }
+        }
+    }
+
+    pub fn pay(&self, conn: &mut Db, board: &dyn TicketBoard) {
+        for owing in Debt::all(conn) {
+            let Some(session) = Record::get(conn, &owing.id).ok().flatten() else {
+                Debt::settle(conn, &owing);
+                continue;
+            };
+            if Self::times_of(&session).is_empty() {
+                self.give_up(conn, &owing, "no conversation is left to count");
+                Debt::settle(conn, &owing);
+                continue;
+            }
+            match self.log_with(
+                conn,
+                board,
+                &session,
+                &owing.debt.keys,
+                Some(owing.debt.from),
+                None,
+            ) {
+                Ok(()) => Debt::settle(conn, &owing),
+                Err(fail) if Self::stops(&fail) => return,
+                Err(_) => {}
+            }
+        }
+    }
+
+    pub fn drop_lapsed(&self, conn: &mut Db, now: i64) {
+        for owing in Debt::all(conn).iter().filter(|owing| owing.lapsed(now)) {
+            self.give_up(conn, owing, "30 days passed");
+            Debt::settle(conn, owing);
+        }
+    }
+
+    fn give_up(&self, conn: &Db, owing: &Owing, why: &str) {
+        log::action(&format!(
+            "{}: its time on {} is dropped: {why}",
+            owing.id,
+            owing.debt.keys.join(", ")
+        ));
+        let open = prw_errors::Record::list(conn, true).unwrap_or_default();
+        for key in &owing.debt.keys {
+            let source = Self::source(&owing.id, key);
+            for row in open
                 .iter()
-                .any(|one| one == key)
+                .filter(|row| row.source == source && row.recovered_at.is_none())
             {
-                self.log_with(conn, board, &session, Some(key));
+                let mut error = Report::new(&source, &row.severity, &row.message);
+                error.detail.clone_from(&row.detail);
+                error.fix_hint = Some(format!(
+                    "Log it by hand: ticket-workflow jira worklog {key} <time>"
+                ));
+                error.send(self.state_dir);
             }
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/worked.rs"]
+mod tests;

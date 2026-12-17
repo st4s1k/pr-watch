@@ -11,6 +11,7 @@ use prw_sessions::handover::Handover;
 use prw_sessions::keys::Keys;
 use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
+use prw_sessions::worked::Worked;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -125,6 +126,37 @@ impl Check<'_> {
         self.run_with(reg, conn, board, None, None, None)
     }
 
+    fn read_here(
+        &self,
+        conn: &mut Db,
+        board: &dyn TicketBoard,
+        me: Option<&RoundMe>,
+    ) -> Result<(Value, f64), JiraStep> {
+        let began = clock::begin();
+        match board.check_login() {
+            Ok(()) => {}
+            Err(Fail::NoSite(_)) => return Err(JiraStep::skipped("not set up")),
+            Err(Fail::NoLogin(_)) => {
+                return Err(JiraStep::skipped(
+                    "no Jira login: paste a token in Settings › Jira",
+                ))
+            }
+            Err(fail) => return Err(self.failed_read(conn, &fail, began)),
+        }
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "jira",
+            part = "jira_fetch"
+        )
+        .entered();
+        let testing = Testing::read(self.run.state_dir, conn, board);
+        match Read::fetch_with(board, &Read::kept(conn), self.now, &testing, me) {
+            Ok(data) => Ok((data, clock::elapsed(began))),
+            Err(fail) => Err(self.failed_read(conn, &fail, began)),
+        }
+    }
+
     pub fn run_with(
         &self,
         reg: &Registry,
@@ -135,6 +167,7 @@ impl Check<'_> {
         me: Option<&RoundMe>,
     ) -> JiraStep {
         let Self { now, .. } = *self;
+        Worked::of(self.run.state_dir).drop_lapsed(conn, now);
         let run = &TicketRun {
             jira: Some(board),
             ..*self.run
@@ -167,32 +200,10 @@ impl Check<'_> {
                     Err(fail) => return self.failed_read_after(conn, &fail, seconds),
                 }
             }
-            None => {
-                let began = clock::begin();
-                match board.check_login() {
-                    Ok(()) => {}
-                    Err(Fail::NoSite(_)) => return JiraStep::skipped("not set up"),
-                    Err(Fail::NoLogin(_)) => {
-                        return JiraStep::skipped("no Jira login: paste a token in Settings › Jira")
-                    }
-                    Err(fail) => return self.failed_read(conn, &fail, began),
-                }
-                let data = {
-                    let _part = tracing::info_span!(
-                        target: "spans",
-                        "check.part",
-                        step = "jira",
-                        part = "jira_fetch"
-                    )
-                    .entered();
-                    let testing = Testing::read(state_dir, conn, board);
-                    match Read::fetch_with(board, &Read::kept(conn), now, &testing, me) {
-                        Ok(data) => data,
-                        Err(fail) => return self.failed_read(conn, &fail, began),
-                    }
-                };
-                (data, clock::elapsed(began))
-            }
+            None => match self.read_here(conn, board, me) {
+                Ok(read) => read,
+                Err(step) => return step,
+            },
         };
         let follow_began = clock::begin();
         let _part = tracing::info_span!(
@@ -203,6 +214,7 @@ impl Check<'_> {
         )
         .entered();
         Read::keep(conn, &data);
+        Worked::of(state_dir).pay(conn, board);
         Columns::follow(state_dir, conn, board, &data, now);
         Keys { state_dir, conn }.renew(&data);
         prw_errors::Record::recovered(state_dir, SOURCE);

@@ -580,3 +580,53 @@ fn round_me_calls_myself_once_across_reads_and_again_next_round() {
     let p2 = round_two.get(&board).unwrap();
     assert_eq!(p2.display_name, "Me");
 }
+
+#[test]
+fn a_check_that_skips_jira_still_drops_the_time_owed_for_over_30_days() {
+    let path = std::env::temp_dir().join(format!("prw-check-owes-{}", std::process::id()));
+    let state_dir = StateDir::new(&path);
+    let mut conn = prw_store::store::open(&state_dir.join("pr-watch.db")).unwrap();
+    let owes = |id: &str, at: i64| {
+        let note = json!({"at": at, "keys": ["PRJ-2"], "from": 0}).to_string();
+        prw_store::keep::Keep::on(&conn)
+            .note_put("owes", id, &note)
+            .unwrap();
+    };
+    let now = 1_000_000_000;
+    owes("PRJ-2-orders-build", now - 30 * clock::DAY - 1);
+    owes("PRJ-3-orders-build", now - 29 * clock::DAY);
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_check_login()
+        .return_once(|| Err(Fail::NoSite("any words".into())));
+    let (sessions, programs, claude, notifier) = (
+        MockSessions::new(),
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    Check {
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
+        now,
+    }
+    .run(&Registry::default(), &mut conn, &board);
+
+    let kept: Vec<String> = prw_store::keep::Keep::on(&conn)
+        .notes("owes")
+        .unwrap()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    let _ = std::fs::remove_dir_all(&path);
+    assert_eq!(kept, ["PRJ-3-orders-build"]);
+}

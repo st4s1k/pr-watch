@@ -1,0 +1,47 @@
+# Builds the dependencies every check starts from, and keeps them: only here and only on main (.github/actions/kept-build).
+# A name that is there already ends its job in seconds. No test runs here, so a red test never keeps a build away.
+name: kept-builds
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - Cargo.lock
+      - dev/board-window/Cargo.toml
+      - .github/actions/kept-build/**
+      - .github/workflows/kept-builds.yml
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kept-builds
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    name: keep ${{ matrix.kind }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {kind: lint, os: ubuntu-latest}
+          - {kind: dev, os: ubuntu-latest}
+          - {kind: linux, os: ubuntu-latest}
+          - {kind: board, os: ubuntu-latest}
+          - {kind: macos, os: macos-latest}
+          - {kind: windows, os: windows-latest}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/kept-build
+        with:
+          kind: ${{ matrix.kind }}
+          save: "true"

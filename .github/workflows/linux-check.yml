@@ -3,19 +3,12 @@ name: linux-check
 on:
   push:
     branches: ["ci/check/**"]
-  schedule:
-    - cron: "30 4 * * *"
 
 permissions:
   contents: read
 
 env:
-  RUST_VERSION: "1.99.1"
   PR_WATCH_TOOLS: ${{ github.workspace }}/dev
-  RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
-  CARGO_BUILD_JOBS: "4"
-  CARGO_INCREMENTAL: "0"
-  DEPENDENCIES_OPT_LEVEL: "1"
 
 jobs:
   changes:
@@ -65,7 +58,7 @@ jobs:
                 LINUX=true
                 BOARD=true
                 ;;
-              .github/workflows/linux-check.yml)
+              .github/workflows/linux-check.yml|.github/actions/*)
                 LINUX=true
                 BOARD=true
                 SMALL=true
@@ -89,20 +82,19 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    env:
-      CACHE: lint
     steps:
       - &checkout
         uses: actions/checkout@v4
 
-      - &deps
-        name: Deps
+      - &rust
+        name: Rust
+        uses: ./.github/actions/kept-build
+        with:
+          kind: ${{ github.job }}
+
+      - &stubs
+        name: Stubs and git
         run: |
-          for f in /etc/apt/sources.list.d/*; do
-            [ -f "$f" ] && grep -q 'packages\.microsoft\.com' "$f" && sudo rm -f "$f" || true
-          done
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld zsh rsync lsof procps
           sudo mkdir -p /opt/claude-stub/bin
           printf '#!/bin/sh\nexit 0\n' | sudo tee /opt/claude-stub/bin/claude > /dev/null
           printf '#!/bin/sh\necho "stub"\nexit 0\n' | sudo tee /opt/claude-stub/bin/agy > /dev/null
@@ -111,32 +103,6 @@ jobs:
           git config --global init.defaultBranch main
           git config --global user.name linux-check
           git config --global user.email linux-check@example.invalid
-
-      - &rust
-        name: Rust
-        run: |
-          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
-          rustup default "$RUST_VERSION"
-          mkdir -p "$HOME/.cargo/bin"
-          curl -LsSf "https://get.nexte.st/0.9.150/linux" | tar zxf - -C "$HOME/.cargo/bin"
-          printf '[profile.dev.package."*"]\nopt-level = %s\n' "$DEPENDENCIES_OPT_LEVEL" > "$HOME/.cargo/config.toml"
-          THIRD_PARTY=$({ grep -E '^(source|checksum) = ' Cargo.lock; cat dev/board-window/Cargo.toml; } | sha256sum | cut -c1-16)
-          echo "CACHE_PREFIX=check-$CACHE-$RUST_VERSION-opt$DEPENDENCIES_OPT_LEVEL-" >> "$GITHUB_ENV"
-          echo "CACHE_KEY=check-$CACHE-$RUST_VERSION-opt$DEPENDENCIES_OPT_LEVEL-$THIRD_PARTY" >> "$GITHUB_ENV"
-
-      - &restore
-        name: Restore dependencies
-        id: cache
-        uses: actions/cache/restore@v4
-        with:
-          path: &cached |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target
-            dev/board-window/target
-            dev/board-window/Cargo.lock
-          key: ${{ env.CACHE_KEY }}
-          restore-keys: ${{ env.CACHE_PREFIX }}
 
       - name: Format
         if: needs.changes.outputs.linux == 'true'
@@ -167,36 +133,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: cargo nextest run --no-fail-fast -p prw-ui --test all --no-tests=fail -E 'test(/^rules::/)'
 
-      - &prune
-        name: Keep dependencies only
-        if: ${{ (success() || steps.build.outcome == 'success') && steps.cache.outputs.cache-hit != 'true' && needs.changes.outputs.linux == 'true' && needs.changes.outputs.board == 'true' && (matrix.part || 1) == 1 }}
-        run: |
-          for dir in . dev/board-window; do
-            [ -d "$dir/target" ] || continue
-            (cd "$dir" && cargo clean $(cargo metadata --format-version 1 | jq -r '.packages[] | select(.source == null) | "-p " + .name'))
-          done
-
-      - &save
-        name: Save dependencies
-        if: ${{ (success() || steps.build.outcome == 'success') && steps.cache.outputs.cache-hit != 'true' && needs.changes.outputs.linux == 'true' && needs.changes.outputs.board == 'true' && (matrix.part || 1) == 1 }}
-        uses: actions/cache/save@v4
-        with:
-          path: *cached
-          key: ${{ env.CACHE_KEY }}
-
   dev:
     name: dev
     needs: changes
     if: needs.changes.outputs.board == 'true' || needs.changes.outputs.small == 'true' || github.ref_name != 'ci/check/replay'
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    env:
-      CACHE: dev
     steps:
       - *checkout
-      - *deps
       - *rust
-      - *restore
+      - *stubs
 
       - name: Board format
         if: needs.changes.outputs.board == 'true'
@@ -233,9 +179,6 @@ jobs:
           TMPDIR: /dev/shm
         run: cargo nextest run --no-fail-fast -p prw-app -p prw-window --features dev -E '(package(=prw-app) & (binary(=pr-watch-app) | test(/^devchat::/))) | (package(=prw-window) & (test(/^(devchat|devpanes|profile|uikit|windowhosts|devchatbutton::developer)::/) | test(/^icon::dev_/) | test(/^iconbar::build_notifications_uses_bell_icon$/) | test(/^look::ui_kit_picture$/) | test(/^frame::(a_developer_build_lists_the_ui_kit_in_the_view_menu|keys_show_the_nth_pane_and_the_next_one|ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps)$/) | test(/^tray::.*the_status_item_is_made_with_the_fixed_autosave_name$/))) | not (package(=prw-app) | package(=prw-window))'
 
-      - *prune
-      - *save
-
   linux:
     name: linux ${{ matrix.part }}
     needs: changes
@@ -247,25 +190,19 @@ jobs:
       matrix:
         part: [1, 2]
     env:
-      CACHE: linux
       NEXTEST_TEST_THREADS: "8"
     steps:
       - *checkout
-      - *deps
       - *rust
-      - *restore
+      - *stubs
 
-      - id: build
-        name: Build
+      - name: Build
         run: cargo nextest run --no-run
 
       - name: Nextest
         env:
           TMPDIR: /dev/shm
         run: cargo nextest run --no-fail-fast -E 'not ((package(=ticket-workflow) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))' --partition slice:${{ matrix.part }}/2
-
-      - *prune
-      - *save
 
   board:
     name: board ${{ matrix.part }}
@@ -277,16 +214,12 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2]
-    env:
-      CACHE: board
     steps:
       - *checkout
-      - *deps
       - *rust
-      - *restore
+      - *stubs
 
-      - id: build
-        name: Board build
+      - name: Board build
         run: |
           cargo build -p prw-host
           cargo nextest run --manifest-path dev/board-window/Cargo.toml --no-run
@@ -295,6 +228,3 @@ jobs:
         env:
           TMPDIR: /dev/shm
         run: cargo nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml --partition slice:${{ matrix.part }}/2
-
-      - *prune
-      - *save

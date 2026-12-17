@@ -3,8 +3,8 @@
 # dev/board-window/src/testsjob/actions.rs); each job named by its system on GitHub-hosted runners. macOS runs as two jobs,
 # macos-1 and macos-2: the tests split in two by nextest's slice partition, as linux-check.yml splits; fmt, Clippy and
 # doctests run in the first, the dev tests (only those the step Test does not run, the filter of linux-check.yml) in the
-# second; only the first saves the cache. A dispatch with the inputs
-# system and tests runs only that system and only those tests (prw-dev run windows-test).
+# second. Every job reads the kept build of its system and saves none (.github/actions/kept-build). A dispatch with the
+# inputs system and tests runs only that system and only those tests (prw-dev run windows-test).
 name: rust
 
 on:
@@ -27,7 +27,6 @@ permissions:
   contents: read
 
 env:
-  RUST_VERSION: "1.99.1"
   PR_WATCH_TOOLS: ${{ github.workspace }}/dev
 
 jobs:
@@ -45,16 +44,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Linux deps
-        if: runner.os == 'Linux'
-        run: |
-          for f in /etc/apt/sources.list.d/*; do
-            [ -f "$f" ] && grep -q 'packages\.microsoft\.com' "$f" && sudo rm -f "$f" || true
-          done
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld zsh rsync lsof procps
-          echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "$GITHUB_ENV"
-          echo "CARGO_BUILD_JOBS=4" >> "$GITHUB_ENV"
+      - name: Rust
+        uses: ./.github/actions/kept-build
+        with:
+          kind: ${{ runner.os == 'macOS' && 'macos' || matrix.name }}
 
       - name: Stubs and git
         run: |
@@ -71,44 +64,6 @@ jobs:
           git config --global init.defaultBranch main
           git config --global user.name rust-ci
           git config --global user.email rust-ci@example.invalid
-
-      - name: Rust
-        run: |
-          [ -x "$HOME/.cargo/bin/cargo" ] \
-            || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
-          "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
-
-      - name: Nextest                                # a pinned prebuilt binary, not a long cargo install
-        run: |
-          case "$RUNNER_OS" in Linux) os=linux ;; macOS) os=mac ;; *) os=windows-tar ;; esac
-          mkdir -p "$HOME/.cargo/bin"
-          curl -LsSf "https://get.nexte.st/0.9.150/$os" | tar zxf - -C "$HOME/.cargo/bin"
-
-      - uses: actions/cache@v4
-        if: ${{ !inputs.tests && matrix.part != 2 }}
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-
-            ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-
-
-      - uses: actions/cache/restore@v4
-        if: ${{ inputs.tests || matrix.part == 2 }}
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-
-            ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-
 
       - name: Format
         if: ${{ !inputs.tests && matrix.part != 2 }}

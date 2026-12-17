@@ -83,7 +83,7 @@ login):
   inputs (HTTP 422): rebase onto main first. The release suite and the systems run leave runs of that branch prefix out.
 
 - Off-Mac Linux CI checks (`board-window/src/ship/cicheck.rs`, `.github/workflows/linux-check.yml`). `Cargo::RUST_VERSION`
-  pins `1.99.1` across both GitHub workflows and `linux-test`. Before running cargo on this Mac, the merge train,
+  pins `1.99.1` for `linux-test` and for every check on GitHub (`.github/actions/kept-build`). Before running cargo on this Mac, the merge train,
   `Shipping`, and `ToolsLand` push ready commits to `ci/check/train`. While another ship leads a merge train, a check
   pushes to `ci/check/ship` instead. Ships that wait for the train are checked alone on `ci/check/own-1` and
   `ci/check/own-2`, and a check nobody needs any more is cancelled. `linux-check.yml` runs the steps of `Cargo::cloud_steps` in parallel jobs.
@@ -93,12 +93,21 @@ login):
   (`cargo nextest run --partition`). Files changed against `origin/main` decide whether the app's or the board's jobs run.
   A change of only the small crates starts neither.
 
-  Each kind of job has one cache: the built dependencies, under a key made of the dependencies, the toolchain and their
-  optimization level. Only the first part saves it, and only when the key is new. A branch reads only its own caches and
-  main's, so a run on main each night (04:30 UTC) keeps one set there for all of them. The runner builds dependencies
-  with `opt-level = 1`, from a cargo config the workflow writes, because the tests that draw a window take half the time
-  then. The board's build counts the app's crates as dependencies. The check takes 6 jobs at once, and GitHub runs 20
-  for the whole account.
+  Every check on GitHub starts from a kept build of the dependencies. Its kinds are `lint`, `dev`, `linux`, `board`,
+  `windows` and `macos`. `rust.yml` reads `windows` and `macos`, and its Linux job reads `linux`. The action
+  `.github/actions/kept-build` owns the toolchain, the compiler's settings, and the name and folders of the kept builds.
+  A name is made of the kind, the toolchain, the optimization level and the third-party lines of `Cargo.lock`. `dev` and
+  `board` add the board's `Cargo.toml`. A check takes the exact name, else the newest older one of its kind.
+
+  GitHub shows a kept build only to the branch that saved it, and those of `main` to all. So only
+  `.github/workflows/kept-builds.yml` saves, and only on `main`. It runs when `Cargo.lock`, the board's `Cargo.toml` or
+  the action changes, each night at 04:30 UTC, and by hand. A name that is there ends its job in seconds. A missing one
+  is built with the flags of the jobs that read it, without the app's own crates and without a test. At most 3 of its
+  jobs run at once, because the merge train comes first. The repo may keep 10 GB in all.
+
+  Dependencies are built with `opt-level = 1`, from a cargo config the action writes, because the tests that draw a
+  window take half the time then. The board's build counts the app's crates as dependencies. The check takes 6 jobs at
+  once, and GitHub runs 20 for the whole account. CodeQL scans one commit of `main` at a time, and only the newest one waits.
 
   The tests keep their temp files in memory there (`TMPDIR: /dev/shm`). On 2026-12-17 the app tests ran past the job's
   35 minutes on 4 of GitHub's machines. Only tests that start many `prw` words were slow, 4 to 22 times, so the likely

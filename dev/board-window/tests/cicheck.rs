@@ -405,33 +405,100 @@ fn an_own_check_nobody_needs_any_more_is_cancelled_once() {
 }
 
 #[test]
-fn workflows_pin_cargo_rust_version() {
-    let workflows = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
-    let linux = std::fs::read_to_string(workflows.join("linux-check.yml")).unwrap();
-    let rust = std::fs::read_to_string(workflows.join("rust.yml")).unwrap();
+fn the_kept_build_pins_the_rust_version_for_every_check() {
+    let kept = workflow(KEPT_BUILD);
     assert!(
-        linux.contains(Cargo::RUST_VERSION),
-        "linux-check.yml misses {}",
+        kept.contains(&format!("RUST_VERSION=\"{}\"\n", Cargo::RUST_VERSION)),
+        "the kept build misses {}",
         Cargo::RUST_VERSION
     );
     assert!(
-        rust.contains(Cargo::RUST_VERSION),
-        "rust.yml misses {}",
-        Cargo::RUST_VERSION
+        kept.contains("--component rustfmt,clippy"),
+        "rustup takes comma-separated components"
     );
+    for name in ["linux-check.yml", "rust.yml", "kept-builds.yml"] {
+        let text = workflow(name);
+        assert!(
+            text.contains("uses: ./.github/actions/kept-build\n"),
+            "{name} gets Rust another way"
+        );
+        assert!(
+            !text.contains("rustup") && !text.contains("RUSTFLAGS"),
+            "{name} has a toolchain or flags of its own"
+        );
+    }
     assert!(
-        rust.contains("!ci/check/**"),
+        workflow("rust.yml").contains("!ci/check/**"),
         "rust.yml must exclude ci/check/**"
     );
+}
+
+#[test]
+fn only_main_keeps_built_dependencies_and_every_other_run_reads_them() {
+    for name in ["linux-check.yml", "rust.yml"] {
+        let text = workflow(name);
+        assert!(
+            !text.contains("actions/cache") && !text.contains("save:"),
+            "{name} keeps a build"
+        );
+    }
+    let saver = workflow("kept-builds.yml");
     assert!(
-        linux.contains("--component rustfmt,clippy")
-            && !linux.contains("--component rustfmt clippy"),
-        "linux-check.yml must pass comma-separated rustup components"
+        saver.contains("    if: github.ref == 'refs/heads/main'\n"),
+        "{saver}"
     );
+    assert!(saver.contains("branches: [\"main\"]"), "{saver}");
+    assert!(saver.contains("cancel-in-progress: false"), "{saver}");
+    assert!(saver.contains("max-parallel: 3"), "{saver}");
+    let kept = workflow(KEPT_BUILD);
+    assert!(!kept.contains("actions/cache@"), "{kept}");
+    let misses = "if: inputs.save == 'true' && steps.kept.outputs.cache-hit != 'true'\n";
+    for name in [
+        "Build dependencies",
+        "Keep dependencies only",
+        "Save dependencies",
+    ] {
+        let at = kept.find(&format!("    - name: {name}\n")).unwrap();
+        let guard = kept[at..].lines().nth(1).unwrap();
+        assert_eq!(guard.trim(), misses.trim(), "{name}");
+    }
     assert!(
-        rust.contains("--component rustfmt,clippy") && !rust.contains("--component rustfmt clippy"),
-        "rust.yml must pass comma-separated rustup components"
+        !kept.contains("github.run_id"),
+        "one kept build per set of dependencies, not one per run"
     );
+}
+
+#[test]
+fn a_kept_build_is_built_with_the_flags_of_the_jobs_that_read_it() {
+    let linux = workflow("linux-check.yml");
+    let rust = workflow("rust.yml");
+    let kept = workflow(KEPT_BUILD);
+    let dev = " -p prw-app -p prw-window --features dev";
+    let dev_clippy = "clippy -p prw-app -p prw-window --all-targets --features dev";
+    let board_clippy = "clippy --manifest-path dev/board-window/Cargo.toml --all-targets";
+    for (kind, reader, flags) in [
+        ("lint", job(&linux, "lint"), "clippy --all-targets"),
+        ("lint", job(&linux, "lint"), dev_clippy),
+        ("lint", job(&linux, "lint"), " -p ticket-workflow"),
+        ("lint", job(&linux, "lint"), " -p prw-ui --test all"),
+        ("dev", job(&linux, "dev"), board_clippy),
+        ("dev", job(&linux, "dev"), dev),
+        ("linux", job(&linux, "linux"), "nextest run --no-run\n"),
+        ("board", job(&linux, "board"), "build -p prw-host\n"),
+        (
+            "board",
+            job(&linux, "board"),
+            " --manifest-path dev/board-window/Cargo.toml",
+        ),
+        ("windows|macos", &rust, "clippy --lib --bins"),
+        ("windows|macos", &rust, "clippy --all-targets"),
+        ("windows|macos", &rust, dev),
+    ] {
+        let (_, arm) = kept.split_once(&format!("\n          {kind})\n")).unwrap();
+        let (arm, _) = arm.split_once(";;").unwrap();
+        assert!(reader.contains(flags), "no job of {kind} runs {flags}");
+        assert!(arm.contains(flags), "{kind} is kept without {flags}: {arm}");
+    }
 }
 
 #[test]
@@ -456,11 +523,7 @@ fn workflows_use_public_github_runners_and_the_check_starts_only_on_its_branches
     );
     assert!(
         linux.contains("branches: [\"ci/check/**\"]") && !linux.contains("- main"),
-        "linux-check.yml must start only on ci/check/** and by the clock"
-    );
-    assert!(
-        !linux.contains("github.run_id"),
-        "linux-check.yml must keep one cache per set of dependencies, not one per run"
+        "linux-check.yml must start only on ci/check/**"
     );
     assert!(
         linux.contains("git diff --name-only origin/main...HEAD"),
@@ -552,7 +615,11 @@ fn a_change_of_only_the_small_crates_starts_no_half_of_the_tests() {
         started_by(&[slot, "dev/board-window/src/lib.rs"]),
         ["board", "small"]
     );
-    for all in ["docs/a.md", ".github/workflows/linux-check.yml"] {
+    for all in [
+        "docs/a.md",
+        ".github/workflows/linux-check.yml",
+        ".github/actions/kept-build/action.yml",
+    ] {
         assert_eq!(started_by(&[all]), ["linux", "board", "small"], "{all}");
     }
     assert_eq!(started_by(&[]), ["linux", "board", "small"]);
@@ -844,13 +911,14 @@ fn release_workflow_builds_windows_and_linux_with_checksums() {
     for expected in [
         "schedule:",
         "0 3 * * *",
-        "-${{ github.run_id }}",
         "prw-window --features dev",
         "if: ${{ !inputs.tests && (runner.os == 'Linux' || matrix.part == 2) }}",
     ] {
         assert!(rust.contains(expected), "rust.yml misses {expected}");
     }
 }
+
+const KEPT_BUILD: &str = "../actions/kept-build/action.yml";
 
 fn workflow(name: &str) -> String {
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -981,35 +1049,12 @@ fn rust_yml_runs_one_system_and_the_chosen_tests_on_a_dispatch_and_all_of_it_oth
         );
     }
     assert!(step(&rust, "Dev window tests").contains("!inputs.tests &&"));
-    for name in ["Stubs and git", "Rust", "Nextest", "Test"] {
+    for name in ["Stubs and git", "Rust", "Test"] {
         assert!(
             !step(&rust, name).contains("if: ${{ !inputs"),
             "{name} must run on every run"
         );
     }
-}
-
-#[test]
-fn a_dispatch_with_chosen_tests_only_restores_the_cache() {
-    let rust = workflow("rust.yml");
-    assert_eq!(rust.matches("uses: actions/cache@v4").count(), 1);
-    assert_eq!(rust.matches("uses: actions/cache/restore@v4").count(), 1);
-    let saving = &rust[rust.find("uses: actions/cache@v4").unwrap()..];
-    assert!(
-        saving
-            .lines()
-            .take(3)
-            .any(|l| l.trim() == "if: ${{ !inputs.tests && matrix.part != 2 }}"),
-        "{saving}"
-    );
-    let restoring = &rust[rust.find("uses: actions/cache/restore@v4").unwrap()..];
-    assert!(
-        restoring
-            .lines()
-            .take(3)
-            .any(|l| l.trim() == "if: ${{ inputs.tests || matrix.part == 2 }}"),
-        "{restoring}"
-    );
 }
 
 #[test]
@@ -1055,8 +1100,8 @@ fn the_mac_suite_runs_in_two_halves_that_cover_the_whole_suite_once() {
     assert!(!dev.contains("matrix.part == 1"), "{dev}");
     assert_eq!(
         rust.matches("matrix.part != 2").count(),
-        4,
-        "the cache save, fmt, Clippy and doctests are the first half's"
+        3,
+        "fmt, Clippy and doctests are the first half's"
     );
 }
 

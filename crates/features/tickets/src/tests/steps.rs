@@ -160,7 +160,7 @@ fn an_own_task_with_steps_says_yours() {
         plan: &plan,
         prs: &[],
     }
-    .of(&world.conn);
+    .of(&world.conn, None);
     assert_eq!(said["owner"], "Yours ·");
     assert_eq!(said["say"], "3 of 3 steps left");
     assert_eq!(said["tone"], "you");
@@ -169,7 +169,7 @@ fn an_own_task_with_steps_says_yours() {
         conn: &world.conn,
         key: KEY,
     }
-    .of(&world.dir, None, false)
+    .of(&world.dir, None, false, None)
     .unwrap();
     assert_eq!(stage["text"], "Yours · 3 of 3 steps left");
 }

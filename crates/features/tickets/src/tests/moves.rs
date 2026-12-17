@@ -1030,7 +1030,7 @@ fn done_moves_by_the_merge_row_and_clears_the_line() {
         plan: &plan,
         prs: &[],
     }
-    .of(&conn);
+    .of(&conn, None);
     assert_ne!(said["owner"], "You:", "{said}");
     assert_eq!(said["say"], "its steps are done.");
     let _ = fs::remove_dir_all(&state_dir);

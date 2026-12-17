@@ -1,3 +1,6 @@
+#[cfg(test)]
+use std::cell::Cell;
+
 use prw_core::jira::ticket::{LinkSide, Sprint, Ticket};
 use prw_core::jira::Fail;
 use prw_core::ticketboard::TicketBoard;
@@ -115,6 +118,21 @@ fn row(site: &str, ticket: &Ticket, me: Option<&prw_types::AccountId>) -> Value 
     })
 }
 
+#[cfg(test)]
+thread_local! {
+    static KEPT_PARSES: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn reset_kept_parses() {
+    KEPT_PARSES.set(0);
+}
+
+#[cfg(test)]
+pub(crate) fn kept_parses() -> usize {
+    KEPT_PARSES.get()
+}
+
 pub struct Read;
 
 impl Read {
@@ -187,7 +205,11 @@ impl Read {
             .serve_get(KEY)
             .ok()
             .flatten()
-            .and_then(|text| serde_json::from_str(&text).ok())
+            .and_then(|text| {
+                #[cfg(test)]
+                KEPT_PARSES.set(KEPT_PARSES.get() + 1);
+                serde_json::from_str(&text).ok()
+            })
             .unwrap_or_else(|| json!({}))
     }
 

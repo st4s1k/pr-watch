@@ -85,7 +85,7 @@ fn term_of_card(ended: bool) -> Value {
         family: &family,
         prs: &[],
     }
-    .of(&conn);
+    .of(&conn, None);
     drop(conn);
     drop(std::fs::remove_dir_all(path));
     card
@@ -157,7 +157,7 @@ fn card_sends_criteria_repo_why_and_question_as_pieces() {
         family: &family,
         prs: &[],
     }
-    .of(&conn);
+    .of(&conn, None);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 

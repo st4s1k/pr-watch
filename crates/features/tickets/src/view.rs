@@ -106,7 +106,7 @@ struct Kept<'a> {
     sorted: Option<&'a str>,
     family: Family<'a>,
     stand: Option<String>,
-    teammate: Option<TeammateWait>,
+    teammate: Option<&'a TeammateWait>,
 }
 
 pub(crate) struct PrRows<'a> {
@@ -174,7 +174,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         conn: kept.conn,
         key,
     }
-    .of(kept.state_dir, kept.blocker, kept.by_itself);
+    .of(kept.state_dir, kept.blocker, kept.by_itself, kept.teammate);
     let stage_state = stage_line
         .as_ref()
         .and_then(|one| one["state"].as_str().map(String::from));
@@ -186,8 +186,8 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         family: &kept.family,
         prs: kept.prs,
     }
-    .of(kept.conn);
-    let now = if let Some(wait) = kept.teammate.as_ref().filter(|_| theirs) {
+    .of(kept.conn, kept.teammate);
+    let now = if let Some(wait) = kept.teammate.filter(|_| theirs) {
         json!({"kind": "waits", "tone": "", "label": "", "text": wait.text(), "href": wait.url})
     } else if theirs {
         let whose = row["assignee"]
@@ -204,7 +204,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         Stage::pr_line(kept.conn, kept.prs, stage_state.as_deref())
             .or_else(|| on_my_prs(kept.prs))
             .unwrap_or(Value::Null)
-    } else if let Some(wait) = kept.teammate.as_ref().filter(|_| stage_state.is_none()) {
+    } else if let Some(wait) = kept.teammate.filter(|_| stage_state.is_none()) {
         json!({"kind": "waits", "tone": "", "label": "", "text": wait.text(), "href": wait.url})
     } else if !read::done(row)
         && stage_state.is_none()
@@ -840,6 +840,7 @@ impl Tab {
         };
         let sorted = Triage::words(conn, &data);
         let families = family::all(&all);
+        let teammates = TeammateWait::by_story(&all);
         let mut lines: HashMap<String, Value> = all
             .iter()
             .map(|row| {
@@ -862,7 +863,7 @@ impl Tab {
                     sorted: sorted.get(&key).map(String::as_str),
                     family,
                     stand: family.pr_line(conn, &prs),
-                    teammate: TeammateWait::in_rows(&all, &key),
+                    teammate: teammates.get(&key),
                 };
                 let said = Moves::line(conn, &key, steps.get(&key).and_then(Ticket::step));
                 (key.clone(), line(row, said.as_ref(), &kept))
@@ -995,6 +996,7 @@ impl Tab {
             };
             let sorted = Triage::words(conn, &data);
             let families = family::all(&subset_rows);
+            let teammates = TeammateWait::by_story(&subset_rows);
             for row in &subset_rows {
                 let key = row["key"].as_str().unwrap_or("").to_string();
                 let subtasks = families.get(&key).map_or(&[][..], Vec::as_slice);
@@ -1015,7 +1017,7 @@ impl Tab {
                     sorted: sorted.get(&key).map(String::as_str),
                     family,
                     stand: family.pr_line(conn, &prs),
-                    teammate: TeammateWait::in_rows(&subset_rows, &key),
+                    teammate: teammates.get(&key),
                 };
                 let said = Moves::line(conn, &key, all_steps.get(&key).and_then(Ticket::step));
                 let drawn = line(row, said.as_ref(), &kept);

@@ -36,11 +36,12 @@ impl Stage<'_> {
         }
     }
 
-    pub fn of(
+    pub(crate) fn of(
         &self,
         state_dir: &StateDir,
         blocker: Option<&str>,
         by_itself: bool,
+        teammate: Option<&TeammateWait>,
     ) -> Option<Value> {
         let Self { conn, key } = *self;
         let ticket = Ticket::of(conn, key);
@@ -65,7 +66,6 @@ impl Stage<'_> {
         let steps_left = owned
             .then(|| Steps::left_line(state_dir, conn, key))
             .flatten();
-        let teammate = TeammateWait::of(conn, key);
         let text = if let Some(left) = steps_left {
             format!("Yours · {left}")
         } else if owned && Steps::pressed(conn, key) {
@@ -74,7 +74,7 @@ impl Stage<'_> {
             task
         } else if let Some(why) = own {
             format!("Your own task · {why}")
-        } else if let Some(wait) = &teammate {
+        } else if let Some(wait) = teammate {
             wait.text()
         } else if let Some(part) = LocalWork::failed_at(state_dir, key, Some(&state)) {
             format!("Local work · failed: {part}")

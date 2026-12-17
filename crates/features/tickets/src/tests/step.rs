@@ -93,7 +93,7 @@ fn a_waiting_subtask_names_its_sibling_once() {
         conn: &conn,
         key: "S-2",
     }
-    .of(&dir, Some("S-1"), false)
+    .of(&dir, Some("S-1"), false, None)
     .unwrap();
     assert_eq!(stage["text"], "Waits for S-1");
     drop(conn);
@@ -129,7 +129,7 @@ fn only_a_plain_yours_stage_says_yours() {
             conn: &conn,
             key: "S-3",
         }
-        .of(&dir, None, by_itself)
+        .of(&dir, None, by_itself, None)
         .unwrap()
     };
     let plain = stage(false);

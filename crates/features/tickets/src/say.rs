@@ -100,7 +100,7 @@ impl OwnerLine<'_> {
             .flatten()
     }
 
-    pub fn of(&self, conn: &Db) -> Value {
+    pub(crate) fn of(&self, conn: &Db, teammate: Option<&TeammateWait>) -> Value {
         let Self {
             state_dir,
             key,
@@ -125,7 +125,7 @@ impl OwnerLine<'_> {
             (lowered(&task), true)
         } else if let Some(why) = Self::own_task_of(conn, key, step) {
             (format!("your own task · {why}."), true)
-        } else if let Some(wait) = TeammateWait::of(conn, key) {
+        } else if let Some(wait) = teammate {
             return json!({
                 "say": wait.text(),
                 "owner": NOT_YOU,

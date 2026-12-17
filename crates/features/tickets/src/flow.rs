@@ -58,6 +58,7 @@ impl Flow<'_> {
         };
         let needs = Needs::of(conn, rows);
         let prs = Pr::by_ticket(conn);
+        let teammates = TeammateWait::by_story(rows);
         let finishes = Ticket::finishes(state_dir);
         let mut lines = Vec::new();
         for row in rows {
@@ -65,10 +66,10 @@ impl Flow<'_> {
             let Some(ticket) = steps.get(key) else {
                 continue;
             };
-            let teammate = TeammateWait::in_rows(rows, key);
+            let teammate = teammates.get(key);
             let blocker = needs
                 .blocker(rows, &steps, key)
-                .or_else(|| teammate.as_ref().map(|wait| wait.key.as_str()));
+                .or_else(|| teammate.map(|wait| wait.key.as_str()));
             let mut facts = Facts {
                 mine: row["mine"] == true,
                 done: read::done(row),

@@ -161,13 +161,14 @@ fn open_teammate_subtask_shows_wait_on_card_and_row() {
     put_step(&mut conn, &reg, "PRJ-10", Step::Done);
 
     let plan = Plan::of(&dir, "PRJ-10");
+    let wait = TeammateWait::of(&conn, "PRJ-10");
     let said = OwnerLine {
         state_dir: &dir,
         key: "PRJ-10",
         plan: &plan,
         prs: &[],
     }
-    .of(&conn);
+    .of(&conn, wait.as_ref());
     assert_eq!(said["say"], "Waits on Alex Doe: PRJ-12, Open");
     assert_eq!(said["owner"], "Nothing for you now:");
     assert_eq!(said["tone"], "");
@@ -177,7 +178,7 @@ fn open_teammate_subtask_shows_wait_on_card_and_row() {
         conn: &conn,
         key: "PRJ-10",
     }
-    .of(&dir, None, false)
+    .of(&dir, None, false, wait.as_ref())
     .unwrap();
     assert_eq!(stage["text"], "Waits on Alex Doe: PRJ-12, Open");
     assert_eq!(stage["href"], "https://jira.example/browse/PRJ-12");
@@ -208,13 +209,14 @@ fn open_teammate_subtask_wins_over_not_yours() {
     put_step(&mut conn, &reg, "PRJ-10", Step::NotYours);
 
     let plan = Plan::of(&dir, "PRJ-10");
+    let wait = TeammateWait::of(&conn, "PRJ-10");
     let said = OwnerLine {
         state_dir: &dir,
         key: "PRJ-10",
         plan: &plan,
         prs: &[],
     }
-    .of(&conn);
+    .of(&conn, wait.as_ref());
     assert_eq!(said["say"], "Waits on Alex Doe: PRJ-12, Open");
     assert_eq!(said["owner"], "Nothing for you now:");
     assert_eq!(said["tone"], "");
@@ -223,7 +225,7 @@ fn open_teammate_subtask_wins_over_not_yours() {
         conn: &conn,
         key: "PRJ-10",
     }
-    .of(&dir, None, false)
+    .of(&dir, None, false, wait.as_ref())
     .unwrap();
     assert_eq!(stage["text"], "Waits on Alex Doe: PRJ-12, Open");
     assert_ne!(stage["yours"], json!(true));
@@ -307,7 +309,7 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
         plan: &plan,
         prs: &[],
     }
-    .of(&conn);
+    .of(&conn, TeammateWait::of(&conn, "PRJ-10").as_ref());
     assert_eq!(said["say"], "the delivery is done.");
 
     let _ = fs::remove_dir_all(&dir);
@@ -408,4 +410,101 @@ fn left_stop_ignores_not_yours_while_waiting_on_teammate() {
         None
     );
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn page_read_parses_tickets_read_once_across_many_tickets() {
+    let (dir, mut conn, reg) = world("parse-once");
+    let mut rows = Vec::new();
+    let mut family = Vec::new();
+    for i in 0..150 {
+        let key = format!("PRJ-{}", 1000 + i);
+        rows.push(story_row(&key, true, "In Progress", "indeterminate"));
+        if i % 5 == 0 {
+            let sub = format!("PRJ-{}", 2000 + i);
+            family.push(subtask_row(&sub, &key, "Alex Doe", false, "Open", "new"));
+        }
+        if i < 30 {
+            put_step(&mut conn, &reg, &key, Step::Done);
+            crate::work::Work {
+                repo: "orders".into(),
+                folder: "/work/orders".into(),
+                branch: String::new(),
+            }
+            .keep(&mut conn, &key)
+            .unwrap();
+        }
+    }
+    let data = read_data(&rows, &family);
+    Read::keep(&mut conn, &data);
+
+    let board = signed_in_board();
+    crate::read::reset_kept_parses();
+    let answer = Tab::answer(&dir, &conn, &board);
+    assert_eq!(answer["count"], 150);
+    assert_eq!(
+        crate::read::kept_parses(),
+        1,
+        "Tab::answer must parse tickets-read once"
+    );
+
+    crate::read::reset_kept_parses();
+    let groups = Tab::groups_of(&dir, &conn, &board, &["PRJ-1000", "PRJ-1005", "PRJ-1010"]);
+    assert_eq!(groups["ok"], true);
+    assert_eq!(
+        crate::read::kept_parses(),
+        1,
+        "Tab::groups_of must parse tickets-read once"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn by_story_matches_in_rows_for_every_teammate_wait_case() {
+    let data = read_data(
+        &[
+            story_row("PRJ-10", true, "In Progress", "indeterminate"),
+            story_row("PRJ-20", true, "In Progress", "indeterminate"),
+            story_row("PRJ-30", true, "In Progress", "indeterminate"),
+            story_row("PRJ-40", true, "In Progress", "indeterminate"),
+            story_row("PRJ-50", true, "In Progress", "indeterminate"),
+            subtask_row("PRJ-31", "PRJ-30", "Me", true, "Open", "new"),
+        ],
+        &[
+            subtask_row("PRJ-12", "PRJ-10", "Alex Doe", false, "Open", "new"),
+            subtask_row("PRJ-21", "PRJ-20", "Sam Roe", false, "Closed", "done"),
+            subtask_row("PRJ-41", "PRJ-40", "", false, "Open", "new"),
+            subtask_row(
+                "PRJ-52",
+                "PRJ-50",
+                "Sam Roe",
+                false,
+                "In Progress",
+                "indeterminate",
+            ),
+            subtask_row("PRJ-51", "PRJ-50", "Alex Doe", false, "Open", "new"),
+        ],
+    );
+    let all = crate::read::all(&data);
+    let grouped = TeammateWait::by_story(&all);
+
+    for story in ["PRJ-10", "PRJ-20", "PRJ-30", "PRJ-40", "PRJ-50"] {
+        assert_eq!(
+            grouped.get(story).cloned(),
+            TeammateWait::in_rows(&all, story),
+            "mismatch for {story}"
+        );
+    }
+    assert_eq!(
+        grouped.get("PRJ-10").map(TeammateWait::text),
+        Some("Waits on Alex Doe: PRJ-12, Open".to_string())
+    );
+    assert_eq!(grouped.get("PRJ-20"), None);
+    assert_eq!(grouped.get("PRJ-30"), None);
+    assert_eq!(grouped.get("PRJ-40"), None);
+    assert_eq!(
+        grouped.get("PRJ-50").map(TeammateWait::text),
+        Some("Waits on Alex Doe: PRJ-51, Open and 1 more".to_string())
+    );
 }

@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use prw_core::budget::Budget;
+use prw_core::started::Started;
 use prw_types::clock;
 
 const SLOW: Duration = Duration::from_millis(16);
@@ -69,6 +70,7 @@ impl Frames {
             ui_ms = Self::ms(ui),
             step = named.map(|step| step.name),
             step_ms = named.map(|step| Self::ms(step.took)),
+            v = Started::version(),
         );
     }
 

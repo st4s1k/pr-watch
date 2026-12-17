@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use prw_core::spans::Spans;
+use prw_core::started::Started;
 use prw_types::statedir::StateDir;
 use prw_window::frames::Frames;
 
@@ -56,4 +57,27 @@ fn a_slow_step_inside_a_slow_frame_is_named_with_its_time() {
     assert!(lines[0]["step_ms"].as_f64() >= Some(120.0), "{lines:?}");
     assert!(lines[0]["ui_ms"].as_f64() >= Some(120.0), "{lines:?}");
     assert!(lines[0]["logic_ms"].as_f64() < Some(100.0), "{lines:?}");
+}
+
+fn first_then_second() -> String {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static READS: AtomicUsize = AtomicUsize::new(0);
+    if READS.fetch_add(1, Ordering::SeqCst) == 0 {
+        "v1.442.1".into()
+    } else {
+        "v1.442.2".into()
+    }
+}
+
+#[test]
+fn a_slow_frame_carries_the_version_that_was_running_at_the_start() {
+    let dir = std::env::temp_dir().join(format!("prw-frames-version-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    Started::keep(first_then_second);
+    let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
+        Started::keep(first_then_second);
+        Frames::after(Duration::from_millis(3), Duration::from_millis(20), None);
+    });
+    assert_eq!(lines[0]["v"], "v1.442.1", "{lines:?}");
 }

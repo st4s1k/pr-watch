@@ -43,6 +43,7 @@ pub mod sessions;
 pub mod sessionskills;
 pub mod spanday;
 pub mod spans;
+pub mod started;
 pub mod state;
 pub mod support;
 pub mod systemclock;
@@ -52,6 +53,7 @@ pub mod ticketboard;
 pub mod trace;
 pub mod turn;
 mod turnerror;
+pub mod weight;
 
 pub use claudeerror::ClaudeError;
 pub use configerror::ConfigError;

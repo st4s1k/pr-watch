@@ -5,13 +5,16 @@ use serde_json::{Map, Value};
 
 use crate::budget::Budget;
 use crate::spans::Spans;
+use crate::weight::Weight;
 
 const SLOWEST: usize = 5;
+const PER_VERSION: [&str; 2] = ["check.round", "window.frame"];
 
 #[derive(Debug, Default, PartialEq, Serialize)]
 pub struct SpanRow {
     pub span: String,
     pub count: usize,
+    pub p50_ms: f64,
     pub p95_ms: f64,
     pub max_ms: f64,
     pub over: usize,
@@ -19,38 +22,99 @@ pub struct SpanRow {
 }
 
 #[derive(Debug, Default, PartialEq, Serialize)]
+pub struct VersionDay {
+    pub v: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<Weight>,
+    pub spans: Vec<SpanRow>,
+}
+
+#[derive(Debug, Default, PartialEq, Serialize)]
 pub struct SpanDay {
     pub day: Option<String>,
     pub spans: Vec<SpanRow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<Weight>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub versions: Vec<VersionDay>,
     pub slowest: Vec<Map<String, Value>>,
 }
 
 impl SpanDay {
     pub fn read(day: &str, text: &str) -> SpanDay {
-        let mut lines: Vec<(f64, Map<String, Value>)> = Spans::parsed(text)
+        let mut lines: Vec<Map<String, Value>> = Spans::parsed(text)
             .into_iter()
-            .filter_map(|line| Some((line.get("ms")?.as_f64()?, line)))
+            .filter(|line| line.get("ms").and_then(Value::as_f64).is_some())
             .collect();
-        let mut by_span: BTreeMap<String, Vec<f64>> = BTreeMap::new();
-        for (ms, line) in &lines {
-            if let Some(span) = line.get("span").and_then(Value::as_str) {
-                by_span.entry(span.to_string()).or_default().push(*ms);
-            }
-        }
-        let spans = by_span
-            .into_iter()
-            .map(|(span, times)| Self::row(span, times))
-            .collect();
-        lines.sort_by(|one, other| other.0.total_cmp(&one.0));
+        let everything: Vec<&Map<String, Value>> = lines.iter().collect();
+        let spans = Self::rows(&everything);
+        let weight = Weight::of(&everything);
+        let versions = Self::versions(&everything);
+        lines.sort_by(|one, other| Self::ms(other).total_cmp(&Self::ms(one)));
         SpanDay {
             day: Some(day.to_string()),
             spans,
-            slowest: lines
-                .into_iter()
-                .take(SLOWEST)
-                .map(|(_, line)| line)
-                .collect(),
+            weight,
+            versions,
+            slowest: lines.into_iter().take(SLOWEST).collect(),
         }
+    }
+
+    fn versions(lines: &[&Map<String, Value>]) -> Vec<VersionDay> {
+        let mut by_version: BTreeMap<String, Vec<&Map<String, Value>>> = BTreeMap::new();
+        for line in lines {
+            if let Some(v) = line.get("v").and_then(Value::as_str) {
+                by_version.entry(v.to_string()).or_default().push(line);
+            }
+        }
+        let mut versions: Vec<VersionDay> = by_version
+            .into_iter()
+            .map(|(v, own)| {
+                let named: Vec<&Map<String, Value>> = own
+                    .iter()
+                    .copied()
+                    .filter(|line| Self::named_in(line, &PER_VERSION))
+                    .collect();
+                VersionDay {
+                    v,
+                    weight: Weight::of(&own),
+                    spans: Self::rows(&named),
+                }
+            })
+            .collect();
+        versions.sort_by_key(|one| prw_types::version::Version::parse(&one.v));
+        versions
+    }
+
+    fn named_in(line: &Map<String, Value>, names: &[&str]) -> bool {
+        line.get("span")
+            .and_then(Value::as_str)
+            .is_some_and(|span| names.contains(&span))
+    }
+
+    fn rows(lines: &[&Map<String, Value>]) -> Vec<SpanRow> {
+        let mut by_span: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+        for line in lines {
+            if let Some(span) = line.get("span").and_then(Value::as_str) {
+                by_span
+                    .entry(span.to_string())
+                    .or_default()
+                    .push(Self::ms(line));
+            }
+        }
+        by_span
+            .into_iter()
+            .map(|(span, times)| Self::row(span, times))
+            .collect()
+    }
+
+    pub(crate) fn ms(line: &Map<String, Value>) -> f64 {
+        line.get("ms").and_then(Value::as_f64).unwrap_or_default()
+    }
+
+    pub(crate) fn nearest_rank(sorted: &[f64], percent: usize) -> f64 {
+        let rank = (sorted.len() * percent).div_ceil(100).max(1);
+        sorted.get(rank - 1).copied().unwrap_or_default()
     }
 
     fn row(span: String, mut times: Vec<f64>) -> SpanRow {
@@ -58,17 +122,13 @@ impl SpanDay {
         let budget_ms = Budget::ms_of(&span);
         SpanRow {
             count: times.len(),
+            p50_ms: Self::nearest_rank(&times, 50),
             p95_ms: Self::nearest_rank(&times, 95),
             max_ms: times.last().copied().unwrap_or_default(),
             over: budget_ms.map_or(0, |budget| times.iter().filter(|ms| **ms > budget).count()),
             budget_ms,
             span,
         }
-    }
-
-    fn nearest_rank(sorted: &[f64], percent: usize) -> f64 {
-        let rank = (sorted.len() * percent).div_ceil(100).max(1);
-        sorted.get(rank - 1).copied().unwrap_or_default()
     }
 }
 

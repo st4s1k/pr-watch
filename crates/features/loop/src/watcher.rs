@@ -21,6 +21,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::chip::Facts;
+use crate::gauge::Gauge;
 use crate::pause::Pause;
 use crate::reviewing::Reviewing;
 use crate::round::Outcome;
@@ -52,6 +53,7 @@ pub struct Watcher {
     clock: Arc<dyn Clock>,
     notifier: Arc<dyn Notifier>,
     account: HostLookup,
+    gauge: Arc<Gauge>,
     off: AtomicBool,
     asked: AtomicBool,
     wake: Notify,
@@ -90,6 +92,7 @@ impl Watcher {
             clock,
             notifier,
             account,
+            gauge: Arc::new(Gauge::own()),
             asked: AtomicBool::new(false),
             wake: Notify::new(),
             mark: Mutex::new(Mark::default()),
@@ -184,6 +187,7 @@ impl Watcher {
         let (state_dir, checker) = (self.state_dir.clone(), Arc::clone(&self.checker));
         let (clock, notifier) = (Arc::clone(&self.clock), Arc::clone(&self.notifier));
         let account = Arc::clone(&self.account);
+        let gauge = Arc::clone(&self.gauge);
         let mut work = tokio::task::spawn_blocking(move || {
             let account = account();
             Outcome::run(
@@ -193,6 +197,7 @@ impl Watcher {
                 &*notifier,
                 account.as_deref(),
                 probe_github,
+                &gauge,
             )
         });
         let outcome = match tokio::time::timeout(limit(), &mut work).await {

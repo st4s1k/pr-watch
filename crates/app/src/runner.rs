@@ -176,6 +176,7 @@ impl Runner {
         Spans::over_budget_to(prw_errors::Report::over_budget);
         Logs::new(state_dir).init();
         prw_errors::Report::release_from(Adapters::running_version);
+        prw_core::started::Started::keep(Adapters::running_version);
         Self::install_panic_hook(state_dir.clone());
 
         let here = Here::find().map_err(|why| usage(why.to_string()))?;

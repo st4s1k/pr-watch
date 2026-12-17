@@ -1,8 +1,15 @@
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Mutex;
+use std::time::Duration;
+
 use prw_core::notifier::MockNotifier;
 use prw_core::spans::Spans;
-use prw_pr::check::{Progress, Report};
+use prw_core::started::Started;
+use prw_pr::check::{JiraStep, Progress, RepoRead, Report};
 use prw_types::clock::FixedClock;
 use prw_types::failure::{refused, Failure};
+
+use crate::gauge::{Gauge, Meter};
 
 use super::*;
 
@@ -14,6 +21,99 @@ impl Check for Refusing {
     }
 
     fn offline(&self) {}
+}
+
+struct FourSteps;
+
+impl Check for FourSteps {
+    fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+        let read = vec![RepoRead {
+            name: "orders".into(),
+            start: 0,
+            end: 0,
+            error: None,
+            skipped: None,
+            prs: 0,
+            calls: Vec::new(),
+        }];
+        progress(Progress::Read { repos: &read });
+        progress(Progress::Cards { cards: 0 });
+        progress(Progress::Act { lines: Vec::new() });
+        Ok(Report {
+            repos: 1,
+            calls: 0,
+            names: 0,
+            read,
+            unread: Vec::new(),
+            seen: HashSet::new(),
+            failed: Vec::new(),
+            stuck: Vec::new(),
+            worked: Vec::new(),
+            prs: Vec::new(),
+            found: Vec::new(),
+            before: HashMap::new(),
+            jira: JiraStep::skipped("not set up"),
+            main: Vec::new(),
+        })
+    }
+
+    fn offline(&self) {}
+}
+
+struct Scripted {
+    cpu: Mutex<VecDeque<Option<Duration>>>,
+    footprint: Option<u64>,
+}
+
+impl Scripted {
+    fn gauge(cpu: &[Option<u64>], footprint: Option<u64>) -> Gauge {
+        Gauge::with(Box::new(Scripted {
+            cpu: Mutex::new(
+                cpu.iter()
+                    .map(|secs| secs.map(Duration::from_secs))
+                    .collect(),
+            ),
+            footprint,
+        }))
+    }
+}
+
+impl Meter for Scripted {
+    fn cpu(&self) -> Option<Duration> {
+        self.cpu.lock().unwrap().pop_front().flatten()
+    }
+
+    fn footprint(&self) -> Option<u64> {
+        self.footprint
+    }
+}
+
+fn two_rounds(
+    checker: &dyn Check,
+    gauge: &Gauge,
+) -> Vec<serde_json::Map<String, serde_json::Value>> {
+    let dir = std::env::temp_dir().join(format!("prw-round-gauge-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let ((), lines) = Spans::caught(&state_dir, || {
+        for _ in 0..2 {
+            Outcome::run(
+                &state_dir,
+                checker,
+                &FixedClock(1_800_000_000),
+                &MockNotifier::new(),
+                None,
+                false,
+                gauge,
+            );
+        }
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+    lines
+        .into_iter()
+        .filter(|line| line["span"] == "check.round")
+        .collect()
 }
 
 #[test]
@@ -30,6 +130,7 @@ fn a_check_round_writes_one_span() {
             &MockNotifier::new(),
             None,
             false,
+            &Gauge::own(),
         )
     });
     assert!(!outcome.ok);
@@ -43,46 +144,6 @@ fn a_check_round_writes_one_span() {
 
 #[test]
 fn check_step_spans_cover_four_steps_in_order() {
-    use prw_pr::check::{JiraStep, RepoRead};
-    use std::collections::{HashMap, HashSet};
-
-    struct FourSteps;
-
-    impl Check for FourSteps {
-        fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
-            let read = vec![RepoRead {
-                name: "orders".into(),
-                start: 0,
-                end: 0,
-                error: None,
-                skipped: None,
-                prs: 0,
-                calls: Vec::new(),
-            }];
-            progress(Progress::Read { repos: &read });
-            progress(Progress::Cards { cards: 0 });
-            progress(Progress::Act { lines: Vec::new() });
-            Ok(Report {
-                repos: 1,
-                calls: 0,
-                names: 0,
-                read,
-                unread: Vec::new(),
-                seen: HashSet::new(),
-                failed: Vec::new(),
-                stuck: Vec::new(),
-                worked: Vec::new(),
-                prs: Vec::new(),
-                found: Vec::new(),
-                before: HashMap::new(),
-                jira: JiraStep::skipped("not set up"),
-                main: Vec::new(),
-            })
-        }
-
-        fn offline(&self) {}
-    }
-
     let dir = std::env::temp_dir().join(format!("prw-round-steps-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -95,6 +156,7 @@ fn check_step_spans_cover_four_steps_in_order() {
             &MockNotifier::new(),
             None,
             false,
+            &Gauge::own(),
         )
     });
     let _ = std::fs::remove_dir_all(&dir);
@@ -185,6 +247,7 @@ fn offline_check_triggers_rate_limit_probe_and_pauses() {
         &MockNotifier::new(),
         Some(&account),
         false,
+        &Gauge::own(),
     );
     assert_eq!(outcome.paused, Some(Place::GitHub));
     assert!(!outcome.ok);
@@ -240,6 +303,7 @@ fn offline_err_closes_steps_and_pauses() {
         &MockNotifier::new(),
         Some(&account),
         false,
+        &Gauge::own(),
     );
     assert_eq!(outcome.paused, Some(Place::GitHub));
     assert!(!outcome.ok);
@@ -325,6 +389,7 @@ fn lost_answer_triggers_rate_limit_probe_and_pauses() {
         &MockNotifier::new(),
         Some(&account),
         false,
+        &Gauge::own(),
     );
     assert_eq!(outcome.paused, Some(Place::GitHub));
     assert!(!outcome.ok);
@@ -338,4 +403,69 @@ fn lost_answer_triggers_rate_limit_probe_and_pauses() {
         .iter()
         .any(|one| one["state"] == "skipped" && one["summary"] == Place::GitHub.text()));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_failed_round_writes_its_cpu_and_memory_and_the_second_its_rest() {
+    let gauge = Scripted::gauge(
+        &[Some(1), Some(3), Some(5), Some(6)],
+        Some(100 * 1024 * 1024),
+    );
+    let rounds = two_rounds(&Refusing, &gauge);
+    assert_eq!(rounds.len(), 2);
+    assert_eq!(rounds[0]["cpu_ms"], 2000.0);
+    assert_eq!(rounds[0]["mem_mb"], 100.0);
+    for field in ["rest_ms", "rest_cpu_ms"] {
+        assert!(!rounds[0].contains_key(field), "{field}: {:?}", rounds[0]);
+    }
+    assert_eq!(rounds[1]["cpu_ms"], 1000.0);
+    assert_eq!(rounds[1]["mem_mb"], 100.0);
+    assert_eq!(rounds[1]["rest_cpu_ms"], 2000.0);
+    assert!(rounds[1]["rest_ms"].as_f64().unwrap() >= 0.0);
+}
+
+#[test]
+fn a_good_round_writes_the_same_numbers() {
+    let gauge = Scripted::gauge(
+        &[Some(1), Some(2), Some(2), Some(4)],
+        Some(50 * 1024 * 1024),
+    );
+    let rounds = two_rounds(&FourSteps, &gauge);
+    assert_eq!(rounds[0]["cpu_ms"], 1000.0);
+    assert!(!rounds[0].contains_key("rest_ms"));
+    assert_eq!(rounds[1]["cpu_ms"], 2000.0);
+    assert_eq!(rounds[1]["rest_cpu_ms"], 0.0);
+    assert_eq!(rounds[1]["mem_mb"], 50.0);
+}
+
+#[test]
+fn a_reading_the_system_does_not_give_is_no_field_and_not_a_zero() {
+    let gauge = Scripted::gauge(&[], None);
+    let rounds = two_rounds(&Refusing, &gauge);
+    for round in &rounds {
+        for field in ["cpu_ms", "mem_mb", "rest_cpu_ms"] {
+            assert!(!round.contains_key(field), "{field}: {round:?}");
+        }
+    }
+    assert!(!rounds[0].contains_key("rest_ms"));
+    assert!(rounds[1].contains_key("rest_ms"));
+}
+
+fn first_then_second() -> String {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static READS: AtomicUsize = AtomicUsize::new(0);
+    if READS.fetch_add(1, Ordering::SeqCst) == 0 {
+        "v1.442.1".into()
+    } else {
+        "v1.442.2".into()
+    }
+}
+
+#[test]
+fn a_round_carries_the_version_that_was_running_at_the_start() {
+    Started::keep(first_then_second);
+    let rounds = two_rounds(&Refusing, &Scripted::gauge(&[], None));
+    Started::keep(first_then_second);
+    assert_eq!(rounds[0]["v"], "v1.442.1");
+    assert_eq!(rounds[1]["v"], "v1.442.1");
 }

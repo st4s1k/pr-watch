@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Each check round writes down its CPU and memory
+
+- **Added** Each check round in `spans.log` now notes the CPU it used, the CPU used while resting before it, and the app's memory.
+  Slow window frames and check rounds also note the app version that wrote them.
+- **Added** `logs spans --json` now gives the median of each span, a day weight with the rest CPU share, and the numbers per version.
+
 ### A step is noted as done only after it was done
 
 - **Fixed** PR Watch now finishes asking a reviewer group on the next check if a network error stops the first attempt halfway.

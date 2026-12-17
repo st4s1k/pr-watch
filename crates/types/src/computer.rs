@@ -1,5 +1,6 @@
 use num_traits::ToPrimitive;
 use std::path::PathBuf;
+use std::time::Duration;
 
 pub struct Computer;
 
@@ -59,6 +60,14 @@ impl Computer {
         Self::load() > 2.0 * Self::cores().to_f64().unwrap_or_default()
     }
 
+    pub fn own_cpu() -> Option<Duration> {
+        cpu_used()
+    }
+
+    pub fn own_footprint() -> Option<u64> {
+        footprint_bytes()
+    }
+
     pub fn alive(pid: u32) -> bool {
         #[cfg(unix)]
         {
@@ -98,6 +107,60 @@ fn parent(pid: u32) -> Option<u32> {
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn parent(_pid: u32) -> Option<u32> {
+    None
+}
+
+#[cfg(unix)]
+fn cpu_used() -> Option<Duration> {
+    let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
+    let got = unsafe { libc::getrusage(libc::RUSAGE_SELF, &raw mut usage) };
+    let spent = |time: libc::timeval| {
+        Duration::new(
+            u64::try_from(time.tv_sec).unwrap_or_default(),
+            u32::try_from(time.tv_usec)
+                .unwrap_or_default()
+                .saturating_mul(1000),
+        )
+    };
+    (got == 0).then(|| spent(usage.ru_utime) + spent(usage.ru_stime))
+}
+
+#[cfg(not(unix))]
+fn cpu_used() -> Option<Duration> {
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn footprint_bytes() -> Option<u64> {
+    let mut info: libc::rusage_info_v2 = unsafe { std::mem::zeroed() };
+    let got = unsafe {
+        libc::proc_pid_rusage(
+            std::process::id().cast_signed(),
+            libc::RUSAGE_INFO_V2,
+            std::ptr::from_mut(&mut info).cast(),
+        )
+    };
+    (got == 0).then_some(info.ri_phys_footprint)
+}
+
+#[cfg(target_os = "linux")]
+fn footprint_bytes() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let kib = |name: &str| {
+        status.lines().find_map(|line| {
+            line.strip_prefix(name)?
+                .trim()
+                .strip_suffix("kB")?
+                .trim()
+                .parse::<u64>()
+                .ok()
+        })
+    };
+    Some((kib("RssAnon:")? + kib("VmSwap:").unwrap_or_default()) * 1024)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn footprint_bytes() -> Option<u64> {
     None
 }
 

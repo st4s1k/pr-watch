@@ -1,4 +1,4 @@
-use super::cicheck::CiOutcome;
+use super::cicheck::{CiOutcome, RunCancelled};
 use super::Replayed;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ pub trait Git {
     fn cut(&self, version: &str, sha: &str, behind: bool) -> CutEnd;
     fn tag_out(&self, version: &str) -> bool;
     fn cloud_checked(&self, sha: &str) -> bool;
-    fn ci_check(&self, _sha: &str) -> CiOutcome {
-        CiOutcome::Unavailable(String::new())
+    fn ci_check(&self, _sha: &str, _stop: &dyn Fn() -> bool) -> Result<CiOutcome, RunCancelled> {
+        Ok(CiOutcome::Unavailable(String::new()))
     }
 }

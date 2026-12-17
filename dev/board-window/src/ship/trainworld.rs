@@ -1,5 +1,5 @@
 use super::cargo::Checks;
-use super::cicheck::CiOutcome;
+use super::cicheck::{CiOutcome, RunCancelled};
 use super::clash::Clash;
 use super::clock::Clock;
 use super::flight::Flight;
@@ -108,6 +108,40 @@ pub struct TrainReal<'a> {
 }
 
 impl<'a> TrainReal<'a> {
+    fn checked(
+        &self,
+        stacked: &[StackedCar],
+        stop: &dyn Fn() -> bool,
+    ) -> Result<TrainCheck, RunCancelled> {
+        let Some(last) = stacked.last() else {
+            return Ok(TrainCheck::Green);
+        };
+        if self.stopped() {
+            return Ok(TrainCheck::Stopping);
+        }
+        let tip = &last.tip;
+        let files = self.real.changed_in(&format!("{MAIN}..{tip}"));
+        let checks = Checks::of(&files);
+        let already_checked = self.real.cloud_checked(tip)
+            || (stacked.len() == 1
+                && tip != &last.car.sha
+                && self.real.cloud_checked(&last.car.sha)
+                && self.check_moved(&last.car.sha, tip).is_some());
+        if !checks.is_empty() && !already_checked {
+            match self.real.ci_check(tip, stop)? {
+                CiOutcome::Green { .. } => {}
+                CiOutcome::Red { bad, log } => return Ok(TrainCheck::Red { bad, log, checks }),
+                CiOutcome::Unavailable(_) => return Ok(TrainCheck::NoCi),
+            }
+        }
+        if stacked.iter().any(|s| s.car.lane == "tools") {
+            if let Err((bad, log)) = self.run_tools_checks(tip) {
+                return Ok(TrainCheck::Red { bad, log, checks });
+            }
+        }
+        Ok(TrainCheck::Green)
+    }
+
     pub fn of(real: &'a Real) -> Self {
         Self {
             real,
@@ -478,36 +512,14 @@ impl TrainWorld for TrainReal<'_> {
         (!head.is_empty()).then_some(head)
     }
 
-    fn check_tip(&self, stacked: &[StackedCar]) -> TrainCheck {
-        let Some(last) = stacked.last() else {
-            return TrainCheck::Green;
-        };
-        if self.stopped() {
-            return TrainCheck::Stopping;
-        }
-        let tip = &last.tip;
-        let files = self.real.changed_in(&format!("{MAIN}..{tip}"));
-        let checks = Checks::of(&files);
-        let already_checked = self.real.cloud_checked(tip)
-            || (stacked.len() == 1
-                && tip != &last.car.sha
-                && self.real.cloud_checked(&last.car.sha)
-                && self.check_moved(&last.car.sha, tip).is_some());
-        if !checks.is_empty() && !already_checked {
-            match self.real.ci_check(tip) {
-                CiOutcome::Green { .. } => {}
-                CiOutcome::Red { bad, log } => return TrainCheck::Red { bad, log, checks },
-                CiOutcome::Unavailable(_) => return TrainCheck::NoCi,
-            }
-        }
-        if stacked.iter().any(|s| s.car.lane == "tools") {
-            if let Err((bad, log)) = self.run_tools_checks(tip) {
-                return TrainCheck::Red { bad, log, checks };
-            }
-        }
-        TrainCheck::Green
+    fn check_tip(&self, stacked: &[StackedCar]) -> Result<TrainCheck, RunCancelled> {
+        self.checked(stacked, &|| {
+            stacked.len() >= 2
+                && stacked
+                    .iter()
+                    .any(|item| matches!(self.own_of(&item.car), Some(Own::Red(_))))
+        })
     }
-
     fn push_tip(&self, stacked: &[StackedCar]) -> Option<String> {
         let last = stacked.last()?;
         let mut tip = last.tip.clone();

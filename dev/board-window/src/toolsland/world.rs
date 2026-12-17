@@ -17,7 +17,7 @@ use crate::queue::text::slug_of;
 use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts};
 use crate::ship::cargo::Checks;
-use crate::ship::cicheck::CiOutcome;
+use crate::ship::cicheck::{CiCheck, CiOutcome};
 use crate::ship::clash::Clash;
 use crate::ship::clock::Clock as _;
 use crate::ship::covered::Covered;
@@ -550,7 +550,7 @@ impl LandRun for Real {
                     tree: String::new(),
                 })
             } else {
-                match ship.ci_check(&head) {
+                match CiCheck::settled(ship.ci_check(&head, &|| false)) {
                     CiOutcome::Unavailable(_) => None,
                     other => Some(other),
                 }

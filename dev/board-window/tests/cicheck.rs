@@ -3,8 +3,9 @@ use prw_dev::error::Error;
 use prw_dev::errors::runner::RunnerErrors;
 use prw_dev::ship::cargo::{Cargo, GUARD_TESTS, RULES_TESTS};
 use prw_dev::ship::cicheck::{
-    CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, FIND_POLL_SECS, FIND_SECS,
-    OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, REPLAY_BRANCH, SHIP_BRANCH, TRAIN_BRANCH,
+    CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, RunCancelled, FIND_POLL_SECS,
+    FIND_SECS, OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, REPLAY_BRANCH, SHIP_BRANCH,
+    TRAIN_BRANCH,
 };
 use prw_dev::ship::ciworld::RealCi;
 use prw_dev::ship::world::Real;
@@ -402,6 +403,79 @@ fn an_own_check_nobody_needs_any_more_is_cancelled_once() {
     let mut run = CiCheck::own_start(&unseen, "aaabbbccc", OWN_BRANCHES[0]).unwrap();
     run.cancel(&unseen);
     assert!(unseen.cancelled.borrow().is_empty(), "an old run stays");
+}
+
+#[test]
+fn a_run_that_must_stop_is_cancelled_and_counts_as_nothing_checked() {
+    let w = FakeCi::new(Some("tree1"));
+    *w.runs.borrow_mut() = vec![
+        Some(vec!["10".into()]),
+        Some(vec!["20".into(), "10".into()]),
+    ];
+    *w.statuses.borrow_mut() = vec![CiRunStatus::Running];
+    assert_eq!(
+        CiCheck::run_until(&w, "aaabbbccc", &|| true),
+        Err(RunCancelled)
+    );
+    assert_eq!(w.cancelled.borrow().as_slice(), ["20"]);
+    assert!(w.recorded.borrow().is_empty());
+    assert!(w
+        .said
+        .borrow()
+        .iter()
+        .all(|line| !line.contains("unavailable")));
+    assert_eq!(w.unavailable_streak(), 0);
+    assert!(w.slept.borrow().is_empty());
+}
+
+#[test]
+fn a_run_that_has_an_outcome_keeps_it_when_the_stop_comes_in_the_same_poll() {
+    let w = FakeCi::new(Some("tree1"));
+    *w.runs.borrow_mut() = vec![
+        Some(vec!["10".into()]),
+        Some(vec!["20".into(), "10".into()]),
+    ];
+    *w.statuses.borrow_mut() = vec![CiRunStatus::Red {
+        bad: vec!["t::x".into()],
+        log: "/t/ci.log".into(),
+    }];
+    assert_eq!(
+        CiCheck::run_until(&w, "aaabbbccc", &|| true),
+        Ok(CiOutcome::Red {
+            bad: vec!["t::x".into()],
+            log: "/t/ci.log".into(),
+        })
+    );
+    assert!(w.cancelled.borrow().is_empty());
+}
+
+#[test]
+fn a_run_that_never_stops_goes_to_its_end_and_a_cancel_that_finds_no_run_still_ends_the_look() {
+    let w = FakeCi::new(Some("tree1"));
+    *w.runs.borrow_mut() = vec![Some(vec!["10".into()]), Some(vec!["20".into()])];
+    *w.statuses.borrow_mut() = vec![CiRunStatus::Running, CiRunStatus::Green];
+    let polls = Cell::new(0);
+    let green = CiCheck::run_until(&w, "aaabbbccc", &|| {
+        polls.set(polls.get() + 1);
+        false
+    });
+    assert_eq!(
+        green,
+        Ok(CiOutcome::Green {
+            tree: "tree1".into()
+        })
+    );
+    assert!(polls.get() >= 1);
+    assert!(w.cancelled.borrow().is_empty());
+
+    let lost = FakeCi::new(Some("tree1"));
+    *lost.runs.borrow_mut() = vec![Some(vec!["10".into()]), None];
+    assert_eq!(
+        CiCheck::run_until(&lost, "aaabbbccc", &|| true),
+        Err(RunCancelled)
+    );
+    assert!(lost.cancelled.borrow().is_empty());
+    assert!(lost.slept.borrow().is_empty());
 }
 
 #[test]

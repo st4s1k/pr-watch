@@ -1,4 +1,5 @@
 use super::cargo::Checks;
+use super::cicheck::RunCancelled;
 use super::ownchecks::{Own, OwnChecks};
 use super::push::Push;
 use super::short;
@@ -75,7 +76,7 @@ pub trait TrainWorld: TrainLog + OwnChecks {
     fn read_result(&self, id: &str) -> Option<TrainResult>;
     fn fetch_main(&self) -> String;
     fn stack_car(&self, base: &str, car: &TrainCar) -> Option<String>;
-    fn check_tip(&self, stacked: &[StackedCar]) -> TrainCheck;
+    fn check_tip(&self, stacked: &[StackedCar]) -> Result<TrainCheck, RunCancelled>;
     fn push_tip(&self, stacked: &[StackedCar]) -> Option<String>;
     fn mark_shipped(&self, stacked: &[StackedCar], sha: &str);
     fn sleep(&self, seconds: u64);
@@ -115,6 +116,11 @@ pub struct RedFail {
 struct BisectHit {
     index: usize,
     fail: RedFail,
+}
+
+enum BisectEnd {
+    Ended(TrainResult),
+    Cancelled,
 }
 
 pub struct MergeTrain;
@@ -266,7 +272,11 @@ impl MergeTrain {
             if let [only] = stacked.as_slice() {
                 w.own_end(&only.car);
             }
-            match w.check_tip(&stacked) {
+            let Ok(checked) = w.check_tip(&stacked) else {
+                Self::take_out_known_red(w, &mut stacked);
+                continue;
+            };
+            match checked {
                 TrainCheck::Green => {
                     Self::land_green(w, &stacked);
                     return;
@@ -286,9 +296,13 @@ impl MergeTrain {
                     let red = RedFail { bad, log, checks };
                     let hit = match Self::bisect(w, &stacked, red) {
                         Ok(hit) => hit,
-                        Err(ended) => {
+                        Err(BisectEnd::Ended(ended)) => {
                             Self::write_all(w, &stacked, &ended);
                             return;
+                        }
+                        Err(BisectEnd::Cancelled) => {
+                            Self::take_out_known_red(w, &mut stacked);
+                            continue;
                         }
                     };
                     let car = stacked.remove(hit.index).car;
@@ -312,6 +326,10 @@ impl MergeTrain {
         while !w.stopped() && stacked.iter().filter(running).count() > 0 {
             w.sleep(POLL_SECS);
         }
+        Self::take_out_known_red(w, stacked)
+    }
+
+    fn take_out_known_red(w: &dyn TrainWorld, stacked: &mut Vec<StackedCar>) -> bool {
         let mut gap = None;
         for (at, item) in std::mem::take(stacked).into_iter().enumerate() {
             if let Some(Own::Red(fail)) = w.own_of(&item.car) {
@@ -362,7 +380,7 @@ impl MergeTrain {
         w: &dyn TrainWorld,
         stacked: &[StackedCar],
         initial: RedFail,
-    ) -> Result<BisectHit, TrainResult> {
+    ) -> Result<BisectHit, BisectEnd> {
         if stacked.len() == 1 {
             return Ok(BisectHit {
                 index: 0,
@@ -374,14 +392,17 @@ impl MergeTrain {
         let mut last_red = initial;
         while lo < hi {
             let mid = lo + (hi - lo) / 2;
-            match w.check_tip(&stacked[..=mid]) {
+            let Ok(checked) = w.check_tip(&stacked[..=mid]) else {
+                return Err(BisectEnd::Cancelled);
+            };
+            match checked {
                 TrainCheck::Green => lo = mid + 1,
                 TrainCheck::Red { bad, log, checks } => {
                     hi = mid;
                     last_red = RedFail { bad, log, checks };
                 }
-                TrainCheck::NoCi => return Err(TrainResult::NoCi),
-                TrainCheck::Stopping => return Err(TrainResult::Stopping),
+                TrainCheck::NoCi => return Err(BisectEnd::Ended(TrainResult::NoCi)),
+                TrainCheck::Stopping => return Err(BisectEnd::Ended(TrainResult::Stopping)),
             }
         }
         Ok(BisectHit {

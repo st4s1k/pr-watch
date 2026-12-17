@@ -1,6 +1,6 @@
 use super::cargo::{Cargo, Checks};
 use super::checked::Checked;
-use super::cicheck::CiOutcome;
+use super::cicheck::{CiCheck, CiOutcome};
 use super::clock::Clock;
 use super::covered::Covered;
 use super::each::Each;
@@ -407,7 +407,7 @@ impl<'a> Shipping<'a> {
                 let outcome = if self.no_ci.take() {
                     CiOutcome::Unavailable(String::new())
                 } else {
-                    self.git.ci_check(sha)
+                    CiCheck::settled(self.git.ci_check(sha, &|| false))
                 };
                 match outcome {
                     CiOutcome::Green { .. } => {

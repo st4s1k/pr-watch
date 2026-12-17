@@ -1,5 +1,5 @@
 use super::cargo::{Cargo, Checks, Run};
-use super::cicheck::{CiCheck, CiOutcome};
+use super::cicheck::{CiCheck, CiOutcome, RunCancelled};
 use super::ciworld::RealCi;
 use super::clash::Clash;
 use super::clock::Clock;
@@ -600,11 +600,11 @@ impl Git for Real {
         CloudCheck::trusts(&tips, &full, &tree)
     }
 
-    fn ci_check(&self, sha: &str) -> CiOutcome {
+    fn ci_check(&self, sha: &str, stop: &dyn Fn() -> bool) -> Result<CiOutcome, RunCancelled> {
         if !RealCi::has_github_origin(self) {
-            return CiOutcome::Unavailable("no github origin".to_string());
+            return Ok(CiOutcome::Unavailable("no github origin".to_string()));
         }
-        CiCheck::run(&RealCi::from(self, sha), sha)
+        CiCheck::run_until(&RealCi::from(self, sha), sha, stop)
     }
 
     fn fetch(&self) {

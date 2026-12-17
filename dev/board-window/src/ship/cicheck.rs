@@ -30,6 +30,9 @@ pub enum CiOutcome {
     Unavailable(String),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RunCancelled;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CiRunStatus {
     Running,
@@ -67,14 +70,22 @@ impl CiCheck {
     }
 
     pub fn run(w: &dyn CiWorld, sha: &str) -> CiOutcome {
+        Self::settled(Self::run_until(w, sha, &|| false))
+    }
+
+    pub fn run_until(
+        w: &dyn CiWorld,
+        sha: &str,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<CiOutcome, RunCancelled> {
         let branch = if w.train_in_flight() {
             SHIP_BRANCH
         } else {
             TRAIN_BRANCH
         };
-        let outcome = Self::run_on(w, sha, branch);
+        let outcome = Self::run_on(w, sha, branch, stop)?;
         Self::record(w, sha, &outcome);
-        outcome
+        Ok(outcome)
     }
 
     pub fn own_start(w: &dyn CiWorld, sha: &str, branch: &str) -> Option<CiRun> {
@@ -92,12 +103,27 @@ impl CiCheck {
     }
 
     pub fn quick(w: &dyn CiWorld, sha: &str) -> CiOutcome {
-        Self::run_on(w, sha, REPLAY_BRANCH)
+        Self::settled(Self::run_on(w, sha, REPLAY_BRANCH, &|| false))
     }
 
-    fn run_on(w: &dyn CiWorld, sha: &str, branch: &str) -> CiOutcome {
+    pub fn settled(run: Result<CiOutcome, RunCancelled>) -> CiOutcome {
+        run.unwrap_or_else(|RunCancelled| {
+            CiOutcome::Unavailable("the check was stopped".to_string())
+        })
+    }
+
+    fn run_on(
+        w: &dyn CiWorld,
+        sha: &str,
+        branch: &str,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<CiOutcome, RunCancelled> {
         let span = tracing::info_span!("ci", sha = short(sha), result = tracing::field::Empty,);
-        let outcome = span.in_scope(|| Self::pushed(w, sha, branch));
+        let pushed = span.in_scope(|| Self::pushed(w, sha, branch, stop));
+        let Ok(outcome) = pushed else {
+            span.record("result", "cancelled");
+            return pushed;
+        };
         let result = match &outcome {
             CiOutcome::Green { .. } => "green",
             CiOutcome::Red { .. } => "red",
@@ -115,18 +141,27 @@ impl CiCheck {
             }
             CiOutcome::Green { .. } | CiOutcome::Red { .. } => w.clear_unavailable(),
         }
-        outcome
+        Ok(outcome)
     }
 
-    fn pushed(w: &dyn CiWorld, sha: &str, branch: &str) -> CiOutcome {
+    fn pushed(
+        w: &dyn CiWorld,
+        sha: &str,
+        branch: &str,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<CiOutcome, RunCancelled> {
         let line = format!("  {} pushes to Linux CI ({branch})", short(sha));
         let mut run = match CiRun::start(w, sha, branch, &line) {
             Ok(run) => run,
-            Err(why) => return CiOutcome::Unavailable(why.to_string()),
+            Err(why) => return Ok(CiOutcome::Unavailable(why.to_string())),
         };
         loop {
             if let Some(outcome) = run.look(w) {
-                return outcome;
+                return Ok(outcome);
+            }
+            if stop() {
+                run.cancel(w);
+                return Err(RunCancelled);
             }
             w.sleep(run.pause());
         }

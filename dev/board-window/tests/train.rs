@@ -1,6 +1,7 @@
 use crate::queueworld;
 use prw_dev::program::Program;
 use prw_dev::ship::cargo::Checks;
+use prw_dev::ship::cicheck::RunCancelled;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::ownchecks::{Own, OwnChecks};
@@ -39,6 +40,13 @@ fn car(id: &str, lane: &str, folder: &str, sha: &str, queued_at: i64) -> TrainCa
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Watch {
+    Off,
+    CancelsOnRed,
+    RunEndsFirst,
+}
+
 struct FakeTrain {
     queue: RefCell<Vec<TrainCar>>,
     results: RefCell<BTreeMap<String, TrainResult>>,
@@ -65,9 +73,43 @@ struct FakeTrain {
     own_at_checks: RefCell<Vec<Vec<String>>>,
     own_results: RefCell<Vec<Option<(String, Own)>>>,
     bases: BTreeMap<String, String>,
+    watch: Watch,
+    cancelled: Cell<usize>,
 }
 
 impl FakeTrain {
+    fn record_check(&self, stacked: &[StackedCar]) -> Vec<String> {
+        let ids: Vec<String> = stacked.iter().map(|s| s.car.id.clone()).collect();
+        self.checked_tips.borrow_mut().push(ids.clone());
+        self.own_at_checks.borrow_mut().push(
+            ids.iter()
+                .filter(|id| self.own.borrow().contains_key(*id))
+                .cloned()
+                .collect(),
+        );
+        self.pushes_before_check
+            .borrow_mut()
+            .push(self.pushed.borrow().len());
+        ids
+    }
+
+    fn verdict(&self, ids: &[String]) -> TrainCheck {
+        if self.no_ci {
+            TrainCheck::NoCi
+        } else if ids.iter().any(|id| self.failing_cars.contains(id)) {
+            TrainCheck::Red {
+                bad: vec!["clippy".to_string()],
+                log: "/t/train.log".to_string(),
+                checks: Checks {
+                    app: true,
+                    ..Checks::default()
+                },
+            }
+        } else {
+            TrainCheck::Green
+        }
+    }
+
     fn own_result_comes(&self) {
         let mut pending = self.own_results.borrow_mut();
         if !pending.is_empty() {
@@ -104,6 +146,8 @@ impl FakeTrain {
             own_at_checks: RefCell::new(vec![]),
             own_results: RefCell::new(vec![]),
             bases: BTreeMap::new(),
+            watch: Watch::Off,
+            cancelled: Cell::new(0),
         }
     }
 }
@@ -157,33 +201,21 @@ impl TrainWorld for FakeTrain {
             Some(format!("{base}+{}", car.sha))
         }
     }
-    fn check_tip(&self, stacked: &[StackedCar]) -> TrainCheck {
-        let ids: Vec<String> = stacked.iter().map(|s| s.car.id.clone()).collect();
-        self.checked_tips.borrow_mut().push(ids.clone());
-        self.own_at_checks.borrow_mut().push(
-            ids.iter()
-                .filter(|id| self.own.borrow().contains_key(*id))
-                .cloned()
-                .collect(),
-        );
-        self.pushes_before_check
-            .borrow_mut()
-            .push(self.pushed.borrow().len());
+    fn check_tip(&self, stacked: &[StackedCar]) -> Result<TrainCheck, RunCancelled> {
+        let ids = self.record_check(stacked);
         self.own_result_comes();
-        if self.no_ci {
-            TrainCheck::NoCi
-        } else if ids.iter().any(|id| self.failing_cars.contains(id)) {
-            TrainCheck::Red {
-                bad: vec!["clippy".to_string()],
-                log: "/t/train.log".to_string(),
-                checks: Checks {
-                    app: true,
-                    ..Checks::default()
-                },
-            }
-        } else {
-            TrainCheck::Green
+        if self.watch == Watch::Off {
+            return Ok(self.verdict(&ids));
         }
+        let red_alone = stacked.len() >= 2
+            && ids
+                .iter()
+                .any(|id| matches!(self.own.borrow().get(id), Some(Own::Red(_))));
+        if red_alone && self.watch == Watch::CancelsOnRed {
+            self.cancelled.set(self.cancelled.get() + 1);
+            return Err(RunCancelled);
+        }
+        Ok(self.verdict(&ids))
     }
     fn push_tip(&self, stacked: &[StackedCar]) -> Option<String> {
         self.pushed
@@ -323,6 +355,100 @@ fn a_red_tip_waits_for_the_own_check_that_still_runs() {
     );
     assert_eq!(w.read_result("c3"), Some(failed_alone("c3", "s3")));
     assert_eq!(w.pushed.borrow().as_slice(), [["c2"]]);
+}
+
+#[test]
+fn a_run_stopped_for_a_car_that_is_red_alone_fails_that_car_at_once_and_checks_the_rest_again() {
+    let mut w = FakeTrain::new(1_000);
+    w.watch = Watch::CancelsOnRed;
+    w.own.borrow_mut().extend([
+        ("c1".to_string(), Own::Green),
+        ("c2".to_string(), Own::Running),
+        ("c3".to_string(), Own::Running),
+    ]);
+    w.own_results
+        .borrow_mut()
+        .push(Some(("c2".to_string(), red_alone("c2"))));
+    MergeTrain::process_batch(&w, four_cars()[..3].to_vec());
+    assert_eq!(w.cancelled.get(), 1);
+    assert_eq!(
+        w.checked_tips.borrow().as_slice(),
+        [vec!["c1", "c2", "c3"], vec!["c1", "c3"]]
+    );
+    assert_eq!(w.read_result("c2"), Some(failed_alone("c2", "s2")));
+    assert_eq!(w.pushed.borrow().as_slice(), [["c1", "c3"]]);
+    assert_eq!(w.pushes_before_check.borrow().as_slice(), [0, 0]);
+    assert!(w.slept.borrow().is_empty());
+    assert_eq!(
+        w.read_result("c1"),
+        Some(TrainResult::Shipped {
+            sha: "pushed999".to_string()
+        })
+    );
+}
+
+#[test]
+fn a_run_with_no_car_red_alone_goes_to_its_end() {
+    let mut w = FakeTrain::new(1_000);
+    w.watch = Watch::CancelsOnRed;
+    w.own.borrow_mut().extend([
+        ("c1".to_string(), Own::Green),
+        ("c2".to_string(), Own::Running),
+    ]);
+    MergeTrain::process_batch(&w, four_cars()[..2].to_vec());
+    assert_eq!(w.cancelled.get(), 0);
+    assert_eq!(w.checked_tips.borrow().as_slice(), [vec!["c1", "c2"]]);
+    assert_eq!(w.pushed.borrow().as_slice(), [["c1", "c2"]]);
+}
+
+#[test]
+fn a_car_alone_is_never_cancelled_for_its_own_red() {
+    let mut w = FakeTrain::new(1_000);
+    w.watch = Watch::CancelsOnRed;
+    w.own.borrow_mut().insert("c1".to_string(), red_alone("c1"));
+    MergeTrain::process_batch(&w, four_cars()[..1].to_vec());
+    assert_eq!(w.cancelled.get(), 0);
+    assert_eq!(w.checked_tips.borrow().as_slice(), [vec!["c1"]]);
+}
+
+#[test]
+fn a_run_that_ends_red_in_the_poll_of_a_red_own_check_takes_the_old_way_once() {
+    let mut w = FakeTrain::new(1_000);
+    w.watch = Watch::RunEndsFirst;
+    w.failing_cars = BTreeSet::from(["c2".to_string()]);
+    w.own.borrow_mut().extend([
+        ("c1".to_string(), Own::Green),
+        ("c2".to_string(), red_alone("c2")),
+    ]);
+    MergeTrain::process_batch(&w, four_cars()[..2].to_vec());
+    assert_eq!(w.cancelled.get(), 0);
+    assert_eq!(
+        w.checked_tips.borrow().as_slice(),
+        [vec!["c1", "c2"], vec!["c1"]]
+    );
+    assert_eq!(w.read_result("c2"), Some(failed_alone("c2", "s2")));
+    assert_eq!(w.pushed.borrow().as_slice(), [["c1"]]);
+}
+
+#[test]
+fn a_rest_of_one_car_is_checked_alone_and_loses_its_own_check_after_a_cancel() {
+    let mut w = FakeTrain::new(1_000);
+    w.watch = Watch::CancelsOnRed;
+    w.own.borrow_mut().extend([
+        ("c1".to_string(), Own::Running),
+        ("c2".to_string(), red_alone("c2")),
+    ]);
+    MergeTrain::process_batch(&w, four_cars()[..2].to_vec());
+    assert_eq!(w.cancelled.get(), 1);
+    assert_eq!(
+        w.checked_tips.borrow().as_slice(),
+        [vec!["c1", "c2"], vec!["c1"]]
+    );
+    assert_eq!(
+        w.own_at_checks.borrow().as_slice(),
+        [vec!["c1", "c2"], vec![]]
+    );
+    assert_eq!(w.pushed.borrow().as_slice(), [["c1"]]);
 }
 
 #[test]
@@ -887,7 +1013,7 @@ fn real_train_tools_checks_uses_live_prw_dev_without_cargo_build() {
     car.branch = "tools/doc-edit".to_string();
     let tip = train.stack_car(&base, &car).unwrap();
     let check = train.check_tip(&[StackedCar { car, tip }]);
-    assert_eq!(check, TrainCheck::Green);
+    assert_eq!(check, Ok(TrainCheck::Green));
     let ran = fs::read_to_string(&ran_log).unwrap_or_default();
     assert!(
         ran.contains("run check --no-update tests types plugin readers strings"),
@@ -911,7 +1037,7 @@ fn real_train_with_a_small_crate_s_car_asks_the_cloud_and_runs_no_cargo_here() {
         let sha = commit_file(&w.clone, file, "pub fn a() {}\n", "Small crate");
         let car = real_car("", "app", &sha, "Small crate", "", &base);
         let check = train.check_tip(&[StackedCar { car, tip: sha }]);
-        assert_eq!(check, TrainCheck::NoCi, "{file}");
+        assert_eq!(check, Ok(TrainCheck::NoCi), "{file}");
         assert!(!ship.work.join("train").exists(), "{file}");
     }
 }
@@ -1346,7 +1472,7 @@ fn real_train_check_tip_keeps_ci_checked_after_clean_replay() {
         car: car1.clone(),
         tip: c1.clone(),
     };
-    assert_eq!(train.check_tip(&[lone]), TrainCheck::Green);
+    assert_eq!(train.check_tip(&[lone]), Ok(TrainCheck::Green));
     let mut foreign = car1.clone();
     foreign.pid = 1;
     train.own_end(&foreign);
@@ -1371,5 +1497,5 @@ fn real_train_check_tip_keeps_ci_checked_after_clean_replay() {
         car: car1,
         tip: tip1,
     }]);
-    assert_eq!(check, TrainCheck::Green);
+    assert_eq!(check, Ok(TrainCheck::Green));
 }

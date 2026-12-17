@@ -2,7 +2,7 @@
 
 use prw_dev::ship::cargo::{Cargo, Checks};
 use prw_dev::ship::checked::Checked;
-use prw_dev::ship::cicheck::CiOutcome;
+use prw_dev::ship::cicheck::{CiOutcome, RunCancelled};
 use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::{Flight, ItemChange};
@@ -450,14 +450,14 @@ impl Git for Roles {
     fn cloud_checked(&self, sha: &str) -> bool {
         self.borrow().cloud_checked.iter().any(|on| on == sha)
     }
-    fn ci_check(&self, sha: &str) -> CiOutcome {
+    fn ci_check(&self, sha: &str, _stop: &dyn Fn() -> bool) -> Result<CiOutcome, RunCancelled> {
         let mut w = self.borrow_mut();
         w.ci_calls.push(sha.to_string());
-        if w.ci_checks.is_empty() {
+        Ok(if w.ci_checks.is_empty() {
             CiOutcome::Unavailable(String::new())
         } else {
             w.ci_checks.remove(0)
-        }
+        })
     }
     fn ship_at(&self, sha: &str) -> bool {
         let mut w = self.borrow_mut();

@@ -2389,8 +2389,8 @@ impl prw_dev::ship::train::TrainWorld for FakeShipTrain {
     fn check_tip(
         &self,
         _stacked: &[prw_dev::ship::train::StackedCar],
-    ) -> prw_dev::ship::train::TrainCheck {
-        prw_dev::ship::train::TrainCheck::Green
+    ) -> Result<prw_dev::ship::train::TrainCheck, prw_dev::ship::cicheck::RunCancelled> {
+        Ok(prw_dev::ship::train::TrainCheck::Green)
     }
     fn push_tip(&self, _stacked: &[prw_dev::ship::train::StackedCar]) -> Option<String> {
         None
@@ -2492,8 +2492,8 @@ impl prw_dev::ship::train::TrainWorld for RecordingShipTrain<'_> {
     fn check_tip(
         &self,
         _stacked: &[prw_dev::ship::train::StackedCar],
-    ) -> prw_dev::ship::train::TrainCheck {
-        prw_dev::ship::train::TrainCheck::Green
+    ) -> Result<prw_dev::ship::train::TrainCheck, prw_dev::ship::cicheck::RunCancelled> {
+        Ok(prw_dev::ship::train::TrainCheck::Green)
     }
     fn push_tip(&self, _stacked: &[prw_dev::ship::train::StackedCar]) -> Option<String> {
         None

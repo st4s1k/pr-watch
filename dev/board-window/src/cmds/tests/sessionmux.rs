@@ -47,7 +47,7 @@ fn screen_prints_live_host_lines() {
     ensure_host_built();
     let root = crate::control::short_sock_root(&std::env::temp_dir(), "smux-l");
     let state_path = root.join("h");
-    let host = HostSessions::direct_at(state_path.clone(), root.join("host"));
+    let host = HostSessions::direct_at(state_path.clone());
     let state = StateDir::new(state_path);
 
     host.start("screen-live", "echo HELLO_SCREEN_OK; sleep 30");

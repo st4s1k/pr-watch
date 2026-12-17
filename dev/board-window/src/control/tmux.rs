@@ -1,6 +1,7 @@
 use crate::cmds::devhome::DevHome;
 use prw_adapters::session::client::Client;
 use prw_adapters::session::launch::Launch;
+use prw_adapters::session::launchd::{Launchctl, RealLaunchctl};
 use prw_core::session::env as session_env;
 use prw_core::session::start::{Job, Setup};
 use prw_core::session::StartError;
@@ -9,6 +10,7 @@ use prw_types::statedir::StateDir;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub(crate) const MAX_SOCK_PATH_BYTES: usize = 103;
@@ -102,19 +104,8 @@ struct SessionPids {
     host: Option<i32>,
 }
 
-#[cfg(any(target_os = "macos", test))]
-#[derive(Debug, PartialEq, Eq)]
-enum LaunchdOutcome {
-    Started,
-    Unavailable,
-    TimedOut,
-}
-
 pub struct HostSessions {
     state: StateDir,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    host_dir: PathBuf,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     direct: bool,
 }
 
@@ -123,15 +114,13 @@ impl HostSessions {
         let home = DevHome::of(tools);
         Self {
             state: StateDir::new(home.join("h")),
-            host_dir: home.join("host"),
             direct: std::env::var_os("PRW_HOST_DIRECT").is_some_and(|v| v == "1"),
         }
     }
 
-    pub fn direct_at(state_dir: PathBuf, host_dir: PathBuf) -> Self {
+    pub fn direct_at(state_dir: PathBuf) -> Self {
         Self {
             state: StateDir::new(state_dir),
-            host_dir,
             direct: true,
         }
     }
@@ -206,35 +195,10 @@ impl HostSessions {
         setup
     }
 
-    #[cfg(target_os = "macos")]
-    fn plist_path(&self, name: &str) -> PathBuf {
-        self.host_dir.join(format!("{name}.plist"))
-    }
-
-    #[cfg(target_os = "macos")]
-    fn plist_label(name: &str) -> String {
-        format!("local.pr-watch-host.{name}")
-    }
-
-    #[cfg(target_os = "macos")]
-    fn gui_domain() -> String {
-        format!("gui/{}", unsafe { libc::getuid() })
-    }
-
-    #[cfg(target_os = "macos")]
-    fn bootout_plist(&self, name: &str) {
-        let plist = self.plist_path(name);
-        if !plist.exists() {
-            return;
-        }
-        let target = format!("{}/{}", Self::gui_domain(), Self::plist_label(name));
-        let _ = Command::new("/bin/launchctl")
-            .args(["bootout", &target])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        let _ = std::fs::remove_file(&plist);
+    fn launch(&self) -> Launch<'_> {
+        let launchctl: Option<Arc<dyn Launchctl>> = (cfg!(target_os = "macos") && !self.direct)
+            .then(|| Arc::new(RealLaunchctl) as Arc<dyn Launchctl>);
+        Launch::new(&self.state).with_launchctl(launchctl)
     }
 
     fn find_host_exe() -> Option<PathBuf> {
@@ -259,183 +223,6 @@ impl HostSessions {
             .map(|dir| dir.join(&name))
             .find(|path| path.is_file())
     }
-
-    #[cfg(any(target_os = "macos", test))]
-    pub(crate) fn launchd_env_entries() -> Vec<(&'static str, String)> {
-        let mut env_entries: Vec<(&'static str, String)> = session_env::QUIET
-            .iter()
-            .map(|(k, v)| (*k, (*v).to_string()))
-            .collect();
-        for key in [
-            "PATH",
-            "HOME",
-            "USER",
-            "PR_WATCH_DEV_HOME",
-            "PR_WATCH_TOOLS",
-        ] {
-            if let Ok(val) = std::env::var(key) {
-                if !val.is_empty() {
-                    env_entries.push((key, val));
-                }
-            }
-        }
-        env_entries
-    }
-
-    #[cfg(any(target_os = "macos", test))]
-    pub(crate) fn build_launchd_plist(
-        label: &str,
-        args: &[String],
-        env_entries: &[(&str, String)],
-    ) -> String {
-        let mut args_xml = String::new();
-        for a in args {
-            let _ = std::fmt::Write::write_fmt(
-                &mut args_xml,
-                format_args!("    <string>{}</string>\n", xml_escape(a)),
-            );
-        }
-        let mut env_xml = String::new();
-        for (k, v) in env_entries {
-            let _ = std::fmt::Write::write_fmt(
-                &mut env_xml,
-                format_args!(
-                    "    <key>{}</key>\n    <string>{}</string>\n",
-                    xml_escape(k),
-                    xml_escape(v)
-                ),
-            );
-        }
-        format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
-<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
-<plist version=\"1.0\">\n\
-<dict>\n\
-  <key>Label</key>\n\
-  <string>{}</string>\n\
-  <key>ProgramArguments</key>\n\
-  <array>\n\
-{args_xml}\
-  </array>\n\
-  <key>EnvironmentVariables</key>\n\
-  <dict>\n\
-{env_xml}\
-  </dict>\n\
-  <key>ProcessType</key>\n\
-  <string>Interactive</string>\n\
-  <key>RunAtLoad</key>\n\
-  <true/>\n\
-</dict>\n\
-</plist>\n",
-            xml_escape(label)
-        )
-    }
-
-    #[cfg(any(target_os = "macos", test))]
-    fn run_launchd_lifecycle(
-        plist: &Path,
-        body: &str,
-        timeout: Duration,
-        mut pre_bootout: impl FnMut(),
-        mut bootstrap: impl FnMut(&Path) -> bool,
-        mut is_ready: impl FnMut() -> bool,
-        mut bootout: impl FnMut(),
-    ) -> LaunchdOutcome {
-        if is_ready() {
-            return LaunchdOutcome::Started;
-        }
-        pre_bootout();
-        if let Some(parent) = plist.parent() {
-            if std::fs::create_dir_all(parent).is_err() {
-                return LaunchdOutcome::Unavailable;
-            }
-        }
-        if std::fs::write(plist, body).is_err() {
-            return LaunchdOutcome::Unavailable;
-        }
-        if !bootstrap(plist) {
-            let _ = std::fs::remove_file(plist);
-            return LaunchdOutcome::Unavailable;
-        }
-        let deadline = Instant::now() + timeout;
-        while Instant::now() < deadline {
-            if is_ready() {
-                return LaunchdOutcome::Started;
-            }
-            std::thread::sleep(Duration::from_millis(25));
-        }
-        bootout();
-        let _ = std::fs::remove_file(plist);
-        LaunchdOutcome::TimedOut
-    }
-
-    #[cfg(target_os = "macos")]
-    fn start_via_launchd(&self, id: &SessionId, command: &str) -> LaunchdOutcome {
-        if Client::new(&self.state).info(id).is_ok() {
-            return LaunchdOutcome::Started;
-        }
-        let Some(host_exe) = Self::find_host_exe() else {
-            return LaunchdOutcome::Unavailable;
-        };
-        let name = id.as_str();
-        let label = Self::plist_label(name);
-        let plist = self.plist_path(name);
-        let domain = Self::gui_domain();
-        let target = format!("{domain}/{label}");
-        let bootout_cmd = || {
-            let _ = Command::new("/bin/launchctl")
-                .args(["bootout", &target])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
-        };
-
-        let args = [
-            host_exe.display().to_string(),
-            name.to_string(),
-            "--state-dir".to_string(),
-            self.state.display().to_string(),
-            "--job".to_string(),
-            "dev".to_string(),
-            "--ticket".to_string(),
-            String::new(),
-            "--pr".to_string(),
-            String::new(),
-            "--".to_string(),
-            "/bin/sh".to_string(),
-            "-c".to_string(),
-            command.to_string(),
-        ];
-        let env_entries = Self::launchd_env_entries();
-        let body = Self::build_launchd_plist(&label, &args, &env_entries);
-        Self::run_launchd_lifecycle(
-            &plist,
-            &body,
-            Duration::from_secs(10),
-            bootout_cmd,
-            |path| {
-                Command::new("/bin/launchctl")
-                    .args(["bootstrap", &domain])
-                    .arg(path)
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status()
-                    .inspect_err(note_refusal)
-                    .is_ok_and(|s| s.success())
-            },
-            || Client::new(&self.state).info(id).is_ok(),
-            bootout_cmd,
-        )
-    }
-}
-
-#[cfg(any(target_os = "macos", test))]
-fn xml_escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
 }
 
 impl Tmux for HostSessions {
@@ -463,13 +250,6 @@ impl Tmux for HostSessions {
             note_refusal(&std::io::Error::new(std::io::ErrorKind::InvalidInput, msg));
             return;
         }
-        #[cfg(target_os = "macos")]
-        if !self.direct {
-            match self.start_via_launchd(&id, command) {
-                LaunchdOutcome::Started | LaunchdOutcome::TimedOut => return,
-                LaunchdOutcome::Unavailable => {}
-            }
-        }
         let Some(host_exe) = Self::find_host_exe() else {
             return;
         };
@@ -485,7 +265,8 @@ impl Tmux for HostSessions {
             | StartError::Io {
                 why: ref io_err, ..
             },
-        ) = Launch::new(&self.state)
+        ) = self
+            .launch()
             .with_host(host_exe)
             .start(&id, &job, &setup, &cmd)
         {
@@ -498,8 +279,9 @@ impl Tmux for HostSessions {
         if let Ok(id) = name.parse::<SessionId>() {
             let _ = Client::new(&self.state).end(&id);
         }
-        #[cfg(target_os = "macos")]
-        self.bootout_plist(name);
+        if let Ok(id) = name.parse::<SessionId>() {
+            self.launch().leave_launchd(&id);
+        }
         let sock = self.sock_path(name);
         let meta = self.meta_path(name);
         let soft_deadline = Instant::now() + Duration::from_millis(1500);

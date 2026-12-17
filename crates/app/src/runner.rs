@@ -171,6 +171,7 @@ impl Runner {
     fn open(state_dir: &StateDir, relaunched: Option<window::Window>) -> Reply {
         prw_core::session::env::clear_marks();
         Store::set_process_role(Role::App);
+        prw_adapters::session::launchd::allow();
         let Some(lock) = Self::acquire_lock(state_dir, relaunched)? else {
             return Ok(String::new());
         };

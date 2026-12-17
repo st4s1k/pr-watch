@@ -1,7 +1,9 @@
 use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use prw_core::session::env;
@@ -11,23 +13,110 @@ use prw_core::session::StartError;
 
 use super::client::Client;
 use super::host::EAGAIN_EXIT;
+use super::launchd::{self, Label, Launchctl, Launchd, Outcome, RealLaunchctl, Spec};
+use prw_core::log;
 
 const READY: Duration = Duration::from_secs(60);
 
 pub struct Launch<'a> {
     state: &'a StateDir,
     host: Option<PathBuf>,
+    launchctl: Option<Arc<dyn Launchctl>>,
 }
 
 impl<'a> Launch<'a> {
     pub fn new(state: &'a StateDir) -> Self {
-        Self { state, host: None }
+        let launchctl: Option<Arc<dyn Launchctl>> =
+            launchd::allowed().then(|| Arc::new(RealLaunchctl) as Arc<dyn Launchctl>);
+        Self {
+            state,
+            host: None,
+            launchctl,
+        }
     }
 
     #[must_use]
     pub fn with_host(mut self, host: PathBuf) -> Self {
         self.host = Some(host);
         self
+    }
+
+    #[must_use]
+    pub fn with_launchctl(mut self, launchctl: Option<Arc<dyn Launchctl>>) -> Self {
+        self.launchctl = launchctl;
+        self
+    }
+
+    pub fn leave_launchd(&self, id: &SessionId) {
+        if let Some(launchctl) = &self.launchctl {
+            Launchd::new(&**launchctl, self.folder()).forget(&Label::of(self.state, id));
+        }
+    }
+
+    fn folder(&self) -> PathBuf {
+        self.state.join("launchd")
+    }
+
+    fn through_launchd(
+        &self,
+        launchctl: &dyn Launchctl,
+        id: &SessionId,
+        job: &Job,
+        setup: &Setup,
+        command: &[String],
+    ) -> Result<bool, StartError> {
+        let program = self.host_exe()?;
+        let dir = match &setup.dir {
+            Some(dir) => dir.clone(),
+            None => std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
+        };
+        let mut carried: BTreeMap<String, String> = std::env::vars().collect();
+        carried.extend(
+            env::QUIET
+                .iter()
+                .map(|(name, value)| ((*name).to_string(), (*value).to_string())),
+        );
+        carried.extend(setup.env.iter().cloned());
+        for name in &setup.unset {
+            carried.remove(name);
+        }
+        let carried: Vec<(String, String)> = carried.into_iter().collect();
+        let mut args = vec![
+            id.to_string(),
+            "--state-dir".to_string(),
+            self.state.display().to_string(),
+        ];
+        args.extend(
+            [
+                "--job", job.job, "--ticket", job.ticket, "--pr", job.pr, "--",
+            ]
+            .map(String::from),
+        );
+        args.extend(command.iter().cloned());
+        let label = Label::of(self.state, id);
+        let spec = Spec {
+            label: &label,
+            program: &program,
+            args: &args,
+            dir: &dir,
+            env: &carried,
+        };
+        let outcome = Launchd::new(launchctl, self.folder())
+            .start(&spec, READY, || Client::new(self.state).info(id).is_ok());
+        match outcome {
+            Outcome::Started => Ok(true),
+            Outcome::Refused(why) => {
+                log::action(&format!(
+                    "host {id}: launchd refused ({why}); started directly"
+                ));
+                Ok(false)
+            }
+            Outcome::Ended(code) => Err(ended_with(
+                code,
+                LastScreens::new(self.state).of(id).as_ref(),
+            )),
+            Outcome::Silent => Err(StartError::HostSilent(READY)),
+        }
     }
 
     pub fn start(
@@ -42,6 +131,11 @@ impl<'a> Launch<'a> {
         }
         if Client::new(self.state).info(id).is_ok() {
             return Err(StartError::AlreadyRunning(id.to_string()));
+        }
+        if let Some(launchctl) = &self.launchctl {
+            if self.through_launchd(&**launchctl, id, job, setup, command)? {
+                return Ok(());
+            }
         }
         let mut host = Command::new(self.host_exe()?);
         env::quiet(&mut host);
@@ -83,12 +177,24 @@ impl<'a> Launch<'a> {
 }
 
 fn ended_at_once(status: std::process::ExitStatus, last: Option<&serde_json::Value>) -> StartError {
-    if status.code() == Some(i32::from(EAGAIN_EXIT)) {
+    ended_by(status.code(), &status.to_string(), last)
+}
+
+fn ended_with(code: Option<i32>, last: Option<&serde_json::Value>) -> StartError {
+    let said = code.map_or_else(
+        || "its job ended".to_string(),
+        |code| format!("exit status: {code}"),
+    );
+    ended_by(code, &said, last)
+}
+
+fn ended_by(code: Option<i32>, said: &str, last: Option<&serde_json::Value>) -> StartError {
+    if code == Some(i32::from(EAGAIN_EXIT)) {
         return StartError::HostNotStarted(eagain_error());
     }
     match last.and_then(|last| last["how"].as_str()) {
         Some(how) => StartError::EndedAtOnce(how.to_string()),
-        None => StartError::HostEndedAtOnce(status.to_string()),
+        None => StartError::HostEndedAtOnce(said.to_string()),
     }
 }
 

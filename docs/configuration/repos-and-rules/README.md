@@ -20,6 +20,8 @@ it. A search that finds nothing says so. Type `owner/name` in full and press **A
   - **Host**: only for a repo on another host than the one in GitHub.
   - **Local folder**: only if you want its background reviews to run in your own clone. Nothing is written in it.
     Empty: a copy pr-watch keeps in its state folder.
+    On a Mac, a clone in Documents, Desktop or Downloads makes macOS ask for access in the name of `pr-watch-session`, the
+    program each session runs in; a yes given to PR Watch does not cover it.
   - **Auto-rebase check**: a command Auto-rebase runs in the rebased branch before it pushes (`make test`); if it
     fails, nothing is pushed. Empty: none.
   - **Environments**: one a line, `name | GitOps repo | file | pattern`, where the merged PRs of that repo are deployed.

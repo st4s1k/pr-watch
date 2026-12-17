@@ -7,6 +7,7 @@ pub mod host;
 mod hosterror;
 pub mod hoststart;
 pub mod launch;
+pub mod launchd;
 pub mod relay;
 pub mod sessionhost;
 

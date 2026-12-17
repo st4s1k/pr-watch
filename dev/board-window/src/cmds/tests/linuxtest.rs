@@ -10,7 +10,7 @@ fn long_folder(letter: char, tail: &str) -> PathBuf {
 
 #[test]
 fn a_long_folder_name_keeps_its_session_socket_under_the_limit() {
-    let sessions = HostSessions::direct_at(DevHome::mac().join("h"), DevHome::mac().join("host"));
+    let sessions = HostSessions::direct_at(DevHome::mac().join("h"));
     for lane in ["tools", "refactor"] {
         let name = named(SESSION_PREFIX, lane, &long_folder('a', ""));
         assert_eq!(sessions.sock_path_refusal(&name), None, "{name}");

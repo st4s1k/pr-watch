@@ -48,7 +48,7 @@ fn host_sessions_lifecycle_shell_wrap_and_marks_cleared() {
     ensure_host_built();
     let root = short_sock_root(&std::env::temp_dir(), "hs");
     let out_file = root.join("env.out");
-    let host = HostSessions::direct_at(root.join("h"), root.join("host"));
+    let host = HostSessions::direct_at(root.join("h"));
 
     let cmd = format!(
         "echo \"CC=${{CLAUDECODE:-empty}} HOME_ENV=${{PR_WATCH_DEV_HOME:-unset}}\" > '{}'; sleep 30",
@@ -84,7 +84,7 @@ fn host_sessions_lifecycle_shell_wrap_and_marks_cleared() {
 fn detached_restart_replaces_running_session() {
     ensure_host_built();
     let root = short_sock_root(&std::env::temp_dir(), "hs-rst");
-    let host = HostSessions::direct_at(root.join("h"), root.join("host"));
+    let host = HostSessions::direct_at(root.join("h"));
     let first_mark = root.join("first");
     let second_mark = root.join("second");
 
@@ -196,95 +196,11 @@ fn cutover_drains_legacy_tmux_once_and_spares_dev_chat() {
 }
 
 #[test]
-fn launchd_plist_includes_quiet_telemetry_env_and_escapes_xml() {
-    let env = HostSessions::launchd_env_entries();
-    for (key, val) in session_env::QUIET {
-        assert!(
-            env.iter().any(|(k, v)| *k == key && v == val),
-            "missing QUIET env {key}={val}"
-        );
-    }
-    let args = vec!["/bin/pr-watch-session".to_string(), "a&b<c>".to_string()];
-    let xml = HostSessions::build_launchd_plist("local.pr-watch-host.test", &args, &env);
-    assert!(xml.contains("<string>a&amp;b&lt;c&gt;</string>"), "{xml}");
-    assert!(xml.contains("<key>DISABLE_TELEMETRY</key>"), "{xml}");
-    assert!(xml.contains("<key>DO_NOT_TRACK</key>"), "{xml}");
-    let flat: String = xml.split_whitespace().collect();
-    assert!(
-        flat.contains("<key>ProcessType</key><string>Interactive</string>"),
-        "{xml}"
-    );
-    assert!(!xml.contains("Background"), "{xml}");
-}
-
-#[test]
-fn launchd_timeout_boots_out_and_removes_plist_without_double_start() {
-    let dir = std::env::temp_dir().join(format!("prw-launchd-to-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    let plist = dir.join("slow.plist");
-    let mut pre_booted = false;
-    let mut booted_out = false;
-    let outcome = HostSessions::run_launchd_lifecycle(
-        &plist,
-        "<plist/>",
-        Duration::from_millis(50),
-        || pre_booted = true,
-        Path::exists,
-        || false,
-        || booted_out = true,
-    );
-    assert_eq!(outcome, LaunchdOutcome::TimedOut);
-    assert!(pre_booted);
-    assert!(booted_out, "timeout must bootout loaded launchd job");
-    assert!(!plist.exists(), "timeout must remove plist file");
-
-    let mut booted_out_unavail = false;
-    let unavail = HostSessions::run_launchd_lifecycle(
-        &plist,
-        "<plist/>",
-        Duration::from_millis(50),
-        || {},
-        |_| false,
-        || false,
-        || booted_out_unavail = true,
-    );
-    assert_eq!(unavail, LaunchdOutcome::Unavailable);
-    assert!(!booted_out_unavail);
-    assert!(!plist.exists());
-
-    let mut live_pre_bootout = false;
-    let mut live_bootstrap = false;
-    let live = HostSessions::run_launchd_lifecycle(
-        &plist,
-        "<plist/>",
-        Duration::from_millis(50),
-        || live_pre_bootout = true,
-        |_| {
-            live_bootstrap = true;
-            true
-        },
-        || true,
-        || {},
-    );
-    assert_eq!(live, LaunchdOutcome::Started);
-    assert!(
-        !live_pre_bootout,
-        "already-live session must not be booted out"
-    );
-    assert!(
-        !live_bootstrap,
-        "already-live session must not be bootstrapped again"
-    );
-
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn short_sock_root_keeps_socket_under_limit_for_long_base() {
     ensure_host_built();
     let long_base = std::env::temp_dir().join("a".repeat(100));
     let root = short_sock_root(&long_base, "long");
-    let host = HostSessions::direct_at(root.join("h"), root.join("host"));
+    let host = HostSessions::direct_at(root.join("h"));
     assert!(
         host.sock_path("hs-restart").as_os_str().len() <= MAX_SOCK_PATH_BYTES,
         "socket path too long: {}",
@@ -304,7 +220,7 @@ fn start_refuses_socket_path_over_limit_without_creating_files() {
         std::process::id()
     ));
     let _ = fs::remove_dir_all(&long_root);
-    let host = HostSessions::direct_at(long_root.join("h"), long_root.join("host"));
+    let host = HostSessions::direct_at(long_root.join("h"));
     let sock = host.sock_path("hs-too-long");
     assert!(
         sock.as_os_str().len() > MAX_SOCK_PATH_BYTES,

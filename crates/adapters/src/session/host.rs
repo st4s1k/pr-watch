@@ -11,6 +11,7 @@ use tokio::sync::mpsc::{channel, Sender};
 use super::endpoint::{Duplex, Endpoint, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
 use super::hoststart::HostStart;
+use super::launchd::{self, Handoff, RealLaunchctl};
 use super::HostError;
 use prw_core::log;
 use prw_core::log::Logs;
@@ -114,8 +115,12 @@ impl<'a> Host<'a> {
                 return ExitCode::from(2);
             }
         };
-        match runtime.block_on(self.serve(meta)) {
-            Ok(code) => ExitCode::from(code),
+        let carried = Handoff::take(std::env::var_os(launchd::ENV_FILE));
+        match runtime.block_on(self.serve(meta, &carried)) {
+            Ok(code) => {
+                Handoff::leave(std::env::var_os(launchd::LABEL), &RealLaunchctl);
+                ExitCode::from(code)
+            }
             Err(HostError::ResourceBusy(why)) => {
                 log::action(&format!("host {label}: {why}"));
                 ExitCode::from(EAGAIN_EXIT)
@@ -127,7 +132,23 @@ impl<'a> Host<'a> {
         }
     }
 
-    async fn serve(&self, meta: Meta) -> Result<u8, HostError> {
+    fn command(meta: &Meta, carried: &[(String, String)]) -> CommandBuilder {
+        let mut command = CommandBuilder::new(&meta.command[0]);
+        command.args(&meta.command[1..]);
+        for (name, value) in carried {
+            command.env(name, value);
+        }
+        for key in env::MARKS {
+            command.env_remove(key);
+        }
+        if let Ok(folder) = std::env::current_dir() {
+            command.cwd(folder);
+        }
+        command.env("TERM", "xterm-256color");
+        command
+    }
+
+    async fn serve(&self, meta: Meta, carried: &[(String, String)]) -> Result<u8, HostError> {
         let pair = native_pty_system()
             .openpty(PtySize {
                 rows: START_SIZE.1,
@@ -143,15 +164,7 @@ impl<'a> Host<'a> {
                     HostError::NoPty(text)
                 }
             })?;
-        let mut command = CommandBuilder::new(&meta.command[0]);
-        command.args(&meta.command[1..]);
-        for key in env::MARKS {
-            command.env_remove(key);
-        }
-        if let Ok(folder) = std::env::current_dir() {
-            command.cwd(folder);
-        }
-        command.env("TERM", "xterm-256color");
+        let command = Self::command(&meta, carried);
         let mut child = pair.slave.spawn_command(command).map_err(|why| {
             let text = why.to_string();
             if is_eagain_text(&text) {

@@ -25,7 +25,7 @@ crates/
                  `ReleaseFeed` for the app's releases; `CliProvider` holds each CLI's hooks, logs, commands and folders
   features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps (`prw-backend` holds the pure-Rust in-process `Backend`, `AppRuntime`, `DbWriter` and `DbWatch`); it uses only the
                  crates its Cargo.toml names, so a circle does not build
-  host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-adapters' session module
+  host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-adapters' session module; on macOS the app starts each host as a launchd job of its own (`session/launchd.rs`, the job leaves launchd when its host ends), so a host does not keep the old app's icon in the Dock after an update; Linux and Windows start it as a child; macOS then asks for Documents, Desktop and Downloads in the host's own name
   pr-watch/      the Reviews binary: review passes, review reads and shared review-session words, with zero Delivery crate dependencies; its integration tests (tests/all.rs) check binary word parity
   store/         prw-store: pr-watch.db, the door, and the rows kept in it; one write path, `Store::write`; it names
                  prw-types and prw-core

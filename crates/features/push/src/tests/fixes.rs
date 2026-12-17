@@ -149,6 +149,37 @@ fn a_stage_refused_before_the_push_keeps_it_as_the_push_outcome() {
 }
 
 #[test]
+fn staging_from_a_fix_session_takes_the_pr_back_from_ready_to_merge() {
+    for (name, from) in [
+        ("fix-from-ready", Pr::ReadyToMerge),
+        ("fix-from-checks", Pr::ChecksRunning),
+        ("fix-from-approval", Pr::WaitsForApproval),
+    ] {
+        let mut world = World::new(name);
+        world.pr(KEY, from, picture("aaaa111"));
+        world.session("fix-1", prw_core::session::Kind::Fix);
+        FixSession(KEY)
+            .takes(
+                &mut world.ctx(NOW),
+                &[Pr::ChecksRunning, Pr::WaitsForApproval, Pr::ReadyToMerge],
+            )
+            .unwrap();
+        assert_eq!(world.state(KEY), Pr::Fixing, "{name}");
+    }
+
+    let mut world = World::new("stage-from-ready");
+    world.pr(KEY, Pr::ReadyToMerge, picture("aaaa111"));
+    world.session("fix-1", prw_core::session::Kind::Fix);
+    let mut git = MockGit::new();
+    git.expect_head()
+        .returning(|_| Ok("aaaa111".parse().unwrap()));
+    git.expect_staged().returning(|_| true);
+    let staged = stage(&mut world, &git).unwrap();
+    assert_eq!(staged.outcome, "staged");
+    assert_ne!(world.state(KEY), Pr::ReadyToMerge);
+}
+
+#[test]
 fn a_stage_held_by_your_checkout_keeps_no_push_outcome() {
     let mut world = fixing("stage-held");
     prw_store::keep::Keep::on(&world.conn)

@@ -209,3 +209,71 @@ fn a_group_asked_halfway_is_asked_in_full_at_the_next_check() {
         "bob is never asked"
     );
 }
+
+#[test]
+fn reviewers_are_asked_unless_a_person_other_than_me_already_reviewed() {
+    let mut world = World::new("ask-person-reviewed");
+    world.ticket_session("ORD-11");
+    world.ticket_session("ORD-12");
+    world.ticket_session("ORD-13");
+
+    let by_person = Picture {
+        reviews: vec![Review {
+            by: "alice".into(),
+            state: "COMMENTED".into(),
+            mine: false,
+            ..Review::default()
+        }],
+        ..on_ticket("a000011", "ORD-11")
+    };
+    let by_me = Picture {
+        reviews: vec![Review {
+            by: "me".into(),
+            state: "COMMENTED".into(),
+            mine: true,
+            ..Review::default()
+        }],
+        ..on_ticket("a000012", "ORD-12")
+    };
+    let by_bot = Picture {
+        reviews: vec![Review {
+            by: "build-bot[bot]".into(),
+            state: "COMMENTED".into(),
+            mine: false,
+            ..Review::default()
+        }],
+        ..on_ticket("a000013", "ORD-13")
+    };
+    world.pr("orders#11", Pr::InReview, by_person);
+    world.pr("orders#12", Pr::InReview, by_me);
+    world.pr("orders#13", Pr::InReview, by_bot);
+
+    let (mut writes, reads) = (MockGitHost::new(), reviewed_merged_prs());
+    asks(&mut writes, 12, "ann");
+    asks(&mut writes, 13, "bob");
+    run(&mut world, &writes, &reads);
+}
+
+#[test]
+fn the_reviewer_lookup_gets_a_since_date_of_now_minus_days() {
+    let mut world = World::new("ask-since-date");
+    world.ticket_session("ORD-21");
+    world.pr("orders#21", Pr::InReview, on_ticket("a000021", "ORD-21"));
+
+    let expected = &clock::stamp(NOW - DAYS * clock::DAY)[..10];
+    assert_eq!(expected, "2024-09-04");
+    let mut reads = MockGitHost::new();
+    reads
+        .expect_merged_reviews()
+        .withf(|_, since| since == "2024-09-04")
+        .times(1)
+        .returning(|_, _| {
+            Ok(vec![MergedReview {
+                author: "carl".parse().ok(),
+                reviewers: vec!["alice".parse().unwrap()],
+            }])
+        });
+    let mut writes = MockGitHost::new();
+    asks(&mut writes, 21, "alice");
+    run(&mut world, &writes, &reads);
+}

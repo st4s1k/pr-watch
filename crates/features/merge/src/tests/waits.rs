@@ -144,3 +144,19 @@ fn story_user_wait_mark_posts_to_each_open_story_pr_chat() {
         assert_eq!(messages[0]["text"], "Check both services before merge");
     }
 }
+
+#[test]
+fn clearing_a_merge_after_mark_alone_resumes_the_pr() {
+    let mut world = World::new("wait-clear-after-only");
+    world.pr(KEY, Pr::YourCall, behind_picture());
+    let pr: prw_types::prkey::PrKey = KEY.parse().unwrap();
+
+    Waits::word(&mut world.ctx(NOW), &pr, &[], None, false, Some("99")).unwrap();
+    let answer = Waits::unwait(&mut world.ctx(NOW), &pr).unwrap();
+
+    assert!(
+        answer.trim_end().ends_with("waits for nobody now"),
+        "{answer}"
+    );
+    assert_eq!(world.state(KEY), Pr::BehindMain);
+}

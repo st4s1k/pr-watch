@@ -305,3 +305,61 @@ fn session_pr_allows_own_pr_and_refuses_other_or_unknown_session() {
     };
     assert!(access.check(&chat_caller, "orders#999").is_ok());
 }
+
+#[test]
+fn a_session_edit_with_a_base_changes_the_base_on_github() {
+    let mut world = asked("session-base", Kind::Build, "main");
+    let mut branches = MockGitHost::new();
+    branches.expect_merged_under().returning(|_, _, _| Ok(None));
+    let mut writes = MockGitHost::new();
+    writes
+        .expect_edit()
+        .withf(|_, number, edit| {
+            *number == prw_types::PrNumber::new(167) && edit.base.as_deref() == Some("other")
+        })
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let edit = Edit {
+        base: Some("other".into()),
+        ..Edit::default()
+    };
+    let said = run(
+        &mut world,
+        &edit,
+        &branches,
+        &writes,
+        &requested("main", &[]),
+    )
+    .unwrap();
+    assert_eq!(said, format!("{KEY} edited\n"));
+
+    let mut chat_world = World::new("chat-title-and-base");
+    chat_world.pr(KEY, Pr::Fixing, picture("head"));
+    let caller = chat(&mut chat_world);
+    let mut chat_writes = MockGitHost::new();
+    chat_writes
+        .expect_edit()
+        .withf(|_, _, edit| edit.title.as_deref() == Some("New") && edit.base.is_none())
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    chat_writes
+        .expect_set_base()
+        .withf(|_, _, base| base == "other")
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let both = Edit {
+        title: Some("New".into()),
+        base: Some("other".into()),
+        ..Edit::default()
+    };
+    let done = run_as(
+        &mut chat_world,
+        &caller,
+        (&both, &Reviewers::default()),
+        &MockGitHost::new(),
+        &chat_writes,
+        &requested("main", &[]),
+    )
+    .unwrap();
+    assert_eq!(done.changes.len(), 2);
+}

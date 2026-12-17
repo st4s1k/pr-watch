@@ -30,3 +30,86 @@ fn the_check_leaves_a_push_another_runner_holds() {
     assert_eq!(world.state(KEY), Pr::Pushing);
     assert!(world.staged_heads(KEY).is_some());
 }
+
+#[test]
+fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
+    let mut world = World::new("due-reply-own-repo");
+    std::fs::write(
+        world.state_dir.config(),
+        serde_json::json!({
+            "me": "me",
+            "notifications": false,
+            "repos": [
+                {"repo": "acme/gadgets", "name": "gadgets", "folder": world.folder},
+                {"repo": "acme/widgets", "name": "widgets", "folder": world.folder}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let settings = Settings::of(&world.state_dir);
+    let repos = vec![
+        settings.repo(&"gadgets".parse().unwrap()).unwrap(),
+        settings.repo(&"widgets".parse().unwrap()).unwrap(),
+    ];
+
+    world.pr("widgets#7", Pr::InReview, picture("aaaa111"));
+    world.pr("gadgets#7", Pr::InReview, picture("bbbb222"));
+    world.reply("widgets#7", "t-1", "Fixed in widgets.");
+    let reply_id = world.written("widgets#7")[0].id;
+    world.move_reply(reply_id, prw_store::keep::SayEvent::Due);
+
+    PushNote::keep_for(&mut world.ctx(NOW), "widgets#7", "Pushed widgets fix.").unwrap();
+    let due_note = prw_store::keep::SayMove {
+        event: prw_store::keep::SayEvent::Due,
+        who: prw_core::table::Who::App,
+        why: "set up",
+    };
+    {
+        let ctx = world.ctx(NOW);
+        due_note
+            .send(
+                ctx.conn,
+                ctx.reg,
+                &prw_store::keep::Say::note_key("widgets#7"),
+                NOW,
+            )
+            .unwrap();
+    }
+
+    let reads = crate::pushworld::quiet_thread();
+    let mut writes = MockGitHost::new();
+    writes
+        .expect_reply()
+        .withf(|repo, number, thread, _| {
+            repo.repo.as_str() == "acme/widgets"
+                && *number == prw_types::PrNumber::new(7)
+                && thread == "t-1"
+        })
+        .times(1)
+        .returning(|_, _, _, _| prw_core::githost::Wrote::Done(String::new()));
+    writes
+        .expect_comment_once()
+        .withf(|repo, number, _| {
+            repo.repo.as_str() == "acme/widgets" && *number == prw_types::PrNumber::new(7)
+        })
+        .times(1)
+        .returning(|_, _, _| prw_core::githost::Wrote::Done(String::new()));
+
+    let state_dir = world.state_dir.clone();
+    let (git, sessions, programs) = (MockGit::new(), MockSessions::new(), MockPrograms::new());
+    let act = Act {
+        git: Some(&git),
+        reads: Some(&reads),
+        writes: Some(&writes),
+        branches: None,
+        account: None,
+        sessions: &sessions,
+        programs: &programs,
+        jira: None,
+    };
+    let post = Post::of(&writes, &reads);
+    act.replies(&mut world.ctx(NOW), &state_dir, &repos, &git, post)
+        .unwrap();
+    Act::notes(&mut world.ctx(NOW), &state_dir, &repos, post).unwrap();
+}

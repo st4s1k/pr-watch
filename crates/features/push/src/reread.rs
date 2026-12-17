@@ -135,3 +135,7 @@ pub fn refusal(
             ))
         }))
 }
+
+#[cfg(test)]
+#[path = "tests/reread.rs"]
+mod tests;

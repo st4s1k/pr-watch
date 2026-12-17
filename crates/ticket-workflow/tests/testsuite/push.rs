@@ -1661,6 +1661,48 @@ mod pr_push {
         assert!(left.contains("my own idea"), "{left}");
         assert!(!left.contains("orders#167"), "{left}");
     }
+
+    #[test]
+    fn a_worktree_with_a_live_session_is_kept_when_its_pr_is_merged() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let remote = remote(&s);
+        github(&s, &remote, &json!({}));
+        send(&s, &[picture(&remote.head, &json!({}))]);
+        assert_eq!(s.prw(&["checkout", "orders", "167"]).code, 0);
+        assert!(checkout_dir(&s).exists());
+
+        let mut conn = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
+        let record = prw_sessions::record::Record {
+            kind: prw_core::session::Kind::Fix,
+            pr: "orders#167".into(),
+            folder: checkout_dir(&s).join("src").to_string_lossy().into_owned(),
+            host: Some(sid.clone()),
+            ..prw_sessions::record::Record::new(sid)
+        };
+        prw_sessions::record::Record::claim(&mut conn, &record, false).unwrap();
+
+        github(&s, &remote, &json!({"merged": true}));
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
+        assert!(
+            checkout_dir(&s).exists(),
+            "the worktree is kept while a live session is in it"
+        );
+
+        conn.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+                ["fix-orders-167"],
+            )
+        })
+        .unwrap();
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
+        assert!(
+            !checkout_dir(&s).exists(),
+            "the worktree is removed once the session ends"
+        );
+    }
 }
 
 mod push_moved_mergeable {

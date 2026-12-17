@@ -162,3 +162,96 @@ fn a_rerun_github_did_not_answer_is_asked_again_at_the_next_check() {
     checks.rerun(&mut world.ctx(NOW)).unwrap();
     assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 2);
 }
+
+#[test]
+fn failed_runs_are_re_run_only_on_my_open_non_draft_prs() {
+    let mut world = World::new("rerun-red-only");
+    let mut put = |key: &str, picture: Picture| {
+        world.pr(key, Pr::InReview, Picture::default());
+        let facts = serde_json::to_string(&Picture {
+            key: key.into(),
+            ..picture
+        })
+        .unwrap();
+        keep::Keep::on(&world.conn)
+            .put_picture(prw_pr::engine::PR, key, NOW, &facts)
+            .unwrap();
+    };
+    let mut draft = red(RUN);
+    draft.mine = true;
+    draft.flags.draft = true;
+    let mut merged = red(RUN);
+    merged.mine = true;
+    merged.merged = true;
+    let mut closed = red(RUN);
+    closed.mine = true;
+    closed.closed = true;
+    let mut not_mine = red(RUN);
+    not_mine.mine = false;
+    let mut mine_open = red(RUN);
+    mine_open.mine = true;
+    mine_open.head = "a000105".parse().ok();
+
+    assert!(!Checks::red(&draft));
+    assert!(!Checks::red(&merged));
+    assert!(!Checks::red(&closed));
+    assert!(!Checks::red(&not_mine));
+    assert!(Checks::red(&mine_open));
+
+    put("orders#101", draft);
+    put("orders#102", merged);
+    put("orders#103", closed);
+    put("orders#104", not_mine);
+    put("orders#105", mine_open);
+
+    let mut reads = MockGitHost::new();
+    reads
+        .expect_failed_runs()
+        .withf(|_, head| head.as_str() == "a000105")
+        .times(1)
+        .returning(|_, _| Ok(vec!["555".to_string()]));
+    let writes = reruns_once();
+    let checks = Checks {
+        reads: &reads,
+        writes: &writes,
+    };
+    checks.rerun(&mut world.ctx(NOW)).unwrap();
+}
+
+#[test]
+fn the_rerun_button_refuses_a_pr_that_is_not_mine_or_not_red() {
+    let mut world = World::new("rerun-button-refused");
+    let colleague = "orders#201";
+    world.pr(colleague, Pr::InReview, Picture::default());
+    let mut not_mine = red(RUN);
+    not_mine.key = colleague.into();
+    not_mine.mine = false;
+    keep::Keep::on(&world.conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            colleague,
+            NOW,
+            &serde_json::to_string(&not_mine).unwrap(),
+        )
+        .unwrap();
+
+    let green_key = "orders#202";
+    let mut green = red(RUN);
+    green.checks.failing = 0;
+    world.pr(green_key, Pr::InReview, green);
+
+    let (reads, writes) = (MockGitHost::new(), MockGitHost::new());
+    let checks = Checks {
+        reads: &reads,
+        writes: &writes,
+    };
+    for key in [colleague, green_key] {
+        let pr: prw_types::prkey::PrKey = key.parse().unwrap();
+        let (ok, said) = checks.rerun_one(&mut world.ctx(NOW), &pr, "test");
+        assert!(!ok, "{key}: {said}");
+        assert!(
+            said.contains("is not one of your PRs with a red check"),
+            "{key}: {said}"
+        );
+    }
+}

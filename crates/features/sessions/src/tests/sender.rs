@@ -36,9 +36,9 @@ fn a_text_goes_to_the_sessions_host_once_with_its_words() {
     let (dir, _conn, session) = world("send");
     let sessions = hears("go on", 1);
 
-    Sender::new(&dir, &sessions)
-        .send(&session, "go on")
-        .unwrap();
+    let sent = Sender::new(&dir, &sessions).send(&session, "go on");
+
+    assert_eq!(sent.unwrap(), Sent::Typed);
 }
 
 #[test]
@@ -50,9 +50,9 @@ fn a_story_line_on_file_goes_after_the_text() {
     std::fs::write(&story, "orders#167 open\n").unwrap();
     let sessions = hears("go on\n\nYour story's PRs now:\norders#167 open", 1);
 
-    Sender::new(&dir, &sessions)
-        .send(&session, "go on")
-        .unwrap();
+    let sent = Sender::new(&dir, &sessions).send(&session, "go on");
+
+    assert_eq!(sent.unwrap(), Sent::Typed);
 }
 
 #[test]
@@ -119,4 +119,66 @@ fn a_session_waiting_on_a_person_is_not_told_open_findings_again() {
         Sender::new(&dir, &sessions).once(&mut conn, 10, &session, "orders#167", "c1", "fix c1");
 
     assert!(!sent.unwrap());
+}
+
+#[test]
+fn a_session_at_a_permission_prompt_is_told_only_after_the_prompt() {
+    let (dir, mut conn, mut session) = world("prompt");
+    let mut sessions = MockSessions::new();
+    sessions.expect_send().returning(|_, _| Ok(()));
+    let sender = Sender::new(&dir, &sessions);
+
+    session.state = "waits_for_approval".into();
+    session.event = "approval".into();
+    let at_the_prompt = sender.once(&mut conn, 10, &session, "orders#167", "c1", "fix c1");
+    session.state = "idle".into();
+    session.event = "stop".into();
+    let after = sender.once(&mut conn, 20, &session, "orders#167", "c1", "fix c1");
+
+    assert!(
+        !at_the_prompt.unwrap(),
+        "the text and its Enter went into the open prompt"
+    );
+    assert!(after.unwrap(), "told once the prompt is gone");
+}
+
+#[test]
+fn send_and_plain_at_a_prompt_type_nothing_and_say_not_now() {
+    let (dir, _conn, mut session) = world("both");
+    session.state = "waits_for_approval".into();
+    let sessions = hears("go on", 0);
+    let sender = Sender::new(&dir, &sessions);
+
+    assert_eq!(sender.send(&session, "go on").unwrap(), Sent::NotNow);
+    assert_eq!(sender.plain(&session, "go on").unwrap(), Sent::NotNow);
+}
+
+#[test]
+fn send_and_plain_type_in_every_other_state() {
+    for state in ["starting", "working", "idle"] {
+        let (dir, _conn, mut session) = world(&format!("state-{state}"));
+        session.state = state.into();
+        let sessions = hears("go on", 2);
+        let sender = Sender::new(&dir, &sessions);
+
+        assert_eq!(sender.send(&session, "go on").unwrap(), Sent::Typed);
+        assert_eq!(sender.plain(&session, "go on").unwrap(), Sent::Typed);
+    }
+}
+
+#[test]
+fn a_host_is_told_only_when_its_record_does_not_wait_for_approval() {
+    let (dir, mut conn, session) = world("host");
+    Record::claim(&mut conn, &session, false).unwrap();
+    let sid = session.id.clone();
+    let sessions = hears("go on", 1);
+    let sender = Sender::new(&dir, &sessions);
+    Record::set_state(&mut conn, &sid, crate::Session::WaitsForApproval).unwrap();
+
+    let held = sender.to_host(&session.id, "go on");
+    Record::set_state(&mut conn, &session.id, crate::Session::Idle).unwrap();
+    let after = sender.to_host(&session.id, "go on");
+
+    assert_eq!(held.unwrap(), Sent::NotNow);
+    assert_eq!(after.unwrap(), Sent::Typed);
 }

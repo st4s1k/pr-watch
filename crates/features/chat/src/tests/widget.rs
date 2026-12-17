@@ -394,3 +394,60 @@ fn the_widget_skill_lines_pass_the_check_and_keep_their_buttons() {
         assert_eq!(json!(button_labels(&room.thread()[0])), labels, "{surface}");
     }
 }
+
+#[test]
+fn a_press_at_a_prompt_is_kept_says_it_waits_and_goes_once_after_the_prompt() {
+    let mut room = Room::new("prompt");
+    room.live();
+    room.keep(&[ROWS]).unwrap();
+    let at = |room: &Room, state: &str| {
+        room.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET state = ?1",
+                    prw_store::store::params![state],
+                )
+            })
+            .unwrap();
+    };
+    at(&room, "waits_for_approval");
+    let mut held = MockSessions::new();
+    held.expect_send().never();
+    let press = Press {
+        n: 1,
+        label: "orders",
+        name: "pick",
+        source: "pick",
+        key: "pick@/items/0",
+        context: json!({"repo": "orders"}),
+    };
+
+    room.act(&held, press).unwrap();
+
+    let thread = room.thread();
+    let waits = thread.iter().any(|one| {
+        one["kind"] == "status"
+            && one["text"]
+                .as_str()
+                .is_some_and(|t| t.contains("waits for your approval"))
+    });
+    let kept = thread
+        .iter()
+        .any(|one| one["kind"] == "action" && one["fields"]["untold"].is_string());
+    assert!(waits && kept, "{thread:?}");
+    at(&room, "idle");
+    let mut after = MockSessions::new();
+    after.expect_send().times(1).returning(|_, _| Ok(()));
+    let state_dir = StateDir::new(&room.dir);
+    for _ in 0..2 {
+        ChatSession::sweep(
+            &state_dir,
+            &after,
+            &MockPrograms::new(),
+            &MockProvider::new(),
+            &MockNotifier::new(),
+            &mut room.conn,
+            400,
+        );
+    }
+}

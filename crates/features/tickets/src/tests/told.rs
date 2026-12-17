@@ -52,7 +52,7 @@ fn a_tell_that_fails_leaves_the_key_untold_for_the_next_check() {
         )
         .returning(|_, _| Err(ClientError::NotRunning("PRJ-1-plan".into())));
 
-    Told::of(&sessions, &mut conn).tell(&created);
+    Told::of(&StateDir::new(&path), &sessions, &mut conn).tell(&created);
 
     assert_eq!(
         Asks::get(&conn, id).unwrap()["told"],
@@ -99,10 +99,59 @@ fn a_created_ask_is_told_once_to_its_session_with_its_words() {
         )
         .returning(|_, _| Ok(()));
 
-    let mut told = Told::of(&sessions, &mut conn);
+    let dir = StateDir::new(&path);
+    let mut told = Told::of(&dir, &sessions, &mut conn);
     told.tell(&created);
     told.tell(&created);
 
+    assert_eq!(Asks::get(&conn, id).unwrap()["told"], true);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_created_ask_for_a_session_at_a_prompt_is_untold_and_goes_once_after_it() {
+    let (mut conn, path) = world("prompt");
+    let (ask, _) = Asks::ask(
+        &mut conn,
+        "PRJ-1",
+        "PRJ-1",
+        "Add the line",
+        "It is missing",
+        "PRJ-1-plan",
+        1,
+    )
+    .unwrap();
+    let id = ask["id"].as_str().unwrap();
+    let created = Asks::edit(&mut conn, id, &[], |one| {
+        one["state"] = json!("created");
+        one["created"] = json!("PRJ-2");
+    })
+    .unwrap();
+    let mut sessions = MockSessions::new();
+    sessions.expect_send().times(1).returning(|_, _| Ok(()));
+    let dir = StateDir::new(&path);
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'waits_for_approval' WHERE id = 'PRJ-1-plan'",
+            [],
+        )
+    })
+    .unwrap();
+
+    Told::of(&dir, &sessions, &mut conn).tell(&created);
+    let held = Asks::get(&conn, id).unwrap()["told"].clone();
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'idle' WHERE id = 'PRJ-1-plan'",
+            [],
+        )
+    })
+    .unwrap();
+    Told::of(&dir, &sessions, &mut conn).tell(&created);
+    Told::of(&dir, &sessions, &mut conn).tell(&created);
+
+    assert_eq!(held, false);
     assert_eq!(Asks::get(&conn, id).unwrap()["told"], true);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

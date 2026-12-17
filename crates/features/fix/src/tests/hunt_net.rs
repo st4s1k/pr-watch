@@ -4,6 +4,7 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_store::keep;
+use prw_store::store::params;
 use prw_types::SessionId;
 
 use crate::act::Act;
@@ -23,13 +24,17 @@ fn session(world: &mut World, id: &str, pr: &str, hosted: bool) {
 }
 
 fn checked(world: &mut World, mocks: &Mocks) -> bool {
+    checked_in(world, mocks, "idle")
+}
+
+fn checked_in(world: &mut World, mocks: &Mocks, state: &str) -> bool {
     let state_dir = world.state_dir.clone();
     world
         .conn
         .write(|tx| {
             tx.exec(
-                "UPDATE sessions SET state = 'idle', event_at = ?1",
-                [prw_types::clock::now()],
+                "UPDATE sessions SET state = ?2, event_at = ?1",
+                params![prw_types::clock::now(), state],
             )
         })
         .unwrap();
@@ -70,4 +75,27 @@ fn a_session_that_could_not_be_told_github_is_back_is_told_at_the_next_check() {
         .returning(|_| Ok(serde_json::json!({})));
     up.sessions.expect_send().times(1).returning(|_, _| Ok(()));
     checked(&mut world, &up);
+}
+
+#[test]
+fn a_session_at_a_prompt_is_not_told_github_is_back_until_the_prompt_is_answered() {
+    let mut world = World::new("hunt-net-prompt");
+    other_waits_for_github(&world);
+    session(&mut world, "fix-2", OTHER, true);
+    let mut held = Mocks::default();
+    held.sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    held.sessions.expect_send().never();
+    checked_in(&mut world, &held, "waits_for_approval");
+    let kept = keep::Keep::on(&world.conn).notes("net").unwrap().len();
+    let mut up = Mocks::default();
+    up.sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    up.sessions.expect_send().times(1).returning(|_, _| Ok(()));
+    checked(&mut world, &up);
+    checked(&mut world, &up);
+
+    assert_eq!(kept, 1);
 }

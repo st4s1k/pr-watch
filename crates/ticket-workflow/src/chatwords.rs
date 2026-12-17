@@ -43,7 +43,13 @@ impl ChatWords<'_> {
 
     pub fn sessions(&self, said: CardTalk) -> Reply {
         let me = Self::session();
-        CardWords::new(self.app.adapters().sessions(), &me, clock::now()).run(
+        CardWords::new(
+            self.app.state_dir(),
+            self.app.adapters().sessions(),
+            &me,
+            clock::now(),
+        )
+        .run(
             &mut self.app.open()?,
             said,
             prw_newticket::card::ChatCard::of,

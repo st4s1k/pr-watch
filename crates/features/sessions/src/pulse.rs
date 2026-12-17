@@ -26,7 +26,7 @@ use crate::now::Transcript;
 use crate::owed::Owed;
 use crate::ownstop::OwnStop;
 use crate::record::Record;
-use crate::sender::Sender;
+use crate::sender::{Sender, Sent};
 use crate::sessionfolder::SessionFolder;
 use crate::signs::{self, Seen, Sign};
 use crate::skillcheck;
@@ -368,7 +368,8 @@ impl<'a> Pulse<'a> {
                 match Sender::new(self.state_dir, self.sessions)
                     .send(&session, &Pulse::message(sign, &items))
                 {
-                    Ok(()) => {
+                    Ok(Sent::NotNow) => {}
+                    Ok(Sent::Typed) => {
                         let why = format!("told: {}", sign.says());
                         log::action(&format!("{}: {why}", session.id));
                         Entry::of_session(self.conn, &session, 0, now, &why)

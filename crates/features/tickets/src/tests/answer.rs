@@ -138,3 +138,55 @@ fn an_answer_reaches_the_session_once_and_closes_the_question() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn an_answer_at_a_prompt_leaves_the_question_open_and_is_sent_after_the_prompt() {
+    let (path, dir, mut conn, reg) = world("prompt");
+    conn.write(|tx| tx.exec("UPDATE sessions SET state = 'waits_for_approval'", []))
+        .unwrap();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .times(1)
+        .with(
+            eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
+            eq("Your user answers: the nullable one"),
+        )
+        .returning(|_, _| Ok(()));
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let answer = Answer {
+        key: KEY,
+        text: "the nullable one",
+    };
+
+    let refused = answer
+        .send(&reg, &mut conn, &run, &Value::Null, 200)
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("waits for your approval"), "{refused}");
+    assert_eq!(Question::asked(&conn, KEY).as_deref(), Some("Which flag?"));
+    conn.write(|tx| tx.exec("UPDATE sessions SET state = 'idle'", []))
+        .unwrap();
+    answer
+        .send(&reg, &mut conn, &run, &Value::Null, 300)
+        .unwrap();
+
+    assert_eq!(Question::asked(&conn, KEY), None);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

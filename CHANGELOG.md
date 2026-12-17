@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A message to a session waits while the session asks you something
+
+- **Fixed** PR Watch no longer types its own messages into a session that waits for your approval of a command.
+  Before, the message and its Enter answered the question, so a command you had not looked at could run.
+  The message now waits and goes once you answered. A message you typed yourself says that it waits and is not lost.
+
 ### Inline code is a light box with a thin edge
 
 - **Changed** Inline code in the chat, the cards and the details is now a light box with a thin edge, the same everywhere, and the words sit on the line of the text around them.

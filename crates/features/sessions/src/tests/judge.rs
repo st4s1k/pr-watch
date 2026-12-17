@@ -178,3 +178,31 @@ fn the_log_of_a_key_prints_its_state_last_moves_and_the_read() {
     .is_err());
     drop(std::fs::remove_dir_all(&*dir));
 }
+
+#[test]
+fn a_told_word_at_a_prompt_is_refused_with_nothing_sent_and_no_row() {
+    let (mut conn, dir) = world("tellprompt", &[]);
+    let waiting = Record {
+        state: "waits_for_approval".into(),
+        host: Some("fix-1".parse().unwrap()),
+        ..session()
+    };
+    Record::claim(&mut conn, &waiting, false).unwrap();
+    Record::set_state(&mut conn, &waiting.id, crate::Session::WaitsForApproval).unwrap();
+    let got = Judge {
+        state_dir: &dir,
+        sessions: &MockSessions::new(),
+        programs: &MockPrograms::new(),
+        claude: &MockProvider::new(),
+        notifier: &MockNotifier::new(),
+        jira: None,
+        conn: &mut conn,
+    }
+    .tell("fix-1", "go on", NOW);
+    assert!(matches!(got, Err(Error::WaitsForApproval(_))), "{got:?}");
+    assert_eq!(
+        WatchLog::read(&conn, "fix-1").lines(NOW),
+        Vec::<String>::new()
+    );
+    drop(std::fs::remove_dir_all(&*dir));
+}

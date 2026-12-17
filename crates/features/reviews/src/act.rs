@@ -33,6 +33,7 @@ use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
 use crate::refschange::RefsChange;
+use crate::reported::Reported;
 use crate::rules::Rules;
 use crate::screen::Screen;
 use crate::session::SessionWords;
@@ -97,6 +98,7 @@ impl Act {
         }
         let close = start.close();
         Self::lacking(state_dir);
+        Reported::of(state_dir, parts.sessions).sweep(ctx.conn);
         let done = close
             .run(ctx)
             .and_then(|()| {

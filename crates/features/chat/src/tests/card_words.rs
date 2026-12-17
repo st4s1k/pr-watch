@@ -11,7 +11,7 @@ fn tell(w: &mut World, who: &str) -> String {
             text: &["Pull", "first"],
         }),
     };
-    CardWords::new(&MockSessions::new(), MINE, NOW)
+    CardWords::new(&w.state_dir, &MockSessions::new(), MINE, NOW)
         .run(&mut w.conn, talk, |_, _| Card::default())
         .unwrap_err()
         .line

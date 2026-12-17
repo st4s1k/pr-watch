@@ -19,6 +19,7 @@ use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
+use prw_sessions::sender::{Sender, Sent};
 use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -31,6 +32,7 @@ use serde_json::Value;
 use crate::claims::Claims;
 use crate::ended::Ended;
 use crate::event::StepEvent;
+use crate::heard::Heard;
 use crate::left::Left;
 use crate::localwork::Launches;
 use crate::points::Story as StoryRows;
@@ -43,6 +45,8 @@ use crate::ticket::{build_it_word, merged_word, Hearer, Ticket};
 use crate::who::OnTicket;
 use crate::work::Work;
 use crate::{Error, WorkError};
+
+const OWES_FINISH: &str = "owes-finish";
 
 pub struct TicketRun<'a> {
     pub state_dir: &'a StateDir,
@@ -518,7 +522,7 @@ impl TicketRun<'_> {
         Ok(id.to_string())
     }
 
-    pub fn tell(&self, conn: &mut Db, key: &str, text: &str) -> Result<String, Error> {
+    pub fn tell(&self, conn: &mut Db, key: &str, text: &str) -> Result<Heard, Error> {
         let ticket = Ticket::of(conn, key);
         let session = ticket
             .last_session(conn)
@@ -530,7 +534,7 @@ impl TicketRun<'_> {
         self.tell_session(conn, &session, text)
     }
 
-    pub fn tell_merged(&self, conn: &mut Db, key: &str, text: &str) -> Result<String, Error> {
+    pub fn tell_merged(&self, conn: &mut Db, key: &str, text: &str) -> Result<Heard, Error> {
         let ticket = Ticket::of(conn, key);
         match ticket
             .merged_hearer(conn)
@@ -539,7 +543,7 @@ impl TicketRun<'_> {
             Hearer::Build(build) => self.tell_session(conn, &build, text),
             Hearer::Plan(plan) => {
                 let text = prw_sessions::story::StoryLine::of(self.state_dir).added(&plan, text);
-                self.build_from(&plan, &text)
+                self.build_from(&plan, &text).map(Heard::Typed)
             }
         }
     }
@@ -549,7 +553,7 @@ impl TicketRun<'_> {
         conn: &Db,
         session: &Record,
         text: &str,
-    ) -> Result<String, Error> {
+    ) -> Result<Heard, Error> {
         let text = &prw_sessions::story::StoryLine::of(self.state_dir).added(session, text);
         if Ticket::of(conn, &session.key.to_string())
             .sessions(conn)
@@ -560,7 +564,9 @@ impl TicketRun<'_> {
                 .host
                 .as_ref()
                 .ok_or_else(|| Error::Stored(format!("{} has no valid host", session.id)))?;
-            self.sessions.send(host, text)?;
+            if Sender::new(self.state_dir, self.sessions).to_host(host, text)? == Sent::NotNow {
+                return Ok(Heard::Waits(session.id.to_string()));
+            }
         } else {
             session.go_on(
                 self.state_dir,
@@ -571,7 +577,20 @@ impl TicketRun<'_> {
                 text,
             )?;
         }
-        Ok(session.id.to_string())
+        Ok(Heard::Typed(session.id.to_string()))
+    }
+
+    pub(crate) fn owed_finish(&self, conn: &mut Db) -> Vec<String> {
+        let owed = keep::Keep::on(conn).notes(OWES_FINISH).unwrap_or_default();
+        let mut lines = Vec::new();
+        for (key, _) in owed {
+            if Ticket::of(conn, &key).step_word().as_deref() == Some("finishing") {
+                lines.extend(self.tell_to_finish(conn, &key));
+            } else {
+                let _ = keep::Keep::on(conn).note_del(OWES_FINISH, &key);
+            }
+        }
+        lines
     }
 
     pub(crate) fn tell_to_finish(&self, conn: &mut Db, key: &str) -> Option<String> {
@@ -586,7 +605,14 @@ impl TicketRun<'_> {
         let cli = ticket.merged_hearer(conn).map_or(Cli::Claude, Hearer::cli);
         let word = merged_word(key, &Pr::merged_number(conn, key), &story, cli);
         Some(match self.tell_merged(conn, key, &word) {
-            Ok(id) => format!("{key}: finishing: session {id} told"),
+            Ok(Heard::Typed(id)) => {
+                let _ = keep::Keep::on(conn).note_del(OWES_FINISH, key);
+                format!("{key}: finishing: session {id} told")
+            }
+            Ok(Heard::Waits(id)) => {
+                let _ = keep::Keep::on(conn).note_put(OWES_FINISH, key, "1");
+                format!("{key}: finishing: session {id} waits for your approval, told after")
+            }
             Err(why) => format!("{key}: the session was not told: {why}"),
         })
     }

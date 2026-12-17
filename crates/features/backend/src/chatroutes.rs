@@ -9,6 +9,7 @@ use prw_core::log;
 use prw_newticket::api::NewTicketApi;
 use prw_reads::cardtext::CardText;
 use prw_sessions::record::Record;
+use prw_sessions::sender::Sender;
 use prw_store::chat::Chat;
 use prw_store::registry::Registry;
 use prw_store::store::{Db, Store};
@@ -273,7 +274,10 @@ impl ChatRoutes {
                 }
                 return;
             };
-            let outcome = ChatSession::send_prepared(rt.parts.sessions(), &prepared);
+            let outcome = ChatSession::send_prepared(
+                &Sender::new(&rt.state_dir, rt.parts.sessions()),
+                &prepared,
+            );
             let done_rt = Arc::clone(&rt);
             let finish = rt.write_blocking(move |own| {
                 if let Err(why) = Self::session_of(&done_rt.state_dir, &*done_rt.parts, &chat)

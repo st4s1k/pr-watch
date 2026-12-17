@@ -2,7 +2,7 @@ use prw_core::git::Git;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
-use prw_sessions::sender::Sender;
+use prw_sessions::sender::{Sender, Sent};
 use std::collections::BTreeMap;
 
 use prw_core::log;
@@ -21,9 +21,10 @@ use crate::nopush::NoPush;
 const SETTLE: &str = "resolve the threads that are fixed with `ticket-workflow resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
 
 const TOLD: &str = "settle-told";
+const HELD: &str = "settle-held";
 
 pub trait Hears {
-    fn tell(&self, session: &Record, text: &str) -> Result<(), Error>;
+    fn tell(&self, session: &Record, text: &str) -> Result<Sent, Error>;
     fn reopen(&self, session: &Record, text: &str) -> Result<(), Error>;
 }
 
@@ -54,7 +55,7 @@ impl<'a> SessionsHear<'a> {
 }
 
 impl Hears for SessionsHear<'_> {
-    fn tell(&self, session: &Record, text: &str) -> Result<(), Error> {
+    fn tell(&self, session: &Record, text: &str) -> Result<Sent, Error> {
         Sender::new(self.state_dir, self.sessions)
             .send(session, text)
             .map_err(Error::from)
@@ -110,7 +111,8 @@ impl SettleWord<'_> {
         let open: Vec<&str> = claimed.iter().map(|one| one.thread.as_str()).collect();
         let pending = Self::pending(conn, &key);
         let text = Self::text(named, head, ids, &open, &pending);
-        self.deliver(conn, &key, holder, &claimed, &text)
+        let held = format!("{head}\n{}", ids.join(","));
+        self.deliver_or_hold(conn, &key, holder, &claimed, &text, &held)
     }
 
     fn say_late(&self, conn: &Db, named: &PrKey) -> Result<(), Error> {
@@ -121,25 +123,54 @@ impl SettleWord<'_> {
         }
         let open: Vec<&str> = claimed.iter().map(|one| one.thread.as_str()).collect();
         let text = Self::late_text(named, &open);
-        self.deliver(conn, &key, Tell::holder(conn, &key), &claimed, &text)
+        self.deliver_or_hold(conn, &key, Tell::holder(conn, &key), &claimed, &text, "\n")
     }
 
-    fn deliver(
+    fn deliver_or_hold(
         &self,
         conn: &Db,
         key: &str,
         holder: Option<Record>,
         claimed: &[Claimed],
         text: &str,
+        held: &str,
     ) -> Result<(), Error> {
         let said = match holder {
             Some(session) => self.hears.tell(&session, text),
-            None => self.reopen(conn, key, text),
+            None => self.reopen(conn, key, text).map(|()| Sent::Typed),
         };
-        if said.is_err() {
+        if !matches!(said, Ok(Sent::Typed)) {
             Self::unclaim(conn, key, claimed)?;
         }
-        said
+        let notes = keep::Keep::on(conn);
+        match said? {
+            Sent::Typed => notes.note_del(HELD, key)?,
+            Sent::NotNow => notes.note_put(HELD, key, held)?,
+        }
+        Ok(())
+    }
+
+    pub fn resend(&self, conn: &Db, key: &str) {
+        let Some(held) = keep::Keep::on(conn).note_get(HELD, key).ok().flatten() else {
+            return;
+        };
+        let Ok(named) = key.parse::<PrKey>() else {
+            return;
+        };
+        let (head, ids) = held.split_once('\n').unwrap_or((&held, ""));
+        let ids: Vec<String> = ids
+            .split(',')
+            .filter(|id| !id.is_empty())
+            .map(String::from)
+            .collect();
+        let said = if head.is_empty() {
+            self.say_late(conn, &named)
+        } else {
+            self.say(conn, &named, head, &ids)
+        };
+        if let Err(why) = said {
+            log::action(&format!("{key}: the held word to its session broke: {why}"));
+        }
     }
 
     fn reopen(&self, conn: &Db, key: &str, text: &str) -> Result<(), Error> {

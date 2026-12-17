@@ -13,6 +13,7 @@ use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
+use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::view::View;
 use prw_sessions::yours::{OpenPr, Yours};
 use prw_types::failure::{refused, usage, Reply};
@@ -53,10 +54,16 @@ impl SessionsWords<'_> {
 
     pub fn send(&self, id: &str, text: &str) -> Reply {
         let session_id: prw_types::SessionId = id.parse()?;
-        Client::new(self.app.state_dir())
-            .send(&session_id, text)
+        let state_dir = self.app.state_dir();
+        let sent = Sender::new(state_dir, self.app.adapters().sessions())
+            .to_host(&session_id, text)
             .map_err(refused)?;
-        Ok(format!("sent to {id}\n"))
+        match sent {
+            Sent::Typed => Ok(format!("sent to {id}\n")),
+            Sent::NotNow => Err(refused(format!(
+                "{id} waits for your approval in its window; nothing was sent"
+            ))),
+        }
     }
 
     pub fn screen(&self, id: &str) -> Reply {
@@ -180,8 +187,16 @@ impl SessionsWords<'_> {
             .host
             .as_ref()
             .ok_or_else(|| refused(format!("{} has no host", session.id)))?;
-        Client::new(state_dir).send(host, text).map_err(refused)?;
-        Ok(format!("told {}\n", session.id))
+        match Sender::new(state_dir, adapters.sessions())
+            .to_host(host, text)
+            .map_err(refused)?
+        {
+            Sent::Typed => Ok(format!("told {}\n", session.id)),
+            Sent::NotNow => Err(refused(format!(
+                "{} waits for your approval in its window; nothing was sent",
+                session.id
+            ))),
+        }
     }
 
     pub fn restart(&self, id: &str, text: &str) -> Reply {

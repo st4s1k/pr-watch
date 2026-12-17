@@ -18,8 +18,10 @@ use prw_pr::picture::Picture;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
+use prw_sessions::sender::{Sender, Sent};
 use prw_store::pass::PassEvent;
 use prw_types::failure::{refused, Failure};
+use prw_types::SessionId;
 
 use crate::act::Act;
 use crate::closes::Close;
@@ -43,6 +45,8 @@ pub const NOT_A_CHECKOUT: &str = "Your folder is not a git repo: `git show` and 
 Read the PR with `pr-watch read pr {repo} {number}`, the code with `pr-watch read code`; a file at the PR's head: `pr-watch read pr {repo} {number} file <path>`; a search there: `pr-watch read pr {repo} {number} grep <pattern>`. \
 Another watched repo's full name is printed by `pr-watch read repo <repo>` (and is the first line of `pr-watch read log <repo>`): never guess it or search for it.";
 
+const CONTINUE_HELD: &str = "continue-held";
+const GO_ON: &str = "continue";
 const FAULT_KIND: &str = "pass start fault";
 const FAULT_WAIT: i64 = 600;
 
@@ -713,25 +717,58 @@ impl<'a> Start<'a> {
         pass.advance(ctx, PassEvent::Resume, Who::App)?;
         Hold::clear(ctx.conn, key)?;
         pass.resume_next(ctx, None)?;
-        self.tell(ctx, key, "continue");
+        self.go_on(ctx, key);
         Ok(())
     }
 
-    pub fn tell(&self, ctx: &Ctx, key: &str, text: &str) {
+    fn host_of(ctx: &Ctx, key: &str) -> Option<SessionId> {
         let session = ReviewPass::of(key)
             .session(ctx)
             .ok()
             .flatten()
             .and_then(|id| id.parse().ok())
             .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten());
-        if let Some(session) = session {
-            if let Some(ref host) = session.host {
-                let _ = self.sessions.send(host, text);
+        session.and_then(|session| session.host)
+    }
+
+    fn go_on(&self, ctx: &Ctx, key: &str) {
+        let Some(host) = Self::host_of(ctx, key) else {
+            return;
+        };
+        let sent = Sender::new(self.state_dir, self.sessions).to_host(&host, GO_ON);
+        if matches!(sent, Ok(Sent::NotNow)) {
+            let _ = keep::Keep::on(ctx.conn).note_put(CONTINUE_HELD, key, GO_ON);
+        }
+    }
+
+    pub fn escape(&self, ctx: &Ctx, key: &str) {
+        let _ = keep::Keep::on(ctx.conn).note_del(CONTINUE_HELD, key);
+        if let Some(host) = Self::host_of(ctx, key) {
+            let _ = self.sessions.press(&host, b"\x1b");
+        }
+    }
+
+    pub(crate) fn send_held(&self, ctx: &mut Ctx) {
+        for (key, _) in keep::Keep::on(ctx.conn)
+            .notes(CONTINUE_HELD)
+            .unwrap_or_default()
+        {
+            let running =
+                ReviewPass::of(&key).state(ctx).ok().flatten().as_deref() == Some("running");
+            let host = Self::host_of(ctx, &key).filter(|_| running);
+            let Some(host) = host else {
+                let _ = keep::Keep::on(ctx.conn).note_del(CONTINUE_HELD, &key);
+                continue;
+            };
+            let sent = Sender::new(self.state_dir, self.sessions).to_host(&host, GO_ON);
+            if matches!(sent, Ok(Sent::Typed)) {
+                let _ = keep::Keep::on(ctx.conn).note_del(CONTINUE_HELD, &key);
             }
         }
     }
 
     pub fn next(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        self.send_held(ctx);
         let rules = Rules::read(self.state_dir);
         let round_holds = self.round_holds_if_due(ctx, &rules)?;
         let span = tracing::info_span!(target: "spans", "queue.step", ok = tracing::field::Empty)

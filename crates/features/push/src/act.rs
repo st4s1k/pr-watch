@@ -59,6 +59,7 @@ impl Act<'_> {
         if let Err(why) = PullRequest::sweep_unsent(ctx)
             .and_then(|()| Self::pushes(ctx, state_dir, &push))
             .and_then(|()| Self::stuck(ctx, state_dir))
+            .and_then(|()| self.held_words(ctx, state_dir, git))
             .and_then(|()| Self::notes(ctx, state_dir, repos, post))
             .and_then(|()| ReplyDraft::not_changed_due(ctx, state_dir))
             .and_then(|()| self.replies(ctx, state_dir, repos, git, post))
@@ -99,6 +100,20 @@ impl Act<'_> {
                     Err(why) => log::action(&why.line),
                 }
             }
+        }
+        Ok(())
+    }
+
+    fn held_words(
+        &self,
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        git: &dyn Git,
+    ) -> Result<(), prw_types::failure::Failure> {
+        let hears = SessionsHear::of(state_dir, self.sessions, self.programs, self.jira, git);
+        let settle = SettleWord { hears: &hears };
+        for key in PullRequest::open_keys(ctx)? {
+            settle.resend(ctx.conn, &key);
         }
         Ok(())
     }

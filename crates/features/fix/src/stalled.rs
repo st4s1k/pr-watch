@@ -9,7 +9,7 @@ use prw_pr::request::PullRequest;
 use prw_sessions::netstop::NetStop;
 use prw_sessions::ownstop::OwnStop;
 use prw_sessions::record::Record;
-use prw_sessions::sender::Sender;
+use prw_sessions::sender::{Sender, Sent};
 use prw_store::keep::Keep;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
@@ -89,7 +89,8 @@ impl<'a> Stalled<'a> {
             return Ok(());
         }
         match Sender::new(self.state_dir, self.sessions).send(session, "go on") {
-            Ok(()) => {
+            Ok(Sent::NotNow) => {}
+            Ok(Sent::Typed) => {
                 NetStop::of(ctx.conn, id).put(NetStop::TOLD)?;
                 log::action(&format!(
                     "{pr}: {id} stopped on {}'s network error, told to go on",
@@ -163,7 +164,8 @@ impl<'a> Stalled<'a> {
             return Ok(());
         }
         match Sender::new(self.state_dir, self.sessions).send(&session, "go on") {
-            Ok(()) => {
+            Ok(Sent::NotNow) => {}
+            Ok(Sent::Typed) => {
                 Self::works_again(ctx, &session.pr)?;
                 OwnStop::of(ctx.conn, id).mark_told(ctx.now)?;
                 log::action(&format!(

@@ -296,3 +296,56 @@ fn an_idle_fix_session_keeps_its_job_until_its_fix_is_staged() {
 
     assert_eq!(world.state(), Pr::Fixing);
 }
+
+fn in_state(world: &World, state: &str) {
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = ?1, event_at = ?2",
+                prw_store::store::params![state, prw_types::clock::now()],
+            )
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_send_at_a_prompt_is_kept_and_goes_once_at_the_check_after_the_prompt() {
+    let mut world = World::holding("send-held", Pr::Fixing, picture());
+    world.found("c1");
+    let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
+    let record = prw_sessions::record::Record {
+        kind: prw_core::session::Kind::Fix,
+        pr: KEY.into(),
+        host: Some(sid.clone()),
+        ..prw_sessions::record::Record::new(sid)
+    };
+    prw_sessions::record::Record::claim(&mut world.conn, &record, false).unwrap();
+    in_state(&world, "waits_for_approval");
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+    let mut held = prw_core::sessions::MockSessions::new();
+    held.expect_info().returning(|_| Ok(serde_json::json!({})));
+    held.expect_send().never();
+
+    let (done, line) = Press::send(&mut world.ctx(NOW), &state_dir, &held, &pr, &[]);
+
+    assert!(!done && line.contains("waits for your approval"), "{line}");
+    assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
+    in_state(&world, "idle");
+    let mut after = Mocks::default();
+    after
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    after
+        .sessions
+        .expect_send()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    for _ in 0..2 {
+        crate::act::Act::each(&mut world.ctx(NOW), after.fixes(&state_dir)).unwrap();
+        in_state(&world, "idle");
+    }
+    assert_eq!(world.note("send-held", KEY), None);
+}

@@ -295,3 +295,56 @@ fn order_marks_second_pr_to_merge_after_the_first() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn build_it_at_a_prompt_is_not_marked_built_and_goes_once_at_the_check_after() {
+    let (path, dir, mut conn, _reg) = setup("tell-prompt", &["plan", "written", "build_it"]);
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'waits_for_approval' WHERE id = 'PRJ-1-billing-build'",
+            [],
+        )
+    })
+    .unwrap();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .times(1)
+        .with(
+            eq("PRJ-1-billing-build"
+                .parse::<prw_types::SessionId>()
+                .unwrap()),
+            function(|text: &str| text.contains("Build it:")),
+        )
+        .returning(|_, _| Ok(()));
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let parts = Parts {
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
+    };
+
+    let held = parts.tell_parts(&mut conn);
+    conn.write(|tx| tx.exec("UPDATE sessions SET state = 'idle'", []))
+        .unwrap();
+    let after = parts.tell_parts(&mut conn);
+    let third = parts.tell_parts(&mut conn);
+
+    assert!(held.is_empty(), "{held:?}");
+    assert_eq!(after, vec!["PRJ-1: Build it: its part in billing was told"]);
+    assert!(third.is_empty(), "{third:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

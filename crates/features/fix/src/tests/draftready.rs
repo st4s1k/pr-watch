@@ -129,6 +129,19 @@ fn a_ready_word_no_session_heard_is_one_error() {
 #[test]
 fn a_mark_that_ended_by_hand_still_sends_the_ready_word() {
     let mut world = world("by-hand", Pr::WaitsForApproval, false, picture());
+    let ready = Picture {
+        key: KEY.into(),
+        mine: true,
+        ..picture()
+    };
+    Keep::on(&world.conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            KEY,
+            NOW,
+            &serde_json::to_string(&ready).unwrap(),
+        )
+        .unwrap();
     Keep::on(&world.conn)
         .note_put(prw_pr::engine::APP_READY, KEY, "1")
         .unwrap();
@@ -190,4 +203,137 @@ fn an_ended_ticket_session_is_resumed_with_the_ready_word() {
     .unwrap()
     .unwrap();
     assert_ne!(resumed.state, "ended");
+}
+
+fn ready_marked(name: &str, state: Pr, session_state: &str) -> World {
+    let mut pic = picture();
+    pic.ticket = Some("ORD-5".parse().unwrap());
+    let mut world = world(name, state, false, pic.clone());
+    let ready = Picture {
+        key: KEY.into(),
+        mine: true,
+        ..pic
+    };
+    Keep::on(&world.conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            KEY,
+            NOW,
+            &serde_json::to_string(&ready).unwrap(),
+        )
+        .unwrap();
+    Keep::on(&world.conn)
+        .note_put(prw_pr::engine::APP_READY, KEY, "1")
+        .unwrap();
+    let id: prw_types::SessionId = "fix-orders-167".parse().unwrap();
+    let record = prw_sessions::record::Record {
+        kind: prw_core::session::Kind::Plan,
+        event_at: prw_types::clock::now(),
+        key: prw_sessions::sessionkey::SessionKey::parse("ORD-5"),
+        host: Some(id.clone()),
+        state: session_state.into(),
+        ..prw_sessions::record::Record::new(id)
+    };
+    prw_sessions::record::Record::claim(&mut world.conn, &record, false).unwrap();
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = ?1",
+                prw_store::store::params![session_state],
+            )
+        })
+        .unwrap();
+    world
+}
+
+fn still_marked(world: &World) -> bool {
+    Keep::on(&world.conn)
+        .note_get(prw_pr::engine::APP_READY, KEY)
+        .unwrap()
+        .is_some()
+}
+
+fn ready_word_error(world: &World) -> bool {
+    Errors::list(&world.conn, true)
+        .unwrap()
+        .iter()
+        .any(|error| error.source == format!("ready-word:{KEY}") && !error.resolved())
+}
+
+#[test]
+fn a_ready_word_that_failed_is_sent_at_the_next_check_and_its_error_clears() {
+    let mut world = ready_marked("word-fails", Pr::WaitsForApproval, "idle");
+    let mut mocks = Mocks::default();
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    let mut tries = 0;
+    mocks
+        .sessions
+        .expect_send()
+        .times(2)
+        .returning(move |host, _| {
+            tries += 1;
+            if tries == 1 {
+                Err(prw_core::session::ClientError::NotRunning(host.to_string()))
+            } else {
+                Ok(())
+            }
+        });
+
+    run(&mut world, &mocks);
+    assert!(still_marked(&world) && ready_word_error(&world));
+    run(&mut world, &mocks);
+
+    assert!(!still_marked(&world) && !ready_word_error(&world));
+}
+
+#[test]
+fn a_ready_word_at_a_prompt_stays_marked_without_an_error_and_goes_once_after() {
+    let mut world = ready_marked("word-prompt", Pr::WaitsForApproval, "waits_for_approval");
+    let mut held = Mocks::default();
+    held.sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    held.sessions.expect_send().never();
+    run(&mut world, &held);
+    assert!(still_marked(&world) && !ready_word_error(&world));
+
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = 'idle', event_at = ?1",
+                [prw_types::clock::now()],
+            )
+        })
+        .unwrap();
+    let mut after = Mocks::default();
+    after
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    after
+        .sessions
+        .expect_send()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    run(&mut world, &after);
+    run(&mut world, &after);
+
+    assert!(!still_marked(&world));
+}
+
+#[test]
+fn a_ready_word_for_a_pr_merged_meanwhile_is_dropped_and_not_sent() {
+    let mut world = ready_marked("word-merged", Pr::Merging, "idle");
+    world.enter(Pr::Merged, "merged");
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+
+    run(&mut world, &mocks);
+
+    assert!(!still_marked(&world) && !ready_word_error(&world));
 }

@@ -217,8 +217,8 @@ mod parts {
         let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         w.ctx(|state_dir, sessions, programs, ctx| {
             let start = Start::of(state_dir, sessions, programs, &link, &notifier);
-            start.tell(ctx, KEY, "continue");
-            start.tell(ctx, "orders#999", "continue");
+            start.go_on(ctx, KEY);
+            start.go_on(ctx, "orders#999");
         });
     }
 

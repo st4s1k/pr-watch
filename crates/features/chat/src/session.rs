@@ -17,6 +17,7 @@ use prw_sessions::handover::Handover;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Options, Pass};
 use prw_sessions::record::{Change, Record};
+use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::Session;
 use prw_store::chat::{Chat, ENDED};
 use prw_store::check::Round;
@@ -38,6 +39,8 @@ const UNTOLD: &str = "untold";
 const HELD: &str = "held";
 const CUT: &str = "cut";
 const NOT_STARTED: &str = "Its session did not start: ";
+const WAITS: &str =
+    "Its session waits for your approval in its window. Your message is sent once you answered.";
 const NOT_TAKEN: &str = "Its session did not take your message: ";
 const NO_REPLY: &str =
     "\nYour session started again on another model. Nothing waits for you: send no reply now.";
@@ -56,6 +59,7 @@ struct DirectTarget {
 pub enum PreparedTyping {
     Done,
     Direct {
+        n: i64,
         before: i64,
         host: SessionId,
         typed: String,
@@ -121,26 +125,39 @@ impl<'a> ChatSession<'a> {
         now - last >= IDLE
     }
 
-    fn deliver(&self, conn: &Db, line: &str) -> Result<(), ClientError> {
+    fn door(&self) -> Sender<'a> {
+        Sender::new(self.state_dir, self.sessions)
+    }
+
+    fn deliver(&self, conn: &Db, line: &str) -> Result<Sent, ClientError> {
         let Some(record) = Self::live(conn, self.chat) else {
-            return Ok(());
+            return Ok(Sent::Typed);
         };
         let host = record
             .host
             .as_ref()
             .ok_or_else(|| ClientError::NotRunning(String::new()))?;
-        self.sessions.send(host, line)
+        self.door().to_host(host, line)
     }
 
     pub fn hear(&self, conn: &mut Db, key: &str, n: i64, line: &str, now: i64) {
-        if let Err(why) = self.deliver(conn, line) {
-            Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(line));
-            Chat::status(
-                conn,
-                &self.chat.id,
-                &format!("Its session did not take the key {key}: {why}. PR Watch sends it again."),
-                now,
-            );
+        match self.deliver(conn, line) {
+            Ok(Sent::Typed) => {}
+            Ok(Sent::NotNow) => {
+                Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(line));
+                Chat::status(conn, &self.chat.id, WAITS, now);
+            }
+            Err(why) => {
+                Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(line));
+                Chat::status(
+                    conn,
+                    &self.chat.id,
+                    &format!(
+                        "Its session did not take the key {key}: {why}. PR Watch sends it again."
+                    ),
+                    now,
+                );
+            }
         }
     }
 
@@ -155,7 +172,8 @@ impl<'a> ChatSession<'a> {
                 continue;
             };
             match self.deliver(conn, line) {
-                Ok(()) => Chat::mark(conn, id, n, UNTOLD, Value::Null),
+                Ok(Sent::Typed) => Chat::mark(conn, id, n, UNTOLD, Value::Null),
+                Ok(Sent::NotNow) => {}
                 Err(why) => log::action(&format!("chat {id}: {why}")),
             }
         }
@@ -169,7 +187,7 @@ impl<'a> ChatSession<'a> {
         }
         let first = due.unsaid.is_some();
         if Self::live(conn, self.chat).is_some() {
-            self.deliver(conn, &due.session_line).inspect_err(|why| {
+            let sent = self.deliver(conn, &due.session_line).inspect_err(|why| {
                 if first {
                     let line = format!(
                         "Its session did not take the step: {why}. PR Watch sends it again."
@@ -177,6 +195,9 @@ impl<'a> ChatSession<'a> {
                     Chat::status(conn, id, &line, now);
                 }
             })?;
+            if sent == Sent::NotNow {
+                return Ok(());
+            }
         } else {
             self.launch(conn, false, &due.session_line)
                 .inspect_err(|why| {
@@ -489,13 +510,13 @@ impl<'a> ChatSession<'a> {
     }
 
     pub fn send_prepared(
-        sessions: &dyn Sessions,
+        door: &Sender<'_>,
         prepared: &PreparedTyping,
-    ) -> Result<(), ClientError> {
+    ) -> Result<Sent, ClientError> {
         match prepared {
-            PreparedTyping::Done => Ok(()),
-            PreparedTyping::Direct { host, typed, .. } => sessions.send(host, typed),
-            PreparedTyping::Ask { pending, .. } => sessions.send(&pending.host, &pending.text),
+            PreparedTyping::Done => Ok(Sent::Typed),
+            PreparedTyping::Direct { host, typed, .. } => door.to_host(host, typed),
+            PreparedTyping::Ask { pending, .. } => door.to_host(&pending.host, &pending.text),
         }
     }
 
@@ -503,16 +524,25 @@ impl<'a> ChatSession<'a> {
         &self,
         conn: &mut Db,
         prepared: PreparedTyping,
-        outcome: Result<(), ClientError>,
+        outcome: Result<Sent, ClientError>,
         now: i64,
     ) -> Result<(), Error> {
         match prepared {
             PreparedTyping::Done => Ok(()),
             PreparedTyping::Direct {
-                before, session_id, ..
+                n,
+                before,
+                typed,
+                session_id,
+                ..
             } => match outcome {
-                Ok(()) => {
+                Ok(Sent::Typed) => {
                     Self::mark_working(conn, &session_id, now);
+                    Ok(())
+                }
+                Ok(Sent::NotNow) => {
+                    Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(typed));
+                    Chat::status(conn, &self.chat.id, WAITS, now);
                     Ok(())
                 }
                 Err(why) => {
@@ -537,7 +567,7 @@ impl<'a> ChatSession<'a> {
 
     pub fn type_after(&self, conn: &mut Db, typing: &Typing, now: i64) -> Result<(), Error> {
         let prepared = self.prepare_type_after(conn, typing, now)?;
-        let outcome = Self::send_prepared(self.sessions, &prepared);
+        let outcome = Self::send_prepared(&self.door(), &prepared);
         self.finish_type_after(conn, prepared, outcome, now)
     }
 
@@ -559,6 +589,7 @@ impl<'a> ChatSession<'a> {
         }
         Ok(match self.prepare_type_in(conn, typing.n, now)? {
             Some(target) => PreparedTyping::Direct {
+                n: typing.n,
                 before,
                 host: target.host,
                 typed: typing.typed.clone(),
@@ -640,10 +671,17 @@ impl<'a> ChatSession<'a> {
 
     fn type_in(&self, conn: &mut Db, n: i64, typed: &str, now: i64) -> Result<Vec<Value>, Error> {
         if let Some(target) = self.prepare_type_in(conn, n, now)? {
-            self.sessions
-                .send(&target.host, typed)
-                .inspect_err(|why| Self::not_taken(conn, &self.chat.id, why, now))?;
-            Self::mark_working(conn, &target.session_id, now);
+            match self
+                .door()
+                .to_host(&target.host, typed)
+                .inspect_err(|why| Self::not_taken(conn, &self.chat.id, why, now))?
+            {
+                Sent::Typed => Self::mark_working(conn, &target.session_id, now),
+                Sent::NotNow => {
+                    Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(typed));
+                    Chat::status(conn, &self.chat.id, WAITS, now);
+                }
+            }
         }
         Ok(Chat::messages(conn, &self.chat.id, n - 1))
     }
@@ -819,7 +857,7 @@ impl<'a> ChatSession<'a> {
                 }
             }
         }
-        Ask::deliver_queued(sessions, conn, now);
+        Ask::deliver_queued(&Sender::new(state_dir, sessions), conn, now);
         Ask::late(conn, now);
     }
 }

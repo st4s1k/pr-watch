@@ -394,3 +394,89 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn a_kept_base_line_waits_at_a_prompt_and_is_told_once_after_it() {
+    use mockall::predicate::{eq, function};
+    use prw_core::cli::provider::MockProvider;
+    use prw_core::notifier::MockNotifier;
+    use prw_core::programs::MockPrograms;
+    use prw_core::sessions::MockSessions;
+    use prw_store::store;
+
+    let root = std::env::temp_dir().join(format!("prw-onbase-held-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = StateDir::new(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let record = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-9"),
+        host: Some("PRJ-9-orders-build".parse().unwrap()),
+        event: "stop".into(),
+        ..Record::new("PRJ-9-orders-build".parse().unwrap())
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    let state = |conn: &Db, state: &str| {
+        conn.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = ?1, event = 'stop'",
+                prw_store::store::params![state],
+            )
+        })
+        .unwrap();
+    };
+    state(&conn, "waits_for_approval");
+    keep::Keep::on(&conn)
+        .note_put(
+            "ticket-base-held",
+            "PRJ-9",
+            "Your folder moved to origin/main at 1234567.",
+        )
+        .unwrap();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .times(1)
+        .with(
+            eq("PRJ-9-orders-build"
+                .parse::<prw_types::SessionId>()
+                .unwrap()),
+            function(|text: &str| text.contains("Your folder moved to origin/main at 1234567.")),
+        )
+        .returning(|_, _| Ok(()));
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+
+    OnBase::follow(&mut conn, &run);
+    let held = keep::Keep::on(&conn)
+        .note_get("ticket-base-held", "PRJ-9")
+        .unwrap();
+    state(&conn, "idle");
+    OnBase::follow(&mut conn, &run);
+    OnBase::follow(&mut conn, &run);
+
+    assert!(held.is_some());
+    assert_eq!(
+        keep::Keep::on(&conn)
+            .note_get("ticket-base-held", "PRJ-9")
+            .unwrap(),
+        None
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}

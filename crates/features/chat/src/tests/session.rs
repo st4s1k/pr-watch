@@ -1145,3 +1145,98 @@ fn store_closes_open_chips_surface_and_handles_none() {
     assert_eq!(thread[0]["fields"]["closed"], json!(true));
     assert_eq!(thread[1]["text"], "First message");
 }
+
+fn waiting_chat(name: &str) -> World {
+    let mut w = World::new(name);
+    w.live("chat", "waits_for_approval");
+    w
+}
+
+fn session_state(w: &World, state: &str) {
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = ?1",
+                prw_store::store::params![state],
+            )
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_message_to_a_chat_at_a_prompt_says_it_waits_and_goes_once_after_the_prompt() {
+    let mut w = waiting_chat("typed-prompt");
+    let programs = MockPrograms::new();
+    let chat = w.chat.clone();
+
+    let sent = ChatSession::of(
+        &w.state_dir,
+        &MockSessions::new(),
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .send_now(&mut w.conn, "Add the gift flag", NOW);
+
+    assert!(sent.is_ok());
+    assert_eq!(w.said("status"), [WAITS]);
+    assert_eq!(w.record(MINE).state, "waits_for_approval");
+    session_state(&w, "idle");
+    let after = hears(MINE, "Add the gift flag", 1);
+    for _ in 0..2 {
+        ChatSession::sweep(
+            &w.state_dir,
+            &after,
+            &programs,
+            &MockProvider::new(),
+            &MockNotifier::new(),
+            &mut w.conn,
+            NOW + 60,
+        );
+    }
+    assert_eq!(w.said("status"), [WAITS]);
+}
+
+#[test]
+fn a_key_for_a_chat_at_a_prompt_is_kept_and_sent_once_after_the_prompt() {
+    let mut w = waiting_chat("key-prompt");
+    let line = "PR Watch: PRJ-9 is created in Jira";
+    let n = Chat::add(
+        &mut w.conn,
+        &w.chat.id,
+        "app",
+        "changed",
+        "PRJ-9",
+        &json!({}),
+        NOW,
+    )
+    .unwrap();
+    let programs = MockPrograms::new();
+    let chat = w.chat.clone();
+
+    ChatSession::of(
+        &w.state_dir,
+        &MockSessions::new(),
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .hear(&mut w.conn, "PRJ-9", n, line, NOW);
+    session_state(&w, "idle");
+    let sessions = hears(MINE, line, 1);
+    for at in [NOW + 60, NOW + 120] {
+        ChatSession::sweep(
+            &w.state_dir,
+            &sessions,
+            &programs,
+            &MockProvider::new(),
+            &MockNotifier::new(),
+            &mut w.conn,
+            at,
+        );
+    }
+
+    assert_eq!(w.said("status"), [WAITS]);
+}

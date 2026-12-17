@@ -142,6 +142,7 @@ impl Flow<'_> {
             now,
         }
         .run(conn);
+        lines.extend(run.owed_finish(conn));
         lines.extend(self.pass(conn, &rows, false));
         lines.extend(self.pass(conn, &rows, true));
         lines.extend(LocalWork::start_all(state_dir, conn, &rows, run));

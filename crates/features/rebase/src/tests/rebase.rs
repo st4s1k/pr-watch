@@ -317,3 +317,54 @@ fn a_pr_on_a_rebased_base_replays_only_its_own_commits() {
     assert_eq!(target.since.as_deref(), Some("below-old"));
     assert_eq!(target.base, "main");
 }
+
+fn plan_session_in(world: &mut World, state: &str) {
+    let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
+    let record = prw_sessions::record::Record {
+        kind: prw_core::session::Kind::Plan,
+        key: prw_sessions::sessionkey::SessionKey::parse("ORD-5"),
+        host: Some(sid.clone()),
+        ..prw_sessions::record::Record::new(sid)
+    };
+    prw_sessions::record::Record::claim(&mut world.conn, &record, false).unwrap();
+    plan_session_in_state(world, state);
+}
+
+fn plan_session_in_state(world: &World, state: &str) {
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = ?1",
+                prw_store::store::params![state],
+            )
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_skip_word_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
+    let mut world = World::new("skip-prompt");
+    let card = prw_pr::picture::Picture {
+        ticket: Some("ORD-5".parse().unwrap()),
+        ..picture("0000111")
+    };
+    world.pr(KEY, Pr::BehindMain, card);
+    plan_session_in(&mut world, "waits_for_approval");
+    let state_dir = world.state_dir.clone();
+    let skip = crate::guards::Skip::new("lease", "pushed meanwhile".into());
+    let shown = world.ctx(NOW).picture(KEY).unwrap();
+    let mut held = prw_core::sessions::MockSessions::new();
+    held.expect_send().never();
+
+    Last::skipped(&mut world.ctx(NOW), &state_dir, &held, &shown, &skip).unwrap();
+
+    assert!(world.note("rebase-held", KEY).is_some());
+    plan_session_in_state(&world, "idle");
+    let mut after = prw_core::sessions::MockSessions::new();
+    after.expect_send().times(1).returning(|_, _| Ok(()));
+    for _ in 0..2 {
+        Last::resend(&world.ctx(NOW), &state_dir, &after);
+    }
+    assert_eq!(world.note("rebase-held", KEY), None);
+}

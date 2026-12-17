@@ -1,4 +1,5 @@
 use crate::Error;
+use crate::Heard;
 use prw_core::cli::Cli;
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -125,19 +126,28 @@ impl Round {
             .map_err(Error::from)
     }
 
-    pub(crate) fn send_marked(conn: &mut Db, run: &TicketRun<'_>, key: &str) -> Result<(), Error> {
+    pub(crate) fn send_marked(
+        conn: &mut Db,
+        run: &TicketRun<'_>,
+        key: &str,
+    ) -> Result<bool, Error> {
         let Some((questions, marks)) = Self::open(conn, key) else {
-            return Ok(());
+            return Ok(true);
         };
         if marks.iter().all(Value::is_null) {
-            return Ok(());
+            return Ok(true);
         }
         let text = Question::asked(conn, key).unwrap_or_default();
-        run.tell(conn, key, &reply_word(key, &composed(&questions, &marks)))?;
+        if let Heard::Waits(_) =
+            run.tell(conn, key, &reply_word(key, &composed(&questions, &marks)))?
+        {
+            return Ok(false);
+        }
         let mut kept = kept_round(&text, &questions, &marks);
         kept["sent"] = json!(true);
         keep::Keep::on(conn)
             .note_put(ROUND, key, &kept.to_string())
+            .map(|()| true)
             .map_err(Error::from)
     }
 
@@ -240,12 +250,12 @@ impl Round {
         }
         let cli = Ticket::of(conn, key).tell_cli(conn);
         let told = answer_word(key, &composed(&questions, &marks), cli);
-        run.tell(conn, key, &told)?;
         keep::Keep::on(conn).note_put(
             ROUND,
             key,
             &kept_round(&text, &questions, &marks).to_string(),
         )?;
+        run.tell(conn, key, &told).and_then(Heard::typed)?;
         Question::answered(reg, conn, key, now)?;
         Ok(String::new())
     }

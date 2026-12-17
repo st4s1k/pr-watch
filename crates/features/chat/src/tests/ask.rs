@@ -38,7 +38,7 @@ mod tell {
         );
 
         let line = Ask::tell(
-            &sessions,
+            &Sender::new(&w.state_dir, &sessions),
             &mut w.conn,
             &w.chat,
             &story,
@@ -57,7 +57,7 @@ mod tell {
         let story = w.session(STORY, "plan", "working");
 
         let line = Ask::tell(
-            &MockSessions::new(),
+            &Sender::new(&w.state_dir, &MockSessions::new()),
             &mut w.conn,
             &w.chat,
             &story,
@@ -69,8 +69,16 @@ mod tell {
         w.conn
             .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [STORY]))
             .unwrap();
-        Ask::deliver_queued(&hears(STORY, "Check the flag", 1), &mut w.conn, NOW + 60);
-        Ask::deliver_queued(&MockSessions::new(), &mut w.conn, NOW + 120);
+        Ask::deliver_queued(
+            &Sender::new(&w.state_dir, &hears(STORY, "Check the flag", 1)),
+            &mut w.conn,
+            NOW + 60,
+        );
+        Ask::deliver_queued(
+            &Sender::new(&w.state_dir, &MockSessions::new()),
+            &mut w.conn,
+            NOW + 120,
+        );
 
         assert_eq!(state_of(&w, STORY), "sent");
     }
@@ -92,7 +100,14 @@ mod tell {
                 1,
             );
 
-            let line = Ask::tell(&sessions, &mut w.conn, &w.chat, &told, "Pull first", NOW);
+            let line = Ask::tell(
+                &Sender::new(&w.state_dir, &sessions),
+                &mut w.conn,
+                &w.chat,
+                &told,
+                "Pull first",
+                NOW,
+            );
 
             assert_eq!(
                 line.unwrap(),
@@ -108,7 +123,7 @@ mod tell {
         let story = w.session(STORY, "plan", "waits_for_approval");
 
         let line = Ask::tell(
-            &MockSessions::new(),
+            &Sender::new(&w.state_dir, &MockSessions::new()),
             &mut w.conn,
             &w.chat,
             &story,
@@ -118,11 +133,13 @@ mod tell {
 
         assert_eq!(
             line.unwrap(),
-            format!("{STORY} waits for your approval in its window; nothing was sent")
+            format!("{STORY} waits for your approval in its window; your message is sent once you answered")
         );
         assert_eq!(
             w.said("status"),
-            [format!("{STORY} waits for your approval in its window")]
+            [format!(
+                "{STORY} waits for your approval in its window; it is sent once you answered"
+            )]
         );
     }
 
@@ -132,7 +149,7 @@ mod tell {
         let story = w.session(STORY, "plan", "idle");
 
         let line = Ask::tell(
-            &refuses(STORY),
+            &Sender::new(&w.state_dir, &refuses(STORY)),
             &mut w.conn,
             &w.chat,
             &story,
@@ -160,7 +177,7 @@ mod tell {
         };
 
         let answered = asked.answer(
-            &MockSessions::new(),
+            &Sender::new(&w.state_dir, &MockSessions::new()),
             &mut w.conn,
             &w.chat,
             "The void flag",
@@ -169,5 +186,50 @@ mod tell {
 
         assert!(answered.is_none());
         assert!(Ask::open(&w.conn, &w.chat.id, STORY).is_none());
+    }
+}
+
+mod at_a_prompt {
+    use super::*;
+    use crate::world::{World, NOW};
+    use prw_core::sessions::MockSessions;
+
+    const STORY: &str = "PRJ-1-plan";
+
+    fn state_of(w: &World) -> String {
+        w.conn
+            .rx()
+            .query_row(
+                "SELECT group_concat(state) FROM chat_asks WHERE session = ?1",
+                [STORY],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn an_ask_on_a_session_at_a_prompt_stays_queued_and_goes_once_after_the_prompt() {
+        let mut w = World::new("ask-prompt");
+        let story = w.session(STORY, "plan", "waits_for_approval");
+        let silent = MockSessions::new();
+
+        let line = Ask::tell(
+            &Sender::new(&w.state_dir, &silent),
+            &mut w.conn,
+            &w.chat,
+            &story,
+            "Check the flag",
+            NOW,
+        );
+        assert!(line.unwrap().contains("sent once you answered"));
+        assert_eq!(state_of(&w), "queued");
+        w.conn
+            .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [STORY]))
+            .unwrap();
+        let hears = crate::world::hears(STORY, "Check the flag", 1);
+        Ask::deliver_queued(&Sender::new(&w.state_dir, &hears), &mut w.conn, NOW + 60);
+        Ask::deliver_queued(&Sender::new(&w.state_dir, &silent), &mut w.conn, NOW + 120);
+
+        assert_eq!(state_of(&w), "sent");
     }
 }

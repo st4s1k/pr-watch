@@ -3,7 +3,7 @@ use prw_core::log;
 use prw_core::sessions::Sessions;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
-use prw_sessions::sender::Sender;
+use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::{record::Record, tell::Tell};
 use prw_store::keep;
 use prw_types::clock;
@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::guards::Skip;
 
 const KEPT: &str = "rebase-result";
+const HELD: &str = "rebase-held";
 const PUSHES: usize = 5;
 
 #[derive(Default, Serialize, Deserialize)]
@@ -113,6 +114,17 @@ impl Last {
                 .is_some_and(|tip| last.head == picture.head_str() && last.main == tip.as_str()))
     }
 
+    pub fn resend(ctx: &Ctx, state_dir: &StateDir, sessions: &dyn Sessions) {
+        for (key, line) in keep::Keep::on(ctx.conn).notes(HELD).unwrap_or_default() {
+            match ctx.picture(&key) {
+                Ok(picture) => Self::tell_ticket(ctx, state_dir, sessions, &picture, &line),
+                Err(_) => {
+                    let _ = keep::Keep::on(ctx.conn).note_del(HELD, &key);
+                }
+            }
+        }
+    }
+
     fn tell_ticket(
         ctx: &Ctx,
         state_dir: &StateDir,
@@ -131,6 +143,7 @@ impl Last {
                 session.state != "ended" && !Tell::of(session.id.as_str(), key).stopped(ctx.conn)
             })
         else {
+            let _ = keep::Keep::on(ctx.conn).note_del(HELD, key);
             return;
         };
         if !keep::Keep::on(ctx.conn)
@@ -141,11 +154,17 @@ impl Last {
         {
             return;
         }
-        if let Err(why) = Sender::new(state_dir, sessions).send(&session, line) {
-            log::action(&format!(
+        match Sender::new(state_dir, sessions).send(&session, line) {
+            Ok(Sent::Typed) => {
+                let _ = keep::Keep::on(ctx.conn).note_del(HELD, key);
+            }
+            Ok(Sent::NotNow) => {
+                let _ = keep::Keep::on(ctx.conn).note_put(HELD, key, line);
+            }
+            Err(why) => log::action(&format!(
                 "{key}: the session {} was not told of the rebase: {why}",
                 session.id
-            ));
+            )),
         }
     }
 }

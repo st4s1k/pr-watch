@@ -5,11 +5,13 @@ use prw_errors::Report;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
-use prw_sessions::sender::Sender;
+use prw_sessions::sender::{Sender, Sent};
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
+
+const UNTOLD: &str = "report-untold";
 
 struct Reviewed {
     ticket: Option<prw_types::TicketKey>,
@@ -61,6 +63,46 @@ impl<'a> Reported<'a> {
         error.send(self.state_dir);
     }
 
+    pub fn waits(conn: &Db, id: &str) -> bool {
+        keep::Keep::on(conn)
+            .note_get(UNTOLD, id)
+            .ok()
+            .flatten()
+            .is_some()
+    }
+
+    pub fn sweep(&self, conn: &Db) {
+        for (id, held) in keep::Keep::on(conn).notes(UNTOLD).unwrap_or_default() {
+            let (ticket, said) = held.split_once('\n').unwrap_or(("", &held));
+            let session = ticket
+                .parse()
+                .ok()
+                .and_then(|ticket: prw_types::TicketKey| {
+                    Record::story_of(conn, &ticket).ok().flatten()
+                })
+                .filter(|session| session.state != "ended");
+            let done = match session {
+                None => true,
+                Some(session) => {
+                    match Sender::new(self.state_dir, self.sessions).send(&session, said) {
+                        Ok(Sent::NotNow) => false,
+                        Ok(Sent::Typed) => {
+                            log::action(&format!("{}: report {id} told", session.id));
+                            true
+                        }
+                        Err(why) => {
+                            self.failed(&id, session.id.as_str(), &why.to_string());
+                            true
+                        }
+                    }
+                }
+            };
+            if done {
+                let _ = keep::Keep::on(conn).note_del(UNTOLD, &id);
+            }
+        }
+    }
+
     pub fn told(&self, conn: &Db, reporter: &str, id: &str, text: &str) -> Option<String> {
         let review = Reviewed::of(conn, reporter)?;
         let ticket = review.ticket.as_ref()?;
@@ -72,7 +114,12 @@ impl<'a> Reported<'a> {
             text.trim()
         );
         match Sender::new(self.state_dir, self.sessions).send(&session, &said) {
-            Ok(()) => {
+            Ok(Sent::NotNow) => {
+                let held = format!("{ticket}\n{said}");
+                let _ = keep::Keep::on(conn).note_put(UNTOLD, id, &held);
+                None
+            }
+            Ok(Sent::Typed) => {
                 log::action(&format!(
                     "{}: review of #{} reported (record {id}): told {}",
                     review.story, review.number, session.id

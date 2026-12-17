@@ -1,5 +1,6 @@
 use crate::read::Read;
 use crate::Error;
+use crate::Heard;
 use prw_store::store::Db;
 use prw_store::story::{Decision, Story};
 use prw_types::clock;
@@ -266,9 +267,12 @@ impl Others<'_> {
                  say what you read with `ticket-workflow decided {key} {id} \"<what you read>\"`.",
                 one["for"].as_str().unwrap_or("others")
             );
-            let sent = run.tell(conn, key, &told).map_err(|why| {
-                Error::Refused(format!("No session of PR Watch's took your answer: {why}"))
-            })?;
+            let sent = run
+                .tell(conn, key, &told)
+                .and_then(Heard::typed)
+                .map_err(|why| {
+                    Error::Refused(format!("No session of PR Watch's took your answer: {why}"))
+                })?;
             format!("Sent to {sent}")
         } else {
             one["decided"] = json!(text);

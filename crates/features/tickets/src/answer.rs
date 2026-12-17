@@ -1,4 +1,5 @@
 use crate::Error;
+use crate::Heard;
 use crate::InstructionsError;
 use prw_core::config::Settings;
 use prw_store::registry::Registry;
@@ -90,7 +91,7 @@ impl Answer<'_> {
                 } else {
                     format!("Your user answers: {said}")
                 };
-                run.tell(conn, key, &told)
+                run.tell(conn, key, &told).and_then(Heard::typed)
             })
             .map_err(|why| Error::Refused(format!("Its session did not get your answer: {why}")))?;
         Question::answered(reg, conn, key, now)?;

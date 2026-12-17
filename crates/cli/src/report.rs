@@ -50,12 +50,19 @@ impl ReportWord<'_> {
             Reported::of(self.state_dir, self.adapters.sessions())
                 .told(&conn, &session, &record.id, text);
         }
+        let waits =
+            store::open(&self.state_dir.db()).is_ok_and(|conn| Reported::waits(&conn, &record.id));
         Ok(if args.json() {
             let mut one = record.json();
             one["new"] = json!(new);
             wire::json(json!({"error": one}))
         } else {
-            format!("{}: {}\n", record.id, record.message)
+            let after = if waits {
+                "The story's session waits for your approval in its window: it hears this after.\n"
+            } else {
+                ""
+            };
+            format!("{}: {}\n{after}", record.id, record.message)
         })
     }
 }

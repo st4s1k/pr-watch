@@ -980,3 +980,36 @@ fn pulse_run_keeps_stamp_in_memory_without_touching_db_and_respects_60s_window()
     assert!(ran_fresh, "fresh process runs at once");
     assert_eq!(reader.rx().data_version().unwrap(), version_before);
 }
+
+#[test]
+fn a_nudge_at_a_prompt_is_not_counted_and_goes_once_after_the_prompt() {
+    let mut w = world("nudgeprompt");
+    let session = Record {
+        host: Some(sid("fix-1")),
+        ..working(&mut w, "fix-1", Kind::Fix)
+    };
+    let mut sessions = MockSessions::new();
+    sessions.expect_send().times(1).returning(|_, _| Ok(()));
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let nudge = |w: &mut World, state: Session, at: i64| {
+        Record::set_state(&mut w.conn, &session.id, state).unwrap();
+        let mut pulse = Pulse::new(
+            &mut w.conn,
+            &w.dir,
+            &sessions,
+            &programs,
+            &claude,
+            &notifier,
+            None,
+        );
+        pulse.do_act(Act::Nudge(session.clone(), Sign::Silent, "f1".into()), at);
+        pulse.sent(&session).0
+    };
+
+    assert_eq!(nudge(&mut w, Session::WaitsForApproval, T0 + 1000), 0);
+    assert_eq!(nudge(&mut w, Session::Idle, T0 + 1100), 1);
+}

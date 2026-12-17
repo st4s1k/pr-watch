@@ -2,7 +2,7 @@ use prw_action::action::{Button, FixButton, Tell, Told};
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
 use prw_core::sessions::Sessions;
-use prw_sessions::sender::Sender;
+use prw_sessions::sender::{Sender, Sent};
 use prw_store::store::Db;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
@@ -30,6 +30,7 @@ use crate::{tell, Error};
 pub type Said = (bool, String);
 
 const PUSH_SWITCH: &str = "auto_push";
+const HELD: &str = "send-held";
 
 pub struct Press;
 
@@ -104,7 +105,18 @@ impl Press {
         );
         let ids = open.ids();
         match Sender::new(state_dir, sessions).send(&session, &text) {
-            Ok(()) => {
+            Ok(Sent::NotNow) => {
+                let _ = keep::Keep::on(ctx.conn).note_put(HELD, &key, &ids);
+                (
+                    false,
+                    format!(
+                        "{toast}: {} waits for your approval in its window; it is sent once you answered",
+                        session.id
+                    ),
+                )
+            }
+            Ok(Sent::Typed) => {
+                let _ = keep::Keep::on(ctx.conn).note_del(HELD, &key);
                 let _ = tell::Tell::of(session.id.as_str(), &key).heard(
                     ctx.conn,
                     &open.heard(),
@@ -124,6 +136,22 @@ impl Press {
                 format!("{toast}: {} did not take it: {why}", session.id),
             ),
         }
+    }
+
+    pub fn resend(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+    ) -> Result<(), prw_types::failure::Failure> {
+        for (key, ids) in keep::Keep::on(ctx.conn).notes(HELD)? {
+            keep::Keep::on(ctx.conn).note_del(HELD, &key)?;
+            let Ok(pr) = key.parse::<PrKey>() else {
+                continue;
+            };
+            let ids: Vec<&str> = ids.split(',').filter(|id| !id.is_empty()).collect();
+            Self::send(ctx, state_dir, sessions, &pr, &ids);
+        }
+        Ok(())
     }
 
     pub fn card_switch(

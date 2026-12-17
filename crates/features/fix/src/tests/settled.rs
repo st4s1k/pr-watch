@@ -2,6 +2,7 @@ use prw_core::log;
 use prw_pr::engine::STAGED_MESSAGE;
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
+use prw_sessions::record::Record;
 
 use crate::hand::Hand;
 use crate::messageasks::ASK_SEEN;
@@ -370,4 +371,51 @@ fn settled_with_a_file_path_as_the_reply_is_refused() {
     );
     assert!(!drafted(&world));
     assert_eq!(world.said("t-1"), None);
+}
+
+fn session_in(world: &mut World, state: &str) {
+    let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
+    let record = Record {
+        kind: prw_core::session::Kind::Fix,
+        pr: KEY.into(),
+        host: Some(sid.clone()),
+        ..Record::new(sid)
+    };
+    Record::claim(&mut world.conn, &record, false).unwrap();
+    in_state(world, state);
+}
+
+fn in_state(world: &World, state: &str) {
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = ?1, event_at = ?2",
+                prw_store::store::params![state, prw_types::clock::now()],
+            )
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_change_handed_to_a_session_at_a_prompt_is_told_once_at_the_check_after_the_prompt() {
+    let mut world = told("hand-prompt");
+    world.auto_fix();
+    session_in(&mut world, "waits_for_approval");
+    hand(&mut world, "rename the field");
+    let state_dir = world.state_dir.clone();
+    let mut mocks = Mocks::default();
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    mocks
+        .sessions
+        .expect_send()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    for _ in 0..2 {
+        crate::act::Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir)).unwrap();
+        in_state(&world, "idle");
+    }
 }

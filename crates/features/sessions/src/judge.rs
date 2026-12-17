@@ -21,7 +21,7 @@ use crate::end::End;
 use crate::launch::{Launcher, Started};
 use crate::options::{Job, Pass};
 use crate::record::{Change, Record};
-use crate::sender::Sender;
+use crate::sender::{Sender, Sent};
 use crate::signs::Sign;
 use crate::tail::Call;
 use crate::watchlog::{Entry, WatchLog};
@@ -202,7 +202,9 @@ impl Judge<'_> {
 
     pub fn tell(&mut self, id: &str, text: &str, now: i64) -> Result<(), Error> {
         let session = self.live(id)?;
-        Sender::new(self.state_dir, self.sessions).send(&session, text)?;
+        if Sender::new(self.state_dir, self.sessions).send(&session, text)? == Sent::NotNow {
+            return Err(Error::WaitsForApproval(session.id.to_string()));
+        }
         self.moved(&session, &format!("told: {text}"), now);
         Ok(())
     }

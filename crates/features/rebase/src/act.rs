@@ -65,6 +65,7 @@ impl Act<'_> {
             notifier: self.notifier,
             jira: self.jira,
         };
+        Last::resend(ctx, state_dir, self.sessions);
         if let Err(why) = Self::each(ctx, rebases) {
             log::action(&format!("rebase: {}", why.line));
         }

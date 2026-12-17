@@ -4,23 +4,29 @@ use prw_action::action::{CardTalk, TalkWord};
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_sessions::history::History;
+use prw_sessions::sender::Sender;
 use prw_store::chat::{Chat, ENDED};
 use prw_store::store::Db;
 use prw_types::failure::{usage, Failure};
+use prw_types::statedir::StateDir;
 
 use crate::ask::Ask;
 use crate::card::Card;
 use crate::members::{Member, Members};
 
 pub struct CardWords<'a> {
-    sessions: &'a dyn Sessions,
+    door: Sender<'a>,
     me: &'a str,
     now: i64,
 }
 
 impl<'a> CardWords<'a> {
-    pub fn new(sessions: &'a dyn Sessions, me: &'a str, now: i64) -> Self {
-        Self { sessions, me, now }
+    pub fn new(state_dir: &'a StateDir, sessions: &'a dyn Sessions, me: &'a str, now: i64) -> Self {
+        Self {
+            door: Sender::new(state_dir, sessions),
+            me,
+            now,
+        }
     }
 
     pub fn run(
@@ -70,7 +76,7 @@ impl<'a> CardWords<'a> {
                     )));
                 }
                 Ask::tell(
-                    self.sessions,
+                    &self.door,
                     conn,
                     &chat,
                     &member.record,

@@ -399,7 +399,7 @@ impl<'a> Press<'a> {
                 limit: None,
             }],
         )?;
-        self.start.tell(ctx, key, "\u{1b}");
+        self.start.escape(ctx, key);
         Ok(())
     }
 

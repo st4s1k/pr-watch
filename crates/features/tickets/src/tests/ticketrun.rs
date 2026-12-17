@@ -239,6 +239,8 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
         "PRJ-3004",
         "Your task still has open items: the plan. Continue with them.",
     )
+    .unwrap()
+    .typed()
     .unwrap();
 
     drop(conn);
@@ -1015,6 +1017,141 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
     assert!(err.to_string().contains("boom"), "{err}");
     assert_eq!(Ticket::of(&conn, "PRJ-2125").step(), Some(Step::Stopped));
 
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+fn session_state(conn: &Db, state: &str) {
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = ?1",
+            prw_store::store::params![state],
+        )
+    })
+    .unwrap();
+}
+
+#[test]
+fn the_finish_word_at_a_prompt_is_owed_and_told_once_at_a_later_check() {
+    let (path, dir, mut conn, reg) = setup("finish-prompt", true);
+    let data = Read::kept(&conn);
+    session_state(&conn, "waits_for_approval");
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .times(1)
+        .with(
+            eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
+            function(|text: &str| text.contains("After the merge")),
+        )
+        .returning(|_, _| Ok(()));
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let flow = Flow {
+        run: &run,
+        reg: &reg,
+        now: T0 + 120,
+    };
+
+    flow.follow(&mut conn, &data);
+    let owed = keep::Keep::on(&conn).note_get("owes-finish", KEY).unwrap();
+    session_state(&conn, "idle");
+    let again = flow.follow(&mut conn, &data);
+    let third = flow.follow(&mut conn, &data);
+
+    assert_eq!(owed.as_deref(), Some("1"));
+    assert!(
+        again
+            .iter()
+            .any(|line| line.contains("session PRJ-2-orders-build told")),
+        "{again:?}"
+    );
+    assert!(third.is_empty(), "{third:?}");
+    assert_eq!(
+        keep::Keep::on(&conn).note_get("owes-finish", KEY).unwrap(),
+        None
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_teammates_comment_at_a_prompt_is_not_marked_seen_and_is_told_once_at_the_check_after() {
+    use prw_core::jira::ticket::Comment;
+    use prw_core::ticketboard::MockTicketBoard;
+
+    let (path, dir, mut conn, _reg) = setup("comment-prompt", true);
+    let data = Read::kept(&conn);
+    let ticket = Ticket::of(&conn, KEY);
+    assert!(ticket.last_session(&conn).is_some());
+    keep::Keep::on(&conn)
+        .note_put("ticket-comment-seen", KEY, "1")
+        .unwrap();
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| {
+        Ok(vec![Comment::from_rest(&json!({
+            "id": "2",
+            "author": {"displayName": "Alex"},
+            "body": "Please check this."
+        }))])
+    });
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .times(1)
+        .with(
+            eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
+            function(|text: &str| text.contains("a teammate commented on PRJ-2")),
+        )
+        .returning(|_, _| Ok(()));
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let back = crate::back::Back {
+        board: &board,
+        data: &data,
+    };
+
+    session_state(&conn, "waits_for_approval");
+    let held = back.follow(&mut conn, &run);
+    let seen_held = keep::Keep::on(&conn)
+        .note_get("ticket-comment-seen", KEY)
+        .unwrap();
+    session_state(&conn, "idle");
+    let after = back.follow(&mut conn, &run);
+    let third = back.follow(&mut conn, &run);
+
+    assert_eq!(seen_held.as_deref(), Some("1"));
+    assert!(held[0].contains("waits for your approval"), "{held:?}");
+    assert!(after[0].contains("told to session"), "{after:?}");
+    assert!(third.is_empty(), "{third:?}");
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

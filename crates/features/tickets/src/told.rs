@@ -1,7 +1,9 @@
 use prw_core::sessions::Sessions;
 use prw_sessions::record::Record;
+use prw_sessions::sender::{Sender, Sent};
 use prw_store::check::Round;
 use prw_store::store::{params, Db, SqlError};
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::asks::Asks;
@@ -24,13 +26,18 @@ fn line(ask: &Value) -> String {
 }
 
 pub struct Told<'a> {
+    state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     conn: &'a mut Db,
 }
 
 impl<'a> Told<'a> {
-    pub fn of(sessions: &'a dyn Sessions, conn: &'a mut Db) -> Self {
-        Self { sessions, conn }
+    pub fn of(state_dir: &'a StateDir, sessions: &'a dyn Sessions, conn: &'a mut Db) -> Self {
+        Self {
+            state_dir,
+            sessions,
+            conn,
+        }
     }
 
     fn session_of(&self, ask: &Value) -> Option<Record> {
@@ -77,10 +84,11 @@ impl<'a> Told<'a> {
         if !self.take(id) {
             return;
         }
-        let sent = session
-            .host
-            .as_ref()
-            .is_some_and(|host| self.sessions.send(host, &line(ask)).is_ok());
+        let sent = session.host.as_ref().is_some_and(|host| {
+            Sender::new(self.state_dir, self.sessions)
+                .to_host(host, &line(ask))
+                .is_ok_and(|sent| sent == Sent::Typed)
+        });
         if !sent {
             Asks::edit(self.conn, id, &[], |one| one["told"] = json!(false));
         }
@@ -88,7 +96,7 @@ impl<'a> Told<'a> {
 }
 
 pub fn sweep(round: &mut Round, sessions: &dyn Sessions) {
-    let mut told = Told::of(sessions, &mut *round.conn);
+    let mut told = Told::of(round.state_dir, sessions, &mut *round.conn);
     let all = Asks::all(told.conn);
     for ask in all {
         if ask["state"] == "created"

@@ -12,14 +12,18 @@ use super::*;
 
 #[derive(Default)]
 struct Heard {
+    holds: std::cell::Cell<bool>,
     told: RefCell<Vec<String>>,
     reopened: RefCell<Vec<(String, String)>>,
 }
 
 impl Hears for Heard {
-    fn tell(&self, _session: &Record, text: &str) -> Result<(), Error> {
+    fn tell(&self, _session: &Record, text: &str) -> Result<Sent, Error> {
+        if self.holds.get() {
+            return Ok(Sent::NotNow);
+        }
         self.told.borrow_mut().push(text.into());
-        Ok(())
+        Ok(Sent::Typed)
     }
 
     fn reopen(&self, session: &Record, text: &str) -> Result<(), Error> {
@@ -167,4 +171,20 @@ fn a_later_push_reopens_only_for_a_reply_not_yet_named() {
         !text.contains("thread-one") && text.contains("thread-two"),
         "{text}"
     );
+}
+
+#[test]
+fn a_word_to_a_session_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
+    let world = pushed("settle-prompt", &[]);
+    let heard = Heard::default();
+    heard.holds.set(true);
+    word(&world, &heard);
+    let held = heard.told.borrow().len();
+    heard.holds.set(false);
+
+    SettleWord { hears: &heard }.resend(&world.conn, KEY);
+    SettleWord { hears: &heard }.resend(&world.conn, KEY);
+
+    assert_eq!(held, 0);
+    assert_eq!(heard.told.borrow().len(), 1);
 }

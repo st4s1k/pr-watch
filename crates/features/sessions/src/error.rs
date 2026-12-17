@@ -17,6 +17,8 @@ pub enum Error {
     },
     #[error("{0}")]
     Stored(String),
+    #[error("{0} waits for your approval in its window; nothing was sent")]
+    WaitsForApproval(String),
     #[error(transparent)]
     Start(#[from] prw_core::session::StartError),
     #[error(transparent)]

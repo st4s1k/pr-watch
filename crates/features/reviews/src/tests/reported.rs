@@ -73,3 +73,52 @@ fn a_report_the_session_did_not_take_is_told_to_nobody() {
     let told = Reported::of(&state_dir, &w.sessions).told(&w.conn, REVIEW, "r1", "it broke");
     assert_eq!(told, None);
 }
+
+fn set_state(conn: &mut prw_store::store::Db, id: &str, state: &str) {
+    conn.write(|tx| tx.exec("UPDATE sessions SET state = ?2 WHERE id = ?1", [id, state]))
+        .unwrap();
+}
+
+#[test]
+fn a_report_to_a_session_at_a_prompt_is_kept_and_told_once_after_it() {
+    let mut w = world(true);
+    set_state(&mut w.conn, PLAN, "waits_for_approval");
+    let plan: prw_types::SessionId = PLAN.parse().unwrap();
+    w.sessions
+        .expect_send()
+        .with(
+            eq(plan),
+            eq("ORD-5 review of #301 reported: it broke (record r1)"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    let state_dir = w.state_dir();
+    let reported = Reported::of(&state_dir, &w.sessions);
+
+    let held = reported.told(&w.conn, REVIEW, "r1", "it broke");
+    let kept = Reported::waits(&w.conn, "r1");
+    reported.sweep(&w.conn);
+    let still = Reported::waits(&w.conn, "r1");
+    set_state(&mut w.conn, PLAN, "idle");
+    reported.sweep(&w.conn);
+    reported.sweep(&w.conn);
+
+    assert_eq!(held, None);
+    assert!(kept && still);
+    assert!(!Reported::waits(&w.conn, "r1"));
+}
+
+#[test]
+fn a_kept_report_whose_story_session_ended_is_dropped_and_nothing_is_sent() {
+    let mut w = world(true);
+    set_state(&mut w.conn, PLAN, "waits_for_approval");
+    w.sessions.expect_send().times(0);
+    let state_dir = w.state_dir();
+    let reported = Reported::of(&state_dir, &w.sessions);
+    reported.told(&w.conn, REVIEW, "r1", "it broke");
+
+    set_state(&mut w.conn, PLAN, "ended");
+    reported.sweep(&w.conn);
+
+    assert!(!Reported::waits(&w.conn, "r1"));
+}

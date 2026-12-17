@@ -5,9 +5,10 @@ use prw_core::session::Kind;
 use prw_errors::{Record as Errors, Report};
 use prw_pr::engine::{AppReady, Ctx, APP_DRAFT, APP_READY};
 use prw_pr::picture::Picture;
+use prw_pr::request::PullRequest;
 use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
-use prw_sessions::sender::Sender;
+use prw_sessions::sender::{Sender, Sent};
 use prw_store::keep::Keep;
 use prw_store::story::Story;
 use prw_types::failure::Failure;
@@ -18,6 +19,13 @@ use crate::message::Open;
 use crate::press::Press;
 
 pub(crate) struct DraftReady;
+
+enum Word {
+    Told,
+    Waits,
+    Broke(String),
+    NoSession(String),
+}
 
 impl DraftReady {
     pub(crate) fn run(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
@@ -42,16 +50,38 @@ impl DraftReady {
 
     fn words(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
         for key in Self::keys(ctx, APP_READY)? {
-            AppReady::clear(ctx.conn, &key)?;
-            let Ok(pic) = ctx.picture(&key) else {
+            let source = format!("ready-word:{key}");
+            let open = PullRequest::is_open_at(ctx, &key);
+            let pic = ctx
+                .picture(&key)
+                .ok()
+                .filter(|pic| open && !pic.flags.draft);
+            let Some(pic) = pic else {
+                AppReady::clear(ctx.conn, &key)?;
+                Errors::recovered(fixes.state_dir, &source);
                 continue;
             };
-            if let Some(why) = Self::unsent(ctx, fixes, &key, &pic) {
-                log::action(&why);
-                let mut error = Report::new(&format!("ready-word:{key}"), "warning", &why);
-                error.fix_hint =
-                    Some("Tell the ticket's session to post the status comment.".into());
-                error.send(fixes.state_dir);
+            match Self::unsent(ctx, fixes, &key, &pic) {
+                Word::Told => {
+                    AppReady::clear(ctx.conn, &key)?;
+                    Errors::recovered(fixes.state_dir, &source);
+                }
+                Word::Waits => {}
+                Word::Broke(why) => {
+                    log::action(&why);
+                    let mut error = Report::new(&source, "warning", &why);
+                    error.fix_hint = Some("The next check tries again.".into());
+                    error.recovers = true;
+                    error.send(fixes.state_dir);
+                }
+                Word::NoSession(why) => {
+                    AppReady::clear(ctx.conn, &key)?;
+                    log::action(&why);
+                    let mut error = Report::new(&source, "warning", &why);
+                    error.fix_hint =
+                        Some("Tell the ticket's session to post the status comment.".into());
+                    error.send(fixes.state_dir);
+                }
             }
         }
         Ok(())
@@ -84,7 +114,7 @@ impl DraftReady {
         Errors::recovered(fixes.state_dir, &source);
     }
 
-    fn unsent(ctx: &Ctx, fixes: Fixes, key: &str, pic: &Picture) -> Option<String> {
+    fn unsent(ctx: &Ctx, fixes: Fixes, key: &str, pic: &Picture) -> Word {
         let text = format!(
             "PR Watch: {key} is ready for review on GitHub. Post the story's status comment now (\"The status comment\")."
         );
@@ -92,24 +122,26 @@ impl DraftReady {
             let id = id.parse().ok()?;
             Record::get(ctx.conn, &id).ok().flatten()
         }) {
-            return Sender::new(fixes.state_dir, fixes.sessions)
-                .send(&session, &text)
-                .err()
-                .map(|why| format!("{key}: the ready word was not sent: {why}"));
+            return match Sender::new(fixes.state_dir, fixes.sessions).send(&session, &text) {
+                Ok(Sent::Typed) => Word::Told,
+                Ok(Sent::NotNow) => Word::Waits,
+                Err(why) => Word::Broke(format!("{key}: the ready word was not sent: {why}")),
+            };
         }
         if let Some(session) = Self::ended_session(ctx, key, pic) {
-            return Launcher::resume_only(
+            return match Launcher::resume_only(
                 fixes.state_dir,
                 fixes.sessions,
                 fixes.programs,
                 fixes.jira,
                 &session.id,
                 &text,
-            )
-            .err()
-            .map(|why| format!("{key}: the ready word was not sent: {why}"));
+            ) {
+                Ok(()) => Word::Told,
+                Err(why) => Word::Broke(format!("{key}: the ready word was not sent: {why}")),
+            };
         }
-        Some(format!(
+        Word::NoSession(format!(
             "{key}: no session heard that the PR is ready, so no status comment is owed to the story"
         ))
     }

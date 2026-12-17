@@ -11,11 +11,13 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 
 use crate::firstpr::FirstPr;
+use crate::heard::Heard;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::work::Work;
 
 const NOTE: &str = "ticket-base";
+const HELD: &str = "ticket-base-held";
 const WORKING: [&str; 2] = ["build", "test"];
 
 const NEXT_STEP: &str = "Make your change fit and end your turn: PR Watch tries again at each check. Stage only after it says your folder moved.";
@@ -159,6 +161,18 @@ impl OnBase {
                         })
             })
             .collect();
+        for (key, line) in keep::Keep::on(conn).notes(HELD).unwrap_or_default() {
+            match live.iter().find(|one| one.key.to_string() == key) {
+                Some(session) => {
+                    if let Ok(Heard::Typed(_)) = run.tell_session(conn, session, &line) {
+                        let _ = keep::Keep::on(conn).note_del(HELD, &key);
+                    }
+                }
+                None => {
+                    let _ = keep::Keep::on(conn).note_del(HELD, &key);
+                }
+            }
+        }
         for session in live {
             let ticket_key = session
                 .key
@@ -179,7 +193,9 @@ impl OnBase {
             let Some(line) = OnBase::put(&here, conn, run.git, &key_str, &base, true).line() else {
                 continue;
             };
-            let _ = run.tell_session(conn, &session, &line);
+            if let Ok(Heard::Waits(_)) = run.tell_session(conn, &session, &line) {
+                let _ = keep::Keep::on(conn).note_put(HELD, &key_str, &line);
+            }
             lines.push(format!("{key_str}: {line}"));
         }
         lines

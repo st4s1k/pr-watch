@@ -2499,6 +2499,53 @@ mod layers {
     }
 }
 
+mod session_door {
+    const DOOR: [&str; 2] = [
+        "crates/features/sessions/src/sender.rs",
+        "crates/adapters/src/session/sessionhost.rs",
+    ];
+
+    fn types_into_a_session(code: &str) -> bool {
+        let tight: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+        tight.contains("sessions.send(")
+            || tight.match_indices("Client::new(").any(|(at, _)| {
+                tight[at..]
+                    .chars()
+                    .take(60)
+                    .collect::<String>()
+                    .contains(").send(")
+            })
+    }
+
+    #[test]
+    fn a_message_to_a_session_is_typed_only_through_the_sender() {
+        let direct: Vec<String> = super::code_shape::sources()
+            .into_iter()
+            .filter(|(_, path, text)| {
+                path.contains("/src/")
+                    && !DOOR.contains(&path.as_str())
+                    && types_into_a_session(&super::code_shape::code(text))
+            })
+            .map(|(_, path, _)| path)
+            .collect();
+        assert!(
+            direct.is_empty(),
+            "{direct:?} type into a session past the Sender, which holds a message while the session asks you something"
+        );
+    }
+
+    #[test]
+    fn a_planted_direct_send_is_found() {
+        assert!(types_into_a_session(
+            "self.run.sessions\n    .send(host, &text)"
+        ));
+        assert!(types_into_a_session(
+            "Client::new(state_dir).send(host, text)"
+        ));
+        assert!(!types_into_a_session("sessions.press(host, b\"\\x1b\")"));
+    }
+}
+
 mod spans_stay_on_the_mac {
     #[test]
     fn nothing_that_exports_spans_is_in_the_lock() {

@@ -33,6 +33,16 @@ fn sent(w: &mut World, text: &'static str) {
         .returning(|_, _| Ok(()));
 }
 
+fn escaped(w: &mut World) {
+    let sid: prw_types::SessionId = ID.parse().unwrap();
+    w.sessions
+        .expect_press()
+        .withf(move |id, keys| *id == sid && keys == b"\x1b")
+        .times(1)
+        .returning(|_, _| Ok(()));
+    w.sessions.expect_send().times(0);
+}
+
 fn state(w: &mut World) -> Option<String> {
     w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).state(ctx).unwrap())
 }
@@ -49,12 +59,12 @@ fn refused(said: &Said, line: &str) {
 }
 
 #[test]
-fn pause_sends_escape_once_and_holds_the_pass() {
+fn pause_presses_escape_once_without_a_message_and_holds_the_pass() {
     let mut w = World::new("pause");
     w.watched();
     w.running(ID);
     w.live(ID, Kind::Review, "working", NOW - 60);
-    sent(&mut w, "\u{1b}");
+    escaped(&mut w);
     let said = pressed(&mut w, "pause");
     assert!(said.ok, "{}", said.message);
     assert!(
@@ -708,5 +718,33 @@ fn review_now_releases_a_held_pr() {
         assert!(prw_pr::request::PullRequest::load(ctx, KEY)
             .unwrap()
             .is_in_review());
+    });
+}
+
+#[test]
+fn resume_at_a_prompt_keeps_continue_and_says_it_once_after_the_prompt() {
+    let mut w = World::new("resume-prompt");
+    w.watched();
+    w.running(ID);
+    w.live(ID, Kind::Review, "waits_for_approval", NOW - 60);
+    moved(&mut w, PassEvent::Pause, Who::You);
+    sent(&mut w, "continue");
+    let said = pressed(&mut w, "resume");
+    assert!(said.ok, "{}", said.message);
+    let kept = w.ctx(|_, _, _, ctx| {
+        prw_store::keep::Keep::on(ctx.conn)
+            .notes("continue-held")
+            .unwrap()
+            .len()
+    });
+    assert_eq!(kept, 1);
+    w.conn
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [ID]))
+        .unwrap();
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let start = Start::of(state_dir, sessions, programs, &link, &notifier);
+        start.send_held(ctx);
+        start.send_held(ctx);
     });
 }

@@ -1,7 +1,7 @@
 use crate::Error;
 use prw_core::session::{ClientError, Kind};
-use prw_core::sessions::Sessions;
 use prw_sessions::record::{Change, Record};
+use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::Session;
 use prw_store::chat::Chat;
 use prw_store::store::{params, AsRx, Db, Row, SqlResult};
@@ -132,7 +132,7 @@ impl Ask {
 
     pub fn answer(
         &self,
-        sessions: &dyn Sessions,
+        door: &Sender<'_>,
         conn: &mut Db,
         chat: &Chat,
         text: &str,
@@ -148,7 +148,7 @@ impl Ask {
             let _ = self.close(conn);
             return None;
         };
-        Some(Self::tell(sessions, conn, chat, &record, text, now))
+        Some(Self::tell(door, conn, chat, &record, text, now))
     }
 
     pub fn prepare_answer(
@@ -241,14 +241,20 @@ impl Ask {
     pub fn finish_deliver(
         conn: &mut Db,
         mut pending: PendingAskSend,
-        outcome: Result<(), ClientError>,
+        outcome: Result<Sent, ClientError>,
         now: i64,
     ) -> Result<Delivery, Error> {
-        if let Err(why) = outcome {
+        let sent = outcome.as_ref().is_ok_and(|sent| *sent == Sent::Typed);
+        if !sent {
             pending.ask.state = pending.was;
             pending.ask.at = pending.was_at;
             pending.ask.put(conn)?;
+        }
+        if let Err(why) = outcome {
             return Err(why.into());
+        }
+        if !sent {
+            return Ok(Delivery::Prompt);
         }
         if pending.hooked {
             let change = Change {
@@ -263,7 +269,7 @@ impl Ask {
 
     fn deliver(
         &mut self,
-        sessions: &dyn Sessions,
+        door: &Sender<'_>,
         conn: &mut Db,
         session: &Record,
         now: i64,
@@ -271,7 +277,7 @@ impl Ask {
         match self.prepare_deliver(conn, session, now)? {
             Deliver::Done(delivery) => Ok(delivery),
             Deliver::Send(pending) => {
-                let outcome = sessions.send(&pending.host, &pending.text);
+                let outcome = door.to_host(&pending.host, &pending.text);
                 Self::finish_deliver(conn, *pending, outcome, now)
             }
         }
@@ -317,7 +323,9 @@ impl Ask {
             Chat::status(
                 conn,
                 &chat.id,
-                &format!("{name} waits for your approval in its window"),
+                &format!(
+                    "{name} waits for your approval in its window; it is sent once you answered"
+                ),
                 now,
             );
         }
@@ -325,7 +333,7 @@ impl Ask {
     }
 
     pub fn tell(
-        sessions: &dyn Sessions,
+        door: &Sender<'_>,
         conn: &mut Db,
         chat: &Chat,
         session: &Record,
@@ -336,7 +344,7 @@ impl Ask {
         let delivery = match Self::prepare_tell(conn, chat, session, text, now)? {
             Deliver::Done(delivery) => delivery,
             Deliver::Send(pending) => {
-                let outcome = sessions.send(&pending.host, &pending.text);
+                let outcome = door.to_host(&pending.host, &pending.text);
                 Self::finish_deliver(conn, *pending, outcome, now)?
             }
         };
@@ -345,7 +353,7 @@ impl Ask {
             Delivery::Sent | Delivery::Queued => format!("Queued for {name}"),
             Delivery::Prompt => {
                 return Ok(format!(
-                    "{name} waits for your approval in its window; nothing was sent"
+                    "{name} waits for your approval in its window; your message is sent once you answered"
                 ));
             }
         };
@@ -355,7 +363,7 @@ impl Ask {
         Ok(format!("{line}; it cannot answer here"))
     }
 
-    pub fn deliver_queued(sessions: &dyn Sessions, conn: &mut Db, now: i64) {
+    pub fn deliver_queued(door: &Sender<'_>, conn: &mut Db, now: i64) {
         for mut ask in Self::in_state(conn, "queued") {
             let Some(session) = ask
                 .session
@@ -367,7 +375,7 @@ impl Ask {
                 let _ = ask.close(conn);
                 continue;
             };
-            if let Err(why) = ask.deliver(sessions, conn, &session, now) {
+            if let Err(why) = ask.deliver(door, conn, &session, now) {
                 prw_core::log::action(&format!(
                     "chat {}: {} was not told: {why}",
                     ask.chat, ask.session

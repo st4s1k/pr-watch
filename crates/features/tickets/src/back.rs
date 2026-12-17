@@ -6,6 +6,7 @@ use prw_store::store::Db;
 use prw_types::TicketKey;
 use serde_json::Value;
 
+use crate::heard::Heard;
 use crate::read;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
@@ -73,8 +74,12 @@ impl Back<'_> {
                 .collect();
             if !new.is_empty() {
                 match run.tell(conn, &key, &told(&key, &new, session.cli)) {
-                    Ok(id) => {
+                    Ok(Heard::Typed(id)) => {
                         lines.push(format!("{key}: a teammate's comment told to session {id}"));
+                    }
+                    Ok(Heard::Waits(id)) => {
+                        lines.push(format!("{key}: session {id} waits for your approval, the comment is told after"));
+                        continue;
                     }
                     Err(why) => {
                         lines.push(format!("{key}: a teammate's comment was not told: {why}"));

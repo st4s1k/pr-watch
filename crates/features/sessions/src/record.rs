@@ -109,6 +109,10 @@ impl Record {
         }
     }
 
+    pub fn waits_for_approval(&self) -> bool {
+        self.state == "waits_for_approval"
+    }
+
     pub fn hears(&self) -> bool {
         !matches!(self.kind, Kind::Conflict | Kind::Check)
     }

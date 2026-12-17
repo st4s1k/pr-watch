@@ -181,7 +181,7 @@ fn a_round_shows_as_questions_and_goes_to_the_session_as_one_message() {
 }
 
 #[test]
-fn a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again() {
+fn a_refused_send_keeps_the_last_answer_so_the_next_press_sends_again() {
     let (path, dir, mut conn, reg) = world("refused", false);
     let mut sessions = MockSessions::new();
     sessions.expect_send().times(0);
@@ -222,7 +222,7 @@ fn a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again() {
     .unwrap_err()
     .to_string();
     assert!(first_err.contains("no session"), "{first_err}");
-    assert_eq!(Round::shown(&conn, KEY).unwrap()["left"], 1);
+    assert_eq!(Round::shown(&conn, KEY).unwrap()["left"], 0);
 
     let again_err = Round::press(
         &reg,
@@ -407,6 +407,55 @@ fn a_round_cleared_without_sending_shows_no_answer_as_given() {
     assert_eq!(settled["open"], false);
     assert_eq!(settled["items"][0]["said"], "");
     assert_eq!(settled["items"][0]["accepted"], false);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_chat_reply_at_a_prompt_keeps_the_round_open_and_sends_the_answers_once_after() {
+    let (path, dir, mut conn, reg) = world("reply-prompt", true);
+    conn.write(|tx| tx.exec("UPDATE sessions SET state = 'waits_for_approval'", []))
+        .unwrap();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .times(1)
+        .with(
+            mockall::predicate::always(),
+            function(|text: &str| {
+                text.contains("Accepted your recommended answer: A nullable one")
+            }),
+        )
+        .returning(|_, _| Ok(()));
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let accept = [json!({"n": 0, "accept": true})];
+    Round::press(&reg, &mut conn, &run, KEY, &accept, 120).unwrap();
+    let chat = Chat::find_open(&conn, &json!({"key": KEY})).unwrap();
+
+    Question::replied_in(&reg, &mut conn, &run, &chat.id, 130).unwrap();
+    let held = Question::asked(&conn, KEY);
+    conn.write(|tx| tx.exec("UPDATE sessions SET state = 'idle'", []))
+        .unwrap();
+    Question::replied_in(&reg, &mut conn, &run, &chat.id, 140).unwrap();
+    Question::replied_in(&reg, &mut conn, &run, &chat.id, 150).unwrap();
+
+    assert!(held.is_some(), "the answers are not lost");
+    assert_eq!(Question::asked(&conn, KEY), None);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

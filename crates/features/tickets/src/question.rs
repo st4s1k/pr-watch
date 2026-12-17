@@ -169,8 +169,11 @@ impl Question {
             });
         match latest {
             Some(key) => {
-                crate::round::Round::send_marked(conn, run, &key)?;
-                Self::answered(reg, conn, &key, now)
+                if crate::round::Round::send_marked(conn, run, &key)? {
+                    Self::answered(reg, conn, &key, now)
+                } else {
+                    Ok(())
+                }
             }
             None => Ok(()),
         }

@@ -23,7 +23,7 @@ use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::{Looked, Owner};
 use prw_sessions::record::Record;
-use prw_sessions::sender::Sender;
+use prw_sessions::sender::{Sender, Sent};
 use prw_store::check::Round;
 use prw_store::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
 use prw_store::door::{self, Kept};
@@ -40,6 +40,7 @@ use crate::holder::Held;
 use crate::message::Open;
 use crate::messageasks::MessageAsks;
 use crate::nudge::Nudge;
+use crate::press::Press;
 use crate::stalled::Stalled;
 use crate::tell::Tell;
 use crate::{unblocked, Error};
@@ -110,6 +111,7 @@ impl Act<'_> {
             .and_then(|()| Self::merged(ctx, fixes.state_dir, fixes.sessions))
             .and_then(|()| Self::network(ctx, fixes.state_dir, fixes.sessions))
             .and_then(|()| Stalled::run(ctx, fixes.state_dir, fixes.sessions))
+            .and_then(|()| Press::resend(ctx, fixes.state_dir, fixes.sessions))
             .and_then(|()| DraftReady::run(ctx, fixes))
     }
 
@@ -541,9 +543,13 @@ impl Act<'_> {
             }
             if let Some(session) = Tell::holder(ctx.conn, key) {
                 let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
-                if let Err(why) = Sender::new(state_dir, sessions).send(&session, &text) {
-                    log::action(&format!("{key}: {} was not told: {why}", session.id));
-                    continue;
+                match Sender::new(state_dir, sessions).send(&session, &text) {
+                    Ok(Sent::Typed) => {}
+                    Ok(Sent::NotNow) => continue,
+                    Err(why) => {
+                        log::action(&format!("{key}: {} was not told: {why}", session.id));
+                        continue;
+                    }
                 }
             }
             keep::Keep::on(ctx.conn).note_del("net", &name)?;

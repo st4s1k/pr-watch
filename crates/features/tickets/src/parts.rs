@@ -8,6 +8,7 @@ use prw_pr::waits::Mark;
 use prw_sessions::launch::Launcher;
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
+use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::{end::End, launch};
 use prw_store::keep;
 use prw_store::store::Db;
@@ -275,9 +276,12 @@ impl Parts<'_> {
                 .host
                 .as_ref()
                 .ok_or_else(|| prw_core::session::ClientError::NotRunning(String::new()))
-                .and_then(|host| self.run.sessions.send(host, &text));
+                .and_then(|host| {
+                    Sender::new(self.run.state_dir, self.run.sessions).to_host(host, &text)
+                });
             match sent {
-                Ok(()) => {
+                Ok(Sent::NotNow) => {}
+                Ok(Sent::Typed) => {
                     now.built = true;
                     Self::keep_it(conn, &session_key, &now);
                     lines.push(format!("{ticket}: Build it: its part in {repo} was told"));

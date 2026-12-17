@@ -636,6 +636,30 @@ mod session_events {
     }
 
     #[test]
+    fn a_word_sent_to_a_session_at_a_prompt_is_refused_and_types_nothing_until_the_prompt_ends() {
+        let w = World::new(CONFIG);
+        *w.now.borrow_mut() = T0.into();
+        assert_eq!(fix(&w, "a", "")["id"], the_id());
+        assert_eq!(w.event("a", the_id(), "approval", "").code, 0);
+
+        let held = w.s.prw(&["send", the_id(), "go on"]);
+        let told = w.s.prw(&["sessions", "tell", "orders#121", "go on"]);
+
+        assert_ne!(held.code, 0);
+        assert!(held.err.contains("waits for your approval"), "{}", held.err);
+        assert_ne!(told.code, 0);
+        assert!(told.err.contains("waits for your approval"), "{}", told.err);
+        assert!(!std::fs::read_to_string(w.log("a")).is_ok_and(|text| text.contains("go on")));
+        let stop = r#"{"last_assistant_message": "Done."}"#;
+        assert_eq!(w.event("a", the_id(), "stop", stop).code, 0);
+        let sent = w.s.prw(&["send", the_id(), "go on"]);
+        assert_eq!(sent.code, 0, "{}", sent.err);
+        assert!(wait(
+            || std::fs::read_to_string(w.log("a")).is_ok_and(|text| text.contains("go on"))
+        ));
+    }
+
+    #[test]
     fn a_sessions_hooks_move_its_state_and_a_done_closes_it_and_a_finding_resumes_it() {
         let w = World::new(CONFIG);
         *w.now.borrow_mut() = T0.into();
@@ -1631,6 +1655,7 @@ pub(crate) mod session_page {
             "{text}"
         );
 
+        assert_eq!(w.event("a", the_id(), "stop", "{}").code, 0);
         w.s.prw(&["send", the_id(), "quit"]);
         assert!(wait(|| w.sessions().is_empty()));
         assert_eq!(w.event("a", the_id(), "end", "").code, 0);

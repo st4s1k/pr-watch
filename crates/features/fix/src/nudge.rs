@@ -1,6 +1,6 @@
 use prw_core::sessions::Sessions;
 use prw_sessions::record::Record;
-use prw_sessions::sender::Sender;
+use prw_sessions::sender::{Sender, Sent};
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock::stamp;
@@ -56,10 +56,7 @@ impl Nudge {
         session: &Record,
         open: &str,
     ) -> Result<(), Error> {
-        if session.event == "approval"
-            || session.line.for_a_person()
-            || Tell::of(session.id.as_str(), key).stopped(conn)
-        {
+        if session.line.for_a_person() || Tell::of(session.id.as_str(), key).stopped(conn) {
             return Ok(());
         }
         let note = format!("{}/{key}", session.id);
@@ -77,7 +74,9 @@ impl Nudge {
             return Ok(());
         }
         let text = Self::words(&due, told) + " At 20 minutes the card turns red.";
-        Sender::new(state_dir, sessions).send(session, &text)?;
+        if Sender::new(state_dir, sessions).send(session, &text)? == Sent::NotNow {
+            return Ok(());
+        }
         for id in due {
             keep::Keep::on(conn).note_put(
                 NUDGED,

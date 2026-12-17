@@ -130,7 +130,7 @@ pub fn stamp_ms(ms: i64) -> String {
 pub fn parse_ms(text: &str) -> Option<i64> {
     let (whole, fraction) = match text.len() {
         24 => (
-            format!("{}Z", &text[..19]),
+            format!("{}Z", text.get(..19)?),
             text.get(20..23)?.parse::<i64>().ok()?,
         ),
         _ => (text.to_string(), 0),

@@ -84,3 +84,57 @@ fn a_long_line_is_cut_after_a_word() {
         "{cut}"
     );
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::{Comment, Thread};
+    use super::says;
+
+    fn replies() -> BoxedStrategy<String> {
+        Texts::new()
+            .pieces(&[
+                "> ",
+                "@lena",
+                "@omar-1",
+                "#issuecomment-1",
+                "`",
+                "```",
+                "Rename the flag.",
+                "[a](https://x/pull/1#issuecomment-2)",
+                "\u{e9}",
+                "\u{200b}",
+            ])
+            .samples(&[
+                "> Rename the flag.\n\nDone, @lena.",
+                "> [lena](https://x/pull/1#issuecomment-1): Rename the flag.\n\nok",
+                "see https://x/pull/1#issuecomment-2 and `@omar` in code",
+            ])
+            .strategy()
+    }
+
+    proptest! {
+        #[test]
+        fn a_reply_is_matched_to_the_comments_it_answers_without_stopping(
+            reply in replies(),
+            body in replies(),
+            url in replies()
+        ) {
+            let mut all = says();
+            all.push(Thread {
+                body: body.clone(),
+                url,
+                kind: "conversation".into(),
+                at: "10:03".into(),
+                by: "cy".into(),
+                ..Thread::default()
+            });
+            let _ = Comment::of("10:09", &reply).answers(&all);
+            for say in &all {
+                let quoted = Comment::quoting(say, &reply);
+                prop_assert!(quoted.ends_with(&reply));
+            }
+        }
+    }
+}

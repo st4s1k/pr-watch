@@ -118,3 +118,24 @@ fn a_null_review_time_given_the_wrong_type_is_an_error() {
     *time = json!({});
     assert!(read(&node.to_string()).is_none());
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::keys;
+
+    proptest! {
+        #[test]
+        fn ticket_keys_are_picked_out_of_any_text_without_stopping(
+            text in Texts::new()
+                .pieces(&["PRJ-12", "prj-12", "feature/", "/", "-", "_", "ORD_1-3", "\u{e9}", "PRJ-", "-12"])
+                .samples(&["feature/prj-12-retry and ORD-3", "Fix PRJ-12\u{2014}ORD-7"])
+                .strategy(),
+            branch in any::<bool>()
+        ) {
+            let found = keys(&text, branch);
+            prop_assert!(found.iter().all(|key| key.is_ascii()));
+        }
+    }
+}

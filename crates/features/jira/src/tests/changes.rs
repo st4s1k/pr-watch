@@ -101,3 +101,21 @@ fn a_ticket_is_changed_since_its_mark_only_when_jira_updated_it_later() {
     );
     let _ = fs::remove_dir_all(tickets);
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::*;
+
+    proptest! {
+        #[test]
+        fn two_texts_are_compared_line_by_line_without_stopping(
+            before in Texts::new().samples(&["one\ntwo\n\nthree", "a\r\nb"]).strategy(),
+            after in Texts::new().samples(&["one\n\nthree\nfour", "a\r\nc"]).strategy()
+        ) {
+            let _ = Changes::text_diff(&before, &after);
+            prop_assert_eq!(Changes::text_diff(&before, &before), "");
+        }
+    }
+}

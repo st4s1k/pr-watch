@@ -631,3 +631,32 @@ fn a_host_that_is_away_gets_one_try_a_call_until_it_answers() {
     assert_eq!(waited(), [2], "a host that answered gets its tries back");
     assert_eq!(handle.join().unwrap(), 2);
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use reqwest::header::{HeaderMap, HeaderValue};
+    use testkit::Texts;
+
+    use super::super::Answer;
+
+    proptest! {
+        #[test]
+        fn a_link_header_is_read_for_its_next_page_without_stopping(
+            text in Texts::new()
+                .pieces(&["<", ">", ";", ",", " rel=\"next\"", "rel=next", "\"", "\\", "https://api.test/repos/a/b/pulls?page=2"])
+                .samples(&[
+                    "<https://api.test/x?page=2>; rel=\"next\", <https://api.test/x?page=9>; rel=\"last\"",
+                    "<https://api.test/x?page=1>; title=\"a, b\\\"c\"; rel=\"prev\", <https://api.test/x?page=3>; rel=next",
+                ])
+                .strategy()
+        ) {
+            let mut headers = HeaderMap::new();
+            if let Ok(value) = HeaderValue::from_str(&text) {
+                headers.insert("link", value);
+            }
+            let answer = Answer { status: 200, headers, body: String::new() };
+            let next = answer.next_link();
+            prop_assert!(next.is_none() || text.contains('<'));
+        }
+    }
+}

@@ -226,3 +226,28 @@ fn a_table_indented_under_a_numbered_step_is_a_table_inside_that_step() {
     assert_eq!(step[1]["content"].as_array().map(Vec::len), Some(2));
     assert_eq!(list["content"][1]["content"][0]["type"], "paragraph");
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::{markdown_to_adf, unwrap};
+
+    fn markdown() -> BoxedStrategy<String> {
+        Texts::new()
+            .samples(&[
+                "A line\ncontinues here\n\n- one\n- two\n\n1. first\n2. second\n",
+                "**bold** and *star* and `code`\n```\nfenced\n```\n| a | b |\n|---|---|\n| 1 | 2 |",
+                "# Title\ntext  \nmore *x* text",
+            ])
+            .strategy()
+    }
+
+    proptest! {
+        #[test]
+        fn a_markdown_text_is_unwrapped_and_read_whole(text in markdown()) {
+            let _ = unwrap(&text);
+            prop_assert!(markdown_to_adf(&text).is_object());
+        }
+    }
+}

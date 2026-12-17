@@ -24,6 +24,8 @@ prw-core = { workspace = true, features = ["mocks"] }
 prw-reviews.workspace = true
 prw-sessions.workspace = true
 prw-tickets.workspace = true
+proptest.workspace = true
+testkit = { path = "../../testkit" }
 
 [lib]
 doctest = false

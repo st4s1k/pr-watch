@@ -233,3 +233,23 @@ fn look_with_prefetched_queries_only_new_keys() {
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::names;
+
+    proptest! {
+        #[test]
+        fn a_branch_name_is_searched_for_a_key_without_stopping(
+            branch in Texts::new()
+                .pieces(&["PRJ-12", "prj-12", "feature/", "-", "\u{130}", "\u{df}", "\u{e9}"])
+                .samples(&["feature/prj-12-retry", "\u{130}PRJ-12\u{130}"])
+                .strategy()
+        ) {
+            let _ = names(&branch, "PRJ-12");
+            let _ = names(&branch, &branch);
+        }
+    }
+}

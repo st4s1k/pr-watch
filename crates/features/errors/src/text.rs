@@ -27,7 +27,8 @@ impl Message<'_> {
     fn vary(word: &str) -> String {
         let bare = word.trim_matches(|c: char| !c.is_alphanumeric());
         let digits = |s: &str| s.chars().all(|c| c.is_ascii_digit());
-        let stamp = bare.len() >= 10 && digits(&bare[..4]) && bare[4..].starts_with('-');
+        let stamp =
+            bare.len() >= 10 && bare.get(..4).is_some_and(digits) && bare[4..].starts_with('-');
         let clock = bare.split(':').count() >= 2
             && bare.split(':').all(|part| !part.is_empty() && digits(part));
         let id = bare.len() >= 7

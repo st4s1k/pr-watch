@@ -71,3 +71,7 @@ pub use turnerror::TurnError;
 #[cfg(test)]
 #[path = "tests/error.rs"]
 mod error_words;
+
+#[cfg(test)]
+#[path = "tests/random_texts.rs"]
+mod random_texts;

@@ -41,3 +41,7 @@ pub(crate) fn moment(text: &str) -> Option<DateTime<FixedOffset>> {
 pub fn time(text: &str) -> Option<i64> {
     moment(text).map(|when| when.timestamp())
 }
+
+#[cfg(test)]
+#[path = "tests/issue.rs"]
+mod tests;

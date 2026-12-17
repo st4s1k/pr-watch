@@ -40,3 +40,7 @@ pub use reposlug::RepoSlug;
 pub use sessionid::SessionId;
 pub use settingserror::SettingsError;
 pub use ticketkey::TicketKey;
+
+#[cfg(test)]
+#[path = "tests/random_texts.rs"]
+mod random_texts;

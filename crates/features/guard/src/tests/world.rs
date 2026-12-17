@@ -88,8 +88,12 @@ pub(crate) fn limits(kind: &str, folder: &str, jira_keys: &[&str]) -> String {
 }
 
 pub(crate) fn pass(s: &World, limits: &str, folder: &str, command: &str) -> Result<Pass, Error> {
+    pass_call(s, limits, &bash_call(folder, command))
+}
+
+pub(crate) fn pass_call(s: &World, limits: &str, call: &Value) -> Result<Pass, Error> {
     let limits = Limits::parse(Cli::Claude, limits, no_cache, nowhere, untracked).unwrap();
-    ToolCall::of(&bash_call(folder, command), &limits, Some(&s.state_dir)).check()
+    ToolCall::of(call, &limits, Some(&s.state_dir)).check()
 }
 
 fn bash_call(folder: &str, command: &str) -> Value {

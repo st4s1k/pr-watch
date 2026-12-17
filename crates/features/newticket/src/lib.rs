@@ -11,3 +11,7 @@ pub mod words;
 #[cfg(test)]
 #[path = "tests/world.rs"]
 mod world;
+
+#[cfg(test)]
+#[path = "tests/random_texts.rs"]
+mod random_texts;

@@ -138,11 +138,7 @@ pub fn parse_page_json(body: &Value) -> Result<ConfluencePage, Fail> {
         .as_str()
         .or_else(|| body["version"]["when"].as_str())
         .unwrap_or("");
-    let updated = if raw_date.len() >= 10 {
-        raw_date[..10].to_string()
-    } else {
-        raw_date.to_string()
-    };
+    let updated: String = raw_date.chars().take(10).collect();
     let adf_value = &body["body"]["atlas_doc_format"]["value"];
     let doc = match adf_value {
         Value::String(raw) if !raw.trim().is_empty() => serde_json::from_str::<Value>(raw)

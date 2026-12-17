@@ -66,3 +66,28 @@ fn page_line_includes_said_and_falls_back_to_record_tool_without_log() {
     assert_eq!(line["nowSince"], "2026-11-23T14:45:20Z");
     assert_eq!(line["said"], "");
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::Live;
+    use crate::event::Event;
+
+    proptest! {
+        #[test]
+        fn a_said_text_is_shortened_and_cut_without_stopping(
+            text in Texts::new()
+                .pieces(&["/Users/x/Workspace/pr-watch/src/a.rs", "`", "(", ")", "\"", "'", "[", "]", ",", ";", ".", "://", "/", "a/b/c/d,"])
+                .samples(&["see (/Users/x/Workspace/pr-watch/crates/core/src/lib.rs), then `a/b/c/d.rs`.", "\u{201c}/\u{e9}/\u{2014}/\u{65e5}\u{672c}/x\u{201d}"])
+                .strategy(),
+            limit in 0usize..40
+        ) {
+            let shortened = Live::shorten_paths(&text);
+            prop_assert!(shortened.chars().count() <= text.chars().count());
+            let cut = Event::cut(&text, limit);
+            prop_assert!(cut.chars().count() <= limit + 1 || text.split_whitespace().count() == 0);
+            let _ = Event::one_line(&text);
+        }
+    }
+}

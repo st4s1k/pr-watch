@@ -71,3 +71,25 @@ fn every_word_that_reads_a_file_refuses_the_same_way() {
     assert_eq!(Wiki::read(path).unwrap_err().line, said);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::Wiki;
+
+    proptest! {
+        #[test]
+        fn a_text_is_checked_for_wiki_marks_without_stopping(
+            text in Texts::new()
+                .samples(&[
+                    "use {{code}} and {{\u{e9}}} here\nh2. Title\n# one\n# two\n[text|https://x.test/a] and *bold* {code}x{code}\n",
+                    "```\n# fenced\n```\n[a]\n[b|c]\n[[a|b] [c|d]\n",
+                ])
+                .strategy()
+        ) {
+            let found = Wiki::of(&text).found();
+            prop_assert_eq!(found, Wiki::of(&text).found());
+        }
+    }
+}

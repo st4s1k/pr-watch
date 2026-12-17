@@ -162,3 +162,39 @@ fn it_dismisses_only_the_guards_own_standing_hold() {
     ];
     sweep(&mut world, &guard, &mut found);
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::OldGuard;
+
+    proptest! {
+        #[test]
+        fn a_review_body_is_asked_if_it_is_an_old_guard_note_without_stopping(
+            body in Texts::new()
+                .pieces(&[
+                    "Checks ran against ", "main@c0c0c0c;", "@c0c0c0c", "c0c0c0c.", "The branch conflicts with ", "(now ", "so no checks have run on ", "Checks have not run on ", " against ", " yet.",
+                    "<!-- pr-watch:stale-main ", " -->", "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0", "\u{e9}", "\u{65e5}", " ",
+                ])
+                .samples(&[
+                    "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again.",
+                    "The branch conflicts with main (now b0b0b0b), so no checks have run on a1a1a1a. Rebase.",
+                    "Checks have not run on a1a1a1a against main@c0c0c0c yet. Wait.",
+                    "x <!-- pr-watch:stale-main c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0 --> y",
+                    "Checks ran against \u{e9}c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again.",
+                ])
+                .strategy()
+        ) {
+            let _ = OldGuard::is_guard_ask(&body);
+            let _ = OldGuard::is_note(&body);
+        }
+    }
+}
+
+#[test]
+fn a_note_whose_sha_has_a_letter_of_two_bytes_in_front_of_it_is_not_a_guard_note() {
+    assert!(!OldGuard::is_guard_ask(
+        "Checks ran against \u{e9}c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again."
+    ));
+}

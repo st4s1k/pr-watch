@@ -108,3 +108,15 @@ fn parses_v2_page_json_with_adf_string_into_plain_text() {
     assert_eq!(page.updated, "2026-11-03");
     assert_eq!(page.text, "Rules\nKeep payloads small.\n");
 }
+
+#[test]
+fn a_date_with_a_letter_of_two_bytes_at_its_tenth_byte_is_read() {
+    let page = parse_page_json(&json!({
+        "id": "1",
+        "title": "T",
+        "version": {"number": 3, "createdAt": "&amp;****\u{e9}"},
+        "body": {"atlas_doc_format": {"value": ""}},
+    }))
+    .unwrap();
+    assert_eq!(page.updated, "&amp;****\u{e9}");
+}

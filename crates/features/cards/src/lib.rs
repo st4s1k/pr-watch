@@ -81,3 +81,7 @@ pub use picture::Part;
 pub use review_map::ReviewMap;
 pub use stages::Stages;
 pub use status::Status;
+
+#[cfg(test)]
+#[path = "tests/random_texts.rs"]
+mod random_texts;

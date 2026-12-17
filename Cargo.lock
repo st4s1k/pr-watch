@@ -4683,10 +4683,12 @@ name = "prw-action"
 version = "0.1.0"
 dependencies = [
  "num-traits",
+ "proptest",
  "prw-types",
  "regex",
  "serde",
  "serde_json",
+ "testkit",
  "thiserror 2.0.21",
 ]
 
@@ -4798,6 +4800,7 @@ name = "prw-cards"
 version = "0.1.0"
 dependencies = [
  "num-traits",
+ "proptest",
  "prw-action",
  "prw-core",
  "prw-pr",
@@ -4808,6 +4811,7 @@ dependencies = [
  "prw-tickets",
  "prw-types",
  "serde_json",
+ "testkit",
 ]
 
 [[package]]
@@ -4916,10 +4920,12 @@ dependencies = [
 name = "prw-errors"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "prw-core",
  "prw-store",
  "prw-types",
  "serde_json",
+ "testkit",
  "thiserror 2.0.21",
 ]
 
@@ -4929,11 +4935,13 @@ version = "0.1.0"
 dependencies = [
  "mockall",
  "portable-pty",
+ "proptest",
  "prw-core",
  "prw-install",
  "prw-settings",
  "prw-types",
  "serde_json",
+ "testkit",
  "thiserror 2.0.21",
 ]
 
@@ -4958,6 +4966,7 @@ dependencies = [
 name = "prw-guard"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "prw-action",
  "prw-core",
  "prw-errors",
@@ -4965,6 +4974,7 @@ dependencies = [
  "prw-types",
  "serde",
  "serde_json",
+ "testkit",
  "thiserror 2.0.21",
 ]
 
@@ -5010,12 +5020,14 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "mockall",
+ "proptest",
  "prw-action",
  "prw-core",
  "prw-store",
  "prw-types",
  "prw-writing",
  "serde_json",
+ "testkit",
 ]
 
 [[package]]
@@ -5065,6 +5077,7 @@ name = "prw-newticket"
 version = "0.1.0"
 dependencies = [
  "mockall",
+ "proptest",
  "prw-action",
  "prw-chat",
  "prw-core",
@@ -5076,6 +5089,7 @@ dependencies = [
  "prw-types",
  "serde_json",
  "similar",
+ "testkit",
  "thiserror 2.0.21",
 ]
 
@@ -5116,10 +5130,12 @@ name = "prw-reads"
 version = "0.1.0"
 dependencies = [
  "mockall",
+ "proptest",
  "prw-core",
  "prw-store",
  "prw-types",
  "serde_json",
+ "testkit",
 ]
 
 [[package]]
@@ -5144,6 +5160,7 @@ name = "prw-reviews"
 version = "0.1.0"
 dependencies = [
  "mockall",
+ "proptest",
  "prw-action",
  "prw-core",
  "prw-errors",
@@ -5158,6 +5175,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "testkit",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -5167,6 +5185,7 @@ name = "prw-sessions"
 version = "0.1.0"
 dependencies = [
  "mockall",
+ "proptest",
  "prw-action",
  "prw-core",
  "prw-errors",
@@ -5179,6 +5198,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "testkit",
  "thiserror 2.0.21",
  "tracing",
  "vt100",
@@ -5251,6 +5271,7 @@ dependencies = [
  "prw-store",
  "prw-types",
  "serde_json",
+ "testkit",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -5263,9 +5284,11 @@ dependencies = [
  "dirs",
  "libc",
  "num-traits",
+ "proptest",
  "rusqlite",
  "serde",
  "serde_json",
+ "testkit",
  "thiserror 2.0.21",
 ]
 
@@ -5280,7 +5303,9 @@ dependencies = [
  "fontique",
  "libc",
  "num-traits",
+ "proptest",
  "serde_json",
+ "testkit",
 ]
 
 [[package]]
@@ -5334,6 +5359,7 @@ dependencies = [
  "objc2-service-management",
  "objc2-user-notifications 0.3.2",
  "pollster 1.0.3",
+ "proptest",
  "prw-action",
  "prw-core",
  "prw-dev",
@@ -5344,6 +5370,7 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "testkit",
  "thiserror 2.0.21",
  "tracing",
  "tray-icon",
@@ -5354,9 +5381,11 @@ name = "prw-writing"
 version = "0.1.0"
 dependencies = [
  "num-traits",
+ "proptest",
  "prw-core",
  "prw-types",
  "serde_json",
+ "testkit",
 ]
 
 [[package]]

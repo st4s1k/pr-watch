@@ -19,6 +19,13 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** PR Watch keeps the file rights of Claude's settings file in your home folder when it adds a trusted folder for a session.
 
+### Accented and non-Latin letters in outside text no longer stop PR Watch
+
+- **Fixed** A Confluence page whose date holds an accented letter now opens. Before, the command stopped on it.
+- **Fixed** An error message with a long word of Japanese or other wide letters is now saved. Before, the error log stopped on it.
+- **Fixed** A review note with an accented letter before its commit number no longer stops the review pass.
+- **Fixed** `prw writing check` no longer stops on a bold label made of accented letters.
+
 ### Faster check rounds with full timing
 
 - **Changed** Check rounds now read GitHub and Jira at the same time. Each repo combines its open pull

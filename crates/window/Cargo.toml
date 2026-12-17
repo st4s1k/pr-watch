@@ -49,6 +49,8 @@ tray-icon.workspace = true
 
 [dev-dependencies]
 egui_kittest.workspace = true
+proptest.workspace = true
+testkit = { path = "../testkit" }
 prw-types = { workspace = true, features = ["mocks"] }
 
 [target.'cfg(unix)'.dev-dependencies]

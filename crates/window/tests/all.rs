@@ -33,6 +33,7 @@ mod chatpictures;
 mod chatround;
 mod chattabs;
 mod chattext;
+mod chattexts;
 mod chatwidgets;
 mod chipage;
 #[cfg(feature = "plus")]

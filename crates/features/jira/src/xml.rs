@@ -226,3 +226,7 @@ impl<'a> IssueXml<'a> {
         out.join("\n").trim().to_string()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/xml.rs"]
+mod tests;

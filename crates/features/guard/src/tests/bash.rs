@@ -232,3 +232,103 @@ fn a_build_or_fix_session_runs_a_tracked_script_with_zsh() {
         assert!(refused(&out), "{kind}: {}", out.err);
     }
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use proptest::test_runner::TestRunner;
+    use serde_json::json;
+    use testkit::Texts;
+
+    use crate::world::{limits, pass, pass_call, world, KINDS};
+
+    fn commands() -> BoxedStrategy<String> {
+        Texts::new()
+            .pieces(&[
+                "git ",
+                "git add -- ",
+                "git rebase --onto ",
+                "git remote ",
+                "git branch ",
+                "git chmod ",
+                "prw ",
+                "prw read ",
+                "prw jira ",
+                "prw gh ",
+                "rm -rf ",
+                "rm -f ",
+                "mv ",
+                "grep -e ",
+                "grep -rn ",
+                "grep -- ",
+                "rg -f ",
+                "sed -n ",
+                "cat ",
+                "ls -la ",
+                "cargo build",
+                "cargo test ",
+                "ps -o ",
+                "ps -p 12,",
+                "ps -Ao pid=,%cpu",
+                "sleep 5",
+                "&&",
+                "||",
+                ";",
+                "|",
+                "&",
+                ">",
+                ">>",
+                "<",
+                "$(",
+                "`",
+                "'",
+                "\"",
+                "\\",
+                "~/",
+                "/tmp/x",
+                "./a.txt",
+                "--",
+                "-",
+                "-e",
+                "-f",
+                "-A",
+                "-eé",
+                "-é",
+                "$HOME",
+                "${x}",
+                "=",
+            ])
+            .samples(&[
+                "git add -A && git commit -m \"fix: caf\u{e9} \u{2014} done\" | cat",
+                "grep -n 'needle' a.txt | head -5; ls -la /tmp/x",
+                "prw read refs show orders src/a.rs && prw jira comment PRJ-12 file.md",
+                "rm -rf ./target; echo $(date) > /tmp/out.txt",
+                "ps -Ao pid=,command= | grep claude",
+                "grep -e needle a.txt",
+                "rg -\u{e9} x a.txt",
+                "grep -rn -e foo -- a.txt",
+            ])
+            .strategy()
+    }
+
+    #[test]
+    fn a_command_a_session_runs_is_judged_without_stopping() {
+        let (s, folder) = world();
+        let all: Vec<String> = KINDS
+            .iter()
+            .map(|kind| limits(kind, &folder, &["PRJ"]))
+            .collect();
+        let mut runner = TestRunner::default();
+        runner
+            .run(&(commands(), 0..KINDS.len()), |(command, kind)| {
+                let _ = pass(&s, &all[kind], &folder, &command);
+                let tool = json!({"tool_name": "Grep", "tool_input": {"pattern": command, "path": command}, "cwd": folder});
+                let _ = pass_call(&s, &all[kind], &tool);
+                let read = json!({"tool_name": "Read", "tool_input": {"file_path": command}, "cwd": folder});
+                let _ = pass_call(&s, &all[kind], &read);
+                let write = json!({"tool_name": "Edit", "tool_input": {"file_path": command, "old_string": command}, "cwd": folder});
+                let _ = pass_call(&s, &all[kind], &write);
+                Ok(())
+            })
+            .unwrap();
+    }
+}

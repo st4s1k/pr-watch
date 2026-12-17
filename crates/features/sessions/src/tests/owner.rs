@@ -84,3 +84,23 @@ fn one_pass_reads_your_sessions_and_each_folder_once() {
     assert_eq!(on("feat").as_deref(), Some("hand"));
     drop(std::fs::remove_dir_all(&*dir));
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::Owner;
+
+    proptest! {
+        #[test]
+        fn a_key_is_looked_for_in_any_text_without_stopping(
+            text in Texts::new()
+                .pieces(&["PRJ-12", "prj-12", "\u{df}", "\u{130}", "-", "\u{e9}PRJ-12\u{e9}"])
+                .samples(&["fix prj-12 now", "\u{df}\u{df}PRJ-12\u{130}"])
+                .strategy()
+        ) {
+            let _ = Owner::names(&text, "PRJ-12");
+            let _ = Owner::names(&text, &text);
+        }
+    }
+}

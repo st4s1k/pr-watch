@@ -342,3 +342,22 @@ fn multi_push_and_merge_do_not_reprocess_settled_threads() {
     assert_eq!(rules[0].hits, 1);
     assert_eq!(rules[1].hits, 1);
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::LearnedPass;
+
+    proptest! {
+        #[test]
+        fn what_a_model_answers_is_read_or_refused_without_stopping(
+            text in Texts::new()
+                .pieces(&["```json\n", "```", "{", "}", "\"ops\"", ":", "[", "]", ","])
+                .samples(&["```json\n{\"ops\": []}\n```", "Here: {\"ops\": [{\"op\": \"add\", \"text\": \"\u{e9}\"}]} done", "} {"])
+                .strategy()
+        ) {
+            let _ = LearnedPass::parse_ops(&text);
+        }
+    }
+}

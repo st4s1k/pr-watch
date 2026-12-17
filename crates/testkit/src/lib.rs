@@ -4,6 +4,7 @@ mod line_log;
 mod sandbox;
 mod script;
 mod sweep;
+mod texts;
 mod whole;
 
 pub use github::FakeGithub;
@@ -14,4 +15,5 @@ pub use sandbox::{
 };
 pub use script::Script;
 pub use sweep::{processes, sweep, Process};
+pub use texts::Texts;
 pub use whole::Whole;

@@ -144,3 +144,31 @@ fn match_find_on_returns_typed_person() {
         Match::Nobody { .. } | Match::Several { .. } => panic!("expected one person"),
     }
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use prw_core::jira::adf;
+    use prw_core::ticketboard::MockTicketBoard;
+    use testkit::Texts;
+
+    use super::super::*;
+    use super::person;
+
+    proptest! {
+        #[test]
+        fn a_text_with_names_is_split_around_them_without_stopping(
+            text in Texts::new()
+                .pieces(&["@Ann", "@Zo\u{eb} Lee", "@", "@\u{65e5}\u{672c}", " @Ann Lee"])
+                .samples(&["Ask @Ann today and @Zo\u{eb} Lee too", "mail a@b.test @\u{e9}"])
+                .strategy()
+        ) {
+            let mut board = MockTicketBoard::new();
+            board.expect_find_people().returning(|_| {
+                Ok(vec![person("a-1", "Ann"), person("a-2", "Zo\u{eb} Lee"), person("a-3", "\u{65e5}\u{672c}")])
+            });
+            let mut doc = adf::to_adf(&text);
+            let _ = Mentions::of(&board).fill(&mut doc);
+            prop_assert!(doc.is_object());
+        }
+    }
+}

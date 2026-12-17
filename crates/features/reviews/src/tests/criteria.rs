@@ -58,3 +58,23 @@ fn a_table_with_no_criteria_names_no_head_either() {
         ["criteria: none in ORD-5 or its parent: review against the description"]
     );
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::Criteria;
+
+    proptest! {
+        #[test]
+        fn a_criterion_label_is_cut_from_any_text_without_stopping(
+            text in Texts::new()
+                .pieces(&["Acceptance criterion", "acceptance criteria", "AC", "ac", "#", ":", ".", "_", "-", "\u{130}", "\u{212a}", "\u{e9}"])
+                .samples(&["Acceptance criteria #2: it stops", "AC1 - the label", "\u{130}C: x"])
+                .strategy()
+        ) {
+            let label = Criteria::label(&text);
+            prop_assert!(label.chars().count() <= 40);
+        }
+    }
+}

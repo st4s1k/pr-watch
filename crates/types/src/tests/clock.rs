@@ -99,3 +99,8 @@ fn last_workday_skips_weekends_across_every_weekday() {
     }
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
 }
+
+#[test]
+fn a_stamp_of_24_bytes_with_a_letter_of_two_bytes_across_the_19th_is_refused() {
+    assert_eq!(parse_ms("2026-12-17T10:20:3\u{e9}.12Z"), None);
+}

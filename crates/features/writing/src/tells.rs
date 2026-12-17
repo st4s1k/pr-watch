@@ -364,7 +364,10 @@ fn repeated_label(line: usize, chars: &[char], out: &mut Vec<Tell>) {
         return;
     };
     let (a, b) = (first_word(&label), first_word(tail));
-    let same = a == b || (a.len() >= 5 && b.len() >= 5 && a[..5] == b[..5]);
+    let same = a == b
+        || (a.chars().count() >= 5
+            && b.chars().count() >= 5
+            && a.chars().take(5).eq(b.chars().take(5)));
     if !a.is_empty() && same {
         out.push(Tell {
             line,

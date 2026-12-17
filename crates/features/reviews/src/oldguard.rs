@@ -43,7 +43,7 @@ impl<'a> OldGuard<'a> {
 
     fn at_sha(word: &str, end: &str) -> bool {
         word.strip_suffix(end)
-            .and_then(|rest| rest.len().checked_sub(8).map(|at| rest.split_at(at)))
+            .and_then(|rest| rest.split_at_checked(rest.len().checked_sub(8)?))
             .is_some_and(|(name, sha)| {
                 !name.is_empty() && sha.starts_with('@') && Self::hex7(&sha[1..])
             })

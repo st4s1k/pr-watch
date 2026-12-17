@@ -18,3 +18,5 @@ thiserror.workspace = true
 
 [dev-dependencies]
 prw-core = { workspace = true, features = ["mocks"] }
+proptest.workspace = true
+testkit = { path = "../../testkit" }

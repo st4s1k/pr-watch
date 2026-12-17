@@ -73,3 +73,7 @@ impl Cut<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/cut.rs"]
+mod tests;

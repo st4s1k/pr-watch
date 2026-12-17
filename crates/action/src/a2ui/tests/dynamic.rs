@@ -208,3 +208,56 @@ fn a_wrong_type_or_a_missing_path_gives_the_empty_value() {
     );
     assert_eq!(d.string(&call("unknown", json!({}))), "");
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::*;
+
+    fn templates() -> BoxedStrategy<String> {
+        Texts::new()
+            .pieces(&[
+                "${",
+                "}",
+                "${/user/name}",
+                "${formatNumber(value:",
+                ", decimals:",
+                "\\${",
+                "(",
+                ")",
+                "'",
+                ",",
+                ":",
+                "${pluralize(value:1, one:'a', other:'b')}",
+                "${nope(}",
+            ])
+            .samples(&[
+                "Hi ${/user/name}, ${formatNumber(value:${/count}, decimals:1)} and \\${kept}",
+                "${formatNumber(value:${/count}, grouping:false)} \u{e9}${/user/name}\u{2014}",
+            ])
+            .strategy()
+    }
+
+    proptest! {
+        #[test]
+        fn a_template_is_filled_or_left_as_written_without_stopping(text in templates()) {
+            let form = surface(json!({"user": {"name": "Ana"}, "count": 1234.5}));
+            let top = at(&form, "");
+            let filled = top.string(&call("formatString", json!({"value": text.clone()})));
+            if !text.contains("${") {
+                prop_assert_eq!(filled, text);
+            }
+        }
+
+        #[test]
+        fn a_text_is_checked_by_every_function_without_stopping(text in templates()) {
+            let form = surface(json!({"name": text.clone()}));
+            let d = at(&form, "");
+            for name in ["required", "length", "numeric", "email", "regex", "formatNumber", "pluralize", "not"] {
+                let _ = d.value(&call(name, json!({"value": text.clone(), "pattern": text.clone()})));
+                let _ = d.value(&call(name, json!({"value": {"@path": "/name"}, "pattern": {"@path": "/name"}})));
+            }
+        }
+    }
+}

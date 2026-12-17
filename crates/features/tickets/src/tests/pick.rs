@@ -301,3 +301,49 @@ fn by_code_picks_the_sole_winning_repo_and_returns_none_on_tie_or_missing_branch
         None
     );
 }
+
+mod random_texts {
+    use proptest::prelude::*;
+    use testkit::Texts;
+
+    use super::super::RepoPick;
+    use super::WATCHED;
+
+    fn tickets() -> BoxedStrategy<String> {
+        Texts::new()
+            .pieces(&[
+                "orders",
+                "OPS",
+                "Billing",
+                "repo / module:",
+                "deployable:",
+                "/src/a_b/c-d",
+                "OrderFeed",
+                "retry_count",
+                "_",
+                "\u{130}",
+                "\u{df}",
+                "(",
+                ")",
+                "{",
+                "}",
+            ])
+            .samples(&[
+                "Add the gift flag to orders\nrepo / module: ops\ndeployable: billing",
+                "Fix OrderFeed and retry_count in /src/orders/{id}/lines.\nSee \u{e9}\u{2014}",
+            ])
+            .strategy()
+    }
+
+    proptest! {
+        #[test]
+        fn a_ticket_text_names_a_repo_or_none_without_stopping(own in tickets(), story in tickets(), parent in prop::sample::select(vec![vec![], vec!["ops"]])) {
+            let pick = RepoPick { names: &WATCHED };
+            let _ = pick.by_line(&own, &story);
+            let _ = pick.repo(&own, &story, &parent);
+            let _ = RepoPick::own_text(&own, &["Orders"], &story);
+            let _ = RepoPick::module_line(&story);
+            let _ = RepoPick::names_in(&own);
+        }
+    }
+}

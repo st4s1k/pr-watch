@@ -85,3 +85,19 @@ fn secrets_are_blanked_wherever_they_sit() {
         assert_eq!(Redact(plain).text(), plain);
     }
 }
+
+#[test]
+fn a_secret_that_ends_in_a_letter_of_more_than_one_byte_is_blanked() {
+    assert_eq!(
+        Redact("password: \u{43f}\u{430}\u{440}\u{43e}\u{43b}\u{44c}").text(),
+        "password: <secret>"
+    );
+}
+
+#[test]
+fn a_token_after_a_token_start_that_is_too_short_is_still_blanked() {
+    assert_eq!(
+        Redact("ghp_**ghp_abcdefghijklmnopqrstuvwx").text(),
+        "ghp_**<secret>"
+    );
+}

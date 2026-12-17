@@ -240,15 +240,8 @@ fn a_build_that_goes_first_never_has_more_than_two_slots_more() {
 
 #[test]
 fn the_compiler_runs_in_the_utility_class_when_taskpolicy_is_there() {
-    use std::os::unix::fs::PermissionsExt;
     let yard = Yard::new("policy");
-    let fake = yard.dir.join("taskpolicy");
-    fs::write(
-        &fake,
-        format!("#!/bin/sh\necho \"$@\" > {}\n", yard.log().display()),
-    )
-    .unwrap();
-    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let fake = fake_taskpolicy(&yard);
     let mut wrapper = yard.wrapper(1, "rustc-here", &["--crate-name", "x"]);
     let status = ends_within(wrapper.env("PRW_TASKPOLICY", &fake).spawn().unwrap(), 10);
     assert!(status.is_some_and(|s| s.success()));
@@ -263,4 +256,99 @@ fn the_compiler_runs_as_it_is_when_taskpolicy_is_missing() {
     let yard = Yard::new("no-policy");
     let status = ends_within(yard.wrapper(1, "true", &[]).spawn().unwrap(), 10);
     assert!(status.is_some_and(|s| s.success()));
+}
+
+fn fake_taskpolicy(yard: &Yard) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let fake = yard.dir.join("taskpolicy");
+    fs::write(
+        &fake,
+        format!("#!/bin/sh\necho \"$@\" > {}\n", yard.log().display()),
+    )
+    .unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    fake
+}
+
+fn without_library_variables(command: &mut Command) -> &mut Command {
+    for (name, _) in std::env::vars_os() {
+        if name.to_string_lossy().starts_with("DYLD_") {
+            command.env_remove(name);
+        }
+    }
+    command
+}
+
+#[test]
+fn the_library_path_goes_on_through_env_because_taskpolicy_drops_it() {
+    let yard = Yard::new("dyld");
+    let fake = fake_taskpolicy(&yard);
+    let mut wrapper = yard.wrapper(1, "rustc-here", &["--crate-name", "x"]);
+    let status = ends_within(
+        without_library_variables(&mut wrapper)
+            .env("PRW_TASKPOLICY", &fake)
+            .env("DYLD_FALLBACK_LIBRARY_PATH", "/lib/here")
+            .spawn()
+            .unwrap(),
+        10,
+    );
+    assert!(status.is_some_and(|s| s.success()));
+    assert_eq!(
+        fs::read_to_string(yard.log()).unwrap().trim(),
+        "-c utility /usr/bin/env DYLD_FALLBACK_LIBRARY_PATH=/lib/here rustc-here --crate-name x"
+    );
+}
+
+#[test]
+fn env_is_not_there_when_no_library_variable_is_set() {
+    let yard = Yard::new("no-dyld");
+    let fake = fake_taskpolicy(&yard);
+    let mut wrapper = yard.wrapper(1, "rustc-here", &["--crate-name", "x"]);
+    let status = ends_within(
+        without_library_variables(&mut wrapper)
+            .env("PRW_TASKPOLICY", &fake)
+            .spawn()
+            .unwrap(),
+        10,
+    );
+    assert!(status.is_some_and(|s| s.success()));
+    assert_eq!(
+        fs::read_to_string(yard.log()).unwrap().trim(),
+        "-c utility rustc-here --crate-name x"
+    );
+}
+
+#[test]
+fn this_program_prints_its_library_path_for_the_real_taskpolicy_test() {
+    if let Some(out) = std::env::var_os("PRW_PRINT_LIBRARY_PATH_TO") {
+        let value = std::env::var("DYLD_FALLBACK_LIBRARY_PATH").unwrap_or_default();
+        fs::write(out, value).unwrap();
+    }
+}
+
+#[test]
+fn the_real_taskpolicy_keeps_the_library_path_of_the_compiler() {
+    if !Path::new("/usr/sbin/taskpolicy").is_file() {
+        return;
+    }
+    let yard = Yard::new("real-policy");
+    let seen = yard.dir.join("seen");
+    let mut wrapper = Command::new(env!("CARGO_BIN_EXE_prw-cargo-slot"));
+    let status = ends_within(
+        without_library_variables(&mut wrapper)
+            .env("PRW_RUSTC_SLOT_DIR", yard.dir.join("slots"))
+            .env("PRW_RUSTC_SLOTS", "1")
+            .env("PRW_PRINT_LIBRARY_PATH_TO", &seen)
+            .env("DYLD_FALLBACK_LIBRARY_PATH", "/lib/here")
+            .arg(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "this_program_prints_its_library_path_for_the_real_taskpolicy_test",
+            ])
+            .spawn()
+            .unwrap(),
+        60,
+    );
+    assert!(status.is_some_and(|s| s.success()));
+    assert_eq!(fs::read_to_string(seen).unwrap(), "/lib/here");
 }

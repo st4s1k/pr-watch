@@ -11,6 +11,7 @@ metadata:
 Ghostty since 2026-10-09 (+ IntelliJ's terminal). Ghostty: block glyphs w/o seams, OSC 8 links on ⌘Click (Cmd-Shift-Click inside devboard), pictures. IntelliJ terminal + Terminal.app: seams, no pictures.
 - Look needing blocks/pictures: check `TERM_PROGRAM`, keep a plain form (dev/specs/board-ghostty.md). Claude background sessions have `GHOSTTY_RESOURCES_DIR` but no `TERM_PROGRAM`, never draw an Image → `disableAgentView: true` in ~/.claude/settings.json (2026-10-14).
 - Job sessions (named `<KEY>-<repo>`) run in IntelliJ's terminal w/ a ticketboard: never call IntelliJ idle or suggest closing it to free memory (2026-11-19). Closed IntelliJ tabs leave stuck "?Es" Claude processes: not sessions ([[session-names]]).
+- No picture of a live app window from a chat: `screencapture -l` says "could not create image from window" (2026-12-17, 2 chats). What the devboard shows = `prw-dev run progress --json --peek`, same reader.
 - Terminal = gvmux (Ghostty inside); no separate Ghostty app. `gvmux +new-tab` opens no tab + starts a hanging stray app copy; `gvmux --help` opens the app (2026-11-10). Stays: a cleanup of other terminals (2026-12-03) never touches it.
 
 ## Mac awake on charger

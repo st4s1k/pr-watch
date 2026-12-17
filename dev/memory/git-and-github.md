@@ -23,3 +23,5 @@ metadata:
 - Job repos' settings (auto-merge, update branch, delete branch on merge) are off, nobody reachable can change them: never propose a repo setting or asking admins; PR Watch keeps its own rebase/merge/clean-up; a GitHub Action via PR = only lever (2026-10-29).
 - Push to main by hand = `prw-dev run hand-push`: waits its turn at the ship lock, then fetch, rebase, push (2026-12-08 a hand push failed after 1 h 52 min at the lock).
 - Push a DECISIONS or memory commit to main at once, w/ hand-push (2026-11-13 one sat local until flow watch said clone 2 behind; 3 notes commits of 2026-11-12 stayed local, flow watch "3 ahead and 7 behind").
+- Deleting a workflow's last run wipes its "disabled" mark: state `deleted`, neither on nor off can be set (403), its next trigger starts it again (2026-12-17, release-dmg after the clean-up). Way back: push a change of its file to main → `active` in 15 s → disable by its id (the file name answers 403). "Off" belongs in the file: `if: vars.X == 'on'`.
+- GitHub gives 60 calls an hour without a login per address: a check that asks often signs in first.

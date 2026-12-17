@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A teammate's PR with open review findings no longer shows "Reviewed"
+
+- **Fixed** A teammate's PR whose review ended with findings of yours still open now shows them in amber, for example "2 findings", where it showed a green "Reviewed".
+
 ### The 30-second session timer reads the pages only when it changed something
 
 - **Fixed** PR Watch no longer re-reads all its pages every 30 seconds while nothing has changed. This lowers the processor and battery use of the app when it is at rest.

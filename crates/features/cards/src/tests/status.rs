@@ -249,3 +249,82 @@ fn status_json_does_not_refresh_expired_or_untimestamped_login_cache() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn teammate_line(findings: u32) -> serde_json::Value {
+    let dir = std::env::temp_dir().join(format!(
+        "prw-cards-findings-{}-{findings}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    std::fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let key = "orders#7";
+    let pic = Picture {
+        key: key.into(),
+        mine: false,
+        findings,
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
+        .unwrap();
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now,
+        auto_work: prw_store::check::AutoWork::default(),
+        auto_branch: prw_store::check::AutoBranch::default(),
+    };
+    PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+    let pr = PullRequest::load(&ctx, key).unwrap();
+    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+    let out = Status::of(&state_dir, &conn, &reg)
+        .json(now, None, &|_| Vec::new())
+        .unwrap();
+    let mut shown = out["repos"][0]["prs"][0].clone();
+    shown["background"] = json!({
+        "phase": "done",
+        "reviewed": {"head": "9f8e7d6c5b4a", "steps": [{"state": "done", "actions": 4}]},
+    });
+    let answer = json!({"watcher": {"interval": 60}});
+    let line = crate::reviewcard::ReviewCard::of(
+        &shown,
+        &answer,
+        "in_review",
+        crate::reviewcard::Runs {
+            live: false,
+            shown: false,
+        },
+        now,
+    )["line"][0]
+        .clone();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+    line
+}
+
+#[test]
+fn a_teammates_pr_with_open_findings_shows_them_after_a_finished_pass() {
+    for (findings, words, tone) in [
+        (2, "2 findings", "amber"),
+        (1, "1 finding", "amber"),
+        (0, "Reviewed", "green"),
+    ] {
+        let line = teammate_line(findings);
+        assert_eq!(
+            (line["words"].as_str(), line["tone"].as_str()),
+            (Some(words), Some(tone)),
+            "{findings} open findings: {line}"
+        );
+    }
+}

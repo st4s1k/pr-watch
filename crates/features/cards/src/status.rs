@@ -161,6 +161,7 @@ impl<'a> Shown<'a> {
             "stopped": card.stopped_left.map(|left| json!({"left": left.id(), "leftWord": def(left).word})),
             "pass": card.review.pass_state.as_ref().map(|(state, since)| json!({"state": state, "since": since})),
             "autoReview": card.auto_review.json(), "mergeAfter": card.merge.merge_after_line(pic),
+            "myOpenThreads": pic.findings,
         })
     }
 
@@ -200,7 +201,7 @@ impl<'a> Shown<'a> {
             "settle": card.items.settle(pic), "solve": null, "wait": card.merge.wait(pic.ticket.as_ref()),
             "fromReviewers": Team::new(card).json(), "steps": steps,
             "reviewers": ReviewersRow::of(card, clock::now()).json(),
-            "myOpenThreads": pic.findings, "mine": true, "hand": card.hand,
+            "mine": true, "hand": card.hand,
         });
         card_json
             .as_object_mut()

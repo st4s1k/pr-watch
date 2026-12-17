@@ -51,6 +51,8 @@ All editions share `~/.pr-watch`, so switching between them keeps your settings 
 1. Extract `PR-Watch-vX.Y.Z-linux-x86_64.tar.gz` or `PR-Watch-vX.Y.Z-windows-x86_64.zip`.
 2. Run `pr-watch-app` or `pr-watch-app.exe` inside the extracted folder.
 
+Both are early versions. They do not update themselves yet, so download each new release by hand. On Windows, Claude Code and Antigravity sessions do not work yet.
+
 The first launch opens **Welcome**, checks what is missing, and guides you through adding your first repo. See [Install, update, uninstall](docs/install/README.md).
 
 ## Developer edition

@@ -324,3 +324,106 @@ fn a_run_of_a_windows_test_branch_is_not_one_of_the_commit_s_runs() {
     .to_string();
     assert_eq!(runs_of(&mut w, "abc"), ["1", "3", "4"]);
 }
+
+fn with_halves(one: (&str, &str), two: (&str, &str)) -> Value {
+    json!([
+        job("windows", "completed", "success", 0, ""),
+        job("linux", "completed", "success", 1, ""),
+        job("macos-1", one.0, one.1, 2, "Test"),
+        job("macos-2", two.0, two.1, 3, "Clippy")
+    ])
+}
+
+fn watched(w: &mut Fake, wait: u64) -> (std::collections::BTreeMap<String, String>, Vec<String>) {
+    let mut said: Vec<String> = vec![];
+    let answer = watch_run(
+        w,
+        "41",
+        &mut |system, text| said.push(format!("{system}: {text}")),
+        wait,
+        30,
+    );
+    (answer, said)
+}
+
+#[test]
+fn the_two_mac_halves_both_green_are_one_green_macos() {
+    let mut w = fake(
+        vec![with_halves(
+            ("completed", "success"),
+            ("completed", "success"),
+        )],
+        LOG,
+    );
+    let (answer, said) = watched(&mut w, 100);
+    assert_eq!(answer["macos"], "success");
+    assert_eq!(answer.len(), 3, "{answer:?}");
+    assert_eq!(said, Vec::<String>::new());
+}
+
+#[test]
+fn one_red_mac_half_is_a_red_macos_that_says_its_error_once() {
+    let mut w = fake(
+        vec![with_halves(
+            ("completed", "success"),
+            ("completed", "failure"),
+        )],
+        LOG,
+    );
+    let (answer, said) = watched(&mut w, 100);
+    assert_eq!(answer["macos"], "failure");
+    assert_eq!(
+        said,
+        ["macos: Clippy: method `options` is never used, crates/core/src/notify.rs:27"]
+    );
+}
+
+#[test]
+fn two_red_mac_halves_give_both_failures_to_macos() {
+    let mut w = fake(
+        vec![with_halves(
+            ("completed", "failure"),
+            ("completed", "failure"),
+        )],
+        CUT_LOG,
+    );
+    let (answer, _) = watched(&mut w, 100);
+    assert_eq!(answer["macos"], "failure");
+    let systems: Vec<&str> = w.broke.iter().map(|(system, _)| system.as_str()).collect();
+    assert_eq!(systems, ["macos", "macos"]);
+}
+
+#[test]
+fn a_cancelled_mac_half_leaves_macos_without_an_answer_from_the_green_one() {
+    let mut w = fake(
+        vec![with_halves(
+            ("completed", "success"),
+            ("completed", "cancelled"),
+        )],
+        LOG,
+    );
+    let (answer, said) = watched(&mut w, 100);
+    assert_eq!(answer["macos"], "cancelled");
+    assert!(said.is_empty(), "{said:?}");
+}
+
+#[test]
+fn macos_waits_while_one_mac_half_still_runs() {
+    let mut w = fake(
+        vec![
+            with_halves(("completed", "success"), ("in_progress", "")),
+            with_halves(("completed", "success"), ("completed", "success")),
+        ],
+        LOG,
+    );
+    let (answer, _) = watched(&mut w, 100);
+    assert_eq!(answer["macos"], "success");
+    assert_eq!(w.look, 2);
+
+    let mut late = fake(
+        vec![with_halves(("completed", "success"), ("in_progress", ""))],
+        LOG,
+    );
+    let (answer, _) = watched(&mut late, 0);
+    assert_eq!(answer["macos"], "");
+}

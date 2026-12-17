@@ -1,5 +1,5 @@
 use super::brokentests::Broken;
-use super::systemsday::{SILENT, SYSTEMS, WAIT_MINUTES};
+use super::systemsday::{system_of, SILENT, SYSTEMS, WAIT_MINUTES};
 use super::windowstest::runs_of_commit;
 use crate::github::Github;
 use crate::queue::Queue;
@@ -103,14 +103,14 @@ fn save_failed(
     );
     if text.is_empty() {
         if !cut {
-            say(name, &format!("no log for {name}"));
+            say(system_of(name), &format!("no log for {name}"));
         }
         return false;
     }
     w.log(&format!("{text}\n"));
     let broken = Broken::of(&text);
     if !broken.names().is_empty() {
-        w.broke(name, broken);
+        w.broke(system_of(name), broken);
         return true;
     }
     if cut {
@@ -130,7 +130,7 @@ fn save_failed(
         .unwrap_or_default();
     let error = first_error(&steps, &text);
     say(
-        name,
+        system_of(name),
         if error.is_empty() {
             "no error line in its log"
         } else {
@@ -138,6 +138,18 @@ fn save_failed(
         },
     );
     false
+}
+
+fn combined<'a>(kinds: &[&'a str]) -> &'a str {
+    if kinds.contains(&"failure") {
+        "failure"
+    } else {
+        kinds
+            .iter()
+            .find(|kind| **kind != "success")
+            .copied()
+            .unwrap_or("success")
+    }
 }
 
 pub fn watch_run(
@@ -148,23 +160,47 @@ pub fn watch_run(
     every: u64,
 ) -> BTreeMap<String, String> {
     let mut seen: Vec<String> = vec![];
+    let mut broke_of: Vec<String> = vec![];
     let until = w.now() + wait;
     loop {
         let jobs = jobs_of(w, id);
-        let mut answer = silent();
+        let mut ended: BTreeMap<String, String> = BTreeMap::new();
         for job in jobs.iter().filter(|j| j["status"] == "completed") {
             let (name, conclusion) = (
                 job["name"].as_str().unwrap_or(""),
                 job["conclusion"].as_str().unwrap_or(""),
             );
             let cut = SILENT.contains(&conclusion);
-            let mut broke = false;
             if (conclusion == "failure" || cut) && !seen.iter().any(|s| s == name) {
                 seen.push(name.to_string());
-                broke = save_failed(w, job, cut, say);
+                if save_failed(w, job, cut, say) {
+                    broke_of.push(name.to_string());
+                }
             }
-            if let Some(said) = answer.get_mut(name) {
-                *said = if broke && cut { "failure" } else { conclusion }.to_string();
+            let said = if cut && broke_of.iter().any(|b| b == name) {
+                "failure"
+            } else {
+                conclusion
+            };
+            ended.insert(name.to_string(), said.to_string());
+        }
+        let mut answer = silent();
+        for (system, said) in &mut answer {
+            let ours: Vec<&Value> = jobs
+                .iter()
+                .filter(|j| system_of(j["name"].as_str().unwrap_or("")) == system)
+                .collect();
+            let all_ended = !ours.is_empty() && ours.iter().all(|j| j["status"] == "completed");
+            if all_ended {
+                let kinds: Vec<&str> = ours
+                    .iter()
+                    .map(|j| {
+                        ended
+                            .get(j["name"].as_str().unwrap_or(""))
+                            .map_or("", String::as_str)
+                    })
+                    .collect();
+                *said = combined(&kinds).to_string();
             }
         }
         if answer.values().all(|a| !a.is_empty()) || w.now() + every > until {

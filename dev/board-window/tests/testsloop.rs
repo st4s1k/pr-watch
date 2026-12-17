@@ -802,12 +802,8 @@ fn parse_jobs_extracts_nextest_and_build_errors() {
     assert_eq!(with_cancel.incomplete, ["windows"]);
 
     let release_jobs = vec![
-        ActionsJob {
-            name: "macos".into(),
-            conclusion: "success".into(),
-            steps: vec![],
-            log: "2026-12-13T03:00:01Z      Summary [ 1.0s] 150 tests run: 150 passed\n".into(),
-        },
+        half("macos-1", "success", 150),
+        half("macos-2", "success", 100),
         ActionsJob {
             name: "windows".into(),
             conclusion: "failure".into(),
@@ -820,8 +816,100 @@ fn parse_jobs_extracts_nextest_and_build_errors() {
     ];
     let release = ActionsResult::parse_release_jobs(&release_jobs);
     assert!(release.passed);
-    assert_eq!(release.tests, 150);
+    assert_eq!(release.tests, 250);
     assert_eq!(release.failed, Vec::<String>::new());
+}
+
+fn half(name: &str, conclusion: &str, tests: u64) -> ActionsJob {
+    let red = conclusion == "failure";
+    ActionsJob {
+        name: name.into(),
+        conclusion: conclusion.into(),
+        steps: if red {
+            vec![ActionsStep {
+                name: "Test".into(),
+                conclusion: "failure".into(),
+            }]
+        } else {
+            vec![]
+        },
+        log: if red {
+            format!(
+                "2026-12-13T03:01:00Z         FAIL [ 0.5s] ( 1/5) prw::testsuite status::in_{}\n2026-12-13T03:01:00Z thread 'status::in_{}' panicked at src/a.rs:1:1:\n2026-12-13T03:01:00Z boom\n",
+                name.replace('-', "_"),
+                name.replace('-', "_")
+            )
+        } else {
+            format!("2026-12-13T03:00:01Z      Summary [ 1.0s] {tests} tests run: {tests} passed\n")
+        },
+    }
+}
+
+#[test]
+fn a_release_passes_when_both_mac_halves_pass_and_its_tests_are_their_sum() {
+    let jobs = vec![
+        half("macos-1", "success", 120),
+        half("macos-2", "success", 80),
+    ];
+    let release = ActionsResult::parse_release_jobs(&jobs);
+    assert!(release.passed);
+    assert_eq!(release.tests, 200);
+    assert_eq!(release.incomplete, Vec::<String>::new());
+}
+
+#[test]
+fn a_release_fails_with_the_tests_of_the_one_mac_half_that_is_red() {
+    let jobs = vec![
+        half("macos-1", "success", 120),
+        half("macos-2", "failure", 0),
+    ];
+    let release = ActionsResult::parse_release_jobs(&jobs);
+    assert!(!release.passed);
+    assert_eq!(release.failed.len(), 1, "{:?}", release.failed);
+    assert!(
+        release.failed[0].contains("in_macos_2"),
+        "{:?}",
+        release.failed
+    );
+    assert_eq!(release.incomplete, Vec::<String>::new());
+}
+
+#[test]
+fn a_release_names_both_lists_when_both_mac_halves_are_red() {
+    let jobs = vec![half("macos-1", "failure", 0), half("macos-2", "failure", 0)];
+    let release = ActionsResult::parse_release_jobs(&jobs);
+    assert!(!release.passed);
+    assert_eq!(release.failed.len(), 2, "{:?}", release.failed);
+    assert!(release.failed[0].contains("in_macos_1") && release.failed[1].contains("in_macos_2"));
+}
+
+#[test]
+fn a_release_has_no_answer_while_one_mac_half_is_cancelled() {
+    let jobs = vec![
+        half("macos-1", "success", 120),
+        half("macos-2", "cancelled", 0),
+    ];
+    let release = ActionsResult::parse_release_jobs(&jobs);
+    assert!(!release.passed);
+    assert_eq!(release.failed, Vec::<String>::new());
+    assert_eq!(release.incomplete, ["macos-2"]);
+}
+
+#[test]
+fn a_release_has_no_answer_when_one_mac_half_is_absent() {
+    for (present, absent) in [("macos-1", "macos-2"), ("macos-2", "macos-1")] {
+        let jobs = vec![half(present, "success", 120)];
+        let release = ActionsResult::parse_release_jobs(&jobs);
+        assert!(!release.passed, "{present} alone passed a release");
+        assert_eq!(release.incomplete, [absent]);
+    }
+}
+
+#[test]
+fn a_release_with_no_mac_half_names_both() {
+    let release = ActionsResult::parse_release_jobs(&[half("windows", "success", 5)]);
+    assert!(!release.passed);
+    assert_eq!(release.incomplete, ["macos-1", "macos-2"]);
 }
 
 #[test]
@@ -935,16 +1023,18 @@ fn actions_client_pushes_polls_gates_on_macos_and_deletes_release_branch() {
                 (
                     "200 OK",
                     "application/json",
-                    r#"{"jobs":[{"id":601,"name":"macos","status":"in_progress","conclusion":null},{"id":602,"name":"windows","status":"in_progress","conclusion":null}]}"#.into(),
+                    r#"{"jobs":[{"id":601,"name":"macos-1","status":"in_progress","conclusion":null},{"id":701,"name":"macos-2","status":"in_progress","conclusion":null},{"id":602,"name":"windows","status":"in_progress","conclusion":null}]}"#.into(),
                 )
             } else {
                 (
                     "200 OK",
                     "application/json",
-                    r#"{"jobs":[{"id":601,"name":"macos","status":"completed","conclusion":"success","steps":[]},{"id":602,"name":"windows","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
+                    r#"{"jobs":[{"id":601,"name":"macos-1","status":"completed","conclusion":"success","steps":[]},{"id":701,"name":"macos-2","status":"completed","conclusion":"success","steps":[]},{"id":602,"name":"windows","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
                 )
             }
-        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/601/logs")) {
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/601/logs"))
+            || first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/701/logs"))
+        {
             (
                 "200 OK",
                 "text/plain",
@@ -978,16 +1068,92 @@ fn actions_client_pushes_polls_gates_on_macos_and_deletes_release_branch() {
     assert_eq!(
         suite,
         ActionsSuite::Passed {
-            tests: 150,
+            tests: 300,
             log: log_path.display().to_string(),
         }
     );
     let logged = fs::read_to_string(&log_path).unwrap();
-    assert!(logged.contains("== macos ==") && logged.contains("== windows =="));
+    assert!(
+        logged.contains("== macos-1 ==")
+            && logged.contains("== macos-2 ==")
+            && logged.contains("== windows ==")
+    );
     assert!(!origin_has_ref(
         &w.origin,
         &format!("refs/heads/{RELEASE_BRANCH}")
     ));
+}
+
+#[test]
+fn actions_client_waits_for_the_second_mac_half_after_the_first_is_done() {
+    let w = queueworld::ready("actions-halves");
+    let sha = commit_file(&w.clone, "a.txt");
+    let runs_calls = Arc::new(AtomicUsize::new(0));
+    let jobs_calls = Arc::new(AtomicUsize::new(0));
+    let runs_c = Arc::clone(&runs_calls);
+    let jobs_c = Arc::clone(&jobs_calls);
+    let (base, done, server) = serve_http(move |first| {
+        if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs"
+        )) {
+            let body = if runs_c.fetch_add(1, Ordering::Relaxed) == 0 {
+                r#"{"workflow_runs":[]}"#
+            } else {
+                r#"{"workflow_runs":[{"id":1109,"status":"in_progress","conclusion":null}]}"#
+            };
+            ("200 OK", "application/json", body.into())
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1109/jobs")) {
+            let second = if jobs_c.fetch_add(1, Ordering::Relaxed) == 0 {
+                r#"{"id":902,"name":"macos-2","status":"in_progress","conclusion":null}"#
+            } else {
+                r#"{"id":902,"name":"macos-2","status":"completed","conclusion":"success","steps":[]}"#
+            };
+            (
+                "200 OK",
+                "application/json",
+                format!(
+                    r#"{{"jobs":[{{"id":901,"name":"macos-1","status":"completed","conclusion":"success","steps":[]}},{second}]}}"#
+                ),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/901/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-13T03:00:01Z      Summary [ 1.0s] 70 tests run: 70 passed\n".into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/902/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-13T03:00:01Z      Summary [ 1.0s] 30 tests run: 30 passed\n".into(),
+            )
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let log_path = w.tmp.join("halves.log");
+    let suite = ActionsClient::new(&ship)
+        .with_test_options(
+            Duration::from_secs(2),
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+        )
+        .run_suite(&sha, &log_path.display().to_string(), &mut || false);
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    assert_eq!(
+        suite,
+        ActionsSuite::Passed {
+            tests: 100,
+            log: log_path.display().to_string(),
+        }
+    );
+    assert!(jobs_calls.load(Ordering::Relaxed) >= 2);
 }
 
 #[test]
@@ -1023,7 +1189,7 @@ fn actions_client_stopped_cancels_run_deletes_branch_and_returns_stopped() {
             (
                 "200 OK",
                 "application/json",
-                r#"{"jobs":[{"id":611,"name":"macos","status":"in_progress","conclusion":null}]}"#
+                r#"{"jobs":[{"id":611,"name":"macos-1","status":"in_progress","conclusion":null},{"id":711,"name":"macos-2","status":"in_progress","conclusion":null}]}"#
                     .into(),
             )
         } else if first.starts_with(&format!("POST /repos/{COPY}/actions/runs/1102/cancel")) {
@@ -1086,7 +1252,7 @@ fn actions_client_cancelled_gating_job_is_unavailable_and_deletes_branch() {
             (
                 "200 OK",
                 "application/json",
-                r#"{"jobs":[{"id":621,"name":"macos","status":"completed","conclusion":"cancelled","steps":[]},{"id":622,"name":"windows","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
+                r#"{"jobs":[{"id":621,"name":"macos-1","status":"completed","conclusion":"cancelled","steps":[]},{"id":721,"name":"macos-2","status":"completed","conclusion":"cancelled","steps":[]},{"id":622,"name":"windows","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
             )
         } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/")) {
             ("200 OK", "text/plain", String::new())
@@ -1135,9 +1301,11 @@ fn actions_client_reuses_completed_run_and_latest_run_reads_main() {
             (
                 "200 OK",
                 "application/json",
-                r#"{"jobs":[{"id":631,"name":"macos","status":"completed","conclusion":"success","steps":[]}]}"#.into(),
+                r#"{"jobs":[{"id":631,"name":"macos-1","status":"completed","conclusion":"success","steps":[]},{"id":731,"name":"macos-2","status":"completed","conclusion":"success","steps":[]}]}"#.into(),
             )
-        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/631/logs")) {
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/631/logs"))
+            || first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/731/logs"))
+        {
             (
                 "200 OK",
                 "text/plain",
@@ -1157,9 +1325,11 @@ fn actions_client_reuses_completed_run_and_latest_run_reads_main() {
             (
                 "200 OK",
                 "application/json",
-                r#"{"jobs":[{"id":632,"name":"macos","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
+                r#"{"jobs":[{"id":632,"name":"macos-1","status":"completed","conclusion":"failure","steps":[]},{"id":732,"name":"macos-2","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
             )
-        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/632/logs")) {
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/632/logs"))
+            || first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/732/logs"))
+        {
             (
                 "200 OK",
                 "text/plain",
@@ -1183,7 +1353,7 @@ fn actions_client_reuses_completed_run_and_latest_run_reads_main() {
     assert_eq!(
         reused,
         ActionsSuite::Passed {
-            tests: 88,
+            tests: 176,
             log: log_path.display().to_string(),
         }
     );
@@ -1254,9 +1424,11 @@ fn actions_client_retries_fresh_run_after_stale_failed_run() {
             (
                 "200 OK",
                 "application/json",
-                r#"{"jobs":[{"id":641,"name":"macos","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
+                r#"{"jobs":[{"id":641,"name":"macos-1","status":"completed","conclusion":"failure","steps":[]},{"id":741,"name":"macos-2","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
             )
-        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/641/logs")) {
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/641/logs"))
+            || first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/741/logs"))
+        {
             (
                 "200 OK",
                 "text/plain",
@@ -1266,9 +1438,11 @@ fn actions_client_retries_fresh_run_after_stale_failed_run() {
             (
                 "200 OK",
                 "application/json",
-                r#"{"jobs":[{"id":642,"name":"macos","status":"completed","conclusion":"success","steps":[]}]}"#.into(),
+                r#"{"jobs":[{"id":642,"name":"macos-1","status":"completed","conclusion":"success","steps":[]},{"id":742,"name":"macos-2","status":"completed","conclusion":"success","steps":[]}]}"#.into(),
             )
-        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/642/logs")) {
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/642/logs"))
+            || first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/742/logs"))
+        {
             (
                 "200 OK",
                 "text/plain",
@@ -1296,7 +1470,7 @@ fn actions_client_retries_fresh_run_after_stale_failed_run() {
     assert_eq!(
         suite,
         ActionsSuite::Passed {
-            tests: 120,
+            tests: 240,
             log: log_path.display().to_string(),
         }
     );
@@ -1329,9 +1503,11 @@ fn latest_run_marks_incomplete_run_seen_without_queuing_or_refetching() {
             (
                 "200 OK",
                 "application/json",
-                r#"{"jobs":[{"id":651,"name":"macos","status":"completed","conclusion":"cancelled","steps":[]}]}"#.into(),
+                r#"{"jobs":[{"id":651,"name":"macos-1","status":"completed","conclusion":"cancelled","steps":[]},{"id":751,"name":"macos-2","status":"completed","conclusion":"cancelled","steps":[]}]}"#.into(),
             )
-        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/651/logs")) {
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/651/logs"))
+            || first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/751/logs"))
+        {
             ("200 OK", "text/plain", String::new())
         } else {
             panic!("unexpected request: {first}");
@@ -1500,9 +1676,9 @@ fn latest_run_reads_only_own_repo_and_own_events() {
             (
                 "200 OK",
                 "application/json",
-                r#"{"jobs":[{"id":702,"name":"macos","status":"completed","conclusion":"success","steps":[]}]}"#.into(),
+                r#"{"jobs":[{"id":702,"name":"macos-1","status":"completed","conclusion":"success","steps":[]},{"id":802,"name":"macos-2","status":"completed","conclusion":"success","steps":[]}]}"#.into(),
             )
-        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/702/logs")) {
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/702/logs")) || first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/802/logs")) {
             (
                 "200 OK",
                 "text/plain",
@@ -1530,7 +1706,7 @@ fn latest_run_reads_only_own_repo_and_own_events() {
             sha: sha.clone(),
             passed: true,
             incomplete: false,
-            tests: Some(40),
+            tests: Some(80),
             failed: vec![],
             log: log_path.display().to_string(),
         })

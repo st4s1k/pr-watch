@@ -3,8 +3,8 @@ use prw_dev::cmds::brokentests::Broken;
 use prw_dev::cmds::queueadd::add_job;
 use prw_dev::cmds::refactorfind::{find_item, Kind, Measure};
 use prw_dev::cmds::systemsday::{
-    duplicate_bug, duplicate_tests, fix_item, systems_check, systems_day, tests_item, DayWorld,
-    ExistingBug, Real, MOST_ITEM_TESTS, QUEUE_FIX_ITEMS,
+    add_broken, duplicate_bug, duplicate_tests, fix_item, say_error, system_of, systems_check,
+    systems_day, tests_item, DayWorld, ExistingBug, Real, MOST_ITEM_TESTS, QUEUE_FIX_ITEMS,
 };
 use prw_dev::reader::systems;
 use prw_dev::ship::lane::Lane;
@@ -712,4 +712,36 @@ fn a_green_system_empties_its_list_and_a_silent_one_keeps_it() {
     systems_day(&mut w, true);
     assert_eq!(w.lists["windows"], Vec::<String>::new());
     assert_eq!(w.lists["linux"], named(1));
+}
+
+#[test]
+fn a_job_is_a_job_of_the_system_its_name_starts_with() {
+    assert_eq!(system_of("windows"), "windows");
+    assert_eq!(system_of("macos-1"), "macos");
+    assert_eq!(system_of("macos-2"), "macos");
+}
+
+#[test]
+fn the_errors_of_both_halves_of_a_system_are_kept_together_and_never_twice() {
+    let mut errors = BTreeMap::new();
+    say_error(&mut errors, "macos", "Clippy: unused, a.rs:1");
+    say_error(&mut errors, "macos", "Test: boom");
+    say_error(&mut errors, "macos", "Test: boom");
+    say_error(&mut errors, "linux", "Test: other");
+    assert_eq!(errors["macos"], "Clippy: unused, a.rs:1; Test: boom");
+    assert_eq!(errors["linux"], "Test: other");
+}
+
+#[test]
+fn the_broken_tests_of_both_halves_of_a_system_are_one_list() {
+    let line = |name: &str| {
+        format!("2026-12-17T06:00:00.1234567Z         FAIL [   0.280s] (  1/2) prw-app::all {name}\n2026-12-17T06:00:01.1234567Z     Summary [   1.000s] 2 tests run: 1 passed, 1 failed, 0 skipped\n2026-12-17T06:00:02.1234567Z         FAIL [   0.280s] (  1/2) prw-app::all {name}\n")
+    };
+    let mut all = BTreeMap::new();
+    add_broken(&mut all, "macos", Broken::of(&line("one")));
+    add_broken(&mut all, "macos", Broken::of(&line("two")));
+    assert_eq!(
+        all["macos"].names(),
+        ["prw-app::all::one", "prw-app::all::two"]
+    );
 }

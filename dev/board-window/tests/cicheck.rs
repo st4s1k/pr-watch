@@ -678,7 +678,7 @@ fn release_workflow_builds_windows_and_linux_with_checksums() {
         "0 3 * * *",
         "-${{ github.run_id }}",
         "prw-window --features dev",
-        "if: (runner.os == 'macOS' || runner.os == 'Linux') && !inputs.tests",
+        "if: ${{ !inputs.tests && (runner.os == 'Linux' || matrix.part == 2) }}",
     ] {
         assert!(rust.contains(expected), "rust.yml misses {expected}");
     }
@@ -784,12 +784,18 @@ fn rust_yml_runs_one_system_and_the_chosen_tests_on_a_dispatch_and_all_of_it_oth
         .split("defaults:")
         .next()
         .unwrap();
-    for system in ["windows", "linux", "macos"] {
-        assert_eq!(
-            matrix.matches(&format!("\"name\":\"{system}\"")).count(),
-            2,
-            "{system}: its own row and the row of all three: {matrix}"
-        );
+    for (system, rows) in [
+        ("windows", vec!["windows"]),
+        ("linux", vec!["linux"]),
+        ("macos", vec!["macos-1", "macos-2"]),
+    ] {
+        for row in rows {
+            assert_eq!(
+                matrix.matches(&format!("\"name\":\"{row}\"")).count(),
+                2,
+                "{row}: its own row and the row of all three: {matrix}"
+            );
+        }
         assert!(
             matrix.contains(&format!("inputs.system == '{system}'")),
             "{matrix}"
@@ -802,11 +808,11 @@ fn rust_yml_runs_one_system_and_the_chosen_tests_on_a_dispatch_and_all_of_it_oth
     );
     for name in ["Format", "Clippy", "Doctests"] {
         assert!(
-            step(&rust, name).contains("if: ${{ !inputs.tests }}"),
+            step(&rust, name).contains("if: ${{ !inputs.tests && matrix.part != 2 }}"),
             "{name}"
         );
     }
-    assert!(step(&rust, "Dev window tests").contains("&& !inputs.tests"));
+    assert!(step(&rust, "Dev window tests").contains("!inputs.tests &&"));
     for name in ["Stubs and git", "Rust", "Nextest", "Test"] {
         assert!(
             !step(&rust, name).contains("if: ${{ !inputs"),
@@ -825,7 +831,7 @@ fn a_dispatch_with_chosen_tests_only_restores_the_cache() {
         saving
             .lines()
             .take(3)
-            .any(|l| l.trim() == "if: ${{ !inputs.tests }}"),
+            .any(|l| l.trim() == "if: ${{ !inputs.tests && matrix.part != 2 }}"),
         "{saving}"
     );
     let restoring = &rust[rust.find("uses: actions/cache/restore@v4").unwrap()..];
@@ -833,9 +839,72 @@ fn a_dispatch_with_chosen_tests_only_restores_the_cache() {
         restoring
             .lines()
             .take(3)
-            .any(|l| l.trim() == "if: ${{ inputs.tests }}"),
+            .any(|l| l.trim() == "if: ${{ inputs.tests || matrix.part == 2 }}"),
         "{restoring}"
     );
+}
+
+#[test]
+fn the_mac_suite_runs_in_two_halves_that_cover_the_whole_suite_once() {
+    let rust = workflow("rust.yml");
+    let matrix = rust
+        .split("matrix:")
+        .nth(1)
+        .unwrap()
+        .split("defaults:")
+        .next()
+        .unwrap();
+    for part in [1, 2] {
+        assert!(
+            matrix.contains(&format!(
+                "{{\"name\":\"macos-{part}\",\"os\":\"macos-latest\",\"part\":{part}}}"
+            )),
+            "{matrix}"
+        );
+    }
+    assert!(!matrix.contains("\"name\":\"macos\""), "{matrix}");
+    let test = step(&rust, "Test");
+    assert!(
+        test.contains("format('--partition slice:{0}/2', matrix.part)"),
+        "{test}"
+    );
+    assert_eq!(
+        test.matches("$PART").count(),
+        2,
+        "both runs take the partition: {test}"
+    );
+    for once in ["Format", "Clippy", "Doctests"] {
+        assert!(
+            step(&rust, once).contains("matrix.part != 2"),
+            "{once} runs in the first half only"
+        );
+    }
+    let dev = step(&rust, "Dev window tests");
+    assert!(
+        dev.contains("matrix.part == 2") && dev.contains("runner.os == 'Linux'"),
+        "{dev}"
+    );
+    assert!(!dev.contains("matrix.part == 1"), "{dev}");
+    assert_eq!(
+        rust.matches("matrix.part != 2").count(),
+        4,
+        "the cache save, fmt, Clippy and doctests are the first half's"
+    );
+}
+
+#[test]
+fn rust_yml_and_linux_check_run_only_the_dev_tests_the_test_step_does_not_run_by_one_filter() {
+    let filter = prw_dev::ship::packages::DEV_FILTER;
+    let rust = step(&workflow("rust.yml"), "Dev window tests");
+    let linux = step(&workflow("linux-check.yml"), "Dev tests");
+    for (name, text) in [("rust.yml", &rust), ("linux-check.yml", &linux)] {
+        assert!(
+            text.contains(&format!(
+                "nextest run --no-fail-fast -p prw-app -p prw-window --features dev -E '{filter}'"
+            )),
+            "{name} does not name the filter word for word: {text}"
+        );
+    }
 }
 
 #[test]

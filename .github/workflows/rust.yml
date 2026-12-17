@@ -1,6 +1,9 @@
 # Rust builds and runs its tests on Windows, Linux and macOS on st4s1k/pr-watch: once a day (03:00 UTC), on ci/**
 # pushes, and for release suites on ci/release (dev/board-window/src/cmds/systemsday.rs,
-# dev/board-window/src/testsjob/actions.rs); each job named by its system on GitHub-hosted runners. A dispatch with the inputs
+# dev/board-window/src/testsjob/actions.rs); each job named by its system on GitHub-hosted runners. macOS runs as two jobs,
+# macos-1 and macos-2: the tests split in two by nextest's slice partition, as linux-check.yml splits; fmt, Clippy and
+# doctests run in the first, the dev tests (only those the step Test does not run, the filter of linux-check.yml) in the
+# second; only the first saves the cache. A dispatch with the inputs
 # system and tests runs only that system and only those tests (prw-dev run windows-test).
 name: rust
 
@@ -35,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"windows","os":"windows-latest"}]' || inputs.system == 'linux' && '[{"name":"linux","os":"ubuntu-latest"}]' || inputs.system == 'macos' && '[{"name":"macos","os":"macos-latest"}]' || '[{"name":"windows","os":"windows-latest"},{"name":"linux","os":"ubuntu-latest"},{"name":"macos","os":"macos-latest"}]') }}
+        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"windows","os":"windows-latest"}]' || inputs.system == 'linux' && '[{"name":"linux","os":"ubuntu-latest"}]' || inputs.system == 'macos' && '[{"name":"macos-1","os":"macos-latest","part":1},{"name":"macos-2","os":"macos-latest","part":2}]' || '[{"name":"windows","os":"windows-latest"},{"name":"linux","os":"ubuntu-latest"},{"name":"macos-1","os":"macos-latest","part":1},{"name":"macos-2","os":"macos-latest","part":2}]') }}
     defaults:
       run:
         shell: bash
@@ -84,7 +87,7 @@ jobs:
           curl -LsSf "https://get.nexte.st/0.9.150/$os" | tar zxf - -C "$HOME/.cargo/bin"
 
       - uses: actions/cache@v4
-        if: ${{ !inputs.tests }}
+        if: ${{ !inputs.tests && matrix.part != 2 }}
         with:
           path: |
             ~/.cargo/registry
@@ -96,7 +99,7 @@ jobs:
             ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-
 
       - uses: actions/cache/restore@v4
-        if: ${{ inputs.tests }}
+        if: ${{ inputs.tests || matrix.part == 2 }}
         with:
           path: |
             ~/.cargo/registry
@@ -108,11 +111,11 @@ jobs:
             ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-
 
       - name: Format
-        if: ${{ !inputs.tests }}
+        if: ${{ !inputs.tests && matrix.part != 2 }}
         run: '"$HOME/.cargo/bin/cargo" fmt --check'
 
       - name: Clippy
-        if: ${{ !inputs.tests }}
+        if: ${{ !inputs.tests && matrix.part != 2 }}
         run: |
           "$HOME/.cargo/bin/cargo" clippy --lib --bins -- -D warnings
           "$HOME/.cargo/bin/cargo" clippy --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
@@ -120,17 +123,20 @@ jobs:
       - name: Test
         env:
           TESTS: ${{ inputs.tests }}
+          PART: ${{ matrix.part && format('--partition slice:{0}/2', matrix.part) || '' }}
+          NO_TESTS: ${{ matrix.part && 'warn' || 'fail' }}
         run: |
           if [ -n "$TESTS" ]; then
-            "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast --no-tests=fail -E "$TESTS"
+            "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast --no-tests="$NO_TESTS" -E "$TESTS" $PART
           else
-            "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast
+            "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast $PART
           fi
 
       - name: Dev window tests
-        if: (runner.os == 'macOS' || runner.os == 'Linux') && !inputs.tests
-        run: '"$HOME/.cargo/bin/cargo" nextest run --no-fail-fast -p prw-window --features dev'
+        if: ${{ !inputs.tests && (runner.os == 'Linux' || matrix.part == 2) }}
+        run: |
+          "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast -p prw-app -p prw-window --features dev -E '(package(=prw-app) & (binary(=pr-watch-app) | test(/^devchat::/))) | (package(=prw-window) & (test(/^(devchat|devpanes|profile|uikit|windowhosts|devchatbutton::developer)::/) | test(/^icon::dev_/) | test(/^iconbar::build_notifications_uses_bell_icon$/) | test(/^look::ui_kit_picture$/) | test(/^frame::(a_developer_build_lists_the_ui_kit_in_the_view_menu|keys_show_the_nth_pane_and_the_next_one|ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps)$/) | test(/^tray::.*the_status_item_is_made_with_the_fixed_autosave_name$/))) | not (package(=prw-app) | package(=prw-window))'
 
       - name: Doctests                               # nextest runs none
-        if: ${{ !inputs.tests }}
+        if: ${{ !inputs.tests && matrix.part != 2 }}
         run: '"$HOME/.cargo/bin/cargo" test --doc'

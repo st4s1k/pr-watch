@@ -196,3 +196,23 @@ fn the_list_of_a_system_is_one_file_written_whole_and_read_back() {
     assert_eq!(list.read("windows"), Vec::<String>::new());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_lists_of_two_halves_of_a_system_add_up_and_name_no_test_twice() {
+    let both = Broken::of(&cut_log()).merged(Broken::of(&ended_log()));
+    assert_eq!(
+        both.names(),
+        [
+            "prw-app::all::a_test_that_fails",
+            "prw-app::all::b",
+            "prw-chat::members::a_test_that_hangs"
+        ]
+    );
+    assert_eq!((both.total, both.ended, both.cut), (12, 6, true));
+    assert_eq!(both.never_ran(), 6);
+    assert_eq!(both.line(), "2 fail, 1 hang, 6 never ran (cut at 45 min)");
+    assert!(both.passed.contains("prw-app::all::a_test_that_passes"));
+
+    let twice = Broken::of(&cut_log()).merged(Broken::of(&cut_log()));
+    assert_eq!(twice.names().len(), 2);
+}

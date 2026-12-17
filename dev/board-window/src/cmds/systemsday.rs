@@ -19,6 +19,31 @@ pub const SILENT: [&str; 2] = ["cancelled", "timed_out"];
 pub const QUEUE_FIX_ITEMS: bool = true;
 const SEEN: &str = ".systems-day";
 
+pub fn system_of(job: &str) -> &str {
+    job.split('-').next().unwrap_or(job)
+}
+
+pub fn say_error(errors: &mut BTreeMap<String, String>, system: &str, text: &str) {
+    match errors.get_mut(system) {
+        Some(said) if said.split("; ").any(|part| part == text) => {}
+        Some(said) => {
+            said.push_str("; ");
+            said.push_str(text);
+        }
+        None => {
+            errors.insert(system.to_string(), text.to_string());
+        }
+    }
+}
+
+pub fn add_broken(all: &mut BTreeMap<String, Broken>, system: &str, found: Broken) {
+    let merged = match all.remove(system) {
+        Some(before) => before.merged(found),
+        None => found,
+    };
+    all.insert(system.to_string(), merged);
+}
+
 pub struct ExistingBug {
     pub title: String,
     pub body: String,
@@ -355,11 +380,11 @@ impl DayWorld for Real {
             sha,
             Path::new(log),
             &mut |system, text| {
-                errors.insert(system.to_string(), text.to_string());
+                say_error(errors, system, text);
                 Ship::line_out(&q.tools, tag, &format!("{at} {system}: {text}"), loud);
             },
             &mut |system, found| {
-                broken.insert(system.to_string(), found);
+                add_broken(broken, system, found);
             },
         )
     }

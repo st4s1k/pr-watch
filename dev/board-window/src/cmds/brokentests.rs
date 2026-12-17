@@ -87,6 +87,25 @@ impl Broken {
         broken
     }
 
+    #[must_use]
+    pub fn merged(mut self, other: Broken) -> Broken {
+        for bad in other.fails {
+            if !self.fails.iter().any(|b| b.name == bad.name) {
+                self.fails.push(bad);
+            }
+        }
+        for bad in other.hangs {
+            if !self.hangs.iter().any(|b| b.name == bad.name) {
+                self.hangs.push(bad);
+            }
+        }
+        self.passed.extend(other.passed);
+        self.total = self.total.saturating_add(other.total);
+        self.ended = self.ended.saturating_add(other.ended);
+        self.cut |= other.cut;
+        self
+    }
+
     pub fn names(&self) -> Vec<String> {
         self.fails
             .iter()

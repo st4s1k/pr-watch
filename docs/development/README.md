@@ -27,7 +27,7 @@ cargo test --doc                       # doctests (nextest runs none)
 - **The release cut**: `updates.rs` block `release_cut` runs `bin/release.sh` against a local bare remote with a stub `prw-dev`.
 - **Python stays gone**: `code.rs` block `python_gone` fails when a `.py` file outside `dev/`, a `skills/` folder, or a name of a
   deleted file in these docs, the README or the build scripts comes back.
-- Windows, Linux, and macOS run the full test suite on GitHub Actions nightly at 03:00 UTC and on release suites (`.github/workflows/rust.yml`).
+- Windows, Linux, and macOS (two jobs, `macos-1` and `macos-2`) run the full test suite on GitHub Actions nightly at 03:00 UTC and on release suites (`.github/workflows/rust.yml`).
 
 ## How the code is laid out
 

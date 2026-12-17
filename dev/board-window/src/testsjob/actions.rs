@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 pub const WORKFLOW: &str = "rust.yml";
 pub const RELEASE_BRANCH: &str = "ci/release";
-pub const RELEASE_GATE_JOBS: [&str; 1] = ["macos"];
+pub const RELEASE_GATE_JOBS: [&str; 2] = ["macos-1", "macos-2"];
 pub const SEEN_FILE: &str = ".actions-run";
 const OWN_EVENTS: [&str; 3] = ["push", "schedule", "workflow_dispatch"];
 const HOST: &str = "github.com";
@@ -71,18 +71,15 @@ impl ActionsResult {
             .iter()
             .filter(|j| RELEASE_GATE_JOBS.contains(&j.name.as_str()))
             .collect();
-        if gating.is_empty() {
-            return ActionsResult {
-                passed: false,
-                tests: 0,
-                failed: vec![],
-                incomplete: RELEASE_GATE_JOBS
-                    .iter()
-                    .map(|name| (*name).to_string())
-                    .collect(),
-            };
-        }
-        Self::parse_iter(gating.into_iter())
+        let absent: Vec<String> = RELEASE_GATE_JOBS
+            .iter()
+            .filter(|name| !gating.iter().any(|j| j.name == **name))
+            .map(|name| (*name).to_string())
+            .collect();
+        let mut result = Self::parse_iter(gating.into_iter());
+        result.passed &= absent.is_empty();
+        result.incomplete.extend(absent);
+        result
     }
 
     fn parse_iter<'a>(jobs: impl Iterator<Item = &'a ActionsJob>) -> ActionsResult {

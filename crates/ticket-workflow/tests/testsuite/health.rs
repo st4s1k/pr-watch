@@ -303,6 +303,7 @@ mod health_flow {
 
 mod health_red_rows {
     use crate::common::PRW;
+    #[cfg(unix)]
     use serde_json::Value;
     #[cfg(unix)]
     use std::path::Path;
@@ -347,6 +348,7 @@ mod health_red_rows {
         s
     }
 
+    #[cfg(unix)]
     fn background(health: &Value) -> Option<Value> {
         health["checks"]
             .as_array()?

@@ -228,3 +228,33 @@ jobs:
         env:
           TMPDIR: /dev/shm
         run: cargo nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml --partition slice:${{ matrix.part }}/2
+
+  windows-lint:
+    name: windows-lint
+    needs: changes
+    if: needs.changes.outputs.linux == 'true' && github.ref_name != 'ci/check/replay'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CC_x86_64_pc_windows_msvc: /usr/bin/true
+      CXX_x86_64_pc_windows_msvc: /usr/bin/true
+      AR_x86_64_pc_windows_msvc: /opt/windows-stub/bin/ar
+    steps:
+      - *checkout
+
+      - name: Rust
+        uses: ./.github/actions/kept-build
+        with:
+          kind: lint
+          target: x86_64-pc-windows-msvc
+
+      - name: Archiver stand-in
+        run: |
+          sudo mkdir -p /opt/windows-stub/bin
+          printf '#!/bin/sh\nfor a in "$@"; do case "$a" in -out:*) : > "${a#-out:}" ;; esac; done\nexit 0\n' | sudo tee /opt/windows-stub/bin/ar > /dev/null
+          sudo chmod +x /opt/windows-stub/bin/ar
+
+      - name: Windows clippy
+        run: |
+          cargo clippy --target x86_64-pc-windows-msvc --lib --bins -- -D warnings
+          cargo clippy --target x86_64-pc-windows-msvc --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used

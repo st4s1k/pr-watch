@@ -9,6 +9,10 @@ inputs:
   kind:
     description: "what the job builds: lint, dev, linux, board, windows or macos"
     required: true
+  target:
+    description: "a second compile target the job lints for"
+    required: false
+    default: ""
   save:
     description: "true: only look for the name, and when it is missing build the dependencies and keep them"
     required: false
@@ -61,6 +65,8 @@ runs:
     - name: Toolchain
       if: inputs.save != 'true' || steps.kept.outputs.cache-hit != 'true'
       shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
       run: |
         case "$RUNNER_OS" in Linux) OS=linux ;; macOS) OS=mac ;; *) OS=windows-tar ;; esac
         if [ "$OS" = "linux" ]; then
@@ -75,6 +81,7 @@ runs:
         echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
         "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
         "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
+        [ -z "$TARGET" ] || "$HOME/.cargo/bin/rustup" target add "$TARGET"
         curl -LsSf "https://get.nexte.st/0.9.150/$OS" | tar zxf - -C "$HOME/.cargo/bin"
 
     - name: Build dependencies

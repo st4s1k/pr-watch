@@ -41,7 +41,7 @@ pub fn processes() -> Option<Vec<Process>> {
     let mut entry: PROCESSENTRY32W = unsafe { zeroed() };
     entry.dwSize = u32::try_from(size_of::<PROCESSENTRY32W>()).ok()?;
     let mut all = Vec::new();
-    let mut ok = unsafe { Process32FirstW(snapshot, &mut entry) } != 0;
+    let mut ok = unsafe { Process32FirstW(snapshot, &raw mut entry) } != 0;
     while ok {
         let end = entry
             .szExeFile
@@ -54,7 +54,7 @@ pub fn processes() -> Option<Vec<Process>> {
             ppid: entry.th32ParentProcessID,
             command,
         });
-        ok = unsafe { Process32NextW(snapshot, &mut entry) } != 0;
+        ok = unsafe { Process32NextW(snapshot, &raw mut entry) } != 0;
     }
     unsafe { CloseHandle(snapshot) };
     let own = std::process::id();

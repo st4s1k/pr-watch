@@ -1970,22 +1970,17 @@ mod crates_layout {
     }
 }
 
+#[cfg(unix)]
 mod fakes_build {
-
-    #[cfg(unix)]
     use std::env;
     use std::fs;
-    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
-    #[cfg(unix)]
     use std::path::PathBuf;
-    #[cfg(unix)]
     use testkit::build_fakes;
     use testkit::Sandbox;
 
     use crate::common::PRW;
 
-    #[cfg(unix)]
     #[test]
     fn nextest_has_built_the_fakes_already_so_no_test_runs_cargo() {
         let folder = env::temp_dir().join(format!("prw-fakes-build-{}", std::process::id()));
@@ -2003,7 +1998,6 @@ mod fakes_build {
         let _ = fs::remove_dir_all(&folder);
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_sandboxs_fake_is_a_symlink_to_the_built_program() {
         let s = Sandbox::new(PRW);

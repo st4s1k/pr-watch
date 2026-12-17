@@ -89,7 +89,7 @@ login):
   `ci/check/own-2`, and a check nobody needs any more is cancelled. `linux-check.yml` runs the steps of `Cargo::cloud_steps` in parallel jobs.
   `lint` runs the app's fmt and clippy, and the guard and rules tests for every change. `dev` runs the board's fmt and
   clippy, the dev tests, and fmt, clippy and tests of the two small crates (`dev/cargo-slot` and the ticket board's
-  reader). So the cloud covers every change, and the merge train never runs cargo on this Mac. `linux 1`, `linux 2`, `board 1` and `board 2` each run one slice of the tests
+  reader). `windows-lint` runs the app's clippy for the target `x86_64-pc-windows-msvc` (shipped code, then every target; nothing is linked) for a change of the app, so a Windows-only error stops a ship. So the cloud covers every change, and the merge train never runs cargo on this Mac. `linux 1`, `linux 2`, `board 1` and `board 2` each run one slice of the tests
   (`cargo nextest run --partition`). Files changed against `origin/main` decide whether the app's or the board's jobs run.
   A change of only the small crates starts neither.
 
@@ -106,7 +106,7 @@ login):
   jobs run at once, because the merge train comes first. The repo may keep 10 GB in all.
 
   Dependencies are built with `opt-level = 1`, from a cargo config the action writes, because the tests that draw a
-  window take half the time then. The board's build counts the app's crates as dependencies. The check takes 6 jobs at
+  window take half the time then. The board's build counts the app's crates as dependencies. The check takes 8 jobs at
   once, and GitHub runs 20 for the whole account. CodeQL scans one commit of `main` at a time, and only the newest one waits.
 
   The tests keep their temp files in memory there (`TMPDIR: /dev/shm`). On 2026-12-17 the app tests ran past the job's

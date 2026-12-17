@@ -1152,3 +1152,45 @@ fn the_cloud_hands_the_guard_tests_the_base_the_change_was_made_on() {
         "the base is fetched as one commit"
     );
 }
+
+#[test]
+fn windows_lint_checks_the_shipped_code_and_every_target_for_the_windows_target_beside_the_other_jobs(
+) {
+    let linux = workflow("linux-check.yml");
+    let held = job(&linux, "windows-lint");
+    let target = "x86_64-pc-windows-msvc";
+    assert!(held.contains("needs: changes\n"), "{held}");
+    assert!(
+        held.contains(
+            "if: needs.changes.outputs.linux == 'true' && github.ref_name != 'ci/check/replay'\n"
+        ),
+        "{held}"
+    );
+    assert!(
+        held.contains(&format!("target: {target}\n")),
+        "the target is added by the kept build action: {held}"
+    );
+    assert!(
+        held.contains(&format!(
+            "cargo clippy --target {target} --lib --bins -- -D warnings\n"
+        )),
+        "{held}"
+    );
+    assert!(
+        held.contains(&format!(
+            "cargo clippy --target {target} --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used\n"
+        )),
+        "{held}"
+    );
+    for var in ["CC", "CXX", "AR"] {
+        assert!(
+            held.contains(&format!("{var}_x86_64_pc_windows_msvc")),
+            "no {var} for the target: {held}"
+        );
+    }
+    let kept = workflow(KEPT_BUILD);
+    assert!(
+        kept.contains("rustup\" target add \"$TARGET\""),
+        "the kept build action adds the target: {kept}"
+    );
+}

@@ -6,7 +6,7 @@ use testkit::{Run, Sandbox};
 
 use super::ghworld::{answer, api, node, open_list, pr_facts, user, world_for};
 use super::server::Server;
-use super::{tag_env, World};
+use super::{tag_env, wait, World};
 
 pub const T1: &str = "2026-11-02T10:00:00Z";
 pub const T1_5: &str = "2026-11-02T10:05:00Z";
@@ -158,6 +158,15 @@ pub fn serve(w: &World, now: &str) -> Server {
 
 pub fn status(server: &Server) -> Value {
     server.api("GET", "/api/status", &json!({})).json()
+}
+
+pub fn status_until(server: &Server, mut reached: impl FnMut(&Value) -> bool) -> Value {
+    let mut state = Value::Null;
+    wait(|| {
+        state = status(server);
+        reached(&state)
+    });
+    state
 }
 
 pub fn card(state: &Value, number: u64) -> Value {

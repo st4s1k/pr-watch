@@ -941,7 +941,9 @@ mod status_reviews {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::reviewsworld::{check, github, github_with, map_now, CONFIG, T1, T1_10, T1_5, T2};
+    use common::reviewsworld::{
+        check, github, github_with, map_now, status_until, CONFIG, T1, T1_10, T1_5, T2,
+    };
     use common::server::Server;
     use common::shape::reads;
     use common::{tag_env, World};
@@ -1062,7 +1064,9 @@ mod status_reviews {
             &server,
             &json!({"action": "review-pause", "repo": "orders", "pr": 201}),
         );
-        let state = status(&server);
+        let state = status_until(&server, |state| {
+            state["background"]["running"] == json!(["orders#204"])
+        });
         let paused = pr(&state, 201);
         assert_eq!(paused["section"], "in_review");
         assert_eq!(paused["tag"]["words"], "Reviewing");

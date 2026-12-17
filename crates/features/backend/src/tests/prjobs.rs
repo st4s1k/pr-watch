@@ -455,6 +455,7 @@ fn check_during_running_job_reads_pr_skips_act_and_acts_after_job_ends() {
     assert_eq!(app.moves(ONE), before, "no move is written");
     assert!(!started(&told, "orders #7"), "{told:?}");
     assert!(started(&told, "orders #8 started"), "{told:?}");
+    ended.recv_timeout(LONG).unwrap();
     assert_eq!((work.times(ONE), work.times(TWO)), (1, 2));
 
     opens.send(()).unwrap();

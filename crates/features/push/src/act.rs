@@ -22,6 +22,7 @@ use crate::note::PushNote;
 use crate::post::Post;
 use crate::push::Push;
 use crate::reply::ReplyDraft;
+use crate::settleword::{SessionsHear, SettleWord};
 
 pub struct Act<'a> {
     pub git: Option<&'a dyn Git>,
@@ -60,7 +61,7 @@ impl Act<'_> {
             .and_then(|()| Self::stuck(ctx, state_dir))
             .and_then(|()| Self::notes(ctx, state_dir, repos, post))
             .and_then(|()| ReplyDraft::not_changed_due(ctx, state_dir))
-            .and_then(|()| Self::replies(ctx, state_dir, repos, post))
+            .and_then(|()| self.replies(ctx, state_dir, repos, git, post))
         {
             log::action(&format!("push: {}", why.line));
         }
@@ -134,12 +135,16 @@ impl Act<'_> {
     }
 
     fn replies(
+        &self,
         ctx: &mut Ctx,
         state_dir: &StateDir,
         repos: &[prw_types::settings::Repo],
+        git: &dyn Git,
         post: Post,
     ) -> Result<(), prw_types::failure::Failure> {
         let settings = Settings::of(state_dir);
+        let hears = SessionsHear::of(state_dir, self.sessions, self.programs, self.jira, git);
+        let settle = SettleWord { hears: &hears };
         for key in keep::Replies::on(ctx.conn).keys_due()? {
             if let Some(repo) = key
                 .parse::<PrKey>()
@@ -153,7 +158,9 @@ impl Act<'_> {
                         .or_else(|| settings.repo(&name))
                 })
             {
-                post.due(ctx, &repo, &key);
+                if post.due(ctx, &repo, &key) > 0 {
+                    settle.after_replies(ctx.conn, &key);
+                }
             }
         }
         Ok(())

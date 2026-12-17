@@ -29,3 +29,11 @@ pub use error::Error;
 #[cfg(test)]
 #[path = "tests/hunt_killed.rs"]
 mod hunt_killed;
+
+#[cfg(test)]
+#[path = "tests/conversation_reply.rs"]
+mod conversation_reply;
+
+#[cfg(test)]
+#[path = "tests/late_reply.rs"]
+mod late_reply;

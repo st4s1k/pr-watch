@@ -16,6 +16,7 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
 use crate::error::Error;
+use crate::nopush::NoPush;
 
 const SETTLE: &str = "resolve the threads that are fixed with `ticket-workflow resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
 
@@ -90,6 +91,15 @@ impl SettleWord<'_> {
         }
     }
 
+    pub fn after_replies(&self, conn: &Db, key: &str) {
+        let Ok(named) = key.parse::<PrKey>() else {
+            return;
+        };
+        if let Err(why) = self.say_late(conn, &named) {
+            log::action(&format!("{key}: no session was told of the replies: {why}"));
+        }
+    }
+
     fn say(&self, conn: &Db, named: &PrKey, head: &str, ids: &[String]) -> Result<(), Error> {
         let key = named.to_string();
         let holder = Tell::holder(conn, &key);
@@ -98,13 +108,36 @@ impl SettleWord<'_> {
             return Ok(());
         }
         let open: Vec<&str> = claimed.iter().map(|one| one.thread.as_str()).collect();
-        let text = Self::text(named, head, ids, &open);
+        let pending = Self::pending(conn, &key);
+        let text = Self::text(named, head, ids, &open, &pending);
+        self.deliver(conn, &key, holder, &claimed, &text)
+    }
+
+    fn say_late(&self, conn: &Db, named: &PrKey) -> Result<(), Error> {
+        let key = named.to_string();
+        let claimed = Self::claim(conn, &key)?;
+        if claimed.is_empty() {
+            return Ok(());
+        }
+        let open: Vec<&str> = claimed.iter().map(|one| one.thread.as_str()).collect();
+        let text = Self::late_text(named, &open);
+        self.deliver(conn, &key, Tell::holder(conn, &key), &claimed, &text)
+    }
+
+    fn deliver(
+        &self,
+        conn: &Db,
+        key: &str,
+        holder: Option<Record>,
+        claimed: &[Claimed],
+        text: &str,
+    ) -> Result<(), Error> {
         let said = match holder {
-            Some(session) => self.hears.tell(&session, &text),
-            None => self.reopen(conn, &key, &text),
+            Some(session) => self.hears.tell(&session, text),
+            None => self.reopen(conn, key, text),
         };
         if said.is_err() {
-            Self::unclaim(conn, &key, &claimed)?;
+            Self::unclaim(conn, key, claimed)?;
         }
         said
     }
@@ -128,8 +161,24 @@ impl SettleWord<'_> {
                     && open
                         .iter()
                         .any(|one| one.id == said.reply.thread && one.kind.is_empty())
+                    && NoPush::speaks_of_change(conn, key, &said.reply.thread).unwrap_or(true)
             })
             .map(|said| (said.reply.thread, said.reply.id))
+            .collect()
+    }
+
+    fn pending(conn: &Db, key: &str) -> Vec<String> {
+        keep::Replies::on(conn)
+            .of(key)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|said| {
+                matches!(
+                    said.state,
+                    keep::Say::Due | keep::Say::Sending | keep::Say::Unsure
+                )
+            })
+            .map(|said| said.reply.thread)
             .collect()
     }
 
@@ -158,12 +207,27 @@ impl SettleWord<'_> {
         Ok(())
     }
 
-    fn text(key: &PrKey, head: &str, ids: &[String], open: &[&str]) -> String {
+    fn text(key: &PrKey, head: &str, ids: &[String], open: &[&str], pending: &[String]) -> String {
         let (repo, number) = (key.repo(), key.number());
         let fixes = if ids.is_empty() {
             String::new()
         } else {
             format!(", which fixes {}", ids.join(", "))
+        };
+        let posted = if open.is_empty() {
+            String::new()
+        } else if pending.is_empty() {
+            ", and posted your replies".into()
+        } else {
+            format!(", and posted your replies to {}", open.join(", "))
+        };
+        let waiting = if pending.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " Not posted yet, do not resolve their threads yet: {}.",
+                pending.join(", ")
+            )
         };
         let named = if open.is_empty() {
             String::new()
@@ -174,8 +238,16 @@ impl SettleWord<'_> {
             )
         };
         format!(
-            "PR Watch pushed {}{fixes}, and posted your replies. Now {SETTLE}. `ticket-workflow threads {repo} {number}` lists them with their ids.{named}",
+            "PR Watch pushed {}{fixes}{posted}.{waiting} Now {SETTLE}. `ticket-workflow threads {repo} {number}` lists them with their ids.{named}",
             head.get(..7).unwrap_or(head)
+        )
+    }
+
+    fn late_text(key: &PrKey, open: &[&str]) -> String {
+        let (repo, number) = (key.repo(), key.number());
+        format!(
+            "PR Watch posted your replies. Now {SETTLE}. `ticket-workflow threads {repo} {number}` lists them with their ids. Threads with your reply and no resolve: {}.",
+            open.join(", ")
         )
     }
 }

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An answer to a teammate waits only for its own comment, and its thread is resolved after the answer is posted
+
+- **Fixed** An answer to a conversation comment now posts even when another teammate writes a newer comment on the PR.
+  Before, any newer comment in the PR conversation held the answer back.
+- **Fixed** When GitHub is unreachable during a push, PR Watch now tells your session which replies are not posted yet.
+  After a later check posts those replies, PR Watch tells your session to resolve their threads.
+
 ### Bounded internal channels, single note owners, and shallower crates
 
 - **Changed** Nothing changes for you. Internal channels now have fixed sizes, each kept note has one owner crate, and the crate graph is 7 deep.

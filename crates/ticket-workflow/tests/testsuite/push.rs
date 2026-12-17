@@ -306,7 +306,8 @@ mod pushes {
                 log_of(&w, "fix")
             );
             let heard = log_of(&w, "fix");
-            assert!(heard.contains("posted your replies"), "{heard:?}");
+            assert!(heard.contains("PR Watch pushed"), "{heard:?}");
+            assert!(!heard.contains("posted your replies"), "{heard:?}");
             assert!(
                 heard.contains("keep open, with a reply saying why"),
                 "{heard:?}"

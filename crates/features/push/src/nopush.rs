@@ -10,6 +10,7 @@ use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem, FIXED_AT};
 use prw_pr::picture::Thread;
 use prw_store::keep::{self, SayEvent, SayMove};
+use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 
 use crate::fixes::Staged;
@@ -86,7 +87,7 @@ impl NoPush<'_> {
         let pr_key: PrKey = key.parse()?;
         if fixed.is_empty() && !Edited(key).is_kept(ctx.conn) {
             for reply in &written {
-                if Self::speaks_of_change(ctx, key, &reply.thread)? {
+                if Self::speaks_of_change(ctx.conn, key, &reply.thread)? {
                     return Err(refused(format!(
                         "nothing is staged in {}, and your reply to {} speaks of a change: `git add` it there (or pass --folder), then run this again",
                         folder.display(),
@@ -123,8 +124,8 @@ impl NoPush<'_> {
         Ok(Staged::new(answer, NO_PUSH))
     }
 
-    fn speaks_of_change(ctx: &Ctx, key: &str, thread: &str) -> Result<bool, Failure> {
-        let word = keep::Keep::on(ctx.conn)
+    pub(crate) fn speaks_of_change(conn: &Db, key: &str, thread: &str) -> Result<bool, Failure> {
+        let word = keep::Keep::on(conn)
             .note_get(items::SAID, &format!("{key}/{thread}"))?
             .unwrap_or_default();
         Ok(!(word.starts_with(Thread::UNCHANGED) || word.starts_with("your call")))

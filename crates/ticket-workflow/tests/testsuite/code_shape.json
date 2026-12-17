@@ -303,7 +303,7 @@
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "long_lines": 31,
-    "near_same_lines": 39,
+    "near_same_lines": 14,
     "string_errors": 0,
     "tuple_args": 0
   },

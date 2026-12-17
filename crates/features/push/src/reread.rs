@@ -91,10 +91,11 @@ fn conversation(
     if this.answered {
         return Ok(Err(Unsaid::Gone(THERE)));
     }
-    Ok(Ok(says
-        .iter()
-        .map(|say| (say.by.clone(), clock::parse(&say.at).unwrap_or(0), false))
-        .collect()))
+    Ok(Ok(vec![(
+        this.by.clone(),
+        clock::parse(&this.at).unwrap_or(0),
+        false,
+    )]))
 }
 
 pub enum Refusal {

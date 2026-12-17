@@ -1955,20 +1955,41 @@ mod teammates_post {
     }
 
     #[test]
-    fn nothing_goes_to_a_conversation_comment_with_a_newer_comment_or_a_reply_already() {
-        for there in [
-            said("kim", NEWER, "I disagree."),
-            said("me", NEWER, "> Rename the flag.\n\nSure."),
-        ] {
-            let s = Sandbox::new(PRW);
-            world(&s, &[], &[said("lena", OLD, "Rename the flag."), there]);
-            pushed(
-                &s,
-                "IC_1",
-                &json!({"threads": [conversation_thread()], "teammate_comments": 1}),
-            );
-            assert!(calls(&s, ISSUE).is_empty(), "{:?}", s.github_seen());
-        }
+    fn an_answer_to_a_conversation_comment_is_posted_when_someone_else_commented_later() {
+        let s = Sandbox::new(PRW);
+        world(
+            &s,
+            &[],
+            &[
+                said("lena", OLD, "Rename the flag."),
+                said("kim", NEWER, "I disagree."),
+            ],
+        );
+        pushed(
+            &s,
+            "IC_1",
+            &json!({"threads": [conversation_thread()], "teammate_comments": 1}),
+        );
+        assert_eq!(calls(&s, ISSUE).len(), 1, "{:?}", s.github_seen());
+    }
+
+    #[test]
+    fn nothing_goes_to_a_conversation_comment_with_a_reply_already() {
+        let s = Sandbox::new(PRW);
+        world(
+            &s,
+            &[],
+            &[
+                said("lena", OLD, "Rename the flag."),
+                said("me", NEWER, "> Rename the flag.\n\nSure."),
+            ],
+        );
+        pushed(
+            &s,
+            "IC_1",
+            &json!({"threads": [conversation_thread()], "teammate_comments": 1}),
+        );
+        assert!(calls(&s, ISSUE).is_empty(), "{:?}", s.github_seen());
     }
 }
 

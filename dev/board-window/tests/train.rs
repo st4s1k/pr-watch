@@ -3,10 +3,13 @@ use prw_dev::program::Program;
 use prw_dev::ship::cargo::Checks;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::lane::Lane;
+use prw_dev::ship::ownchecks::{Own, OwnChecks};
 use prw_dev::ship::train::{
-    MergeTrain, StackedCar, TrainCar, TrainCheck, TrainLog, TrainResult, TrainWorld, COALESCE_SECS,
+    MergeTrain, RedFail, StackedCar, TrainCar, TrainCheck, TrainLog, TrainResult, TrainWorld,
+    COALESCE_SECS,
 };
 use prw_dev::ship::trainworld::TrainReal;
+use prw_dev::ship::trylock::TryLock;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::{Git, ShipRelease};
 use serde_json::{json, Value};
@@ -46,6 +49,7 @@ struct FakeTrain {
     said: RefCell<Vec<String>>,
     sleep_results: RefCell<Vec<Option<(String, TrainResult)>>>,
     checked_tips: RefCell<Vec<Vec<String>>>,
+    pushes_before_check: RefCell<Vec<usize>>,
     pushed: RefCell<Vec<Vec<String>>>,
     shipped: RefCell<Vec<(String, String)>>,
     failing_cars: BTreeSet<String>,
@@ -55,9 +59,23 @@ struct FakeTrain {
     no_ci: bool,
     push_sha: String,
     main_head: String,
+    own: RefCell<BTreeMap<String, Own>>,
+    own_slots: Cell<usize>,
+    own_started: RefCell<Vec<String>>,
+    own_results: RefCell<Vec<Option<(String, Own)>>>,
+    bases: BTreeMap<String, String>,
 }
 
 impl FakeTrain {
+    fn own_result_comes(&self) {
+        let mut pending = self.own_results.borrow_mut();
+        if !pending.is_empty() {
+            if let Some((id, own)) = pending.remove(0) {
+                self.own.borrow_mut().insert(id, own);
+            }
+        }
+    }
+
     fn new(now: i64) -> Self {
         Self {
             queue: RefCell::new(vec![]),
@@ -69,6 +87,7 @@ impl FakeTrain {
             said: RefCell::new(vec![]),
             sleep_results: RefCell::new(vec![]),
             checked_tips: RefCell::new(vec![]),
+            pushes_before_check: RefCell::new(vec![]),
             pushed: RefCell::new(vec![]),
             shipped: RefCell::new(vec![]),
             failing_cars: BTreeSet::new(),
@@ -78,6 +97,11 @@ impl FakeTrain {
             no_ci: false,
             push_sha: "pushed999".to_string(),
             main_head: "main000".to_string(),
+            own: RefCell::new(BTreeMap::new()),
+            own_slots: Cell::new(0),
+            own_started: RefCell::new(vec![]),
+            own_results: RefCell::new(vec![]),
+            bases: BTreeMap::new(),
         }
     }
 }
@@ -90,9 +114,14 @@ impl TrainWorld for FakeTrain {
         self.queue.borrow_mut().push(car.clone());
     }
     fn dequeue_batch(&self, max: usize) -> Vec<TrainCar> {
-        let mut q = self.queue.borrow_mut();
-        let take = max.min(q.len());
-        q.drain(..take).collect()
+        let mut batch = MergeTrain::boards(
+            self.queue.borrow().clone(),
+            &|car| self.own.borrow().get(&car.id).cloned(),
+            &|base, sha| self.bases.get(sha).is_some_and(|on| on == base),
+        );
+        batch.truncate(max);
+        batch.retain(|car| self.take_out(car));
+        batch
     }
     fn try_lead(&self) -> bool {
         if self.lead_taken.get() {
@@ -129,6 +158,10 @@ impl TrainWorld for FakeTrain {
     fn check_tip(&self, stacked: &[StackedCar]) -> TrainCheck {
         let ids: Vec<String> = stacked.iter().map(|s| s.car.id.clone()).collect();
         self.checked_tips.borrow_mut().push(ids.clone());
+        self.pushes_before_check
+            .borrow_mut()
+            .push(self.pushed.borrow().len());
+        self.own_result_comes();
         if self.no_ci {
             TrainCheck::NoCi
         } else if ids.iter().any(|id| self.failing_cars.contains(id)) {
@@ -160,6 +193,7 @@ impl TrainWorld for FakeTrain {
         self.slept.borrow_mut().push(seconds);
         self.now
             .set(self.now.get() + i64::try_from(seconds).unwrap_or(0));
+        self.own_result_comes();
         let mut pending = self.sleep_results.borrow_mut();
         if !pending.is_empty() {
             if let Some((id, res)) = pending.remove(0) {
@@ -179,6 +213,269 @@ impl TrainLog for FakeTrain {
     fn say(&self, line: &str) {
         self.said.borrow_mut().push(line.to_string());
     }
+}
+
+impl OwnChecks for FakeTrain {
+    fn own_start(&self, car: &TrainCar) {
+        if self.own_slots.get() == 0 || self.own.borrow().contains_key(&car.id) {
+            return;
+        }
+        self.own_slots.set(self.own_slots.get() - 1);
+        self.own_started.borrow_mut().push(car.id.clone());
+        self.own.borrow_mut().insert(car.id.clone(), Own::Running);
+    }
+    fn own_of(&self, car: &TrainCar) -> Option<Own> {
+        self.own.borrow().get(&car.id).cloned()
+    }
+    fn own_end(&self, car: &TrainCar) {
+        self.own.borrow_mut().remove(&car.id);
+    }
+    fn take_out(&self, car: &TrainCar) -> bool {
+        let mut queue = self.queue.borrow_mut();
+        let before = queue.len();
+        queue.retain(|waiting| waiting.id != car.id);
+        queue.len() < before
+    }
+}
+
+fn red_alone(id: &str) -> Own {
+    Own::Red(RedFail {
+        bad: vec![format!("{id} alone")],
+        log: format!("/t/{id}.log"),
+        checks: Checks {
+            devboard: true,
+            ..Checks::default()
+        },
+    })
+}
+
+fn failed_alone(id: &str, sha: &str) -> TrainResult {
+    TrainResult::Failed {
+        sha: sha.to_string(),
+        bad: vec![format!("{id} alone")],
+        log: format!("/t/{id}.log"),
+        checks: Checks {
+            devboard: true,
+            ..Checks::default()
+        },
+    }
+}
+
+fn four_cars() -> Vec<TrainCar> {
+    (1..=4)
+        .map(|n| {
+            car(
+                &format!("c{n}"),
+                "bugs",
+                &format!("f{n}"),
+                &format!("s{n}"),
+                1_000 + n,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_red_tip_drops_every_car_that_is_red_alone_and_checks_the_rest_once() {
+    let mut w = FakeTrain::new(1_000);
+    w.failing_cars = BTreeSet::from(["c1".to_string(), "c3".to_string()]);
+    w.own.borrow_mut().extend([
+        ("c1".to_string(), red_alone("c1")),
+        ("c2".to_string(), Own::Green),
+        ("c3".to_string(), red_alone("c3")),
+    ]);
+    MergeTrain::process_batch(&w, four_cars()[..3].to_vec());
+    assert_eq!(
+        w.checked_tips.borrow().as_slice(),
+        [vec!["c1", "c2", "c3"], vec!["c2"]]
+    );
+    assert_eq!(w.read_result("c1"), Some(failed_alone("c1", "s1")));
+    assert_eq!(w.read_result("c3"), Some(failed_alone("c3", "s3")));
+    assert_eq!(w.pushed.borrow().as_slice(), [["c2"]]);
+    assert!(w.slept.borrow().is_empty());
+}
+
+#[test]
+fn a_red_tip_waits_for_the_own_check_that_still_runs() {
+    let mut w = FakeTrain::new(1_000);
+    w.failing_cars = BTreeSet::from(["c1".to_string(), "c3".to_string()]);
+    w.own.borrow_mut().extend([
+        ("c1".to_string(), red_alone("c1")),
+        ("c2".to_string(), Own::Green),
+        ("c3".to_string(), Own::Running),
+    ]);
+    w.own_results
+        .borrow_mut()
+        .extend([None, None, Some(("c3".to_string(), red_alone("c3")))]);
+    MergeTrain::process_batch(&w, four_cars()[..3].to_vec());
+    assert_eq!(w.slept.borrow().len(), 2);
+    assert_eq!(
+        w.checked_tips.borrow().as_slice(),
+        [vec!["c1", "c2", "c3"], vec!["c2"]]
+    );
+    assert_eq!(w.read_result("c3"), Some(failed_alone("c3", "s3")));
+    assert_eq!(w.pushed.borrow().as_slice(), [["c2"]]);
+}
+
+#[test]
+fn the_cars_before_a_car_that_is_red_alone_are_checked_before_they_land() {
+    let mut w = FakeTrain::new(1_000);
+    w.failing_cars.insert("c3".into());
+    w.own.borrow_mut().insert("c3".to_string(), red_alone("c3"));
+    MergeTrain::process_batch(&w, four_cars());
+    assert_eq!(
+        w.checked_tips.borrow().as_slice(),
+        [vec!["c1", "c2", "c3", "c4"], vec!["c1", "c2", "c4"]]
+    );
+    assert_eq!(w.pushed.borrow().as_slice(), [["c1", "c2", "c4"]]);
+
+    let mut last = FakeTrain::new(1_000);
+    last.failing_cars.insert("c4".into());
+    last.own
+        .borrow_mut()
+        .insert("c4".to_string(), red_alone("c4"));
+    MergeTrain::process_batch(&last, four_cars());
+    assert_eq!(
+        last.checked_tips.borrow().as_slice(),
+        [vec!["c1", "c2", "c3", "c4"], vec!["c1", "c2", "c3"]]
+    );
+}
+
+#[test]
+fn the_part_a_bisect_proves_green_lands_before_the_rest_is_checked() {
+    let shipped = Some(TrainResult::Shipped {
+        sha: "pushed999".to_string(),
+    });
+    for last_is_bad in [false, true] {
+        let mut w = FakeTrain::new(1_000);
+        w.failing_cars.insert("c3".into());
+        if last_is_bad {
+            w.failing_cars.insert("c4".into());
+        }
+        MergeTrain::process_batch(&w, four_cars());
+        assert_eq!(
+            w.checked_tips.borrow().as_slice(),
+            [
+                vec!["c1", "c2", "c3", "c4"],
+                vec!["c1", "c2"],
+                vec!["c1", "c2", "c3"],
+                vec!["c4"]
+            ]
+        );
+        assert_eq!(w.pushes_before_check.borrow().as_slice(), [0, 0, 0, 1]);
+        assert_eq!(w.pushed.borrow()[0], ["c1", "c2"]);
+        assert_eq!(w.read_result("c1"), shipped);
+        assert_eq!(w.read_result("c2"), shipped);
+        assert_eq!(w.read_result("c4") == shipped, !last_is_bad);
+    }
+}
+
+#[test]
+fn a_proven_part_that_cannot_be_pushed_does_not_stop_the_rest() {
+    let mut w = FakeTrain::new(1_000);
+    w.failing_cars.insert("c3".into());
+    w.push_sha = String::new();
+    MergeTrain::process_batch(&w, four_cars());
+    assert!(matches!(
+        w.read_result("c1"),
+        Some(TrainResult::Conflict { tip: None, .. })
+    ));
+    assert_eq!(w.pushed.borrow().as_slice(), [vec!["c1", "c2"], vec!["c4"]]);
+}
+
+#[test]
+fn a_green_tip_lands_a_car_that_is_red_alone() {
+    let w = FakeTrain::new(1_000);
+    w.own.borrow_mut().insert("c1".to_string(), red_alone("c1"));
+    MergeTrain::process_batch(&w, four_cars()[..2].to_vec());
+    assert_eq!(w.pushed.borrow().as_slice(), [["c1", "c2"]]);
+}
+
+#[test]
+fn a_waiting_ship_that_is_red_alone_goes_back_before_the_train_sees_it() {
+    let w = FakeTrain::new(1_000);
+    w.lead_taken.set(true);
+    w.own_slots.set(1);
+    w.own_results
+        .borrow_mut()
+        .extend([None, Some(("c1".to_string(), red_alone("c1")))]);
+    let car1 = car("c1", "bugs", "bugs", "s1", 1_000);
+    assert_eq!(MergeTrain::join(&w, &car1), failed_alone("c1", "s1"));
+    assert_eq!(w.own_started.borrow().as_slice(), ["c1"]);
+    assert!(w.queue.borrow().is_empty());
+    assert!(w.checked_tips.borrow().is_empty());
+    assert!(w.own.borrow().is_empty(), "the own check is ended");
+}
+
+#[test]
+fn a_waiting_ship_without_a_free_slot_lands_with_the_train() {
+    let w = FakeTrain::new(1_000);
+    w.lead_taken.set(true);
+    let shipped = TrainResult::Shipped {
+        sha: "pushed999".to_string(),
+    };
+    w.sleep_results
+        .borrow_mut()
+        .extend([None, Some(("c1".to_string(), shipped.clone()))]);
+    let res = MergeTrain::join(&w, &car("c1", "bugs", "bugs", "s1", 1_000));
+    assert_eq!(res, shipped);
+    assert!(w.own_started.borrow().is_empty());
+}
+
+#[test]
+fn a_boarded_ship_that_is_red_alone_waits_for_the_leader() {
+    let w = FakeTrain::new(1_000);
+    w.lead_taken.set(true);
+    w.drop_on_enqueue.set(true);
+    w.own.borrow_mut().insert("c1".to_string(), red_alone("c1"));
+    let shipped = TrainResult::Shipped {
+        sha: "pushed999".to_string(),
+    };
+    w.sleep_results
+        .borrow_mut()
+        .push(Some(("c1".to_string(), shipped.clone())));
+    let res = MergeTrain::join(&w, &car("c1", "bugs", "bugs", "s1", 1_000));
+    assert_eq!(res, shipped);
+}
+
+#[test]
+fn a_leader_whose_own_check_turns_red_before_it_boards_is_not_pushed() {
+    let w = FakeTrain::new(5_000);
+    for n in 0..6 {
+        let id = format!("c{n}");
+        w.enqueue(&car(&id, "bugs", &id, &format!("s{n}"), 5_000));
+    }
+    w.own.borrow_mut().insert("late".into(), Own::Running);
+    w.own_results
+        .borrow_mut()
+        .push(Some(("late".to_string(), red_alone("late"))));
+    let res = MergeTrain::join(&w, &car("late", "", "app", "slate", 5_001));
+    assert_eq!(res, failed_alone("late", "slate"));
+    assert_eq!(
+        w.pushed.borrow().as_slice(),
+        [["c0", "c1", "c2", "c3", "c4", "c5"]]
+    );
+    assert!(!w.lead_taken.get());
+}
+
+#[test]
+fn a_batch_takes_green_cars_first_no_red_one_and_a_car_after_its_base() {
+    let own = |car: &TrainCar| match car.id.as_str() {
+        "c1" => Some(red_alone("c1")),
+        "c3" | "c4" => Some(Own::Green),
+        _ => None,
+    };
+    let order = |built_on: &dyn Fn(&str, &str) -> bool| -> Vec<String> {
+        MergeTrain::boards(four_cars(), &own, built_on)
+            .into_iter()
+            .map(|car| car.id)
+            .collect()
+    };
+    assert_eq!(order(&|_, _| false), ["c3", "c4", "c2"]);
+    assert_eq!(
+        order(&|base, sha| (base, sha) == ("s2", "s3")),
+        ["c4", "c2", "c3"]
+    );
 }
 
 #[test]
@@ -274,7 +571,7 @@ fn bisects_out_single_failing_commit_and_pushes_remaining_cars() {
         w.read_result("c2"),
         Some(TrainResult::Failed { ref sha, .. }) if sha == "s2"
     ));
-    assert_eq!(w.pushed.borrow().as_slice(), [["c0", "c1", "c3"]]);
+    assert_eq!(w.pushed.borrow().as_slice(), [vec!["c0", "c1"], vec!["c3"]]);
     assert_eq!(
         w.shipped.borrow().as_slice(),
         [
@@ -879,6 +1176,71 @@ fn real_train_push_tip_restacks_under_the_landing_lock_and_not_the_ship_lock() {
 }
 
 #[test]
+fn real_train_boards_only_the_cars_it_takes_out_itself_and_none_that_is_red_alone() {
+    let w = queueworld::ready("train-own-results");
+    let base = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.loud = false;
+    let train = TrainReal::of(&ship);
+    let state = w.clone.join("dev/state");
+    let on = |folder: &str, pid: u32| TrainCar {
+        pid,
+        ..real_car("", folder, &base, "A title", "", "")
+    };
+    let gone = 99_999_999;
+    let (left, good) = (on("left", 1), on("good", 1));
+    let (red, dead) = (on("red", 1), on("dead", gone));
+    let late = on("late", gone);
+    for car in [&left, &good, &red, &dead, &late] {
+        train.enqueue(car);
+    }
+    let file = |car: &TrainCar| state.join(format!("train-own/{}.json", car.id));
+    fs::create_dir_all(state.join("train-own")).unwrap();
+    let checks = json!({"app": true, "guard": false, "devboard": false, "crates": []});
+    let saved = json!({"Red": {"bad": ["x y"], "log": "/t/x.log", "checks": checks}});
+    for car in [&red, &dead] {
+        fs::write(file(car), saved.to_string()).unwrap();
+    }
+    fs::write(file(&late), "\"Running\"").unwrap();
+    assert_eq!(train.own_of(&late), None, "its ship is dead");
+    let Some(Own::Red(fail)) = train.own_of(&red) else {
+        panic!("red is not red");
+    };
+    assert_eq!(
+        (fail.bad, fail.log),
+        (vec!["x y".into()], "/t/x.log".into())
+    );
+    assert!(fail.checks.app);
+
+    assert!(train.take_out(&left));
+    assert!(!train.take_out(&left));
+    let batch = train.dequeue_batch(6);
+    let ids: Vec<&str> = batch.iter().map(|car| car.folder.as_str()).collect();
+    assert_eq!(ids, ["good", "late"]);
+    assert!(!train.take_out(&good), "the leader owns it");
+    assert!(file(&red).exists() && train.take_out(&red));
+    assert!(!file(&dead).exists() && !train.take_out(&dead));
+}
+
+#[test]
+fn a_lock_of_a_dead_process_is_free_and_one_of_a_live_process_is_not() {
+    let dir = std::env::temp_dir().join(format!("prw-trylock-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let lock = dir.join(".own-1.lock");
+    fs::create_dir_all(&lock).unwrap();
+    fs::write(lock.join("pid"), "1").unwrap();
+    assert!(!TryLock::take(&lock));
+    TryLock::free(&lock);
+    assert!(lock.exists(), "another process holds it");
+    fs::write(lock.join("pid"), "99999999").unwrap();
+    assert!(TryLock::take(&lock));
+    assert!(!TryLock::take(&lock));
+    TryLock::free(&lock);
+    assert!(!lock.exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn real_train_check_tip_keeps_ci_checked_after_clean_replay() {
     let w = queueworld::ready("train-ci-replay");
     let base = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
@@ -917,16 +1279,25 @@ fn real_train_check_tip_keeps_ci_checked_after_clean_replay() {
         ],
     );
 
-    let other = queueworld::second(&w);
-    commit_file(&other.branch.repo, "docs/note.md", "# Note\n", "Docs move");
-    queueworld::git(&other.branch.repo, &["push", "-q", "origin", "HEAD:main"]);
-
     let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
     ship.work = w.tmp.join("work");
     ship.loud = false;
     let train = TrainReal::of(&ship);
-    let moved_main = train.fetch_main();
     let car1 = real_car("", "app", &c1, "Add a", "", &base);
+    train.own_start(&car1);
+    assert_eq!(train.own_of(&car1), Some(Own::Green));
+    let lone = StackedCar {
+        car: car1.clone(),
+        tip: c1.clone(),
+    };
+    assert_eq!(train.check_tip(&[lone]), TrainCheck::Green);
+    train.own_end(&car1);
+    assert_eq!(train.own_of(&car1), None);
+
+    let other = queueworld::second(&w);
+    commit_file(&other.branch.repo, "docs/note.md", "# Note\n", "Docs move");
+    queueworld::git(&other.branch.repo, &["push", "-q", "origin", "HEAD:main"]);
+    let moved_main = train.fetch_main();
     let tip1 = train
         .stack_car(&moved_main, &car1)
         .expect("replays onto moved main");

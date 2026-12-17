@@ -3,8 +3,8 @@ use prw_dev::error::Error;
 use prw_dev::errors::runner::RunnerErrors;
 use prw_dev::ship::cargo::{Cargo, GUARD_TESTS, RULES_TESTS};
 use prw_dev::ship::cicheck::{
-    CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, FIND_POLL_SECS, FIND_SECS, POLL_SECS,
-    PUSH_WAIT_SECS, REPLAY_BRANCH, SHIP_BRANCH, TRAIN_BRANCH,
+    CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, FIND_POLL_SECS, FIND_SECS,
+    OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, REPLAY_BRANCH, SHIP_BRANCH, TRAIN_BRANCH,
 };
 use prw_dev::ship::ciworld::RealCi;
 use prw_dev::ship::world::Real;
@@ -28,6 +28,7 @@ struct FakeCi {
     said: RefCell<Vec<String>>,
     slept: RefCell<Vec<u64>>,
     unavailable: RefCell<Option<CiUnavailable>>,
+    cancelled: RefCell<Vec<String>>,
 }
 
 impl FakeCi {
@@ -45,6 +46,7 @@ impl FakeCi {
             said: RefCell::new(vec![]),
             slept: RefCell::new(vec![]),
             unavailable: RefCell::new(None),
+            cancelled: RefCell::new(vec![]),
         }
     }
 }
@@ -66,7 +68,10 @@ impl CiWorld for FakeCi {
             Err(Error::Refused(why))
         }
     }
-    fn list_runs(&self, _sha: &str) -> Option<Vec<String>> {
+    fn cancel(&self, run_id: &str) {
+        self.cancelled.borrow_mut().push(run_id.to_string());
+    }
+    fn list_runs(&self, _sha: &str, _branch: &str) -> Option<Vec<String>> {
         let mut runs = self.runs.borrow_mut();
         if runs.len() > 1 {
             runs.remove(0)
@@ -315,6 +320,91 @@ fn ci_check_surfaces_red_failures_and_falls_back_on_unavailable() {
 }
 
 #[test]
+fn an_own_check_never_sleeps_looks_at_its_pace_and_records_its_green() {
+    let w = FakeCi::new(Some("tree123"));
+    *w.runs.borrow_mut() = vec![
+        Some(vec!["10".into()]),
+        Some(vec!["20".into(), "10".into()]),
+    ];
+    *w.statuses.borrow_mut() = vec![CiRunStatus::Running, CiRunStatus::Green];
+    let mut run = CiCheck::own_start(&w, "abcdef1234567", OWN_BRANCHES[0]).unwrap();
+    assert_eq!(CiCheck::own_look(&w, &mut run), None);
+    assert_eq!(CiCheck::own_look(&w, &mut run), None, "too early to look");
+    w.now.set(w.now.get() + POLL_SECS);
+    assert_eq!(
+        CiCheck::own_look(&w, &mut run),
+        Some(CiOutcome::Green {
+            tree: "tree123".into()
+        })
+    );
+    assert!(w.slept.borrow().is_empty());
+    assert_eq!(
+        w.pushed.borrow().as_slice(),
+        [("abcdef1234567".into(), "ci/check/own-1".into())]
+    );
+    assert_eq!(
+        w.recorded.borrow().as_slice(),
+        [("abcdef1234567".into(), "tree123".into())]
+    );
+    assert_eq!(
+        w.said.borrow().as_slice(),
+        ["  abcdef1 is checked alone while it waits (ci/check/own-1)"]
+    );
+}
+
+#[test]
+fn an_own_check_the_cloud_does_not_run_counts_no_unavailable_ci() {
+    let refused = FakeCi {
+        refusals: Cell::new(u32::MAX),
+        ..FakeCi::new(Some("tree1"))
+    };
+    let mut run = CiCheck::own_start(&refused, "aaabbbccc", OWN_BRANCHES[0]).unwrap();
+    for _ in 1..PUSH_TRIES {
+        assert_eq!(CiCheck::own_look(&refused, &mut run), None);
+        assert_eq!(CiCheck::own_look(&refused, &mut run), None, "too early");
+        refused.now.set(refused.now.get() + PUSH_WAIT_SECS);
+    }
+    assert!(matches!(
+        CiCheck::own_look(&refused, &mut run),
+        Some(CiOutcome::Unavailable(_))
+    ));
+    assert_eq!(refused.pushed.borrow().len(), 3);
+    assert!(refused.slept.borrow().is_empty());
+
+    let w = FakeCi::new(Some("tree1"));
+    let mut run = CiCheck::own_start(&w, "aaabbbccc", OWN_BRANCHES[1]).unwrap();
+    assert_eq!(CiCheck::own_look(&w, &mut run), None);
+    w.now.set(w.now.get() + FIND_SECS);
+    assert!(matches!(
+        CiCheck::own_look(&w, &mut run),
+        Some(CiOutcome::Unavailable(_))
+    ));
+    for one in [&refused, &w] {
+        assert_eq!(one.unavailable_streak(), 0);
+        assert!(!one.said.borrow().iter().any(|l| l.contains("this Mac")));
+    }
+}
+
+#[test]
+fn an_own_check_nobody_needs_any_more_is_cancelled_once() {
+    let w = FakeCi::new(Some("tree1"));
+    *w.runs.borrow_mut() = vec![
+        Some(vec!["10".into()]),
+        Some(vec!["20".into(), "10".into()]),
+    ];
+    let mut run = CiCheck::own_start(&w, "aaabbbccc", OWN_BRANCHES[0]).unwrap();
+    assert_eq!(CiCheck::own_look(&w, &mut run), None);
+    run.cancel(&w);
+    assert_eq!(w.cancelled.borrow().as_slice(), ["20"]);
+
+    let unseen = FakeCi::new(Some("tree1"));
+    *unseen.runs.borrow_mut() = vec![Some(vec!["10".into()])];
+    let mut run = CiCheck::own_start(&unseen, "aaabbbccc", OWN_BRANCHES[0]).unwrap();
+    run.cancel(&unseen);
+    assert!(unseen.cancelled.borrow().is_empty(), "an old run stays");
+}
+
+#[test]
 fn workflows_pin_cargo_rust_version() {
     let workflows = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
     let linux = std::fs::read_to_string(workflows.join("linux-check.yml")).unwrap();
@@ -516,6 +606,19 @@ fn a_failed_job_waits_for_the_jobs_that_still_run_and_cancels_none() {
     let api = FakeApi::start("waits", &[jobs_page("42", &jobs), log_page("1", "")]);
     assert_eq!(api.status("42"), CiRunStatus::Running);
     assert_eq!(api.asked().len(), 1, "{:?}", api.asked());
+}
+
+#[test]
+fn a_run_is_found_by_its_branch_and_cancelled_by_its_id() {
+    let api = FakeApi::start("cancels", &[]);
+    let world = Real::at(&api.home.join("dev"), "");
+    let ci = RealCi::from(&world, "abcdef1234567");
+    let _ = ci.list_runs("abcdef1234567", OWN_BRANCHES[0]);
+    ci.cancel("42");
+    let asked = api.asked();
+    assert!(asked[0].contains("&branch=ci/check/own-1&"), "{asked:?}");
+    let cancel = format!("POST /repos/{COPY}/actions/runs/42/cancel ");
+    assert!(asked[1].starts_with(&cancel), "{asked:?}");
 }
 
 #[test]

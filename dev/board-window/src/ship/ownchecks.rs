@@ -1,0 +1,215 @@
+use super::cargo::{Cargo, Checks};
+use super::cicheck::{CiCheck, CiOutcome, OWN_BRANCHES};
+use super::cirun::CiRun;
+use super::ciworld::RealCi;
+use super::git::Git;
+use super::savedchecks::SavedChecks;
+use super::train::{RedFail, TrainCar};
+use super::trainworld::TrainReal;
+use super::trylock::TryLock;
+use super::world::Real;
+use super::MAIN;
+use crate::cmds::files;
+use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
+use std::fs;
+use std::path::PathBuf;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Own {
+    Running,
+    Green,
+    Red(RedFail),
+}
+
+pub trait OwnChecks {
+    fn own_start(&self, _car: &TrainCar) {}
+    fn own_of(&self, _car: &TrainCar) -> Option<Own> {
+        None
+    }
+    fn own_end(&self, _car: &TrainCar) {}
+    fn take_out(&self, _car: &TrainCar) -> bool {
+        false
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+enum SavedOwn {
+    Running,
+    Green,
+    Red {
+        bad: Vec<String>,
+        log: String,
+        checks: SavedChecks,
+    },
+}
+
+impl SavedOwn {
+    fn from_own(own: &Own) -> Self {
+        match own {
+            Own::Running => Self::Running,
+            Own::Green => Self::Green,
+            Own::Red(fail) => Self::Red {
+                bad: fail.bad.clone(),
+                log: fail.log.clone(),
+                checks: SavedChecks::from_checks(&fail.checks),
+            },
+        }
+    }
+
+    fn into_own(self) -> Own {
+        match self {
+            Self::Running => Own::Running,
+            Self::Green => Own::Green,
+            Self::Red { bad, log, checks } => Own::Red(RedFail {
+                bad,
+                log,
+                checks: checks.into_checks(),
+            }),
+        }
+    }
+}
+
+struct Going {
+    id: String,
+    branch: &'static str,
+    checks: Checks,
+    run: CiRun,
+}
+
+enum Turn {
+    New,
+    Ready(Checks),
+    Going(Box<Going>),
+    Over,
+}
+
+pub(super) struct OwnReal<'a> {
+    real: &'a Real,
+    turn: RefCell<Turn>,
+}
+
+impl<'a> OwnReal<'a> {
+    pub(super) fn of(real: &'a Real) -> Self {
+        Self {
+            real,
+            turn: RefCell::new(Turn::New),
+        }
+    }
+
+    pub(super) fn start(&self, car: &TrainCar) {
+        let checks = match self.turn.replace(Turn::Over) {
+            Turn::New => match self.needs(car) {
+                Some(checks) => checks,
+                None => return,
+            },
+            Turn::Ready(checks) => checks,
+            other => {
+                self.turn.replace(other);
+                return;
+            }
+        };
+        let Some(branch) = OWN_BRANCHES
+            .into_iter()
+            .find(|branch| TryLock::take(&self.slot(branch)))
+        else {
+            self.turn.replace(Turn::Ready(checks));
+            return;
+        };
+        let ci = RealCi::from(self.real, &car.sha);
+        let Some(run) = CiCheck::own_start(&ci, &car.sha, branch) else {
+            TryLock::free(&self.slot(branch));
+            return;
+        };
+        self.save(car, &Own::Running);
+        self.turn.replace(Turn::Going(Box::new(Going {
+            id: car.id.clone(),
+            branch,
+            checks,
+            run,
+        })));
+    }
+
+    pub(super) fn look(&self, car: &TrainCar) -> Option<Own> {
+        let turn = self.turn.replace(Turn::Over);
+        let next = match turn {
+            Turn::Going(going) if going.id == car.id => self.step(car, going),
+            other => other,
+        };
+        self.turn.replace(next);
+        self.saved(car)
+    }
+
+    pub(super) fn end(&self, car: &TrainCar) {
+        if let Turn::Going(mut going) = self.turn.replace(Turn::New) {
+            going.run.cancel(&RealCi::from(self.real, &car.sha));
+            TryLock::free(&self.slot(going.branch));
+        }
+        self.forget(car);
+    }
+
+    pub(super) fn saved(&self, car: &TrainCar) -> Option<Own> {
+        let text = fs::read_to_string(self.file(car)).ok()?;
+        let own = serde_json::from_str::<SavedOwn>(&text).ok()?.into_own();
+        (own != Own::Running || Self::alive(car)).then_some(own)
+    }
+
+    pub(super) fn forget(&self, car: &TrainCar) {
+        let _ = fs::remove_file(self.file(car));
+    }
+
+    pub(super) fn alive(car: &TrainCar) -> bool {
+        i32::try_from(car.pid).is_ok_and(|pid| pid > 0 && files::alive(pid))
+    }
+
+    fn needs(&self, car: &TrainCar) -> Option<Checks> {
+        if self.real.cloud_checked(&car.sha) {
+            self.save(car, &Own::Green);
+            return None;
+        }
+        let files = self.real.changed_in(&format!("{MAIN}...{}", car.sha));
+        let checks = Checks::of(&files);
+        let wanted = !checks.is_empty()
+            && Cargo::cloud_covers(&checks)
+            && RealCi::has_github_origin(self.real);
+        wanted.then_some(checks)
+    }
+
+    fn step(&self, car: &TrainCar, mut going: Box<Going>) -> Turn {
+        let ci = RealCi::from(self.real, &car.sha);
+        let Some(outcome) = CiCheck::own_look(&ci, &mut going.run) else {
+            return Turn::Going(going);
+        };
+        match outcome {
+            CiOutcome::Green { .. } => self.save(car, &Own::Green),
+            CiOutcome::Red { bad, log } => self.save(
+                car,
+                &Own::Red(RedFail {
+                    bad,
+                    log,
+                    checks: going.checks,
+                }),
+            ),
+            CiOutcome::Unavailable(_) => self.forget(car),
+        }
+        TryLock::free(&self.slot(going.branch));
+        Turn::Over
+    }
+
+    fn save(&self, car: &TrainCar, own: &Own) {
+        if let Ok(json) = serde_json::to_string(&SavedOwn::from_own(own)) {
+            TrainReal::atomic_write(&self.file(car), &format!("{json}\n"));
+        }
+    }
+
+    fn file(&self, car: &TrainCar) -> PathBuf {
+        self.real
+            .state("train-own")
+            .join(format!("{}.json", TrainReal::safe_id(&car.id)))
+    }
+
+    fn slot(&self, branch: &str) -> PathBuf {
+        let name = branch.rsplit('/').next().unwrap_or(branch);
+        self.real.state(&format!(".{name}.lock"))
+    }
+}

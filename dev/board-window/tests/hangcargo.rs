@@ -203,4 +203,9 @@ fn parses_stays_in_check_and_train_wait_uses_theirs_lock() {
     assert!(r.train);
     assert!(hang::lock_waits(&r, true, false));
     assert!(!hang::lock_waits(&r, false, false));
+    let (since, usual) = (r.since, r.usual);
+    lines.push("2026-11-04 04:16  216f2fa is checked alone while it waits (ci/check/own-1)".into());
+    let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+    assert!(r.train, "its own check leaves it at the train wait");
+    assert_eq!((r.step, r.since, r.usual), (Step::Check, since, usual));
 }

@@ -11,6 +11,7 @@ use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::error::Error;
 use crate::github::Github;
+use reqwest::Method;
 use serde_json::Value;
 use std::fmt::Write as _;
 use std::fs;
@@ -150,7 +151,7 @@ impl CiWorld for RealCi<'_> {
         }
     }
 
-    fn list_runs(&self, sha: &str) -> Option<Vec<String>> {
+    fn list_runs(&self, sha: &str, branch: &str) -> Option<Vec<String>> {
         let full = self.real.out(&["rev-parse", sha]);
         let commit = if full.is_empty() { sha } else { full.as_str() };
         let printed = self
@@ -158,7 +159,7 @@ impl CiWorld for RealCi<'_> {
             .get(
                 HOST,
                 &format!(
-                    "repos/{COPY}/actions/workflows/{WORKFLOW}/runs?head_sha={commit}&per_page=20"
+                    "repos/{COPY}/actions/workflows/{WORKFLOW}/runs?head_sha={commit}&branch={branch}&per_page=20"
                 ),
                 Duration::from_secs(API_WAIT_SECS),
             )
@@ -214,6 +215,16 @@ impl CiWorld for RealCi<'_> {
         } else {
             CiRunStatus::Other("linux-check did not succeed".to_string())
         }
+    }
+
+    fn cancel(&self, run_id: &str) {
+        let _ = self.github.write(
+            HOST,
+            Method::POST,
+            &format!("repos/{COPY}/actions/runs/{run_id}/cancel"),
+            None,
+            Duration::from_secs(API_WAIT_SECS),
+        );
     }
 
     fn record_checked(&self, sha: &str, tree: &str) -> bool {

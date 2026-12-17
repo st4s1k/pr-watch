@@ -1,4 +1,4 @@
-use super::cargo::{Cargo, Checks, Run, CRATES};
+use super::cargo::{Cargo, Checks, Run};
 use super::cicheck::{CiOutcome, CiWorld};
 use super::ciworld::RealCi;
 use super::clash::Clash;
@@ -7,16 +7,20 @@ use super::flight::Flight;
 use super::git::Git;
 use super::held::{Door, Held};
 use super::lane::Lane;
+use super::ownchecks::{Own, OwnChecks, OwnReal};
 use super::process::Process;
 use super::push::Push;
 use super::release::ShipRelease;
+use super::savedchecks::SavedChecks;
 use super::short;
-use super::train::{StackedCar, TrainCar, TrainCheck, TrainLog, TrainResult, TrainWorld};
+use super::train::{
+    MergeTrain, StackedCar, TrainCar, TrainCheck, TrainLog, TrainResult, TrainWorld,
+};
+use super::trylock::TryLock;
 use super::world::{Real, CLEAN_IGNORED};
 use super::MAIN;
 use crate::buildsdisk::BuildsDisk;
 use crate::cmds::devhome::DevHome;
-use crate::cmds::files;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::testsweep::TestSweep;
@@ -35,39 +39,6 @@ use std::process::Stdio;
 const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"];
 const TRAIN_LOCK: &str = ".train.lock";
 const TRAIN_REPLAYS: u32 = 3;
-
-#[derive(Serialize, Deserialize)]
-struct SavedChecks {
-    app: bool,
-    guard: bool,
-    devboard: bool,
-    crates: Vec<String>,
-}
-
-impl SavedChecks {
-    fn from_checks(checks: &Checks) -> Self {
-        Self {
-            app: checks.app,
-            guard: checks.guard,
-            devboard: checks.devboard,
-            crates: checks.crates.iter().map(|c| (*c).to_string()).collect(),
-        }
-    }
-
-    fn into_checks(self) -> Checks {
-        let crates = CRATES
-            .into_iter()
-            .filter(|dir| self.crates.iter().any(|saved| saved == dir))
-            .collect();
-        Checks {
-            app: self.app,
-            guard: self.guard,
-            devboard: self.devboard,
-            crates,
-            touched: Box::default(),
-        }
-    }
-}
 
 #[derive(Serialize, Deserialize)]
 enum SavedResult {
@@ -137,6 +108,7 @@ impl SavedResult {
 pub struct TrainReal<'a> {
     real: &'a Real,
     seen_shas: RefCell<Vec<String>>,
+    own: OwnReal<'a>,
 }
 
 impl<'a> TrainReal<'a> {
@@ -144,7 +116,43 @@ impl<'a> TrainReal<'a> {
         Self {
             real,
             seen_shas: RefCell::new(vec![]),
+            own: OwnReal::of(real),
         }
+    }
+
+    fn waiting_cars(&self) -> Vec<TrainCar> {
+        let mut files: Vec<PathBuf> = fs::read_dir(self.queue_dir())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .collect();
+        files.sort();
+        files
+            .into_iter()
+            .filter_map(|file| {
+                let car = serde_json::from_str(&fs::read_to_string(&file).ok()?);
+                if car.is_err() {
+                    let _ = fs::remove_file(&file);
+                }
+                car.ok()
+            })
+            .collect()
+    }
+
+    fn stays_out(&self, car: &TrainCar) -> bool {
+        let red = matches!(self.own.saved(car), Some(Own::Red(_)));
+        if red {
+            self.record_seen(&car.sha);
+        }
+        if !OwnReal::alive(car) {
+            self.own.forget(car);
+            if red {
+                self.take_out(car);
+            }
+        }
+        red
     }
 
     fn record_seen(&self, sha: &str) {
@@ -229,7 +237,7 @@ impl<'a> TrainReal<'a> {
         )
     }
 
-    fn safe_id(id: &str) -> String {
+    pub(super) fn safe_id(id: &str) -> String {
         id.chars()
             .map(|c| {
                 if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
@@ -241,7 +249,7 @@ impl<'a> TrainReal<'a> {
             .collect()
     }
 
-    fn atomic_write(path: &Path, text: &str) {
+    pub(super) fn atomic_write(path: &Path, text: &str) {
         let _ = path.parent().map(fs::create_dir_all);
         let tmp = PathBuf::from(format!("{}.tmp.{}", path.display(), std::process::id()));
         if fs::write(&tmp, text).is_ok() {
@@ -371,7 +379,7 @@ impl<'a> TrainReal<'a> {
         let lock = DevHome::of(&real.q.tools).join("state").join(TRAIN_LOCK);
         fs::read_to_string(lock.join("pid"))
             .is_ok_and(|pid| pid.trim() != std::process::id().to_string())
-            && !Self::lock_dead(&lock)
+            && !TryLock::dead(&lock)
     }
 
     fn record_checked(&self, sha: &str) {
@@ -379,15 +387,6 @@ impl<'a> TrainReal<'a> {
         if let Some(tree) = ci.tree_of(sha) {
             ci.record_checked(sha, &tree);
         }
-    }
-
-    fn lock_dead(lock: &Path) -> bool {
-        let Ok(pid) = fs::read_to_string(lock.join("pid")) else {
-            return false;
-        };
-        pid.trim()
-            .parse::<i32>()
-            .is_ok_and(|p| p > 0 && !files::alive(p))
     }
 
     fn restack_all(&self, stacked: &[StackedCar]) -> Option<String> {
@@ -422,62 +421,25 @@ impl TrainWorld for TrainReal<'_> {
     }
 
     fn dequeue_batch(&self, max: usize) -> Vec<TrainCar> {
-        let dir = self.queue_dir();
-        let mut names: Vec<PathBuf> = fs::read_dir(&dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                p.extension().is_some_and(|e| e == "json")
-                    && !p
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .is_some_and(|n| n.contains(".tmp."))
-            })
-            .collect();
-        names.sort();
-        let mut batch = Vec::new();
-        for path in names.into_iter().take(max) {
-            let Ok(text) = fs::read_to_string(&path) else {
-                continue;
-            };
-            let _ = fs::remove_file(&path);
-            if let Ok(car) = serde_json::from_str::<TrainCar>(&text) {
-                self.record_seen(&car.sha);
-                batch.push(car);
-            }
+        let mut waiting = self.waiting_cars();
+        waiting.retain(|car| !self.stays_out(car));
+        let mut batch = MergeTrain::boards(waiting, &|car| self.own.saved(car), &|base, sha| {
+            self.real.is_ancestor(base, sha)
+        });
+        batch.truncate(max);
+        batch.retain(|car| self.take_out(car));
+        for car in &batch {
+            self.record_seen(&car.sha);
         }
         batch
     }
 
     fn try_lead(&self) -> bool {
-        let lock = self.state(TRAIN_LOCK);
-        let _ = lock.parent().map(fs::create_dir_all);
-        for _ in 0..2 {
-            match fs::create_dir(&lock) {
-                Ok(()) => {
-                    let _ = fs::write(lock.join("pid"), std::process::id().to_string());
-                    return true;
-                }
-                Err(e)
-                    if e.kind() == std::io::ErrorKind::AlreadyExists && Self::lock_dead(&lock) =>
-                {
-                    let _ = fs::remove_dir_all(&lock);
-                }
-                Err(_) => return false,
-            }
-        }
-        false
+        TryLock::take(&self.state(TRAIN_LOCK))
     }
 
     fn release_lead(&self) {
-        let lock = self.state(TRAIN_LOCK);
-        if fs::read_to_string(lock.join("pid"))
-            .is_ok_and(|pid| pid.trim() == std::process::id().to_string())
-        {
-            let _ = fs::remove_dir_all(&lock);
-        }
+        TryLock::free(&self.state(TRAIN_LOCK));
     }
 
     fn write_result(&self, id: &str, result: &TrainResult) {
@@ -723,5 +685,23 @@ impl TrainWorld for TrainReal<'_> {
 impl TrainLog for TrainReal<'_> {
     fn say(&self, line: &str) {
         self.real.say(line);
+    }
+}
+
+impl OwnChecks for TrainReal<'_> {
+    fn own_start(&self, car: &TrainCar) {
+        self.own.start(car);
+    }
+
+    fn own_of(&self, car: &TrainCar) -> Option<Own> {
+        self.own.look(car)
+    }
+
+    fn own_end(&self, car: &TrainCar) {
+        self.own.end(car);
+    }
+
+    fn take_out(&self, car: &TrainCar) -> bool {
+        fs::remove_file(self.queue_dir().join(Self::car_file_name(car))).is_ok()
     }
 }

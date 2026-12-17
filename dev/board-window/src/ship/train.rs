@@ -1,4 +1,5 @@
 use super::cargo::Checks;
+use super::ownchecks::{Own, OwnChecks};
 use super::push::Push;
 use super::short;
 use serde::{Deserialize, Serialize};
@@ -65,7 +66,7 @@ pub trait TrainLog {
     fn say(&self, _line: &str) {}
 }
 
-pub trait TrainWorld: TrainLog {
+pub trait TrainWorld: TrainLog + OwnChecks {
     fn enqueue(&self, car: &TrainCar);
     fn dequeue_batch(&self, max: usize) -> Vec<TrainCar>;
     fn try_lead(&self) -> bool;
@@ -93,10 +94,22 @@ impl Drop for LeadGuard<'_> {
     }
 }
 
-struct RedFail {
-    bad: Vec<String>,
-    log: String,
-    checks: Checks,
+struct OwnGuard<'a> {
+    w: &'a dyn TrainWorld,
+    car: &'a TrainCar,
+}
+
+impl Drop for OwnGuard<'_> {
+    fn drop(&mut self) {
+        self.w.own_end(self.car);
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct RedFail {
+    pub bad: Vec<String>,
+    pub log: String,
+    pub checks: Checks,
 }
 
 struct BisectHit {
@@ -117,7 +130,50 @@ impl MergeTrain {
         kind
     }
 
+    pub fn boards(
+        cars: Vec<TrainCar>,
+        own: &dyn Fn(&TrainCar) -> Option<Own>,
+        built_on: &dyn Fn(&str, &str) -> bool,
+    ) -> Vec<TrainCar> {
+        let mut rated: Vec<(bool, TrainCar)> = cars
+            .into_iter()
+            .filter_map(|car| match own(&car) {
+                Some(Own::Red(_)) => None,
+                state => Some((state != Some(Own::Green), car)),
+            })
+            .collect();
+        rated.sort_by_key(|(unproven, car)| (*unproven, car.queued_at));
+        let mut left: Vec<TrainCar> = rated.into_iter().map(|(_, car)| car).collect();
+        let mut order = Vec::new();
+        while !left.is_empty() {
+            let based = |car: &TrainCar| {
+                left.iter()
+                    .any(|base| base.sha != car.sha && built_on(&base.sha, &car.sha))
+            };
+            let next = left.iter().position(|car| !based(car)).unwrap_or(0);
+            order.push(left.remove(next));
+        }
+        order
+    }
+
+    fn failed(car: &TrainCar, fail: RedFail) -> TrainResult {
+        TrainResult::Failed {
+            sha: car.sha.clone(),
+            bad: fail.bad,
+            log: fail.log,
+            checks: fail.checks,
+        }
+    }
+
+    fn red_alone(w: &dyn TrainWorld, car: &TrainCar) -> Option<TrainResult> {
+        let Some(Own::Red(fail)) = w.own_of(car) else {
+            return None;
+        };
+        w.take_out(car).then(|| Self::failed(car, fail))
+    }
+
     pub fn join(w: &dyn TrainWorld, car: &TrainCar) -> TrainResult {
+        let _own = OwnGuard { w, car };
         w.enqueue(car);
         let mut waited = false;
         let mut waiting: Option<tracing::span::EnteredSpan> = None;
@@ -127,6 +183,9 @@ impl MergeTrain {
             }
             if w.stopped() {
                 return TrainResult::Stopping;
+            }
+            if let Some(failed) = Self::red_alone(w, car) {
+                return failed;
             }
             if w.try_lead() {
                 drop(waiting.take());
@@ -147,6 +206,7 @@ impl MergeTrain {
                     waiting =
                         Some(tracing::info_span!("wait", "for" = "train", what = "lead").entered());
                 }
+                w.own_start(car);
                 w.sleep(POLL_SECS);
             }
         }
@@ -160,6 +220,9 @@ impl MergeTrain {
             }
             if w.stopped() {
                 return None;
+            }
+            if let Some(failed) = Self::red_alone(w, car) {
+                return Some(failed);
             }
             let mut batch = w.dequeue_batch(MAX_CARS);
             if batch.is_empty() {
@@ -199,12 +262,7 @@ impl MergeTrain {
     pub fn process_batch(w: &dyn TrainWorld, cars: Vec<TrainCar>) {
         let base = w.fetch_main();
         let mut stacked = Self::stack_all(w, &base, cars);
-        let mut known_green = 0usize;
         while !stacked.is_empty() {
-            if known_green >= stacked.len() {
-                Self::land_green(w, &stacked);
-                return;
-            }
             match w.check_tip(&stacked) {
                 TrainCheck::Green => {
                     Self::land_green(w, &stacked);
@@ -219,39 +277,62 @@ impl MergeTrain {
                     return;
                 }
                 TrainCheck::Red { bad, log, checks } => {
+                    if Self::take_out_red(w, &mut stacked) {
+                        continue;
+                    }
                     let red = RedFail { bad, log, checks };
-                    let hit = match Self::bisect(w, &stacked, &mut known_green, red) {
+                    let hit = match Self::bisect(w, &stacked, red) {
                         Ok(hit) => hit,
                         Err(ended) => {
                             Self::write_all(w, &stacked, &ended);
                             return;
                         }
                     };
-                    let idx = hit.index;
-                    let failed = stacked.remove(idx);
-                    w.write_result(
-                        &failed.car.id,
-                        &TrainResult::Failed {
-                            sha: failed.car.sha,
-                            bad: hit.fail.bad,
-                            log: hit.fail.log,
-                            checks: hit.fail.checks,
-                        },
-                    );
-                    if idx < stacked.len() {
-                        let tail: Vec<TrainCar> =
-                            stacked.drain(idx..).map(|item| item.car).collect();
-                        let restack_base = stacked
-                            .last()
-                            .map_or_else(|| w.fetch_main(), |item| item.tip.clone());
-                        stacked.extend(Self::stack_all(w, &restack_base, tail));
-                        known_green = idx.min(stacked.len());
-                    } else {
-                        known_green = stacked.len();
+                    let car = stacked.remove(hit.index).car;
+                    w.write_result(&car.id, &Self::failed(&car, hit.fail));
+                    let tail = stacked.split_off(hit.index);
+                    if !stacked.is_empty() {
+                        Self::land_green(w, &stacked);
                     }
+                    stacked = tail;
+                    Self::restack(w, &mut stacked, 0);
                 }
             }
         }
+    }
+
+    fn take_out_red(w: &dyn TrainWorld, stacked: &mut Vec<StackedCar>) -> bool {
+        if stacked.len() < 2 {
+            return false;
+        }
+        let running = |item: &&StackedCar| w.own_of(&item.car) == Some(Own::Running);
+        while !w.stopped() && stacked.iter().filter(running).count() > 0 {
+            w.sleep(POLL_SECS);
+        }
+        let mut gap = None;
+        for (at, item) in std::mem::take(stacked).into_iter().enumerate() {
+            if let Some(Own::Red(fail)) = w.own_of(&item.car) {
+                w.write_result(&item.car.id, &Self::failed(&item.car, fail));
+                gap.get_or_insert(at);
+            } else {
+                stacked.push(item);
+            }
+        }
+        if let Some(from) = gap {
+            Self::restack(w, stacked, from);
+        }
+        gap.is_some()
+    }
+
+    fn restack(w: &dyn TrainWorld, stacked: &mut Vec<StackedCar>, from: usize) {
+        if from >= stacked.len() {
+            return;
+        }
+        let tail: Vec<TrainCar> = stacked.drain(from..).map(|item| item.car).collect();
+        let base = stacked
+            .last()
+            .map_or_else(|| w.fetch_main(), |item| item.tip.clone());
+        stacked.extend(Self::stack_all(w, &base, tail));
     }
 
     fn stack_all(w: &dyn TrainWorld, start: &str, cars: Vec<TrainCar>) -> Vec<StackedCar> {
@@ -277,7 +358,6 @@ impl MergeTrain {
     fn bisect(
         w: &dyn TrainWorld,
         stacked: &[StackedCar],
-        known_green: &mut usize,
         initial: RedFail,
     ) -> Result<BisectHit, TrainResult> {
         if stacked.len() == 1 {
@@ -286,16 +366,13 @@ impl MergeTrain {
                 fail: initial,
             });
         }
-        let mut lo = (*known_green).min(stacked.len() - 1);
+        let mut lo = 0;
         let mut hi = stacked.len() - 1;
         let mut last_red = initial;
         while lo < hi {
             let mid = lo + (hi - lo) / 2;
             match w.check_tip(&stacked[..=mid]) {
-                TrainCheck::Green => {
-                    lo = mid + 1;
-                    *known_green = lo;
-                }
+                TrainCheck::Green => lo = mid + 1,
                 TrainCheck::Red { bad, log, checks } => {
                     hi = mid;
                     last_red = RedFail { bad, log, checks };

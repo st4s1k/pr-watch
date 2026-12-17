@@ -85,7 +85,8 @@ login):
 - Off-Mac Linux CI checks (`board-window/src/ship/cicheck.rs`, `.github/workflows/linux-check.yml`). `Cargo::RUST_VERSION`
   pins `1.99.1` across both GitHub workflows and `linux-test`. Before running cargo on this Mac, the merge train,
   `Shipping`, and `ToolsLand` push ready commits to `ci/check/train`. While another ship leads a merge train, a check
-  pushes to `ci/check/ship` instead. `linux-check.yml` runs the steps of `Cargo::cloud_steps` in parallel jobs.
+  pushes to `ci/check/ship` instead. Ships that wait for the train are checked alone on `ci/check/own-1` and
+  `ci/check/own-2`, and a check nobody needs any more is cancelled. `linux-check.yml` runs the steps of `Cargo::cloud_steps` in parallel jobs.
   `lint` runs the app's fmt and clippy, and the guard and rules tests for every change. `dev` runs the board's fmt and
   clippy and the dev tests. `linux 1`, `linux 2`, `board 1` and `board 2` each run one slice of the tests
   (`cargo nextest run --partition`). Files changed against `origin/main` decide whether the app's or the board's jobs run.
@@ -320,7 +321,12 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
 - Cross-lane merge-train (`board-window/src/ship/train.rs`). Ready commits from `app`, `bugs`, `refactor`, `testfix`,
   and `tools` join `state/train/`. One leader waits up to 2 minutes or 6 commits, stacks them in `work/train`, and runs
   one check on the tip. On green, it pushes once to `main` and marks all items done. On red, it bisects the stack to
-  isolate the failing commit, sends it to its fix session, and pushes the rest. A commit with nothing to check, such as
+  isolate the failing commit, sends it to its fix session, and pushes the rest. A ship that waits for the train is
+  checked alone meanwhile (`ship/ownchecks.rs`), and the result is in `state/train-own/`. One that is red alone leaves
+  the line and goes back to its builder. The leader boards the green ones first. When the tip is red, the leader waits
+  for the own checks of its batch that still run. Every car that is red alone then leaves at once, and the rest gets one
+  new check. It bisects only when none is red alone. The part before the failing commit, proven green by the bisect,
+  lands at once, before the rest is checked. A commit with nothing to check, such as
   a docs edit, pushes at once without the train. When the push of a one-commit train fails, the ship goes on from the
   checked commit, so it does not run all the tests again.
 - A picked item with a missing `~/.pr-watch-dev/mockups/...png` path waits in `state/picture-waits.json` while a mockup session draws it again, until Yes (`queuedir picture-yes <lane> <id>`).

@@ -191,11 +191,7 @@ fn threads_print_each_reply_under_its_thread() {
     w.reads.expect_threads().returning(|_, _| {
         Ok(vec![thread(
             "t-1",
-            &[
-                ("me", "Rename it."),
-                ("vic", "Done."),
-                ("lena", "Not yet."),
-            ],
+            &[("me", "Rename it."), ("vic", "Done."), ("lena", "Not yet.")],
         )])
     });
     let said = w

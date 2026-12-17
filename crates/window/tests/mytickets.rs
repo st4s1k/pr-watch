@@ -1687,10 +1687,7 @@ fn sections_touch_with_no_gap() {
         "Acme Sprint 24",
     );
     meets("Closed", "Started, outside this sprint");
-    meets(
-        "[BE] SHIP-316 | Parcel stickers service",
-        "Acme Sprint 23",
-    );
+    meets("[BE] SHIP-316 | Parcel stickers service", "Acme Sprint 23");
     meets("Older sprints", "Done, no sprint");
 }
 

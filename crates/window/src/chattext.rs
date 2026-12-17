@@ -123,6 +123,16 @@ impl ChatText {
         let mut out = Vec::new();
         let mut rest = line;
         while let Some(open) = rest.find('`') {
+            if let Some((start, inner, taken)) = Self::bold_with_code(rest, open) {
+                Self::inline(&rest[..start], &mut out);
+                out.extend(
+                    Self::spans(inner)
+                        .into_iter()
+                        .map(|span| Span { bold: true, ..span }),
+                );
+                rest = &rest[taken..];
+                continue;
+            }
             let after = &rest[open + 1..];
             let linked = rest[..open]
                 .ends_with('[')
@@ -146,6 +156,23 @@ impl ChatText {
         }
         Self::inline(rest, &mut out);
         out
+    }
+
+    fn bold_with_code(rest: &str, tick: usize) -> Option<(usize, &str, usize)> {
+        let mut from = 0;
+        loop {
+            let start = from + rest[from..].find("**")?;
+            if start > tick {
+                return None;
+            }
+            let body = &rest[start + 2..];
+            let len = body.find("**").filter(|len| *len > 0)?;
+            let inner = &body[..len];
+            if inner.contains('`') {
+                return Some((start, inner, start + len + 4));
+            }
+            from = start + len + 4;
+        }
     }
 
     fn entity(rest: &str) -> Option<(usize, char)> {
@@ -564,7 +591,7 @@ impl ChatView<'_> {
 
     fn quote(ui: &mut Ui, lines: &[Vec<Span>]) -> Response {
         let t = theme::tokens(ui.ctx());
-        let response = Frame::new()
+        let framed = Frame::new()
             .inner_margin(Margin {
                 left: theme::SMALL_MARGIN,
                 ..Margin::ZERO
@@ -575,12 +602,11 @@ impl ChatView<'_> {
                     ..Ink::plain(t)
                 };
                 Self::lines(ui, lines, ink, GalleyKind::Quote)
-            })
-            .inner;
-        let rect = ui.min_rect();
+            });
+        let rect = framed.response.rect;
         ui.painter()
             .vline(rect.left() + 1.0, rect.y_range(), Stroke::new(2.0, t.edge));
-        response
+        framed.inner
     }
 
     fn code(ui: &mut Ui, lines: &[String]) -> Response {

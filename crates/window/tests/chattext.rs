@@ -1241,3 +1241,85 @@ fn a_link_after_a_code_piece_opens_on_its_own_words_only() {
         "a press just before the link opens nothing: {before_link:?}"
     );
 }
+
+fn quote_bars(shape: &egui::Shape, found: &mut Vec<(f32, f32, f32)>) {
+    match shape {
+        egui::Shape::LineSegment { points, stroke } if stroke.width >= 2.0 => {
+            if (points[0].x - points[1].x).abs() < 0.01 {
+                found.push((
+                    points[0].x,
+                    points[0].y.min(points[1].y),
+                    points[0].y.max(points[1].y),
+                ));
+            }
+        }
+        egui::Shape::Vec(shapes) => shapes.iter().for_each(|one| quote_bars(one, found)),
+        _ => {}
+    }
+}
+
+#[test]
+fn a_quotes_bar_stands_left_of_the_quote_only_and_covers_no_letter() {
+    let harness = bubble_harness(
+        "session",
+        "An opening paragraph before the quote.\n\n> Quoted words here\n\nA closing paragraph.",
+        &SPRING_NIGHT,
+    );
+    let mut bars = Vec::new();
+    for clipped in &harness.output().shapes {
+        quote_bars(&clipped.shape, &mut bars);
+    }
+    assert_eq!(bars.len(), 1, "one bar for one quote: {bars:?}");
+    let (x, top, bottom) = bars[0];
+    let before = harness.get_by_label("An opening paragraph before the quote.");
+    let quoted = harness.get_by_label("Quoted words here").rect();
+    let after = harness.get_by_label("A closing paragraph.");
+    assert!(
+        x < quoted.left(),
+        "the bar at {x} is left of the quote's first letter at {}",
+        quoted.left()
+    );
+    assert!(
+        top >= before.rect().bottom() - 1.0,
+        "the bar starts at {top}, below the paragraph before it ({})",
+        before.rect().bottom()
+    );
+    assert!(
+        bottom <= after.rect().top() + 1.0,
+        "the bar ends at {bottom}, above the paragraph after it ({})",
+        after.rect().top()
+    );
+}
+
+#[test]
+fn bold_with_code_inside_shows_no_stars_and_keeps_both_marks() {
+    let code = |text: &str| Span {
+        code: true,
+        bold: true,
+        ..plain(text)
+    };
+    assert_eq!(
+        ChatText::spans("Use **the `Sweeper` job** now."),
+        vec![
+            plain("Use "),
+            bold("the "),
+            code("Sweeper"),
+            bold(" job"),
+            plain(" now.")
+        ]
+    );
+    assert_eq!(
+        ChatText::spans("**a** and `b` and **c**"),
+        vec![
+            bold("a"),
+            plain(" and "),
+            Span {
+                code: true,
+                ..plain("b")
+            },
+            plain(" and "),
+            bold("c"),
+        ],
+        "bold words and code apart stay apart"
+    );
+}

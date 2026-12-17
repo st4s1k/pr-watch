@@ -270,10 +270,7 @@ pub(crate) mod github_owner {
     #[test]
     fn a_refused_connection_never_left_this_mac() {
         let _s = testkit::Sandbox::answering(&json!([]));
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
-        let addr = listener.local_addr().expect("addr");
-        drop(listener);
-        std::env::set_var("PRW_GITHUB_API", format!("http://{addr}"));
+        std::env::set_var("PRW_GITHUB_API", "http://127.0.0.1:1");
         let github = GithubApi::new();
         assert!(matches!(
             github.comment(&repo(), prw_types::PrNumber::new(167), "x"),

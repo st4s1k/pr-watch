@@ -1,16 +1,16 @@
 use prw_dev::cmds::systemsrun::COPY;
 use prw_dev::errors::runner::RunnerErrors;
-use prw_dev::ship::cargo::Cargo;
+use prw_dev::ship::cargo::{Cargo, GUARD_TESTS, RULES_TESTS};
 use prw_dev::ship::cicheck::{
     CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, FIND_POLL_SECS, FIND_SECS, POLL_SECS,
-    SHIP_BRANCH, TRAIN_BRANCH,
+    REPLAY_BRANCH, SHIP_BRANCH, TRAIN_BRANCH,
 };
 use prw_dev::ship::ciworld::RealCi;
 use prw_dev::ship::world::Real;
 use std::cell::{Cell, RefCell};
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -307,7 +307,7 @@ fn workflows_pin_cargo_rust_version() {
 }
 
 #[test]
-fn workflows_use_public_github_runners_and_parallel_board_job() {
+fn workflows_use_public_github_runners_and_the_check_starts_only_on_its_branches() {
     let workflows = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
     let linux = std::fs::read_to_string(workflows.join("linux-check.yml")).unwrap();
     let rust = std::fs::read_to_string(workflows.join("rust.yml")).unwrap();
@@ -327,30 +327,12 @@ fn workflows_use_public_github_runners_and_parallel_board_job() {
         "rust.yml misses PR_WATCH_TOOLS"
     );
     assert!(
-        linux.contains("\n  board:\n"),
-        "linux-check.yml must run board checks in a separate parallel job"
-    );
-    assert!(
         linux.contains("branches: [\"ci/check/**\"]") && !linux.contains("- main"),
-        "linux-check.yml must trigger only on ci/check/**"
+        "linux-check.yml must start only on ci/check/** and by the clock"
     );
     assert!(
-        linux.contains(
-            "key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}"
-        ),
-        "linux-check.yml must use rolling cargo cache key"
-    );
-    assert!(
-        linux.contains(
-            "${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-"
-        ),
-        "linux-check.yml must restore from rolling cargo cache prefix"
-    );
-    assert!(
-        linux.contains(
-            "key: ${{ runner.os }}-board-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock', 'dev/board-window/Cargo.toml') }}-${{ github.run_id }}"
-        ),
-        "linux-check.yml must use rolling board cache key"
+        !linux.contains("github.run_id"),
+        "linux-check.yml must keep one cache per set of dependencies, not one per run"
     );
     assert!(
         linux.contains("git diff --name-only origin/main...HEAD"),
@@ -358,105 +340,215 @@ fn workflows_use_public_github_runners_and_parallel_board_job() {
     );
 }
 
+fn job<'a>(workflow: &'a str, name: &str) -> &'a str {
+    let (_, from) = workflow.split_once(&format!("\n  {name}:\n")).unwrap();
+    let end = from
+        .match_indices("\n  ")
+        .find(|(at, _)| !from[at + 3..].starts_with([' ', '\n']))
+        .map_or(from.len(), |(at, _)| at);
+    &from[..end]
+}
+
 #[test]
-fn real_ci_run_status_fails_fast_and_cancels_running_sibling_job() {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = listener.local_addr().unwrap();
-    let base = format!("http://{addr}");
-    let seen = Arc::new(Mutex::new(Vec::<String>::new()));
-    let seen_srv = Arc::clone(&seen);
-    let jobs_path = format!("GET /repos/{COPY}/actions/runs/42/jobs?per_page=100 ");
-    let logs_path = format!("GET /repos/{COPY}/actions/jobs/9001/logs ");
-    let cancel_path = format!("POST /repos/{COPY}/actions/runs/42/cancel ");
-    let cancel_srv = cancel_path.clone();
-
-    let server = thread::spawn(move || {
-        for _ in 0..3 {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut buf = [0u8; 4096];
-            let n = stream.read(&mut buf).unwrap();
-            let req = String::from_utf8_lossy(&buf[..n]).into_owned();
-            let first = req.lines().next().unwrap_or("").to_string();
-            seen_srv.lock().unwrap().push(first.clone());
-            let response = if first.starts_with(&jobs_path) {
-                let body = r#"{"jobs":[{"id":9001,"status":"completed","conclusion":"failure","steps":[]},{"id":9002,"status":"in_progress","conclusion":null,"steps":[]}]}"#;
-                format!(
-                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-                    body.len()
-                )
-            } else if first.starts_with(&logs_path) {
-                let body = "FAIL [ 0.01s] prw::a b::c\n";
-                format!(
-                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{body}",
-                    body.len()
-                )
-            } else if first.starts_with(&cancel_srv) {
-                "HTTP/1.1 202 Accepted\r\nConnection: close\r\nContent-Length: 2\r\n\r\n{}"
-                    .to_string()
-            } else {
-                panic!("unexpected request: {first}");
-            };
-            stream.write_all(response.as_bytes()).unwrap();
-        }
-    });
-
-    let tmp = std::env::temp_dir().join(format!("prw-ci-failfast-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(tmp.join("dev")).unwrap();
-    std::env::set_var("PRW_GITHUB_API", &base);
-    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
-    std::env::set_var("PR_WATCH_DEV_HOME", tmp.join("home"));
-
-    let world = Real::at(&tmp.join("dev"), "");
-    let status = RealCi::from(&world, "abcdef1234567").run_status("42");
-
-    match status {
-        CiRunStatus::Red { bad, .. } => assert_eq!(bad, vec!["prw::a b::c".to_string()]),
-        other => panic!("expected Red, got {other:?}"),
+fn the_jobs_of_the_check_run_every_cloud_step_and_every_part_of_the_tests() {
+    let file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/linux-check.yml");
+    let linux = std::fs::read_to_string(file).unwrap();
+    for step in Cargo::cloud_steps() {
+        assert!(linux.contains(&step), "no job runs {step}");
     }
-    server.join().unwrap();
-    let reqs = seen.lock().unwrap().clone();
-    assert!(
-        reqs.iter().any(|r| r.starts_with(&cancel_path)),
-        "expected cancel request, got {reqs:?}"
+    for (name, parts) in [("linux", "1, 2"), ("board", "1, 2")] {
+        let held = job(&linux, name);
+        let last = parts.split(", ").last().unwrap();
+        assert!(held.contains(&format!("part: [{parts}]\n")), "{held}");
+        assert!(
+            held.contains(&format!(
+                " --partition slice:${{{{ matrix.part }}}}/{last}\n"
+            )),
+            "{held}"
+        );
+        assert!(
+            held.contains(&format!("github.ref_name != '{REPLAY_BRANCH}'")),
+            "{held}"
+        );
+    }
+}
+
+#[test]
+fn the_guard_tests_run_for_every_change_and_for_a_replay() {
+    let file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/linux-check.yml");
+    let linux = std::fs::read_to_string(file).unwrap();
+    let lint = job(&linux, "lint");
+    let (head, steps) = lint.split_once("    steps:\n").unwrap();
+    assert!(!head.contains("if:"), "{head}");
+    for filter in [GUARD_TESTS, RULES_TESTS] {
+        let step = steps
+            .split("\n\n")
+            .find(|step| step.contains(&format!("-E '{filter}'")))
+            .unwrap();
+        assert!(step.contains("if: ${{ !cancelled() }}\n"), "{step}");
+    }
+}
+
+struct FakeApi {
+    home: PathBuf,
+    seen: Arc<Mutex<Vec<String>>>,
+}
+
+impl FakeApi {
+    fn start(name: &str, pages: &[(String, String)]) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let (pages, asked) = (pages.to_vec(), Arc::clone(&seen));
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut buf = [0u8; 4096];
+                let n = stream.read(&mut buf).unwrap();
+                let request = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let first = request.lines().next().unwrap_or("").to_string();
+                let page = pages
+                    .iter()
+                    .find(|(path, _)| first.starts_with(&format!("GET /repos/{COPY}/{path} ")));
+                asked.lock().unwrap().push(first);
+                let (code, body) = page.map_or(("404 Not Found", ""), |(_, b)| ("200 OK", b));
+                let head = format!("HTTP/1.1 {code}\r\nConnection: close\r\nContent-Length: ");
+                let answer = format!("{head}{}\r\n\r\n{body}", body.len());
+                stream.write_all(answer.as_bytes()).unwrap();
+            }
+        });
+        let home = std::env::temp_dir().join(format!("prw-ci-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("dev")).unwrap();
+        std::env::set_var("PRW_GITHUB_API", &base);
+        std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+        std::env::set_var("PR_WATCH_DEV_HOME", home.join("home"));
+        Self { home, seen }
+    }
+
+    fn status(&self, run_id: &str) -> CiRunStatus {
+        let world = Real::at(&self.home.join("dev"), "");
+        RealCi::from(&world, "abcdef1234567").run_status(run_id)
+    }
+
+    fn asked(&self) -> Vec<String> {
+        self.seen.lock().unwrap().clone()
+    }
+}
+
+impl Drop for FakeApi {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.home);
+    }
+}
+
+fn jobs_page(run_id: &str, jobs: &serde_json::Value) -> (String, String) {
+    (
+        format!("actions/runs/{run_id}/jobs?per_page=100"),
+        serde_json::json!({ "jobs": jobs }).to_string(),
+    )
+}
+
+fn log_page(job_id: &str, log: &str) -> (String, String) {
+    (format!("actions/jobs/{job_id}/logs"), log.to_string())
+}
+
+#[test]
+fn a_failed_job_waits_for_the_jobs_that_still_run_and_cancels_none() {
+    let jobs = serde_json::json!([
+        {"id": 1, "name": "app 1", "status": "completed", "conclusion": "failure"},
+        {"id": 2, "name": "app 2", "status": "in_progress", "conclusion": null},
+    ]);
+    let api = FakeApi::start("waits", &[jobs_page("42", &jobs), log_page("1", "")]);
+    assert_eq!(api.status("42"), CiRunStatus::Running);
+    assert_eq!(api.asked().len(), 1, "{:?}", api.asked());
+}
+
+#[test]
+fn a_red_run_names_the_failed_tests_of_every_failed_job_and_joins_their_logs() {
+    let jobs = serde_json::json!([
+        {"id": 1, "name": "app 1", "status": "completed", "conclusion": "failure"},
+        {"id": 2, "name": "app 2", "status": "completed", "conclusion": "success"},
+        {"id": 3, "name": "board 1", "status": "completed", "conclusion": "failure"},
+        {"id": 4, "name": "lint", "status": "completed", "conclusion": "failure",
+         "steps": [{"name": "Clippy", "conclusion": "failure"}]},
+    ]);
+    let at = "2026-12-17T11:08:52.0294524Z ";
+    let app = format!(
+        "{at}        FAIL [   0.007s] (  2/3430) prw::all a::b\n{at}     TIMEOUT [ 180.007s] (  3/3430) prw::all a::c\n{at}        FAIL [   0.007s] (  2/3430) prw::all a::b\n{at}error: test run failed\n"
     );
-    let _ = std::fs::remove_dir_all(&tmp);
+    let board = format!("{at}        FAIL [   0.007s] (2617/3430) prw-dev::all ship::x\n");
+    let lint = format!(
+        "{at}error: unused variable: `x`\n{at}  --> crates/ui/src/a.rs:3:5\n{at}        FAIL [   0.007s] ( 2/93) ticket-workflow::testsuite code::y\n{at}error: test run failed\n"
+    );
+    let api = FakeApi::start(
+        "joins",
+        &[
+            jobs_page("42", &jobs),
+            log_page("1", &app),
+            log_page("3", &board),
+            log_page("4", &lint),
+        ],
+    );
+    let CiRunStatus::Red { bad, log } = api.status("42") else {
+        panic!("not red");
+    };
+    assert_eq!(
+        bad[..4],
+        [
+            "prw::all a::b",
+            "prw::all a::c",
+            "prw-dev::all ship::x",
+            "ticket-workflow::testsuite code::y"
+        ]
+    );
+    assert_eq!(bad.len(), 5, "{bad:?}");
+    assert!(bad[4].contains("crates/ui/src/a.rs:3"), "{bad:?}");
+    let joined = std::fs::read_to_string(log).unwrap();
+    for part in [
+        "== app 1 ==",
+        "prw::all a::c",
+        "== board 1 ==",
+        "prw-dev::all ship::x",
+        "== lint ==",
+        "unused variable",
+    ] {
+        assert!(joined.contains(part), "{part}: {joined}");
+    }
+    assert!(!joined.contains("app 2"), "{joined}");
+    assert_eq!(Cargo::failed_tests(&joined), bad[..4]);
 }
 
 #[test]
 fn real_ci_run_status_treats_skipped_gated_job_as_green() {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = listener.local_addr().unwrap();
-    let base = format!("http://{addr}");
-    let jobs_path = format!("GET /repos/{COPY}/actions/runs/77/jobs?per_page=100 ");
+    let jobs = serde_json::json!([
+        {"id": 1, "status": "completed", "conclusion": "success"},
+        {"id": 2, "status": "completed", "conclusion": "success"},
+        {"id": 3, "status": "completed", "conclusion": "skipped"},
+    ]);
+    let api = FakeApi::start("skipped", &[jobs_page("77", &jobs)]);
+    assert_eq!(api.status("77"), CiRunStatus::Green);
+}
 
-    let server = thread::spawn(move || {
-        let (mut stream, _) = listener.accept().unwrap();
-        let mut buf = [0u8; 4096];
-        let n = stream.read(&mut buf).unwrap();
-        let req = String::from_utf8_lossy(&buf[..n]).into_owned();
-        let first = req.lines().next().unwrap_or("");
-        assert!(first.starts_with(&jobs_path), "unexpected request: {first}");
-        let body = r#"{"jobs":[{"id":1,"status":"completed","conclusion":"success"},{"id":2,"status":"completed","conclusion":"success"},{"id":3,"status":"completed","conclusion":"skipped"}]}"#;
-        let response = format!(
-            "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-            body.len()
-        );
-        stream.write_all(response.as_bytes()).unwrap();
-    });
-
-    let tmp = std::env::temp_dir().join(format!("prw-ci-skipped-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(tmp.join("dev")).unwrap();
-    std::env::set_var("PRW_GITHUB_API", &base);
-    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
-    std::env::set_var("PR_WATCH_DEV_HOME", tmp.join("home"));
-
-    let world = Real::at(&tmp.join("dev"), "");
-    let status = RealCi::from(&world, "abcdef1234567").run_status("77");
-    assert_eq!(status, CiRunStatus::Green);
-    server.join().unwrap();
-    let _ = std::fs::remove_dir_all(&tmp);
+#[test]
+fn the_quick_check_of_a_replay_uses_its_own_branch_and_records_no_full_check() {
+    let w = FakeCi {
+        in_flight: true,
+        ..FakeCi::new(Some("tree123"))
+    };
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
+    *w.statuses.borrow_mut() = vec![CiRunStatus::Green];
+    assert!(matches!(
+        CiCheck::quick(&w, "abcdef1234567"),
+        CiOutcome::Green { .. }
+    ));
+    assert_eq!(
+        w.pushed.borrow().as_slice(),
+        [("abcdef1234567".into(), REPLAY_BRANCH.into())]
+    );
+    assert!(w.recorded.borrow().is_empty());
 }
 
 #[test]
@@ -605,8 +697,7 @@ fn the_windows_tests_end_after_sixty_seconds_but_the_three_long_tests_keep_their
         );
     }
     assert!(
-        text.find("[[profile.default.overrides]]\nplatform")
-            .is_some(),
+        text.contains("[[profile.default.overrides]]\nplatform"),
         "the Windows override is its own block"
     );
 }

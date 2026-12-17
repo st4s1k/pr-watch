@@ -3,6 +3,7 @@ use super::short;
 pub const WORKFLOW: &str = "linux-check.yml";
 pub const TRAIN_BRANCH: &str = "ci/check/train";
 pub const SHIP_BRANCH: &str = "ci/check/ship";
+pub const REPLAY_BRANCH: &str = "ci/check/replay";
 pub const FIND_SECS: u64 = 120;
 pub const WAIT_SECS: u64 = 35 * 60;
 pub const POLL_SECS: u64 = 15;
@@ -60,8 +61,25 @@ impl CiCheck {
     }
 
     pub fn run(w: &dyn CiWorld, sha: &str) -> CiOutcome {
+        let branch = if w.train_in_flight() {
+            SHIP_BRANCH
+        } else {
+            TRAIN_BRANCH
+        };
+        let outcome = Self::run_on(w, sha, branch);
+        if let CiOutcome::Green { tree } = &outcome {
+            let _ = w.record_checked(sha, tree);
+        }
+        outcome
+    }
+
+    pub fn quick(w: &dyn CiWorld, sha: &str) -> CiOutcome {
+        Self::run_on(w, sha, REPLAY_BRANCH)
+    }
+
+    fn run_on(w: &dyn CiWorld, sha: &str, branch: &str) -> CiOutcome {
         let span = tracing::info_span!("ci", sha = short(sha), result = tracing::field::Empty,);
-        let outcome = span.in_scope(|| Self::run_checked(w, sha));
+        let outcome = span.in_scope(|| Self::pushed(w, sha, branch));
         let result = match &outcome {
             CiOutcome::Green { .. } => "green",
             CiOutcome::Red { .. } => "red",
@@ -82,17 +100,12 @@ impl CiCheck {
         outcome
     }
 
-    fn run_checked(w: &dyn CiWorld, sha: &str) -> CiOutcome {
+    fn pushed(w: &dyn CiWorld, sha: &str, branch: &str) -> CiOutcome {
         let Some(tree) = w.tree_of(sha).filter(|t| !t.is_empty()) else {
             return CiOutcome::Unavailable("commit tree not found".to_string());
         };
         let Some(old) = w.list_runs(sha) else {
             return CiOutcome::Unavailable("github actions unreachable".to_string());
-        };
-        let branch = if w.train_in_flight() {
-            SHIP_BRANCH
-        } else {
-            TRAIN_BRANCH
         };
         w.say(&format!("  {} pushes to Linux CI ({branch})", short(sha)));
         if !w.push_ref(sha, branch) {
@@ -109,7 +122,6 @@ impl CiCheck {
         loop {
             match w.run_status(&run_id) {
                 CiRunStatus::Green => {
-                    let _ = w.record_checked(sha, tree);
                     return CiOutcome::Green {
                         tree: tree.to_string(),
                     };

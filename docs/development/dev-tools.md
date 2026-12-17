@@ -84,10 +84,25 @@ login):
 
 - Off-Mac Linux CI checks (`board-window/src/ship/cicheck.rs`, `.github/workflows/linux-check.yml`). `Cargo::RUST_VERSION`
   pins `1.99.1` across both GitHub workflows and `linux-test`. Before running cargo on this Mac, the merge train,
-  `Shipping`, and `ToolsLand` push ready commits to `ci/check/train`. They keep that branch so every run shares a warm
-  rolling cargo cache. While another ship leads a merge train, a check pushes to `ci/check/ship` instead. `linux-check.yml` gates the `linux` and `board` jobs by files changed against `origin/main`.
-  When any job fails, `RealCi` returns red at once and cancels the remaining workflow run. When all required jobs pass,
-  git records `refs/ci-checked/<sha7>` with `CHECKED <tree>` and `READY`. Pushes then skip Mac cargo slots. When GitHub
+  `Shipping`, and `ToolsLand` push ready commits to `ci/check/train`. While another ship leads a merge train, a check
+  pushes to `ci/check/ship` instead. `linux-check.yml` runs the steps of `Cargo::cloud_steps` in parallel jobs.
+  `lint` runs the app's fmt and clippy, and the guard and rules tests for every change. `dev` runs the board's fmt and
+  clippy and the dev tests. `linux 1`, `linux 2`, `board 1` and `board 2` each run one slice of the tests
+  (`cargo nextest run --partition`). Files changed against `origin/main` decide whether the app's or the board's jobs run.
+
+  Each kind of job has one cache: the built dependencies, under a key made of the dependencies, the toolchain and their
+  optimization level. Only the first part saves it, and only when the key is new. A branch reads only its own caches and
+  main's, so a run on main each night (04:30 UTC) keeps one set there for all of them. The runner builds dependencies
+  with `opt-level = 1`, from a cargo config the workflow writes, because the tests that draw a window take half the time
+  then. The board's build counts the app's crates as dependencies. The check takes 6 jobs at once, and GitHub runs 20
+  for the whole account.
+
+  `RealCi` waits until every job has ended. A red answer names the failed tests of all failed jobs, and their logs are
+  joined in `sessions/ci-<sha7>.log`.
+
+  A commit replayed over a moved main needs only clippy and the guard tests again. It goes to `ci/check/replay`, where
+  only `lint` and `dev` run, without the dev tests, and its green records nothing. This Mac does it only when the cloud
+  is not reachable. When all required jobs of a full check pass, git records `refs/ci-checked/<sha7>` with `CHECKED <tree>` and `READY`. Pushes then skip Mac cargo slots. When GitHub
   or Actions is unavailable, checks fall back to this Mac, and the Errors card shows a "Linux CI unavailable" row.
   A merge train does not run that fallback itself. It frees the train, and each of its commits ships on its own.
 

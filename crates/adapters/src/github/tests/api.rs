@@ -75,10 +75,7 @@ fn a_dropped_answer_is_a_network_failure() {
 #[test]
 fn a_refused_connection_is_offline() {
     let _s = testkit::Sandbox::answering(&json!([]));
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
-    let addr = listener.local_addr().expect("addr");
-    drop(listener);
-    std::env::set_var("PRW_GITHUB_API", format!("http://{addr}"));
+    std::env::set_var("PRW_GITHUB_API", "http://127.0.0.1:1");
     let result =
         Api::new()
             .expect("the client")
@@ -461,10 +458,7 @@ fn github_call_span_records_status_ok_and_why() {
     assert_eq!(timeout_lines2[0]["ok"], false);
     assert_eq!(timeout_lines2[0]["why"], "timeout");
 
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
-    let addr = listener.local_addr().expect("addr");
-    drop(listener);
-    std::env::set_var("PRW_GITHUB_API", format!("http://{addr}"));
+    std::env::set_var("PRW_GITHUB_API", "http://127.0.0.1:1");
     let ((), connect_lines) = Spans::caught(&state2, || {
         let _ = api.read("github.com", "user", Duration::from_millis(500));
     });

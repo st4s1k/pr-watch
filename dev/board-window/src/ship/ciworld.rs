@@ -10,8 +10,8 @@ use crate::cmds::systemsrun::{self, Step, COPY};
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::github::Github;
-use reqwest::Method;
 use serde_json::Value;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -20,6 +20,7 @@ const HOST: &str = "github.com";
 const API_WAIT_SECS: u64 = 60;
 const LOG_WAIT_SECS: u64 = 120;
 pub const MAX_CHECKED_REFS: usize = 32;
+const TESTS_FAILED: &str = "test run failed";
 
 pub struct RealCi<'a> {
     real: &'a Real,
@@ -61,7 +62,7 @@ impl<'a> RealCi<'a> {
         }
     }
 
-    fn failed_details(&self, job: &Value) -> (Vec<String>, String) {
+    fn job_log(&self, job: &Value) -> String {
         let id = job["id"]
             .as_u64()
             .map(|n| n.to_string())
@@ -75,40 +76,50 @@ impl<'a> RealCi<'a> {
                 Duration::from_secs(LOG_WAIT_SECS),
             )
             .unwrap_or_default();
-        let _ = self.log.parent().map(fs::create_dir_all);
-        let _ = fs::write(&self.log, &text);
-        let mut bad = Cargo::failed_tests(&text);
-        if bad.is_empty() {
-            let word = |step: &Value, key: &str| step[key].as_str().unwrap_or("").to_string();
-            let steps: Vec<Step> = job["steps"]
-                .as_array()
-                .map(|all| {
-                    all.iter()
-                        .map(|s| Step {
-                            name: word(s, "name"),
-                            conclusion: word(s, "conclusion"),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            let first = systemsrun::first_error(&steps, &text);
-            if first.is_empty() {
-                bad.push("linux-check".to_string());
-            } else {
-                bad.push(first);
-            }
-        }
-        (bad, self.log.display().to_string())
+        lazy_regex::regex!(r"(?m)^\d{4}-\d{2}-\d{2}T\S+Z ")
+            .replace_all(&text, "")
+            .into_owned()
     }
 
-    fn cancel_run(&self, run_id: &str) {
-        let _ = self.github.write(
-            HOST,
-            Method::POST,
-            &format!("repos/{COPY}/actions/runs/{run_id}/cancel"),
-            None,
-            Duration::from_secs(API_WAIT_SECS),
-        );
+    fn first_error(job: &Value, text: &str) -> String {
+        let word = |step: &Value, key: &str| step[key].as_str().unwrap_or("").to_string();
+        let steps: Vec<Step> = job["steps"]
+            .as_array()
+            .map(|all| {
+                all.iter()
+                    .map(|s| Step {
+                        name: word(s, "name"),
+                        conclusion: word(s, "conclusion"),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        systemsrun::first_error(&steps, text)
+    }
+
+    fn failed_details(&self, failed: &[&Value]) -> (Vec<String>, String) {
+        let (mut bad, mut joined) = (vec![], String::new());
+        for job in failed {
+            let text = self.job_log(job);
+            let name = job["name"].as_str().unwrap_or("");
+            let _ = writeln!(joined, "== {name} ==\n{text}");
+            let mut found = Cargo::failed_tests(&text);
+            let first = Self::first_error(job, &text);
+            if !first.is_empty() && (found.is_empty() || !first.ends_with(TESTS_FAILED)) {
+                found.push(first);
+            }
+            if found.is_empty() {
+                found.push("linux-check".to_string());
+            }
+            for one in found {
+                if !bad.contains(&one) {
+                    bad.push(one);
+                }
+            }
+        }
+        let _ = self.log.parent().map(fs::create_dir_all);
+        let _ = fs::write(&self.log, &joined);
+        (bad, self.log.display().to_string())
     }
 }
 
@@ -170,18 +181,16 @@ impl CiWorld for RealCi<'_> {
         if jobs.is_empty() {
             return CiRunStatus::Running;
         }
-        if let Some(failed) = jobs
-            .iter()
-            .find(|j| j["status"] == "completed" && j["conclusion"] == "failure")
-        {
-            let (bad, log) = self.failed_details(failed);
-            if jobs.iter().any(|j| j["status"] != "completed") {
-                self.cancel_run(run_id);
-            }
-            return CiRunStatus::Red { bad, log };
-        }
         if jobs.iter().any(|j| j["status"] != "completed") {
             return CiRunStatus::Running;
+        }
+        let failed: Vec<&Value> = jobs
+            .iter()
+            .filter(|j| j["conclusion"] == "failure")
+            .collect();
+        if !failed.is_empty() {
+            let (bad, log) = self.failed_details(&failed);
+            return CiRunStatus::Red { bad, log };
         }
         if jobs.iter().any(|j| j["conclusion"] == "success")
             && jobs

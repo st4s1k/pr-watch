@@ -1069,6 +1069,13 @@ impl ShipRelease for Real {
     }
 
     fn free_cargo(&self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
+        if Cargo::cloud_covers(checks) && RealCi::has_github_origin(self) {
+            match CiCheck::quick(&RealCi::from(self, sha), sha) {
+                CiOutcome::Green { .. } => return (vec![], String::new()),
+                CiOutcome::Red { bad, log } => return (bad, log),
+                CiOutcome::Unavailable(_) => {}
+            }
+        }
         let log = DevHome::of(&self.q.tools)
             .join("sessions")
             .join(format!("cargo-{}.log", short(sha)));

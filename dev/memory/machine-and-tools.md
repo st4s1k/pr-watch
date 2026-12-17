@@ -42,6 +42,7 @@ Suggest /clear when a session grows big, after saving the open topic to `~/.pr-w
 - Skill running cargo calls `~/.cargo/bin/cargo` (not on PATH; 2026-11-08 /devboard).
 - Loop rewriting .claude/agents skips links, writes via temp file (`sed > "$f"` on the build.md link emptied the source, 2026-11-05).
 - Restart dev watch w/ Bash `run_in_background`, never `& disown` (2026-11-07). Check on the live page masks its key in every printed line (key rides in links; 2026-11-05). `tail -F | grep -m1` never ends.
+- `pgrep -fl <word>` + `ps ... command` print whole prompts of running sessions, `cut` doesn't help (they hold newlines): 30 KB in 1 call, 2026-12-17. Look by `ps -axo pid,etime,comm`, then 1 pid's `command`.
 - Word starting `=` (`echo ===`, `echo ==HEAD`) = command lookup, stops the call: quote it or `--- name` (2026-11-17 x2 in 1 cleanup).
 - `$M:refs/heads/x` = `${M:r}` + `efs/heads/x`, push fails → always `${M}:refs/...`; join push + wait w/ `&&`, check `git ls-remote` shows the sha before waiting on a run (2026-12-17 an agent's `push -q ...; watch` would have waited 1 h on a run that never started).
 - Edit DECISIONS.md + any source file w/ Edit, never multi-line `perl -0pi`/`sed`: joined 2 lines on DECISIONS.md, diff caught it (2026-11-10); 2026-11-12 a build's `perl -0pi -e 's|..|..|'` garbled minefold.rs + minerow.rs (a Rust closure's `|` ends the pattern).

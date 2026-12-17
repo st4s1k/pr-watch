@@ -667,7 +667,7 @@ impl Tmux for Panes {
 }
 
 const RUN: &str =
-    "LANE=tools nice -n 10 caffeinate -i /t/dev/board-window/target/release/prw-dev run optimizer";
+    "LANE=tools /usr/sbin/taskpolicy -c utility caffeinate -i /t/dev/board-window/target/release/prw-dev run optimizer";
 
 #[test]
 fn start_spawns_once_and_skips_when_running() {

@@ -3,7 +3,7 @@ use super::devsetup::NEXTEST;
 use super::limited::{self, Ended};
 use crate::control::{mux, Tmux};
 use crate::error::{Error, IoAt};
-use crate::program::NICE;
+use crate::program::UTILITY;
 use crate::ship::cargo::Cargo;
 use std::fs::{self, File};
 use std::io::Write;
@@ -519,7 +519,7 @@ impl LinuxJob for InMux {
         let mut words = vec![shell_quote(&self.folder.display().to_string())];
         words.extend(self.rest.iter().map(|word| shell_quote(word)));
         let command = format!(
-            "LANE={} {NICE} {} run {} {} --here {}",
+            "LANE={} {UTILITY} {} run {} {} --here {}",
             shell_quote(&self.lane),
             shell_quote(&exe.display().to_string()),
             self.command,

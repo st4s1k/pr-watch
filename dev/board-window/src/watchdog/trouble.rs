@@ -76,7 +76,7 @@ impl Trouble {
             let run = format!(
                 "LANE={} {}",
                 l.env(),
-                Program::niced_line(Path::new(&state.tools()))
+                Program::utility_line(Path::new(&state.tools()))
             );
             let again = format!("{run} release again");
             sessions.start(

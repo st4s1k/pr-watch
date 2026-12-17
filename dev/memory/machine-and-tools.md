@@ -22,7 +22,7 @@ How: GitHub red for hours → `pmset -g log | grep Clamshell` + `pmset -g | grep
 
 ## Machine load
 
-1 full test suite at a time, no 5th build beside runners, heavy jobs `nice -n 10`, ticket sessions first. Numbers: DECISIONS "The Mac stays cool" + ~/.pr-watch-dev/state/sessions.json. `uptime` before another heavy job. A build agent never waits on Mac load: load is unpredictable (guard rule removed 2026-11-08; the 2026-11-05 rule that a hand build waits dropped 2026-11-09, newer wins). Build brief says: check red from load alone → wait + rerun, never push red (usage part 4 brief said push when green; agent pushed w/ `prw-dev run check` red from load timeouts). Parked "fmt" check failure → `cargo fmt --check` on main first, main may be the unformatted one (2026-11-24 a test fix parked twice for main's own files).
+1 full test suite at a time, no 5th build beside runners, heavy jobs `taskpolicy -c utility` (nice does nothing here), ticket sessions first. Numbers: DECISIONS "The Mac stays cool" + ~/.pr-watch-dev/state/sessions.json. `uptime` before another heavy job. A build agent never waits on Mac load: load is unpredictable (guard rule removed 2026-11-08; the 2026-11-05 rule that a hand build waits dropped 2026-11-09, newer wins). Build brief says: check red from load alone → wait + rerun, never push red (usage part 4 brief said push when green; agent pushed w/ `prw-dev run check` red from load timeouts). Parked "fmt" check failure → `cargo fmt --check` on main first, main may be the unformatted one (2026-11-24 a test fix parked twice for main's own files).
 
 ## Edits go live
 

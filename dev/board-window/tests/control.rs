@@ -450,7 +450,7 @@ fn pause_tests_ends_the_running_suite_and_starts_the_job_again() {
     lab.put("tests-job.json", "{\n \"state\": \"running\"\n}\n");
     let Told { code, out, .. } = lab.run(&["pause", "tests"]);
     assert_eq!((code, out.as_str()), (0, "the tests job paused\n"));
-    let command = format!("start pr-watch-tests nice -n 10 caffeinate -i {}/board-window/target/release/prw-dev run tests", lab.t.display());
+    let command = format!("start pr-watch-tests /usr/sbin/taskpolicy -c utility caffeinate -i {}/board-window/target/release/prw-dev run tests", lab.t.display());
     assert_eq!(
         lab.calls(),
         vec!["kill pr-watch-tests".to_string(), command]
@@ -506,7 +506,7 @@ fn start_one_starts_that_runner_alone_with_its_stop_gone() {
         (0, "the bug runner runs: prw-dev run attach pr-watch-bugs\n")
     );
     let t = lab.t.display().to_string();
-    assert_eq!(lab.calls(), vec![format!("start pr-watch-bugs LANE=bugs FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop")]);
+    assert_eq!(lab.calls(), vec![format!("start pr-watch-bugs LANE=bugs FIRST= /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run loop")]);
     let holds = lab.holds();
     assert!(
         holds["stopped"].get("bugs").is_none() && holds["waiting"].get("bugs").is_none(),
@@ -519,7 +519,7 @@ fn start_one_starts_that_runner_alone_with_its_stop_gone() {
         "a runner that runs is not started twice"
     );
     lab.run(&["start-tools"]);
-    assert_eq!(lab.calls()[1], format!("start pr-watch-tools-runner LANE=tools FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"));
+    assert_eq!(lab.calls()[1], format!("start pr-watch-tools-runner LANE=tools FIRST= /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run loop"));
     let log = lab.log();
     assert!(
         log.contains("[bugs] started: the bug runner runs, by Claude, from the command line"),
@@ -535,9 +535,9 @@ fn start_starts_workers_one_to_n_of_a_lane() {
     three.run(&["start-bugs"]);
     let t = three.t.display().to_string();
     assert_eq!(three.calls(), vec![
-        format!("start pr-watch-bugs LANE=bugs FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-bugs-2 LANE=bugs WORKER=2 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-bugs-3 LANE=bugs WORKER=3 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-bugs LANE=bugs FIRST= /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-bugs-2 LANE=bugs WORKER=2 FIRST= /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-bugs-3 LANE=bugs WORKER=3 FIRST= /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
     ]);
     let one = Lab::new("refactor1", &[]);
     one.run(&["start-refactor"]);
@@ -552,13 +552,13 @@ fn start_starts_workers_one_to_n_of_a_lane() {
     tools.run(&["start-tools"]);
     let t = tools.t.display().to_string();
     assert_eq!(tools.calls(), vec![
-        format!("start pr-watch-tools-runner LANE=tools FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-tools-runner-2 LANE=tools WORKER=2 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-tools-runner LANE=tools FIRST= /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-tools-runner-2 LANE=tools WORKER=2 FIRST= /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
     ]);
     let queue = Lab::new("queue", &[]);
     queue.run(&["start-queue"]);
     assert!(
-        queue.calls()[0].starts_with("start pr-watch-queue FIRST= nice"),
+        queue.calls()[0].starts_with("start pr-watch-queue FIRST= /usr/sbin/taskpolicy"),
         "{:?}",
         queue.calls()
     );
@@ -821,7 +821,7 @@ fn a_wrong_word_count_says_the_usage_and_exits_2() {
     );
 }
 
-const NICE: &str = "nice -n 10 caffeinate -i";
+const UTILITY: &str = "/usr/sbin/taskpolicy -c utility caffeinate -i";
 
 fn stopped_by_you() -> Value {
     json!({"at": "2026-10-07T17:00:00", "why": ""})
@@ -851,15 +851,15 @@ fn start_starts_each_loop_that_does_not_run_in_order() {
         )
     );
     assert_eq!(lab.calls(), vec![
-        format!("start pr-watch-watchdog {NICE} {t}/board-window/target/release/prw-dev run watch"),
-        format!("start pr-watch-errors nice -n 10 {t}/board-window/target/release/prw-dev run errors"),
-        format!("start pr-watch-tests {NICE} {t}/board-window/target/release/prw-dev run tests"),
-        format!("start pr-watch-bugs LANE=bugs FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-testfix LANE=testfix FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-tools-runner LANE=tools FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-refactor LANE=refactor FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-refactor-2 LANE=refactor WORKER=2 FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-queue FIRST=abc1234 {NICE} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-watchdog {UTILITY} {t}/board-window/target/release/prw-dev run watch"),
+        format!("start pr-watch-errors /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run errors"),
+        format!("start pr-watch-tests {UTILITY} {t}/board-window/target/release/prw-dev run tests"),
+        format!("start pr-watch-bugs LANE=bugs FIRST= {UTILITY} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-testfix LANE=testfix FIRST= {UTILITY} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-tools-runner LANE=tools FIRST= {UTILITY} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-refactor LANE=refactor FIRST= {UTILITY} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-refactor-2 LANE=refactor WORKER=2 FIRST= {UTILITY} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-queue FIRST=abc1234 {UTILITY} {t}/board-window/target/release/prw-dev run loop"),
     ]);
     let holds = lab.holds();
     assert!(
@@ -985,7 +985,7 @@ fn boot_starts_nothing_while_stopped_by_you() {
         free.calls()
             .last()
             .unwrap()
-            .starts_with("start pr-watch-queue FIRST= nice"),
+            .starts_with("start pr-watch-queue FIRST= /usr/sbin/taskpolicy"),
         "{:?}",
         free.calls()
     );
@@ -1034,8 +1034,8 @@ fn restart_marks_each_runner_that_runs_and_waits_in_its_own_session() {
     let t = lab.t.display().to_string();
     assert_eq!(lab.calls(), vec![
         "kill pr-watch-watchdog".to_string(),
-        format!("start pr-watch-watchdog {NICE} {t}/board-window/target/release/prw-dev run watch"),
-        format!("start pr-watch-tests {NICE} {t}/board-window/target/release/prw-dev run tests"),
+        format!("start pr-watch-watchdog {UTILITY} {t}/board-window/target/release/prw-dev run watch"),
+        format!("start pr-watch-tests {UTILITY} {t}/board-window/target/release/prw-dev run tests"),
         format!("start pr-watch-restart n=0; until LANE= {t}/board-window/target/release/prw-dev run restart-wait; do n=$((n+1)); [ $n -ge 12 ] && break; sleep 10; done"),
     ]);
     for mark in [
@@ -1137,7 +1137,7 @@ fn restart_starts_the_loops_again_never_one_gone_or_turned_off() {
         "kill pr-watch-errors",
         "kill pr-watch-health",
         &format!(
-            "start pr-watch-errors nice -n 10 {t}/board-window/target/release/prw-dev run errors"
+            "start pr-watch-errors /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run errors"
         ),
         &format!("start pr-watch-health {t}/board-window/target/release/prw-dev run health-loop"),
     ] {

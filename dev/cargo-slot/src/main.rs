@@ -3,7 +3,7 @@ use prw_cargo_slot::call::Call;
 use prw_cargo_slot::slots::Slots;
 use std::ffi::OsString;
 use std::os::unix::process::CommandExt;
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
@@ -11,8 +11,7 @@ fn main() -> ExitCode {
         eprintln!("usage: prw-cargo-slot <rustc> [args...]");
         return ExitCode::from(2);
     };
-    let mut command = Command::new(program);
-    command.args(rest);
+    let mut command = Call::command(program, rest);
     if !(Call { args: rest }).asks() {
         if let Some(slot) = Slots::here().take() {
             command.stdin(slot);

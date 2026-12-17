@@ -83,3 +83,15 @@ fn the_environment_names_the_program_only_when_it_is_there() {
     assert_eq!(CompilerLimit::present(&tools), Some(program));
     let _ = fs::remove_dir_all(&home);
 }
+
+#[test]
+fn the_config_runs_test_binaries_in_the_utility_class() {
+    let text = CompilerLimit::config_text(Path::new("/h/bin/prw-cargo-slot"));
+    assert!(text.contains(
+        "[target.aarch64-apple-darwin]\nrunner = [\"/usr/sbin/taskpolicy\", \"-c\", \"utility\"]\n"
+    ));
+    assert_eq!(
+        CompilerLimit::wrapper_in(&text),
+        Some(PathBuf::from("/h/bin/prw-cargo-slot"))
+    );
+}

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const PROGRAM: &str = "board-window/target/release/prw-dev";
-pub const NICE: &str = "nice -n 10 caffeinate -i";
+pub const UTILITY: &str = "/usr/sbin/taskpolicy -c utility caffeinate -i";
 
 pub struct Program;
 
@@ -16,8 +16,8 @@ impl Program {
         format!("{} run", Self::of(tools).display())
     }
 
-    pub fn niced_line(tools: &Path) -> String {
-        format!("{NICE} {}", Self::run_line(tools))
+    pub fn utility_line(tools: &Path) -> String {
+        format!("{UTILITY} {}", Self::run_line(tools))
     }
 
     pub fn part(tools: &Path) -> Command {

@@ -313,7 +313,7 @@ pub fn start(tools: &Path, day: Option<&str>, tmux: &dyn Tmux) -> Result<String,
     let day = day.map_or_else(String::new, |d| format!(" --day {d}"));
     tmux.start(
         OPTIMIZER,
-        &format!("LANE=tools {} optimizer{day}", Program::niced_line(tools)),
+        &format!("LANE=tools {} optimizer{day}", Program::utility_line(tools)),
     );
     if !tmux.has(OPTIMIZER) {
         return Err(Error::Failed(

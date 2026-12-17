@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).
+# The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, the utility class (`taskpolicy -c utility`), ticket sessions first (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).
 
 At most one full `tests/run.sh` at a time, which is the
 tests job. A release is tested on its changed files, and the full suite runs nightly. Four runners build side by side.
@@ -49,3 +49,5 @@ Then (2026-12-03, mac-load-1). The Rust checks' nextest runs at 4 test threads b
 Then (2026-12-03, compile-cache). The tools workers (`tools`, `tools-N`) build in one shared target folder on the builds disk, `tools-shared`, not one each. sccache was measured and not kept. Why: one commit, three workers compiling at once from empty. sccache took 208 s at load 97. The shared target took 150 s at load 36. Alone, a cold compile took 112 s. sccache took 131 s, then 95 s for a second worker. The shared target took 113 s, then 54 s. Cargo's lock makes the workers compile one after the other, and that keeps the load low. Both share only dependencies; the workspace crates build again.
 
 Then (2026-12-04, own-target). The tools workers build in their own twins again, one per work folder. Why: early on 2026-12-04 a fix session parked because its check ran another worker's test binaries in the shared folder. The maintainer said "ok" to giving each tools worker its own build folder.
+
+Then (2026-12-17 15:02, dev chat, topic hunt-speed-and-stability): `nice -n 10` does nothing on this Mac (macOS 27.2, Apple silicon), so every build since 2026-10-03 ran at the priority of the maintainer's PR Watch, whose check rounds went from 26 s to 90 s under load. The `nice` word in this title no longer counts. The rule is the utility class (`taskpolicy -c utility`). Measured by the chat, `ps -M`: a plain start is PRI 31, `nice -n 10` 30 to 31, `nice -n 20` 31, `taskpolicy -c utility` 20, `taskpolicy -b` 4 (efficiency cores only, too slow). A normal program's fixed work (0.47 to 0.72 s alone) beside 10 busy loops, 6 runs each: loops at `nice -n 10` 1.03 to 3.69 s, loops in the utility class 0.57 to 0.81 s. It is set in one place: the config `prw-dev run setup board` writes in the work folder (`.cargo/config.toml`). The compiler wrapper starts every rustc under `/usr/sbin/taskpolicy -c utility` (linker included) and runs it as it is when that file is missing. A `target.aarch64-apple-darwin` runner does the same for test binaries (cargo test, cargo run, nextest). Long starts of ours (runner loops, the watchdog's sessions) use the one constant `UTILITY` (`program.rs`). Cargo's build scripts run from cargo itself, so they keep the class of the cargo that starts them.

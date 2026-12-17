@@ -22,6 +22,7 @@ impl Yard {
         command
             .env("PRW_RUSTC_SLOT_DIR", self.dir.join("slots"))
             .env("PRW_RUSTC_SLOTS", slots.to_string())
+            .env("PRW_TASKPOLICY", self.dir.join("no-taskpolicy"))
             .arg(program)
             .args(args);
         command
@@ -235,4 +236,31 @@ fn a_build_that_goes_first_never_has_more_than_two_slots_more() {
     holder.kill().unwrap();
     holder.wait().unwrap();
     assert!(ends_within(third, 10).is_some_and(|s| s.success()));
+}
+
+#[test]
+fn the_compiler_runs_in_the_utility_class_when_taskpolicy_is_there() {
+    use std::os::unix::fs::PermissionsExt;
+    let yard = Yard::new("policy");
+    let fake = yard.dir.join("taskpolicy");
+    fs::write(
+        &fake,
+        format!("#!/bin/sh\necho \"$@\" > {}\n", yard.log().display()),
+    )
+    .unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let mut wrapper = yard.wrapper(1, "rustc-here", &["--crate-name", "x"]);
+    let status = ends_within(wrapper.env("PRW_TASKPOLICY", &fake).spawn().unwrap(), 10);
+    assert!(status.is_some_and(|s| s.success()));
+    assert_eq!(
+        fs::read_to_string(yard.log()).unwrap().trim(),
+        "-c utility rustc-here --crate-name x"
+    );
+}
+
+#[test]
+fn the_compiler_runs_as_it_is_when_taskpolicy_is_missing() {
+    let yard = Yard::new("no-policy");
+    let status = ends_within(yard.wrapper(1, "true", &[]).spawn().unwrap(), 10);
+    assert!(status.is_some_and(|s| s.success()));
 }

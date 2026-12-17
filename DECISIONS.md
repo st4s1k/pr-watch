@@ -334,7 +334,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The window and the devboard share one egui toolkit, and its UI kit pane shows every part in five states (2026-11-21).](decisions/the-window-and-the-devboard-share-one-egui-toolkit.md)** — 2026-11-21
 - **[The window owns what is open; the data code owns the data (2026-11-23; one process, 2026-12-01).](decisions/the-window-owns-what-is-open-prw-owns-the-data.md)** — 2026-11-23
 - **[The queue runner builds the queue, one fresh session per item](decisions/the-queue-runner-builds-the-queue-one-fresh.md)** — 2026-10-04
-- **[The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).](decisions/the-mac-stays-cool-one-full-suite-at-a-time-test.md)** — 2026-09-26
+- **[The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, the utility class (`taskpolicy -c utility`), ticket sessions first (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).](decisions/the-mac-stays-cool-one-full-suite-at-a-time-test.md)** — 2026-09-26
 - **[Claude Code is logged out only when it says so.](decisions/claude-code-is-logged-out-only-when-it-says-so.md)** — 2026-10-06
 - **[Every tab of the Logs sheet shows the newest on top.](decisions/every-tab-of-the-logs-sheet-shows-the-newest-on.md)** — 2026-10-07
 - **[Main's own CI is one read per repo at each check: a dot before each repo, and a notification when main goes red.](decisions/mains-own-ci-is-one-read-per-repo-at-each-check-a.md)** — 2026-10-08

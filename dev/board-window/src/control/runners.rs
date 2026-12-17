@@ -5,7 +5,7 @@ use super::worker::{LaneWorker, BUILD_LANES};
 use super::{lines, tag_of, World};
 use crate::cmds::files::update_record;
 use crate::cmds::told::Told;
-use crate::program::{Program, NICE};
+use crate::program::{Program, UTILITY};
 use crate::reader::doctors::LANES;
 use serde_json::json;
 use std::path::Path;
@@ -95,15 +95,15 @@ impl LoopSessions<'_> {
             ),
             None => (String::new(), String::new()),
         };
-        format!("{lane}{worker}FIRST={first} {NICE} {run} loop")
+        format!("{lane}{worker}FIRST={first} {UTILITY} {run} loop")
     }
 
     pub(crate) fn tests_command(t: &str) -> String {
-        format!("{NICE} {} tests", Program::run_line(Path::new(t)))
+        format!("{UTILITY} {} tests", Program::run_line(Path::new(t)))
     }
 
     pub(crate) fn watchdog_command(t: &str) -> String {
-        format!("{NICE} {} watch", Program::run_line(Path::new(t)))
+        format!("{UTILITY} {} watch", Program::run_line(Path::new(t)))
     }
 
     pub(crate) fn retried(command: &str) -> String {
@@ -113,7 +113,7 @@ impl LoopSessions<'_> {
     fn loop_command(t: &str, name: &str) -> String {
         match name {
             HEALTH => format!("{} health-loop", Program::run_line(Path::new(t))),
-            ERRORS => format!("nice -n 10 {} errors", Program::run_line(Path::new(t))),
+            ERRORS => format!("{UTILITY} {} errors", Program::run_line(Path::new(t))),
             _ => Self::tests_command(t),
         }
     }

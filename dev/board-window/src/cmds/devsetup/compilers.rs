@@ -24,7 +24,7 @@ impl CompilerLimit {
 
     pub fn config_text(wrapper: &Path) -> String {
         format!(
-            "# The compiler count of every build under this folder, written by prw-dev run setup board (decisions/at-most-two-cargo-builds-at-once-on-this-mac.md).\n[build]\nrustc-wrapper = \"{}\"\n",
+            "# The compiler count of every build under this folder, written by prw-dev run setup board (decisions/at-most-two-cargo-builds-at-once-on-this-mac.md).\n[build]\nrustc-wrapper = \"{}\"\n[target.aarch64-apple-darwin]\nrunner = [\"/usr/sbin/taskpolicy\", \"-c\", \"utility\"]\n",
             wrapper.display()
         )
     }

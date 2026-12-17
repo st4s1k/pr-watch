@@ -40,7 +40,7 @@ fn the_watchdog_runs_when_its_command_is_in_the_table() {
     let w = watchdog::read(&mut Kept::default(), &state, &log, &on, 0);
     assert_eq!(w.running, Ok(true));
     assert_eq!(w.last, "06:40 the bug runner stuck at Check");
-    for held in ["tmux new-session -d -s pr-watch-watchdog nice -n 10 caffeinate -i /x/board-window/target/release/prw-dev run watch", "claude -p look at prw-dev run watch", "/x/board-window/target/release/prw-dev run watchful"] {
+    for held in ["tmux new-session -d -s pr-watch-watchdog /usr/sbin/taskpolicy -c utility caffeinate -i /x/board-window/target/release/prw-dev run watch", "claude -p look at prw-dev run watch", "/x/board-window/target/release/prw-dev run watchful"] {
         let only = Ok(ps_lines(&format!("  12     1    01:00:05 {held}\n")));
         assert_eq!(watchdog::read(&mut Kept::default(), &state, &[], &only, 0).running, Ok(false), "{held}");
     }

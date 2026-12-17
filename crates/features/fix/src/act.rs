@@ -28,6 +28,7 @@ use prw_store::check::Round;
 use prw_store::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
 use prw_store::door::{self, Kept};
 use prw_store::keep;
+use prw_store::prjob::PrWork;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -117,7 +118,7 @@ impl Act<'_> {
 
     fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {
         let mut found = Vec::new();
-        for key in PullRequest::open_keys(ctx)? {
+        for key in PullRequest::free_keys(ctx)? {
             if let Some(pr) = PullRequest::read(ctx, &key)?.filter(PullRequest::is_fixing) {
                 found.push((key, pr.into_kept()));
             }
@@ -165,103 +166,140 @@ impl Act<'_> {
     }
 
     fn fixing(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
-        let state_dir = fixes.state_dir;
         let fixing = Self::in_fixing(ctx)?;
         Self::reap_ended(ctx, fixes);
         Claim::clear_gone(ctx.conn, &PullRequest::open_keys(ctx)?)?;
         let looked = Looked::default();
         for (key, kept) in fixing {
-            let picture = ctx.picture(&key)?;
-            let Some(open) = Self::open_for_fix(ctx, fixes, &looked, &key, &kept, &picture)? else {
-                continue;
-            };
-            if !Wait::on(ctx.conn, state_dir, &key)? {
-                Self::off_once(ctx, &key, &kept.job)?;
-                continue;
-            }
-            let place = Owner::of(
-                &key,
-                picture.ticket.as_ref(),
-                &picture.branch,
-                Some(fixes.git),
-            );
-            let held = place.held_in(&looked, ctx.conn, state_dir);
-            let yours = place.holder_in(&looked, ctx.conn, state_dir);
-            let stay = Wait::of(ctx.conn, &kept, &key)?.since;
-            Held::hold(ctx, &key, held.is_some(), stay)?;
-            if let Some(one) = &yours {
-                Held::tell(ctx, state_dir, &key, &picture, &open, one, fixes.claude);
-                Held::remind(
-                    ctx,
-                    state_dir,
-                    &key,
-                    picture.ticket.as_ref(),
-                    &open.marks(),
-                    one,
-                    fixes.claude,
-                );
-            }
-            let silent = yours.is_some()
-                && Held {
-                    conn: ctx.conn,
-                    key: &key,
-                    ticket: picture.ticket.as_ref(),
-                }
-                .silent(&open.marks(), ctx.now);
-            let beside = |session: &Record| held.is_some() && !silent && session.kind == Kind::Fix;
-            if let Some(session) = Tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
-                let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
-                let text = open.work(ctx, &key, &picture, folder);
-                let told = Sender::new(state_dir, fixes.sessions).once(
-                    ctx.conn,
-                    ctx.now,
-                    &session,
-                    &key,
-                    &open.heard(),
-                    &text,
-                );
-                if let Err(why) = told {
-                    log::action(&format!("{key}: {} was not told: {why}", session.id));
-                }
-                let reminded = Nudge::run(
-                    ctx.conn,
-                    state_dir,
-                    fixes.sessions,
-                    ctx.now,
-                    &key,
-                    &session,
-                    &open.heard(),
-                );
-                if let Err(why) = reminded {
-                    log::action(&format!("{key}: {} was not reminded: {why}", session.id));
-                }
-            }
-            match Record::worker_of_pr(ctx.conn, &key).map_err(usage)? {
-                Some(worker) if worker.kind != Kind::Fix => {
-                    let line = format!("{key}: {} holds it: no fix session started", worker.id);
-                    Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line)?;
-                }
-                Some(_) => {}
-                None => {
-                    if let Some(who) = Claim::held(ctx.conn, &key)? {
-                        let line =
-                            format!("{key}: claimed by {who}: the open work waits for {who}");
-                        Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line)?;
-                    } else {
-                        let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
-                        if takes {
-                            Held::take(ctx, &key, stay)?;
-                        }
-                        if let Some(claim) = held.filter(|_| !takes) {
-                            log::action(&format!("{key}: left alone: {claim}"));
-                            continue;
-                        }
-                        Self::start_or_ask(ctx, fixes, &key, &kept, &picture, &open)?;
-                    }
-                }
-            }
+            Self::turn(ctx, fixes, &key, &kept, &looked)?;
         }
         Ok(())
+    }
+
+    pub fn one(ctx: &mut Ctx, fixes: Fixes, key: &str) -> Result<(), Failure> {
+        match PullRequest::read(ctx, key)?.filter(PullRequest::is_fixing) {
+            Some(pr) => Self::turn(ctx, fixes, key, &pr.into_kept(), &Looked::default()),
+            None => Ok(()),
+        }
+    }
+
+    fn turn(
+        ctx: &mut Ctx,
+        fixes: Fixes,
+        key: &str,
+        kept: &Kept,
+        looked: &Looked,
+    ) -> Result<(), Failure> {
+        let state_dir = fixes.state_dir;
+        let picture = ctx.picture(key)?;
+        let Some(open) = Self::open_for_fix(ctx, fixes, looked, key, kept, &picture)? else {
+            return Ok(());
+        };
+        if !Wait::on(ctx.conn, state_dir, key)? {
+            return Self::off_once(ctx, key, &kept.job);
+        }
+        let place = Owner::of(
+            key,
+            picture.ticket.as_ref(),
+            &picture.branch,
+            Some(fixes.git),
+        );
+        let held = place.held_in(looked, ctx.conn, state_dir);
+        let yours = place.holder_in(looked, ctx.conn, state_dir);
+        let stay = Wait::of(ctx.conn, kept, key)?.since;
+        Held::hold(ctx, key, held.is_some(), stay)?;
+        if let Some(one) = &yours {
+            Held::tell(ctx, state_dir, key, &picture, &open, one, fixes.claude);
+            Held::remind(
+                ctx,
+                state_dir,
+                key,
+                picture.ticket.as_ref(),
+                &open.marks(),
+                one,
+                fixes.claude,
+            );
+        }
+        let silent = yours.is_some()
+            && Held {
+                conn: ctx.conn,
+                key,
+                ticket: picture.ticket.as_ref(),
+            }
+            .silent(&open.marks(), ctx.now);
+        let beside = |session: &Record| held.is_some() && !silent && session.kind == Kind::Fix;
+        if let Some(session) = Tell::holder(ctx.conn, key).filter(|session| !beside(session)) {
+            Self::tell_session(ctx, fixes, key, &picture, &open, &session);
+        }
+        match Record::worker_of_pr(ctx.conn, key).map_err(usage)? {
+            Some(worker) if worker.kind != Kind::Fix => {
+                let line = format!("{key}: {} holds it: no fix session started", worker.id);
+                Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line)
+            }
+            Some(_) => Ok(()),
+            None => {
+                if let Some(who) = Claim::held(ctx.conn, key)? {
+                    let line = format!("{key}: claimed by {who}: the open work waits for {who}");
+                    return Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line);
+                }
+                let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
+                if let Some(claim) = held.filter(|_| !takes) {
+                    log::action(&format!("{key}: left alone: {claim}"));
+                    return Ok(());
+                }
+                if Self::started(ctx, &kept.job)? < STARTS
+                    && PullRequest::handed_over(ctx, key, PrWork::Fix).is_some()
+                {
+                    return Ok(());
+                }
+                if takes {
+                    Held::take(ctx, key, stay)?;
+                }
+                Self::start_or_ask(ctx, fixes, key, kept, &picture, &open)
+            }
+        }
+    }
+
+    fn tell_session(
+        ctx: &mut Ctx,
+        fixes: Fixes,
+        key: &str,
+        picture: &Picture,
+        open: &Open,
+        session: &Record,
+    ) {
+        let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
+        let text = open.work(ctx, key, picture, folder);
+        let told = Sender::new(fixes.state_dir, fixes.sessions).once(
+            ctx.conn,
+            ctx.now,
+            session,
+            key,
+            &open.heard(),
+            &text,
+        );
+        if let Err(why) = told {
+            log::action(&format!("{key}: {} was not told: {why}", session.id));
+        }
+        let reminded = Nudge::run(
+            ctx.conn,
+            fixes.state_dir,
+            fixes.sessions,
+            ctx.now,
+            key,
+            session,
+            &open.heard(),
+        );
+        if let Err(why) = reminded {
+            log::action(&format!("{key}: {} was not reminded: {why}", session.id));
+        }
+    }
+
+    fn started(ctx: &Ctx, job: &str) -> Result<u32, Failure> {
+        Ok(keep::Keep::on(ctx.conn)
+            .note_get(STARTED, job)?
+            .and_then(|count| count.parse().ok())
+            .unwrap_or(0))
     }
 
     fn log_once(ctx: &mut Ctx, kind: &str, job: &str, line: &str) -> Result<(), Failure> {
@@ -289,10 +327,7 @@ impl Act<'_> {
         picture: &Picture,
         open: &Open,
     ) -> Result<(), Failure> {
-        let started: u32 = keep::Keep::on(ctx.conn)
-            .note_get(STARTED, &kept.job)?
-            .and_then(|count| count.parse().ok())
-            .unwrap_or(0);
+        let started = Self::started(ctx, &kept.job)?;
         if started >= STARTS {
             let because = format!("{started} {ENDED_FIXES}");
             log::action(&format!("{key}: {because}"));

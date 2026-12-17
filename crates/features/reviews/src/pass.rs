@@ -86,6 +86,13 @@ impl<'a> ReviewPass<'a> {
             .collect())
     }
 
+    pub(crate) fn free_in(ctx: &Ctx, state: &str) -> Result<Vec<String>, Failure> {
+        let running = ctx.reg.running();
+        let mut keys = Self::keys_in(ctx, state)?;
+        keys.retain(|key| !running.contains(key));
+        Ok(keys)
+    }
+
     pub fn state(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
         Ok(door::Kept::read(ctx.conn, PASS, self.key)?.map(|kept| kept.state))
     }

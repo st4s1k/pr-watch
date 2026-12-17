@@ -158,7 +158,7 @@ impl Kind {
 
     pub fn look(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
-        for key in PullRequest::open_keys(ctx)? {
+        for key in PullRequest::free_keys(ctx)? {
             if !Act::reviewable(ctx, &key)
                 || matches!(
                     ReviewPass::of(&key).state(ctx)?.as_deref(),

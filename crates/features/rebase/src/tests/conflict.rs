@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use prw_core::git::{Files, MockGit};
+use prw_core::githost::PrState;
 use prw_pr::pr::Pr;
 use prw_types::prkey::PrKey;
 
@@ -103,9 +104,28 @@ fn a_conflict_still_unsolved_names_its_files_and_pushes_nothing() {
 }
 
 #[test]
+fn a_solved_conflict_holds_the_rebase_turn_while_it_goes_on() {
+    let mut world = solving("solved-turn");
+    world.started();
+    let mut mocks = Mocks::default();
+    mocks.signed_in("me");
+    mocks.git.expect_rebasing().returning(|_| true);
+    let state_dir = world.state_dir.clone();
+    mocks.git.expect_files().times(1).returning(move |_, _| {
+        let turn = Turn::take(&state_dir, "orders#168", By::Check).unwrap();
+        assert!(turn.is_none(), "another rebase takes the turn meanwhile");
+        Ok(vec!["b.txt".into()])
+    });
+    solved(&mut world, &mocks);
+    let turn = Turn::take(&world.state_dir, "orders#168", By::Check).unwrap();
+    assert!(turn.is_some(), "the turn is free again");
+}
+
+#[test]
 fn a_conflict_git_replays_clean_ends_with_no_session() {
     let mut world = solving("replayed");
     let mut mocks = Mocks::default();
+    mocks.reads.expect_state().return_const(PrState::Open);
     mocks.signed_in("me");
     mocks.checked_out("0000111");
     mocks

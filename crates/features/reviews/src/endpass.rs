@@ -266,7 +266,7 @@ impl<'a> EndPass<'a> {
 
     pub fn resume(&self, ctx: &mut Ctx) {
         let settings = Settings::of(self.state_dir);
-        for key in ReviewPass::keys_in(ctx, "ending").unwrap_or_default() {
+        for key in ReviewPass::free_in(ctx, "ending").unwrap_or_default() {
             let stuck = ReviewPass::of(&key)
                 .ending(ctx)
                 .ok()

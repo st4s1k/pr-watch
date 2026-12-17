@@ -1,6 +1,16 @@
-use super::{reason, run};
+use super::{beside_the_check, halt, is_halted, reason, run};
 use std::process::Command;
 use std::time::Duration;
+
+#[test]
+fn a_check_past_its_limit_stops_its_own_programs_but_not_those_of_a_job_beside_it() {
+    let program = || run(Command::new("true"), "true", Duration::from_secs(10));
+    halt(true);
+    assert!(program().is_err(), "the check's own program is stopped");
+    let beside = beside_the_check(program);
+    assert!(beside.is_ok(), "{beside:?}");
+    assert!(is_halted(), "the exemption ends with the job");
+}
 
 #[test]
 fn the_reason_is_the_error_line_not_the_blank_line_or_usage_after_it() {

@@ -5,6 +5,7 @@ use prw_core::githost::MockGitHost;
 use prw_core::log;
 use prw_pr::picture::Picture;
 
+use crate::rebase::By;
 use crate::world::{picture, World, KEY, UPSTREAM};
 
 use super::*;
@@ -144,6 +145,23 @@ fn a_rebase_that_still_runs_in_the_folder_is_no_clash_to_a_check() {
     drop(turn);
     filled(&world, &git, &mut seen);
     assert!(seen.main_diff.conflicts);
+}
+
+#[test]
+fn a_stopped_rebase_is_seen_while_the_rebase_of_another_pr_runs() {
+    let world = world("another-runs");
+    let git = stopped("0000111");
+    let other = Turn::take(&world.state_dir, "orders#168", By::Job).unwrap();
+    let mut seen = card();
+    filled(&world, &git, &mut seen);
+    assert!(seen.main_diff.conflicts);
+    drop(other);
+
+    let own = Turn::take(&world.state_dir, KEY, By::Job).unwrap();
+    let mut seen = card();
+    filled(&world, &git, &mut seen);
+    assert!(!seen.main_diff.conflicts);
+    drop(own);
 }
 
 #[test]

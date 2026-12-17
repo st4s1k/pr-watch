@@ -102,6 +102,9 @@ impl Carry<'_> {
             .collect();
         let ctx = &mut Ctx::of(round);
         for (key, head, base) in heads {
+            if ctx.reg.is_running(&key) {
+                continue;
+            }
             let Ok(pr) = key.parse::<PrKey>() else {
                 continue;
             };

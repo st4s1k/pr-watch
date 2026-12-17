@@ -38,6 +38,7 @@ pub(crate) struct Target {
 #[derive(Clone, Copy)]
 pub enum By {
     Check,
+    Job,
     Press,
 }
 
@@ -117,6 +118,25 @@ impl Rebase<'_> {
         Ok(Ran::Skipped(skip.text.clone()))
     }
 
+    fn stays_here(&self, ctx: &mut Ctx) -> Result<Option<Ran>, Failure> {
+        let (rebases, key) = (self.rebases, self.picture.key.as_str());
+        let command = Settings::of(rebases.state_dir).rebase_check(&self.repo.name);
+        if let Some(skip) = Skip::check(rebases.programs, &command, self.folder) {
+            return self.skipped(ctx, &skip).map(Some);
+        }
+        let target = prw_push::target::Target {
+            reads: rebases.reads,
+            repo: self.repo,
+            number: self.pr.number(),
+        };
+        let Some(why) = target.ended() else {
+            return Ok(None);
+        };
+        log::action(&format!("{key}: {why}"));
+        Start::clear(ctx, key)?;
+        Ok(Some(Ran::Waits(why.into())))
+    }
+
     pub fn ended(
         &self,
         ctx: &mut Ctx,
@@ -135,7 +155,6 @@ impl Rebase<'_> {
             state_dir,
             git,
             account,
-            programs,
             ..
         } = rebases;
         let key = picture.key.as_str();
@@ -168,9 +187,8 @@ impl Rebase<'_> {
                 "GitHub token does not post as you: nothing is pushed".into(),
             ));
         }
-        let command = Settings::of(state_dir).rebase_check(&repo.name);
-        if let Some(skip) = Skip::check(programs, &command, folder) {
-            return self.skipped(ctx, &skip);
+        if let Some(ran) = self.stays_here(ctx)? {
+            return Ok(ran);
         }
         let read = from
             .head

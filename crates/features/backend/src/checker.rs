@@ -1,5 +1,6 @@
 #[cfg(feature = "plus")]
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 #[cfg(feature = "plus")]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -22,6 +23,7 @@ use prw_sessions::learned::RUN_NOTE;
 use prw_sessions::learnedpass::{LearnedBatch, LearnedPass};
 use prw_store::check::{Place, Round};
 use prw_store::keep;
+use prw_store::prjob::JobSpawning;
 use prw_store::registry::Registry;
 use prw_store::store::{Db, Store};
 use prw_store::Role;
@@ -64,10 +66,23 @@ impl Checker {
         registry
     }
 
-    pub fn full_registry(parts: &Arc<dyn BackendParts>) -> Arc<Registry> {
+    fn check_registry(parts: &Arc<dyn BackendParts>) -> Registry {
         let mut registry = Self::default_registry();
         parts.own_steps(&mut registry);
         Self::register_steps(&mut registry, parts);
+        registry
+    }
+
+    pub fn full_registry(parts: &Arc<dyn BackendParts>) -> Arc<Registry> {
+        Arc::new(Self::check_registry(parts))
+    }
+
+    pub(crate) fn registry_with(
+        parts: &Arc<dyn BackendParts>,
+        jobs: Arc<dyn JobSpawning>,
+    ) -> Arc<Registry> {
+        let mut registry = Self::check_registry(parts);
+        registry.run_jobs_on(jobs);
         Arc::new(registry)
     }
 
@@ -105,18 +120,7 @@ impl Checker {
             registry.add_step(Place::Before, prw_tickets::StoryLine::write);
             let a = Arc::clone(parts);
             registry.add_step(Place::Push, move |round| {
-                let board = a.board();
-                prw_push::Act {
-                    git: a.git(),
-                    reads: a.host(),
-                    writes: a.host(),
-                    branches: a.host(),
-                    account: a.host(),
-                    sessions: a.sessions(),
-                    programs: a.programs(),
-                    jira: board.signed_in().then_some(board),
-                }
-                .run(round);
+                a.pushes().run(round);
             });
             let a = Arc::clone(parts);
             registry.add_step(Place::Rebase, move |round| {
@@ -155,27 +159,7 @@ impl Checker {
         }
         let a = Arc::clone(parts);
         registry.add_step(Place::Reviews, move |round| {
-            let board = a.board();
-            prw_reviews::Act::run(
-                round,
-                &prw_reviews::RunParts {
-                    reads: a.host(),
-                    writes: a.host(),
-                    branches: a.host(),
-                    git: a.git(),
-                    account: a.host(),
-                    board: if cfg!(feature = "plus") {
-                        board.signed_in().then_some(board)
-                    } else {
-                        None
-                    },
-                    sessions: a.sessions(),
-                    programs: a.programs(),
-                    claude: a.claude(),
-                    notifier: a.notifier(),
-                    include_mine: cfg!(feature = "plus"),
-                },
-            );
+            prw_reviews::Act::run(round, &a.reviews());
         });
         #[cfg(feature = "plus")]
         {
@@ -342,7 +326,7 @@ impl Checker {
             .or_log("clear run note");
     }
 
-    fn open_for(state_dir: &StateDir) -> Result<Db, Failure> {
+    pub(crate) fn open_for(state_dir: &StateDir) -> Result<Db, Failure> {
         match Store::process_role() {
             Some(Role::App) => Store::open_app(state_dir),
             Some(role) => Store::open_cli(state_dir, role),
@@ -373,11 +357,12 @@ impl Checker {
         ctx: &mut Ctx,
         repos: &[Repo],
         read: &mut Repos,
+        ran_at_read: &HashSet<String>,
     ) -> Result<(usize, Vec<Answer>), Failure> {
         let reads = (!repos.is_empty()).then(|| self.parts.host()).flatten();
         read.finish(ctx, repos, reads);
         let names = keep::Keep::on(ctx.conn).put_names(&read.names, ctx.now)?;
-        let answers = Pictures::of(&read.found).apply(ctx)?;
+        let answers = Pictures::of(&read.found).apply_beside(ctx, ran_at_read)?;
         let unread = read.unread_repos();
         let read_well = |repo: &Repo| !unread.iter().any(|(name, _)| name == repo.name.as_str());
         let looked: Vec<(String, bool)> = repos
@@ -424,9 +409,10 @@ impl Checker {
         jira_me: Option<&prw_core::ticketboard::RoundMe>,
         progress: &mut dyn FnMut(Progress),
     ) -> Result<(Repos, usize, Vec<Answer>), Failure> {
+        let ran_at_read = ctx.reg.running();
         let mut read = self.read(ctx, repos, kept_keys)?;
         progress(Progress::Read { repos: &read.timed });
-        let (names, answers) = self.cards(ctx, repos, &mut read)?;
+        let (names, answers) = self.cards(ctx, repos, &mut read, &ran_at_read)?;
         progress(Progress::Cards {
             cards: read.found.len(),
         });

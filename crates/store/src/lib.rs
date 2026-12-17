@@ -19,6 +19,7 @@ mod keepreply;
 pub mod memory;
 pub mod pass;
 pub mod power;
+pub mod prjob;
 pub mod pushoutcome;
 pub mod registry;
 mod say;

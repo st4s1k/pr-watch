@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::keep;
 use crate::store::{AsRx, Db};
 use crate::CheckoutsError;
+use prw_core::filelock::FileLock;
 use prw_core::git::{said, Failed, Files, Git};
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
@@ -88,13 +89,13 @@ impl<'a> Checkouts<'a> {
     ) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_dir(repo);
         let broken = |why| repo_said(repo.name.as_str(), why);
+        let folder = self.state.checkouts().join(".repos");
+        fs::create_dir_all(&folder).map_err(|why| CheckoutsError::NotMade {
+            folder: folder.clone(),
+            why,
+        })?;
+        let _alone = FileLock::wait(&folder.join(format!("{}.lock", repo.name)))?;
         if !clone.join(".git").exists() {
-            if let Some(folder) = clone.parent() {
-                fs::create_dir_all(folder).map_err(|why| CheckoutsError::NotMade {
-                    folder: folder.to_path_buf(),
-                    why,
-                })?;
-            }
             let _ = fs::remove_dir_all(&clone);
             let target = clone.to_string_lossy().into_owned();
             self.branches.clone_repo(repo, &target).map_err(broken)?;

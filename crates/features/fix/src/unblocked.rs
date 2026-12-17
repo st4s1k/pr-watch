@@ -21,7 +21,7 @@ pub struct Blocked<'a> {
 
 impl Blocked<'_> {
     pub fn send_on(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        for key in PullRequest::open_keys(ctx)? {
+        for key in PullRequest::free_keys(ctx)? {
             let Ok(pr_key) = key.parse::<PrKey>() else {
                 continue;
             };

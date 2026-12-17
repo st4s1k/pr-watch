@@ -9,7 +9,9 @@ use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_fix::Fixes;
+use prw_merge::checks::CheckParts;
 use prw_rebase::Rebases;
+use prw_reviews::RunParts;
 use prw_store::registry::Registry;
 use prw_tickets::TicketRun;
 use prw_types::clocks::Clock;
@@ -47,6 +49,52 @@ pub trait BackendParts: Send + Sync {
             git: self.git(),
             branches: self.host(),
             reads: self.host(),
+        }
+    }
+
+    fn jira(&self) -> Option<&dyn TicketBoard> {
+        let board = self.board();
+        (cfg!(feature = "plus") && board.signed_in()).then_some(board)
+    }
+
+    fn pushes(&self) -> prw_push::Act<'_> {
+        prw_push::Act {
+            git: self.git(),
+            reads: self.host(),
+            writes: self.host(),
+            branches: self.host(),
+            account: self.host(),
+            sessions: self.sessions(),
+            programs: self.programs(),
+            jira: self.jira(),
+        }
+    }
+
+    fn reviews(&self) -> RunParts<'_> {
+        RunParts {
+            reads: self.host(),
+            writes: self.host(),
+            branches: self.host(),
+            git: self.git(),
+            account: self.host(),
+            board: self.jira(),
+            sessions: self.sessions(),
+            programs: self.programs(),
+            claude: self.claude(),
+            notifier: self.notifier(),
+            include_mine: cfg!(feature = "plus"),
+        }
+    }
+
+    fn checks(&self) -> CheckParts<'_> {
+        CheckParts {
+            git: self.git(),
+            branches: self.host(),
+            sessions: self.sessions(),
+            programs: self.programs(),
+            claude: self.claude(),
+            notifier: self.notifier(),
+            jira: self.jira(),
         }
     }
 

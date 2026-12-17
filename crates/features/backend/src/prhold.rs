@@ -2,7 +2,7 @@ use prw_core::log::OrLog;
 use prw_core::table::{Owner, Who};
 use prw_fix::message::Open;
 use prw_fix::Act;
-use prw_merge::checks::{CheckParts, CheckSession};
+use prw_merge::checks::CheckSession;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
@@ -59,17 +59,7 @@ impl PrStarters for LiveStarters<'_> {
     }
 
     fn checks(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold> {
-        let board = self.parts.board();
-        let check_parts = CheckParts {
-            git: self.parts.git(),
-            branches: self.parts.host(),
-            sessions: self.parts.sessions(),
-            programs: self.parts.programs(),
-            claude: self.parts.claude(),
-            notifier: self.parts.notifier(),
-            jira: board.signed_in().then_some(board),
-        };
-        match (CheckSession { key }).begin(ctx, &check_parts) {
+        match (CheckSession { key }).begin(ctx, &self.parts.checks()) {
             Ok(Some(Ok(message))) => Ok(message),
             Ok(Some(Err(why))) => Err(Hold::Failed(why)),
             Ok(None) => Ok(format!("{key}: check session already running")),

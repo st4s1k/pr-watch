@@ -32,7 +32,8 @@ impl DraftReady {
         let marked = Self::keys(ctx, APP_DRAFT)?;
         if !marked.is_empty() {
             for card in Card::all_in(ctx.conn, ctx.reg, ctx.state_dir)? {
-                if marked.contains(&card.key) && Self::due(&card) {
+                let free = marked.contains(&card.key) && !ctx.reg.is_running(&card.key);
+                if free && Self::due(&card) {
                     Self::one(ctx, fixes, &card);
                 }
             }

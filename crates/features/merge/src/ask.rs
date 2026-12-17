@@ -69,7 +69,7 @@ impl Ask<'_> {
             settings.ask_reviewers(),
             settings.ask_again() && settings.working_at(ctx.now),
         );
-        let mut keys = PullRequest::open_keys(ctx)?;
+        let mut keys = PullRequest::free_keys(ctx)?;
         keys.sort();
         for key in keys {
             let picture = ctx.picture(&key)?;

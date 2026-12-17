@@ -1,13 +1,49 @@
+use std::sync::Arc;
+
 use prw_core::git::Failed;
 use prw_pr::pr::Pr;
+use prw_store::prjob::MockJobSpawning;
 
-use crate::world::{commented, Mocks, World, NOW};
+use crate::world::{commented, Mocks, World, KEY, NOW};
 
 use super::*;
 
 fn checked(world: &mut World, mocks: &Mocks) {
     let state_dir = world.state_dir.clone();
     Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir)).unwrap();
+}
+
+#[test]
+fn a_check_hands_a_fix_session_to_its_job_and_leaves_a_pr_whose_job_runs() {
+    for (name, jobs) in [
+        ("handed", MockJobSpawning::starts_once(KEY, PrWork::Fix)),
+        ("runs", MockJobSpawning::runs(KEY)),
+    ] {
+        let mut world = World::holding(name, Pr::Fixing, commented());
+        world.found("f1");
+        world.auto_fix();
+        world.reg.run_jobs_on(Arc::new(jobs));
+
+        checked(&mut world, &Mocks::default());
+
+        assert_eq!(world.state(), Pr::Fixing, "{name}");
+        assert_eq!(world.sessions(), [], "{name}");
+        let job = world.job();
+        assert_eq!(world.note("fixfails", &job), None, "{name}");
+    }
+}
+
+#[test]
+fn a_job_of_a_pr_moved_out_of_fixing_meanwhile_starts_no_session() {
+    let mut world = World::holding("moved", Pr::Staged, commented());
+    world.auto_fix();
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+
+    Act::one(&mut world.ctx(NOW), mocks.fixes(&state_dir), KEY).unwrap();
+
+    assert_eq!(world.state(), Pr::Staged);
+    assert_eq!(world.sessions(), []);
 }
 
 #[test]

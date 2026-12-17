@@ -1,8 +1,10 @@
+use prw_core::log;
 use prw_core::state::State;
 use prw_core::table::{Owner, Who};
 use prw_store::checkouts;
 use prw_store::door::{self, Kept, Machine, Moved};
 use prw_store::keep::{self, Done};
+use prw_store::prjob::{Enqueued, PrWork};
 use prw_types::failure::{refused, usage, Failure};
 
 use crate::engine::{
@@ -469,6 +471,21 @@ impl PullRequest {
             .filter(|kept| table.state(&kept.state).is_some_and(|state| !state.end))
             .map(|kept| kept.key)
             .collect())
+    }
+
+    pub fn free_keys(ctx: &Ctx) -> Result<Vec<String>, Failure> {
+        let running = ctx.reg.running();
+        let mut keys = PullRequest::open_keys(ctx)?;
+        keys.retain(|key| !running.contains(key));
+        Ok(keys)
+    }
+
+    pub fn handed_over(ctx: &Ctx, key: &str, work: PrWork) -> Option<Enqueued> {
+        let handed = ctx.reg.hand_over(key, work)?;
+        if handed == Enqueued::Started {
+            log::action(&format!("{key}: {} started", work.word()));
+        }
+        Some(handed)
     }
 }
 

@@ -22,7 +22,7 @@ pub(crate) struct World {
     folder: PathBuf,
     pub state_dir: StateDir,
     pub conn: Db,
-    reg: Registry,
+    pub reg: Registry,
 }
 
 impl World {

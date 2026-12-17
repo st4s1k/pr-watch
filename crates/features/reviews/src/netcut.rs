@@ -46,7 +46,7 @@ impl NetCut {
     }
 
     pub fn run(ctx: &mut Ctx, screen: &Screen) -> Result<(), Failure> {
-        for key in ReviewPass::keys_in(ctx, "running")? {
+        for key in ReviewPass::free_in(ctx, "running")? {
             let pass = ReviewPass::of(&key);
             let Some(id) = pass.session(ctx)? else {
                 continue;

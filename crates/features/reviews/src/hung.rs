@@ -39,7 +39,7 @@ impl<'a> Hung<'a> {
 
     pub fn run(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let (running, settings) = (pass_def(Pass::Running), Settings::of(self.state_dir));
-        for key in ReviewPass::keys_in(ctx, "running")? {
+        for key in ReviewPass::free_in(ctx, "running")? {
             let Some(kept) = door::Kept::read(ctx.conn, pass::PASS, &key)? else {
                 continue;
             };

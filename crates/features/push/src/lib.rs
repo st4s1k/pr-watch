@@ -20,6 +20,7 @@ mod reread;
 pub mod reword;
 mod settleword;
 pub mod stopped;
+pub mod target;
 pub mod world;
 pub mod yourcall;
 

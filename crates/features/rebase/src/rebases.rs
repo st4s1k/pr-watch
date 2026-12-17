@@ -7,6 +7,7 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
+use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_store::checkouts::Checkouts;
 use prw_types::failure::{refused, usage, Failure};
@@ -56,6 +57,34 @@ impl<'a> Rebases<'a> {
         self.run_under(ctx, key, None, by)
     }
 
+    pub(crate) fn waits(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
+        let picture = ctx.picture(key)?;
+        let built_on = Rebase::base_of(ctx, &picture)?;
+        Self::waits_on(ctx, &picture, built_on.as_ref(), By::Check)
+    }
+
+    fn waits_on(
+        ctx: &Ctx,
+        picture: &Picture,
+        built_on: Option<&(String, Picture)>,
+        by: By,
+    ) -> Result<Option<String>, Failure> {
+        if matches!(by, By::Check | By::Job) && !Last::due(ctx, picture) {
+            return Ok(Some("not rebased, tried at this head and base".into()));
+        }
+        let Some((base, _)) = built_on else {
+            return Ok(None);
+        };
+        let under = PullRequest::read(ctx, base)?.filter(|one| one.state().holds_the_branch());
+        Ok(under.map(|under| {
+            format!(
+                "{} is built on {base}, which is {} first",
+                picture.key,
+                ctx.word(&under.kept().state).to_lowercase()
+            )
+        }))
+    }
+
     pub fn run_under(
         &self,
         ctx: &mut Ctx,
@@ -63,6 +92,9 @@ impl<'a> Rebases<'a> {
         under: Option<Under>,
         by: By,
     ) -> Result<Ran, Failure> {
+        let Some(_turn) = Turn::take(self.state_dir, key, by)? else {
+            return Ok(Ran::Waits("another rebase runs".into()));
+        };
         let pr = PullRequest::load(ctx, key)?;
         if !pr.is_rebasing() {
             return Err(refused(format!(
@@ -72,25 +104,10 @@ impl<'a> Rebases<'a> {
         }
         let kept = pr.into_kept();
         let picture = ctx.picture(key)?;
-        if matches!(by, By::Check) && !Last::due(ctx, &picture) {
-            return Ok(Ran::Waits(
-                "not rebased, tried at this head and base".into(),
-            ));
-        }
         let built_on = Rebase::base_of(ctx, &picture)?;
-        if let Some((base, _)) = &built_on {
-            if let Some(under) =
-                PullRequest::read(ctx, base)?.filter(|one| one.state().holds_the_branch())
-            {
-                return Ok(Ran::Waits(format!(
-                    "{key} is built on {base}, which is {} first",
-                    ctx.word(&under.kept().state).to_lowercase()
-                )));
-            }
+        if let Some(why) = Self::waits_on(ctx, &picture, built_on.as_ref(), by)? {
+            return Ok(Ran::Waits(why));
         }
-        let Some(_turn) = Turn::take(self.state_dir, by)? else {
-            return Ok(Ran::Waits("another rebase runs".into()));
-        };
         let (repo, pr) = Rebase::repo_of(self.state_dir, key, Some(self.account))?;
         let folder = self
             .worktree(&pr)

@@ -603,7 +603,11 @@ impl<'a> SessionWords<'a> {
         let state_dir = self.state_dir;
         let mut off = 0;
         let settings = Settings::of(state_dir);
+        let running = ctx.reg.running();
         for (key, lock) in Lock::all(ctx.conn).unwrap_or_default() {
+            if running.contains(&key) {
+                continue;
+            }
             let Some((repo, pr)) = key.parse::<PrKey>().ok().and_then(|pr| {
                 Some((
                     settings.repo_with_login(&pr.repo_name()?, self.account)?,

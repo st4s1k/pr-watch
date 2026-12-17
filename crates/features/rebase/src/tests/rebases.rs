@@ -1,4 +1,4 @@
-use prw_core::githost::Wrote;
+use prw_core::githost::{PrState, Wrote};
 use prw_pr::pr::Pr;
 
 use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, UPSTREAM};
@@ -31,6 +31,7 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     world.pr(KEY, Pr::BehindMain, conflicted);
     let place = world.worktree();
     let mut mocks = Mocks::default();
+    mocks.reads.expect_state().return_const(PrState::Open);
     mocks.signed_in("me");
     mocks
         .git
@@ -112,6 +113,7 @@ fn a_rebase_succeeds_without_me_in_config() {
     .unwrap();
     let place = world.worktree();
     let mut mocks = Mocks::default();
+    mocks.reads.expect_state().return_const(PrState::Open);
     mocks.signed_in("me");
     mocks
         .git

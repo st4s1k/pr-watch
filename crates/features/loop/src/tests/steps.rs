@@ -34,6 +34,26 @@ fn the_seconds_of_steps_that_follow_each_other_add_up_to_no_more_than_the_whole(
 }
 
 #[test]
+fn act_summary_says_started_for_jobs_and_done_for_inline() {
+    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-acts-{}", std::process::id())));
+    let summary = |said: &[&str]| {
+        Steps::new(&dir).begin(clock::parse("2026-10-30T08:00:00Z").unwrap());
+        let lines = said.iter().map(|text| ((*text).into(), false)).collect();
+        Steps::new(&dir).progressed(Progress::Act { lines });
+        Steps::new(&dir).shown()["steps"][2]["summary"].clone()
+    };
+    let idle = "Auto-rebase: nothing to move";
+    let merged = "Auto-merge: orders #4 merged · squash";
+    let rebase = "Auto-rebase: orders #1 started";
+    let reviews = "Reviews: api #3, api #5 started · 2 in line";
+    assert_eq!(summary(&[idle]), "nothing to do");
+    assert_eq!(summary(&[idle, merged]), "1 done");
+    assert_eq!(summary(&[rebase, reviews]), "2 started");
+    assert_eq!(summary(&[rebase, reviews, merged]), "2 started, 1 done");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_skipped_repo_does_not_fail_the_read_step() {
     let dir = StateDir::new(std::env::temp_dir().join(format!("prw-skip-{}", std::process::id())));
     Steps::new(&dir).begin(clock::parse("2026-10-30T08:00:00Z").unwrap());

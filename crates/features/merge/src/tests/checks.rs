@@ -1,10 +1,17 @@
+use std::sync::Arc;
+
+use prw_core::cli::provider::MockProvider;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::Wrote;
+use prw_core::notifier::MockNotifier;
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::MockSessions;
 use prw_pr::engine::MAIN_RED;
 use prw_pr::picture::{Checks as Required, FailedCheck, Picture};
 use prw_pr::pr::Pr;
 use prw_pr::rerun::Rerun;
 use prw_store::keep;
+use prw_store::prjob::MockJobSpawning;
 use prw_types::clock;
 
 use crate::world::World;
@@ -102,6 +109,70 @@ fn a_pressed_rerun_reruns_its_run_and_keeps_by_you() {
     assert_eq!(tried.by, "you");
     assert_eq!(tried.at, clock::stamp(NOW));
     assert!(tried.ok);
+}
+
+fn parts<'a>(
+    sessions: &'a MockSessions,
+    programs: &'a MockPrograms,
+    claude: &'a MockProvider,
+    notifier: &'a MockNotifier,
+) -> CheckParts<'a> {
+    CheckParts {
+        git: None,
+        branches: None,
+        sessions,
+        programs,
+        claude,
+        notifier,
+        jira: None,
+    }
+}
+
+#[test]
+fn a_check_hands_a_check_session_to_its_job_and_leaves_a_pr_whose_job_runs() {
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let parts = parts(&sessions, &programs, &claude, &notifier);
+    for (name, jobs) in [
+        ("handed", MockJobSpawning::starts_once(KEY, PrWork::Check)),
+        ("runs", MockJobSpawning::runs(KEY)),
+    ] {
+        let mut world = World::new(name);
+        world.pr(KEY, Pr::CheckFailing, red(RUN));
+        world.reg.run_jobs_on(Arc::new(jobs));
+        let ((), said) = log::captured(|| {
+            Checks::sessions(&mut world.ctx(NOW), &parts).unwrap();
+        });
+        let handed = [format!("{KEY}: check session started")];
+        let expected: &[String] = if name == "handed" { &handed } else { &[] };
+        assert_eq!(said, expected, "{name}");
+        assert_eq!(world.state(KEY), Pr::CheckFailing, "{name}");
+    }
+}
+
+#[test]
+fn a_check_starts_no_job_for_a_pr_its_check_session_holds() {
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let parts = parts(&sessions, &programs, &claude, &notifier);
+    let mut world = World::new("held");
+    world.pr(KEY, Pr::CheckFailing, red(RUN));
+    let sid: prw_types::SessionId = "check167".parse().unwrap();
+    let session = Record {
+        kind: Kind::Check,
+        pr: KEY.into(),
+        ..Record::new(sid)
+    };
+    Record::claim(&mut world.conn, &session, false).unwrap();
+    let mut jobs = MockJobSpawning::new();
+    jobs.expect_running()
+        .returning(std::collections::HashSet::new);
+    jobs.expect_spawn().never();
+    world.reg.run_jobs_on(Arc::new(jobs));
+    let ((), said) = log::captured(|| {
+        Checks::sessions(&mut world.ctx(NOW), &parts).unwrap();
+    });
+    assert_eq!(said, [format!("{KEY}: check167 holds it already")]);
 }
 
 #[test]

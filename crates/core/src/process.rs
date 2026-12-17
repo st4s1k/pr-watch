@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::ffi::OsStr;
 use std::io::Read;
 use std::path::Path;
@@ -18,8 +19,26 @@ pub fn halt(on: bool) {
     HALTED.store(on, Ordering::SeqCst);
 }
 
+thread_local! {
+    static BESIDE: Cell<bool> = const { Cell::new(false) };
+}
+
+struct Beside;
+
+impl Drop for Beside {
+    fn drop(&mut self) {
+        BESIDE.set(false);
+    }
+}
+
+pub fn beside_the_check<R>(work: impl FnOnce() -> R) -> R {
+    BESIDE.set(true);
+    let _beside = Beside;
+    work()
+}
+
 pub fn is_halted() -> bool {
-    HALTED.load(Ordering::SeqCst)
+    HALTED.load(Ordering::SeqCst) && !BESIDE.get()
 }
 
 pub const STOPPED: &str = "was stopped: its check ran past its limit";

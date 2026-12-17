@@ -1,4 +1,5 @@
 use std::any::Any;
+use std::collections::HashSet;
 
 use prw_core::table::Who;
 use prw_store::{door, keep};
@@ -53,11 +54,18 @@ impl<'a> Pictures<'a> {
     }
 
     pub fn apply(&self, ctx: &mut Ctx) -> Result<Vec<Answer>, Failure> {
+        self.apply_beside(ctx, &HashSet::new())
+    }
+
+    pub fn apply_beside(
+        &self,
+        ctx: &mut Ctx,
+        ran_at_read: &HashSet<String>,
+    ) -> Result<Vec<Answer>, Failure> {
         let mut answers = Vec::new();
         for picture in self.0 {
             if crate::replaced::Replaced::of(&picture.key).read_before_push(ctx, picture)? {
-                let state = door::Kept::read(ctx.conn, PR, &picture.key)?.map(|kept| kept.state);
-                answers.push(Answer::new(&picture.key, &state.unwrap_or_default()));
+                answers.push(Self::as_kept(ctx, &picture.key)?);
                 continue;
             }
             let facts = serde_json::to_string(picture)
@@ -77,7 +85,12 @@ impl<'a> Pictures<'a> {
                 Picture::end_app_draft(ctx.conn, &picture.key, !picture.merged && !picture.closed)?;
             }
             crate::commentbefore::CommentBefore::forget_closed(ctx.conn, picture)?;
-            answers.push(Self::settle(ctx, picture)?);
+            let has_job = ran_at_read.contains(&picture.key) || ctx.reg.is_running(&picture.key);
+            answers.push(if has_job {
+                Self::as_kept(ctx, &picture.key)?
+            } else {
+                Self::settle(ctx, picture)?
+            });
         }
         for key in PullRequest::open_keys(ctx)? {
             if let Some(answer) = answers.iter_mut().find(|answer| answer.key == key) {
@@ -91,6 +104,11 @@ impl<'a> Pictures<'a> {
     pub fn found(slot: &mut dyn Any) -> &mut [Picture] {
         slot.downcast_mut::<Vec<Picture>>()
             .map_or(&mut [], Vec::as_mut_slice)
+    }
+
+    fn as_kept(ctx: &Ctx, key: &str) -> Result<Answer, Failure> {
+        let state = door::Kept::read(ctx.conn, PR, key)?.map(|kept| kept.state);
+        Ok(Answer::new(key, &state.unwrap_or_default()))
     }
 
     fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {

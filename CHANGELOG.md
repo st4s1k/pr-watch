@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check ends while a rebase, a push or a session start still runs
+
+- **Changed** A check no longer waits for a rebase, a push or a session start. The check panel says "started" for it,
+  and the result comes in Recent. The next check leaves that PR alone until the work ends.
+- **Fixed** A check no longer moves the folder of a PR whose conflict session still runs.
+- **Fixed** A push or a rebase now stops when the PR was merged or closed on GitHub meanwhile.
+
 ### My tickets and the PR cards find a story's sub-tasks in one pass
 
 - **Fixed** My tickets and the PR cards no longer search the whole list once per story, so they open fast with hundreds of PRs.

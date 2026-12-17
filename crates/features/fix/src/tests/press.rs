@@ -349,3 +349,20 @@ fn a_send_at_a_prompt_is_kept_and_goes_once_at_the_check_after_the_prompt() {
     }
     assert_eq!(world.note("send-held", KEY), None);
 }
+
+#[test]
+fn a_held_send_stays_kept_while_a_job_of_its_pr_runs() {
+    let mut world = World::holding("send-held-job", Pr::Fixing, picture());
+    world.found("c1");
+    prw_store::keep::Keep::on(&world.conn)
+        .note_put("send-held", KEY, "c1")
+        .unwrap();
+    let jobs = prw_store::prjob::MockJobSpawning::runs(KEY);
+    world.reg.run_jobs_on(std::sync::Arc::new(jobs));
+    let state_dir = world.state_dir.clone();
+    let sessions = prw_core::sessions::MockSessions::new();
+
+    Press::resend(&mut world.ctx(NOW), &state_dir, &sessions).unwrap();
+
+    assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
+}

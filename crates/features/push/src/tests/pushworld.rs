@@ -2,8 +2,7 @@ use std::path::PathBuf;
 
 use prw_core::config::Settings;
 use prw_core::git::MockGit;
-use prw_core::githost::MockGitHost;
-use prw_core::githost::ThreadTalk;
+use prw_core::githost::{MockGitHost, PrState, ThreadTalk};
 use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
@@ -40,8 +39,14 @@ pub(crate) fn no_local_branch(git: &mut MockGit) {
     git.expect_worktrees().returning(|_| Vec::new());
 }
 
-pub(crate) fn quiet_thread() -> MockGitHost {
+pub(crate) fn still(state: PrState) -> MockGitHost {
     let mut reads = MockGitHost::new();
+    reads.expect_state().return_const(state);
+    reads
+}
+
+pub(crate) fn quiet_thread() -> MockGitHost {
+    let mut reads = still(PrState::Open);
     reads
         .expect_thread_talk()
         .returning(|_, _| Ok(Some(ThreadTalk::default())));
@@ -52,7 +57,7 @@ pub(crate) struct World {
     pub folder: PathBuf,
     pub state_dir: StateDir,
     pub conn: Db,
-    reg: Registry,
+    pub reg: Registry,
 }
 
 impl World {

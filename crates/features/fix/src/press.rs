@@ -147,6 +147,9 @@ impl Press {
         sessions: &dyn Sessions,
     ) -> Result<(), prw_types::failure::Failure> {
         for (key, ids) in keep::Keep::on(ctx.conn).notes(HELD)? {
+            if ctx.reg.is_running(&key) {
+                continue;
+            }
             keep::Keep::on(ctx.conn).note_del(HELD, &key)?;
             let Ok(pr) = key.parse::<PrKey>() else {
                 continue;

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use prw_core::git::{Failed, MockGit};
-use prw_core::githost::{MockGitHost, ThreadTalk, Wrote};
+use prw_core::githost::{MockGitHost, PrState, ThreadTalk, Wrote};
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_pr::engine::{PrivateHead, PUSH_NOTE};
@@ -12,7 +12,7 @@ use prw_store::pushoutcome::PushOutcome;
 use prw_types::footer::Footer;
 
 use crate::note::MARKER;
-use crate::pushworld::{no_local_branch, picture, quiet_thread, World, BRANCH, KEY, NOW};
+use crate::pushworld::{no_local_branch, picture, quiet_thread, still, World, BRANCH, KEY, NOW};
 use crate::reword::Reword;
 
 use super::*;
@@ -100,7 +100,25 @@ fn run(
 }
 
 fn quietly(world: &mut World, git: &MockGit) -> Result<(Outcome, Answer), Failure> {
-    run(world, git, &MockGitHost::new(), &MockGitHost::new())
+    run(world, git, &MockGitHost::new(), &still(PrState::Open))
+}
+
+#[test]
+fn a_pr_merged_or_closed_by_hand_meanwhile_is_not_pushed_to() {
+    for (name, state) in [
+        ("merged-by-hand", PrState::Merged { sha: "c1".into() }),
+        ("closed-by-hand", PrState::Closed),
+    ] {
+        let mut world = pushing(name);
+        let mut git = MockGit::new();
+        git.expect_staged().returning(|_| true);
+        git.expect_amend().never();
+        git.expect_push_leased().never();
+        let said = run(&mut world, &git, &MockGitHost::new(), &still(state));
+        let why = said.err().map(|why| why.line).unwrap_or_default();
+        assert!(why.contains("nothing is pushed"), "{why}");
+        assert_eq!(world.state(KEY), Pr::Pushing, "the check reads its end");
+    }
 }
 
 fn posting_the_note() -> MockGitHost {
@@ -206,7 +224,8 @@ fn a_lost_lease_posts_nothing_and_keeps_the_note_for_the_push_that_does_land() {
     world.enter(KEY, Pr::Pushing);
     world.staged(KEY, "aaaa111", "aaaa111");
     let git = lands(world.worktree());
-    run(&mut world, &git, &posting_the_note(), &MockGitHost::new()).unwrap();
+    let reads = still(PrState::Open);
+    run(&mut world, &git, &posting_the_note(), &reads).unwrap();
     assert_eq!(world.note(PUSH_NOTE, KEY), None);
 }
 

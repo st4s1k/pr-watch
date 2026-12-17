@@ -2,7 +2,7 @@ use prw_action::action::{Button, FixButton, ReviewButton};
 use prw_core::config::Settings;
 use prw_core::log::{self, Logs};
 use prw_fix::press::Press as FixPress;
-use prw_merge::checks::{CheckParts, CheckSession, Checks};
+use prw_merge::checks::{CheckSession, Checks};
 use prw_merge::merge::Merge;
 use prw_pr::engine::Ctx;
 use prw_reviews::{Close, Found, Press as ReviewPress};
@@ -68,24 +68,12 @@ impl CardButtons {
                 parts.host(),
                 parts.host_or(),
             ))),
-            Button::CheckAgain(pr) => {
-                let board = parts.board();
-                let check_parts = CheckParts {
-                    git: parts.git(),
-                    branches: parts.host(),
-                    sessions: parts.sessions(),
-                    programs: parts.programs(),
-                    claude: parts.claude(),
-                    notifier: parts.notifier(),
-                    jira: board.signed_in().then_some(board),
-                };
-                Some(said(
-                    CheckSession {
-                        key: &pr.to_string(),
-                    }
-                    .again(ctx, &check_parts),
-                ))
-            }
+            Button::CheckAgain(pr) => Some(said(
+                CheckSession {
+                    key: &pr.to_string(),
+                }
+                .again(ctx, &parts.checks()),
+            )),
             Button::MergeAgain(pr) => Some(said(Merge::again(ctx, &pr.to_string()))),
             Button::PrStop(pr) => Some(said(crate::prhold::PrHold::stop(
                 ctx, state_dir, parts, &pr,

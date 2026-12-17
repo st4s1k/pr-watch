@@ -29,7 +29,9 @@ use crate::checker::Checker;
 use crate::dbwatch::DbWatch;
 use crate::error::{Read, Write};
 use crate::inflight::InFlight;
+use crate::livework::LiveWork;
 use crate::parts::BackendParts;
+use crate::prjobs::{PrJobs, PressJobs};
 use crate::sessions::SessionRoutes;
 use crate::slices::{Sent, Slices};
 use crate::slow::Slow;
@@ -51,6 +53,7 @@ pub struct AppRuntime {
     pub last: LastStatus,
     pub slices: Arc<ArcSwap<Slices>>,
     pub inflight: InFlight,
+    jobs: PrJobs,
     pub cancel: CancellationToken,
     pub sign_in: Mutex<BTreeMap<String, CliLogin>>,
     pub typer: Typer,
@@ -93,12 +96,16 @@ impl AppRuntime {
         }
         let writer = DbWriter::start(&state_dir)?;
         Self::drop_asks_before(&writer, clock::stamp(lock.since())).await;
-        let registry = Checker::full_registry(&parts);
+        let cancel = CancellationToken::new();
+        let watch_wake = Arc::new(Notify::new());
+        let inflight = InFlight::new();
+        let jobs = Self::jobs(&state_dir, &parts, &inflight, &cancel, &watch_wake);
         let checker: Arc<dyn Check> = Arc::new(Checker {
             state_dir: state_dir.clone(),
-            registry: Arc::clone(&registry),
+            registry: Checker::registry_with(&parts, Arc::new(jobs.clone())),
             parts: Arc::clone(&parts),
         });
+        let registry = Checker::registry_with(&parts, Arc::new(PressJobs(jobs.clone())));
         let lookup = Arc::clone(&parts);
         let watcher = Watcher::with_parts(
             state_dir.clone(),
@@ -109,9 +116,7 @@ impl AppRuntime {
             Arc::new(move || lookup.watcher_host()),
         );
 
-        let cancel = CancellationToken::new();
         let slices = Slices::new_store();
-        let watch_wake = Arc::new(Notify::new());
         let on_change: Arc<Mutex<Option<ChangeCallback>>> = Arc::new(Mutex::new(None));
         let runtime = Arc::new(AppRuntime {
             state_dir: state_dir.clone(),
@@ -120,7 +125,8 @@ impl AppRuntime {
             watcher: Arc::clone(&watcher),
             last: LastStatus::default(),
             slices: Arc::clone(&slices),
-            inflight: InFlight::new(),
+            inflight,
+            jobs,
             cancel: cancel.clone(),
             sign_in: Mutex::new(BTreeMap::new()),
             typer: Typer::start(),
@@ -174,6 +180,26 @@ impl AppRuntime {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(tasks);
         runtime.nudge();
         Ok(runtime)
+    }
+
+    fn jobs(
+        state_dir: &StateDir,
+        parts: &Arc<dyn BackendParts>,
+        inflight: &InFlight,
+        cancel: &CancellationToken,
+        wake: &Arc<Notify>,
+    ) -> PrJobs {
+        let work = LiveWork {
+            state_dir: state_dir.clone(),
+            parts: Arc::clone(parts),
+        };
+        let wake = Arc::clone(wake);
+        PrJobs::new(
+            inflight.clone(),
+            Arc::new(work),
+            cancel.clone(),
+            Arc::new(move || wake.notify_one()),
+        )
     }
 
     async fn drop_asks_before(writer: &DbWriter, since: String) {
@@ -395,6 +421,12 @@ impl AppRuntime {
             .take();
         if let Some(mut tasks) = tasks {
             tasks.stop(STOP).await;
+        }
+        let running = tokio::task::block_in_place(|| self.jobs.left_after(STOP));
+        if running > 0 {
+            log::action(&format!(
+                "app: {running} PR job(s) still ran at the stop: the next start reads them again"
+            ));
         }
         let left = self.typer.left();
         if left > 0 {

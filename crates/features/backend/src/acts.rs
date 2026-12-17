@@ -1,4 +1,5 @@
 use prw_pr::check::Said;
+use prw_store::prjob::PrWork;
 use prw_types::prkey::PrKey;
 
 pub struct Acts(pub [Vec<String>; 4]);
@@ -64,9 +65,15 @@ impl Switch {
             .collect()
     }
 
+    fn started(said: &str, work: PrWork) -> bool {
+        said.strip_suffix(" started") == Some(work.word())
+    }
+
     fn rebase(named: &str, said: &str) -> Option<Said> {
         if said == "rebased" || said == "solved" {
             Some((format!("{named} pushed"), false))
+        } else if Self::started(said, PrWork::Rebase) || Self::started(said, PrWork::Conflict) {
+            Some((format!("{named} started"), false))
         } else if said.contains("lease lost")
             || said.starts_with("push failed")
             || said.starts_with("the rebase stopped")
@@ -93,6 +100,7 @@ impl Switch {
         match said {
             "pushed" => Some((format!("{named} pushed"), false)),
             "lease_lost" => Some((format!("{named} waits: the branch moved"), true)),
+            _ if Self::started(said, PrWork::Push) => Some((format!("{named} started"), false)),
             _ if said.starts_with("push failed") => Some((format!("{named} waits: {said}"), true)),
             _ => None,
         }
@@ -103,7 +111,8 @@ impl Switch {
             .iter()
             .filter_map(|line| Self::split(line))
             .filter(|(_, said)| {
-                said.starts_with("the review session ") && said.ends_with(" started")
+                Self::started(said, PrWork::Review { resuming: false })
+                    || said.starts_with("the review session ") && said.ends_with(" started")
             })
             .map(|(named, _)| named)
             .collect();

@@ -57,7 +57,7 @@ impl ReplyDraft {
         if !Settings::of(state_dir).post_every_reply() {
             return Ok(());
         }
-        for key in PullRequest::open_keys(ctx)? {
+        for key in PullRequest::free_keys(ctx)? {
             let written = keep::Replies::on(ctx.conn).written(&key)?;
             if written.is_empty() {
                 continue;

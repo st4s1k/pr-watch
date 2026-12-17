@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::checkouts::UNSAVED;
-use prw_core::GitError;
+use prw_core::{FileLockError, GitError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum CheckoutsError {
@@ -25,6 +25,8 @@ pub enum CheckoutsError {
         #[source]
         why: std::io::Error,
     },
+    #[error(transparent)]
+    Lock(#[from] FileLockError),
     #[error(transparent)]
     Git(#[from] GitError),
 }

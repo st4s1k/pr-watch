@@ -9,16 +9,17 @@ use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
-use prw_sessions::{owner::Owner, record::Record};
+use prw_sessions::{owner::Owner, record::Record, SessionKey};
 use prw_store::checkouts::Checkouts;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
 use crate::attempt::Attempt;
-use crate::rebase::{Ran, Rebase};
+use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
 use crate::start::Start;
+use crate::turn::Turn;
 use crate::Error;
 
 pub struct ConflictJob<'a> {
@@ -40,6 +41,14 @@ impl<'a> ConflictJob<'a> {
                 ctx.word(&pr.kept().state)
             )))
         }
+    }
+
+    pub(crate) fn live(ctx: &Ctx, key: &str) -> Result<Option<Record>, Failure> {
+        let holding = Record::holding(ctx.conn, key, &SessionKey::Empty, Kind::Conflict)
+            .map_err(|why| usage(why.to_string()))?;
+        Ok(holding
+            .into_iter()
+            .find(|session| session.kind == Kind::Conflict && session.pr == key))
     }
 
     fn place(state_dir: &StateDir, key: &str, folder: Option<&str>) -> Result<PathBuf, Failure> {
@@ -70,6 +79,9 @@ impl<'a> ConflictJob<'a> {
             .held(ctx.conn, state_dir)
         {
             return Err(Error::Held(claim));
+        }
+        if let Some(session) = Self::live(ctx, key)? {
+            return Ok(format!("{} holds it already", session.id));
         }
         let (repo, pr) = Rebase::repo_of(state_dir, key, Some(self.rebases.account))?;
         let mut folder = state_dir.pr_worktree(&pr);
@@ -181,6 +193,7 @@ impl<'a> ConflictJob<'a> {
             ..
         } = self.rebases;
         let key = pr.to_string();
+        let _turn = Turn::take(state_dir, &key, By::Press)?;
         let job = Self::job_of(ctx, &key)?;
         let folder = Self::place(state_dir, &key, folder)?;
         let (repo, _) = Rebase::repo_of(state_dir, &key, Some(self.rebases.account))?;

@@ -16,7 +16,8 @@ use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 use prw_store::check::Round;
 use prw_store::keep;
-use prw_types::failure::usage;
+use prw_store::prjob::PrWork;
+use prw_types::failure::{usage, Failure};
 
 use crate::note::PushNote;
 use crate::post::Post;
@@ -37,22 +38,16 @@ pub struct Act<'a> {
 
 impl Act<'_> {
     pub fn run(&self, round: &mut Round) {
-        let (Some(git), Some(reads), Some(writes), Some(branches)) =
-            (self.git, self.reads, self.writes, self.branches)
-        else {
+        let (Some(git), Some(reads), Some(writes), Some(branches), Some(push)) = (
+            self.git,
+            self.reads,
+            self.writes,
+            self.branches,
+            self.push(),
+        ) else {
             return;
         };
         let post = Post::of(writes, reads).with_account(self.account);
-        let push = Push::of(
-            git,
-            writes,
-            reads,
-            branches,
-            self.sessions,
-            self.programs,
-            self.jira,
-        )
-        .with_account(self.account);
         let (state_dir, repos) = (round.state_dir, round.repos);
         let checkouts = Checkouts::new(state_dir, git, branches);
         let ctx = &mut Ctx::of(round);
@@ -69,37 +64,20 @@ impl Act<'_> {
         Self::worktrees(ctx, state_dir, &checkouts);
     }
 
-    fn pushes(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        push: &Push,
-    ) -> Result<(), prw_types::failure::Failure> {
-        for key in PullRequest::open_keys(ctx)? {
+    fn pushes(ctx: &mut Ctx, state_dir: &StateDir, push: &Push) -> Result<(), Failure> {
+        for key in PullRequest::free_keys(ctx)? {
+            if ctx.reg.hands_over() {
+                if Self::ready(ctx, state_dir, push, &key)?.is_some() {
+                    PullRequest::handed_over(ctx, &key, PrWork::Push);
+                }
+                continue;
+            }
             let Some(_turn) = FileLock::try_take(&state_dir.push_lock())
                 .map_err(|why| usage(format!("push: {why}")))?
             else {
                 continue;
             };
-            let Some(pr) = PullRequest::read(ctx, &key)? else {
-                continue;
-            };
-            if pr.is_pushing() {
-                match push.held(ctx, state_dir, &key) {
-                    Ok(Some(why)) => {
-                        log::action(&format!("{key}: the push waits: {why}"));
-                        continue;
-                    }
-                    Ok(None) => {}
-                    Err(why) => {
-                        log::action(&why.line);
-                        continue;
-                    }
-                }
-                match push.run(ctx, state_dir, &key, &pr.kept().job) {
-                    Ok((outcome, _)) => log::action(&format!("{key}: {}", outcome.word())),
-                    Err(why) => log::action(&why.line),
-                }
-            }
+            Self::send(ctx, state_dir, push, &key)?;
         }
         Ok(())
     }
@@ -109,16 +87,69 @@ impl Act<'_> {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         git: &dyn Git,
-    ) -> Result<(), prw_types::failure::Failure> {
+    ) -> Result<(), Failure> {
         let hears = SessionsHear::of(state_dir, self.sessions, self.programs, self.jira, git);
         let settle = SettleWord { hears: &hears };
-        for key in PullRequest::open_keys(ctx)? {
+        for key in PullRequest::free_keys(ctx)? {
             settle.resend(ctx.conn, &key);
         }
         Ok(())
     }
 
-    fn stuck(ctx: &Ctx, state_dir: &StateDir) -> Result<(), prw_types::failure::Failure> {
+    fn ready(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        push: &Push,
+        key: &str,
+    ) -> Result<Option<String>, Failure> {
+        let Some(pr) = PullRequest::read(ctx, key)?.filter(PullRequest::is_pushing) else {
+            return Ok(None);
+        };
+        match push.held(ctx, state_dir, key) {
+            Ok(None) => return Ok(Some(pr.into_kept().job)),
+            Ok(Some(why)) => log::action(&format!("{key}: the push waits: {why}")),
+            Err(why) => log::action(&why.line),
+        }
+        Ok(None)
+    }
+
+    fn send(ctx: &mut Ctx, state_dir: &StateDir, push: &Push, key: &str) -> Result<(), Failure> {
+        let Some(job) = Self::ready(ctx, state_dir, push, key)? else {
+            return Ok(());
+        };
+        match push.run(ctx, state_dir, key, &job) {
+            Ok((outcome, _)) => log::action(&format!("{key}: {}", outcome.word())),
+            Err(why) => log::action(&why.line),
+        }
+        Ok(())
+    }
+
+    pub fn one(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let Some(push) = self.push() else {
+            return Ok(());
+        };
+        let state_dir = ctx.state_dir;
+        let _turn =
+            FileLock::wait(&state_dir.push_lock()).map_err(|why| usage(format!("push: {why}")))?;
+        Self::send(ctx, state_dir, &push, key)
+    }
+
+    fn push(&self) -> Option<Push<'_>> {
+        Some(
+            Push::of(
+                self.git?,
+                self.writes?,
+                self.reads?,
+                self.branches?,
+                self.sessions,
+                self.programs,
+                self.jira,
+            )
+            .with_account(self.account),
+        )
+    }
+
+    fn stuck(ctx: &Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let settings = Settings::of(state_dir);
         keep::Replies::on(ctx.conn).stuck(ctx.reg, ctx.now, &settings)
     }
@@ -128,24 +159,11 @@ impl Act<'_> {
         state_dir: &StateDir,
         repos: &[prw_types::settings::Repo],
         post: Post,
-    ) -> Result<(), prw_types::failure::Failure> {
-        let settings = Settings::of(state_dir);
-        for key in keep::Replies::on(ctx.conn).notes_due()? {
-            if let Some(repo) = key
-                .parse::<PrKey>()
-                .ok()
-                .and_then(|pr| pr.repo_name())
-                .and_then(|name| {
-                    repos
-                        .iter()
-                        .find(|repo| repo.name == name)
-                        .cloned()
-                        .or_else(|| settings.repo(&name))
-                })
-            {
-                PushNote { post }.post_kept(ctx, &repo, &key);
-            }
-        }
+    ) -> Result<(), Failure> {
+        let due = keep::Replies::on(ctx.conn).notes_due()?;
+        Self::on_each(ctx, state_dir, repos, due, |ctx, repo, key| {
+            PushNote { post }.post_kept(ctx, repo, key);
+        });
         Ok(())
     }
 
@@ -156,11 +174,30 @@ impl Act<'_> {
         repos: &[prw_types::settings::Repo],
         git: &dyn Git,
         post: Post,
-    ) -> Result<(), prw_types::failure::Failure> {
-        let settings = Settings::of(state_dir);
+    ) -> Result<(), Failure> {
         let hears = SessionsHear::of(state_dir, self.sessions, self.programs, self.jira, git);
         let settle = SettleWord { hears: &hears };
-        for key in keep::Replies::on(ctx.conn).keys_due()? {
+        let due = keep::Replies::on(ctx.conn).keys_due()?;
+        Self::on_each(ctx, state_dir, repos, due, |ctx, repo, key| {
+            if post.due(ctx, repo, key) > 0 {
+                settle.after_replies(ctx.conn, key);
+            }
+        });
+        Ok(())
+    }
+
+    fn on_each(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        repos: &[prw_types::settings::Repo],
+        due: Vec<String>,
+        send: impl Fn(&mut Ctx, &prw_types::settings::Repo, &str),
+    ) {
+        let settings = Settings::of(state_dir);
+        for key in due {
+            if ctx.reg.is_running(&key) {
+                continue;
+            }
             if let Some(repo) = key
                 .parse::<PrKey>()
                 .ok()
@@ -173,12 +210,9 @@ impl Act<'_> {
                         .or_else(|| settings.repo(&name))
                 })
             {
-                if post.due(ctx, &repo, &key) > 0 {
-                    settle.after_replies(ctx.conn, &key);
-                }
+                send(ctx, &repo, &key);
             }
         }
-        Ok(())
     }
 
     fn worktrees(ctx: &Ctx, state_dir: &StateDir, checkouts: &Checkouts) {
@@ -201,7 +235,7 @@ impl Act<'_> {
             let Some(repo) = settings.repo(&name) else {
                 continue;
             };
-            if ended && !used {
+            if ended && !used && !ctx.reg.is_running(&key) {
                 match checkouts.remove(&repo, &pr_key) {
                     Ok(()) => log::action(&format!("{key}: its worktree is removed")),
                     Err(why) => log::action(&format!("{key}: {why}")),

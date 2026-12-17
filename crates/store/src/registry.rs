@@ -1,6 +1,8 @@
 use crate::check::{Place, Round, Step};
+use crate::prjob::{Enqueued, JobSpawning, PrWork};
 use crate::store::Rx;
 use prw_core::table::TableDef;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug)]
@@ -14,9 +16,32 @@ pub struct Registry {
     tables: Vec<TableDef>,
     steps: Vec<(Place, Step)>,
     rules: Vec<(&'static str, &'static str, Rule)>,
+    jobs: Option<Arc<dyn JobSpawning>>,
 }
 
 impl Registry {
+    pub fn run_jobs_on(&mut self, jobs: Arc<dyn JobSpawning>) {
+        self.jobs = Some(jobs);
+    }
+
+    pub fn hands_over(&self) -> bool {
+        self.jobs.is_some()
+    }
+
+    pub fn hand_over(&self, key: &str, work: PrWork) -> Option<Enqueued> {
+        self.jobs.as_ref().and_then(|jobs| jobs.spawn(key, work))
+    }
+
+    pub fn is_running(&self, key: &str) -> bool {
+        self.jobs.as_ref().is_some_and(|jobs| jobs.is_running(key))
+    }
+
+    pub fn running(&self) -> HashSet<String> {
+        self.jobs
+            .as_ref()
+            .map_or_else(HashSet::new, |jobs| jobs.running())
+    }
+
     pub fn add(&mut self, table: TableDef) {
         self.tables.push(table);
     }

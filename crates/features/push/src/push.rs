@@ -10,6 +10,7 @@ use crate::note::PushNote;
 use crate::post::Post;
 use crate::reword::Reword;
 use crate::settleword::{SessionsHear, SettleWord};
+use crate::target::Target;
 use crate::yourcall::YourCall;
 use crate::Error;
 use prw_core::git::{said, Git};
@@ -155,7 +156,12 @@ impl<'a> Push<'a> {
                         "{key} has no branch kept: nothing to push to"
                     )));
                 }
+                Target::still_open(self.post.reads, &repo, &pr_key)?;
                 let git = self.git;
+                let staged_read = staged
+                    .read
+                    .as_ref()
+                    .map_or("", prw_types::CommitSha::as_str);
                 let ids = Self::staged_ids(ctx, key)?;
                 let message = Reword(key).kept(ctx)?;
                 let outcome = self
@@ -184,10 +190,6 @@ impl<'a> Push<'a> {
                         .head
                         .as_ref()
                         .map_or("", prw_types::CommitSha::as_str);
-                    let staged_read = staged
-                        .read
-                        .as_ref()
-                        .map_or("", prw_types::CommitSha::as_str);
                     let head_str = head.as_str();
                     Picture::moved(ctx, key, head, staged.read != staged.head)?;
                     if staged.read != staged.head {
@@ -210,18 +212,10 @@ impl<'a> Push<'a> {
                 }
                 self.end(ctx, &repo, key, job, &outcome)?;
                 if outcome == Outcome::LeaseLost {
-                    let staged_read = staged
-                        .read
-                        .as_ref()
-                        .map_or("", prw_types::CommitSha::as_str);
                     keep::Keep::on(ctx.conn).note_put(LOST, key, staged_read)?;
                     TreeRead::forget(ctx, key)?;
                 }
                 if let Some(head) = &pushed {
-                    let staged_read = staged
-                        .read
-                        .as_ref()
-                        .map_or("", prw_types::CommitSha::as_str);
                     TreeRead::after_push(
                         ctx,
                         git,

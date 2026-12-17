@@ -24,6 +24,33 @@ fn a_switch_that_did_nothing_says_so() {
 }
 
 #[test]
+fn started_jobs_say_started_while_merge_stays_done() {
+    let said: Vec<String> = logs(
+        &[
+            "orders#1: rebase started",
+            "orders#2: conflict session started",
+        ],
+        &["api#3: review started", "api#5: review started"],
+        &["orders#4: merged #4 · squash"],
+        &["orders#6: push started"],
+    )
+    .lines(1)
+    .into_iter()
+    .map(|(text, _)| text)
+    .collect();
+    assert_eq!(
+        said,
+        [
+            "Auto-rebase: orders #1 started",
+            "Auto-rebase: orders #2 started",
+            "Reviews: api #3, api #5 started · 1 in line",
+            "Auto-merge: orders #4 merged · squash",
+            "Auto-push: orders #6 started",
+        ]
+    );
+}
+
+#[test]
 fn each_switch_tells_what_it_pushed_started_merged_or_waits_for() {
     let said = logs(
         &[

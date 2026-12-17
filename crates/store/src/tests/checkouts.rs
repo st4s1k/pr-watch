@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use mockall::Sequence;
 
 use crate::CheckoutsError;
+use prw_core::filelock::FileLock;
 use prw_core::git::{Failed, Files, MockGit};
 use prw_core::githost::MockGitHost;
 use prw_types::clock;
@@ -132,6 +133,32 @@ fn a_missing_clone_is_cloned_once() {
         .checkouts(&git, &branches)
         .clone_fetch(&Home::repo(), &["main"]);
     assert_eq!(found.unwrap(), clone);
+}
+
+#[test]
+fn one_job_at_a_time_clones_and_fetches_a_repo() {
+    let home = Home::new("alone");
+    fs::create_dir_all(home.clone_at().parent().unwrap()).unwrap();
+    let lock = home.clone_at().with_extension("lock");
+    let alone = |lock: PathBuf| move || FileLock::try_take(&lock).unwrap().is_none();
+    let (cloning, fetching) = (alone(lock.clone()), alone(lock.clone()));
+    let mut branches = MockGitHost::new();
+    branches
+        .expect_clone_repo()
+        .times(1)
+        .returning(move |_, _| {
+            assert!(cloning(), "a second job can clone into the same folder");
+            Ok(())
+        });
+    let mut git = MockGit::new();
+    git.expect_fetch().times(1).returning(move |_, _| {
+        assert!(fetching(), "a second job can fetch into the same clone");
+        Ok(())
+    });
+    home.checkouts(&git, &branches)
+        .clone_fetch(&Home::repo(), &["main"])
+        .unwrap();
+    assert!(FileLock::try_take(&lock).unwrap().is_some());
 }
 
 #[test]

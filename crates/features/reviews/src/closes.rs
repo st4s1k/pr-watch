@@ -245,8 +245,10 @@ impl<'a> Close<'a> {
     }
 
     pub fn run(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        let running = ctx.reg.running();
         for session in Record::live(ctx.conn).map_err(refused)? {
-            if session.kind == Kind::Review && !session.pr.is_empty() {
+            let free = !session.pr.is_empty() && !running.contains(&session.pr);
+            if session.kind == Kind::Review && free {
                 self.check(ctx, &session.pr)?;
             }
         }

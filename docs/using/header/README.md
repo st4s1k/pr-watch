@@ -32,6 +32,8 @@ Click the status to see what the check did. While a check runs it says **Checkin
   **Write the cards**, **Act on each PR** (one line per switch: Auto-rebase, Reviews, Auto-merge, Auto-push, with what it did or
   what it waits for) and **Read Jira** (your tickets, or **not set up**). ✓ done, ● running, ○ waiting; its seconds
   on the right.
+- A rebase, a push or a session start goes on after the check ends. Its line says **started**, and the result comes in
+  Recent. The next check reads that PR's facts and leaves the PR alone until the work ends.
 - Amber is what needs a look: a switch that waits, a repo whose read failed or ran far over the others.
 - **Read GitHub** has a line per repo with a bar where its read ran, on one time scale; amber is a slow one. The lines
   do not open.

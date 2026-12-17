@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use prw_core::git::{Failed, MockGit};
-use prw_core::githost::MockGitHost;
+use prw_core::githost::{MockGitHost, PrState};
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
@@ -139,7 +139,9 @@ fn pushed(world: &mut World, wanted: &Pushed) {
         .returning(|_, _| Ok("cccc333".parse().ok()));
     git.expect_head()
         .returning(|_| Ok("bbbb222".parse().unwrap()));
-    let (writes, reads, branches) = (MockGitHost::new(), MockGitHost::new(), MockGitHost::new());
+    let (writes, mut reads, branches) =
+        (MockGitHost::new(), MockGitHost::new(), MockGitHost::new());
+    reads.expect_state().times(1).return_const(PrState::Open);
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs, None);
     let job = world.job();

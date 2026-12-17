@@ -16,11 +16,13 @@ use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PASS};
 use prw_pr::picture::Picture;
+use prw_pr::request::PullRequest;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
 use prw_store::pass::PassEvent;
+use prw_store::prjob::{Enqueued, PrWork};
 use prw_types::failure::{refused, Failure};
 use prw_types::SessionId;
 
@@ -801,7 +803,7 @@ impl<'a> Start<'a> {
         ctx: &mut Ctx,
         rules: &Rules,
     ) -> Result<Option<RoundHolds>, Failure> {
-        let queued = ReviewPass::keys_in(ctx, "queued")?;
+        let queued = ReviewPass::free_in(ctx, "queued")?;
         let any_eligible = Entry::all(ctx.conn)?.into_iter().any(|(key, entry)| {
             queued.contains(&key) && (rules.background || entry.asked.is_some())
         });
@@ -829,7 +831,12 @@ impl<'a> Start<'a> {
         mut round_holds: Option<RoundHolds>,
     ) -> Result<(std::collections::HashMap<&'static str, usize>, Vec<Due>), Failure> {
         let close = self.close();
-        let working = close.workers(ctx)?;
+        let running = ctx.reg.running();
+        let mut starting = ReviewPass::keys_in(ctx, "queued")?;
+        starting.retain(|key| running.contains(key));
+        let mut working = close.workers(ctx)?;
+        starting.retain(|key| !working.contains(key));
+        working.append(&mut starting);
         let mut free = std::collections::HashMap::new();
         for queue in [PRS, MINE] {
             let busy = working
@@ -841,14 +848,14 @@ impl<'a> Start<'a> {
                 Rules::at_once(self.state_dir, queue).saturating_sub(busy),
             );
         }
-        for key in ReviewPass::keys_in(ctx, "paused")? {
+        for key in ReviewPass::free_in(ctx, "paused")? {
             let workers = free.entry(Self::queue_of(ctx, &key)).or_default();
             if *workers > 0 && ReviewPass::of(&key).resumes_next(ctx)? {
                 self.resume(ctx, &key)?;
                 *free.entry(Self::queue_of(ctx, &key)).or_default() -= 1;
             }
         }
-        let queued = ReviewPass::keys_in(ctx, "queued")?;
+        let queued = ReviewPass::free_in(ctx, "queued")?;
         let entries: Vec<_> = Entry::all(ctx.conn)?
             .into_iter()
             .filter(|(key, _)| queued.contains(key))
@@ -894,22 +901,31 @@ impl<'a> Start<'a> {
         if *free.entry(queue).or_default() == 0 && !has {
             return;
         }
+        let started = match PullRequest::handed_over(ctx, &key, PrWork::Review { resuming }) {
+            Some(handed) => handed == Enqueued::Started,
+            None => self.start_one(ctx, &key, resuming),
+        };
+        if started && !has {
+            *free.entry(queue).or_default() -= 1;
+        }
+    }
+
+    pub(crate) fn start_one(&self, ctx: &mut Ctx, key: &str, resuming: bool) -> bool {
         let started = if resuming {
-            self.begin_resuming(ctx, &key)
+            self.begin_resuming(ctx, key)
         } else {
-            self.begin(ctx, &key)
+            self.begin(ctx, key)
         };
         match started {
-            Ok(None) => {}
+            Ok(None) => false,
             Ok(Some(id)) => {
-                if !has {
-                    *free.entry(queue).or_default() -= 1;
-                }
                 prw_core::log::action(&format!("{key}: the review session {id} started"));
+                true
             }
             Err(why) => {
                 prw_core::log::action(&format!("{key}: the review did not start: {why}"));
-                self.note_fault(ctx, &key, &why.to_string());
+                self.note_fault(ctx, key, &why.to_string());
+                false
             }
         }
     }

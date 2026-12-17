@@ -1,6 +1,6 @@
 use num_traits::ToPrimitive;
 use prw_core::log::OrLog;
-use prw_pr::check::{Progress, Report};
+use prw_pr::check::{Progress, Report, Said};
 use prw_store::power::CHECK as KEY;
 use prw_store::{keep, store};
 use prw_types::clock;
@@ -66,6 +66,20 @@ fn told(round: &Value, summary: &str, end_ms: i64) -> String {
         took(from, end_ms),
         each.join(", ")
     )
+}
+
+fn acted(lines: &[Said]) -> String {
+    let (started, done): (Vec<&str>, Vec<&str>) = lines
+        .iter()
+        .map(|(text, _)| text.as_str())
+        .filter(|text| !text.ends_with("nothing new") && !text.ends_with("nothing to move"))
+        .partition(|text| text.ends_with(" started") || text.contains(" started · "));
+    match (started.len(), done.len()) {
+        (0, 0) => "nothing to do".into(),
+        (0, done) => format!("{done} done"),
+        (started, 0) => format!("{started} started"),
+        (started, done) => format!("{started} started, {done} done"),
+    }
 }
 
 pub struct Steps<'a> {
@@ -203,17 +217,7 @@ impl<'a> Steps<'a> {
                 );
             }
             Progress::Act { lines } => {
-                let did = lines
-                    .iter()
-                    .filter(|(text, _)| {
-                        !text.ends_with("nothing new") && !text.ends_with("nothing to move")
-                    })
-                    .count();
-                let summary = if did == 0 {
-                    "nothing to do".to_string()
-                } else {
-                    format!("{did} done")
-                };
+                let summary = acted(&lines);
                 let lines: Vec<Value> = lines
                     .iter()
                     .map(|(text, amber)| line(text, *amber))

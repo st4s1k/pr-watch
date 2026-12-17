@@ -48,6 +48,9 @@ impl Reread<'_> {
             .collect();
         let ctx = &mut Ctx::of(round);
         for key in keys {
+            if ctx.reg.is_running(&key) {
+                continue;
+            }
             if let Err(why) = self.each(ctx, &key) {
                 log::action(&format!(
                     "{}: read again at its limit: {}",

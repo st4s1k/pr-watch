@@ -5,8 +5,7 @@ use std::sync::Arc;
 use prw_core::cli::provider::MockProvider;
 use prw_core::config::Settings;
 use prw_core::git::{Failed, MockGit};
-use prw_core::githost::MockGitHost;
-use prw_core::githost::Wrote;
+use prw_core::githost::{MockGitHost, PrState, Wrote};
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
@@ -97,6 +96,7 @@ impl Mocks {
             });
         self.signed_in("me");
         self.checked_out("0000111");
+        self.reads.expect_state().return_const(PrState::Open);
         self.reads.expect_commits().returning(|_, _| {
             Ok(vec![prw_core::githost::CommitAuthor {
                 login: "me".parse().ok(),
@@ -157,7 +157,7 @@ pub(crate) struct World {
     pub folder: PathBuf,
     pub state_dir: StateDir,
     pub conn: Db,
-    reg: Registry,
+    pub reg: Registry,
 }
 
 impl World {

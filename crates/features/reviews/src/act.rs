@@ -83,19 +83,7 @@ impl Act {
             })
             .collect();
         let ctx = &mut Ctx::of(round);
-        let mut start = Start::of(
-            state_dir,
-            parts.sessions,
-            parts.programs,
-            parts.claude,
-            parts.notifier,
-        )
-        .with_account(parts.account);
-        if let (Some(reads), Some(writes), Some(branches)) =
-            (parts.reads, parts.writes, parts.branches)
-        {
-            start = start.with_github(reads, writes, branches, parts.git);
-        }
+        let start = Self::start_with(state_dir, parts);
         let close = start.close();
         Self::lacking(state_dir);
         Reported::of(state_dir, parts.sessions).sweep(ctx.conn);
@@ -151,6 +139,38 @@ impl Act {
         }
     }
 
+    fn start_with<'a>(state_dir: &'a StateDir, parts: &RunParts<'a>) -> Start<'a> {
+        let start = Start::of(
+            state_dir,
+            parts.sessions,
+            parts.programs,
+            parts.claude,
+            parts.notifier,
+        )
+        .with_account(parts.account);
+        match (parts.reads, parts.writes, parts.branches) {
+            (Some(reads), Some(writes), Some(branches)) => {
+                start.with_github(reads, writes, branches, parts.git)
+            }
+            _ => start,
+        }
+    }
+
+    pub fn one(
+        ctx: &mut Ctx,
+        parts: &RunParts<'_>,
+        key: &str,
+        resuming: bool,
+    ) -> Result<(), Failure> {
+        if ReviewPass::of(key).state(ctx)?.as_deref() != Some("queued") {
+            return Ok(());
+        }
+        let state_dir = ctx.state_dir;
+        let start = Self::start_with(state_dir, parts);
+        start.start_one(ctx, key, resuming);
+        View::write(ctx, state_dir, &start.close())
+    }
+
     pub fn sweep_old_guard(
         round: &mut Round,
         reads: Option<&dyn GitHost>,
@@ -176,7 +196,7 @@ impl Act {
     }
 
     pub fn queued(ctx: &Ctx) -> usize {
-        ReviewPass::keys_in(ctx, "queued").map_or(0, |keys| keys.len())
+        ReviewPass::free_in(ctx, "queued").map_or(0, |keys| keys.len())
     }
 
     fn settle(
@@ -196,7 +216,7 @@ impl Act {
         PlanLimit::run(ctx, state_dir, &Screen::of(sessions), &hung, &launcher)?;
         hung.run(ctx)?;
         for state in ["running", "paused"] {
-            for key in ReviewPass::keys_in(ctx, state)? {
+            for key in ReviewPass::free_in(ctx, state)? {
                 let pass = ReviewPass::of(&key);
                 let id = pass.session(ctx)?.unwrap_or_default();
                 let session = id
@@ -288,8 +308,8 @@ impl Act {
         include_mine: bool,
     ) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
-        let open = PullRequest::open_keys(ctx)?;
-        for key in ReviewPass::keys_in(ctx, "queued")? {
+        let open = PullRequest::free_keys(ctx)?;
+        for key in ReviewPass::free_in(ctx, "queued")? {
             let asked = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
             let retry = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);
             let wanted = Self::reviewable_for(ctx, &key, include_mine)

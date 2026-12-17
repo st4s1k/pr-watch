@@ -32,6 +32,10 @@ impl Reread {
                 .map(|kept| kept.key)
                 .collect();
             for key in keys {
+                let pr = split_key(&key).map_or(key.as_str(), |(pr, _)| pr);
+                if ctx.reg.is_running(pr) {
+                    continue;
+                }
                 if let Err(why) = Self::each(ctx, &settings, tbl, &key) {
                     log::action(&format!("{key}: read again at its limit: {}", why.line));
                 }

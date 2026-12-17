@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use prw_core::git::Failed;
+use prw_core::githost::PrState;
 use prw_pr::pr::Pr;
 use prw_types::prkey::PrKey;
 use serde_json::json;
@@ -51,6 +52,12 @@ fn solving(name: &str) -> World {
 }
 
 fn rebased() -> Mocks {
+    let mut mocks = signed_in();
+    mocks.reads.expect_state().return_const(PrState::Open);
+    mocks
+}
+
+fn signed_in() -> Mocks {
     let mut mocks = Mocks::default();
     mocks.signed_in("me");
     mocks
@@ -118,6 +125,24 @@ fn a_rebase_is_pushed_with_a_lease_on_the_head_it_started_from() {
     assert_eq!(world.state(KEY), Pr::InReview);
     assert_eq!(world.note("rebase-start", KEY), None);
     assert_eq!(world.note(FROM, KEY).as_deref(), Some("0000111"));
+}
+
+#[test]
+fn a_pr_merged_or_closed_by_hand_meanwhile_is_not_pushed_to() {
+    for (name, state) in [
+        ("merged-by-hand", PrState::Merged { sha: "c1".into() }),
+        ("closed-by-hand", PrState::Closed),
+    ] {
+        let mut world = World::behind(name);
+        world.started();
+        let mut mocks = signed_in();
+        mocks.reads.expect_state().return_const(state);
+        pushes_nothing(&mut mocks);
+        let ran = ended(&mut world, &mocks, "rebase");
+        assert!(matches!(ran, Ran::Waits(why) if why.contains("nothing is pushed")));
+        assert_eq!(world.state(KEY), Pr::BehindMain, "the check reads its end");
+        assert_eq!(world.note("rebase-start", KEY), None);
+    }
 }
 
 #[test]
@@ -224,6 +249,7 @@ fn a_clean_checkout_of_yours_follows_the_pushed_head() {
     std::fs::create_dir_all(yours.join(".git")).unwrap();
     world.watches(&json!({"repo": "acme/orders", "name": "orders", "folder": yours}));
     let mut mocks = Mocks::default();
+    mocks.reads.expect_state().return_const(PrState::Open);
     mocks.signed_in("me");
     mocks
         .git

@@ -1,7 +1,11 @@
+use std::sync::Arc;
+
 use prw_core::config::Settings;
 use prw_pr::pr::Pr;
+use prw_store::prjob::MockJobSpawning;
 use serde_json::json;
 
+use crate::turn::Turn;
 use crate::world::{picture, Mocks, World, KEY, NOW};
 
 use super::*;
@@ -106,4 +110,100 @@ fn a_fixing_pr_behind_main_with_no_session_falls_behind() {
     let mut world = behind("fixing-alone", Pr::Fixing);
     acted(&mut world, &pushes_nothing(), NOW);
     assert_eq!(world.state(KEY), Pr::BehindMain);
+}
+
+#[test]
+fn a_check_hands_a_rebase_to_its_job_and_leaves_a_pr_whose_job_runs() {
+    for (name, jobs) in [
+        ("handed", MockJobSpawning::starts_once(KEY, PrWork::Rebase)),
+        ("runs", MockJobSpawning::runs(KEY)),
+    ] {
+        let mut world = behind(name, Pr::BehindMain);
+        auto_rebasing(&world);
+        world.reg.run_jobs_on(Arc::new(jobs));
+        acted(&mut world, &pushes_nothing(), NOW);
+        assert_eq!(world.state(KEY), Pr::BehindMain, "{name}");
+    }
+}
+
+#[test]
+fn a_check_hands_a_conflict_to_its_job() {
+    let mut world = World::new("conflict-handed");
+    let mut card = picture("0000111");
+    card.main_diff.conflicts = true;
+    world.pr(KEY, Pr::ConflictsWithMain, card);
+    let jobs = MockJobSpawning::starts_once(KEY, PrWork::Conflict);
+    world.reg.run_jobs_on(Arc::new(jobs));
+    acted(&mut world, &pushes_nothing(), NOW);
+    assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
+    assert_eq!(world.sessions(), 0);
+}
+
+#[test]
+fn a_rebase_job_waits_for_the_rebase_of_another_pr_and_then_lands() {
+    let mut world = behind("turn-wait", Pr::BehindMain);
+    auto_rebasing(&world);
+    let mut mocks = Mocks::default();
+    mocks.rebases_and_lands(None, "Rebased on main");
+    let state_dir = world.state_dir.clone();
+    let another = Turn::take(&state_dir, "orders#168", By::Job).unwrap();
+    let (told, hears) = std::sync::mpsc::sync_channel(1);
+    std::thread::scope(|scope| {
+        let job = scope.spawn(|| {
+            told.send(()).unwrap();
+            Act::one(&mut world.ctx(NOW), mocks.rebases(&state_dir), KEY).unwrap();
+        });
+        hears.recv().unwrap();
+        drop(another);
+        job.join().unwrap();
+    });
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn a_rebase_job_of_a_pr_moved_by_hand_meanwhile_does_nothing() {
+    let mut world = behind("by-hand", Pr::YourCall);
+    auto_rebasing(&world);
+    let state_dir = world.state_dir.clone();
+    let mocks = pushes_nothing();
+    Act::one(&mut world.ctx(NOW), mocks.rebases(&state_dir), KEY).unwrap();
+    assert_eq!(world.state(KEY), Pr::YourCall);
+}
+
+#[test]
+fn a_check_leaves_the_folder_of_a_live_conflict_session_alone() {
+    let mut world = World::new("live-conflict");
+    let mut card = picture("0000111");
+    card.main_diff.conflicts = true;
+    world.pr(KEY, Pr::ConflictsWithMain, card);
+    let place = world.worktree();
+    let sid: prw_types::SessionId = "conflict167".parse().unwrap();
+    let session = prw_sessions::record::Record {
+        kind: prw_core::session::Kind::Conflict,
+        pr: KEY.into(),
+        host: Some(sid.clone()),
+        folder: place.to_string_lossy().into_owned(),
+        ..prw_sessions::record::Record::new(sid)
+    };
+    prw_sessions::record::Record::claim(&mut world.conn, &session, false).unwrap();
+    let mut mocks = pushes_nothing();
+    mocks.signed_in("me");
+    mocks.checked_out("0000111");
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("cccc333".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(vec![]));
+    let moved = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = std::sync::Arc::clone(&moved);
+    mocks.git.expect_detach().returning(move |_, _| {
+        seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Err(prw_core::git::Failed::Said("the test ends here".into()))
+    });
+    acted(&mut world, &mocks, NOW);
+    assert_eq!(
+        moved.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "the solved commits left the folder while their push still ran"
+    );
 }

@@ -46,6 +46,10 @@ impl<'a> Stalled<'a> {
         Ok(())
     }
 
+    fn its_pr_runs(ctx: &Ctx, session: Option<&Record>) -> bool {
+        session.is_some_and(|session| ctx.reg.is_running(&session.pr))
+    }
+
     fn one(&mut self, ctx: &mut Ctx, id: &str, note: &str) -> Result<(), Failure> {
         let session = id
             .parse()
@@ -54,6 +58,9 @@ impl<'a> Stalled<'a> {
             .transpose()
             .map_err(usage)?
             .flatten();
+        if Self::its_pr_runs(ctx, session.as_ref()) {
+            return Ok(());
+        }
         if note == NetStop::BACK {
             if let Some(session) = &session {
                 Self::works_again(ctx, &session.pr)?;
@@ -119,6 +126,9 @@ impl<'a> Stalled<'a> {
             .transpose()
             .map_err(usage)?
             .flatten();
+        if Self::its_pr_runs(ctx, session.as_ref()) {
+            return Ok(());
+        }
         let Some(mark) = OwnStop::parse(note) else {
             return OwnStop::of(ctx.conn, id).clear();
         };

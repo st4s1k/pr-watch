@@ -32,7 +32,7 @@ pub struct MessageAsks<'a> {
 
 impl MessageAsks<'_> {
     pub fn run(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        for key in PullRequest::open_keys(ctx)? {
+        for key in PullRequest::free_keys(ctx)? {
             let picture = ctx.picture(&key)?;
             if !picture.mine {
                 continue;

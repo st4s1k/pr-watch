@@ -1,11 +1,14 @@
+use std::sync::Arc;
+
 use prw_core::filelock::FileLock;
 use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_pr::pr::Pr;
+use prw_store::prjob::MockJobSpawning;
 
-use crate::pushworld::{picture, World, KEY, NOW};
+use crate::pushworld::{no_local_branch, picture, World, KEY, NOW};
 
 use super::*;
 
@@ -112,4 +115,56 @@ fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
     act.replies(&mut world.ctx(NOW), &state_dir, &repos, &git, post)
         .unwrap();
     Act::notes(&mut world.ctx(NOW), &state_dir, &repos, post).unwrap();
+}
+
+#[test]
+fn a_held_word_to_a_session_stays_kept_while_a_job_of_its_pr_runs() {
+    let mut world = World::new("held-word-job");
+    world.pr(KEY, Pr::InReview, picture("aaaa111"));
+    world.session("fix-1", prw_core::session::Kind::Fix);
+    world.keep_note("settle-held", KEY, "aaaa111\n");
+    world.reg.run_jobs_on(Arc::new(MockJobSpawning::runs(KEY)));
+    let state_dir = world.state_dir.clone();
+    let (git, sessions, programs) = (MockGit::new(), MockSessions::new(), MockPrograms::new());
+    let act = Act {
+        git: Some(&git),
+        reads: None,
+        writes: None,
+        branches: None,
+        account: None,
+        sessions: &sessions,
+        programs: &programs,
+        jira: None,
+    };
+
+    act.held_words(&mut world.ctx(NOW), &state_dir, &git)
+        .unwrap();
+
+    assert_eq!(world.note("settle-held", KEY).as_deref(), Some("aaaa111\n"));
+}
+
+#[test]
+fn a_check_hands_a_due_push_to_its_job_and_leaves_a_pr_whose_job_runs() {
+    for (name, jobs) in [
+        ("handed", MockJobSpawning::starts_once(KEY, PrWork::Push)),
+        ("runs", MockJobSpawning::runs(KEY)),
+    ] {
+        let mut world = World::new(name);
+        world.pr(KEY, Pr::Pushing, picture("aaaa111"));
+        world.staged(KEY, "aaaa111", "aaaa111");
+        world.reg.run_jobs_on(Arc::new(jobs));
+        let mut git = MockGit::new();
+        no_local_branch(&mut git);
+        git.expect_push_leased().never();
+        let state_dir = world.state_dir.clone();
+        let (writes, reads, branches) =
+            (MockGitHost::new(), MockGitHost::new(), MockGitHost::new());
+        let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+        let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs, None);
+
+        Act::pushes(&mut world.ctx(NOW), &state_dir, &push).unwrap();
+
+        assert_eq!(world.state(KEY), Pr::Pushing, "{name}");
+        assert!(world.staged_heads(KEY).is_some(), "{name}");
+    }
 }

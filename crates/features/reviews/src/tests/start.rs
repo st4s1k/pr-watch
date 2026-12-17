@@ -144,6 +144,8 @@ mod parts {
     use prw_core::notifier::MockNotifier;
     use prw_core::PlanError;
     use prw_pr::picture::Picture;
+    use prw_store::prjob::MockJobSpawning;
+    use std::sync::Arc;
 
     const ID: &str = "orders-301-review";
 
@@ -367,6 +369,51 @@ mod parts {
         assert!(left.is_none());
         assert_eq!(lines.len(), 1);
         assert_eq!(lines[0]["span"], "queue.step");
+    }
+
+    fn lined_up(name: &str, jobs: MockJobSpawning) -> World {
+        let mut w = World::new(name);
+        w.watched();
+        w.queued();
+        Entry {
+            at: NOW - 100,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        w.reg.run_jobs_on(Arc::new(jobs));
+        w
+    }
+
+    #[test]
+    fn a_check_hands_a_due_review_to_its_job_and_leaves_a_pr_whose_job_runs() {
+        let review = PrWork::Review { resuming: false };
+        for (name, jobs) in [
+            ("handed", MockJobSpawning::starts_once(KEY, review)),
+            ("runs", MockJobSpawning::runs(KEY)),
+        ] {
+            let mut w = lined_up(name, jobs);
+            let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+            let state = w.ctx(|state_dir, sessions, programs, ctx| {
+                Start::of(state_dir, sessions, programs, &link, &notifier)
+                    .next(ctx)
+                    .unwrap();
+                ReviewPass::of(KEY).state(ctx).unwrap()
+            });
+            assert_eq!(state.as_deref(), Some("queued"), "{name}");
+            assert!(Entry::get(&w.conn, KEY).unwrap().is_some(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_review_whose_job_still_starts_it_takes_a_worker() {
+        let mut w = lined_up("takes-worker", MockJobSpawning::runs(KEY));
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let (free, all) = w.ctx(|state_dir, sessions, programs, ctx| {
+            let start = Start::of(state_dir, sessions, programs, &link, &notifier);
+            (start.plan(ctx).unwrap().0, Rules::at_once(state_dir, PRS))
+        });
+        assert_eq!(free[PRS], all - 1);
     }
 
     #[cfg(unix)]

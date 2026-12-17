@@ -200,7 +200,7 @@ impl PlanLimit {
                 prw_errors::Record::recovered(state_dir, &Self::source(cli));
             }
         }
-        for key in ReviewPass::keys_in(ctx, "running")? {
+        for key in ReviewPass::free_in(ctx, "running")? {
             let Some((session, said, written)) = Self::met(ctx, screen, &key)? else {
                 continue;
             };

@@ -18,8 +18,11 @@ use prw_push::checkout::Checkout;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::Owner;
+use prw_sessions::record::Record;
+use prw_sessions::SessionKey;
 use prw_store::check::Round;
 use prw_store::keep;
+use prw_store::prjob::PrWork;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
@@ -105,7 +108,7 @@ impl<'a> Checks<'a> {
     }
 
     pub fn rerun(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        for key in PullRequest::open_keys(ctx)? {
+        for key in PullRequest::free_keys(ctx)? {
             let picture = ctx.picture(&key)?;
             let Some(repo) = Self::repo_of(ctx.state_dir, &key).filter(|_| {
                 Self::red(&picture)
@@ -253,7 +256,7 @@ impl<'a> Checks<'a> {
     }
 
     pub fn sessions(ctx: &mut Ctx, parts: &CheckParts) -> Result<(), Failure> {
-        for key in PullRequest::open_keys(ctx)? {
+        for key in PullRequest::free_keys(ctx)? {
             CheckSession { key: &key }.start(ctx, parts)?;
         }
         Ok(())
@@ -325,10 +328,45 @@ pub struct CheckSession<'a> {
 
 impl CheckSession<'_> {
     fn start(&self, ctx: &mut Ctx, parts: &CheckParts) -> Result<(), Failure> {
+        let key = self.key;
+        if !ctx.reg.hands_over() {
+            return self.one(ctx, parts);
+        }
+        if !PullRequest::read(ctx, key)?.is_some_and(|pr| pr.is_checking()) {
+            return Ok(());
+        }
+        if let Some(claim) = self.claim(ctx, parts)? {
+            log::action(&format!("{key}: {claim}"));
+            return Ok(());
+        }
+        let held =
+            Record::holding(ctx.conn, key, &SessionKey::Empty, Kind::Check).map_err(usage)?;
+        if let Some(session) = held.first() {
+            log::action(&format!("{key}: {} holds it already", session.id));
+        } else {
+            PullRequest::handed_over(ctx, key, PrWork::Check);
+        }
+        Ok(())
+    }
+
+    pub fn one(&self, ctx: &mut Ctx, parts: &CheckParts) -> Result<(), Failure> {
         if let Some(said) = self.begin(ctx, parts)? {
             log::action(&format!("{}: {}", self.key, said.unwrap_or_else(|why| why)));
         }
         Ok(())
+    }
+
+    fn claim(&self, ctx: &Ctx, parts: &CheckParts) -> Result<Option<String>, Failure> {
+        let picture = ctx.picture(self.key)?;
+        let owner = Owner::of(
+            self.key,
+            picture.ticket.as_ref(),
+            &picture.branch,
+            parts.git,
+        );
+        Ok(owner
+            .held(ctx.conn, ctx.state_dir)
+            .map(|claim| format!("left alone: {claim}")))
     }
 
     pub fn begin(
@@ -343,12 +381,10 @@ impl CheckSession<'_> {
         else {
             return Ok(None);
         };
-        let picture = ctx.picture(key)?;
-        if let Some(claim) = Owner::of(key, picture.ticket.as_ref(), &picture.branch, parts.git)
-            .held(ctx.conn, ctx.state_dir)
-        {
-            return Ok(Some(Err(format!("left alone: {claim}"))));
+        if let Some(claim) = self.claim(ctx, parts)? {
+            return Ok(Some(Err(claim)));
         }
+        let picture = ctx.picture(key)?;
         Ok(Some(match Checks::start(ctx, key, &picture, parts) {
             Ok(said) => Ok(said),
             Err(why) => Err(format!("no check session ({}): {why}", kept.job)),

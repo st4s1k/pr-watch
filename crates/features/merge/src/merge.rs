@@ -32,7 +32,7 @@ impl<'a> Merge<'a> {
             return Ok(());
         }
         let mut over: HashSet<String> = unread.iter().cloned().collect();
-        for key in PullRequest::open_keys(ctx)? {
+        for key in PullRequest::free_keys(ctx)? {
             let Some(kept) = PullRequest::read(ctx, &key)?
                 .filter(PullRequest::is_merging)
                 .map(PullRequest::into_kept)

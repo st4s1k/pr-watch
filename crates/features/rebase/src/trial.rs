@@ -15,7 +15,6 @@ use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use crate::approved::Approved;
-use crate::rebase::By;
 use crate::turn::Turn;
 use crate::unsaved::Worktree;
 use crate::Error;
@@ -225,8 +224,9 @@ impl Trial<'_> {
             git: self.git,
             branches: self.branches,
         };
-        let turn = Turn::take(self.state_dir, By::Check).ok().flatten();
-        if turn.is_some() && tree.stopped_at(picture.head_str()) {
+        if Turn::at_rest(self.state_dir, &picture.key, || {
+            tree.stopped_at(picture.head_str())
+        }) {
             picture.main_diff.conflicts = true;
         }
     }

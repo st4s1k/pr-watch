@@ -45,3 +45,5 @@ holds the disk, `detach` retries with `-force` and the log says so.
 the image sits within 10 GB of used space. Otherwise it logs how much came back, and Health keeps showing the waste.
 After two no-gain compacts in a row, the net deletes the image and builds a fresh one. Rebuilding drops cached cargo
 targets, which is safe because no source files live on the builds disk.
+
+Then (2026-12-17, the dev chat added it). The net deleted every idle target of every disk when one disk ran low: on 12-17 a low builds disk took the main-disk targets of agents at work, and their next builds started from zero (load 90 to 150). Now a low disk makes only the targets on that disk candidates, oldest first. The free space is read again after each delete, and the net stops at a goal above the limit (builds disk 20 GB, main disk 40 GB). The newest full target of each disk stays, the idle 24 h rule included. A hand build's folder in `state/hand-builds.json` is held like a lane's folder, also between two cargo calls.

@@ -1,5 +1,6 @@
 mod busy;
 mod disk;
+mod room;
 mod worktrees;
 mod world;
 
@@ -8,6 +9,7 @@ pub use world::{Real, World};
 use crate::cmds::devhome::DevHome;
 use busy::Busy;
 use disk::Disk;
+use room::Room;
 
 use crate::buildsdisk::{CompactReport, COMPACTED_MARK, WASTE_GB};
 use crate::cmds::files::say;
@@ -59,7 +61,9 @@ struct Candidate {
     folder: PathBuf,
     target: PathBuf,
     why: String,
+    low: bool,
     in_clone: bool,
+    on_builds: bool,
 }
 
 pub struct TargetSweep;
@@ -475,63 +479,32 @@ impl TargetSweep {
             .is_ok_and(|at| now.duration_since(at).map_or(true, |d| d.as_secs() < HOUR))
     }
 
-    fn clone_candidates(
-        w: &dyn World,
-        tools: &Path,
-        now: SystemTime,
-        free: f64,
-        seen: &mut Option<Busy>,
-    ) -> Vec<Candidate> {
+    fn clone_candidates(w: &dyn World, tools: &Path, seen: &mut Option<Busy>) -> Vec<Candidate> {
         let Some(clone) = tools.parent() else {
             return vec![];
         };
-        let targets = Self::clone_targets(clone);
-        if targets.is_empty() {
-            return vec![];
-        }
-        let mut found = vec![];
-        for target in targets {
-            if seen.get_or_insert_with(|| Busy::of(w)).holds(&target) {
-                continue;
-            }
-            let newest = Disk::newest(&target);
-            let why = if free < LOW_GB {
-                format!("free disk {free:.0} GB")
-            } else {
-                let Some(idle) = newest
-                    .map(|n| now.duration_since(n).map_or(0, |d| d.as_secs()))
-                    .filter(|i| *i >= IDLE)
-                else {
-                    continue;
-                };
-                format!("idle {} h", idle / HOUR)
-            };
-            found.push(Candidate {
-                newest,
+        Self::clone_targets(clone)
+            .into_iter()
+            .filter(|target| !seen.get_or_insert_with(|| Busy::of(w)).holds(target))
+            .map(|target| Candidate {
+                newest: Disk::newest(&target),
                 folder: clone.to_path_buf(),
                 target,
-                why,
+                why: String::new(),
+                low: false,
                 in_clone: true,
-            });
-        }
-        found
+                on_builds: false,
+            })
+            .collect()
     }
 
-    pub fn net_at(w: &dyn World, tools: &Path, places: &[PathBuf]) -> String {
-        let now = w.now();
-        let free = places.first().map_or(100.0, |p| w.free_gb(p));
-        let builds_free = w.builds_free_gb();
-        let low_builds = builds_free.is_some_and(|gb| gb < BUILDS_LOW_GB);
+    fn folder_candidates(
+        w: &dyn World,
+        tools: &Path,
+        places: &[PathBuf],
+        seen: &mut Option<Busy>,
+    ) -> Vec<Candidate> {
         let state = DevHome::of(tools).join("state");
-        let mark = state.join("target-sweep.at");
-        let mut said: Vec<String> = Self::compact(w, tools, free).into_iter().collect();
-        if Self::within_the_hour(&mark, now) && free >= LOW_GB && !low_builds {
-            return said.join("\n");
-        }
-        if let Err(why) = fs::write(&mark, "") {
-            say(tools, &format!("target-sweep: {}: {why}", mark.display()));
-        }
-        let mut seen: Option<Busy> = None;
         let disk = w.builds_disk();
         let folders: Vec<PathBuf> = places.iter().flat_map(|p| Disk::folders(p)).collect();
         let alone: Vec<PathBuf> = Disk::folders(&disk)
@@ -545,7 +518,7 @@ impl TargetSweep {
             let targets = Self::targets_in(&twin);
             (twin, targets)
         }));
-        let mut candidates: Vec<Candidate> = vec![];
+        let mut found = vec![];
         for (folder, targets) in each {
             if targets.is_empty() {
                 continue;
@@ -555,33 +528,61 @@ impl TargetSweep {
             {
                 continue;
             }
-            for target in targets {
-                let newest = Disk::newest(&target);
-                let why = if free < LOW_GB {
-                    format!("free disk {free:.0} GB")
-                } else if let Some(gb) = builds_free.filter(|gb| *gb < BUILDS_LOW_GB) {
-                    format!("builds disk {gb:.0} GB free")
-                } else {
-                    let Some(idle) = newest
-                        .map(|n| now.duration_since(n).map_or(0, |d| d.as_secs()))
-                        .filter(|i| *i >= IDLE)
-                    else {
-                        continue;
-                    };
-                    format!("idle {} h", idle / HOUR)
-                };
-                candidates.push(Candidate {
-                    newest,
-                    folder: folder.clone(),
-                    target,
-                    why,
-                    in_clone: false,
-                });
-            }
+            found.extend(targets.into_iter().map(|target| Candidate {
+                newest: Disk::newest(&target),
+                folder: folder.clone(),
+                on_builds: Room::on_builds(&target, &disk),
+                target,
+                why: String::new(),
+                low: false,
+                in_clone: false,
+            }));
         }
-        candidates.extend(Self::clone_candidates(w, tools, now, free, &mut seen));
-        candidates.sort_by_key(|c| c.newest);
-        for c in candidates {
+        found
+    }
+
+    fn seeds(entries: &mut [Candidate]) -> Vec<usize> {
+        entries.sort_by_key(|c| std::cmp::Reverse(c.newest));
+        let mut seeds = vec![];
+        for on_builds in [false, true] {
+            let newest = entries.iter().position(|c| {
+                c.on_builds == on_builds && !Disk::fingerprints(&c.target).is_empty()
+            });
+            seeds.extend(newest);
+        }
+        seeds
+    }
+
+    fn picked(entries: Vec<Candidate>, room: &Room, now: SystemTime) -> Vec<Candidate> {
+        let mut entries = entries;
+        let seeds = Self::seeds(&mut entries);
+        let mut picked: Vec<Candidate> = entries
+            .into_iter()
+            .enumerate()
+            .filter(|(at, _)| !seeds.contains(at))
+            .filter_map(|(_, mut c)| {
+                let (why, low) = room.why(c.on_builds, c.newest, now)?;
+                c.why = why;
+                c.low = low;
+                Some(c)
+            })
+            .collect();
+        picked.sort_by_key(|c| c.newest);
+        picked
+    }
+
+    fn delete_oldest(
+        w: &dyn World,
+        tools: &Path,
+        places: &[PathBuf],
+        picked: Vec<Candidate>,
+    ) -> Vec<String> {
+        let state = DevHome::of(tools).join("state");
+        let mut said = vec![];
+        for c in picked {
+            if c.low && Room::read(w, places).reached(c.on_builds) {
+                continue;
+            }
             let ok = if c.in_clone {
                 !Busy::in_use(w, &c.target)
             } else {
@@ -591,12 +592,32 @@ impl TargetSweep {
                 said.extend(Self::delete(tools, &c.target, &c.why));
             }
         }
+        said
+    }
+
+    pub fn net_at(w: &dyn World, tools: &Path, places: &[PathBuf]) -> String {
+        let now = w.now();
+        let room = Room::read(w, places);
+        let state = DevHome::of(tools).join("state");
+        let mark = state.join("target-sweep.at");
+        let mut said: Vec<String> = Self::compact(w, tools, room.main).into_iter().collect();
+        if Self::within_the_hour(&mark, now) && room.main >= LOW_GB && !room.builds_low() {
+            return said.join("\n");
+        }
+        if let Err(why) = fs::write(&mark, "") {
+            say(tools, &format!("target-sweep: {}: {why}", mark.display()));
+        }
+        let mut seen: Option<Busy> = None;
+        let mut entries = Self::folder_candidates(w, tools, places, &mut seen);
+        entries.extend(Self::clone_candidates(w, tools, &mut seen));
+        let picked = Self::picked(entries, &room, now);
+        said.extend(Self::delete_oldest(w, tools, places, picked));
         said.extend(worktrees::Worktrees::prune_at(
             w, tools, places, now, &mut seen,
         ));
         if let Some(why) = crate::cmds::linuxtest::should_remove_target_volume(
             w.linux_target_gb(),
-            Some(free),
+            Some(room.main),
             LOW_GB,
             w.linux_test_running(),
         ) {

@@ -662,7 +662,10 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
 - `drop` runs when an agent stops. Its worktree loses its `target/` folders (a SubagentStop hook, `prw-dev run setup
   hooks`). A hand build that keeps its worktree runs it itself. The tools runner removes its worktree whole.
 - `net` is the watchdog's, at most once an hour. It deletes each `target/` folder of a work folder or agent worktree that
-  nothing changed for 24 hours. Under 30 GB free disk it skips the wait. Each delete is one queue.log line with the GB.
+  nothing changed for 24 hours. Under 30 GB free disk it skips the wait for the targets on the main disk; under 10 GB
+  free on the builds disk, for the targets on that disk. It deletes the oldest first, reads the free space again after
+  each delete and stops at 40 GB (main disk) or 20 GB (builds disk). The newest full target of each disk always stays.
+  Each delete is one queue.log line with the GB.
   It also sweeps the main checkout's `target/`, `dev/ticketboard/crates/ticketboard/target/`,
   `dev/board-window/target/debug`, `dev/board-window/target/tmp`, and any leftover old target folder under the same
   rules. It keeps `dev/board-window/target/release` and skips only a target that a running process works in or names.
@@ -678,9 +681,10 @@ The builds disk (2026-11-24): every cargo write went through fseventsd. At load 
 The runners' check, the tests job, the release, `prw-dev run check`, and runner build, fix, check, plan, and review
 agent sessions set `CARGO_TARGET_DIR` to `<disk>/<work folder>/<crate folder>/target` (`board-window/src/buildsdisk.rs`). Boot and the dev board attach the
 disk; while it is not mounted, cargo builds where it did and `prw-dev run health` says so in one line. The sweep covers
-the disk too: a work folder's twin goes with it. Idle builds-disk targets go after 24 idle hours or when main disk
-free space drops under 30 GB. The image does not shrink while mounted; each attach compacts it first, and so does
-`target-sweep net` at 20 GB of waste.
+the disk too: a work folder's twin goes with it. Idle builds-disk targets go after 24 idle hours or when the builds disk
+has under 10 GB free; a low main disk takes no builds-disk
+target, as none gives main-disk space back until a compact. The image does not shrink while mounted; each attach
+compacts it first, and so does `target-sweep net` at 20 GB of waste.
 
 Each work folder builds in its own twin, `tools` and `tools-N` too (2026-12-04). Workers on different commits overwrite each other's test binaries in a shared folder, so a check ran another worker's code. A shared `tools-shared` folder (2026-12-03) took 150 s at load 36 with three workers from empty; sccache took 208 s at load 97, so the cache was not kept.
 

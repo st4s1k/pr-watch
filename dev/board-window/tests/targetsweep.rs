@@ -53,7 +53,24 @@ enum Containers {
     Running,
 }
 
+struct Gives {
+    target: PathBuf,
+    gb: f64,
+    on_builds: bool,
+}
+
+impl Gives {
+    fn back(gives: &[Gives], on_builds: bool) -> f64 {
+        gives
+            .iter()
+            .filter(|g| g.on_builds == on_builds && !g.target.exists())
+            .map(|g| g.gb)
+            .sum()
+    }
+}
+
 struct Fake {
+    gives: Vec<Gives>,
     procs: Result<Vec<Proc>, String>,
     cwds: Result<Vec<(String, PathBuf)>, String>,
     free: f64,
@@ -140,6 +157,7 @@ impl World for Fake {
     }
     fn builds_free_gb(&self) -> Option<f64> {
         self.builds_free
+            .map(|gb| gb + Gives::back(&self.gives, true))
     }
     fn builds_waste_gb(&self) -> f64 {
         if !self.builds_mounted() {
@@ -164,7 +182,7 @@ impl World for Fake {
         Ok(cwds)
     }
     fn free_gb(&self, _at: &Path) -> f64 {
-        self.free
+        self.free + Gives::back(&self.gives, false)
     }
     fn now(&self) -> SystemTime {
         self.now
@@ -183,6 +201,7 @@ impl World for Fake {
 
 fn idle(hours: u64) -> Fake {
     Fake {
+        gives: vec![],
         procs: Ok(vec![]),
         cwds: Ok(vec![]),
         free: 100.0,
@@ -582,15 +601,9 @@ fn the_net_sweeps_a_twin_with_its_work_folder_and_one_without_only_when_idle() {
         "20 GB free: main-disk target goes"
     );
     assert!(
-        !twin.join("target").exists(),
-        "20 GB free: builds-disk twin goes too"
+        twin.join("target").exists() && alone.join("target").exists(),
+        "20 GB free on the main disk: builds-disk targets stay"
     );
-    assert!(
-        !alone.join("target").exists(),
-        "20 GB free: orphan builds-disk twin goes too"
-    );
-    let twin = folder(&builds.join("dev"));
-    let alone = folder(&builds.join("gone"));
     TargetSweep::net_at(&w(23, 100.0), &tools, &roots);
     assert!(
         twin.join("target").exists(),
@@ -1082,7 +1095,7 @@ fn a_detached_disk_with_no_image_does_not_attach() {
 }
 
 #[test]
-fn a_full_builds_disk_deletes_idle_targets_even_when_main_disk_has_room() {
+fn a_full_builds_disk_deletes_builds_disk_targets_only() {
     let dir = temp("builds-full");
     let tools = dir.join("clone/dev");
     let work = dir.join("pr-watch-work");
@@ -1099,7 +1112,7 @@ fn a_full_builds_disk_deletes_idle_targets_even_when_main_disk_has_room() {
         &tools,
         &[work],
     );
-    assert!(!one.join("target").exists(), "main-disk twin deleted");
+    assert!(one.join("target").exists(), "main-disk target stays");
     assert!(!twin.join("target").exists(), "builds-disk target deleted");
     let said = log(&tools);
     assert!(
@@ -1143,9 +1156,8 @@ fn a_failed_stamp_write_does_not_stop_the_deletion() {
     fs::create_dir_all(tools.join("state/target-sweep.at")).unwrap();
     TargetSweep::net_at(
         &Fake {
-            free: 32.0,
+            free: 20.0,
             builds,
-            builds_free: Some(2.0),
             ..idle(0)
         },
         &tools,
@@ -1448,8 +1460,8 @@ fn low_main_disk_spares_builds_disk_targets_and_active_state_protects_worktrees(
     );
     assert!(!dev.join("target").exists(), "main-disk target deleted");
     assert!(
-        !dev_twin.join("target").exists(),
-        "idle builds-disk twin swept when main disk is low"
+        dev_twin.join("target").exists(),
+        "a builds-disk twin gives the main disk nothing back, so it stays"
     );
     assert!(
         bugfix.join("target").exists() && bugfix_twin.join("target").exists(),
@@ -1887,5 +1899,180 @@ fn net_sweeps_linux_target_volume_by_cap_or_low_disk_and_respects_running_contai
     };
     TargetSweep::net_at(&running_low, &tools, &[dir.join("work")]);
     assert_eq!(running_low.linux_removed.get(), 0);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn full_folder(at: &Path, hours: u64) -> PathBuf {
+    folder(at);
+    put(&at.join("target/debug/.fingerprint/unit-1/lib"), "f");
+    age_tree(&at.join("target"), hours);
+    at.to_path_buf()
+}
+
+fn age_tree(path: &Path, hours: u64) {
+    let at = SystemTime::now() - Duration::from_secs(hours * HOUR);
+    if path.is_dir() {
+        for entry in fs::read_dir(path).unwrap().flatten() {
+            age_tree(&entry.path(), hours);
+        }
+    }
+    fs::File::open(path).unwrap().set_modified(at).unwrap();
+}
+
+fn gives(folders: &[PathBuf], gb: f64, on_builds: bool) -> Vec<Gives> {
+    folders
+        .iter()
+        .map(|f| Gives {
+            target: f.join("target"),
+            gb,
+            on_builds,
+        })
+        .collect()
+}
+
+fn alive(folders: &[PathBuf]) -> Vec<bool> {
+    folders.iter().map(|f| f.join("target").exists()).collect()
+}
+
+#[test]
+fn a_full_builds_disk_deletes_the_oldest_until_the_goal_and_no_more() {
+    let dir = temp("builds-goal");
+    let tools = dir.join("clone/dev");
+    let builds = dir.join("builds");
+    let five: Vec<PathBuf> = (1..=5)
+        .map(|n| full_folder(&builds.join(format!("f{n}")), 10 - n))
+        .collect();
+    TargetSweep::net_at(
+        &Fake {
+            builds: builds.clone(),
+            builds_free: Some(9.0),
+            gives: gives(&five, 6.0, true),
+            ..idle(0)
+        },
+        &tools,
+        &[dir.join("work")],
+    );
+    assert_eq!(alive(&five), [false, false, true, true, true]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn deletes_that_free_nothing_still_leave_the_newest_full_target() {
+    let dir = temp("builds-nothing");
+    let tools = dir.join("clone/dev");
+    let builds = dir.join("builds");
+    let five: Vec<PathBuf> = (1..=5)
+        .map(|n| full_folder(&builds.join(format!("f{n}")), 10 - n))
+        .collect();
+    TargetSweep::net_at(
+        &Fake {
+            builds: builds.clone(),
+            builds_free: Some(9.0),
+            ..idle(0)
+        },
+        &tools,
+        &[dir.join("work")],
+    );
+    assert_eq!(alive(&five), [false, false, false, false, true]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_low_main_disk_deletes_the_oldest_until_its_goal_and_no_more() {
+    let dir = temp("main-goal");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let five: Vec<PathBuf> = (1..=5)
+        .map(|n| full_folder(&work.join(format!("f{n}")), 10 - n))
+        .collect();
+    TargetSweep::net_at(
+        &Fake {
+            free: 25.0,
+            gives: gives(&five, 8.0, false),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert_eq!(alive(&five), [false, false, true, true, true]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn idle_targets_go_but_the_newest_full_one_of_the_disk_stays() {
+    let dir = temp("idle-seed");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let builds = dir.join("builds");
+    let main: Vec<PathBuf> = (1..=3)
+        .map(|n| full_folder(&work.join(format!("m{n}")), n))
+        .collect();
+    let twins: Vec<PathBuf> = (1..=3)
+        .map(|n| full_folder(&builds.join(format!("b{n}")), n))
+        .collect();
+    TargetSweep::net_at(&Fake { builds, ..idle(25) }, &tools, &[work]);
+    assert_eq!(alive(&main), [true, false, false]);
+    assert_eq!(alive(&twins), [true, false, false]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_full_builds_disk_leaves_a_main_disk_target_alone() {
+    let dir = temp("builds-low-main-room");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let builds = dir.join("builds");
+    let on_main = [
+        full_folder(&work.join("m1"), 5),
+        full_folder(&work.join("m2"), 4),
+    ];
+    let on_builds = [
+        full_folder(&builds.join("b1"), 5),
+        full_folder(&builds.join("b2"), 4),
+    ];
+    TargetSweep::net_at(
+        &Fake {
+            builds,
+            builds_free: Some(2.0),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert_eq!(alive(&on_main), [true, true]);
+    assert_eq!(alive(&on_builds), [false, true]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_hand_builds_folder_between_two_cargo_calls_keeps_its_target() {
+    let dir = temp("hand-between");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let builds = dir.join("builds");
+    let hand = full_folder(&work.join("mine"), 9);
+    let twins = [
+        full_folder(&builds.join("mine"), 9),
+        full_folder(&builds.join("other"), 8),
+        full_folder(&builds.join("newest"), 1),
+    ];
+    let folder = hand.display().to_string();
+    assert!(prw_dev::loops::handholds::HandHolds::put(
+        &tools.join("state"),
+        "mine",
+        &folder
+    ));
+    TargetSweep::net_at(
+        &Fake {
+            free: 20.0,
+            builds,
+            builds_free: Some(2.0),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert_eq!(alive(&twins), [true, false, true]);
+    assert!(hand.join("target").exists(), "the work folder's own target");
     let _ = fs::remove_dir_all(&dir);
 }

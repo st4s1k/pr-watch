@@ -35,6 +35,17 @@ impl HandHolds {
             .is_some_and(|hold| Self::live(hold, Self::now()))
     }
 
+    pub fn holds_folder(state: &Path, name: &str) -> bool {
+        let now = Self::now();
+        object(&Self::file(state)).values().any(|hold| {
+            Self::live(hold, now)
+                && hold["folder"]
+                    .as_str()
+                    .and_then(|folder| Path::new(folder).file_name())
+                    .is_some_and(|folder| folder == name)
+        })
+    }
+
     pub fn put(state: &Path, id: &str, folder: &str) -> bool {
         let _ = std::fs::create_dir_all(state);
         let hold = json!({ "folder": folder, "at": Self::now() });

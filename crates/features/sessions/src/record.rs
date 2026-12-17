@@ -316,7 +316,7 @@ impl Record {
             .query_map(
                 &format!(
                     "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND {HOLDS}
-                     AND (kind != 'review' OR ?3 = 'review') AND ((kind = 'chat') = (?3 = 'chat')) AND ((kind = 'local') = (?3 = 'local'))
+                     AND (kind != 'review' OR ?3 = 'review') AND ((kind = 'chat') = (?3 = 'chat')) AND ((kind = 'local') = (?3 = 'local')) AND ((kind = 'watch') = (?3 = 'watch'))
                      ORDER BY since, id"
                 ),
                 params![pr, key, kind],
@@ -349,8 +349,10 @@ impl Record {
             };
             if let Some(id) = before {
                 tx.exec(
-                    "UPDATE sessions SET state = 'starting', host = id, began = ?2, event = '', event_at = 0, now = '',
-                         tool = '', tool_at = 0, restarted = 0, folder = ?3, pass = ?4, ended_why = '' WHERE id = ?1",
+                    &format!(
+                        "UPDATE sessions SET state = 'starting', host = id, began = ?2, {FRESH_RUN},
+                             restarted = 0, folder = ?3, pass = ?4 WHERE id = ?1"
+                    ),
                     params![&id, wanted.began, wanted.folder, wanted.pass],
                 )?;
                 return Ok(Claim::Resumed(id));
@@ -699,7 +701,7 @@ impl Record {
     pub fn restart(conn: &mut Db, id: &SessionId, began: i64) -> Result<(), Error> {
         conn.write(|tx| {
             tx.exec(
-                "UPDATE sessions SET state = 'starting', host = id, began = ?2 WHERE id = ?1",
+                &format!("UPDATE sessions SET state = 'starting', host = id, began = ?2, {FRESH_RUN} WHERE id = ?1"),
                 params![id, began],
             )?;
             Ok(())
@@ -768,6 +770,8 @@ pub enum Claim {
 }
 
 const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt, pass, cli, cli_why, cli_model, cli_effort, continued_from, ended_why";
+
+const FRESH_RUN: &str = "event = '', event_at = 0, now = '', tool = '', tool_at = 0, doing = '', waits = '', waits_on = '', line_at = 0, ended_why = ''";
 
 const HOLDS: &str = "((?1 != '' AND pr = ?1) OR (?1 = '' AND pr = '' AND ?2 != '' AND key = ?2))";
 

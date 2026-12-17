@@ -560,3 +560,78 @@ fn the_solving_sessions_are_the_live_conflict_rows_of_a_pr_in_the_order_of_all_r
     assert!(wanted.len() > 3);
     assert_eq!(Record::solving(&conn).unwrap(), wanted);
 }
+
+#[test]
+fn a_watch_session_looking_at_a_ticket_does_not_hold_it() {
+    let mut conn = memory();
+    let on = |id: &str, kind: Kind| Record {
+        kind,
+        key: SessionKey::parse("PRJ-1"),
+        state: "starting".into(),
+        ..Record::new(sid(id))
+    };
+    Record::claim(&mut conn, &on("PRJ-1-watch", Kind::Watch), false).unwrap();
+
+    let build = Record::claim(&mut conn, &on("PRJ-1-orders-build", Kind::Build), false).unwrap();
+    assert_eq!(build, Claim::Placed(sid("PRJ-1-orders-build")));
+
+    let second_watch = Record::claim(&mut conn, &on("PRJ-1-watch-2", Kind::Watch), false).unwrap();
+    assert_eq!(second_watch, Claim::Has(sid("PRJ-1-watch")));
+
+    let mut conn2 = memory();
+    Record::claim(&mut conn2, &on("PRJ-1-orders-build", Kind::Build), false).unwrap();
+    let watch_beside_build =
+        Record::claim(&mut conn2, &on("PRJ-1-watch", Kind::Watch), false).unwrap();
+    assert_eq!(watch_beside_build, Claim::Placed(sid("PRJ-1-watch")));
+}
+
+#[test]
+fn restart_clears_last_run_fields_and_keeps_restarted_and_first_prompt() {
+    let mut conn = memory();
+    let id = sid("PRJ-2-orders-fix");
+    let wanted = Record {
+        kind: Kind::Fix,
+        pr: "orders#2".into(),
+        state: "starting".into(),
+        began: 10,
+        ..Record::new(id.clone())
+    };
+    Record::claim(&mut conn, &wanted, false).unwrap();
+    Record::set_first(&mut conn, &id, "keep me").unwrap();
+    let dirty = Change {
+        state: Some(Session::Working),
+        event: "tool",
+        now: "editing",
+        tool: "Edit",
+        restarted: Some(true),
+        ..Change::default()
+    };
+    Record::change(&mut conn, &id, &dirty, 50).unwrap();
+    Record::set_line(
+        &mut conn,
+        &id,
+        &Line {
+            doing: "reading".into(),
+            waits: "reply".into(),
+            on: "user".into(),
+            at: 60,
+        },
+    )
+    .unwrap();
+    Record::end_as(&mut conn, &id, "old reason").unwrap();
+
+    Record::restart(&mut conn, &id, 200).unwrap();
+
+    let after = Record::get(&conn, &id).unwrap().unwrap();
+    assert_eq!(after.state, "starting");
+    assert_eq!(after.began, 200);
+    assert_eq!(after.event, "");
+    assert_eq!(after.event_at, 0);
+    assert_eq!(after.now, "");
+    assert_eq!(after.tool, "");
+    assert_eq!(after.tool_at, 0);
+    assert_eq!(after.line, Line::default());
+    assert_eq!(after.ended_why, "");
+    assert!(after.restarted);
+    assert_eq!(after.first, "keep me");
+}

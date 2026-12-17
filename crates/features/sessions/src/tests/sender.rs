@@ -284,3 +284,39 @@ fn each_wait_says_its_own_words() {
         assert_eq!(format!("fix-1 {wait}; it is sent {}", wait.until()), said);
     }
 }
+
+#[test]
+fn a_session_started_again_hears_what_is_new_though_its_last_run_waited_on_a_person() {
+    use crate::record::{Claim, Line};
+    let (dir, mut conn, mut session) = world("again");
+    session.kind = prw_core::session::Kind::Fix;
+    assert!(matches!(
+        Record::claim(&mut conn, &session, true).unwrap(),
+        Claim::Placed(_)
+    ));
+    let line = Line {
+        doing: "reading the logs".into(),
+        waits: "the pod names".into(),
+        on: "the user".into(),
+        at: 10,
+    };
+    Record::set_line(&mut conn, &session.id, &line).unwrap();
+    Record::set_state(&mut conn, &session.id, crate::Session::Ended).unwrap();
+
+    session.began = 100;
+    assert!(matches!(
+        Record::claim(&mut conn, &session, true).unwrap(),
+        Claim::Resumed(_)
+    ));
+    let again = Record::get(&conn, &session.id).unwrap().unwrap();
+    let mut sessions = MockSessions::new();
+    sessions.expect_send().returning(|_, _| Ok(()));
+    let told =
+        Sender::new(&dir, &sessions).once(&mut conn, 110, &again, "orders#167", "c2", "fix c2");
+
+    assert!(
+        told.unwrap(),
+        "the new finding is kept back by the last run's line: {:?}",
+        again.line
+    );
+}

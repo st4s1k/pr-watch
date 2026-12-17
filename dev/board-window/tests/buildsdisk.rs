@@ -172,12 +172,26 @@ fn a_program_that_runs_from_the_disk_never_waits() {
 
 struct Attached(PathBuf);
 
+impl Attached {
+    fn detach(&self, force: bool) -> bool {
+        let mut hdiutil = Command::new("/usr/bin/hdiutil");
+        hdiutil.arg("detach").arg(&self.0);
+        if force {
+            hdiutil.arg("-force");
+        }
+        hdiutil.output().is_ok_and(|out| out.status.success())
+    }
+}
+
 impl Drop for Attached {
     fn drop(&mut self) {
-        let _ = Command::new("/usr/bin/hdiutil")
-            .args(["detach", "-force"])
-            .arg(&self.0)
-            .output();
+        for _ in 0..5 {
+            if self.detach(false) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        self.detach(true);
     }
 }
 
@@ -200,6 +214,7 @@ fn the_used_space_of_a_disk_larger_than_the_main_disks_free_room_is_its_own() {
         .unwrap();
     assert!(made.status.success(), "{made:?}");
     disk.attach().unwrap();
+    fs::write(disk.mount().join(".metadata_never_index"), "").unwrap();
     let attached = Attached(disk.mount().to_path_buf());
     let mount = disk.mount().to_path_buf();
     let big = disk.mount().join("big");

@@ -327,58 +327,59 @@ fn a_refused_prw_read_job_or_save_names_the_scratchpad_and_is_info() {
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
 
+    for allowed in [
+        "pr-watch read job auth 708335 708335.log",
+        "pr-watch read save auth 10 src/a.rs a.rs",
+    ] {
+        let out = hook(
+            &s,
+            &review,
+            &json!({
+                "tool_name": "Bash",
+                "tool_input": {"command": allowed},
+                "cwd": folder,
+                "session_id": "sess-1"
+            }),
+        );
+        assert_eq!(out.code, 0, "{allowed}: {}", out.err);
+    }
+
     let job = hook(
         &s,
         &review,
         &json!({
             "tool_name": "Bash",
-            "tool_input": {"command": "pr-watch read job auth 708335 708335.log"},
+            "tool_input": {"command": "pr-watch read job auth 708335 /etc/708335.log"},
             "cwd": folder,
             "session_id": "sess-1"
         }),
     );
     assert!(refused(&job), "{}", job.err);
-    assert!(
-        job.err.contains("sess-1/scratchpad/<job-id>.log"),
-        "{}",
-        job.err
-    );
-    assert!(!job.err.contains("<scratchpad>"), "{}", job.err);
-    let hint = nothing_to_add(&s, "pr-watch read job auth 708335");
-    assert!(hint.contains("sess-1/scratchpad/<job-id>.log"), "{hint}");
+    assert!(job.err.contains("outside your folders"), "{}", job.err);
+    nothing_to_add(&s, "pr-watch read job auth 708335 /etc/708335.log");
 
     let save = hook(
         &s,
         &review,
         &json!({
             "tool_name": "Bash",
-            "tool_input": {"command": "pr-watch read save auth 10 src/a.rs a.rs"},
+            "tool_input": {"command": "pr-watch read save auth 10 src/a.rs /tmp/claude-1000/-proj/sess-2/scratchpad/a.rs"},
             "cwd": folder,
             "session_id": "sess-1"
         }),
     );
     assert!(refused(&save), "{}", save.err);
-    assert!(
-        save.err.contains("sess-1/scratchpad/<name>"),
-        "{}",
-        save.err
-    );
-    assert!(!save.err.contains("<scratchpad>"), "{}", save.err);
-    let hint = nothing_to_add(&s, "pr-watch read save auth 10");
-    assert!(hint.contains("sess-1/scratchpad/<name>"), "{hint}");
+    assert!(save.err.contains("outside your folders"), "{}", save.err);
+    nothing_to_add(&s, "pr-watch read save auth 10 src/a.rs");
 
-    let no_session = bash(
-        &s,
-        &review,
-        &folder,
-        "pr-watch read job auth 708335 708335.log",
-    );
-    assert!(refused(&no_session), "{}", no_session.err);
+    let missing = bash(&s, &review, &folder, "pr-watch read job auth 708335");
+    assert!(refused(&missing), "{}", missing.err);
     assert!(
-        no_session.err.contains("<scratchpad>/<job-id>.log"),
+        missing.err.contains("folders or scratchpad"),
         "{}",
-        no_session.err
+        missing.err
     );
+    nothing_to_add(&s, "pr-watch read job auth 708335");
 }
 
 #[test]

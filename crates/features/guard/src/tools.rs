@@ -112,7 +112,7 @@ impl<'a> ToolCall<'a> {
         }
     }
 
-    fn read(&self, path: &str) -> Result<(), Error> {
+    pub(crate) fn read(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
         if limits.may_read(path, cwd) || limits.is_own_tool_output(path, cwd, self.session.as_ref())
         {
@@ -122,7 +122,7 @@ impl<'a> ToolCall<'a> {
         }
     }
 
-    fn write(&self, path: &str) -> Result<(), Error> {
+    pub(crate) fn write(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
         if path.is_empty() {
             return Err(Error::Refused(format!(

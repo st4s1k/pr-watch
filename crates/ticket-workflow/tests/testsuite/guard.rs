@@ -455,11 +455,13 @@ fn a_review_saves_a_job_log_only_into_its_own_scratchpad() {
     };
     let own = run(&format!("pr-watch read job orders 671598 {}", pad("s1")));
     assert_eq!(own.code, 0, "{}", own.err);
+    let local = run("pr-watch read job orders 671598 x.log");
+    assert_eq!(local.code, 0, "{}", local.err);
     assert!(refused(&run(&format!(
         "pr-watch read job orders 671598 {}",
         pad("s2")
     ))));
-    assert!(refused(&run("pr-watch read job orders 671598 x.log")));
+    assert!(refused(&run("pr-watch read job orders 671598 /etc/x.log")));
     assert!(refused(&run("pr-watch read job orders 671598")));
     let redirect = run(&format!(
         "gh api repos/acme/orders/actions/jobs/671598/logs > {}",
@@ -487,12 +489,14 @@ fn a_review_saves_a_pr_file_only_into_its_own_scratchpad() {
         pad("s1")
     ));
     assert_eq!(own.code, 0, "{}", own.err);
+    let local = run("pr-watch read save orders 7 docs/a.png a.png");
+    assert_eq!(local.code, 0, "{}", local.err);
     assert!(refused(&run(&format!(
         "pr-watch read save orders 7 docs/a.png {}",
         pad("s2")
     ))));
     assert!(refused(&run(
-        "pr-watch read save orders 7 docs/a.png a.png"
+        "pr-watch read save orders 7 docs/a.png /etc/a.png"
     )));
     assert!(refused(&run("pr-watch read save orders 7 docs/a.png")));
 }

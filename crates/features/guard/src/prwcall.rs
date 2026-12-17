@@ -10,6 +10,272 @@ use crate::Error;
 
 const FLAGS: [&str; 1] = ["--state-dir"];
 
+#[derive(Clone, Copy)]
+pub(crate) enum Io {
+    In,
+    Out,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Pos {
+    At(usize),
+    Rest(usize),
+    After(usize, &'static str),
+    AfterAtPrefix(usize, &'static str),
+}
+
+pub(crate) struct FileRule {
+    pub(crate) word: Word,
+    pub(crate) form: &'static str,
+    pub(crate) pos: Option<Pos>,
+    pub(crate) flags: &'static [&'static str],
+    pub(crate) io: Io,
+    pub(crate) required: bool,
+}
+
+pub(crate) const FILE_RULES: &[FileRule] = &[
+    FileRule {
+        word: Word::Review,
+        form: "post",
+        pos: Some(Pos::At(4)),
+        flags: &[],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Review,
+        form: "reply",
+        pos: Some(Pos::At(5)),
+        flags: &[],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Review,
+        form: "edit",
+        pos: Some(Pos::At(5)),
+        flags: &[],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Review,
+        form: "end-pass",
+        pos: None,
+        flags: &["--note"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Review,
+        form: "self-end",
+        pos: None,
+        flags: &["--file"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Jira,
+        form: "fetch",
+        pos: Some(Pos::At(3)),
+        flags: &[],
+        io: Io::Out,
+        required: false,
+    },
+    FileRule {
+        word: Word::Jira,
+        form: "attachments",
+        pos: Some(Pos::At(3)),
+        flags: &[],
+        io: Io::Out,
+        required: false,
+    },
+    FileRule {
+        word: Word::Jira,
+        form: "description",
+        pos: Some(Pos::After(3, "get")),
+        flags: &[],
+        io: Io::Out,
+        required: false,
+    },
+    FileRule {
+        word: Word::Jira,
+        form: "render",
+        pos: Some(Pos::At(2)),
+        flags: &[],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Jira,
+        form: "comment",
+        pos: Some(Pos::At(3)),
+        flags: &[],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Jira,
+        form: "qa",
+        pos: Some(Pos::At(3)),
+        flags: &[],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Jira,
+        form: "row",
+        pos: Some(Pos::At(4)),
+        flags: &[],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Jira,
+        form: "line",
+        pos: Some(Pos::At(5)),
+        flags: &[],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Read,
+        form: "job",
+        pos: Some(Pos::At(4)),
+        flags: &[],
+        io: Io::Out,
+        required: true,
+    },
+    FileRule {
+        word: Word::Read,
+        form: "run-log",
+        pos: Some(Pos::At(4)),
+        flags: &[],
+        io: Io::Out,
+        required: true,
+    },
+    FileRule {
+        word: Word::Read,
+        form: "save",
+        pos: Some(Pos::At(5)),
+        flags: &[],
+        io: Io::Out,
+        required: true,
+    },
+    FileRule {
+        word: Word::PrEdit,
+        form: "",
+        pos: None,
+        flags: &["--body-file"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::PrComment,
+        form: "",
+        pos: None,
+        flags: &["--body-file"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::PrStaged,
+        form: "",
+        pos: None,
+        flags: &["--message-file", "--body-file"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::FixesStaged,
+        form: "",
+        pos: None,
+        flags: &["--note"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::FixesStaged,
+        form: "",
+        pos: None,
+        flags: &["--folder"],
+        io: Io::Out,
+        required: false,
+    },
+    FileRule {
+        word: Word::CheckStaged,
+        form: "",
+        pos: None,
+        flags: &["--note"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::CheckStaged,
+        form: "",
+        pos: None,
+        flags: &["--folder"],
+        io: Io::Out,
+        required: false,
+    },
+    FileRule {
+        word: Word::ConflictsSolved,
+        form: "",
+        pos: None,
+        flags: &["--folder"],
+        io: Io::Out,
+        required: false,
+    },
+    FileRule {
+        word: Word::ConflictsCall,
+        form: "",
+        pos: None,
+        flags: &["--folder"],
+        io: Io::Out,
+        required: false,
+    },
+    FileRule {
+        word: Word::Settled,
+        form: "",
+        pos: None,
+        flags: &["--message-file", "--diff", "--folder"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Chat,
+        form: "",
+        pos: None,
+        flags: &["--file"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Question,
+        form: "",
+        pos: None,
+        flags: &["--file"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Writing,
+        form: "check",
+        pos: Some(Pos::Rest(2)),
+        flags: &[],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::TicketDraft,
+        form: "",
+        pos: Some(Pos::AfterAtPrefix(2, "body")),
+        flags: &[],
+        io: Io::In,
+        required: false,
+    },
+];
+
 pub(crate) struct PrwCall<'a> {
     pub(crate) program: &'a str,
     pub(crate) args: &'a [String],
@@ -95,21 +361,12 @@ impl PrwCall<'_> {
             )));
         }
         if word.name == Word::Jira {
-            return self.jira();
-        }
-        if word.name == Word::Read && form == "job" {
-            return self.job();
-        }
-        if word.name == Word::Read && form == "run-log" {
-            return self.run_log();
-        }
-        if word.name == Word::Read && form == "save" {
-            return self.save();
+            self.jira()?;
         }
         if word.name == Word::PrComment && self.call.limits.kind == prw_core::session::Kind::Fix {
-            return self.pr_comment();
+            self.pr_comment()?;
         }
-        Ok(())
+        self.check_files(word.name, if has_forms { form } else { "" })
     }
 
     fn bare_form(&self, name: &str) -> Option<Error> {
@@ -156,39 +413,75 @@ impl PrwCall<'_> {
         }
     }
 
-    fn job(&self) -> Result<(), Error> {
-        let call = self.call;
-        let bin = call.limits.kind.binary();
-        match self.args.get(4) {
-            Some(file)
-                if call
-                    .limits
-                    .is_own_scratchpad(file, &call.cwd, call.session.as_ref()) =>
-            {
-                Ok(())
-            }
-            _ => Err(Error::WrongForm(format!(
-                "{bin} read job writes only into your session's scratchpad: {bin} read job <repo> <job-id> {}/<job-id>.log",
-                self.scratchpad()
-            ))),
+    fn check_files(&self, word: Word, form: &str) -> Result<(), Error> {
+        let mut rules = FILE_RULES
+            .iter()
+            .filter(|rule| rule.word == word && rule.form == form)
+            .peekable();
+        if rules.peek().is_none() {
+            return Ok(());
         }
+        let parsed = Args::parse(self.args).map_err(|why| Error::WrongForm(why.line))?;
+        for rule in rules {
+            self.check_rule(rule, &parsed, word, form)?;
+        }
+        Ok(())
     }
 
-    fn run_log(&self) -> Result<(), Error> {
-        let call = self.call;
-        let bin = call.limits.kind.binary();
-        match self.args.get(4) {
-            Some(file)
-                if call
-                    .limits
-                    .is_own_scratchpad(file, &call.cwd, call.session.as_ref()) =>
-            {
-                Ok(())
+    fn check_rule(
+        &self,
+        rule: &FileRule,
+        parsed: &Args,
+        word: Word,
+        form: &str,
+    ) -> Result<(), Error> {
+        let mut paths = Self::positional_files(rule.pos, &parsed.words());
+        if rule.required && paths.is_empty() {
+            let bin = self.call.limits.kind.binary();
+            return Err(Error::WrongForm(format!(
+                "{bin} {} {form} needs an output file inside your folders or scratchpad",
+                word.as_str()
+            )));
+        }
+        for flag in rule.flags {
+            paths.extend(parsed.all(flag));
+        }
+        for path in paths {
+            let result = match rule.io {
+                Io::In => self.call.read(path),
+                Io::Out => self.call.write(path),
+            };
+            result.map_err(|err| match err {
+                Error::Refused(msg) => Error::KeptOff(msg),
+                other => other,
+            })?;
+        }
+        Ok(())
+    }
+
+    fn positional_files<'a>(pos: Option<Pos>, words: &[&'a str]) -> Vec<&'a str> {
+        match pos {
+            None => Vec::new(),
+            Some(Pos::At(index)) => words.get(index).copied().into_iter().collect(),
+            Some(Pos::Rest(start)) => words.get(start..).unwrap_or(&[]).to_vec(),
+            Some(Pos::After(index, tag)) => {
+                if words.get(index) == Some(&tag) {
+                    words.get(index + 1).copied().into_iter().collect()
+                } else {
+                    Vec::new()
+                }
             }
-            _ => Err(Error::WrongForm(format!(
-                "{bin} read run-log writes only into your session's scratchpad: {bin} read run-log <repo> <run-id> {}/<run-id>.log",
-                self.scratchpad()
-            ))),
+            Some(Pos::AfterAtPrefix(index, tag)) => {
+                if words.get(index) == Some(&tag) {
+                    words
+                        .get(index + 1)
+                        .and_then(|value| value.strip_prefix('@'))
+                        .into_iter()
+                        .collect()
+                } else {
+                    Vec::new()
+                }
+            }
         }
     }
 
@@ -200,34 +493,6 @@ impl PrwCall<'_> {
             )));
         }
         Ok(())
-    }
-
-    fn save(&self) -> Result<(), Error> {
-        let call = self.call;
-        let bin = call.limits.kind.binary();
-        match self.args.get(5) {
-            Some(file)
-                if call
-                    .limits
-                    .is_own_scratchpad(file, &call.cwd, call.session.as_ref()) =>
-            {
-                Ok(())
-            }
-            _ => Err(Error::WrongForm(format!(
-                "{bin} read save writes only into your session's scratchpad: {bin} read save <repo> <pr> <path> {}/<name>",
-                self.scratchpad()
-            ))),
-        }
-    }
-
-    fn scratchpad(&self) -> String {
-        self.call
-            .limits
-            .scratchpad_folder(&self.call.cwd, self.call.session.as_ref())
-            .map_or_else(
-                || "<scratchpad>".to_string(),
-                |folder| folder.display().to_string(),
-            )
     }
 
     fn jira(&self) -> Result<(), Error> {

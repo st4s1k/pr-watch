@@ -1617,14 +1617,14 @@ mod github_writes {
             &s,
             &fix,
             &folder,
-            "ticket-workflow pr-comment orders#7 --body-file /pad/c.md",
+            "ticket-workflow pr-comment orders#7 --body-file c.md",
         );
         assert_eq!(post.code, 0, "{}", post.err);
         let edit = common::guardworld::bash(
             &s,
             &fix,
             &folder,
-            "ticket-workflow pr-comment orders#7 123 --body-file /pad/c.md",
+            "ticket-workflow pr-comment orders#7 123 --body-file c.md",
         );
         assert!(common::guardworld::refused(&edit), "{}", edit.err);
     }

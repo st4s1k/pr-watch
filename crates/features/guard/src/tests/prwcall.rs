@@ -1,4 +1,11 @@
-use crate::world::{bash, hook, limits, refusal_records, refused, world, KINDS};
+use std::path::Path;
+
+use prw_core::cli::Cli;
+use prw_types::ConversationId;
+
+use crate::world::{
+    agy_hook, bash, hook, limits, nothing_to_add, refusal_records, refused, world, KINDS,
+};
 use serde_json::json;
 
 #[test]
@@ -238,4 +245,393 @@ fn plan_and_build_sessions_may_run_prw_decision_while_review_cannot() {
         r#"pr-watch decision API-8153 "Follow the story""#,
     );
     assert!(refused(&review), "{}", review.err);
+}
+
+#[derive(Clone, Copy)]
+enum Mode {
+    In,
+    Out,
+}
+
+fn word_cases(kind: &str, bin: &str, p: &str, second: &str) -> Vec<(String, Mode)> {
+    match kind {
+        "review" => vec![
+            (format!("{bin} review post auth 1 {p}"), Mode::In),
+            (format!("{bin} review reply auth 1 t1 {p}"), Mode::In),
+            (format!("{bin} review edit auth 1 c1 {p}"), Mode::In),
+            (
+                format!("{bin} review end-pass auth 1 --verdict comment --head abc --note {p}"),
+                Mode::In,
+            ),
+            (format!("{bin} review self-end auth 1 --file {p}"), Mode::In),
+            (format!("{bin} jira fetch PRJ-1 {p}"), Mode::Out),
+            (format!("{bin} jira attachments PRJ-1 {p}"), Mode::Out),
+            (format!("{bin} jira description PRJ-1 get {p}"), Mode::Out),
+            (format!("{bin} jira render {p}"), Mode::In),
+            (format!("{bin} read job auth 1 {p}"), Mode::Out),
+            (format!("{bin} read run-log auth 1 {p}"), Mode::Out),
+            (format!("{bin} read save auth 1 src/a.rs {p}"), Mode::Out),
+            (format!("{bin} writing check {p}"), Mode::In),
+        ],
+        "fix" => vec![
+            (
+                format!("{bin} settled auth 1 f1 fixed \"why\" --message-file {p}"),
+                Mode::In,
+            ),
+            (
+                format!("{bin} settled auth 1 f1 fixed \"why\" --diff {p}"),
+                Mode::In,
+            ),
+            (
+                format!("{bin} settled auth 1 f1 fixed \"why\" --folder {p}"),
+                Mode::In,
+            ),
+            (format!("{bin} pr-edit auth#1 --body-file {p}"), Mode::In),
+            (format!("{bin} pr-comment auth#1 --body-file {p}"), Mode::In),
+            (format!("{bin} fixes-staged auth 1 --note {p}"), Mode::In),
+            (format!("{bin} fixes-staged auth 1 --folder {p}"), Mode::Out),
+            (
+                format!("{bin} question PRJ-1 --for dev --blocks none --file {p}"),
+                Mode::In,
+            ),
+            (format!("{bin} jira fetch PRJ-1 {p}"), Mode::Out),
+            (format!("{bin} jira attachments PRJ-1 {p}"), Mode::Out),
+            (format!("{bin} jira description PRJ-1 get {p}"), Mode::Out),
+            (format!("{bin} jira render {p}"), Mode::In),
+            (format!("{bin} read job auth 1 {p}"), Mode::Out),
+            (format!("{bin} read run-log auth 1 {p}"), Mode::Out),
+            (format!("{bin} writing check {p}"), Mode::In),
+        ],
+        "conflict" => vec![
+            (
+                format!("{bin} conflicts-solved auth 1 --folder {p}"),
+                Mode::Out,
+            ),
+            (
+                format!("{bin} conflicts-call auth 1 \"why\" --folder {p}"),
+                Mode::Out,
+            ),
+            (format!("{bin} writing check {p}"), Mode::In),
+        ],
+        "check" => vec![
+            (format!("{bin} check-staged auth 1 --note {p}"), Mode::In),
+            (format!("{bin} check-staged auth 1 --folder {p}"), Mode::Out),
+            (format!("{bin} read job auth 1 {p}"), Mode::Out),
+            (format!("{bin} read run-log auth 1 {p}"), Mode::Out),
+            (format!("{bin} writing check {p}"), Mode::In),
+        ],
+        "plan" => vec![
+            (format!("{bin} chat c1 say \"hi\" --file {p}"), Mode::In),
+            (format!("{bin} chat c1 widget --file {p}"), Mode::In),
+            (
+                format!("{bin} question PRJ-1 --for dev --blocks none --file {p}"),
+                Mode::In,
+            ),
+            (format!("{bin} jira fetch PRJ-1 {p}"), Mode::Out),
+            (format!("{bin} jira attachments PRJ-1 {p}"), Mode::Out),
+            (format!("{bin} jira description PRJ-1 get {p}"), Mode::Out),
+            (format!("{bin} jira render {p}"), Mode::In),
+            (format!("{bin} jira comment PRJ-1 {p}"), Mode::In),
+            (format!("{bin} jira qa PRJ-1 {p}"), Mode::In),
+            (format!("{bin} jira row PRJ-1 orders#1 {p}"), Mode::In),
+            (format!("{bin} jira line PRJ-1 sec m {p}"), Mode::In),
+            (format!("{bin} writing check {p}"), Mode::In),
+        ],
+        "local" => vec![
+            (format!("{bin} jira fetch PRJ-1 {p}"), Mode::Out),
+            (format!("{bin} jira attachments PRJ-1 {p}"), Mode::Out),
+            (format!("{bin} jira description PRJ-1 get {p}"), Mode::Out),
+            (format!("{bin} jira render {p}"), Mode::In),
+            (format!("{bin} jira comment PRJ-1 {p}"), Mode::In),
+            (format!("{bin} writing check {p}"), Mode::In),
+        ],
+        "build" => vec![
+            (
+                format!(
+                    "{bin} pr-staged PRJ-1 --title \"t\" --message-file {p} --body-file {second}"
+                ),
+                Mode::In,
+            ),
+            (format!("{bin} fixes-staged auth 1 --note {p}"), Mode::In),
+            (format!("{bin} fixes-staged auth 1 --folder {p}"), Mode::Out),
+            (format!("{bin} pr-edit auth#1 --body-file {p}"), Mode::In),
+            (
+                format!("{bin} question PRJ-1 --for dev --blocks none --file {p}"),
+                Mode::In,
+            ),
+            (format!("{bin} chat c1 say \"hi\" --file {p}"), Mode::In),
+            (format!("{bin} jira fetch PRJ-1 {p}"), Mode::Out),
+            (format!("{bin} jira attachments PRJ-1 {p}"), Mode::Out),
+            (format!("{bin} jira description PRJ-1 get {p}"), Mode::Out),
+            (format!("{bin} jira render {p}"), Mode::In),
+            (format!("{bin} jira comment PRJ-1 {p}"), Mode::In),
+            (format!("{bin} jira qa PRJ-1 {p}"), Mode::In),
+            (format!("{bin} jira row PRJ-1 orders#1 {p}"), Mode::In),
+            (format!("{bin} jira line PRJ-1 sec m {p}"), Mode::In),
+            (format!("{bin} read job auth 1 {p}"), Mode::Out),
+            (format!("{bin} read run-log auth 1 {p}"), Mode::Out),
+            (format!("{bin} writing check {p}"), Mode::In),
+        ],
+        "watch" => Vec::new(),
+        _ => panic!("unknown kind {kind}"),
+    }
+}
+
+#[test]
+fn word_file_operands_stay_in_session_folders() {
+    let (s, folder) = world();
+    let proj = "/opt/prw-work/repo";
+    let ro = "/opt/prw-ro";
+    let own_jobs = s.state_dir.join("jobs").join("sess-1");
+    let other_jobs = s.state_dir.join("jobs").join("sess-2").join("f");
+    let link = Path::new(&folder).join("link");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("/etc/hosts", &link).unwrap();
+
+    for kind in crate::kinds::guarded() {
+        let own = json!({
+            "kind": kind.word(),
+            "folders": [&folder, proj, own_jobs.to_string_lossy()],
+            "read": [ro],
+            "jira_keys": ["PRJ-1"]
+        })
+        .to_string();
+        let bin = kind.binary();
+        let mut bad = vec![
+            "/etc/hosts".to_string(),
+            "~/outside-dir/file.txt".to_string(),
+            format!("{proj}/../x"),
+            "/opt/prw-state/jobs/sess-2/f".to_string(),
+        ];
+        if cfg!(unix) {
+            bad.push(link.to_string_lossy().into_owned());
+        }
+        for path in &bad {
+            for (cmd, _) in word_cases(kind.word(), bin, path, path) {
+                let out = bash(&s, &own, &folder, &cmd);
+                assert!(refused(&out), "{}: {cmd}: {}", kind.word(), out.err);
+            }
+        }
+        for (cmd, mode) in word_cases(
+            kind.word(),
+            bin,
+            &other_jobs.to_string_lossy(),
+            &other_jobs.to_string_lossy(),
+        ) {
+            if matches!(mode, Mode::Out) {
+                let out = bash(&s, &own, &folder, &cmd);
+                assert!(refused(&out), "{}: {cmd}: {}", kind.word(), out.err);
+            }
+        }
+        for (cmd, mode) in word_cases(kind.word(), bin, &format!("{ro}/f"), &format!("{ro}/f")) {
+            let out = bash(&s, &own, &folder, &cmd);
+            match mode {
+                Mode::Out => assert!(refused(&out), "{}: {cmd}: {}", kind.word(), out.err),
+                Mode::In => assert_eq!(out.code, 0, "{}: {cmd}: {}", kind.word(), out.err),
+            }
+        }
+        if kind.word() == "build" {
+            let ok_first = format!("{folder}/ok.txt");
+            let bad_second = format!("{proj}/../x");
+            for (cmd, _) in word_cases(kind.word(), bin, &ok_first, &bad_second) {
+                if cmd.contains("--body-file") && cmd.contains("pr-staged") {
+                    let out = bash(&s, &own, &folder, &cmd);
+                    assert!(refused(&out), "{cmd}: {}", out.err);
+                }
+            }
+        }
+    }
+
+    let (s2, folder2) = world();
+    let review = limits("review", &folder2, &[]);
+    let out = bash(
+        &s2,
+        &review,
+        &folder2,
+        "pr-watch review post auth 1 /etc/hosts",
+    );
+    assert!(refused(&out), "{}", out.err);
+    nothing_to_add(&s2, "pr-watch review post auth 1 /etc/hosts");
+}
+
+#[test]
+fn word_file_operands_pass_in_allowed_folders() {
+    let (s, folder) = world();
+    let own_jobs = s.state_dir.join("jobs").join("sess-1");
+    let ticket_dir = s.state_dir.join("tickets").join("PRJ-1");
+    let claude_pad = "/tmp/claude-1000/-proj/s1/scratchpad/f";
+    let conv: ConversationId = "conv-1".parse().unwrap();
+    let agy_pad = Cli::Agy
+        .provider()
+        .scratchpad_folder(Path::new(&folder), Some(conv.clone()));
+
+    for kind in crate::kinds::guarded() {
+        let own = json!({
+            "kind": kind.word(),
+            "folders": [&folder, own_jobs.to_string_lossy(), ticket_dir.to_string_lossy()],
+            "jira_keys": ["PRJ-1"]
+        })
+        .to_string();
+        let bin = kind.binary();
+        let places = [
+            format!("{folder}/f"),
+            "f".to_string(),
+            own_jobs.join("f").to_string_lossy().into_owned(),
+            ticket_dir.join("f").to_string_lossy().into_owned(),
+        ];
+        for path in &places {
+            for (cmd, _) in word_cases(kind.word(), bin, path, path) {
+                let out = bash(&s, &own, &folder, &cmd);
+                assert_eq!(out.code, 0, "{}: {cmd}: {}", kind.word(), out.err);
+            }
+        }
+        for (cmd, _) in word_cases(kind.word(), bin, claude_pad, claude_pad) {
+            let call = json!({
+                "tool_name": "Bash",
+                "tool_input": {"command": cmd},
+                "cwd": folder,
+                "session_id": "s1"
+            });
+            let out = hook(&s, &own, &call);
+            assert_eq!(out.code, 0, "{}: {cmd}: {}", kind.word(), out.err);
+        }
+        if let Some(ref pad) = agy_pad {
+            let agy_file = pad.join("f").to_string_lossy().into_owned();
+            for (cmd, _) in word_cases(kind.word(), bin, &agy_file, &agy_file) {
+                let call = json!({
+                    "toolCall": {"name": "run_command", "args": {"CommandLine": cmd}},
+                    "cwd": folder,
+                    "conversationId": conv.as_str()
+                });
+                let out = agy_hook(&s, &own, &call);
+                assert_eq!(out.code, 0, "{}: {cmd}: {}", kind.word(), out.err);
+            }
+        }
+    }
+}
+
+#[test]
+fn read_job_run_log_save_allow_own_jobs_folder_and_ignore_repo_path() {
+    let (s, folder) = world();
+    let own_jobs = s.state_dir.join("jobs").join("sess-1");
+    let other_jobs = s.state_dir.join("jobs").join("sess-2");
+
+    for kind in crate::kinds::guarded() {
+        let spec = crate::kinds::spec(kind);
+        let own = json!({
+            "kind": kind.word(),
+            "folders": [&folder, own_jobs.to_string_lossy()],
+            "jira_keys": []
+        })
+        .to_string();
+        let bin = kind.binary();
+        for (form, ok_cmd, bad_cmd) in [
+            (
+                "job",
+                format!("{bin} read job auth 1 {}", own_jobs.join("1.log").display()),
+                format!(
+                    "{bin} read job auth 1 {}",
+                    other_jobs.join("1.log").display()
+                ),
+            ),
+            (
+                "run-log",
+                format!(
+                    "{bin} read run-log auth 1 {}",
+                    own_jobs.join("1.log").display()
+                ),
+                format!(
+                    "{bin} read run-log auth 1 {}",
+                    other_jobs.join("1.log").display()
+                ),
+            ),
+            (
+                "save",
+                format!(
+                    "{bin} read save auth 1 /outside/in/repo {}",
+                    own_jobs.join("a.rs").display()
+                ),
+                format!(
+                    "{bin} read save auth 1 src/a.rs {}",
+                    other_jobs.join("a.rs").display()
+                ),
+            ),
+        ] {
+            if spec.has_form(prw_action::action::Word::Read, form) {
+                let ok = bash(&s, &own, &folder, &ok_cmd);
+                assert_eq!(ok.code, 0, "{}: {ok_cmd}: {}", kind.word(), ok.err);
+                let bad = bash(&s, &own, &folder, &bad_cmd);
+                assert!(refused(&bad), "{}: {bad_cmd}: {}", kind.word(), bad.err);
+            }
+        }
+    }
+}
+
+#[test]
+fn words_without_file_operands_and_help_unchanged() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &["PRJ-1"]);
+    let fix = limits("fix", &folder, &["PRJ-1"]);
+    for (limits_json, cmd) in [
+        (&plan, "ticket-workflow jira comment --help"),
+        (&plan, "ticket-workflow help"),
+        (&plan, "ticket-workflow jira comment"),
+        (&plan, "ticket-workflow jira row PRJ-1 orders#1 --remove"),
+        (&plan, "ticket-workflow jira line PRJ-1 sec m --remove"),
+        (
+            &fix,
+            "ticket-workflow question PRJ-1 --for dev --file note.json --note",
+        ),
+        (&plan, "ticket-workflow step PRJ-1 plan"),
+    ] {
+        let out = bash(&s, limits_json, &folder, cmd);
+        assert_eq!(out.code, 0, "{cmd}: {}", out.err);
+    }
+}
+
+#[test]
+fn every_usage_file_operand_and_valued_file_flag_has_a_rule() {
+    for flag in prw_action::wire::VALUED {
+        if flag.ends_with("-file") || matches!(flag, "--file" | "--note" | "--diff" | "--folder") {
+            assert!(
+                crate::prwcall::FILE_RULES
+                    .iter()
+                    .any(|rule| rule.flags.contains(&flag)),
+                "file flag {flag} has no entry in FILE_RULES"
+            );
+        }
+    }
+
+    let markers = [
+        "<file>", "<file.", "<dir>", "<json>", "<body", "<path>", "@<file>",
+    ];
+    for kind in crate::kinds::guarded() {
+        let bin = kind.binary();
+        for allowed in crate::kinds::spec(kind).words {
+            if allowed.name == prw_action::action::Word::Libfile {
+                continue;
+            }
+            for &form in allowed.forms {
+                if allowed.name == prw_action::action::Word::Read
+                    && matches!(form, "refs" | "code" | "pr" | "log")
+                {
+                    continue;
+                }
+                let says = allowed.says_for(bin, form);
+                let action_forms = prw_action::action::Action::forms(allowed.name);
+                let has_file = markers
+                    .iter()
+                    .any(|m| says.contains(m) || action_forms.iter().any(|af| af.contains(m)));
+                if has_file {
+                    assert!(
+                        crate::prwcall::FILE_RULES
+                            .iter()
+                            .any(|rule| rule.word == allowed.name && rule.form == form),
+                        "usage for {} ({form}) names a file operand without a FILE_RULES row",
+                        allowed.name
+                    );
+                }
+            }
+        }
+    }
 }

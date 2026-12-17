@@ -68,9 +68,18 @@ impl Wrong {
     }
 
     pub fn joined(sha: &str, title: &str, text: &str) -> Wrong {
+        let said = if text.starts_with("Item words changed:") {
+            format!(
+                "The item \"{title}\" had its words changed while commit {sha} was in its check:\n{text}"
+            )
+        } else {
+            format!(
+                "The item \"{title}\" gained a new part (the maintainer's yes) while commit {sha} was in its check: {text}"
+            )
+        };
         Wrong {
             check: "joined",
-            said: format!("The item \"{title}\" gained a new part (the maintainer's yes) while commit {sha} was in its check: {text}"),
+            said,
             todo: "build that part on top of the commit there, by the item's rules and with its tests; amend the commit there, its subject unchanged; run only the tests you added or changed".to_string(),
             still: "its new part did not build after a fix session".to_string(),
             log: String::new(),

@@ -6,6 +6,14 @@ use super::{short, ShipWorld};
 use crate::reader::shipping::ITEM_CHANGED;
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ItemChange {
+    Same,
+    IdsOnly,
+    Lines(String),
+    Gone,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Flight {
     pub titles: Vec<String>,
@@ -250,20 +258,80 @@ impl Flight {
             .is_some_and(|record| record.sha == sha && !record.pushed && record.checked)
     }
 
+    pub fn note_seen(
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        folder: &str,
+        sha: &str,
+        text: Option<&str>,
+        later: Option<Vec<(String, String)>>,
+    ) {
+        let Some(record) = release.flight(folder).filter(|record| !record.pushed) else {
+            return;
+        };
+        let subject = git.subject(sha);
+        release.set_flight(
+            folder,
+            Some(&Flight {
+                sha: sha.to_string(),
+                subject: if subject.is_empty() {
+                    record.subject
+                } else {
+                    subject
+                },
+                text: text.map_or(record.text, str::to_string),
+                later: later.unwrap_or(record.later),
+                ..record
+            }),
+        );
+    }
+
     pub fn later_changed(
         w: &dyn ShipWorld,
         release: &dyn ShipRelease,
         folder: &str,
         sha: &str,
-    ) -> bool {
+    ) -> ItemChange {
+        Self::later_changed_with(w, release, folder, sha).0
+    }
+
+    pub fn later_changed_with(
+        w: &dyn ShipWorld,
+        release: &dyn ShipRelease,
+        folder: &str,
+        sha: &str,
+    ) -> (ItemChange, Vec<(String, String)>) {
         let later = release
             .flight(folder)
             .filter(|record| !record.pushed)
             .map(|record| record.later)
             .unwrap_or_default();
-        later.iter().any(|(title, text)| {
-            !text.is_empty() && Self::item_changed(w, release, sha, title, Some(text))
-        })
+        let mut diffs = vec![];
+        let mut updated = vec![];
+        let mut ids_only = false;
+        for (title, text) in &later {
+            if text.is_empty() {
+                updated.push((title.clone(), text.clone()));
+                continue;
+            }
+            let (change, current) =
+                Self::item_changed_with(w, release, sha, title, Some(text), None);
+            updated.push((title.clone(), current.unwrap_or_else(|| text.clone())));
+            match change {
+                ItemChange::Gone => return (ItemChange::Gone, vec![]),
+                ItemChange::Lines(diff) => diffs.push(diff),
+                ItemChange::IdsOnly => ids_only = true,
+                ItemChange::Same => {}
+            }
+        }
+        let change = if !diffs.is_empty() {
+            ItemChange::Lines(diffs.join("\n"))
+        } else if ids_only {
+            ItemChange::IdsOnly
+        } else {
+            ItemChange::Same
+        };
+        (change, updated)
     }
 
     pub fn note_pushed(git: &dyn Git, release: &dyn ShipRelease, folder: &str, sha: &str) {
@@ -309,12 +377,156 @@ impl Flight {
         sha: &str,
         title: &str,
         seen: Option<&str>,
-    ) -> bool {
-        if seen.is_none() || w.item_text(title).as_deref() == seen {
-            return false;
+    ) -> ItemChange {
+        Self::item_changed_with(w, release, sha, title, seen, None).0
+    }
+
+    pub fn item_changed_with(
+        w: &dyn ShipWorld,
+        release: &dyn ShipRelease,
+        sha: &str,
+        title: &str,
+        seen: Option<&str>,
+        joined: Option<&str>,
+    ) -> (ItemChange, Option<String>) {
+        if seen.is_none() {
+            return (ItemChange::Same, None);
         }
-        release.say(&format!("  {} not pushed: {ITEM_CHANGED}", short(sha)));
-        true
+        let current = w.item_text(title);
+        let change = Self::text_change(release, sha, seen, current.as_deref(), joined);
+        (change, current)
+    }
+
+    pub fn text_change(
+        release: &dyn ShipRelease,
+        sha: &str,
+        seen: Option<&str>,
+        current: Option<&str>,
+        joined: Option<&str>,
+    ) -> ItemChange {
+        let Some(old) = seen else {
+            return ItemChange::Same;
+        };
+        let Some(new) = current else {
+            release.say(&format!("  {} not pushed: {ITEM_CHANGED}", short(sha)));
+            return ItemChange::Gone;
+        };
+        if old == new {
+            return ItemChange::Same;
+        }
+        if Self::only_ids_or_space(old, new) {
+            release.say(&format!(
+                "  {} item changed only commit ids or whitespace: pushing",
+                short(sha)
+            ));
+            return ItemChange::IdsOnly;
+        }
+        let diff = Self::changed_lines(old, new, joined);
+        if diff.is_empty() {
+            return ItemChange::Same;
+        }
+        release.say(&format!(
+            "  {} item words changed: joining changed lines",
+            short(sha)
+        ));
+        ItemChange::Lines(format!("Item words changed:\n{diff}"))
+    }
+
+    fn only_ids_or_space(old: &str, new: &str) -> bool {
+        let a: Vec<&str> = old.split_whitespace().collect();
+        let b: Vec<&str> = new.split_whitespace().collect();
+        a.len() == b.len()
+            && a.iter()
+                .zip(b.iter())
+                .all(|(x, y)| x == y || Self::same_bar_ids(x, y))
+    }
+
+    fn same_bar_ids(a: &str, b: &str) -> bool {
+        let sa = Self::word_parts(a);
+        let sb = Self::word_parts(b);
+        sa.len() == sb.len()
+            && sa
+                .iter()
+                .zip(sb.iter())
+                .all(|(x, y)| x == y || (Self::is_commit_id(x) && Self::is_commit_id(y)))
+    }
+
+    fn word_parts(s: &str) -> Vec<&str> {
+        let mut out = vec![];
+        let mut start = 0;
+        let bytes = s.as_bytes();
+        while start < bytes.len() {
+            let word = bytes[start].is_ascii_alphanumeric();
+            let mut end = start + 1;
+            while end < bytes.len() && bytes[end].is_ascii_alphanumeric() == word {
+                end += 1;
+            }
+            out.push(&s[start..end]);
+            start = end;
+        }
+        out
+    }
+
+    fn is_commit_id(word: &str) -> bool {
+        (7..=40).contains(&word.len())
+            && word.bytes().all(|b| b.is_ascii_hexdigit())
+            && word.bytes().any(|b| b.is_ascii_digit())
+            && word.bytes().any(|b| b.is_ascii_alphabetic())
+    }
+
+    fn changed_lines(old: &str, new: &str, joined: Option<&str>) -> String {
+        let old_lines: Vec<&str> = old.lines().collect();
+        let new_lines: Vec<&str> = new
+            .lines()
+            .filter(|line| !Self::already_joined(line, joined))
+            .collect();
+        let (m, n) = (old_lines.len(), new_lines.len());
+        let mut lcs = vec![vec![0usize; n + 1]; m + 1];
+        for i in (0..m).rev() {
+            for j in (0..n).rev() {
+                lcs[i][j] = if old_lines[i] == new_lines[j] {
+                    lcs[i + 1][j + 1] + 1
+                } else {
+                    lcs[i + 1][j].max(lcs[i][j + 1])
+                };
+            }
+        }
+        let mut out = vec![];
+        let (mut i, mut j) = (0, 0);
+        while i < m && j < n {
+            if old_lines[i] == new_lines[j] {
+                i += 1;
+                j += 1;
+            } else if lcs[i + 1][j] >= lcs[i][j + 1] {
+                out.push(format!("- {}", old_lines[i]));
+                i += 1;
+            } else {
+                out.push(format!("+ {}", new_lines[j]));
+                j += 1;
+            }
+        }
+        while i < m {
+            out.push(format!("- {}", old_lines[i]));
+            i += 1;
+        }
+        while j < n {
+            out.push(format!("+ {}", new_lines[j]));
+            j += 1;
+        }
+        out.join("\n")
+    }
+
+    fn already_joined(line: &str, joined: Option<&str>) -> bool {
+        let Some(joined) = joined else {
+            return false;
+        };
+        let Some((_, part)) = line
+            .strip_prefix("New part (")
+            .and_then(|rest| rest.split_once("): "))
+        else {
+            return false;
+        };
+        joined.lines().any(|j| j.trim_end() == part.trim_end())
     }
 
     pub fn item_ended(

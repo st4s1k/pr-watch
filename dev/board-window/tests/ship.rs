@@ -663,28 +663,33 @@ fn an_item_parked_during_the_build_is_not_checked_or_pushed() {
 }
 
 #[test]
-fn an_item_changed_since_the_build_began_is_held() {
+fn an_item_changed_since_the_build_began_joins_and_ships() {
     let mut w = kit();
     w.texts = vec![
         Some("The words at the start.".into()),
         Some("New words.".into()),
     ];
-    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
     assert_eq!(
-        w.said.last().unwrap(),
-        "  abc1234 not pushed: its item changed since the build began"
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
+        Shipped::Shipped
     );
-    assert_eq!(
-        w.steps,
-        [
-            "flight app First item.",
-            "fetch",
-            "close joins",
-            "flight app none",
-            "open joins"
-        ],
-        "nothing pushed, the record goes: it is built again"
+    assert!(
+        said(&w, "  abc1234 item words changed: joining changed lines"),
+        "{:?}",
+        w.said
     );
+    assert!(
+        !w.said
+            .iter()
+            .any(|l| l.contains("its item changed since the build began")),
+        "{:?}",
+        w.said
+    );
+    assert_eq!(w.steps_of("fix session"), ["fix session on abc1234def"]);
+    assert_eq!(w.steps_of("push"), ["push fixed00"]);
+    assert!(w.prompts[0].contains("- The words at the start."));
+    assert!(w.prompts[0].contains("+ New words."));
 }
 
 #[test]
@@ -700,9 +705,14 @@ fn a_resumed_ship_keeps_its_record_and_judges_an_edit_by_the_recorded_text() {
     };
     w.flights = vec![("app".into(), record)];
     w.texts = vec![Some("New.".into())];
-    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
-    assert!(w.flights.is_empty(), "{:?}", w.flights);
-    assert_eq!(w.steps_of("push"), Vec::<&str>::new());
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.steps_of("fix session"), ["fix session on abc1234def"]);
+    assert_eq!(w.steps_of("push"), ["push fixed00"]);
+    assert!(w.prompts[0].contains("- Old.") && w.prompts[0].contains("+ New."));
 }
 
 #[test]
@@ -1653,7 +1663,7 @@ fn a_binary_that_does_not_start_names_its_exec_error() {
 }
 
 #[test]
-fn an_edit_of_a_later_item_on_a_resumed_record_holds_it_and_a_checked_record_skips_the_checks() {
+fn an_edit_of_a_later_item_on_a_resumed_record_joins_and_a_checked_record_skips_the_checks() {
     let mut w = kit();
     let record = Flight {
         titles: vec![TITLE.into(), "Second item.".into()],
@@ -1665,10 +1675,21 @@ fn an_edit_of_a_later_item_on_a_resumed_record_holds_it_and_a_checked_record_ski
         ..Default::default()
     };
     w.flights = vec![("app".into(), record)];
-    w.texts = vec![Some("T.".into()), Some("T.".into()), Some("New.".into())];
-    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
-    assert!(w.flights.is_empty(), "{:?}", w.flights);
-    assert_eq!(w.steps_of("push"), Vec::<&str>::new());
+    w.texts = vec![
+        Some("T.".into()),
+        Some("T.".into()),
+        Some("New.".into()),
+        Some("T.".into()),
+        Some("New.".into()),
+    ];
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.steps_of("fix session"), ["fix session on abc1234def"]);
+    assert_eq!(w.steps_of("push"), ["push fixed00"]);
+    assert!(w.prompts[0].contains("- Old.") && w.prompts[0].contains("+ New."));
     assert!(
         w.steps_of("syntax").is_empty() && w.steps_of("cargo").is_empty(),
         "{:?}",
@@ -2586,4 +2607,174 @@ fn a_failed_train_push_reuses_the_check_of_its_tip() {
     );
     assert_eq!(w.steps_of("cargo"), Vec::<&str>::new());
     assert_eq!(w.steps_of("push"), ["push tip5678"]);
+}
+
+#[test]
+fn item_changed_only_ids_or_whitespace_is_pushed_without_session() {
+    let mut own = kit();
+    own.texts = vec![
+        Some("See commit (09b9e2c5e) and `733c6b7`.\n".into()),
+        Some("See commit (deadbeef1) and `a1b2c3d`.\n".into()),
+    ];
+    assert_eq!(
+        shipkit::ship(&mut own, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(own.steps_of("fix session"), Vec::<&str>::new());
+    assert_eq!(own.steps_of("push"), ["push abc1234def"]);
+    assert!(said(
+        &own,
+        "  abc1234 item changed only commit ids or whitespace: pushing"
+    ));
+
+    let mut space = kit();
+    space.texts = vec![
+        Some("Line one.\nLine two.\n".into()),
+        Some("Line  one.\r\n\nLine two.   \r\n".into()),
+    ];
+    assert_eq!(
+        shipkit::ship(&mut space, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(space.steps_of("fix session"), Vec::<&str>::new());
+    assert_eq!(space.steps_of("push"), ["push abc1234def"]);
+
+    let mut train_w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    train_w.texts = vec![
+        Some("See 09b9e2c5e and 733c6b7.\n".into()),
+        Some("See deadbeef1 and a1b2c3d.\n".into()),
+    ];
+    let train = FakeShipTrain::shipping("pushed999");
+    assert_eq!(
+        shipkit::ship_with_train(&mut train_w, &train, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(train_w.steps_of("fix session"), Vec::<&str>::new());
+    assert_eq!(train.joined.borrow().as_slice(), [SHA]);
+}
+
+#[test]
+fn numbers_and_words_are_not_treated_as_commit_ids() {
+    let mut digits = kit();
+    digits.texts = vec![
+        Some("Limit is 1234567.".into()),
+        Some("Limit is 7654321.".into()),
+    ];
+    digits.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        shipkit::ship(&mut digits, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(
+        digits.steps_of("fix session"),
+        ["fix session on abc1234def"]
+    );
+
+    let mut word = kit();
+    word.texts = vec![
+        Some("See 09b9e2c5e and defaced.".into()),
+        Some("See 733c6b7a1 and changed.".into()),
+    ];
+    word.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        shipkit::ship(&mut word, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(word.steps_of("fix session"), ["fix session on abc1234def"]);
+}
+
+#[test]
+fn item_lines_changed_joins_exact_diff_and_keeps_flight_on_both_roads() {
+    let old = "Keep line.\nChange me.\nRemove me.\n";
+    let new = "Keep line.\nChanged!\nAdd me.\n";
+    let mut own = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    own.texts = vec![Some(old.into()), Some(new.into())];
+    own.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        shipkit::ship(&mut own, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(own.steps_of("fix session"), ["fix session on abc1234def"]);
+    assert_eq!(own.steps_of("cargo"), ["cargo abc1234def", "cargo fixed00"]);
+    assert_eq!(own.steps_of("push"), ["push fixed00"]);
+    assert!(own.prompts[0].contains("- Change me.\n- Remove me.\n+ Changed!\n+ Add me."));
+    assert!(!own.prompts[0].contains("Keep line."));
+    let cleared_before_push = own
+        .steps
+        .iter()
+        .take_while(|s| !s.starts_with("push "))
+        .any(|s| s == "flight app none");
+    assert!(!cleared_before_push, "{:?}", own.steps);
+
+    let mut train_w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    train_w.texts = vec![Some(old.into()), Some(new.into())];
+    train_w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    let train = FakeShipTrain::shipping("pushed999");
+    assert_eq!(
+        shipkit::ship_with_train(&mut train_w, &train, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert!(train.joined.borrow().is_empty());
+    assert_eq!(
+        train_w.steps_of("fix session"),
+        ["fix session on abc1234def"]
+    );
+    assert_eq!(train_w.steps_of("cargo"), ["cargo fixed00"]);
+    assert_eq!(train_w.steps_of("push"), ["push fixed00"]);
+}
+
+#[test]
+fn item_edited_again_during_join_session_joins_once_more() {
+    let mut w = kit();
+    w.texts = vec![
+        Some("First.".into()),
+        Some("Second.".into()),
+        Some("Third.".into()),
+    ];
+    w.ends = vec![
+        ended("READY fixed01 fix", "sonnet"),
+        ended("READY fixed02 fix", "sonnet"),
+    ];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(
+        w.steps_of("fix session"),
+        ["fix session on abc1234def", "fix session on fixed01"]
+    );
+    assert_eq!(w.steps_of("push"), ["push fixed02"]);
+    assert!(w.prompts[0].contains("- First.") && w.prompts[0].contains("+ Second."));
+    assert!(w.prompts[1].contains("- Second.") && w.prompts[1].contains("+ Third."));
+}
+
+#[test]
+fn hand_joined_part_and_edited_line_both_reach_prompt_once() {
+    let mut w = kit();
+    w.joined = Some("Also do X.".into());
+    w.texts = vec![
+        Some("Line 1\nLine 2\n".into()),
+        Some("Line 1\nLine 2 edited\nNew part (2026-12-17 10:00): Also do X.\n".into()),
+    ];
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.steps_of("fix session"), ["fix session on abc1234def"]);
+    assert_eq!(w.prompts[0].matches("Also do X.").count(), 1);
+    assert!(w.prompts[0].contains("- Line 2"));
+    assert!(w.prompts[0].contains("+ Line 2 edited"));
+}
+
+#[test]
+fn gone_item_at_push_still_writes_item_changed_and_holds() {
+    let mut w = kit();
+    w.texts = vec![Some("Old.".into()), None];
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  abc1234 not pushed: its item changed since the build began"
+    );
+    assert_eq!(w.flights, vec![]);
 }

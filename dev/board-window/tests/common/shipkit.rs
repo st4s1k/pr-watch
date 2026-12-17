@@ -5,7 +5,7 @@ use prw_dev::ship::checked::Checked;
 use prw_dev::ship::cicheck::CiOutcome;
 use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
-use prw_dev::ship::flight::Flight;
+use prw_dev::ship::flight::{Flight, ItemChange};
 use prw_dev::ship::freeze::Freeze;
 use prw_dev::ship::git::Git;
 use prw_dev::ship::handpush::{Checkout, HandPush};
@@ -362,11 +362,11 @@ pub fn flight_follow(w: &mut Kit, folder: &str, sha: &str, title: &str) {
     });
 }
 
-pub fn flight_later_changed(w: &mut Kit, folder: &str, sha: &str) -> bool {
+pub fn flight_later_changed(w: &mut Kit, folder: &str, sha: &str) -> ItemChange {
     with_kit(w, |c| Flight::later_changed(c, c, folder, sha))
 }
 
-pub fn flight_item_changed(w: &mut Kit, sha: &str, title: &str, seen: Option<&str>) -> bool {
+pub fn flight_item_changed(w: &mut Kit, sha: &str, title: &str, seen: Option<&str>) -> ItemChange {
     with_kit(w, |c| Flight::item_changed(c, c, sha, title, seen))
 }
 
@@ -744,6 +744,18 @@ impl ShipRelease for Roles {
 impl ShipJoins for Roles {
     fn joined(&self, _title: &str) -> Option<String> {
         self.borrow().joined.clone()
+    }
+    fn add_joined(&self, _title: &str, text: &str) {
+        let mut w = self.borrow_mut();
+        match &mut w.joined {
+            Some(existing) => {
+                existing.push('\n');
+                existing.push_str(text.trim_end());
+            }
+            None => {
+                w.joined = Some(text.trim_end().to_string());
+            }
+        }
     }
     fn close_joins(&self, _title: &str) -> Option<String> {
         let mut w = self.borrow_mut();

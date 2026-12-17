@@ -4,7 +4,7 @@ use super::cicheck::CiOutcome;
 use super::clock::Clock;
 use super::covered::Covered;
 use super::each::Each;
-use super::flight::Flight;
+use super::flight::{Flight, ItemChange};
 use super::git::Git;
 use super::lane::Lane;
 use super::macwait::{Hold, MacWait};
@@ -38,6 +38,28 @@ pub struct Shipping<'a> {
     release: &'a dyn ShipRelease,
     joins: &'a dyn ShipJoins,
     no_ci: Cell<bool>,
+}
+
+struct ItemCheck {
+    change: ItemChange,
+    current: Option<String>,
+    later: Option<Vec<(String, String)>>,
+}
+
+struct JoinedPart {
+    text: String,
+    seen: Option<String>,
+    later: Option<Vec<(String, String)>>,
+}
+
+impl JoinedPart {
+    fn of(text: String, item: ItemCheck, fallback: Option<&str>) -> Self {
+        Self {
+            text,
+            seen: item.current.or_else(|| fallback.map(str::to_string)),
+            later: item.later,
+        }
+    }
 }
 
 impl<'a> Shipping<'a> {
@@ -200,11 +222,19 @@ impl<'a> Shipping<'a> {
                 Some(wrong),
             );
         }
-        if Flight::item_changed(self.w, self.release, sha, &title, seen.as_deref())
-            || Flight::later_changed(self.w, self.release, folder, sha)
-        {
-            self.release.set_flight(folder, None);
-            return Shipped::Held;
+        let checked = self.check_item_change(folder, sha, &title, seen.as_deref());
+        match checked.change {
+            ItemChange::Gone => {
+                self.release.set_flight(folder, None);
+                return Shipped::Held;
+            }
+            ItemChange::Lines(ref diff) => {
+                if !title.is_empty() {
+                    self.joins.add_joined(&title, diff);
+                }
+                return self.finish_ship_joined(lane, sha, &title, seen, checked);
+            }
+            ItemChange::Same | ItemChange::IdsOnly => {}
         }
         let each = Each::of(self.w, &lane.env, sha);
         if each.sha.is_empty() {
@@ -244,9 +274,21 @@ impl<'a> Shipping<'a> {
             marks: lane.marks.clone(),
             base: String::new(),
         };
-        let joined = MergeTrain::join(train, &car);
+        self.join_train(train, lane, sha, &title, seen.as_deref(), &car)
+    }
+
+    fn join_train(
+        &self,
+        train: &dyn TrainWorld,
+        lane: &Lane,
+        sha: &str,
+        title: &str,
+        seen: Option<&str>,
+        car: &TrainCar,
+    ) -> Shipped {
+        let joined = MergeTrain::join(train, car);
         if !title.is_empty() {
-            self.joins.open_joins(&title);
+            self.joins.open_joins(title);
         }
         match joined {
             TrainResult::Shipped { sha } => {
@@ -261,15 +303,15 @@ impl<'a> Shipping<'a> {
                 checks,
             } => {
                 let wrong = Wrong::cargo_failing(&sha, &bad, &log, &checks);
-                self.finish_ship_checked(lane, &sha, &title, seen.as_deref(), false, Some(wrong))
+                self.finish_ship_checked(lane, &sha, title, seen, false, Some(wrong))
             }
             TrainResult::Conflict { tip, .. } => {
                 let sha = tip.as_deref().unwrap_or(sha);
-                self.finish_ship_checked(lane, sha, &title, seen.as_deref(), false, None)
+                self.finish_ship_checked(lane, sha, title, seen, false, None)
             }
             TrainResult::NoCi => {
                 self.no_ci.set(true);
-                self.finish_ship_checked(lane, sha, &title, seen.as_deref(), false, None)
+                self.finish_ship_checked(lane, sha, title, seen, false, None)
             }
         }
     }
@@ -283,7 +325,42 @@ impl<'a> Shipping<'a> {
         skip: bool,
         wrong: Option<Wrong>,
     ) -> Shipped {
-        let how = self.ship_checked_with(lane, sha, title, seen, skip, wrong);
+        let initial = wrong.map(|w| (w, None));
+        let how = self.ship_checked_with(lane, sha, title, seen, skip, initial);
+        if how == Shipped::Parked {
+            self.release.set_flight(&lane.folder, None);
+        }
+        how
+    }
+
+    fn finish_ship_joined(
+        &self,
+        lane: &Lane,
+        sha: &str,
+        title: &str,
+        seen: Option<String>,
+        checked: ItemCheck,
+    ) -> Shipped {
+        let next_seen = checked.current.or(seen);
+        let how = if let Some(text) = self.new_part(title) {
+            let wrong = Wrong::joined(sha, title, &text);
+            let seen_ref = next_seen.clone();
+            let part = JoinedPart {
+                text,
+                seen: next_seen,
+                later: checked.later,
+            };
+            self.ship_checked_with(
+                lane,
+                sha,
+                title,
+                seen_ref.as_deref(),
+                false,
+                Some((wrong, Some(part))),
+            )
+        } else {
+            self.ship_checked_with(lane, sha, title, next_seen.as_deref(), true, None)
+        };
         if how == Shipped::Parked {
             self.release.set_flight(&lane.folder, None);
         }
@@ -426,7 +503,7 @@ impl<'a> Shipping<'a> {
         title: &str,
         seen: Option<&str>,
         mut skip: bool,
-        mut initial_wrong: Option<Wrong>,
+        mut initial: Option<(Wrong, Option<JoinedPart>)>,
     ) -> Shipped {
         let mut sha = sha.to_string();
         let mut seen = seen.map(str::to_string);
@@ -434,7 +511,9 @@ impl<'a> Shipping<'a> {
         let mut cloud = !skip && self.git.cloud_checked(&sha);
         loop {
             MacWait::hold_while(self.clock, self.release, &mut Hold::default());
-            let checked = if let Some(wrong) = initial_wrong.take() {
+            let mut joined = None;
+            let checked = if let Some((wrong, init_joined)) = initial.take() {
+                joined = init_joined;
                 Ok(Some(wrong))
             } else if std::mem::take(&mut skip) {
                 Ok(None)
@@ -446,16 +525,26 @@ impl<'a> Shipping<'a> {
                 }
                 self.checked(lane, &sha, cloud)
             };
-            let mut joined = None;
             let wrong = match checked {
                 Ok(Some(wrong)) => wrong,
                 Ok(None) => {
+                    let item = self.check_item_change(&lane.folder, &sha, title, seen.as_deref());
+                    match item.change {
+                        ItemChange::Gone => {
+                            self.release.set_flight(&lane.folder, None);
+                            return Shipped::Held;
+                        }
+                        ItemChange::Lines(ref diff) if !title.is_empty() => {
+                            self.joins.add_joined(title, diff);
+                        }
+                        ItemChange::Lines(_) | ItemChange::Same | ItemChange::IdsOnly => {}
+                    }
                     if let Some(text) = self.new_part(title) {
                         let wrong = Wrong::joined(&sha, title, &text);
-                        joined = Some(text);
+                        joined = Some(JoinedPart::of(text, item, seen.as_deref()));
                         wrong
                     } else {
-                        let landed = self.landing(lane, &sha, title, seen.as_deref());
+                        let landed = self.landing(lane, &sha, title);
                         self.joins.open_joins(title);
                         match landed {
                             Ok(how) => return how,
@@ -515,36 +604,15 @@ impl<'a> Shipping<'a> {
                     .nth(1)
                     .unwrap_or(&sha)
                     .to_string();
-                if let Some(text) = joined {
-                    seen = Flight::item_seen(self.w, title);
-                    if self.joins.joined(title) == Some(text) {
-                        self.joins.drop_joined(title);
-                    }
+                if let Some(part) = joined {
+                    seen = self.settle_joined(&lane.folder, &sha, title, part);
                     fixed.remove(wrong.check);
                     fixed.remove("cargo");
                 }
                 continue;
             }
             if end.limited || end.auth.login || end.auth.credit {
-                self.release.say(&if end.limited {
-                    format!(
-                        "  the usage limit stopped the fix session: the check {}",
-                        end.limit_again
-                    )
-                } else if end.auth.login {
-                    "  the fix session was cut off (the login): the check again once it works"
-                        .to_string()
-                } else {
-                    "  the fix session was cut off (the API credit): the check again in 30 min"
-                        .to_string()
-                });
-                if !end.auth.login {
-                    self.clock.sleep(if end.limited {
-                        end.limit_seconds
-                    } else {
-                        CUT_WAIT
-                    });
-                }
+                self.wait_limit(&end);
                 fixed.remove(wrong.check);
                 continue;
             }
@@ -565,6 +633,84 @@ impl<'a> Shipping<'a> {
         }
     }
 
+    fn settle_joined(
+        &self,
+        folder: &str,
+        sha: &str,
+        title: &str,
+        part: JoinedPart,
+    ) -> Option<String> {
+        Flight::note_seen(
+            self.git,
+            self.release,
+            folder,
+            sha,
+            part.seen.as_deref(),
+            part.later,
+        );
+        if self.joins.joined(title) == Some(part.text) {
+            self.joins.drop_joined(title);
+        }
+        part.seen
+    }
+
+    fn wait_limit(&self, end: &SessionEnd) {
+        self.release.say(&if end.limited {
+            format!(
+                "  the usage limit stopped the fix session: the check {}",
+                end.limit_again
+            )
+        } else if end.auth.login {
+            "  the fix session was cut off (the login): the check again once it works".to_string()
+        } else {
+            "  the fix session was cut off (the API credit): the check again in 30 min".to_string()
+        });
+        if !end.auth.login {
+            self.clock.sleep(if end.limited {
+                end.limit_seconds
+            } else {
+                CUT_WAIT
+            });
+        }
+    }
+
+    fn check_item_change(
+        &self,
+        folder: &str,
+        sha: &str,
+        title: &str,
+        seen: Option<&str>,
+    ) -> ItemCheck {
+        let joined_now = (!title.is_empty())
+            .then(|| self.joins.joined(title))
+            .flatten();
+        let (change, current) = Flight::item_changed_with(
+            self.w,
+            self.release,
+            sha,
+            title,
+            seen,
+            joined_now.as_deref(),
+        );
+        match change {
+            ItemChange::Same | ItemChange::IdsOnly => {
+                let (later_change, later) =
+                    Flight::later_changed_with(self.w, self.release, folder, sha);
+                let next_later = matches!(later_change, ItemChange::Lines(_)).then_some(later);
+                ItemCheck {
+                    change: later_change,
+                    current,
+                    later: next_later,
+                }
+            }
+            other => ItemCheck {
+                change: other,
+                current,
+                later: None,
+            },
+        }
+    }
+
     fn new_part(&self, title: &str) -> Option<String> {
         let text = Some(title)
             .filter(|t| !t.is_empty())
@@ -575,19 +721,7 @@ impl<'a> Shipping<'a> {
         Some(text)
     }
 
-    fn landing(
-        &self,
-        lane: &Lane,
-        sha: &str,
-        title: &str,
-        seen: Option<&str>,
-    ) -> Result<Shipped, Broke> {
-        if Flight::item_changed(self.w, self.release, sha, title, seen)
-            || Flight::later_changed(self.w, self.release, &lane.folder, sha)
-        {
-            self.release.set_flight(&lane.folder, None);
-            return Ok(Shipped::Held);
-        }
+    fn landing(&self, lane: &Lane, sha: &str, title: &str) -> Result<Shipped, Broke> {
         let each = Each::of(self.w, &lane.env, sha);
         if !each.sha.is_empty() {
             let bugs = if lane.env.is_empty() {

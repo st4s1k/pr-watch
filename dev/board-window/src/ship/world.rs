@@ -1127,6 +1127,10 @@ impl ShipJoins for Real {
         Joined::of(&DevHome::of(&self.q.tools).join("state"), title)
     }
 
+    fn add_joined(&self, title: &str, text: &str) {
+        let _ = Joined::add(&DevHome::of(&self.q.tools).join("state"), title, text);
+    }
+
     fn drop_joined(&self, title: &str) {
         Joined::drop(&DevHome::of(&self.q.tools).join("state"), title);
     }

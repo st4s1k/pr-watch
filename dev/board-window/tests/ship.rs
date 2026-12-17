@@ -66,6 +66,7 @@ fn a_clean_commit_is_pushed_and_marked_done() {
         "fetch",
         "parse run.sh",
         "close joins",
+        "enter",
         "fetch",
         "hold",
         "fetch",
@@ -73,6 +74,7 @@ fn a_clean_commit_is_pushed_and_marked_done() {
         "shipped abc1234def",
         "flight app First item. pushed",
         "let go",
+        "leave",
         "done app First item. abc1234def",
         "flight app none",
         "open joins",
@@ -802,8 +804,8 @@ fn a_push_that_cannot_land_is_unpushed() {
         Shipped::Unpushed
     );
     assert_eq!(
-        w.steps[w.steps.len() - 2..],
-        ["replay abc1234def", "open joins"]
+        w.steps[w.steps.len() - 3..],
+        ["replay abc1234def", "leave", "open joins"]
     );
     assert!(
         w.steps_of("hold").is_empty()

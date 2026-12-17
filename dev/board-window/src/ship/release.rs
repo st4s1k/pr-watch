@@ -3,6 +3,7 @@ use super::clock::Clock;
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::Git;
+use super::held::LandingTurn;
 use super::macwait::{Hold, MacWait};
 use super::push::Push;
 use super::queue::ShipQueue;
@@ -15,7 +16,7 @@ use crate::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub trait ShipRelease {
+pub trait ShipRelease: LandingTurn {
     fn hold(&self, what: &str, next: &str);
     fn let_go(&self);
     fn say(&self, line: &str);

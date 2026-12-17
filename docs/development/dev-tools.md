@@ -381,6 +381,12 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
   (`board-window/src/cmds/mergedrivers.rs`), then held to cargo fmt and clippy when Rust moved (`ship/push.rs`); one that
   fails goes to a fix session. Only a replay that cannot stops the runner.
+- One landing at a time goes to main (2026-12-17). It takes the landing lock, `state/.landing.lock`, before it replays and
+  lets go after the push. So main does not move while the replayed commit is checked. A ship, the merge train, the doctor's
+  push, `hand-push` and a tools change all wait in its line. The lock is free while a rebase session waits for a source
+  or a push waits for GitHub, and when its holder is gone. A landing takes the ship lock only to push, so a park or
+  a release does not wait for the check. The doctor's push and `hand-push` hold both all the way. A replay that needs
+  no check is not one of the three a landing may do.
 - Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
   when I clear the session and leave"): shipping never runs the full suite; a failed check part reruns once alone,
   and a pass is a flake, named in `flaky.log`. A run that cannot start

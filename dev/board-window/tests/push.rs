@@ -87,12 +87,14 @@ fn main_did_not_move_pushed_and_its_bump_kept_under_the_lock() {
     assert_eq!(
         w.steps,
         [
+            "enter",
             "fetch",
             "hold",
             "fetch",
             "push item",
             "shipped item",
-            "let go"
+            "let go",
+            "leave"
         ]
     );
     assert_eq!(w.said, ["  pushed item to main"]);
@@ -100,6 +102,10 @@ fn main_did_not_move_pushed_and_its_bump_kept_under_the_lock() {
     assert_eq!(
         w.holds,
         [("push of item".to_string(), "pushes item".to_string())]
+    );
+    assert_eq!(
+        w.doors,
+        [("landing of item".to_string(), "lands item".to_string())]
     );
 }
 
@@ -231,7 +237,7 @@ fn a_replay_that_cannot_stops_nothing_pushed_lock_let_go() {
 
 #[test]
 fn main_moves_again_and_again_stops_at_the_third_replay() {
-    let mut w = kit();
+    let mut w = moved(&["crates/prw/src/help.rs"]);
     w.ancestors = vec![false; 4];
     assert_eq!(shipkit::push_only(&mut w, "item"), None);
     assert_eq!(
@@ -239,10 +245,13 @@ fn main_moves_again_and_again_stops_at_the_third_replay() {
         [
             "fetch",
             "replay item",
+            "cargo free item'",
             "fetch",
             "replay item'",
+            "cargo free item''",
             "fetch",
-            "replay item''"
+            "replay item''",
+            "cargo free item'''"
         ]
     );
     assert_eq!(
@@ -304,7 +313,10 @@ fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
     let mut w = moved(&["crates/prw/src/help.rs"]);
     w.cargos = vec![vec!["clippy".into()]];
     assert_eq!(shipkit::push_and_note(&mut w, "", "item", None), None);
-    assert_eq!(w.steps, ["fetch", "replay item", "cargo free item'"]);
+    assert_eq!(
+        w.steps,
+        ["enter", "fetch", "replay item", "cargo free item'", "leave"]
+    );
     assert_eq!(w.said.last().unwrap(), "  item' fails cargo: clippy");
 }
 
@@ -636,9 +648,12 @@ fn a_replay_that_waits_for_a_source_lets_go_of_the_lock_and_takes_it_again_befor
         Some("item'")
     );
     let steps = [
+        "enter",
         "fetch",
         "replay item",
+        "leave",
         "wait for source",
+        "enter",
         "fetch",
         "replay item",
         "hold",
@@ -646,6 +661,7 @@ fn a_replay_that_waits_for_a_source_lets_go_of_the_lock_and_takes_it_again_befor
         "push item'",
         "shipped item'",
         "let go",
+        "leave",
     ];
     assert_eq!(w.steps, steps);
     let words = [
@@ -694,7 +710,10 @@ fn a_stop_during_the_wait_ends_the_push_with_no_lock_and_nothing_pushed() {
     w.waits = vec![true];
     w.rooms = vec![false];
     assert_eq!(shipkit::push_and_note(&mut w, "tools", "item", None), None);
-    assert_eq!(w.steps, ["fetch", "replay item", "wait for source"]);
+    assert_eq!(
+        w.steps,
+        ["enter", "fetch", "replay item", "leave", "wait for source"]
+    );
     assert!(
         !w.locked && w.steps_of("push").is_empty() && w.steps_of("shipped").is_empty(),
         "{:?}",
@@ -712,7 +731,7 @@ fn a_replay_that_ends_with_a_result_keeps_the_lock_as_before() {
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
     assert_eq!(shipkit::push_and_note(&mut w, "tools", "item", None), None);
-    assert_eq!(w.steps, ["fetch", "replay item"]);
+    assert_eq!(w.steps, ["enter", "fetch", "replay item", "leave"]);
     assert_eq!(w.steps_of("wait for source"), Vec::<&str>::new());
 }
 
@@ -752,13 +771,15 @@ fn a_hand_push_takes_its_turn_then_fetches_rebases_and_pushes() {
     assert_eq!(
         w.steps,
         [
+            "enter",
             "hold",
             "fetch",
             "head",
             "rebase",
             "head",
             "push HEAD",
-            "let go"
+            "let go",
+            "leave"
         ]
     );
     assert_eq!(
@@ -774,7 +795,7 @@ fn a_hand_push_that_clashes_pushes_nothing_and_names_the_files() {
     w.clash = vec!["a.rs".into(), "b.md".into()];
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert!(w.steps_of("push HEAD").is_empty(), "{:?}", w.steps);
-    assert_eq!(w.steps.last().unwrap(), "let go");
+    assert_eq!(w.steps[w.steps.len() - 2..], ["let go", "leave"]);
     assert_eq!(
         w.said,
         ["  the rebase on main clashes in a.rs, b.md: rebase undone, nothing pushed"]
@@ -795,6 +816,7 @@ fn a_hand_push_whose_rebased_commit_fails_cargo_pushes_nothing() {
     assert_eq!(
         w.steps,
         [
+            "enter",
             "hold",
             "fetch",
             "head",
@@ -802,7 +824,8 @@ fn a_hand_push_whose_rebased_commit_fails_cargo_pushes_nothing() {
             "head",
             "ship at item'",
             "cargo free item'",
-            "let go"
+            "let go",
+            "leave"
         ]
     );
     assert_eq!(w.said.last().unwrap(), "  item' fails cargo: clippy");
@@ -916,6 +939,7 @@ fn push_land_holds_ship_lock_only_for_final_push_and_retries_if_main_moved() {
     assert_eq!(
         w.steps,
         [
+            "enter",
             "fetch",
             "replay item",
             "cargo free item'",
@@ -929,6 +953,57 @@ fn push_land_holds_ship_lock_only_for_final_push_and_retries_if_main_moved() {
             "push item''",
             "shipped item''",
             "let go",
+            "leave",
         ]
     );
+}
+
+#[test]
+fn a_replay_that_needs_no_check_is_not_one_of_the_three() {
+    let mut w = moved(&["docs/a.md"]);
+    w.ancestors = vec![false; 5];
+    assert_eq!(
+        shipkit::push_only(&mut w, "item").as_deref(),
+        Some("item'''''")
+    );
+    assert_eq!(w.steps_of("replay").len(), 5);
+}
+
+#[test]
+fn a_landing_whose_push_fails_lets_the_others_land_while_it_waits() {
+    let mut w = kit();
+    w.pushes = vec![false];
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "", "item", None).as_deref(),
+        Some("item")
+    );
+    assert_eq!(
+        w.steps,
+        [
+            "enter",
+            "fetch",
+            "hold",
+            "fetch",
+            "push item",
+            "let go",
+            "leave",
+            "fetch",
+            "enter",
+            "fetch",
+            "hold",
+            "fetch",
+            "push item",
+            "shipped item",
+            "let go",
+            "leave"
+        ]
+    );
+}
+
+#[test]
+fn the_doctors_push_is_a_landing_too() {
+    let mut w = kit();
+    assert!(shipkit::push_and_mark(&mut w, "", "app", "item"));
+    assert_eq!(w.steps[..2], ["enter", "hold"]);
+    assert_eq!(w.steps_of("leave").len(), 1);
 }

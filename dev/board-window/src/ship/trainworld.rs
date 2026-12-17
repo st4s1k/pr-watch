@@ -5,7 +5,7 @@ use super::clash::Clash;
 use super::clock::Clock;
 use super::flight::Flight;
 use super::git::Git;
-use super::held::Held;
+use super::held::{Door, Held};
 use super::lane::Lane;
 use super::process::Process;
 use super::push::Push;
@@ -398,25 +398,16 @@ impl<'a> TrainReal<'a> {
         Some(base)
     }
 
-    fn check_moved(&self, old_tip: &str, new_tip: &str) -> bool {
-        let delta = Checks::of(&self.real.changed_in(&format!("{old_tip}..{new_tip}")));
-        let mut own = Checks::of(&self.real.changed_in(&format!("{MAIN}...{new_tip}")));
-        if delta.is_empty() || (!delta.app && !own.devboard && own.crates.is_empty()) {
-            return true;
-        }
-        if own.devboard
-            && delta.crates.contains(&super::cargo::BOARD_CRATE)
-            && !own.crates.contains(&super::cargo::BOARD_CRATE)
-        {
-            own.crates.push(super::cargo::BOARD_CRATE);
-        }
-        if !own.frees() {
-            return true;
+    fn check_moved(&self, old_tip: &str, new_tip: &str) -> Option<bool> {
+        let checks = Push::moved(self.real, old_tip, new_tip);
+        if !checks.frees() {
+            return Some(false);
         }
         if !self.real.ship_at(new_tip) {
-            return false;
+            return None;
         }
-        Push::free_checked(self.real, self.real, new_tip, own).is_ok()
+        let checked = Push::free_checked(self.real, self.real, new_tip, checks);
+        checked.is_ok().then_some(true)
     }
 }
 
@@ -593,7 +584,7 @@ impl TrainWorld for TrainReal<'_> {
             || (stacked.len() == 1
                 && tip != &last.car.sha
                 && self.real.cloud_checked(&last.car.sha)
-                && self.check_moved(&last.car.sha, tip));
+                && self.check_moved(&last.car.sha, tip).is_some());
         let mut ran_here = false;
         if !checks.is_empty() && !already_checked {
             let handled = if Cargo::cloud_covers(&checks) {
@@ -629,6 +620,11 @@ impl TrainWorld for TrainReal<'_> {
         let last = stacked.last()?;
         let mut tip = last.tip.clone();
         let mut replays = 0;
+        let _door = Door::take(
+            self.real,
+            &format!("train landing of {}", short(&tip)),
+            "lands the merge train",
+        );
         self.real.fetch();
         loop {
             if !self.real.is_ancestor(MAIN, &tip) {
@@ -636,11 +632,8 @@ impl TrainWorld for TrainReal<'_> {
                     return None;
                 }
                 let moved = self.restack_all(stacked)?;
-                if !self.check_moved(&tip, &moved) {
-                    return None;
-                }
+                replays += u32::from(self.check_moved(&tip, &moved)?);
                 tip = moved;
-                replays += 1;
             }
             let held = Held::take(
                 self.real,

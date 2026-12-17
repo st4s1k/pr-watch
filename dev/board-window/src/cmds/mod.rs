@@ -192,7 +192,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("release", "[again]", "main's head cut as the next release: it waits for the bugs queued at the last release, then runs the full suite (red: nothing is cut).\nagain: a doctor's cut again, which does not wait for the bugs but runs the suite."),
     ("docs-pictures", "<repo>", "the docs pictures drawn again from the window test scenes of that folder; the ones whose pixels changed are staged.\nThe release cut runs it. Exit 0 also when a draw fails (said in the log, and a Stuck row until a draw works), 2 a wrong call."),
     ("push", "<sha>", "the doctor's push: that commit pushed to main, its bump kept for the next release; the item in flight leaves its queue too."),
-    ("hand-push", "", "a push to main by hand: waits its turn at the ship lock, then fetches, rebases the current branch on origin's main (--autostash), checks the moved commit and pushes HEAD to main.\nExit 1 on a clash, a failed check or a failed push."),
+    ("hand-push", "", "a push to main by hand: waits its turn at the landing lock and the ship lock, then fetches, rebases the current branch on origin's main (--autostash), checks the moved commit and pushes HEAD to main.\nExit 1 on a clash, a failed check or a failed push."),
     ("ship", "<sha> [answer file] [title]", "a built commit's checks and push, in a folder of its own that goes at the end. LANE names the runner that starts it; without it the ship is by hand.\nBy hand, a red check or a clash with main starts no session: it ends with what failed and its log, and the answer file gets that line.\nExit 0 shipped, 2 parked, 1 held back or not pushed. The answer file gets the word."),
     ("ship-docs", shipdocs::ARGS, shipdocs::HELP),
     ("check", check::ARGS, check::HELP),

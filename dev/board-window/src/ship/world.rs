@@ -7,6 +7,7 @@ use super::cloudcheck::CloudCheck;
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::Git;
+use super::held::LandingTurn;
 use super::hold::{LockWorld, Slot, Step};
 use super::lane::Lane;
 use super::leftovers::Leftovers;
@@ -66,6 +67,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 pub(crate) const LOCK: &str = ".ship.lock";
+pub(crate) const LANDING: &str = ".landing.lock";
 pub(crate) const KIND: &str = ".release-kind";
 const ASK_LIMIT: Duration = Duration::from_secs(10);
 const LOOK: Duration = Duration::from_secs(30);
@@ -92,6 +94,7 @@ pub struct Real {
     pub said: RefCell<Vec<String>>,
     pub answer: String,
     locked: RefCell<Option<(String, String)>>,
+    landing: RefCell<Option<(String, String)>>,
 }
 
 impl Real {
@@ -118,6 +121,7 @@ impl Real {
             said: RefCell::new(vec![]),
             answer: String::new(),
             locked: RefCell::new(None),
+            landing: RefCell::new(None),
         }
     }
 
@@ -132,6 +136,7 @@ impl Real {
             said: RefCell::new(vec![]),
             answer: self.answer.clone(),
             locked: RefCell::new(None),
+            landing: RefCell::new(None),
         }
     }
 
@@ -201,6 +206,7 @@ impl Real {
     fn lock_kind(lock: &Path) -> &'static str {
         match lock.file_name().and_then(|n| n.to_str()) {
             Some(LOCK) => "ship-lock",
+            Some(LANDING) => "landing-lock",
             Some(".tools-land.lock") => "tools-land-lock",
             _ => "lock",
         }
@@ -254,9 +260,9 @@ impl Real {
         let stopped = self.state(crate::control::start::STOPPED);
         let (tools, tag, loud) = (&self.q.tools, &self.lane.tag, self.loud);
         let pid = std::process::id().to_string();
-        let ship = self.state(LOCK);
-        let holds_ship = locks[0] != ship
-            && fs::read_to_string(ship.join("pid")).is_ok_and(|holder| holder.trim() == pid);
+        let holds = |name: &str| {
+            fs::read_to_string(self.state(name).join("pid")).is_ok_and(|on| on.trim() == pid)
+        };
         let w = LockWorld {
             stopped: &|| fs::read_to_string(&stopped).unwrap_or_default(),
             alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && files::alive(p)),
@@ -272,7 +278,7 @@ impl Real {
                 });
                 let _ = file.map(|mut file| writeln!(file, "{}", line.trim()));
             },
-            ahead: holds_ship,
+            ahead: holds(LOCK) || holds(LANDING),
         };
         w.hold_any(
             locks,
@@ -640,7 +646,7 @@ impl Git for Real {
     }
 
     fn replay(&self, sha: &str) -> Replayed {
-        let held = self.locked.borrow().is_some();
+        let held = self.locked.borrow().is_some() || self.landing.borrow().is_some();
         let tree = self.replay_tree();
         {
             let mut tmp = self.shell();
@@ -1006,6 +1012,19 @@ impl ShipQueue for Real {
     }
 }
 
+impl LandingTurn for Real {
+    fn enter(&self, what: &str, next: &str) {
+        self.take_lock(&self.state(LANDING), what, next, None);
+        *self.landing.borrow_mut() = Some((what.to_string(), next.to_string()));
+    }
+
+    fn leave(&self) {
+        if self.landing.borrow_mut().take().is_some() {
+            let _ = fs::remove_dir_all(self.state(LANDING));
+        }
+    }
+}
+
 impl ShipRelease for Real {
     fn hold(&self, what: &str, next: &str) {
         self.take_lock(&self.state(LOCK), what, next, None);
@@ -1069,10 +1088,9 @@ impl ShipRelease for Real {
     }
 
     fn wait_for_source(&self) -> bool {
-        let held = self.locked.borrow().clone();
-        if held.is_some() {
-            self.let_go();
-        }
+        let (held, door) = (self.locked.borrow().clone(), self.landing.borrow().clone());
+        self.let_go();
+        self.leave();
         loop {
             Clock::sleep(self, ROOM_LOOK);
             if StopAll::stops_now(&fs::read_to_string(self.state(STOPPED)).unwrap_or_default()) {
@@ -1085,6 +1103,9 @@ impl ShipRelease for Real {
             if GateAsk::has_room_at(&tools, &lane, &mut |line| ShipRelease::say(self, line)) {
                 break;
             }
+        }
+        if let Some((what, next)) = door {
+            self.enter(&what, &next);
         }
         if let Some((what, next)) = held {
             self.hold(&what, &next);

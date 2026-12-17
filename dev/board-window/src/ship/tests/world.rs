@@ -79,6 +79,26 @@ fn the_mockup_part_reads_the_lanes_settings() {
 }
 
 #[test]
+fn a_landing_takes_the_landing_lock_of_a_dead_one_and_leaves_the_ship_lock_free() {
+    let dir = std::env::temp_dir().join(format!("prw-landing-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let state = dir.join("dev/state");
+    let lock = state.join(LANDING);
+    fs::create_dir_all(&lock).unwrap();
+    fs::write(lock.join("pid"), "99999999\n").unwrap();
+    let w = Real::on(Queue::at(&dir.join("dev")), Lane::of("", "", "", ""));
+    w.enter("landing of abc1234", "lands abc1234");
+    assert_eq!(
+        fs::read_to_string(lock.join("pid")).unwrap().trim(),
+        std::process::id().to_string()
+    );
+    assert!(!state.join(LOCK).exists());
+    w.leave();
+    assert!(!lock.exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn take_lock_and_take_slot_emit_specific_lock_wait_spans() {
     let dir = std::env::temp_dir().join(format!("prw-lock-span-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);

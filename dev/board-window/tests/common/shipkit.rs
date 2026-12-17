@@ -9,6 +9,7 @@ use prw_dev::ship::flight::{Flight, ItemChange};
 use prw_dev::ship::freeze::Freeze;
 use prw_dev::ship::git::Git;
 use prw_dev::ship::handpush::{Checkout, HandPush};
+use prw_dev::ship::held::LandingTurn;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::ship::park::Park;
@@ -52,6 +53,8 @@ pub struct Kit {
     pub waits: Vec<bool>,
     pub rooms: Vec<bool>,
     pub locked: bool,
+    pub landing: Option<(String, String)>,
+    pub doors: Vec<(String, String)>,
     pub pushes: Vec<bool>,
     pub flights: Vec<(String, Flight)>,
     pub queued: Vec<(String, String)>,
@@ -137,6 +140,8 @@ pub fn kit() -> Kit {
         waits: vec![],
         rooms: vec![],
         locked: false,
+        landing: None,
+        doors: vec![],
         pushes: vec![],
         flights: vec![],
         queued: vec![],
@@ -621,6 +626,25 @@ impl ShipQueue for Roles {
     }
 }
 
+impl LandingTurn for Roles {
+    fn enter(&self, what: &str, next: &str) {
+        let mut w = self.borrow_mut();
+        assert!(
+            w.landing.is_none() && !w.locked,
+            "the landing lock goes first, once"
+        );
+        w.step("enter".into());
+        w.doors.push((what.into(), next.into()));
+        w.landing = w.doors.last().cloned();
+    }
+    fn leave(&self) {
+        let mut w = self.borrow_mut();
+        if w.landing.take().is_some() {
+            w.step("leave".into());
+        }
+    }
+}
+
 impl ShipRelease for Roles {
     fn hold(&self, what: &str, next: &str) {
         let mut w = self.borrow_mut();
@@ -669,11 +693,12 @@ impl ShipRelease for Roles {
         at.map_err(Error::Failed)
     }
     fn wait_for_source(&self) -> bool {
-        let held = self.borrow().locked;
+        let (held, landing) = (self.borrow().locked, self.borrow().landing.clone());
         let (what, next) = self.borrow().holds.last().cloned().unwrap_or_default();
         if held {
             self.let_go();
         }
+        self.leave();
         let room = {
             let mut w = self.borrow_mut();
             w.step("wait for source".into());
@@ -683,6 +708,9 @@ impl ShipRelease for Roles {
                 w.rooms.remove(0)
             }
         };
+        if let Some((what, next)) = landing.filter(|_| room) {
+            self.enter(&what, &next);
+        }
         if room && held {
             self.hold(&what, &next);
         }

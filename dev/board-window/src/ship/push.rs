@@ -2,7 +2,7 @@ use super::cargo::{Cargo, Checks, BOARD_CRATE, CARGO_MISSING};
 use super::clock::Clock;
 use super::flight::Flight;
 use super::git::Git;
-use super::held::Held;
+use super::held::{Door, Held};
 use super::queue::ShipQueue;
 use super::queueby::QueueBy;
 use super::release::ShipRelease;
@@ -51,7 +51,7 @@ impl Push {
         }
     }
 
-    fn moved(git: &dyn Git, old: &str, new: &str) -> Checks {
+    pub(super) fn moved(git: &dyn Git, old: &str, new: &str) -> Checks {
         let delta = Checks::of(&git.changed_in(&format!("{old}..{new}")));
         let mut own = Checks::of(&git.changed_in(&format!("{MAIN}...{new}")));
         if delta.is_empty() || (!delta.app && !own.devboard && own.crates.is_empty()) {
@@ -70,8 +70,11 @@ impl Push {
         release: &dyn ShipRelease,
         old: &str,
         new: &str,
-    ) -> Result<(), Option<Broke>> {
-        Self::free_checked(clock, release, new, Self::moved(git, old, new))
+    ) -> Result<bool, Option<Broke>> {
+        let checks = Self::moved(git, old, new);
+        let needed = checks.frees();
+        Self::free_checked(clock, release, new, checks)?;
+        Ok(needed)
     }
 
     pub(crate) fn free_checked(
@@ -158,9 +161,10 @@ impl Push {
                 short(&sha),
                 short(&moved)
             ));
-            Self::replay_checked(clock, git, release, &sha, &moved)?;
+            if Self::replay_checked(clock, git, release, &sha, &moved)? {
+                *tries += 1;
+            }
             sha = moved;
-            *tries += 1;
         }
         Ok(sha)
     }
@@ -245,11 +249,15 @@ impl Push {
         sha: &str,
         noted: Option<&str>,
     ) -> Landing {
-        git.fetch();
         let mut sha = sha.to_string();
         let mut replays = 0;
         let mut tries = 1;
+        let mut door = None;
         loop {
+            if door.is_none() {
+                door = Some(Self::door(release, &sha));
+                git.fetch();
+            }
             sha = Self::over_main(clock, git, release, &sha, &mut replays)?;
             let build = short(&sha);
             let held = Held::take(
@@ -276,9 +284,19 @@ impl Push {
                 return Ok(sha);
             }
             drop(held);
+            door = None;
             Self::wait_push(clock, git, release, tries);
             tries += 1;
         }
+    }
+
+    fn door<'a>(release: &'a dyn ShipRelease, sha: &str) -> Door<'a> {
+        let build = short(sha);
+        Door::take(
+            release,
+            &format!("landing of {build}"),
+            &format!("lands {build}"),
+        )
     }
 
     pub fn and_note(
@@ -303,6 +321,7 @@ impl Push {
         sha: &str,
     ) -> bool {
         let build = short(sha);
+        let _door = Self::door(release, sha);
         let held = Held::take(
             release,
             &format!("push of {build}"),

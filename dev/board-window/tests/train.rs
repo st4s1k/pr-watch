@@ -800,21 +800,20 @@ fn real_train_stack_car_auto_merges_changelog() {
 }
 
 #[test]
-fn real_train_push_tip_runs_restack_outside_ship_lock() {
+fn real_train_push_tip_restacks_under_the_landing_lock_and_not_the_ship_lock() {
     let w = queueworld::ready("train-restack-unlock");
     let attrs = w.q.tools.join("runner/changelog.attributes");
     fs::create_dir_all(attrs.parent().unwrap()).unwrap();
     fs::write(&attrs, "CHANGELOG.md merge=changelog\n").unwrap();
-    let lock_path = w.clone.join("dev/state/.ship.lock");
+    let state = w.clone.join("dev/state");
     let lock_log = w.tmp.join("restack-lock.log");
     let live_bin = Program::of(&w.q.tools);
     fs::create_dir_all(live_bin.parent().unwrap()).unwrap();
     fs::write(
         &live_bin,
         format!(
-            "#!/bin/sh\nif [ \"$2\" = \"changelog-merge\" ]; then\n  if [ -d \"{}\" ]; then echo locked >> \"{}\"; else echo unlocked >> \"{}\"; fi\n  cat \"$5\" >> \"$4\"\n  exit 0\nfi\nexit 1\n",
-            lock_path.display(),
-            lock_log.display(),
+            "#!/bin/sh\nif [ \"$2\" = \"changelog-merge\" ]; then\n  for lock in ship landing; do [ -d \"{}/.$lock.lock\" ] && echo $lock >> \"{}\"; done\n  cat \"$5\" >> \"$4\"\n  exit 0\nfi\nexit 1\n",
+            state.display(),
             lock_log.display()
         ),
     )
@@ -875,7 +874,8 @@ fn real_train_push_tip_runs_restack_outside_ship_lock() {
         .expect("push_tip restacks and pushes");
     assert_eq!(pushed, queueworld::git(&w.origin, &["rev-parse", "main"]));
     let seen = fs::read_to_string(&lock_log).unwrap_or_default();
-    assert_eq!(seen.trim(), "unlocked");
+    assert_eq!(seen.trim(), "landing");
+    assert!(!state.join(".landing.lock").exists());
 }
 
 #[test]

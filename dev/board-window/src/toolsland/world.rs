@@ -22,6 +22,7 @@ use crate::ship::clash::Clash;
 use crate::ship::clock::Clock as _;
 use crate::ship::covered::Covered;
 use crate::ship::git::Git as _;
+use crate::ship::held::LandingTurn as _;
 use crate::ship::lane::tree_of;
 use crate::ship::process::Process;
 use crate::ship::queueby::QueueBy;
@@ -647,13 +648,15 @@ impl LandRun for Real {
     }
 
     fn hold_ship(&self) {
-        self.ship
-            .borrow_mut()
-            .hold("push of a tools change", "pushes a tools change");
+        let ship = self.ship.borrow();
+        ship.enter("landing of a tools change", "lands a tools change");
+        ship.hold("push of a tools change", "pushes a tools change");
     }
 
     fn let_go_ship(&self) {
-        self.ship.borrow_mut().let_go();
+        let ship = self.ship.borrow();
+        ship.let_go();
+        ship.leave();
     }
 
     fn keep_left(&self) {

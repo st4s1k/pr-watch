@@ -1,6 +1,6 @@
 use super::clock::Clock;
 use super::git::Git;
-use super::held::Held;
+use super::held::{Door, Held};
 use super::lane::Lane;
 use super::push::Push;
 use super::release::ShipRelease;
@@ -77,6 +77,7 @@ impl HandPush {
         release: &dyn ShipRelease,
         here: &dyn Checkout,
     ) -> i32 {
+        let _door = Door::take(release, "landing by hand", "lands on main");
         let _held = Held::take(release, "push to main", "pushes to main");
         git.fetch();
         let old = here.head();

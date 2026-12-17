@@ -85,7 +85,7 @@ impl DevMove {
         for name in ["sessions", "topics", "shots"] {
             add(t.join(name), h.join(name));
         }
-        for name in Self::children(&t.join("mockups"), |n| n != "egui-app") {
+        for name in Self::children(&t.join("mockups"), |_| true) {
             add(t.join("mockups").join(&name), h.join("mockups").join(&name));
         }
         add(

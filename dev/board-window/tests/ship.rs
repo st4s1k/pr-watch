@@ -251,7 +251,7 @@ fn a_devboard_commit_runs_its_fmt_and_clippy_and_the_guard_for_src() {
         ["cargo guard dev/board-window abc1234def"]
     );
     assert_eq!(
-        cargo_steps(&["dev/mockups/egui-app/src/z.rs"]),
+        cargo_steps(&["dev/other/src/z.rs"]),
         ["cargo guard abc1234def"]
     );
     assert_eq!(cargo_steps(&["dev/scripts/x.sh"]), Vec::<String>::new());

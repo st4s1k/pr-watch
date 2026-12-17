@@ -544,7 +544,7 @@ fn a_dev_rust_commit_runs_the_code_guard_tests() {
     for (i, path) in [
         "dev/board-window/tests/x.rs",
         "dev/ticketboard/crates/ticketboard/src/y.rs",
-        "dev/mockups/egui-app/src/z.rs",
+        "dev/other/src/z.rs",
     ]
     .iter()
     .enumerate()

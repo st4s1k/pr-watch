@@ -1,5 +1,0 @@
-# The build, the picture the test writes (pictures/l3.png), and the lock file the root .gitignore would hide
-target/
-pictures/
-!Cargo.lock
-dist/

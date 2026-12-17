@@ -19,7 +19,6 @@ fn old_world(name: &str) -> (World, PathBuf, DevMove) {
         ("topics/t.md", "# t"),
         ("shots/s.png", "p"),
         ("mockups/m.png", "p"),
-        ("mockups/egui-app/keep.rs", "k"),
         ("pictures/neutral-words.local.txt", "a = b"),
         ("usage/u.json", "{}"),
         ("usage/readme.txt", "stays"),
@@ -67,10 +66,7 @@ fn every_old_folder_lands_in_the_new_home_once() {
     ] {
         assert!(!tools.join(rel).exists(), "{rel} is still in dev/");
     }
-    assert!(
-        tools.join("mockups/egui-app/keep.rs").is_file()
-            && tools.join("usage/readme.txt").is_file()
-    );
+    assert!(tools.join("usage/readme.txt").is_file());
     assert_eq!(
         mv.run().unwrap(),
         Vec::<String>::new(),

@@ -19,6 +19,7 @@ use prw_types::{ConversationId, SessionId, TicketKey};
 use crate::launch::Launcher;
 use crate::options;
 use crate::sessionkey::SessionKey;
+use crate::wait::Wait;
 use crate::Session;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,6 +93,34 @@ impl Record {
         }
     }
 
+    pub fn opening(&self) -> Option<&'static str> {
+        self.cli.provider().info().opening
+    }
+
+    pub fn waits_for_task(&self) -> bool {
+        self.opening().is_some() && !self.first.is_empty()
+    }
+
+    pub(crate) fn waiting_task(&self) -> &str {
+        if self.waits_for_task() {
+            &self.first
+        } else {
+            ""
+        }
+    }
+
+    pub(crate) fn unheard(&self) -> bool {
+        self.opening().is_some() && self.first.is_empty() && self.event_at == 0
+    }
+
+    pub fn waits(&self) -> Option<Wait> {
+        if self.state == "waits_for_approval" {
+            Some(Wait::Approval)
+        } else {
+            self.waits_for_task().then_some(Wait::Start)
+        }
+    }
+
     pub fn go_on_words(&self) -> &str {
         self.first_or(GO_ON)
     }
@@ -107,10 +136,6 @@ impl Record {
             }
             SessionKey::Pr(_) | SessionKey::Chat(_) | SessionKey::Empty => "",
         }
-    }
-
-    pub fn waits_for_approval(&self) -> bool {
-        self.state == "waits_for_approval"
     }
 
     pub fn hears(&self) -> bool {
@@ -598,10 +623,20 @@ impl Record {
     pub fn set_first(conn: &mut Db, id: &SessionId, text: &str) -> Result<(), Error> {
         conn.write(|tx| {
             tx.exec(
-                "UPDATE sessions SET first_prompt = ?2 WHERE id = ?1",
+                "UPDATE sessions SET first_prompt = ?2, event = '', event_at = 0 WHERE id = ?1",
                 params![id, text],
             )?;
             Ok(())
+        })
+    }
+
+    pub(crate) fn take_first(conn: &mut Db, id: &SessionId, text: &str) -> Result<bool, Error> {
+        conn.write(|tx| {
+            let kept = tx.exec(
+                "UPDATE sessions SET first_prompt = ?2 WHERE id = ?1 AND first_prompt = '' AND event_at = 0",
+                params![id, text],
+            )?;
+            Ok(kept == 1)
         })
     }
 

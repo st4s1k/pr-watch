@@ -158,6 +158,13 @@ impl<'a> Event<'a> {
             return Ok(self.ended_reply(&session, word));
         }
         let payload = session.cli.provider().read_hook(&hook);
+        let hands_task = word == "prompt" && session.waits_for_task();
+        let opened = session
+            .opening()
+            .is_some_and(|line| payload.user_said.as_deref().map(str::trim) == Some(line));
+        if !hands_task && (session.waits_for_task() || opened) {
+            return self.no_turn(&mut conn, &session, word, &payload);
+        }
         let at = clock::now();
         match word {
             "start" => self.start(&mut conn, &session, &payload, at),
@@ -190,6 +197,26 @@ impl<'a> Event<'a> {
                 story: &story,
             })
             .unwrap_or_default()
+    }
+
+    fn no_turn(
+        &self,
+        conn: &mut store::Db,
+        session: &Record,
+        word: &str,
+        payload: &HookPayload,
+    ) -> Result<String, Error> {
+        if let Some(conversation) = payload.conversation_id.as_ref() {
+            Record::set_conversation(conn, &session.id, conversation)?;
+        }
+        let (id, provider) = (self.id, session.cli.provider());
+        let story = StoryLine::of(self.state_dir).block(session);
+        let reply = if word == "start" {
+            HookReply::Start { id, story: &story }
+        } else {
+            HookReply::Ok { id, word }
+        };
+        Ok(provider.hook_reply(&reply).unwrap_or_default())
     }
 
     fn start(
@@ -371,7 +398,10 @@ impl<'a> Event<'a> {
             }
             let story = StoryLine::of(state_dir).block(session);
             return Ok(provider
-                .hook_reply(&HookReply::Prompt { story: &story })
+                .hook_reply(&HookReply::Prompt {
+                    story: &story,
+                    task: session.waiting_task(),
+                })
                 .unwrap_or_default());
         }
         if word == "tool" {

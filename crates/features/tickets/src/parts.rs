@@ -282,7 +282,7 @@ impl Parts<'_> {
                     Sender::new(self.run.state_dir, self.run.sessions).to_host(host, &text)
                 });
             match sent {
-                Ok(Sent::NotNow) => {}
+                Ok(Sent::NotNow(_)) => {}
                 Ok(Sent::Typed) => {
                     now.built = true;
                     Self::keep_it(conn, &session_key, &now);

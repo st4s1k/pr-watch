@@ -149,8 +149,14 @@ fn send_and_plain_at_a_prompt_type_nothing_and_say_not_now() {
     let sessions = hears("go on", 0);
     let sender = Sender::new(&dir, &sessions);
 
-    assert_eq!(sender.send(&session, "go on").unwrap(), Sent::NotNow);
-    assert_eq!(sender.plain(&session, "go on").unwrap(), Sent::NotNow);
+    assert_eq!(
+        sender.send(&session, "go on").unwrap(),
+        Sent::NotNow(Wait::Approval)
+    );
+    assert_eq!(
+        sender.plain(&session, "go on").unwrap(),
+        Sent::NotNow(Wait::Approval)
+    );
 }
 
 #[test]
@@ -179,6 +185,102 @@ fn a_host_is_told_only_when_its_record_does_not_wait_for_approval() {
     Record::set_state(&mut conn, &session.id, crate::Session::Idle).unwrap();
     let after = sender.to_host(&session.id, "go on");
 
-    assert_eq!(held.unwrap(), Sent::NotNow);
+    assert_eq!(held.unwrap(), Sent::NotNow(Wait::Approval));
     assert_eq!(after.unwrap(), Sent::Typed);
+}
+
+const OPENING: &str = "Your task comes in the next message. Use no tool before it. If no message follows, answer \"ready\" and stop.";
+
+fn agy_world(name: &str, task: &str) -> (StateDir, Db, Record) {
+    let (dir, mut conn, mut session) = world(name);
+    session.cli = prw_core::cli::Cli::Agy;
+    Record::claim(&mut conn, &session, false).unwrap();
+    Record::set_first(&mut conn, &session.id, task).unwrap();
+    let session = kept(&conn);
+    (dir, conn, session)
+}
+
+fn kept(conn: &Db) -> Record {
+    Record::get(conn, &"fix-orders-167".parse().unwrap())
+        .unwrap()
+        .unwrap()
+}
+
+fn prompt_hook(dir: &StateDir) -> String {
+    let (sessions, programs) = (MockSessions::new(), prw_core::programs::MockPrograms::new());
+    crate::event::Event::of(dir, &sessions, &programs, None, "fix-orders-167")
+        .apply("prompt", r#"{"conversationId": "conv-1"}"#)
+        .unwrap()
+}
+
+#[test]
+fn nothing_is_typed_into_an_agy_session_before_its_hook_took_the_task() {
+    let (dir, conn, session) = agy_world("unheard", "fix orders#167");
+    let silent = hears("go on", 0);
+    let sender = Sender::new(&dir, &silent);
+
+    for sent in [
+        sender.send(&session, "go on").unwrap(),
+        sender.plain(&session, "go on").unwrap(),
+        sender.to_host(&session.id, "go on").unwrap(),
+    ] {
+        assert_eq!(sent, Sent::NotNow(Wait::Start));
+    }
+    assert_eq!(kept(&conn).first, "fix orders#167");
+
+    assert!(prompt_hook(&dir).contains("fix orders#167"));
+    let heard = hears("go on", 3);
+    let sender = Sender::new(&dir, &heard);
+    assert_eq!(sender.send(&session, "go on").unwrap(), Sent::Typed);
+    assert_eq!(sender.plain(&session, "go on").unwrap(), Sent::Typed);
+    assert_eq!(sender.to_host(&session.id, "go on").unwrap(), Sent::Typed);
+}
+
+#[test]
+fn the_first_message_to_an_agy_session_without_a_task_becomes_its_task() {
+    let (dir, conn, session) = agy_world("wordless", "");
+    let sessions = hears(OPENING, 1);
+    let sender = Sender::new(&dir, &sessions);
+
+    let first = sender.to_host(&session.id, "Add the gift flag").unwrap();
+    let second = sender.to_host(&session.id, "And its test").unwrap();
+
+    assert_eq!((first, second), (Sent::Typed, Sent::NotNow(Wait::Start)));
+    assert_eq!(kept(&conn).first, "Add the gift flag");
+    let handed: serde_json::Value = serde_json::from_str(&prompt_hook(&dir)).unwrap();
+    assert_eq!(
+        handed,
+        serde_json::json!({"injectSteps": [{"userMessage": "Add the gift flag"}]})
+    );
+}
+
+#[test]
+fn a_first_message_whose_opening_line_was_not_typed_is_not_kept() {
+    let (dir, conn, session) = agy_world("wordless-failed", "");
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .times(1)
+        .returning(|host, _| Err(ClientError::NotRunning(host.to_string())));
+
+    let sent = Sender::new(&dir, &sessions).send(&session, "Add the gift flag");
+
+    assert!(sent.is_err());
+    assert_eq!(kept(&conn).first, "");
+}
+
+#[test]
+fn each_wait_says_its_own_words() {
+    for (wait, said) in [
+        (
+            Wait::Approval,
+            "fix-1 waits for your approval in its window; it is sent once you answered",
+        ),
+        (
+            Wait::Start,
+            "fix-1 is still starting; it is sent once it is ready",
+        ),
+    ] {
+        assert_eq!(format!("fix-1 {wait}; it is sent {}", wait.until()), said);
+    }
 }

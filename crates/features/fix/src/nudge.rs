@@ -74,7 +74,7 @@ impl Nudge {
             return Ok(());
         }
         let text = Self::words(&due, told) + " At 20 minutes the card turns red.";
-        if Sender::new(state_dir, sessions).send(session, &text)? == Sent::NotNow {
+        if Sender::new(state_dir, sessions).send(session, &text)? != Sent::Typed {
             return Ok(());
         }
         for id in due {

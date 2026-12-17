@@ -125,7 +125,7 @@ impl DraftReady {
         }) {
             return match Sender::new(fixes.state_dir, fixes.sessions).send(&session, &text) {
                 Ok(Sent::Typed) => Word::Told,
-                Ok(Sent::NotNow) => Word::Waits,
+                Ok(Sent::NotNow(_)) => Word::Waits,
                 Err(why) => Word::Broke(format!("{key}: the ready word was not sent: {why}")),
             };
         }

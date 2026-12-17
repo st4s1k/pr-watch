@@ -203,8 +203,9 @@ impl Judge<'_> {
 
     pub fn tell(&mut self, id: &str, text: &str, now: i64) -> Result<(), Error> {
         let session = self.live(id)?;
-        if Sender::new(self.state_dir, self.sessions).send(&session, text)? == Sent::NotNow {
-            return Err(Error::WaitsForApproval(session.id.to_string()));
+        let sent = Sender::new(self.state_dir, self.sessions).send(&session, text)?;
+        if let Sent::NotNow(wait) = sent {
+            return Err(Error::NotNow(session.id.to_string(), wait));
         }
         self.moved(&session, &format!("told: {text}"), now);
         Ok(())

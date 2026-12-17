@@ -17,6 +17,7 @@ pub enum HookReply<'a> {
     },
     Prompt {
         story: &'a str,
+        task: &'a str,
     },
     StopOwed {
         reason: &'a str,

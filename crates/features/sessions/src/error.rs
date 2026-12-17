@@ -17,8 +17,8 @@ pub enum Error {
     },
     #[error("{0}")]
     Stored(String),
-    #[error("{0} waits for your approval in its window; nothing was sent")]
-    WaitsForApproval(String),
+    #[error("{0} {1}; nothing was sent")]
+    NotNow(String, crate::wait::Wait),
     #[error(transparent)]
     Start(#[from] prw_core::session::StartError),
     #[error(transparent)]

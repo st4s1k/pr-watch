@@ -741,7 +741,7 @@ impl<'a> Start<'a> {
             return;
         };
         match Sender::new(self.state_dir, self.sessions).to_host(&host, GO_ON) {
-            Ok(Sent::NotNow) => keep::Keep::on(ctx.conn)
+            Ok(Sent::NotNow(_)) => keep::Keep::on(ctx.conn)
                 .note_put(CONTINUE_HELD, key, GO_ON)
                 .or_log("held continue note"),
             sent => sent.or_log("tell review session"),

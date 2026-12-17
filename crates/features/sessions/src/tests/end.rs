@@ -44,6 +44,8 @@ struct FakeHost {
     pressed: RefCell<Vec<Vec<u8>>>,
     ended: RefCell<usize>,
     restarted: RefCell<usize>,
+    opened: RefCell<usize>,
+    up_since: i64,
     restart_ok: bool,
 }
 
@@ -57,6 +59,8 @@ impl FakeHost {
             ended: RefCell::new(0),
             restarted: RefCell::new(0),
             restart_ok: true,
+            opened: RefCell::new(0),
+            up_since: 0,
         }
     }
 }
@@ -64,7 +68,11 @@ impl FakeHost {
 impl Host for FakeHost {
     fn info(&self, host: &prw_types::SessionId) -> Result<serde_json::Value, ClientError> {
         if *self.running.borrow() {
-            Ok(json!({"id": host.as_str(), "attached": false}))
+            Ok(json!({
+                "id": host.as_str(),
+                "attached": false,
+                "since": prw_types::clock::stamp(self.up_since),
+            }))
         } else {
             Err(ClientError::NotRunning(host.to_string()))
         }
@@ -88,6 +96,11 @@ impl Host for FakeHost {
 
     fn trust(&self, folder: &Path) {
         self.trusted.borrow_mut().push(folder.to_path_buf());
+    }
+
+    fn open(&self, _session: &Record) -> Result<(), ClientError> {
+        *self.opened.borrow_mut() += 1;
+        Ok(())
     }
 
     fn restart(&self, _id: &prw_types::SessionId) -> Result<(), Error> {
@@ -524,4 +537,101 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
         .note_get(crate::event::ASKING, "T-12-plan")
         .unwrap()
         .is_none());
+}
+
+fn waiting_agy(conn: &mut Db, cli: prw_core::cli::Cli, began: i64, task: &str) -> SessionId {
+    let id = sid("plan-PRJ-1");
+    let record = Record {
+        kind: prw_core::session::Kind::Plan,
+        host: Some(id.clone()),
+        since: began,
+        began,
+        state: "starting".into(),
+        cli,
+        ..Record::new(id.clone())
+    };
+    Record::claim(conn, &record, false).unwrap();
+    Record::set_first(conn, &id, task).unwrap();
+    id
+}
+
+fn reap_at(state_dir: &StateDir, conn: &mut Db, host: &FakeHost, now: i64) {
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(now));
+    End::of(state_dir, &MockSessions::new(), &quiet_docker(), None)
+        .reap_with(conn, host)
+        .unwrap();
+}
+
+#[test]
+fn an_agy_session_no_hook_was_heard_from_gets_its_opening_line_again_each_minute() {
+    let dir = Dir::new("agy-unheard");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_800_000_000;
+    let id = waiting_agy(&mut conn, prw_core::cli::Cli::Agy, began, "plan PRJ-1");
+    let host = FakeHost {
+        up_since: began + 40,
+        ..FakeHost::new(&[])
+    };
+
+    for (after, opened) in [(90, 0), (100, 1), (130, 1), (160, 2)] {
+        reap_at(&state_dir, &mut conn, &host, began + after);
+        assert_eq!(*host.opened.borrow(), opened, "after {after} s");
+    }
+    let kept = Record::get(&conn, &id).unwrap().unwrap();
+    assert_eq!(
+        (kept.state.as_str(), kept.first.as_str()),
+        ("starting", "plan PRJ-1")
+    );
+    assert_eq!((*host.ended.borrow(), *host.restarted.borrow()), (0, 0));
+}
+
+#[test]
+fn only_an_agy_session_whose_task_still_waits_is_opened_again() {
+    let began = 1_800_000_000;
+    for (name, cli, task) in [
+        ("claude", prw_core::cli::Cli::Claude, "plan PRJ-1"),
+        ("wordless", prw_core::cli::Cli::Agy, ""),
+    ] {
+        let dir = Dir::new(name);
+        let state_dir = StateDir::new(&dir.0);
+        let mut conn = store::open(&state_dir.db()).unwrap();
+        waiting_agy(&mut conn, cli, began, task);
+        let host = FakeHost::new(&[]);
+
+        reap_at(&state_dir, &mut conn, &host, began + 200);
+
+        assert_eq!(*host.opened.borrow(), 0, "{name}");
+    }
+}
+
+#[test]
+fn an_agy_session_never_heard_is_closed_at_the_limit_though_its_conversation_grows() {
+    let dir = Dir::new("agy-never-heard");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let home = dir.0.join("home");
+    std::env::set_var("HOME", &home);
+    let now = prw_types::clock::now() + 60;
+    let id = waiting_agy(
+        &mut conn,
+        prw_core::cli::Cli::Agy,
+        now - 11 * 60,
+        "plan PRJ-1",
+    );
+    Record::set_conversation(&mut conn, &id, &"conv-agy-never".parse().unwrap()).unwrap();
+    let logs = home.join(".gemini/antigravity-cli/brain/conv-agy-never/.system_generated/logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    std::fs::write(logs.join("transcript_full.jsonl"), "{}\n").unwrap();
+    let host = FakeHost::new(&[]);
+
+    reap_at(&state_dir, &mut conn, &host, now);
+
+    let closed = Record::get(&conn, &id).unwrap().unwrap();
+    assert_eq!(
+        (closed.state.as_str(), closed.ended_why.as_str()),
+        ("ended", "starting too long")
+    );
+    assert_eq!(closed.first, "plan PRJ-1");
+    assert_eq!(*host.ended.borrow(), 1);
 }

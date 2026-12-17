@@ -586,7 +586,7 @@ impl Act<'_> {
                 let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
                 match Sender::new(state_dir, sessions).send(&session, &text) {
                     Ok(Sent::Typed) => {}
-                    Ok(Sent::NotNow) => continue,
+                    Ok(Sent::NotNow(_)) => continue,
                     Err(why) => {
                         log::action(&format!("{key}: {} was not told: {why}", session.id));
                         continue;

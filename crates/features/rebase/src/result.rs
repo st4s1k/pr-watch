@@ -160,7 +160,7 @@ impl Last {
             Ok(Sent::Typed) => keep::Keep::on(ctx.conn)
                 .note_del(HELD, key)
                 .or_log("held rebase note"),
-            Ok(Sent::NotNow) => keep::Keep::on(ctx.conn)
+            Ok(Sent::NotNow(_)) => keep::Keep::on(ctx.conn)
                 .note_put(HELD, key, line)
                 .or_log("held rebase note"),
             Err(why) => log::action(&format!(

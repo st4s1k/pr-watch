@@ -3,6 +3,7 @@ use prw_core::log::OrLog;
 use prw_core::session::{ClientError, Kind};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::sender::{Sender, Sent};
+use prw_sessions::wait::Wait;
 use prw_sessions::Session;
 use prw_store::chat::Chat;
 use prw_store::store::{params, AsRx, Db, Row, SqlResult};
@@ -13,7 +14,7 @@ const NO_ANSWER: i64 = 10 * 60;
 pub enum Delivery {
     Sent,
     Queued,
-    Prompt,
+    Waits(Wait),
 }
 
 pub struct PendingAskSend {
@@ -210,7 +211,7 @@ impl Ask {
     ) -> Result<Deliver, Error> {
         let hooked = session.kind != Kind::Mine;
         match session.state.as_str() {
-            "waits_for_approval" => return Ok(Deliver::Done(Delivery::Prompt)),
+            "waits_for_approval" => return Ok(Deliver::Done(Delivery::Waits(Wait::Approval))),
             "idle" => {}
             _ if hooked => return Ok(Deliver::Done(Delivery::Queued)),
             _ => {}
@@ -245,17 +246,13 @@ impl Ask {
         outcome: Result<Sent, ClientError>,
         now: i64,
     ) -> Result<Delivery, Error> {
-        let sent = outcome.as_ref().is_ok_and(|sent| *sent == Sent::Typed);
-        if !sent {
+        if !matches!(outcome, Ok(Sent::Typed)) {
             pending.ask.state = pending.was;
             pending.ask.at = pending.was_at;
             pending.ask.put(conn)?;
         }
-        if let Err(why) = outcome {
-            return Err(why.into());
-        }
-        if !sent {
-            return Ok(Delivery::Prompt);
+        if let Sent::NotNow(wait) = outcome? {
+            return Ok(Delivery::Waits(wait));
         }
         if pending.hooked {
             let change = Change {
@@ -320,13 +317,11 @@ impl Ask {
         };
         ask.put(conn)?;
         let step = ask.prepare_deliver(conn, session, now)?;
-        if matches!(step, Deliver::Done(Delivery::Prompt)) {
+        if let Deliver::Done(Delivery::Waits(wait)) = &step {
             Chat::status(
                 conn,
                 &chat.id,
-                &format!(
-                    "{name} waits for your approval in its window; it is sent once you answered"
-                ),
+                &format!("{name} {wait}; it is sent {}", wait.until()),
                 now,
             );
         }
@@ -352,9 +347,10 @@ impl Ask {
         let line = match delivery {
             Delivery::Sent if !Self::answers(session.kind) => format!("Sent to {name}"),
             Delivery::Sent | Delivery::Queued => format!("Queued for {name}"),
-            Delivery::Prompt => {
+            Delivery::Waits(wait) => {
                 return Ok(format!(
-                    "{name} waits for your approval in its window; your message is sent once you answered"
+                    "{name} {wait}; your message is sent {}",
+                    wait.until()
                 ));
             }
         };

@@ -199,7 +199,10 @@ fn a_told_word_at_a_prompt_is_refused_with_nothing_sent_and_no_row() {
         conn: &mut conn,
     }
     .tell("fix-1", "go on", NOW);
-    assert!(matches!(got, Err(Error::WaitsForApproval(_))), "{got:?}");
+    assert!(
+        matches!(got, Err(Error::NotNow(_, crate::wait::Wait::Approval))),
+        "{got:?}"
+    );
     assert_eq!(
         WatchLog::read(&conn, "fix-1").lines(NOW),
         Vec::<String>::new()

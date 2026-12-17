@@ -38,6 +38,7 @@ pub struct ProviderInfo {
     pub log_rel: Option<&'static str>,
     pub settings_rel: Option<&'static str>,
     pub unset_env: &'static [&'static str],
+    pub opening: Option<&'static str>,
 }
 
 impl ProviderInfo {

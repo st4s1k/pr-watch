@@ -4,8 +4,8 @@ use crate::{FirstPrError, InstructionsError, WorkError};
 pub enum Error {
     #[error("pr-watch.db: {0}")]
     Db(#[from] prw_store::store::SqlError),
-    #[error("{0} waits for your approval in its window; send it again once you answered")]
-    Waits(String),
+    #[error("{0} {1}; send it again {until}", until = .1.until())]
+    Waits(String, prw_sessions::wait::Wait),
     #[error("{step}: {why}")]
     Io {
         step: &'static str,

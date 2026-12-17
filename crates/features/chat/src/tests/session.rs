@@ -1146,6 +1146,9 @@ fn store_closes_open_chips_surface_and_handles_none() {
     assert_eq!(thread[1]["text"], "First message");
 }
 
+const WAITS: &str =
+    "Its session waits for your approval in its window. Your message is sent once you answered.";
+
 fn waiting_chat(name: &str) -> World {
     let mut w = World::new(name);
     w.live("chat", "waits_for_approval");
@@ -1239,4 +1242,53 @@ fn a_key_for_a_chat_at_a_prompt_is_kept_and_sent_once_after_the_prompt() {
     }
 
     assert_eq!(w.said("status"), [WAITS]);
+}
+
+fn agy_chat(w: &World, first: &str, event_at: i64) {
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET cli = 'agy', first_prompt = ?1, event_at = ?2",
+                prw_store::store::params![first, event_at],
+            )
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_message_to_a_chat_that_has_not_got_its_task_yet_says_so_and_goes_once_after() {
+    let mut w = World::new("typed-start");
+    w.live("chat", "idle");
+    agy_chat(&w, "The chat's context", 0);
+    let programs = MockPrograms::new();
+    let chat = w.chat.clone();
+
+    ChatSession::of(
+        &w.state_dir,
+        &MockSessions::new(),
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .send_now(&mut w.conn, "Add the gift flag", NOW)
+    .unwrap();
+
+    assert_eq!(
+        w.said("status"),
+        ["Its session is still starting. Your message is sent once it is ready."]
+    );
+    agy_chat(&w, "", NOW + 30);
+    let after = hears(MINE, "Add the gift flag", 1);
+    for _ in 0..2 {
+        ChatSession::sweep(
+            &w.state_dir,
+            &after,
+            &programs,
+            &MockProvider::new(),
+            &MockNotifier::new(),
+            &mut w.conn,
+            NOW + 60,
+        );
+    }
 }

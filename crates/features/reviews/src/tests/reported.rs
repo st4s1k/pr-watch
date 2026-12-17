@@ -104,8 +104,8 @@ fn a_report_to_a_session_at_a_prompt_is_kept_and_told_once_after_it() {
     reported.sweep(&w.conn);
 
     assert_eq!(held, None);
-    assert!(kept && still);
-    assert!(!Reported::waits(&w.conn, "r1"));
+    assert_eq!([kept, still], [Some(Wait::Approval); 2]);
+    assert_eq!(Reported::waits(&w.conn, "r1"), None);
 }
 
 #[test]
@@ -120,5 +120,5 @@ fn a_kept_report_whose_story_session_ended_is_dropped_and_nothing_is_sent() {
     set_state(&mut w.conn, PLAN, "ended");
     reported.sweep(&w.conn);
 
-    assert!(!Reported::waits(&w.conn, "r1"));
+    assert_eq!(Reported::waits(&w.conn, "r1"), None);
 }

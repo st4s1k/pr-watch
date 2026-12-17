@@ -208,6 +208,7 @@ impl<'a> Pulse<'a> {
     fn moves(session: &Record, transcript: Option<&PathBuf>, now: i64) -> bool {
         let changed = Self::changed(transcript);
         session.state == "starting"
+            && !session.waits_for_task()
             && changed > session.began
             && uncounted::awake(changed, now) < signs::SILENT
     }
@@ -378,7 +379,7 @@ impl<'a> Pulse<'a> {
                 match Sender::new(self.state_dir, self.sessions)
                     .send(&session, &Pulse::message(sign, &items))
                 {
-                    Ok(Sent::NotNow) => {}
+                    Ok(Sent::NotNow(_)) => {}
                     Ok(Sent::Typed) => {
                         let why = format!("told: {}", sign.says());
                         log::action(&format!("{}: {why}", session.id));

@@ -991,3 +991,128 @@ fn done_keep_preserves_insertion_order_within_the_same_second() {
         ]
     );
 }
+
+const TASK: &str = "/review orders#167\nSecond line, \"quoted\".\n";
+
+fn agy_with_task(name: &str) -> (Dir, StateDir) {
+    let dir = Dir::new(name);
+    let state_dir = StateDir::new(&dir.0);
+    insert_agy(&state_dir, "orders-1-review", Kind::Review, "", "/work");
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    Record::set_first(&mut conn, &"orders-1-review".parse().unwrap(), TASK).unwrap();
+    (dir, state_dir)
+}
+
+fn review_of(state_dir: &StateDir) -> Record {
+    let conn = store::open(&state_dir.db()).unwrap();
+    Record::get(&conn, &"orders-1-review".parse().unwrap())
+        .unwrap()
+        .unwrap()
+}
+
+fn says(state_dir: &StateDir, word: &str, payload: &Value) -> Value {
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let out = Event::of(state_dir, &sessions, &programs, None, "orders-1-review")
+        .apply(word, &payload.to_string())
+        .unwrap();
+    serde_json::from_str(&out).unwrap()
+}
+
+#[test]
+fn the_prompt_hook_hands_an_agy_session_its_task_whole_and_once() {
+    let (_dir, state_dir) = agy_with_task("hand-task");
+
+    let started = says(&state_dir, "start", &json!({"conversationId": "conv-1"}));
+    assert_eq!(started, json!({}));
+    let waiting = review_of(&state_dir);
+    assert_eq!(
+        (waiting.state.as_str(), waiting.first.as_str()),
+        ("starting", TASK)
+    );
+    assert_eq!(waiting.conversation, "conv-1".parse().ok());
+
+    let call = |number: u32| json!({"conversationId": "conv-1", "invocationNum": number});
+    let handed = says(&state_dir, "prompt", &call(0));
+    assert_eq!(handed, json!({"injectSteps": [{"userMessage": TASK}]}));
+    let working = review_of(&state_dir);
+    assert_eq!(
+        (working.state.as_str(), working.first.as_str()),
+        ("working", "")
+    );
+    assert!(working.event_at > 0);
+
+    says(
+        &state_dir,
+        "tool",
+        &json!({"toolCall": {"name": "run_command", "args": {}}}),
+    );
+    assert_eq!(says(&state_dir, "prompt", &call(1)), json!({}));
+    assert_eq!(says(&state_dir, "prompt", &call(2)), json!({}));
+}
+
+#[test]
+fn a_resumed_agy_session_gets_its_task_without_a_start_hook() {
+    let (_dir, state_dir) = agy_with_task("hand-resumed");
+
+    let handed = says(&state_dir, "prompt", &json!({"conversationId": "conv-1"}));
+
+    assert_eq!(handed, json!({"injectSteps": [{"userMessage": TASK}]}));
+    assert_eq!(review_of(&state_dir).conversation, "conv-1".parse().ok());
+}
+
+#[test]
+fn the_answer_to_the_opening_line_is_no_turn_and_keeps_the_task() {
+    let (_dir, state_dir) = agy_with_task("ready");
+
+    for word in ["tool", "stop"] {
+        let reply = says(
+            &state_dir,
+            word,
+            &json!({"conversationId": "conv-1", "fullyIdle": true, "last_assistant_message": "ready"}),
+        );
+        assert_eq!(reply, json!({}), "{word}");
+    }
+
+    let kept = review_of(&state_dir);
+    assert_eq!(
+        (kept.state.as_str(), kept.first.as_str()),
+        ("starting", TASK)
+    );
+    assert_eq!((kept.event_at, kept.now.as_str()), (0, ""));
+}
+
+#[test]
+fn a_new_host_run_has_heard_no_hook_word_yet() {
+    let (_dir, state_dir) = agy_with_task("new-run");
+    says(&state_dir, "prompt", &json!({"conversationId": "conv-1"}));
+    assert!(review_of(&state_dir).event_at > 0);
+
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    Record::set_first(&mut conn, &"orders-1-review".parse().unwrap(), "go on").unwrap();
+
+    assert_eq!(review_of(&state_dir).event_at, 0);
+}
+
+#[test]
+fn a_second_opening_line_after_the_task_changes_nothing() {
+    const OPENING: &str = "Your task comes in the next message. Use no tool before it. If no message follows, answer \"ready\" and stop.";
+    let (_dir, state_dir) = agy_with_task("opened-twice");
+    let about = |said: &str| json!({"conversationId": "conv-1", "fullyIdle": true, "lastUserInput": said, "last_assistant_message": said});
+    says(&state_dir, "prompt", &about(OPENING));
+    says(&state_dir, "stop", &about("Reviewed."));
+    let before = review_of(&state_dir);
+    assert_eq!(
+        (before.state.as_str(), before.now.as_str()),
+        ("idle", "Reviewed.")
+    );
+
+    for word in ["prompt", "stop"] {
+        assert_eq!(says(&state_dir, word, &about(OPENING)), json!({}), "{word}");
+        let after = review_of(&state_dir);
+        assert_eq!(
+            (after.state.as_str(), after.now.as_str()),
+            ("idle", "Reviewed."),
+            "{word}"
+        );
+    }
+}

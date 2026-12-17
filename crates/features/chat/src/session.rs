@@ -18,6 +18,7 @@ use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Options, Pass};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::sender::{Sender, Sent};
+use prw_sessions::wait::Wait;
 use prw_sessions::Session;
 use prw_store::chat::{Chat, ENDED};
 use prw_store::check::Round;
@@ -39,8 +40,6 @@ const UNTOLD: &str = "untold";
 const HELD: &str = "held";
 const CUT: &str = "cut";
 const NOT_STARTED: &str = "Its session did not start: ";
-const WAITS: &str =
-    "Its session waits for your approval in its window. Your message is sent once you answered.";
 const NOT_TAKEN: &str = "Its session did not take your message: ";
 const NO_REPLY: &str =
     "\nYour session started again on another model. Nothing waits for you: send no reply now.";
@@ -125,6 +124,10 @@ impl<'a> ChatSession<'a> {
         now - last >= IDLE
     }
 
+    fn waits(wait: Wait) -> String {
+        format!("Its session {wait}. Your message is sent {}.", wait.until())
+    }
+
     fn door(&self) -> Sender<'a> {
         Sender::new(self.state_dir, self.sessions)
     }
@@ -143,9 +146,9 @@ impl<'a> ChatSession<'a> {
     pub fn hear(&self, conn: &mut Db, key: &str, n: i64, line: &str, now: i64) {
         match self.deliver(conn, line) {
             Ok(Sent::Typed) => {}
-            Ok(Sent::NotNow) => {
+            Ok(Sent::NotNow(wait)) => {
                 Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(line));
-                Chat::status(conn, &self.chat.id, WAITS, now);
+                Chat::status(conn, &self.chat.id, &Self::waits(wait), now);
             }
             Err(why) => {
                 Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(line));
@@ -173,7 +176,7 @@ impl<'a> ChatSession<'a> {
             };
             match self.deliver(conn, line) {
                 Ok(Sent::Typed) => Chat::mark(conn, id, n, UNTOLD, Value::Null),
-                Ok(Sent::NotNow) => {}
+                Ok(Sent::NotNow(_)) => {}
                 Err(why) => log::action(&format!("chat {id}: {why}")),
             }
         }
@@ -195,7 +198,7 @@ impl<'a> ChatSession<'a> {
                     Chat::status(conn, id, &line, now);
                 }
             })?;
-            if sent == Sent::NotNow {
+            if sent != Sent::Typed {
                 return Ok(());
             }
         } else {
@@ -540,9 +543,9 @@ impl<'a> ChatSession<'a> {
                     Self::mark_working(conn, &session_id, now);
                     Ok(())
                 }
-                Ok(Sent::NotNow) => {
+                Ok(Sent::NotNow(wait)) => {
                     Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(typed));
-                    Chat::status(conn, &self.chat.id, WAITS, now);
+                    Chat::status(conn, &self.chat.id, &Self::waits(wait), now);
                     Ok(())
                 }
                 Err(why) => {
@@ -678,9 +681,9 @@ impl<'a> ChatSession<'a> {
                 .inspect_err(|why| Self::not_taken(conn, &self.chat.id, why, now))?
             {
                 Sent::Typed => Self::mark_working(conn, &target.session_id, now),
-                Sent::NotNow => {
+                Sent::NotNow(wait) => {
                     Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(typed));
-                    Chat::status(conn, &self.chat.id, WAITS, now);
+                    Chat::status(conn, &self.chat.id, &Self::waits(wait), now);
                 }
             }
         }

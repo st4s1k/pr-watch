@@ -198,7 +198,7 @@ impl OnBase {
                 continue;
             };
             match run.tell_session(conn, &session, &line) {
-                Ok(Heard::Waits(_)) => keep::Keep::on(conn)
+                Ok(Heard::Waits(..)) => keep::Keep::on(conn)
                     .note_put(HELD, &key_str, &line)
                     .or_log("held base note"),
                 told => told.or_log("tell session"),

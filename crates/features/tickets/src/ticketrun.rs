@@ -563,8 +563,9 @@ impl TicketRun<'_> {
                 .host
                 .as_ref()
                 .ok_or_else(|| Error::Stored(format!("{} has no valid host", session.id)))?;
-            if Sender::new(self.state_dir, self.sessions).to_host(host, text)? == Sent::NotNow {
-                return Ok(Heard::Waits(session.id.to_string()));
+            let sent = Sender::new(self.state_dir, self.sessions).to_host(host, text)?;
+            if let Sent::NotNow(wait) = sent {
+                return Ok(Heard::Waits(session.id.to_string(), wait));
             }
         } else {
             session.go_on(
@@ -612,11 +613,11 @@ impl TicketRun<'_> {
                     .or_log("owed finish note");
                 format!("{key}: finishing: session {id} told")
             }
-            Ok(Heard::Waits(id)) => {
+            Ok(Heard::Waits(id, wait)) => {
                 keep::Keep::on(conn)
                     .note_put(OWES_FINISH, key, "1")
                     .or_log("owed finish note");
-                format!("{key}: finishing: session {id} waits for your approval, told after")
+                format!("{key}: finishing: session {id} {wait}, told after")
             }
             Err(why) => format!("{key}: the session was not told: {why}"),
         })

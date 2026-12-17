@@ -143,6 +143,7 @@ const INFO: ProviderInfo = ProviderInfo {
     log_rel: None,
     settings_rel: Some(".claude/settings.json"),
     unset_env: &[],
+    opening: None,
 };
 
 pub struct Claude;
@@ -352,6 +353,7 @@ impl CliProvider for Claude {
                 || payload["continuationActive"] == true,
             stop_incomplete: false,
             source: payload["source"].as_str().map(String::from),
+            user_said: None,
         }
     }
 
@@ -367,7 +369,7 @@ impl CliProvider for Claude {
             }
             HookReply::Start { id, .. } => Some(format!("{id}: start\n")),
             HookReply::Ask { id } => Some(format!("{id}: ask\n")),
-            HookReply::Prompt { story } => Some(story.to_string()),
+            HookReply::Prompt { story, .. } => Some(story.to_string()),
             HookReply::StopOwed { .. } => None,
             HookReply::Context { event, text } => Some(
                 serde_json::json!({

@@ -20,7 +20,7 @@ struct Heard {
 impl Hears for Heard {
     fn tell(&self, _session: &Record, text: &str) -> Result<Sent, Error> {
         if self.holds.get() {
-            return Ok(Sent::NotNow);
+            return Ok(Sent::NotNow(prw_sessions::wait::Wait::Approval));
         }
         self.told.borrow_mut().push(text.into());
         Ok(Sent::Typed)

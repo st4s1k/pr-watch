@@ -89,6 +89,8 @@ const DEFAULTS: [(&str, ModelDefault); 6] = [
     ),
 ];
 
+const OPENING: &str = "Your task comes in the next message. Use no tool before it. If no message follows, answer \"ready\" and stop.";
+
 const INFO: ProviderInfo = ProviderInfo {
     id: Cli::Agy,
     word: "agy",
@@ -126,6 +128,7 @@ const INFO: ProviderInfo = ProviderInfo {
     log_rel: Some(".gemini/antigravity-cli/log"),
     settings_rel: Some(".gemini/antigravity-cli/settings.json"),
     unset_env: &["GEMINI_API_KEY"],
+    opening: Some(OPENING),
 };
 
 pub struct Agy;
@@ -190,6 +193,25 @@ impl Agy {
             }
         }
         raw.trim().to_string()
+    }
+
+    fn tokens(entry: &Value, step: u64, at_raw: &str) -> Option<LogTokens> {
+        let has_usage = entry["input_tokens"].is_number()
+            || entry["output_tokens"].is_number()
+            || entry["cache_read_tokens"].is_number();
+        has_usage.then(|| LogTokens {
+            model: entry["model"].as_str().unwrap_or_default().to_string(),
+            input: entry["input_tokens"].as_f64().unwrap_or(0.0),
+            cache_read: entry["cache_read_tokens"].as_f64().unwrap_or(0.0),
+            cache_creation: 0.0,
+            cache_creation_1h: 0.0,
+            output: entry["output_tokens"].as_f64().unwrap_or(0.0),
+            message_key: if entry["step_index"].is_null() {
+                String::new()
+            } else {
+                format!("{step}:{at_raw}")
+            },
+        })
     }
 }
 
@@ -298,12 +320,17 @@ impl CliProvider for Agy {
                 || payload["continuationActive"] == true,
             stop_incomplete: payload["fullyIdle"] == false,
             source: None,
+            user_said: payload["lastUserInput"].as_str().map(String::from),
         }
     }
 
     fn hook_reply<'a>(&self, reply: &'a HookReply<'a>) -> Option<String> {
         match reply {
-            HookReply::Ok { .. } | HookReply::Prompt { .. } => Some("{}\n".into()),
+            HookReply::Ok { .. } | HookReply::Prompt { task: "", .. } => Some("{}\n".into()),
+            HookReply::Prompt { task, .. } => Some(format!(
+                "{}\n",
+                json!({"injectSteps": [{"userMessage": task}]})
+            )),
             HookReply::Ended { word, .. } => {
                 if *word == "ask" {
                     Some("{\"decision\":\"allow\"}\n".into())
@@ -403,6 +430,7 @@ impl CliProvider for Agy {
     fn parse_log(&self, text: &str) -> Vec<LogEntry> {
         let mut out = Vec::new();
         let mut pending: VecDeque<String> = VecDeque::new();
+        let mut opened = false;
         for entry in text
             .lines()
             .filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -416,20 +444,27 @@ impl CliProvider for Agy {
             let is_error = status == "ERROR" || !error_code.is_empty();
             let raw_content = entry["content"].as_str().unwrap_or_default();
             match kind {
-                "USER_INPUT" => out.push(LogEntry {
-                    who: LogWho::User,
-                    at,
-                    at_raw,
-                    text: Self::strip_user_request(raw_content),
-                    thoughts: Vec::new(),
-                    calls: Vec::new(),
-                    results: Vec::new(),
-                    api_error: false,
-                    error_code: String::new(),
-                    meta: false,
-                    sidechain: false,
-                    tokens: None,
-                }),
+                "USER_INPUT" => {
+                    let text = Self::strip_user_request(raw_content);
+                    opened = text == OPENING;
+                    if opened {
+                        continue;
+                    }
+                    out.push(LogEntry {
+                        who: LogWho::User,
+                        at,
+                        at_raw,
+                        text,
+                        thoughts: Vec::new(),
+                        calls: Vec::new(),
+                        results: Vec::new(),
+                        api_error: false,
+                        error_code: String::new(),
+                        meta: false,
+                        sidechain: false,
+                        tokens: None,
+                    });
+                }
                 "PLANNER_RESPONSE" => {
                     let mut calls = Vec::new();
                     for (idx, call) in entry["tool_calls"]
@@ -450,32 +485,22 @@ impl CliProvider for Agy {
                             background,
                         });
                     }
-                    let has_usage = entry["input_tokens"].is_number()
-                        || entry["output_tokens"].is_number()
-                        || entry["cache_read_tokens"].is_number();
-                    let tokens = has_usage.then(|| LogTokens {
-                        model: entry["model"].as_str().unwrap_or_default().to_string(),
-                        input: entry["input_tokens"].as_f64().unwrap_or(0.0),
-                        cache_read: entry["cache_read_tokens"].as_f64().unwrap_or(0.0),
-                        cache_creation: 0.0,
-                        cache_creation_1h: 0.0,
-                        output: entry["output_tokens"].as_f64().unwrap_or(0.0),
-                        message_key: if entry["step_index"].is_null() {
-                            String::new()
-                        } else {
-                            format!("{step}:{at_raw}")
-                        },
-                    });
+                    let unasked = opened && calls.is_empty() && !is_error;
+                    let tokens = Self::tokens(&entry, step, &at_raw);
                     let thoughts = entry["thinking"]
                         .as_str()
-                        .filter(|s| !s.trim().is_empty())
+                        .filter(|s| !unasked && !s.trim().is_empty())
                         .map(|s| vec![s.to_string()])
                         .unwrap_or_default();
                     out.push(LogEntry {
                         who: LogWho::Model,
                         at,
                         at_raw,
-                        text: raw_content.trim().to_string(),
+                        text: if unasked {
+                            String::new()
+                        } else {
+                            raw_content.trim().to_string()
+                        },
                         thoughts,
                         calls,
                         results: Vec::new(),

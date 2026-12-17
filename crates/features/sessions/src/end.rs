@@ -18,12 +18,14 @@ use crate::images::Images;
 use crate::launch::Launcher;
 use crate::pulse::Pulse;
 use crate::record::Record;
+use crate::sender::{Sender, OPENED};
 use crate::sessionfolder::SessionFolder;
 use crate::trust::Trust;
 use crate::worked::Worked;
 use crate::Session;
 
 const START_GRACE: i64 = 30;
+const UNHEARD: i64 = 60;
 const CLOSING: Duration = Duration::from_secs(3);
 const TRUST_ASKED: &str = "trust-asked";
 const TRUST_RESTARTED: &str = "trust-restarted";
@@ -35,6 +37,7 @@ pub(crate) trait Host {
     fn end(&self, host: &SessionId);
     fn wait_gone(&self, host: &SessionId, limit: Duration);
     fn trust(&self, folder: &Path);
+    fn open(&self, session: &Record) -> Result<(), ClientError>;
     fn restart(&self, id: &SessionId) -> Result<(), Error>;
 }
 
@@ -71,6 +74,10 @@ impl Host for RealHost<'_> {
 
     fn trust(&self, folder: &Path) {
         let _ = env::trust(folder);
+    }
+
+    fn open(&self, session: &Record) -> Result<(), ClientError> {
+        Sender::new(self.0.state_dir, self.0.sessions).open(session)
     }
 
     fn restart(&self, id: &SessionId) -> Result<(), Error> {
@@ -197,6 +204,49 @@ impl<'a> End<'a> {
         false
     }
 
+    fn up_since(info: &serde_json::Value) -> i64 {
+        info["since"]
+            .as_str()
+            .and_then(clock::parse)
+            .unwrap_or_default()
+    }
+
+    fn open_again(conn: &Db, session: &Record, host: &dyn Host, up: i64, now: i64) {
+        if !session.waits_for_task() {
+            return;
+        }
+        let notes = keep::Keep::on(conn);
+        let last = notes
+            .note_get(OPENED, session.id.as_str())
+            .ok()
+            .flatten()
+            .and_then(|at| at.parse().ok())
+            .unwrap_or_default();
+        if now - up.max(session.began).max(last) < UNHEARD {
+            return;
+        }
+        let Some(session) = Record::get(conn, &session.id)
+            .ok()
+            .flatten()
+            .filter(Record::waits_for_task)
+        else {
+            return;
+        };
+        notes
+            .note_put(OPENED, session.id.as_str(), &now.to_string())
+            .or_log("opening line note");
+        match host.open(&session) {
+            Ok(()) => log::action(&format!(
+                "{}: its hooks were not loaded, its opening line is typed again",
+                session.id
+            )),
+            Err(why) => log::action(&format!(
+                "{}: its opening line was not typed again: {why}",
+                session.id
+            )),
+        }
+    }
+
     pub(crate) fn reap_with(&self, conn: &mut Db, host: &dyn Host) -> Result<(), Error> {
         let now = clock::now();
         let settings = Settings::of(self.state_dir);
@@ -226,6 +276,7 @@ impl<'a> End<'a> {
             {
                 continue;
             }
+            let up = info.as_ref().ok().map(Self::up_since);
             let attached = info.is_ok_and(|info| info["attached"] == true);
             let overdue = if session.state == "starting" {
                 Session::overdue(&session.state, session.began, now, &settings)
@@ -246,6 +297,8 @@ impl<'a> End<'a> {
                 }
                 Worked::of(self.state_dir).log(conn, self.jira, &session, None);
                 Images::of(self.state_dir, self.programs).prune();
+            } else if let Some(up) = up {
+                Self::open_again(conn, &session, host, up, now);
             }
         }
         Ok(())

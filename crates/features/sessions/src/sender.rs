@@ -1,19 +1,23 @@
 use crate::record::Record;
 use crate::story::StoryLine;
 use crate::tell::{Tell, TOLD};
+use crate::wait::Wait;
 use crate::Error;
+use prw_core::log::OrLog;
 use prw_core::session::ClientError;
 use prw_core::sessions::Sessions;
 use prw_store::keep;
 use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
-use prw_types::SessionId;
+use prw_types::{clock, SessionId};
+
+pub(crate) const OPENED: &str = "opened";
 
 #[must_use]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sent {
     Typed,
-    NotNow,
+    NotNow(Wait),
 }
 
 pub struct Sender<'a> {
@@ -30,38 +34,64 @@ impl<'a> Sender<'a> {
     }
 
     pub fn send(&self, session: &Record, text: &str) -> Result<Sent, Error> {
-        if self.at_a_prompt(session) {
-            return Ok(Sent::NotNow);
-        }
-        self.type_in(session, &StoryLine::of(self.state_dir).added(session, text))
+        self.plain(session, &StoryLine::of(self.state_dir).added(session, text))
     }
 
     pub fn plain(&self, session: &Record, text: &str) -> Result<Sent, Error> {
-        if self.at_a_prompt(session) {
-            return Ok(Sent::NotNow);
+        if let Some(sent) = self.held(&session.id, Some(session), text)? {
+            return Ok(sent);
         }
         self.type_in(session, text)
     }
 
     pub fn to_host(&self, host: &SessionId, text: &str) -> Result<Sent, ClientError> {
-        if self.waits(host, None) {
-            return Ok(Sent::NotNow);
+        if let Some(sent) = self.held(host, None, text)? {
+            return Ok(sent);
         }
         self.sessions.send(host, text).map(|()| Sent::Typed)
     }
 
-    fn at_a_prompt(&self, session: &Record) -> bool {
-        self.waits(&session.id, Some(session))
+    fn held(
+        &self,
+        id: &SessionId,
+        given: Option<&Record>,
+        text: &str,
+    ) -> Result<Option<Sent>, ClientError> {
+        let mut conn = store::open(&self.state_dir.db()).ok();
+        let fresh = conn
+            .as_ref()
+            .and_then(|conn| Record::get(conn, id).ok().flatten());
+        let Some(session) = fresh.as_ref().or(given) else {
+            return Ok(None);
+        };
+        if let Some(wait) = session.waits() {
+            return Ok(Some(Sent::NotNow(wait)));
+        }
+        if !session.unheard() {
+            return Ok(None);
+        }
+        let Some(conn) = conn.as_mut() else {
+            return Ok(Some(Sent::NotNow(Wait::Start)));
+        };
+        if !Record::take_first(conn, &session.id, text).unwrap_or(false) {
+            return Ok(Some(Sent::NotNow(Wait::Start)));
+        }
+        if let Err(why) = self.open(session) {
+            Record::set_first(conn, &session.id, "").or_log("untyped first message");
+            return Err(why);
+        }
+        let now = clock::now().to_string();
+        keep::Keep::on(conn)
+            .note_put(OPENED, session.id.as_str(), &now)
+            .or_log("opening line note");
+        Ok(Some(Sent::Typed))
     }
 
-    fn waits(&self, id: &SessionId, given: Option<&Record>) -> bool {
-        let fresh = store::open(&self.state_dir.db())
-            .ok()
-            .and_then(|conn| Record::get(&conn, id).ok().flatten());
-        fresh
-            .as_ref()
-            .or(given)
-            .is_some_and(Record::waits_for_approval)
+    pub(crate) fn open(&self, session: &Record) -> Result<(), ClientError> {
+        let (Some(host), Some(opening)) = (&session.host, session.opening()) else {
+            return Err(ClientError::NotRunning(session.id.to_string()));
+        };
+        self.sessions.send(host, opening)
     }
 
     fn type_in(&self, session: &Record, body: &str) -> Result<Sent, Error> {

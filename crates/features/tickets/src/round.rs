@@ -138,7 +138,7 @@ impl Round {
             return Ok(true);
         }
         let text = Question::asked(conn, key).unwrap_or_default();
-        if let Heard::Waits(_) =
+        if let Heard::Waits(..) =
             run.tell(conn, key, &reply_word(key, &composed(&questions, &marks)))?
         {
             return Ok(false);

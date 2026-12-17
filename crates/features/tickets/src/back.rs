@@ -78,8 +78,10 @@ impl Back<'_> {
                     Ok(Heard::Typed(id)) => {
                         lines.push(format!("{key}: a teammate's comment told to session {id}"));
                     }
-                    Ok(Heard::Waits(id)) => {
-                        lines.push(format!("{key}: session {id} waits for your approval, the comment is told after"));
+                    Ok(Heard::Waits(id, wait)) => {
+                        lines.push(format!(
+                            "{key}: session {id} {wait}, the comment is told after"
+                        ));
                         continue;
                     }
                     Err(why) => {

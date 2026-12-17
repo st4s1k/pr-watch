@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An Antigravity session never works without its hooks and its guard
+
+- **Fixed** An Antigravity session now gets its task only after PR Watch hears from it. Before, a slow start could leave it
+  working where PR Watch did not hear it. A message for the session waits until then too, and PR Watch says so.
+- **Fixed** PR Watch no longer closes an Antigravity session as "starting too long" while it works. A session it does not
+  hear from is asked again each minute, and its task waits.
+- **Changed** The window of an Antigravity session first shows one fixed line from PR Watch, and your task comes after it.
+
 ### A check ends while a rebase, a push or a session start still runs
 
 - **Changed** A check no longer waits for a rebase, a push or a session start. The check panel says "started" for it,

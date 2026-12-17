@@ -96,7 +96,7 @@ impl<'a> Stalled<'a> {
             return Ok(());
         }
         match Sender::new(self.state_dir, self.sessions).send(session, "go on") {
-            Ok(Sent::NotNow) => {}
+            Ok(Sent::NotNow(_)) => {}
             Ok(Sent::Typed) => {
                 NetStop::of(ctx.conn, id).put(NetStop::TOLD)?;
                 log::action(&format!(
@@ -174,7 +174,7 @@ impl<'a> Stalled<'a> {
             return Ok(());
         }
         match Sender::new(self.state_dir, self.sessions).send(&session, "go on") {
-            Ok(Sent::NotNow) => {}
+            Ok(Sent::NotNow(_)) => {}
             Ok(Sent::Typed) => {
                 Self::works_again(ctx, &session.pr)?;
                 OwnStop::of(ctx.conn, id).mark_told(ctx.now)?;

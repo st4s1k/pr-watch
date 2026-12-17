@@ -111,7 +111,8 @@ impl Launch {
             command.extend(["--settings".into(), self.settings.to_string()]);
         }
         if !self.prompt.is_empty() {
-            command.extend(["-i".into(), self.prompt.clone()]);
+            let opening = Cli::Agy.provider().info().opening.unwrap_or_default();
+            command.extend(["-i".into(), opening.into()]);
         }
         command
     }

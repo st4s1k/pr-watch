@@ -106,15 +106,16 @@ impl Press {
         );
         let ids = open.ids();
         match Sender::new(state_dir, sessions).send(&session, &text) {
-            Ok(Sent::NotNow) => {
+            Ok(Sent::NotNow(wait)) => {
                 keep::Keep::on(ctx.conn)
                     .note_put(HELD, &key, &ids)
                     .or_log("held comment note");
                 (
                     false,
                     format!(
-                        "{toast}: {} waits for your approval in its window; it is sent once you answered",
-                        session.id
+                        "{toast}: {} {wait}; it is sent {}",
+                        session.id,
+                        wait.until()
                     ),
                 )
             }

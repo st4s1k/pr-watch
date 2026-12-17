@@ -1,4 +1,4 @@
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::cli::launch::Launch;
 use crate::cli::models::Models;
@@ -792,4 +792,69 @@ fn agy_deliver_message_ignores_inherited_ls_address() {
 
     assert!(!delivered, "deliver_message must not use inherited LS");
     assert!(!invoked, "agentapi must not be invoked");
+}
+
+#[test]
+fn an_agy_start_carries_only_the_opening_line_and_claude_its_prompt() {
+    let start = |resume: bool| Launch {
+        program: "/bin/cli".into(),
+        resume,
+        conversation: "conv-1".parse().ok(),
+        prompt: "Fix the findings of orders#167.".into(),
+        ..Launch::default()
+    };
+    for resume in [false, true] {
+        let command = Cli::Agy.command(&start(resume));
+        assert!(command.iter().all(|word| !word.contains("orders#167")));
+        let at = command.iter().position(|word| word == "-i").unwrap();
+        assert!(command[at + 1].starts_with("Your task comes in the next message."));
+        assert_eq!(command.len(), at + 2);
+    }
+    let wordless = Launch {
+        prompt: String::new(),
+        ..start(false)
+    };
+    assert!(!Cli::Agy.command(&wordless).contains(&"-i".into()));
+    assert!(Cli::Claude
+        .command(&start(false))
+        .contains(&"Fix the findings of orders#167.".into()));
+}
+
+#[test]
+fn an_agy_transcript_hides_the_opening_line_and_its_empty_answer() {
+    use super::log::SessionLog;
+
+    let step = |index: u32, kind: &str, content: &str| json!({"step_index": index, "type": kind, "status": "DONE", "content": content});
+    let opening = format!(
+        "<USER_REQUEST>\n{}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nx\n</ADDITIONAL_METADATA>",
+        "Your task comes in the next message. Use no tool before it. If no message follows, answer \"ready\" and stop."
+    );
+    let texts = |steps: &[Value]| -> Vec<String> {
+        let raw: Vec<String> = steps.iter().map(Value::to_string).collect();
+        SessionLog::parse(Cli::Agy, &raw.join("\n"))
+            .into_iter()
+            .map(|entry| entry.text)
+            .filter(|text| !text.is_empty())
+            .collect()
+    };
+    let deaf_then_heard = [
+        step(0, "USER_INPUT", &opening),
+        step(1, "PLANNER_RESPONSE", "ready"),
+        step(2, "USER_INPUT", &opening),
+        step(
+            3,
+            "USER_INPUT",
+            "<USER_REQUEST>\nReview it.\n</USER_REQUEST>",
+        ),
+        step(4, "PLANNER_RESPONSE", "Reviewed."),
+    ];
+    assert_eq!(texts(&deaf_then_heard), ["Review it.", "Reviewed."]);
+
+    let mut worked = step(1, "PLANNER_RESPONSE", "");
+    worked["tool_calls"] = json!([{"name": "run_command", "args": {"CommandLine": "ls"}}]);
+    worked["content"] = json!("I looked around.");
+    assert_eq!(
+        texts(&[step(0, "USER_INPUT", &opening), worked]),
+        ["I looked around."]
+    );
 }

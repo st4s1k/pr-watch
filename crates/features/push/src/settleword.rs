@@ -145,7 +145,7 @@ impl SettleWord<'_> {
         let notes = keep::Keep::on(conn);
         match said? {
             Sent::Typed => notes.note_del(HELD, key)?,
-            Sent::NotNow => notes.note_put(HELD, key, held)?,
+            Sent::NotNow(_) => notes.note_put(HELD, key, held)?,
         }
         Ok(())
     }

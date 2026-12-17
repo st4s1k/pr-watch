@@ -60,9 +60,7 @@ impl SessionsWords<'_> {
             .map_err(refused)?;
         match sent {
             Sent::Typed => Ok(format!("sent to {id}\n")),
-            Sent::NotNow => Err(refused(format!(
-                "{id} waits for your approval in its window; nothing was sent"
-            ))),
+            Sent::NotNow(wait) => Err(refused(format!("{id} {wait}; nothing was sent"))),
         }
     }
 
@@ -192,10 +190,7 @@ impl SessionsWords<'_> {
             .map_err(refused)?
         {
             Sent::Typed => Ok(format!("told {}\n", session.id)),
-            Sent::NotNow => Err(refused(format!(
-                "{} waits for your approval in its window; nothing was sent",
-                session.id
-            ))),
+            Sent::NotNow(wait) => Err(refused(format!("{} {wait}; nothing was sent", session.id))),
         }
     }
 

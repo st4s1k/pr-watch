@@ -15,4 +15,5 @@ pub struct HookPayload {
     pub stop_active: bool,
     pub stop_incomplete: bool,
     pub source: Option<String>,
+    pub user_said: Option<String>,
 }

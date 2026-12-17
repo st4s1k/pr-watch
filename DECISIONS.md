@@ -469,6 +469,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[What a push fixed lives in the Push step, one row per fix, no hover box.](decisions/what-a-push-fixed-lives-in-the-push-step-one-row.md)** — 2026-10-27
 - **[prw's tables are enums with rows as data, in their feature's crate; the door reads only the data (2026-10-30).](decisions/prws-tables-are-enums-with-rows-as-data-in-their.md)** — 2026-10-30
 - **[A session says what it does through its hooks, never by its screen (prw, 2026-10-30).](decisions/a-session-says-what-it-does-through-its-hooks.md)** — 2026-10-29
+- **[An Antigravity session gets its task only through its own hook (2026-12-17).](decisions/an-antigravity-session-gets-its-task-only-through.md)** — 2026-12-17
 - **[The check loop runs inside the app, one check at a time (2026-10-30; no `prw serve`, 2026-12-01).](decisions/the-check-loop-runs-inside-prw-serve-one-check-at.md)** — 2026-10-30
 - **[Pushing is the app's job, and a session only stages (prw, 2026-10-30).](decisions/pushing-is-the-apps-job-and-a-session-only-stages.md)** — 2026-10-27
 - **[Errors, Health and the logs are read through prw (prw, 2026-10-30).](decisions/errors-health-and-the-logs-are-read-through-prw.md)** — 2026-10-30

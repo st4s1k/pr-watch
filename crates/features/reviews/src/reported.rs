@@ -6,6 +6,7 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
+use prw_sessions::wait::Wait;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::prkey::PrKey;
@@ -63,29 +64,26 @@ impl<'a> Reported<'a> {
         error.send(self.state_dir);
     }
 
-    pub fn waits(conn: &Db, id: &str) -> bool {
-        keep::Keep::on(conn)
-            .note_get(UNTOLD, id)
-            .ok()
-            .flatten()
-            .is_some()
+    pub fn waits(conn: &Db, id: &str) -> Option<Wait> {
+        let held = keep::Keep::on(conn).note_get(UNTOLD, id).ok().flatten()?;
+        Self::hearer(conn, &held)?.waits()
+    }
+
+    fn hearer(conn: &Db, held: &str) -> Option<Record> {
+        let (ticket, _) = held.split_once('\n')?;
+        Record::story_of(conn, &ticket.parse().ok()?)
+            .ok()?
+            .filter(|session| session.state != "ended")
     }
 
     pub fn sweep(&self, conn: &Db) {
         for (id, held) in keep::Keep::on(conn).notes(UNTOLD).unwrap_or_default() {
-            let (ticket, said) = held.split_once('\n').unwrap_or(("", &held));
-            let session = ticket
-                .parse()
-                .ok()
-                .and_then(|ticket: prw_types::TicketKey| {
-                    Record::story_of(conn, &ticket).ok().flatten()
-                })
-                .filter(|session| session.state != "ended");
-            let done = match session {
+            let (_, said) = held.split_once('\n').unwrap_or(("", &held));
+            let done = match Self::hearer(conn, &held) {
                 None => true,
                 Some(session) => {
                     match Sender::new(self.state_dir, self.sessions).send(&session, said) {
-                        Ok(Sent::NotNow) => false,
+                        Ok(Sent::NotNow(_)) => false,
                         Ok(Sent::Typed) => {
                             log::action(&format!("{}: report {id} told", session.id));
                             true
@@ -116,7 +114,7 @@ impl<'a> Reported<'a> {
             text.trim()
         );
         match Sender::new(self.state_dir, self.sessions).send(&session, &said) {
-            Ok(Sent::NotNow) => {
+            Ok(Sent::NotNow(_)) => {
                 let held = format!("{ticket}\n{said}");
                 keep::Keep::on(conn)
                     .note_put(UNTOLD, id, &held)

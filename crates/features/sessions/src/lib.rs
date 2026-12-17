@@ -52,6 +52,7 @@ mod trust;
 mod unanswered;
 pub mod usage;
 pub mod view;
+pub mod wait;
 pub mod watch;
 pub mod watchlog;
 pub mod worked;

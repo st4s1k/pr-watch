@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My PRs show the check that still runs
+
+- **Fixed** A PR of yours that is reviewed and has no open point, but whose required check still runs, now shows blue "Waits for <check>" in My PRs. Before, it showed green "Clean" until the check ended.
+
 ### While the window is out of sight, a check reads the pages once at its end
 
 - **Fixed** PR Watch no longer re-reads all its pages after each of the five or six small changes a check makes while its window is covered or closed. It reads them once when the check ends, at the latest 30 seconds after the first change. This lowers the processor and battery use of the app during checks.

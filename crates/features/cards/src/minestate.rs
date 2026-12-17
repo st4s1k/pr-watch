@@ -350,7 +350,8 @@ impl MineState {
         self.kind = Kind::Checks;
         self.colour = Colour::Blue;
         self.word = match names[..] {
-            [one] => format!("Waits for {one}"),
+            [one] if !one.is_empty() => format!("Waits for {one}"),
+            [_] => "Waits for 1 check".to_string(),
             _ => format!("Waits for {} checks", names.len()),
         };
         self

@@ -19,6 +19,7 @@ pub struct Checks {
     pub failing: u32,
     pub rows: Vec<FailedCheck>,
     pub pending: u32,
+    pub running: Vec<String>,
     pub optional: Vec<FailedCheck>,
     pub passed: u32,
     pub total: u32,

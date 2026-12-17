@@ -328,3 +328,72 @@ fn a_teammates_pr_with_open_findings_shows_them_after_a_finished_pass() {
         );
     }
 }
+
+fn row_of(pending: &[&str], failing: u32) -> serde_json::Value {
+    let pic = Picture {
+        private_head: Some("abc1234".parse().unwrap()),
+        checks: prw_pr::picture::Checks {
+            pending: u32::try_from(pending.len()).unwrap(),
+            running: pending.iter().map(ToString::to_string).collect(),
+            failing,
+            rows: (0..failing)
+                .map(|_| prw_pr::picture::FailedCheck {
+                    name: "lint".into(),
+                    ..Default::default()
+                })
+                .collect(),
+            total: 3,
+            ..Default::default()
+        },
+        ..Picture::default()
+    };
+    let mut card = card(Pr::InReview, "", pic);
+    card.review.reviewed_at = "2026-11-02T09:22:00Z".into();
+    let mut row = Shown::new(&card, "github.com", "acme/orders").facts();
+    row["current"] = json!(true);
+    row["review"] = json!({"reviewedAt": "2026-11-02T09:22:00Z", "findings": []});
+    row
+}
+
+fn mine_state(row: &serde_json::Value) -> serde_json::Value {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    crate::minestate::MineState::of(
+        row,
+        &json!({}),
+        clock::parse("2026-11-02T10:00:00Z").unwrap(),
+    )
+    .json()
+}
+
+#[test]
+fn a_clean_own_pr_waits_for_the_required_check_that_runs() {
+    let s = mine_state(&row_of(&["test"], 0));
+    assert_eq!(
+        (&s["kind"], &s["word"], &s["colour"], &s["mark"]),
+        (
+            &json!("checks"),
+            &json!("Waits for test"),
+            &json!("blue"),
+            &json!("chk")
+        )
+    );
+    let s = mine_state(&row_of(&["test", "orchard"], 0));
+    assert_eq!(s["word"], "Waits for 2 checks");
+}
+
+#[test]
+fn a_clean_own_pr_with_no_required_check_running_stays_clean() {
+    let row = row_of(&[], 0);
+    assert_eq!(row["ci"]["runningChecks"], json!([]));
+    assert_ne!(mine_state(&row)["kind"], "checks");
+}
+
+#[test]
+fn a_failing_check_keeps_the_row_over_a_running_one() {
+    assert_ne!(mine_state(&row_of(&["test"], 1))["kind"], "checks");
+}
+
+#[test]
+fn an_unnamed_running_check_is_waited_for_by_count() {
+    assert_eq!(mine_state(&row_of(&[""], 0))["word"], "Waits for 1 check");
+}

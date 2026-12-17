@@ -174,3 +174,61 @@ fn a_null_review_decision_is_no_decision() {
     let (picture, _) = read(&node.to_string()).expect("the picture");
     assert_eq!(picture.merge_facts.review_decision, "");
 }
+
+fn run(name: &str, status: &str, conclusion: Option<&str>, required: bool) -> Value {
+    json!({
+        "__typename": "CheckRun", "name": name, "detailsUrl": null, "startedAt": null, "completedAt": null,
+        "status": status, "conclusion": conclusion, "isRequired": required
+    })
+}
+
+fn status(name: &str, state: &str, required: bool) -> Value {
+    json!({
+        "__typename": "StatusContext", "context": name, "targetUrl": null, "description": null,
+        "createdAt": null, "state": state, "isRequired": required
+    })
+}
+
+fn checks_of(contexts: Vec<Value>) -> crate::picture::Checks {
+    let mut node = node();
+    let contexts_node = &mut node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"];
+    contexts_node["totalCount"] = json!(contexts.len());
+    contexts_node["nodes"] = Value::Array(contexts);
+    read(&node.to_string()).expect("the picture").0.checks
+}
+
+#[test]
+fn the_required_checks_still_running_are_named() {
+    let checks = checks_of(vec![
+        run("test", "IN_PROGRESS", None, true),
+        run("lint", "IN_PROGRESS", None, false),
+        run("orchard", "COMPLETED", Some("SUCCESS"), true),
+    ]);
+    assert_eq!(checks.running, ["test"]);
+    assert_eq!((checks.pending, checks.passed), (1, 1));
+}
+
+#[test]
+fn a_required_status_still_pending_or_expected_is_named() {
+    let checks = checks_of(vec![
+        status("test", "PENDING", true),
+        status("orchard", "EXPECTED", true),
+        status("lint", "PENDING", false),
+    ]);
+    assert_eq!(checks.running, ["test", "orchard"]);
+    assert_eq!(checks.pending, 2);
+}
+
+#[test]
+fn a_required_unnamed_check_still_running_is_counted_with_no_name() {
+    let checks = checks_of(vec![run("", "QUEUED", None, true)]);
+    assert_eq!(checks.running, [""]);
+    assert_eq!(checks.pending, 1);
+}
+
+#[test]
+fn a_picture_stored_before_running_checks_loads_with_none() {
+    let picture: Picture = serde_json::from_value(json!({"checks": {"pending": 1}})).unwrap();
+    assert_eq!(picture.checks.pending, 1);
+    assert_eq!(picture.checks.running, Vec::<String>::new());
+}

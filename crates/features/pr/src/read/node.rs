@@ -319,6 +319,9 @@ impl<'a> Node<'a> {
                 || ["PENDING", "EXPECTED"].contains(&state)
             {
                 checks.pending += u32::from(required);
+                if required {
+                    checks.running.push(name.into());
+                }
             } else if !name.is_empty() {
                 checks.passed += 1;
             }

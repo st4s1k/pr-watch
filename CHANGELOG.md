@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Published builds carry no folder names of the computer that built them
+
+- **Fixed** The app and its tools no longer contain the folder path of the Mac they were built on.
+
 ### Show already-there review findings in Detail
 
 - **Fixed** A pull request with only already-there review findings now shows them in Detail.

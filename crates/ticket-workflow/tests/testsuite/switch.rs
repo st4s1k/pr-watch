@@ -461,6 +461,217 @@ mod switch_app {
         );
     }
 
+    #[test]
+    fn the_cargo_call_remaps_the_folders_of_the_computer() {
+        let build = read("bin/build-app.sh");
+        let start = build.find("build_prw() {").expect("the build function");
+        let body = &build[start..start + build[start..].find("\n}\n").expect("its end")];
+        for (folder, shown) in [
+            ("$REPO_DIR", "/pr-watch"),
+            ("${CARGO_HOME:-$HOME/.cargo}", "/cargo"),
+            ("${RUSTUP_HOME:-$HOME/.rustup}", "/rustup"),
+        ] {
+            let remap = format!("--remap-path-prefix={folder}={shown}");
+            assert!(body.contains(&remap), "the cargo call does not set {remap}");
+        }
+        assert_eq!(
+            body.matches("\"$cargo\" build").count(),
+            1,
+            "every edition builds through the one cargo call that has the remaps"
+        );
+    }
+
+    #[cfg(unix)]
+    struct Build {
+        s: testkit::Sandbox,
+        out: PathBuf,
+        flags: PathBuf,
+    }
+
+    #[cfg(unix)]
+    impl Build {
+        fn new() -> Build {
+            let s = testkit::Sandbox::without_db(crate::common::PRW);
+            let source = s.root().join("program.rs");
+            fs::write(&source, "fn main() {}").unwrap();
+            let compiled = Command::new(Path::new(env!("CARGO")).with_file_name("rustc"))
+                .arg(&source)
+                .args(["-C", "strip=symbols"])
+                .arg("-o")
+                .arg(s.root().join("program"))
+                .status()
+                .expect("rustc runs");
+            assert!(
+                compiled.success(),
+                "a program to stand in for the built ones"
+            );
+            let stand_in = s.root().join("cargo");
+            fs::write(
+                &stand_in,
+                r#"#!/bin/bash
+printf '%s\n%s' "$RUSTFLAGS" "$CFLAGS" > "$FLAGS_FILE"
+while [ $# -gt 0 ]; do [ "$1" = --target ] && triple=$2; shift; done
+release="$CARGO_TARGET_DIR/$triple/release"
+mkdir -p "$release"
+for name in pr-watch-app pr-watch ticket-workflow pr-watch-session; do
+  cp "$PROGRAM" "$release/$name"
+  mkdir -p "$release/$name.dSYM/Contents/Resources/DWARF"
+  echo "clean symbols" > "$release/$name.dSYM/Contents/Resources/DWARF/$name"
+  mkdir -p "$release/$name.dSYM/Contents/Resources/Relocations/aarch64"
+  echo "binary-path: '$HOME/target/release/deps/$name'" > "$release/$name.dSYM/Contents/Resources/Relocations/aarch64/$name.yml"
+done
+case "$LEAK_INTO" in
+  binary) echo "$LEAK" >> "$release/ticket-workflow" ;;
+  symbols) echo "$LEAK" >> "$release/pr-watch.dSYM/Contents/Resources/DWARF/pr-watch" ;;
+esac
+"#,
+            )
+            .unwrap();
+            fs::set_permissions(
+                &stand_in,
+                std::os::unix::fs::PermissionsExt::from_mode(0o755),
+            )
+            .unwrap();
+            Build {
+                out: s.root().join("dist"),
+                flags: s.root().join("flags"),
+                s,
+            }
+        }
+
+        fn run(&self, edition: &[&str], leak_into: &str, leak: &str) -> std::process::Output {
+            self.s
+                .command(Path::new("bash"))
+                .arg(repo().join("bin/build-app.sh"))
+                .args(edition)
+                .args([
+                    "--version",
+                    "v9.9.9",
+                    "--no-dmg",
+                    "--arch",
+                    "arm64",
+                    "--out",
+                ])
+                .arg(&self.out)
+                .env("CARGO", self.s.root().join("cargo"))
+                .env("CARGO_TARGET_DIR", self.s.root().join("target"))
+                .env("FLAGS_FILE", &self.flags)
+                .env_remove("CARGO_HOME")
+                .env_remove("RUSTUP_HOME")
+                .env("PROGRAM", self.s.root().join("program"))
+                .env("LEAK_INTO", leak_into)
+                .env("LEAK", leak)
+                .output()
+                .expect("build-app.sh runs")
+        }
+
+        fn home_path(&self) -> String {
+            format!("{}/.cargo/registry/src/x/y.rs", self.s.home().display())
+        }
+    }
+
+    #[cfg(unix)]
+    fn said(run: &std::process::Output) -> String {
+        String::from_utf8_lossy(&run.stderr).into_owned()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn each_edition_builds_with_the_remaps_of_this_checkout() {
+        let checkout = repo().canonicalize().unwrap();
+        for edition in [vec![], vec!["--plus"], vec!["--dev"]] {
+            let build = Build::new();
+            let run = build.run(&edition, "", "");
+            assert!(run.status.success(), "{edition:?}: {}", said(&run));
+            let flags = fs::read_to_string(&build.flags).unwrap();
+            for remap in [
+                format!("--remap-path-prefix={}=/pr-watch", checkout.display()),
+                format!(
+                    "--remap-path-prefix={}/.cargo=/cargo",
+                    build.s.home().display()
+                ),
+                format!(
+                    "--remap-path-prefix={}/.rustup=/rustup",
+                    build.s.home().display()
+                ),
+                format!("-ffile-prefix-map={}=/pr-watch", checkout.display()),
+                format!(
+                    "-ffile-prefix-map={}/.cargo=/cargo",
+                    build.s.home().display()
+                ),
+            ] {
+                assert!(flags.contains(&remap), "{edition:?}: {flags} lacks {remap}");
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_holds_a_home_folder_path_stops_the_build() {
+        let build = Build::new();
+        let leak = build.home_path();
+        let run = build.run(&[], "binary", &leak);
+        assert!(!run.status.success(), "the build passed with a path in it");
+        let said = said(&run);
+        assert!(
+            said.contains("ticket-workflow") && said.contains("holds a home folder path"),
+            "{said}"
+        );
+        assert!(
+            !build.out.join("PR Watch.app").exists(),
+            "an app was packed"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symbols_folder_that_holds_a_home_folder_path_stops_the_build() {
+        let build = Build::new();
+        let run = build.run(&[], "symbols", "/Users/nobody/.cargo/registry/src/x/y.rs");
+        assert!(!run.status.success(), "the build passed with a path in it");
+        let said = said(&run);
+        assert!(
+            said.contains("pr-watch.dSYM") && said.contains("holds a home folder path"),
+            "{said}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_check_reads_the_app_and_its_symbols_only() {
+        let build = Build::new();
+        let older = build.out.join("older");
+        fs::create_dir_all(&older).unwrap();
+        fs::write(older.join("notes.txt"), build.home_path()).unwrap();
+        let run = build.run(&[], "", "");
+        assert!(run.status.success(), "{}", said(&run));
+        assert!(build.out.join("PR Watch.app").exists());
+        assert!(build.out.join("pr-watch-v9.9.9.dSYM.zip").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_symbols_ship_without_the_relocations_that_name_the_build_folder() {
+        let build = Build::new();
+        let run = build.run(&[], "", "");
+        assert!(run.status.success(), "{}", said(&run));
+        let zip = fs::File::open(build.out.join("pr-watch-v9.9.9.dSYM.zip")).unwrap();
+        let mut archive = zip::ZipArchive::new(zip).unwrap();
+        let names: Vec<String> = (0..archive.len())
+            .map(|at| archive.by_index(at).unwrap().name().unwrap().to_string())
+            .collect();
+        assert!(
+            names
+                .iter()
+                .any(|name| name.contains("Resources/DWARF/pr-watch")),
+            "{names:?}"
+        );
+        assert!(
+            names.iter().all(|name| !name.contains("Relocations")),
+            "{names:?}"
+        );
+    }
+
     fn release_list() -> String {
         let listed = Command::new("bash")
             .arg(repo().join("bin/build-app.sh"))

@@ -27,6 +27,7 @@
 # PR_WATCH_UPSTREAM (host/owner/repo) replaces the repo read from the origin remote. CARGO replaces cargo.
 set -euo pipefail
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
+TARGET_DIR=${CARGO_TARGET_DIR:-$REPO_DIR/target}
 NAME="PR Watch"
 EXECUTABLE="PR Watch"
 PREFIX="PR-Watch"
@@ -84,6 +85,12 @@ build_prw() {
   local archs=$1 into=$2 cargo triple name
   cargo=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
   [ -x "$cargo" ] || fail "no cargo: install Rust from https://rustup.rs"
+  # The programs and their symbols show this machine's folders as /pr-watch, /cargo and /rustup (the same flags for every edition).
+  # CFLAGS does the same for the C code of the crates (sqlite): rustc's flag does not reach clang.
+  # RUSTFLAGS in the environment makes cargo ignore build.rustflags of any config.toml, so its words stay in front of ours.
+  local remaps=("--remap-path-prefix=$REPO_DIR=/pr-watch" "--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo" "--remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup")
+  local flags=("RUSTFLAGS=${RUSTFLAGS:+$RUSTFLAGS }${remaps[*]}" "CFLAGS=${CFLAGS:+$CFLAGS }-ffile-prefix-map=$REPO_DIR=/pr-watch -ffile-prefix-map=${CARGO_HOME:-$HOME/.cargo}=/cargo")
+  [ -z "${CARGO_ENCODED_RUSTFLAGS:-}" ] || flags+=("CARGO_ENCODED_RUSTFLAGS=$CARGO_ENCODED_RUSTFLAGS$(printf '\x1f%s' "${remaps[@]}")")
   for arch in $archs; do
     case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
     local feature_flags=()
@@ -92,7 +99,7 @@ build_prw() {
     elif [ $REVIEWS_ONLY = 1 ]; then
       feature_flags=(--no-default-features)
     fi
-    PRW_BUILT_FOR="$BUILT_FOR" CARGO_TARGET_DIR="$REPO_DIR/target" "$cargo" build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host ${feature_flags[@]+"${feature_flags[@]}"} --target "$triple" \
+    env "${flags[@]}" PRW_BUILT_FOR="$BUILT_FOR" CARGO_TARGET_DIR="$TARGET_DIR" "$cargo" build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host ${feature_flags[@]+"${feature_flags[@]}"} --target "$triple" \
       --manifest-path "$REPO_DIR/Cargo.toml" \
       || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
   done
@@ -100,9 +107,11 @@ build_prw() {
     local built=()
     for arch in $archs; do
       case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
-      built+=("$REPO_DIR/target/$triple/release/$name")
-      if [ $DEV = 0 ] && [ $REVIEWS_ONLY = 0 ] && { [ "$name" = pr-watch ] || [ "$name" = ticket-workflow ]; } && [ -d "$REPO_DIR/target/$triple/release/$name.dSYM" ]; then
-        mkdir -p "$into/dSYM-$name/$arch" && ditto "$REPO_DIR/target/$triple/release/$name.dSYM" "$into/dSYM-$name/$arch/$name.dSYM"
+      built+=("$TARGET_DIR/$triple/release/$name")
+      # the dSYM's Relocations folder is dsymutil's note of the build output's own path: the copy drops it, the DWARF alone resolves symbols
+      if [ $DEV = 0 ] && [ $REVIEWS_ONLY = 0 ] && { [ "$name" = pr-watch ] || [ "$name" = ticket-workflow ]; } && [ -d "$TARGET_DIR/$triple/release/$name.dSYM" ]; then
+        mkdir -p "$into/dSYM-$name/$arch" && ditto "$TARGET_DIR/$triple/release/$name.dSYM" "$into/dSYM-$name/$arch/$name.dSYM" &&
+          rm -rf "$into/dSYM-$name/$arch/$name.dSYM/Contents/Resources/Relocations"
       fi
     done
     if [ ${#built[@]} = 1 ]; then cp "${built[0]}" "$into/$name"; else lipo -create -output "$into/$name" "${built[@]}"; fi
@@ -178,6 +187,17 @@ else                                                   # a checkout: tools and t
   install -m 755 "$WORK/ticket-workflow" "$REPO_DIR/bin/ticket-workflow"
   install -m 755 "$WORK/pr-watch-session" "$REPO_DIR/bin/pr-watch-session"
   ln -sf ticket-workflow "$REPO_DIR/bin/prw"
+fi
+
+# 4b. A release holds no folder of the machine that built it: its programs, files and symbols are read before anything is signed or packed.
+if [ -z "$LINK" ]; then
+  roots=("$APP")
+  for symbols in "$WORK"/dSYM-*; do [ -d "$symbols" ] && roots+=("$symbols"); done
+  needles=(-e /Users/)
+  [ -z "${HOME:-}" ] || [ "$HOME" = / ] || needles+=(-e "$HOME")
+  found=$(grep -rlaF "${needles[@]}" "${roots[@]}" || true)
+  found=${found%%$'\n'*}
+  [ -z "$found" ] || fail "${found#"$WORK"/} holds a home folder path"
 fi
 
 # 5. Signed: Developer ID with the hardened runtime, or ad hoc; the tools and the host first, then the app that seals them

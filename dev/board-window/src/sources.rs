@@ -69,15 +69,8 @@ impl Sources {
 
     pub fn in_use(s: &Settings) -> Step {
         let base = Self::stage_settings(s, "", "build");
-        s.first_step_for(
-            Source::Order,
-            "build",
-            &base.0,
-            &base.1,
-            "build",
-            Timestamp::now(),
-        )
-        .0
+        s.first_step_for(Source::Order, "build", &base.0, &base.1, Timestamp::now())
+            .0
     }
 
     const NO_SOURCE_ON: &str = "no source on";
@@ -184,9 +177,9 @@ impl Sources {
     }
 
     #[cfg(test)]
-    fn runs_on(s: &Settings, stage: &str, pick: Source, base: &Base, label: &str) -> Source {
+    fn runs_on(s: &Settings, stage: &str, pick: Source, base: &Base) -> Source {
         Self::source_of(
-            s.first_step_for(pick, stage, &base.0, &base.1, label, Timestamp::now())
+            s.first_step_for(pick, stage, &base.0, &base.1, Timestamp::now())
                 .0,
         )
     }

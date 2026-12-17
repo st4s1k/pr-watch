@@ -8,6 +8,7 @@ type Pair = (End, &'static str);
 type Found = (End, &'static str, Vec<Pair>, String);
 
 pub struct Arrow {
+    #[cfg(test)]
     pub ends: Pair,
     pub covers: Vec<Pair>,
     pub points: Vec<Pt>,
@@ -204,6 +205,7 @@ fn arrows(table: &TableDef, layout: &Layout) -> Vec<Arrow> {
             .flatten();
         let label = geometry::label(&points, &words, labelled, routed.is_some());
         drawn.push(Arrow {
+            #[cfg(test)]
             ends: (from, to),
             covers,
             points,

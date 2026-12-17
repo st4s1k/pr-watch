@@ -331,7 +331,7 @@ fn in_use_agrees_with_runs_on_and_notes_describe_every_step() {
         assert_eq!(Sources::in_use(s), want_step);
         let base = Sources::stage_settings(s, "", "build");
         assert_eq!(
-            Sources::runs_on(s, "build", Source::Order, &base, "build"),
+            Sources::runs_on(s, "build", Source::Order, &base),
             want_source
         );
     };

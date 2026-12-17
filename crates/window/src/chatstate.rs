@@ -246,12 +246,6 @@ impl ChatState {
         }
     }
 
-    pub fn is_opening(&self) -> bool {
-        self.pressing
-            .iter()
-            .any(|pressing| matches!(pressing.doing, Doing::Open))
-    }
-
     pub fn is_sending(&self) -> bool {
         self.pressing
             .iter()

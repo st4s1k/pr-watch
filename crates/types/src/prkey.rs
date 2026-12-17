@@ -106,10 +106,6 @@ impl PrKey {
         self.repo.as_ref().map_or("", RepoRef::as_str)
     }
 
-    pub fn repo_ref(&self) -> Option<&RepoRef> {
-        self.repo.as_ref()
-    }
-
     pub fn repo_name(&self) -> Option<RepoName> {
         self.repo.as_ref().map(RepoRef::short_name)
     }

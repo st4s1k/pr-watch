@@ -1,4 +1,3 @@
-use num_traits::ToPrimitive;
 use std::path::{Path, PathBuf};
 
 use prw_core::cli::Cli;

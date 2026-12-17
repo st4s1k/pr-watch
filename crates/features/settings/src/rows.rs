@@ -41,12 +41,6 @@ impl Rows {
         })
     }
 
-    pub fn is_detail_error(error: &str) -> bool {
-        ["short name", "host", "local folder"]
-            .iter()
-            .any(|start| error.starts_with(start))
-    }
-
     fn say(kind: &str, values: &[&str]) -> String {
         let mut text = Self::page()[kind]["rule"]
             .as_str()

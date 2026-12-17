@@ -1291,7 +1291,6 @@ impl Settings {
         stage: &str,
         base: &SessionSettings,
         cells: &[(Step, SessionSettings)],
-        label: &str,
     ) -> Vec<Step> {
         let src = ChainSources {
             order: self.orders.of(stage),
@@ -1299,7 +1298,7 @@ impl Settings {
             cells,
             keys: self.agy.keys,
         };
-        Chain::of(&src, pick, self.on, base, label)
+        Chain::of(&src, pick, self.on, base)
     }
 
     fn step_ready(&self, step: Step, now: jiff::Timestamp) -> bool {
@@ -1325,10 +1324,9 @@ impl Settings {
         stage: &str,
         base: &SessionSettings,
         cells: &[(Step, SessionSettings)],
-        label: &str,
         now: jiff::Timestamp,
     ) -> (Step, bool) {
-        self.first_of(&self.chain_of(pick, stage, base, cells, label), now, true)
+        self.first_of(&self.chain_of(pick, stage, base, cells), now, true)
     }
 
     fn week_skipped(&self, steps: &[Step], step: Step) -> bool {
@@ -1407,7 +1405,6 @@ impl Settings {
         } else {
             Chain::stage(stage)
         };
-        let label = if is_job { key } else { stage };
         let (base, cells) = if is_job {
             if let Some(j) = self.jobs.get(key) {
                 let cells = j.cells();
@@ -1429,7 +1426,7 @@ impl Settings {
         } else {
             (SessionSettings::default(), vec![])
         };
-        self.chain_of(pick, stage_key, &base, &cells, label)
+        self.chain_of(pick, stage_key, &base, &cells)
     }
 
     pub fn first_step(

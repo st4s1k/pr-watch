@@ -444,14 +444,6 @@ impl Pr {
         }
     }
 
-    pub fn takes_a_review(self) -> bool {
-        self == Pr::InReview || self.is_waiting()
-    }
-
-    pub fn is_set_aside(self) -> bool {
-        matches!(self, Pr::Draft | Pr::Held)
-    }
-
     pub fn holds_the_branch(self) -> bool {
         match self {
             Pr::BehindMain | Pr::ConflictsWithMain | Pr::Pushing | Pr::Staged | Pr::Stopped => true,

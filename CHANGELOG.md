@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unused chart, diagram, route and mockup code
+
+- **Changed** Nothing changes for you on any screen.
+  This release removes unused code from earlier moves.
+  It drops the old usage chart, the SVG stage map, 14 uncalled routes and the mockup app.
+- **Changed** `prw read /api/usage` no longer includes the unused `chart` key.
+  The same weekly usage data stays under `sources`.
+
 ### The session guard refuses writes under .git, the rg hostname option and Maven deploy goals
 
 - **Fixed** Guarded sessions can no longer edit files under `.git`, pass `--hostname-bin` to `rg`, or run Maven deploy, publish, or release goals.

@@ -198,21 +198,6 @@ impl AppRuntime {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cb);
     }
 
-    pub fn set_window_channels(
-        &self,
-        show_window: Option<Sender<()>>,
-        quit_window: Option<Sender<()>>,
-    ) {
-        *self
-            .show_window
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = show_window;
-        *self
-            .quit_window
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = quit_window;
-    }
-
     pub fn nudge(&self) {
         self.watch_wake.notify_one();
     }

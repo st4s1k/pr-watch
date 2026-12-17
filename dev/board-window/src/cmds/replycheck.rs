@@ -28,11 +28,6 @@ impl ReplyCheck {
             .map_or("", |e| e.text.as_str())
     }
 
-    pub fn last_reply(transcript: &str) -> String {
-        let entries = SessionLog::parse_any(transcript);
-        Self::text_of(Self::since_prompt(&entries)).to_string()
-    }
-
     fn since_prompt_after<'a>(
         entries: &'a [LogEntry],
         last_key: Option<&str>,

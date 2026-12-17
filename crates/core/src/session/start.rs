@@ -20,14 +20,9 @@ pub struct Setup {
 }
 
 static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
-static PROGRAM_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn use_program(path: PathBuf) {
     let _ = PROGRAM.set(path);
-}
-
-pub fn use_program_dir(path: PathBuf) {
-    let _ = PROGRAM_DIR.set(path);
 }
 
 pub fn program() -> io::Result<PathBuf> {
@@ -52,9 +47,6 @@ fn has_tools(dir: &Path) -> bool {
 }
 
 pub fn bin_dir() -> io::Result<PathBuf> {
-    if let Some(dir) = PROGRAM_DIR.get() {
-        return Ok(dir.clone());
-    }
     if let Some(parent) = PROGRAM
         .get()
         .and_then(|path| path.parent())

@@ -548,10 +548,6 @@ impl Picture {
         self.teammate_comments = u32::try_from(open.max(0)).unwrap_or(0);
     }
 
-    pub fn is_mine_at(conn: &prw_store::store::Db, key: &str) -> bool {
-        Self::kept(conn, key).is_none_or(|picture| picture.mine)
-    }
-
     pub fn kept(conn: &prw_store::store::Db, key: &str) -> Option<Picture> {
         prw_store::keep::Keep::on(conn)
             .picture(crate::engine::PR, key)

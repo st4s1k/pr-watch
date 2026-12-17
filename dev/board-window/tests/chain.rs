@@ -34,14 +34,8 @@ fn default_cells(claude: &str, gemini: &str) -> Vec<(Step, Settings)> {
     ]
 }
 
-fn chain_with(
-    src: &ChainSources<'_>,
-    pick: Source,
-    masters: Masters,
-    model: &str,
-    label: &str,
-) -> Vec<Step> {
-    Chain::of(src, pick, masters, &row_at(model, ""), label)
+fn chain_with(src: &ChainSources<'_>, pick: Source, masters: Masters, model: &str) -> Vec<Step> {
+    Chain::of(src, pick, masters, &row_at(model, ""))
 }
 
 fn chain_of(
@@ -49,7 +43,6 @@ fn chain_of(
     pick: Source,
     masters: Masters,
     model: &str,
-    label: &str,
     cat: &AgyCatalog,
 ) -> Vec<Step> {
     let cells = default_cells(model, NEON);
@@ -59,7 +52,7 @@ fn chain_of(
         cells: &cells,
         keys: Keys::ALL,
     };
-    chain_with(&src, pick, masters, model, label)
+    chain_with(&src, pick, masters, model)
 }
 
 #[test]
@@ -67,11 +60,11 @@ fn the_default_orders_give_the_six_steps_with_the_claude_api_dropped() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     assert_eq!(
-        chain_of(&o.plan, Source::Order, ON, "opus", "plan", &cat),
+        chain_of(&o.plan, Source::Order, ON, "opus", &cat),
         [CSUB, GSUB, SUB, API, GAPI]
     );
     assert_eq!(
-        chain_of(&o.build, Source::Order, ON, "sonnet", "build", &cat),
+        chain_of(&o.build, Source::Order, ON, "sonnet", &cat),
         [CSUB, GSUB, SUB, API, GAPI]
     );
 }
@@ -81,31 +74,31 @@ fn a_changed_table_changes_the_chain() {
     let cat = AgyCatalog::fallback("test");
     let moved = [GSUB, API, SUB];
     assert_eq!(
-        chain_of(&moved, Source::Order, ON, "sonnet", "build", &cat),
+        chain_of(&moved, Source::Order, ON, "sonnet", &cat),
         [GSUB, API, SUB]
     );
     let removed = [API, SUB];
     assert_eq!(
-        chain_of(&removed, Source::Order, ON, "sonnet", "build", &cat),
+        chain_of(&removed, Source::Order, ON, "sonnet", &cat),
         [API, SUB]
     );
     let early = [SUB, API];
     assert_eq!(
-        chain_of(&early, Source::Order, ON, "sonnet", "build", &cat),
+        chain_of(&early, Source::Order, ON, "sonnet", &cat),
         [SUB, API]
     );
     let asked = [GSUB, CSUB, SUB, API];
     assert_eq!(
-        chain_of(&asked, Source::Order, ON, "sonnet", "build", &cat),
+        chain_of(&asked, Source::Order, ON, "sonnet", &cat),
         [GSUB, CSUB, SUB, API]
     );
     let no_credit = Masters::two(false, true);
     assert_eq!(
-        chain_of(&asked, Source::Order, no_credit, "sonnet", "build", &cat),
+        chain_of(&asked, Source::Order, no_credit, "sonnet", &cat),
         [GSUB, CSUB, SUB]
     );
     assert_eq!(
-        chain_of(&[API], Source::Order, ON, "sonnet", "build", &cat),
+        chain_of(&[API], Source::Order, ON, "sonnet", &cat),
         [API, SUB]
     );
 }
@@ -114,18 +107,15 @@ fn a_changed_table_changes_the_chain() {
 fn a_pick_holds_the_row() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
-    let pick = |pick: Source| chain_of(&o.build, pick, ON, "sonnet", "build", &cat);
+    let pick = |pick: Source| chain_of(&o.build, pick, ON, "sonnet", &cat);
     assert_eq!(pick(Source::Order), [CSUB, GSUB, SUB, API, GAPI]);
     assert_eq!(pick(Source::Subscription), [SUB, CSUB, GSUB, GAPI]);
     assert_eq!(pick(Source::Api), [API]);
     assert_eq!(pick(Source::Antigravity), [CSUB, GSUB, GAPI]);
     let bare = [SUB];
+    assert_eq!(chain_of(&bare, Source::Api, ON, "sonnet", &cat), [API]);
     assert_eq!(
-        chain_of(&bare, Source::Api, ON, "sonnet", "build", &cat),
-        [API]
-    );
-    assert_eq!(
-        chain_of(&bare, Source::Antigravity, ON, "sonnet", "build", &cat),
+        chain_of(&bare, Source::Antigravity, ON, "sonnet", &cat),
         Vec::<Step>::new()
     );
 }
@@ -135,7 +125,7 @@ fn a_switch_off_drops_its_steps() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     let chain = |masters: Masters, pick: Source, model: &str| {
-        chain_of(&o.build, pick, masters, model, "build", &cat)
+        chain_of(&o.build, pick, masters, model, &cat)
     };
     let no_api = Masters::two(false, true);
     let no_agy = Masters::two(true, false);
@@ -179,16 +169,7 @@ fn a_job_on_order_follows_its_stage() {
     o.plan = vec![API, SUB];
     o.mirror = false;
     let cat = AgyCatalog::fallback("test");
-    let of = |key: &str| {
-        chain_of(
-            o.of(Chain::stage(key)),
-            Source::Order,
-            ON,
-            "sonnet",
-            key,
-            &cat,
-        )
-    };
+    let of = |key: &str| chain_of(o.of(Chain::stage(key)), Source::Order, ON, "sonnet", &cat);
     assert_eq!(of("docsweep"), [CSUB, GSUB, SUB, API, GAPI]);
     for key in ["groom", "doctor", "triage", "queue-add"] {
         assert_eq!(of(key), [API, SUB], "{key}");
@@ -201,7 +182,7 @@ fn a_step_whose_pool_agy_does_not_list_is_skipped_when_the_list_was_read() {
     let cat = agy::cached(Some(list));
     let o = Orders::defaults();
     assert_eq!(
-        chain_of(&o.build, Source::Order, ON, "sonnet", "build", &cat),
+        chain_of(&o.build, Source::Order, ON, "sonnet", &cat),
         [SUB, API],
         "neither a Claude model nor Neon is listed"
     );
@@ -217,7 +198,6 @@ fn a_step_whose_pool_agy_does_not_list_is_skipped_when_the_list_was_read() {
             Source::Order,
             ON,
             "sonnet",
-            "docsweep",
         ),
         [GSUB, SUB, API, GAPI],
         "no Claude model is listed, Flash is"
@@ -235,7 +215,6 @@ fn a_step_whose_pool_agy_does_not_list_is_skipped_when_the_list_was_read() {
             Source::Order,
             ON,
             "sonnet",
-            "docsweep",
         ),
         [CSUB, GSUB, SUB, API, GAPI],
         "an unread list lists every model"
@@ -251,7 +230,6 @@ fn a_step_whose_pool_agy_does_not_list_is_skipped_when_the_list_was_read() {
         Source::Order,
         ON,
         "sonnet",
-        "docsweep",
     );
     assert!(
         !orchestrator.contains(&GSUB) && !orchestrator.contains(&GAPI),
@@ -264,7 +242,7 @@ fn a_claude_model_the_list_names_is_the_claude_step_and_others_are_skipped() {
     let list = r#"{"at":1,"err":"","models":[{"value":"claude-sonnet-5-5","name":"Claude Sonnet 5.5","efforts":[]},{"value":"gemini-3.8-flash","name":"Gemini 3.8 Flash","efforts":[]}]}"#;
     let cat = agy::cached(Some(list));
     let order = [CSUB, GSUB, SUB];
-    let on = |claude: &str, gemini: &str, label: &str| {
+    let on = |claude: &str, gemini: &str| {
         let cells = default_cells(claude, gemini);
         let src = ChainSources {
             order: &order,
@@ -272,11 +250,11 @@ fn a_claude_model_the_list_names_is_the_claude_step_and_others_are_skipped() {
             cells: &cells,
             keys: Keys::ALL,
         };
-        chain_with(&src, Source::Order, ON, claude, label)
+        chain_with(&src, Source::Order, ON, claude)
     };
-    assert_eq!(on("sonnet", NEON, "build"), [CSUB, SUB]);
-    assert_eq!(on("opus", NEON, "plan"), [SUB], "Opus is not listed");
-    assert_eq!(on("sonnet", FLASH, "docsweep"), [CSUB, GSUB, SUB]);
+    assert_eq!(on("sonnet", NEON), [CSUB, SUB]);
+    assert_eq!(on("opus", NEON), [SUB], "Opus is not listed");
+    assert_eq!(on("sonnet", FLASH), [CSUB, GSUB, SUB]);
 }
 
 #[test]
@@ -348,7 +326,7 @@ fn a_step_takes_the_cell_of_its_own_source_without_converting_between_providers(
         flows: "on".into(),
     };
     let at = |step: Step| {
-        let got = Chain::step_level(&step, &base, "build", &src);
+        let got = Chain::step_level(&step, &base, &src);
         (got.model, got.effort, got.flows)
     };
     let expect = |model: &str, effort: &str| (model.to_string(), effort.to_string(), "on".into());
@@ -384,7 +362,7 @@ fn no_key_drops_the_steps_that_need_them() {
             cells: &cells,
             keys,
         };
-        chain_with(&src, pick, masters, "sonnet", "build")
+        chain_with(&src, pick, masters, "sonnet")
     };
     assert_eq!(
         chain(Keys::ALL, Source::Order, ON),
@@ -429,22 +407,10 @@ fn unlisted_claude_step_drops_and_reports_via_skipped_unlisted() {
         cells: &[],
         keys: Keys::ALL,
     };
-    let steps = Chain::of(
-        &src_with,
-        Source::Order,
-        ON,
-        &row_at("opus", "high"),
-        "plan",
-    );
+    let steps = Chain::of(&src_with, Source::Order, ON, &row_at("opus", "high"));
     assert_eq!(steps.first().copied(), Some(CSUB));
     assert_eq!(
-        Chain::skipped_unlisted(
-            &src_with,
-            Source::Order,
-            ON,
-            &row_at("opus", "high"),
-            "plan"
-        ),
+        Chain::skipped_unlisted(&src_with, ON, &row_at("opus", "high")),
         []
     );
     let gemini_only =
@@ -453,22 +419,10 @@ fn unlisted_claude_step_drops_and_reports_via_skipped_unlisted() {
         cat: &gemini_only,
         ..src_with
     };
-    let steps_without = Chain::of(
-        &src_without,
-        Source::Order,
-        ON,
-        &row_at("opus", "high"),
-        "plan",
-    );
+    let steps_without = Chain::of(&src_without, Source::Order, ON, &row_at("opus", "high"));
     assert!(!steps_without.contains(&CSUB));
     assert_eq!(
-        Chain::skipped_unlisted(
-            &src_without,
-            Source::Order,
-            ON,
-            &row_at("opus", "high"),
-            "plan",
-        ),
+        Chain::skipped_unlisted(&src_without, ON, &row_at("opus", "high")),
         [(CSUB, "opus".to_string())]
     );
 }
@@ -480,11 +434,11 @@ fn picked_provider_goes_first_and_falls_back_on_limit() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     assert_eq!(
-        chain_of(&o.plan, Source::Subscription, ON, "opus", "plan", &cat),
+        chain_of(&o.plan, Source::Subscription, ON, "opus", &cat),
         [SUB, CSUB, GSUB, GAPI]
     );
     assert_eq!(
-        chain_of(&o.plan, Source::Antigravity, ON, "opus", "plan", &cat),
+        chain_of(&o.plan, Source::Antigravity, ON, "opus", &cat),
         [CSUB, GSUB, GAPI]
     );
 
@@ -495,13 +449,7 @@ fn picked_provider_goes_first_and_falls_back_on_limit() {
         cells: &cells,
         keys: Keys::ALL,
     };
-    let sub_steps = Chain::of(
-        &src,
-        Source::Subscription,
-        ON,
-        &row_at("opus", "high"),
-        "plan",
-    );
+    let sub_steps = Chain::of(&src, Source::Subscription, ON, &row_at("opus", "high"));
     assert_eq!(
         Chain::first(&sub_steps, |s| *s != SUB),
         CSUB,
@@ -512,13 +460,7 @@ fn picked_provider_goes_first_and_falls_back_on_limit() {
         SUB,
         "returns to Claude subscription once ready"
     );
-    let agy_steps = Chain::of(
-        &src,
-        Source::Antigravity,
-        ON,
-        &row_at("opus", "high"),
-        "plan",
-    );
+    let agy_steps = Chain::of(&src, Source::Antigravity, ON, &row_at("opus", "high"));
     assert_eq!(
         Chain::first_ready(&agy_steps, |s| !matches!(s, Step::Agy(..))),
         None,
@@ -612,8 +554,7 @@ fn retry_and_queue_add_obey_source_picks() {
 fn an_order_chain_ends_on_the_subscription_only_while_it_is_on() {
     let cat = AgyCatalog::fallback("test");
     let order = [GSUB];
-    let chain =
-        |masters: Masters| chain_of(&order, Source::Order, masters, "sonnet", "build", &cat);
+    let chain = |masters: Masters| chain_of(&order, Source::Order, masters, "sonnet", &cat);
     assert_eq!(chain(Masters::ALL).last(), Some(&SUB));
     assert!(!chain(Masters::ALL.with(SUB, false)).contains(&SUB));
     assert_eq!(chain(Masters::NONE), Vec::<Step>::new());

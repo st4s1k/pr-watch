@@ -326,10 +326,6 @@ fn matching(log: &[String], now: Timestamp, pattern: &Regex) -> Vec<NotApplied> 
     out
 }
 
-pub fn lock_wait(lines: &[String]) -> bool {
-    lock_wait_for(lines).is_some()
-}
-
 pub fn lock_wait_for(lines: &[String]) -> Option<String> {
     let last = lines.iter().rev().find(|l| !NOT_A_LANE.is_match(l))?;
     WAITS.captures(text(last)).map(|c| c[1].to_string())

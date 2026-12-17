@@ -37,10 +37,6 @@ impl Stamp {
         Self::newest_of(crate_dir, rev, &Self::window_from())
     }
 
-    pub fn newest_program(crate_dir: &Path, rev: &str) -> Option<String> {
-        Self::newest_of(crate_dir, rev, &BUILT_FROM.map(String::from))
-    }
-
     fn newest_of(crate_dir: &Path, rev: &str, paths: &[String]) -> Option<String> {
         let out = Command::new("git")
             .arg("-C")

@@ -404,10 +404,6 @@ pub static SETTINGS: &[Setting] = &[
     one!("Update from branch", "advanced", false, "update_branch", Kind::Text, "Only for a copy of PR Watch run from a git clone. It installs the releases on this branch, e.g. main or origin/main. Empty means the branch the clone tracks. The installed app ignores this field."),
 ];
 
-pub fn of_section(section: &str) -> impl Iterator<Item = &'static Setting> + '_ {
-    SETTINGS.iter().filter(move |s| s.section == section)
-}
-
 pub fn named(key: &str, raw: &Value) -> String {
     let row = key
         .strip_prefix("repos.")

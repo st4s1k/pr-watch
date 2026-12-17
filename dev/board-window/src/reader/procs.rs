@@ -157,10 +157,6 @@ pub fn panes_by(program: &str) -> Result<Vec<(String, String)>, Error> {
         .collect())
 }
 
-pub fn trees_of(table: &[Proc], sessions: &[&str]) -> Result<Vec<HashSet<String>>, Error> {
-    Ok(trees_in(table, &panes()?, sessions))
-}
-
 pub fn trees_in(
     table: &[Proc],
     panes: &[(String, String)],

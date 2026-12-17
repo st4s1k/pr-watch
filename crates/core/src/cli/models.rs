@@ -401,22 +401,6 @@ impl Models {
             .any(|cli| Self::of(cli, state_dir).all_efforts().contains(&value))
     }
 
-    pub fn label_of_model(state_dir: &StateDir, value: &str) -> Option<String> {
-        if value == "default" {
-            return Some("Default (recommended)".into());
-        }
-        for cli in Cli::ALL {
-            if let Some(model) = Self::of(cli, state_dir)
-                .models
-                .into_iter()
-                .find(|m| m.id == value)
-            {
-                return Some(model.name);
-            }
-        }
-        None
-    }
-
     pub fn label_of_effort(value: &str) -> Option<&'static str> {
         if value == "default" {
             return Some("Default");

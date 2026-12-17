@@ -288,14 +288,14 @@ impl<'a> Session<'a> {
                     ));
                 }
             }
-            for (skipped, model) in Chain::skipped_unlisted(&src, pick, masters, &base_set, label) {
+            for (skipped, model) in Chain::skipped_unlisted(&src, masters, &base_set) {
                 self.state.say(&format!(
                     "  {label} session: {} dropped, {model} is not in agy's model list",
                     skipped.label()
                 ));
             }
         }
-        let mut steps = Chain::of(&src, pick, masters, &base_set, label);
+        let mut steps = Chain::of(&src, pick, masters, &base_set);
         let job_waits = label != "doctor" && JOBS.iter().any(|(key, ..)| *key == label);
         let mut walk = Walk {
             urgent: false,
@@ -364,7 +364,7 @@ impl<'a> Session<'a> {
                 let live = self.sources.masters();
                 if live != masters {
                     masters = live;
-                    steps = self.rechain(&mut src, pick, masters, &base_set, label, &mut quota);
+                    steps = self.rechain(&mut src, pick, masters, &base_set, &mut quota);
                     quota.fresh_walk();
                     (at, tried) = (0, vec![false; steps.len()]);
                     continue;
@@ -410,7 +410,7 @@ impl<'a> Session<'a> {
                 self.clock.sleep(ROOM_LOOK);
                 if walk.waits(masters) {
                     masters = self.sources.masters();
-                    steps = self.rechain(&mut src, pick, masters, &base_set, label, &mut quota);
+                    steps = self.rechain(&mut src, pick, masters, &base_set, &mut quota);
                 }
                 quota.fresh_walk();
                 (at, tried) = (0, vec![false; steps.len()]);
@@ -429,7 +429,7 @@ impl<'a> Session<'a> {
                 self.state.say(&format!("  {label} session: {ROOM_AGAIN}"));
             }
             step = steps[at];
-            step_s = Chain::step_level(&step, &base_set, stage, &src);
+            step_s = Chain::step_level(&step, &base_set, &src);
             on_agy = matches!(step, Step::Agy(..));
             agy_model = if on_agy {
                 step_s.model.clone()
@@ -493,7 +493,7 @@ impl<'a> Session<'a> {
             };
             let step_review = base_review
                 .as_ref()
-                .map(|base| Chain::step_level(&step, base, "review", &rev_src));
+                .map(|base| Chain::step_level(&step, base, &rev_src));
             self.state.write(
                 &format!("{answer}.source"),
                 &SourceFile::of(
@@ -1092,7 +1092,6 @@ impl<'a> Session<'a> {
         pick: Source,
         masters: masters::Masters,
         base_set: &Settings,
-        label: &str,
         quota: &mut QuotaPick,
     ) -> Vec<Step> {
         if masters.any_agy() {
@@ -1104,7 +1103,7 @@ impl<'a> Session<'a> {
                 }
             }
         }
-        let steps = Chain::of(src, pick, masters, base_set, label);
+        let steps = Chain::of(src, pick, masters, base_set);
         quota.rested = vec![false; steps.len()];
         quota.checked = false;
         steps

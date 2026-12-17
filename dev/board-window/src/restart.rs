@@ -46,15 +46,6 @@ impl Newer {
         }
     }
 
-    pub fn set_main(&self, sha: Option<&str>) {
-        let sha = sha.map(str::to_owned);
-        let mut held = self.main.lock().unwrap_or_else(PoisonError::into_inner);
-        if std::mem::replace(&mut *held, sha.clone()) != sha {
-            drop(held);
-            self.wake();
-        }
-    }
-
     pub fn main(&self) -> Option<String> {
         self.main
             .lock()

@@ -23,16 +23,6 @@ impl ChatProvider {
         }
     }
 
-    pub fn from_label(label: &str) -> Self {
-        if label == Cli::Agy.name() {
-            Self::Agy
-        } else if label == Cli::Claude.name() {
-            Self::Claude
-        } else {
-            Self::Auto
-        }
-    }
-
     fn path(state_dir: &Path) -> PathBuf {
         state_dir.join("provider.json")
     }

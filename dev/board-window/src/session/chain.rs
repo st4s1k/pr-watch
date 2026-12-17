@@ -111,7 +111,7 @@ impl Chain {
             .unwrap_or(base)
     }
 
-    pub fn step_level(step: &Step, base: &Settings, _stage: &str, src: &ChainSources) -> Settings {
+    pub fn step_level(step: &Step, base: &Settings, src: &ChainSources) -> Settings {
         let cell = Self::cell(*step, base, src);
         let model = match step {
             Step::Agy(Pool::Claude, _) => Self::agy_claude(&cell.model, src.cat),
@@ -134,21 +134,11 @@ impl Chain {
         }
     }
 
-    fn listed(step: Step, base: &Settings, label: &str, src: &ChainSources) -> bool {
-        Self::offers(
-            &step,
-            &Self::step_level(&step, base, label, src).model,
-            src.cat,
-        )
+    fn listed(step: Step, base: &Settings, src: &ChainSources) -> bool {
+        Self::offers(&step, &Self::step_level(&step, base, src).model, src.cat)
     }
 
-    fn candidates(
-        src: &ChainSources,
-        pick: Source,
-        masters: Masters,
-        base: &Settings,
-        label: &str,
-    ) -> Vec<Step> {
+    pub fn of(src: &ChainSources, pick: Source, masters: Masters, base: &Settings) -> Vec<Step> {
         let available: Vec<Step> = src
             .order
             .iter()
@@ -156,9 +146,7 @@ impl Chain {
             .filter(|step| {
                 masters.is_on(*step)
                     && match step {
-                        Step::Agy(..) => {
-                            src.keys.holds(step) && Self::listed(*step, base, label, src)
-                        }
+                        Step::Agy(..) => src.keys.holds(step) && Self::listed(*step, base, src),
                         _ => true,
                     }
             })
@@ -211,22 +199,10 @@ impl Chain {
         steps
     }
 
-    pub fn of(
-        src: &ChainSources,
-        pick: Source,
-        masters: Masters,
-        base: &Settings,
-        label: &str,
-    ) -> Vec<Step> {
-        Self::candidates(src, pick, masters, base, label)
-    }
-
     pub fn skipped_unlisted(
         src: &ChainSources,
-        _pick: Source,
         masters: Masters,
         base: &Settings,
-        label: &str,
     ) -> Vec<(Step, String)> {
         if !masters.any_agy() {
             return vec![];
@@ -241,9 +217,9 @@ impl Chain {
             if matches!(step, Step::Agy(..))
                 && masters.is_on(*step)
                 && src.keys.holds(step)
-                && !Self::listed(*step, base, label, src)
+                && !Self::listed(*step, base, src)
             {
-                let model = Self::step_level(step, base, label, src).model;
+                let model = Self::step_level(step, base, src).model;
                 out.push((*step, model));
             }
         }

@@ -34,13 +34,6 @@ impl PoolQuota {
         Self::refill_at(quota, pool, now).is_some()
     }
 
-    pub fn step_exhausted(quota: &Quota, step: Step) -> bool {
-        match step {
-            Step::Agy(pool, Way::Subscription) => Self::exhausted(quota, pool),
-            _ => false,
-        }
-    }
-
     pub fn step_exhausted_at(quota: &Quota, step: Step, now: Timestamp) -> bool {
         match step {
             Step::Agy(pool, Way::Subscription) => Self::exhausted_at(quota, pool, now),

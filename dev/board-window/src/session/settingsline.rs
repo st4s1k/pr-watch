@@ -41,7 +41,6 @@ impl SettingsLine {
         stage: &str,
         row: &SessionSettings,
         cells: &[(Step, SessionSettings)],
-        label: &str,
     ) -> String {
         let src = ChainSources {
             order: chains.orders.of(stage),
@@ -49,7 +48,7 @@ impl SettingsLine {
             cells,
             keys: chains.keys,
         };
-        let steps = Chain::of(&src, pick, chains.masters, row, label);
+        let steps = Chain::of(&src, pick, chains.masters, row);
         match Chain::first_ready(&steps, chains.ready) {
             Some(Step::Api) => "api",
             Some(Step::Agy(..)) => "antigravity",
@@ -82,7 +81,6 @@ impl SettingsLine {
                 Chain::stage(key),
                 &row,
                 &cells,
-                key,
             );
         }
         Self::said(&model, effort, "off", args)
@@ -136,7 +134,6 @@ impl SettingsLine {
                 Chain::stage(stage),
                 &row,
                 &cells,
-                stage,
             );
         }
         if stage == "review" {

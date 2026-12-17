@@ -61,8 +61,6 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
     }
 }
 
-pub const LOG_ROWS: usize = 20;
-
 #[derive(Clone, Debug)]
 pub struct Drawn {
     pub key: String,

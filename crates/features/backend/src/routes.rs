@@ -129,14 +129,6 @@ impl Backend {
             .block_on(Self::post_async(&rt, &owned_path, &owned_body))
     }
 
-    pub async fn get_async(runtime: &Arc<AppRuntime>, path: &str) -> (u16, Value) {
-        let rt = Arc::clone(runtime);
-        let owned = path.to_string();
-        tokio::task::spawn_blocking(move || Self::get(&rt, &owned))
-            .await
-            .unwrap_or_else(|_| (500, json!({"ok": false, "message": "the read broke"})))
-    }
-
     pub async fn post_async(
         runtime: &Arc<AppRuntime>,
         path: &str,

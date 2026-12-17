@@ -146,14 +146,6 @@ impl ScreenGuard {
         Self::guard_for(Cli::Claude, hook)
     }
 
-    pub fn is_agy_payload(hook: &Value) -> bool {
-        Cli::Agy.provider().read_hook(hook).detected
-    }
-
-    pub fn guard_agy(hook: &Value) -> String {
-        Self::guard_for(Cli::Agy, hook)
-    }
-
     pub fn guard_for(cli: Cli, hook: &Value) -> String {
         if !hook.is_object() {
             return if cli == Cli::Agy {

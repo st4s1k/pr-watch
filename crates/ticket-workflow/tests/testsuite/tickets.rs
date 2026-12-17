@@ -1508,6 +1508,257 @@ mod tickets_first_pr {
             "{cards}"
         );
     }
+
+    struct Begun {
+        w: common::World,
+        remote: common::gitworld::Remote,
+        folder: std::path::PathBuf,
+        message: std::path::PathBuf,
+        body: std::path::PathBuf,
+    }
+
+    impl Begun {
+        fn new() -> Begun {
+            let (w, _jira, remote) =
+                setup_with_remote(&[ticket(KEY, "Add the gift flag to orders")]);
+            let server = serve(&w, "first");
+            let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+            assert_eq!(started["ok"], true, "{started}");
+            server.stop();
+            let me = (the_id(), "first");
+            for word in ["plan", "planned"] {
+                assert_eq!(say(&w, me, &["step", KEY, word]).code, 0, "{word}");
+            }
+            let built = w.run(
+                &[],
+                "",
+                &["state", "move", "step", KEY, "build_it", "--by", "you"],
+            );
+            assert_eq!(built.code, 0, "{}", built.err);
+            let work = w.s.state().join("tickets").join(KEY);
+            std::fs::create_dir_all(&work).unwrap();
+            std::fs::write(
+                work.join("plan.md"),
+                "# PRJ-10\n\nRepo: orders\nBase: main, nothing it needs is only in an open PR\n",
+            )
+            .unwrap();
+            let (message, body) = (work.join("commit.md"), work.join("description.md"));
+            std::fs::write(
+                &message,
+                "Add the gift flag to orders\n\nWhy: it was missing.\n",
+            )
+            .unwrap();
+            std::fs::write(&body, "What: the void flag.\nWhy: PRJ-10.\n").unwrap();
+            let folder = w.s.state().join("checkouts/tickets/orders-PRJ-10");
+            Begun {
+                w,
+                remote,
+                folder,
+                message,
+                body,
+            }
+        }
+
+        fn at_test(&self) {
+            assert_eq!(
+                say(&self.w, (the_id(), "first"), &["step", KEY, "test"]).code,
+                0
+            );
+        }
+
+        fn stages(&self, name: &str, text: &str) {
+            std::fs::write(self.folder.join(name), text).unwrap();
+            git(&self.w.s, &self.folder, &["add", name]);
+        }
+
+        fn commits(&self, name: &str, text: &str) {
+            self.stages(name, text);
+            git(&self.w.s, &self.folder, &["commit", "-q", "-m", "By hand"]);
+        }
+
+        fn answers_create(&self) {
+            self.w.s.world(
+                &json!({"answers": [{"call": "POST repos/acme/orders/pulls", "body": {"html_url": URL}}]})
+                    .to_string(),
+            );
+        }
+
+        fn says(&self, title: &str) -> testkit::Run {
+            say(
+                &self.w,
+                (the_id(), "first"),
+                &[
+                    "pr-staged",
+                    KEY,
+                    "--title",
+                    title,
+                    "--message-file",
+                    self.message.to_str().unwrap(),
+                    "--body-file",
+                    self.body.to_str().unwrap(),
+                ],
+            )
+        }
+
+        fn on_remote(&self, name: &str) -> String {
+            self.remote.file_of(&self.w.s, KEY, name)
+        }
+    }
+
+    #[test]
+    fn a_commit_on_a_detached_folder_with_nothing_staged_opens_the_pr_with_it() {
+        let begun = Begun::new();
+        begun.at_test();
+        begun.commits("by_hand.txt", "by hand\n");
+        begun.answers_create();
+
+        let opened = begun.says("Add the gift flag");
+
+        assert_eq!(opened.code, 0, "{}", opened.err);
+        assert_eq!(begun.remote.commits_over(&begun.w.s, "main", KEY), 1);
+        assert_eq!(begun.on_remote("by_hand.txt"), "by hand");
+        assert_eq!(creates(&begun.w).len(), 1);
+    }
+
+    #[test]
+    fn a_commit_on_a_detached_folder_and_a_staged_file_both_reach_the_pr() {
+        let begun = Begun::new();
+        begun.at_test();
+        begun.commits("by_hand.txt", "by hand\n");
+        begun.stages("void.txt", "the void flag\n");
+        begun.answers_create();
+
+        let opened = begun.says("Add the gift flag");
+
+        assert_eq!(opened.code, 0, "{}", opened.err);
+        assert_eq!(begun.remote.commits_over(&begun.w.s, "main", KEY), 2);
+        assert_eq!(begun.on_remote("by_hand.txt"), "by hand");
+        assert_eq!(begun.on_remote("void.txt"), "the void flag");
+    }
+
+    #[test]
+    fn a_commit_and_a_staged_file_are_both_kept_when_main_moved_since() {
+        let begun = Begun::new();
+        begun.at_test();
+        begun.commits("by_hand.txt", "by hand\n");
+        begun.stages("void.txt", "the void flag\n");
+        let main = begun.remote.main_moves(&begun.w.s, "later.txt", "later\n");
+        begun.answers_create();
+
+        let opened = begun.says("Add the gift flag");
+
+        assert_eq!(opened.code, 0, "{}", opened.err);
+        assert_eq!(begun.remote.commits_over(&begun.w.s, "main", KEY), 2);
+        assert_eq!(begun.on_remote("by_hand.txt"), "by hand");
+        assert_eq!(begun.on_remote("void.txt"), "the void flag");
+        assert_eq!(begun.on_remote("later.txt"), "later");
+        assert_eq!(
+            git(
+                &begun.w.s,
+                &begun.remote.dir,
+                &["merge-base", "main", &format!("refs/heads/{KEY}")]
+            ),
+            main
+        );
+    }
+
+    #[test]
+    fn a_commit_that_clashes_with_the_moved_main_is_refused_and_the_folder_stays() {
+        let begun = Begun::new();
+        begun.at_test();
+        begun.commits("by_hand.txt", "by hand\n");
+        begun.stages("void.txt", "the void flag\n");
+        begun
+            .remote
+            .main_moves(&begun.w.s, "by_hand.txt", "another hand\n");
+        let head = git(&begun.w.s, &begun.folder, &["rev-parse", "HEAD"]);
+        begun.answers_create();
+
+        let refused = begun.says("Add the gift flag");
+
+        assert_ne!(refused.code, 0, "{}", refused.out);
+        assert!(refused.err.contains("does not fit"), "{}", refused.err);
+        assert_eq!(git(&begun.w.s, &begun.folder, &["rev-parse", "HEAD"]), head);
+        assert_eq!(
+            git(
+                &begun.w.s,
+                &begun.folder,
+                &["diff", "--cached", "--name-only"]
+            ),
+            "void.txt"
+        );
+        assert!(!begun.remote.has_branch(&begun.w.s, KEY));
+        assert_eq!(creates(&begun.w), Vec::<Value>::new());
+    }
+
+    #[test]
+    fn a_change_that_is_not_staged_stays_out_of_the_pr_and_in_the_folder() {
+        let begun = Begun::new();
+        begun.at_test();
+        begun.stages("void.txt", "the void flag\n");
+        std::fs::write(begun.folder.join("a.txt"), "edited\n").unwrap();
+        begun.remote.main_moves(&begun.w.s, "later.txt", "later\n");
+        begun.answers_create();
+
+        let opened = begun.says("Add the gift flag");
+
+        assert_eq!(opened.code, 0, "{}", opened.err);
+        assert_eq!(begun.on_remote("a.txt"), "one");
+        assert_eq!(begun.on_remote("void.txt"), "the void flag");
+        assert_eq!(
+            std::fs::read_to_string(begun.folder.join("a.txt")).unwrap(),
+            "edited\n"
+        );
+        assert_eq!(
+            git(
+                &begun.w.s,
+                &begun.folder,
+                &["diff", "--cached", "--name-only"]
+            ),
+            ""
+        );
+    }
+
+    #[test]
+    fn a_commit_on_another_branch_reaches_the_pr_and_leaves_that_branch_where_it_was() {
+        let begun = Begun::new();
+        begun.at_test();
+        git(
+            &begun.w.s,
+            &begun.folder,
+            &["checkout", "-q", "-b", "other"],
+        );
+        begun.commits("by_hand.txt", "by hand\n");
+        let other = git(&begun.w.s, &begun.folder, &["rev-parse", "other"]);
+        begun.remote.main_moves(&begun.w.s, "later.txt", "later\n");
+        begun.answers_create();
+
+        let opened = begun.says("Add the gift flag");
+
+        assert_eq!(opened.code, 0, "{}", opened.err);
+        assert_eq!(begun.remote.commits_over(&begun.w.s, "main", KEY), 1);
+        assert_eq!(begun.on_remote("by_hand.txt"), "by hand");
+        assert_eq!(
+            git(&begun.w.s, &begun.folder, &["rev-parse", "other"]),
+            other
+        );
+    }
+
+    #[test]
+    fn a_commit_the_base_already_holds_leaves_nothing_to_open_and_pushes_nothing() {
+        let begun = Begun::new();
+        begun.at_test();
+        begun.commits("later.txt", "later\n");
+        begun.remote.main_moves(&begun.w.s, "later.txt", "later\n");
+        begun.answers_create();
+
+        let refused = begun.says("Add the gift flag");
+
+        assert_ne!(refused.code, 0, "{}", refused.out);
+        assert!(refused.err.contains("nothing is staged"), "{}", refused.err);
+        assert!(!begun.remote.has_branch(&begun.w.s, KEY));
+        assert_eq!(creates(&begun.w), Vec::<Value>::new());
+    }
 }
 
 mod tickets_flow {
@@ -6519,8 +6770,9 @@ mod tickets_reopen {
         assert_eq!(row(&w, KEY)["button"], Value::Null);
     }
 
-    #[test]
-    fn start_on_a_reopened_ticket_opens_its_pr_on_the_fix_branch() {
+    fn fix_pr_after(
+        before: impl FnOnce(&World, &gitworld::Remote, &std::path::Path),
+    ) -> (testkit::Run, World, gitworld::Remote) {
         let jira = jira_going(CLOSED, REOPENED);
         let (w, remote) = merged(&jira);
         check(&w, T0);
@@ -6548,6 +6800,7 @@ mod tickets_reopen {
         )
         .unwrap();
         let folder = w.s.state().join("checkouts/tickets/orders-PRJ-2");
+        before(&w, &remote, &folder);
         std::fs::write(folder.join("fix.txt"), "the fix\n").unwrap();
         git(&w.s, &folder, &["add", "fix.txt"]);
         let (message, body) = (work.join("commit.md"), work.join("description.md"));
@@ -6572,10 +6825,32 @@ mod tickets_reopen {
                 body.to_str().unwrap(),
             ],
         );
+        (opened, w, remote)
+    }
+
+    #[test]
+    fn start_on_a_reopened_ticket_opens_its_pr_on_the_fix_branch() {
+        let (opened, w, remote) = fix_pr_after(|_, _, _| {});
         assert_eq!(opened.code, 0, "{}", opened.err);
         assert_eq!(remote.commits_over(&w.s, "main", FIX_BRANCH), 1);
         let made = super::tickets_first_pr::creates(&w);
         assert_eq!(made[0]["head"], FIX_BRANCH);
+    }
+
+    #[test]
+    fn a_fix_pr_leaves_out_the_delivered_commit_that_was_amended_before_the_merge() {
+        let (opened, w, remote) = fix_pr_after(|w, remote, folder| {
+            std::fs::write(folder.join("delivered.txt"), "first try\n").unwrap();
+            git(&w.s, folder, &["add", "delivered.txt"]);
+            git(&w.s, folder, &["commit", "-q", "-m", "The thing"]);
+            git(&w.s, folder, &["branch", "feature/x-167"]);
+            remote.main_moves(&w.s, "delivered.txt", "amended\n");
+        });
+
+        assert_eq!(opened.code, 0, "{}", opened.err);
+        assert_eq!(remote.commits_over(&w.s, "main", FIX_BRANCH), 1);
+        assert_eq!(remote.file_of(&w.s, FIX_BRANCH, "fix.txt"), "the fix");
+        assert_eq!(remote.file_of(&w.s, FIX_BRANCH, "delivered.txt"), "amended");
     }
 
     #[test]

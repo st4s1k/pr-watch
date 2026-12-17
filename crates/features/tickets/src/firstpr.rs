@@ -14,6 +14,7 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{settings, RepoName, TicketKey};
 
+use crate::onbase::Try;
 use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::words::Words;
@@ -25,6 +26,23 @@ pub struct FirstPr<'a> {
     pub body_file: &'a str,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn GitHost>,
+}
+
+struct Landing<'a> {
+    watched: &'a settings::Repo,
+    folder: &'a Path,
+    branch: &'a str,
+    base_file: &'a str,
+    message: &'a Path,
+    merged: Option<String>,
+}
+
+impl Landing<'_> {
+    fn delivered_tip(&self, git: &dyn Git) -> Option<String> {
+        let merged = self.merged.as_deref()?;
+        git.resolve(self.folder, &format!("refs/heads/{merged}"))
+            .map(|sha| sha.to_string())
+    }
 }
 
 impl FirstPr<'_> {
@@ -81,23 +99,23 @@ impl FirstPr<'_> {
             .map(Pr::key)
     }
 
-    fn commit(
-        &self,
-        watched: &settings::Repo,
-        folder: &Path,
-        branch: &str,
-        base: &str,
-        base_file: &str,
-        message: &Path,
-    ) -> Result<(), FirstPrError> {
+    fn commit(&self, landing: &Landing, base: &str) -> Result<(), FirstPrError> {
+        let Landing {
+            watched,
+            folder,
+            branch,
+            base_file,
+            message,
+            ..
+        } = *landing;
         let git = self.git.ok_or(GitError::NoGit)?;
         git.fetch_prune(folder)?;
         let target = format!("origin/{base}");
-        let to = git.resolve(folder, &target).ok_or_else(|| {
-            FirstPrError::Refused(format!(
+        if git.resolve(folder, &target).is_none() {
+            return Err(FirstPrError::Refused(format!(
                 "the base {base} is not on origin. Change {base_file}'s `Base:` line to main and say the word again."
-            ))
-        })?;
+            )));
+        }
         if base != git.default_branch(folder)
             && self
                 .branches
@@ -108,29 +126,31 @@ impl FirstPr<'_> {
                 "the base {base} has a merged PR. Change {base_file}'s `Base:` line to main and say the word again."
             )));
         }
+        let current = git.current_branch(folder);
+        let on_branch = current.as_deref() == Some(branch);
+        if !on_branch {
+            if current.is_some() {
+                git.detach(folder, "HEAD")?;
+            }
+            Try {
+                folder,
+                git: self.git,
+                target: &target,
+                carry: true,
+                delivered: landing.delivered_tip(git),
+            }
+            .run()
+            .map_err(|moved| FirstPrError::Refused(moved.why))?;
+        }
         let staged = git.staged(folder);
-        let ahead = git.count(folder, &target, "HEAD").unwrap_or(0);
-        if !staged && ahead == 0 {
+        if !staged && git.count(folder, &target, "HEAD")? == 0 {
             return Err(FirstPrError::Refused(format!(
                 "nothing is staged in {}: `git add` the change first",
                 folder.display()
             )));
         }
-        if git.current_branch(folder).as_deref() != Some(branch) {
-            let head = git.head(folder)?;
-            let carry = staged && head != to;
-            if carry {
-                git.stash_tracked(folder)?;
-            }
-            git.checkout_branch(folder, branch, &target)?;
-            if carry {
-                git.stash_pop_index(folder).map_err(|why| {
-                    FirstPrError::Refused(format!(
-                        "the staged change does not fit on {base}: {}",
-                        said(why)
-                    ))
-                })?;
-            }
+        if !on_branch {
+            git.checkout_branch(folder, branch, "HEAD")?;
         }
         if staged {
             git.commit_file(folder, message)?;
@@ -189,24 +209,18 @@ impl FirstPr<'_> {
         Ok(())
     }
 
-    fn pushed(
-        &self,
-        watched: &settings::Repo,
-        folder: &Path,
-        named: Option<String>,
-        base_file: &str,
-        branch: &str,
-        message: &Path,
-    ) -> Result<String, FirstPrError> {
+    fn pushed(&self, landing: &Landing, named: Option<String>) -> Result<String, FirstPrError> {
         let git = self.git.ok_or(GitError::NoGit)?;
-        let base = named.unwrap_or_else(|| git.default_branch(folder));
-        self.commit(watched, folder, branch, &base, base_file, message)?;
-        git.push_branch(folder, branch).map_err(|why| {
-            FirstPrError::Refused(format!(
-                "the push of {branch} failed, say the word again: {}",
-                said(why)
-            ))
-        })?;
+        let base = named.unwrap_or_else(|| git.default_branch(landing.folder));
+        self.commit(landing, &base)?;
+        git.push_branch(landing.folder, landing.branch)
+            .map_err(|why| {
+                FirstPrError::Refused(format!(
+                    "the push of {} failed, say the word again: {}",
+                    landing.branch,
+                    said(why)
+                ))
+            })?;
         Ok(base)
     }
 
@@ -281,14 +295,18 @@ impl FirstPr<'_> {
             )));
         }
         let branch = here.branch_or(ticket);
-        let base = self.pushed(
-            &watched,
-            &folder,
-            Self::base_named(state_dir, key),
-            &Self::base_file(repo_part.as_ref()),
+        let base_file = Self::base_file(repo_part.as_ref());
+        let landing = Landing {
+            watched: &watched,
+            folder: &folder,
             branch,
-            &message,
-        )?;
+            base_file: &base_file,
+            message: &message,
+            merged: Some(&here.branch)
+                .filter(|fix| !fix.is_empty())
+                .and_then(|_| Pr::merged_branch(conn, ticket)),
+        };
+        let base = self.pushed(&landing, Self::base_named(state_dir, key))?;
         let address = self.create(
             &watched,
             branch,

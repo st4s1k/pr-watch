@@ -102,6 +102,7 @@ impl OnBase {
             git,
             target: &target,
             carry,
+            delivered: None,
         }
         .run();
         let answer = match tried {
@@ -209,23 +210,24 @@ impl OnBase {
     }
 }
 
-struct Try<'a> {
-    folder: &'a Path,
-    git: Option<&'a dyn Git>,
-    target: &'a str,
-    carry: bool,
+pub(crate) struct Try<'a> {
+    pub(crate) folder: &'a Path,
+    pub(crate) git: Option<&'a dyn Git>,
+    pub(crate) target: &'a str,
+    pub(crate) carry: bool,
+    pub(crate) delivered: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct NotMoved {
+pub(crate) struct NotMoved {
     mark: String,
-    why: String,
+    pub(crate) why: String,
 }
 
-type Tried = Result<OnBase, NotMoved>;
+pub(crate) type Tried = Result<OnBase, NotMoved>;
 
 impl Try<'_> {
-    fn run(&self) -> Tried {
+    pub(crate) fn run(&self) -> Tried {
         let git = self
             .git
             .ok_or_else(|| fail(&prw_core::GitError::NoGit.to_string()))?;
@@ -310,21 +312,22 @@ impl Try<'_> {
                 .map_err(|said| crate::Error::Refused(git::said(said)))?;
         }
         let moved = if ahead {
-            git.rebase_onto(self.folder, target, None).map_err(|said| {
-                let stopped = git
-                    .short_sha(self.folder, "REBASE_HEAD")
-                    .or_else(|_| git.short_sha(self.folder, head))
-                    .map(|sha| sha.to_string())
-                    .unwrap_or_default();
-                git.rebase_abort(self.folder).or_log("rebase abort");
-                if dirty {
-                    git.stash_pop_index(self.folder).or_log("stash pop");
-                }
-                crate::Error::Refused(format!(
-                    "Its commit {stopped} does not fit on {target}: {}",
-                    git::said(said)
-                ))
-            })
+            git.rebase_onto(self.folder, target, self.delivered.clone())
+                .map_err(|said| {
+                    let stopped = git
+                        .short_sha(self.folder, "REBASE_HEAD")
+                        .or_else(|_| git.short_sha(self.folder, head))
+                        .map(|sha| sha.to_string())
+                        .unwrap_or_default();
+                    git.rebase_abort(self.folder).or_log("rebase abort");
+                    if dirty {
+                        git.stash_pop_index(self.folder).or_log("stash pop");
+                    }
+                    crate::Error::Refused(format!(
+                        "Its commit {stopped} does not fit on {target}: {}",
+                        git::said(said)
+                    ))
+                })
         } else {
             git.detach(self.folder, target).map_err(|said| {
                 if dirty {

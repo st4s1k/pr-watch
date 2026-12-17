@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's first PR keeps every commit made in its folder
+
+- **Fixed** A commit made by hand in a ticket's folder is no longer lost when PR Watch opens the first PR. Before, the PR came out empty or without that commit, and nobody was told. The PR now has the commit, and the staged change as a second commit.
+- **Fixed** When the commit does not fit on the newer base, PR Watch now says so with git's words, pushes nothing and leaves the folder as it was. A commit the base already has is left out.
+- **Fixed** A fix PR of a reopened ticket no longer brings back the commit that was already delivered.
+
 ### My PRs show the check that still runs
 
 - **Fixed** A PR of yours that is reviewed and has no open point, but whose required check still runs, now shows blue "Waits for <check>" in My PRs. Before, it showed green "Clean" until the check ended.

@@ -134,7 +134,9 @@ fn opening_a_first_pr_commits_pushes_creates_detaches_and_moves_step_to_pr() {
     let mut env = Env::new("ok", &["plan", "written", "build_it", "test"]);
     let mut git = MockGit::new();
     git.expect_default_branch().returning(|_| "main".into());
-    git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+    git.expect_fetch_prune().times(2).returning(|_| Ok(()));
+    git.expect_intent_to_add().returning(|_| Ok(vec![]));
+    git.expect_is_ancestor().returning(|_, _, _| true);
     git.expect_resolve()
         .with(eq(env.folder.clone()), eq("origin/main"))
         .returning(|_, _| "abc1230".parse().ok());
@@ -145,7 +147,7 @@ fn opening_a_first_pr_commits_pushes_creates_detaches_and_moves_step_to_pr() {
         .returning(|_| Ok("abc1230".parse().unwrap()));
     git.expect_checkout_branch()
         .times(1)
-        .with(eq(env.folder.clone()), eq("PRJ-1"), eq("origin/main"))
+        .with(eq(env.folder.clone()), eq("PRJ-1"), eq("HEAD"))
         .returning(|_, _, _| Ok(()));
     git.expect_commit_file()
         .times(1)
@@ -194,7 +196,12 @@ fn nothing_staged_and_no_commits_ahead_refuses_before_push() {
     let mut env = Env::new("empty", &["plan", "written", "build_it", "test"]);
     let mut git = MockGit::new();
     git.expect_default_branch().returning(|_| "main".into());
-    git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+    git.expect_fetch_prune().times(2).returning(|_| Ok(()));
+    git.expect_intent_to_add().returning(|_| Ok(vec![]));
+    git.expect_is_ancestor().returning(|_, _, _| true);
+    git.expect_current_branch().returning(|_| None);
+    git.expect_head()
+        .returning(|_| Ok("abc1230".parse().unwrap()));
     git.expect_resolve()
         .returning(|_, _| "abc1230".parse().ok());
     git.expect_staged().returning(|_| false);
@@ -253,12 +260,18 @@ fn staged_changes_off_target_carry_over_stash_and_pop() {
         .returning(|_| Some("other".into()));
     git.expect_head()
         .returning(|_| Ok("000e000".parse().unwrap()));
+    git.expect_detach().returning(|_, _| Ok(()));
+    git.expect_intent_to_add().returning(|_| Ok(vec![]));
+    git.expect_is_ancestor().returning(|_, _, _| false);
+    git.expect_rebasing().returning(|_| false);
+    git.expect_files()
+        .returning(|_, _| Ok(vec!["a.txt".into()]));
+    git.expect_cherry_ahead().returning(|_, _| Ok(false));
     git.expect_stash_tracked().times(1).returning(|_| Ok(()));
-    git.expect_checkout_branch()
-        .times(1)
-        .returning(|_, _, _| Ok(()));
+    git.expect_reset_hard_to().returning(|_, _| Ok(()));
+    git.expect_checkout_branch().times(0);
     git.expect_stash_pop_index()
-        .times(1)
+        .times(2)
         .returning(|_| Err(Failed::Said("conflict in a.txt".into())));
     let branches = MockGitHost::new();
 
@@ -268,7 +281,7 @@ fn staged_changes_off_target_carry_over_stash_and_pop() {
         .to_string();
 
     assert!(
-        err.contains("the staged change does not fit on main: conflict in a.txt"),
+        err.contains("does not fit on origin/main") && err.contains("conflict in a.txt"),
         "{err}"
     );
 }
@@ -354,8 +367,10 @@ fn missing_base_refuses_and_open_non_main_base_or_lost_pr_opens_the_pr() {
     git2.expect_current_branch().returning(|_| None);
     git2.expect_head()
         .returning(|_| Ok("ba5e123".parse().unwrap()));
+    git2.expect_intent_to_add().returning(|_| Ok(vec![]));
+    git2.expect_is_ancestor().returning(|_, _, _| true);
     git2.expect_checkout_branch()
-        .with(eq(stacked.folder.clone()), eq("PRJ-1"), eq("origin/PRJ-0"))
+        .with(eq(stacked.folder.clone()), eq("PRJ-1"), eq("HEAD"))
         .returning(|_, _, _| Ok(()));
     git2.expect_commit_file().returning(|_, _| Ok(()));
     git2.expect_push_branch().returning(|_, _| Ok(()));
@@ -454,4 +469,30 @@ fn a_refused_base_names_the_file_it_was_read_from() {
         err.contains("Change notes-orders.md's `Base:` line"),
         "{err}"
     );
+}
+
+#[test]
+fn a_count_that_fails_refuses_instead_of_reading_as_nothing_ahead() {
+    let mut env = Env::new("count", &["plan", "written", "build_it", "test"]);
+    let mut git = MockGit::new();
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_fetch_prune().returning(|_| Ok(()));
+    git.expect_resolve()
+        .returning(|_, _| "abc1230".parse().ok());
+    git.expect_current_branch()
+        .returning(|_| Some("PRJ-1".into()));
+    git.expect_staged().returning(|_| false);
+    git.expect_count()
+        .returning(|_, _, _| Err(Failed::Said("bad object".into())));
+    git.expect_push_branch().times(0);
+    let mut branches = MockGitHost::new();
+    branches.expect_create_pr().times(0);
+
+    let err = env
+        .open("Add check", Some(&git), Some(&branches), "")
+        .unwrap_err()
+        .to_string();
+
+    assert!(err.contains("bad object"), "{err}");
+    assert!(!err.contains("nothing is staged"), "{err}");
 }

@@ -333,3 +333,11 @@ fn logs_spans_is_a_word_of_prw() {
     assert_eq!(parsed(&["logs", "spans"]), Some(Action::LogsSpans));
     assert_eq!(parsed(&["logs", "spans", "more"]), None);
 }
+
+#[test]
+fn facts_is_a_flag_of_jira_text_and_leaves_the_keys_alone() {
+    let said = Args::parse(&["jira".into(), "text".into(), "all".into(), "--facts".into()])
+        .expect("the flags");
+    assert!(said.has("--facts"));
+    assert_eq!(said.words(), vec!["jira", "text", "all"]);
+}

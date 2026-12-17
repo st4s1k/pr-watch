@@ -5270,6 +5270,7 @@ dependencies = [
  "prw-sessions",
  "prw-store",
  "prw-types",
+ "serde",
  "serde_json",
  "testkit",
  "thiserror 2.0.21",

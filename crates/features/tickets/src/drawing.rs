@@ -1,0 +1,186 @@
+use prw_core::config::Settings;
+use prw_core::jira::adf;
+use prw_core::jira::ticket::Comment;
+use prw_core::ticketboard::TicketBoard;
+use prw_jira::{Issue, OwnComments};
+use prw_store::claimed::story_in;
+use prw_store::store::Db;
+use prw_types::failure::Reply;
+use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
+use serde_json::Value;
+
+use crate::factsof::FactsOf;
+use crate::keptlines::KeptLines;
+use crate::outline::Outline;
+use crate::points;
+use crate::read::{self, Read};
+use crate::rules::drawing::Drawing;
+use crate::ticket::Ticket;
+
+pub struct StoryDrawing<'a> {
+    pub state_dir: &'a StateDir,
+}
+
+enum Seen {
+    Skipped(String),
+    Same(Vec<String>),
+    Changed(Vec<String>),
+}
+
+impl StoryDrawing<'_> {
+    fn stories(data: &Value, only: &[&str]) -> Vec<String> {
+        let rows = read::all(data);
+        let story_of = |row: &Value| {
+            story_in(row)
+                .or_else(|| row["key"].as_str())
+                .map(String::from)
+        };
+        let wanted: Vec<String> = if only.is_empty() || only == ["all"] {
+            Vec::new()
+        } else {
+            only.iter()
+                .map(|key| {
+                    rows.iter()
+                        .find(|row| row["key"] == *key)
+                        .and_then(|row| story_of(row))
+                        .unwrap_or_else(|| (*key).to_string())
+                })
+                .collect()
+        };
+        if !wanted.is_empty() {
+            return wanted;
+        }
+        let mut found: Vec<String> = Vec::new();
+        for row in rows.iter().filter(|row| row["mine"] == true) {
+            if let Some(story) = story_of(row) {
+                if !found.contains(&story) {
+                    found.push(story);
+                }
+            }
+        }
+        found
+    }
+
+    fn named(&self, nodes: &[Value]) -> Vec<String> {
+        let watched = Settings::of(self.state_dir).watched();
+        let mut found: Vec<String> = Vec::new();
+        for link in adf::links(&Value::Array(nodes.to_vec())) {
+            let Some((repo, number)) = prw_types::settings::Repo::pull_of(link) else {
+                continue;
+            };
+            let Some(one) = watched.iter().find(|one| one.repo == repo.repo) else {
+                continue;
+            };
+            let key = format!("{}#{number}", one.name);
+            if !found.contains(&key) {
+                found.push(key);
+            }
+        }
+        found
+    }
+
+    fn own_status<'c>(own: &OwnComments, comments: &'c [Comment]) -> Option<&'c Comment> {
+        comments
+            .iter()
+            .find(|one| Issue::status_text_of(one).is_some() && own.is_own(one))
+    }
+
+    fn seen(&self, conn: &Db, board: &dyn TicketBoard, data: &Value, story: &str) -> Seen {
+        let rows = read::all(data);
+        let own = rows.iter().find(|row| row["key"] == story);
+        let subtasks: Vec<&&Value> = rows
+            .iter()
+            .filter(|row| story_in(row) == Some(story))
+            .collect();
+        if points::foreign(data).contains(story) {
+            return Seen::Skipped("a teammate's story".into());
+        }
+        let closed = match own {
+            Some(row) => read::done(row),
+            None => subtasks.iter().all(|row| read::done(row)),
+        };
+        if closed {
+            return Seen::Skipped("done in Jira".into());
+        }
+        let Ok(key) = story.parse::<TicketKey>() else {
+            return Seen::Skipped("not a ticket key".into());
+        };
+        let comments = match board.comments(&key) {
+            Ok(comments) => comments,
+            Err(fail) => return Seen::Skipped(format!("its comments were not read: {fail}")),
+        };
+        let me = data["meId"].as_str().unwrap_or_default();
+        let owned = OwnComments::of(conn, me);
+        let Some(comment) = Self::own_status(&owned, &comments) else {
+            return Seen::Skipped("no status comment of yours".into());
+        };
+        let nodes = comment.body["content"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let kept = KeptLines::read(conn, story);
+        let before = kept.as_ref().map(|one| &one.facts);
+        let named = self.named(&nodes);
+        let facts = FactsOf {
+            state_dir: self.state_dir,
+            conn,
+            data,
+            before,
+            named: &named,
+        };
+        let Some(now) = facts.story(story) else {
+            return Seen::Skipped("no facts of it".into());
+        };
+        let known = facts.known();
+        let drawing = Drawing {
+            facts: &now,
+            before,
+            known: &known,
+        };
+        match drawing.of(&nodes) {
+            None => Seen::Same(Outline::of(&nodes).held("Pull requests")),
+            Some(drawn) => {
+                let mut lines = Outline::of(&nodes).changes(&Outline::of(&drawn));
+                let whys = now.pulls.iter().filter_map(|pull| facts.why_dev(pull));
+                lines.extend(whys.map(|why| format!("  ? {why}")));
+                Seen::Changed(lines)
+            }
+        }
+    }
+
+    pub fn preview(&self, conn: &Db, board: &dyn TicketBoard, only: &[&str]) -> Reply {
+        let data = Read::kept(conn);
+        let mut out: Vec<String> = Vec::new();
+        if !Ticket::finishes(self.state_dir) {
+            out.push("Finish in Jira is off: the check would draw nothing.".into());
+        }
+        let (mut same, mut changed, mut skipped) = (0, 0, 0);
+        for story in Self::stories(&data, only) {
+            match self.seen(conn, board, &data, &story) {
+                Seen::Skipped(why) => {
+                    skipped += 1;
+                    out.push(format!("{story}: skipped, {why}"));
+                }
+                Seen::Same(lines) => {
+                    same += 1;
+                    out.push(format!("{story}: unchanged"));
+                    out.extend(lines);
+                }
+                Seen::Changed(lines) => {
+                    changed += 1;
+                    out.push(format!("{story}: changed"));
+                    out.extend(lines);
+                }
+            }
+        }
+        out.push(format!(
+            "{same} unchanged, {changed} changed, {skipped} skipped"
+        ));
+        Ok(format!("{}\n", out.join("\n")))
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/drawing.rs"]
+mod tests;

@@ -54,6 +54,12 @@ impl App {
         said: prw_action::action::Parsed<prw_action::action::JiraWord>,
     ) -> Reply {
         if let Ok(word) = &said {
+            if let (prw_action::action::JiraWord::Text(keys), true) = (word, args.has("--facts")) {
+                return prw_tickets::StoryDrawing {
+                    state_dir: &self.state_dir,
+                }
+                .preview(&self.open()?, self.adapters.board(), keys);
+            }
             if prw_cli::jira::JiraReads::is_read(word) {
                 return prw_cli::jira::JiraReads {
                     state_dir: &self.state_dir,

@@ -5,7 +5,7 @@ use prw_types::TicketKey;
 
 use crate::failure;
 use crate::issue::Issue;
-use crate::line::Section;
+use crate::section::Section;
 use crate::status::Writer;
 
 const SECTIONS: [&str; 2] = ["Waiting on", "Not changed"];

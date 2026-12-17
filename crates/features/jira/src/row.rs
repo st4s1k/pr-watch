@@ -3,15 +3,13 @@ use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::store::{self, Db};
 use prw_types::failure::{refused, usage, Failure, Reply};
-use prw_types::settings::Repo;
 use serde_json::Value;
 
 use crate::mention::Mentions;
+use crate::pulltable::PullTable;
 use crate::status::Status;
 use crate::wiki::Wiki;
 use crate::Word;
-
-const HEADING: &str = "Pull requests";
 
 pub(crate) struct Row<'a> {
     board: &'a dyn TicketBoard,
@@ -20,10 +18,6 @@ pub(crate) struct Row<'a> {
     pr: &'a str,
     pull: Option<(String, prw_types::PrNumber)>,
     dry_run: bool,
-}
-
-pub(crate) fn squeezed(text: &str) -> String {
-    text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
 impl<'a> Row<'a> {
@@ -76,23 +70,11 @@ impl<'a> Row<'a> {
     }
 
     fn names(&self, row: &Value) -> bool {
-        let pr = squeezed(self.pr);
-        let text = squeezed(&adf::plain(row));
-        let written = text.match_indices(&pr).any(|(at, _)| {
-            !text[at + pr.len()..]
-                .chars()
-                .next()
-                .is_some_and(|next| next.is_ascii_digit())
-        });
-        written
-            || self.pull.as_ref().is_some_and(|(repo, number)| {
-                adf::links(row)
-                    .into_iter()
-                    .filter_map(Repo::pull_of)
-                    .any(|(linked, at)| {
-                        at == *number && linked.repo.as_str().eq_ignore_ascii_case(repo)
-                    })
-            })
+        let pull = self
+            .pull
+            .as_ref()
+            .map(|(repo, number)| (repo.as_str(), *number));
+        PullTable::names(row, self.pr, pull)
     }
 
     fn new_row(&self, text: &str) -> Result<Value, Failure> {
@@ -114,17 +96,7 @@ impl<'a> Row<'a> {
 
     fn with_row(&self, doc: &Value, row: Option<Value>) -> Result<Vec<Value>, Failure> {
         let mut nodes = doc["content"].as_array().cloned().unwrap_or_default();
-        let heading = nodes.iter().position(|node| {
-            node["type"] == "heading" && adf::plain(node).trim().eq_ignore_ascii_case(HEADING)
-        });
-        let table = heading.and_then(|at| {
-            nodes[at + 1..]
-                .iter()
-                .take_while(|node| node["type"] != "heading")
-                .position(|node| node["type"] == "table")
-                .map(|next| at + 1 + next)
-        });
-        let Some(table) = table else {
+        let Some(table) = PullTable::find(&nodes) else {
             return Err(refused(format!(
                 "{} has no Pull requests table in its status comment",
                 self.key

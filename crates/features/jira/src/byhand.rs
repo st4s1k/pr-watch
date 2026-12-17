@@ -7,8 +7,8 @@ use serde_json::{json, Value};
 
 use crate::failure;
 use crate::issue::Issue;
-use crate::line::Section;
 use crate::qa::HEADING;
+use crate::section::Section;
 use crate::status::Status;
 
 const MARK: &str = "By hand (";

@@ -171,6 +171,7 @@ mod shipmark;
 mod shipping;
 mod sidebyside;
 mod sizecenter;
+mod sizereminder;
 mod slow;
 mod sonarcheck;
 mod sonarlook;

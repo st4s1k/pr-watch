@@ -81,8 +81,6 @@ releases are in `changelog/<date>.md`.
    commit and the tag. The build checks each DMG opens (`hdiutil verify`); a broken one stops it.
 5. It creates the GitHub release with `prw-dev run github-release` (using the Keychain token) and that section as its
    notes, as a draft until the DMGs, the zips, `pr-watch`, `ticket-workflow` and their `.sha256` are attached, then publishes it.
-6. It runs this copy's own step after a release, if `git config prwatch.afterRelease` names one (a command, run from
-   the repo's top folder). A step that fails only warns.
 
 If the build or the push fails, it takes the commit and the tag back: nothing is released; run it again.
 

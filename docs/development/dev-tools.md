@@ -112,8 +112,7 @@ one that does not answer is a line and nothing more. `QUEUE_FIX_ITEMS` in `cmds/
   Nothing builds the program before a command now. The post-merge hook builds it on a pull.
   After a hand edit it is `cargo build --release --manifest-path dev/board-window/Cargo.toml`.
 - `prw-dev run setup` (`board-window/src/cmds/devsetup/`) makes a Mac ready to develop from this clone.
-  `prw-dev run release-mirror` copies each
-  release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
+  `defaults/`: the runner's state a new Mac starts from.
 - `runner/`: `prompt*.md` (the sessions' prompts) and `charter.md` (who does what; every runner session's prompt opens with it).
   The runner notes, the agent files, the plans and the item bodies are programmer shorthand. Titles, commit messages, docs and the CHANGELOG stay plain. `specs/runner-notes-rules.md` lists each note's rules with their reasons, for later edits.
   The runner's TypeScript is gone since 2026-11-12, and node's tests with it.

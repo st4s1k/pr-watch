@@ -289,8 +289,8 @@ fn a_wrong_part_prints_the_parts_and_exits_2() {
     assert_eq!(out.status.code(), Some(2), "{}", said(&out));
     let text = said(&out);
     for part in [
-        "work", "state", "agent", "board", "hooks", "memory", "githooks", "rust", "mirror",
-        "sonar", "macos", "check",
+        "work", "state", "agent", "board", "hooks", "memory", "githooks", "rust", "sonar", "macos",
+        "check",
     ] {
         assert!(
             text.contains(&format!("\n{part} ")) || text.starts_with(&format!("{part} ")),

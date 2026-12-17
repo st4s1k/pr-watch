@@ -342,9 +342,4 @@ bin/release.sh printed."
 fi
 say "released $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta): bin/release.sh --promote $VERSION once its tests pass")"
 say "with the repo variable RELEASE_BUILDS set to on, the tag $VERSION also starts .github/workflows/release-dmg.yml (macOS, Windows and Linux files)"
-# a clone's own step after each release (git config prwatch.afterRelease, e.g. copying it to a second host); the
-# release names no tool folder of its own; a failure only warns
-after=$(git config --get prwatch.afterRelease || true)
-[ -n "$after" ] && { bash -c "$after" \
-  || say "the step after the release failed for $VERSION: run $after"; }
 true

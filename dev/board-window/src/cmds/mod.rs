@@ -71,7 +71,6 @@ use crate::ship::lints::{self, Lints};
 use crate::Error;
 use buildcost::BuildCost;
 use check::Check;
-use devsetup::mirror::Mirror;
 use devsetup::Setup;
 use eguiversion::EguiVersion;
 use endsession::EndSession;
@@ -118,7 +117,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (prw-dev run setup githooks)."),
     ("live-after", "<sha> [part]...", "what the post-merge hook starts after a pull: the program built from main, then setup with the parts the pulled commits named (none: the build alone). Its output is in state/live-after.log."),
     ("side-by-side", "<built.png> <mockup.png> --out <picture.png>", "the built part next to its accepted mockup, in one picture (-h lists every option)."),
-    ("setup", "[part]...", "this Mac ready to develop from this clone: the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
+    ("setup", "[part]...", "this Mac ready to develop from this clone: the parts work, state, agent, board, hooks, memory, githooks, rust, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
     ("set-order", "<plan|build> add <source word> | remove|up|down <n> | build mirror on|off | gate-fallback on|off", "the Sources card's Plan order or Build order changed in state/sources.json (the devboard's presses run it); n counts from 1. build mirror on makes Build follow the Plan order and refuses any other build change; off gives Build its own saved list back. gate-fallback on|off sets whether a source paused by the usage gate falls back to the next subscription (off by default). The source words are api, subscription, antigravity-claude-subscription, antigravity-gemini-subscription, antigravity-claude-api and antigravity-gemini-api."),
     ("source", "<runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
     ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks the session to save progress and run /handover, again after 5 MB more. Never blocks."),
@@ -132,7 +131,6 @@ const HELP: &[(&str, &str, &str)] = &[
     ("ratchet-merge", "%O %A %B", "git's merge driver for pr-watch's architecture ratchet file: both sides' counts add up; the result goes to %A."),
     ("screenguard", "", "the runner sessions' PreToolUse hook for Claude (Bash, Monitor) and agy (run_command, schedule): its JSON on stdin; a screen command, docker run or agy schedule is refused (stderr and exit 2 for Claude; JSON decision on stdout and exit 0 for agy)."),
     ("egui-version", "[--accept]", "says whether the egui skill's references are for the latest egui crates (crates.io): one line, current or STALE. Always exit 0. --accept stamps the references with the latest versions, after they were rewritten for them."),
-    ("release-mirror", "", "copies each release of the company repo that the personal copy lacks: tags and branches first, then notes and files, oldest first (bin/release.sh runs it through git config prwatch.afterRelease)."),
     ("github-release", githubrelease::ARGS, githubrelease::HELP),
     ("progress", "[--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]", "/progress outside the dev board, for the progress skill: the same read as the board in plain lines; --json: what the runner reads; --peek: leave the look as it was."),
     ("health-check", "[--cached N]", "GitHub and each installed provider checked at once, state/health.json written, one line printed. Exit 0 green, 1 red; --cached N: the file while it is younger than N s."),
@@ -336,7 +334,6 @@ pub fn main(args: &[String]) -> i32 {
         "errorwatch" => return crate::errors::watch::ErrorWatch::main(&tools, &args[1..]),
         "setup" => return Setup::main(&tools, &args[1..]),
         "live-after" => return crate::githooks::GitHooks::live_after(&tools, &args[1..]),
-        "release-mirror" => return Mirror::main(&tools),
         "session-size-reminder" => return SizeReminder::main(&tools),
         "reply-check" => return ReplyCheck::main(),
         "agent-span" => return agentspan::AgentSpan::main(),

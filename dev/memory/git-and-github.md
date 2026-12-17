@@ -10,7 +10,7 @@ metadata:
 
 **Public since 2026-12-11**; `pr-watch-queue` (remote `queue`, queue branch) is private. Every push is read by others at once: no company text in files, commit subjects, changelog, pictures, branch names. Check who can see it w/o a login (`curl api.github.com/repos/...`), never from this note. This folder is pushed by itself within minutes: open findings go to `~/.pr-watch-dev/topics/`, private facts to `~/.pr-watch-dev/private/`, never in here ([[notes-in-my-words]]).
 
-- github.com/st4s1k/pr-watch = origin since 2026-11-17, fetch + push, no 2nd push address. Runners, lock ref, tags, releases live there; installed app's `UPSTREAM` points there. Its 2 workflows disabled, files stay (2026-11-17); release-mirror copies nothing. DECISIONS "PR Watch's own code, queue and releases live on the personal github.com copy".
+- github.com/st4s1k/pr-watch = origin since 2026-11-17, fetch + push, no 2nd push address. Runners, lock ref, tags, releases live there; installed app's `UPSTREAM` points there. Its 2 workflows disabled, files stay (2026-11-17). DECISIONS "PR Watch's own code, queue and releases live on the personal github.com copy".
 - It's the only copy since 2026-11-18 (every ref, release, issue, PR checked then). v1.358.6 there is an unfinished draft release.
 - Claude pushes origin main there via gh's HTTPS login.
 - What goes public is clean first, in every commit: 1 author name (mailmap), no Co-Authored-By + "Generated with Claude Code" lines (2026-10-15), `prw-dev run strings` passes; a rewrite = filter-repo. Suggest unasked what else to clean.

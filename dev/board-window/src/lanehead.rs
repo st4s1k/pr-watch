@@ -347,13 +347,20 @@ impl LaneHead {
         let urgent_flight = Self::item(l)
             .map(|f| f.priority)
             .filter(|p| *p == Priority::Urgent);
+        let short = Self::short_step(&words);
         Head::new(l.title, l.name)
             .pill(words, tone, busy)
+            .pill_short(short)
             .pill_tip(tip.unwrap_or_default())
             .priority_pill(urgent_flight)
             .facts(facts)
             .icon(Some(Self::icon(l.key)))
             .nested()
+    }
+
+    fn short_step(words: &str) -> Option<String> {
+        let (stage, _) = words.split_once(" · since ")?;
+        matches!(stage, "Planning" | "Building").then(|| stage.to_string())
     }
 
     pub fn step(flight: &Flight) -> Option<String> {

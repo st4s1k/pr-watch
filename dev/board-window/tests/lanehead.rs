@@ -34,7 +34,7 @@ fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
     }
 }
 
-fn runner(states: [StageState; 4], on: &str) -> Flight {
+pub(crate) fn runner(states: [StageState; 4], on: &str) -> Flight {
     let mut f = flight(
         &[
             (Build, states[0]),

@@ -61,6 +61,27 @@ pub fn fit_facts(widths: &[f32], zero: &[bool], gap: f32, room: f32) -> Vec<usiz
     kept
 }
 
+pub fn fit_title(
+    pills: &[f32],
+    widths: &[f32],
+    zero: &[bool],
+    gap: f32,
+    room: f32,
+) -> (usize, Vec<usize>) {
+    let mut fitted = (0, vec![]);
+    for (n, pill) in pills.iter().enumerate() {
+        let kept = fit_facts(widths, zero, gap, room - pill);
+        let whole = (0..widths.len())
+            .filter(|&i| !zero.get(i).copied().unwrap_or(false))
+            .all(|i| kept.contains(&i));
+        fitted = (n, kept);
+        if whole {
+            break;
+        }
+    }
+    fitted
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Level {
     Section,
@@ -80,6 +101,7 @@ pub struct Head<'a> {
     pub after: Option<&'a dyn Fn(&mut Ui)>,
     pub pill: Option<(String, Tone, bool)>,
     pub pill_tip: String,
+    pub pill_short: Option<String>,
     pub priority_pill: Option<Priority>,
     pub facts: Vec<Fact>,
     pub icon: Option<Icon>,
@@ -99,6 +121,7 @@ impl<'a> Head<'a> {
             after: None,
             pill: None,
             pill_tip: String::new(),
+            pill_short: None,
             priority_pill: None,
             facts: vec![],
             icon: None,
@@ -165,6 +188,12 @@ impl<'a> Head<'a> {
     }
 
     #[must_use]
+    pub fn pill_short(mut self, words: Option<String>) -> Self {
+        self.pill_short = words;
+        self
+    }
+
+    #[must_use]
     pub fn pill_tip(mut self, tip: impl Into<String>) -> Self {
         self.pill_tip = tip.into();
         self
@@ -204,6 +233,55 @@ fn chevron_at(ui: &mut Ui, openness: f32, size: f32, title: &str) -> Response {
 
 pub(crate) fn chevron(ui: &mut Ui, openness: f32, size: f32, title: &str) -> bool {
     chevron_at(ui, openness, size, title).clicked()
+}
+
+struct TitleLeft<'a> {
+    head: &'a Head<'a>,
+    start: f32,
+    cap: f32,
+}
+
+impl TitleLeft<'_> {
+    fn options(&self) -> Vec<Option<&str>> {
+        match (&self.head.pill, self.head.boxed) {
+            (Some((full, ..)), false) => std::iter::once(Some(full.as_str()))
+                .chain(self.head.pill_short.as_deref().map(Some))
+                .collect(),
+            _ => vec![None],
+        }
+    }
+
+    fn full(&self) -> &str {
+        self.head.pill.as_ref().map_or("", |(full, ..)| full)
+    }
+
+    fn show(&self, ui: &mut Ui, words: Option<&str>) -> Option<Response> {
+        let shown = self
+            .head
+            .pill
+            .as_ref()
+            .zip(words)
+            .map(|((_, tone, busy), w)| pill_within(ui, w, *tone, *busy, self.cap, Sense::hover()));
+        if let Some(priority) = self.head.priority_pill {
+            PriorityPill(priority).show(ui);
+        }
+        shown
+    }
+
+    fn used(&self, ui: &mut Ui, row: Rect, end: f32, words: Option<&str>) -> f32 {
+        let mut probe = ui.new_child(
+            UiBuilder::new()
+                .id_salt("title_probe")
+                .max_rect(Rect::from_min_max(
+                    egui::pos2(self.start, row.top()),
+                    egui::pos2(end, row.bottom()),
+                ))
+                .layout(Layout::left_to_right(Align::Center))
+                .invisible(),
+        );
+        self.show(&mut probe, words);
+        probe.cursor().min.x - self.start
+    }
 }
 
 pub(crate) fn header(
@@ -253,23 +331,43 @@ pub(crate) fn header(
     if let Some(after) = head.after {
         after(&mut inner);
     }
-    if !head.boxed {
-        if let Some((words, tone, busy)) = &head.pill {
-            let room = inner.available_width() * 0.6;
-            let res = pill_within(&mut inner, words, *tone, *busy, room, Sense::hover());
-            if !head.pill_tip.is_empty() {
-                res.on_hover_text(&head.pill_tip);
-            }
-        }
-    }
-    if let Some(priority) = head.priority_pill {
-        PriorityPill(priority).show(&mut inner);
-    }
-    let after = inner.cursor().min.x;
+    let left = TitleLeft {
+        head,
+        start: inner.cursor().min.x,
+        cap: inner.available_width() * 0.6,
+    };
     inner.with_layout(Layout::right_to_left(Align::Center), |ui| {
         actions(ui, b);
         ui.add_space(6.0);
-        let room = (ui.cursor().max.x - after - 6.0).max(0.0);
+        let end = ui.cursor().max.x;
+        let spacing = ui.spacing().item_spacing.x;
+        let widths: Vec<f32> = head
+            .facts
+            .iter()
+            .map(|f| fact_width(ui.ctx(), f, spacing))
+            .collect();
+        let zero: Vec<bool> = head.facts.iter().map(|f| f.value == "0").collect();
+        let words = left.options();
+        let used: Vec<f32> = words.iter().map(|w| left.used(ui, rect, end, *w)).collect();
+        let (chosen, fits) =
+            fit_title(&used, &widths, &zero, 4.0 + spacing, end - left.start - 6.0);
+        let mut drawn = ui.new_child(
+            UiBuilder::new()
+                .max_rect(Rect::from_min_max(
+                    egui::pos2(left.start, rect.top()),
+                    egui::pos2(end, rect.bottom()),
+                ))
+                .layout(Layout::left_to_right(Align::Center)),
+        );
+        if let Some(res) = left.show(&mut drawn, words[chosen]) {
+            if chosen > 0 {
+                res.on_hover_text(left.full());
+            } else if !head.pill_tip.is_empty() {
+                res.on_hover_text(&head.pill_tip);
+            }
+        }
+        let after = drawn.cursor().min.x;
+        let room = (end - after - 6.0).max(0.0);
         let facts_rect = Rect::from_min_max(
             egui::pos2(after + 6.0, rect.top()),
             egui::pos2(after + 6.0 + room, rect.bottom()),
@@ -290,17 +388,7 @@ pub(crate) fn header(
                 }
             }
         }
-        let spacing = row.spacing().item_spacing.x;
-        let widths: Vec<f32> = head
-            .facts
-            .iter()
-            .map(|f| fact_width(row.ctx(), f, spacing))
-            .collect();
-        let zero: Vec<bool> = head.facts.iter().map(|f| f.value == "0").collect();
-        let kept: Vec<Fact> = fit_facts(&widths, &zero, 4.0 + spacing, room)
-            .into_iter()
-            .map(|i| head.facts[i].clone())
-            .collect();
+        let kept: Vec<Fact> = fits.into_iter().map(|i| head.facts[i].clone()).collect();
         facts(&mut row, &kept);
     });
     if flip {

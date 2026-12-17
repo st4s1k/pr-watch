@@ -92,6 +92,7 @@ mod kinds;
 mod lanecounts;
 mod lanehead;
 mod lanes;
+mod lanetitle;
 mod lints;
 mod linuxtest;
 mod live;

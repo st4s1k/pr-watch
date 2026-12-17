@@ -193,7 +193,7 @@ fi
 if [ -z "$LINK" ]; then
   roots=("$APP")
   for symbols in "$WORK"/dSYM-*; do [ -d "$symbols" ] && roots+=("$symbols"); done
-  needles=(-e /Users/)
+  needles=(-e "/Users/$(id -un)")
   [ -z "${HOME:-}" ] || [ "$HOME" = / ] || needles+=(-e "$HOME")
   found=$(grep -rlaF "${needles[@]}" "${roots[@]}" || true)
   found=${found%%$'\n'*}

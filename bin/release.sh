@@ -279,6 +279,14 @@ if [ $DMG = 1 ]; then
     [ ! -s "$s" ] || symbols+=("$s")
   done
   say "built $(basename "$dmg"), $(basename "$plus_dmg"), $(basename "$dev_dmg"), $(basename "$pr_watch") and $(basename "$ticket_wf")"
+  # this Mac's own reader of built files, when there is one: what it finds must not be published. Its last line says what and where.
+  # The files with the version in their name are the ones uploaded below; the logs beside them stay here.
+  scan=${RELEASE_SCAN:-$HOME/.pr-watch-dev/release-scan}
+  if [ -x "$scan" ]; then
+    said=$("$scan" "$DIST"/*"$VERSION"* 2>&1 | tail -n 1) \
+      || take_back "the scan of the built files stopped it" "${said:-it said nothing}"
+    say "the built files are clean: $said"
+  fi
 fi
 push_release \
   || take_back "the push failed" "If $upstream moved meanwhile: git pull --ff-only, then run it again"

@@ -120,6 +120,7 @@ fn a_failed_cut_whose_tag_is_out_spends_the_kind() {
     w.kind = "minor".into();
     w.cuts = vec![false];
     w.tag_out = true;
+    w.origin_tags = vec!["v1.3.0".into()];
     shipkit::release_cut(&mut w);
     assert_eq!(w.kind, "");
     assert_eq!(told(&w), [FAILED]);
@@ -293,28 +294,117 @@ fn release_does_not_hold_the_lock_while_waiting_on_mac_suite() {
 }
 
 #[test]
-fn hand_done_of_bugs_or_app_cuts_at_once_while_tools_does_not() {
+fn hand_done_of_bugs_or_app_keeps_the_kind_and_cuts_nothing() {
     let mut bugs = kit();
     bugs.changelog = log("**Fixed**\n\n- A bug.\n");
     shipkit::release_after_hand_done(&mut bugs, "bugs");
-    assert_eq!(told(&bugs), ["  released v1.2.4"]);
-    assert_eq!(
-        bugs.steps,
-        ["fetch", "suite at main0", "cut v1.2.4 at main0"]
-    );
+    assert_eq!(bugs.kind, "patch");
+    assert!(bugs.steps.is_empty() && bugs.said.is_empty() && bugs.cut_takes == 0);
 
-    let mut held = kit();
-    held.lists("bugs", Some(&["a"]), Some(&["a"]));
-    shipkit::release_after_hand_done(&mut held, "bugs");
-    assert_eq!(held.holds, []);
-    assert_eq!(
-        told(&held),
-        ["  release waits for 1 bug queued at the last release"]
-    );
+    let mut app = kit();
+    app.kind = "patch".into();
+    shipkit::release_after_hand_done(&mut app, "app");
+    assert_eq!(app.kind, "minor");
+    assert!(app.steps.is_empty() && app.said.is_empty());
 
     let mut tools = kit();
     shipkit::release_after_hand_done(&mut tools, "tools");
-    assert!(tools.steps.is_empty() && tools.said.is_empty());
+    assert!(tools.steps.is_empty() && tools.said.is_empty() && tools.kind.is_empty());
+}
+
+#[test]
+fn a_cut_while_another_runs_says_since_when_and_ends_at_once() {
+    let mut w = kit();
+    w.cut_since = Some("19:34".into());
+    w.kind = "minor".into();
+    shipkit::release_cut(&mut w);
+    assert!(w.steps.is_empty(), "{:?}", w.steps);
+    assert_eq!(told(&w), ["  a release already runs since 19:34"]);
+    assert_eq!(w.kind, "minor");
+    assert!(w.holds.is_empty() && w.cut_takes == 0);
+
+    for cut in [
+        shipkit::release_decided as fn(&mut Kit),
+        shipkit::release_again,
+        shipkit::release_left,
+    ] {
+        let mut other = kit();
+        other.cut_since = Some("19:34".into());
+        cut(&mut other);
+        assert!(other.steps.is_empty(), "{:?}", other.steps);
+        assert_eq!(told(&other), ["  a release already runs since 19:34"]);
+    }
+}
+
+#[test]
+fn two_cuts_at_once_run_one_suite_and_one_build() {
+    let mut w = kit();
+    w.second_cuts = 1;
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.steps_of("suite").len(), 1);
+    assert_eq!(w.steps_of("cut ").len(), 1);
+    assert_eq!(
+        told(&w),
+        ["  a release already runs since 19:34", "  released v1.3.0"]
+    );
+    assert_eq!(w.cut_held, 0);
+    assert_eq!(w.cut_takes, 1);
+}
+
+#[test]
+fn the_cut_lock_is_let_go_after_a_cut_a_failed_cut_and_nothing_to_release() {
+    let mut done = kit();
+    shipkit::release_cut(&mut done);
+    assert_eq!((done.cut_takes, done.cut_held), (1, 0));
+
+    let mut failed = kit();
+    failed.cuts = vec![false];
+    shipkit::release_cut(&mut failed);
+    assert_eq!((failed.cut_takes, failed.cut_held), (1, 0));
+
+    let mut nothing = kit();
+    nothing.shipped_files = vec![];
+    shipkit::release_cut(&mut nothing);
+    assert_eq!((nothing.cut_takes, nothing.cut_held), (1, 0));
+
+    let mut no_section = kit();
+    no_section.changelog = "## v1.2.3\n".into();
+    shipkit::release_cut(&mut no_section);
+    assert_eq!((no_section.cut_takes, no_section.cut_held), (1, 0));
+
+    let mut waiting = kit();
+    waiting.lists("bugs", Some(&["a"]), Some(&["a"]));
+    shipkit::release_cut(&mut waiting);
+    assert_eq!((waiting.cut_takes, waiting.cut_held), (1, 0));
+}
+
+#[test]
+fn a_kind_a_landing_kept_while_the_cut_ran_is_still_there_after_it() {
+    let mut w = kit();
+    w.kind = "patch".into();
+    w.landing_kind = Some("minor".into());
+    shipkit::release_cut(&mut w);
+    assert_eq!(told(&w), ["  released v1.2.4"]);
+    assert_eq!(w.kind, "minor");
+
+    let mut failed = kit();
+    failed.kind = "patch".into();
+    failed.landing_kind = Some("minor".into());
+    failed.origin_tags = vec!["v1.2.4".into()];
+    failed.cuts = vec![false];
+    shipkit::release_cut(&mut failed);
+    assert_eq!(failed.kind, "minor");
+}
+
+#[test]
+fn a_failed_cut_with_a_local_tag_of_a_second_cut_keeps_the_kind() {
+    let mut w = kit();
+    w.kind = "minor".into();
+    w.cuts = vec![false];
+    w.tag_out = true;
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.kind, "minor");
+    assert_eq!(told(&w), [FAILED]);
 }
 
 #[test]

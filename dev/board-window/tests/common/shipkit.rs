@@ -9,7 +9,7 @@ use prw_dev::ship::flight::{Flight, ItemChange};
 use prw_dev::ship::freeze::Freeze;
 use prw_dev::ship::git::Git;
 use prw_dev::ship::handpush::{Checkout, HandPush};
-use prw_dev::ship::held::LandingTurn;
+use prw_dev::ship::held::{CutLock, LandingTurn, RunsSince};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::ship::park::Park;
@@ -40,6 +40,12 @@ pub struct Kit {
     pub changelog: String,
     pub tag: String,
     pub tag_out: bool,
+    pub origin_tags: Vec<String>,
+    pub cut_since: Option<String>,
+    pub cut_held: usize,
+    pub cut_takes: usize,
+    pub landing_kind: Option<String>,
+    pub second_cuts: usize,
     pub cuts: Vec<bool>,
     pub heads: Vec<String>,
     pub item: (String, String),
@@ -127,6 +133,12 @@ pub fn kit() -> Kit {
         changelog: log("**Added**\n\n- A thing.\n"),
         tag: "v1.2.3".into(),
         tag_out: false,
+        origin_tags: vec![],
+        cut_since: None,
+        cut_held: 0,
+        cut_takes: 0,
+        landing_kind: None,
+        second_cuts: 0,
         cuts: vec![],
         heads: vec![],
         item: ("First item.".into(), "first-item".into()),
@@ -304,7 +316,7 @@ pub fn release_again(w: &mut Kit) {
 }
 
 pub fn release_after_hand_done(w: &mut Kit, lane: &str) {
-    with_kit(w, |c| ReleaseCut::after_hand_done(c, c, c, c, lane));
+    with_kit(w, |c| ReleaseCut::after_hand_done(c, lane));
 }
 
 pub fn release_left(w: &mut Kit) {
@@ -518,12 +530,23 @@ impl Git for Roles {
             w.pushes.remove(0)
         }
     }
+    fn tag_out(&self, version: &str) -> bool {
+        self.borrow().origin_tags.iter().any(|tag| tag == version)
+    }
     fn cut(&self, version: &str, sha: &str, behind: bool) -> bool {
         let mut w = self.borrow_mut();
         let suffix = if behind { " (behind)" } else { "" };
         w.step(format!("cut {version} at {sha}{suffix}"));
         if w.tag_out {
             w.tag = version.into();
+        }
+        if let Some(kind) = w.landing_kind.take() {
+            w.kind = kind;
+        }
+        for _ in 0..std::mem::take(&mut w.second_cuts) {
+            drop(w);
+            ReleaseCut::cut(self, self, self, self);
+            w = self.borrow_mut();
         }
         if w.cuts.is_empty() {
             true
@@ -642,6 +665,24 @@ impl LandingTurn for Roles {
         if w.landing.take().is_some() {
             w.step("leave".into());
         }
+    }
+}
+
+impl CutLock for Roles {
+    fn take_cut(&self) -> Result<(), RunsSince> {
+        let mut w = self.borrow_mut();
+        if let Some(since) = w.cut_since.clone() {
+            return Err(RunsSince(since));
+        }
+        if w.cut_held > 0 {
+            return Err(RunsSince("19:34".into()));
+        }
+        w.cut_held += 1;
+        w.cut_takes += 1;
+        Ok(())
+    }
+    fn free_cut(&self) {
+        self.borrow_mut().cut_held = 0;
     }
 }
 

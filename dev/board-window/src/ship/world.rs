@@ -7,7 +7,7 @@ use super::cloudcheck::CloudCheck;
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::Git;
-use super::held::LandingTurn;
+use super::held::{CutLock, LandingTurn, RunsSince};
 use super::hold::{LockWorld, Slot, Step};
 use super::lane::Lane;
 use super::leftovers::Leftovers;
@@ -21,6 +21,7 @@ use super::rebase::{Rebase, RebaseWorld as _};
 use super::release::{ReleaseCut, ShipRelease};
 use super::sessionend::SessionEnd;
 use super::suite::Suite;
+use super::trylock::TryLock;
 use super::{short, Commit, Replayed, ShipJoins, ShipWorld, MAIN};
 use crate::buildsdisk::BuildsDisk;
 use crate::cmds::devhome::DevHome;
@@ -34,6 +35,7 @@ use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::loops::gate::GateAsk;
 use crate::program::Program;
+use crate::progress::lines::Lines;
 use crate::queue::joined::Joined;
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
@@ -69,6 +71,7 @@ use std::time::Duration;
 pub(crate) const LOCK: &str = ".ship.lock";
 pub(crate) const LANDING: &str = ".landing.lock";
 pub(crate) const KIND: &str = ".release-kind";
+const CUT: &str = ".release.lock";
 const ASK_LIMIT: Duration = Duration::from_secs(10);
 const LOOK: Duration = Duration::from_secs(30);
 const ROOM_LOOK: u64 = 60;
@@ -623,6 +626,17 @@ impl Git for Real {
         newest_release(&self.q.branch.repo)
     }
 
+    fn tag_out(&self, version: &str) -> bool {
+        self.git(&[
+            "ls-remote",
+            "--exit-code",
+            "--tags",
+            "origin",
+            &format!("refs/tags/{version}"),
+        ])
+        .ok()
+    }
+
     fn changelog_at(&self, sha: &str) -> String {
         self.git(&["show", &format!("{sha}:CHANGELOG.md")]).stdout
     }
@@ -671,6 +685,21 @@ impl Git for Real {
     fn cut(&self, version: &str, sha: &str, _behind: bool) -> bool {
         let rel = self.work.join("release");
         let folder = rel.display().to_string();
+        let log = self.release_log(version);
+        let _ = fs::create_dir_all(DevHome::of(&self.q.tools).join("sessions"));
+        let Ok(file) = fs::File::create(&log) else {
+            return false;
+        };
+        let Ok(errors) = file.try_clone() else {
+            return false;
+        };
+        let first = Cargo::slots_in(&self.home.join(".cargo"))[0].clone();
+        let _slot = self.take_slot(
+            &first,
+            &format!("release {version}"),
+            "cuts the release",
+            None,
+        );
         if !rel.is_dir() {
             self.add_detached_tree(&rel, sha);
         }
@@ -688,21 +717,6 @@ impl Git for Real {
                 .branch
                 .run(&rel, &["branch", "-q", "--set-upstream-to=origin/main"], "");
         }
-        let log = self.release_log(version);
-        let _ = fs::create_dir_all(DevHome::of(&self.q.tools).join("sessions"));
-        let Ok(file) = fs::File::create(&log) else {
-            return false;
-        };
-        let Ok(errors) = file.try_clone() else {
-            return false;
-        };
-        let first = Cargo::slots_in(&Cargo::home())[0].clone();
-        let _slot = self.take_slot(
-            &first,
-            &format!("release {version}"),
-            "cuts the release",
-            None,
-        );
         let mut script = Command::new(rel.join("bin/release.sh"));
         script.arg(version).arg("--at-head");
         script
@@ -1022,6 +1036,25 @@ impl LandingTurn for Real {
         if self.landing.borrow_mut().take().is_some() {
             let _ = fs::remove_dir_all(self.state(LANDING));
         }
+    }
+}
+
+impl CutLock for Real {
+    fn take_cut(&self) -> Result<(), RunsSince> {
+        let lock = self.state(CUT);
+        if TryLock::take(&lock) {
+            return Ok(());
+        }
+        let since = fs::metadata(&lock)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| Timestamp::try_from(t).ok())
+            .map_or_else(|| "earlier".to_string(), Lines::hm);
+        Err(RunsSince(since))
+    }
+
+    fn free_cut(&self) {
+        TryLock::free(&self.state(CUT));
     }
 }
 

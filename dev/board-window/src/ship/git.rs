@@ -14,6 +14,7 @@ pub trait Git {
     fn push(&self, sha: &str) -> bool;
     fn ship_at(&self, sha: &str) -> bool;
     fn cut(&self, version: &str, sha: &str, behind: bool) -> bool;
+    fn tag_out(&self, version: &str) -> bool;
     fn cloud_checked(&self, sha: &str) -> bool;
     fn ci_check(&self, _sha: &str) -> CiOutcome {
         CiOutcome::Unavailable(String::new())

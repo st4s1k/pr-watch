@@ -128,3 +128,86 @@ fn take_lock_and_take_slot_emit_specific_lock_wait_spans() {
     let _ = fs::remove_dir_all(&dir);
     assert_eq!(fors, ["cargo-lock", "ship-lock", "tools-land-lock"]);
 }
+
+#[test]
+fn a_cut_finds_the_cut_lock_taken_says_since_when_and_takes_over_a_dead_ones() {
+    let dir = std::env::temp_dir().join(format!("prw-cut-lock-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let lock = dir.join("dev/state/.release.lock");
+    let w = Real::on(Queue::at(&dir.join("dev")), Lane::of("", "", "", ""));
+    assert_eq!(w.take_cut(), Ok(()));
+    let RunsSince(since) = w.take_cut().unwrap_err();
+    assert!(regex::Regex::new(r"^\d\d:\d\d$").unwrap().is_match(&since));
+    w.free_cut();
+    assert!(!lock.exists());
+
+    fs::create_dir_all(&lock).unwrap();
+    fs::write(lock.join("pid"), "99999999\n").unwrap();
+    assert_eq!(w.take_cut(), Ok(()));
+    assert_eq!(
+        fs::read_to_string(lock.join("pid")).unwrap().trim(),
+        std::process::id().to_string()
+    );
+    w.free_cut();
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_release_cut_waits_for_its_slot_before_it_checks_out_its_commit() {
+    let dir = std::env::temp_dir().join(format!("prw-cut-order-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let rel = dir.join("work/release");
+    fs::create_dir_all(&rel).unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .current_dir(&rel)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}: {out:?}");
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    git(&["init", "-q"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "first"]);
+    let first = git(&["rev-parse", "HEAD"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "second"]);
+    let second = git(&["rev-parse", "HEAD"]);
+    git(&["checkout", "-q", "--detach", &first]);
+
+    fs::create_dir_all(dir.join("dev/state")).unwrap();
+    let holder = Command::new("sleep").arg("600").spawn().unwrap();
+    for slot in ["prw-test.lock", "prw-test.lock.2"] {
+        let held = dir.join("home/.cargo").join(slot);
+        fs::create_dir_all(&held).unwrap();
+        fs::write(held.join("pid"), holder.id().to_string()).unwrap();
+    }
+    let mut w = Real::on(Queue::at(&dir.join("dev")), Lane::of("", "", "", ""));
+    w.work = dir.join("work");
+    w.home = dir.join("home");
+    w.loud = false;
+    let queue_log = dir.join("dev/state/queue.log");
+    let cutting = std::thread::spawn(move || w.cut("v9.9.9", &second, false));
+    let waiting = || fs::read_to_string(&queue_log).is_ok_and(|log| log.contains(" waits"));
+    while !waiting() && !cutting.is_finished() {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let ended = cutting.is_finished();
+    let at = git(&["rev-parse", "HEAD"]);
+    let mut holder = holder;
+    let _ = holder.kill();
+    let _ = holder.wait();
+    let _ = fs::remove_dir_all(&dir);
+    assert!(!ended, "the cut ended instead of waiting for its slot");
+    assert_eq!(
+        at, first,
+        "the cut moved the release folder while it waited for its slot"
+    );
+}

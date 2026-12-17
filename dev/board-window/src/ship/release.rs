@@ -3,7 +3,7 @@ use super::clock::Clock;
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::Git;
-use super::held::LandingTurn;
+use super::held::{Cut, CutLock, LandingTurn, RunsSince};
 use super::macwait::{Hold, MacWait};
 use super::push::Push;
 use super::queue::ShipQueue;
@@ -16,7 +16,7 @@ use crate::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub trait ShipRelease: LandingTurn {
+pub trait ShipRelease: LandingTurn + CutLock {
     fn hold(&self, what: &str, next: &str);
     fn let_go(&self);
     fn say(&self, line: &str);
@@ -152,20 +152,23 @@ impl ReleaseCut {
         release: &dyn ShipRelease,
         waits: bool,
     ) {
+        let _cut = match Cut::take(release) {
+            Ok(cut) => cut,
+            Err(RunsSince(since)) => {
+                return release.say(&format!("  a release already runs since {since}"));
+            }
+        };
         MacWait::hold_while(clock, release, &mut Hold::default());
         git.fetch();
         let mut head = git.main_head();
         let mut checked_waits = false;
-        let (passed, next) = loop {
+        let (passed, next, kind) = loop {
+            let kind = release.kind_left();
             if git.shipped_since(&head).is_empty() {
-                release.keep_kind("");
+                Self::spend(release, &kind);
                 return release.say("  nothing to release: no file the app ships changed");
             }
-            let next = Self::next_version(
-                &git.newest_tag(),
-                &git.changelog_at(&head),
-                &release.kind_left(),
-            );
+            let next = Self::next_version(&git.newest_tag(), &git.changelog_at(&head), &kind);
             if next.is_empty() {
                 return release.say("  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)");
             }
@@ -181,7 +184,7 @@ impl ReleaseCut {
                 }
             }
             match Suite::run(queue, release, &head) {
-                Outcome::Go => break (head, next),
+                Outcome::Go => break (head, next, kind),
                 Outcome::Wait(why) => return release.say(&why),
                 Outcome::Yielded => {
                     MacWait::hold_while(clock, release, &mut Hold::default());
@@ -190,7 +193,13 @@ impl ReleaseCut {
                 }
             }
         };
-        Self::finish_cut(git, queue, release, &passed, &next);
+        Self::finish_cut(git, queue, release, &passed, &next, &kind);
+    }
+
+    fn spend(release: &dyn ShipRelease, kind: &str) {
+        if release.kind_left() == kind {
+            release.keep_kind("");
+        }
     }
 
     fn finish_cut(
@@ -199,6 +208,7 @@ impl ReleaseCut {
         release: &dyn ShipRelease,
         passed: &str,
         next: &str,
+        kind: &str,
     ) {
         let mut seen_head = passed.to_string();
         let mut cut_at = passed.to_string();
@@ -207,16 +217,16 @@ impl ReleaseCut {
         loop {
             let cut_ok = git.cut(next, &cut_at, behind);
             if cut_ok {
-                release.keep_kind("");
+                Self::spend(release, kind);
                 Freeze::reset(queue);
                 return release.say(&format!("  released {next}"));
             }
             let log = release.keep_failed(next);
             git.fetch();
             let moved = git.main_head();
-            let out = git.newest_tag() == next;
+            let out = git.tag_out(next);
             if out {
-                release.keep_kind("");
+                Self::spend(release, kind);
                 Freeze::reset(queue);
             }
             if moved == seen_head || out || recuts == RECUTS {
@@ -255,13 +265,7 @@ impl ReleaseCut {
         Self::cut_main(clock, git, queue, release, false);
     }
 
-    pub fn after_hand_done(
-        clock: &dyn Clock,
-        git: &dyn Git,
-        queue: &dyn ShipQueue,
-        release: &dyn ShipRelease,
-        lane: &str,
-    ) {
+    pub fn after_hand_done(release: &dyn ShipRelease, lane: &str) {
         let bump = match lane {
             "app" => "minor",
             "bugs" => "patch",
@@ -270,7 +274,6 @@ impl ReleaseCut {
         };
         let kind = Push::bigger(&release.kind_left(), bump);
         release.keep_kind(&kind);
-        Self::left(clock, git, queue, release);
     }
 
     pub fn left(

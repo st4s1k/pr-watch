@@ -34,3 +34,25 @@ impl Drop for Door<'_> {
         self.0.leave();
     }
 }
+
+#[derive(Debug, PartialEq)]
+pub struct RunsSince(pub String);
+
+pub trait CutLock {
+    fn take_cut(&self) -> Result<(), RunsSince>;
+    fn free_cut(&self);
+}
+
+pub(crate) struct Cut<'a>(&'a dyn CutLock);
+
+impl<'a> Cut<'a> {
+    pub(crate) fn take(lock: &'a dyn CutLock) -> Result<Cut<'a>, RunsSince> {
+        lock.take_cut().map(|()| Cut(lock))
+    }
+}
+
+impl Drop for Cut<'_> {
+    fn drop(&mut self) {
+        self.0.free_cut();
+    }
+}

@@ -409,7 +409,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
                 && matches!(lane, "app" | "bugs" | "refactor")
             {
                 let ship = crate::ship::world::Real::at(tools, "");
-                crate::ship::release::ReleaseCut::after_hand_done(&ship, &ship, &ship, &ship, lane);
+                crate::ship::release::ReleaseCut::after_hand_done(&ship, lane);
             }
             0
         }

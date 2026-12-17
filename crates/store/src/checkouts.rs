@@ -1,7 +1,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use crate::keep;
+use crate::stamps::Stamps;
 use crate::store::{AsRx, Db};
 use crate::CheckoutsError;
 use prw_core::filelock::FileLock;
@@ -15,6 +17,8 @@ use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
+
+const PUSHED: &str = "pushed";
 
 fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
     GitError::Git(format!("{repo}: {}", said(why))).into()
@@ -70,22 +74,72 @@ impl<'a> Checkouts<'a> {
     }
 
     pub fn clone_fetch(&self, repo: &Repo, branches: &[&str]) -> Result<PathBuf, CheckoutsError> {
-        let tracking: Vec<String> = branches
-            .iter()
-            .map(|branch| format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"))
-            .collect();
-        self.clone_fetch_specs(repo, &tracking)
+        self.clone_fetch_specs(repo, &Self::branch_specs(branches))
     }
 
     pub fn clone_fetch_pr(&self, repo: &Repo, number: PrNumber) -> Result<PathBuf, CheckoutsError> {
-        let spec = format!("+refs/pull/{number}/head:refs/remotes/pr/{number}");
-        self.clone_fetch_specs(repo, &[spec])
+        self.clone_fetch_specs(repo, &[Self::pr_spec(number)])
+    }
+
+    pub fn clone_read(&self, repo: &Repo, branches: &[&str]) -> Result<PathBuf, CheckoutsError> {
+        self.clone_read_specs(repo, &Self::branch_specs(branches))
+    }
+
+    pub fn clone_read_pr(&self, repo: &Repo, number: PrNumber) -> Result<PathBuf, CheckoutsError> {
+        self.clone_read_specs(repo, &[Self::pr_spec(number)])
+    }
+
+    pub fn pushed(&self, repo: &Repo) {
+        let clone = self.clone_dir(repo);
+        Stamps::of(&clone).touch(PUSHED, SystemTime::now());
+    }
+
+    fn branch_specs(branches: &[&str]) -> Vec<String> {
+        branches
+            .iter()
+            .map(|branch| format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"))
+            .collect()
+    }
+
+    fn pr_spec(number: PrNumber) -> String {
+        format!("+refs/pull/{number}/head:refs/remotes/pr/{number}")
+    }
+
+    fn clone_read_specs(
+        &self,
+        repo: &Repo,
+        tracking: &[String],
+    ) -> Result<PathBuf, CheckoutsError> {
+        let clone = self.clone_dir(repo);
+        if self.fresh(&clone, tracking) {
+            return Ok(clone);
+        }
+        self.fetched(repo, tracking, true)
+    }
+
+    fn fresh(&self, clone: &Path, tracking: &[String]) -> bool {
+        let stamps = Stamps::of(clone);
+        !stamps.younger(PUSHED)
+            && !tracking.is_empty()
+            && tracking.iter().all(|spec| {
+                let to = Stamps::dest(spec);
+                stamps.younger(to) && self.git.resolve(clone, to).is_some()
+            })
     }
 
     fn clone_fetch_specs(
         &self,
         repo: &Repo,
         tracking: &[String],
+    ) -> Result<PathBuf, CheckoutsError> {
+        self.fetched(repo, tracking, false)
+    }
+
+    fn fetched(
+        &self,
+        repo: &Repo,
+        tracking: &[String],
+        reading: bool,
     ) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_dir(repo);
         let broken = |why| repo_said(repo.name.as_str(), why);
@@ -95,12 +149,20 @@ impl<'a> Checkouts<'a> {
             why,
         })?;
         let _alone = FileLock::wait(&folder.join(format!("{}.lock", repo.name)))?;
+        if reading && self.fresh(&clone, tracking) {
+            return Ok(clone);
+        }
         if !clone.join(".git").exists() {
             let _ = fs::remove_dir_all(&clone);
             let target = clone.to_string_lossy().into_owned();
             self.branches.clone_repo(repo, &target).map_err(broken)?;
         }
+        let started = SystemTime::now();
         self.git.fetch(&clone, tracking).map_err(broken)?;
+        let stamps = Stamps::of(&clone);
+        for spec in tracking {
+            stamps.touch(Stamps::dest(spec), started);
+        }
         Ok(clone)
     }
 

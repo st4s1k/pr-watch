@@ -26,6 +26,7 @@ use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::request::PullRequest;
 use prw_pr::treeread::TreeRead;
+use prw_store::checkouts::Checkouts;
 use prw_store::keep::{self, SayEvent, SayMove};
 use prw_store::pushoutcome::PushOutcome;
 use prw_types::failure::{refused, usage, Failure};
@@ -327,6 +328,9 @@ impl<'a> Push<'a> {
             Outcome::LeaseLost => ItemEvent::Unstage,
             Outcome::Refused(_) => return Ok(()),
         };
+        if *outcome == Outcome::Pushed {
+            Checkouts::new(ctx.state_dir, self.git, self.branches).pushed(repo);
+        }
         for row in ItemRow::list(ctx, key)?
             .iter()
             .filter(|row| row.state == "staged")

@@ -23,6 +23,7 @@ pub mod prjob;
 pub mod pushoutcome;
 pub mod registry;
 mod say;
+mod stamps;
 pub mod store;
 mod storeerror;
 pub mod story;

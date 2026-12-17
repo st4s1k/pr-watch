@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
 
 use mockall::Sequence;
 
@@ -175,6 +176,207 @@ fn a_failed_fetch_is_not_tried_again() {
         .clone_fetch(&Home::repo(), &["main"])
         .unwrap_err();
     assert_eq!(why.to_string(), "orders: authentication failed");
+}
+
+fn older(home: &Home, seconds: u64) {
+    let before = SystemTime::now() - Duration::from_secs(seconds);
+    for stamp in fs::read_dir(home.clone_at().join(".git/prw-fetched")).unwrap() {
+        let stamp = stamp.unwrap().path();
+        if !stamp.ends_with("pushed") {
+            fs::File::options()
+                .write(true)
+                .open(stamp)
+                .unwrap()
+                .set_modified(before)
+                .unwrap();
+        }
+    }
+}
+
+fn reading(times: usize) -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_fetch().times(times).returning(|_, _| Ok(()));
+    git.expect_resolve()
+        .returning(|_, _| Some("aaaa111".parse().unwrap()));
+    git
+}
+
+#[test]
+fn two_reads_of_one_branch_in_a_row_fetch_once() {
+    let home = Home::new("read-twice");
+    let clone = home.cloned();
+    let git = reading(1);
+    let branches = MockGitHost::new();
+    let checkouts = home.checkouts(&git, &branches);
+    assert_eq!(
+        checkouts.clone_read(&Home::repo(), &["main"]).unwrap(),
+        clone
+    );
+    assert_eq!(
+        checkouts.clone_read(&Home::repo(), &["main"]).unwrap(),
+        clone
+    );
+}
+
+#[test]
+fn a_stamp_older_than_30_seconds_fetches_again() {
+    let home = Home::new("read-old");
+    home.cloned();
+    let git = reading(2);
+    let branches = MockGitHost::new();
+    let checkouts = home.checkouts(&git, &branches);
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+    older(&home, 31);
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+    older(&home, 29);
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+}
+
+#[test]
+fn a_stamp_dated_in_the_future_is_not_fresh() {
+    let home = Home::new("read-future");
+    home.cloned();
+    let git = reading(2);
+    let branches = MockGitHost::new();
+    let checkouts = home.checkouts(&git, &branches);
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+    for stamp in fs::read_dir(home.clone_at().join(".git/prw-fetched")).unwrap() {
+        fs::File::options()
+            .write(true)
+            .open(stamp.unwrap().path())
+            .unwrap()
+            .set_modified(SystemTime::now() + Duration::from_secs(3600))
+            .unwrap();
+    }
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+}
+
+#[test]
+fn each_ref_has_its_own_stamp() {
+    let home = Home::new("read-refs");
+    home.cloned();
+    let git = reading(2);
+    let branches = MockGitHost::new();
+    let checkouts = home.checkouts(&git, &branches);
+    let (repo, pr) = (Home::repo(), prw_types::PrNumber::new(7));
+    checkouts.clone_read_pr(&repo, pr).unwrap();
+    checkouts.clone_read(&repo, &["main"]).unwrap();
+    checkouts.clone_read_pr(&repo, pr).unwrap();
+}
+
+#[test]
+fn eight_reads_at_once_fetch_once() {
+    let home = Home::new("read-eight");
+    home.cloned();
+    let mut git = MockGit::new();
+    git.expect_fetch().times(1).returning(|_, _| {
+        std::thread::sleep(Duration::from_millis(60));
+        Ok(())
+    });
+    git.expect_resolve()
+        .returning(|_, _| Some("aaaa111".parse().unwrap()));
+    let branches = MockGitHost::new();
+    let checkouts = home.checkouts(&git, &branches);
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| checkouts.clone_read(&Home::repo(), &["main"]).unwrap());
+        }
+    });
+}
+
+#[test]
+fn a_fetch_that_must_be_exact_always_fetches_and_warms_the_reads() {
+    let home = Home::new("read-exact");
+    home.cloned();
+    let git = reading(2);
+    let branches = MockGitHost::new();
+    let checkouts = home.checkouts(&git, &branches);
+    checkouts.clone_fetch(&Home::repo(), &["main"]).unwrap();
+    checkouts.clone_fetch(&Home::repo(), &["main"]).unwrap();
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+}
+
+#[test]
+fn a_read_right_after_a_push_fetches_and_so_does_the_next_one() {
+    let home = Home::new("read-pushed");
+    home.cloned();
+    let git = reading(3);
+    let branches = MockGitHost::new();
+    let checkouts = home.checkouts(&git, &branches);
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+    checkouts.pushed(&Home::repo());
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+}
+
+#[test]
+fn a_push_marker_older_than_30_seconds_lets_the_stamps_count() {
+    let home = Home::new("read-pushed-old");
+    home.cloned();
+    let git = reading(1);
+    let branches = MockGitHost::new();
+    let checkouts = home.checkouts(&git, &branches);
+    checkouts.pushed(&Home::repo());
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(home.clone_at().join(".git/prw-fetched/pushed"))
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(31))
+        .unwrap();
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+}
+
+#[test]
+fn a_failed_fetch_leaves_no_stamp_and_the_next_read_fetches() {
+    let home = Home::new("read-failed");
+    home.cloned();
+    let mut git = MockGit::new();
+    let mut order = Sequence::new();
+    git.expect_fetch()
+        .times(1)
+        .in_sequence(&mut order)
+        .returning(|_, _| Err(Failed::Said("authentication failed".into())));
+    git.expect_fetch()
+        .times(1)
+        .in_sequence(&mut order)
+        .returning(|_, _| Ok(()));
+    git.expect_resolve()
+        .returning(|_, _| Some("aaaa111".parse().unwrap()));
+    let branches = MockGitHost::new();
+    let checkouts = home.checkouts(&git, &branches);
+    let why = checkouts.clone_read(&Home::repo(), &["main"]).unwrap_err();
+    assert_eq!(why.to_string(), "orders: authentication failed");
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+}
+
+#[test]
+fn a_fresh_stamp_for_a_ref_that_is_gone_fetches() {
+    let home = Home::new("read-gone");
+    home.cloned();
+    let mut git = MockGit::new();
+    git.expect_fetch().times(2).returning(|_, _| Ok(()));
+    git.expect_resolve().returning(|_, _| None);
+    let branches = MockGitHost::new();
+    let checkouts = home.checkouts(&git, &branches);
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+}
+
+#[test]
+fn a_stamp_never_makes_a_git_folder() {
+    let home = Home::new("read-no-git");
+    let clone = home.clone_at();
+    let mut git = MockGit::new();
+    git.expect_fetch().times(2).returning(|_, _| Ok(()));
+    let mut branches = MockGitHost::new();
+    branches.expect_clone_repo().returning(|_, _| Ok(()));
+    let checkouts = home.checkouts(&git, &branches);
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+    checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
+    checkouts.pushed(&Home::repo());
+    assert!(!clone.join(".git").exists());
 }
 
 #[test]

@@ -10,6 +10,7 @@ use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::lease::Leased;
 use prw_push::local::Local;
+use prw_store::checkouts::Checkouts;
 use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
@@ -155,6 +156,7 @@ impl Rebase<'_> {
             state_dir,
             git,
             account,
+            branches,
             ..
         } = rebases;
         let key = picture.key.as_str();
@@ -207,6 +209,7 @@ impl Rebase<'_> {
             (Leased::Lost, _) => ("lease_lost", "conflict lease lost"),
         };
         if pushed == Leased::Pushed {
+            Checkouts::new(state_dir, git, branches).pushed(repo);
             if let Ok(head) = git.head(folder) {
                 Picture::moved(ctx, key, &head, true)?;
                 if Local::follow(git, repo, &picture.branch, &from.head, &head) {

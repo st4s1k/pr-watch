@@ -149,7 +149,8 @@ fn a_file_is_read_at_the_prs_head() {
 
 #[test]
 fn a_pass_reads_a_file_at_its_locked_head_after_the_pr_moves() {
-    let mut world = World::new("lockedfile").fetches_pr_head(190);
+    let mut world = World::new("lockedfile");
+    world.git.expect_fetch().never();
     world.git.expect_has_commit().return_const(true);
     world
         .git
@@ -165,7 +166,8 @@ fn a_pass_reads_a_file_at_its_locked_head_after_the_pr_moves() {
 
 #[test]
 fn a_pass_searches_at_its_locked_head_after_the_pr_moves() {
-    let mut world = World::new("lockedgrep").fetches_pr_head(190);
+    let mut world = World::new("lockedgrep");
+    world.git.expect_fetch().never();
     world.git.expect_has_commit().return_const(true);
     world
         .git
@@ -255,7 +257,14 @@ fn a_prs_picture_is_saved_from_the_prs_head_into_the_named_file() {
 
 #[test]
 fn a_pass_reads_its_diff_at_its_locked_head_after_the_pr_moves() {
-    let mut world = World::new("lockeddiff").fetches();
+    let mut world = World::new("lockeddiff");
+    world.branches.expect_clone_repo().returning(|_, _| Ok(()));
+    world
+        .git
+        .expect_fetch()
+        .withf(|_, refs| refs == ["+refs/heads/main:refs/remotes/origin/main".to_string()])
+        .times(1)
+        .returning(|_, _| Ok(()));
     world.git.expect_has_commit().return_const(true);
     world
         .git
@@ -276,7 +285,8 @@ fn a_pass_reads_its_diff_at_its_locked_head_after_the_pr_moves() {
 
 #[test]
 fn a_pass_saves_a_picture_from_its_locked_head() {
-    let mut world = World::new("lockedsave").fetches_pr_head(190);
+    let mut world = World::new("lockedsave");
+    world.git.expect_fetch().never();
     world.git.expect_has_commit().return_const(true);
     world
         .git
@@ -288,5 +298,46 @@ fn a_pass_saves_a_picture_from_its_locked_head() {
     assert_eq!(
         world.read(|code| code.save("190", "docs/a.png", "/pad/a.png", Some("aaaa111"))),
         Ok("acme/ledger\n/pad/a.png: saved docs/a.png\n".into())
+    );
+}
+
+#[test]
+fn a_range_with_both_commits_in_the_clone_fetches_nothing() {
+    let mut world = World::new("rangehere");
+    world.git.expect_fetch().never();
+    world.git.expect_has_commit().return_const(true);
+    world
+        .git
+        .expect_diff_range()
+        .withf(|_, old, new| old == "abc1234" && new == "def5678")
+        .returning(|_, _, _| Ok("+later".into()));
+
+    assert_eq!(
+        world.read(|code| code.range("190", "abc1234", "def5678")),
+        Ok("+later".into())
+    );
+}
+
+#[test]
+fn a_range_with_a_commit_missing_fetches_the_pr_head() {
+    let mut world = World::new("rangemissing").fetches_pr_head(190);
+    world
+        .git
+        .expect_has_commit()
+        .withf(|_, sha| sha.to_string() == "abc1234")
+        .return_const(true);
+    world
+        .git
+        .expect_has_commit()
+        .withf(|_, sha| sha.to_string() == "def5678")
+        .return_const(false);
+    world
+        .git
+        .expect_diff_range()
+        .returning(|_, _, _| Ok("+later".into()));
+
+    assert_eq!(
+        world.read(|code| code.range("190", "abc1234", "def5678")),
+        Ok("+later".into())
     );
 }

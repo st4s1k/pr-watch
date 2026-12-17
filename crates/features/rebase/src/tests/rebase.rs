@@ -394,3 +394,39 @@ fn a_skip_word_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
     }
     assert_eq!(world.note("rebase-held", KEY), None);
 }
+
+fn marker(world: &World) -> std::path::PathBuf {
+    world
+        .state_dir
+        .checkouts()
+        .join(".repos")
+        .join(world.repo().name.as_str())
+        .join(".git/prw-fetched/pushed")
+}
+
+fn cloned(world: &World) {
+    let marker = marker(world);
+    std::fs::create_dir_all(marker.parent().unwrap().parent().unwrap()).unwrap();
+}
+
+#[test]
+fn a_rebase_that_lands_marks_the_clone_so_the_next_reads_fetch() {
+    let mut world = World::behind("marks-the-clone");
+    world.started();
+    cloned(&world);
+    let mut mocks = rebased();
+    lands(&mut mocks);
+    ended(&mut world, &mocks, "rebase");
+    assert!(marker(&world).exists());
+}
+
+#[test]
+fn a_lost_lease_leaves_the_clone_unmarked() {
+    let mut world = World::behind("lost-no-mark");
+    world.started();
+    cloned(&world);
+    let mut mocks = rebased();
+    lost(&mut mocks);
+    ended(&mut world, &mocks, "rebase");
+    assert!(!marker(&world).exists());
+}

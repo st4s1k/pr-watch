@@ -5022,6 +5022,9 @@ mod adapter_id_types {
             fns: &[
                 "clone_fetch",
                 "clone_fetch_pr",
+                "clone_read",
+                "clone_read_pr",
+                "pushed",
                 "ensure",
                 "keep",
                 "throw_away",

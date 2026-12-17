@@ -26,7 +26,7 @@ impl CodeText<'_> {
     pub(crate) fn range(&self, n: &str, old: &str, new: &str) -> Result<String, Failure> {
         let n = Arg(n).number()?;
         let (old, new) = (Self::commit(old)?, Self::commit(new)?);
-        let clone = self.pr_clone(n)?;
+        let clone = self.range_clone(n, old, new)?;
         self.git
             .diff_range(&clone, old, new)
             .map_err(|why| usage(said(why)))
@@ -44,7 +44,7 @@ impl CodeText<'_> {
         let (n, base) = (Arg(n).number()?, Arg(base).path()?);
         let (clone, rev) = self.pr_rev(n, Some(at))?;
         self.checkouts
-            .clone_fetch(self.repo, &[base])
+            .clone_read(self.repo, &[base])
             .map_err(usage)?;
         let base_sha = self
             .git
@@ -109,16 +109,39 @@ impl CodeText<'_> {
         self.checkouts.clone_fetch_pr(self.repo, n).map_err(usage)
     }
 
+    fn holds(&self, clone: &Path, sha: &str) -> bool {
+        sha.parse()
+            .is_ok_and(|sha| self.git.has_commit(clone, &sha))
+    }
+
+    fn range_clone(
+        &self,
+        n: prw_types::PrNumber,
+        old: &str,
+        new: &str,
+    ) -> Result<PathBuf, Failure> {
+        let clone = self.checkouts.clone_dir(self.repo);
+        if self.holds(&clone, old) && self.holds(&clone, new) {
+            return Ok(clone);
+        }
+        self.pr_clone(n)
+    }
+
     fn pr_rev(
         &self,
         n: prw_types::PrNumber,
         at: Option<&str>,
     ) -> Result<(PathBuf, String), Failure> {
         let at = at.map(Self::commit).transpose()?;
-        let clone = self.pr_clone(n)?;
         let Some(at) = at else {
+            let clone = self.checkouts.clone_read_pr(self.repo, n).map_err(usage)?;
             return Ok((clone, format!("refs/remotes/pr/{n}")));
         };
+        let clone = self.checkouts.clone_dir(self.repo);
+        if self.holds(&clone, at) {
+            return Ok((clone, at.to_string()));
+        }
+        let clone = self.pr_clone(n)?;
         if at
             .parse()
             .is_ok_and(|sha| !self.git.has_commit(&clone, &sha))
@@ -142,7 +165,7 @@ impl CodeText<'_> {
 
     fn main_clone(&self) -> Result<PathBuf, Failure> {
         self.checkouts
-            .clone_fetch(self.repo, &["main"])
+            .clone_read(self.repo, &["main"])
             .map_err(usage)
     }
 

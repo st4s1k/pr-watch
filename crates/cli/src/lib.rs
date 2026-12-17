@@ -4,6 +4,7 @@ pub mod event;
 pub mod front;
 pub mod help;
 pub mod jira;
+pub mod passkey;
 pub mod places;
 pub mod read;
 pub mod report;

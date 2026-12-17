@@ -3,6 +3,7 @@ use prw_action::wire::Args;
 use prw_backend::cardsources::CardSources;
 use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
+use prw_cli::passkey::PassKey;
 use prw_cli::read::{read_usage, SharedRead};
 use prw_reads::addresses::Address;
 use prw_reads::cardtext::CardText;
@@ -133,7 +134,10 @@ impl ChatWords<'_> {
     }
 
     fn pass_key(&self, pr: &PrKey) -> Option<String> {
-        Some(PrKey::new(self.app.watched(pr.repo()).ok()?.name, pr.number()).to_string())
+        PassKey {
+            state_dir: self.app.state_dir(),
+        }
+        .of(pr)
     }
 
     fn pass_head(&self, pr: &PrKey) -> Option<String> {

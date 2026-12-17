@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session reads a PR's code from its copy on this Mac
+
+- **Fixed** A review session fetched from GitHub before each file it read, about 3 seconds each, and 8 reads at once waited in a line. A session now reads the head it works on straight from its copy, and other reads fetch at most once in 30 seconds.
+
 ### While the window is out of sight, the pages are read once in 30 seconds, not after every change
 
 - **Fixed** PR Watch no longer re-reads all its pages after each small change while its window is covered or closed, also when no check runs, for example while a session works. It reads them once, at the latest 30 seconds after the first change, and at once when the window is drawn again. This lowers the processor and battery use of the app.

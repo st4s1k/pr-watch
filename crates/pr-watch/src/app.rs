@@ -5,6 +5,7 @@ use prw_cli::after::MergeAfterWord;
 use prw_cli::event::EventWord;
 use prw_cli::help::Help;
 use prw_cli::jira::JiraReads;
+use prw_cli::passkey::PassKey;
 use prw_cli::read::SharedRead;
 use prw_cli::report::ReportWord;
 use prw_cli::review::ReviewWords;
@@ -90,10 +91,10 @@ impl ReviewApp {
 
     fn pass_key(&self, repo: &str, n: &str) -> Option<String> {
         let pr = PrKey::said(repo, n).ok()?;
-        let watched = Settings::of(&self.state_dir)
-            .repo_called(pr.repo())
-            .map(|repo| Settings::resolve_login(repo, self.adapters.host()))?;
-        Some(PrKey::new(watched.name, pr.number()).to_string())
+        PassKey {
+            state_dir: &self.state_dir,
+        }
+        .of(&pr)
     }
 
     fn pass_head(&self, repo: &str, n: &str) -> Option<String> {

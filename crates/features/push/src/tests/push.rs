@@ -519,3 +519,46 @@ fn a_stored_path_reply_is_not_sent_and_a_normal_row_beside_it_is_sent() {
     let normal_state = keep::Replies::on(&world.conn).state(normal_id).unwrap();
     assert_eq!(normal_state, Some(Say::Posted));
 }
+
+fn marked(world: &World) -> bool {
+    let clone = world
+        .state_dir
+        .checkouts()
+        .join(".repos")
+        .join(world.repo().name.as_str());
+    clone.join(".git/prw-fetched/pushed").exists()
+}
+
+fn cloned(world: &World) {
+    let clone = world
+        .state_dir
+        .checkouts()
+        .join(".repos")
+        .join(world.repo().name.as_str());
+    std::fs::create_dir_all(clone.join(".git")).unwrap();
+}
+
+#[test]
+fn a_push_that_lands_marks_the_clone_so_the_next_reads_fetch() {
+    let mut world = pushing("marks-the-clone");
+    cloned(&world);
+    let git = lands(world.worktree());
+    quietly(&mut world, &git).unwrap();
+    assert!(marked(&world));
+}
+
+#[test]
+fn a_lost_lease_and_a_refused_push_leave_the_clone_unmarked() {
+    let mut world = pushing("lost-no-mark");
+    cloned(&world);
+    quietly(&mut world, &lost()).unwrap();
+    assert!(!marked(&world));
+    let mut world = pushing("refused-no-mark");
+    cloned(&world);
+    quietly(
+        &mut world,
+        &failing("remote: error: refused", Ok("aaaa111")),
+    )
+    .unwrap();
+    assert!(!marked(&world));
+}

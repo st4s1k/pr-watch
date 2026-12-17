@@ -48,6 +48,7 @@ fn chain_of(
     let cells = default_cells(model, NEON);
     let src = ChainSources {
         order,
+        pinned: None,
         cat,
         cells: &cells,
         keys: Keys::ALL,
@@ -191,6 +192,7 @@ fn a_step_whose_pool_agy_does_not_list_is_skipped_when_the_list_was_read() {
         chain_with(
             &ChainSources {
                 order: &o.build,
+                pinned: None,
                 cat: &cat,
                 cells: &flash_cells,
                 keys: Keys::ALL,
@@ -208,6 +210,7 @@ fn a_step_whose_pool_agy_does_not_list_is_skipped_when_the_list_was_read() {
         chain_with(
             &ChainSources {
                 order: &o.build,
+                pinned: None,
                 cat: &unread,
                 cells: &nova_cells,
                 keys: Keys::ALL,
@@ -223,6 +226,7 @@ fn a_step_whose_pool_agy_does_not_list_is_skipped_when_the_list_was_read() {
     let orchestrator = chain_with(
         &ChainSources {
             order: &o.build,
+            pinned: None,
             cat: &unread,
             cells: &orch_cells,
             keys: Keys::ALL,
@@ -246,6 +250,7 @@ fn a_claude_model_the_list_names_is_the_claude_step_and_others_are_skipped() {
         let cells = default_cells(claude, gemini);
         let src = ChainSources {
             order: &order,
+            pinned: None,
             cat: &cat,
             cells: &cells,
             keys: Keys::ALL,
@@ -316,6 +321,7 @@ fn a_step_takes_the_cell_of_its_own_source_without_converting_between_providers(
     ];
     let src = ChainSources {
         order: &[],
+        pinned: None,
         cat: &cat,
         cells: &cells,
         keys: Keys::ALL,
@@ -358,6 +364,7 @@ fn no_key_drops_the_steps_that_need_them() {
     let chain = |keys: Keys, pick: Source, masters: Masters| {
         let src = ChainSources {
             order: &o.build,
+            pinned: None,
             cat: &cat,
             cells: &cells,
             keys,
@@ -403,6 +410,7 @@ fn unlisted_claude_step_drops_and_reports_via_skipped_unlisted() {
     .unwrap();
     let src_with = ChainSources {
         order: &order,
+        pinned: None,
         cat: &with_claude,
         cells: &[],
         keys: Keys::ALL,
@@ -445,6 +453,7 @@ fn picked_provider_goes_first_and_falls_back_on_limit() {
     let cells = default_cells("opus", NEON);
     let src = ChainSources {
         order: &o.plan,
+        pinned: None,
         cat: &cat,
         cells: &cells,
         keys: Keys::ALL,
@@ -586,4 +595,201 @@ fn walk_rule_waits_by_default_and_gates_when_fallback_on() {
         fallback_rule.take(&steps, GSUB, true, || Some(GSUB)),
         Take::Yes
     );
+}
+
+#[test]
+fn chain_ready_settings_and_session_walk_agree_without_and_with_pin() {
+    use crate::sessionkit::{answered, run_session, world};
+    use prw_dev::reader::settings::{self as board_settings, Settings as BoardSettings};
+    use prw_dev::reader::Kept;
+    use prw_dev::session::Opts;
+    use prw_dev::sources::Sources;
+
+    struct Case {
+        name: &'static str,
+        order: &'static [Step],
+        pinned: Option<Step>,
+        pick: Source,
+        masters: Masters,
+        rested: Option<Step>,
+        want_ready: Option<Step>,
+        want_in_use: Step,
+    }
+
+    let cases = [
+        Case {
+            name: "unpinned default takes first ready",
+            order: &[CSUB, GSUB, SUB],
+            pinned: None,
+            pick: Source::Order,
+            masters: ON,
+            rested: None,
+            want_ready: Some(CSUB),
+            want_in_use: CSUB,
+        },
+        Case {
+            name: "unpinned first resting falls back to second",
+            order: &[CSUB, GSUB, SUB],
+            pinned: None,
+            pick: Source::Order,
+            masters: ON,
+            rested: Some(CSUB),
+            want_ready: Some(GSUB),
+            want_in_use: GSUB,
+        },
+        Case {
+            name: "unpinned first off falls back to second",
+            order: &[CSUB, GSUB, SUB],
+            pinned: None,
+            pick: Source::Order,
+            masters: ON.with(CSUB, false),
+            rested: None,
+            want_ready: Some(GSUB),
+            want_in_use: GSUB,
+        },
+        Case {
+            name: "pinned ready runs only pinned even when not first in order",
+            order: &[CSUB, GSUB, SUB],
+            pinned: Some(SUB),
+            pick: Source::Order,
+            masters: ON,
+            rested: None,
+            want_ready: Some(SUB),
+            want_in_use: SUB,
+        },
+        Case {
+            name: "pinned step not in saved order still runs",
+            order: &[CSUB, SUB],
+            pinned: Some(GSUB),
+            pick: Source::Order,
+            masters: ON,
+            rested: None,
+            want_ready: Some(GSUB),
+            want_in_use: GSUB,
+        },
+        Case {
+            name: "pinned resting has no fallback and waits",
+            order: &[CSUB, GSUB, SUB],
+            pinned: Some(CSUB),
+            pick: Source::Order,
+            masters: ON,
+            rested: Some(CSUB),
+            want_ready: None,
+            want_in_use: CSUB,
+        },
+        Case {
+            name: "pinned off has no fallback and waits",
+            order: &[CSUB, GSUB, SUB],
+            pinned: Some(CSUB),
+            pick: Source::Order,
+            masters: ON.with(CSUB, false),
+            rested: None,
+            want_ready: None,
+            want_in_use: CSUB,
+        },
+        Case {
+            name: "non-Order pick ignores global pin",
+            order: &[CSUB, GSUB, SUB],
+            pinned: Some(GSUB),
+            pick: Source::Api,
+            masters: ON,
+            rested: None,
+            want_ready: Some(API),
+            want_in_use: GSUB,
+        },
+    ];
+
+    let now = jiff::Timestamp::now();
+    let cat = AgyCatalog::fallback("test");
+    for (idx, case) in cases.iter().enumerate() {
+        let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("chain-table-{}-{idx}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let orders = Orders {
+            plan: case.order.to_vec(),
+            build: case.order.to_vec(),
+            mirror: true,
+            gate_fallback: false,
+            pinned: case.pinned,
+        };
+        orders.write(&dir).unwrap();
+        for step in Step::ALL {
+            Masters::set(&dir, step, case.masters.is_on(step)).unwrap();
+        }
+        if let Some(rest) = case.rested {
+            std::fs::write(
+                dir.join(format!("{}-until", rest.word())),
+                format!("{}\n", now.as_second() + 3600),
+            )
+            .unwrap();
+        }
+
+        let cells = default_cells("sonnet", NEON);
+        let src = ChainSources {
+            order: case.order,
+            pinned: case.pinned,
+            cat: &cat,
+            cells: &cells,
+            keys: Keys::ALL,
+        };
+        let steps = Chain::of(&src, case.pick, case.masters, &row_at("sonnet", "medium"));
+        let from_chain = Chain::first_ready(&steps, |step| Chain::ready(step, &dir, now));
+        assert_eq!(from_chain, case.want_ready, "{}: chain", case.name);
+
+        let mut bs: BoardSettings = board_settings::read(
+            &mut Kept::default(),
+            &dir,
+            &dir.join("sessions"),
+            &dir.join("home"),
+        );
+        bs.lanes.get_mut("").unwrap().source = Ok(case.pick);
+        let from_settings = bs.ready_steps("", "build", "M", now).first().copied();
+        assert_eq!(from_settings, case.want_ready, "{}: settings", case.name);
+        assert_eq!(
+            Sources::in_use(&bs),
+            case.want_in_use,
+            "{}: in_use",
+            case.name
+        );
+
+        let mut w = world(&[answered("READY abcdef1 ok")]);
+        w.order = Some(case.order.to_vec());
+        w.pinned = case.pinned;
+        w.pick = Some(case.pick);
+        w.agy = case.masters.any_agy();
+        w.api_ready = case.masters.is_on(Step::Api);
+        w.on.push_back(case.masters);
+        if let Some(rest) = case.rested {
+            w.rested.push(rest);
+        }
+        let end = run_session(
+            &mut w,
+            "task",
+            "build",
+            Opts {
+                no_source_wait: true,
+                ..Opts::default()
+            },
+        );
+        if let Some(want) = case.want_ready {
+            assert_eq!(w.calls.len(), 1, "{}: walk ran", case.name);
+            let want_bin = match want {
+                Step::Api => "api",
+                Step::Agy(..) => "agy",
+                Step::Subscription => "claude",
+            };
+            assert_eq!(w.calls[0].bin, want_bin, "{}: walk bin", case.name);
+        } else {
+            assert!(w.calls.is_empty(), "{}: walk waited", case.name);
+            assert!(
+                end.result.contains("WAITS"),
+                "{}: expected WAITS, got {}",
+                case.name,
+                end.result
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

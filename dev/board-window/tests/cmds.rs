@@ -1504,6 +1504,37 @@ fn set_order_gate_fallback_toggles_independent_of_mirror() {
 }
 
 #[test]
+fn set_order_pin_sets_and_clears_without_touching_lists() {
+    use prw_dev::reader::sources::{Orders, Step};
+    let t = tools("setorder-pin");
+    let state = t.join("state");
+    press(&t, &["set-order", "plan", "remove", "6"]).unwrap();
+    let before = Orders::read(&state).0;
+    assert_eq!(before.pinned, None);
+
+    press(&t, &["set-order", "pin", "subscription"]).unwrap();
+    let pinned = Orders::read(&state).0;
+    assert_eq!(pinned.pinned, Some(Step::Subscription));
+    assert_eq!(pinned.plan, before.plan);
+    assert_eq!(pinned.build, before.build);
+    assert_eq!(
+        json_of(&state.join("sources.json"))["pinned"],
+        "subscription"
+    );
+
+    press(&t, &["set-order", "pin", "auto"]).unwrap();
+    let cleared = Orders::read(&state).0;
+    assert_eq!(cleared.pinned, None);
+    assert_eq!(cleared.plan, before.plan);
+    assert_eq!(cleared.build, before.build);
+    assert!(json_of(&state.join("sources.json")).get("pinned").is_none());
+
+    assert!(why(&t, &["set-order", "pin", "banana"])
+        .to_string()
+        .starts_with("usage: set-order"));
+}
+
+#[test]
 fn set_order_add_refuses_a_source_already_in_the_order() {
     let t = tools("setorder-add-twice");
     let said = why(&t, &["set-order", "plan", "add", "api"]).to_string();

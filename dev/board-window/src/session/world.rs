@@ -13,7 +13,7 @@ use super::rampeak::RamPeak;
 use super::redact::Redact;
 use super::sessions::Sessions;
 use super::settingsline::SettingsLine;
-use super::sources::{Room, SessionSources};
+use super::sources::{Room, SessionSources, StageOrder};
 use super::state::SessionState;
 use super::texts::Texts;
 use super::{Session, Settings};
@@ -508,11 +508,12 @@ impl SessionConfig for Real {
 }
 
 impl SessionSources for Real {
-    fn order(&self, stage: &str) -> Vec<Step> {
-        Orders::read(&self.state())
-            .0
-            .of(Chain::stage(stage))
-            .to_vec()
+    fn order(&self, stage: &str) -> StageOrder {
+        let orders = Orders::read(&self.state()).0;
+        StageOrder {
+            steps: orders.of(Chain::stage(stage)).to_vec(),
+            pinned: orders.pinned,
+        }
     }
 
     fn settings_of(&self, step: &Step, stage: &str, size: &str) -> Option<Settings> {

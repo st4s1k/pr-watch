@@ -151,19 +151,35 @@ impl UsageCard {
         );
     }
 
+    fn use_row(ui: &mut Ui, b: &mut Board, s: &Settings, step: Step, pinned: Option<Step>) {
+        let tok = theme::tokens(ui.ctx());
+        let face = match pinned {
+            Some(pin) => format!("{} \u{b7} pinned", pin.label()),
+            None => Self::source_heading(step),
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Use").color(tok.muted));
+            Sources::pin_picker(ui, b, s, "Build usage source", &face);
+            if pinned.is_some()
+                && prw_ui::controls::box_button(ui, "Auto")
+                    .on_hover_text("Return to priority order")
+                    .clicked()
+            {
+                Sources::set_pin(b, None);
+            }
+        });
+    }
+
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let tok = theme::tokens(ui.ctx());
         let claude = usage_of(&b.read);
         let u = PaceView::of(&b.read);
         let s = crate::read::settings(&b.read);
         let q = quota_of(&b.read);
-        let step = Sources::in_use(&s);
+        let pinned = Sources::effective_pinned(b, &s);
+        let step = pinned.unwrap_or_else(|| Sources::in_use(&s));
         let pool = u.pool;
-        ui.label(
-            RichText::new(Self::source_heading(step))
-                .font(semibold(BODY))
-                .color(tok.text),
-        );
+        Self::use_row(ui, b, &s, step, pinned);
         if step.is_api() {
             Self::api_figures(ui, step, &claude);
             let mut rows = Vec::new();

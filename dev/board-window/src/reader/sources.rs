@@ -218,6 +218,8 @@ pub struct Orders {
     pub mirror: bool,
     #[serde(default)]
     pub gate_fallback: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned: Option<Step>,
 }
 
 fn yes() -> bool {
@@ -231,6 +233,7 @@ impl Orders {
             build: Step::ALL.to_vec(),
             mirror: true,
             gate_fallback: false,
+            pinned: None,
         }
     }
 
@@ -252,13 +255,19 @@ impl Orders {
 
     fn json(&self) -> Value {
         let texts = |steps: &[Step]| steps.iter().map(Step::text).collect::<Vec<_>>();
-        json!({
+        let mut out = json!({
             "order_version": ORDER_VERSION,
             "plan": texts(&self.plan),
             "build": texts(&self.build),
             "mirror": self.mirror,
             "gate_fallback": self.gate_fallback,
-        })
+        });
+        if let Some(step) = self.pinned {
+            if let Some(map) = out.as_object_mut() {
+                map.insert("pinned".into(), Value::String(step.text()));
+            }
+        }
+        out
     }
 
     pub fn of_text(text: Option<&str>) -> (Orders, Option<String>) {
@@ -283,8 +292,16 @@ impl Orders {
                 })
                 .collect()
         };
-        match (order("plan"), order("build")) {
-            (Ok(plan), Ok(build)) => {
+        let pinned = match all.get("pinned").filter(|v| !v.is_null()) {
+            None => Ok(None),
+            Some(v) => v
+                .as_str()
+                .and_then(Step::parse)
+                .map(Some)
+                .ok_or_else(|| Error::Unread(format!("pinned {v} is not a step"))),
+        };
+        match (order("plan"), order("build"), pinned) {
+            (Ok(plan), Ok(build), Ok(pinned)) => {
                 let mirror = all.get("mirror").and_then(Value::as_bool).unwrap_or(true);
                 let gate_fallback = all
                     .get("gate_fallback")
@@ -296,11 +313,12 @@ impl Orders {
                         build,
                         mirror,
                         gate_fallback,
+                        pinned,
                     },
                     None,
                 )
             }
-            (Err(why), _) | (_, Err(why)) => bad(why.to_string()),
+            (Err(why), _, _) | (_, Err(why), _) | (_, _, Err(why)) => bad(why.to_string()),
         }
     }
 

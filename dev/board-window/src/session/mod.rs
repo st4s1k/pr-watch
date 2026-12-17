@@ -84,11 +84,13 @@ struct Walk {
     urgent: bool,
     job_waits: bool,
     pick: Source,
+    pinned: Option<Step>,
 }
 
 impl Walk {
     fn held_pick(self) -> bool {
         matches!(self.pick, Source::Antigravity | Source::Api)
+            || (self.pick == Source::Order && self.pinned.is_some())
     }
 
     fn waits(self, masters: masters::Masters) -> bool {
@@ -249,17 +251,25 @@ impl<'a> Session<'a> {
         let mut in_cloud;
         let mut ram;
         let mut out_till = 0;
-        let (order, pick, mut masters) = (
-            self.sources.order(stage),
+        let stage_order = self.sources.order(stage);
+        let (order, pinned, pick, mut masters) = (
+            stage_order.steps,
+            stage_order.pinned,
             self.sources.pick(stage),
             self.sources.masters(),
         );
-        let cells: Vec<(Step, Settings)> = order
+        let mut cell_steps = order.clone();
+        if let Some(pin) = pinned {
+            if !cell_steps.contains(&pin) {
+                cell_steps.push(pin);
+            }
+        }
+        let cells: Vec<(Step, Settings)> = cell_steps
             .iter()
             .filter_map(|step| Some((*step, self.sources.settings_of(step, stage, &opts.size)?)))
             .collect();
         let rev_cells: Vec<(Step, Settings)> = if has_review {
-            order
+            cell_steps
                 .iter()
                 .filter_map(|step| {
                     Some((*step, self.sources.settings_of(step, "review", &opts.size)?))
@@ -270,6 +280,7 @@ impl<'a> Session<'a> {
         };
         let mut src = ChainSources {
             order: &order,
+            pinned,
             cat: &listed,
             cells: &cells,
             keys: Keys::ALL,
@@ -301,6 +312,7 @@ impl<'a> Session<'a> {
             urgent: false,
             job_waits,
             pick,
+            pinned,
         };
         if steps.is_empty() && !walk.waits(masters) {
             self.state
@@ -362,8 +374,11 @@ impl<'a> Session<'a> {
             }
             if at >= steps.len() {
                 let live = self.sources.masters();
-                if live != masters {
+                let live_pin = self.sources.order(stage).pinned;
+                if live != masters || live_pin != walk.pinned {
                     masters = live;
+                    walk.pinned = live_pin;
+                    src.pinned = live_pin;
                     steps = self.rechain(&mut src, pick, masters, &base_set, &mut quota);
                     quota.fresh_walk();
                     (at, tried) = (0, vec![false; steps.len()]);
@@ -394,7 +409,7 @@ impl<'a> Session<'a> {
                 }
                 if told.is_none() {
                     if walk.waits(masters) {
-                        let line = self.held_wait_line(label, pick, masters, &steps);
+                        let line = self.held_wait_line(label, pick, walk.pinned, masters, &steps);
                         self.state.say(&line);
                     } else if job_week_only {
                         self.state.say(&format!(
@@ -410,6 +425,8 @@ impl<'a> Session<'a> {
                 self.clock.sleep(ROOM_LOOK);
                 if walk.waits(masters) {
                     masters = self.sources.masters();
+                    walk.pinned = self.sources.order(stage).pinned;
+                    src.pinned = walk.pinned;
                     steps = self.rechain(&mut src, pick, masters, &base_set, &mut quota);
                 }
                 quota.fresh_walk();
@@ -487,6 +504,7 @@ impl<'a> Session<'a> {
             self.config.started(&answer);
             let rev_src = ChainSources {
                 order: &order,
+                pinned: walk.pinned,
                 cat: &listed,
                 cells: &rev_cells,
                 keys: src.keys,
@@ -1125,9 +1143,33 @@ impl<'a> Session<'a> {
         &self,
         label: &str,
         pick: Source,
+        pinned: Option<Step>,
         masters: masters::Masters,
         steps: &[Step],
     ) -> String {
+        if pick == Source::Order {
+            if let Some(pin) = pinned {
+                if !masters.is_on(pin) {
+                    return format!(
+                        "  {label} session: {} is pinned and off: it waits until you turn it on",
+                        pin.label()
+                    );
+                }
+                return match self
+                    .refill(steps)
+                    .and_then(|until| When::back(until, self.clock.now(), &TimeZone::system(), ""))
+                {
+                    Some(when) => format!(
+                        "  {label} session: {} is pinned and out of quota: it waits until {when}",
+                        pin.label()
+                    ),
+                    None => format!(
+                        "  {label} session: {} is pinned and not ready: it waits",
+                        pin.label()
+                    ),
+                };
+            }
+        }
         match pick {
             _ if masters.none() => {
                 format!("  {label} session: every source is off: it waits until you turn one on")

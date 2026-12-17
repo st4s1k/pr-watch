@@ -9,7 +9,7 @@ use crate::session::chain::Chain;
 use crate::settings::{head_name, owner, red_pick};
 use crate::tables::{inset, Table, HEAD_HIGH};
 use crate::Board;
-use eframe::egui::{Align, Label, Layout, RichText, Ui};
+use eframe::egui::{self, Align, Label, Layout, RichText, Stroke, Ui};
 use egui_extras::Column;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -24,6 +24,8 @@ pub struct Sources;
 
 impl Sources {
     pub const ORDER_LABEL: &str = "Auto";
+    pub const AUTO_OPTION: &str = "Auto (priority order)";
+    pub const PIN_PICK: &str = "use source";
 
     pub const ALL: [(Source, &str, &str); 4] = [
         (Source::Order, "order", Self::ORDER_LABEL),
@@ -31,6 +33,57 @@ impl Sources {
         (Source::Api, "api", "Claude API credit"),
         (Source::Antigravity, "antigravity", "Antigravity"),
     ];
+
+    pub fn pin_options() -> [&'static str; 7] {
+        [
+            Self::AUTO_OPTION,
+            Step::ALL[0].label(),
+            Step::ALL[1].label(),
+            Step::ALL[2].label(),
+            Step::ALL[3].label(),
+            Step::ALL[4].label(),
+            Step::ALL[5].label(),
+        ]
+    }
+
+    pub fn effective_pinned(b: &Board, s: &Settings) -> Option<Step> {
+        match b.picks.get(Self::PIN_PICK) {
+            Some(picked) if picked == Self::AUTO_OPTION => None,
+            Some(picked) => Step::ALL.into_iter().find(|step| step.label() == picked),
+            None => s.orders.pinned,
+        }
+    }
+
+    pub fn set_pin(b: &mut Board, step: Option<Step>) {
+        let (label, word) = match step {
+            Some(step) => (step.label(), step.word()),
+            None => (Self::AUTO_OPTION, "auto"),
+        };
+        b.press(
+            format!("use source: {label}"),
+            cmd(&["set-order", "pin", word]),
+        );
+        b.picks
+            .insert(Self::PIN_PICK.to_string(), label.to_string());
+    }
+
+    pub fn pin_picker(ui: &mut Ui, b: &mut Board, s: &Settings, name: &str, face: &str) {
+        let t = theme::tokens(ui.ctx());
+        let shown = Self::effective_pinned(b, s).map_or(Self::AUTO_OPTION, |step| step.label());
+        let options = Self::pin_options();
+        let picked = egui::Frame::new()
+            .fill(t.panel)
+            .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
+            .corner_radius(theme::corner())
+            .show(ui, |ui| {
+                Controls::dropdown_face(ui, name, shown, face, &options, &[])
+            })
+            .inner;
+        if let Some(choice) = picked {
+            let step = Step::ALL.into_iter().find(|step| step.label() == choice);
+            Self::set_pin(b, step);
+        }
+    }
 
     fn step_back(s: &Settings, step: Step, at: &str) -> Option<String> {
         When::back(
@@ -115,6 +168,11 @@ impl Sources {
         }
         if let Some(goes_on) = s.held.paused(step) {
             return Some(Self::gate_pause_note(goes_on));
+        }
+        if s.orders.pinned == Some(step) {
+            return Self::step_rest_note(s, step)
+                .or_else(|| Self::step_no_key(s, step).map(Into::into))
+                .or_else(|| Some("pinned · in use".into()));
         }
         if step == Self::in_use(s) {
             return Some("in use".into());
@@ -270,8 +328,28 @@ impl Sources {
         );
     }
 
+    fn use_row(ui: &mut Ui, b: &mut Board, s: &Settings) {
+        let t = theme::tokens(ui.ctx());
+        let pinned = Self::effective_pinned(b, s);
+        let face = pinned.map_or(Self::AUTO_OPTION, |step| step.label());
+        inset(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Use").color(t.muted));
+                Self::pin_picker(ui, b, s, "Sources use", face);
+                if pinned.is_some() {
+                    ui.label(
+                        RichText::new("Strict override \u{b7} priority order saved below")
+                            .color(t.muted),
+                    );
+                }
+            });
+        });
+        ui.add_space(TABLE_GAP);
+    }
+
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let s = crate::read::settings(&b.read);
+        Self::use_row(ui, b, &s);
         Self::switches(ui, b, &s);
         OrdersTable::draw(ui, b, &s);
     }

@@ -52,30 +52,44 @@ impl OrdersTable {
         if let Some(why) = &s.orders_unread {
             Sources::red_note(ui, why);
         }
+        let pinned = Sources::effective_pinned(b, s);
+        if let Some(pin) = pinned {
+            inset(ui, |ui| {
+                ui.label(
+                    RichText::new(format!("Paused while pinned to {}.", pin.label()))
+                        .color(t.muted),
+                );
+            });
+            ui.add_space(FOOT_GAP);
+        }
         let cols = Self::widths(ui);
         inset(ui, |ui| {
-            ui.spacing_mut().item_spacing = theme::GAP;
-            Self::table(ui, b, "plan", &cols, s);
-            ui.add_space(TABLE_GAP);
-            Self::build_line(ui, b, s);
-            Self::gate_fallback_line(ui, b, s);
-            if !s.orders.mirror {
-                Self::table(ui, b, "build", &cols, s);
-            }
+            ui.add_enabled_ui(pinned.is_none(), |ui| {
+                ui.spacing_mut().item_spacing = theme::GAP;
+                Self::table(ui, b, "plan", &cols, s);
+                ui.add_space(TABLE_GAP);
+                Self::build_line(ui, b, s);
+                Self::gate_fallback_line(ui, b, s);
+                if !s.orders.mirror {
+                    Self::table(ui, b, "build", &cols, s);
+                }
+            });
         });
-        ui.add_space(FOOT_GAP);
-        ui.horizontal_wrapped(|ui| {
+        if pinned.is_none() {
             ui.add_space(FOOT_GAP);
-            ui.add(
-                Label::new(
-                    RichText::new(
-                        "Rows on Order follow this. A source that is used up or off is skipped.",
+            ui.horizontal_wrapped(|ui| {
+                ui.add_space(FOOT_GAP);
+                ui.add(
+                    Label::new(
+                        RichText::new(
+                            "Rows on Order follow this. A source that is used up or off is skipped.",
+                        )
+                        .color(t.faint),
                     )
-                    .color(t.faint),
-                )
-                .wrap(),
-            );
-        });
+                    .wrap(),
+                );
+            });
+        }
     }
 
     fn build_line(ui: &mut Ui, b: &mut Board, s: &Settings) {

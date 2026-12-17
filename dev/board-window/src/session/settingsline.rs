@@ -44,6 +44,7 @@ impl SettingsLine {
     ) -> String {
         let src = ChainSources {
             order: chains.orders.of(stage),
+            pinned: chains.orders.pinned,
             cat: chains.cat,
             cells,
             keys: chains.keys,

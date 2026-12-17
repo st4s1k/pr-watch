@@ -184,8 +184,11 @@ impl SessionConfig for QuotaWorld {
 }
 
 impl SessionSources for QuotaWorld {
-    fn order(&self, _stage: &str) -> Vec<Step> {
-        self.order.clone()
+    fn order(&self, _stage: &str) -> prw_dev::session::sources::StageOrder {
+        prw_dev::session::sources::StageOrder {
+            steps: self.order.clone(),
+            pinned: None,
+        }
     }
     fn settings_of(&self, step: &Step, _stage: &str, _size: &str) -> Option<Settings> {
         matches!(step, Step::Agy(Pool::Gemini, _)).then(|| Settings {

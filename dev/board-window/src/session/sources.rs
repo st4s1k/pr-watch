@@ -9,8 +9,14 @@ pub struct Room {
     pub why: String,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StageOrder {
+    pub steps: Vec<Step>,
+    pub pinned: Option<Step>,
+}
+
 pub trait SessionSources {
-    fn order(&self, stage: &str) -> Vec<Step>;
+    fn order(&self, stage: &str) -> StageOrder;
     fn settings_of(&self, _step: &Step, _stage: &str, _size: &str) -> Option<Settings> {
         None
     }

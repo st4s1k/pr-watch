@@ -420,3 +420,80 @@ fn gate_fallback_toggle_and_info_circle_wire_set_order() {
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["set-order gate-fallback on"]);
 }
+
+#[test]
+fn synced_use_picker_and_auto_button_wire_set_order_pin() {
+    use prw_ui::theme::{self, Palette, SPRING_NIGHT};
+
+    let rec = Recorder::new();
+    let mut h = open(saved(), &rec);
+    assert_eq!(
+        h.query_all(By::new().label("Auto").role(Role::Button))
+            .count(),
+        0,
+        "Auto reset button hidden when unpinned"
+    );
+    assert!(
+        h.query_by_label_contains("Rows on Order follow this.")
+            .is_some(),
+        "footnote shown when unpinned"
+    );
+    assert_eq!(
+        h.get_by_label("Sources use").value().as_deref(),
+        Some("Auto (priority order)")
+    );
+    assert_eq!(
+        h.get_by_label("Build usage source").value().as_deref(),
+        Some("Auto (priority order)")
+    );
+
+    choose(&mut h, "Build usage source", "Claude subscription");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["set-order pin subscription"]);
+    assert_eq!(
+        h.get_by_label("Sources use").value().as_deref(),
+        Some("Claude subscription"),
+        "Sources picker stays synced with Build usage picker"
+    );
+    assert_eq!(
+        h.get_by_label("Build usage source").value().as_deref(),
+        Some("Claude subscription")
+    );
+    h.get_by_label("Strict override \u{b7} priority order saved below");
+    h.get_by_label("Paused while pinned to Claude subscription.");
+    assert!(
+        h.query_by_label_contains("Rows on Order follow this.")
+            .is_none(),
+        "footnote hidden while pinned"
+    );
+
+    h.query_all(By::new().label("Auto").role(Role::Button))
+        .next()
+        .expect("Auto reset button shown while pinned")
+        .click();
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(
+        rec.calls(),
+        ["set-order pin subscription", "set-order pin auto"]
+    );
+    assert_eq!(
+        h.get_by_label("Sources use").value().as_deref(),
+        Some("Auto (priority order)")
+    );
+
+    let mut r = saved();
+    set(&mut r, |s| s.orders.pinned = Some(Step::Subscription));
+    let h = open(r, &Recorder::new());
+    h.get_by_label("Pinned \u{b7} in use");
+    h.get_by_label("Paused while pinned to Claude subscription.");
+    assert!(h
+        .query_by_label_contains("Rows on Order follow this.")
+        .is_none());
+
+    let palettes: [(&str, Palette); 2] =
+        [("Dark", SPRING_NIGHT), ("Light", prw_ui::themes::SPRING)];
+    for (name, p) in palettes {
+        let ratio = theme::contrast(p.muted, p.bg);
+        assert!(ratio >= 4.5, "{name} muted contrast {ratio:.2} < 4.5");
+    }
+}

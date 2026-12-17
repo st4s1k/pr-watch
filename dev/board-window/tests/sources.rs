@@ -251,6 +251,7 @@ fn written_orders_read_back() {
         ],
         mirror: false,
         gate_fallback: false,
+        pinned: None,
     };
     own.write(&state).unwrap();
     let text: Value =
@@ -490,4 +491,41 @@ fn a_file_with_no_mirror_key_reads_as_on() {
     let (back, _) = Orders::read(&state);
     assert!(!back.mirror);
     assert_eq!(back.of("build"), [Step::Subscription]);
+}
+
+#[test]
+fn pinned_is_omitted_when_auto_and_round_trips_when_set() {
+    let t = Tools::new("src-pinned");
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    let mut orders = Orders::defaults();
+    assert_eq!(orders.pinned, None);
+    orders.write(&state).unwrap();
+    let raw: Value =
+        serde_json::from_str(&std::fs::read_to_string(state.join("sources.json")).unwrap())
+            .unwrap();
+    assert!(raw.get("pinned").is_none());
+
+    orders.pinned = Some(Step::Subscription);
+    orders.write(&state).unwrap();
+    let raw: Value =
+        serde_json::from_str(&std::fs::read_to_string(state.join("sources.json")).unwrap())
+            .unwrap();
+    assert_eq!(raw["pinned"], "subscription");
+    assert_eq!(Orders::read(&state), (orders.clone(), None));
+
+    orders.pinned = None;
+    orders.write(&state).unwrap();
+    let raw: Value =
+        serde_json::from_str(&std::fs::read_to_string(state.join("sources.json")).unwrap())
+            .unwrap();
+    assert!(raw.get("pinned").is_none());
+    assert_eq!(Orders::read(&state), (orders, None));
+
+    t.file(
+        "state/sources.json",
+        r#"{"plan":["subscription"],"build":["subscription"],"pinned":"banana"}"#,
+    );
+    let why = Orders::read(&state).1.unwrap();
+    assert!(why.contains("pinned \"banana\" is not a step"), "{why}");
 }

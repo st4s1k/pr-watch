@@ -12,6 +12,7 @@ use std::path::Path;
 
 pub struct ChainSources<'a> {
     pub order: &'a [Step],
+    pub pinned: Option<Step>,
     pub cat: &'a AgyCatalog,
     pub cells: &'a [(Step, Settings)],
     pub keys: Keys,
@@ -138,18 +139,20 @@ impl Chain {
         Self::offers(&step, &Self::step_level(&step, base, src).model, src.cat)
     }
 
+    fn step_available(step: Step, masters: Masters, base: &Settings, src: &ChainSources) -> bool {
+        masters.is_on(step)
+            && match step {
+                Step::Agy(..) => src.keys.holds(&step) && Self::listed(step, base, src),
+                _ => true,
+            }
+    }
+
     pub fn of(src: &ChainSources, pick: Source, masters: Masters, base: &Settings) -> Vec<Step> {
         let available: Vec<Step> = src
             .order
             .iter()
             .copied()
-            .filter(|step| {
-                masters.is_on(*step)
-                    && match step {
-                        Step::Agy(..) => src.keys.holds(step) && Self::listed(*step, base, src),
-                        _ => true,
-                    }
-            })
+            .filter(|step| Self::step_available(*step, masters, base, src))
             .collect();
         match pick {
             Source::Api => {
@@ -165,6 +168,13 @@ impl Chain {
                 .filter(|step| step.cli() == Cli::Agy)
                 .collect(),
             Source::Order => {
+                if let Some(pin) = src.pinned {
+                    return if Self::step_available(pin, masters, base, src) {
+                        vec![pin]
+                    } else {
+                        vec![]
+                    };
+                }
                 let mut steps = available;
                 if masters.is_on(Step::Subscription) && !steps.contains(&Step::Subscription) {
                     steps.push(Step::Subscription);
@@ -188,12 +198,12 @@ impl Chain {
 
     pub fn api_agy(src: &ChainSources, masters: Masters) -> Vec<Step> {
         let mut steps: Vec<Step> = vec![];
-        for step in src.order {
+        for step in src.order.iter().copied().chain(src.pinned) {
             if matches!(step, Step::Agy(_, Way::Api))
-                && masters.is_on(*step)
-                && !steps.contains(step)
+                && masters.is_on(step)
+                && !steps.contains(&step)
             {
-                steps.push(*step);
+                steps.push(step);
             }
         }
         steps
@@ -209,18 +219,18 @@ impl Chain {
         }
         let mut out = vec![];
         let mut seen = vec![];
-        for step in src.order {
-            if seen.contains(step) {
+        for step in src.order.iter().copied().chain(src.pinned) {
+            if seen.contains(&step) {
                 continue;
             }
-            seen.push(*step);
+            seen.push(step);
             if matches!(step, Step::Agy(..))
-                && masters.is_on(*step)
-                && src.keys.holds(step)
-                && !Self::listed(*step, base, src)
+                && masters.is_on(step)
+                && src.keys.holds(&step)
+                && !Self::listed(step, base, src)
             {
-                let model = Self::step_level(step, base, src).model;
-                out.push((*step, model));
+                let model = Self::step_level(&step, base, src).model;
+                out.push((step, model));
             }
         }
         out

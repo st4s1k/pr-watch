@@ -1294,11 +1294,20 @@ impl Settings {
     ) -> Vec<Step> {
         let src = ChainSources {
             order: self.orders.of(stage),
+            pinned: self.orders.pinned,
             cat: &self.agy,
             cells,
             keys: self.agy.keys,
         };
         Chain::of(&src, pick, self.on, base)
+    }
+
+    fn fallback_step(&self, pick: Source) -> Step {
+        if pick == Source::Order {
+            self.orders.pinned.unwrap_or(Step::Subscription)
+        } else {
+            Step::Subscription
+        }
     }
 
     fn step_ready(&self, step: Step, now: jiff::Timestamp) -> bool {
@@ -1326,7 +1335,12 @@ impl Settings {
         cells: &[(Step, SessionSettings)],
         now: jiff::Timestamp,
     ) -> (Step, bool) {
-        self.first_of(&self.chain_of(pick, stage, base, cells), now, true)
+        self.first_of(
+            &self.chain_of(pick, stage, base, cells),
+            now,
+            true,
+            self.fallback_step(pick),
+        )
     }
 
     fn week_skipped(&self, steps: &[Step], step: Step) -> bool {
@@ -1366,7 +1380,13 @@ impl Settings {
         None
     }
 
-    fn first_of(&self, steps: &[Step], now: jiff::Timestamp, walk: bool) -> (Step, bool) {
+    fn first_of(
+        &self,
+        steps: &[Step],
+        now: jiff::Timestamp,
+        walk: bool,
+        fallback: Step,
+    ) -> (Step, bool) {
         let ready = |step: &Step| self.step_ready(*step, now);
         let picked = if walk {
             self.walk_first(steps, now).or_else(|| {
@@ -1377,7 +1397,7 @@ impl Settings {
         } else {
             Chain::first_ready(steps, ready)
         }
-        .unwrap_or(Step::Subscription);
+        .unwrap_or(fallback);
         let has_fallback = steps
             .iter()
             .skip_while(|s| **s != picked)
@@ -1386,10 +1406,10 @@ impl Settings {
         (picked, has_fallback)
     }
 
-    fn lane_chain(&self, lane_key: &str, stage: &str, size: &str) -> Vec<Step> {
+    fn lane_pick(&self, lane_key: &str) -> Source {
         let key = if lane_key == "queue" { "" } else { lane_key };
         let is_job = JOBS.iter().any(|(k, ..)| *k == key);
-        let pick = if is_job {
+        if is_job {
             self.jobs
                 .get(key)
                 .and_then(|j| j.source.as_ref().ok().copied())
@@ -1399,7 +1419,13 @@ impl Settings {
                 .get(key)
                 .and_then(|l| l.source.as_ref().ok().copied())
                 .unwrap_or_default()
-        };
+        }
+    }
+
+    fn lane_chain(&self, lane_key: &str, stage: &str, size: &str) -> Vec<Step> {
+        let key = if lane_key == "queue" { "" } else { lane_key };
+        let is_job = JOBS.iter().any(|(k, ..)| *k == key);
+        let pick = self.lane_pick(lane_key);
         let stage_key = if is_job {
             Chain::stage(key)
         } else {
@@ -1436,7 +1462,12 @@ impl Settings {
         size: &str,
         now: jiff::Timestamp,
     ) -> (Step, bool) {
-        self.first_of(&self.lane_chain(lane_key, stage, size), now, true)
+        self.first_of(
+            &self.lane_chain(lane_key, stage, size),
+            now,
+            true,
+            self.fallback_step(self.lane_pick(lane_key)),
+        )
     }
 
     pub fn first_step_open(
@@ -1446,7 +1477,12 @@ impl Settings {
         size: &str,
         now: jiff::Timestamp,
     ) -> (Step, bool) {
-        self.first_of(&self.lane_chain(lane_key, stage, size), now, false)
+        self.first_of(
+            &self.lane_chain(lane_key, stage, size),
+            now,
+            false,
+            self.fallback_step(self.lane_pick(lane_key)),
+        )
     }
 
     pub fn ready_steps(

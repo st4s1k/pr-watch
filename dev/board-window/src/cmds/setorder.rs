@@ -4,7 +4,7 @@ use crate::reader::sources::{Orders, Step};
 use crate::Error;
 use std::path::Path;
 
-pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | build mirror on|off | gate-fallback on|off";
+pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | build mirror on|off | gate-fallback on|off | pin <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api|auto>";
 
 const MIRROR_ON: &str = "set-order: Mirror Plan is on, so Build follows the Plan order; run set-order build mirror off first";
 
@@ -70,6 +70,25 @@ impl SetOrder {
     pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let state = DevHome::of(tools).join("state");
+        if let ["pin", word] = words.as_slice() {
+            let next = if *word == "auto" {
+                None
+            } else {
+                Some(Self::step_of(word).ok_or_else(|| Error::Usage(USAGE.into()))?)
+            };
+            with_lock(&state.join("sources.json.lock"), || -> Result<(), Error> {
+                let (mut orders, _) = Orders::read(&state);
+                orders.pinned = next;
+                orders.write(&state)?;
+                Ok(())
+            })??;
+            let said = next.map_or("auto", |step| step.word());
+            say(
+                tools,
+                &format!("setting: pinned source: {said}, {}", who(board)),
+            );
+            return Ok(String::new());
+        }
         if let ["gate-fallback", way @ ("on" | "off")] = words.as_slice() {
             with_lock(&state.join("sources.json.lock"), || -> Result<(), Error> {
                 let (mut orders, _) = Orders::read(&state);

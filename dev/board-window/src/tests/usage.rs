@@ -1504,6 +1504,10 @@ fn body_names_the_active_source_for_claude_and_antigravity_pools() {
     ];
 
     for (settings, expected) in cases {
+        assert_eq!(
+            UsageCard::source_heading(Sources::in_use(&settings)),
+            expected
+        );
         let read = pool_card_read(&settings, Usage::default());
         let mut board = Board::new(read);
         let mut harness = egui_kittest::Harness::builder()
@@ -1512,9 +1516,13 @@ fn body_names_the_active_source_for_claude_and_antigravity_pools() {
             .with_context_setup(crate::fonts::Fonts::install)
             .build_ui(move |ui| UsageCard::body(ui, &mut board));
         harness.run_ok();
-        assert!(
-            harness.query_by_label(expected).is_some(),
-            "missing heading {expected:?}"
+        assert_eq!(
+            harness
+                .get_by_label("Build usage source")
+                .value()
+                .as_deref(),
+            Some(Sources::AUTO_OPTION),
+            "missing Use picker for {expected:?}"
         );
     }
 }

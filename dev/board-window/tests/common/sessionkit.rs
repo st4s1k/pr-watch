@@ -11,7 +11,7 @@ use prw_dev::session::cloudstart::{CloudStart, StartEnd};
 use prw_dev::session::config::SessionConfig;
 use prw_dev::session::masters::Masters;
 use prw_dev::session::sessions::Sessions;
-use prw_dev::session::sources::{Room, SessionSources};
+use prw_dev::session::sources::{Room, SessionSources, StageOrder};
 use prw_dev::session::state::SessionState;
 use prw_dev::session::waits::{Wait, Waits};
 use prw_dev::session::{End, Opts, Session, Settings};
@@ -104,6 +104,7 @@ pub struct Fake {
     pub macs: VecDeque<bool>,
     pub waits: Vec<String>,
     pub order: Option<Vec<Step>>,
+    pub pinned: Option<Step>,
     pub cells: Vec<(Step, &'static str)>,
     pub catalog: Option<AgyCatalog>,
     pub no_room: bool,
@@ -165,6 +166,7 @@ pub fn world(runs: &[Run]) -> Fake {
         macs: VecDeque::new(),
         waits: vec![],
         order: None,
+        pinned: None,
         cells: vec![],
         catalog: None,
         no_room: false,
@@ -385,8 +387,9 @@ impl SessionConfig for Roles {
 }
 
 impl SessionSources for Roles {
-    fn order(&self, stage: &str) -> Vec<Step> {
-        self.borrow().order.clone().unwrap_or_else(|| {
+    fn order(&self, stage: &str) -> StageOrder {
+        let w = self.borrow();
+        let steps = w.order.clone().unwrap_or_else(|| {
             if Chain::stage(stage) == "plan" {
                 vec![Step::Api, Step::Subscription]
             } else {
@@ -396,7 +399,11 @@ impl SessionSources for Roles {
                     Step::Subscription,
                 ]
             }
-        })
+        });
+        StageOrder {
+            steps,
+            pinned: w.pinned,
+        }
     }
     fn settings_of(&self, step: &Step, _: &str, _: &str) -> Option<Settings> {
         let w = self.borrow();

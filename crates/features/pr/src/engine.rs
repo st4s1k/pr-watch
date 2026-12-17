@@ -303,7 +303,7 @@ impl<'a> Ctx<'a> {
     pub fn round<'b>(
         &'b mut self,
         repos: &'b [Repo],
-        failed: &'b [(String, String)],
+        failed: &'b [prw_store::check::FailedRepo],
         found: &'b mut Vec<Picture>,
     ) -> Round<'b> {
         Round {

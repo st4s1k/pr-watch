@@ -35,7 +35,9 @@ impl Builder for BuildApp {
         process::run_script(&script, &args, BUILD_LIMIT, 15)
             .map(drop)
             .map_err(|failed| match failed {
-                Failed::Said(why) => Error::Build(why),
+                Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why) => {
+                    Error::Build(why)
+                }
                 Failed::TimedOut => Error::BuildTimedOut,
             })
     }

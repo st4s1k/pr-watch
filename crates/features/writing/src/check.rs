@@ -106,6 +106,7 @@ impl Check<'_> {
             return Err(Failure {
                 code: 2,
                 line: unread.join("\nprw: "),
+                network: false,
             });
         }
         if long {

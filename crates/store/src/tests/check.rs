@@ -54,7 +54,11 @@ fn a_repo_this_check_could_not_read_is_not_read_well() {
             rebase: false,
         },
         repos: &[repo("orders"), repo("api")],
-        failed: &[("orders".into(), "timed out".into())],
+        failed: &[FailedRepo {
+            repo: "orders".into(),
+            why: "timed out".into(),
+            network: true,
+        }],
         main_shas: Round::no_shas(),
         jira_me: None,
         found: &mut (),
@@ -65,4 +69,104 @@ fn a_repo_this_check_could_not_read_is_not_read_well() {
         .map(|repo| repo.name.as_str())
         .collect();
     assert_eq!(names, ["api"]);
+}
+
+#[test]
+fn round_offline_reads_the_network_flag_not_the_words() {
+    let mut conn = crate::store::open(std::path::Path::new(":memory:")).unwrap();
+    let registry = Registry::default();
+    let mut check = |failed: &[FailedRepo]| {
+        let round = Round {
+            state_dir: &StateDir::new("."),
+            conn: &mut conn,
+            registry: &registry,
+            now: 0,
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
+            repos: &[],
+            failed,
+            main_shas: Round::no_shas(),
+            jira_me: None,
+            found: &mut (),
+        };
+        round.offline()
+    };
+    let cases = [
+        ("timeout", "GitHub did not answer in time", true, true),
+        ("refused", "connection refused", true, true),
+        ("reset", "connection reset", true, true),
+        ("dns", "no such host", true, true),
+        ("tls", "tls handshake failure", true, true),
+        ("proxy", "could not resolve proxy", true, true),
+        ("http401", "HTTP 401", false, false),
+        ("http403", "HTTP 403", false, false),
+        ("http404", "HTTP 404", false, false),
+        ("http429", "HTTP 429", false, false),
+        ("http502", "HTTP 502", false, false),
+        ("rate_limit", "API rate limit exceeded", false, false),
+        ("own_limit", "reading orders took over 4 min", false, false),
+        (
+            "stopped",
+            &format!("GitHub {}", prw_core::process::STOPPED),
+            false,
+            false,
+        ),
+        ("http404_timed_out", "timed out (HTTP 404)", false, false),
+    ];
+    for (name, why, network, expected) in cases {
+        let one = [FailedRepo {
+            repo: "orders".into(),
+            why: why.into(),
+            network,
+        }];
+        assert_eq!(check(&one), expected, "{name}");
+    }
+}
+
+#[test]
+fn an_old_read_failing_row_without_a_kind_reads_as_before() {
+    use crate::keep::{Keep, ReadFailing, READ_FAILING};
+    let conn = crate::store::open(std::path::Path::new(":memory:")).unwrap();
+    let keep = Keep::on(&conn);
+    keep.note_put(
+        READ_FAILING,
+        "net-old",
+        "100|200|dial tcp: connection refused",
+    )
+    .unwrap();
+    keep.note_put(READ_FAILING, "err-old", "100|200|HTTP 404: Not Found")
+        .unwrap();
+    keep.note_put(
+        READ_FAILING,
+        "stopped-old",
+        &format!("100|200|gh {}", prw_core::process::STOPPED),
+    )
+    .unwrap();
+    assert_eq!(
+        keep.read_failing("net-old").unwrap(),
+        Some(ReadFailing {
+            since: 100,
+            logged: 200,
+            network: true,
+            why: "dial tcp: connection refused".into(),
+        })
+    );
+    assert_eq!(
+        keep.read_failing("err-old").unwrap(),
+        Some(ReadFailing {
+            since: 100,
+            logged: 200,
+            network: false,
+            why: "HTTP 404: Not Found".into(),
+        })
+    );
+    assert_eq!(
+        keep.read_failing("stopped-old").unwrap(),
+        Some(ReadFailing {
+            since: 100,
+            logged: 200,
+            network: false,
+            why: format!("gh {}", prw_core::process::STOPPED),
+        })
+    );
 }

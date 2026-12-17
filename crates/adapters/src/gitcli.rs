@@ -3,6 +3,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use prw_core::git::{Failed, Files, Git};
+use prw_core::reach;
 use prw_core::GitError;
 use prw_types::commitsha::{BadCommitSha, CommitSha};
 
@@ -98,11 +99,18 @@ impl GitCli {
         }
     }
 
+    fn classify(failed: Failed) -> Failed {
+        match failed {
+            Failed::Said(why) => Failed::from_reach(reach::reach(&why), why),
+            other => other,
+        }
+    }
+
     fn git_why(failed: &Failed) -> &'static str {
         match failed {
             Failed::TimedOut => "timeout",
-            Failed::Said(why) if why.contains(prw_core::process::STOPPED) => "halted",
-            Failed::Said(_) => "failed",
+            Failed::Halted(_) => "halted",
+            Failed::Reach { .. } | Failed::Said(_) => "failed",
         }
     }
 
@@ -146,7 +154,9 @@ impl GitCli {
         for name in CLEAR_ENV {
             command.env_remove(name);
         }
-        prw_core::process::run(command, "git", limit).map(drop)
+        prw_core::process::run(command, "git", limit)
+            .map(drop)
+            .map_err(Self::classify)
     }
 
     fn command(&self, dir: &Path, args: &[&str]) -> Command {
@@ -168,7 +178,9 @@ impl GitCli {
     fn run_env(&self, dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<String, Failed> {
         let mut command = self.command(dir, args);
         command.envs(env.iter().copied());
-        prw_core::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
+        prw_core::process::run(command, "git", LIMIT)
+            .map(|reply| reply.out.trim().to_string())
+            .map_err(Self::classify)
     }
 
     fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {
@@ -177,13 +189,13 @@ impl GitCli {
             return Ok((raw.code, String::from_utf8_lossy(&raw.stdout).into_owned()));
         }
         let err = String::from_utf8_lossy(&raw.stderr);
-        Err(Failed::Said(
+        Err(Self::classify(Failed::Said(
             err.lines()
                 .last()
                 .unwrap_or("git failed")
                 .trim()
                 .to_string(),
-        ))
+        )))
     }
 
     fn run_signed(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
@@ -589,7 +601,9 @@ impl Git for GitCli {
         )
         .map_err(|why| match why {
             Failed::TimedOut => GitError::Git(prw_core::git::said(Failed::TimedOut)),
-            Failed::Said(said) => GitError::Git(said),
+            Failed::Halted(said) | Failed::Reach { why: said, .. } | Failed::Said(said) => {
+                GitError::Git(said)
+            }
         })?;
         match raw.code {
             0 => Ok(true),

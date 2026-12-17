@@ -1,7 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
-use prw_core::reach::says_network;
 use prw_core::started::Started;
 use prw_core::{log, process};
 use prw_errors::Report;
@@ -125,48 +124,41 @@ impl Outcome {
         steps.begin(clock.now());
         let mut active_step =
             Some(tracing::info_span!(target: "spans", "check.step", step = "github").entered());
-        let report = checker
-            .check(&mut |progress| {
-                let next_step = match &progress {
-                    Progress::JiraStarted => None,
-                    Progress::Read { .. } => Some("cards"),
-                    Progress::Cards { .. } => Some("act"),
-                    Progress::Act { .. } => Some("jira"),
-                };
-                if let Some(step_name) = next_step {
-                    active_step.take();
-                    active_step = Some(
-                        tracing::info_span!(target: "spans", "check.step", step = step_name)
-                            .entered(),
-                    );
-                }
-                Steps::new(state_dir).progressed(progress);
-            })
-            .map_err(|failure| failure.line);
+        let report = checker.check(&mut |progress| {
+            let next_step = match &progress {
+                Progress::JiraStarted => None,
+                Progress::Read { .. } => Some("cards"),
+                Progress::Cards { .. } => Some("act"),
+                Progress::Act { .. } => Some("jira"),
+            };
+            if let Some(step_name) = next_step {
+                active_step.take();
+                active_step = Some(
+                    tracing::info_span!(target: "spans", "check.step", step = step_name).entered(),
+                );
+            }
+            Steps::new(state_dir).progressed(progress);
+        });
         drop(active_step);
         let outcome = match report {
-            Err(why) if process::is_halted() => {
-                steps.failed(&why, clock.now());
-                Self::failed(why)
+            Err(failure) if process::is_halted() => {
+                steps.failed(&failure.line, clock.now());
+                Self::failed(failure.line)
             }
-            Err(why) if says_network(&why) && Place::github_gone(state_dir, account) => {
+            Err(failure) if failure.network && Place::github_gone(state_dir, account) => {
                 steps.paused(&Place::GitHub.text(), clock.now());
                 checker.offline();
                 Self::paused(Place::GitHub)
             }
-            Err(why) => {
-                log::action(&format!("check: failed: {why}"));
-                Self::reported(state_dir, None, &why);
-                steps.failed(&why, clock.now());
-                Self::failed(why)
+            Err(failure) => {
+                log::action(&format!("check: failed: {}", failure.line));
+                Self::reported(state_dir, None, &failure.line);
+                steps.failed(&failure.line, clock.now());
+                Self::failed(failure.line)
             }
             Ok(report)
-                if report.read.iter().any(|one| {
-                    one.skipped
-                        .as_deref()
-                        .or(one.error.as_deref())
-                        .is_some_and(says_network)
-                }) && Place::github_gone(state_dir, account) =>
+                if report.read.iter().any(|one| one.network)
+                    && Place::github_gone(state_dir, account) =>
             {
                 steps.paused(&Place::GitHub.text(), clock.now());
                 checker.offline();

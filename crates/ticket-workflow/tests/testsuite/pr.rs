@@ -1460,6 +1460,8 @@ mod pr_read_errors {
         let failed = Error::Failed {
             repo: "acme/api".into(),
             why: "502".into(),
+            reach: prw_core::reach::Reach::Turned,
+            network: false,
         };
         assert_eq!(failed.to_string(), "reading acme/api failed: 502");
         let no_json = Error::NoJson {

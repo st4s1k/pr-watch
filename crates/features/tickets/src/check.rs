@@ -2,7 +2,6 @@ use std::time::Instant;
 
 use prw_core::jira::Fail;
 use prw_core::log::{self, OrLog};
-use prw_core::reach::says_network;
 use prw_core::session::Kind;
 use prw_core::ticketboard::{RoundMe, TicketBoard};
 use prw_errors::Report;
@@ -84,7 +83,7 @@ impl Check<'_> {
         data["failedAt"] = Value::String(clock::stamp(now));
         data["refused"] = Value::Bool(matches!(fail, Fail::Refused(_)));
         Read::keep(conn, &data);
-        if !says_network(&fail.to_string()) {
+        if !fail.is_network() {
             let mut error = Report::new(SOURCE, "error", "My tickets' read of Jira failed");
             error.detail = Some(fail.to_string());
             error.fix_hint = Some("It is tried again at the next check.".into());

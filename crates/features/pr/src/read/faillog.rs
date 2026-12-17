@@ -15,36 +15,42 @@ impl<'a> Faillog<'a> {
         Faillog { repo }
     }
 
-    fn kept(&self, conn: &Db) -> Option<(i64, i64, String)> {
-        let text = keep::Keep::on(conn)
-            .note_get(KIND, self.repo)
-            .ok()
-            .flatten()?;
-        let mut parts = text.splitn(3, '|');
-        let (since, logged) = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
-        Some((since, logged, parts.next()?.to_string()))
+    fn kept(&self, conn: &Db) -> Option<keep::ReadFailing> {
+        keep::Keep::on(conn).read_failing(self.repo).ok().flatten()
     }
 
     fn hour_minute(at: i64) -> String {
         clock::stamp(at)[11..16].to_string()
     }
 
-    pub fn failed(&self, conn: &mut Db, why: &str, now: i64) -> Option<(String, bool)> {
+    pub fn failed(
+        &self,
+        conn: &mut Db,
+        why: &str,
+        network: bool,
+        now: i64,
+    ) -> Option<(String, bool)> {
         let repo = self.repo;
         keep::Keep::on(conn)
             .note_put(keep::READ_TRIED, repo, &now.to_string())
             .or_log("read tried note");
         let (since, said) = match self.kept(conn) {
-            Some((since, logged, old)) if old == why => {
-                if now - logged < REMIND {
+            Some(old) if old.why == why => {
+                if now - old.logged < REMIND {
                     return None;
                 }
-                (since, true)
+                (old.since, true)
             }
             _ => (now, false),
         };
+        let failing = keep::ReadFailing {
+            since,
+            logged: now,
+            network,
+            why: why.to_string(),
+        };
         keep::Keep::on(conn)
-            .note_put(KIND, repo, &format!("{since}|{now}|{why}"))
+            .put_read_failing(repo, &failing)
             .or_log("read fail note");
         let line = if said {
             format!(
@@ -59,7 +65,7 @@ impl<'a> Faillog<'a> {
 
     pub fn worked(&self, conn: &mut Db) -> Option<String> {
         let repo = self.repo;
-        let (since, _, _) = self.kept(conn)?;
+        let failing = self.kept(conn)?;
         keep::Keep::on(conn)
             .note_del(KIND, repo)
             .or_log("read fail note");
@@ -68,7 +74,7 @@ impl<'a> Faillog<'a> {
             .or_log("read tried note");
         Some(format!(
             "{repo} recovered (failing since {} UTC)",
-            Self::hour_minute(since)
+            Self::hour_minute(failing.since)
         ))
     }
 }

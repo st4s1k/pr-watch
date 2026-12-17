@@ -45,6 +45,8 @@ impl Asked {
             Err(
                 prw_core::HostError::NoProgram
                 | prw_core::HostError::TimedOut
+                | prw_core::HostError::Halted(_)
+                | prw_core::HostError::Unreached { .. }
                 | prw_core::HostError::NoNode(_)
                 | prw_core::HostError::Gone(_)
                 | prw_core::HostError::Said(_)

@@ -746,10 +746,6 @@ mod act_merge {
     }
 
     fn github_at(s: &Sandbox, head: &str, change: fn(&mut Value), merge: (&str, u64)) {
-        let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
-        node["reviews"] = json!({"nodes": [review_at("me", "COMMENTED", head), review_at("ann", "APPROVED", head)]});
-        approved_on_main(&mut node);
-        change(&mut node);
         let said = if merge.1 == 0 {
             json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "body": {}})
         } else {
@@ -760,6 +756,14 @@ mod act_merge {
             };
             json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "status": 422, "body": body})
         };
+        github_with(s, head, change, said);
+    }
+
+    fn github_with(s: &Sandbox, head: &str, change: fn(&mut Value), said: Value) {
+        let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
+        node["reviews"] = json!({"nodes": [review_at("me", "COMMENTED", head), review_at("ann", "APPROVED", head)]});
+        approved_on_main(&mut node);
+        change(&mut node);
         let main = main_checks("success");
         open_prs_with(s, &[(number, node)], vec![said, main]);
     }
@@ -990,10 +994,11 @@ mod act_merge {
     #[test]
     fn a_pr_merging_past_its_limit_that_nobody_moves_goes_to_your_call() {
         let s = start(ON);
-        github(
+        github_with(
             &s,
+            "a000167",
             quiet,
-            ("gh was stopped: its check ran past its limit", 1),
+            json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "drop": true}),
         );
         check(&s);
         assert_eq!(state(&s), "merging");

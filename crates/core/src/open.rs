@@ -68,7 +68,9 @@ fn run_opener(command: Command, target: &Path, limit: Duration) -> Result<(), Op
     match process::run_quiet(command, "open", limit) {
         Ok(()) => Ok(()),
         Err(Failed::TimedOut) => Err(OpenError::TimedOut(target.to_path_buf())),
-        Err(Failed::Said(_)) => Err(OpenError::OpenerFailed(target.to_path_buf())),
+        Err(Failed::Halted(_) | Failed::Reach { .. } | Failed::Said(_)) => {
+            Err(OpenError::OpenerFailed(target.to_path_buf()))
+        }
     }
 }
 

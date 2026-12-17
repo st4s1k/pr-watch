@@ -7,6 +7,7 @@ fn the_reviews_errors_keep_their_words() {
     let failure = Failure {
         code: 1,
         line: "the keep said no".into(),
+        network: false,
     };
     assert_eq!(Error::from(failure).to_string(), "the keep said no");
     assert_eq!(

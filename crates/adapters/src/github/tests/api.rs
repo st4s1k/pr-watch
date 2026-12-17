@@ -50,10 +50,26 @@ fn a_refused_graphql_call_says_why_and_its_status() {
         "call": "POST graphql", "status": 401, "body": {"message": "Bad credentials"}
     }]));
 
-    let Err(Failed::Said(said)) = result else {
+    let Err(err) = result else {
         panic!("a refusal");
     };
-    assert_eq!(said, "Bad credentials (HTTP 401)");
+    assert_eq!(err.to_string(), "Bad credentials (HTTP 401)");
+    assert_eq!(err.reach(), prw_core::reach::Reach::Turned);
+    assert!(!err.is_network());
+}
+
+#[test]
+fn a_404_whose_body_says_timed_out_is_not_offline() {
+    let answer = Answer {
+        status: 404,
+        headers: HeaderMap::new(),
+        body: r#"{"message":"timed out"}"#.into(),
+    };
+    let Err(err) = answer.ok() else {
+        panic!("404 fails");
+    };
+    assert!(!err.is_network(), "{err:?}");
+    assert_eq!(err.reach(), prw_core::reach::Reach::Answered, "{err:?}");
 }
 
 #[test]
@@ -108,9 +124,7 @@ fn an_unreachable_host_fails_fast_as_offline() {
     assert!(elapsed < Duration::from_secs(2), "took {elapsed:?}");
     assert!(err.is_network(), "{err:?}");
     assert_eq!(err.reach(), prw_core::reach::Reach::Offline, "{err:?}");
-    let Failed::Said(said) = err else {
-        panic!("expected connect failure, got {err:?}");
-    };
+    let said = err.to_string();
     assert!(
         said.contains("could not reach ghe.example.com")
             || said.contains("error connecting to ghe.example.com"),

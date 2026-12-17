@@ -8,7 +8,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::reach::{reach, says_network, Reach};
+use crate::reach::Reach;
 
 const LOOK: Duration = Duration::from_millis(20);
 const OUTPUT_LIMIT: Duration = Duration::from_secs(10);
@@ -44,7 +44,7 @@ pub fn is_halted() -> bool {
 pub const STOPPED: &str = "was stopped: its check ran past its limit";
 
 fn halted(name: &str) -> Failed {
-    Failed::Said(format!("{name} {STOPPED}"))
+    Failed::Halted(format!("{name} {STOPPED}"))
 }
 
 #[derive(Debug)]
@@ -64,6 +64,8 @@ pub struct Raw {
 #[derive(Debug)]
 pub enum Failed {
     TimedOut,
+    Halted(String),
+    Reach { reach: Reach, why: String },
     Said(String),
 }
 
@@ -71,23 +73,33 @@ impl std::fmt::Display for Failed {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Failed::TimedOut => f.write_str(STOPPED),
-            Failed::Said(why) => f.write_str(why),
+            Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why) => f.write_str(why),
         }
     }
 }
 
 impl Failed {
+    pub fn from_reach(reach: Reach, why: String) -> Failed {
+        if reach == Reach::Answered {
+            Failed::Said(why)
+        } else {
+            Failed::Reach { reach, why }
+        }
+    }
+
     pub fn reach(&self) -> Reach {
         match self {
-            Failed::TimedOut => Reach::Lost,
-            Failed::Said(why) => reach(why),
+            Failed::TimedOut | Failed::Halted(_) => Reach::Lost,
+            Failed::Reach { reach, .. } => *reach,
+            Failed::Said(_) => Reach::Answered,
         }
     }
 
     pub fn is_network(&self) -> bool {
         match self {
             Failed::TimedOut => true,
-            Failed::Said(why) => says_network(why),
+            Failed::Halted(_) | Failed::Said(_) => false,
+            Failed::Reach { reach, .. } => reach.is_network(),
         }
     }
 }
@@ -111,7 +123,10 @@ pub fn run_quiet(mut command: Command, name: &str, limit: Duration) -> Result<()
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|why| Failed::Said(format!("{name} cannot run: {why}")))?;
+        .map_err(|why| Failed::Reach {
+            reach: Reach::Turned,
+            why: format!("{name} cannot run: {why}"),
+        })?;
     let status = wait_child(child, name, limit)?;
     if status.success() {
         Ok(())
@@ -253,7 +268,10 @@ fn spawn_and_wait_until(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|why| Failed::Said(format!("{name} cannot run: {why}")))?;
+        .map_err(|why| Failed::Reach {
+            reach: Reach::Turned,
+            why: format!("{name} cannot run: {why}"),
+        })?;
     let pid = child.id();
     if let Some(mut stdin) = child.stdin.take() {
         let input = input.to_string();

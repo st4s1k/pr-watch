@@ -337,6 +337,8 @@ impl GithubPr<'_> {
             Err(
                 why @ (Error::NoProgram
                 | Error::TimedOut
+                | Error::Halted(_)
+                | Error::Unreached { .. }
                 | Error::NoNode(_)
                 | Error::NotModified(_)
                 | Error::Said(_)

@@ -183,7 +183,7 @@ async fn watcher_reads_account_fresh_on_each_check() {
         fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
             self.checks.fetch_add(1, Ordering::SeqCst);
             if self.offline.load(Ordering::SeqCst) {
-                Err(refused("dial tcp: no such host"))
+                Err(refused("dial tcp: no such host").as_network())
             } else {
                 Ok(report_of(Vec::new()))
             }

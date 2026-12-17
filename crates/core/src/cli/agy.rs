@@ -246,7 +246,7 @@ impl CliProvider for Agy {
             }
             Ok(_) => LoginStatus::SignedOut(LOGGED_OUT.into()),
             Err(Failed::TimedOut) => LoginStatus::SignedOut("agy did not answer in time".into()),
-            Err(Failed::Said(why)) => {
+            Err(Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why)) => {
                 let lower = why.to_lowercase();
                 if ["auth", "login", "sign in", "unauthenticated", "credential"]
                     .iter()
@@ -577,7 +577,9 @@ impl CliProvider for Agy {
         match process::run(command, "agy", USAGE_LIMIT) {
             Ok(reply) => Self::parse_usage_json(&reply.out),
             Err(Failed::TimedOut) => Err(ProviderError::TimedOut),
-            Err(Failed::Said(why)) => Err(ProviderError::Failed(why)),
+            Err(Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why)) => {
+                Err(ProviderError::Failed(why))
+            }
         }
     }
 

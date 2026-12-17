@@ -104,7 +104,9 @@ impl HostProvider {
         match process::run(command, "claude", turn.limit) {
             Ok(reply) => Ok(reply.out),
             Err(Failed::TimedOut) => Err(TurnError::TurnTimedOut(turn.name.to_string())),
-            Err(Failed::Said(why)) => Err(TurnError::Said(why)),
+            Err(Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why)) => {
+                Err(TurnError::Said(why))
+            }
         }
     }
 
@@ -128,7 +130,9 @@ impl HostProvider {
         match process::run(command, "agy", turn.limit) {
             Ok(reply) => Ok(agy_response(&reply.out)),
             Err(Failed::TimedOut) => Err(TurnError::TurnTimedOut(turn.name.to_string())),
-            Err(Failed::Said(why)) => Err(TurnError::Said(why)),
+            Err(Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why)) => {
+                Err(TurnError::Said(why))
+            }
         }
     }
 }

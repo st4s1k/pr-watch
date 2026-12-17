@@ -7,6 +7,7 @@ fn repo(name: &str, start: i64, end: i64, calls: &[(i64, i64, u32)]) -> RepoRead
         end,
         error: None,
         skipped: None,
+        network: false,
         prs: 1,
         calls: calls
             .iter()

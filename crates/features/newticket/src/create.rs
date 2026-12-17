@@ -60,6 +60,7 @@ impl Press<'_> {
             Fail::Refused(_)
             | Fail::NoSite(_)
             | Fail::NoLogin(_)
+            | Fail::Network { .. }
             | Fail::Failed { .. }
             | Fail::Unsupported(_) => {
                 let status = fail
@@ -74,7 +75,7 @@ impl Press<'_> {
                 error.send(self.state_dir);
                 let message = match fail {
                 Fail::Refused(_) | Fail::NoSite(_) | Fail::NoLogin(_) => "Jira refused: your login or its rights do not let you do this. Check your email and token on the setup page, then try again.".to_string(),
-                Fail::Failed { line, .. } => format!("Jira did not answer well ({line}). The draft is kept: try again in a minute."),
+                Fail::Network { line, .. } | Fail::Failed { line, .. } => format!("Jira did not answer well ({line}). The draft is kept: try again in a minute."),
                 Fail::Unsupported(_) => fail.to_string(),
             };
                 Self::answer(409, &message, &json!({}))

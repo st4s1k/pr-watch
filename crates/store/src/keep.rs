@@ -95,6 +95,46 @@ pub const READ_FAILING: &str = "read-failing";
 pub const AUTO_REVIEW: &str = "auto_review";
 pub const READ_TRIED: &str = "read-tried";
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReadFailing {
+    pub since: i64,
+    pub logged: i64,
+    pub network: bool,
+    pub why: String,
+}
+
+impl ReadFailing {
+    pub fn parse(text: &str) -> Option<ReadFailing> {
+        let mut parts = text.splitn(3, '|');
+        let since = parts.next()?.parse().ok()?;
+        let logged = parts.next()?.parse().ok()?;
+        let rest = parts.next()?;
+        let (network, why) = if let Some(why) = rest.strip_prefix("net:1|") {
+            (true, why)
+        } else if let Some(why) = rest.strip_prefix("net:0|") {
+            (false, why)
+        } else {
+            (prw_core::reach::says_network(rest), rest)
+        };
+        Some(ReadFailing {
+            since,
+            logged,
+            network,
+            why: why.to_string(),
+        })
+    }
+
+    pub fn encode(&self) -> String {
+        format!(
+            "{}|{}|net:{}|{}",
+            self.since,
+            self.logged,
+            u8::from(self.network),
+            self.why
+        )
+    }
+}
+
 pub struct Keep<'a, C: AsRx = Db> {
     db: &'a C,
 }
@@ -478,6 +518,16 @@ impl Keep<'_, Db> {
             .map_err(broken)?;
             Ok(())
         })
+    }
+
+    pub fn read_failing(&self, repo: &str) -> Result<Option<ReadFailing>, Failure> {
+        Ok(self
+            .note_get(READ_FAILING, repo)?
+            .and_then(|text| ReadFailing::parse(&text)))
+    }
+
+    pub fn put_read_failing(&self, repo: &str, failing: &ReadFailing) -> Result<(), Failure> {
+        self.note_put(READ_FAILING, repo, &failing.encode())
     }
 
     pub fn note_put(&self, kind: &str, key: &str, value: &str) -> Result<(), Failure> {

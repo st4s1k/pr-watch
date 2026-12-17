@@ -9,7 +9,7 @@ impl WriteAnswer {
     pub(super) fn said(failed: &Failed) -> String {
         match failed {
             Failed::TimedOut => HostError::TimedOut.to_string(),
-            Failed::Said(why) => why.clone(),
+            Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why) => why.clone(),
         }
     }
 

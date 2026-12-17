@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use super::call::Call;
 use crate::keychain::Keychain;
 use prw_core::process::{self, Failed};
+use prw_core::reach::Reach;
 
 const REASON: usize = 300;
 const PAGES: usize = 100;
@@ -84,7 +85,19 @@ impl Answer {
                     .ok()
                     .and_then(|body| body["message"].as_str().map(String::from))
                     .unwrap_or_else(|| self.body.trim().chars().take(REASON).collect());
-                Err(Failed::Said(format!("{said} (HTTP {})", self.status)))
+                let low = said.to_lowercase();
+                let turned = matches!(self.status, 401 | 429 | 500..=599)
+                    || low.contains("rate limit")
+                    || low.contains("try again");
+                let line = format!("{said} (HTTP {})", self.status);
+                if turned {
+                    Err(Failed::Reach {
+                        reach: Reach::Turned,
+                        why: line,
+                    })
+                } else {
+                    Err(Failed::Said(line))
+                }
             }
             _ => Ok(self),
         }
@@ -308,7 +321,14 @@ impl Api {
         if let Some(messages) = Self::graphql_errors(&answer.body) {
             if Self::is_good_status(status) {
                 Self::record_span(&span, Some(status), false, Some("graphql"));
-                return Err(Failed::Said(format!("GraphQL: {messages}")));
+                let line = format!("GraphQL: {messages}");
+                if messages.to_lowercase().contains("rate limit") {
+                    return Err(Failed::Reach {
+                        reach: Reach::Turned,
+                        why: line,
+                    });
+                }
+                return Err(Failed::Said(line));
             }
         }
         let good = Self::is_good_status(status);
@@ -441,7 +461,7 @@ impl Api {
             return Err(SendErr {
                 status: None,
                 why: "halted",
-                failed: Failed::Said(format!("GitHub {}", process::STOPPED)),
+                failed: Failed::Halted(format!("GitHub {}", process::STOPPED)),
             });
         }
         let url = Self::url(host, &call.path);
@@ -575,15 +595,22 @@ impl Api {
     fn failed(host: &str, why: &reqwest::Error) -> Failed {
         let host = Self::named(host);
         if why.is_connect() {
-            if why.is_timeout() {
-                Failed::Said(format!("could not reach {host}"))
+            let line = if why.is_timeout() {
+                format!("could not reach {host}")
             } else {
-                Failed::Said(format!("error connecting to {host}: {why}"))
+                format!("error connecting to {host}: {why}")
+            };
+            Failed::Reach {
+                reach: Reach::Offline,
+                why: line,
             }
         } else if why.is_timeout() {
             Failed::TimedOut
         } else {
-            Failed::Said(format!("no answer from {host}: {why}"))
+            Failed::Reach {
+                reach: Reach::Lost,
+                why: format!("no answer from {host}: {why}"),
+            }
         }
     }
 }

@@ -12,6 +12,10 @@ impl Reach {
     pub fn unanswered(self) -> bool {
         self != Reach::Answered
     }
+
+    pub fn is_network(self) -> bool {
+        matches!(self, Reach::Lost | Reach::Offline)
+    }
 }
 
 const LOST: [&str; 11] = [

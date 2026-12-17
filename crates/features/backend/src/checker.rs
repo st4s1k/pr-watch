@@ -364,7 +364,7 @@ impl Checker {
         let names = keep::Keep::on(ctx.conn).put_names(&read.names, ctx.now)?;
         let answers = Pictures::of(&read.found).apply_beside(ctx, ran_at_read)?;
         let unread = read.unread_repos();
-        let read_well = |repo: &Repo| !unread.iter().any(|(name, _)| name == repo.name.as_str());
+        let read_well = |repo: &Repo| !unread.iter().any(|one| one.repo == repo.name.as_str());
         let looked: Vec<(String, bool)> = repos
             .iter()
             .map(|repo| (repo.name.to_string(), read_well(repo)))

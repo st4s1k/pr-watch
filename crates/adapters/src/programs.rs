@@ -23,7 +23,9 @@ fn verify_signature_with(program: &str, app: &Path, limit: Duration) -> Result<(
     command.args(["--verify", "--deep", "--strict"]).arg(app);
     let raw = process::run_raw(command, "codesign", limit).map_err(|why| match why {
         Failed::TimedOut => SignatureFault::NotRun(format!("codesign {}", process::STOPPED)),
-        Failed::Said(said) => SignatureFault::NotRun(said),
+        Failed::Halted(said) | Failed::Reach { why: said, .. } | Failed::Said(said) => {
+            SignatureFault::NotRun(said)
+        }
     })?;
     if raw.code == 0 {
         return Ok(());
@@ -281,7 +283,9 @@ pub fn install(tool: &str) -> Result<String, ProgramsError> {
     match process::run(command, "the installer", INSTALL) {
         Ok(_) => Ok(format!("{tool} installed with: {}", fix.text())),
         Err(Failed::TimedOut) => Err(ProgramsError::InstallerTimedOut),
-        Err(Failed::Said(why)) => Err(ProgramsError::Said(why)),
+        Err(Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why)) => {
+            Err(ProgramsError::Said(why))
+        }
     }
 }
 

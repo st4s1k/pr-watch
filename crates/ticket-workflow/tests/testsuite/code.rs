@@ -6706,3 +6706,109 @@ mod source_pick_owner {
         assert_eq!(found.len(), 2, "{found:?}");
     }
 }
+
+mod network_drop_owner {
+    use super::code_shape::{code, is_ident, sources};
+
+    fn has_token(text: &str, token: &str) -> bool {
+        let mut rest = text;
+        let bytes = token.as_bytes();
+        while let Some(pos) = rest.find(token) {
+            let before_ok = pos == 0 || !is_ident(rest.as_bytes()[pos - 1]);
+            let after_idx = pos + bytes.len();
+            let after_ok = after_idx >= rest.len() || !is_ident(rest.as_bytes()[after_idx]);
+            if before_ok && after_ok {
+                return true;
+            }
+            rest = &rest[pos + 1..];
+        }
+        false
+    }
+
+    fn has_reach_call(text: &str) -> bool {
+        let mut rest = text;
+        let needle = "reach(";
+        while let Some(pos) = rest.find(needle) {
+            let before = &rest[..pos];
+            let prev = before.as_bytes().last().copied();
+            let is_method = prev == Some(b'.');
+            let is_ident_part = prev.is_some_and(is_ident);
+            let is_other_type = before.ends_with("::") && !before.ends_with("reach::");
+            let is_fn_def = before
+                .trim_end()
+                .strip_suffix("fn")
+                .is_some_and(|head| head.as_bytes().last().copied().is_none_or(|b| !is_ident(b)));
+            if !is_method && !is_ident_part && !is_other_type && !is_fn_def {
+                return true;
+            }
+            rest = &rest[pos + 1..];
+        }
+        false
+    }
+
+    fn allowed(path: &str) -> bool {
+        path.starts_with("crates/core/")
+            || path.starts_with("crates/adapters/")
+            || path == "crates/store/src/keep.rs"
+    }
+
+    fn violations(files: &[(String, String, String)]) -> Vec<String> {
+        let mut out = Vec::new();
+        for (_, path, text) in files {
+            if allowed(path) {
+                continue;
+            }
+            let blanked = code(text);
+            if has_token(&blanked, "says_network") {
+                out.push(format!(
+                    "{path} names `says_network` outside core/adapters/store fallback"
+                ));
+            }
+            if has_reach_call(&blanked) {
+                out.push(format!(
+                    "{path} calls `reach(` outside core/adapters/store fallback"
+                ));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn only_core_adapters_and_store_fallback_read_network_text() {
+        let found = violations(&sources());
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_planted_network_text_reader_outside_owner_fails() {
+        let files = vec![
+            (
+                "prw-adapters".to_string(),
+                "crates/adapters/src/gitcli.rs".to_string(),
+                "fn ok(s: &str) { let _ = prw_core::reach::reach(s); }".to_string(),
+            ),
+            (
+                "prw-store".to_string(),
+                "crates/store/src/keep.rs".to_string(),
+                "fn ok(s: &str) -> bool { prw_core::reach::says_network(s) }".to_string(),
+            ),
+            (
+                "prw-cards".to_string(),
+                "crates/features/cards/src/github.rs".to_string(),
+                "fn bad(s: &str) -> bool { says_network(s) }".to_string(),
+            ),
+            (
+                "prw-push".to_string(),
+                "crates/features/push/src/lease.rs".to_string(),
+                "fn bad2(s: &str) { let _ = reach(s); }".to_string(),
+            ),
+            (
+                "prw-tickets".to_string(),
+                "crates/features/tickets/src/claimask.rs".to_string(),
+                "fn ok2() { let _ = Claims::reach(conn, key); }".to_string(),
+            ),
+        ];
+        let found = violations(&files);
+        assert_eq!(found.len(), 2, "{found:?}");
+    }
+}

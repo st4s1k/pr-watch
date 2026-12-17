@@ -87,6 +87,7 @@ pub struct RepoRead {
     pub end: i64,
     pub error: Option<String>,
     pub skipped: Option<String>,
+    pub network: bool,
     pub prs: usize,
     pub calls: Vec<Call>,
 }

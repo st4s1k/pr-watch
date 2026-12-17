@@ -60,7 +60,9 @@ impl Skip {
                 false,
                 format!("stopped after {} min", CHECK_LIMIT.as_secs() / 60),
             ),
-            Err(Failed::Said(why)) => (false, why),
+            Err(Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why)) => {
+                (false, why)
+            }
         };
         if passed {
             return None;

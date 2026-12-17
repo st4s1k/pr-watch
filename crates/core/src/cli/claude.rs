@@ -302,7 +302,7 @@ impl CliProvider for Claude {
                 LoginStatus::SignedIn(label, expires_at)
             }
             Err(Failed::TimedOut) => LoginStatus::SignedOut("claude did not answer in time".into()),
-            Err(Failed::Said(why)) => {
+            Err(Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why)) => {
                 LoginStatus::SignedOut(why.split_whitespace().collect::<Vec<_>>().join(" "))
             }
         }

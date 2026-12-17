@@ -191,6 +191,8 @@ mod read {
         let failed = Error::Failed {
             repo: "orders".into(),
             why: "GitHub did not answer in time".into(),
+            reach: prw_core::reach::Reach::Lost,
+            network: true,
         };
         assert_eq!(
             got.err().map(|why| why.to_string()),
@@ -208,6 +210,8 @@ mod read {
         let failed = Error::Failed {
             repo: "orders".into(),
             why: "HTTP 502".into(),
+            reach: prw_core::reach::Reach::Turned,
+            network: false,
         };
         assert_eq!(
             got.err().map(|why| why.to_string()),

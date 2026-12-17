@@ -31,6 +31,8 @@ fn ask(answer: Result<Option<ThreadTalk>, Failed>) -> Result<Option<ThreadTalk>,
         Err(
             why @ (Failed::NoProgram
             | Failed::TimedOut
+            | Failed::Halted(_)
+            | Failed::Unreached { .. }
             | Failed::Gone(_)
             | Failed::NotModified(_)
             | Failed::Said(_)

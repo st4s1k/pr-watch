@@ -141,6 +141,8 @@ impl<'a> Ask<'a> {
 
     fn failed(&self, error: HostError) -> Error {
         let repo = self.repo.name.to_string();
+        let reach = error.reach();
+        let network = error.is_network();
         match error {
             HostError::TimedOut if self.began.elapsed() >= self.limit => Error::TimedOut {
                 repo,
@@ -149,9 +151,13 @@ impl<'a> Ask<'a> {
             HostError::TimedOut => Error::Failed {
                 repo,
                 why: HostError::TimedOut.to_string(),
+                reach,
+                network,
             },
             HostError::Garbled { why, .. } => Error::NoJson { repo, why },
             other @ (HostError::NoProgram
+            | HostError::Halted(_)
+            | HostError::Unreached { .. }
             | HostError::NoNode(_)
             | HostError::Gone(_)
             | HostError::NotModified(_)
@@ -160,6 +166,8 @@ impl<'a> Ask<'a> {
             | HostError::Json { .. }) => Error::Failed {
                 repo,
                 why: other.to_string(),
+                reach,
+                network,
             },
         }
     }

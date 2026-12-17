@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use prw_core::config::Settings;
 use prw_core::jira::{adf, Fail, Wrote};
+use prw_core::reach::Reach;
 use prw_types::clock;
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
@@ -219,13 +220,20 @@ impl Jira {
     }
 
     fn read_answer(&self, request: RequestBuilder, limit: Duration) -> Result<JiraReply, JiraErr> {
-        let sent = request.timeout(limit).send().map_err(|why| JiraErr {
-            status: None,
-            why: Self::reqwest_why(&why),
-            fail: Fail::Failed {
+        let sent = request.timeout(limit).send().map_err(|why| {
+            let reach = if why.is_connect() {
+                Reach::Offline
+            } else {
+                Reach::Lost
+            };
+            JiraErr {
                 status: None,
-                line: format!("no answer from {}: {}", self.site, short(&why.to_string())),
-            },
+                why: Self::reqwest_why(&why),
+                fail: Fail::Network {
+                    reach,
+                    line: format!("no answer from {}: {}", self.site, short(&why.to_string())),
+                },
+            }
         })?;
         let code = sent.status().as_u16();
         let body = sent.bytes().map_err(|why| JiraErr {
@@ -235,8 +243,8 @@ impl Jira {
             } else {
                 "closed"
             },
-            fail: Fail::Failed {
-                status: Some(code),
+            fail: Fail::Network {
+                reach: Reach::Lost,
                 line: format!(
                     "the answer from {} was cut off: {}",
                     self.site,

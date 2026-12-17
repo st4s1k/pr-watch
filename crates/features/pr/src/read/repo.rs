@@ -183,10 +183,8 @@ impl<'a> Repo<'a> {
                 JobOut::Batch(batch) => batches.push(batch),
             }
         }
-        let doc = doc_out.ok_or_else(|| Error::Failed {
-            repo: self.target.name.to_string(),
-            why: "no repo document".into(),
-        })?;
+        let doc = doc_out
+            .ok_or_else(|| Error::failed(self.target.name.to_string(), "no repo document"))?;
         batches.insert(0, doc.batch);
 
         let mut new_numbers = Vec::new();

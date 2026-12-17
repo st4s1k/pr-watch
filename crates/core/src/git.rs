@@ -156,6 +156,6 @@ pub trait Git: Send + Sync {
 pub fn said(failed: Failed) -> String {
     match failed {
         Failed::TimedOut => "git took too long".into(),
-        Failed::Said(words) => words,
+        Failed::Halted(words) | Failed::Reach { why: words, .. } | Failed::Said(words) => words,
     }
 }

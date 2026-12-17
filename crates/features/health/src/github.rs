@@ -8,7 +8,9 @@ use crate::problem::Problem;
 fn said(failure: Failed) -> String {
     match failure {
         Failed::TimedOut => "it did not answer in time".into(),
-        Failed::Said(why) => why.split_whitespace().collect::<Vec<_>>().join(" "),
+        Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why) => {
+            why.split_whitespace().collect::<Vec<_>>().join(" ")
+        }
     }
 }
 

@@ -1,6 +1,5 @@
 use crate::registry::Registry;
 use crate::store::Db;
-use prw_core::reach::says_network;
 use prw_core::ticketboard::RoundMe;
 use prw_types::commitsha::CommitSha;
 use prw_types::settings::Repo;
@@ -37,6 +36,13 @@ pub struct AutoBranch {
     pub rebase: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FailedRepo {
+    pub repo: String,
+    pub why: String,
+    pub network: bool,
+}
+
 pub struct Round<'a> {
     pub state_dir: &'a StateDir,
     pub conn: &'a mut Db,
@@ -45,7 +51,7 @@ pub struct Round<'a> {
     pub auto_work: AutoWork,
     pub auto_branch: AutoBranch,
     pub repos: &'a [Repo],
-    pub failed: &'a [(String, String)],
+    pub failed: &'a [FailedRepo],
     pub main_shas: &'a HashMap<String, CommitSha>,
     pub jira_me: Option<&'a RoundMe>,
     pub found: &'a mut dyn Any,
@@ -65,22 +71,17 @@ impl<'a> Round<'a> {
     }
 
     pub fn offline(&self) -> bool {
-        self.failed.iter().any(|(_, why)| says_network(why))
+        self.failed.iter().any(|one| one.network)
     }
 
     pub fn unread(&self) -> Vec<String> {
-        self.failed.iter().map(|(repo, _)| repo.clone()).collect()
+        self.failed.iter().map(|one| one.repo.clone()).collect()
     }
 
     pub fn read_well(&self) -> Vec<&'a Repo> {
         self.repos
             .iter()
-            .filter(|repo| {
-                !self
-                    .failed
-                    .iter()
-                    .any(|(name, _)| name == repo.name.as_str())
-            })
+            .filter(|repo| !self.failed.iter().any(|one| one.repo == repo.name.as_str()))
             .collect()
     }
 }

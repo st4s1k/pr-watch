@@ -22,8 +22,8 @@ use prw_core::githost::GitHost;
 use prw_core::log::{self, OrLog};
 use prw_core::notify::Notice;
 use prw_core::process;
-use prw_core::reach::{reach, Reach};
-use prw_store::check::Place;
+use prw_core::reach::Reach;
+use prw_store::check::{FailedRepo, Place};
 use prw_store::keep;
 use prw_store::loginnote::LoginNote;
 use prw_store::store::Db;
@@ -55,8 +55,8 @@ fn limit() -> Duration {
     Duration::from_secs(secs.unwrap_or(LIMIT_SECS))
 }
 
-fn waits(why: &str) -> bool {
-    matches!(reach(why), Reach::Turned | Reach::Offline)
+fn waits(reach: Reach) -> bool {
+    matches!(reach, Reach::Turned | Reach::Offline)
 }
 
 fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<prw_types::PrNumber> {
@@ -72,6 +72,7 @@ pub struct Repos {
     pub timed: Vec<RepoRead>,
     pub failed: Vec<(String, String)>,
     pub skipped: Vec<(String, String)>,
+    unread_failed: Vec<FailedRepo>,
     stuck: Vec<(String, String)>,
     worked: Vec<String>,
     pub seen: HashSet<String>,
@@ -297,6 +298,7 @@ impl Repos {
             end: took.end,
             error: None,
             skipped: None,
+            network: false,
             prs: 0,
             calls: took.calls,
         };
@@ -309,11 +311,14 @@ impl Repos {
                     self.worked.push(repo.name.to_string());
                 }
             }
-            Err(why) => {
-                let why = why.to_string();
-                let waits = waits(&why);
+            Err(error) => {
+                let reach = error.reach();
+                let network = error.is_network();
+                let why = error.to_string();
+                let waits = waits(reach);
+                one.network = network;
                 if let Some((line, still)) =
-                    Faillog::of(repo.name.as_str()).failed(ctx.conn, &why, ctx.now)
+                    Faillog::of(repo.name.as_str()).failed(ctx.conn, &why, network, ctx.now)
                 {
                     log::action(&line);
                     if waits && still {
@@ -325,6 +330,11 @@ impl Repos {
                         .iter()
                         .map(|number| (repo.name.to_string(), *number, why.clone())),
                 );
+                self.unread_failed.push(FailedRepo {
+                    repo: repo.name.to_string(),
+                    why: why.clone(),
+                    network,
+                });
                 if waits {
                     self.skipped.push((repo.name.to_string(), why.clone()));
                     one.skipped = Some(why);
@@ -383,8 +393,8 @@ impl Repos {
         round.run(Place::Base);
     }
 
-    pub fn unread_repos(&self) -> Vec<(String, String)> {
-        self.failed.iter().chain(&self.skipped).cloned().collect()
+    pub fn unread_repos(&self) -> Vec<FailedRepo> {
+        self.unread_failed.clone()
     }
 
     fn keep_unread(&mut self, now: i64) {

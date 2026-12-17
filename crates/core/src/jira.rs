@@ -1,5 +1,6 @@
 use std::fmt;
 
+use crate::reach::Reach;
 use crate::ticketboard::capability::Capability;
 
 pub mod adf;
@@ -15,6 +16,7 @@ pub enum Fail {
     NoSite(String),
     NoLogin(String),
     Refused(String),
+    Network { reach: Reach, line: String },
     Failed { status: Option<u16>, line: String },
     Unsupported(Capability),
 }
@@ -25,6 +27,7 @@ impl fmt::Display for Fail {
             Fail::NoSite(line)
             | Fail::NoLogin(line)
             | Fail::Refused(line)
+            | Fail::Network { line, .. }
             | Fail::Failed { line, .. } => out.write_str(line),
             Fail::Unsupported(what) => write!(out, "The ticket board cannot {what}."),
         }
@@ -47,7 +50,27 @@ impl Fail {
         match self {
             Fail::Refused(_) => Some(401),
             Fail::Failed { status, .. } => *status,
-            Fail::NoSite(_) | Fail::NoLogin(_) | Fail::Unsupported(_) => None,
+            Fail::NoSite(_) | Fail::NoLogin(_) | Fail::Network { .. } | Fail::Unsupported(_) => {
+                None
+            }
+        }
+    }
+
+    pub fn is_network(&self) -> bool {
+        matches!(self, Fail::Network { .. })
+    }
+
+    pub fn reach(&self) -> Reach {
+        match self {
+            Fail::Network { reach, .. } => *reach,
+            Fail::Refused(_)
+            | Fail::Failed {
+                status: Some(401 | 429 | 500..=599),
+                ..
+            } => Reach::Turned,
+            Fail::NoSite(_) | Fail::NoLogin(_) | Fail::Failed { .. } | Fail::Unsupported(_) => {
+                Reach::Answered
+            }
         }
     }
 }

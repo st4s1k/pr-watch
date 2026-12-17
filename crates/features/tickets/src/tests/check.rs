@@ -60,7 +60,120 @@ fn opened(check: &Check<'_>, conn: &mut Db, board: &dyn TicketBoard) {
 #[test]
 fn an_answer_cut_off_part_way_is_a_pause_not_an_error() {
     let line = "the answer from https://x.atlassian.net was cut off: error decoding response body for url (https://x.atlassian.net/rest/api/3/search/jql)";
-    assert_eq!(errors_after("cut", &failed(line)), 0);
+    let fail = Fail::Network {
+        reach: prw_core::reach::Reach::Lost,
+        line: line.into(),
+    };
+    assert_eq!(errors_after("cut", &fail), 0);
+}
+
+#[test]
+fn jira_failure_kinds_report_errors_only_when_not_a_network_drop() {
+    use prw_core::process::STOPPED;
+    use prw_core::reach::Reach;
+    let cases = [
+        (
+            "timeout",
+            Fail::Network {
+                reach: Reach::Lost,
+                line: "no answer from https://x.test: timed out".into(),
+            },
+            0,
+        ),
+        (
+            "refused",
+            Fail::Network {
+                reach: Reach::Offline,
+                line: "no answer from https://x.test: connection refused".into(),
+            },
+            0,
+        ),
+        (
+            "reset",
+            Fail::Network {
+                reach: Reach::Lost,
+                line: "the answer from https://x.test was cut off: connection reset".into(),
+            },
+            0,
+        ),
+        (
+            "dns",
+            Fail::Network {
+                reach: Reach::Offline,
+                line: "no answer from https://x.test: no such host".into(),
+            },
+            0,
+        ),
+        (
+            "tls",
+            Fail::Network {
+                reach: Reach::Offline,
+                line: "no answer from https://x.test: tls handshake failure".into(),
+            },
+            0,
+        ),
+        (
+            "proxy",
+            Fail::Network {
+                reach: Reach::Offline,
+                line: "no answer from https://x.test: could not resolve proxy".into(),
+            },
+            0,
+        ),
+        (
+            "http401",
+            Fail::Refused("Jira refused the login (HTTP 401)".into()),
+            1,
+        ),
+        (
+            "http403",
+            Fail::Refused("Jira refused the login (HTTP 403)".into()),
+            1,
+        ),
+        (
+            "http404",
+            Fail::Failed {
+                status: Some(404),
+                line: "HTTP 404: Not Found".into(),
+            },
+            1,
+        ),
+        (
+            "http429",
+            Fail::Failed {
+                status: Some(429),
+                line: "HTTP 429: rate limit".into(),
+            },
+            1,
+        ),
+        (
+            "http502",
+            Fail::Failed {
+                status: Some(502),
+                line: "HTTP 502: Bad Gateway".into(),
+            },
+            1,
+        ),
+        (
+            "stopped",
+            Fail::Failed {
+                status: None,
+                line: format!("jira {STOPPED}"),
+            },
+            1,
+        ),
+        (
+            "http404_timed_out_body",
+            Fail::Failed {
+                status: Some(404),
+                line: "HTTP 404: timed out".into(),
+            },
+            1,
+        ),
+    ];
+    for (name, fail, expected) in cases {
+        assert_eq!(errors_after(name, &fail), expected, "{name}");
+    }
 }
 
 #[test]

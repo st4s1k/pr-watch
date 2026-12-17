@@ -1,4 +1,5 @@
 use crate::process::Failed;
+use crate::reach::Reach;
 
 #[derive(Debug, thiserror::Error)]
 pub enum HostError {
@@ -6,6 +7,10 @@ pub enum HostError {
     NoProgram,
     #[error("GitHub did not answer in time")]
     TimedOut,
+    #[error("{0}")]
+    Halted(String),
+    #[error("{why}")]
+    Unreached { reach: Reach, why: String },
     #[error("{0}")]
     NoNode(String),
     #[error("{0}")]
@@ -33,7 +38,40 @@ impl HostError {
     pub fn from_failed(failed: Failed) -> HostError {
         match failed {
             Failed::TimedOut => HostError::TimedOut,
+            Failed::Halted(why) => HostError::Halted(why),
+            Failed::Reach { reach, why } => HostError::Unreached { reach, why },
             Failed::Said(line) => HostError::from_line(line),
+        }
+    }
+
+    pub fn reach(&self) -> Reach {
+        match self {
+            HostError::TimedOut | HostError::Halted(_) => Reach::Lost,
+            HostError::Unreached { reach, .. } => *reach,
+            HostError::NoProgram
+            | HostError::NoNode(_)
+            | HostError::Gone(_)
+            | HostError::NotModified(_)
+            | HostError::Said(_)
+            | HostError::Garbled { .. }
+            | HostError::NotJson
+            | HostError::Json { .. } => Reach::Answered,
+        }
+    }
+
+    pub fn is_network(&self) -> bool {
+        match self {
+            HostError::TimedOut => true,
+            HostError::Unreached { reach, .. } => reach.is_network(),
+            HostError::Halted(_)
+            | HostError::NoProgram
+            | HostError::NoNode(_)
+            | HostError::Gone(_)
+            | HostError::NotModified(_)
+            | HostError::Said(_)
+            | HostError::Garbled { .. }
+            | HostError::NotJson
+            | HostError::Json { .. } => false,
         }
     }
 

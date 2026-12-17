@@ -83,7 +83,13 @@ impl TicketWords<'_> {
             board: jira,
         }
         .stop(conn, key)
-        .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
+        .map_or(Ok(()), |line| {
+            Err(Failure {
+                code: 3,
+                line,
+                network: false,
+            })
+        })
     }
 
     fn pr_staged(
@@ -193,7 +199,11 @@ impl TicketWords<'_> {
         if let Some(line) =
             Self::stops_on(&said).and_then(|key| prw_tickets::Claims::held(&conn, key))
         {
-            return Err(Failure { code: 3, line });
+            return Err(Failure {
+                code: 3,
+                line,
+                network: false,
+            });
         }
         let board = adapters.board();
         let jira = board.signed_in().then_some(board);
@@ -302,6 +312,7 @@ impl TicketWords<'_> {
             .ok_or_else(|| Failure {
                 code: 3,
                 line: Ticket::chat_only(word, key),
+                network: false,
             })
     }
 

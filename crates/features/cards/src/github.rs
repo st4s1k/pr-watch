@@ -24,29 +24,25 @@ pub struct Failing {
 
 impl Failing {
     pub fn of(conn: &Db, repo: &str) -> Option<Failing> {
-        let note = keep::Keep::on(conn)
-            .note_get(keep::READ_FAILING, repo)
-            .ok()??;
-        let why = note.splitn(3, '|').nth(2)?.to_string();
+        let failing = keep::Keep::on(conn).read_failing(repo).ok()??;
         let tried = keep::Keep::on(conn)
             .note_get(keep::READ_TRIED, repo)
             .ok()
             .flatten()
             .and_then(|text| text.parse().ok())
-            .or_else(|| clock::parse(note.split('|').nth(1)?))
             .unwrap_or_default();
         Some(Failing {
-            kind: Self::kind_of(&why),
-            why,
+            kind: Self::kind_of(&failing.why, failing.network),
+            why: failing.why,
             tried,
         })
     }
 
-    fn kind_of(why: &str) -> &'static str {
-        let why = why.to_lowercase();
-        if prw_core::reach::says_network(&why) {
+    fn kind_of(why: &str, network: bool) -> &'static str {
+        if network {
             return "offline";
         }
+        let why = why.to_lowercase();
         KINDS
             .iter()
             .find(|(_, words)| words.iter().any(|word| why.contains(word)))
@@ -85,3 +81,7 @@ pub fn block(repos: &[Value], tried: Option<i64>) -> Value {
         "asOf": as_of, "triedAt": tried.map(clock::stamp),
     })
 }
+
+#[cfg(test)]
+#[path = "tests/github.rs"]
+mod tests;

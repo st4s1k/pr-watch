@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A network drop is told once, where the answer comes in
+- **Changed** Nothing changes for you in normal use. Each adapter now sets the network status
+  once instead of six readers parsing error text.
+- **Fixed** A GitHub 404 answer whose body says "timed out" is no longer treated as offline.
+
 ### A session's command takes your GitHub name from what PR Watch kept
 
 - **Fixed** Each command a session ran asked GitHub who you are first, about 1 second each. It now takes the name PR Watch kept from its last check, and asks GitHub only when that is over an hour old or a write must be checked.

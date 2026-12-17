@@ -63,6 +63,7 @@ fn a_skipped_repo_does_not_fail_the_read_step() {
         end: 0,
         error: None,
         skipped: Some("gh: HTTP 502".into()),
+        network: false,
         prs: 0,
         calls: Vec::new(),
     };

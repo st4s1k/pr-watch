@@ -33,6 +33,7 @@ impl Check for FourSteps {
             end: 0,
             error: None,
             skipped: None,
+            network: false,
             prs: 0,
             calls: Vec::new(),
         }];
@@ -203,6 +204,7 @@ fn offline_check_triggers_rate_limit_probe_and_pauses() {
                     end: 0,
                     error: None,
                     skipped: Some("dial tcp: no such host".into()),
+                    network: true,
                     prs: 0,
                     calls: Vec::new(),
                 }],
@@ -272,7 +274,7 @@ fn offline_err_closes_steps_and_pauses() {
 
     impl Check for OfflineErr {
         fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
-            Err(refused("dial tcp: no such host"))
+            Err(refused("dial tcp: no such host").as_network())
         }
 
         fn offline(&self) {
@@ -336,6 +338,7 @@ fn lost_answer_triggers_rate_limit_probe_and_pauses() {
                 end: 0,
                 error: Some("no answer from github.com: connection closed".into()),
                 skipped: None,
+                network: true,
                 prs: 0,
                 calls: Vec::new(),
             }];
@@ -646,4 +649,96 @@ fn login_ends_notice_respects_notifications_off_and_working_hours_and_window() {
         &Scripted::gauge(&[], None),
     );
     let _ = std::fs::remove_dir_all(&dir_none);
+}
+
+#[test]
+fn round_pauses_only_on_network_flag_not_error_words() {
+    use prw_core::githost::MockGitHost;
+    use prw_pr::check::{JiraStep, RepoRead};
+    use std::collections::{HashMap, HashSet};
+
+    struct OneRead {
+        why: &'static str,
+        network: bool,
+    }
+
+    impl Check for OneRead {
+        fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+            Ok(Report {
+                repos: 1,
+                calls: 0,
+                names: 0,
+                read: vec![RepoRead {
+                    name: "orders".into(),
+                    start: 0,
+                    end: 0,
+                    error: Some(self.why.into()),
+                    skipped: None,
+                    network: self.network,
+                    prs: 0,
+                    calls: Vec::new(),
+                }],
+                unread: Vec::new(),
+                seen: HashSet::new(),
+                failed: vec![("orders".into(), self.why.into())],
+                stuck: Vec::new(),
+                worked: Vec::new(),
+                prs: Vec::new(),
+                found: Vec::new(),
+                before: HashMap::new(),
+                jira: JiraStep::skipped(""),
+                main: Vec::new(),
+            })
+        }
+
+        fn offline(&self) {}
+    }
+
+    let dir = std::env::temp_dir().join(format!("prw-round-table-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
+    )
+    .unwrap();
+    let state_dir = StateDir::new(&dir);
+
+    let cases = [
+        ("timeout", "GitHub did not answer in time", true, true),
+        ("refused", "connection refused", true, true),
+        ("reset", "connection reset", true, true),
+        ("dns", "no such host", true, true),
+        ("tls", "tls handshake failure", true, true),
+        ("proxy", "could not resolve proxy", true, true),
+        ("http401", "HTTP 401", false, false),
+        ("http403", "HTTP 403", false, false),
+        ("http404", "HTTP 404", false, false),
+        ("http429", "HTTP 429", false, false),
+        ("http502", "HTTP 502", false, false),
+        ("rate_limit", "API rate limit exceeded", false, false),
+        ("own_limit", "reading orders took over 4 min", false, false),
+        (
+            "stopped",
+            "GitHub was stopped: its check ran past its limit",
+            false,
+            false,
+        ),
+        ("http404_timed_out", "timed out (HTTP 404)", false, false),
+    ];
+    for (name, why, network, expected_paused) in cases {
+        let mut account = MockGitHost::new();
+        account.expect_unreachable().returning(|_| true);
+        let outcome = Outcome::run(
+            &state_dir,
+            &OneRead { why, network },
+            &FixedClock(1_800_000_000),
+            &MockNotifier::new(),
+            Some(&account),
+            false,
+            &Gauge::own(),
+        );
+        assert_eq!(outcome.paused.is_some(), expected_paused, "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

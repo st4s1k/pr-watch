@@ -58,7 +58,9 @@ impl<'a> Messenger<'a> {
             .message(self.state_dir, &Self::prompt(to, text), &name)
             .map_err(|why| match why {
                 Failed::TimedOut => MessengerError::TimedOut(MESSAGE_LIMIT),
-                Failed::Said(said) => MessengerError::Said(said),
+                Failed::Halted(said) | Failed::Reach { why: said, .. } | Failed::Said(said) => {
+                    MessengerError::Said(said)
+                }
             })?;
         Self::verdict(&reply)
     }

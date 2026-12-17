@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use prw_core::git::{said, Git};
-use prw_core::reach::reach;
 use prw_types::CommitSha;
 
 use crate::Error;
@@ -41,8 +40,9 @@ impl Sent {
                     }
                     return Ok(Sent::Lost);
                 }
+                let unanswered = why.reach().unanswered();
                 let words = said(why);
-                if reach(&words).unanswered() {
+                if unanswered {
                     Err(Error::Git(words))
                 } else {
                     Ok(Sent::Refused(words))

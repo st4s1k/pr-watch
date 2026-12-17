@@ -119,10 +119,136 @@ fn a_cut_node_is_reported_as_not_read() {
 
 #[test]
 fn only_a_wait_skips_a_repo_and_an_answer_of_github_fails_the_check() {
-    assert!(waits("reading docs failed: gh: HTTP 502"));
-    assert!(waits("reading docs failed: dial tcp: no such host"));
-    assert!(!waits("reading docs failed: gh: HTTP 404"));
-    assert!(!waits("reading docs failed: took too long"));
+    use prw_core::reach::Reach;
+    assert!(waits(Reach::Turned));
+    assert!(waits(Reach::Offline));
+    assert!(!waits(Reach::Answered));
+    assert!(!waits(Reach::Lost));
+}
+
+#[test]
+fn repo_read_errors_record_network_and_waits_from_host_error() {
+    use prw_core::process::{Failed, STOPPED};
+    use prw_core::reach::Reach;
+    let cases = [
+        ("timeout", Failed::TimedOut, false, true),
+        (
+            "refused",
+            Failed::Reach {
+                reach: Reach::Offline,
+                why: "connection refused".into(),
+            },
+            true,
+            true,
+        ),
+        (
+            "reset",
+            Failed::Reach {
+                reach: Reach::Lost,
+                why: "connection reset".into(),
+            },
+            false,
+            true,
+        ),
+        (
+            "dns",
+            Failed::Reach {
+                reach: Reach::Offline,
+                why: "no such host".into(),
+            },
+            true,
+            true,
+        ),
+        (
+            "tls",
+            Failed::Reach {
+                reach: Reach::Offline,
+                why: "tls handshake failure".into(),
+            },
+            true,
+            true,
+        ),
+        (
+            "proxy",
+            Failed::Reach {
+                reach: Reach::Offline,
+                why: "could not resolve proxy".into(),
+            },
+            true,
+            true,
+        ),
+        (
+            "http401",
+            Failed::Reach {
+                reach: Reach::Turned,
+                why: "Bad credentials (HTTP 401)".into(),
+            },
+            true,
+            false,
+        ),
+        (
+            "http403",
+            Failed::Said("Forbidden (HTTP 403)".into()),
+            false,
+            false,
+        ),
+        (
+            "http404",
+            Failed::Said("Not Found (HTTP 404)".into()),
+            false,
+            false,
+        ),
+        (
+            "http429",
+            Failed::Reach {
+                reach: Reach::Turned,
+                why: "Too Many Requests (HTTP 429)".into(),
+            },
+            true,
+            false,
+        ),
+        (
+            "http502",
+            Failed::Reach {
+                reach: Reach::Turned,
+                why: "Bad Gateway (HTTP 502)".into(),
+            },
+            true,
+            false,
+        ),
+        (
+            "rate_limit",
+            Failed::Reach {
+                reach: Reach::Turned,
+                why: "API rate limit exceeded (HTTP 403)".into(),
+            },
+            true,
+            false,
+        ),
+        (
+            "stopped",
+            Failed::Halted(format!("GitHub {STOPPED}")),
+            false,
+            false,
+        ),
+        (
+            "http404_timed_out",
+            Failed::Said("timed out (HTTP 404)".into()),
+            false,
+            false,
+        ),
+    ];
+    for (name, failed, expected_waits, expected_network) in cases {
+        let host_err = HostError::from_failed(failed);
+        assert_eq!(waits(host_err.reach()), expected_waits, "{name} waits");
+        assert_eq!(host_err.is_network(), expected_network, "{name} network");
+    }
+    let own_limit = crate::Error::TimedOut {
+        repo: "orders".into(),
+        limit: "4 min".into(),
+    };
+    assert!(!waits(own_limit.reach()));
+    assert!(!own_limit.is_network());
 }
 
 #[test]

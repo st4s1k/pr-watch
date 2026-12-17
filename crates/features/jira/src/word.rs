@@ -31,6 +31,7 @@ use crate::worklog::Worklog;
 pub fn failure(fail: Fail) -> Failure {
     match fail {
         Fail::NoSite(line) | Fail::NoLogin(line) | Fail::Refused(line) => refused(line),
+        Fail::Network { line, .. } => usage(line).as_network(),
         Fail::Failed { line, .. } => usage(line),
         unsupported @ Fail::Unsupported(_) => usage(unsupported),
     }

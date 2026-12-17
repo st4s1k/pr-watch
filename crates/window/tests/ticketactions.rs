@@ -212,7 +212,10 @@ fn stuck_row_opens_in_jira_instead_of_moving() {
 fn a_failed_move_has_a_line_of_its_own_under_the_row() {
     let high = |tickets: Tickets, name: &str| {
         let (harness, _, _) = window_on(name, tickets);
-        harness.get_by_label("Close the old baskets").rect().height()
+        harness
+            .get_by_label("Close the old baskets")
+            .rect()
+            .height()
     };
     let failed = only(&["API-211"]);
     let mut quiet = only(&["API-211"]);

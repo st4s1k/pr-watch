@@ -3163,12 +3163,16 @@ fn a_pressed_group_is_as_left_after_a_restart() {
         .get_by_role_and_label(egui::Role::Button, "[API-5] Cancel an order")
         .click();
     harness.run_steps(3);
-    assert!(harness.query_by_label("Settle the refunds ledger").is_none());
+    assert!(harness
+        .query_by_label("Settle the refunds ledger")
+        .is_none());
     drop(harness);
 
     let harness = start(layout);
     assert!(
-        harness.query_by_label("Settle the refunds ledger").is_none(),
+        harness
+            .query_by_label("Settle the refunds ledger")
+            .is_none(),
         "the story is as left"
     );
     assert!(

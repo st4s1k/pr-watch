@@ -228,6 +228,36 @@ impl Real {
         }
     }
 
+    fn aim_session_target(&self, run: &mut Command, label: &str) {
+        let disk = BuildsDisk::here();
+        if !disk.mounted() {
+            return;
+        }
+        let Some(target) = disk.session_target(
+            label,
+            &self.dir,
+            &self.ship.work,
+            &self.ship.lane.dev,
+            &self.ship.lane.fix,
+            !self.pauses.is_empty(),
+        ) else {
+            return;
+        };
+        let tools = self.tools().to_path_buf();
+        let tag = self.ship.lane.tag.clone();
+        let loud = self.ship.loud;
+        let say_line = |line: &str| {
+            Ship::line_out(&tools, &tag, line, loud);
+        };
+        disk.ready(
+            &std::env::current_exe().unwrap_or_default(),
+            &say_line,
+            || std::thread::sleep(Duration::from_secs(10)),
+        );
+        disk.seed_builds_target(&target, Some(&self.ship.work), &say_line);
+        run.env("CARGO_TARGET_DIR", target);
+    }
+
     fn from_ant() -> String {
         let ran = Command::new("ant")
             .args(["auth", "print-credentials", "--access-token"])
@@ -762,19 +792,7 @@ impl Sessions for Real {
             .env("PAGER", "cat")
             .env("GIT_PAGER", "cat")
             .env("NEXTEST_PAGER", "cat");
-        let disk = BuildsDisk::here();
-        if disk.mounted() {
-            if let Some(target) = disk.session_target(
-                label,
-                &self.dir,
-                &self.ship.work,
-                &self.ship.lane.dev,
-                &self.ship.lane.fix,
-                !self.pauses.is_empty(),
-            ) {
-                run.env("CARGO_TARGET_DIR", target);
-            }
-        }
+        self.aim_session_target(&mut run, label);
         run.env_remove("PR_WATCH_TOOLS")
             .env_remove("HELD")
             .env_remove("PRW_SESSION_LOOP");

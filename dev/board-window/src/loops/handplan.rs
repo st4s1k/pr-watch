@@ -17,8 +17,9 @@ use crate::session::flags::Flags;
 use crate::session::{End, Opts};
 use crate::ship::lane::Lane;
 use crate::ship::world::Real as Ship;
+use crate::warmseed::{RealSeed, SeedWorld, WarmSeed};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const USAGE: &str = "plan: usage: prw-dev run plan <id> <folder> [--wrong \"<why>\"]";
 const FOLDERS: [&str; 5] = ["app", "bugs", "tests", "tools", "refactor"];
@@ -27,6 +28,7 @@ pub trait HandWorld {
     fn say(&mut self, line: &str);
     fn session(&mut self, task: &str, label: &str, opts: Opts) -> End;
     fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>>;
+    fn seed(&mut self) {}
 }
 
 struct RealHand<'a> {
@@ -51,6 +53,11 @@ impl HandWorld for RealHand<'_> {
 
     fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
         LaneStart(self.ship).touched(from, to, paths)
+    }
+
+    fn seed(&mut self) {
+        let say = |line: &str| files::say(&self.ship.q.tools, line);
+        HandItem::seed_folder(&self.ship.q.tools, self.folder, &RealSeed::with_say(&say));
     }
 }
 
@@ -134,6 +141,31 @@ impl Plans for HandItem<'_> {
 }
 
 impl HandItem<'_> {
+    pub fn seed_folder(tools: &Path, folder: &Path, w: &dyn SeedWorld) {
+        let folder_name = folder
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        for inside in ["", "dev/board-window"] {
+            if !inside.is_empty() && !folder.join(inside).join("Cargo.toml").is_file() {
+                continue;
+            }
+            let rel = if inside.is_empty() {
+                PathBuf::from("target")
+            } else {
+                Path::new(inside).join("target")
+            };
+            let target = folder.join(&rel);
+            let candidates = WarmSeed::hand_candidates(folder, tools, &rel);
+            WarmSeed::seed(
+                w,
+                &target,
+                &WarmSeed::label_of(folder_name, &rel),
+                &candidates,
+            );
+        }
+    }
+
     pub fn answer(&mut self, wrong: &str) -> (i32, String) {
         let q = &self.ship.q;
         let state = DevHome::of(&q.tools).join("state");
@@ -145,6 +177,7 @@ impl HandItem<'_> {
         let (code, told) = if building {
             (1, self.failed("a runner is building it now"))
         } else {
+            self.w.seed();
             self.planned(wrong)
         };
         if code != 0 {

@@ -2279,3 +2279,27 @@ fn a_ship_of_another_commit_does_not_free_the_folder() {
     assert!(t.asleep.join("target").exists(), "the agent builds on");
     let _ = fs::remove_dir_all(&t.dir);
 }
+
+#[test]
+fn deleting_a_clone_that_frees_nothing_reports_zero_gb_freed() {
+    let dir = temp("clone-zero-gb");
+    let tools = dir.join("clone/dev");
+    let builds = dir.join("builds");
+    let old = full_folder(&builds.join("f1"), 10);
+    let _seed = full_folder(&builds.join("f2"), 1);
+    fs::write(old.join("target/big.bin"), vec![1u8; 2_000_000]).unwrap();
+    let said = TargetSweep::net_at(
+        &Fake {
+            builds: builds.clone(),
+            builds_free: Some(9.0),
+            ..idle(0)
+        },
+        &tools,
+        &[dir.join("work")],
+    );
+    assert!(
+        said.contains("0.0 GB freed (builds disk 9 GB free)"),
+        "{said}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

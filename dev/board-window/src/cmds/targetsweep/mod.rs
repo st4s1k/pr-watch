@@ -1,5 +1,5 @@
-mod busy;
-mod disk;
+pub(crate) mod busy;
+pub(crate) mod disk;
 mod room;
 mod worktrees;
 mod world;
@@ -17,7 +17,9 @@ use crate::cmds::files::say;
 use crate::error::IoAt;
 use crate::loops::cmd::LoopCmd;
 use crate::ship::cargo::Cargo;
+use crate::warmseed::{RealSeed, WarmSeed};
 use crate::Error;
+use num_traits::ToPrimitive;
 use std::fs;
 use std::io::Read;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -196,6 +198,7 @@ impl TargetSweep {
         let Some(program) = Self::sweeper(cargo) else {
             return Ok(String::new());
         };
+        Self::seed_before_stamp(tools, folder, disk);
         for (_, target) in Self::roots(tools, folder, disk) {
             for f in &Disk::fingerprints(&target) {
                 Disk::unread(f);
@@ -205,6 +208,39 @@ impl TargetSweep {
             }
         }
         Ok(String::new())
+    }
+
+    fn seed_before_stamp(tools: &Path, folder: &Path, disk: &Path) {
+        if !disk.is_dir() {
+            return;
+        }
+        let Some(twin) = Self::twin(tools, folder, disk) else {
+            return;
+        };
+        let Some(folder_name) = twin.file_name().and_then(|n| n.to_str()) else {
+            return;
+        };
+        let work = folder.parent();
+        let say_line = |line: &str| say(tools, line);
+        let seed_world = RealSeed::with_say(&say_line);
+        for inside in ["", "dev/board-window"] {
+            if !folder.join(inside).join("Cargo.toml").is_file() {
+                continue;
+            }
+            let rel = if inside.is_empty() {
+                PathBuf::from("target")
+            } else {
+                Path::new(inside).join("target")
+            };
+            let target = twin.join(&rel);
+            let candidates = WarmSeed::candidates_in(disk, &rel, folder_name, work);
+            WarmSeed::seed(
+                &seed_world,
+                &target,
+                &WarmSeed::label_of(folder_name, &rel),
+                &candidates,
+            );
+        }
     }
 
     pub fn used(tools: &Path, cargo: &Path, disk: &Path, folder: &Path) -> Result<String, Error> {
@@ -250,7 +286,37 @@ impl TargetSweep {
         Ok(String::new())
     }
 
-    fn delete(tools: &Path, target: &Path, why: &str) -> Option<String> {
+    fn free_of(w: &dyn World, target: &Path, on_builds: bool) -> Option<f64> {
+        if on_builds {
+            w.builds_free_gb()
+        } else {
+            Some(w.free_gb(target.parent().unwrap_or(target)))
+        }
+    }
+
+    fn freed_gb(
+        w: &dyn World,
+        target: &Path,
+        on_builds: bool,
+        size: u64,
+        before: Option<f64>,
+    ) -> String {
+        let size_gb = size.to_f64().unwrap_or_default() / 1e9;
+        let after = Self::free_of(w, target, on_builds);
+        let gb = match (before, after) {
+            (Some(b), Some(a)) => (a - b).max(0.0).min(size_gb),
+            _ => size_gb,
+        };
+        format!("{gb:.1}")
+    }
+
+    fn delete(
+        w: &dyn World,
+        tools: &Path,
+        target: &Path,
+        on_builds: bool,
+        why: &str,
+    ) -> Option<String> {
         let name = target.file_name()?.to_string_lossy();
         let gone = if name.ends_with(GONE) {
             target.to_path_buf()
@@ -265,11 +331,12 @@ impl TargetSweep {
             return None;
         }
         let size = Disk::size(&gone);
+        let before = Self::free_of(w, target, on_builds);
         let line = match fs::remove_dir_all(&gone) {
             Ok(()) => format!(
                 "target-sweep: deleted {}, {} GB freed ({why})",
                 target.display(),
-                Disk::gb(size)
+                Self::freed_gb(w, target, on_builds, size, before)
             ),
             Err(e) => format!("target-sweep: could not delete {}: {e}", gone.display()),
         };
@@ -277,10 +344,17 @@ impl TargetSweep {
         Some(line)
     }
 
-    fn delete_but_release(tools: &Path, target: &Path, why: &str) -> Option<String> {
+    fn delete_but_release(
+        w: &dyn World,
+        tools: &Path,
+        target: &Path,
+        on_builds: bool,
+        why: &str,
+    ) -> Option<String> {
         if !target.ends_with("dev/board-window/target") {
-            return Self::delete(tools, target, why);
+            return Self::delete(w, tools, target, on_builds, why);
         }
+        let before = Self::free_of(w, target, on_builds);
         let mut size = 0;
         for entry in fs::read_dir(target).ok()?.flatten() {
             if entry.file_name() == "release" {
@@ -297,7 +371,7 @@ impl TargetSweep {
         let line = format!(
             "target-sweep: deleted {} but release, {} GB freed ({why})",
             target.display(),
-            Disk::gb(size)
+            Self::freed_gb(w, target, on_builds, size, before)
         );
         (size > 0).then(|| {
             say(tools, &line);
@@ -306,13 +380,14 @@ impl TargetSweep {
     }
 
     pub fn drop_at(w: &dyn World, tools: &Path, folder: &Path) -> String {
-        let targets = Self::targets(tools, folder, &w.builds_disk());
+        let disk = w.builds_disk();
+        let targets = Self::targets(tools, folder, &disk);
         if targets.is_empty() || Busy::in_use(w, folder) {
             return String::new();
         }
         targets
             .iter()
-            .filter_map(|t| Self::delete(tools, t, "job ended"))
+            .filter_map(|t| Self::delete(w, tools, t, Room::on_builds(t, &disk), "job ended"))
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -590,9 +665,9 @@ impl TargetSweep {
         entries.sort_by_key(|c| std::cmp::Reverse(c.newest));
         let mut seeds = vec![];
         for on_builds in [false, true] {
-            let newest = entries.iter().position(|c| {
-                c.on_builds == on_builds && !Disk::fingerprints(&c.target).is_empty()
-            });
+            let newest = entries
+                .iter()
+                .position(|c| c.on_builds == on_builds && Disk::has_fingerprints(&c.target));
             seeds.extend(newest);
         }
         seeds
@@ -637,9 +712,9 @@ impl TargetSweep {
             };
             if ok {
                 said.extend(if c.kind == Kind::Waiting {
-                    Self::delete_but_release(tools, &c.target, &c.why)
+                    Self::delete_but_release(w, tools, &c.target, c.on_builds, &c.why)
                 } else {
-                    Self::delete(tools, &c.target, &c.why)
+                    Self::delete(w, tools, &c.target, c.on_builds, &c.why)
                 });
             }
         }

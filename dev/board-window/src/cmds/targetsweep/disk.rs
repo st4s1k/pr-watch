@@ -35,6 +35,14 @@ impl Disk {
         found
     }
 
+    pub fn has_fingerprints(target: &Path) -> bool {
+        Self::profiles(target)
+            .into_iter()
+            .flat_map(|p| Self::subdirs(&p.join(".fingerprint")))
+            .flat_map(|u| fs::read_dir(u).into_iter().flatten().flatten())
+            .any(|e| e.path().is_file())
+    }
+
     pub fn fingerprints(target: &Path) -> Vec<PathBuf> {
         let units = Self::profiles(target)
             .into_iter()

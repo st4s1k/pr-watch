@@ -8,10 +8,15 @@ struct Fake {
     labels: Vec<String>,
     tasks: Vec<String>,
     fails: bool,
+    seeded: u32,
 }
 
 impl HandWorld for Fake {
     fn say(&mut self, _line: &str) {}
+
+    fn seed(&mut self) {
+        self.seeded += 1;
+    }
 
     fn session(&mut self, task: &str, label: &str, _opts: Opts) -> End {
         self.labels.push(label.to_string());
@@ -179,4 +184,55 @@ fn an_item_a_runner_is_building_is_refused() {
         (1, "FAILED One thing · a runner is building it now")
     );
     assert!(!held(&world));
+    assert_eq!(fake.seeded, 0);
+}
+
+struct CopyWorld;
+
+impl crate::warmseed::SeedWorld for CopyWorld {
+    fn busy(&self, _: &Path) -> bool {
+        false
+    }
+    fn rustc(&self) -> Option<String> {
+        Some("rustc 1.99.1".to_string())
+    }
+    fn clone_dir(&self, from: &Path, to: &Path) -> bool {
+        std::process::Command::new("/bin/cp")
+            .args(["-R", "-p"])
+            .arg(from)
+            .arg(to)
+            .status()
+            .is_ok_and(|s| s.success())
+    }
+    fn say(&self, _: &str) {}
+}
+
+#[test]
+fn hand_plan_seeds_a_fresh_worktree_also_without_a_plan() {
+    let world = World::new("seed-s");
+    let (fake, code, told) = world.answer("S", "", "");
+    assert_eq!(code, 0, "{told}");
+    assert_eq!(fake.seeded, 1);
+
+    let dir = std::env::temp_dir().join(format!("prw-hand-seed-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let tools = dir.join("clone/dev");
+    let work = dir.join("work");
+    let fresh = work.join("my-item");
+    let warm = dir.join("clone/target");
+    fs::create_dir_all(&tools).unwrap();
+    fs::create_dir_all(&fresh).unwrap();
+    fs::create_dir_all(warm.join("debug/.fingerprint/dep-1")).unwrap();
+    fs::write(warm.join("debug/.fingerprint/dep-1/lib-dep"), "ok").unwrap();
+    fs::write(
+        warm.join(".rustc_info.json"),
+        serde_json::json!({"outputs": {"1": {"stdout": "rustc 1.99.1"}}}).to_string(),
+    )
+    .unwrap();
+
+    HandItem::seed_folder(&tools, &fresh, &CopyWorld);
+    assert!(fresh
+        .join("target/debug/.fingerprint/dep-1/lib-dep")
+        .is_file());
+    let _ = fs::remove_dir_all(&dir);
 }

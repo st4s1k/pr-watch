@@ -1,6 +1,7 @@
 use crate::diskfull::DiskFull;
 use crate::error::{Error, IoAt};
 use crate::ship::hold::TURN;
+use crate::warmseed::{RealSeed, WarmSeed};
 use std::ffi::OsStr;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
@@ -209,6 +210,32 @@ impl BuildsDisk {
         )
     }
 
+    pub fn seed_builds_target(
+        &self,
+        target: &Path,
+        work: Option<&Path>,
+        say: &dyn Fn(&str),
+    ) -> bool {
+        let Ok(rest) = target.strip_prefix(&self.mount) else {
+            return false;
+        };
+        let mut parts = rest.components();
+        let Some(folder) = parts.next().and_then(|c| c.as_os_str().to_str()) else {
+            return false;
+        };
+        let rel = parts.as_path();
+        if rel.as_os_str().is_empty() {
+            return false;
+        }
+        let candidates = WarmSeed::candidates_in(&self.mount, rel, folder, work);
+        WarmSeed::seed(
+            &RealSeed::with_say(say),
+            target,
+            &WarmSeed::label_of(folder, rel),
+            &candidates,
+        )
+    }
+
     pub fn aim(&self, cmd: &mut Command) {
         let program = std::env::current_exe().unwrap_or_default();
         let say = |line: &str| {
@@ -220,8 +247,16 @@ impl BuildsDisk {
         if !self.mounted() {
             return;
         }
-        if let Some(target) = Self::root_of(cmd).and_then(|root| self.target_for(&root)) {
-            cmd.env("CARGO_TARGET_DIR", target);
+        if let Some(root) = Self::root_of(cmd) {
+            if let Some(target) = self.target_for(&root) {
+                let work = fs::canonicalize(&root).ok().and_then(|r| {
+                    r.ancestors()
+                        .find(|folder| folder.join(".git").exists())
+                        .and_then(|top| top.parent().map(Path::to_path_buf))
+                });
+                self.seed_builds_target(&target, work.as_deref(), &say);
+                cmd.env("CARGO_TARGET_DIR", target);
+            }
         }
     }
 

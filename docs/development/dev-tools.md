@@ -729,7 +729,7 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
   nothing changed for 24 hours. Under 30 GB free disk it skips the wait for the targets on the main disk; under 10 GB
   free on the builds disk, for the targets on that disk. It deletes the oldest first, reads the free space again after
   each delete and stops at 40 GB (main disk) or 20 GB (builds disk). The newest full target of each disk always stays.
-  Each delete is one queue.log line with the GB.
+  Each delete is one queue.log line with the GB, capped at how much free space came back.
   It also sweeps the main checkout's `target/`, `dev/ticketboard/crates/ticketboard/target/`,
   `dev/board-window/target/debug`, `dev/board-window/target/tmp`, and any leftover old target folder under the same
   rules. It keeps `dev/board-window/target/release` and skips only a target that a running process works in or names.
@@ -754,6 +754,8 @@ target, as none gives main-disk space back until a compact. The image does not s
 compacts it first, and so does `target-sweep net` at 20 GB of waste.
 
 Each work folder builds in its own twin, `tools` and `tools-N` too (2026-12-04). Workers on different commits overwrite each other's test binaries in a shared folder, so a check ran another worker's code. A shared `tools-shared` folder (2026-12-03) took 150 s at load 36 with three workers from empty; sccache took 208 s at load 97, so the cache was not kept.
+
+An empty target starts warm as an APFS clone (`cp -c -R -p`) of the newest idle target on the same volume with the same rustc (`board-window/src/warmseed.rs`). The builds disk seeds before `target-sweep stamp`, in `BuildsDisk::aim`, and at runner agent session start. Hand builds seed in `prw-dev run plan` from another hand worktree or the main checkout. Each clone writes to a temp folder beside the target, removes `sweep.timestamp`, and renames when whole. Each seeded folder logs one `starts warm from` line in `queue.log`.
 
 A full disk (2026-11-26): the linker ran out of room and the runner read it as a failing test. Now a check whose log
 holds "No space left on device" or errno=28 is not a failing commit (`board-window/src/diskfull.rs`):

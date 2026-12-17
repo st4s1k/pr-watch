@@ -18,6 +18,7 @@ pub const CONTAINER_PREFIX: &str = "prw-linux-test-";
 pub const TARGET_CAP_GB: f64 = 15.0;
 pub const LIMIT_MINUTES: u64 = 60;
 pub const TAIL_LINES: usize = 25;
+const LEAF_LETTERS: usize = 20;
 const ASK: Duration = Duration::from_secs(30);
 const BUILD: Duration = Duration::from_mins(15);
 pub const WAIT: Duration = Duration::from_mins(8);
@@ -269,6 +270,11 @@ pub fn named(prefix: &str, lane: &str, folder: &Path) -> String {
         .file_name()
         .and_then(|name| name.to_str())
         .map(safe_part)
+        .map(|leaf| {
+            leaf[..leaf.len().min(LEAF_LETTERS)]
+                .trim_end_matches('-')
+                .to_string()
+        })
         .unwrap_or_default();
     let tag = path_tag(folder);
     if leaf.is_empty() {
@@ -597,3 +603,7 @@ fn run_here(_tools: &Path, folder: &Path, lane: &str, log: PathBuf) -> i32 {
         signal => 128 + signal,
     }
 }
+
+#[cfg(test)]
+#[path = "tests/linuxtest.rs"]
+mod tests;

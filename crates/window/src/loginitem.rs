@@ -1,6 +1,7 @@
 use crate::systemerror::SystemError;
 use crate::wake::Wake;
 use eframe::egui::{Context, Id, Modal, RichText};
+use prw_core::log::OrLog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 use std::path::PathBuf;
@@ -107,9 +108,9 @@ impl Login {
             return Ok(());
         }
         if let Some(folder) = self.asked.parent() {
-            let _ = std::fs::create_dir_all(folder);
+            std::fs::create_dir_all(folder).or_log("login item folder");
         }
-        let _ = std::fs::write(&self.asked, "");
+        std::fs::write(&self.asked, "").or_log("login item marker");
         self.turn(true)
     }
 

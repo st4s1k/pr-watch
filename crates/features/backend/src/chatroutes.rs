@@ -5,7 +5,7 @@ use prw_chat::api::Api;
 use prw_chat::chips::Chips;
 use prw_chat::session::{ChatSession, PreparedTyping, Typing};
 use prw_chat::view::View;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_newticket::api::NewTicketApi;
 use prw_reads::cardtext::CardText;
 use prw_sessions::record::Record;
@@ -134,7 +134,8 @@ impl ChatRoutes {
             if rt.cancel.is_cancelled() {
                 return;
             }
-            let _ = rt.write_blocking(move |conn| Chips::keep(conn, &id, &lines, clock::now()));
+            rt.write_blocking(move |conn| Chips::keep(conn, &id, &lines, clock::now()))
+                .or_log("chat chips");
         });
     }
 

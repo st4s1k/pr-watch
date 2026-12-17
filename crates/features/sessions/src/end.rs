@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use prw_core::config::Settings;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_core::session::env;
 use prw_core::session::ClientError;
@@ -38,6 +38,14 @@ pub(crate) trait Host {
     fn restart(&self, id: &SessionId) -> Result<(), Error>;
 }
 
+fn log_end_error(result: Result<(), ClientError>) {
+    if let Err(why) = result {
+        if !matches!(why, ClientError::NotRunning(_)) {
+            Err::<(), _>(why).or_log("end session");
+        }
+    }
+}
+
 struct RealHost<'a>(&'a End<'a>);
 
 impl Host for RealHost<'_> {
@@ -54,7 +62,7 @@ impl Host for RealHost<'_> {
     }
 
     fn end(&self, host: &SessionId) {
-        let _ = self.0.sessions.end(host);
+        log_end_error(self.0.sessions.end(host));
     }
 
     fn wait_gone(&self, host: &SessionId, limit: Duration) {
@@ -109,7 +117,7 @@ impl<'a> End<'a> {
     pub fn finish(&self, conn: &mut Db, session: &Record) {
         let _span = tracing::info_span!(target: "spans", "session.end").entered();
         if let Some(ref sid) = session.host {
-            let _ = self.sessions.end(sid);
+            log_end_error(self.sessions.end(sid));
             self.wait_gone(sid, CLOSING);
         }
         Worked::of(self.state_dir).log(conn, self.jira, session, None);
@@ -154,7 +162,9 @@ impl<'a> End<'a> {
                 host.trust(Path::new(&session.folder));
             }
             if host.press(sid, &keys).is_ok() {
-                let _ = keep::Keep::on(conn).note_put(TRUST_ASKED, session.id.as_str(), &began);
+                keep::Keep::on(conn)
+                    .note_put(TRUST_ASKED, session.id.as_str(), &began)
+                    .or_log("trust asked note");
                 log::action(&format!("{}: answered the trust question", session.id));
                 return true;
             }
@@ -166,7 +176,9 @@ impl<'a> End<'a> {
             .flatten();
         let since = session.since.to_string();
         if restarted.as_deref() != Some(since.as_str()) {
-            let _ = keep::Keep::on(conn).note_put(TRUST_RESTARTED, session.id.as_str(), &since);
+            keep::Keep::on(conn)
+                .note_put(TRUST_RESTARTED, session.id.as_str(), &since)
+                .or_log("trust restarted note");
             host.end(sid);
             host.wait_gone(sid, CLOSING);
             match host.restart(&session.id) {

@@ -69,7 +69,7 @@ fn refused_note_put_failure_logs_and_still_returns_502() {
     let mut branches = open_on_it(&[]);
     branches
         .expect_delete_branch()
-        .returning(|_, _| Wrote::Refused("branch protected".into()));
+        .returning(|_, _| Wrote::Refused(prw_core::githost::Why("branch protected".into())));
     world.conn = prw_store::store::Store::open_read(&world.state_dir.db()).unwrap();
     let ((status, said), lines) = prw_core::log::captured(|| delete(&mut world, &branches, KEY));
     assert_eq!(status, 502, "{said}");

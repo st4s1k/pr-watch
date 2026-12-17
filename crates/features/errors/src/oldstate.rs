@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use prw_core::config::Settings;
+use prw_core::log::OrLog;
 use prw_core::programs::Programs;
 use prw_store::check::Round;
 use prw_store::keep;
@@ -144,7 +145,9 @@ pub fn look(round: &mut Round, programs: &dyn Programs) {
     if folders.is_empty() {
         Record::recovered(state_dir, SOURCE);
     }
-    let _ = keep::Keep::on(conn).note_put("oldstate", "at", &now.to_string());
+    keep::Keep::on(conn)
+        .note_put("oldstate", "at", &now.to_string())
+        .or_log("oldstate check time");
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::runson::RunsOn;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::ClientError;
@@ -636,8 +636,9 @@ impl<'a> ChatSession<'a> {
             event: "prompt",
             ..Change::default()
         };
-        let _ = Record::change(conn, session_id, &change, now);
-        let _ = prw_sessions::did::Done::start_turn(conn, session_id.as_str(), now);
+        Record::change(conn, session_id, &change, now).or_log("chat session prompt");
+        prw_sessions::did::Done::start_turn(conn, session_id.as_str(), now)
+            .or_log("start session turn");
     }
 
     fn prepare_type_in(
@@ -696,7 +697,7 @@ impl<'a> ChatSession<'a> {
         let chat = self.chat;
         if let Some(record) = Self::live(conn, chat) {
             Record::set_state(conn, &record.id, Session::Ended)?;
-            let _ = prw_sessions::did::Done::clear(conn, record.id.as_str());
+            prw_sessions::did::Done::clear(conn, record.id.as_str()).or_log("clear session turn");
         }
         Chat::set(conn, &chat.id, None, "stopped", "")?;
         Ask::close_all(conn, &chat.id)?;
@@ -790,7 +791,7 @@ impl<'a> ChatSession<'a> {
             return Ok(());
         };
         Record::set_state(conn, &record.id, Session::Ended)?;
-        let _ = prw_sessions::did::Done::clear(conn, record.id.as_str());
+        prw_sessions::did::Done::clear(conn, record.id.as_str()).or_log("clear session turn");
         Chat::set(conn, &chat.id, None, "stopped", "")?;
         Chat::status(
             conn,

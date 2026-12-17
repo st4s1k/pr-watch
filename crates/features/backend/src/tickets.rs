@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use prw_action::action::{TicketButton, TicketWord};
+use prw_core::log::OrLog;
 use prw_store::power::Power;
 use prw_store::registry::Registry;
 use prw_store::store::Store;
@@ -59,10 +60,12 @@ impl TicketRoutes {
             if let Some(fetched) = check.fetch_now(&kept, runtime.parts.board()) {
                 let state_dir = runtime.state_dir.clone();
                 let parts = Arc::clone(&runtime.parts);
-                let _ = runtime.write_blocking(move |conn| {
-                    let run = Self::reading(&*parts, &state_dir);
-                    prw_tickets::Check { run: &run, now }.apply_fetched(conn, fetched);
-                });
+                runtime
+                    .write_blocking(move |conn| {
+                        let run = Self::reading(&*parts, &state_dir);
+                        prw_tickets::Check { run: &run, now }.apply_fetched(conn, fetched);
+                    })
+                    .or_log("apply fetched tickets");
             }
         }
         Self::tab(&runtime.state_dir, &*runtime.parts)

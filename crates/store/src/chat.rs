@@ -1,5 +1,6 @@
 use crate::store::{params, AsRx, Db, Row, SqlResult};
 use crate::ChatError;
+use prw_core::log::OrLog;
 use prw_types::chatid::ChatId;
 use prw_types::clock;
 use serde_json::{json, Value};
@@ -231,7 +232,7 @@ impl Chat {
     }
 
     pub fn status(conn: &mut Db, id: &str, text: &str, now: i64) {
-        let _ = Self::add(conn, id, "app", "status", text, &json!({}), now);
+        Self::add(conn, id, "app", "status", text, &json!({}), now).or_log("chat status");
     }
 
     pub fn claim_undo(conn: &mut Db, id: &str, n: i64) -> Option<String> {
@@ -263,7 +264,7 @@ impl Chat {
     }
 
     pub fn mark(conn: &mut Db, id: &str, n: i64, name: &str, value: Value) {
-        let _ = conn.write(|tx| {
+        conn.write(|tx| {
             let fields: Option<String> = tx.query_opt(
                 "SELECT fields FROM chat_messages WHERE chat = ?1 AND n = ?2",
                 params![id, n],
@@ -277,7 +278,8 @@ impl Chat {
                 "UPDATE chat_messages SET fields = ?3 WHERE chat = ?1 AND n = ?2",
                 params![id, n, fields.to_string()],
             )
-        });
+        })
+        .or_log("mark chat message");
     }
 }
 

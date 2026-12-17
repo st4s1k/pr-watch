@@ -12,7 +12,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::here::Here;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_core::session::start::use_program;
 use prw_core::session::Kind;
@@ -222,24 +222,27 @@ impl DevChatApi {
     fn sync_settings(&self, active: Cli, model: &str, effort: &str) {
         let github = Settings::of(&self.app_state_dir).setting("github");
         if !github.is_null() {
-            let _ = Settings::put(&self.dev_state_dir, &["github"], github);
+            Settings::put(&self.dev_state_dir, &["github"], github).or_log("dev settings");
         }
-        let _ = Settings::put(
+        Settings::put(
             &self.dev_state_dir,
             &["sessions", "cli"],
             json!(active.word()),
-        );
-        let _ = Settings::put(
+        )
+        .or_log("dev settings");
+        Settings::put(
             &self.dev_state_dir,
             &["sessions", "usage_fallback"],
             json!(true),
-        );
+        )
+        .or_log("dev settings");
         let rules = if !model.is_empty() || !effort.is_empty() {
             json!([{"session": "chat", "cli": active.word(), "model": model, "effort": effort}])
         } else {
             json!([])
         };
-        let _ = Settings::put(&self.dev_state_dir, &["sessions", "provider_rules"], rules);
+        Settings::put(&self.dev_state_dir, &["sessions", "provider_rules"], rules)
+            .or_log("dev settings");
     }
 
     pub fn prepare_for(
@@ -259,11 +262,13 @@ impl DevChatApi {
                         if record.cli != active {
                             if record.state != "ended" {
                                 if let Some(ref host) = record.host {
-                                    let _ = sessions.end(host);
+                                    sessions.end(host).or_log("end dev chat session");
                                 }
-                                let _ = Record::set_state(conn, &record.id, Session::Ended);
+                                Record::set_state(conn, &record.id, Session::Ended)
+                                    .or_log("dev chat session state");
                             }
-                            let _ = Chat::set(conn, &chat.id, Some(""), "stopped", "");
+                            Chat::set(conn, &chat.id, Some(""), "stopped", "")
+                                .or_log("dev chat stopped");
                         }
                     }
                 }

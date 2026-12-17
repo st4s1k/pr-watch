@@ -6,6 +6,7 @@ use std::path::Path;
 use prw_action::action::{GrepWords, Refs};
 use prw_core::git::{self, Git};
 use prw_core::jira::confluence;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
 use prw_store::store::Db;
@@ -432,7 +433,9 @@ impl<'a> RefRead<'a> {
                 .or_insert_with(|| commit.to_string());
         }
         if let Ok(text) = serde_json::to_string(&kept) {
-            let _ = keep::Keep::on(&conn).note_put(SESSION_READS, &session, &text);
+            keep::Keep::on(&conn)
+                .note_put(SESSION_READS, &session, &text)
+                .or_log("session reads note");
         }
     }
 
@@ -446,7 +449,9 @@ impl<'a> RefRead<'a> {
     }
 
     pub fn forget_reads(conn: &mut Db, session: &str) {
-        let _ = keep::Keep::on(conn).note_del(SESSION_READS, session);
+        keep::Keep::on(conn)
+            .note_del(SESSION_READS, session)
+            .or_log("session reads note");
     }
 
     fn match_path(rest: &str) -> Option<&str> {

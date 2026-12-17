@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::session::ClientError;
 use prw_sessions::end::End;
 use prw_sessions::page::Page;
@@ -189,7 +189,7 @@ impl SessionRoutes {
             }
             let looking = Arc::clone(&runtime);
             let target = Arc::clone(&looking);
-            let _ = looking
+            looking
                 .write(move |db| {
                     let state_dir = &target.state_dir;
                     let parts = &*target.parts;
@@ -209,7 +209,8 @@ impl SessionRoutes {
                     .run();
                     reaped
                 })
-                .await;
+                .await
+                .or_log("sessions tick");
         }
     }
 }

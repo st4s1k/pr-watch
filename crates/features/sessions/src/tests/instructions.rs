@@ -318,3 +318,27 @@ fn pieces_come_every_repo_first_then_the_repos_own_and_hold_no_other_step() {
     assert_eq!(appends, ["Every one", "Every two", "Own one"]);
     assert_eq!(elsewhere, ["Every one", "Every two"]);
 }
+
+#[test]
+fn remove_logs_when_forgetting_seen_fails() {
+    let (path, state_dir) = with_repo("forget-seen-fails");
+    let instructions = Instructions {
+        state_dir: &state_dir,
+    };
+    instructions
+        .add(&json!({"kind": "text", "where": "", "value": "x", "step": "build"}))
+        .unwrap();
+    let id = instructions.items()[0]["id"].clone();
+    std::fs::create_dir_all(state_dir.join("instructions").join(".seen.lock")).unwrap();
+
+    let (done, lines) = prw_core::log::captured(|| instructions.remove(&json!({"id": id})));
+    let _ = std::fs::remove_dir_all(&path);
+
+    assert!(done.is_ok(), "{done:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("save failed (forget seen instruction)")),
+        "{lines:?}"
+    );
+}

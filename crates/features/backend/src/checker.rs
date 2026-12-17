@@ -7,7 +7,7 @@ use std::sync::Arc;
 #[cfg(feature = "plus")]
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 #[cfg(not(feature = "plus"))]
 use prw_pr::check::JiraStep;
 use prw_pr::check::{Check, Progress, Report, Said};
@@ -252,7 +252,7 @@ impl Checker {
                     });
                 if spawned.is_err() {
                     for repo in &leased_repos {
-                        let _ = keep::Keep::on(round.conn).note_del(RUN_NOTE, repo);
+                        Self::clear_run_note(round.conn, repo);
                     }
                 }
             });
@@ -331,8 +331,15 @@ impl Checker {
             }
         }
         for repo in repos {
-            let _ = keep::Keep::on(conn).note_del(RUN_NOTE, repo);
+            Self::clear_run_note(conn, repo);
         }
+    }
+
+    #[cfg(feature = "plus")]
+    fn clear_run_note(conn: &Db, repo: &str) {
+        keep::Keep::on(conn)
+            .note_del(RUN_NOTE, repo)
+            .or_log("clear run note");
     }
 
     fn open_for(state_dir: &StateDir) -> Result<Db, Failure> {

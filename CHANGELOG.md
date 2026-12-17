@@ -72,6 +72,11 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** My tickets and each check now read the saved pull requests once, not once per ticket. Before, the time
   grew with the number of tickets times the number of pull requests.
 
+### Hung commands now stop on time and failed saves are logged
+
+- **Fixed** Every command PR Watch starts now stops at its time limit and ends its child processes. A hung `git` or system call can no longer freeze the app.
+- **Fixed** Failed state saves now write a line to `actions.log` and group in Errors with a count instead of failing silently.
+
 ### A review session's words work only on the pull request it was started for
 
 - **Fixed** A review session now reads, comments on and approves only the pull request it was started for.

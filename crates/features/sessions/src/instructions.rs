@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
-use prw_core::log::{self, Logs};
+use prw_core::log::{self, Logs, OrLog};
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
 
@@ -101,7 +101,7 @@ impl Instructions<'_> {
             one["step"] = json!(StepKind::Build.key());
             one["mode"] = json!(APPEND);
         }
-        let _ = self.save(&rows);
+        self.save(&rows).or_log("migrate instructions");
         rows
     }
 
@@ -508,10 +508,11 @@ impl Instructions<'_> {
         if item["kind"] == "text" {
             let _ = std::fs::remove_file(self.text_path(item["value"].as_str().unwrap_or("")));
         }
-        let _ = Seen {
+        Seen {
             state_dir: self.state_dir,
         }
-        .forget(&item["id"]);
+        .forget(&item["id"])
+        .or_log("forget seen instruction");
     }
 
     pub fn edit(&self, asked: &Value) -> Result<(), InstructionsError> {

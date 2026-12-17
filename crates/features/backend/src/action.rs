@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use prw_action::action::Button;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -142,14 +142,22 @@ impl Buttons {
 
     fn provider_note_seen(runtime: &AppRuntime) -> (u16, Value) {
         let note = json!({"seen": ["claude", "agy"], "dismissed": true}).to_string();
-        let _ = runtime.write_blocking(move |conn| {
-            prw_store::keep::Keep::on(conn).serve_put("providers_seen", &note)
-        });
+        runtime
+            .write_blocking(move |conn| {
+                prw_store::keep::Keep::on(conn)
+                    .serve_put("providers_seen", &note)
+                    .or_log("providers seen");
+            })
+            .or_log("providers seen");
         (200, json!({"ok": true}))
     }
 
     fn migration_plus_dismiss(runtime: &AppRuntime) -> (u16, Value) {
-        let _ = runtime.write_blocking(|conn| prw_updates::Migration::dismiss(conn));
+        runtime
+            .write_blocking(|conn| {
+                prw_updates::Migration::dismiss(conn).or_log("dismiss migration");
+            })
+            .or_log("dismiss migration");
         (200, json!({"ok": true}))
     }
 

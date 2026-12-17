@@ -1,6 +1,7 @@
 use prw_chat::api::Api;
 use prw_chat::session::ChatSession;
 use prw_core::cli::provider::Provider;
+use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -375,15 +376,17 @@ impl<'a> NewTicketApi<'a> {
             .rsplit_once('-')
             .map_or("", |(project, _)| project)
             .to_string();
-        let _ = Draft::new(conn, &record.id).update(|one| {
-            if one["version"] == 0 {
-                one["fields"]["type"] = json!("Sub-task");
-                one["fields"]["parent"] = json!(story);
-                one["fields"]["answers"] = json!(id);
-                one["fields"]["project"] = json!(project);
-                one["fields"]["assignee"] = json!("me");
-            }
-        });
+        Draft::new(conn, &record.id)
+            .update(|one| {
+                if one["version"] == 0 {
+                    one["fields"]["type"] = json!("Sub-task");
+                    one["fields"]["parent"] = json!(story);
+                    one["fields"]["answers"] = json!(id);
+                    one["fields"]["project"] = json!(project);
+                    one["fields"]["assignee"] = json!("me");
+                }
+            })
+            .or_log("new ticket draft");
         let how_words = if how == "open" {
             "Draft it now, then show."
         } else {

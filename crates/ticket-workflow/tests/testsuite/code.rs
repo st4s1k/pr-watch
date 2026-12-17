@@ -5926,3 +5926,164 @@ mod note_owners {
         assert!(found[0].contains("beta"), "{}", found[0]);
     }
 }
+
+mod no_dropped_saves {
+    use super::code_shape::{literal_end, root};
+    use regex::Regex;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect(&path, out);
+            } else {
+                out.push(path);
+            }
+        }
+    }
+
+    fn let_underscore_statements(code: &str) -> Vec<(usize, String)> {
+        let b = code.as_bytes();
+        let mut out = Vec::new();
+        let mut i = 0;
+        let mut line = 1usize;
+        while i < b.len() {
+            if let Some(end) = literal_end(b, i) {
+                for &byte in &b[i..end] {
+                    if byte == b'\n' {
+                        line += 1;
+                    }
+                }
+                i = end;
+                continue;
+            }
+            if b[i..].starts_with(b"let _ =")
+                && (i == 0 || !b[i - 1].is_ascii_alphanumeric() && b[i - 1] != b'_')
+            {
+                let start = i;
+                let start_line = line;
+                let mut paren = 0usize;
+                let mut brace = 0usize;
+                while i < b.len() {
+                    if let Some(end) = literal_end(b, i) {
+                        for &byte in &b[i..end] {
+                            if byte == b'\n' {
+                                line += 1;
+                            }
+                        }
+                        i = end;
+                        continue;
+                    }
+                    match b[i] {
+                        b'\n' => line += 1,
+                        b'(' => paren += 1,
+                        b')' => paren = paren.saturating_sub(1),
+                        b'{' => brace += 1,
+                        b'}' => brace = brace.saturating_sub(1),
+                        b';' if paren == 0 && brace == 0 => {
+                            i += 1;
+                            break;
+                        }
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                let stmt: String = code[start..i]
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                out.push((start_line, stmt));
+                continue;
+            }
+            if b[i] == b'\n' {
+                line += 1;
+            }
+            i += 1;
+        }
+        out
+    }
+
+    fn hits_in(rel: &str, text: &str, pattern: &Regex) -> Vec<String> {
+        let shipped = text.split("#[cfg(test)]").next().unwrap_or_default();
+        let mut hits = Vec::new();
+        for (line, stmt) in let_underscore_statements(shipped) {
+            if stmt.contains("notifier") {
+                continue;
+            }
+            if pattern.is_match(&stmt) {
+                hits.push(format!("{rel}:{line}: {stmt}"));
+            }
+        }
+        hits
+    }
+
+    fn pattern() -> Regex {
+        Regex::new(
+            r"note_put|note_del|note_claim|serve_put|keep_read|\.forget\(|finish_ask|finish_no_answer|\.write\(|\.write_blocking\(|fs::write\(|git\.(reset|stash|checkout|branch|detach)|sessions\(\)\.(end|press)|sessions\.(end|press)|\.advance\(|\.enter\(|\.move_as\(|\.reap\(|\.close\(|Apply::of\(|Keep::on|Asks::on",
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_planted_dropped_save_is_found() {
+        let sample = r#"
+fn sample() {
+    let _ = write!(buf, "ok");
+    let _ = notifier.send("t", n);
+    let _ = keep::Keep::on(conn)
+        .note_put("k", "id", "v");
+    let _ = self.sessions.end(sid);
+    let _ = card.enter(ctx, s, w, "");
+    let _ = Apply::of(dir).set("k", &v, "by");
+    let _ = prw_store::claimed::Claims(conn).keep_read(&read);
+    let _ = Seen { state_dir }.forget(&id);
+}
+"#;
+        let hits = hits_in("x.rs", sample, &pattern());
+        assert_eq!(hits.len(), 6, "{hits:?}");
+        assert!(hits[0].contains("x.rs:5:"), "{hits:?}");
+        assert!(hits[1].contains("x.rs:7:"), "{hits:?}");
+        assert!(hits[2].contains("x.rs:8:"), "{hits:?}");
+        assert!(hits[3].contains("x.rs:9:"), "{hits:?}");
+        assert!(hits[4].contains("x.rs:10:"), "{hits:?}");
+        assert!(hits[5].contains("x.rs:11:"), "{hits:?}");
+    }
+
+    #[test]
+    fn crates_src_has_no_dropped_saves() {
+        let root = root();
+        let mut files = Vec::new();
+        collect(&root.join("crates"), &mut files);
+        let pat = pattern();
+        let mut hits = Vec::new();
+        for path in files {
+            let rel = path
+                .strip_prefix(&root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .into_owned();
+            if path.extension().is_none_or(|ext| ext != "rs")
+                || !rel.contains("/src/")
+                || rel.contains("/tests/")
+                || rel.ends_with("/tests.rs")
+                || rel.starts_with("crates/testkit/")
+            {
+                continue;
+            }
+            let Ok(text) = fs::read_to_string(&path) else {
+                continue;
+            };
+            hits.extend(hits_in(&rel, &text, &pat));
+        }
+        assert!(
+            hits.is_empty(),
+            "dropped saves still in src:\n{}",
+            hits.join("\n")
+        );
+    }
+}

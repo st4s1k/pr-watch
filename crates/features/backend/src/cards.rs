@@ -10,6 +10,7 @@ use prw_cards::reviewqueue::ReviewQueue;
 use prw_cards::Which;
 use prw_core::config::Settings;
 use prw_core::laststatus::LastStatus;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_loop::Timing;
 use prw_settings::fields;
@@ -414,9 +415,13 @@ impl CardRoutes {
     pub fn state_on(runtime: &AppRuntime, conn: &Db) -> Result<Value, Read> {
         let save_seen = |value: &str| {
             let owned = value.to_string();
-            let _ = runtime.write_blocking(move |w| {
-                prw_store::keep::Keep::on(w).serve_put("providers_seen", &owned)
-            });
+            runtime
+                .write_blocking(move |w| {
+                    prw_store::keep::Keep::on(w)
+                        .serve_put("providers_seen", &owned)
+                        .or_log("providers seen");
+                })
+                .or_log("providers seen");
         };
         let mut answer = Self::read_state_parts(
             &runtime.state_dir,
@@ -574,11 +579,14 @@ impl CardRoutes {
             .and_then(prw_core::cli::Cli::parse)
             .is_none();
         if unset && prw_core::cli::Cli::parse(word).is_some() {
-            let _ = prw_settings::apply::Apply::of(state_dir).set(
+            let saved = prw_settings::apply::Apply::of(state_dir).set(
                 "sessions.cli",
                 &json!(word),
                 "first signed-in provider",
             );
+            if saved["ok"] != true {
+                Err::<(), _>(&saved).or_log("first signed-in provider");
+            }
         }
     }
 

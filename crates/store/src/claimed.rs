@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::keep::Keep;
 use crate::store::{AsRx, Db};
+use prw_core::log::OrLog;
 use prw_types::claim::Claim;
 use prw_types::failure::{usage, Failure};
 use prw_types::ticketkey::TicketKey;
@@ -220,7 +221,9 @@ impl Claims<'_> {
     fn place_of(&self, key: &TicketKey) -> Option<(Option<TicketKey>, Option<String>)> {
         let found = Self::place_in(self.0, key);
         if let Some(index) = found.backfill {
-            let _ = Keep::on(self.0).serve_put(STORIES, &index);
+            Keep::on(self.0)
+                .serve_put(STORIES, &index)
+                .or_log("stories index");
         }
         found.place
     }

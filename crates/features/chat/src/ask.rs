@@ -1,4 +1,5 @@
 use crate::Error;
+use prw_core::log::OrLog;
 use prw_core::session::{ClientError, Kind};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::sender::{Sender, Sent};
@@ -145,7 +146,7 @@ impl Ask {
             .and_then(|id| Record::get(conn, &id).ok().flatten())
             .filter(|one| one.state != "ended")
         else {
-            let _ = self.close(conn);
+            self.close(conn).or_log("close chat ask");
             return None;
         };
         Some(Self::tell(door, conn, chat, &record, text, now))
@@ -165,7 +166,7 @@ impl Ask {
             .and_then(|id| Record::get(conn, &id).ok().flatten())
             .filter(|one| one.state != "ended")
         else {
-            let _ = self.close(conn);
+            self.close(conn).or_log("close chat ask");
             return None;
         };
         Some(
@@ -372,7 +373,7 @@ impl Ask {
                 .and_then(|id| Record::get(conn, &id).ok().flatten())
                 .filter(|one| one.state != "ended")
             else {
-                let _ = ask.close(conn);
+                ask.close(conn).or_log("close chat ask");
                 continue;
             };
             if let Err(why) = ask.deliver(door, conn, &session, now) {
@@ -397,11 +398,12 @@ impl Ask {
                     &format!("{} has not answered yet", ask.session),
                     now,
                 );
-                let _ = Ask {
+                Ask {
                     state: "late".into(),
                     ..ask
                 }
-                .put(conn);
+                .put(conn)
+                .or_log("late chat ask");
             }
         }
     }

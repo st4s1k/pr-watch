@@ -1,6 +1,7 @@
 use prw_action::action::{DraftWord, Parsed, TicketDraft};
 use prw_core::cli::provider::Provider;
 use prw_core::jira::adf;
+use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -187,8 +188,9 @@ impl DraftWords<'_> {
                     .iter()
                     .any(|one| one["who"] == "you" && one["n"].as_i64() > row["n"].as_i64())
             });
-        let _ =
-            Draft::new(self.conn, &chat.id).update(|one| one["plan"] = plan.unwrap_or(Value::Null));
+        Draft::new(self.conn, &chat.id)
+            .update(|one| one["plan"] = plan.unwrap_or(Value::Null))
+            .or_log("draft plan");
         if let Some(row) = row {
             return format!("{printed}draft row #{} is already in the chat\n", row["n"]);
         }
@@ -280,7 +282,7 @@ impl DraftWords<'_> {
                 }
             })
             .map_err(usage)?;
-        let _ = Chat::add(
+        Chat::add(
             self.conn,
             &chat.id,
             "session",
@@ -288,7 +290,8 @@ impl DraftWords<'_> {
             &format!("Changed: now changing {key} instead of creating a ticket"),
             &json!({}),
             self.now,
-        );
+        )
+        .or_log("edit ticket chat message");
         Ok(format!("editing {key}\n"))
     }
 

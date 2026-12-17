@@ -1,4 +1,5 @@
 use crate::Error;
+use prw_core::log::OrLog;
 use prw_store::chat::Chat;
 use prw_store::store::{params, Db};
 use prw_types::TicketKey;
@@ -81,9 +82,9 @@ impl<'a> Draft<'a> {
 
     pub fn remove(&mut self) {
         let chat = self.chat;
-        let _ = self
-            .conn
-            .write(|tx| tx.exec("DELETE FROM drafts WHERE chat = ?1", [chat]));
+        self.conn
+            .write(|tx| tx.exec("DELETE FROM drafts WHERE chat = ?1", [chat]))
+            .or_log("remove draft");
     }
 
     pub fn discard(&mut self, now: i64) -> bool {
@@ -91,7 +92,7 @@ impl<'a> Draft<'a> {
             return false;
         }
         self.remove();
-        let _ = Chat::add(
+        Chat::add(
             self.conn,
             self.chat,
             "session",
@@ -99,7 +100,8 @@ impl<'a> Draft<'a> {
             "Changed: draft discarded",
             &json!({}),
             now,
-        );
+        )
+        .or_log("discard draft message");
         true
     }
 

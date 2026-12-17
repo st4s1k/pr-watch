@@ -1,4 +1,5 @@
 use prw_action::action::{ChatPost, ChatTool, Parsed};
+use prw_core::log::OrLog;
 use prw_store::chat::{Chat, ENDED};
 use prw_store::store::Db;
 use prw_types::failure::{usage, Failure};
@@ -175,7 +176,7 @@ impl<'a> ChatWord<'a> {
             {
                 fields.insert("activity".into(), activity);
             }
-            let _ = prw_sessions::did::Done::clear(conn, &chat.session);
+            prw_sessions::did::Done::clear(conn, &chat.session).or_log("clear session turn");
         }
         let n = Chat::add(
             conn,

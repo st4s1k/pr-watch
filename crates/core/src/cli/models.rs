@@ -8,6 +8,7 @@ use crate::cli::model::Model;
 use crate::cli::modelflags::ModelFlags;
 use crate::cli::runson::RunsOn;
 use crate::cli::Cli;
+use crate::log::OrLog;
 use crate::process;
 use crate::session::EnvError;
 use prw_types::statedir::StateDir;
@@ -253,9 +254,10 @@ impl Models {
         let path = state_dir.join(Self::CACHE_FILE);
         let temp = state_dir.join(format!("{}.tmp", Self::CACHE_FILE));
         if let Ok(text) = serde_json::to_string(&models) {
-            let _ = fs::create_dir_all(state_dir)
+            fs::create_dir_all(state_dir)
                 .and_then(|()| fs::write(&temp, text))
-                .and_then(|()| fs::rename(&temp, &path));
+                .and_then(|()| fs::rename(&temp, &path))
+                .or_log("models cache");
         }
         Ok(Models { models })
     }

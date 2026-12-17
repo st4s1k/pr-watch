@@ -4,7 +4,7 @@ use crate::Error;
 use prw_core::cli::hookpayload::HookPayload;
 use prw_core::cli::hookreply::HookReply;
 use prw_core::cli::log::SessionLog;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -128,7 +128,9 @@ impl<'a> Event<'a> {
     }
 
     pub(crate) fn clear_asking(conn: &store::Db, id: &SessionId) {
-        let _ = keep::Keep::on(conn).note_del(ASKING, id.as_str());
+        keep::Keep::on(conn)
+            .note_del(ASKING, id.as_str())
+            .or_log("clear asking note");
     }
 
     pub fn apply(&self, word: &str, input: &str) -> Result<String, Error> {
@@ -217,7 +219,7 @@ impl<'a> Event<'a> {
         }
         if payload.source.as_deref() == Some("compact") {
             if let Some(chat) = prw_store::chat::Chat::for_session(conn, session.id.as_str()) {
-                let _ = prw_store::chat::Chat::add(
+                prw_store::chat::Chat::add(
                     conn,
                     &chat.id,
                     "app",
@@ -225,7 +227,8 @@ impl<'a> Event<'a> {
                     "Conversation compacted",
                     &json!({}),
                     at,
-                );
+                )
+                .or_log("chat compacted message");
             }
         }
         let story = StoryLine::of(self.state_dir).block(session);

@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_store::store::Db;
 use prw_store::{door, keep};
 use prw_types::clock;
@@ -140,7 +141,9 @@ impl WatchLog {
     }
 
     fn save(&self, conn: &mut Db, id: &str) {
-        let _ = keep::Keep::on(conn).note_put(NOTE, id, &serde_json::json!(self.0).to_string());
+        keep::Keep::on(conn)
+            .note_put(NOTE, id, &serde_json::json!(self.0).to_string())
+            .or_log("watchlog note");
     }
 
     pub fn last_at(&self) -> i64 {

@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::log::OrLog;
 use prw_core::notify::Notice;
 use prw_store::power::Power;
 use prw_store::store::{self, params, AsRx, Db, Row, SqlResult, Tx};
@@ -118,13 +119,14 @@ impl Record {
         let Ok(conn) = store::open(&state_dir.db()) else {
             return;
         };
-        let _ = conn.write(|tx| {
+        conn.write(|tx| {
             tx.exec(
                 "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND recovered_at IS NULL \
                 AND (?3 = 0 OR (?3 = 1 AND repo = ?4) OR (?3 = 2 AND repo IS NULL))",
                 params![clock::now(), source, mode, repo],
             )
-        });
+        })
+        .or_log("recover errors");
     }
 
     pub fn superseded(state_dir: &StateDir, source: &str, message: Option<&str>) {
@@ -132,13 +134,14 @@ impl Record {
             return;
         };
         let kept = message.map(|message| Message(message).key(source, None));
-        let _ = conn.write(|tx| {
+        conn.write(|tx| {
             tx.exec(
                 "UPDATE errors SET recovered_at = ?1 WHERE (source = ?2 OR instr(source, ?2 || ':') = 1) \
                  AND key IS NOT ?3 AND recovered_at IS NULL",
                 params![clock::now(), source, kept],
             )
-        });
+        })
+        .or_log("recover errors");
     }
     pub fn announce_recovered(state_dir: &StateDir) {
         let Ok(conn) = store::open(&state_dir.db()) else {

@@ -1,4 +1,4 @@
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::sessions::Sessions;
 use prw_errors::Report;
 use prw_store::check::Round;
@@ -58,7 +58,9 @@ impl Rogue {
             .ok()
             .flatten()
             .unwrap_or_default();
-        let _ = keep::Keep::on(conn).note_put(Self::SEEN, "all", &found.join(","));
+        keep::Keep::on(conn)
+            .note_put(Self::SEEN, "all", &found.join(","))
+            .or_log("rogue seen note");
         let shown: Vec<&String> = found
             .iter()
             .filter(|id| before.split(',').any(|seen| seen == id.as_str()))

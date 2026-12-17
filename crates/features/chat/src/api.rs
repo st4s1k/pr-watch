@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use prw_core::cli::models::Models;
 use prw_core::cli::provider::Provider;
+use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -136,7 +137,9 @@ impl<'a> Api<'a> {
                     &chat,
                 )
                 .with_card(self.card);
-                let _ = session.start(self.conn, self.now);
+                session
+                    .start(self.conn, self.now)
+                    .or_log("start chat session");
             }
         }
         let chat = Chat::get(self.conn, &chat.id).unwrap_or(chat);

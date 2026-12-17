@@ -1,6 +1,7 @@
 use prw_chat::session::ChatSession;
 use prw_core::cli::provider::Provider;
 use prw_core::jira::{adf, Fail};
+use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -168,7 +169,9 @@ impl Press<'_> {
     }
 
     fn release(&mut self) {
-        let _ = Draft::new(self.conn, self.chat).update(|one| one["pressing"] = Value::Null);
+        Draft::new(self.conn, self.chat)
+            .update(|one| one["pressing"] = Value::Null)
+            .or_log("release draft press");
     }
 
     fn finish(&mut self, line: &str, link: &str, said: &str) -> Option<i64> {
@@ -386,7 +389,9 @@ impl Press<'_> {
                     "updated": now_in_jira.updated,
                     "body": adf::plain(&now_in_jira.description).trim()
                 });
-                let _ = Draft::new(self.conn, self.chat).update(|one| one["before"] = again);
+                Draft::new(self.conn, self.chat)
+                    .update(|one| one["before"] = again)
+                    .or_log("draft before snapshot");
                 return Ok(Some(Self::answer(
                     409,
                     "Changed in Jira since it was read: check the before and after again.",

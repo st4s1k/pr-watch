@@ -1,4 +1,5 @@
 use num_traits::ToPrimitive;
+use prw_core::log::OrLog;
 use prw_pr::check::{Progress, Report};
 use prw_store::power::CHECK as KEY;
 use prw_store::{keep, store};
@@ -92,7 +93,9 @@ impl<'a> Steps<'a> {
 
     fn save(&self, round: &Value) {
         if let Ok(conn) = store::open(&self.state_dir.db()) {
-            let _ = keep::Keep::on(&conn).serve_put(KEY, &round.to_string());
+            keep::Keep::on(&conn)
+                .serve_put(KEY, &round.to_string())
+                .or_log("check round");
         }
     }
 

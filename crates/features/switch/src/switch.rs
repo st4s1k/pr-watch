@@ -1,6 +1,6 @@
 use prw_core::git::Git;
 use prw_core::here::Here;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_install::merge::Merge;
 use prw_install::release::Release;
@@ -136,7 +136,9 @@ impl<'a> Switch<'a> {
             let step = self.tmux.end(false);
             log::action(&format!("switch: {}", step.line));
             if let Some(state) = step.state {
-                let _ = Memory::on(&conn).set(TMUX, state, clock::now());
+                Memory::on(&conn)
+                    .set(TMUX, state, clock::now())
+                    .or_log("tmux memory");
             }
         }
     }

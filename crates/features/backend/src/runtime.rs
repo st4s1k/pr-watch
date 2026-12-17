@@ -9,7 +9,7 @@ use std::time::Duration;
 use arc_swap::ArcSwap;
 use prw_action::action::LoopButton;
 use prw_core::laststatus::LastStatus;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_firstrun::login::CliLogin;
 use prw_loop::Watcher;
 use prw_pr::check::Check;
@@ -321,13 +321,20 @@ impl AppRuntime {
         match row.kind {
             Ask::ShowWindow => {
                 self.wake_show();
-                let _ = self.write_blocking(move |conn| Asks::on(conn).finish_no_answer(id));
+                self.write_blocking(move |conn| {
+                    Asks::on(conn).finish_no_answer(id).or_log("finish ask");
+                })
+                .or_log("finish ask");
             }
             Ask::Quit => {
                 let at = clock::stamp(clock::now());
                 let answer = json!({"ok": true, "draining": self.typer.left() > 0});
-                let _ = self
-                    .write_blocking(move |conn| Asks::on(conn).finish_ask(id, true, &answer, &at));
+                self.write_blocking(move |conn| {
+                    Asks::on(conn)
+                        .finish_ask(id, true, &answer, &at)
+                        .or_log("finish ask");
+                })
+                .or_log("finish ask");
                 self.request_quit();
             }
             Ask::Status => self.answer_button(id, LoopButton::Status),
@@ -353,9 +360,13 @@ impl AppRuntime {
             }
             let ok = answer["ok"] == true;
             let at = clock::stamp(clock::now());
-            let _ = rt
-                .write(move |conn| Asks::on(conn).finish_ask(id, ok, &answer, &at))
-                .await;
+            rt.write(move |conn| {
+                Asks::on(conn)
+                    .finish_ask(id, ok, &answer, &at)
+                    .or_log("finish ask");
+            })
+            .await
+            .or_log("finish ask");
             drop(flight);
         });
     }
@@ -408,3 +419,7 @@ impl AppRuntime {
         log::action(&format!("app: stopped ({reason})"));
     }
 }
+
+#[cfg(test)]
+#[path = "tests/runtime.rs"]
+mod tests;

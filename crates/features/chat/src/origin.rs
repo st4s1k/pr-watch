@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use prw_core::config::Settings;
+use prw_core::log::OrLog;
 use prw_store::chat::Chat;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
@@ -82,7 +83,9 @@ impl Origin {
     }
 
     pub(crate) fn keep_first(conn: &Db, chat_id: &str, first: &str) {
-        let _ = Keep::on(conn).note_put(FIRST, chat_id, first);
+        Keep::on(conn)
+            .note_put(FIRST, chat_id, first)
+            .or_log("chat origin");
     }
 
     fn repo_of_ticket(conn: &Db, chat: &Chat, key: &str) -> String {

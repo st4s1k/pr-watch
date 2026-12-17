@@ -9,7 +9,10 @@ use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{log, macwait};
+use prw_core::{
+    log::{self, OrLog},
+    macwait,
+};
 use prw_pr::engine::{OWNER_BEAT, PR, SESSION_BEAT};
 use prw_store::door;
 use prw_store::keep;
@@ -143,7 +146,9 @@ impl<'a> Pulse<'a> {
             told.at,
             told.step.word()
         );
-        let _ = keep::Keep::on(self.conn).note_put(SIGN, session.id.as_str(), &kept);
+        keep::Keep::on(self.conn)
+            .note_put(SIGN, session.id.as_str(), &kept)
+            .or_log("pulse sign note");
     }
 
     fn sent(&self, session: &Record) -> (u32, i64) {
@@ -347,14 +352,19 @@ impl<'a> Pulse<'a> {
                     .flatten()
                     .and_then(|text| text.parse::<i64>().ok())
                     .unwrap_or(0);
-                let _ =
-                    keep::Keep::on(self.conn).note_put(OWNER_BEAT, &pr, &at.max(kept).to_string());
+                keep::Keep::on(self.conn)
+                    .note_put(OWNER_BEAT, &pr, &at.max(kept).to_string())
+                    .or_log("owner beat note");
             }
             Act::SessionBeat(id, at) => {
-                let _ = keep::Keep::on(self.conn).note_put(SESSION_BEAT, &id, &at.to_string());
+                keep::Keep::on(self.conn)
+                    .note_put(SESSION_BEAT, &id, &at.to_string())
+                    .or_log("session beat note");
             }
             Act::Clear(session) => {
-                let _ = keep::Keep::on(self.conn).note_del(SIGN, session.id.as_str());
+                keep::Keep::on(self.conn)
+                    .note_del(SIGN, session.id.as_str())
+                    .or_log("pulse sign note");
             }
             Act::Count(session, sign, at) => self.put_told(
                 &session,
@@ -376,8 +386,9 @@ impl<'a> Pulse<'a> {
                             .keep(self.conn, session.id.as_str());
                         let (count, _) = self.sent(&session);
                         let sent = format!("{}:{}:{now}", session.began, count + 1);
-                        let _ =
-                            keep::Keep::on(self.conn).note_put(NUDGES, session.id.as_str(), &sent);
+                        keep::Keep::on(self.conn)
+                            .note_put(NUDGES, session.id.as_str(), &sent)
+                            .or_log("nudges note");
                         let told = Told {
                             sign,
                             at: now,
@@ -419,7 +430,9 @@ impl<'a> Pulse<'a> {
             }
             Act::UnknownSkill(session, refused) => self.unknown_skill(&session, refused),
             Act::CloseJudge(session) => {
-                let _ = self.end().close(self.conn, &session);
+                self.end()
+                    .close(self.conn, &session)
+                    .or_log("close judge session");
             }
         }
     }
@@ -443,7 +456,9 @@ impl<'a> Pulse<'a> {
         };
         let name = prw_guard::KindWords::skill_name(skill, session.cli);
         let again = Pulse::skill_tried(self.conn, session).is_some();
-        let _ = self.end().close(self.conn, session);
+        self.end()
+            .close(self.conn, session)
+            .or_log("close unknown-skill session");
         if again {
             let line = format!("unknown skill {name}, started again and still unknown");
             log::action(&format!("{}: {line}", session.id));
@@ -453,26 +468,29 @@ impl<'a> Pulse<'a> {
                 "started again and still unknown",
             );
             if !session.pr.is_empty() {
-                let _ = door::ParkedLine {
+                door::ParkedLine {
                     tbl: PR,
                     key: &session.pr,
                     line: &line,
                 }
-                .park(self.conn);
+                .park(self.conn)
+                .or_log("park unknown skill");
             }
             return;
         }
-        let _ = keep::Keep::on(self.conn).note_put(
-            SKILL_TRY,
-            session.id.as_str(),
-            &format!(
-                "{}:{refused}",
-                session
-                    .conversation
-                    .as_ref()
-                    .map_or("", prw_types::ConversationId::as_str)
-            ),
-        );
+        keep::Keep::on(self.conn)
+            .note_put(
+                SKILL_TRY,
+                session.id.as_str(),
+                &format!(
+                    "{}:{refused}",
+                    session
+                        .conversation
+                        .as_ref()
+                        .map_or("", prw_types::ConversationId::as_str)
+                ),
+            )
+            .or_log("skill try note");
         log::action(&format!(
             "{}: unknown skill {name}, started again",
             session.id

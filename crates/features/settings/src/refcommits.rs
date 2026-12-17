@@ -4,6 +4,7 @@ use std::path::Path;
 
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -105,11 +106,12 @@ impl<'a> RefCommits<'a> {
             );
         }
         let temp = self.state_dir.join(format!("{STATE}.tmp"));
-        let _ = fs::write(
+        fs::write(
             &temp,
             serde_json::to_string_pretty(&Value::Object(known)).unwrap_or_default(),
         )
-        .and_then(|()| fs::rename(&temp, self.state_dir.join(STATE)));
+        .and_then(|()| fs::rename(&temp, self.state_dir.join(STATE)))
+        .or_log("reference commits");
         records
     }
 

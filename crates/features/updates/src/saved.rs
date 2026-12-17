@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_store::{keep, store};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
@@ -17,7 +18,9 @@ impl Saved<'_> {
 
     pub(crate) fn write(&self, saved: &Value) {
         if let Ok(conn) = store::open(&self.0.db()) {
-            let _ = keep::Keep::on(&conn).serve_put(KEY, &saved.to_string());
+            keep::Keep::on(&conn)
+                .serve_put(KEY, &saved.to_string())
+                .or_log("update status");
         }
     }
 

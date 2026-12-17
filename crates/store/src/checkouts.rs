@@ -6,6 +6,7 @@ use crate::store::{AsRx, Db};
 use crate::CheckoutsError;
 use prw_core::git::{said, Failed, Files, Git};
 use prw_core::githost::GitHost;
+use prw_core::log::OrLog;
 use prw_core::GitError;
 use prw_types::clock;
 use prw_types::commitsha::CommitSha;
@@ -23,10 +24,10 @@ pub fn give_up_stopped(git: &dyn Git, place: &Path) {
         return;
     }
     if git.rebasing(place) {
-        let _ = git.rebase_abort(place);
+        git.rebase_abort(place).or_log("rebase abort");
     }
     if git.merging(place) {
-        let _ = git.merge_abort(place);
+        git.merge_abort(place).or_log("merge abort");
     }
 }
 
@@ -182,8 +183,8 @@ impl<'a> Checkouts<'a> {
             .detach(&place, &target)
             .and_then(|()| self.git.stash_pop(&place));
         if moved.is_err() {
-            let _ = self.git.reset_hard(&place);
-            let _ = self.git.remove_untracked(&place);
+            self.git.reset_hard(&place).or_log("reset checkout");
+            self.git.remove_untracked(&place).or_log("clean checkout");
             self.git.detach(&place, old.as_str()).map_err(broken)?;
             self.git.stash_pop_index(&place).map_err(broken)?;
             return Err(CheckoutsError::Clash(repo.name.to_string()));
@@ -326,11 +327,15 @@ impl Refused {
             since: before.map_or(now, |one| one.since),
             why: why.to_string(),
         };
-        let _ = keep::Keep::on(conn).note_put(REFUSED, key, &kept.note());
+        keep::Keep::on(conn)
+            .note_put(REFUSED, key, &kept.note())
+            .or_log("checkout refused note");
     }
 
     pub fn clear(conn: &mut Db, key: &str) {
-        let _ = keep::Keep::on(conn).note_del(REFUSED, key);
+        keep::Keep::on(conn)
+            .note_del(REFUSED, key)
+            .or_log("checkout refused note");
     }
 
     pub fn listed(conn: &impl AsRx) -> Vec<(String, Refused)> {

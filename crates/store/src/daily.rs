@@ -5,8 +5,7 @@ use crate::keep::Keep;
 use crate::registry::Registry;
 use crate::store::{self, Db, SqlResult};
 use prw_core::config::Settings;
-use prw_core::log;
-use prw_core::log::{Logs, Rotated};
+use prw_core::log::{self, Logs, OrLog, Rotated};
 use prw_core::session::jobs::JobFolders;
 use prw_core::session::last::LastScreens;
 use prw_core::spanday::SpanDay;
@@ -49,7 +48,9 @@ impl<'a> Daily<'a> {
     pub fn keep_spans(conn: &Db, rotated: &Rotated) {
         if let Some(day) = &rotated.spans {
             if let Ok(json) = serde_json::to_string(day) {
-                let _ = Keep::on(conn).serve_put(SPANS_DAY, &json);
+                Keep::on(conn)
+                    .serve_put(SPANS_DAY, &json)
+                    .or_log("spans day");
             }
         }
     }

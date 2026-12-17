@@ -4,7 +4,7 @@ use std::path::Path;
 use crate::Error;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::provider::Provider;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
@@ -174,8 +174,9 @@ impl Judge<'_> {
         {
             log::action(&format!("{id}: a look at it started ({judge}): {why}"));
             kept.push(now);
-            let _ =
-                keep::Keep::on(self.conn).note_put(LOOKS, id, &serde_json::json!(kept).to_string());
+            keep::Keep::on(self.conn)
+                .note_put(LOOKS, id, &serde_json::json!(kept).to_string())
+                .or_log("judge looks note");
         }
         Ok(true)
     }

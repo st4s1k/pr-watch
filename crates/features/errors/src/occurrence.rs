@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_store::store::{self, params, AsRx, SqlResult};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -40,12 +41,13 @@ impl Occurrence {
 
     pub fn forget_old(state_dir: &StateDir, days: u32) {
         if let Ok(conn) = store::open(&state_dir.db()) {
-            let _ = conn.write(|tx| -> SqlResult<_> {
+            conn.write(|tx| -> SqlResult<_> {
                 tx.exec(
                     "DELETE FROM error_history WHERE at < ?1",
                     [clock::now() - i64::from(days) * clock::DAY],
                 )
-            });
+            })
+            .or_log("prune error history");
         }
     }
 

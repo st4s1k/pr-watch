@@ -1,3 +1,4 @@
+use prw_core::log::OrLog;
 use prw_core::table::{Owner, Who};
 use prw_fix::message::Open;
 use prw_fix::Act;
@@ -152,14 +153,15 @@ impl PrHold {
             if let Some(ref ticket) = ticket {
                 let work = prw_tickets::ticket::Ticket::of(ctx.conn, ticket.as_str());
                 if work.takes(ctx.reg, prw_tickets::event::StepEvent::Stop, Who::You) {
-                    let _ = work.move_as(
+                    work.move_as(
                         ctx.conn,
                         ctx.reg,
                         prw_tickets::event::StepEvent::Stop,
                         Who::You,
                         None,
                         ctx.now,
-                    );
+                    )
+                    .or_log("stop ticket");
                 }
             }
         }
@@ -210,7 +212,7 @@ impl PrHold {
             }
             Err(why) => {
                 if let Ok(Some(moved)) = PullRequest::read(ctx, key) {
-                    let _ = moved.stop(ctx);
+                    moved.stop(ctx).or_log("stop pr");
                 }
                 (false, why.to_string())
             }

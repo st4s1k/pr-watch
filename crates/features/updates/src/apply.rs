@@ -9,7 +9,10 @@ use prw_core::process;
 use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::session::Tool;
-use prw_core::{log, HostError};
+use prw_core::{
+    log::{self, OrLog},
+    HostError,
+};
 use prw_errors::Report;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -148,7 +151,7 @@ impl Apply<'_> {
         Saved(state_dir).forget("installing");
         if requested == Some(Edition::App) && done["ok"] == true {
             if let Ok(db) = prw_store::store::open(&state_dir.db()) {
-                let _ = crate::migration::Migration::dismiss(&db);
+                crate::migration::Migration::dismiss(&db).or_log("dismiss migration");
             }
         }
         done

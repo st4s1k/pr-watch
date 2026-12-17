@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use prw_action::action::LoopButton;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
+use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::{log, process};
 use prw_pr::check::Check;
@@ -248,19 +249,31 @@ impl Watcher {
             return;
         }
         let (state_dir, registry) = (self.state_dir.clone(), Arc::clone(&self.registry));
-        let _ = tokio::task::spawn_blocking(move || {
-            let conn = store::open(&state_dir.db()).ok()?;
-            if keep::Keep::on(&conn).serve_get(DAILY).ok()?.as_deref() == Some(today.as_str()) {
-                return None;
+        tokio::task::spawn_blocking(move || -> Result<(), String> {
+            let conn = store::open(&state_dir.db()).map_err(|why| why.to_string())?;
+            if keep::Keep::on(&conn)
+                .serve_get(DAILY)
+                .map_err(|why| why.to_string())?
+                .as_deref()
+                == Some(today.as_str())
+            {
+                return Ok(());
             }
-            Daily::new(&state_dir).run(&registry).ok()?;
+            Daily::new(&state_dir)
+                .run(&registry)
+                .map_err(|why| why.to_string())?;
             prw_errors::Occurrence::forget_old(
                 &state_dir,
                 Settings::of(&state_dir).keep_logs_days(),
             );
-            keep::Keep::on(&conn).serve_put(DAILY, &today).ok()
+            keep::Keep::on(&conn)
+                .serve_put(DAILY, &today)
+                .map_err(|why| why.to_string())
         })
-        .await;
+        .await
+        .map_err(|why| why.to_string())
+        .and_then(|inner| inner)
+        .or_log("daily run");
     }
 
     pub async fn check_now(&self) -> Value {

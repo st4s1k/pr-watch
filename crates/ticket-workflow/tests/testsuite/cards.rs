@@ -2150,7 +2150,11 @@ mod my_prs_band {
             .find(|row| row["key"] == "orders#301")
             .unwrap_or_else(|| panic!("the queued PR is in PR reviews: {read}"));
         assert_eq!(row["opens"], "reviews", "{row}");
-        assert_eq!(row["move"]["up"], Value::Null, "it stands alone: {row}");
+        assert_eq!(
+            row["move"],
+            json!({"up": false, "down": false}),
+            "it stands alone: {row}"
+        );
         assert_eq!(read["placed"], false, "{read}");
         let workers = &read["queues"][0]["workers"];
         assert_eq!(

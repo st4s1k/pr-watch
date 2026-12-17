@@ -477,7 +477,7 @@ fn only_a_pr_that_waits_has_move_up_and_move_down_and_each_is_greyed_at_its_end(
 }
 
 #[test]
-fn a_move_sends_the_order_prw_worked_out_and_the_queue_is_read_again() {
+fn a_move_sends_the_card_and_the_way_and_the_queue_is_read_again() {
     let (prw, seen) = Watching::new();
     let mut harness = queue_window("queue-move.json", prw);
     let before = reads(&seen);
@@ -487,14 +487,14 @@ fn a_move_sends_the_order_prw_worked_out_and_the_queue_is_read_again() {
         posts(&seen),
         [(
             "/api/action".to_string(),
-            serde_json::json!({"action": "queue-order", "order": ["web#79", "web#78", "api#5"], "moved": null})
+            serde_json::json!({"action": "queue-order", "key": "web#78", "dir": "down"})
         )]
     );
     assert!(reads(&seen) > before, "the rows show the new order");
 }
 
 #[test]
-fn a_move_that_puts_a_pr_first_says_which_so_that_it_is_asked_for_as_go_first_is() {
+fn a_move_up_sends_the_card_and_up() {
     let (prw, seen) = Watching::new();
     let mut harness = queue_window("queue-move-first.json", prw);
     buttons(&harness, "Move up")[1].click();
@@ -503,7 +503,7 @@ fn a_move_that_puts_a_pr_first_says_which_so_that_it_is_asked_for_as_go_first_is
         posts(&seen),
         [(
             "/api/action".to_string(),
-            serde_json::json!({"action": "queue-order", "order": ["web#79", "web#78", "api#5"], "moved": "web#79"})
+            serde_json::json!({"action": "queue-order", "key": "web#79", "dir": "up"})
         )]
     );
 }

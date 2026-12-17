@@ -2,7 +2,7 @@ use prw_window::busyask::BusyQuestion;
 use prw_window::minepress::MinePress;
 use prw_window::pending::{Control, Heard, Intent, Listed, Pending};
 use prw_window::prw::{CardAction, TicketPress, Told};
-use prw_window::queue::Reorder;
+use prw_window::queue::Way;
 use prw_window::queuepress::QueuePress;
 use prw_window::reviewnow::Pressed;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -394,7 +394,7 @@ fn a_move_holds_the_order_and_its_row() {
     let mut pending = Pending::default();
     let order = QueuePress::Order {
         key: "web#79".into(),
-        reorder: Reorder::default(),
+        way: Way::Down,
     };
     press_queue(&mut pending, order).expect("sent");
     let row = Control::Queue("move".into());

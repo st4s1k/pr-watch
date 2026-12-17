@@ -42,10 +42,7 @@
           "mark": "place", "place": "1", "what": "web #78 · 45 lines",
           "why": "waits for its author until 15:10", "tone": "muted",
           "next": [], "held": null, "presses": [], "opens": "reviews",
-          "move": {
-            "up": null,
-            "down": {"order": ["web#79", "web#78", "api#5"], "moved": null}
-          }
+          "move": {"up": false, "down": true}
         },
         {
           "key": "web#79", "repo": "web", "number": 79, "mine": false, "stub": false,
@@ -58,10 +55,7 @@
             "mine": {"words": "Open in my session", "tip": "Your own Claude session on this PR, in your folder of web, started with that line"}
           },
           "presses": [], "opens": "reviews",
-          "move": {
-            "up": {"order": ["web#79", "web#78", "api#5"], "moved": "web#79"},
-            "down": null
-          }
+          "move": {"up": true, "down": false}
         }
       ]
     },
@@ -83,7 +77,7 @@
           "mark": "place", "place": "1", "what": "api #5 · 40 lines",
           "why": "new push · private", "tone": "muted",
           "next": [], "held": null, "presses": [], "opens": "mine",
-          "move": {"up": null, "down": null}
+          "move": {"up": false, "down": false}
         }
       ]
     }

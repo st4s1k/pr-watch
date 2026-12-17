@@ -1,4 +1,5 @@
 use prw_action::action::{Button, FixButton, ReviewButton};
+use prw_cards::reviewqueue::{Moved, ReviewQueue};
 use prw_core::config::Settings;
 use prw_core::log::{self, Logs};
 use prw_fix::press::Press as FixPress;
@@ -12,6 +13,7 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::cards::CardRoutes;
 use crate::parts::BackendParts;
 use crate::reviewerspress::ReviewersPress;
 use crate::runtime::AppRuntime;
@@ -131,7 +133,9 @@ impl CardButtons {
                 | ReviewButton::Pause(pr)
                 | ReviewButton::Resume { pr, .. }
                 | ReviewButton::Busy { pr, .. } => pr.to_string(),
-                ReviewButton::Order { .. } => "review-order".to_string(),
+                ReviewButton::Order { .. } | ReviewButton::Move { .. } => {
+                    "review-order".to_string()
+                }
                 ReviewButton::AtOnce { .. } => "review-at-once".to_string(),
             },
             Button::Loop(_)
@@ -221,6 +225,26 @@ impl CardButtons {
         }
     }
 
+    fn moved(
+        ctx: &Ctx,
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        key: &str,
+        dir: &str,
+    ) -> Option<Moved> {
+        let state = CardRoutes::read_state_parts(
+            state_dir,
+            &*ctx.conn,
+            ctx.reg,
+            parts,
+            None,
+            None,
+            &|_| {},
+        )
+        .ok()?;
+        ReviewQueue::moved(&state, ctx.now, cfg!(feature = "plus"), key, dir)
+    }
+
     fn review(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -254,6 +278,14 @@ impl CardButtons {
             ReviewButton::Resume { pr, force } => press.resume(ctx, &pr, force),
             ReviewButton::Busy { pr, how, always } => press.busy(ctx, &pr, how, always),
             ReviewButton::Order { keys, reset, moved } => press.order(ctx, &keys, reset, moved),
+            ReviewButton::Move { key, dir } => {
+                let Some(moved) = Self::moved(ctx, state_dir, parts, key, dir) else {
+                    let message = "That card cannot move that way now.";
+                    return (false, json!({"ok": false, "message": message}));
+                };
+                let keys: Vec<&str> = moved.order.iter().map(String::as_str).collect();
+                press.order(ctx, &keys, false, moved.first.as_deref())
+            }
             ReviewButton::AtOnce { queue, n, ack } => press.at_once(ctx, queue, n, ack),
         };
         let mut body = json!({"ok": said.ok, "message": said.message});

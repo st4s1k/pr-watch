@@ -66,19 +66,28 @@ pub struct QueueWorkers {
     pub more: Step,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Reorder {
-    #[serde(deserialize_with = "null_default")]
-    pub order: Vec<String>,
-    pub moved: Option<String>,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    Up,
+    Down,
+}
+
+impl Way {
+    pub fn word(self) -> &'static str {
+        match self {
+            Way::Up => "up",
+            Way::Down => "down",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Moves {
-    pub up: Option<Reorder>,
-    pub down: Option<Reorder>,
+    #[serde(deserialize_with = "null_default")]
+    pub up: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub down: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

@@ -22,6 +22,11 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** My tickets and the PR cards no longer search the whole list once per story, so they open fast with hundreds of PRs.
 
+### The review queue no longer sends its whole order with every card
+
+- **Fixed** The review queue page stays small with hundreds of queued PRs. Before, every card carried the whole order, so the page grew with the square of the queue.
+- **Fixed** The up and down arrows now move a card one step in the queue as it stands when you press. Before, a press after another card left the queue put an old order back.
+
 ### A message to a session waits while the session asks you something
 
 - **Fixed** PR Watch no longer types its own messages into a session that waits for your approval of a command.

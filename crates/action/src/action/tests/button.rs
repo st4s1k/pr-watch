@@ -329,6 +329,13 @@ fn a_press_of_the_review_queue_carries_its_pr_and_its_own_fields() {
         }))
     );
     assert_eq!(
+        Button::parse(&json!({"action": "queue-order", "key": "orders#7", "dir": "down"})),
+        Some(review(ReviewButton::Move {
+            key: "orders#7",
+            dir: "down"
+        }))
+    );
+    assert_eq!(
         Button::parse(&json!({"action": "queue-order", "reset": true})),
         Some(review(ReviewButton::Order {
             keys: vec![],

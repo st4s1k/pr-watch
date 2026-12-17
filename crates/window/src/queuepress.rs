@@ -1,12 +1,12 @@
 use crate::pending::{Control, Intent, Pending};
-use crate::queue::Reorder;
+use crate::queue::Way;
 use serde_json::{json, Value};
 
 pub const ORDER: &str = "order";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum QueuePress {
-    Order { key: String, reorder: Reorder },
+    Order { key: String, way: Way },
     Reset,
     Workers { queue: String, n: u32, ack: bool },
 }
@@ -32,8 +32,8 @@ impl QueuePress {
 
     pub fn wire(&self) -> (&'static str, Value) {
         let body = match self {
-            QueuePress::Order { reorder, .. } => {
-                json!({"action": "queue-order", "order": reorder.order, "moved": reorder.moved})
+            QueuePress::Order { key, way } => {
+                json!({"action": "queue-order", "key": key, "dir": way.word()})
             }
             QueuePress::Reset => json!({"action": "queue-order", "reset": true}),
             QueuePress::Workers { queue, n, ack } => {

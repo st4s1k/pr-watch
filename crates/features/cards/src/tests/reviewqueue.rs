@@ -1,7 +1,7 @@
 use prw_types::clock;
 use serde_json::{json, Value};
 
-use super::ReviewQueue;
+use super::{Moved, ReviewQueue};
 
 const STARTED: &str = "2026-11-23T11:15:00Z";
 
@@ -597,8 +597,8 @@ fn a_why_nothing_starts_is_said_only_while_a_row_stands() {
     );
 }
 
-fn moved(answer: &Value, name: &str, at: usize, way: &str) -> Value {
-    row_of(answer, name, at)["move"][way].clone()
+fn order_after(answer: &Value, key: &str, way: &str) -> Option<Moved> {
+    ReviewQueue::moved(answer, now(), true, key, way)
 }
 
 fn three_waiting() -> Value {
@@ -623,34 +623,76 @@ fn three_waiting() -> Value {
 }
 
 #[test]
-fn a_waiting_row_moves_up_and_down_with_the_order_the_move_makes() {
+fn a_waiting_row_says_which_ways_it_can_move() {
     let status = three_waiting();
     assert_eq!(
-        moved(&status, "prs", 2, "up"),
-        json!({"order": ["web#79", "web#78", "web#80", "api#5", "api#6"], "moved": "web#79"})
+        row_of(&status, "prs", 1)["move"],
+        json!({"up": false, "down": true})
     );
     assert_eq!(
-        moved(&status, "prs", 2, "down"),
-        json!({"order": ["web#78", "web#80", "web#79", "api#5", "api#6"], "moved": null})
+        row_of(&status, "prs", 2)["move"],
+        json!({"up": true, "down": true})
     );
+    assert_eq!(
+        row_of(&status, "prs", 3)["move"],
+        json!({"up": true, "down": false})
+    );
+    assert_eq!(
+        row_of(&status, "mine", 0)["move"],
+        json!({"up": false, "down": true})
+    );
+}
+
+#[test]
+fn a_move_makes_the_order_of_the_list_as_it_is_now() {
+    let status = three_waiting();
+    let up = order_after(&status, "web#79", "up").unwrap();
+    assert_eq!(up.order, ["web#79", "web#78", "web#80", "api#5", "api#6"]);
+    assert_eq!(up.first.as_deref(), Some("web#79"));
+    let down = order_after(&status, "web#79", "down").unwrap();
+    assert_eq!(down.order, ["web#78", "web#80", "web#79", "api#5", "api#6"]);
+    assert_eq!(down.first, None);
+}
+
+#[test]
+fn a_move_after_a_card_left_the_list_moves_one_step_in_the_list_that_is_left() {
+    let mut status = answer();
+    with_theirs(
+        &mut status,
+        &[
+            waiting(78, &json!({"place": 1})),
+            waiting(80, &json!({"place": 2})),
+            waiting(81, &json!({"place": 3})),
+        ],
+    );
+    let moved = order_after(&status, "web#78", "down").unwrap();
+    assert_eq!(moved.order, ["web#80", "web#78", "web#81"]);
 }
 
 #[test]
 fn the_first_waiting_row_cannot_move_up_and_the_last_cannot_move_down() {
     let status = three_waiting();
-    assert_eq!(moved(&status, "prs", 1, "up"), Value::Null);
+    assert!(order_after(&status, "web#78", "up").is_none());
     assert_eq!(
-        moved(&status, "prs", 1, "down")["order"][0],
+        order_after(&status, "web#78", "down").unwrap().order[0],
         "web#79",
         "78 goes after 79"
     );
-    assert_eq!(moved(&status, "prs", 3, "down"), Value::Null);
-    assert_eq!(moved(&status, "mine", 1, "down"), Value::Null);
+    assert!(order_after(&status, "web#80", "down").is_none());
+    assert!(order_after(&status, "api#6", "down").is_none());
     assert_eq!(
-        moved(&status, "mine", 1, "up")["order"],
-        json!(["web#78", "web#79", "web#80", "api#6", "api#5"]),
+        order_after(&status, "api#6", "up").unwrap().order,
+        ["web#78", "web#79", "web#80", "api#6", "api#5"],
         "a move in My PRs leaves PR reviews as it is"
     );
+}
+
+#[test]
+fn a_card_that_runs_or_is_not_queued_or_a_word_that_is_no_way_has_no_move() {
+    let status = three_waiting();
+    assert!(order_after(&status, "web#77", "down").is_none());
+    assert!(order_after(&status, "web#999", "down").is_none());
+    assert!(order_after(&status, "web#79", "sideways").is_none());
 }
 
 #[test]
@@ -660,8 +702,7 @@ fn a_row_that_runs_or_is_alone_has_no_move() {
     let mut alone = answer();
     with_theirs(&mut alone, &[waiting(78, &json!({"place": 1}))]);
     let row = row_of(&alone, "prs", 0);
-    assert_eq!(row["move"]["up"], Value::Null);
-    assert_eq!(row["move"]["down"], Value::Null);
+    assert_eq!(row["move"], json!({"up": false, "down": false}));
 }
 
 #[test]
@@ -677,9 +718,35 @@ fn a_short_pass_waits_in_the_queue_but_has_no_place_to_move_to() {
     );
     assert_eq!(row_of(&status, "prs", 1)["move"], Value::Null);
     assert_eq!(
-        moved(&status, "prs", 0, "down")["order"],
-        json!(["web#80", "web#78"]),
+        order_after(&status, "web#78", "down").unwrap().order,
+        ["web#80", "web#78"],
         "78 goes after 80: the short pass is not in the order"
+    );
+}
+
+fn queued_prs(count: u32) -> Value {
+    let mut status = answer();
+    let prs: Vec<Value> = (0..count)
+        .map(|at| waiting(100 + at, &json!({"place": at + 1})))
+        .collect();
+    with_theirs(&mut status, &prs);
+    status
+}
+
+fn bytes_per_row(count: u32) -> usize {
+    let status = queued_prs(count);
+    let queue = queue(&status, "prs");
+    assert_eq!(rows(&queue).len(), count as usize);
+    serde_json::to_string(&queue["rows"]).unwrap().len() / count as usize
+}
+
+#[test]
+fn a_row_weighs_the_same_however_many_cards_are_queued() {
+    let small = bytes_per_row(60);
+    let large = bytes_per_row(240);
+    assert!(
+        large <= small + 16,
+        "{small} bytes a row at 60, {large} at 240"
     );
 }
 

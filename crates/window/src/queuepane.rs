@@ -192,10 +192,10 @@ impl QueuePane<'_> {
         let painted = view.show(ui);
         if let Some(ask) = painted.ask {
             *go = Some(QueueGo::Ask(ask));
-        } else if let Some(reorder) = painted.reorder {
+        } else if let Some(way) = painted.way {
             let press = QueuePress::Order {
                 key: row.key.clone(),
-                reorder,
+                way,
             };
             *go = Some(press.into());
         } else if let Some(prompt) = painted.copy {

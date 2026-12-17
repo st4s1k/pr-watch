@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::HashMap;
 
 use prw_types::clock;
 use serde_json::{json, Value};
@@ -126,59 +127,91 @@ impl<'a> Line<'a> {
     }
 }
 
+struct Side {
+    keys: Vec<String>,
+    at: HashMap<String, usize>,
+}
+
+impl Side {
+    fn of(lines: &[Line], mine: bool) -> Side {
+        let mut side = Side {
+            keys: Vec::new(),
+            at: HashMap::new(),
+        };
+        for line in lines
+            .iter()
+            .filter(|line| line.movable() && line.mine == mine)
+        {
+            let key = line.key();
+            if !side.at.contains_key(&key) {
+                side.at.insert(key.clone(), side.keys.len());
+                side.keys.push(key);
+            }
+        }
+        side
+    }
+
+    fn up(&self, key: &str) -> bool {
+        self.at.get(key).is_some_and(|at| *at > 0)
+    }
+
+    fn down(&self, key: &str) -> bool {
+        self.at.get(key).is_some_and(|at| at + 1 < self.keys.len())
+    }
+
+    fn swapped(&self, key: &str, down: bool) -> Option<Vec<String>> {
+        let at = *self.at.get(key)?;
+        let to = if down { at + 1 } else { at.checked_sub(1)? };
+        if to >= self.keys.len() {
+            return None;
+        }
+        let mut moved = self.keys.clone();
+        moved.swap(at, to);
+        Some(moved)
+    }
+}
+
+pub struct Moved {
+    pub order: Vec<String>,
+    pub first: Option<String>,
+}
+
 struct Order {
-    theirs: Vec<String>,
-    mine: Vec<String>,
+    theirs: Side,
+    mine: Side,
 }
 
 impl Order {
     fn of(lines: &[Line]) -> Order {
-        let list = |mine: bool| -> Vec<String> {
-            let mut keys: Vec<String> = Vec::new();
-            for line in lines
-                .iter()
-                .filter(|line| line.movable() && line.mine == mine)
-            {
-                if !keys.contains(&line.key()) {
-                    keys.push(line.key());
-                }
-            }
-            keys
-        };
         Order {
-            theirs: list(false),
-            mine: list(true),
+            theirs: Side::of(lines, false),
+            mine: Side::of(lines, true),
         }
     }
 
-    fn step(&self, line: &Line, by: i64) -> Value {
-        let own = if line.mine { &self.mine } else { &self.theirs };
-        let key = line.key();
-        let Some(at) = own.iter().position(|one| *one == key) else {
-            return Value::Null;
-        };
-        let to = isize::try_from(by)
-            .ok()
-            .and_then(|by| at.checked_add_signed(by));
-        let Some(to) = to.filter(|to| *to < own.len()) else {
-            return Value::Null;
-        };
-        let mut moved = own.clone();
-        moved.swap(at, to);
-        let first = (moved[0] == key).then(|| key.clone());
-        let order: Vec<&String> = if line.mine {
-            self.theirs.iter().chain(&moved).collect()
+    fn moved(&self, key: &str, down: bool) -> Option<Moved> {
+        let (mine, own) = if self.theirs.at.contains_key(key) {
+            (false, &self.theirs)
         } else {
-            moved.iter().chain(&self.mine).collect()
+            (true, &self.mine)
         };
-        json!({"order": order, "moved": first})
+        let moved = own.swapped(key, down)?;
+        let first = (moved[0] == key).then(|| key.to_string());
+        let order = if mine {
+            self.theirs.keys.iter().chain(&moved).cloned().collect()
+        } else {
+            moved.iter().chain(&self.mine.keys).cloned().collect()
+        };
+        Some(Moved { order, first })
     }
 
     fn moves(&self, line: &Line) -> Value {
         if !line.movable() {
             return Value::Null;
         }
-        json!({"up": self.step(line, -1), "down": self.step(line, 1)})
+        let own = if line.mine { &self.mine } else { &self.theirs };
+        let key = line.key();
+        json!({"up": own.up(&key), "down": own.down(&key)})
     }
 }
 
@@ -191,6 +224,17 @@ pub struct ReviewQueue<'a> {
 impl ReviewQueue<'_> {
     pub fn window(answer: &Value, now: i64) -> Value {
         Self::window_for(answer, now, true)
+    }
+
+    pub fn moved(answer: &Value, now: i64, plus: bool, key: &str, dir: &str) -> Option<Moved> {
+        let down = match dir {
+            "up" => false,
+            "down" => true,
+            _ => return None,
+        };
+        let queue = ReviewQueue { answer, now, plus };
+        let prs = queue.prs();
+        Order::of(&queue.lines(&prs)).moved(key, down)
     }
 
     pub fn window_for(answer: &Value, now: i64, plus: bool) -> Value {

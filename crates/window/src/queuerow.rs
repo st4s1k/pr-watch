@@ -3,7 +3,7 @@ use crate::inplace::InPlace;
 use crate::myprs::FoldPress;
 use crate::pending::{Control, Listed, Pending};
 use crate::prw::CardAction;
-use crate::queue::{QueueMark, QueueRow, Reorder};
+use crate::queue::{QueueMark, QueueRow, Way};
 use crate::queuepress::QueuePress;
 use crate::reviews::HeldGo;
 use crate::running::{PrOf, Running};
@@ -27,7 +27,7 @@ pub struct Painted {
     pub card: Option<CardAction>,
     pub copy: Option<String>,
     pub ask: Option<Ask>,
-    pub reorder: Option<Reorder>,
+    pub way: Option<Way>,
 }
 
 impl QueueRowView<'_> {
@@ -143,7 +143,7 @@ impl QueueRowView<'_> {
             card: None,
             copy: None,
             ask: None,
-            reorder: None,
+            way: None,
         };
         self.held(
             ui,
@@ -219,17 +219,17 @@ impl QueueRowView<'_> {
             return;
         }
         let free = !QueuePress::ordering(self.pending);
-        for (icon, name, way) in [
-            (Icon::ArrowUp, "Move up", &moves.up),
-            (Icon::ArrowDown, "Move down", &moves.down),
+        for (icon, name, way, allowed) in [
+            (Icon::ArrowUp, "Move up", Way::Up, moves.up),
+            (Icon::ArrowDown, "Move down", Way::Down, moves.down),
         ] {
             let pressed = child
-                .add_enabled_ui(way.is_some() && free, |ui| {
+                .add_enabled_ui(allowed && free, |ui| {
                     widgets::icon_button_tip(ui, icon, name, name, false).clicked()
                 })
                 .inner;
-            if let (true, Some(reorder)) = (pressed, way) {
-                painted.reorder = Some(reorder.clone());
+            if pressed {
+                painted.way = Some(way);
             }
         }
     }

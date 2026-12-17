@@ -140,11 +140,31 @@ pub enum ReviewButton<'a> {
         reset: bool,
         moved: Option<&'a str>,
     },
+    Move {
+        key: &'a str,
+        dir: &'a str,
+    },
     AtOnce {
         queue: &'a str,
         n: Option<u64>,
         ack: bool,
     },
+}
+
+impl<'a> ReviewButton<'a> {
+    fn queue_order(request: &'a Value) -> Self {
+        if let Some(key) = request["key"].as_str() {
+            return ReviewButton::Move {
+                key,
+                dir: text(request, "dir"),
+            };
+        }
+        ReviewButton::Order {
+            keys: texts(request, "order").collect(),
+            reset: yes(request, "reset"),
+            moved: request["moved"].as_str(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -289,11 +309,7 @@ impl<'a> Button<'a> {
                 how: text(request, "how"),
                 always: yes(request, "always"),
             }),
-            ButtonWord::QueueOrder => Button::Review(ReviewButton::Order {
-                keys: texts(request, "order").collect(),
-                reset: yes(request, "reset"),
-                moved: request["moved"].as_str(),
-            }),
+            ButtonWord::QueueOrder => Button::Review(ReviewButton::queue_order(request)),
             ButtonWord::AtOnce => Button::Review(ReviewButton::AtOnce {
                 queue: text(request, "queue"),
                 n: request["n"].as_u64(),

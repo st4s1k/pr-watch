@@ -1093,6 +1093,45 @@ mod status_reviews {
     }
 
     #[test]
+    fn a_card_moves_one_step_in_the_queue_as_it_stands_when_pressed() {
+        let w = World::new(CONFIG);
+        github(&w);
+        check(&w, T1);
+        let server = serve(&w, T1);
+        let state = status(&server);
+        assert_eq!(pr(&state, 202)["queued"]["place"], 1);
+        assert_eq!(pr(&state, 204)["queued"]["place"], 2);
+
+        let moved = press(
+            &server,
+            &json!({"action": "queue-order", "key": "orders#202", "dir": "down"}),
+        );
+        assert_eq!(moved["ok"], true, "{moved}");
+        let state = status(&server);
+        assert_eq!(pr(&state, 204)["queued"]["place"], 1);
+        assert_eq!(pr(&state, 202)["queued"]["place"], 2);
+        assert_eq!(pr(&state, 204)["queued"]["placed"], true);
+
+        for (key, dir) in [
+            ("orders#202", "down"),
+            ("orders#204", "up"),
+            ("orders#999", "down"),
+            ("orders#202", "sideways"),
+        ] {
+            let said = server.api(
+                "POST",
+                "/api/action",
+                &json!({"action": "queue-order", "key": key, "dir": dir}),
+            );
+            assert_eq!(said.code, 400, "{key} {dir}: {}", said.body);
+        }
+        let state = status(&server);
+        assert_eq!(pr(&state, 204)["queued"]["place"], 1);
+        assert_eq!(pr(&state, 202)["queued"]["place"], 2);
+        server.stop();
+    }
+
+    #[test]
     fn a_running_review_pauses_resumes_and_stops_with_github_out_of_reach() {
         let w = World::new(&CONFIG.replace("\"prs\": 1", "\"prs\": 2"));
         github(&w);

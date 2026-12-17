@@ -6,6 +6,7 @@ use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::named::Comment;
 use prw_pr::picture::Thread;
+use prw_pr::readers::Readers;
 use prw_store::keep::{self, Reply, Say, SayEvent, SayMove};
 use prw_types::footer::Footer;
 use prw_types::prkey::PrKey;
@@ -117,7 +118,24 @@ impl<'a> Post<'a> {
                 None => Self::heard(self.write(&repo, number, reply, thread.as_ref())),
             };
         Self::answered(ctx, reply, event, &why)?;
+        if matches!(sent, Sent::Posted) {
+            Self::hold(ctx, key, reply)?;
+        }
         Ok(sent)
+    }
+
+    fn hold(ctx: &Ctx, key: &str, reply: &Reply) -> Result<(), Error> {
+        let note = format!("{key}/{}", reply.thread);
+        let kept = keep::Keep::on(ctx.conn);
+        let unchanged = kept
+            .note_get("said", &note)?
+            .is_some_and(|word| word.starts_with(Thread::UNCHANGED));
+        if unchanged && Settings::of(ctx.state_dir).post_every_reply() {
+            Readers::keep(ctx.conn, key, &reply.thread, reply.id)?;
+        } else {
+            Readers::release(ctx.conn, key, &reply.thread)?;
+        }
+        Ok(())
     }
 
     fn write(

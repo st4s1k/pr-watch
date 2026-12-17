@@ -37,6 +37,7 @@ fn comment(t: &Thread, resolved: bool) -> Value {
         "url": t.url, "kind": if t.kind.is_empty() { "thread" } else { &t.kind }, "resolved": resolved,
         "outdated": t.flags.outdated, "answered": t.answered, "open": !resolved && t.open(), "mark": t.marked, "heard": t.mark(),
         "noted": t.closed && t.marked.is_empty(),
+        "unread": (!t.unread.is_empty()).then_some(&t.unread),
         "comments": comments,
         "words": first_line(&t.body),
     })

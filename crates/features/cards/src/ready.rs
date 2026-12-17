@@ -75,6 +75,10 @@ impl<'a> Ready<'a> {
 
     fn wait_points(&self) -> Vec<Value> {
         let mut found = Vec::new();
+        for login in self.card.readers() {
+            let say = format!("Waits for {login} to read your reply");
+            found.push(plain(2, "readers", &say, login));
+        }
         if self.card.pic.your_draft()
             || (self.card.pic.flags.draft && self.card.state == Pr::YourCall)
         {

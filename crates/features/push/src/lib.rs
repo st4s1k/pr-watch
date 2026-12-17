@@ -38,3 +38,7 @@ mod conversation_reply;
 #[cfg(test)]
 #[path = "tests/late_reply.rs"]
 mod late_reply;
+
+#[cfg(test)]
+#[path = "tests/reader_hold.rs"]
+mod reader_hold;

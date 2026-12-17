@@ -137,7 +137,8 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
 - A PR merges only when one list is empty: what it still misses (`Missing::of`, 2026-12-17). The state machine takes it
   to Merging on that list, the merge asks the list again on a fresh picture right before the write, and the card shows
   the list's first row. The rows, in order: main not known, another base, a wait for someone or for a PR below, draft,
-  private review, fixes not pushed, open findings, open comments, a change you asked for, changes requested, no approval
+  private review, fixes not pushed, open findings, open comments, a teammate yet to read your "not changed" reply (by
+  name), a change you asked for, changes requested, no approval
   by a person, no approval of this commit, a conflict, behind main, a red check, a running check, no check yet, not
   compared with main, GitHub does not know yet that it merges, GitHub blocks it. "No check yet" counts only in a repo
   where another open PR has checks. It ends 30 minutes after PR Watch first read the head.

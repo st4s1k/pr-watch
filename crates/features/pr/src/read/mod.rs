@@ -14,6 +14,7 @@ use std::time::Duration;
 use crate::check::{Call, JiraStep, RepoRead, Report};
 use crate::engine::{Answer, Ctx, PR};
 use crate::picture::Picture;
+use crate::readers::Readers;
 use crate::request::PullRequest;
 use crate::Error;
 use prw_core::githost::GitHost;
@@ -378,6 +379,7 @@ impl Repos {
         ctx.mute_settled(&mut self.found);
         self.found.iter_mut().for_each(|picture| {
             picture.settle_closed(ctx.conn);
+            Readers::forget_gone(picture, ctx.conn);
             picture.read_app_draft(ctx.conn);
         });
         let unread = self.unread_repos();

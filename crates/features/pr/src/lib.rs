@@ -33,6 +33,7 @@ pub mod pr;
 pub mod prchange;
 pub mod rangediff;
 pub mod read;
+pub mod readers;
 pub mod refusal;
 pub mod replaced;
 pub mod request;

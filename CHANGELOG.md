@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Merge waits until your teammate has read a "not changed" reply of yours
+
+- **Fixed** With "Post every reply" on, Merge no longer goes ahead before the teammate has read your "not changed" reply. The PR waits until they reply, resolve the thread or approve after it, or you mark the comment on the card, and the card says "waits for lena to read your reply". A comment by a bot, or by an account that is gone, holds nothing. Replies posted before this update hold nothing.
+
 ### A text that is only an inline code piece sits level with the words beside it
 
 - **Fixed** A cell, title or line that holds nothing but an inline code piece now keeps the height of a line of words, so it no longer sits a little higher than the text next to it.

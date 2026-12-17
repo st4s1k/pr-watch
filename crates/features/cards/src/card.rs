@@ -111,7 +111,32 @@ impl Card {
             .collect()
     }
 
+    pub fn readers(&self) -> Vec<&str> {
+        self.missing
+            .iter()
+            .filter_map(|missing| {
+                if let Missing::Reader(login) = missing {
+                    Some(login.as_str())
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+
+    fn reader(&self) -> Option<&str> {
+        match self.missing.first() {
+            Some(Missing::Reader(login)) if self.state == Pr::WaitsForApproval => {
+                Some(login.as_str())
+            }
+            _ => None,
+        }
+    }
+
     pub fn owner_name(&self) -> String {
+        if let Some(login) = self.reader() {
+            return login.into();
+        }
         match self.owner.as_str() {
             "github" => "GitHub".into(),
             "app" => "PR Watch".into(),
@@ -139,6 +164,9 @@ impl Card {
                 }
             }
             Pr::WaitsForApproval => {
+                if let Some(login) = self.reader() {
+                    return format!("{login} to read your reply");
+                }
                 let asks = Asks::of(self);
                 let people = asks.people();
                 if people.is_empty() {

@@ -25,6 +25,7 @@ impl<'a> MergeLine<'a> {
             Missing::Push => "waits for your push of the fixes".into(),
             Missing::Findings(count) => format!("waits for {}", plural(*count, "open finding")),
             Missing::Comments(count) => format!("waits for {}", plural(*count, "open comment")),
+            Missing::Reader(login) => format!("waits for {login} to read your reply"),
             Missing::ChangeAsked => "waits for a change you asked for".into(),
             Missing::ChangesRequested => "waits: changes requested".into(),
             Missing::Approval => "waits for an approval".into(),

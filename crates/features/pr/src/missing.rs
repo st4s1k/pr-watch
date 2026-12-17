@@ -11,6 +11,7 @@ pub enum Missing {
     Push,
     Findings(u32),
     Comments(u32),
+    Reader(String),
     ChangeAsked,
     ChangesRequested,
     Approval,
@@ -32,7 +33,7 @@ impl Missing {
         let stale_main = pic.stale_main.as_ref().map(|stale| stale.state.as_str());
         let compared = !pic.merge_facts.not_compared || stale_main == Some("green");
         let known_behind = pic.behind_by > 0 || stale_main == Some("red");
-        let rows = [
+        let before = [
             pic.main.is_empty().then_some(Missing::Main),
             (!pic.main.is_empty() && !pic.into_main()).then(|| Missing::Base(pic.base.clone())),
             pic.held.clone().map(Missing::Held),
@@ -42,6 +43,8 @@ impl Missing {
             pic.staged.fixes.then_some(Missing::Push),
             (findings > 0).then_some(Missing::Findings(findings)),
             (pic.teammate_comments > 0).then_some(Missing::Comments(pic.teammate_comments)),
+        ];
+        let after = [
             (pic.talk.change_asked || pic.handed > 0).then_some(Missing::ChangeAsked),
             (!pic.waits.is_empty()).then_some(Missing::ChangesRequested),
             Self::approval(pic),
@@ -54,7 +57,16 @@ impl Missing {
             pic.flags.unsure.then_some(Missing::Mergeable),
             (pic.merge_state == "BLOCKED").then(|| Missing::Blocked(pic.missing_checks.clone())),
         ];
-        rows.into_iter().flatten().collect()
+        let readers = pic
+            .readers()
+            .into_iter()
+            .map(|login| Missing::Reader(login.to_string()));
+        before
+            .into_iter()
+            .flatten()
+            .chain(readers)
+            .chain(after.into_iter().flatten())
+            .collect()
     }
 
     pub fn approval(pic: &Picture) -> Option<Missing> {
@@ -92,6 +104,7 @@ impl Missing {
             | Missing::Push
             | Missing::Findings(_)
             | Missing::Comments(_)
+            | Missing::Reader(_)
             | Missing::ChangeAsked
             | Missing::ChangesRequested
             | Missing::Approval

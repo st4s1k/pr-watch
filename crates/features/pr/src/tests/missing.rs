@@ -1,6 +1,6 @@
 use super::*;
 use crate::picture::tests::{approval, approved, mine};
-use crate::picture::StaleMain;
+use crate::picture::{StaleMain, Thread};
 
 fn ready() -> Picture {
     approved(mine())
@@ -29,7 +29,7 @@ fn an_approved_green_pr_misses_nothing() {
 #[test]
 fn each_condition_alone_holds_the_merge_and_names_its_row() {
     type Change = fn(&mut Picture);
-    let cases: [(Change, Missing); 19] = [
+    let cases: [(Change, Missing); 20] = [
         (|p| p.main.clear(), Missing::Main),
         (
             |p| p.base = "release/1.0".into(),
@@ -45,6 +45,15 @@ fn each_condition_alone_holds_the_merge_and_names_its_row() {
         (|p| p.findings = 2, Missing::Findings(2)),
         (|p| p.debating = 1, Missing::Findings(1)),
         (|p| p.teammate_comments = 1, Missing::Comments(1)),
+        (
+            |p| {
+                p.threads = vec![Thread {
+                    unread: "lena".into(),
+                    ..Thread::default()
+                }];
+            },
+            Missing::Reader("lena".into()),
+        ),
         (|p| p.talk.change_asked = true, Missing::ChangeAsked),
         (
             |p| p.waits = vec!["changes requested".into()],
@@ -74,6 +83,27 @@ fn each_condition_alone_holds_the_merge_and_names_its_row() {
     for (change, row) in cases {
         assert_eq!(after(change), [row]);
     }
+}
+
+#[test]
+fn each_teammate_yet_to_read_a_reply_is_named_once_after_the_open_comments() {
+    let thread = |login: &str| Thread {
+        unread: login.into(),
+        ..Thread::default()
+    };
+    let missing = after(|p| {
+        p.teammate_comments = 1;
+        p.threads = vec![thread("lena"), thread("sam"), thread("Lena"), thread("")];
+    });
+    assert_eq!(
+        missing,
+        [
+            Missing::Comments(1),
+            Missing::Reader("lena".into()),
+            Missing::Reader("sam".into())
+        ]
+    );
+    assert_eq!(missing[1].fact(), Fact::WaitsForApproval);
 }
 
 #[test]

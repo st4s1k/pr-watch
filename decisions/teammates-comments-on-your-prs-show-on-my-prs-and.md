@@ -96,3 +96,8 @@ Then "yes queue it" to the comment on no line as a finding.
 Then (2026-12-08): the stage line says "All handled" where it said "Nothing open", for a PR whose findings are all
 handled. A PR whose review found nothing still says "Nothing found". Why: My PRs showed both words in one green, and
 a glance could not tell them apart. The maintainer chose "All handled" on 2026-12-08, topic second-ux-sweep.
+Then (2026-12-17): the hold is built as written, with two words the old rule left open. A comment by a bot, or by an
+account that is gone, holds nothing: nobody will read the reply, so Merge would wait for ever. And the hold lives
+only while the thread is open in the last read: a thread that is resolved or gone from a read that succeeded drops
+its note, while one read that fails or is cut changes nothing. Why: the check found Merge going ahead before the
+teammate saw the no, in the Rust app, which kept no such hold.

@@ -11,6 +11,7 @@ use crate::fact::Fact;
 use crate::missing::Missing;
 use crate::outcome::Outcome;
 use crate::pr::Pr;
+use crate::readers::Readers;
 use crate::replaced::Replaced;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -200,6 +201,8 @@ pub struct Thread {
     pub bot: bool,
     #[serde(skip)]
     pub marked: String,
+    #[serde(skip)]
+    pub unread: String,
     pub comments: Vec<Say>,
 }
 
@@ -574,6 +577,17 @@ impl Picture {
             thread.closed = closed;
         }
         self.teammate_comments = u32::try_from(open.max(0)).unwrap_or(0);
+        Readers::settle(self, conn);
+    }
+
+    pub fn readers(&self) -> Vec<&str> {
+        let mut found: Vec<&str> = Vec::new();
+        for login in self.threads.iter().map(|thread| thread.unread.as_str()) {
+            if !login.is_empty() && !found.iter().any(|one| one.eq_ignore_ascii_case(login)) {
+                found.push(login);
+            }
+        }
+        found
     }
 
     pub fn kept(conn: &prw_store::store::Db, key: &str) -> Option<Picture> {

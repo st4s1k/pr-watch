@@ -92,6 +92,7 @@ impl<'a> Look<'a> {
                 ..Picture::default()
             },
         };
+        picture.settle_closed(self.conn);
         picture.talk.change_asked = keep::Keep::on(self.conn).change_open(key)?;
         picture.handed = u32::try_from(
             ItemRow::list(self, key)?

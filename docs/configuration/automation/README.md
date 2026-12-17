@@ -90,8 +90,10 @@ Key `auto_push.on`, default `true`.
 Your session's reply to a teammate's comment it left as it is ("not changed") goes up on GitHub by itself, as a fix's
 reply does with the PR's **Auto-push** on. It goes up after the push of the fixes, or at once when no push is due.
 That comment then holds **Merge** until its author reads your reply: they reply, resolve the thread, or approve the
-PR after it. The card says *"waits for lena to read your reply"*. An approving review's note holds nothing. Off: such
-a reply waits for your **Post** on the card, and once posted the comment counts as answered.
+PR after it, or you mark the comment on the card. The card says *"waits for lena to read your reply"*. An approving
+review's note holds nothing, and neither does a comment by a bot or by an account that is gone. Off: such a reply waits
+for your **Post** on the card, and once posted the comment counts as answered. The hold is kept with the post: a reply
+posted while the switch was off never holds, one posted while it was on still does once you switch it off.
 
 The switch is under **Advanced**.
 

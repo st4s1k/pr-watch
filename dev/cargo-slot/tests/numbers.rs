@@ -34,3 +34,9 @@ fn the_mode_is_read_from_the_json_file_text() {
     assert_eq!(Slots::mode_in("{}"), None);
     assert_eq!(Slots::mode_in("not json"), None);
 }
+
+#[test]
+fn a_build_that_goes_first_has_two_slots_more() {
+    assert_eq!(Slots::first_count(5), 7);
+    assert_eq!(Slots::first_count(1), 3);
+}

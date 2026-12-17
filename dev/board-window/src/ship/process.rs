@@ -56,6 +56,7 @@ impl Process {
         }
         command.env(Self::SLOT_HELD, "1");
         command.env("CARGO_INCREMENTAL", "0");
+        command.env("PRW_FIRST", "1");
         if command.get_args().next() != Some(OsStr::new("fmt")) {
             aim(command);
         }

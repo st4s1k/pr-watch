@@ -230,7 +230,7 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
     assert_eq!(w.tasks, ["doctor", "doctor"]);
     assert_eq!(
         w.started,
-        ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run release again"],
+        ["pr-watch-release-again LANE= nice -n 10 caffeinate -i /t/board-window/target/release/prw-dev run release again"],
         "the second waits for the first"
     );
     assert!(w.prompts[0].contains("the runner's release v1.80.0 failed"));
@@ -245,7 +245,7 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
     };
     bugs.alive(&["pr-watch-tests", "pr-watch-bugs"]);
     watchkit::look_once(&mut bugs);
-    assert_eq!(bugs.started, ["pr-watch-release-again LANE=bugs /t/board-window/target/release/prw-dev run release again"]);
+    assert_eq!(bugs.started, ["pr-watch-release-again LANE=bugs nice -n 10 caffeinate -i /t/board-window/target/release/prw-dev run release again"]);
 }
 
 #[test]
@@ -258,7 +258,7 @@ fn a_third_workers_failed_release_is_cut_again_as_worker_3() {
     w.set("sessions.json", r#"{"bugs":{"workers":3}}"#);
     w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-bugs-3"]);
     watchkit::look_once(&mut w);
-    assert_eq!(w.started, ["pr-watch-release-again LANE=bugs WORKER=3 /t/board-window/target/release/prw-dev run release again"]);
+    assert_eq!(w.started, ["pr-watch-release-again LANE=bugs WORKER=3 nice -n 10 caffeinate -i /t/board-window/target/release/prw-dev run release again"]);
 }
 
 #[test]
@@ -286,7 +286,7 @@ fn a_release_doctors_commit_is_pushed_before_any_new_cut() {
     };
     w.alive(&["pr-watch-tests", "pr-watch-queue"]);
     watchkit::look_once(&mut w);
-    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run push 69faa9160000000000000000000000000000abcd && LANE= /t/board-window/target/release/prw-dev run release again"]);
+    assert_eq!(w.started, ["pr-watch-release-again LANE= nice -n 10 caffeinate -i /t/board-window/target/release/prw-dev run push 69faa9160000000000000000000000000000abcd && LANE= nice -n 10 caffeinate -i /t/board-window/target/release/prw-dev run release again"]);
     assert!(w.said.contains(&"watchdog: the runner release v1.80.0 failed: picture fixed; the doctor's 69faa91 pushed, cut again".to_string()));
 }
 
@@ -1344,7 +1344,7 @@ fn unreleased_commits_are_cut_when_the_tag_is_1_h_old_not_at_30_min_and_not_twic
     let mut w = run(3600, true);
     assert_eq!(
         w.started,
-        ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run release"]
+        ["pr-watch-release-again LANE= nice -n 10 caffeinate -i /t/board-window/target/release/prw-dev run release"]
     );
     assert_eq!(
         w.said.last().unwrap(),
@@ -1391,7 +1391,7 @@ fn the_three_systems_run_starts_in_a_session_of_its_own_once_a_release() {
     pass(&mut w);
     assert_eq!(
         w.started,
-        ["pr-watch-systems LANE=refactor /t/board-window/target/release/prw-dev run systems-day"]
+        ["pr-watch-systems LANE=refactor nice -n 10 caffeinate -i /t/board-window/target/release/prw-dev run systems-day"]
     );
     assert_eq!(w.file(".watchdog-systems"), format!("{NOW}\n"));
     pass(&mut w);
@@ -1486,7 +1486,7 @@ fn the_refactor_finder_pass_starts_in_a_session_of_its_own_once_a_day() {
     let mut w = world();
     w.set(".watchdog-finder", &format!("{}\n", NOW - 25 * 3600));
     pass(&mut w);
-    assert_eq!(w.started, ["pr-watch-finder LANE=refactor /t/board-window/target/release/prw-dev run refactor-find"]);
+    assert_eq!(w.started, ["pr-watch-finder LANE=refactor nice -n 10 caffeinate -i /t/board-window/target/release/prw-dev run refactor-find"]);
     assert_eq!(w.file(".watchdog-finder"), format!("{NOW}\n"));
     pass(&mut w);
     assert_eq!(w.started.len(), 1);
@@ -1499,7 +1499,7 @@ fn the_optimizer_pass_starts_in_a_session_of_its_own_once_a_day() {
     pass(&mut w);
     assert_eq!(
         w.started,
-        ["pr-watch-optimizer LANE=tools /t/board-window/target/release/prw-dev run optimizer"]
+        ["pr-watch-optimizer LANE=tools nice -n 10 caffeinate -i /t/board-window/target/release/prw-dev run optimizer"]
     );
     assert_eq!(w.file(".watchdog-optimizer"), format!("{NOW}\n"));
     pass(&mut w);

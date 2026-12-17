@@ -5,7 +5,7 @@ use super::worker::{LaneWorker, BUILD_LANES};
 use super::{lines, tag_of, World};
 use crate::cmds::files::update_record;
 use crate::cmds::told::Told;
-use crate::program::Program;
+use crate::program::{Program, NICE};
 use crate::reader::doctors::LANES;
 use serde_json::json;
 use std::path::Path;
@@ -22,7 +22,6 @@ pub(crate) const RESTART: &str = "pr-watch-restart";
 pub(crate) const STOP: &str = "pr-watch-stop";
 pub(crate) const WATCHDOG: &str = "pr-watch-watchdog";
 pub(crate) const MARK: &str = ".restart-";
-const NICE: &str = "nice -n 10 caffeinate -i";
 
 const STARTS: [(&str, &str, &str); 5] = [
     ("start-queue", QUEUE, "the runner runs"),

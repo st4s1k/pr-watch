@@ -193,3 +193,46 @@ fn a_missing_compiler_fails_the_call_not_the_wait() {
         .unwrap();
     assert_eq!(status.code(), Some(127));
 }
+
+#[test]
+fn a_build_that_goes_first_has_a_free_slot_when_the_others_are_all_taken() {
+    let yard = Yard::new("first");
+    let mut holder = yard.wrapper(1, "sleep", &["60"]).spawn().unwrap();
+    yard.waits_for_a_holder(0);
+    let mut first = yard.wrapper(1, "true", &[]);
+    first.env("PRW_FIRST", "1");
+    let status = ends_within(first.spawn().unwrap(), 10);
+    assert!(
+        status.is_some_and(|s| s.success()),
+        "a first build waited behind the others"
+    );
+    holder.kill().unwrap();
+    holder.wait().unwrap();
+}
+
+#[test]
+fn a_build_that_goes_first_never_has_more_than_two_slots_more() {
+    let yard = Yard::new("first-limit");
+    let mut holder = yard.wrapper(1, "sleep", &["60"]).spawn().unwrap();
+    yard.waits_for_a_holder(0);
+    let mut held = Vec::new();
+    for index in 1..=2 {
+        let mut one = yard.wrapper(1, "sleep", &["60"]);
+        held.push(one.env("PRW_FIRST", "1").spawn().unwrap());
+        yard.waits_for_a_holder(index);
+    }
+    let mut third = yard.wrapper(1, "true", &[]);
+    let mut third = third.env("PRW_FIRST", "1").spawn().unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(
+        third.try_wait().unwrap().is_none(),
+        "a third first build ran"
+    );
+    for mut child in held {
+        child.kill().unwrap();
+        child.wait().unwrap();
+    }
+    holder.kill().unwrap();
+    holder.wait().unwrap();
+    assert!(ends_within(third, 10).is_some_and(|s| s.success()));
+}

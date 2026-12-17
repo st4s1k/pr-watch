@@ -44,3 +44,12 @@ fn fmt_runs_without_touching_builds_disk_aim() {
     Process::prepare_env(&mut clippy, |_| aimed = true);
     assert!(aimed);
 }
+
+#[test]
+fn a_command_of_the_check_asks_for_its_compilers_first() {
+    let mut command = Command::new("true");
+    Process::own_env(&mut command);
+    assert!(command
+        .get_envs()
+        .any(|(key, value)| key == "PRW_FIRST" && value.is_some_and(|v| v == "1")));
+}

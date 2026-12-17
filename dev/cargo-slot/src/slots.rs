@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const AWAY: [&str; 4] = ["away", "night", "remote", "backpack"];
+const FIRST_EXTRA: usize = 2;
 const LOOK_MS: u128 = 20;
 const LOOK_SPREAD_MS: u128 = 81;
 
@@ -17,6 +18,10 @@ impl Slots {
             Some(mode) if AWAY.contains(&mode) => cores.max(1),
             _ => (cores / 2).max(1),
         }
+    }
+
+    pub fn first_count(count: usize) -> usize {
+        count + FIRST_EXTRA
     }
 
     pub fn mode_in(text: &str) -> Option<String> {
@@ -39,6 +44,11 @@ impl Slots {
                 let cores = std::thread::available_parallelism().map_or(2, usize::from);
                 Self::count_for(mode.as_deref(), cores)
             });
+        let count = if std::env::var_os("PRW_FIRST").is_some_and(|first| first == "1") {
+            Self::first_count(count)
+        } else {
+            count
+        };
         Slots { dir, count }
     }
 

@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const PROGRAM: &str = "board-window/target/release/prw-dev";
+pub const NICE: &str = "nice -n 10 caffeinate -i";
 
 pub struct Program;
 
@@ -13,6 +14,10 @@ impl Program {
 
     pub fn run_line(tools: &Path) -> String {
         format!("{} run", Self::of(tools).display())
+    }
+
+    pub fn niced_line(tools: &Path) -> String {
+        format!("{NICE} {}", Self::run_line(tools))
     }
 
     pub fn part(tools: &Path) -> Command {

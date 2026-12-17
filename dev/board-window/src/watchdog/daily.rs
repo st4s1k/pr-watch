@@ -117,7 +117,7 @@ impl Daily {
             CUT,
             &format!(
                 "LANE= {} release",
-                Program::run_line(Path::new(&state.tools()))
+                Program::niced_line(Path::new(&state.tools()))
             ),
         );
         state.say("watchdog: unreleased commits on main: release cut");
@@ -137,7 +137,7 @@ impl Daily {
             session,
             &format!(
                 "LANE=refactor {} {command}",
-                Program::run_line(Path::new(&state.tools()))
+                Program::niced_line(Path::new(&state.tools()))
             ),
         );
     }
@@ -206,7 +206,7 @@ impl Daily {
             OPTIMIZER,
             &format!(
                 "LANE=tools {} optimizer",
-                Program::run_line(Path::new(&state.tools()))
+                Program::niced_line(Path::new(&state.tools()))
             ),
         );
     }

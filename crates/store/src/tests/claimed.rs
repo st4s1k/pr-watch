@@ -260,3 +260,30 @@ fn a_missing_stories_index_is_built_on_first_read() {
         "expected first read to backfill tickets-stories (at most {LOOKUP_ALLOC_BOUND} allocations), used {used}"
     );
 }
+
+#[test]
+fn the_stories_of_a_whole_read_come_in_one_look_and_match_each_single_look() {
+    let conn = conn();
+    let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}},
+        {"key": "ORD-6", "subtask": true, "parent": {"key": "ORD-1"}},
+        {"key": "ORD-7", "subtask": false, "parent": {"key": "EP-1"}}], "family": []}"#;
+    keep::Keep::on(&conn)
+        .serve_put(READ, read)
+        .expect("the read");
+    let stories = Claims(&conn).stories();
+    assert_eq!(stories.len(), 2);
+    for key in ["ORD-5", "ORD-6", "ORD-7"] {
+        assert_eq!(
+            stories.get(key).cloned(),
+            Claims(&conn).story_of(&tk(key)),
+            "{key}"
+        );
+    }
+    keep::Keep::on(&conn)
+        .serve_put(STORIES, r#"[["ORD-9", "ORD-2", null]]"#)
+        .expect("the index");
+    assert_eq!(
+        Claims(&conn).stories().get("ORD-9").cloned(),
+        Some(tk("ORD-2"))
+    );
+}

@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -249,6 +249,31 @@ impl Claims<'_> {
 
     pub fn story_of(&self, key: &TicketKey) -> Option<TicketKey> {
         self.place_of(key)?.0
+    }
+
+    pub fn stories(&self) -> HashMap<String, TicketKey> {
+        let kept = Keep::on(self.0).serve_get(STORIES).ok().flatten();
+        let places: Vec<(String, Option<String>)> =
+            match kept.as_deref().map(serde_json::from_str::<Vec<Place>>) {
+                Some(Ok(places)) => places
+                    .into_iter()
+                    .map(|place| (place.0.into_owned(), place.1.map(Text::into_owned)))
+                    .collect(),
+                Some(Err(_)) | None => self
+                    .read()
+                    .map(|read| {
+                        Stories::of(&read)
+                            .0
+                            .into_iter()
+                            .map(|(key, (story, _))| (key, story))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+            };
+        places
+            .into_iter()
+            .filter_map(|(key, story)| Some((key, story?.parse().ok()?)))
+            .collect()
     }
 
     pub fn story_label(&self, key: &TicketKey) -> Option<String> {

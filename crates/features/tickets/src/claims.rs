@@ -30,6 +30,8 @@ pub struct Claims<'a> {
 
 impl Claims<'_> {
     pub fn held(conn: &impl AsRx, key: &str) -> Option<String> {
+        #[cfg(test)]
+        crate::looks::Looks::claim_read();
         let ticket: TicketKey = key.parse().ok()?;
         claimed::Claims::held_in(conn, &ticket)
     }

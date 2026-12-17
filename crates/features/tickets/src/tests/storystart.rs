@@ -435,7 +435,7 @@ mod start_tests {
         StoryStart::shown(
             &conn,
             &TicketPrs::read(&conn),
-            &refs,
+            &Children::of(&refs),
             &steps,
             &needs,
             "PRJ-11",
@@ -454,7 +454,7 @@ mod start_tests {
         StoryStart::shown(
             &conn,
             &TicketPrs::read(&conn),
-            &refs,
+            &Children::of(&refs),
             &steps,
             &needs,
             "PRJ-11",

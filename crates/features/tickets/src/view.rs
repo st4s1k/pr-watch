@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use crate::auto::{queued, Auto};
 use crate::button::{Button, ButtonFlags};
 use crate::card::Card;
+use crate::children::Children;
 use crate::ended::Ended;
 use crate::family::{self, Family};
 use crate::moves::Moves;
@@ -799,6 +800,7 @@ impl Page<'_> {
         let (state_dir, conn, rows) = (self.state_dir, self.conn, self.rows);
         let prs = TicketPrs::read(conn);
         let needs = Needs::of(conn, rows);
+        let children = Children::of(rows);
         let heads = Tab::heads_of(rows);
         let auto = Auto { state_dir };
         let (queue, most) = (auto.queue(conn, &prs, self.data), auto.most());
@@ -819,7 +821,7 @@ impl Page<'_> {
                     me: self.data["me"].as_str().unwrap_or(""),
                     all_prs: &prs,
                     prs: prs.of(&key),
-                    blocker: needs.blocker(rows, self.steps, &key),
+                    blocker: needs.blocker(&children, self.steps, &key),
                     by_itself: self.by_itself,
                     queued: queue
                         .iter()
@@ -840,7 +842,7 @@ impl Page<'_> {
         }
         for story in rows.iter().filter_map(|row| row["key"].as_str()) {
             if heads.contains(story) {
-                StoryStart::shown(conn, &prs, rows, self.steps, &needs, story, &mut lines);
+                StoryStart::shown(conn, &prs, &children, self.steps, &needs, story, &mut lines);
             }
         }
         lines
@@ -862,16 +864,18 @@ impl Tab {
             .collect()
     }
 
-    fn units<'a>(rows: &'a [Value], all: &[&'a Value], keys: &HashSet<&str>) -> Vec<Unit<'a>> {
+    fn units<'a>(
+        rows: &'a [Value],
+        children: &Children<'a>,
+        keys: &HashSet<&str>,
+    ) -> Vec<Unit<'a>> {
         rows.iter()
             .filter(|row| !Self::is_nested(row, keys))
             .map(|head| Unit {
                 head,
-                subtasks: all
-                    .iter()
-                    .copied()
-                    .filter(|row| row["parent"]["key"] == head["key"])
-                    .collect(),
+                subtasks: head["key"]
+                    .as_str()
+                    .map_or_else(Vec::new, |key| children.under(key).to_vec()),
             })
             .collect()
     }
@@ -897,7 +901,7 @@ impl Tab {
         let steps = Ticket::with_steps(conn, &all);
         let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
         let key_set: HashSet<&str> = keys.iter().copied().collect();
-        let units = Self::units(&rows, &all, &key_set);
+        let units = Self::units(&rows, &Children::of(&all), &key_set);
         let lines = Page {
             state_dir,
             conn,
@@ -973,7 +977,7 @@ impl Tab {
         let all = read::all(&data);
         let rows_list = data["rows"].as_array().cloned().unwrap_or_default();
         let all_keys: HashSet<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
-        let units = Self::units(&rows_list, &all, &all_keys);
+        let units = Self::units(&rows_list, &Children::of(&all), &all_keys);
         let mut story_of: HashMap<&str, &str> = HashMap::new();
         for unit in &units {
             let story = unit.head["key"].as_str().unwrap_or("");

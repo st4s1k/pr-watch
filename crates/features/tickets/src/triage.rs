@@ -20,10 +20,11 @@ use prw_types::{clock, TicketKey};
 use serde_json::{json, Value};
 
 use crate::button::Button;
-use crate::claims::Claims;
+use crate::children::Children;
 use crate::prs::TicketPrs;
 use crate::read;
 use crate::ticket::Ticket;
+use crate::ticketclaims::TicketClaims;
 use crate::Instructions;
 
 const KEY: &str = "tickets-triage";
@@ -173,21 +174,19 @@ impl Triage {
 
     fn untouched<'a>(conn: &Db, prs: &TicketPrs, rows: &[&'a Value]) -> Vec<Story<'a>> {
         let steps = Ticket::with_steps(conn, rows);
+        let claims = TicketClaims::read(conn);
+        let children = Children::of(rows);
         let nobody = |row: &Value| {
             let one = key(row);
             !steps.contains_key(one)
-                && Claims::held(conn, one).is_none()
+                && !claims.held(one)
                 && Button { conn, key: one }.nobody(prs, prs.has_any(one))
         };
         rows.iter()
             .filter(|row| row["mine"] == true && row["subtask"] == false && !read::done(row))
             .map(|head| Story {
                 head,
-                subs: rows
-                    .iter()
-                    .copied()
-                    .filter(|one| one["parent"]["key"] == head["key"])
-                    .collect(),
+                subs: children.under(key(head)).to_vec(),
             })
             .filter(|story| {
                 nobody(story.head)

@@ -412,18 +412,17 @@ mod code_shape {
             .collect()
     }
 
-    const PARENT_READS: [(&str, usize); 12] = [
+    const PARENT_READS: [(&str, usize); 11] = [
         ("crates/features/tickets/src/auto.rs", 1),
+        ("crates/features/tickets/src/children.rs", 1),
         ("crates/features/tickets/src/claims.rs", 2),
         ("crates/features/tickets/src/columns.rs", 1),
         ("crates/features/tickets/src/comments.rs", 1),
         ("crates/features/tickets/src/family.rs", 1),
         ("crates/features/tickets/src/mysession.rs", 2),
-        ("crates/features/tickets/src/order.rs", 3),
+        ("crates/features/tickets/src/order.rs", 1),
         ("crates/features/tickets/src/others.rs", 1),
-        ("crates/features/tickets/src/storystart.rs", 1),
-        ("crates/features/tickets/src/triage.rs", 1),
-        ("crates/features/tickets/src/view.rs", 7),
+        ("crates/features/tickets/src/view.rs", 5),
         ("crates/features/tickets/src/work.rs", 2),
     ];
 

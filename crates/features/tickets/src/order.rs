@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use prw_store::store::Db;
 use serde_json::Value;
 
+use crate::children::Children;
 use crate::read;
 use crate::ticket::Ticket;
 use crate::triage::Triage;
@@ -63,22 +64,20 @@ impl Needs {
 
     pub fn blocker<'a>(
         &self,
-        rows: &[&'a Value],
+        children: &Children<'a>,
         steps: &HashMap<String, Ticket>,
         key: &str,
     ) -> Option<&'a str> {
-        let own = rows.iter().find(|row| row["key"] == key)?;
+        let own = children.row(key)?;
         if own["subtask"] != true {
             return None;
         }
         let parent = own["parent"]["key"].as_str()?;
-        let waiting: Vec<&str> = rows
+        let waiting: Vec<&str> = children
+            .under(parent)
             .iter()
-            .filter(|row| {
-                row["subtask"] == true
-                    && row["parent"]["key"] == parent
-                    && (row["mine"] == true || row["key"] == key)
-            })
+            .copied()
+            .filter(|row| row["subtask"] == true && (row["mine"] == true || row["key"] == key))
             .filter(|row| {
                 let kept = steps.get(row["key"].as_str().unwrap_or(""));
                 row["key"] == key
@@ -93,12 +92,12 @@ impl Needs {
             .filter(|first| *first != key)
     }
 
-    pub fn turns<'a>(&self, rows: &[&'a Value], story: &str) -> Vec<&'a str> {
-        let mine = rows
+    pub fn turns<'a>(&self, children: &Children<'a>, story: &str) -> Vec<&'a str> {
+        let mine = children
+            .under(story)
             .iter()
-            .filter(|row| {
-                row["subtask"] == true && row["parent"]["key"] == story && row["mine"] == true
-            })
+            .copied()
+            .filter(|row| row["subtask"] == true && row["mine"] == true)
             .filter_map(|row| row["key"].as_str())
             .collect();
         self.ordered(mine)

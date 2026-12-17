@@ -12,13 +12,14 @@ use serde_json::{json, Value};
 
 use crate::branches::Branches;
 use crate::button::Button;
-use crate::claims::Claims;
+use crate::children::Children;
 use crate::decision::Action;
 use crate::event::StepEvent;
 use crate::order::Needs;
 use crate::rules::auto::{NeedsIdle, Planned, Ready};
 use crate::steps::Steps;
 use crate::ticket::Ticket;
+use crate::ticketclaims::TicketClaims;
 use crate::ticketrun::TicketRun;
 use crate::who::OnTicket;
 use crate::{prs::TicketPrs, read};
@@ -77,8 +78,13 @@ fn plannable(row: &Value, parents: &HashMap<&str, &str>) -> bool {
 }
 
 impl Auto<'_> {
-    fn fresh(conn: &Db, prs: &TicketPrs, steps: &HashMap<String, Ticket>, key: &str) -> bool {
-        !steps.contains_key(key) && Claims::held(conn, key).is_none() && !prs.has_any(key)
+    fn fresh(
+        claims: &TicketClaims,
+        prs: &TicketPrs,
+        steps: &HashMap<String, Ticket>,
+        key: &str,
+    ) -> bool {
+        !steps.contains_key(key) && !claims.held(key) && !prs.has_any(key)
     }
 
     pub(crate) fn switch(&self, name: &str) -> bool {
@@ -116,12 +122,14 @@ impl Auto<'_> {
         let steps = Ticket::with_steps(conn, &rows);
         let needs = Needs::of(conn, &rows);
         let parents = parents(&rows);
+        let children = Children::of(&rows);
+        let claims = TicketClaims::read(conn);
         rows.iter()
             .filter(|row| plannable(row, &parents))
             .filter_map(|row| row["key"].as_str().map(|key| (row, key)))
             .filter(|(row, key)| {
-                Self::fresh(conn, prs, &steps, key)
-                    && needs.blocker(&rows, &steps, key).is_none()
+                Self::fresh(&claims, prs, &steps, key)
+                    && needs.blocker(&children, &steps, key).is_none()
                     && (row["category"] != read::PROGRESS
                         || Button { conn, key }.nobody(prs, false))
             })
@@ -142,6 +150,8 @@ impl Auto<'_> {
         let needs = Needs::of(conn, &rows);
         let parents = parents(&rows);
         let prs = TicketPrs::read(conn);
+        let children = Children::of(&rows);
+        let claims = TicketClaims::read(conn);
         let busy = steps
             .values()
             .filter(|ticket| BUSY.contains(&ticket.id()))
@@ -152,8 +162,8 @@ impl Auto<'_> {
             let key = row["key"].as_str().unwrap_or("");
             let mut planned = Planned {
                 key,
-                fresh: Self::fresh(conn, &prs, &steps, key),
-                blocked: needs.blocker(&rows, &steps, key).is_some(),
+                fresh: Self::fresh(&claims, &prs, &steps, key),
+                blocked: needs.blocker(&children, &steps, key).is_some(),
                 by_hand: row["category"] == read::PROGRESS,
                 room,
                 idle: None,
@@ -206,11 +216,12 @@ impl Auto<'_> {
             .filter(|ticket| ticket.id() == "plan_ready")
             .collect();
         ready.sort_by(|one, other| one.key().cmp(other.key()));
+        let claims = TicketClaims::read(conn);
         for ticket in ready {
             let key = ticket.key();
             let decision = Ready {
                 key,
-                held: Claims::held(conn, key).is_some(),
+                held: claims.held(key),
             }
             .decide();
             if decision.actions.is_empty() {

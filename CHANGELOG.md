@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets and the PR cards find a story's sub-tasks in one pass
+
+- **Fixed** My tickets and the PR cards no longer search the whole list once per story, so they open fast with hundreds of PRs.
+
 ### A message to a session waits while the session asks you something
 
 - **Fixed** PR Watch no longer types its own messages into a session that waits for your approval of a command.

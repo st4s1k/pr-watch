@@ -3,7 +3,7 @@ use prw_store::store::Db;
 use serde_json::Value;
 use std::collections::HashSet;
 
-use crate::claims::Claims;
+use crate::children::Children;
 use crate::flowact::FlowAct;
 use crate::localwork::LocalWork;
 use crate::notmine::NotMine;
@@ -18,6 +18,7 @@ use crate::step::{Step, DELIVERED_FACTS};
 use crate::steps::Steps;
 use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
+use crate::ticketclaims::TicketClaims;
 use crate::ticketrun::TicketRun;
 
 pub const TABLE: &str = "step";
@@ -57,6 +58,8 @@ impl Flow<'_> {
             NotMine::read(conn, rows, &steps)
         };
         let needs = Needs::of(conn, rows);
+        let children = Children::of(rows);
+        let claims = TicketClaims::read(conn);
         let prs = TicketPrs::read(conn);
         let teammates = TeammateWait::by_story(rows);
         let finishes = Ticket::finishes(state_dir);
@@ -68,14 +71,14 @@ impl Flow<'_> {
             };
             let teammate = teammates.get(key);
             let blocker = needs
-                .blocker(rows, &steps, key)
+                .blocker(&children, &steps, key)
                 .or_else(|| teammate.map(|wait| wait.key.as_str()));
             let mut facts = Facts {
                 mine: row["mine"] == true,
                 done: read::done(row),
                 prs: prs.of(key),
                 blocker,
-                claimed: Claims::held(conn, key).is_some(),
+                claimed: claims.held(key),
                 on_it: None,
                 reopened: Self::reopened(row),
                 work: WorkFlags {

@@ -706,3 +706,40 @@ fn groups_of_reads_only_requested_pr_tickets_and_carded_stories() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_story_lists_its_subtasks_in_the_order_of_the_list() {
+    let rows: Vec<Value> = [
+        ("API-1", None),
+        ("API-2", None),
+        ("API-9", Some("API-1")),
+        ("API-3", Some("API-2")),
+        ("API-5", Some("API-1")),
+        ("API-4", Some("API-1")),
+    ]
+    .iter()
+    .map(|(key, story)| json!({"key": key, "parent": story.map(|key| json!({"key": key}))}))
+    .collect();
+    let all: Vec<&Value> = rows.iter().collect();
+    let keys: HashSet<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
+    let units = Tab::units(&rows, &Children::of(&all), &keys);
+    let subs: Vec<(&str, Vec<&str>)> = units
+        .iter()
+        .map(|unit| {
+            (
+                unit.head["key"].as_str().unwrap(),
+                unit.subtasks
+                    .iter()
+                    .filter_map(|row| row["key"].as_str())
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        subs,
+        [
+            ("API-1", vec!["API-9", "API-5", "API-4"]),
+            ("API-2", vec!["API-3"])
+        ]
+    );
+}

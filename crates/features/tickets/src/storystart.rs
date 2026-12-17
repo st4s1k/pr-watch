@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use crate::auto::ordinal;
 use crate::autofix::AutoFix;
 use crate::button::Button;
+use crate::children::Children;
 use crate::order::{Needs, ENDED};
 use crate::prs::TicketPrs;
 use crate::steps::Steps;
@@ -20,15 +21,11 @@ use crate::{event, read};
 
 const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
 
-fn row_of<'a>(rows: &[&'a Value], key: &str) -> Option<&'a Value> {
-    rows.iter().copied().find(|row| row["key"] == key)
-}
-
-fn live<'a>(rows: &[&'a Value], needs: &Needs, story: &str) -> Vec<&'a str> {
+fn live<'a>(children: &Children<'a>, needs: &Needs, story: &str) -> Vec<&'a str> {
     needs
-        .turns(rows, story)
+        .turns(children, story)
         .into_iter()
-        .filter(|key| row_of(rows, key).is_some_and(|row| !read::done(row)))
+        .filter(|key| children.row(key).is_some_and(|row| !read::done(row)))
         .collect()
 }
 
@@ -62,14 +59,15 @@ impl StoryStart<'_> {
         let auto = AutoFix { state_dir };
         let data = Read::kept(conn);
         let rows = read::all(&data);
-        if !rows.iter().any(|row| row["parent"]["key"] == key) {
+        let children = Children::of(&rows);
+        if children.under(key).is_empty() {
             let said = run.start(reg, conn, key, version, now)?;
             auto.start_choice(conn, key, full)?;
             return Ok(said);
         }
         let needs = Needs::of(conn, &rows);
         let steps = Ticket::with_steps(conn, &rows);
-        let open = open(&steps, &live(&rows, &needs, key));
+        let open = open(&steps, &live(&children, &needs, key));
         let Some(first) = open.first() else {
             return Err(Error::Refused(format!(
                 "{key}: no subtask of yours is open"
@@ -87,7 +85,7 @@ impl StoryStart<'_> {
         let Self { run, reg, now } = *self;
         let data = Read::kept(conn);
         let rows = read::all(&data);
-        let turns = Needs::of(conn, &rows).turns(&rows, key);
+        let turns = Needs::of(conn, &rows).turns(&Children::of(&rows), key);
         if turns.is_empty() {
             return run.stop(reg, conn, key, version, now);
         }
@@ -126,13 +124,13 @@ impl StoryStart<'_> {
     pub(crate) fn shown(
         conn: &Db,
         prs: &TicketPrs,
-        rows: &[&Value],
+        children: &Children,
         steps: &HashMap<String, Ticket>,
         needs: &Needs,
         story: &str,
         lines: &mut HashMap<String, Value>,
     ) {
-        let live = live(rows, needs, story);
+        let live = live(children, needs, story);
         let open = open(steps, &live);
         let first = open.first().copied();
         let waiting_on_first = first.is_some_and(|first| step_of(steps, first).is_some());
@@ -153,12 +151,12 @@ impl StoryStart<'_> {
             head["stop"] = json!(true);
         }
         let startable = |key: &str| {
-            row_of(rows, key).is_some_and(|row| {
+            children.row(key).is_some_and(|row| {
                 row["category"] == read::TODO || row["category"] == read::PROGRESS
             }) && step_of(steps, key).is_none()
                 && Button { conn, key }.nobody(prs, prs.has_any(key))
         };
-        let story_open = row_of(rows, story).is_some_and(|row| !read::done(row));
+        let story_open = children.row(story).is_some_and(|row| !read::done(row));
         if story_open && first.is_some_and(startable) {
             head["button"] = Button::labeled("Start");
         }

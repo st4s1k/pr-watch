@@ -60,3 +60,50 @@ fn a_silent_host_is_given_up_on_and_stays_listed() {
     assert_eq!(live, 0);
     assert!(listed, "a host that is only slow is not forgotten");
 }
+
+#[test]
+fn a_host_that_hangs_up_keeps_its_socket_and_is_unlisted() {
+    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-ch-{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("sessions")).unwrap();
+    let marker = dir.join("sessions").join("hangup.sock");
+    let listener = UnixListener::bind(&marker).unwrap();
+    let server = std::thread::spawn(move || {
+        if let Ok((conn, _)) = listener.accept() {
+            drop(conn);
+        }
+    });
+
+    let live = Client::new(&dir).list();
+    let _ = server.join();
+    let kept = marker.exists();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(live, Vec::<Value>::new());
+    assert!(kept, "Client::list must not delete a live host's socket");
+}
+
+#[test]
+fn a_dead_host_keeps_its_socket_and_a_new_bind_replaces_it() {
+    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-cd-{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("sessions")).unwrap();
+    let marker = dir.join("sessions").join("dead.sock");
+    let listener = UnixListener::bind(&marker).unwrap();
+    drop(listener);
+
+    let live = Client::new(&dir).list();
+    let kept = marker.exists();
+    let rebound = tokio::runtime::Runtime::new()
+        .unwrap()
+        .block_on(async { super::super::endpoint::Listener::bind(&dir, "dead") });
+    let ok = rebound.is_ok();
+    if let Ok(listener) = rebound {
+        listener.close();
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(live, Vec::<Value>::new());
+    assert!(kept, "Client::list must not delete a dead socket file");
+    assert!(ok, "Listener::bind must replace a dead socket file");
+}

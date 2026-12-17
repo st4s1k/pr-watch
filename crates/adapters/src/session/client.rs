@@ -137,13 +137,10 @@ impl<'a> Client<'a> {
         let mut live = Vec::new();
         for raw in Endpoint::new(self.state).ids() {
             let Ok(id) = raw.parse::<SessionId>() else {
-                Endpoint::new(self.state).forget(&raw);
                 continue;
             };
-            match self.info(&id) {
-                Ok(session) => live.push(session),
-                Err(ClientError::Session { why, .. }) if why.kind() == io::ErrorKind::TimedOut => {}
-                Err(_) => Endpoint::new(self.state).forget(&raw),
+            if let Ok(session) = self.info(&id) {
+                live.push(session);
             }
         }
         live

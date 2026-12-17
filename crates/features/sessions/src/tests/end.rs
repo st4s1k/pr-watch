@@ -997,7 +997,8 @@ fn reap_trust_restart_through_real_host_claims_and_starts_once() {
         .times(1)
         .returning(|_, _, _, _| Ok(()));
 
-    let end = End::of(&state_dir, &sessions, &quiet_docker(), None);
+    let docker = quiet_docker();
+    let end = End::of(&state_dir, &sessions, &docker, None);
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 60));
     end.reap(&mut conn).unwrap();
 

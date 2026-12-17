@@ -601,8 +601,8 @@ fn restart_clears_last_run_fields_and_keeps_restarted_and_first_prompt() {
     let dirty = Change {
         state: Some(Session::Working),
         event: "tool",
-        now: "editing",
-        tool: "Edit",
+        now: Some("editing"),
+        tool: Some("Edit"),
         restarted: Some(true),
         ..Change::default()
     };

@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session's end and its start each leave a clean record
+
+- **Fixed** A slow session host or one still starting now keeps its card and socket, so Stop still reaches it and no second session starts.
+- **Fixed** A restarted session now clears the last run's status line, so it hears new findings and receives nudges again.
+- **Fixed** Opening your own session now starts a fresh conversation when Claude kept none, instead of closing at once.
+- **Fixed** A session restarted while its previous run logs time in Jira now keeps its folder and leaves Starting.
+- **Fixed** Plan and Build sessions now start on a ticket even while a Watch session looks at it.
+- **Fixed** A failed session start now stops its host, and two resumes at once leave one working agent on the card.
+
 ### Pages and checks load once what they used to load again for each ticket
 
 - **Fixed** Each page and each check read the list of all sessions again for each ticket and each button, which cost much processor time with many tickets. They now ask only for the sessions they need. Pages open faster and the app uses less processor time.

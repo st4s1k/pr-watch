@@ -140,6 +140,7 @@ fn clone_https_clones_a_relative_and_an_absolute_target() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[cfg(unix)]
 #[test]
 fn git_call_span_covers_remote_only_and_hides_credentials() {
     use std::os::unix::fs::PermissionsExt;

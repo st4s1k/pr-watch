@@ -7,7 +7,6 @@ state: retired
 
 # (Retired 2026-12-17) A support file ships with the app
 
-A support file ships with the app, read only from `support.json`.
+The app shipped a small file with ways to support it.
 
-Retired 2026-12-17: the window never read the file, and it held private details. The chat added this line and deleted
-the file; a way to support the app waits for the maintainer.
+Retired 2026-12-17: nothing read the file, so the chat deleted it. A way to support the app waits for the maintainer.

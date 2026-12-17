@@ -1,4 +1,4 @@
-use super::cargo::{Cargo, Checks};
+use super::cargo::Checks;
 use super::cicheck::{CiCheck, CiOutcome, OWN_BRANCHES};
 use super::cirun::CiRun;
 use super::ciworld::RealCi;
@@ -169,9 +169,7 @@ impl<'a> OwnReal<'a> {
         }
         let files = self.real.changed_in(&format!("{MAIN}...{}", car.sha));
         let checks = Checks::of(&files);
-        let wanted = !checks.is_empty()
-            && Cargo::cloud_covers(&checks)
-            && RealCi::has_github_origin(self.real);
+        let wanted = !checks.is_empty() && RealCi::has_github_origin(self.real);
         wanted.then_some(checks)
     }
 

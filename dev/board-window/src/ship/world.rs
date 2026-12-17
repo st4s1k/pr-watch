@@ -1114,7 +1114,7 @@ impl ShipRelease for Real {
     }
 
     fn free_cargo(&self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
-        if Cargo::cloud_covers(checks) && RealCi::has_github_origin(self) {
+        if RealCi::has_github_origin(self) {
             match CiCheck::quick(&RealCi::from(self, sha), sha) {
                 CiOutcome::Green { .. } => return (vec![], String::new()),
                 CiOutcome::Red { bad, log } => return (bad, log),

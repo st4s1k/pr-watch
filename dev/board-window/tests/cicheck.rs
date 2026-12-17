@@ -482,7 +482,16 @@ fn the_jobs_of_the_check_run_every_cloud_step_and_every_part_of_the_tests() {
     let file =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/linux-check.yml");
     let linux = std::fs::read_to_string(file).unwrap();
-    for step in Cargo::cloud_steps() {
+    let steps = Cargo::cloud_steps();
+    for dir in ["dev/cargo-slot", "dev/ticketboard/crates/ticketboard"] {
+        for step in [
+            format!("cargo fmt --manifest-path {dir}/Cargo.toml --check"),
+            format!("cargo nextest run --no-fail-fast --manifest-path {dir}/Cargo.toml"),
+        ] {
+            assert!(steps.contains(&step), "{step} not in {steps:?}");
+        }
+    }
+    for step in steps {
         assert!(linux.contains(&step), "no job runs {step}");
     }
     for (name, parts) in [("linux", "1, 2"), ("board", "1, 2")] {
@@ -502,17 +511,73 @@ fn the_jobs_of_the_check_run_every_cloud_step_and_every_part_of_the_tests() {
     }
 }
 
+fn started_by(files: &[&str]) -> Vec<String> {
+    let dir = std::env::temp_dir().join(format!(
+        "prw-ci-changes-{}-{}",
+        std::process::id(),
+        files.len()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("files"), files.join("\n")).unwrap();
+    let script = &run_blocks(job(&workflow("linux-check.yml"), "changes"))[0];
+    let script = script.trim_start().trim_start_matches('|');
+    let git = "git() { if [ \"$1\" = diff ]; then cat files; fi; }\n";
+    let ran = std::process::Command::new("bash")
+        .args(["-e", "-c", &format!("{git}{script}")])
+        .current_dir(&dir)
+        .env("GITHUB_OUTPUT", dir.join("out"))
+        .status()
+        .unwrap();
+    assert!(ran.success());
+    let out = std::fs::read_to_string(dir.join("out")).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    out.lines()
+        .filter_map(|line| line.strip_suffix("=true"))
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn a_change_of_only_the_small_crates_starts_no_half_of_the_tests() {
+    let slot = "dev/cargo-slot/src/call.rs";
+    let board = "dev/ticketboard/crates/ticketboard/src/pace.rs";
+    assert_eq!(started_by(&[slot]), ["small"]);
+    assert_eq!(started_by(&[slot, board]), ["small"]);
+    assert_eq!(
+        started_by(&["dev/cargo-slot/Cargo.toml"]),
+        ["board", "small"],
+        "a board test reads the lint table of each manifest"
+    );
+    assert_eq!(
+        started_by(&[slot, "dev/board-window/src/lib.rs"]),
+        ["board", "small"]
+    );
+    for all in ["docs/a.md", ".github/workflows/linux-check.yml"] {
+        assert_eq!(started_by(&[all]), ["linux", "board", "small"], "{all}");
+    }
+    assert_eq!(started_by(&[]), ["linux", "board", "small"]);
+    let linux = workflow("linux-check.yml");
+    let (head, _) = job(&linux, "dev").split_once("    steps:\n").unwrap();
+    assert!(
+        head.contains("needs.changes.outputs.small == 'true'"),
+        "a replay of a small crate has no check: {head}"
+    );
+}
+
 #[test]
 fn every_test_step_keeps_its_files_in_memory() {
     let file =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/linux-check.yml");
     let linux = std::fs::read_to_string(file).unwrap();
-    for name in ["dev", "linux", "board"] {
-        let step = job(&linux, name)
+    for (name, count) in [("dev", 3), ("linux", 1), ("board", 1)] {
+        let steps: Vec<&str> = job(&linux, name)
             .split("\n\n")
-            .find(|step| step.contains("nextest run --no-fail-fast"))
-            .unwrap();
-        assert!(step.contains("TMPDIR: /dev/shm\n"), "{step}");
+            .filter(|step| step.contains("nextest run --no-fail-fast"))
+            .collect();
+        assert_eq!(steps.len(), count, "{steps:?}");
+        for step in steps {
+            assert!(step.contains("TMPDIR: /dev/shm\n"), "{step}");
+        }
     }
 }
 

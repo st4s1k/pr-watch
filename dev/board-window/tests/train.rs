@@ -861,6 +861,26 @@ fn real_train_tools_checks_uses_live_prw_dev_without_cargo_build() {
 }
 
 #[test]
+fn real_train_with_a_small_crate_s_car_asks_the_cloud_and_runs_no_cargo_here() {
+    let w = queueworld::ready("train-small-crate");
+    let base = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.tmp.join("work");
+    ship.loud = false;
+    let train = TrainReal::of(&ship);
+    for file in [
+        "dev/cargo-slot/src/call.rs",
+        "dev/ticketboard/crates/ticketboard/src/pace.rs",
+    ] {
+        let sha = commit_file(&w.clone, file, "pub fn a() {}\n", "Small crate");
+        let car = real_car("", "app", &sha, "Small crate", "", &base);
+        let check = train.check_tip(&[StackedCar { car, tip: sha }]);
+        assert_eq!(check, TrainCheck::NoCi, "{file}");
+        assert!(!ship.work.join("train").exists(), "{file}");
+    }
+}
+
+#[test]
 fn real_train_stacks_dependent_cars_across_bisect_ejection_and_main_move() {
     let w = queueworld::ready("train-stacked-cars");
     let m0 = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);

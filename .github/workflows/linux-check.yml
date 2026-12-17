@@ -25,6 +25,7 @@ jobs:
     outputs:
       linux: ${{ steps.filter.outputs.linux }}
       board: ${{ steps.filter.outputs.board }}
+      small: ${{ steps.filter.outputs.small }}
       base: ${{ steps.filter.outputs.base }}
     steps:
       - uses: actions/checkout@v4
@@ -42,30 +43,46 @@ jobs:
           if [ -z "$FILES" ]; then
             echo "linux=true" >> "$GITHUB_OUTPUT"
             echo "board=true" >> "$GITHUB_OUTPUT"
+            echo "small=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           LINUX=false
           BOARD=false
+          SMALL=false
           while IFS= read -r f; do
             case "$f" in
               dev/board-window/*)
                 BOARD=true
                 ;;
-              crates/ui/*|crates/core/*|crates/types/*|crates/store/*|crates/adapters/*|crates/features/chat/*|crates/features/sessions/*|crates/features/errors/*|crates/features/updates/*|Cargo.toml|Cargo.lock|.github/workflows/linux-check.yml)
+              dev/cargo-slot/Cargo.toml|dev/ticketboard/crates/*/Cargo.toml)
+                BOARD=true
+                SMALL=true
+                ;;
+              dev/cargo-slot/*|dev/ticketboard/crates/*)
+                SMALL=true
+                ;;
+              crates/ui/*|crates/core/*|crates/types/*|crates/store/*|crates/adapters/*|crates/features/chat/*|crates/features/sessions/*|crates/features/errors/*|crates/features/updates/*|Cargo.toml|Cargo.lock)
                 LINUX=true
                 BOARD=true
+                ;;
+              .github/workflows/linux-check.yml)
+                LINUX=true
+                BOARD=true
+                SMALL=true
                 ;;
               crates/*|rust/*)
                 LINUX=true
                 ;;
             esac
           done <<< "$FILES"
-          if [ "$LINUX" = "false" ] && [ "$BOARD" = "false" ]; then
+          if [ "$LINUX$BOARD$SMALL" = "falsefalsefalse" ]; then
             LINUX=true
             BOARD=true
+            SMALL=true
           fi
           echo "linux=$LINUX" >> "$GITHUB_OUTPUT"
           echo "board=$BOARD" >> "$GITHUB_OUTPUT"
+          echo "small=$SMALL" >> "$GITHUB_OUTPUT"
 
   lint:
     name: lint
@@ -170,7 +187,7 @@ jobs:
   dev:
     name: dev
     needs: changes
-    if: needs.changes.outputs.board == 'true' || github.ref_name != 'ci/check/replay'
+    if: needs.changes.outputs.board == 'true' || needs.changes.outputs.small == 'true' || github.ref_name != 'ci/check/replay'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -188,6 +205,27 @@ jobs:
       - name: Board clippy
         if: ${{ !cancelled() && needs.changes.outputs.board == 'true' }}
         run: cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
+
+      - name: Small crates format and clippy
+        if: ${{ !cancelled() && needs.changes.outputs.small == 'true' }}
+        run: |
+          cargo fmt --manifest-path dev/ticketboard/crates/ticketboard/Cargo.toml --check
+          cargo fmt --manifest-path dev/cargo-slot/Cargo.toml --check
+          cargo clippy --manifest-path dev/ticketboard/crates/ticketboard/Cargo.toml --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
+          cargo clippy --manifest-path dev/cargo-slot/Cargo.toml --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
+
+      - name: Ticketboard tests
+        if: ${{ !cancelled() && needs.changes.outputs.small == 'true' && github.ref_name != 'ci/check/replay' }}
+        env:
+          TMPDIR: /dev/shm
+          TZ: Etc/GMT-3
+        run: cargo nextest run --no-fail-fast --manifest-path dev/ticketboard/crates/ticketboard/Cargo.toml
+
+      - name: Cargo slot tests
+        if: ${{ !cancelled() && needs.changes.outputs.small == 'true' && github.ref_name != 'ci/check/replay' }}
+        env:
+          TMPDIR: /dev/shm
+        run: cargo nextest run --no-fail-fast --manifest-path dev/cargo-slot/Cargo.toml
 
       - name: Dev tests
         if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' && github.ref_name != 'ci/check/replay' }}

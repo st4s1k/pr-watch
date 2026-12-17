@@ -88,8 +88,10 @@ login):
   pushes to `ci/check/ship` instead. Ships that wait for the train are checked alone on `ci/check/own-1` and
   `ci/check/own-2`, and a check nobody needs any more is cancelled. `linux-check.yml` runs the steps of `Cargo::cloud_steps` in parallel jobs.
   `lint` runs the app's fmt and clippy, and the guard and rules tests for every change. `dev` runs the board's fmt and
-  clippy and the dev tests. `linux 1`, `linux 2`, `board 1` and `board 2` each run one slice of the tests
+  clippy, the dev tests, and fmt, clippy and tests of the two small crates (`dev/cargo-slot` and the ticket board's
+  reader). So the cloud covers every change, and the merge train never runs cargo on this Mac. `linux 1`, `linux 2`, `board 1` and `board 2` each run one slice of the tests
   (`cargo nextest run --partition`). Files changed against `origin/main` decide whether the app's or the board's jobs run.
+  A change of only the small crates starts neither.
 
   Each kind of job has one cache: the built dependencies, under a key made of the dependencies, the toolchain and their
   optimization level. Only the first part saves it, and only when the key is new. A branch reads only its own caches and

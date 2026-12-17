@@ -396,14 +396,14 @@ impl<'a> Shipping<'a> {
         if !check.bad.is_empty() {
             return Ok(Some(Wrong::not_parsing(sha, &check.bad, &check.log)));
         }
-        if cloud && self.cloud_covers(sha) {
+        if cloud {
             self.release.say(&format!(
                 "  {} passed its full check in the cloud: no cargo tests here",
                 short(sha)
             ));
         } else {
             let checks = Checks::of(&self.w.changed(sha));
-            if !checks.is_empty() && Cargo::cloud_covers(&checks) {
+            if !checks.is_empty() {
                 let outcome = if self.no_ci.take() {
                     CiOutcome::Unavailable(String::new())
                 } else {
@@ -427,12 +427,6 @@ impl<'a> Shipping<'a> {
                         }
                     }
                 }
-            } else {
-                let (bad, log) =
-                    Cargo::check(self.w, self.clock, self.release, sha).ok_or(Shipped::Stopping)?;
-                if !bad.is_empty() {
-                    return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
-                }
             }
         }
         let missing = Covered::check(self.w, self.release, &lane.env, sha);
@@ -441,10 +435,6 @@ impl<'a> Shipping<'a> {
             false if lane.env.is_empty() => Some(Wrong::uncovered(sha, &missing)),
             false => Some(Wrong::page_tested(sha, &missing)),
         })
-    }
-
-    fn cloud_covers(&self, sha: &str) -> bool {
-        Cargo::cloud_covers(&Checks::of(&self.w.changed(sha)))
     }
 
     fn onto_main(&self, sha: &str) -> Result<Option<String>, Shipped> {

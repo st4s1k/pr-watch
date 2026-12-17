@@ -27,6 +27,7 @@ pub(crate) const CRATES: [&str; 3] = [
     "dev/ticketboard/crates/ticketboard",
     "dev/cargo-slot",
 ];
+const PACKAGES: [&str; 3] = ["prw-dev", "ticketboard", "prw-cargo-slot"];
 pub(super) const BOARD_CRATE: &str = "dev/board-window";
 pub const BOARD_CRATES: [&str; 10] = [
     "crates/ui",
@@ -54,19 +55,6 @@ const CLOUD_CLIPPY: [&str; 7] = [
     "-A",
     "clippy::expect_used",
 ];
-
-const BOARD_MANIFEST: &str = "dev/board-window/Cargo.toml";
-
-const BOARD_TEST: (&str, &[&str]) = (
-    "devboard test",
-    &[
-        "nextest",
-        "run",
-        "--no-fail-fast",
-        "--manifest-path",
-        BOARD_MANIFEST,
-    ],
-);
 
 static RUST: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^(rust/|crates/|Cargo\.(toml|lock)$)"));
@@ -179,6 +167,18 @@ fn of_crate(step: (&'static str, &[&str]), dir: &str) -> Step {
     (name, words)
 }
 
+fn crate_test(name: &'static str, dir: &str) -> Step {
+    let manifest = format!("{dir}/Cargo.toml");
+    let words = [
+        "nextest",
+        "run",
+        "--no-fail-fast",
+        "--manifest-path",
+        &manifest,
+    ];
+    owned((name, &words))
+}
+
 fn shell_word(word: &str) -> String {
     let plain = |c: char| c.is_ascii_alphanumeric() || "-_=./".contains(c);
     if word.chars().all(plain) {
@@ -193,7 +193,7 @@ fn cloud_checks() -> Checks {
         app: true,
         guard: true,
         devboard: true,
-        crates: vec![BOARD_CRATE],
+        crates: CRATES.to_vec(),
         touched: Box::default(),
     }
 }
@@ -250,8 +250,12 @@ fn phases(checks: &Checks, tests: bool, packages: &Packages, doctests: bool) -> 
             slow.push(owned(DOCTEST));
         }
     }
+    if tests {
+        let small = checks.crates.iter().filter(|dir| **dir != BOARD_CRATE);
+        slow.extend(small.map(|dir| crate_test("crate test", dir)));
+    }
     if tests && checks.devboard {
-        slow.push(owned(BOARD_TEST));
+        slow.push(crate_test("devboard test", BOARD_CRATE));
     }
     [fmt, quick, slow]
 }
@@ -285,14 +289,6 @@ impl Cargo<'_> {
                 format!("cargo {}", words.join(" "))
             })
             .collect()
-    }
-
-    pub fn cloud_covers(checks: &Checks) -> bool {
-        let cloud = phases(&cloud_checks(), true, &Packages::default(), false);
-        phases(checks, true, &Packages::default(), false)
-            .iter()
-            .flatten()
-            .all(|step| cloud.iter().flatten().any(|held| held == step))
     }
 
     pub fn is_rust(path: &str) -> bool {
@@ -336,11 +332,13 @@ impl Cargo<'_> {
     }
 
     pub fn alone_of(name: &str) -> String {
-        let manifest = if name.starts_with("prw-dev::") {
-            format!(" --manifest-path {BOARD_MANIFEST}")
-        } else {
-            String::new()
-        };
+        let package = name.split("::").next();
+        let manifest = PACKAGES
+            .iter()
+            .zip(CRATES)
+            .find(|(known, _)| Some(**known) == package)
+            .map(|(_, dir)| format!(" --manifest-path {dir}/Cargo.toml"))
+            .unwrap_or_default();
         format!(
             "cargo nextest run{manifest} -E '{}'",
             Self::nextest_filter(name)
@@ -628,7 +626,7 @@ impl Cargo<'_> {
         (i32::from(!bad.is_empty()), why)
     }
 
-    fn rerun_alone(&self, tests: &[String], extra: &[&str]) -> Vec<String> {
+    fn rerun_alone(&self, tests: &[String], extra: &[String]) -> Vec<String> {
         let filter: Vec<String> = tests
             .iter()
             .map(|t| Self::nextest_filter(&t.replacen(' ', "::", 1)))
@@ -709,7 +707,7 @@ impl Cargo<'_> {
                     bad.truncate(1);
                 }
             }
-            if let Some(extra) = rerun_extra(&bad) {
+            if let Some(extra) = rerun_extra(&bad, args) {
                 bad = self.without_flakes(&bad, extra, on_flakes);
             }
             if Self::no_room(&bad) {
@@ -725,7 +723,7 @@ impl Cargo<'_> {
     fn without_flakes(
         &self,
         bad: &[String],
-        extra: &[&str],
+        extra: &[String],
         on_flakes: &mut dyn FnMut(&[String]),
     ) -> Vec<String> {
         let still = self.rerun_alone(&bad[1..], extra);
@@ -773,21 +771,20 @@ impl Cargo<'_> {
     }
 }
 
-fn rerun_extra(bad: &[String]) -> Option<&'static [&'static str]> {
-    match bad.first()?.as_str() {
-        _ if bad.len() < 2 => None,
-        "test" | "guard test" => Some(&[]),
-        "dev test" => Some(&["--features", "dev"]),
-        name if name == BOARD_TEST.0 => Some(&["--manifest-path", BOARD_MANIFEST]),
-        _ => None,
-    }
+fn rerun_extra<'a>(bad: &[String], args: &'a [String]) -> Option<&'a [String]> {
+    let tests = args.first().is_some_and(|word| word == "nextest");
+    (tests && bad.len() > 1).then(|| {
+        args.windows(2)
+            .find(|pair| ["--features", "--manifest-path"].contains(&pair[0].as_str()))
+            .unwrap_or_default()
+    })
 }
 
-fn rerun_words<'a>(filter: &'a [String], extra: &[&'a str]) -> Vec<String> {
+fn rerun_words(filter: &[String], extra: &[String]) -> Vec<String> {
     let mut words: Vec<String> = ["nextest", "run", "--no-fail-fast", "--test-threads", JOBS]
         .map(String::from)
         .to_vec();
-    words.extend(extra.iter().map(ToString::to_string));
+    words.extend_from_slice(extra);
     words.extend(["-E".to_string(), filter.join(" | ")]);
     words
 }

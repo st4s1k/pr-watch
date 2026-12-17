@@ -1,6 +1,5 @@
-use super::cargo::{Cargo, Checks, Run};
-use super::cicheck::{CiOutcome, CiWorld};
-use super::ciworld::RealCi;
+use super::cargo::Checks;
+use super::cicheck::CiOutcome;
 use super::clash::Clash;
 use super::clock::Clock;
 use super::flight::Flight;
@@ -19,11 +18,8 @@ use super::train::{
 use super::trylock::TryLock;
 use super::world::{Real, CLEAN_IGNORED};
 use super::MAIN;
-use crate::buildsdisk::BuildsDisk;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
-use crate::cmds::targetsweep::TargetSweep;
-use crate::cmds::testsweep::TestSweep;
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::program::Program;
@@ -286,49 +282,6 @@ impl<'a> TrainReal<'a> {
             && branch.run(&dir, &CLEAN_IGNORED, "").ok()
     }
 
-    fn run_local_cargo(&self, sha: &str, checks: &Checks) -> Option<(Vec<String>, String)> {
-        let tree = self.train_tree();
-        if !self.prepare_train_tree(sha) {
-            return None;
-        }
-        let log = DevHome::of(&self.real.q.tools)
-            .join("sessions")
-            .join(format!("train-cargo-{}.log", short(sha)));
-        let lock = Cargo::slots_in(&Cargo::home())[0].clone();
-        let (sweeper, builds) = (Cargo::home(), BuildsDisk::here().mount().to_path_buf());
-        let _ = TargetSweep::stamp(&sweeper, &builds, &self.real.q.tools, &tree);
-        let build = short(sha);
-        let mut around = |run: &mut Run| {
-            self.real
-                .say(&format!("  {build} waits for the cargo lock"));
-            let what = format!("train cargo of {build}");
-            let _slot = self
-                .real
-                .take_slot(&lock, &what, &format!("runs {what}"), Some(&log));
-            self.real.say(&format!("  {build} runs cargo tests"));
-            let bad = run();
-            let _ = TestSweep::run(&self.real.q.tools, &[tree.display().to_string()]);
-            bad
-        };
-        let (root, program) = (Cargo::rust_root(&tree), Program::cargo());
-        let cargo = Cargo {
-            root: &root,
-            log: &log,
-            program: &program,
-        };
-        let mut flakes: Vec<String> = vec![];
-        let mut on_flakes = |tests: &[String]| flakes.extend_from_slice(tests);
-        let bad = cargo.run(checks, &mut around, &mut on_flakes);
-        let _ = TargetSweep::used(&self.real.q.tools, &sweeper, &builds, &tree);
-        if bad
-            .first()
-            .is_some_and(|s| s == super::cargo::CARGO_MISSING)
-        {
-            return None;
-        }
-        Some((bad, log.display().to_string()))
-    }
-
     fn run_tools_checks(&self, sha: &str) -> Result<(), (Vec<String>, String)> {
         let tree = self.train_tree();
         if !self.prepare_train_tree(sha) {
@@ -380,13 +333,6 @@ impl<'a> TrainReal<'a> {
         fs::read_to_string(lock.join("pid"))
             .is_ok_and(|pid| pid.trim() != std::process::id().to_string())
             && !TryLock::dead(&lock)
-    }
-
-    fn record_checked(&self, sha: &str) {
-        let ci = RealCi::from(self.real, sha);
-        if let Some(tree) = ci.tree_of(sha) {
-            ci.record_checked(sha, &tree);
-        }
     }
 
     fn restack_all(&self, stacked: &[StackedCar]) -> Option<String> {
@@ -547,33 +493,17 @@ impl TrainWorld for TrainReal<'_> {
                 && tip != &last.car.sha
                 && self.real.cloud_checked(&last.car.sha)
                 && self.check_moved(&last.car.sha, tip).is_some());
-        let mut ran_here = false;
         if !checks.is_empty() && !already_checked {
-            let handled = if Cargo::cloud_covers(&checks) {
-                match self.real.ci_check(tip) {
-                    CiOutcome::Green { .. } => Ok(()),
-                    CiOutcome::Red { bad, log } => Err((bad, log)),
-                    CiOutcome::Unavailable(_) => return TrainCheck::NoCi,
-                }
-            } else {
-                ran_here = true;
-                match self.run_local_cargo(tip, &checks) {
-                    Some((bad, _)) if bad.is_empty() => Ok(()),
-                    Some((bad, log)) => Err((bad, log)),
-                    None => return TrainCheck::Stopping,
-                }
-            };
-            if let Err((bad, log)) = handled {
-                return TrainCheck::Red { bad, log, checks };
+            match self.real.ci_check(tip) {
+                CiOutcome::Green { .. } => {}
+                CiOutcome::Red { bad, log } => return TrainCheck::Red { bad, log, checks },
+                CiOutcome::Unavailable(_) => return TrainCheck::NoCi,
             }
         }
         if stacked.iter().any(|s| s.car.lane == "tools") {
             if let Err((bad, log)) = self.run_tools_checks(tip) {
                 return TrainCheck::Red { bad, log, checks };
             }
-        }
-        if ran_here {
-            self.record_checked(tip);
         }
         TrainCheck::Green
     }

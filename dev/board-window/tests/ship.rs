@@ -1880,6 +1880,35 @@ fn a_slow_suite_stops_on_the_first_failure() {
     assert!(prompt.contains(&named.join("; ")), "{prompt}");
 }
 
+const SMALL_CRATE_CARGO: &str = r#"#!/bin/sh
+echo "$*" >> calls.txt
+case "$*" in
+  "nextest run --no-fail-fast --manifest-path dev/cargo-slot/Cargo.toml") echo "        FAIL [   0.9s] ( 3/9) prw-cargo-slot::wrapper a_slot"; exit 100 ;;
+esac
+echo ok
+"#;
+
+#[test]
+fn a_small_crate_runs_its_own_tests_and_its_flake_runs_again_in_that_crate() {
+    let checks = Checks {
+        crates: vec!["dev/cargo-slot"],
+        ..Default::default()
+    };
+    let (dir, bad) = ran("smallcrate", SMALL_CRATE_CARGO, &checks);
+    assert_eq!(bad, Vec::<String>::new());
+    let calls = fs::read_to_string(dir.join("calls.txt")).unwrap();
+    let again = "nextest run --no-fail-fast --test-threads 4 --manifest-path dev/cargo-slot/Cargo.toml -E package(=prw-cargo-slot) & (test(=wrapper::a_slot) | test(=a_slot))";
+    assert_eq!(calls.lines().last(), Some(again), "{calls}");
+    for (test, dir) in [
+        ("prw-cargo-slot::wrapper::a_slot", "dev/cargo-slot"),
+        ("ticketboard::pace::a", "dev/ticketboard/crates/ticketboard"),
+    ] {
+        let alone = Cargo::alone_of(test);
+        let start = format!("cargo nextest run --manifest-path {dir}/Cargo.toml -E '");
+        assert!(alone.starts_with(&start), "{alone}");
+    }
+}
+
 #[test]
 fn a_clippy_failure_stops_before_guard_and_slow_suites() {
     let checks = Checks {
@@ -2121,7 +2150,12 @@ fn cloud_built(file: &str) -> Kit {
 #[test]
 fn a_cloud_checked_build_skips_cargo_and_takes_no_slot_across_all_lanes() {
     for name in ["", "bugs", "refactor", "testfix", "tools"] {
-        for file in [RUST_FILE, "crates/ui/src/lib.rs"] {
+        for file in [
+            RUST_FILE,
+            "crates/ui/src/lib.rs",
+            "dev/ticketboard/crates/ticketboard/src/lib.rs",
+            "dev/cargo-slot/src/call.rs",
+        ] {
             let mut w = cloud_built(file);
             assert_eq!(
                 shipkit::ship(&mut w, &lane(name), SHA, TITLE),
@@ -2163,14 +2197,6 @@ fn a_cloud_checked_build_still_replays_over_main_and_runs_the_free_check() {
         w.steps
     );
     assert_eq!(w.steps_of("replay"), ["replay abc1234def"]);
-}
-
-#[test]
-fn a_cloud_checked_ticketboard_change_runs_its_first_cargo_check() {
-    let mut w = cloud_built("dev/ticketboard/crates/ticketboard/src/lib.rs");
-    shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
-    assert_eq!(w.steps_of("cargo").len(), 1, "{:?}", w.steps);
-    assert!(!w.said.iter().any(|l| l.contains("in the cloud")));
 }
 
 #[test]

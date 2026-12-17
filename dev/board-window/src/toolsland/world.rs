@@ -16,7 +16,7 @@ use crate::queue::ran::Ran;
 use crate::queue::text::slug_of;
 use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts};
-use crate::ship::cargo::{Cargo, Checks};
+use crate::ship::cargo::Checks;
 use crate::ship::cicheck::CiOutcome;
 use crate::ship::clash::Clash;
 use crate::ship::clock::Clock as _;
@@ -541,7 +541,9 @@ impl LandRun for Real {
                 .stdout,
         );
         let checks = Checks::of(&files);
-        let ci = if !checks.is_empty() && Cargo::cloud_covers(&checks) {
+        let ci = if checks.is_empty() {
+            None
+        } else {
             let ship = self.ship.borrow();
             if ship.cloud_checked(&head) {
                 Some(CiOutcome::Green {
@@ -553,8 +555,6 @@ impl LandRun for Real {
                     other => Some(other),
                 }
             }
-        } else {
-            None
         };
         if let Some(CiOutcome::Red { bad, log: ci_log }) = ci {
             let _ = log.parent().map(fs::create_dir_all);

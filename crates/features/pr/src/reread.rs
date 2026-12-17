@@ -170,6 +170,8 @@ impl World {
         let app_may = |to: Pr| PrEvent::between(table, pr.id(), to.id(), Who::App).is_some();
         let to = if self.owner_alive {
             None
+        } else if pr.state().lost_its_change(&picture) {
+            Some(Pr::YourCall)
         } else if picture.sure() && pick != pr.state() && app_may(pick) {
             Some(pick)
         } else if kind.is_some() && !self.owner_began && app_may(Pr::YourCall) {

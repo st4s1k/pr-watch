@@ -14,6 +14,7 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
+use crate::approved::Approved;
 use crate::rebase::By;
 use crate::turn::Turn;
 use crate::unsaved::Worktree;
@@ -53,9 +54,21 @@ impl Trial<'_> {
             .filter(|one| one.mine && !one.your_draft() && !one.merged && !one.closed)
             .collect();
         trial.fill_all(&settings, open);
+        let approved = Approved {
+            trial: &trial,
+            conn: round.conn,
+        };
+        for picture in pictures.iter() {
+            if let Err(why) = approved.compare(&settings, picture) {
+                log::action(&format!(
+                    "{}: approval not compared: {}",
+                    picture.key, why.line
+                ));
+            }
+        }
     }
 
-    fn owner_of(settings: &Settings, picture: &Picture) -> Option<(PrKey, Repo)> {
+    pub(crate) fn owner_of(settings: &Settings, picture: &Picture) -> Option<(PrKey, Repo)> {
         let pr = picture.key.parse::<PrKey>().ok()?;
         let repo = pr.repo_name().and_then(|name| settings.repo(&name))?;
         Some((pr, repo))
@@ -191,6 +204,8 @@ impl Trial<'_> {
                 .map_err(|why| why.to_string()),
             Err(why) => Err(why.clone()),
         };
+        let level = picture.forked.is_some() && picture.behind_by == 0;
+        picture.merge_facts.not_compared = looked.is_err() && !level;
         match looked {
             Ok(Some((behind, conflicts, base_facts))) => {
                 picture.main_diff.behind_main = behind;

@@ -47,7 +47,7 @@ pub fn whole_node(mut node: Value) -> Value {
         fill(
             review,
             json!({"id": "", "url": "", "state": "", "body": "", "submittedAt": null, "createdAt": "",
-                "author": null, "commit": null}),
+                "authorAssociation": "MEMBER", "author": null, "commit": null}),
         );
         whole_author(review);
     });
@@ -314,6 +314,13 @@ pub fn mine(number: u32, (head, branch, base): (&str, &str, &str), merge: &str) 
     let extra = json!({"headRefOid": head, "headRefName": branch, "baseRefName": base,
         "mergeable": mergeable, "mergeStateStatus": status});
     (number, node(number, "me", title, &extra))
+}
+
+pub fn approved_on_main(node: &mut Value) {
+    node["reviewDecision"] = json!("APPROVED");
+    node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
+        {"__typename": "StatusContext", "context": "Stale main", "state": "SUCCESS", "isRequired": true,
+        "description": "Checks run on the latest main", "createdAt": "2026-11-02T08:00:00Z"}]}}}}]});
 }
 
 pub fn no_threads() -> Value {

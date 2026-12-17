@@ -64,7 +64,7 @@ impl<'a> PrQuery<'a> {
         let conversation = Self::talk_fields();
         format!(
             "pr{number}: pullRequest(number: {number}) {{ number title body createdAt updatedAt headRefName baseRefName headRefOid isDraft merged mergedAt mergeCommit {{ oid }} \
-             mergedBy {{ login }} isCrossRepository headRef {{ name }} closed mergeable mergeStateStatus additions deletions \
+             mergedBy {{ login }} isCrossRepository headRef {{ name }} closed mergeable mergeStateStatus reviewDecision additions deletions \
              {AUTHOR} \
              reviewRequests(first: 20) {{ totalCount nodes {{ requestedReviewer {{ __typename ... on User {{ login }} ... on Team {{ slug }} }} }} }} \
              timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT], last: 30) {{ nodes {{ __typename \

@@ -355,6 +355,8 @@ pub struct RemotePr {
     pub closed: bool,
     pub mergeable: String,
     pub merge_state_status: String,
+    #[serde(default)]
+    pub review_decision: Option<String>,
     pub additions: u64,
     pub deletions: u64,
     #[serde(deserialize_with = "Option::deserialize")]

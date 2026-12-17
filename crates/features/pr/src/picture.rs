@@ -2,11 +2,13 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 use prw_types::optid::OptionId;
+use prw_types::prkey::PrKey;
 use prw_types::{CommitSha, TicketKey};
 use serde::{Deserialize, Serialize};
 
-use crate::engine::{Ctx, APP_DRAFT, PR};
+use crate::engine::{Ctx, APP_DRAFT, PR, REBASED_SAME};
 use crate::fact::Fact;
+use crate::missing::Missing;
 use crate::outcome::Outcome;
 use crate::pr::Pr;
 use crate::replaced::Replaced;
@@ -46,6 +48,7 @@ pub struct Review {
     #[serde(default, with = "OptionId")]
     pub head: Option<CommitSha>,
     pub mine: bool,
+    pub by_a_person: bool,
     pub url: String,
     pub at: String,
     pub lock: Option<crate::lockline::Lock>,
@@ -209,12 +212,12 @@ impl Thread {
         !self.answered && !self.closed
     }
 
+    pub fn is_collaborator(association: &str) -> bool {
+        ["OWNER", "MEMBER", "COLLABORATOR"].contains(&association)
+    }
+
     pub fn is_authorized_collaborator(&self) -> bool {
-        !self.bot
-            && !self.by.is_empty()
-            && ["OWNER", "MEMBER", "COLLABORATOR"]
-                .iter()
-                .any(|role| *role == self.author_association)
+        !self.bot && !self.by.is_empty() && Self::is_collaborator(&self.author_association)
     }
 
     pub fn newest(&self) -> u64 {
@@ -335,6 +338,14 @@ pub struct MainDiff {
     pub conflicts: bool,
 }
 
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct MergeFacts {
+    pub review_decision: String,
+    pub head_at: i64,
+    pub not_compared: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PassFlags {
     pub active: bool,
@@ -422,6 +433,8 @@ pub struct Picture {
     pub changes_url: String,
     pub stale_main: Option<StaleMain>,
     pub merge_state: String,
+    #[serde(flatten)]
+    pub merge_facts: MergeFacts,
     pub missing_checks: Vec<String>,
     pub behind_by: u32,
     #[serde(default, with = "OptionId")]
@@ -448,6 +461,10 @@ pub struct Picture {
     pub merge_flags: MergeFlags,
     #[serde(skip)]
     pub held: Option<String>,
+    #[serde(skip)]
+    pub same_heads: String,
+    #[serde(skip)]
+    pub first_check_until: Option<i64>,
     #[serde(skip)]
     pub reviewed_now: Option<bool>,
     #[serde(skip)]
@@ -524,6 +541,12 @@ impl Picture {
         };
     }
 
+    pub fn same_heads_of(conn: &Db, key: &str, head: &str) -> Result<String, Failure> {
+        Ok(keep::Keep::on(conn)
+            .note_get(REBASED_SAME, &format!("{key}/{head}"))?
+            .unwrap_or_default())
+    }
+
     pub fn by_app(&self) -> bool {
         self.drafter == Drafter::App
     }
@@ -585,6 +608,7 @@ impl Picture {
         Self::rewrite(ctx, key, |ctx, picture| {
             if picture.head.as_ref() != Some(head) {
                 Replaced::of(key).keep(ctx, picture.head_str())?;
+                picture.merge_facts.head_at = ctx.now;
             }
             picture.head = Some(head.clone());
             picture.unread_head();
@@ -785,19 +809,33 @@ impl Picture {
         !self.main.is_empty() && self.base == self.main
     }
 
+    pub fn stands(&self, head: &str) -> bool {
+        head == self.head_str() || self.same_heads.split_whitespace().any(|same| same == head)
+    }
+
+    pub fn approved(&self) -> bool {
+        if self.mine {
+            Missing::approval(self).is_none()
+        } else {
+            self.approvals > 0
+        }
+    }
+
+    pub fn is_below(&self, above: &Picture) -> bool {
+        !above.into_main()
+            && !self.branch.is_empty()
+            && self.branch == above.base
+            && self.key != above.key
+            && PrKey::same_repo(&self.key, &above.key)
+            && !(self.merged || self.closed || self.branch_state.fork)
+    }
+
     pub fn checks_pending(&self) -> bool {
         self.checks.pending > 0 || !self.missing_checks.is_empty()
     }
 
     pub fn ready_to_merge(&self) -> bool {
-        self.into_main()
-            && self.approvals > 0
-            && self.checks.failing == 0
-            && self.checks.pending == 0
-            && self.waits.is_empty()
-            && self.held.is_none()
-            && !self.talk.change_asked
-            && self.debating == 0
+        Missing::of(self).is_empty()
     }
 
     pub fn needs_fix(&self) -> bool {
@@ -815,6 +853,7 @@ impl Picture {
     fn unread_head(&mut self) {
         self.checks = Checks::default();
         self.approvals = 0;
+        self.merge_facts.review_decision.clear();
         self.stale_main = None;
         self.missing_checks.clear();
     }

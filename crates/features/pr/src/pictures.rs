@@ -156,7 +156,11 @@ impl<'a> Pictures<'a> {
             if state == Pr::Held && to == Pr::InReview {
                 keep::Keep::on(ctx.conn).note_del(HELD_ASKED, key)?;
             }
-            let why = format!("{} read in the picture", PrEvent::entering(to).as_str());
+            let why = if to == Pr::YourCall {
+                "its session ended and the change you asked for is not staged".to_string()
+            } else {
+                format!("{} read in the picture", PrEvent::entering(to).as_str())
+            };
             let moved = pr.enter(ctx, to, who, &why)?;
             answer.state = moved.state;
             answer.moved = answer.moved || moved.moved;

@@ -1,3 +1,4 @@
+use prw_pr::missing::Missing;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_store::store;
@@ -31,7 +32,7 @@ pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
         review: ReviewNotes::default(),
         push: PushNotes::of(&conn, KEY).unwrap(),
         merge: MergeNotes::of(&conn, KEY, &pic).unwrap(),
-        asking: AskNotes::of(&conn, KEY, pic.head_str()).unwrap(),
+        asking: AskNotes::of(&conn, KEY).unwrap(),
         questions: Vec::new(),
         said: json!({}),
         author_name: String::new(),
@@ -42,6 +43,7 @@ pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
         ended_fixes: Vec::new(),
         stopped_left: None,
         hand: Value::Null,
+        missing: Missing::of(&pic),
         pic,
     }
 }

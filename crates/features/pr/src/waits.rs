@@ -217,7 +217,7 @@ impl Held {
                 .into_iter()
                 .filter(|key| PrKey::same_repo(&at.key, key))
                 .filter_map(|key| Picture::kept(conn, &key))
-                .find(|other| !other.branch.is_empty() && other.branch == at.base);
+                .find(|other| other.is_below(&at));
             match base {
                 Some(base) => {
                     keys = vec![base.key.clone()];
@@ -229,3 +229,7 @@ impl Held {
         Ok(None)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/waits.rs"]
+mod tests;

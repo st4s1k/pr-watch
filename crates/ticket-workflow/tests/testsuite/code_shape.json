@@ -276,7 +276,7 @@
     "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
-    "long_lines": 88,
+    "long_lines": 75,
     "near_same_lines": 236,
     "string_errors": 0,
     "tuple_args": 0

@@ -2,6 +2,7 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 
+use crate::missing::Missing;
 use crate::picture::Picture;
 use crate::pr::Pr;
 
@@ -114,12 +115,12 @@ impl Fact {
             Fact::Unreviewed
         } else if p.checks_pending() {
             Fact::ChecksRunning
-        } else if p.ready_to_merge() && !p.merge_flags.hold {
-            Fact::ReadyToMerge
-        } else if p.ready_to_merge() && p.merge_flags.hold {
-            Fact::ReadyToMergeHeld
         } else {
-            Fact::WaitsForApproval
+            match Missing::of(p).first() {
+                Some(missing) => missing.fact(),
+                None if p.merge_flags.hold => Fact::ReadyToMergeHeld,
+                None => Fact::ReadyToMerge,
+            }
         }
     }
 

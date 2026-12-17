@@ -21,16 +21,6 @@ impl<'a> Asks<'a> {
         last
     }
 
-    fn on_head(&self, head: &str) -> bool {
-        head == self.card.pic.head_str()
-            || self
-                .card
-                .asking
-                .same_heads
-                .split_whitespace()
-                .any(|same| same == head)
-    }
-
     fn has_reviewed(&self, login: &str) -> bool {
         let pic = &self.card.pic;
         !login.ends_with("[bot]")
@@ -42,7 +32,7 @@ impl<'a> Asks<'a> {
                     && review
                         .head
                         .as_ref()
-                        .is_some_and(|head| self.on_head(head.as_str()))
+                        .is_some_and(|head| pic.stands(head.as_str()))
             })
     }
 

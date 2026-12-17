@@ -11,6 +11,7 @@ fn review(mine: bool, state: &str, lock: Option<Lock>) -> Review {
         state: state.into(),
         head: None,
         mine,
+        by_a_person: false,
         url: String::new(),
         at: String::new(),
         lock,

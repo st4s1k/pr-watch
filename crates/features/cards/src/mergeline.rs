@@ -1,20 +1,10 @@
-use serde_json::{json, Value};
-
+use prw_pr::missing::Missing;
 use prw_pr::pr::Pr;
+use prw_types::clock;
+use serde_json::{json, Value};
 
 use crate::card::Card;
 use crate::ready::plural;
-
-fn blocked(pic: &prw_pr::picture::Picture) -> String {
-    if pic.missing_checks.is_empty() {
-        "GitHub blocks the merge: a rule of the repo PR Watch cannot read".into()
-    } else {
-        format!(
-            "GitHub blocks the merge: {} never ran on this PR",
-            pic.missing_checks.join(", ")
-        )
-    }
-}
 
 pub(crate) struct MergeLine<'a> {
     card: &'a Card,
@@ -25,47 +15,37 @@ impl<'a> MergeLine<'a> {
         Self { card }
     }
 
-    fn waits(&self) -> Option<String> {
-        let card = self.card;
-        let pic = &card.pic;
-        let rows = [
-            (pic.flags.draft, "waits: it is a draft".to_string()),
-            (
-                card.review.waits(),
-                "waits for its private review".to_string(),
+    pub(crate) fn words(missing: &Missing) -> String {
+        match missing {
+            Missing::Main => "waits for the next check".into(),
+            Missing::Base(base) => format!("not merged: its base is {base}"),
+            Missing::Held(text) => text.clone(),
+            Missing::Draft => "waits: it is a draft".into(),
+            Missing::PrivateReview => "waits for its private review".into(),
+            Missing::Push => "waits for your push of the fixes".into(),
+            Missing::Findings(count) => format!("waits for {}", plural(*count, "open finding")),
+            Missing::Comments(count) => format!("waits for {}", plural(*count, "open comment")),
+            Missing::ChangeAsked => "waits for a change you asked for".into(),
+            Missing::ChangesRequested => "waits: changes requested".into(),
+            Missing::Approval => "waits for an approval".into(),
+            Missing::NewApproval => "waits for an approval of the new commit".into(),
+            Missing::Conflicts => "waits: it conflicts with main".into(),
+            Missing::Behind => "waits: behind main".into(),
+            Missing::CheckFailed => "waits: a check failed".into(),
+            Missing::Checks => "waits for checks".into(),
+            Missing::FirstCheck(until) => {
+                format!("waits for checks until {}", clock::local_time(*until))
+            }
+            Missing::Compare => "waits for a compare with main".into(),
+            Missing::Mergeable => "waits for GitHub to check it merges".into(),
+            Missing::Blocked(names) if names.is_empty() => {
+                "GitHub blocks the merge: a rule of the repo PR Watch cannot read".into()
+            }
+            Missing::Blocked(names) => format!(
+                "GitHub blocks the merge: {} never ran on this PR",
+                names.join(", ")
             ),
-            (
-                card.unsettled() > 0,
-                format!("waits for {}", plural(card.unsettled(), "open finding")),
-            ),
-            (
-                card.state == Pr::Staged,
-                "waits for your push of the fixes".to_string(),
-            ),
-            (
-                pic.teammate_comments > 0,
-                format!(
-                    "waits for {}",
-                    plural(pic.teammate_comments, "open comment")
-                ),
-            ),
-            (
-                pic.waits.iter().any(|wait| wait == "changes requested"),
-                "waits: changes requested".to_string(),
-            ),
-            (pic.approvals == 0, "waits for an approval".to_string()),
-            (
-                pic.main_diff.conflicts,
-                "waits: it conflicts with main".to_string(),
-            ),
-            (pic.main_diff.behind_main, "waits: behind main".to_string()),
-            (pic.checks.failing > 0, "waits: a check failed".to_string()),
-            (pic.checks.pending > 0, "waits for checks".to_string()),
-            (pic.merge_state == "BLOCKED", blocked(pic)),
-        ];
-        rows.into_iter()
-            .find(|(holds, _)| *holds)
-            .map(|(_, text)| text)
+        }
     }
 
     pub(crate) fn json(&self, auto: bool, url: &str) -> Value {
@@ -82,22 +62,25 @@ impl<'a> MergeLine<'a> {
         if card.state == Pr::Merged {
             return json!({"kind": "merged", "text": "merged"});
         }
-        if card.pic.main.is_empty() {
-            return json!({"kind": "waits", "text": "waits for the next check"});
-        }
-        if !card.pic.into_main() {
-            return json!({"kind": "base", "text": format!("not merged: its base is {}", card.pic.base)});
-        }
-        if card.state == Pr::MergeRefused {
-            return json!({"kind": "refused", "text": format!("not merged: {}", card.merge.refused), "yours": card.merge.refused_yours});
-        }
-        if let Some(held) = &card.merge.held {
-            return json!({"kind": "held", "text": held.text});
-        }
-        match self.waits() {
-            Some(text) => json!({"kind": "waits", "text": text}),
-            None if merges => json!({"kind": "ready", "text": "merges when approved and green"}),
-            None => json!({"kind": "merge-you", "text": "Merge on GitHub ↗", "url": url}),
+        let kind = match card.missing.first() {
+            Some(Missing::Main) => "waits",
+            Some(Missing::Base(_)) => "base",
+            _ if card.state == Pr::MergeRefused => {
+                return json!({"kind": "refused", "text": format!("not merged: {}", card.merge.refused), "yours": card.merge.refused_yours});
+            }
+            Some(Missing::Held(_)) => "held",
+            Some(_) => "waits",
+            None if merges => "ready",
+            None => "merge-you",
+        };
+        match card.missing.first() {
+            Some(missing) => json!({"kind": kind, "text": Self::words(missing)}),
+            None if merges => json!({"kind": kind, "text": "merges when approved and green"}),
+            None => json!({"kind": kind, "text": "Merge on GitHub ↗", "url": url}),
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/mergeline.rs"]
+mod tests;

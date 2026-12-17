@@ -304,3 +304,73 @@ fn trial_skips_fetch_when_clone_has_base_and_head() {
     };
     trial.fill_all(&Settings::of(&world.state_dir), vec![&mut missing_base]);
 }
+
+#[test]
+fn a_pr_not_compared_with_main_is_not_ready_to_merge() {
+    let fact = |name: &str, mut git: MockGit| {
+        let world = world(name);
+        git.expect_rebasing_from().returning(|_| None);
+        let mut seen = Picture {
+            approvals: 1,
+            reviews: vec![prw_pr::picture::Review {
+                by: "ann".into(),
+                state: "APPROVED".into(),
+                head: "0000111".parse().ok(),
+                by_a_person: true,
+                ..Default::default()
+            }],
+            merge_facts: prw_pr::picture::MergeFacts {
+                review_decision: "APPROVED".into(),
+                ..Default::default()
+            },
+            checks: prw_pr::picture::Checks {
+                total: 3,
+                ..Default::default()
+            },
+            ..card()
+        };
+        filled(&world, &git, &mut seen);
+        prw_pr::fact::Fact::first(&seen)
+    };
+    let ready = prw_pr::fact::Fact::ReadyToMerge;
+    assert_eq!(fact("compared", merging(true)), ready);
+    let mut offline = MockGit::new();
+    offline
+        .expect_fetch()
+        .returning(|_, _| Err(Failed::Said("could not read from the remote".into())));
+    assert_ne!(fact("not-compared", offline), ready);
+}
+
+fn offline() -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_fetch()
+        .returning(|_, _| Err(Failed::Said("could not read from the remote".into())));
+    git.expect_rebasing_from().returning(|_| None);
+    git
+}
+
+#[test]
+fn a_failed_compare_is_kept_until_the_next_good_one() {
+    let world = world("compare-again");
+    let mut seen = card();
+    filled(&world, &offline(), &mut seen);
+    assert!(seen.merge_facts.not_compared);
+    let mut git = merging(true);
+    git.expect_rebasing_from().returning(|_| None);
+    filled(&world, &git, &mut seen);
+    assert!(!seen.merge_facts.not_compared);
+}
+
+#[test]
+fn a_fork_github_compared_as_level_with_main_is_compared() {
+    let world = world("compare-fork");
+    let mut seen = Picture {
+        forked: "cccc003".parse().ok(),
+        ..card()
+    };
+    filled(&world, &offline(), &mut seen);
+    assert!(!seen.merge_facts.not_compared);
+    seen.behind_by = 2;
+    filled(&world, &offline(), &mut seen);
+    assert!(seen.merge_facts.not_compared);
+}

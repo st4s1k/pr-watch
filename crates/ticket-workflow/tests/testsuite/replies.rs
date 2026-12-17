@@ -1,7 +1,7 @@
 mod act_hide_notes {
     use crate::common;
 
-    use common::ghworld::{answer, mine, node, open_prs_with};
+    use common::ghworld::{answer, approved_on_main, mine, node, open_prs_with};
     use common::gitworld::BRANCH;
     use common::PRW;
     use serde_json::{json, Value};
@@ -169,6 +169,7 @@ mod act_hide_notes {
         pr["reviews"] = json!({"nodes": [
         {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "a000167"}},
         {"author": {"login": "ann"}, "state": "APPROVED", "commit": {"oid": "a000167"}}]});
+        approved_on_main(&mut pr);
         let comments = json!({"data": {"repository": {"pullRequest": {"comments": {"nodes": [
         rebase("IC_1", 1), rebase("IC_2", 2), comment("IC_3", "me", 3, "Fixed in the next push.", false)]}}}}});
         let more = vec![

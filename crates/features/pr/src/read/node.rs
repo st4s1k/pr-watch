@@ -1,5 +1,7 @@
-use crate::conversation::Conversation;
-use crate::picture::{AskEvent, Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
+use crate::conversation::{teammate, Conversation};
+use crate::picture::{
+    AskEvent, Checks, FailedCheck, MergeFacts, Picture, Review, Say, StaleMain, Thread,
+};
 use prw_core::githost::remotepr::{
     Author, Context, RemotePr, Reviewer, Say as Line, ThreadNode, TimelineEvent,
 };
@@ -61,28 +63,31 @@ impl<'a> Node<'a> {
         !self.me.is_empty() && login.eq_ignore_ascii_case(self.me)
     }
 
+    fn reviews(&self) -> Vec<Review> {
+        let reviews = self.pull.talk.reviews.nodes.iter();
+        let kept = reviews.map(|review| Review {
+            by: login(review.author.as_ref()).into(),
+            state: review.state.clone(),
+            head: review
+                .commit
+                .as_ref()
+                .and_then(|commit| commit.oid.parse().ok()),
+            mine: self.is_me(login(review.author.as_ref())),
+            by_a_person: teammate(review.author.as_ref(), &review.body, self.me)
+                && review.author.is_some()
+                && Thread::is_collaborator(&review.author_association),
+            url: review.url.clone(),
+            at: review.submitted_at.clone().unwrap_or_default(),
+            lock: crate::lockline::of(&review.body),
+        });
+        kept.collect()
+    }
+
     pub fn picture(&self) -> (Picture, Option<(prw_types::GitLogin, String)>) {
         let (pull, me) = (self.pull, self.me);
         let author = login(pull.author.as_ref());
         let is_me = |login: &str| self.is_me(login);
-        let reviews: Vec<Review> = pull
-            .talk
-            .reviews
-            .nodes
-            .iter()
-            .map(|review| Review {
-                by: login(review.author.as_ref()).into(),
-                state: review.state.clone(),
-                head: review
-                    .commit
-                    .as_ref()
-                    .and_then(|commit| commit.oid.parse().ok()),
-                mine: is_me(login(review.author.as_ref())),
-                url: review.url.clone(),
-                at: review.submitted_at.clone().unwrap_or_default(),
-                lock: crate::lockline::of(&review.body),
-            })
-            .collect();
+        let reviews = self.reviews();
         let conversation = Conversation::of(&pull.talk, &pull.review_threads.nodes, me);
         let (mut findings, mut unanswered, mut my_resolved) = (0, 0, 0);
         let (mut threads, mut resolved_threads) = (Vec::new(), Vec::new());
@@ -184,6 +189,10 @@ impl<'a> Node<'a> {
             reviews,
             ticket: self.ticket(),
             merge_state: pull.merge_state_status.clone(),
+            merge_facts: MergeFacts {
+                review_decision: pull.review_decision.clone().unwrap_or_default(),
+                ..MergeFacts::default()
+            },
             ..Picture::default()
         };
         let name = name(pull.author.as_ref());

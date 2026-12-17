@@ -623,20 +623,19 @@ fn a_ready_pr_of_ours_is_first_seen_as_ready_to_merge() {
             rebase: false,
         },
     };
-    let pic = Picture {
+    let pic = crate::picture::tests::approved(Picture {
         key: your_call_rebase::KEY.into(),
         mine: true,
         head: "aaaa001".parse().ok(),
         base: "main".into(),
         main: "main".into(),
-        approvals: 1,
         reviews: vec![crate::picture::Review {
             mine: true,
             head: "aaaa001".parse().ok(),
             ..Default::default()
         }],
         ..Picture::default()
-    };
+    });
     Pictures::of(&[pic]).apply(&mut ctx).unwrap();
     let kept = door::Kept::read(ctx.conn, PR, your_call_rebase::KEY)
         .unwrap()
@@ -657,10 +656,10 @@ fn a_marked_draft_is_first_seen_as_waiting_for_approval() {
 
 #[test]
 fn legacy_waits_for_github_rows_migrate_cleanly_on_next_check() {
-    for (tag, pending, approvals, expected) in [
-        ("legacy-checks", 2, 0, "checks_running"),
-        ("legacy-approval", 0, 0, "waits_for_approval"),
-        ("legacy-ready", 0, 1, "ready_to_merge"),
+    for (tag, pending, given, expected) in [
+        ("legacy-checks", 2, false, "checks_running"),
+        ("legacy-approval", 0, false, "waits_for_approval"),
+        ("legacy-ready", 0, true, "ready_to_merge"),
     ] {
         let (path, mut conn, reg, state_dir) = your_call_rebase::setup(tag, false, true, &[]);
         conn.write(|tx| {
@@ -691,7 +690,6 @@ fn legacy_waits_for_github_rows_migrate_cleanly_on_next_check() {
             head: "aaaa001".parse().ok(),
             base: "main".into(),
             main: "main".into(),
-            approvals,
             checks: crate::picture::Checks {
                 pending,
                 ..Default::default()
@@ -702,6 +700,11 @@ fn legacy_waits_for_github_rows_migrate_cleanly_on_next_check() {
                 ..Default::default()
             }],
             ..Picture::default()
+        };
+        let pic = if given {
+            crate::picture::tests::approved(pic)
+        } else {
+            pic
         };
         Pictures::of(&[pic]).apply(&mut ctx).unwrap();
         let kept = door::Kept::read(ctx.conn, PR, your_call_rebase::KEY)

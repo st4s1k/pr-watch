@@ -1,4 +1,5 @@
 use super::*;
+use crate::fact::Fact;
 use crate::outcome::Outcome;
 
 fn repo(long: &str, name: &str) -> Repo {
@@ -296,15 +297,14 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
             .send(&mut conn, &reg, now)
             .unwrap();
         }
-        let stored = Picture {
+        let stored = crate::picture::tests::approved(Picture {
             key: key.into(),
             head: "aaaa001".parse().ok(),
             base: "main".into(),
             main: "main".into(),
             mine: true,
-            approvals: 1,
             ..Picture::default()
-        };
+        });
         keep::Keep::on(&conn)
             .put_picture(PR, key, now, &serde_json::to_string(&stored).unwrap())
             .unwrap();
@@ -449,4 +449,169 @@ fn private_head_owner_reads_writes_and_clears() {
 
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
+}
+
+fn fact_of_mine(tag: &str, stored: &[Picture], notes: &[(&str, &str, &str)]) -> Fact {
+    let now = 1_000_000;
+    let path = std::env::temp_dir().join(format!("prw-engine-hunt-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let state_dir = StateDir::new(path.clone());
+    std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    for picture in stored {
+        door::Call {
+            tbl: PR,
+            key: &picture.key,
+            event: "seen_reviewed",
+            by: "check",
+            version: None,
+            why: Some("seen"),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, now)
+        .unwrap();
+        keep::Keep::on(&conn)
+            .put_picture(
+                PR,
+                &picture.key,
+                now,
+                &serde_json::to_string(picture).unwrap(),
+            )
+            .unwrap();
+        PrivateHead::set(&conn, &picture.key, picture.head_str()).unwrap();
+    }
+    for (kind, key, text) in notes {
+        keep::Keep::on(&conn).note_put(kind, key, text).unwrap();
+    }
+    let ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now,
+        auto_work: prw_store::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_store::check::AutoBranch {
+            merge: true,
+            rebase: true,
+        },
+    };
+    let fact = Fact::first(&ctx.picture(&stored[0].key).unwrap());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    fact
+}
+
+fn approved_by_ann(number: u32, head: &str, approved_at: &str) -> Picture {
+    Picture {
+        key: format!("orders#{number}"),
+        mine: true,
+        head: head.parse().ok(),
+        branch: format!("ORD-{number}-the-thing"),
+        base: "main".into(),
+        main: "main".into(),
+        approvals: 1,
+        reviews: vec![crate::picture::Review {
+            by: "ann".into(),
+            state: "APPROVED".into(),
+            head: approved_at.parse().ok(),
+            by_a_person: true,
+            ..Default::default()
+        }],
+        merge_facts: crate::picture::MergeFacts {
+            review_decision: "APPROVED".into(),
+            ..Default::default()
+        },
+        checks: crate::picture::Checks {
+            total: 3,
+            ..Default::default()
+        },
+        ..Picture::default()
+    }
+}
+
+#[test]
+fn an_approval_of_an_older_head_does_not_merge_the_new_code() {
+    let at_head = approved_by_ann(167, "bbbb002", "bbbb002");
+    assert_eq!(fact_of_mine("at-head", &[at_head], &[]), Fact::ReadyToMerge);
+    let only_rebased = approved_by_ann(167, "bbbb002", "aaaa001");
+    let same = [(REBASED_SAME, "orders#167/bbbb002", "aaaa001")];
+    assert_eq!(
+        fact_of_mine("rebased", &[only_rebased], &same),
+        Fact::ReadyToMerge
+    );
+    let new_code = approved_by_ann(167, "bbbb002", "aaaa001");
+    assert_eq!(
+        fact_of_mine("new-code", &[new_code], &[]),
+        Fact::WaitsForApproval
+    );
+}
+
+#[test]
+fn an_open_pr_from_the_main_branch_holds_no_merge_into_main() {
+    let mine = || approved_by_ann(167, "bbbb002", "bbbb002");
+    assert_eq!(fact_of_mine("alone", &[mine()], &[]), Fact::ReadyToMerge);
+    let release = Picture {
+        branch: "main".into(),
+        base: "production".into(),
+        ..approved_by_ann(200, "cccc003", "cccc003")
+    };
+    assert_eq!(
+        fact_of_mine("release", &[mine(), release], &[]),
+        Fact::ReadyToMerge,
+        "a release PR main -> production"
+    );
+}
+
+#[test]
+fn an_open_pr_from_a_forks_main_holds_no_merge_into_main() {
+    let mut forked = Picture {
+        mine: false,
+        author: "ann".into(),
+        branch: "main".into(),
+        ..approved_by_ann(201, "dddd004", "dddd004")
+    };
+    forked.branch_state.fork = true;
+    assert_eq!(
+        fact_of_mine(
+            "fork",
+            &[approved_by_ann(167, "bbbb002", "bbbb002"), forked],
+            &[]
+        ),
+        Fact::ReadyToMerge
+    );
+}
+
+#[test]
+fn a_head_with_no_check_yet_waits_thirty_minutes_where_the_repo_has_checks() {
+    let unchecked = |head_at| {
+        let mut picture = approved_by_ann(167, "bbbb002", "bbbb002");
+        picture.checks = crate::picture::Checks::default();
+        picture.merge_facts.head_at = head_at;
+        picture
+    };
+    let checked = || approved_by_ann(200, "cccc003", "cccc003");
+    let of_another_repo = || Picture {
+        key: "stock#7".into(),
+        ..checked()
+    };
+    let fact = |tag: &str, stored: &[Picture]| fact_of_mine(tag, stored, &[]);
+    let just_read = 1_000_000 - 1799;
+    let half_an_hour = 1_000_000 - 1800;
+    assert_eq!(
+        fact("first-wait", &[unchecked(just_read), checked()]),
+        Fact::ChecksRunning
+    );
+    assert_eq!(
+        fact("first-end", &[unchecked(half_an_hour), checked()]),
+        Fact::ReadyToMerge
+    );
+    assert_eq!(
+        fact("first-no-ci", &[unchecked(just_read), of_another_repo()]),
+        Fact::ReadyToMerge
+    );
 }

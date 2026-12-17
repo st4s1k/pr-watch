@@ -7,6 +7,7 @@ use prw_types::failure::Failure;
 use crate::engine::Ctx;
 use crate::item::ItemEvent;
 use crate::items::{ItemRow, PrItem};
+use crate::look::Reads;
 
 pub const ROUNDS: u32 = 3;
 const ROUNDS_KEPT: &str = "rounds";
@@ -90,12 +91,12 @@ impl<'a> Debate<'a> {
         keep::Keep::on(conn).note_del_under(UNREAD, &format!("{}/", self.pr))
     }
 
-    pub fn debating(&self, ctx: &Ctx) -> Result<Vec<(String, bool)>, Failure> {
+    pub fn debating(&self, at: &impl Reads) -> Result<Vec<(String, bool)>, Failure> {
         let pr = self.pr;
         let mut found = Vec::new();
-        for row in ItemRow::list(ctx, pr)? {
+        for row in ItemRow::list(at, pr)? {
             if row.kind == "finding" && row.state == "debating" {
-                let unread = keep::Keep::on(ctx.conn)
+                let unread = keep::Keep::on(at.db())
                     .note_get(UNREAD, &format!("{pr}/{}", row.item))?
                     .is_some();
                 found.push((row.item, unread));

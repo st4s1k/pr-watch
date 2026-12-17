@@ -81,6 +81,7 @@ fn github(old: &Old) {
     let (_, mut yours) = mine(167, ("h167", BRANCH, "main"), "clean");
     yours["reviews"] = json!({"nodes": [
         {"author": {"login": "ann"}, "state": "APPROVED", "commit": {"oid": "h167"}}]});
+    yours["reviewDecision"] = json!("APPROVED");
     let mut theirs = node(
         170,
         "ann",

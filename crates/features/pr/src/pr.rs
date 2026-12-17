@@ -714,7 +714,15 @@ impl Pr {
         if !moves || self.holds(picture) {
             return None;
         }
-        Some(self.target(fact))
+        Some(if self.lost_its_change(picture) {
+            Pr::YourCall
+        } else {
+            self.target(fact)
+        })
+    }
+
+    pub(crate) fn lost_its_change(self, picture: &Picture) -> bool {
+        self == Pr::Reworking && !picture.staged.fixes
     }
 
     #[must_use]

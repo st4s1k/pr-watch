@@ -551,7 +551,10 @@ mod cards_comment_words {
         let shown = card_with(&[], &json!({"reviews": {"nodes": [mine.clone()]}}));
         assert_eq!(line(&shown), ("review".to_string(), 1), "{shown:#}");
         let approved = review("lena", "APPROVED");
-        let shown = card_with(&[], &json!({"reviews": {"nodes": [mine, approved]}}));
+        let shown = card_with(
+            &[],
+            &json!({"reviews": {"nodes": [mine, approved]}, "reviewDecision": "APPROVED"}),
+        );
         assert_eq!(line(&shown), ("ready".to_string(), 0), "{shown:#}");
     }
 }

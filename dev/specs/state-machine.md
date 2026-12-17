@@ -131,7 +131,16 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
   ready (Build it again, or the Build switch); "the open PR needs a change", Reworking: the build session takes its
   turn on the branch, stages, the app pushes, the review reads it; "a new ticket is needed" (after the merge, or out
   of scope), the "a ticket is needed" card (Open a ticket… / Chat about it / Not needed).
-- The merge holds while a change you asked for in the chat is open, whatever Auto-merge says.
+- The merge holds while a change you asked for in the chat is open, whatever Auto-merge says. The change ends when the
+  session stages it. If the session is gone two checks in a row and nothing is staged, the PR goes to Your call, not to
+  Merging: the change you asked for is not in it (2026-12-17, the dev chat added it).
+- A PR merges only when one list is empty: what it still misses (`Missing::of`, 2026-12-17). The state machine takes it
+  to Merging on that list, the merge asks the list again on a fresh picture right before the write, and the card shows
+  the list's first row. The rows, in order: main not known, another base, a wait for someone or for a PR below, draft,
+  private review, fixes not pushed, open findings, open comments, a change you asked for, changes requested, no approval
+  by a person, no approval of this commit, a conflict, behind main, a red check, a running check, no check yet, not
+  compared with main, GitHub does not know yet that it merges, GitHub blocks it. "No check yet" counts only in a repo
+  where another open PR has checks. It ends 30 minutes after PR Watch first read the head.
 - Rework is the build session's job, not the fix session's: it has your conversation and the plan. The fix session
   stays on findings and comments. Built in step 5, with the other owners: the Reworking state and the chat's event
   "change asked" (the maintainer, 2026-10-27: "step 5, as the spec says").

@@ -16,15 +16,9 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::autofix::{FixOwner, TAKEN};
-use crate::call;
-use crate::fact::{Fact, BEFORE_FACT, CALLED_FOR};
-use crate::items::{ItemRow, DETAIL};
-use crate::jobs::Job;
-use crate::picture::{Mark, Picture, Thread};
+use crate::look::{Look, Reads};
+use crate::picture::{Picture, Thread};
 use crate::pr::Pr;
-use crate::refusal::Refusal;
-use crate::request::PullRequest;
-use crate::waits::Held;
 
 pub const PR: &str = "pr";
 const PRIVATE: &str = "privreviewed";
@@ -328,6 +322,16 @@ impl<'a> Ctx<'a> {
     }
 }
 
+impl Reads for Ctx<'_> {
+    fn db(&self) -> &Db {
+        self.conn
+    }
+
+    fn registry(&self) -> &Registry {
+        self.reg
+    }
+}
+
 impl Ctx<'_> {
     pub fn catch_up(&mut self, began: std::time::Instant) {
         let spent = std::time::Duration::from_secs_f64(clock::elapsed(began).max(0.0)).as_secs();
@@ -346,136 +350,21 @@ impl Ctx<'_> {
     }
 
     pub fn picture(&self, key: &str) -> Result<Picture, Failure> {
-        let mut picture = match keep::Keep::on(self.conn).picture(PR, key)? {
-            Some(facts) => serde_json::from_str(&facts)
-                .map_err(|why| usage(format!("the picture of {key} is not readable: {why}")))?,
-            None => Picture {
-                key: key.into(),
-                mine: true,
-                ..Picture::default()
-            },
-        };
-        picture.talk.change_asked = keep::Keep::on(self.conn).change_open(key)?;
-        picture.handed = u32::try_from(
-            ItemRow::list(self, key)?
-                .iter()
-                .filter(|row| row.kind == "change" && row.state == "open")
-                .count(),
-        )
-        .unwrap_or(u32::MAX);
-        picture.findings = picture
-            .findings
-            .max(u32::try_from(ItemRow::open_findings(self, key)?.len()).unwrap_or(u32::MAX));
-        let debating = crate::debate::Debate::of(key).debating(self)?;
-        picture.debating = u32::try_from(debating.len()).unwrap_or(u32::MAX);
-        picture.talk.debate_unread = debating.iter().any(|(_, unread)| *unread);
-        picture.private_head = PrivateHead::get(self.conn, key)?.and_then(|sha| sha.parse().ok());
-        picture.read_app_draft(self.conn);
-        let settings = Settings::of(self.state_dir);
-        picture.pass.active = Pass::is_active(self.conn, key)?;
-        let own = keep::Keep::on(self.conn).switch(key, keep::AUTO_REVIEW)?;
-        let auto = own.unwrap_or_else(|| {
-            key.parse::<PrKey>()
-                .ok()
-                .and_then(|pr| pr.repo_name())
-                .or_else(|| key.parse::<prw_types::reponame::RepoName>().ok())
-                .is_some_and(|repo| settings.repo_review_on(&repo))
-        }) && settings
-            .review_max_lines()
-            .is_none_or(|max| picture.size <= max);
-        picture.pass.coming = picture.pass.active || (picture.mine && auto);
-        picture.ended_head = keep::Keep::on(self.conn)
-            .note_get(PASS_ENDED, key)?
-            .and_then(|sha| sha.parse().ok());
-        picture.marked = keep::Keep::on(self.conn)
-            .note_get(PASS_MARK, key)?
-            .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
-            .filter(|mark| mark.head == picture.head)
-            .unwrap_or_default();
-        picture.staged.fixes = Picture::fix_staged(self.conn, key)?;
-        picture.staged.unread = picture.staged.fixes
-            && keep::Keep::on(self.conn)
-                .note_get(STAGED_UNREAD, key)?
-                .is_some();
-        picture.staged.hold_push = !(self.auto_work.push
-            && keep::Keep::on(self.conn)
-                .switch(key, "auto_push")?
-                .unwrap_or(false));
-        self.merge_facts(&mut picture)?;
-        Ok(picture)
-    }
-
-    fn merge_facts(&self, picture: &mut Picture) -> Result<(), Failure> {
-        let key = picture.key.as_str();
-        picture.check_flags.rerun_due = picture.checks.failing > 0
-            && keep::Keep::on(self.conn).note_get(RERUN, key)?.as_deref()
-                != Some(picture.head_str());
-        picture.merge_flags.retry =
-            Refusal::of(self.conn, key)?.is_none_or(|refusal| !refusal.yours(picture.head_str()));
-        picture.check_flags.main_red = keep::Keep::on(self.conn)
-            .note_get(MAIN_RED, &main_key(key, &picture.base))?
-            .is_some();
-        picture.held = Held::of(self.conn, picture)?.map(|held| held.text);
-        let kept = door::Kept::read(self.conn, PR, key)?;
-        picture.check_flags.called = kept.as_ref().is_some_and(|kept| {
-            Pr::parse(&kept.state) == Some(Pr::YourCall)
-                && Job::of_call(&kept.why) == Some(Job::Check)
-        });
-        if let Some(kept) = kept {
-            picture.last_fact = Fact::noted(self.conn, BEFORE_FACT, key, kept.since)?;
-            let unnoted = call::for_open_work(&kept.why).then_some(Fact::Findings);
-            picture.called_for = Fact::noted(self.conn, CALLED_FOR, key, kept.since)?.or(unnoted);
+        Look {
+            conn: self.conn,
+            state_dir: self.state_dir,
+            reg: self.reg,
+            now: self.now,
+            auto_work: self.auto_work,
+            auto_branch: self.auto_branch,
         }
-        let off = !(self.auto_branch.merge
-            && keep::Keep::on(self.conn)
-                .switch(key, "auto_merge")?
-                .unwrap_or(true));
-        picture.merge_flags.hold = off || (picture.approvals > 0 && self.built_on_open(picture)?);
-        let card_rebase = keep::Keep::on(self.conn)
-            .switch(key, "auto_rebase")?
-            .unwrap_or(true);
-        let from_rebase = door::MoveRow::last(self.conn, PR, key)?.is_some_and(|row| {
-            matches!(
-                Pr::parse(&row.from),
-                Some(Pr::BehindMain | Pr::ConflictsWithMain)
-            )
-        });
-        picture.merge_flags.rebase_lifts = self.auto_branch.rebase
-            && card_rebase
-            && Settings::of(self.state_dir).working_at(self.now)
-            && !from_rebase;
-        Ok(())
-    }
-
-    fn built_on_open(&self, picture: &Picture) -> Result<bool, Failure> {
-        for key in PullRequest::open_keys(self)? {
-            if key == picture.key || !PrKey::same_repo(&picture.key, &key) {
-                continue;
-            }
-            let theirs: Option<Picture> = keep::Keep::on(self.conn)
-                .picture(PR, &key)?
-                .and_then(|facts| serde_json::from_str(&facts).ok());
-            if theirs.is_some_and(|other| !other.branch.is_empty() && other.branch == picture.base)
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        .picture(key)
     }
 
     pub fn fix_took(&self, key: &str, since: i64) -> bool {
         FixOwner::of(self.conn, self.auto_work.fix)
             .noted(TAKEN, key, since)
             .is_some()
-    }
-
-    pub fn existing(&self, pr: &str, id: &str) -> bool {
-        keep::Keep::on(self.conn)
-            .note_get(DETAIL, &format!("{pr}/{id}"))
-            .ok()
-            .flatten()
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-            .is_some_and(|detail| detail["existing"] == true)
     }
 
     pub fn merged_to_read_again(&self, keep: i64) -> Result<Vec<String>, Failure> {

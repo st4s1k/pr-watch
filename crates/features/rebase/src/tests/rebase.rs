@@ -6,9 +6,43 @@ use prw_types::prkey::PrKey;
 use serde_json::json;
 
 use crate::result::Last;
-use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, UPSTREAM};
+use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, PARENT_BRANCH, UPSTREAM};
 
 use super::*;
+
+fn base_below(name: &str, base: &str, below: Picture) -> Option<String> {
+    let mut world = World::new(name);
+    let above = Picture {
+        base: base.into(),
+        ..picture("0000111")
+    };
+    world.pr(KEY, Pr::BehindMain, above);
+    world.pr("orders#166", Pr::WaitsForApproval, below);
+    let above = world.pictured(KEY);
+    let found = Rebase::base_of(&world.ctx(NOW), &above).unwrap();
+    found.map(|(key, _)| key)
+}
+
+#[test]
+fn the_pr_below_is_the_open_one_of_this_repo_whose_branch_is_the_base() {
+    let parent = Picture {
+        branch: PARENT_BRANCH.into(),
+        ..picture("aaaa166")
+    };
+    let found = base_below("below-stack", PARENT_BRANCH, parent.clone());
+    assert_eq!(found.as_deref(), Some("orders#166"));
+
+    let mut fork = parent;
+    fork.branch_state.fork = true;
+    assert_eq!(base_below("below-fork", PARENT_BRANCH, fork), None);
+
+    let release = Picture {
+        branch: "main".into(),
+        base: "release/1.0".into(),
+        ..picture("aaaa166")
+    };
+    assert_eq!(base_below("below-release", "main", release), None);
+}
 
 fn solving(name: &str) -> World {
     let mut world = World::new(name);

@@ -403,7 +403,7 @@ impl<'a> Ready<'a> {
 
     pub(crate) fn json(&self) -> Value {
         let missing = self.missing_points();
-        let approved = self.card.pic.approvals > 0;
+        let approved = self.card.pic.approved();
         let mut items = missing.clone();
         let mut said = Value::Null;
         if !approved {

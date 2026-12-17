@@ -366,7 +366,7 @@ impl Repos {
                 Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
             })
             .collect();
-        self.keep_unread();
+        self.keep_unread(ctx.now);
         ctx.mute_settled(&mut self.found);
         self.found.iter_mut().for_each(|picture| {
             picture.settle_closed(ctx.conn);
@@ -388,11 +388,16 @@ impl Repos {
         self.failed.iter().chain(&self.skipped).cloned().collect()
     }
 
-    fn keep_unread(&mut self) {
+    fn keep_unread(&mut self, now: i64) {
         for picture in &mut self.found {
+            picture.merge_facts.head_at = now;
             let Some(before) = self.before.get(&picture.key) else {
                 continue;
             };
+            picture.merge_facts.not_compared = before.merge_facts.not_compared;
+            if picture.head == before.head && before.merge_facts.head_at > 0 {
+                picture.merge_facts.head_at = before.merge_facts.head_at;
+            }
             if picture.flags.unsure {
                 picture.main_diff.conflicts = before.main_diff.conflicts;
             }

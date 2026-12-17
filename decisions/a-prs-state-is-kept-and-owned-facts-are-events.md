@@ -70,6 +70,9 @@ Check failing and Reworking with no live owner session follow the picture after 
 after their 55 to 70 awake minutes. The owner's life is read from the session records, no probe. Why: ten one-off fixes
 for Fixing came from one cause, a gone owner left the card to its limit (dig of 2026-12-02). The dev chat's pick; the
 maintainer took it without going through the reasons, being busy (2026-12-02).
+Then (2026-12-17, the dev chat added it): Reworking whose session is gone with nothing staged goes to Your call after the
+two checks, and also at its time limit. It does not follow the picture. Why: the change you asked for is not in the PR,
+and the picture of an approved, green PR would merge it without that change.
 
 Then (2026-12-09, topic rebase-after-lost-lease): In review's owner is a review pass. Your own PR at In review with no pass
 active or coming follows the picture after two checks. Why: ops#310 stayed at In review after a lost lease, because auto

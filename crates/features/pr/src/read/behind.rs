@@ -65,10 +65,10 @@ impl Behind {
         }
     }
 
-    fn sibling_tip(&self, base: &str) -> Option<(CommitSha, PrNumber)> {
+    fn sibling_tip(&self, above: &Picture) -> Option<(CommitSha, PrNumber)> {
         self.pictures
             .iter()
-            .find(|pic| open(pic) && pic.branch == base)
+            .find(|pic| pic.is_below(above))
             .and_then(|pic| pic.head.clone().map(|head| (head, number_of(&pic.key))))
     }
 
@@ -83,7 +83,7 @@ impl Behind {
         let siblings: Vec<Option<(CommitSha, PrNumber)>> = self
             .pictures
             .iter()
-            .map(|pic| self.sibling_tip(&pic.base))
+            .map(|pic| self.sibling_tip(pic))
             .collect();
         for (pic, sibling) in self.pictures.iter_mut().zip(&siblings) {
             pic.base_pr = sibling

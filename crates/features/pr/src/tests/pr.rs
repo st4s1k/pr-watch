@@ -1,6 +1,6 @@
 use super::*;
 use crate::fact::{Answer, Fact};
-use crate::picture::tests::mine;
+use crate::picture::tests::{approved, mine};
 use crate::picture::{
     CheckFlags, MainDiff, MergeFlags, PassFlags, PrFlags, StagedFlags, TalkFlags,
 };
@@ -48,11 +48,14 @@ fn pictures() -> Vec<Picture> {
         with(|p| p.findings = 1),
         with(|p| p.head = "bbbb002".parse().ok()),
         with(|p| p.checks.pending = 1),
-        with(|p| p.approvals = 1),
-        with(|p| {
-            p.approvals = 1;
-            p.merge_flags.hold = true;
-        }),
+        approved(mine()),
+        Picture {
+            merge_flags: MergeFlags {
+                hold: true,
+                ..Default::default()
+            },
+            ..approved(mine())
+        },
         with(|p| p.merged = true),
         with(|p| p.closed = true),
     ]
@@ -129,12 +132,11 @@ fn your_call_by_the_check_session_leaves_once_its_checks_are_green() {
 #[test]
 fn a_refused_merge_is_taken_back_to_merging_once_per_head() {
     let ready = Picture {
-        approvals: 1,
         merge_flags: MergeFlags {
             retry: true,
             ..Default::default()
         },
-        ..mine()
+        ..approved(mine())
     };
     assert_eq!(Pr::MergeRefused.moved_by(&ready), Some(Pr::Merging));
     let tried = Picture {
@@ -159,12 +161,11 @@ fn a_refused_merge_is_taken_back_to_merging_once_per_head() {
 #[test]
 fn a_refused_merge_whose_base_moved_leaves_at_any_refusal_count() {
     let tried = Picture {
-        approvals: 1,
         merge_flags: MergeFlags {
             retry: false,
             ..Default::default()
         },
-        ..mine()
+        ..approved(mine())
     };
     assert_eq!(Pr::MergeRefused.moved_by(&tried), None);
     let behind = Picture {
@@ -192,10 +193,7 @@ fn a_refused_merge_whose_base_moved_leaves_at_any_refusal_count() {
 
 #[test]
 fn a_pr_left_in_merging_is_compared_again_at_the_next_check() {
-    let ready = Picture {
-        approvals: 1,
-        ..mine()
-    };
+    let ready = Picture { ..approved(mine()) };
     assert_eq!(Pr::Merging.moved_by(&ready), None, "still ready: it stays");
     let behind = Picture {
         main_diff: MainDiff {
@@ -304,8 +302,7 @@ fn unsure_after_a_base_change_keeps_every_state() {
             unsure: true,
             ..Default::default()
         },
-        approvals: 1,
-        ..mine()
+        ..approved(mine())
     };
     for state in Pr::ALL {
         assert_eq!(state.moved_by(&unsure), None, "{state:?}");
@@ -330,10 +327,7 @@ fn a_push_still_wins_over_unsure() {
 
 #[test]
 fn a_done_job_on_an_unsure_picture_waits_for_github_not_for_a_level_pick() {
-    let approved = Picture {
-        approvals: 1,
-        ..mine()
-    };
+    let approved = Picture { ..approved(mine()) };
     assert_eq!(
         Pr::InReview.next(Outcome::ReviewNothing, &approved),
         Some(Pr::Merging)
@@ -420,10 +414,7 @@ fn in_review_leaves_only_when_no_pass_is_left_to_end_it() {
         ..new_head
     };
     assert_eq!(Pr::InReview.moved_by(&theirs), Some(Pr::WaitsForApproval));
-    let ready = Picture {
-        approvals: 1,
-        ..reviewed
-    };
+    let ready = approved(reviewed);
     assert_eq!(Pr::InReview.moved_by(&ready), Some(Pr::Merging));
 }
 
@@ -534,17 +525,13 @@ fn waiting_states_flow_by_owner_between_checks_approval_ready_and_merging() {
     };
     let unapproved = mine();
     let ready_held = Picture {
-        approvals: 1,
         merge_flags: MergeFlags {
             hold: true,
             ..Default::default()
         },
-        ..mine()
+        ..approved(mine())
     };
-    let merging = Picture {
-        approvals: 1,
-        ..mine()
-    };
+    let merging = Picture { ..approved(mine()) };
     assert_eq!(Pr::ChecksRunning.moved_by(&checking), None);
     assert_eq!(
         Pr::ChecksRunning.moved_by(&unapproved),
@@ -754,13 +741,12 @@ fn a_move_into_conflicts_or_behind_needs_two_checks() {
 #[test]
 fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
     let approved_green = Picture {
-        approvals: 1,
         checks: crate::picture::Checks {
             passed: 2,
             total: 2,
             ..Default::default()
         },
-        ..mine()
+        ..approved(mine())
     };
     let behind = Picture {
         main_diff: MainDiff {
@@ -812,7 +798,7 @@ fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
     assert_eq!(solved.approvals, 0);
     assert_eq!(solved.checks, crate::picture::Checks::default());
     assert!(!solved.ready_to_merge());
-    let reread = Picture {
+    let reread = approved(Picture {
         head: "bbbb002".parse().ok(),
         reviews: vec![crate::picture::Review {
             mine: true,
@@ -820,7 +806,7 @@ fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
             ..Default::default()
         }],
         ..approved_green.clone()
-    };
+    });
     assert_eq!(Pr::WaitsForApproval.moved_by(&reread), Some(Pr::Merging));
     assert_eq!(
         Pr::InReview.next(Outcome::ReviewNothing, &approved_green),
@@ -962,12 +948,11 @@ fn a_rebase_of_others_pr_stays_unchanged() {
 fn noted_for_findings() -> Picture {
     Picture {
         called_for: Some(Fact::Findings),
-        approvals: 1,
         merge_flags: MergeFlags {
             retry: true,
             ..Default::default()
         },
-        ..mine()
+        ..approved(mine())
     }
 }
 
@@ -1046,7 +1031,7 @@ fn a_gone_owner_follows_the_picture_at_the_second_check() {
     };
     assert_eq!(Fact::first(&mine()), Fact::WaitsForApproval);
     assert_eq!(Fact::first(&answered), Fact::Answered);
-    for state in OWNED {
+    for state in [Pr::Fixing, Pr::CheckFailing] {
         assert_eq!(state.moved_by(&gone(true, mine())), None, "{state:?}");
         let twice = gone(true, checked_twice(Fact::WaitsForApproval, mine()));
         assert_eq!(
@@ -1057,6 +1042,24 @@ fn a_gone_owner_follows_the_picture_at_the_second_check() {
         let twice = gone(true, checked_twice(Fact::Answered, answered.clone()));
         assert_eq!(state.moved_by(&twice), Some(Pr::InReview), "{state:?}");
     }
+}
+
+#[test]
+fn a_change_you_asked_for_whose_session_is_gone_is_your_call_not_a_merge() {
+    let ready = approved(mine());
+    assert_eq!(Fact::first(&ready), Fact::ReadyToMerge);
+    assert_eq!(Pr::Reworking.moved_by(&gone(true, ready.clone())), None);
+    let twice = gone(true, checked_twice(Fact::ReadyToMerge, ready));
+    assert_eq!(Pr::Reworking.moved_by(&twice), Some(Pr::YourCall));
+    let staged = Picture {
+        staged: StagedFlags {
+            fixes: true,
+            ..Default::default()
+        },
+        ..mine()
+    };
+    let twice = gone(true, checked_twice(Fact::StagedPush, staged));
+    assert_eq!(Pr::Reworking.moved_by(&twice), Some(Pr::Pushing));
 }
 
 #[test]

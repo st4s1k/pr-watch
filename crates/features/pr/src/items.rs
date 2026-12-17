@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::engine::{Ctx, PR};
 use crate::item::{Item, ItemEvent};
+use crate::look::Reads;
 use crate::request::PullRequest;
 
 pub const ITEM: &str = <Item as State>::TABLE;
@@ -186,11 +187,14 @@ pub struct ItemRow {
 }
 
 impl ItemRow {
-    pub fn list(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
-        let table = ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
+    pub fn list(at: &impl Reads, pr: &str) -> Result<Vec<ItemRow>, Failure> {
+        let table = at
+            .registry()
+            .table(ITEM)
+            .ok_or_else(|| usage("no table item"))?;
         let mut rows = Vec::new();
-        for (item, kind) in keep::Keep::on(ctx.conn).items_of(pr)? {
-            let Some(kept) = door::Kept::read(ctx.conn, ITEM, &key_of(pr, &item))? else {
+        for (item, kind) in keep::Keep::on(at.db()).items_of(pr)? {
+            let Some(kept) = door::Kept::read(at.db(), ITEM, &key_of(pr, &item))? else {
                 continue;
             };
             rows.push(ItemRow {
@@ -209,20 +213,20 @@ impl ItemRow {
         Ok(rows)
     }
 
-    pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
-        let mut rows = ItemRow::found(ctx, pr)?;
-        rows.retain(|row| !ctx.existing(pr, &row.item));
+    pub fn open_findings(at: &impl Reads, pr: &str) -> Result<Vec<ItemRow>, Failure> {
+        let mut rows = ItemRow::found(at, pr)?;
+        rows.retain(|row| !at.existing(pr, &row.item));
         Ok(rows)
     }
 
-    pub fn already_there(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
-        let mut rows = ItemRow::found(ctx, pr)?;
-        rows.retain(|row| ctx.existing(pr, &row.item));
+    pub fn already_there(at: &impl Reads, pr: &str) -> Result<Vec<ItemRow>, Failure> {
+        let mut rows = ItemRow::found(at, pr)?;
+        rows.retain(|row| at.existing(pr, &row.item));
         Ok(rows)
     }
 
-    fn found(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
-        let mut rows = ItemRow::list(ctx, pr)?;
+    fn found(at: &impl Reads, pr: &str) -> Result<Vec<ItemRow>, Failure> {
+        let mut rows = ItemRow::list(at, pr)?;
         rows.retain(|row| row.kind == "finding" && OPEN_FINDING.contains(&row.state.as_str()));
         Ok(rows)
     }

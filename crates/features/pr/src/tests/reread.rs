@@ -312,3 +312,13 @@ fn behind_main_on_an_unsure_read_takes_no_pick() {
         .words
         .contains("GitHub has not answered on conflicts yet"));
 }
+
+#[test]
+fn a_change_whose_session_is_gone_is_your_call_at_the_limit() {
+    let gone = World {
+        owner_began: true,
+        ..World::default()
+    };
+    let found = read_again("lost-change", Pr::Reworking, |_| {}, &gone);
+    assert_eq!(found.to, Some(Pr::YourCall));
+}

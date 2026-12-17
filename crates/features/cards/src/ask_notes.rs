@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use prw_core::config::Settings;
-use prw_pr::engine::{ASKED, REBASED_SAME};
+use prw_pr::engine::ASKED;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
@@ -16,18 +16,14 @@ pub struct DefaultGroup {
 
 #[derive(Default)]
 pub struct AskNotes {
-    pub same_heads: String,
     pub asked: String,
     pub groups: BTreeMap<String, Vec<String>>,
     pub default: Option<DefaultGroup>,
 }
 
 impl AskNotes {
-    pub(crate) fn of(conn: &Db, key: &str, head: &str) -> Result<Self, Failure> {
+    pub(crate) fn of(conn: &Db, key: &str) -> Result<Self, Failure> {
         Ok(Self {
-            same_heads: keep::Keep::on(conn)
-                .note_get(REBASED_SAME, &format!("{key}/{head}"))?
-                .unwrap_or_default(),
             asked: keep::Keep::on(conn)
                 .note_get(ASKED, key)?
                 .unwrap_or_default(),

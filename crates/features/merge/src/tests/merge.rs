@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{MergeMethod, Why, Wrote};
-use prw_pr::picture::Picture;
+use prw_pr::picture::{MergeFacts, Picture, Review};
 use prw_pr::pr::Pr;
 use prw_pr::refusal::Refusal;
 use serde_json::json;
@@ -19,6 +19,26 @@ fn approved(head: &str) -> Picture {
     Picture {
         head: head.parse().ok(),
         base: "main".into(),
+        main: "main".into(),
+        approvals: 1,
+        reviews: vec![
+            Review {
+                mine: true,
+                head: head.parse().ok(),
+                ..Default::default()
+            },
+            Review {
+                by: "ann".into(),
+                state: "APPROVED".into(),
+                head: head.parse().ok(),
+                by_a_person: true,
+                ..Default::default()
+            },
+        ],
+        merge_facts: MergeFacts {
+            review_decision: "APPROVED".into(),
+            ..Default::default()
+        },
         ..Picture::default()
     }
 }
@@ -200,6 +220,62 @@ fn a_merging_pr_merges_without_me_in_config() {
         .expect_fold_notes_after_merge()
         .times(1)
         .returning(|_, _| Ok(()));
+    run(&mut world, &writes, &account, NOON);
+    assert_eq!(world.state(KEY), Pr::Merged);
+}
+
+#[test]
+fn a_hold_set_after_the_pr_went_to_merging_stops_the_merge() {
+    let merged = |name: &str, hold: &dyn Fn(&mut World)| {
+        let ready = approved("a000167");
+        let mut world = World::new(name);
+        world.pr(KEY, Pr::Merging, ready);
+        hold(&mut world);
+        let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = std::sync::Arc::clone(&asked);
+        let (mut writes, account) = (MockGitHost::new(), signed_in("me"));
+        writes.expect_merge().returning(move |_, _, _, _| {
+            seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Wrote::Done(String::new())
+        });
+        writes
+            .expect_fold_notes_after_merge()
+            .returning(|_, _| Ok(()));
+        run(&mut world, &writes, &account, NOON);
+        asked.load(std::sync::atomic::Ordering::SeqCst)
+    };
+    assert_eq!(merged("no-hold", &|_| {}), 1);
+    let waits = |world: &mut World| {
+        let mark = prw_pr::waits::Mark {
+            who: "Ann".into(),
+            what: "her go".into(),
+            ..Default::default()
+        };
+        mark.put(&mut world.conn, KEY).unwrap();
+    };
+    assert_eq!(merged("waits", &waits), 0, "it waits for Ann");
+    let switched_off = |world: &mut World| {
+        prw_store::keep::Keep::on(&world.conn)
+            .put_switch(KEY, "auto_merge", false)
+            .unwrap();
+    };
+    assert_eq!(merged("off", &switched_off), 0, "its Auto-merge is off");
+}
+
+#[test]
+fn a_merging_pr_that_misses_a_condition_waits_and_is_not_refused() {
+    let mut world = World::new("blocked");
+    let blocked = Picture {
+        merge_state: "BLOCKED".into(),
+        ..approved("a000167")
+    };
+    world.pr(KEY, Pr::Merging, blocked);
+    let (mut writes, account) = (MockGitHost::new(), signed_in("me"));
+    run(&mut world, &writes, &account, NOON);
+    assert_eq!(world.state(KEY), Pr::Merging);
+    assert_eq!(Refusal::of(&world.conn, KEY).unwrap(), None);
+    world.picture(KEY, approved("a000167"));
+    merges(&mut writes, 167, Wrote::Done(String::new()), 1);
     run(&mut world, &writes, &account, NOON);
     assert_eq!(world.state(KEY), Pr::Merged);
 }

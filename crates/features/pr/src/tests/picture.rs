@@ -115,9 +115,8 @@ fn the_priority_picks_the_highest() {
             ..Checks::default()
         },
         findings: 1,
-        approvals: 1,
         head: "bbbb002".parse().ok(),
-        ..mine()
+        ..approved(mine())
     };
     let mut p = busy.clone();
     let mut order = Vec::new();
@@ -180,8 +179,7 @@ fn an_answer_the_review_has_not_read_is_picked_before_fixing_and_a_debate_holds_
             debate_unread: true,
             ..Default::default()
         },
-        approvals: 1,
-        ..mine()
+        ..approved(mine())
     };
     assert_eq!(
         unread.pick(),
@@ -218,10 +216,7 @@ fn an_answer_the_review_has_not_read_is_picked_before_fixing_and_a_debate_holds_
 
 #[test]
 fn a_pr_into_another_branch_or_before_the_default_branch_is_read_is_never_picked_to_merge() {
-    let ready = Picture {
-        approvals: 1,
-        ..mine()
-    };
+    let ready = Picture { ..approved(mine()) };
     assert_eq!(ready.pick(), Pr::Merging);
     for (base, main) in [("release/1.0", "main"), ("main", "")] {
         let held = Picture {
@@ -251,6 +246,24 @@ pub(crate) fn mine() -> Picture {
         }],
         ..Picture::default()
     }
+}
+
+pub(crate) fn approval(by: &str, head: &str) -> Review {
+    Review {
+        by: by.into(),
+        state: "APPROVED".into(),
+        head: head.parse().ok(),
+        by_a_person: true,
+        ..Review::default()
+    }
+}
+
+pub(crate) fn approved(mut picture: Picture) -> Picture {
+    picture.approvals = 1;
+    picture.merge_facts.review_decision = "APPROVED".into();
+    let given = approval("ann", picture.head_str());
+    picture.reviews.push(given);
+    picture
 }
 
 #[test]
@@ -302,11 +315,10 @@ fn a_push_to_the_head_the_review_was_carried_to_stays_reviewed() {
 fn a_carried_push_keeps_the_findings_the_review_left_open() {
     let carried = Picture {
         private_head: "aaaa000".parse().ok(),
-        approvals: 1,
         findings: 1,
         teammate_comments: 2,
         handed: 3,
-        ..mine()
+        ..approved(mine())
     };
     let after = carried.after(Outcome::Pushed);
     assert_eq!(
@@ -329,7 +341,6 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
     let approved_green = Picture {
         key: key.into(),
         head: "0000111".parse().ok(),
-        approvals: 1,
         checks: Checks {
             passed: 2,
             total: 2,
@@ -350,7 +361,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
             ..Review::default()
         }],
         behind_by: 3,
-        ..mine()
+        ..approved(mine())
     };
     keep::Keep::on(&conn)
         .put_picture(PR, key, 0, &serde_json::to_string(&approved_green).unwrap())

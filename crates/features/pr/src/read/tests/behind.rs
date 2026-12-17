@@ -175,3 +175,24 @@ fn independent_behind_compares_run_in_parallel() {
         vec![1, 2]
     );
 }
+
+#[test]
+fn only_the_pr_below_gives_its_head_as_the_base_tip() {
+    let on = |number, branch: &str, base: &str| Picture {
+        branch: branch.into(),
+        main: "main".into(),
+        ..yours(number, base)
+    };
+    let behind = Behind::of(vec![
+        on(1, "ORD-1", "main"),
+        on(2, "ORD-2", "ORD-1"),
+        on(3, "main", "production"),
+    ]);
+    let number = |at: usize| {
+        behind
+            .sibling_tip(&behind.pictures[at])
+            .map(|(_, number)| number.get())
+    };
+    assert_eq!(number(1), Some(1));
+    assert_eq!(number(0), None, "a release PR main -> production");
+}

@@ -75,7 +75,6 @@ impl<'a> Merge<'a> {
     }
 
     fn one(&self, ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
-        let picture = ctx.picture(key)?;
         let pr_key: PrKey = key.parse()?;
         let (name, number) = (pr_key.repo(), pr_key.number());
         let settings = Settings::of(ctx.state_dir);
@@ -92,6 +91,11 @@ impl<'a> Merge<'a> {
             return Ok(Turn::Waits);
         }
         let method = settings.merge_method();
+        let picture = ctx.picture(key)?;
+        if picture.merge_flags.hold || !picture.ready_to_merge() {
+            log::action(&format!("{key}: no longer ready, its merge waits"));
+            return Ok(Turn::Waits);
+        }
         let Some(ref head) = picture.head else {
             log::action(&format!("{key}: not merged: empty head SHA"));
             return Ok(Turn::Refused);

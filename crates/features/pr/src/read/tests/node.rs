@@ -139,3 +139,38 @@ mod random_texts {
         }
     }
 }
+
+#[test]
+fn only_an_approval_of_a_person_with_a_role_in_the_repo_is_by_a_person() {
+    let by_a_person = |kind: &str, login: &str, role: &str, body: &str| {
+        let mut node = node();
+        node["reviewDecision"] = json!("APPROVED");
+        let review = &mut node["reviews"]["nodes"][0];
+        review["state"] = json!("APPROVED");
+        review["body"] = json!(body);
+        review["authorAssociation"] = json!(role);
+        review["author"] = json!({"__typename": kind, "login": login, "name": null});
+        let (picture, _) = read(&node.to_string()).expect("the picture");
+        assert_eq!(picture.merge_facts.review_decision, "APPROVED");
+        picture.reviews[0].by_a_person
+    };
+    for role in ["OWNER", "MEMBER", "COLLABORATOR"] {
+        assert!(by_a_person("User", "ann", role, ""), "{role}");
+    }
+    for stranger in ["NONE", "CONTRIBUTOR", ""] {
+        assert!(!by_a_person("User", "ann", stranger, ""), "{stranger}");
+    }
+    assert!(!by_a_person("Bot", "helper", "MEMBER", ""));
+    assert!(!by_a_person("User", "helper[bot]", "MEMBER", ""));
+    assert!(!by_a_person("User", "me", "OWNER", ""));
+    let footer = prw_types::footer::Footer::Short.add("Looks good");
+    assert!(!by_a_person("User", "ann", "MEMBER", &footer));
+}
+
+#[test]
+fn a_null_review_decision_is_no_decision() {
+    let mut node = node();
+    node["reviewDecision"] = Value::Null;
+    let (picture, _) = read(&node.to_string()).expect("the picture");
+    assert_eq!(picture.merge_facts.review_decision, "");
+}

@@ -3,7 +3,7 @@ pub(crate) mod pr_merge {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, main_checks, mine, node, open_prs_with};
+    use common::ghworld::{answer, approved_on_main, main_checks, mine, node, open_prs_with};
     use common::gitworld::{kept, remote, stage, Remote, BRANCH, STACK};
     use common::server::Server;
     use common::World;
@@ -342,6 +342,7 @@ pub(crate) mod pr_merge {
         let mut reviews = vec![review("me", "COMMENTED", head)];
         if approval {
             reviews.push(review("ann", "APPROVED", head));
+            approved_on_main(&mut node);
         }
         node["reviews"] = json!({ "nodes": reviews });
         open_prs_with(s, &[(number, node)], more);
@@ -416,6 +417,7 @@ pub(crate) mod pr_merge {
         base_node["reviews"] = json!({"nodes": [review("me", "COMMENTED", "a000168")]});
         let (number, mut node) = mine(167, ("a000167", BRANCH, "main"), "clean");
         node["reviews"] = json!({"nodes": [review("me", "COMMENTED", "a000167"), review("ann", "APPROVED", "a000167")]});
+        approved_on_main(&mut node);
         let world = |node: &Value| {
             let merge = vec![
                 json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "body": {}}),
@@ -723,7 +725,7 @@ pub(crate) mod pr_merge {
 mod act_merge {
     use crate::common;
 
-    use common::ghworld::{main_checks, mine, open_prs_with};
+    use common::ghworld::{approved_on_main, main_checks, mine, open_prs_with};
     use common::gitworld::{kept, remote, BRANCH};
     use common::server::Server;
     use common::PRW;
@@ -746,6 +748,7 @@ mod act_merge {
     fn github_at(s: &Sandbox, head: &str, change: fn(&mut Value), merge: (&str, u64)) {
         let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
         node["reviews"] = json!({"nodes": [review_at("me", "COMMENTED", head), review_at("ann", "APPROVED", head)]});
+        approved_on_main(&mut node);
         change(&mut node);
         let said = if merge.1 == 0 {
             json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "body": {}})
@@ -1026,12 +1029,12 @@ mod act_merge {
 mod act_merge_guards {
     use crate::common;
 
-    use common::ghworld::{main_checks, mine, open_prs_with};
+    use common::ghworld::{approved_on_main, main_checks, mine, open_prs_with};
     use common::gitworld::BRANCH;
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
-    use super::act_merge::{line, merges, start, ON};
+    use super::act_merge::{check, line, merges, start, state, ON};
 
     const MERGED: &str = "pulls/16";
     const HOURS: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_merge": {"on": true},
@@ -1052,6 +1055,7 @@ mod act_merge_guards {
         let (number, mut node) = mine(number, (&format!("a{number:06}"), branch, base), "clean");
         let at = |by: &str, state: &str| json!({"author": {"login": by}, "state": state, "commit": {"oid": format!("a{number:06}")}});
         node["reviews"] = json!({"nodes": [at("me", "COMMENTED"), at("ann", "APPROVED")]});
+        approved_on_main(&mut node);
         (number, node)
     }
 
@@ -1078,6 +1082,34 @@ mod act_merge_guards {
         let said = line(&s);
         assert_eq!(said["kind"], "base", "{said}");
         assert_eq!(said["text"], "not merged: its base is release/1.0");
+    }
+
+    #[test]
+    fn a_pr_one_approval_short_is_not_tried_and_merges_once_at_the_second_approval() {
+        let s = start(ON);
+        let (number, mut node) = approved(167, "main");
+        node["reviewDecision"] = json!("REVIEW_REQUIRED");
+        node["mergeStateStatus"] = json!("BLOCKED");
+        world(&s, &[(number, node.clone())], vec![]);
+        check(&s);
+        check(&s);
+        assert_eq!(merged(&s), 0, "{:?}", s.github_seen());
+        assert_eq!(state(&s), "waits_for_approval");
+        assert_eq!(line(&s)["text"], "waits for an approval");
+
+        let second = json!({"author": {"login": "bob"}, "authorAssociation": "MEMBER", "id": "",
+            "url": "", "body": "", "createdAt": "", "submittedAt": null, "state": "APPROVED",
+            "commit": {"oid": "a000167"}});
+        node["reviews"]["nodes"]
+            .as_array_mut()
+            .expect("reviews")
+            .push(second);
+        node["reviewDecision"] = json!("APPROVED");
+        node["mergeStateStatus"] = json!("CLEAN");
+        world(&s, &[(number, node)], vec![]);
+        check(&s);
+        assert_eq!(merged(&s), 1, "{:?}", s.github_seen());
+        assert_eq!(state(&s), "merged");
     }
 
     fn check_at(now: &str) -> (Sandbox, usize) {

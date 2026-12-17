@@ -41,7 +41,7 @@ fn mine(author: Option<&Author>, me: &str) -> bool {
     login(author).eq_ignore_ascii_case(me)
 }
 
-fn teammate(author: Option<&Author>, body: &str, me: &str) -> bool {
+pub(crate) fn teammate(author: Option<&Author>, body: &str, me: &str) -> bool {
     !mine(author, me) && !bot(author) && !own(body)
 }
 

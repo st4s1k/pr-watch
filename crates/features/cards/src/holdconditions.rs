@@ -31,12 +31,12 @@ impl HoldConditions {
         let names: Vec<Value> = condition
             .named()
             .iter()
-            .map(|key| Self::pr(conn, key, Picture::kept(conn, key).as_ref()))
+            .map(|key| Self::pr(conn, key, Self::picture(conn, key).as_ref()))
             .collect();
         let mut said = json!({"text": condition.text, "check": check, "names": names,
             "status": "you check", "by": "", "at": "", "gone": false, "pr": null});
         if let Some(key) = &condition.pr {
-            let picture = Picture::kept(conn, key);
+            let picture = Self::picture(conn, key);
             said["pr"] = Self::pr(conn, key, picture.as_ref());
             if let Some(pr) = picture {
                 said["status"] = json!(if pr.merged { "met" } else { "not met" });
@@ -50,6 +50,12 @@ impl HoldConditions {
             said["at"] = json!(met.at);
         }
         said
+    }
+
+    fn picture(conn: &Db, key: &str) -> Option<Picture> {
+        let mut picture = Picture::kept(conn, key)?;
+        picture.same_heads = Picture::same_heads_of(conn, key, picture.head_str()).ok()?;
+        Some(picture)
     }
 
     fn pr(conn: &Db, key: &str, picture: Option<&Picture>) -> Value {
@@ -68,7 +74,7 @@ impl HoldConditions {
             "merged"
         } else if picture.closed {
             "closed"
-        } else if picture.approvals > 0 {
+        } else if picture.approved() {
             "approved"
         } else if !picture.requested.is_empty() {
             "review needed"

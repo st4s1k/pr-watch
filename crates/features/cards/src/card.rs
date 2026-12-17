@@ -4,6 +4,8 @@ use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
 use prw_pr::engine::{PrivateHead, PASS_MARK, QUESTIONS, STOPPED_FROM};
 use prw_pr::jobs::Job;
+use prw_pr::look::Look;
+use prw_pr::missing::Missing;
 use prw_pr::picture::{Mark, Picture, Thread};
 use prw_pr::pr::{def as pr_def, Pr, LEGACY_WAITS_FOR_GITHUB};
 use prw_settings::prauto::PrAuto;
@@ -65,6 +67,7 @@ pub struct Card {
     pub ended_fixes: Vec<EndedFix>,
     pub stopped_left: Option<Pr>,
     pub hand: Value,
+    pub missing: Vec<Missing>,
 }
 
 impl Card {
@@ -225,6 +228,7 @@ impl Card {
                 .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
                 .filter(|mark| mark.head == pic.head)
                 .unwrap_or_default();
+            pic.same_heads = Picture::same_heads_of(conn, &kept.key, pic.head_str())?;
             let author_name = pic
                 .author
                 .parse::<prw_types::GitLogin>()
@@ -259,12 +263,13 @@ impl Card {
             };
             cards.push(Card {
                 hand: Value::Null,
+                missing: Vec::new(),
                 stopped_left,
                 questions: Self::blocking_questions(conn, pic.ticket.as_ref()),
                 said: Self::said(conn, &kept.key, &pic.threads, &push.pushed)?,
                 review: ReviewNotes::of(conn, &kept.key, pic.ticket.as_ref(), pic.head_str())?,
                 merge: MergeNotes::of(conn, &kept.key, &pic)?,
-                asking: AskNotes::of(conn, &kept.key, pic.head_str())?,
+                asking: AskNotes::of(conn, &kept.key)?,
                 items: Items::of(conn, &kept.key, &listed)?,
                 author_name,
                 level: "",
@@ -299,7 +304,11 @@ impl Card {
         let mut cards = Self::all(conn, reg)?;
         let settings = Settings::of(state_dir);
         let auto_fix = settings.auto_fix();
+        let look = Look::new(conn, reg, state_dir, &settings, clock::now());
         for card in &mut cards {
+            if card.pic.mine && card.state != Pr::Merged {
+                card.missing = Missing::of(&look.picture(&card.key)?);
+            }
             card.auto_review =
                 PrAuto::of(conn, state_dir, &card.key, &card.pic.author, card.pic.mine);
             card.pic.staged.hold_push = !(settings.auto_push() && card.push.auto);

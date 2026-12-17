@@ -191,7 +191,9 @@ Sessions can also tag a PR with **Merge after** a Jira ticket to show a deploy d
 <summary>Merge waits, GitHub blocks, and retries</summary>
 
 - **When Auto-merge is off.** Ready PRs show **Merge on GitHub** in **Merge**.
-- **Why Merge waits.** The **Merge** step names the first blocker, such as draft status, open findings, teammate comments, **Waits for someone**, or another PR ordered first. It also waits on missing approvals, running checks, or behind main.
+- **Why Merge waits.** The **Merge** step names the first blocker, such as draft status, open findings, teammate comments, **Waits for someone**, or another PR ordered first. It also waits on missing approvals, running checks, or behind main. The merge uses the same list as the card, so a PR merges only when the card names no blocker.
+- **A new push needs a new approval.** An approval counts for the commit it was given on. It still counts after a rebase that changes nothing. After a push with new code the card says **waits for an approval of the new commit**.
+- **A PR with no checks.** If other open PRs of the repo have checks, PR Watch waits up to 30 minutes for this PR's first one. The card names that time. In a repo without checks it does not wait.
 - **Asked again.** If a code push dismisses an approval, PR Watch re-requests that reviewer once after their comments are answered.
 - **GitHub blocks and retries.** Missing required checks or unknown repo rules stop **Auto-merge** with an amber message. If GitHub refuses a merge, PR Watch retries once at the next check and then offers **Try the merge again**.
 

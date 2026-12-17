@@ -17,6 +17,7 @@ mod pr_ask {
     fn github(s: &Sandbox, (head, reviewed): (&str, &str)) {
         let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
         node["reviews"] = json!({"nodes": [review("ann", "APPROVED", reviewed)]});
+        node["reviewDecision"] = json!("APPROVED");
         open_prs_with(s, &[(number, node)], vec![search(), post()]);
     }
 
@@ -714,6 +715,18 @@ mod pr_state {
         picture
     }
 
+    fn approved(key: &str) -> Value {
+        let by = |by: &str, state: &str| {
+            json!({"by": by, "state": state, "head": "a000001",
+            "mine": by == "me", "by_a_person": by != "me"})
+        };
+        let reviews = [by("me", "COMMENTED"), by("ann", "APPROVED")];
+        pic(
+            key,
+            &json!({"approvals": 1, "review_decision": "APPROVED", "reviews": reviews}),
+        )
+    }
+
     fn send(s: &Sandbox, at: &str, pictures: &[Value]) -> Value {
         let body = json!({"pictures": pictures}).to_string();
         let run = s.prw_with(&[("PRW_NOW", at)], &body, &["state", "pictures", "--json"]);
@@ -928,7 +941,7 @@ mod pr_state {
             ),
             (Some("pushing"), Some(false))
         );
-        let green = pic("orders#172", &json!({"approvals": 1}));
+        let green = approved("orders#172");
         assert_eq!(of(&send(&s, T0, &[green]), "orders#172")["moved"], false);
         let end = done(&s, "orders#172", "pushed", "push-orders#172-3");
         assert_eq!(end["state"], "reworking");
@@ -944,7 +957,7 @@ mod pr_state {
             &["state", "change", "orders#173", "--json"],
         );
         assert_eq!(asked.json()["state"], "reworking");
-        send(&s, T0, &[pic("orders#174", &json!({"approvals": 1}))]);
+        send(&s, T0, &[approved("orders#174")]);
         assert_eq!(kept(&s, "orders#174")["state"], "merging");
 
         send(&s, T0, &[pic("orders#176", &json!({"findings": 1}))]);

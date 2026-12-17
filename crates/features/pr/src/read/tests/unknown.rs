@@ -48,7 +48,7 @@ fn read_after(picture: Picture, earlier: Picture) -> Picture {
     let mut repos = Repos::default();
     repos.before.insert(picture.key.clone(), earlier);
     repos.found.push(picture);
-    repos.keep_unread();
+    repos.keep_unread(1_000);
     repos.found.remove(0)
 }
 
@@ -187,4 +187,36 @@ fn cached_login_and_teams_skip_github_within_ttl_and_refetch_after() {
         teams_expired.get("").and_then(Option::as_deref),
         Some(&["core".to_string()][..])
     );
+}
+
+fn read_at(now: i64, head: &str, earlier: Option<&Picture>) -> Picture {
+    let mut read = picture("MERGEABLE");
+    read.head = head.parse().ok();
+    let mut repos = Repos::default();
+    if let Some(earlier) = earlier {
+        repos.before.insert(read.key.clone(), earlier.clone());
+    }
+    repos.found.push(read);
+    repos.keep_unread(now);
+    repos.found.remove(0)
+}
+
+#[test]
+fn a_head_keeps_the_time_it_was_first_read_until_a_new_head() {
+    let first = read_at(1_000, "aaaa001", None);
+    assert_eq!(first.merge_facts.head_at, 1_000);
+    let restarted = serde_json::to_string(&first).unwrap();
+    let restarted: Picture = serde_json::from_str(&restarted).unwrap();
+    let after_a_night = read_at(50_000, "aaaa001", Some(&restarted));
+    assert_eq!(after_a_night.merge_facts.head_at, 1_000);
+    let new_head = read_at(60_000, "bbbb002", Some(&after_a_night));
+    assert_eq!(new_head.merge_facts.head_at, 60_000);
+}
+
+#[test]
+fn a_failed_compare_stays_known_at_the_next_read() {
+    let mut earlier = read_at(1_000, "aaaa001", None);
+    earlier.merge_facts.not_compared = true;
+    let read = read_at(2_000, "aaaa001", Some(&earlier));
+    assert!(read.merge_facts.not_compared);
 }

@@ -235,14 +235,9 @@ impl Rebase<'_> {
         ctx: &Ctx,
         picture: &Picture,
     ) -> Result<Option<(String, Picture)>, Failure> {
-        let pr_key: PrKey = picture.key.parse()?;
-        let repo = pr_key.repo();
         for key in PullRequest::open_keys(ctx)? {
-            if key == picture.key || PrKey::repo_of(&key) != Some(repo) {
-                continue;
-            }
             let other = ctx.picture(&key)?;
-            if !other.branch.is_empty() && other.branch == picture.base {
+            if other.is_below(picture) {
                 return Ok(Some((key, other)));
             }
         }

@@ -33,3 +33,8 @@ just before it still called that method. Blocked (2026-10-13): "now what's holdi
 from a feature branch, all green on its card. The checks a PR into main gets had never run on it.
 Then (2026-11-14 12:01): with Merge off, a PR that is approved and green needs you. Its bar says "Merge on GitHub ↗".
 Was: it folded as clean and nobody merged it. The maintainer, "your picks" to [app-ux-2].
+Then (2026-12-17, the dev chat added it): "none yet, it waits" has an end. A PR with no check waits only in a repo where
+another open PR has checks, and at most 30 minutes after PR Watch first read its head. The card names that time. A
+restart or a re-read does not start the time again, only a new head does. Why: a repo without CI never gets a check, and
+in a repo with CI some PRs change nothing that a check runs on. Both would wait for ever. The conditions above are now
+one list (`Missing::of`), which the state machine, the merge and the card all ask.

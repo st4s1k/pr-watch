@@ -151,7 +151,7 @@ impl<'a> Shown<'a> {
             "ci": {"state": ci, "failing": card.failing_checks(), "pending": pic.checks.pending, "passed": pic.checks.passed},
             "behindMain": behind_main(pic), "rebase": card.push.rebase_part(pic.head_str()),
             "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
-            "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
+            "reviewDecision": if pic.approved() { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
             "state": card.state.id(), "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
             "createdAt": (!pic.created_at.is_empty()).then_some(&pic.created_at),
             "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,

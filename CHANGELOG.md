@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR merges only when one list of conditions holds, and its card shows the same list
+
+- **Fixed** **Auto-merge** now merges a PR only when its card names nothing it waits for. Before, it could try a PR that GitHub
+  blocks, one that was not compared with main, or one held since the last check.
+- **Changed** An approval now counts only for the commit it was given on, or after a rebase that changes nothing. After a push with
+  new code the PR waits for a new approval.
+- **Changed** A PR with no check yet waits up to 30 minutes for its first one, and its card names that time. In a repo without checks
+  it does not wait.
+- **Fixed** If the session for a change you asked for ends without that change, the PR now waits for you. Before, it could merge.
+
 ### A comment or finding that is not really fixed is open work again, and its session is told
 
 - **Fixed** A comment or finding marked fixed without a push now becomes open work again.

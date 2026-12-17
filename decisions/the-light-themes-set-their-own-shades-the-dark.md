@@ -17,3 +17,6 @@ muted grey reach 4.5:1 on the surface and the opened card, controls 3:1. The dar
 their tokens are the shared defaults. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "how light themes
 suck for some reason, maybe
 because we started with dark theme and made them light".
+
+Then (2026-12-17): the light themes have a colour rule of their own in the Rust window too. A hovered row steps toward the theme's line colour, not toward black, and stays quieter than the picked row. Section heads and the opened card take the theme's side colour. The picked view on the left rail has its own colour. Dots, edges and chips use a second, brighter colour set, because a mark needs 3:1 and a word 4.5:1. Tests hold these steps. Spring is white, so thin lines part its panes, not shades.
+Why: the port from the old web page lost this decision. One formula made the light and the dark themes. Light hovers and heads became grey slabs, and all colours were then darkened to stay readable on them.

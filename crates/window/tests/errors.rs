@@ -968,3 +968,16 @@ fn help_menu_actions_round_trip_and_return_expected_urls() {
         Some(prw_window::helplinks::HelpLinks::current_bug_report_url())
     );
 }
+
+#[test]
+fn support_bundle_hover_names_contents_and_asks_to_read_first() {
+    let (mut harness, _) = errors_window("bundle-hover.json");
+    harness.get_by_label("Support bundle").hover();
+    harness.run_steps(40);
+    let hover = prw_core::support::SupportBundle::hover();
+    assert!(!hover.contains("attach it"), "{hover}");
+    assert!(
+        harness.query_by_label(&hover).is_some(),
+        "Support bundle tooltip should show {hover:?}"
+    );
+}

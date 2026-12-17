@@ -16,7 +16,7 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 - **Acknowledge** (one, **Acknowledge all**, or the ones a filter shows) takes it off the count.
 - An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo, an update
   check or a background review that worked in between; any other error after an hour without it.
-- **Logs folder** opens the folder in Finder; **Support bundle** makes a file to send when asking for help; **Report a bug** opens GitHub's bug report form with only the app version and OS filled in.
+- **Logs folder** opens the folder in Finder; **Support bundle** makes one zip. It holds the logs, the errors and the settings, with tokens and known names masked. Read it before you share it: names it cannot know may be left. **Report a bug** opens GitHub's bug report form with only the app version and OS filled in.
 - In a terminal: `ticket-workflow errors` lists the open ones, newest first (`--all`: every one; `--json`: one
   list for a script, its fields only added to, never renamed).
 - `ticket-workflow errors-ack <id> ...` (or `--all`) acknowledges them, as **Acknowledge** does, and prints how
@@ -31,7 +31,7 @@ What goes there: a check that failed, GitHub down, your token signed in as someo
 reference-repo fetch that failed; a Settings save or a watcher that would not load; a background review that did not
 start, was stopped at its time limit, or whose session died; a step a background session was refused, named by its
 pass (a review, a conflict pass or a failing-check pass); Claude Code not installed; a problem a session or you
-reported. All kept in `pr-watch.db`, once per distinct error; the same error again only counts up. Tokens and passwords are blanked out first.
+reported. All kept in `pr-watch.db`, once per distinct error; the same error again only counts up. GitHub, Jira, Anthropic and Google tokens, logins in URLs and passwords are blanked out in Errors and logs.
 
 No network is a pause, not errors. The first failure that can't reach GitHub (or Claude) pauses PR Watch and is one
 info record, **Can't reach github.com from this Mac**, never a notification. While paused, no other failure that

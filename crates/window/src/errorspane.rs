@@ -9,6 +9,7 @@ use crate::longlist::LongList;
 use eframe::egui::{
     self, containers::Sides, Frame, IdSalt, Margin, Response, RichText, Role, Sense, Ui, WidgetInfo,
 };
+use prw_core::support::SupportBundle;
 use prw_ui::controls::{self, Barred};
 use prw_ui::parts;
 use prw_ui::spin::Spin;
@@ -59,6 +60,7 @@ impl ErrorsPane<'_> {
         if let Some(why) = &self.state.failed {
             ui.label(RichText::new(why).color(t.red));
         }
+        let bundle_hover = SupportBundle::hover();
         ui.horizontal_wrapped(|ui| {
             let links = [
                 (
@@ -69,7 +71,7 @@ impl ErrorsPane<'_> {
                 (
                     Reveal::SupportBundle,
                     "Support bundle",
-                    "For a bug report: one zip of the logs, the errors and the settings, tokens and passwords blanked out, shown in Finder",
+                    bundle_hover.as_str(),
                 ),
             ];
             for (reveal, words, hover) in links {

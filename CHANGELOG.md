@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The support bundle hides names that are private to you
+
+- **Changed** The support bundle now swaps hosts, repository names, logins and ticket keys in your settings and logs for plain stand-ins.
+  The message after saving it lists what it holds and asks you to read it before you share it.
+
+### Tokens of more kinds are blanked in logs and Errors
+
+- **Fixed** PR Watch now blanks Atlassian, Anthropic and Google tokens and addresses that carry a login.
+  It also blanks every line of its logs the same way it blanks Errors.
+
 ### The Dev app's memory no longer grows while its window is hidden
 
 - **Fixed** The Dev app now holds only the newest unread board reading and check log while its window is hidden.

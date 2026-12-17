@@ -1,4 +1,5 @@
 pub mod bundle;
+mod bundlemask;
 mod error;
 pub mod lines;
 pub mod logs;

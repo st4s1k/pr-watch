@@ -44,6 +44,7 @@ pub mod sessionskills;
 pub mod spanday;
 pub mod spans;
 pub mod state;
+pub mod support;
 pub mod systemclock;
 pub mod table;
 mod tableerror;

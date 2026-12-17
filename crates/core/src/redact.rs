@@ -161,6 +161,15 @@ impl Redact<'_> {
             .join(",")
     }
 
+    pub fn is_secret_key(key: &str) -> bool {
+        let name = key
+            .trim_matches(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
+            .to_lowercase();
+        Self::SECRET_KEYS
+            .iter()
+            .any(|secret| name.ends_with(secret))
+    }
+
     fn blank_pair(seg: &str) -> String {
         let Some((raw_name, raw_val)) = seg.split_once(['=', ':']) else {
             return seg.to_string();
@@ -169,13 +178,10 @@ impl Redact<'_> {
         if let Some(inner) = raw_val.strip_prefix('{') {
             return format!("{raw_name}{sep}{{{}", Self::blank_pair(inner));
         }
-        let name = raw_name
-            .trim_matches(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
-            .to_lowercase();
         if raw_val.is_empty()
             || raw_val.starts_with("//")
             || raw_val.contains(Self::BLANK)
-            || !Self::SECRET_KEYS.iter().any(|key| name.ends_with(key))
+            || !Self::is_secret_key(raw_name)
         {
             return seg.to_string();
         }

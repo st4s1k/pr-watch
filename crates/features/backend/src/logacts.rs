@@ -55,18 +55,16 @@ impl LogActs {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                let shown = if Target(&file).reveal().is_ok() {
-                    ", shown"
-                } else {
-                    ""
-                };
+                let shown = Target(&file).reveal().is_ok();
                 Self::said(
                     true,
-                    &format!(
-                        "Support bundle saved on the computer: {name}{shown}. It has the logs and errors, tokens blanked out: attach it to a bug report."
-                    ),
+                    &prw_core::support::SupportBundle::saved_line(&name, shown),
                 )
             }
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/logacts.rs"]
+mod tests;

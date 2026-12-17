@@ -28,7 +28,7 @@ Events and Errors:
 - **Show the file**: shows the file itself in Finder (`events.log` in the state folder; the Errors tab's file is
   `pr-watch.db`), to copy it or open it in another app. Only on the Mac itself.
 
-The Support bundle holds `logs/*.log` and `errors.json`.
+The Support bundle is one zip of `config.json`, `logs/*.log` and `errors.json`. It holds the logs, the errors and the settings, with tokens and known names masked. Read it before you share it: names it cannot know may be left.
 
 `spans.log` in the same folder notes how long each GitHub and Jira call, check round, session start and end, queue step and slow window frame took, one line each. It is kept like every log, for [Keep logs for](../../configuration/general/README.md#keep-logs-for-days) days, and nothing in it leaves the Mac. A span that runs over its limit shows as one warning in Errors.
 

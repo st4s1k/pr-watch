@@ -1,0 +1,434 @@
+use super::*;
+use prw_core::redact::Redact;
+use prw_errors::Report;
+use prw_store::store;
+use prw_types::statedir::StateDir;
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::io::Read;
+use std::path::Path;
+
+fn scratch(name: &str) -> StateDir {
+    let dir = std::env::temp_dir().join(format!("prw-bundle-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("logs")).unwrap();
+    StateDir::new(dir)
+}
+
+fn read_zip(path: &Path) -> BTreeMap<String, String> {
+    let mut zip = zip::ZipArchive::new(File::open(path).unwrap()).unwrap();
+    let mut out = BTreeMap::new();
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).unwrap();
+        let name = entry.name().unwrap().to_string();
+        let mut text = String::new();
+        entry.read_to_string(&mut text).unwrap();
+        out.insert(name, text);
+    }
+    out
+}
+
+#[test]
+fn masks_configured_hosts_repos_logins_and_tickets_consistently() {
+    let state = scratch("full");
+    let config = json!({
+        "github_host": "git.acme.example",
+        "jira_site": "https://jira.acme.example",
+        "me": "alice",
+        "repos": [
+            {
+                "repo": "acme-team/orders-api",
+                "name": "orders-api",
+                "host": "sub.acme.example",
+                "me": "alice-work",
+                "environments": [
+                    {
+                        "name": "prod",
+                        "repo": "acme-team/deploy-cfg",
+                        "file": "env.yaml",
+                        "pattern": "tag: (.*)"
+                    }
+                ]
+            }
+        ],
+        "groups": {
+            "team": ["bob", "carol"]
+        },
+        "rules": [
+            {
+                "repo": "orders-api",
+                "author": "dave",
+                "review_level": "normal"
+            }
+        ]
+    });
+    fs::write(
+        state.config(),
+        serde_json::to_string_pretty(&config).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        state.log("events"),
+        "2026-11-02T10:00:00Z orders-api #42 on git.acme.example by bob and carol for ORD-123\n",
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "2026-11-02T10:00:01Z fetched acme-team/orders-api from sub.acme.example as alice and alice-work, triggered acme-team/deploy-cfg by dave against https://jira.acme.example/browse/ORD-123\n",
+    )
+    .unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let mut report = Report::new(
+        "loop",
+        "error",
+        "acme-team/orders-api failed on sub.acme.example for dave and ORD-123",
+    );
+    report.quiet = true;
+    report.repo = Some("orders-api".into());
+    report.detail = Some("alice-work saw bob and carol on git.acme.example and jira.acme.example for acme-team/deploy-cfg".into());
+    report.link = Some("https://sub.acme.example/acme-team/orders-api/pull/7".into());
+    report.send(&state).unwrap();
+
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, Some(Path::new("/Users/jordan")))
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    assert!(entries.contains_key("config.json"));
+    assert!(entries.contains_key("logs/events.log"));
+    assert!(entries.contains_key("logs/actions.log"));
+    assert!(entries.contains_key("errors.json"));
+    assert_eq!(
+        entries.get("about.txt").map(String::as_str),
+        Some(format!("prw {}\n", env!("CARGO_PKG_VERSION")).as_str())
+    );
+
+    let private = [
+        "git.acme.example",
+        "sub.acme.example",
+        "jira.acme.example",
+        "acme-team/orders-api",
+        "acme-team/deploy-cfg",
+        "alice-work",
+        "alice",
+        "bob",
+        "carol",
+        "dave",
+        "ORD-123",
+    ];
+    for (name, body) in &entries {
+        for word in private {
+            assert!(!body.contains(word), "{name} leaked {word}: {body}");
+        }
+    }
+
+    let parsed_cfg: Value = serde_json::from_str(&entries["config.json"]).unwrap();
+    assert!(parsed_cfg["github_host"].is_string());
+    assert!(parsed_cfg["jira_site"].is_string());
+    assert!(parsed_cfg["me"].is_string());
+    assert!(parsed_cfg["repos"].is_array());
+    assert!(parsed_cfg["groups"]["team"].is_array());
+    assert!(parsed_cfg["rules"].is_array());
+
+    let cfg_host = parsed_cfg["github_host"].as_str().unwrap();
+    let cfg_sub_host = parsed_cfg["repos"][0]["host"].as_str().unwrap();
+    let cfg_repo = parsed_cfg["repos"][0]["repo"].as_str().unwrap();
+    let cfg_short = parsed_cfg["repos"][0]["name"].as_str().unwrap();
+    assert_eq!(cfg_repo, cfg_short);
+    assert!(entries["logs/events.log"].contains(cfg_host));
+    assert!(entries["logs/actions.log"].contains(cfg_sub_host));
+    assert!(entries["logs/actions.log"].contains(cfg_repo));
+    assert!(entries["errors.json"].contains(cfg_sub_host));
+    assert!(entries["errors.json"].contains(cfg_repo));
+    assert_eq!(
+        entries["logs/events.log"].contains("TICKET-1"),
+        entries["logs/actions.log"].contains("TICKET-1")
+    );
+}
+
+#[test]
+fn masks_local_folders_and_home_name() {
+    let state = scratch("paths");
+    let config = json!({
+        "me": "alice",
+        "tickets_dir": "/Users/jordan/work/tickets",
+        "reference_repos": ["~/work/ref-arch", "https://wiki.acme.example/docs"],
+        "repos": [
+            {
+                "repo": "acme-team/orders-api",
+                "folder": "~/work/orders-api"
+            }
+        ]
+    });
+    fs::write(
+        state.config(),
+        serde_json::to_string_pretty(&config).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "2026-11-02T10:00:00Z open /Users/jordan/work/orders-api/src/lib.rs and ~/work/tickets/ORD-9 and /Users/jordan/work/ref-arch and https://wiki.acme.example/docs and /Users/jordan/other for jordan\n",
+    )
+    .unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, Some(Path::new("/Users/jordan")))
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    for (name, body) in &entries {
+        for secret in [
+            "jordan",
+            "/Users/jordan",
+            "~/work/orders-api",
+            "~/work/tickets",
+            "~/work/ref-arch",
+            "wiki.acme.example",
+        ] {
+            assert!(!body.contains(secret), "{name} leaked {secret}: {body}");
+        }
+    }
+}
+
+#[test]
+fn keeps_non_private_words_and_masks_short_repo_only_with_pr_number() {
+    let state = scratch("words");
+    let config = json!({
+        "repos": [
+            {
+                "repo": "acme-team/api",
+                "name": "api"
+            }
+        ]
+    });
+    fs::write(
+        state.config(),
+        serde_json::to_string_pretty(&config).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        state.log("events"),
+        "2026-11-02T10:00:00Z review api for PR #42 UTF-8 SHA-256\n2026-11-02T10:00:01Z api#42 and api #42 failed\n",
+    )
+    .unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    let log = &entries["logs/events.log"];
+    assert!(
+        log.contains("2026-11-02T10:00:00Z review api for PR #42 UTF-8 SHA-256"),
+        "{log}"
+    );
+    assert!(
+        log.contains("2026-11-02T10:00:01Z repo-1#42 and repo-1 #42 failed"),
+        "{log}"
+    );
+}
+
+#[test]
+fn replaces_longest_matches_first() {
+    let state = scratch("longest");
+    let config = json!({
+        "github_host": "acme.example",
+        "repos": [
+            {
+                "repo": "acme-team/orders-api",
+                "host": "sub.acme.example"
+            }
+        ],
+        "groups": {
+            "g": ["acme-team"]
+        }
+    });
+    fs::write(
+        state.config(),
+        serde_json::to_string_pretty(&config).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "2026-11-02T10:00:00Z acme-team/orders-api on sub.acme.example and acme.example\n",
+    )
+    .unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    let log = &entries["logs/actions.log"];
+    assert!(!log.contains("/orders-api"), "{log}");
+    assert!(!log.contains("sub.host-"), "{log}");
+    assert!(log.contains("repo-1"), "{log}");
+}
+
+#[test]
+fn empty_or_missing_config_still_builds_bundle_with_secret_mask() {
+    let state = scratch("empty");
+    let token = "ghp_abcdefghijklmnopqrstuvwx";
+    fs::write(
+        state.log("actions"),
+        format!("2026-11-02T10:00:00Z plain line and {token}\n"),
+    )
+    .unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    assert!(entries.contains_key("config.json"));
+    assert_eq!(entries["config.json"], "");
+    let log = &entries["logs/actions.log"];
+    assert!(!log.contains(token), "{log}");
+    assert!(log.contains(Redact::BLANK), "{log}");
+    assert!(log.contains("plain line"), "{log}");
+}
+
+#[test]
+fn json_fields_with_escaped_quotes_and_embedded_json_secrets_stay_valid_and_masked() {
+    let state = scratch("escaped-json");
+    let config = json!({
+        "token": "tok\"with\"quotes",
+        "api_key": "key\"escaped",
+        "repos": [
+            {
+                "repo": "acme-team/orders-api",
+                "name": "orders-api"
+            }
+        ],
+        "rules": [
+            {
+                "repo": "orders-api",
+                "author": "dave",
+                "review_level": "normal"
+            }
+        ]
+    });
+    fs::write(
+        state.config(),
+        serde_json::to_string_pretty(&config).unwrap(),
+    )
+    .unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO errors (id, key, source, severity, message, detail, repo, reporter, count, first_seen, last_seen, back) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1, 1800000000, 1800000000, 0)",
+            store::params![
+                "err1",
+                "loop|orders-api",
+                "loop",
+                "error",
+                r#"quoted "val" with token="esc\"val" on orders-api #42"#,
+                r#"{"token":"aaaa","password":"bbbb"}"#,
+                "orders-api",
+                "prw",
+            ],
+        )
+    })
+    .unwrap();
+
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+    let entries = read_zip(&zip_path);
+
+    let cfg_json = &entries["config.json"];
+    let parsed_cfg: Value = serde_json::from_str(cfg_json).expect("valid config.json");
+    assert_eq!(parsed_cfg["token"], "<secret>");
+    assert_eq!(parsed_cfg["api_key"], "<secret>");
+    assert_eq!(parsed_cfg["repos"][0]["name"], "repo-1");
+    assert_eq!(parsed_cfg["rules"][0]["repo"], "repo-1");
+
+    let err_json = &entries["errors.json"];
+    let parsed_err: Value = serde_json::from_str(err_json).expect("valid errors.json");
+    let row = &parsed_err["errors"][0];
+    assert_eq!(row["repo"], "repo-1");
+    let detail_str = row["detail"].as_str().unwrap();
+    let detail_val: Value = serde_json::from_str(detail_str).expect("valid embedded detail json");
+    assert_eq!(detail_val["token"], "<secret>");
+    assert_eq!(detail_val["password"], "<secret>");
+
+    for raw_text in [cfg_json, err_json] {
+        for secret in [
+            "tok\\\"with\\\"quotes",
+            "key\\\"escaped",
+            "aaaa",
+            "bbbb",
+            "esc",
+            "orders-api",
+        ] {
+            assert!(!raw_text.contains(secret), "leaked {secret}: {raw_text}");
+        }
+    }
+}
+
+#[test]
+fn masks_reference_repo_urls_and_paths() {
+    let state = scratch("ref-urls");
+    let config = json!({
+        "reference_repos": [
+            "https://wiki.acme.example/wiki/spaces/ENG/pages/12345/Payments-Architecture",
+            "https://github.com/acme-team/architecture-docs"
+        ]
+    });
+    fs::write(
+        state.config(),
+        serde_json::to_string_pretty(&config).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "2026-11-02T10:00:00Z https://wiki.acme.example/wiki/spaces/ENG/pages/12345/Payments-Architecture\n\
+         2026-11-02T10:00:01Z GET /wiki/spaces/ENG/pages/12345/Payments-Architecture\n\
+         2026-11-02T10:00:02Z https://github.com/acme-team/architecture-docs\n\
+         2026-11-02T10:00:03Z synced acme-team/architecture-docs\n",
+    )
+    .unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    let cfg_json = &entries["config.json"];
+    let _: Value = serde_json::from_str(cfg_json).expect("valid config.json");
+    let log = &entries["logs/actions.log"];
+    for body in [cfg_json, log] {
+        for secret in [
+            "wiki.acme.example",
+            "Payments-Architecture",
+            "/wiki/spaces/ENG",
+            "acme-team/architecture-docs",
+            "architecture-docs",
+        ] {
+            assert!(!body.contains(secret), "leaked {secret}: {body}");
+        }
+    }
+}

@@ -10,11 +10,8 @@ disallowed-methods = [
     { path = "rusqlite::Connection::execute", reason = "devboard reads pr-watch.db only", allow-invalid = true },
     { path = "rusqlite::Connection::execute_batch", reason = "devboard reads pr-watch.db only", allow-invalid = true },
     { path = "rusqlite::Transaction::execute", reason = "devboard reads pr-watch.db only", allow-invalid = true },
+    { path = "egui_kittest::HarnessBuilder::with_context_setup", reason = "use prw_ui::kit_harness::builder so light palettes get the light theme", allow-invalid = true },
 ]
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
-
-disallowed-methods = [
-    { path = "egui_kittest::HarnessBuilder::with_context_setup", reason = "use prw_ui::kit_harness::builder so light palettes get the light theme", allow-invalid = true },
-]

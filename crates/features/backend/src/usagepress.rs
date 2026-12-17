@@ -22,6 +22,7 @@ impl UsagePress {
                     &prw_usage::answer::RealAgyUsage,
                     clock::now(),
                     &passes,
+                    &prw_errors::ErrorLog,
                 )
                 .json()
                 .map_err(|why| why.line)

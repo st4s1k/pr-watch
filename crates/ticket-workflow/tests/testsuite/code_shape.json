@@ -342,7 +342,7 @@
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "long_lines": 85,
-    "near_same_lines": 12,
+    "near_same_lines": 0,
     "string_errors": 0,
     "tuple_args": 0
   },
@@ -355,7 +355,7 @@
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "long_lines": 91,
-    "near_same_lines": 12,
+    "near_same_lines": 0,
     "string_errors": 0,
     "tuple_args": 0
   },
@@ -474,7 +474,7 @@
     "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
-    "long_lines": 256,
+    "long_lines": 201,
     "near_same_lines": 45,
     "string_errors": 0,
     "tuple_args": 0

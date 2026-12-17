@@ -2,6 +2,7 @@ use std::sync::{Arc, OnceLock};
 
 use prw_core::budget::Over;
 use prw_core::config::Settings;
+use prw_core::errorreport::{ErrorNote, ErrorReporter};
 use prw_core::notifier::Notifier;
 use prw_core::redact::Redact;
 use prw_store::power::Power;
@@ -225,6 +226,24 @@ impl Report {
             Ok((record, new, notice.is_some()))
         })
         .ok()
+    }
+}
+
+pub struct ErrorLog;
+
+impl ErrorReporter for ErrorLog {
+    fn report(&self, state_dir: &StateDir, note: ErrorNote) {
+        let mut error = Report::new(&note.source, note.severity.word(), &note.message);
+        error.detail = note.detail;
+        error.fix_hint = note.fix_hint;
+        if note.use_caller {
+            error.reporter = Report::caller();
+        }
+        let _ = error.send(state_dir);
+    }
+
+    fn recovered(&self, state_dir: &StateDir, source: &str) {
+        Record::recovered(state_dir, source);
     }
 }
 

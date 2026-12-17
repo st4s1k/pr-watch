@@ -115,7 +115,7 @@ fn hook_for(cli: Cli, locate: Locate, s: &World, limits: &str, call: &Value) -> 
                 line: &line,
                 state_dir,
             }
-            .told();
+            .told(&prw_errors::ErrorLog);
             Said {
                 code: 2,
                 err: format!("PR Watch's guard: {line}.\n"),

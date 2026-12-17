@@ -69,7 +69,7 @@ fn told(times: usize) -> MockNotifier {
 fn a_wait_is_told_once_a_day_with_its_words() {
     let mut w = World::new("once", true);
     let (link, notifier) = (MockProvider::new(), told(1));
-    let hold = Hold::new(&w.state_dir, &link, &notifier);
+    let hold = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog);
 
     hold.tell(&mut w.conn, &held(), NOW).unwrap();
     hold.tell(&mut w.conn, &held(), NOW + 3600).unwrap();
@@ -81,7 +81,7 @@ fn a_wait_is_told_once_a_day_with_its_words() {
 fn the_next_day_tells_again() {
     let mut w = World::new("next", true);
     let (link, notifier) = (MockProvider::new(), told(2));
-    let hold = Hold::new(&w.state_dir, &link, &notifier);
+    let hold = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog);
 
     hold.tell(&mut w.conn, &held(), NOW).unwrap();
     hold.tell(&mut w.conn, &held(), NOW + DAY).unwrap();
@@ -95,7 +95,7 @@ fn with_notifications_off_nothing_is_sent() {
     Settings::put(&w.state_dir, &["notifications"], json!(false)).unwrap();
     let (link, notifier) = (MockProvider::new(), told(0));
 
-    Hold::new(&w.state_dir, &link, &notifier)
+    Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog)
         .tell(&mut w.conn, &held(), NOW)
         .unwrap();
 
@@ -107,7 +107,12 @@ fn with_the_read_off_nothing_waits_and_the_plan_is_not_read() {
     let mut w = World::new("unread", false);
     let (link, notifier) = (MockProvider::new(), MockNotifier::new());
 
-    let answer = Hold::new(&w.state_dir, &link, &notifier).check(&mut w.conn, "review", NOW, &[]);
+    let answer = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog).check(
+        &mut w.conn,
+        "review",
+        NOW,
+        &[],
+    );
 
     assert_eq!(answer, Ok(None));
 }
@@ -119,7 +124,12 @@ fn a_plan_that_cannot_be_read_holds_nothing() {
     link.expect_plan().returning(|| Err(PlanError::NoNetwork));
     let notifier = MockNotifier::new();
 
-    let answer = Hold::new(&w.state_dir, &link, &notifier).check(&mut w.conn, "review", NOW, &[]);
+    let answer = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog).check(
+        &mut w.conn,
+        "review",
+        NOW,
+        &[],
+    );
 
     assert_eq!(answer, Ok(None));
 }
@@ -189,14 +199,14 @@ mod pace_gate {
 
         Settings::put(&w.state_dir, &["usage", "mode"], json!("whole")).unwrap();
         Settings::put(&w.state_dir, &["usage", "stop_week"], json!(90)).unwrap();
-        let whole_ok = Hold::new(&w.state_dir, &link, &notifier)
+        let whole_ok = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog)
             .check_for(&mut w.conn, SourceId::Claude, "review", mid, &[])
             .unwrap();
         assert_eq!(whole_ok, None);
 
         Settings::put(&w.state_dir, &["usage", "mode"], json!("workdays")).unwrap();
         Settings::put(&w.state_dir, &["usage", "keep_day"], json!(25)).unwrap();
-        let workdays_held = Hold::new(&w.state_dir, &link, &notifier)
+        let workdays_held = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog)
             .check_for(&mut w.conn, SourceId::Claude, "review", mid, &[])
             .unwrap();
         assert!(
@@ -213,7 +223,7 @@ mod pace_gate {
         Settings::put(&w.state_dir, &["usage", "resume"], json!(true)).unwrap();
         Settings::put(&w.state_dir, &["usage", "gap"], json!(10)).unwrap();
 
-        let cal_held = Hold::new(&w.state_dir, &link, &notifier)
+        let cal_held = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog)
             .check_for(&mut w.conn, SourceId::Claude, "review", mid, &[])
             .unwrap();
         assert!(
@@ -223,12 +233,12 @@ mod pace_gate {
 
         Settings::put(&w.state_dir, &["usage", "spend"], json!(20)).unwrap();
         Settings::put(&w.state_dir, &["usage", "spend_end"], json!(mid + 3600)).unwrap();
-        let spend_lifted = Hold::new(&w.state_dir, &link, &notifier)
+        let spend_lifted = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog)
             .check_for(&mut w.conn, SourceId::Claude, "review", mid, &[])
             .unwrap();
         assert_eq!(spend_lifted, None);
 
-        let mine_never = Hold::new(&w.state_dir, &link, &notifier)
+        let mine_never = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog)
             .check_for(&mut w.conn, SourceId::Claude, "mine", mid, &[])
             .unwrap();
         assert_eq!(mine_never, None);
@@ -236,7 +246,7 @@ mod pace_gate {
         Settings::put(&w.state_dir, &["usage", "spend"], json!(0)).unwrap();
         Settings::put(&w.state_dir, &["usage", "stop_window"], json!(45)).unwrap();
         let last_hours = RESET - 3600;
-        let stop_held = Hold::new(&w.state_dir, &link, &notifier)
+        let stop_held = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog)
             .check_for(&mut w.conn, SourceId::Claude, "review", last_hours, &[])
             .unwrap();
         assert!(
@@ -286,7 +296,7 @@ mod pace_gate {
         }]);
         let link = MockProvider::new();
         let notifier = MockNotifier::new();
-        let held = Hold::new(&w.state_dir, &link, &notifier)
+        let held = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog)
             .with_agy(&agy)
             .check_for(&mut w.conn, SourceId::AgyClaude, "review", mid, &[])
             .unwrap();
@@ -328,7 +338,7 @@ mod pace_gate {
         });
         let mut notifier = MockNotifier::new();
         notifier.expect_send().times(1).return_const(());
-        let hold = Hold::new(&w.state_dir, &link, &notifier).with_agy(&agy);
+        let hold = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog).with_agy(&agy);
 
         let peeked = hold
             .peek_for(&mut w.conn, SourceId::AgyClaude, "review", mid, &[])
@@ -403,7 +413,7 @@ mod pace_gate {
         Settings::put(&w.state_dir, &["usage", "stop_week"], json!(90)).unwrap();
         Settings::put(&w.state_dir, &["usage", "stop_window"], json!(90)).unwrap();
 
-        let whole = Hold::new(&w.state_dir, &link, &notifier)
+        let whole = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog)
             .check_for(&mut w.conn, SourceId::Claude, "review", mid, &passes)
             .unwrap();
         assert_eq!(whole, None);
@@ -411,7 +421,7 @@ mod pace_gate {
         let link_low = seed_claude(&mut w, 20.0, Some(20.0));
         Settings::put(&w.state_dir, &["usage", "mode"], json!("calendar")).unwrap();
         Settings::put(&w.state_dir, &["usage", "points"], json!(30)).unwrap();
-        let cal = Hold::new(&w.state_dir, &link_low, &notifier)
+        let cal = Hold::new(&w.state_dir, &link_low, &notifier, &prw_errors::ErrorLog)
             .check_for(&mut w.conn, SourceId::Claude, "review", mid, &passes)
             .unwrap();
         assert_eq!(cal, None);

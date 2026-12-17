@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use prw_action::wire::{json, Args};
 use prw_core::cli::guardverdict::GuardVerdict;
 use prw_core::cli::Cli;
+use prw_core::errorreport::ErrorReporter;
 use prw_core::macwait::Macwait;
 use prw_core::session::Kind;
 use prw_types::clock;
@@ -34,8 +35,9 @@ pub fn hook(
     in_cache: limits::CacheUsage,
     locate: limits::Locate,
     tracked: limits::Tracked,
+    errors: &dyn ErrorReporter,
 ) -> ExitCode {
-    hook_for(Cli::Claude, limits, in_cache, locate, tracked)
+    hook_for(Cli::Claude, limits, in_cache, locate, tracked, errors)
 }
 
 pub fn hook_for(
@@ -44,6 +46,7 @@ pub fn hook_for(
     in_cache: limits::CacheUsage,
     locate: limits::Locate,
     tracked: limits::Tracked,
+    errors: &dyn ErrorReporter,
 ) -> ExitCode {
     let state_dir = StateDir::find(None).ok();
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -67,7 +70,7 @@ pub fn hook_for(
                             line,
                             state_dir,
                         }
-                        .told();
+                        .told(errors);
                     })?;
                 Ok((heavy, call["cwd"].as_str().unwrap_or_default().to_string()))
             })

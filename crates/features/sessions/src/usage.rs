@@ -85,7 +85,7 @@ impl SessionUsage {
         }
         let passes = Self::passes(conn)?;
         let source = SourceId::of_model(pick.cli, &pick.model);
-        let held = Hold::new(state_dir, claude, notifier)
+        let held = Hold::new(state_dir, claude, notifier, &prw_errors::ErrorLog)
             .with_agy(&RealAgyUsage)
             .check_for(conn, source, kind.word(), now, &passes)?;
         Ok(held.map(|held| held.refusal(now)))

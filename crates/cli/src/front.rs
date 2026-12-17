@@ -26,6 +26,7 @@ impl Front {
                         Self::in_cache_usage,
                         Places::locate,
                         Self::is_tracked,
+                        &prw_errors::ErrorLog,
                     ));
                 }
                 [limits] if limits.starts_with('{') => {
@@ -35,6 +36,7 @@ impl Front {
                         Self::in_cache_usage,
                         Places::locate,
                         Self::is_tracked,
+                        &prw_errors::ErrorLog,
                     ));
                 }
                 _ => {}

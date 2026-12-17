@@ -1,4 +1,4 @@
-use prw_errors::Report;
+use prw_core::errorreport::{ErrorNote, ErrorReporter, ErrorSeverity};
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
@@ -58,28 +58,33 @@ impl Refused<'_> {
             .collect()
     }
 
-    pub(crate) fn told(&self) {
+    pub(crate) fn told(&self, errors: &dyn ErrorReporter) {
         let Some(state_dir) = self.state_dir else {
             return;
         };
         let line = self.line;
         let (severity, hint) = match self.no_gap() {
-            Some(why) => ("info", format!("{why} The session heard: {line}.")),
-            None => ("warning", GAP_HINT.to_string()),
-        };
-        let mut error = Report::new(
-            SOURCE,
-            severity,
-            &format!(
-                "A {} session: a step was refused: {}",
-                self.kind,
-                self.step()
+            Some(why) => (
+                ErrorSeverity::Info,
+                format!("{why} The session heard: {line}."),
             ),
+            None => (ErrorSeverity::Warning, GAP_HINT.to_string()),
+        };
+        errors.report(
+            state_dir,
+            ErrorNote {
+                source: SOURCE.into(),
+                severity,
+                message: format!(
+                    "A {} session: a step was refused: {}",
+                    self.kind,
+                    self.step()
+                ),
+                detail: Some(line.to_string()),
+                fix_hint: Some(format!("{WENT_ON} {hint}")),
+                use_caller: true,
+            },
         );
-        error.detail = Some(line.to_string());
-        error.fix_hint = Some(format!("{WENT_ON} {hint}"));
-        error.reporter = prw_errors::Report::caller();
-        error.send(state_dir);
     }
 }
 

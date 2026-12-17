@@ -1,5 +1,5 @@
 {
-  "depth": 8,
+  "depth": 7,
   "edges": [
     "pr-watch -> prw-action",
     "pr-watch -> prw-cli",
@@ -99,7 +99,6 @@
     "prw-fix -> prw-types",
     "prw-guard -> prw-action",
     "prw-guard -> prw-core",
-    "prw-guard -> prw-errors",
     "prw-guard -> prw-store",
     "prw-guard -> prw-types",
     "prw-health -> prw-core",
@@ -206,7 +205,6 @@
     "prw-updates -> prw-store",
     "prw-updates -> prw-types",
     "prw-usage -> prw-core",
-    "prw-usage -> prw-errors",
     "prw-usage -> prw-store",
     "prw-usage -> prw-types",
     "prw-window -> prw-action",

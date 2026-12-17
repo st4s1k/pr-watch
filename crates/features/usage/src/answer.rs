@@ -3,6 +3,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
+use prw_core::errorreport::ErrorReporter;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -40,6 +41,7 @@ pub struct Answer<'a> {
     now: i64,
     passes: Passes,
     agy_units: f64,
+    errors: &'a dyn ErrorReporter,
 }
 
 impl<'a> Answer<'a> {
@@ -50,6 +52,7 @@ impl<'a> Answer<'a> {
         agy: &'a dyn AgyUsage,
         now: i64,
         passes: &[Pass],
+        errors: &'a dyn ErrorReporter,
     ) -> Answer<'a> {
         Answer {
             conn,
@@ -59,6 +62,7 @@ impl<'a> Answer<'a> {
             now,
             passes: Passes::of(passes),
             agy_units: Passes::agy_units_since(passes, now - Span::Week.length()),
+            errors,
         }
     }
 
@@ -112,7 +116,89 @@ impl<'a> Answer<'a> {
         UsageWords::limits_head(&parts)
     }
 
-    pub fn json(self) -> Result<Value, Failure> {
+    fn claude_section(
+        &mut self,
+        base: &mut Value,
+        sources: &mut Vec<Value>,
+        limits: &Limits,
+        rows: &[crate::share::KindRow],
+    ) -> Result<(), Failure> {
+        let (state_dir, now) = (self.state_dir, self.now);
+        match Current::now(
+            self.conn,
+            state_dir,
+            self.link,
+            now,
+            &self.passes,
+            self.errors,
+        )? {
+            Current::Off => {
+                base["read"] = json!(false);
+                base["lines"] = json!(UsageWords::off_lines(rows));
+            }
+            Current::Failed { since, why } => {
+                base["failed"] = json!(UsageWords::failed(since, &why, now));
+                base["kinds"] = json!(rows
+                    .iter()
+                    .map(|row| UsageWords::kind_row(row, None))
+                    .collect::<Vec<_>>());
+            }
+            Current::Read(found) => {
+                let per_point = [
+                    Span::Week.learned(self.conn)?,
+                    Span::Window.learned(self.conn)?,
+                ];
+                let shares = Span::ALL.map(|span| {
+                    let start = span.start_of(&found)?;
+                    let per_point = per_point[usize::from(span == Span::Window)]?;
+                    Some(self.passes.total(start) / per_point)
+                });
+                let lines = [
+                    UsageWords::share_line(
+                        shares[0].filter(|_| limits.week.is_none()),
+                        shares[1].filter(|_| limits.window.is_none()),
+                    ),
+                    Some(UsageWords::head(&found, now)),
+                    found
+                        .waiting
+                        .map(|wait| UsageWords::waiting(wait, &found, now)),
+                ];
+                base["lines"] = json!(lines.into_iter().flatten().collect::<Vec<_>>());
+                let rows: Vec<_> = self
+                    .passes
+                    .by_kind(Span::Week.start_of(&found).unwrap_or(0))
+                    .into_iter()
+                    .map(|(_, row)| UsageWords::kind_row(&row, per_point[0]))
+                    .collect();
+                base["kinds"] = json!(rows);
+                base["limits"] = Self::view(limits, self.line_now(limits, &found));
+                base["head"] = json!(self.head(limits, &found, per_point));
+
+                let snaps = Series::read_snaps(self.conn, SourceId::Claude)?;
+                let held_week = Held::source_week(self.conn, SourceId::Claude)?;
+                let claude_waits = Held::waits_line_for(self.conn, SourceId::Claude, now)?;
+                let plan_name = found.kind.as_deref().unwrap_or("");
+                sources.push(SourceView::json(&SourceInput {
+                    id: SourceId::Claude,
+                    plan: plan_name,
+                    week_used: found.week,
+                    week_reset: found.week_reset,
+                    window_used: found.window,
+                    window_reset: found.window_reset,
+                    read_at: found.at,
+                    prwatch_used: shares[0].unwrap_or(0.0),
+                    snaps: &snaps,
+                    limits,
+                    held_line: &claude_waits,
+                    held_week,
+                    now,
+                }));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn json(mut self) -> Result<Value, Failure> {
         let (state_dir, now) = (self.state_dir, self.now);
         let used = Providers::new(state_dir).used_clis();
         let has_claude = used.contains(&Cli::Claude);
@@ -177,70 +263,7 @@ impl<'a> Answer<'a> {
                 .collect::<Vec<_>>());
         }
         if has_claude {
-            match Current::now(self.conn, state_dir, self.link, now, &self.passes)? {
-                Current::Off => {
-                    base["read"] = json!(false);
-                    base["lines"] = json!(UsageWords::off_lines(&rows));
-                }
-                Current::Failed { since, why } => {
-                    base["failed"] = json!(UsageWords::failed(since, &why, now));
-                    base["kinds"] = json!(rows
-                        .iter()
-                        .map(|row| UsageWords::kind_row(row, None))
-                        .collect::<Vec<_>>());
-                }
-                Current::Read(found) => {
-                    let per_point = [
-                        Span::Week.learned(self.conn)?,
-                        Span::Window.learned(self.conn)?,
-                    ];
-                    let shares = Span::ALL.map(|span| {
-                        let start = span.start_of(&found)?;
-                        let per_point = per_point[usize::from(span == Span::Window)]?;
-                        Some(self.passes.total(start) / per_point)
-                    });
-                    let lines = [
-                        UsageWords::share_line(
-                            shares[0].filter(|_| limits.week.is_none()),
-                            shares[1].filter(|_| limits.window.is_none()),
-                        ),
-                        Some(UsageWords::head(&found, now)),
-                        found
-                            .waiting
-                            .map(|wait| UsageWords::waiting(wait, &found, now)),
-                    ];
-                    base["lines"] = json!(lines.into_iter().flatten().collect::<Vec<_>>());
-                    let rows: Vec<_> = self
-                        .passes
-                        .by_kind(Span::Week.start_of(&found).unwrap_or(0))
-                        .into_iter()
-                        .map(|(_, row)| UsageWords::kind_row(&row, per_point[0]))
-                        .collect();
-                    base["kinds"] = json!(rows);
-                    base["limits"] = Self::view(&limits, self.line_now(&limits, &found));
-                    base["head"] = json!(self.head(&limits, &found, per_point));
-
-                    let snaps = Series::read_snaps(self.conn, SourceId::Claude)?;
-                    let held_week = Held::source_week(self.conn, SourceId::Claude)?;
-                    let claude_waits = Held::waits_line_for(self.conn, SourceId::Claude, now)?;
-                    let plan_name = found.kind.as_deref().unwrap_or("");
-                    sources.push(SourceView::json(&SourceInput {
-                        id: SourceId::Claude,
-                        plan: plan_name,
-                        week_used: found.week,
-                        week_reset: found.week_reset,
-                        window_used: found.window,
-                        window_reset: found.window_reset,
-                        read_at: found.at,
-                        prwatch_used: shares[0].unwrap_or(0.0),
-                        snaps: &snaps,
-                        limits: &limits,
-                        held_line: &claude_waits,
-                        held_week,
-                        now,
-                    }));
-                }
-            }
+            self.claude_section(&mut base, &mut sources, &limits, &rows)?;
         }
         if has_agy {
             for pool in AgyPoolReading::from_groups(&agy_groups, now) {

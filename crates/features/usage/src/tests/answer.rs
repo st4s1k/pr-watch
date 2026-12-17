@@ -40,9 +40,17 @@ fn lines_of(name: &str, read: Plan, prep: impl FnOnce(&StateDir, &Db)) -> Vec<St
     let mut link = MockProvider::new();
     link.expect_plan().returning(move || Ok(read.clone()));
 
-    let tab = Answer::new(&mut conn, &state_dir, &link, &FakeAgyUsage, NOW, &[])
-        .json()
-        .unwrap();
+    let tab = Answer::new(
+        &mut conn,
+        &state_dir,
+        &link,
+        &FakeAgyUsage,
+        NOW,
+        &[],
+        &prw_errors::ErrorLog,
+    )
+    .json()
+    .unwrap();
 
     drop(conn);
     std::fs::remove_dir_all(&dir).ok();
@@ -139,9 +147,17 @@ fn agy_only_omits_claude_read_and_spend_and_claude_only_omits_agy_meters() {
     let mut agy_conn = store::open(&agy_state.db()).unwrap();
     let mut agy_link = MockProvider::new();
     agy_link.expect_plan().times(0);
-    let agy_tab = Answer::new(&mut agy_conn, &agy_state, &agy_link, &OneAgyGroup, NOW, &[])
-        .json()
-        .unwrap();
+    let agy_tab = Answer::new(
+        &mut agy_conn,
+        &agy_state,
+        &agy_link,
+        &OneAgyGroup,
+        NOW,
+        &[],
+        &prw_errors::ErrorLog,
+    )
+    .json()
+    .unwrap();
 
     Providers::clear_cache();
     let claude_dir = dir.join("claude-only");
@@ -159,6 +175,7 @@ fn agy_only_omits_claude_read_and_spend_and_claude_only_omits_agy_meters() {
         &OneAgyGroup,
         NOW,
         &[],
+        &prw_errors::ErrorLog,
     )
     .json()
     .unwrap();
@@ -273,6 +290,7 @@ fn agy_only_emits_sources_with_kpis_week_day_5h_and_caller_split() {
         &PoolAgy(NOW + 7200, week_reset),
         NOW,
         &[],
+        &prw_errors::ErrorLog,
     )
     .json()
     .unwrap();
@@ -568,9 +586,17 @@ fn dual_provider_source_hold_pill_matches_held_source_only() {
         NOW + 3600,
     )
     .unwrap();
-    let tab1 = Answer::new(&mut conn, &state_dir, &link, &DualAgy(week_reset), NOW, &[])
-        .json()
-        .unwrap();
+    let tab1 = Answer::new(
+        &mut conn,
+        &state_dir,
+        &link,
+        &DualAgy(week_reset),
+        NOW,
+        &[],
+        &prw_errors::ErrorLog,
+    )
+    .json()
+    .unwrap();
     let sources1 = tab1["sources"].as_array().unwrap();
     assert_eq!(sources1.len(), 2, "{tab1}");
     let claude1 = sources1.iter().find(|s| s["id"] == "claude").unwrap();
@@ -587,9 +613,17 @@ fn dual_provider_source_hold_pill_matches_held_source_only() {
         NOW + 3600,
     )
     .unwrap();
-    let tab2 = Answer::new(&mut conn, &state_dir, &link, &DualAgy(week_reset), NOW, &[])
-        .json()
-        .unwrap();
+    let tab2 = Answer::new(
+        &mut conn,
+        &state_dir,
+        &link,
+        &DualAgy(week_reset),
+        NOW,
+        &[],
+        &prw_errors::ErrorLog,
+    )
+    .json()
+    .unwrap();
     let sources2 = tab2["sources"].as_array().unwrap();
     let claude2 = sources2.iter().find(|s| s["id"] == "claude").unwrap();
     let agy2 = sources2.iter().find(|s| s["id"] == "agy-claude").unwrap();

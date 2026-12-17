@@ -7,6 +7,7 @@ pub mod config;
 mod configerror;
 pub mod environment;
 mod environmenterror;
+pub mod errorreport;
 pub mod filelock;
 mod filelockerror;
 pub mod git;

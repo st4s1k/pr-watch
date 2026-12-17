@@ -3,9 +3,9 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
+use prw_core::errorreport::{ErrorNote, ErrorReporter, ErrorSeverity};
 use prw_core::plan::{self, Plan};
 use prw_core::PlanError;
-use prw_errors::Report;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -170,6 +170,7 @@ impl Current {
         link: &dyn Provider,
         now: i64,
         passes: &Passes,
+        errors: &dyn ErrorReporter,
     ) -> Result<Current, Failure> {
         if !Reading::on(state_dir) {
             return Ok(Current::Off);
@@ -204,14 +205,33 @@ impl Current {
                 let found = Current::unread(conn, now, last, &failure, passes)?;
                 if let Current::Failed { since, .. } = found {
                     if until.is_none() {
-                        Report::new("usage", "warning", &format!("{MESSAGE}: {why}"))
-                            .send(state_dir);
+                        errors.report(
+                            state_dir,
+                            ErrorNote {
+                                source: "usage".into(),
+                                severity: ErrorSeverity::Warning,
+                                message: format!("{MESSAGE}: {why}"),
+                                detail: None,
+                                fix_hint: None,
+                                use_caller: false,
+                            },
+                        );
                     } else if now - since >= WAITING_FOR {
                         let told = format!(
                             "{MESSAGE}: {why}, waiting since {}",
                             UsageWords::at(since, now)
                         );
-                        Report::new("usage", "warning", &told).send(state_dir);
+                        errors.report(
+                            state_dir,
+                            ErrorNote {
+                                source: "usage".into(),
+                                severity: ErrorSeverity::Warning,
+                                message: told,
+                                detail: None,
+                                fix_hint: None,
+                                use_caller: false,
+                            },
+                        );
                     }
                 }
                 Ok(found)
@@ -220,7 +240,7 @@ impl Current {
                 reading.keep(conn)?;
                 FAILED.del(conn)?;
                 Span::learn(conn, &reading)?;
-                prw_errors::Record::recovered(state_dir, "usage");
+                errors.recovered(state_dir, "usage");
                 Ok(Current::Read(reading))
             }
         }

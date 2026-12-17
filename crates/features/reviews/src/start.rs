@@ -133,10 +133,15 @@ impl RoundHolds {
             None
         };
         let source = prw_usage::agy::SourceId::of_model(cli, &model);
-        let usage_held = prw_usage::hold::Hold::new(start.state_dir, start.link, start.notifier)
-            .with_agy(&prw_usage::answer::RealAgyUsage)
-            .check_for(ctx.conn, source, "review", now, &passes)?
-            .map(|held| (held.until, held.limit.into()));
+        let usage_held = prw_usage::hold::Hold::new(
+            start.state_dir,
+            start.link,
+            start.notifier,
+            &prw_errors::ErrorLog,
+        )
+        .with_agy(&prw_usage::answer::RealAgyUsage)
+        .check_for(ctx.conn, source, "review", now, &passes)?
+        .map(|held| (held.until, held.limit.into()));
         let needs_other = plan_reset.is_some() || agy_reset.is_some() || usage_held.is_some();
         let other_ready = if needs_other {
             Self::other_ready(start, ctx, &settings, cli, &passes)?
@@ -180,10 +185,15 @@ impl RoundHolds {
         }
         let other_model = settings.model_of(other, "full").0;
         let other_source = prw_usage::agy::SourceId::of_model(other, &other_model);
-        if prw_usage::hold::Hold::new(start.state_dir, start.link, start.notifier)
-            .with_agy(&prw_usage::answer::RealAgyUsage)
-            .peek_for(ctx.conn, other_source, "review", ctx.now, passes)?
-            .is_some()
+        if prw_usage::hold::Hold::new(
+            start.state_dir,
+            start.link,
+            start.notifier,
+            &prw_errors::ErrorLog,
+        )
+        .with_agy(&prw_usage::answer::RealAgyUsage)
+        .peek_for(ctx.conn, other_source, "review", ctx.now, passes)?
+        .is_some()
         {
             return Ok(false);
         }

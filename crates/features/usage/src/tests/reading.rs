@@ -108,7 +108,15 @@ mod waiting {
     }
 
     fn at(conn: &mut Db, state_dir: &StateDir, link: &MockProvider, now: i64) -> Current {
-        Current::now(conn, state_dir, link, now, &Passes::of(&[])).unwrap()
+        Current::now(
+            conn,
+            state_dir,
+            link,
+            now,
+            &Passes::of(&[]),
+            &prw_errors::ErrorLog,
+        )
+        .unwrap()
     }
 
     #[test]

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Bounded internal channels, single note owners, and shallower crates
+
+- **Changed** Nothing changes for you. Internal channels now have fixed sizes, each kept note has one owner crate, and the crate graph is 7 deep.
+
 ### Each check round writes down its CPU and memory
 
 - **Added** Each check round in `spans.log` now notes the CPU it used, the CPU used while resting before it, and the app's memory.

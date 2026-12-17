@@ -1,6 +1,7 @@
 use num_traits::ToPrimitive;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
+use prw_core::errorreport::ErrorReporter;
 use prw_core::notifier::Notifier;
 use prw_core::notify::Notice;
 use prw_store::store::Db;
@@ -29,6 +30,7 @@ pub struct Hold<'a> {
     link: &'a dyn Provider,
     notifier: &'a dyn Notifier,
     agy: Option<&'a dyn AgyUsage>,
+    errors: &'a dyn ErrorReporter,
 }
 
 struct Period {
@@ -89,12 +91,14 @@ impl<'a> Hold<'a> {
         state_dir: &'a StateDir,
         link: &'a dyn Provider,
         notifier: &'a dyn Notifier,
+        errors: &'a dyn ErrorReporter,
     ) -> Self {
         Self {
             state_dir,
             link,
             notifier,
             agy: None,
+            errors,
         }
     }
 
@@ -138,7 +142,8 @@ impl<'a> Hold<'a> {
             });
             return Ok(Some([week, window]));
         }
-        let Current::Read(found) = Current::now(conn, self.state_dir, self.link, now, passes)?
+        let Current::Read(found) =
+            Current::now(conn, self.state_dir, self.link, now, passes, self.errors)?
         else {
             return Ok(None);
         };

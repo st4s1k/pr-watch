@@ -2,6 +2,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use super::*;
+use prw_core::errorreport::ErrorSeverity;
 
 const NOON: i64 = 1_800_000_000;
 const DAY: i64 = 86_400;
@@ -100,4 +101,16 @@ fn a_slow_frame_names_its_slowest_step_in_the_detail() {
         Report::slow(&over).detail.as_deref(),
         Some("It took 312 ms. Slowest step: dev_panes, 307 ms.")
     );
+}
+
+#[test]
+fn error_severity_matches_rules_severities() {
+    let words = [
+        ErrorSeverity::Info,
+        ErrorSeverity::Warning,
+        ErrorSeverity::Error,
+        ErrorSeverity::Critical,
+    ]
+    .map(ErrorSeverity::word);
+    assert_eq!(words, crate::rules::SEVERITIES);
 }

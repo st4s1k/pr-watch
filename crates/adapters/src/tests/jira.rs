@@ -40,7 +40,7 @@ fn jira_call_span_records_status_ok_and_why() {
         Jira::client().unwrap(),
     );
 
-    let (_, lines) = Spans::caught(&state, || {
+    let ((), lines) = Spans::caught(&state, || {
         let _ = jira.get("/err");
         let _ = jira.get("/bad-json");
         let _ = jira.get("/ok");
@@ -77,7 +77,7 @@ fn jira_call_span_records_status_ok_and_why() {
     );
     let state_conn = StateDir::new(root.join("conn"));
     fs::create_dir_all(state_conn.logs()).unwrap();
-    let (_, conn_lines) = Spans::caught(&state_conn, || {
+    let ((), conn_lines) = Spans::caught(&state_conn, || {
         let _ = closed_jira.get("/ok");
     });
     assert_eq!(conn_lines.len(), 1, "{conn_lines:?}");
@@ -105,7 +105,7 @@ fn jira_call_span_records_status_ok_and_why() {
     );
     let state_timeout = StateDir::new(root.join("timeout"));
     fs::create_dir_all(state_timeout.logs()).unwrap();
-    let (_, timeout_lines) = Spans::caught(&state_timeout, || {
+    let ((), timeout_lines) = Spans::caught(&state_timeout, || {
         let req = slow_jira.http.get(format!("{}/slow", slow_jira.site()));
         let _ = slow_jira.answer(req, Duration::from_millis(50));
     });

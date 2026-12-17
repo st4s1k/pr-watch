@@ -1441,11 +1441,15 @@ mod github_owner_reviews {
     #[test]
     fn the_open_prs_a_batch_a_base_tip_and_a_compare_are_one_read_each() {
         let tip = json!({"data": {"repository": {"b0": {"target": {"oid": "aaaa1111234"}}}}});
+        let open_page = json!({"data": {"repository": {"pullRequests": {
+            "pageInfo": {"hasNextPage": false, "endCursor": null},
+            "nodes": [{"number": 7}]
+        }}}});
         let s = testkit::Sandbox::answering(&json!([
             {"call": "POST graphql", "has": ["ref(qualifiedName"], "body": tip},
+            {"call": "POST graphql", "has": ["pullRequests(states: [OPEN]"], "body": open_page},
             {"call": "POST graphql", "body": prs(&[("pr7", pr(7))])},
-            {"call": "GET repos/acme/orders/compare/t1...h1?per_page=1", "body": {"behind_by": 3, "merge_base_commit": {"sha": "abcdef1234"}}},
-            {"call": "GET repos/acme/orders/pulls?state=open&per_page=100", "body": [{"number": 7}]}
+            {"call": "GET repos/acme/orders/compare/t1...h1?per_page=1", "body": {"behind_by": 3, "merge_base_commit": {"sha": "abcdef1234"}}}
         ]));
         let github = GithubApi::new();
         let host: &dyn prw_core::githost::GitHost = &github;
@@ -1461,9 +1465,10 @@ mod github_owner_reviews {
         host.behind(&repo(), "t1", "h1", left).expect("the compare");
         let asked = s.github_seen();
         assert_eq!(asked.len(), 4, "{asked:?}");
-        assert_eq!(
-            asked[0],
-            "GET repos/acme/orders/pulls?state=open&per_page=100"
+        assert!(
+            asked[0].contains("pullRequests(states: [OPEN]"),
+            "{}",
+            asked[0]
         );
         assert!(
             asked[1].contains("pr7: pullRequest(number: 7)")
@@ -1867,9 +1872,89 @@ mod github_owner_reviews {
             .expect("the batch");
         assert_eq!(batch.main, "main");
         assert_eq!(
-            batch.main_sha.as_ref().map(|sha| sha.as_str()),
+            batch.main_sha.as_ref().map(prw_types::CommitSha::as_str),
             Some("aaaa111122223333444455556666777788889999")
         );
         assert_eq!(batch.prs.len(), 11);
+    }
+
+    #[test]
+    fn open_numbers_uses_graphql_pagination_and_repo_document_combines_fields() {
+        let page1_nodes: Vec<Value> = (1..=100).map(|n| json!({"number": n})).collect();
+        let page2_nodes: Vec<Value> = (101..=150).map(|n| json!({"number": n})).collect();
+        let s = testkit::Sandbox::answering(&json!([
+            {
+                "call": "POST graphql",
+                "has": ["after=c1"],
+                "body": {"data": {"repository": {"pullRequests": {
+                    "pageInfo": {"hasNextPage": false, "endCursor": null},
+                    "nodes": page2_nodes
+                }}}}
+            },
+            {
+                "call": "POST graphql",
+                "has": ["pullRequests(states: [OPEN]"],
+                "body": {"data": {"repository": {"pullRequests": {
+                    "pageInfo": {"hasNextPage": true, "endCursor": "c1"},
+                    "nodes": page1_nodes
+                }}}}
+            }
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let open = host
+            .open_numbers(&repo(), Duration::from_secs(30))
+            .expect("open numbers");
+        assert_eq!(open.len(), 150);
+        assert_eq!(open[0], PrNumber::new(1));
+        assert_eq!(open[149], PrNumber::new(150));
+        let seen = s.github_seen();
+        assert_eq!(seen.len(), 2, "{seen:?}");
+        assert!(seen.iter().all(|line| line.starts_with("POST graphql ")));
+
+        let mut doc_repo = serde_json::Map::new();
+        doc_repo.insert(
+            "defaultBranchRef".into(),
+            json!({"name": "main", "target": {"oid": "bbbb111122223333444455556666777788889999"}}),
+        );
+        doc_repo.insert(
+            "pullRequests".into(),
+            json!({
+                "pageInfo": {"hasNextPage": false, "endCursor": null},
+                "nodes": [{"number": 7}, {"number": 8}]
+            }),
+        );
+        doc_repo.insert("pr7".into(), pr(7));
+        doc_repo.insert("k0".into(), json!({"nodes": [{"name": "feat/PRJ-1"}]}));
+        let s_doc = testkit::Sandbox::answering(&json!([
+            {
+                "call": "POST graphql",
+                "has": ["pullRequests(states: [OPEN]", "pr7:", "k0: refs("],
+                "body": {"data": {"repository": doc_repo}}
+            }
+        ]));
+        let github_doc = GithubApi::new();
+        let host_doc: &dyn prw_core::githost::GitHost = &github_doc;
+        let key: prw_types::TicketKey = "PRJ-1".parse().unwrap();
+        let doc = host_doc
+            .repo_document(
+                &repo(),
+                &[PrNumber::new(7)],
+                &[key],
+                Duration::from_secs(30),
+            )
+            .expect("repo document");
+        assert_eq!(doc.open, [PrNumber::new(7), PrNumber::new(8)]);
+        assert_eq!(doc.batch.main, "main");
+        assert_eq!(
+            doc.batch
+                .main_sha
+                .as_ref()
+                .map(prw_types::CommitSha::as_str),
+            Some("bbbb111122223333444455556666777788889999")
+        );
+        assert_eq!(doc.batch.prs.len(), 1);
+        assert_eq!(doc.branches, ["feat/PRJ-1"]);
+        assert_eq!(s_doc.github_seen().len(), 1);
     }
 }

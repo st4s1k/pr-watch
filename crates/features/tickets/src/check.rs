@@ -15,11 +15,12 @@ use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::auto::Auto;
 use crate::back::Back;
-use crate::branches::Branches;
+use crate::branches::{Branches, PrefetchedBranches};
 use crate::columns::Columns;
 use crate::ended::Ended;
 use crate::finishlate::FinishLate;
@@ -43,8 +44,21 @@ const SOURCE: &str = "tickets";
 
 #[derive(Default)]
 pub struct Kept {
-    tickets: Value,
+    pub tickets: Value,
     statuses: Value,
+}
+
+pub enum RoundFetch {
+    Skipped(&'static str),
+    Failed {
+        fail: Fail,
+        seconds: f64,
+    },
+    Done {
+        statuses: Option<Value>,
+        result: Result<Value, Fail>,
+        seconds: f64,
+    },
 }
 
 pub struct Fetched {
@@ -60,6 +74,10 @@ pub struct Check<'a> {
 
 impl Check<'_> {
     fn failed_read(&self, conn: &mut Db, fail: &Fail, began: Instant) -> JiraStep {
+        self.failed_read_after(conn, fail, clock::elapsed(began))
+    }
+
+    fn failed_read_after(&self, conn: &mut Db, fail: &Fail, seconds: f64) -> JiraStep {
         let Self { run, now } = *self;
         let state_dir = run.state_dir;
         let mut data = Read::kept(conn);
@@ -76,31 +94,48 @@ impl Check<'_> {
             state: "failed",
             summary: "Jira did not answer".into(),
             lines: vec![(fail.to_string(), true)],
+            seconds,
+        }
+    }
+
+    pub fn fetch_for_round(
+        state_dir: &StateDir,
+        kept: &Kept,
+        board: &dyn TicketBoard,
+        me: Option<&RoundMe>,
+        now: i64,
+    ) -> RoundFetch {
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "jira",
+            part = "jira_fetch"
+        )
+        .entered();
+        let began = clock::begin();
+        let (testing, statuses) = Testing::fetch(state_dir, &kept.statuses, board, now);
+        let result = Read::fetch_with(board, &kept.tickets, now, &testing, me);
+        RoundFetch::Done {
+            statuses,
+            result,
             seconds: clock::elapsed(began),
         }
     }
 
     pub fn run(&self, reg: &Registry, conn: &mut Db, board: &dyn TicketBoard) -> JiraStep {
-        self.run_with_me(reg, conn, board, None)
+        self.run_with(reg, conn, board, None, None, None)
     }
 
-    pub fn run_with_me(
+    pub fn run_with(
         &self,
         reg: &Registry,
         conn: &mut Db,
         board: &dyn TicketBoard,
+        prefetched: Option<RoundFetch>,
+        branches_prefetched: Option<&PrefetchedBranches<'_>>,
         me: Option<&RoundMe>,
     ) -> JiraStep {
         let Self { now, .. } = *self;
-        let began = clock::begin();
-        match board.check_login() {
-            Ok(()) => {}
-            Err(Fail::NoSite(_)) => return JiraStep::skipped("not set up"),
-            Err(Fail::NoLogin(_)) => {
-                return JiraStep::skipped("no Jira login: paste a token in Settings › Jira")
-            }
-            Err(fail) => return self.failed_read(conn, &fail, began),
-        }
         let run = &TicketRun {
             jira: Some(board),
             ..*self.run
@@ -115,20 +150,52 @@ impl Check<'_> {
             branches,
             ..
         } = *run;
-        let data = {
-            let _part = tracing::info_span!(
-                target: "spans",
-                "check.part",
-                step = "jira",
-                part = "jira_fetch"
-            )
-            .entered();
-            let testing = Testing::read(state_dir, conn, board);
-            match Read::fetch_with(board, &Read::kept(conn), now, &testing, me) {
-                Ok(data) => data,
-                Err(fail) => return self.failed_read(conn, &fail, began),
+        let (data, fetch_seconds) = match prefetched {
+            Some(RoundFetch::Skipped(why)) => return JiraStep::skipped(why),
+            Some(RoundFetch::Failed { fail, seconds }) => {
+                return self.failed_read_after(conn, &fail, seconds);
+            }
+            Some(RoundFetch::Done {
+                statuses,
+                result,
+                seconds,
+            }) => {
+                if let Some(put) = statuses {
+                    Testing::keep(conn, &put);
+                }
+                match result {
+                    Ok(data) => (data, seconds),
+                    Err(fail) => return self.failed_read_after(conn, &fail, seconds),
+                }
+            }
+            None => {
+                let began = clock::begin();
+                match board.check_login() {
+                    Ok(()) => {}
+                    Err(Fail::NoSite(_)) => return JiraStep::skipped("not set up"),
+                    Err(Fail::NoLogin(_)) => {
+                        return JiraStep::skipped("no Jira login: paste a token in Settings › Jira")
+                    }
+                    Err(fail) => return self.failed_read(conn, &fail, began),
+                }
+                let data = {
+                    let _part = tracing::info_span!(
+                        target: "spans",
+                        "check.part",
+                        step = "jira",
+                        part = "jira_fetch"
+                    )
+                    .entered();
+                    let testing = Testing::read(state_dir, conn, board);
+                    match Read::fetch_with(board, &Read::kept(conn), now, &testing, me) {
+                        Ok(data) => data,
+                        Err(fail) => return self.failed_read(conn, &fail, began),
+                    }
+                };
+                (data, clock::elapsed(began))
             }
         };
+        let follow_began = clock::begin();
         let _part = tracing::info_span!(
             target: "spans",
             "check.part",
@@ -144,7 +211,7 @@ impl Check<'_> {
             state_dir,
             branches,
         }
-        .look(conn, &data);
+        .look_with(conn, &data, branches_prefetched);
         lines.extend(MergedLines { state_dir, now }.follow(conn, board, &data));
         lines.extend(flow::Flow { run, reg, now }.follow(conn, &data));
         Others::close_done(state_dir, conn, &data);
@@ -198,7 +265,7 @@ impl Check<'_> {
             state: "done",
             summary: format!("{count} tickets"),
             lines: lines.into_iter().map(|line| (line, false)).collect(),
-            seconds: clock::elapsed(began),
+            seconds: fetch_seconds + clock::elapsed(follow_began),
         }
     }
 

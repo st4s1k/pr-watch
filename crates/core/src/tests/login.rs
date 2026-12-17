@@ -106,10 +106,13 @@ fn login_cache_calls_github_once_for_three_repos_on_same_host_and_shares_with_re
     assert_eq!(repos.len(), 3);
     assert!(repos
         .iter()
-        .all(|r| r.me.as_ref().map(|l| l.as_str()) == Some("me")));
+        .all(|r| r.me.as_ref().map(prw_types::GitLogin::as_str) == Some("me")));
 
     let resolved =
         Settings::resolve_login(Repo::at("", "acme/four".parse().unwrap()), Some(&account));
-    assert_eq!(resolved.me.as_ref().map(|l| l.as_str()), Some("me"));
+    assert_eq!(
+        resolved.me.as_ref().map(prw_types::GitLogin::as_str),
+        Some("me")
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

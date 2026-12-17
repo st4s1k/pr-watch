@@ -158,7 +158,7 @@ fn git_call_span_covers_remote_only_and_hides_credentials() {
     let state = StateDir::new(root.join("state"));
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(&work).unwrap();
-    std::fs::create_dir_all(&state.logs()).unwrap();
+    std::fs::create_dir_all(state.logs()).unwrap();
 
     let fake_git = bin.join("git");
     std::fs::write(
@@ -180,7 +180,7 @@ fn git_call_span_covers_remote_only_and_hides_credentials() {
     let secret_url = "https://user:SECRET@example.test/acme/orders.git";
     let clone_target = root.join("cloned");
 
-    let (_, lines) = Spans::caught(&state, || {
+    let ((), lines) = Spans::caught(&state, || {
         git.fetch_branch(&work, "main").unwrap();
         let _ = git.remote_head(&work, "main").unwrap();
         let _ = git.head(&work);
@@ -206,7 +206,7 @@ fn git_call_span_covers_remote_only_and_hides_credentials() {
     assert_eq!(lines[0]["what"], "fetch");
     assert_eq!(lines[0]["ok"], true);
     let mut keys: Vec<&str> = lines[0].keys().map(String::as_str).collect();
-    keys.sort();
+    keys.sort_unstable();
     assert_eq!(keys, ["ms", "ok", "span", "what"]);
 
     assert_eq!(lines[1]["span"], "git.call");

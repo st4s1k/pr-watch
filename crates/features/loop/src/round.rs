@@ -67,6 +67,7 @@ impl Outcome {
         let report = checker
             .check(&mut |progress| {
                 let next_step = match &progress {
+                    Progress::JiraStarted => None,
                     Progress::Read { .. } => Some("cards"),
                     Progress::Cards { .. } => Some("act"),
                     Progress::Act { .. } => Some("jira"),

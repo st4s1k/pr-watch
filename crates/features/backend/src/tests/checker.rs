@@ -228,3 +228,589 @@ fn base_skips_plus_loops() {
         assert_eq!(registry.steps(Place::After).count(), 4);
     }
 }
+
+#[cfg(feature = "plus")]
+#[test]
+fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() {
+    use std::sync::{Condvar, Mutex};
+    use std::time::Duration;
+
+    use prw_core::cli::provider::Provider;
+    use prw_core::git::Git;
+    use prw_core::githost::remotepr::RemotePr;
+    use prw_core::githost::{GitHost, Keyed, MockGitHost, PrBatch, RepoDocument};
+    use prw_core::jira::ticket::{Person, Ticket, TicketList};
+    use prw_core::jira::Fail;
+    use prw_core::notifier::{MockNotifier, Notifier};
+    use prw_core::programs::{MockPrograms, Programs};
+    use prw_core::releasefeed::ReleaseFeed;
+    use prw_core::sessions::{MockSessions, Sessions};
+    use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+    use prw_core::HostError;
+    use prw_pr::check::{Check, Progress};
+    use prw_types::clocks::{Clock, Sleeping};
+    use prw_types::PrNumber;
+    use serde_json::json;
+
+    use crate::parts::BackendParts;
+
+    struct DummyClock;
+    impl Clock for DummyClock {
+        fn now(&self) -> i64 {
+            1_800_000_000
+        }
+        fn begin(&self) -> std::time::Instant {
+            prw_types::clock::begin()
+        }
+        fn elapsed(&self, _since: std::time::Instant) -> f64 {
+            0.0
+        }
+        fn sleep(&self, _secs: f64) -> Sleeping {
+            Box::pin(std::future::ready(()))
+        }
+    }
+
+    struct TestParts {
+        host: MockGitHost,
+        sessions: MockSessions,
+        programs: MockPrograms,
+        claude: MockProvider,
+        notifier: MockNotifier,
+        board: MockTicketBoard,
+    }
+
+    impl BackendParts for TestParts {
+        fn git(&self) -> Option<&dyn Git> {
+            None
+        }
+        fn git_or(&self) -> Result<&dyn Git, &str> {
+            Err("none")
+        }
+        fn host(&self) -> Option<&dyn GitHost> {
+            Some(&self.host)
+        }
+        fn host_or(&self) -> Result<&dyn GitHost, &str> {
+            Ok(&self.host)
+        }
+        fn feed(&self) -> Option<&dyn ReleaseFeed> {
+            None
+        }
+        fn sessions(&self) -> &dyn Sessions {
+            &self.sessions
+        }
+        fn programs(&self) -> &dyn Programs {
+            &self.programs
+        }
+        fn claude(&self) -> &dyn Provider {
+            &self.claude
+        }
+        fn notifier(&self) -> &dyn Notifier {
+            &self.notifier
+        }
+        fn board(&self) -> &dyn TicketBoard {
+            &self.board
+        }
+        fn watcher_clock(&self) -> Arc<dyn Clock> {
+            Arc::new(DummyClock)
+        }
+        fn watcher_notifier(&self) -> Arc<dyn Notifier> {
+            Arc::new(MockNotifier::new())
+        }
+        fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
+            None
+        }
+    }
+
+    fn base_sessions() -> MockSessions {
+        let mut sessions = MockSessions::new();
+        sessions.expect_list().returning(Vec::new);
+        sessions
+    }
+
+    fn base_programs() -> MockPrograms {
+        MockPrograms::new()
+    }
+
+    fn batch_pr7() -> PrBatch {
+        let mut node = testkit::Whole::pr();
+        node["number"] = json!(7);
+        PrBatch {
+            main: "main".into(),
+            main_sha: Some("aaaa111122223333444455556666777788889999".parse().unwrap()),
+            prs: vec![Keyed {
+                key: PrNumber::new(7),
+                result: Ok(Some(RemotePr::read(&node).unwrap())),
+            }],
+        }
+    }
+
+    fn doc_with_pr7() -> RepoDocument {
+        RepoDocument {
+            open: vec![PrNumber::new(7)],
+            batch: PrBatch {
+                main: "main".into(),
+                main_sha: Some("aaaa111122223333444455556666777788889999".parse().unwrap()),
+                prs: Vec::new(),
+            },
+            branches: vec!["feat/PRJ-1".into()],
+        }
+    }
+
+    let sb = CheckerSandbox::new("overlap");
+    std::fs::write(
+        sb.state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
+    )
+    .unwrap();
+    let sync = Arc::new((Mutex::new((false, false)), Condvar::new()));
+    let sync_gh = Arc::clone(&sync);
+    let sync_jira = Arc::clone(&sync);
+
+    let mut host = MockGitHost::new();
+    host.expect_my_teams().returning(|_| Ok(Vec::new()));
+    host.expect_repo_document().returning(move |_, _, _, _| {
+        let (lock, cv) = &*sync_gh;
+        let mut state = lock.lock().unwrap();
+        state.0 = true;
+        cv.notify_all();
+        let res = cv.wait_timeout_while(state, Duration::from_secs(5), |s| !s.1);
+        assert!(
+            !res.unwrap().1.timed_out(),
+            "Jira fetch did not start beside GitHub"
+        );
+        Ok(doc_with_pr7())
+    });
+    host.expect_prs().returning(|_, _, _| Ok(batch_pr7()));
+    host.expect_check_runs().returning(|_, _| Ok(Vec::new()));
+    host.expect_branches().returning(|_, _| Ok(Vec::new()));
+
+    let mut board = MockTicketBoard::new();
+    board.expect_signed_in().returning(|| false);
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_all_statuses().returning(|| Ok(Vec::new()));
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board.expect_me().times(1).returning(|| {
+        Ok(Person {
+            account_id: "me".parse().ok(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    board.expect_my_tickets().returning(move |_| {
+        let (lock, cv) = &*sync_jira;
+        let mut state = lock.lock().unwrap();
+        state.1 = true;
+        cv.notify_all();
+        let _ = cv.wait_timeout_while(state, Duration::from_secs(5), |s| !s.0);
+        Ok(TicketList {
+            tickets: vec![Ticket::stub("PRJ-1".parse().unwrap())],
+            has_sprints: false,
+            has_points: false,
+        })
+    });
+
+    let parts: Arc<dyn BackendParts> = Arc::new(TestParts {
+        host,
+        sessions: base_sessions(),
+        programs: base_programs(),
+        claude: MockProvider::new(),
+        notifier: MockNotifier::new(),
+        board,
+    });
+    let checker = Checker {
+        state_dir: sb.state_dir.clone(),
+        registry: Checker::full_registry(&parts),
+        parts,
+    };
+    let mut events = Vec::new();
+    let mut jira_before_act = false;
+    let report = checker
+        .check(&mut |p| match p {
+            Progress::JiraStarted => events.push("jira_started"),
+            Progress::Read { .. } => events.push("read"),
+            Progress::Cards { .. } => {
+                events.push("cards");
+                let conn = store::Store::open_read(&sb.state_dir.db()).unwrap();
+                if prw_tickets::Check::read_kept(&conn)
+                    .tickets
+                    .get("at")
+                    .is_some()
+                {
+                    jira_before_act = true;
+                }
+            }
+            Progress::Act { .. } => {
+                events.push("act");
+                let conn = store::Store::open_read(&sb.state_dir.db()).unwrap();
+                if prw_tickets::Check::read_kept(&conn)
+                    .tickets
+                    .get("at")
+                    .is_some()
+                {
+                    jira_before_act = true;
+                }
+            }
+        })
+        .expect("check");
+    assert!(!jira_before_act, "Jira data was applied before Act");
+    assert_eq!(events, ["jira_started", "read", "cards", "act"]);
+    assert!(report.failed.is_empty(), "{:?}", report.failed);
+    assert_eq!(report.jira.state, "done");
+    assert_eq!(report.found.len(), 1);
+    assert_eq!(report.found[0].key, "orders#7");
+    assert!(prw_tickets::Check::read_kept(&sb.conn)
+        .tickets
+        .get("at")
+        .is_some());
+
+    let sb_nologin = CheckerSandbox::new("nologin");
+    std::fs::write(
+        sb_nologin.state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
+    )
+    .unwrap();
+    let mut h_nologin = MockGitHost::new();
+    h_nologin.expect_my_teams().returning(|_| Ok(Vec::new()));
+    h_nologin
+        .expect_repo_document()
+        .returning(|_, _, _, _| Ok(doc_with_pr7()));
+    h_nologin.expect_prs().returning(|_, _, _| Ok(batch_pr7()));
+    h_nologin
+        .expect_check_runs()
+        .returning(|_, _| Ok(Vec::new()));
+    h_nologin.expect_branches().returning(|_, _| Ok(Vec::new()));
+    let mut b_nologin = MockTicketBoard::new();
+    b_nologin.expect_signed_in().returning(|| false);
+    b_nologin
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    b_nologin
+        .expect_check_login()
+        .returning(|| Err(Fail::NoLogin("missing".into())));
+    b_nologin.expect_my_tickets().times(0);
+    let parts_nl: Arc<dyn BackendParts> = Arc::new(TestParts {
+        host: h_nologin,
+        sessions: base_sessions(),
+        programs: base_programs(),
+        claude: MockProvider::new(),
+        notifier: MockNotifier::new(),
+        board: b_nologin,
+    });
+    let checker_nl = Checker {
+        state_dir: sb_nologin.state_dir.clone(),
+        registry: Checker::full_registry(&parts_nl),
+        parts: parts_nl,
+    };
+    let mut saw_jira_started = false;
+    let r_nl = checker_nl
+        .check(&mut |p| {
+            if matches!(p, Progress::JiraStarted) {
+                saw_jira_started = true;
+            }
+        })
+        .unwrap();
+    assert!(!saw_jira_started);
+    assert_eq!(
+        r_nl.jira.summary,
+        "no Jira login: paste a token in Settings › Jira"
+    );
+
+    let sb_jfail = CheckerSandbox::new("jfail");
+    std::fs::write(
+        sb_jfail.state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
+    )
+    .unwrap();
+    let mut h_jfail = MockGitHost::new();
+    h_jfail.expect_my_teams().returning(|_| Ok(Vec::new()));
+    h_jfail
+        .expect_repo_document()
+        .returning(|_, _, _, _| Ok(doc_with_pr7()));
+    h_jfail.expect_prs().returning(|_, _, _| Ok(batch_pr7()));
+    h_jfail.expect_check_runs().returning(|_, _| Ok(Vec::new()));
+    h_jfail.expect_branches().returning(|_, _| Ok(Vec::new()));
+    let mut b_jfail = MockTicketBoard::new();
+    b_jfail.expect_signed_in().returning(|| false);
+    b_jfail
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    b_jfail.expect_check_login().returning(|| Ok(()));
+    b_jfail.expect_all_statuses().returning(|| Ok(Vec::new()));
+    b_jfail.expect_me().returning(|| {
+        Err(Fail::Failed {
+            status: None,
+            line: "HTTP 500".into(),
+        })
+    });
+    let parts_jf: Arc<dyn BackendParts> = Arc::new(TestParts {
+        host: h_jfail,
+        sessions: base_sessions(),
+        programs: base_programs(),
+        claude: MockProvider::new(),
+        notifier: MockNotifier::new(),
+        board: b_jfail,
+    });
+    let checker_jf = Checker {
+        state_dir: sb_jfail.state_dir.clone(),
+        registry: Checker::full_registry(&parts_jf),
+        parts: parts_jf,
+    };
+    let r_jf = checker_jf.check(&mut |_| {}).unwrap();
+    assert_eq!(r_jf.jira.state, "failed");
+    assert_eq!(r_jf.found.len(), 1);
+    assert_eq!(r_jf.found[0].key, "orders#7");
+
+    let sb_gfail = CheckerSandbox::new("gfail");
+    std::fs::write(
+        sb_gfail.state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
+    )
+    .unwrap();
+    let jira_joined = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let jira_joined_set = Arc::clone(&jira_joined);
+    let mut h_gfail = MockGitHost::new();
+    h_gfail.expect_my_teams().returning(|_| Ok(Vec::new()));
+    h_gfail
+        .expect_repo_document()
+        .returning(|_, _, _, _| Err(HostError::Said("boom".into())));
+    h_gfail.expect_check_runs().returning(|_, _| Ok(Vec::new()));
+    h_gfail.expect_branches().returning(|_, _| Ok(Vec::new()));
+    let mut b_gfail = MockTicketBoard::new();
+    b_gfail.expect_signed_in().returning(|| false);
+    b_gfail.expect_check_login().returning(|| Ok(()));
+    b_gfail
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    b_gfail.expect_all_statuses().returning(|| Ok(Vec::new()));
+    b_gfail.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me".parse().ok(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    b_gfail.expect_my_tickets().returning(move |_| {
+        std::thread::sleep(Duration::from_millis(30));
+        jira_joined_set.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok(TicketList {
+            tickets: Vec::new(),
+            has_sprints: false,
+            has_points: false,
+        })
+    });
+    let parts_gf: Arc<dyn BackendParts> = Arc::new(TestParts {
+        host: h_gfail,
+        sessions: base_sessions(),
+        programs: base_programs(),
+        claude: MockProvider::new(),
+        notifier: MockNotifier::new(),
+        board: b_gfail,
+    });
+    let checker_gf = Checker {
+        state_dir: sb_gfail.state_dir.clone(),
+        registry: Checker::full_registry(&parts_gf),
+        parts: parts_gf,
+    };
+    let r_gf = checker_gf.check(&mut |_| {}).unwrap();
+    assert!(jira_joined.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(r_gf.failed.len(), 1);
+    assert_eq!(r_gf.jira.state, "done");
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn slow_jira_does_not_block_read_cards_or_act() {
+    use std::sync::{Condvar, Mutex};
+    use std::time::Duration;
+
+    use prw_core::cli::provider::Provider;
+    use prw_core::git::Git;
+    use prw_core::githost::remotepr::RemotePr;
+    use prw_core::githost::{GitHost, Keyed, MockGitHost, PrBatch, RepoDocument};
+    use prw_core::jira::ticket::{Person, Ticket, TicketList};
+    use prw_core::notifier::{MockNotifier, Notifier};
+    use prw_core::programs::{MockPrograms, Programs};
+    use prw_core::releasefeed::ReleaseFeed;
+    use prw_core::sessions::{MockSessions, Sessions};
+    use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+    use prw_pr::check::{Check, Progress};
+    use prw_types::clocks::{Clock, Sleeping};
+    use prw_types::PrNumber;
+    use serde_json::json;
+
+    use crate::parts::BackendParts;
+
+    struct DummyClock;
+    impl Clock for DummyClock {
+        fn now(&self) -> i64 {
+            1_800_000_000
+        }
+        fn begin(&self) -> std::time::Instant {
+            prw_types::clock::begin()
+        }
+        fn elapsed(&self, _since: std::time::Instant) -> f64 {
+            0.0
+        }
+        fn sleep(&self, _secs: f64) -> Sleeping {
+            Box::pin(std::future::ready(()))
+        }
+    }
+
+    struct TestParts {
+        host: MockGitHost,
+        sessions: MockSessions,
+        programs: MockPrograms,
+        claude: MockProvider,
+        notifier: MockNotifier,
+        board: MockTicketBoard,
+    }
+
+    impl BackendParts for TestParts {
+        fn git(&self) -> Option<&dyn Git> {
+            None
+        }
+        fn git_or(&self) -> Result<&dyn Git, &str> {
+            Err("none")
+        }
+        fn host(&self) -> Option<&dyn GitHost> {
+            Some(&self.host)
+        }
+        fn host_or(&self) -> Result<&dyn GitHost, &str> {
+            Ok(&self.host)
+        }
+        fn feed(&self) -> Option<&dyn ReleaseFeed> {
+            None
+        }
+        fn sessions(&self) -> &dyn Sessions {
+            &self.sessions
+        }
+        fn programs(&self) -> &dyn Programs {
+            &self.programs
+        }
+        fn claude(&self) -> &dyn Provider {
+            &self.claude
+        }
+        fn notifier(&self) -> &dyn Notifier {
+            &self.notifier
+        }
+        fn board(&self) -> &dyn TicketBoard {
+            &self.board
+        }
+        fn watcher_clock(&self) -> Arc<dyn Clock> {
+            Arc::new(DummyClock)
+        }
+        fn watcher_notifier(&self) -> Arc<dyn Notifier> {
+            Arc::new(MockNotifier::new())
+        }
+        fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
+            None
+        }
+    }
+
+    let sb = CheckerSandbox::new("slow-jira");
+    std::fs::write(
+        sb.state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
+    )
+    .unwrap();
+
+    let mut host = MockGitHost::new();
+    host.expect_my_teams().returning(|_| Ok(Vec::new()));
+    host.expect_repo_document().returning(|_, _, _, _| {
+        Ok(RepoDocument {
+            open: vec![PrNumber::new(7)],
+            batch: PrBatch {
+                main: "main".into(),
+                main_sha: Some("aaaa111122223333444455556666777788889999".parse().unwrap()),
+                prs: Vec::new(),
+            },
+            branches: Vec::new(),
+        })
+    });
+    host.expect_prs().returning(|_, _, _| {
+        let mut node = testkit::Whole::pr();
+        node["number"] = json!(7);
+        Ok(PrBatch {
+            main: "main".into(),
+            main_sha: Some("aaaa111122223333444455556666777788889999".parse().unwrap()),
+            prs: vec![Keyed {
+                key: PrNumber::new(7),
+                result: Ok(Some(RemotePr::read(&node).unwrap())),
+            }],
+        })
+    });
+    host.expect_check_runs().returning(|_, _| Ok(Vec::new()));
+    host.expect_branches().returning(|_, _| Ok(Vec::new()));
+
+    let act_done = Arc::new((Mutex::new(false), Condvar::new()));
+    let act_wait = Arc::clone(&act_done);
+    let act_release = Arc::clone(&act_done);
+
+    let mut board = MockTicketBoard::new();
+    board.expect_signed_in().returning(|| false);
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_all_statuses().returning(|| Ok(Vec::new()));
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me".parse().ok(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    board.expect_my_tickets().returning(move |_| {
+        let (lock, cv) = &*act_wait;
+        let state = lock.lock().unwrap();
+        let res = cv.wait_timeout_while(state, Duration::from_secs(5), |done| !*done);
+        assert!(
+            !res.unwrap().1.timed_out(),
+            "slow Jira blocked Progress::Act"
+        );
+        Ok(TicketList {
+            tickets: vec![Ticket::stub("PRJ-1".parse().unwrap())],
+            has_sprints: false,
+            has_points: false,
+        })
+    });
+
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    let parts: Arc<dyn BackendParts> = Arc::new(TestParts {
+        host,
+        sessions,
+        programs: MockPrograms::new(),
+        claude: MockProvider::new(),
+        notifier: MockNotifier::new(),
+        board,
+    });
+    let checker = Checker {
+        state_dir: sb.state_dir.clone(),
+        registry: Checker::full_registry(&parts),
+        parts,
+    };
+    let mut events = Vec::new();
+    let report = checker
+        .check(&mut |p| match p {
+            Progress::JiraStarted => events.push("jira_started"),
+            Progress::Read { .. } => events.push("read"),
+            Progress::Cards { .. } => events.push("cards"),
+            Progress::Act { .. } => {
+                events.push("act");
+                let (lock, cv) = &*act_release;
+                *lock.lock().unwrap() = true;
+                cv.notify_all();
+            }
+        })
+        .expect("check");
+    assert_eq!(events, ["jira_started", "read", "cards", "act"]);
+    assert!(report.failed.is_empty(), "{:?}", report.failed);
+    assert_eq!(report.found.len(), 1);
+    assert_eq!(report.found[0].key, "orders#7");
+    assert_eq!(report.jira.state, "done");
+}

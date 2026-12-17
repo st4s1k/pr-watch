@@ -161,8 +161,27 @@ pub fn user(login: &str) -> Value {
 }
 
 pub fn open_list(repo: &str, numbers: &[u32]) -> Value {
-    let body: Vec<Value> = numbers.iter().map(|n| json!({"number": n})).collect();
-    json!({"call": format!("GET repos/{repo}/pulls?state=open&per_page=100"), "body": body})
+    let (owner, name) = repo.split_once('/').unwrap_or(("", repo));
+    let nodes: Vec<Value> = numbers.iter().map(|n| json!({"number": n})).collect();
+    json!({
+        "call": "POST graphql",
+        "has": [
+            format!("owner={owner}"),
+            format!("name={name}"),
+            "pullRequests(states: [OPEN]",
+        ],
+        "body": {
+            "data": {
+                "repository": {
+                    "defaultBranchRef": null,
+                    "pullRequests": {
+                        "pageInfo": {"hasNextPage": false, "endCursor": null},
+                        "nodes": nodes,
+                    }
+                }
+            }
+        }
+    })
 }
 
 pub fn pr_facts(
@@ -191,7 +210,7 @@ pub fn again(node: &Value) -> Value {
 }
 
 pub fn pr_list(nodes: &Value, has: &[&str]) -> Value {
-    let mut wanted = vec!["pullRequests(states"];
+    let mut wanted = vec!["pullRequests(states", "headRefName: $head"];
     wanted.extend_from_slice(has);
     json!({"call": "POST graphql", "has": wanted,
         "body": {"data": {"repository": {"pullRequests": {"nodes": nodes}}}}})

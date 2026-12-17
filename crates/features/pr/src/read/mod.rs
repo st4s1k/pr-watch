@@ -35,6 +35,7 @@ use self::faillog::Faillog;
 use self::repo::{Got, Repo, Timed};
 
 const LIMIT_SECS: u64 = 240;
+const REPOS_AT_ONCE: usize = 4;
 const CACHE_TTL: i64 = 3600;
 const LOGIN_NOTE: &str = "github_login";
 const LOGIN_AT_NOTE: &str = "github_login_at";
@@ -76,6 +77,8 @@ pub struct Repos {
     pub names: Vec<(prw_types::GitLogin, String)>,
     unread: Vec<(String, prw_types::PrNumber, String)>,
     pub main_shas: HashMap<String, CommitSha>,
+    pub branches: HashMap<String, Vec<String>>,
+    pub branch_keys: Vec<prw_types::TicketKey>,
     main: Vec<Notice>,
 }
 
@@ -145,37 +148,60 @@ impl Repos {
         repos: &[settings::Repo],
         known: &[Vec<prw_types::PrNumber>],
         again: &[String],
+        ticket_keys: &[prw_types::TicketKey],
         now: i64,
     ) -> Vec<(Timed, Result<Got, Error>)> {
         let Some(host) = github else {
             return Vec::new();
         };
+        if repos.is_empty() {
+            return Vec::new();
+        }
         let limit = limit();
         let teams = Self::teams_by_host(conn, host, repos, now);
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
-        thread::scope(|scope| {
-            let tasks: Vec<_> = repos
-                .iter()
-                .zip(known)
-                .map(|(repo, known)| {
-                    let wanted = [known.clone(), numbers_of(again, repo)].concat();
-                    let mine = teams.get(&repo.host).and_then(Option::as_deref);
+        let workers = repos.len().min(REPOS_AT_ONCE);
+        let next = std::sync::atomic::AtomicUsize::new(workers);
+        let mut collected: Vec<(usize, Timed, Result<Got, Error>)> = thread::scope(|scope| {
+            let tasks: Vec<_> = (0..workers)
+                .map(|worker_id| {
                     let dispatch = dispatch.clone();
+                    let next = &next;
+                    let teams = &teams;
                     scope.spawn(move || {
                         tracing::dispatcher::with_default(&dispatch, || {
-                            Repo::new(host, repo, limit).with_teams(mine).read(&wanted)
+                            let mut out = Vec::new();
+                            let mut at = worker_id;
+                            while let Some(repo) = repos.get(at) {
+                                let wanted = [known[at].clone(), numbers_of(again, repo)].concat();
+                                let mine = teams.get(&repo.host).and_then(Option::as_deref);
+                                let (timed, got) = Repo::new(host, repo, limit)
+                                    .with_teams(mine)
+                                    .with_ticket_keys(ticket_keys)
+                                    .read(&wanted);
+                                out.push((at, timed, got));
+                                at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            }
+                            out
                         })
                     })
                 })
                 .collect();
             tasks
                 .into_iter()
-                .map(|task| {
-                    task.join()
-                        .unwrap_or_else(|_| (Timed::default(), Err(Error::Panicked)))
-                })
+                .flat_map(|task| task.join().unwrap_or_default())
                 .collect()
-        })
+        });
+        collected.sort_by_key(|(at, _, _)| *at);
+        let mut ordered: Vec<Option<(Timed, Result<Got, Error>)>> =
+            (0..repos.len()).map(|_| None).collect();
+        for (at, timed, got) in collected {
+            ordered[at] = Some((timed, got));
+        }
+        ordered
+            .into_iter()
+            .map(|one| one.unwrap_or_else(|| (Timed::default(), Err(Error::Panicked))))
+            .collect()
     }
 
     pub fn resolve_logins(
@@ -223,15 +249,36 @@ impl Repos {
         repos: &[settings::Repo],
         github: Option<&dyn GitHost>,
     ) -> Result<Repos, Failure> {
+        Self::read_with_keys(ctx, state_dir, repos, github, &[])
+    }
+
+    pub fn read_with_keys(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        repos: &[settings::Repo],
+        github: Option<&dyn GitHost>,
+        ticket_keys: &[prw_types::TicketKey],
+    ) -> Result<Repos, Failure> {
         let open = PullRequest::open_keys(ctx)?;
         let known: Vec<Vec<prw_types::PrNumber>> =
             repos.iter().map(|repo| numbers_of(&open, repo)).collect();
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
-        let reads = Self::read_all(ctx.conn, github, repos, &known, &again, ctx.now);
+        let reads = Self::read_all(
+            ctx.conn,
+            github,
+            repos,
+            &known,
+            &again,
+            ticket_keys,
+            ctx.now,
+        );
         if process::is_halted() {
             return Err(usage("the check was stopped at its limit"));
         }
-        let mut read = Repos::default();
+        let mut read = Repos {
+            branch_keys: ticket_keys.to_vec(),
+            ..Repos::default()
+        };
         for ((repo, known), (took, one)) in repos.iter().zip(&known).zip(reads) {
             if !known.is_empty() {
                 read.seen.insert(repo.name.to_string());
@@ -301,6 +348,7 @@ impl Repos {
         if let Some(sha) = got.main_sha {
             self.main_shas.insert(repo.to_string(), sha);
         }
+        self.branches.insert(repo.to_string(), got.branches);
         for (number, why) in got.cut {
             log::action(&format!(
                 "{repo}#{number}: {why}: it waits for the next check"

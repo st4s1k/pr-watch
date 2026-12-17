@@ -188,7 +188,7 @@ fn whole_steps(steps: &Value) {
         .iter()
         .map(|call| call["name"].as_str().unwrap())
         .collect();
-    assert_eq!(calls, ["open PRs", "PRs 1–1", "main base"]);
+    assert_eq!(calls, ["open PRs", "main base"]);
     assert!(
         ms(&repo["start"]) <= ms(&repo["calls"][0]["start"])
             && ms(&repo["calls"][1]["end"]) <= ms(&repo["end"])
@@ -271,7 +271,7 @@ fn a_check_asked_from_the_command_line_leaves_status_answered_while_it_runs() {
         assert!(wait(|| s
             .github_seen()
             .iter()
-            .any(|call| call.contains("/pulls?"))));
+            .any(|call| call.contains("pullRequests(states: [OPEN]"))));
         let status = s.prw(&["status", "--json"]);
         std::fs::write(s.root().join("go"), "").unwrap();
         assert_eq!(status.code, 0, "{}", status.err);
@@ -505,7 +505,7 @@ mod errors {
         let read = s
             .github_seen()
             .iter()
-            .filter(|call| call.contains("graphql"))
+            .filter(|call| call.contains("pullRequest(number:"))
             .count();
         assert_eq!(
             read,

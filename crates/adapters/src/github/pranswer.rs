@@ -1,5 +1,5 @@
 use prw_core::githost::remotepr::{Branch, RemotePr};
-use prw_core::githost::{Keyed, PrBatch};
+use prw_core::githost::{Keyed, PrBatch, RepoDocument};
 use prw_core::HostError;
 use prw_types::prkey::PrNumber;
 use serde::de::Error as _;
@@ -25,6 +25,41 @@ struct Batch {
     pulls: Map<String, Value>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OpenNodes {
+    page_info: PageInfo,
+    nodes: Vec<OpenNumberNode>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageInfo {
+    has_next_page: bool,
+    end_cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct OpenNumberNode {
+    number: PrNumber,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OpenRepo {
+    pull_requests: OpenNodes,
+}
+
+#[derive(Deserialize)]
+struct OpenAnswer {
+    data: OpenData,
+}
+
+#[derive(Deserialize)]
+struct OpenData {
+    repository: OpenRepo,
+}
+
 pub(super) struct PrAnswer {
     batch: Batch,
 }
@@ -34,6 +69,56 @@ impl PrAnswer {
         serde_json::from_str::<Answer>(text).map(|answer| PrAnswer {
             batch: answer.data.repository,
         })
+    }
+
+    pub fn read_open_page(
+        text: &str,
+    ) -> Result<(Vec<PrNumber>, Option<String>), serde_json::Error> {
+        let parsed: OpenAnswer = serde_json::from_str(text)?;
+        Ok(Self::extract_open(parsed.data.repository.pull_requests))
+    }
+
+    fn extract_open(page: OpenNodes) -> (Vec<PrNumber>, Option<String>) {
+        let numbers = page
+            .nodes
+            .into_iter()
+            .filter(|node| node.number.get() > 0)
+            .map(|node| node.number)
+            .collect();
+        let next = page
+            .page_info
+            .has_next_page
+            .then_some(page.page_info.end_cursor)
+            .flatten();
+        (numbers, next)
+    }
+
+    pub fn document(
+        mut self,
+        numbers: &[PrNumber],
+        ticket_keys: usize,
+        read_names: impl Fn(&Value) -> Vec<String>,
+    ) -> Result<(RepoDocument, Option<String>), serde_json::Error> {
+        let page: OpenNodes = match self.batch.pulls.remove("pullRequests") {
+            Some(value) => serde_json::from_value(value)?,
+            None => return Err(serde_json::Error::custom("no pullRequests key")),
+        };
+        let (open, next) = Self::extract_open(page);
+        let mut branches: Vec<String> = (0..ticket_keys)
+            .filter_map(|at| self.batch.pulls.remove(&format!("k{at}")))
+            .flat_map(|value| read_names(&value))
+            .collect();
+        branches.sort();
+        branches.dedup();
+        let batch = self.batch(numbers);
+        Ok((
+            RepoDocument {
+                open,
+                batch,
+                branches,
+            },
+            next,
+        ))
     }
 
     pub fn batch(self, numbers: &[PrNumber]) -> PrBatch {

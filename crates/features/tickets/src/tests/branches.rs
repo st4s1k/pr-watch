@@ -148,3 +148,88 @@ fn look_lists_all_repos_at_once() {
     let names: Vec<String> = listed.into_iter().map(Result::unwrap).collect();
     assert_eq!(names, ["orders", "billing"]);
 }
+
+#[test]
+fn look_with_prefetched_queries_only_new_keys() {
+    use prw_types::TicketKey;
+    use std::collections::HashMap;
+
+    let root = std::env::temp_dir().join(format!("prw-branches-pref-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let dir = StateDir::new(&root);
+    std::fs::write(
+        dir.config(),
+        json!({
+            "repos": [
+                {"repo": "acme/orders", "name": "orders"},
+                {"repo": "acme/billing", "name": "billing"}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let data = json!({"rows": [
+        {"key": "PRJ-1", "category": "new"},
+        {"key": "PRJ-2", "category": "new"}
+    ]});
+    let k1: TicketKey = "PRJ-1".parse().unwrap();
+    let k2: TicketKey = "PRJ-2".parse().unwrap();
+
+    let mut by_repo = HashMap::new();
+    by_repo.insert("orders".to_string(), vec!["feat/PRJ-1".into()]);
+    by_repo.insert("billing".to_string(), vec!["main".into()]);
+
+    let mut none_needed = MockGitHost::new();
+    none_needed.expect_branches().times(0);
+    let pref = super::PrefetchedBranches {
+        asked: &[k1.clone(), k2.clone()],
+        by_repo: &by_repo,
+    };
+    let lines = Branches {
+        state_dir: &dir,
+        branches: Some(&none_needed),
+    }
+    .look_with(&mut conn, &data, Some(&pref));
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(
+        Branches::kept_for(&conn, "PRJ-1"),
+        vec!["orders: feat/PRJ-1"]
+    );
+
+    let mut one_new = MockGitHost::new();
+    let expected_k2 = k2.clone();
+    one_new
+        .expect_branches()
+        .withf(move |_, keys| keys == [expected_k2.clone()])
+        .times(2)
+        .returning(|repo, _| {
+            Ok(if repo.name.as_str() == "billing" {
+                vec!["fix/PRJ-2".into()]
+            } else {
+                Vec::new()
+            })
+        });
+    let partial = super::PrefetchedBranches {
+        asked: &[k1],
+        by_repo: &by_repo,
+    };
+    let lines = Branches {
+        state_dir: &dir,
+        branches: Some(&one_new),
+    }
+    .look_with(&mut conn, &data, Some(&partial));
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(
+        Branches::kept_for(&conn, "PRJ-1"),
+        vec!["orders: feat/PRJ-1"]
+    );
+    assert_eq!(
+        Branches::kept_for(&conn, "PRJ-2"),
+        vec!["billing: fix/PRJ-2"]
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}

@@ -53,4 +53,5 @@ doctest = false
 
 [dev-dependencies]
 prw-core = { workspace = true, features = ["mocks"] }
+testkit = { path = "../../testkit" }
 tokio = { workspace = true, features = ["test-util"] }

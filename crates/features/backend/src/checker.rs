@@ -347,12 +347,17 @@ impl Checker {
         Self::open_for(&self.state_dir)
     }
 
-    fn read(&self, ctx: &mut Ctx, repos: &[Repo]) -> Result<Repos, Failure> {
+    fn read(
+        &self,
+        ctx: &mut Ctx,
+        repos: &[Repo],
+        ticket_keys: &[prw_types::TicketKey],
+    ) -> Result<Repos, Failure> {
         ctx.fold_old_rows(repos)?;
         #[cfg(feature = "plus")]
         Ticket::unpark_claimed(ctx.conn)?;
         let host = (!repos.is_empty()).then(|| self.parts.host()).flatten();
-        Repos::read(ctx, &self.state_dir, repos, host)
+        Repos::read_with_keys(ctx, &self.state_dir, repos, host, ticket_keys)
     }
 
     fn cards(
@@ -402,47 +407,134 @@ impl Checker {
     fn said(round: &mut Round, place: Place) -> Vec<String> {
         log::captured(|| round.run(place)).1
     }
+
+    fn read_cards_act(
+        &self,
+        ctx: &mut Ctx,
+        repos: &[Repo],
+        kept_keys: &[prw_types::TicketKey],
+        jira_me: Option<&prw_core::ticketboard::RoundMe>,
+        progress: &mut dyn FnMut(Progress),
+    ) -> Result<(Repos, usize, Vec<Answer>), Failure> {
+        let mut read = self.read(ctx, repos, kept_keys)?;
+        progress(Progress::Read { repos: &read.timed });
+        let (names, answers) = self.cards(ctx, repos, &mut read)?;
+        progress(Progress::Cards {
+            cards: read.found.len(),
+        });
+        let unread = read.unread_repos();
+        let main_shas = &read.main_shas;
+        let mut round = ctx.round(repos, &unread, &mut read.found);
+        round.main_shas = main_shas;
+        round.jira_me = jira_me;
+        let lines = Self::acted(&mut round, &answers);
+        progress(Progress::Act { lines });
+        Ok((read, names, answers))
+    }
 }
 
 impl Check for Checker {
     fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
         let mut conn = self.open()?;
         let settings = Settings::of(&self.state_dir);
-        let repos = Repos::resolve_logins(
-            &conn,
-            settings.watched(),
-            self.parts.host(),
-            prw_types::clock::now(),
-        );
+        let now = prw_types::clock::now();
+        let repos = Repos::resolve_logins(&conn, settings.watched(), self.parts.host(), now);
         let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
         if !repos.is_empty() {
             self.parts.host_or().map_err(usage)?;
         }
-        let mut read = self.read(&mut ctx, &repos)?;
-        progress(Progress::Read { repos: &read.timed });
-        let (names, answers) = self.cards(&mut ctx, &repos, &mut read)?;
-        progress(Progress::Cards {
-            cards: read.found.len(),
-        });
+        #[cfg(feature = "plus")]
+        let (step_res, jira_prefetched, round_me) = {
+            let round_me = prw_core::ticketboard::RoundMe::new();
+            let kept = prw_tickets::Check::read_kept(ctx.conn);
+            let kept_keys = prw_tickets::Branches::open_keys(&kept.tickets);
+            let initial_jira = match self.parts.board().check_login() {
+                Ok(()) => {
+                    progress(Progress::JiraStarted);
+                    Ok(())
+                }
+                Err(prw_core::jira::Fail::NoSite(_)) => {
+                    Err(prw_tickets::RoundFetch::Skipped("not set up"))
+                }
+                Err(prw_core::jira::Fail::NoLogin(_)) => Err(prw_tickets::RoundFetch::Skipped(
+                    "no Jira login: paste a token in Settings › Jira",
+                )),
+                Err(fail) => Err(prw_tickets::RoundFetch::Failed { fail, seconds: 0.0 }),
+            };
+            let dispatch = tracing::dispatcher::get_default(Clone::clone);
+            let (step_res, jira_prefetched) = std::thread::scope(|scope| {
+                let jira_task = match initial_jira {
+                    Ok(()) => {
+                        let board = self.parts.board();
+                        let state_dir = &self.state_dir;
+                        let kept_ref = &kept;
+                        let me_ref = &round_me;
+                        let dispatch = dispatch.clone();
+                        Some(scope.spawn(move || {
+                            tracing::dispatcher::with_default(&dispatch, || {
+                                prw_tickets::Check::fetch_for_round(
+                                    state_dir,
+                                    kept_ref,
+                                    board,
+                                    Some(me_ref),
+                                    now,
+                                )
+                            })
+                        }))
+                    }
+                    Err(_) => None,
+                };
+                let step_res =
+                    self.read_cards_act(&mut ctx, &repos, &kept_keys, Some(&round_me), progress);
+                let jira_prefetched = match (jira_task, initial_jira) {
+                    (Some(task), _) => {
+                        task.join()
+                            .unwrap_or_else(|_| prw_tickets::RoundFetch::Failed {
+                                fail: prw_core::jira::Fail::Failed {
+                                    status: None,
+                                    line: "Jira check panicked".into(),
+                                },
+                                seconds: 0.0,
+                            })
+                    }
+                    (None, Err(early)) => early,
+                    (None, Ok(())) => prw_tickets::RoundFetch::Skipped("not set up"),
+                };
+                (step_res, jira_prefetched)
+            });
+            (step_res, jira_prefetched, round_me)
+        };
+        #[cfg(not(feature = "plus"))]
+        let step_res = self.read_cards_act(&mut ctx, &repos, &[], None, progress);
+
+        let (mut read, names, answers) = step_res?;
         let unread = read.unread_repos();
-        let round_me = prw_core::ticketboard::RoundMe::new();
         let main_shas = &read.main_shas;
         let mut round = ctx.round(&repos, &unread, &mut read.found);
         round.main_shas = main_shas;
-        round.jira_me = Some(&round_me);
-        let lines = Self::acted(&mut round, &answers);
-        progress(Progress::Act { lines });
         #[cfg(feature = "plus")]
-        let jira = prw_tickets::Check {
-            run: &self.parts.ticket_run(round.state_dir, None),
-            now: round.now,
+        {
+            round.jira_me = Some(&round_me);
         }
-        .run_with_me(
-            round.registry,
-            round.conn,
-            self.parts.board(),
-            Some(&round_me),
-        );
+        #[cfg(feature = "plus")]
+        let jira = {
+            let prefetched_branches = prw_tickets::PrefetchedBranches {
+                asked: &read.branch_keys,
+                by_repo: &read.branches,
+            };
+            prw_tickets::Check {
+                run: &self.parts.ticket_run(round.state_dir, None),
+                now: round.now,
+            }
+            .run_with(
+                round.registry,
+                round.conn,
+                self.parts.board(),
+                Some(jira_prefetched),
+                Some(&prefetched_branches),
+                Some(&round_me),
+            )
+        };
         #[cfg(not(feature = "plus"))]
         let jira = JiraStep::skipped("reviews-only edition");
         round.run(Place::After);

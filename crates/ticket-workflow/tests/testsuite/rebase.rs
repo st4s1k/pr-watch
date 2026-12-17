@@ -1376,7 +1376,8 @@ mod act_rebase_patches {
             &s,
             &[mine(167, (&new, BRANCH, "main"), "clean")],
             vec![serde_json::json!({
-                "call": "GET repos/acme/billing/pulls?state=open&per_page=100",
+                "call": "POST graphql",
+                "has": ["owner=acme", "name=billing", "pullRequests(states: [OPEN]"],
                 "drop": true
             })],
         );

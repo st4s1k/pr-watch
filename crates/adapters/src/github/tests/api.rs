@@ -410,7 +410,7 @@ fn github_call_span_records_status_ok_and_why() {
     let state = StateDir::new(s.state());
     let api = Api::new().expect("the client");
 
-    let (_, lines) = Spans::caught(&state, || {
+    let ((), lines) = Spans::caught(&state, || {
         let _ = api.get("github.com", "user", LIMIT);
         let _ = api.graphql(
             "github.com",
@@ -444,7 +444,7 @@ fn github_call_span_records_status_ok_and_why() {
     ]));
     let state2 = StateDir::new(s2.state());
     std::env::set_var("PRW_GITHUB_LIMIT_MS", "50");
-    let (_, timeout_lines2) = Spans::caught(&state2, || {
+    let ((), timeout_lines2) = Spans::caught(&state2, || {
         let _ = api.graphql(
             "github.com",
             "query { viewer { login } }",
@@ -465,7 +465,7 @@ fn github_call_span_records_status_ok_and_why() {
     let addr = listener.local_addr().expect("addr");
     drop(listener);
     std::env::set_var("PRW_GITHUB_API", format!("http://{addr}"));
-    let (_, connect_lines) = Spans::caught(&state2, || {
+    let ((), connect_lines) = Spans::caught(&state2, || {
         let _ = api.read("github.com", "user", Duration::from_millis(500));
     });
     let last = connect_lines.last().expect("connect span");

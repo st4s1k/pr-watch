@@ -75,6 +75,7 @@ impl Report {
 }
 
 pub enum Progress<'a> {
+    JiraStarted,
     Read { repos: &'a [RepoRead] },
     Cards { cards: usize },
     Act { lines: Vec<Said> },

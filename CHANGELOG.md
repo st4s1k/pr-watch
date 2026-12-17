@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster check rounds with full timing
+
+- **Changed** Check rounds now read GitHub and Jira at the same time. Each repo combines its open pull
+  request list, first batch, and ticket branches into one GraphQL request.
+- **Changed** Each check skips repeated main tip queries, watched reference repo `ls-remote` calls,
+  unneeded `git fetch` runs, and duplicate login or Jira profile reads.
+- **Fixed** Failed GitHub reads now retry after 2, 4, and 8 seconds within the time limit.
+  `spans.log` now records every check step, remote git call, HTTP status, and failure reason.
+
 ### The support bundle hides names that are private to you
 
 - **Changed** The support bundle now swaps hosts, repository names, logins and ticket keys in your settings and logs for plain stand-ins.

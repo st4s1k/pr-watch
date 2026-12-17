@@ -45,9 +45,10 @@ pub fn took(from: i64, to: i64) -> f64 {
 fn told(round: &Value, summary: &str, end_ms: i64) -> String {
     let steps: Vec<Value> = round["steps"].as_array().cloned().unwrap_or_default();
     let from = steps
-        .first()
-        .and_then(|first| first["startedAt"].as_str())
-        .and_then(clock::parse_ms)
+        .iter()
+        .filter_map(|one| one["startedAt"].as_str())
+        .filter_map(clock::parse_ms)
+        .min()
         .unwrap_or(end_ms);
     let each: Vec<String> = steps
         .iter()
@@ -127,6 +128,7 @@ impl<'a> Steps<'a> {
 
     fn advance(
         round: &mut Value,
+        current: &str,
         state: &str,
         summary: &str,
         lines: &[Value],
@@ -135,7 +137,7 @@ impl<'a> Steps<'a> {
     ) {
         let now = clock::wall_ms();
         for one in round["steps"].as_array_mut().into_iter().flatten() {
-            if one["state"] == "running" {
+            if one["key"] == current {
                 let from = one["startedAt"]
                     .as_str()
                     .and_then(clock::parse_ms)
@@ -147,7 +149,7 @@ impl<'a> Steps<'a> {
                 for (key, value) in more.as_object().into_iter().flatten() {
                     one[key] = value.clone();
                 }
-            } else if Some(one["key"].as_str().unwrap_or("")) == next {
+            } else if Some(one["key"].as_str().unwrap_or("")) == next && one["state"] == "waiting" {
                 one["state"] = json!("running");
                 one["startedAt"] = json!(clock::stamp_ms(now));
             }
@@ -160,6 +162,15 @@ impl<'a> Steps<'a> {
             return;
         }
         match progress {
+            Progress::JiraStarted => {
+                let now = clock::wall_ms();
+                for one in round["steps"].as_array_mut().into_iter().flatten() {
+                    if one["key"] == "jira" && one["state"] == "waiting" {
+                        one["state"] = json!("running");
+                        one["startedAt"] = json!(clock::stamp_ms(now));
+                    }
+                }
+            }
             Progress::Read { repos } => {
                 let (summary, lines, more) = Reads(repos).of();
                 let state = if repos.iter().any(|repo| repo.error.is_some()) {
@@ -167,11 +178,20 @@ impl<'a> Steps<'a> {
                 } else {
                     "done"
                 };
-                Self::advance(&mut round, state, &summary, &lines, &more, Some("cards"));
+                Self::advance(
+                    &mut round,
+                    "github",
+                    state,
+                    &summary,
+                    &lines,
+                    &more,
+                    Some("cards"),
+                );
             }
             Progress::Cards { cards } => {
                 Self::advance(
                     &mut round,
+                    "cards",
                     "done",
                     &format!("{cards} cards"),
                     &[],
@@ -197,6 +217,7 @@ impl<'a> Steps<'a> {
                     .collect();
                 Self::advance(
                     &mut round,
+                    "act",
                     "done",
                     &summary,
                     &lines,
@@ -218,12 +239,18 @@ impl<'a> Steps<'a> {
             .collect();
         Self::advance(
             &mut round,
+            "jira",
             jira.state,
             &jira.summary,
             &lines,
             &json!({}),
             None,
         );
+        for one in round["steps"].as_array_mut().into_iter().flatten() {
+            if one["key"] == "jira" {
+                one["seconds"] = json!((jira.seconds * 10.0).round() / 10.0);
+            }
+        }
         round["prs"] = Changes::of(report, events);
         round["endedAt"] = json!(clock::stamp(ended));
         let line = told(&round, report.summary().trim_end(), clock::wall_ms());

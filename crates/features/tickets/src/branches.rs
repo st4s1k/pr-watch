@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::Error;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
@@ -15,6 +17,11 @@ use crate::read;
 const NOTE: &str = "ticket-branches";
 const SOURCE: &str = "tickets:branches";
 
+pub struct PrefetchedBranches<'a> {
+    pub asked: &'a [TicketKey],
+    pub by_repo: &'a HashMap<String, Vec<String>>,
+}
+
 pub struct Branches<'a> {
     pub state_dir: &'a StateDir,
     pub branches: Option<&'a dyn GitHost>,
@@ -31,6 +38,17 @@ pub fn names(branch: &str, key: &str) -> bool {
 }
 
 impl Branches<'_> {
+    pub fn open_keys(kept: &Value) -> Vec<TicketKey> {
+        let mut keys: Vec<TicketKey> = read::all(kept)
+            .into_iter()
+            .filter(|row| !read::done(row))
+            .filter_map(|row| row["key"].as_str()?.parse().ok())
+            .collect();
+        keys.sort();
+        keys.dedup();
+        keys
+    }
+
     pub fn naming(&self, key: &str) -> Result<Vec<String>, Error> {
         let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         let branches = self.branches.ok_or(HostError::NoProgram)?;
@@ -67,6 +85,15 @@ impl Branches<'_> {
     }
 
     pub fn look(&self, conn: &mut Db, data: &Value) -> Vec<String> {
+        self.look_with(conn, data, None)
+    }
+
+    pub fn look_with(
+        &self,
+        conn: &mut Db,
+        data: &Value,
+        prefetched: Option<&PrefetchedBranches<'_>>,
+    ) -> Vec<String> {
         let _part = tracing::info_span!(
             target: "spans",
             "check.part",
@@ -87,6 +114,27 @@ impl Branches<'_> {
         let mut failed = Vec::new();
         let repos = Settings::of(state_dir).watched();
         let listings = at_once(&repos, |repo| {
+            if let Some(pref) = prefetched {
+                if let Some(held) = pref.by_repo.get(repo.name.as_str()) {
+                    let missing: Vec<TicketKey> = tickets
+                        .iter()
+                        .filter(|key| !pref.asked.contains(key))
+                        .cloned()
+                        .collect();
+                    if missing.is_empty() {
+                        return Ok(held.clone());
+                    }
+                    let mut combined = held.clone();
+                    let more = self
+                        .branches
+                        .ok_or(HostError::NoProgram)
+                        .and_then(|branches| branches.branches(repo, &missing))?;
+                    combined.extend(more);
+                    combined.sort();
+                    combined.dedup();
+                    return Ok(combined);
+                }
+            }
             self.branches
                 .ok_or(HostError::NoProgram)
                 .and_then(|branches| branches.branches(repo, &tickets))

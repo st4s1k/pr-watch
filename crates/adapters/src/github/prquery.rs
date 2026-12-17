@@ -1,6 +1,11 @@
+use std::fmt::Write as _;
+
+use prw_types::ticketkey::TicketKey;
 use prw_types::PrNumber;
+use serde_json::{Map, Value};
 
 const AUTHOR: &str = "author { login __typename ... on User { name } }";
+const OPEN_PAGE: &str = "query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) { pullRequests(states: [OPEN], first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { number } } } }";
 
 pub(super) struct PrQuery<'a> {
     numbers: &'a [PrNumber],
@@ -9,6 +14,34 @@ pub(super) struct PrQuery<'a> {
 impl<'a> PrQuery<'a> {
     pub fn of(numbers: &'a [PrNumber]) -> PrQuery<'a> {
         PrQuery { numbers }
+    }
+
+    pub fn open_numbers() -> &'static str {
+        OPEN_PAGE
+    }
+
+    pub fn document(numbers: &[PrNumber], ticket_keys: &[TicketKey]) -> String {
+        let mut declared = String::new();
+        let mut branch_fields = String::new();
+        for at in 0..ticket_keys.len() {
+            let _ = write!(declared, ", $k{at}: String!");
+            let _ = write!(
+                branch_fields,
+                "k{at}: refs(refPrefix: \"refs/heads/\", query: $k{at}, first: 100) {{ nodes {{ name }} }} "
+            );
+        }
+        let parts: String = numbers.iter().map(|number| Self::part(*number)).collect();
+        format!(
+            "query($owner: String!, $name: String!{declared}) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name target {{ oid }} }} pullRequests(states: [OPEN], first: 100) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ number }} }} {parts}{branch_fields}}} }}"
+        )
+    }
+
+    pub fn document_variables(ticket_keys: &[TicketKey]) -> Map<String, Value> {
+        ticket_keys
+            .iter()
+            .enumerate()
+            .map(|(at, key)| (format!("k{at}"), key.as_str().into()))
+            .collect()
     }
 
     pub fn talk_fields() -> String {

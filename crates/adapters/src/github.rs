@@ -8,8 +8,8 @@ use prw_core::githost::remotepr::Talk;
 use prw_core::githost::{
     CheckRun, CommitAuthor, Compared, Detail, Edit, EndedPr, Facts, GitHost, HostComment,
     HostReview, Inline, Keyed, LineComment, MergeMethod, MergedReview, OpenPr, Posted, PrBatch,
-    PrState, ReviewEvent, RunFilter, RunJob, SignInRefused, Standing, Summary, Thread, ThreadTalk,
-    Unread, VisibleRepo, WorkflowRun, Wrote,
+    PrState, RepoDocument, ReviewEvent, RunFilter, RunJob, SignInRefused, Standing, Summary,
+    Thread, ThreadTalk, Unread, VisibleRepo, WorkflowRun, Wrote,
 };
 use prw_core::hosterror::says_gone;
 use prw_core::process::Failed;
@@ -180,6 +180,31 @@ impl GithubApi {
         let mut extra = Map::new();
         extra.insert("number".into(), number.get().into());
         self.graphql_within(repo, query, extra, LIMIT)
+    }
+
+    fn open_numbers_from(
+        &self,
+        repo: &Repo,
+        mut after: Option<String>,
+        limit: Duration,
+    ) -> Result<Vec<PrNumber>, Error> {
+        let mut all = Vec::new();
+        for _ in 0..100 {
+            let mut extra = Map::new();
+            extra.insert(
+                "after".into(),
+                after.as_deref().map_or(Value::Null, Value::from),
+            );
+            let out = self.graphql_within(repo, PrQuery::open_numbers(), extra, limit)?;
+            let (page, next) =
+                PrAnswer::read_open_page(&out).map_err(|why| Self::garbled(repo, why))?;
+            all.extend(page);
+            let Some(cursor) = next else {
+                break;
+            };
+            after = Some(cursor);
+        }
+        Ok(all)
     }
 
     fn listed(&self, repo: &Repo, list: &PrList) -> Result<Vec<Value>, Error> {
@@ -370,15 +395,28 @@ impl GitHost for GithubApi {
     }
 
     fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<Vec<PrNumber>, Error> {
-        let path = format!("repos/{}/pulls?state=open&per_page=100", repo.repo);
-        let items = self
-            .api
-            .pages(&repo.host, &path, limit)
-            .map_err(Error::from_failed)?;
-        Ok(items
-            .iter()
-            .filter_map(|one| one["number"].as_u64().filter(|&n| n > 0).map(PrNumber::new))
-            .collect())
+        self.open_numbers_from(repo, None, limit)
+    }
+
+    fn repo_document(
+        &self,
+        repo: &Repo,
+        numbers: &[PrNumber],
+        ticket_keys: &[TicketKey],
+        limit: Duration,
+    ) -> Result<RepoDocument, Error> {
+        let query = PrQuery::document(numbers, ticket_keys);
+        let variables = PrQuery::document_variables(ticket_keys);
+        let out = self.graphql_within(repo, &query, variables, limit)?;
+        let read = PrAnswer::read(&out).map_err(|why| Self::garbled(repo, why))?;
+        let (mut doc, next) = read
+            .document(numbers, ticket_keys.len(), names)
+            .map_err(|why| Self::garbled(repo, why))?;
+        if let Some(cursor) = next {
+            doc.open
+                .extend(self.open_numbers_from(repo, Some(cursor), limit)?);
+        }
+        Ok(doc)
     }
 
     fn prs(&self, repo: &Repo, numbers: &[PrNumber], limit: Duration) -> Result<PrBatch, Error> {

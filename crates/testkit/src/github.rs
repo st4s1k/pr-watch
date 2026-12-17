@@ -167,6 +167,104 @@ fn haystack(request: &Request) -> String {
     lines.join("\n")
 }
 
+fn entry_matches(entry: &Value, call: &str, seen: &str) -> bool {
+    entry["call"]
+        .as_str()
+        .is_some_and(|wanted| call.starts_with(wanted))
+        && entry["has"].as_array().is_none_or(|texts| {
+            texts
+                .iter()
+                .filter_map(Value::as_str)
+                .all(|text| seen.contains(text))
+        })
+}
+
+fn body_json(entry: &Value) -> Option<Value> {
+    match &entry["body"] {
+        Value::Object(_) => Some(entry["body"].clone()),
+        Value::String(text) => serde_json::from_str(text).ok(),
+        _ => None,
+    }
+}
+
+fn is_error_entry(entry: &Value) -> bool {
+    entry["drop"] == true || entry["status"].as_u64().unwrap_or(200) >= 400
+}
+
+fn copy_error(target: &mut Value, err: &Value) {
+    if let Some(obj) = target.as_object_mut() {
+        for field in ["drop", "status", "body"] {
+            if let Some(val) = err.get(field) {
+                obj.insert(field.to_string(), val.clone());
+            } else {
+                obj.remove(field);
+            }
+        }
+    }
+}
+
+fn merge_repo_document(entry: &mut Value, entries: &[Value], first: usize, call: &str, seen: &str) {
+    if call != "POST graphql"
+        || !seen.contains("defaultBranchRef")
+        || !seen.contains("pullRequests(states: [OPEN]")
+        || is_error_entry(entry)
+    {
+        return;
+    }
+    let Some(mut primary) = body_json(entry) else {
+        return;
+    };
+    if primary
+        .pointer("/data/repository")
+        .and_then(Value::as_object)
+        .is_none()
+    {
+        return;
+    }
+    for other in &entries[first + 1..] {
+        if !entry_matches(other, call, seen) {
+            continue;
+        }
+        if let Some(obj) = entry.as_object_mut() {
+            for timing in ["until", "sleep_ms"] {
+                if !obj.contains_key(timing) {
+                    if let Some(val) = other.get(timing) {
+                        obj.insert(timing.to_string(), val.clone());
+                    }
+                }
+            }
+        }
+        let has_pulls = primary.pointer("/data/repository/pullRequests").is_some();
+        let has_branch = primary
+            .pointer("/data/repository/defaultBranchRef")
+            .is_some_and(|v| !v.is_null());
+        if is_error_entry(other) {
+            if !has_pulls || !has_branch {
+                copy_error(entry, other);
+                return;
+            }
+            continue;
+        }
+        if let Some(other_repo) = body_json(other)
+            .as_ref()
+            .and_then(|v| v.pointer("/data/repository"))
+            .and_then(Value::as_object)
+        {
+            if let Some(repo_map) = primary
+                .pointer_mut("/data/repository")
+                .and_then(Value::as_object_mut)
+            {
+                for (k, v) in other_repo {
+                    if repo_map.get(k).is_none_or(Value::is_null) {
+                        repo_map.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+    }
+    entry["body"] = primary;
+}
+
 fn found(entries: &[Value], request: &Request) -> Option<Value> {
     let call = format!(
         "{} {}",
@@ -174,20 +272,13 @@ fn found(entries: &[Value], request: &Request) -> Option<Value> {
         request.path.trim_start_matches('/')
     );
     let seen = haystack(request);
-    entries
+    let (first, mut entry) = entries
         .iter()
-        .find(|entry| {
-            entry["call"]
-                .as_str()
-                .is_some_and(|wanted| call.starts_with(wanted))
-                && entry["has"].as_array().is_none_or(|texts| {
-                    texts
-                        .iter()
-                        .filter_map(Value::as_str)
-                        .all(|text| seen.contains(text))
-                })
-        })
-        .cloned()
+        .enumerate()
+        .find(|(_, entry)| entry_matches(entry, &call, &seen))
+        .map(|(at, entry)| (at, entry.clone()))?;
+    merge_repo_document(&mut entry, entries, first, &call, &seen);
+    Some(entry)
 }
 
 fn builtin(request: &Request) -> Option<Value> {

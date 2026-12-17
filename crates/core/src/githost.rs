@@ -24,6 +24,7 @@ mod prbatch;
 mod prstate;
 mod remark;
 pub mod remotepr;
+mod repodocument;
 mod reviewevent;
 mod runfilter;
 mod runjob;
@@ -63,6 +64,7 @@ pub use posted::Posted;
 pub use prbatch::PrBatch;
 pub use prstate::PrState;
 pub use remark::Remark;
+pub use repodocument::RepoDocument;
 pub use reviewevent::ReviewEvent;
 pub use runfilter::RunFilter;
 pub use runjob::RunJob;
@@ -115,6 +117,13 @@ pub trait GitHost: Send + Sync {
     fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, HostError>;
     fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, HostError>;
     fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<Vec<PrNumber>, HostError>;
+    fn repo_document(
+        &self,
+        repo: &Repo,
+        numbers: &[PrNumber],
+        ticket_keys: &[TicketKey],
+        limit: Duration,
+    ) -> Result<RepoDocument, HostError>;
     fn prs(&self, repo: &Repo, numbers: &[PrNumber], limit: Duration)
         -> Result<PrBatch, HostError>;
     fn branch_tips(

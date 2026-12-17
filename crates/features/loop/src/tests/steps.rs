@@ -66,3 +66,30 @@ fn the_check_line_gives_the_time_from_start_to_end() {
         "check: 2 repos, 3 PRs, 5 calls, 10.0 s: Read GitHub 1.0 s, Write the cards 2.0 s, Act on each PR 3.0 s, Read Jira 4.0 s"
     );
 }
+
+#[test]
+fn told_with_overlapping_steps_prints_round_wall_time() {
+    let start = 1_000_000;
+    let at = |ms: i64| clock::stamp_ms(ms);
+    let round = json!({"steps": [
+        {"name": "Read GitHub", "startedAt": at(start), "seconds": 5.0},
+        {"name": "Write the cards", "startedAt": at(start + 5_000), "seconds": 1.0},
+        {"name": "Act on each PR", "startedAt": at(start + 6_000), "seconds": 1.0},
+        {"name": "Read Jira", "startedAt": at(start), "seconds": 5.0}
+    ]});
+    assert_eq!(
+        told(&round, "check: 1 repos, 1 PRs, 1 calls", start + 7_000),
+        "check: 1 repos, 1 PRs, 1 calls, 7.0 s: Read GitHub 5.0 s, Write the cards 1.0 s, Act on each PR 1.0 s, Read Jira 5.0 s"
+    );
+
+    let jira_first = json!({"steps": [
+        {"name": "Read GitHub", "startedAt": at(start + 1_000), "seconds": 4.0},
+        {"name": "Write the cards", "startedAt": at(start + 5_000), "seconds": 1.0},
+        {"name": "Act on each PR", "startedAt": at(start + 6_000), "seconds": 1.0},
+        {"name": "Read Jira", "startedAt": at(start), "seconds": 5.0}
+    ]});
+    assert_eq!(
+        told(&jira_first, "check: 1 repos, 1 PRs, 1 calls", start + 7_000),
+        "check: 1 repos, 1 PRs, 1 calls, 7.0 s: Read GitHub 4.0 s, Write the cards 1.0 s, Act on each PR 1.0 s, Read Jira 5.0 s"
+    );
+}

@@ -102,7 +102,7 @@ impl Api {
             .map_err(|why| Failed::Said(format!("the HTTPS client cannot start: {why}")))?;
         Ok(Api {
             client,
-            sleep: Arc::new(std::thread::sleep),
+            sleep: Arc::new(|wait| std::thread::sleep(prw_types::clock::real(wait.as_secs_f64()))),
         })
     }
 
@@ -372,7 +372,12 @@ impl Api {
                     if !(call.retryable && within_tries && network && !process::is_halted()) {
                         return (Err(err), tries);
                     }
-                    let wait = RETRY_WAITS[(tries - 1) as usize];
+                    let Some(&wait) = usize::try_from(tries - 1)
+                        .ok()
+                        .and_then(|idx| RETRY_WAITS.get(idx))
+                    else {
+                        return (Err(err), tries);
+                    };
                     if limit.saturating_sub(began.elapsed()) <= wait {
                         return (Err(err), tries);
                     }

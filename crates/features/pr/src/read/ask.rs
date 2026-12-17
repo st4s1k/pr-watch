@@ -48,55 +48,93 @@ impl<'a> Ask<'a> {
         items: &[(String, I)],
         read: impl Fn(&dyn GitHost, &Repo, &I, Duration) -> Result<T, HostError> + Sync,
     ) -> Vec<Result<T, Error>> {
+        self.timed_pool(items.len().max(1), false, items, read)
+            .into_iter()
+            .collect()
+    }
+
+    pub fn timed_bounded_fail_fast<I: Sync, T: Send>(
+        &mut self,
+        max_at_once: usize,
+        items: &[(String, I)],
+        read: impl Fn(&dyn GitHost, &Repo, &I, Duration) -> Result<T, HostError> + Sync,
+    ) -> Result<Vec<T>, Error> {
+        self.timed_pool(max_at_once, true, items, read)
+            .into_iter()
+            .collect()
+    }
+
+    fn timed_pool<I: Sync, T: Send>(
+        &mut self,
+        max_at_once: usize,
+        stop_on_err: bool,
+        items: &[(String, I)],
+        read: impl Fn(&dyn GitHost, &Repo, &I, Duration) -> Result<T, HostError> + Sync,
+    ) -> Vec<Result<T, Error>> {
         if items.is_empty() {
             return Vec::new();
         }
         let (host, repo, limit, began) = (self.host, self.repo, self.limit, self.began);
         let read = &read;
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
-        let answers: Vec<(Call, Result<T, HostError>)> = std::thread::scope(|scope| {
-            let tasks: Vec<_> = items
-                .iter()
-                .map(|(name, item)| {
+        let workers = items.len().min(max_at_once.max(1));
+        let next = std::sync::atomic::AtomicUsize::new(workers);
+        let failed = std::sync::atomic::AtomicBool::new(false);
+        let mut collected: Vec<(usize, Call, Result<T, HostError>)> = std::thread::scope(|scope| {
+            let tasks: Vec<_> = (0..workers)
+                .map(|worker_id| {
                     let dispatch = dispatch.clone();
+                    let next = &next;
+                    let failed = &failed;
                     scope.spawn(move || {
                         tracing::dispatcher::with_default(&dispatch, || {
-                            let left = limit.saturating_sub(began.elapsed());
-                            let start = clock::wall_ms();
-                            let answer = read(host, repo, item, left);
-                            let call = Call {
-                                name: name.clone(),
-                                start,
-                                end: clock::wall_ms(),
-                                tries: 1,
-                            };
-                            (call, answer)
+                            let mut out = Vec::new();
+                            let mut at = worker_id;
+                            loop {
+                                if stop_on_err && failed.load(std::sync::atomic::Ordering::Acquire)
+                                {
+                                    break;
+                                }
+                                let Some((name, item)) = items.get(at) else {
+                                    break;
+                                };
+                                let left = limit.saturating_sub(began.elapsed());
+                                let start = clock::wall_ms();
+                                let answer = read(host, repo, item, left);
+                                let call = Call {
+                                    name: name.clone(),
+                                    start,
+                                    end: clock::wall_ms(),
+                                    tries: 1,
+                                };
+                                let is_err = answer.is_err();
+                                out.push((at, call, answer));
+                                if stop_on_err && is_err {
+                                    failed.store(true, std::sync::atomic::Ordering::Release);
+                                    break;
+                                }
+                                at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            }
+                            out
                         })
                     })
                 })
                 .collect();
             tasks
                 .into_iter()
-                .map(|task| {
-                    task.join().unwrap_or_else(|_| {
-                        (
-                            Call {
-                                name: String::new(),
-                                start: clock::wall_ms(),
-                                end: clock::wall_ms(),
-                                tries: 1,
-                            },
-                            Err(HostError::Said("a read panicked".into())),
-                        )
-                    })
-                })
+                .flat_map(|task| task.join().unwrap_or_default())
                 .collect()
         });
-        answers
+        collected.sort_by_key(|(at, _, _)| *at);
+        let mut ordered: Vec<Option<Result<T, Error>>> = (0..items.len()).map(|_| None).collect();
+        for (at, call, answer) in collected {
+            self.calls.push(call);
+            ordered[at] = Some(answer.map_err(|error| self.failed(error)));
+        }
+        ordered
             .into_iter()
-            .map(|(call, answer)| {
-                self.calls.push(call);
-                answer.map_err(|error| self.failed(error))
+            .map(|item| {
+                item.unwrap_or_else(|| Err(self.failed(HostError::Said("a read panicked".into()))))
             })
             .collect()
     }

@@ -4786,6 +4786,7 @@ dependencies = [
  "prw-updates",
  "prw-usage",
  "serde_json",
+ "testkit",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",

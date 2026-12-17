@@ -10,11 +10,14 @@ use prw_types::clock;
 use prw_types::commitsha::CommitSha;
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::settings;
+use prw_types::TicketKey;
 
 use super::ask::Ask;
 use super::behind::Behind;
 use super::node::Node;
 use crate::Error;
+
+const PR_BATCHES_AT_ONCE: usize = 3;
 
 #[derive(Default)]
 pub struct Timed {
@@ -29,6 +32,7 @@ pub struct Got {
     pub names: Vec<(prw_types::GitLogin, String)>,
     pub cut: Vec<(PrNumber, String)>,
     pub main_sha: Option<CommitSha>,
+    pub branches: Vec<String>,
 }
 
 impl Got {
@@ -88,6 +92,7 @@ pub struct Repo<'a> {
     target: &'a settings::Repo,
     limit: Duration,
     teams: Option<&'a [String]>,
+    ticket_keys: &'a [TicketKey],
 }
 
 impl<'a> Repo<'a> {
@@ -97,12 +102,19 @@ impl<'a> Repo<'a> {
             target,
             limit,
             teams: Some(&[]),
+            ticket_keys: &[],
         }
     }
 
     #[must_use]
     pub fn with_teams(mut self, teams: Option<&'a [String]>) -> Self {
         self.teams = teams;
+        self
+    }
+
+    #[must_use]
+    pub fn with_ticket_keys(mut self, keys: &'a [TicketKey]) -> Self {
+        self.ticket_keys = keys;
         self
     }
 
@@ -127,22 +139,85 @@ impl<'a> Repo<'a> {
     }
 
     fn read_with(&self, known: &[PrNumber], ask: &mut Ask<'_>) -> Result<Got, Error> {
-        let repo = self.target;
-        let mut numbers = ask.timed("open PRs".into(), |host, repo, left| {
-            host.open_numbers(repo, left)
-        })?;
+        enum Job<'b> {
+            Doc(&'b [PrNumber]),
+            Batch(&'b [PrNumber]),
+        }
+        enum JobOut {
+            Doc(prw_core::githost::RepoDocument),
+            Batch(PrBatch),
+        }
+
+        let mut deduped = Vec::new();
         for number in known {
-            if !numbers.contains(number) {
-                numbers.push(*number);
+            if !deduped.contains(number) {
+                deduped.push(*number);
             }
         }
+        let chunks: Vec<&[PrNumber]> = deduped.chunks(PrBatch::SIZE).collect();
+        let first_chunk: &[PrNumber] = chunks.first().copied().unwrap_or(&[]);
+        let mut jobs = vec![("open PRs".to_string(), Job::Doc(first_chunk))];
+        for (at, chunk) in chunks.iter().skip(1).enumerate() {
+            let first = (at + 1) * PrBatch::SIZE + 1;
+            jobs.push((
+                format!("PRs {first}–{}", first + chunk.len() - 1),
+                Job::Batch(chunk),
+            ));
+        }
+        let ticket_keys = self.ticket_keys;
+        let initial = ask.timed_bounded_fail_fast(
+            PR_BATCHES_AT_ONCE,
+            &jobs,
+            |host, repo, job, left| match job {
+                Job::Doc(numbers) => host
+                    .repo_document(repo, numbers, ticket_keys, left)
+                    .map(JobOut::Doc),
+                Job::Batch(numbers) => host.prs(repo, numbers, left).map(JobOut::Batch),
+            },
+        )?;
+        let mut doc_out = None;
+        let mut batches = Vec::new();
+        for item in initial {
+            match item {
+                JobOut::Doc(doc) => doc_out = Some(doc),
+                JobOut::Batch(batch) => batches.push(batch),
+            }
+        }
+        let doc = doc_out.ok_or_else(|| Error::Failed {
+            repo: self.target.name.to_string(),
+            why: "no repo document".into(),
+        })?;
+        batches.insert(0, doc.batch);
+
+        let mut new_numbers = Vec::new();
+        for number in doc.open {
+            if !deduped.contains(&number) && !new_numbers.contains(&number) {
+                new_numbers.push(number);
+            }
+        }
+        if !new_numbers.is_empty() {
+            let base_count = deduped.len();
+            let new_jobs: Vec<(String, &[PrNumber])> = new_numbers
+                .chunks(PrBatch::SIZE)
+                .enumerate()
+                .map(|(at, chunk)| {
+                    let first = base_count + at * PrBatch::SIZE + 1;
+                    (format!("PRs {first}–{}", first + chunk.len() - 1), chunk)
+                })
+                .collect();
+            let more = ask.timed_bounded_fail_fast(
+                PR_BATCHES_AT_ONCE,
+                &new_jobs,
+                |host, repo, chunk, left| host.prs(repo, chunk, left),
+            )?;
+            batches.extend(more);
+        }
+
         let (mut got, mut ran, mut main_branch) = (Got::default(), Vec::new(), String::new());
-        for (at, chunk) in numbers.chunks(PrBatch::SIZE).enumerate() {
-            let first = at * PrBatch::SIZE + 1;
-            let name = format!("PRs {first}–{}", first + chunk.len() - 1);
-            let batch = ask.timed(name, |host, repo, left| host.prs(repo, chunk, left))?;
+        got.branches = doc.branches;
+        for batch in batches {
             if main_branch.is_empty() && !batch.main.is_empty() {
-                main_branch = batch.main.clone();
+                main_branch.clone_from(&batch.main);
             }
             if got.main_sha.is_none() {
                 got.main_sha = batch.main_sha;
@@ -151,13 +226,18 @@ impl<'a> Repo<'a> {
                 let Some(pull) = got.pull(pr) else {
                     continue;
                 };
-                let me = repo.me.as_ref().map_or("", prw_types::GitLogin::as_str);
-                let (mut picture, who) = Node::of(repo.name.as_str(), me, &pull)
+                let me = self
+                    .target
+                    .me
+                    .as_ref()
+                    .map_or("", prw_types::GitLogin::as_str);
+                let (mut picture, who) = Node::of(self.target.name.as_str(), me, &pull)
                     .with_teams(self.teams)
                     .picture();
                 picture.main.clone_from(&main_branch);
                 if picture.mine {
-                    picture.hide_refused = hide_old_notes(self.host, repo, &pull, picture.merged);
+                    picture.hide_refused =
+                        hide_old_notes(self.host, self.target, &pull, picture.merged);
                 }
                 got.pictures.push(picture);
                 ran.push(Behind::ran(&pull));

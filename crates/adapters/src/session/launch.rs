@@ -8,20 +8,20 @@ use std::time::{Duration, Instant};
 
 use prw_core::session::env;
 use prw_core::session::last::LastScreens;
-use prw_core::session::start::{bin_dir, host_exe_name, Job, Setup};
-use prw_core::session::StartError;
+use prw_core::session::start::{bin_dir, host_exe_name, Job, Setup, READY};
+use prw_core::session::{Life, StartError};
 
 use super::client::Client;
-use super::host::EAGAIN_EXIT;
+use super::endpoint::Endpoint;
+use super::host::{kill_pgid_force, EAGAIN_EXIT};
 use super::launchd::{self, Label, Launchctl, Launchd, Outcome, RealLaunchctl, Spec};
 use prw_core::log;
-
-const READY: Duration = Duration::from_secs(60);
 
 pub struct Launch<'a> {
     state: &'a StateDir,
     host: Option<PathBuf>,
     launchctl: Option<Arc<dyn Launchctl>>,
+    ready: Duration,
 }
 
 impl<'a> Launch<'a> {
@@ -32,6 +32,7 @@ impl<'a> Launch<'a> {
             state,
             host: None,
             launchctl,
+            ready: READY,
         }
     }
 
@@ -44,6 +45,13 @@ impl<'a> Launch<'a> {
     #[must_use]
     pub fn with_launchctl(mut self, launchctl: Option<Arc<dyn Launchctl>>) -> Self {
         self.launchctl = launchctl;
+        self
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn within(mut self, ready: Duration) -> Self {
+        self.ready = ready;
         self
     }
 
@@ -124,7 +132,6 @@ impl<'a> Launch<'a> {
             Outcome::Silent => Err(StartError::HostSilent(READY)),
         }
     }
-
     pub fn start(
         &self,
         id: &SessionId,
@@ -135,7 +142,7 @@ impl<'a> Launch<'a> {
         if command.is_empty() {
             return Err(StartError::NoCommand);
         }
-        if Client::new(self.state).info(id).is_ok() {
+        if Life::of(&Client::new(self.state).info(id)) != Life::Gone {
             return Err(StartError::AlreadyRunning(id.to_string()));
         }
         if let Some(launchctl) = &self.launchctl {
@@ -164,7 +171,7 @@ impl<'a> Launch<'a> {
         }
         detach(&mut host);
         let mut child = host.spawn().map_err(StartError::HostNotStarted)?;
-        let ends = Instant::now() + READY;
+        let ends = Instant::now() + self.ready;
         while Instant::now() < ends {
             if Client::new(self.state).info(id).is_ok() {
                 std::thread::spawn(move || child.wait());
@@ -178,7 +185,28 @@ impl<'a> Launch<'a> {
             }
             std::thread::sleep(Duration::from_millis(25));
         }
-        Err(StartError::HostSilent(READY))
+        let host_pid = child.id();
+        let _ = child.kill();
+        kill_pgid_force(host_pid);
+        let _ = child.wait();
+        self.clean_timed_out(id, host_pid);
+        Err(StartError::HostSilent(self.ready))
+    }
+
+    fn clean_timed_out(&self, id: &SessionId, host_pid: u32) {
+        let endpoint = Endpoint::new(self.state);
+        let meta_path = endpoint.folder().join(format!("{}.meta.json", id.as_str()));
+        if let Ok(text) = std::fs::read_to_string(&meta_path) {
+            if let Ok(meta) = serde_json::from_str::<serde_json::Value>(&text) {
+                if meta["host_pid"].as_u64() == Some(u64::from(host_pid)) {
+                    if let Some(pid) = meta["pid"].as_u64().and_then(|p| u32::try_from(p).ok()) {
+                        kill_pgid_force(pid);
+                    }
+                    let _ = std::fs::remove_file(&meta_path);
+                }
+            }
+        }
+        endpoint.forget(id.as_str());
     }
 }
 

@@ -429,7 +429,7 @@ fn kill_pgid_term(pid: u32) {
 fn kill_pgid_term(_pid: u32) {}
 
 #[cfg(unix)]
-fn kill_pgid_force(pid: u32) {
+pub(super) fn kill_pgid_force(pid: u32) {
     if let Ok(pgid) = i32::try_from(pid) {
         if pgid > 0 {
             unsafe {
@@ -440,7 +440,7 @@ fn kill_pgid_force(pid: u32) {
 }
 
 #[cfg(not(unix))]
-fn kill_pgid_force(_pid: u32) {}
+pub(super) fn kill_pgid_force(_pid: u32) {}
 
 #[cfg(test)]
 #[path = "tests/host.rs"]

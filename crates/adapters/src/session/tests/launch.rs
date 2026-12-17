@@ -218,3 +218,52 @@ fn a_start_of_the_app_sweeps_old_launchd_files_and_a_direct_launch_sweeps_nothin
     assert!(!left.exists());
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn a_silent_host_is_killed_and_leaves_no_socket() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = std::env::temp_dir().join(format!("prw-launch-silent-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let state = StateDir::new(root.clone());
+    let pid_file = root.join("host.pid");
+    let script = root.join("silent-host.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\necho $$ > '{}'\nexec sleep 30\n",
+            pid_file.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let id: SessionId = "silent-test".parse().unwrap();
+    let err = Launch::new(&state)
+        .with_host(script)
+        .within(Duration::from_millis(250))
+        .start(&id, &Job::default(), &Setup::default(), &["true".into()])
+        .unwrap_err();
+    assert!(matches!(err, StartError::HostSilent(_)), "{err:?}");
+
+    let pid: i32 = std::fs::read_to_string(&pid_file)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while unsafe { libc::kill(pid, 0) } == 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_ne!(unsafe { libc::kill(pid, 0) }, 0, "silent host still alive");
+    assert!(
+        !Endpoint::new(&state)
+            .folder()
+            .join(format!("{}.sock", id.as_str()))
+            .exists(),
+        "socket file left behind"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -29,3 +29,10 @@ page. Measured that night on v1.442.0 and the week before: about 13 % of a core 
 of CPU a check, 19 of 20 rounds within 69 s, 247 frames over 0.1 s in a week.
 
 The downside: new features wait, and a limit can need a large change first.
+
+Then (2026-12-17, topic stability-tests-on-a-copy, picked by the dev chat): the tests that break things come in the
+order of what really broke in the last 30 days. First come network cuts (12 of 18 errors), then random presses in the
+window (about 14 fixes) and sleep (5 fixes). Saves get a root fix: every state file is written by one safe save, and an
+update swaps the app in one step. Two things are left out: switches for planted faults inside the shipped code, and a
+test on a disk that is really full. In those 30 days no disk was full, and no kill left a broken file. Both come back
+when Errors shows one such case.

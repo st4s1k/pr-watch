@@ -186,3 +186,35 @@ mod through_launchd {
         let _ = std::fs::remove_dir_all(root);
     }
 }
+
+#[test]
+fn a_start_of_the_app_sweeps_old_launchd_files_and_a_direct_launch_sweeps_nothing() {
+    use crate::session::launchd::tests::{folder, Fake};
+    use crate::session::launchd::Launchctl;
+    let root = folder("sweeping");
+    let state = StateDir::new(root.join("state"));
+    let files = state.join("launchd");
+    std::fs::create_dir_all(&files).unwrap();
+    let left = files.join("old.env");
+    std::fs::File::create(&left)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - Duration::from_secs(600))
+        .unwrap();
+
+    assert_eq!(
+        Launch::new(&state)
+            .with_launchctl(None)
+            .sweep_launchd_files(),
+        0
+    );
+    assert!(left.exists());
+    let ctl: std::sync::Arc<dyn Launchctl> = std::sync::Arc::new(Fake::new(&files, vec![]));
+    assert_eq!(
+        Launch::new(&state)
+            .with_launchctl(Some(ctl))
+            .sweep_launchd_files(),
+        1
+    );
+    assert!(!left.exists());
+    let _ = std::fs::remove_dir_all(root);
+}

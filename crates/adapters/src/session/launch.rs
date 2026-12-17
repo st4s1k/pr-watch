@@ -53,6 +53,12 @@ impl<'a> Launch<'a> {
         }
     }
 
+    pub fn sweep_launchd_files(&self) -> usize {
+        self.launchctl.as_ref().map_or(0, |launchctl| {
+            Launchd::new(&**launchctl, self.folder()).sweep(READY * 2)
+        })
+    }
+
     fn folder(&self) -> PathBuf {
         self.state.join("launchd")
     }

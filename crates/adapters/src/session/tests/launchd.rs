@@ -43,14 +43,16 @@ impl Fake {
 }
 
 impl Launchctl for Fake {
-    fn bootstrap(&self, plist: &Path) -> Result<(), String> {
+    fn bootstrap(&self, plist: &Path) -> Result<(), LaunchdError> {
         self.events.lock().unwrap().push("bootstrap".into());
         *self.plist.lock().unwrap() = std::fs::read_to_string(plist).unwrap_or_default();
         *self.plist_mode.lock().unwrap() = Self::mode(plist);
         let handoff = plist.with_extension("env");
         *self.handoff.lock().unwrap() = std::fs::read_to_string(&handoff).unwrap_or_default();
         *self.handoff_mode.lock().unwrap() = Self::mode(&handoff);
-        self.refuse.clone().map_or(Ok(()), Err)
+        self.refuse
+            .clone()
+            .map_or(Ok(()), |why| Err(LaunchdError::Refused(why)))
     }
 
     fn bootout(&self, label: &str) {
@@ -350,5 +352,43 @@ fn a_real_job_carries_its_environment_and_leaves_launchd_when_its_host_ends() {
         seen.contains(&dir.file_name().unwrap().to_string_lossy().to_string()),
         "{seen:?}"
     );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_write_that_fails_halfway_leaves_no_environment_file() {
+    let dir = folder("halfway");
+    std::fs::create_dir_all(dir.join("local.test.nine.plist")).unwrap();
+    let fake = Fake::new(&dir, vec![]);
+
+    let outcome = start(&fake, "local.test.nine", Duration::from_secs(5), || false);
+
+    assert!(matches!(outcome, Outcome::Refused(_)), "{outcome:?}");
+    assert!(!dir.join("local.test.nine.env").exists());
+    assert!(fake.seen().is_empty(), "nothing was handed to launchd");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn files_an_app_that_ended_midway_left_are_removed_at_the_next_start_and_a_fresh_one_stays() {
+    let dir = folder("sweep");
+    let old = std::time::SystemTime::now() - Duration::from_secs(600);
+    for name in ["a.env", "a.plist", "b.env"] {
+        let file = std::fs::File::create(dir.join(name)).unwrap();
+        file.set_modified(old).unwrap();
+    }
+    std::fs::write(dir.join("fresh.env"), "[]").unwrap();
+    std::fs::write(dir.join("notes.txt"), "keep").unwrap();
+    let fake = Fake::new(&dir, vec![]);
+
+    let removed = Launchd::new(&fake, dir.clone()).sweep(Duration::from_secs(120));
+
+    assert_eq!(removed, 3);
+    let mut left: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["fresh.env", "notes.txt"]);
     let _ = std::fs::remove_dir_all(dir);
 }

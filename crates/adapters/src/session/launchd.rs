@@ -31,8 +31,16 @@ pub enum JobState {
     Ended(Option<i32>),
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum LaunchdError {
+    #[error("{0}")]
+    Refused(String),
+    #[error("{0}")]
+    Io(#[from] std::io::Error),
+}
+
 pub trait Launchctl: Send + Sync {
-    fn bootstrap(&self, plist: &Path) -> Result<(), String>;
+    fn bootstrap(&self, plist: &Path) -> Result<(), LaunchdError>;
     fn bootout(&self, label: &str);
     fn state(&self, label: &str) -> JobState;
 }
@@ -64,15 +72,17 @@ impl RealLaunchctl {
 }
 
 impl Launchctl for RealLaunchctl {
-    fn bootstrap(&self, plist: &Path) -> Result<(), String> {
+    fn bootstrap(&self, plist: &Path) -> Result<(), LaunchdError> {
         let mut command = Command::new("/bin/launchctl");
         command.args(["bootstrap", &Self::domain()]).arg(plist);
         let output = process::run_raw(command, "launchctl bootstrap", LIMIT)
-            .map_err(|why| why.to_string())?;
+            .map_err(|why| LaunchdError::Refused(why.to_string()))?;
         if output.code == 0 {
             return Ok(());
         }
-        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+        Err(LaunchdError::Refused(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ))
     }
 
     fn bootout(&self, label: &str) {
@@ -138,6 +148,28 @@ impl<'a> Launchd<'a> {
         self.ctl.bootout(label);
     }
 
+    pub fn sweep(&self, older_than: Duration) -> usize {
+        let Ok(entries) = std::fs::read_dir(&self.folder) else {
+            return 0;
+        };
+        let now = std::time::SystemTime::now();
+        entries
+            .flatten()
+            .filter(|entry| {
+                let path = entry.path();
+                let ours = matches!(
+                    path.extension().and_then(|ext| ext.to_str()),
+                    Some("env" | "plist")
+                );
+                ours && entry
+                    .metadata()
+                    .and_then(|meta| meta.modified())
+                    .is_ok_and(|at| now.duration_since(at).unwrap_or_default() >= older_than)
+            })
+            .filter(|entry| std::fs::remove_file(entry.path()).is_ok())
+            .count()
+    }
+
     pub fn start(
         &self,
         spec: &Spec<'_>,
@@ -148,6 +180,7 @@ impl<'a> Launchd<'a> {
         let handoff = self.folder.join(format!("{}.env", spec.label));
         if let Err(why) = self.write(spec, &plist, &handoff) {
             let _ = std::fs::remove_file(&handoff);
+            let _ = std::fs::remove_file(&plist);
             return Outcome::Refused(why.to_string());
         }
         self.ctl.bootout(spec.label);
@@ -155,7 +188,7 @@ impl<'a> Launchd<'a> {
         let _ = std::fs::remove_file(&plist);
         if let Err(why) = loaded {
             let _ = std::fs::remove_file(&handoff);
-            return Outcome::Refused(why);
+            return Outcome::Refused(why.to_string());
         }
         let outcome = self.wait(spec.label, limit, &mut ready);
         let _ = std::fs::remove_file(&handoff);
@@ -229,7 +262,7 @@ impl<'a> Launchd<'a> {
         plain.extend(
             spec.env
                 .iter()
-                .filter(|(name, _)| Self::PLAIN.contains(&name.as_str()))
+                .filter(|(name, _)| Self::PLAIN.iter().any(|plain| plain == name))
                 .cloned(),
         );
         plain.push((ENV_FILE.to_string(), handoff.display().to_string()));

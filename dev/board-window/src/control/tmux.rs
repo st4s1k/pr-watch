@@ -250,6 +250,7 @@ impl Tmux for HostSessions {
             note_refusal(&std::io::Error::new(std::io::ErrorKind::InvalidInput, msg));
             return;
         }
+        self.launch().sweep_launchd_files();
         let Some(host_exe) = Self::find_host_exe() else {
             return;
         };

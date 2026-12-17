@@ -45,7 +45,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Open terminal and Reopen terminal (button) · `GET /api/sessions/screen` · rust-sessions · test: session_page · window: Detail › Open terminal · sends GET /api/sessions/screen
 - Export of a session (button) · `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › Export · at once: Exporting…
 - What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: Detail › What it did · sends GET /api/did?repo=api&pr=209
-- Stages, the map (link) · `GET /api/map/review` `GET /api/map/review/diagram` · rust-serve · test: serve · window: Detail › Stages · sends GET /api/stages
+- Stages, the map (link) · `GET /api/map/review` · rust-serve · test: serve · window: Detail › Stages · sends GET /api/stages
 - Row Detail icon button, opens Detail for that PR (button) · no request · rust-reviews · test: reviews · window: PR reviews › Open Detail for api#209
 - page only: Copy as prompt, the folds, the sort.
 
@@ -82,7 +82,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - The tickets of the PRs, their cards (read) · `GET /api/tickets/groups` · rust-tickets · test: tickets_jira · window: My PRs › [API-5] Cancel an order · sends GET /api/my-prs
 - Open terminal of the fix, review or ticket session (button) · `GET /api/sessions/screen` · rust-sessions · test: session_page · window: My PRs › Open terminal · sends GET /api/sessions/screen
 - Live line and active step words under the stepper (link) · `GET /api/sessions/screen` · rust-sessions · test: session_page · window: My PRs › Running the upload tests · sends GET /api/sessions/screen · window: My PRs › on it · 6 min · sends GET /api/sessions/screen
-- Stages, the map (link) · `GET /api/map` `GET /api/map/diagram` · rust-serve · test: serve · window: My PRs › Stages · sends GET /api/stages
+- Stages, the map (link) · `GET /api/map` · rust-serve · test: serve · window: My PRs › Stages · sends GET /api/stages
 - What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: My PRs › What it did · sends GET /api/did?repo=api&pr=221
 - History fold (header) · `GET /api/history` · rust-cards · test: history · window: My PRs › History
 - History sprint fold (header) · reads the kept layout, no request · rust-cards · test: history · window: My PRs › Sprint 23

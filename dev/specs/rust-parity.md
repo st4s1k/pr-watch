@@ -983,8 +983,8 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/sh
 
 ## 1. Addresses (all of them exist)
 
-- in Rust: every /api address the page calls has a route: /api/status, summary, map, map/review, map/diagram,
-  map/review/diagram (serve/src/cards.rs); chat family + ticketchat + newticket/{draft,create,update,unlink,needed,
+- in Rust: every /api address the page calls has a route: /api/status, summary, map, map/review
+  (serve/src/cards.rs); chat family + ticketchat + newticket/{draft,create,update,unlink,needed,
   needed/open,needed/dismiss} (chatroutes.rs); tickets family incl. groups, comments, read, build, start, stop, resume,
   answer, auto, choose, question, decision, jiramove(s) (tickets.rs); tickets/draft, instructions/* (instructroutes.rs);
   sessions, runs, errors, errors/acknowledge, page-error, health, activity, logs (sessions.rs, runs.rs, reports.rs);

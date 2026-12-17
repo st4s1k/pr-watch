@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use prw_cards::{Part, Which};
+use prw_cards::Which;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::{Db, Store};
@@ -189,8 +189,6 @@ impl Backend {
             "/api/map" => CardRoutes::map(state_dir, registry, ask, Which::Pr),
             "/api/stages" => CardRoutes::stages(state_dir, registry, ask),
             "/api/map/review" => CardRoutes::reviewed(state_dir, registry, ask),
-            "/api/map/diagram" => CardRoutes::parted(registry, ask),
-            "/api/map/review/diagram" => CardRoutes::picture(registry, Some(Part::Review)),
             "/api/check-steps" => Buttons::steps(state_dir),
             "/api/settings" => {
                 AccountRoutes::settings(state_dir, parts, runtime.map(|r| &r.sign_in))

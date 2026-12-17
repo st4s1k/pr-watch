@@ -17,25 +17,12 @@ pub enum Part {
 }
 
 impl Part {
-    pub fn named(name: &str) -> Option<Part> {
-        match name {
-            "pr" => Some(Part::Pr),
-            "step" => Some(Part::Step),
-            _ => None,
-        }
-    }
-
     pub fn layout(&self) -> &'static Layout {
         match self {
             Part::Pr => &PR,
             Part::Step => &STEP,
             Part::Review => &REVIEW,
         }
-    }
-
-    pub fn diagram(&self, reg: &Registry) -> Option<(String, String)> {
-        let mut review = None;
-        Some((self.build_map(reg, &mut review, false)?.svg(), Map::rules()))
     }
 
     pub fn scene(&self, reg: &Registry, found_any: bool) -> Option<Value> {
@@ -50,16 +37,11 @@ impl Part {
         found_any: bool,
     ) -> Option<Map<'a>> {
         Some(match self {
-            Part::Pr => Map::from_config("pr", "A PR's states", reg.table("pr")?, self.layout()),
-            Part::Step => Map::from_config(
-                "step",
-                "A ticket's steps",
-                reg.table("step")?,
-                self.layout(),
-            ),
+            Part::Pr => Map::from_config("pr", reg.table("pr")?, self.layout()),
+            Part::Step => Map::from_config("step", reg.table("step")?, self.layout()),
             Part::Review => {
                 let table = review.insert(Reviewed::table_of(found_any));
-                Map::from_config("review", "A reviewed PR's states", table, self.layout())
+                Map::from_config("review", table, self.layout())
             }
         })
     }

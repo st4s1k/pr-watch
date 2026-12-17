@@ -1,11 +1,7 @@
-use num_traits::ToPrimitive;
-use std::fmt::Write;
-
-use crate::html::Html;
 use prw_core::table::{Owner, StateDef, TableDef};
 use serde_json::{json, Value};
 
-use super::geometry::{first_note, num, Pt, Rect};
+use super::geometry::{Pt, Rect};
 use crate::map::kind;
 
 #[derive(Clone, Copy)]
@@ -34,63 +30,6 @@ impl Place {
         self.owner
             .map(str::to_string)
             .or_else(|| (state.owner != Owner::Nobody).then(|| state.owner.word()))
-    }
-
-    pub fn draw(&self, out: &mut String, part: &str, table: &TableDef) {
-        let Some(state) = table.state(self.id) else {
-            return;
-        };
-        let Rect { x, y, w, h } = self.rect;
-        let owner = self.owner_line(state);
-        let name = Html::escape(state.word);
-        let mut classes = format!("b {}", class(state.owner));
-        if self.dashed {
-            classes.push_str(" dashed");
-        }
-        if self.end {
-            classes.push_str(" end");
-        }
-        let _ = write!(
-            out,
-            "<g class=\"{classes}\" data-state=\"{part}:{name}\" data-id=\"{}\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"10\"/>",
-            state.id, num(x), num(y), num(w), num(h)
-        );
-        if self.end {
-            let _ = write!(
-                out,
-                "<rect class=\"inner\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"7\"/>",
-                num(x + 4.0),
-                num(y + 4.0),
-                num(w - 8.0),
-                num(h - 8.0)
-            );
-        }
-        let _ = write!(
-            out,
-            "<text class=\"t\" x=\"{}\" y=\"{}\">{name}</text>",
-            num(x + 12.0),
-            num(y + 23.0)
-        );
-        if let Some(owner) = &owner {
-            let _ = write!(
-                out,
-                "<text class=\"s o\" x=\"{}\" y=\"{}\">{}</text>",
-                num(x + 12.0),
-                num(y + 42.0),
-                Html::escape(owner)
-            );
-        }
-        for (number, note) in self.notes.iter().enumerate() {
-            let at = y + first_note(owner.is_some()) + 16.0 * number.to_f64().unwrap_or_default();
-            let _ = write!(
-                out,
-                "<text class=\"s\" x=\"{}\" y=\"{}\">{}</text>",
-                num(x + 12.0),
-                num(at),
-                Html::escape(note)
-            );
-        }
-        out.push_str("</g>");
     }
 
     pub fn scene(&self, part: &str, table: &TableDef) -> Option<Value> {
@@ -221,15 +160,5 @@ impl Layout {
             .iter()
             .find(|(state, _)| *state == to)
             .map(|(_, at)| *at)
-    }
-}
-
-fn class(owner: Owner) -> &'static str {
-    match kind(owner) {
-        "session" => "ses",
-        "app" => "code",
-        "you" => "you",
-        "github" => "hold",
-        _ => "stop",
     }
 }

@@ -18,7 +18,7 @@ fn registry() -> Registry {
 
 fn faults(name: &str, layout: &Layout) -> Vec<String> {
     let table = kept(name);
-    let map = Map::from_config(name, name, &table, layout);
+    let map = Map::from_config(name, &table, layout);
     Check(&map)
         .faults()
         .iter()
@@ -41,26 +41,25 @@ fn the_prs_layout_gets_nothing_wrong() {
 #[test]
 fn the_reviewed_prs_layout_gets_nothing_wrong_and_nothing_slants() {
     let table = Reviewed::table();
-    let map = Map::from_config(
-        "review",
-        "A reviewed PR's states",
-        &table,
-        Part::Review.layout(),
-    );
-    let svg = map.svg();
+    let map = Map::from_config("review", &table, Part::Review.layout());
     let found: Vec<String> = Check(&map)
         .faults()
         .iter()
         .map(ToString::to_string)
         .collect();
     assert_eq!(found, Vec::<String>::new());
-    assert_eq!(svg.matches("<path class=\"e\"").count(), 25);
+    assert_eq!(map.arrows.iter().count(), 25);
     assert_eq!(
-        svg.matches("data-from=\"After a review\" data-to=\"Waits for a review\"")
+        map.arrows
+            .iter()
+            .filter(|a| a.ends == (Some("After a review"), "Waits for a review"))
             .count(),
         1
     );
-    assert!(!svg.contains("data-from=\"reviewing_now\" data-to=\"Waits for a review\""));
+    assert!(!map
+        .arrows
+        .iter()
+        .any(|a| a.ends == (Some("reviewing_now"), "Waits for a review")));
 }
 
 #[test]
@@ -72,11 +71,11 @@ fn the_tickets_layout_gets_nothing_wrong() {
 fn the_tickets_and_reviewed_layouts_have_no_crossing_arrows() {
     let reg = registry();
     let step = kept("step");
-    let step_map = Map::from_config("step", "step", &step, Part::Step.layout());
+    let step_map = Map::from_config("step", &step, Part::Step.layout());
     assert_eq!(Check(&step_map).crossings(), Vec::new());
 
     let review = Reviewed::table();
-    let review_map = Map::from_config("review", "review", &review, Part::Review.layout());
+    let review_map = Map::from_config("review", &review, Part::Review.layout());
     assert_eq!(Check(&review_map).crossings(), Vec::new());
     drop(reg);
 }
@@ -84,7 +83,7 @@ fn the_tickets_and_reviewed_layouts_have_no_crossing_arrows() {
 #[test]
 fn the_prs_layout_keeps_at_most_seven_square_crossings_away_from_labels() {
     let pr = kept("pr");
-    let map = Map::from_config("pr", "pr", &pr, Part::Pr.layout());
+    let map = Map::from_config("pr", &pr, Part::Pr.layout());
     let crossings = Check(&map).crossings();
     assert!(
         crossings.len() <= 7,

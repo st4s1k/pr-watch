@@ -1,7 +1,4 @@
 use num_traits::ToPrimitive;
-use std::fmt::Write;
-
-use crate::html::Html;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pt {
@@ -46,40 +43,9 @@ impl Label {
     pub fn scene(&self) -> serde_json::Value {
         serde_json::json!({"x": self.at.x, "y": self.at.y, "anchor": self.anchor, "lines": self.lines, "rotated": self.rotated})
     }
-
-    pub fn draw(&self, out: &mut String) {
-        let Pt { x, y } = self.at;
-        let turn = if self.rotated {
-            format!(" transform=\"rotate(90 {} {})\"", num(x), num(y))
-        } else {
-            String::new()
-        };
-        let _ = write!(
-            out,
-            "<text class=\"lbl\" x=\"{}\" y=\"{}\" text-anchor=\"{}\"{turn}>",
-            num(x),
-            num(y),
-            self.anchor
-        );
-        for (number, line) in self.lines.iter().enumerate() {
-            let dy = if number == 0 { 0.0 } else { LINE };
-            let _ = write!(
-                out,
-                "<tspan x=\"{}\" dy=\"{}\">{}</tspan>",
-                num(x),
-                num(dy),
-                Html::escape(line)
-            );
-        }
-        out.push_str("</text>");
-    }
 }
 
-pub fn num(value: f64) -> String {
-    let text = format!("{value:.1}");
-    text.strip_suffix(".0").unwrap_or(&text).to_string()
-}
-
+#[cfg(test)]
 pub fn first_note(owner_line: bool) -> f64 {
     if owner_line {
         58.0

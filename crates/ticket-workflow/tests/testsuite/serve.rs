@@ -3021,34 +3021,22 @@ mod json_answers {
         );
     }
 
-    const NOT_READ: &[(&str, &str)] = &[
-        (
-            "/api/map/diagram",
-            "a picture of the map; `/api/map` holds its facts",
-        ),
-        (
-            "/api/map/review/diagram",
-            "a picture of the map; `/api/map` holds its facts",
-        ),
-    ];
-
     #[test]
     fn every_get_the_server_registers_is_a_read_address_or_says_why_not() {
         let mut listed: Vec<String> = prw_reads::addresses::ADDRESSES
             .iter()
             .map(|(path, _)| path.to_string())
             .collect();
-        listed.extend(NOT_READ.iter().map(|(path, _)| path.to_string()));
         listed.sort();
         assert_eq!(
             listed.windows(2).find(|pair| pair[0] == pair[1]),
             None,
-            "an address is both read and left out"
+            "an address is listed twice"
         );
         assert_eq!(
             listed,
             registered().0,
-            "ADDRESSES and NOT_READ must name exactly the GET routes the server registers"
+            "ADDRESSES must name exactly the GET routes the server registers"
         );
     }
 

@@ -7,7 +7,7 @@ use prw_cards::minegroups::MineGroups;
 use prw_cards::recent::Recent;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
-use prw_cards::{Part, Which};
+use prw_cards::Which;
 use prw_core::config::Settings;
 use prw_core::laststatus::LastStatus;
 use prw_core::ticketboard::TicketBoard;
@@ -739,20 +739,6 @@ impl CardRoutes {
         which
             .map(&conn, registry, &key, stopped)
             .map_err(Read::from)
-    }
-
-    pub fn parted(registry: &Registry, ask: &HashMap<String, String>) -> (u16, Value) {
-        Self::picture(
-            registry,
-            Part::named(ask.get("part").map_or("pr", String::as_str)),
-        )
-    }
-
-    pub fn picture(registry: &Registry, part: Option<Part>) -> (u16, Value) {
-        match part.and_then(|part| part.diagram(registry)) {
-            Some((svg, css)) => (200, json!({"ok": true, "svg": svg, "css": css})),
-            None => (400, json!({"ok": false, "message": "No such part."})),
-        }
     }
 }
 

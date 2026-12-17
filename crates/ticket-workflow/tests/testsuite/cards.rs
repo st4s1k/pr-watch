@@ -1525,7 +1525,6 @@ mod maps_look {
         let w = ended_pass();
         let server = serve(&w, T1_5);
         let map = get(&server, "/api/map/review?repo=orders&number=201").json();
-        let picture = get(&server, "/api/map/review/diagram").json();
         server.stop();
         assert_eq!(map["review"], "orders#201");
         assert_eq!(map["repo"], "orders");
@@ -1535,70 +1534,6 @@ mod maps_look {
         assert_eq!(map["now"]["state"], "Your turn");
         assert_eq!(map["now"]["part"], "review");
         assert_eq!(map["partial"], false);
-        let svg = picture["svg"].as_str().unwrap();
-        for state in [
-            "Draft",
-            "Queued",
-            "Your turn",
-            "Reviewing now",
-            "Ready for your approval",
-            "Author's turn",
-            "Approved",
-            "Reviewed, nothing found",
-            "Not reviewed",
-            "Merged",
-            "Closed",
-        ] {
-            assert!(
-                svg.contains(&format!(
-                    "data-state=\"review:{}\"",
-                    state.replace('\'', "&#x27;")
-                )),
-                "no box for {state}"
-            );
-        }
-        assert!(!svg.contains("data-state=\"pr:"), "the PR's picture");
-        assert!(picture["css"].as_str().unwrap().contains(".smap svg .b"));
-    }
-
-    #[test]
-    fn the_picture_is_served_by_part_with_no_colour_of_its_own() {
-        let w = ended_pass();
-        let server = serve(&w, T1_5);
-        let pr = get(&server, "/api/map/diagram").json();
-        let step = get(&server, "/api/map/diagram?part=step").json();
-        let none = get(&server, "/api/map/diagram?part=review");
-        server.stop();
-        let (pr_svg, step_svg) = (pr["svg"].as_str().unwrap(), step["svg"].as_str().unwrap());
-        assert!(pr_svg.contains(
-        "data-state=\"pr:Checks running\" data-id=\"checks_running\"><rect x=\"780\" y=\"698\" width=\"180\" height=\"56\""
-    ));
-        assert!(
-            pr_svg.contains("data-state=\"pr:Waits for approval\" data-id=\"waits_for_approval\"")
-        );
-        assert!(pr_svg.contains("data-state=\"pr:Ready to merge\" data-id=\"ready_to_merge\""));
-        assert!(pr_svg.contains("data-moves=\"Fixing&gt;Staged\""));
-        assert!(pr_svg.contains(">OPEN</text>"));
-        assert!(!pr_svg.contains("data-state=\"step:"));
-        assert!(step_svg.contains("data-state=\"step:Plan ready\""));
-        assert!(step_svg.contains("data-state=\"step:Stopped\""));
-        assert!(!step_svg.contains("data-state=\"pr:"));
-        assert_eq!(none.code, 400, "a part with no picture");
-        for svg in [pr_svg, step_svg] {
-            assert!(
-                !svg.replace("url(#a)", "")
-                    .replace("&#x27;", "")
-                    .contains('#'),
-                "a colour in the picture"
-            );
-            assert!(!svg.contains("<style"), "a style of its own");
-        }
-        for css in [pr["css"].as_str().unwrap(), step["css"].as_str().unwrap()] {
-            assert!(css.contains(
-                ".smap svg .ses rect { fill: var(--accent-soft); stroke: var(--accent); }"
-            ));
-            assert!(!css.contains('#'), "a colour in the rules");
-        }
     }
 }
 

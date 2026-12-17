@@ -1,8 +1,6 @@
 pub mod agy;
 mod agyanswer;
 pub mod answer;
-mod chart;
-mod chartwords;
 mod day;
 mod fivehour;
 pub mod held;

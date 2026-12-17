@@ -109,65 +109,6 @@ impl UsageLimits {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct UsageTick {
-    pub x: f64,
-    #[serde(deserialize_with = "null_default")]
-    pub label: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct UsageRing {
-    pub x: f64,
-    pub y: f64,
-    #[serde(deserialize_with = "null_default")]
-    pub kind: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct UsageMark {
-    pub x: f64,
-    pub y: Option<f64>,
-    #[serde(deserialize_with = "null_default")]
-    pub time: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct UsageView {
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    pub ymin: f64,
-    pub ymax: f64,
-    #[serde(deserialize_with = "null_default")]
-    pub yticks: Vec<f64>,
-    #[serde(deserialize_with = "null_default")]
-    pub xticks: Vec<UsageTick>,
-    #[serde(deserialize_with = "null_default")]
-    pub budget: Vec<[f64; 2]>,
-    #[serde(deserialize_with = "null_default")]
-    pub used: Vec<[f64; 2]>,
-    pub resume: Option<Vec<[f64; 2]>>,
-    pub zig: Option<Vec<[f64; 2]>>,
-    pub now: Option<[f64; 2]>,
-    #[serde(deserialize_with = "null_default")]
-    pub rings: Vec<UsageRing>,
-    pub out: Option<UsageMark>,
-    pub catch: Option<UsageMark>,
-    #[serde(deserialize_with = "null_default")]
-    pub texts: Vec<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct UsageChart {
-    pub week: UsageView,
-    pub day: UsageView,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AgyMeter {
     #[serde(deserialize_with = "null_default")]
@@ -464,7 +405,6 @@ pub struct UsageAnswer {
     pub agy_line: String,
     #[serde(rename = "agyMeters", deserialize_with = "null_default")]
     pub agy_meters: Vec<AgyMeter>,
-    pub chart: Option<UsageChart>,
     #[serde(deserialize_with = "null_default")]
     pub sources: Vec<UsageSource>,
 }

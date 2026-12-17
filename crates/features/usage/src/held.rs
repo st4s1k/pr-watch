@@ -37,10 +37,6 @@ impl Held {
         note.put(conn, &json!(on))
     }
 
-    pub fn week(conn: &Db) -> Result<bool, Failure> {
-        Self::source_week(conn, SourceId::Claude)
-    }
-
     pub fn wait_key(source: SourceId, kind: &str) -> String {
         match source {
             SourceId::Claude => kind.to_string(),

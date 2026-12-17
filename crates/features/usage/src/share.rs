@@ -146,19 +146,6 @@ impl Passes {
         self.used(since).map(|(_, units)| units).sum()
     }
 
-    pub fn average_minutes(&self, since: i64) -> Option<f64> {
-        let spans: Vec<f64> = self
-            .0
-            .iter()
-            .filter_map(|(pass, _)| {
-                let ended = pass.ended.filter(|ended| *ended >= since)?;
-                Some((ended - pass.began).to_f64().unwrap_or_default() / 60.0)
-            })
-            .collect();
-        (!spans.is_empty())
-            .then(|| spans.iter().sum::<f64>() / spans.len().to_f64().unwrap_or_default())
-    }
-
     pub fn units_of(&self, pass: &Pass) -> f64 {
         self.0
             .iter()
@@ -231,7 +218,3 @@ pub fn kind_key(kind: &str) -> &str {
         OTHER
     }
 }
-
-#[cfg(test)]
-#[path = "tests/share.rs"]
-mod tests;

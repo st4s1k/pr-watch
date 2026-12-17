@@ -42,12 +42,6 @@ pub fn usual_pace(points: &[Point]) -> Option<f64> {
     )
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Turn {
-    Pause,
-    GoOn,
-}
-
 pub struct Lines<'a> {
     pub pause: &'a dyn Fn(f64) -> f64,
     pub go_on: &'a dyn Fn(f64) -> f64,
@@ -65,14 +59,13 @@ pub struct Start {
 pub struct Zig {
     pub path: Vec<Point>,
     pub out: Option<f64>,
-    pub turns: Vec<(Turn, f64)>,
 }
 
 impl Zig {
     pub fn of(start: &Start, lines: &Lines) -> Zig {
         let k = start.rate / HOUR;
         let (mut x, mut y) = (start.at.x, start.at.y);
-        let (mut held, mut path, mut turns) = (start.held, vec![start.at], Vec::new());
+        let (mut held, mut path) = (start.held, vec![start.at]);
         while x < 100.0 && y < lines.budget - ON {
             x = (x + STEP).min(100.0);
             if x >= lines.free_from {
@@ -90,7 +83,6 @@ impl Zig {
                 } else if y <= (lines.go_on)(x) + ON {
                     held = false;
                     path.push(Point { x, y });
-                    turns.push((Turn::GoOn, x));
                 }
                 continue;
             }
@@ -99,7 +91,6 @@ impl Zig {
                 y = (lines.pause)(x);
                 held = true;
                 path.push(Point { x, y });
-                turns.push((Turn::Pause, x));
             }
         }
         let out = if y >= lines.budget - ON {
@@ -111,7 +102,7 @@ impl Zig {
             }
             None
         };
-        Zig { path, out, turns }
+        Zig { path, out }
     }
 }
 

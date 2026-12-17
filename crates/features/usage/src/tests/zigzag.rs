@@ -57,10 +57,9 @@ fn start(held: bool, rides: bool) -> Start {
 #[test]
 fn it_climbs_to_the_pause_line_waits_for_the_go_on_line_and_climbs_again() {
     let zig = climbing(&start(false, false), 100.0);
-    let turns: Vec<Turn> = zig.turns.iter().map(|turn| turn.0).collect();
-    assert_eq!(&turns[..3], [Turn::Pause, Turn::GoOn, Turn::Pause]);
-    assert!((zig.turns[0].1 - 11.11).abs() < 0.1, "{:?}", zig.turns);
-    assert!((zig.turns[1].1 - 21.11).abs() < 0.1, "{:?}", zig.turns);
+    assert!(zig.path.len() >= 4, "{:?}", zig.path);
+    assert!((zig.path[1].x - 11.11).abs() < 0.1, "{:?}", zig.path);
+    assert!((zig.path[2].x - 21.11).abs() < 0.1, "{:?}", zig.path);
     assert_eq!(zig.out, None, "the lines hold it under the budget");
 }
 
@@ -70,14 +69,12 @@ fn in_the_last_hours_nothing_holds_it_and_it_climbs_to_the_budget() {
     let out = zig.out.expect("the week runs out");
     assert!(out >= 90.0, "{out}");
     assert_eq!(zig.path.last().copied(), Some(Point { x: out, y: 25.0 }));
-    assert!(zig.turns.iter().all(|turn| turn.1 < 90.0));
 }
 
 #[test]
 fn with_the_resume_row_off_it_rides_the_pause_line_with_no_turn() {
     let zig = climbing(&start(false, true), 100.0);
-    assert_eq!(zig.turns.len(), 1, "{:?}", zig.turns);
-    assert_eq!(zig.turns[0].0, Turn::Pause);
+    assert!((zig.path[1].x - 11.11).abs() < 0.1, "{:?}", zig.path);
     let after: Vec<&Point> = zig
         .path
         .iter()
@@ -108,6 +105,5 @@ fn a_path_held_now_waits_until_the_go_on_line_reaches_it() {
             free_from: 90.0,
         },
     );
-    assert_eq!(held.turns[0].0, Turn::GoOn);
-    assert!((held.turns[0].1 - 30.0).abs() < 0.1, "{:?}", held.turns);
+    assert!((held.path[1].x - 30.0).abs() < 0.1, "{:?}", held.path);
 }

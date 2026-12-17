@@ -8,7 +8,7 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
-use prw_window::usage::{ChartView, UsageMark, UsageSource};
+use prw_window::usage::{ChartView, UsageSource};
 use std::sync::{Arc, Mutex};
 
 fn usage_window(name: &str, prw: Watching) -> Harness<'static, App> {
@@ -89,22 +89,6 @@ fn the_world_parses_into_limits_with_their_choices_and_sources() {
     assert_eq!(
         labels,
         ["Reviews", "Planning a ticket", "Building a ticket"]
-    );
-}
-
-#[test]
-fn a_chart_with_no_week_budget_is_null_and_the_marks_of_a_week_that_runs_out_parse() {
-    let mut text: serde_json::Value = serde_json::from_str(common::watching::USAGE_WORLD).unwrap();
-    text["chart"] = serde_json::Value::Null;
-    text["failed"] = serde_json::json!("the plan did not answer");
-    let answer = prw_window::usage::UsageAnswer::parse(&text.to_string()).unwrap();
-    assert!(answer.chart.is_none(), "a null chart reads as none");
-    assert_eq!(answer.failed.as_deref(), Some("the plan did not answer"));
-    let mark: UsageMark =
-        serde_json::from_str(r#"{"x": 88.5, "time": "Sat 21:10"}"#).expect("a mark");
-    assert_eq!(
-        (mark.x, mark.y, mark.time.as_str()),
-        (88.5, None, "Sat 21:10")
     );
 }
 
@@ -203,7 +187,6 @@ fn a_failed_read_keeps_the_answer_and_says_why() {
 fn a_plan_that_cannot_be_read_says_why_in_amber_and_keeps_the_sessions() {
     let mut answer = usage_world();
     answer.failed = Some("The plan did not answer since 14:30: 401".into());
-    answer.chart = None;
     answer.sources.clear();
     let (prw, _) = Watching::new();
     let harness = usage_window(
@@ -249,7 +232,6 @@ fn the_read_switch_saves_usage_read_and_shows_the_press_before_prw_answers() {
 fn with_the_read_off_on_claude_only_the_gate_controls_are_greyed() {
     let mut answer = usage_world();
     answer.read = false;
-    answer.chart = None;
     answer.sources.clear();
     answer.kinds.clear();
     answer.lines = vec!["Turn on the read to see your plan and this in %.".into()];

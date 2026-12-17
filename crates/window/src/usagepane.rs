@@ -4,7 +4,7 @@ use crate::usage::{
     CachedKpis, ChartView, SourceKpis, UsageAnswer, UsageDrawCache, UsageKey, UsageSource,
     UsageState,
 };
-use crate::usagechart::{SourceChartView, UsageChartView};
+use crate::usagechart::SourceChartView;
 use crate::usagegate::UsageGate;
 use eframe::egui::{
     containers::Sides, scroll_area::ScrollBarVisibility, style::ScrollStyle, Frame, Margin,
@@ -106,15 +106,10 @@ impl UsagePane<'_> {
             self.sources_section(ui, answer, source, controls_on, go);
         } else {
             Self::legacy_numbers(ui, answer, read);
-            if let Some(chart) = &answer.chart {
-                ui.add_space(theme::KIT_SECTION_GAP);
-                self.legacy_chart(ui, chart, controls_on, answer, go);
-            } else {
-                ui.add_space(theme::KIT_SECTION_GAP);
-                ui.horizontal_wrapped(|ui| {
-                    UsageGate::mode_pick(ui, state, &answer.limits, controls_on, go);
-                });
-            }
+            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.horizontal_wrapped(|ui| {
+                UsageGate::mode_pick(ui, state, &answer.limits, controls_on, go);
+            });
         }
         ui.add_space(theme::KIT_SECTION_GAP);
         UsageGate::show(ui, state, &answer.limits, controls_on, go);
@@ -396,34 +391,6 @@ impl UsagePane<'_> {
                     });
             });
         }
-    }
-
-    fn legacy_chart(
-        &self,
-        ui: &mut Ui,
-        chart: &crate::usage::UsageChart,
-        controls_on: bool,
-        answer: &UsageAnswer,
-        go: &mut Option<UsageGo>,
-    ) {
-        let view = match self.state.view {
-            ChartView::Day => ChartView::Day,
-            ChartView::Week | ChartView::FiveHour => ChartView::Week,
-        };
-        ui.horizontal_wrapped(|ui| {
-            if let Some(picked) = chart_pick(ui, view.word(), false) {
-                if let Some(next) = ChartView::from_word(picked) {
-                    *go = Some(UsageGo::View(next));
-                }
-            }
-            UsageGate::mode_pick(ui, self.state, &answer.limits, controls_on, go);
-        });
-        ui.add_space(theme::ROW_GAP);
-        let shown = match view {
-            ChartView::Day => &chart.day,
-            ChartView::Week | ChartView::FiveHour => &chart.week,
-        };
-        UsageChartView { view: shown }.show(ui);
     }
 
     fn kinds_table(ui: &mut Ui, answer: &UsageAnswer, go: &mut Option<UsageGo>) {

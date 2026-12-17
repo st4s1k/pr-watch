@@ -12,9 +12,7 @@ use serde_json::{json, Value};
 
 use crate::agy::{AgyAnswer, AgyPoolReading, SourceId};
 pub use crate::agy::{AgyUsage, RealAgyUsage};
-use crate::chart;
 use crate::held::Held;
-use crate::hold;
 use crate::limits::{self, Limits, Mode};
 use crate::reading::{Current, Reading};
 use crate::series::Series;
@@ -114,33 +112,6 @@ impl<'a> Answer<'a> {
         UsageWords::limits_head(&parts)
     }
 
-    fn drawn(
-        &self,
-        limits: &Limits,
-        found: &Reading,
-        per_point: Option<f64>,
-        used: Option<f64>,
-    ) -> Result<Value, Failure> {
-        let (conn, passes, now) = (&*self.conn, &self.passes, self.now);
-        let (Some(per_point), Some(used)) = (per_point, used) else {
-            return Ok(Value::Null);
-        };
-        let last7 = now - Span::Week.length();
-        let rows = passes.by_kind(last7);
-        let facts = chart::Facts {
-            limits,
-            week_reset: found.week_reset,
-            points: &Series::read(conn)?,
-            now,
-            used,
-            one: hold::average_all(&rows) / per_point,
-            minutes: passes.average_minutes(last7),
-            running: hold::owed_units(passes, &rows) / per_point,
-            held: Held::week(conn)?,
-        };
-        Ok(facts.chart().unwrap_or(Value::Null))
-    }
-
     pub fn json(self) -> Result<Value, Failure> {
         let (state_dir, now) = (self.state_dir, self.now);
         let used = Providers::new(state_dir).used_clis();
@@ -194,7 +165,6 @@ impl<'a> Answer<'a> {
             "waits": waits_line,
             "agyLine": agy_line,
             "agyMeters": agy_meters,
-            "chart": null,
             "sources": []
         });
         let mut sources = Vec::new();
@@ -249,7 +219,6 @@ impl<'a> Answer<'a> {
                     base["kinds"] = json!(rows);
                     base["limits"] = Self::view(&limits, self.line_now(&limits, &found));
                     base["head"] = json!(self.head(&limits, &found, per_point));
-                    base["chart"] = self.drawn(&limits, &found, per_point[0], shares[0])?;
 
                     let snaps = Series::read_snaps(self.conn, SourceId::Claude)?;
                     let held_week = Held::source_week(self.conn, SourceId::Claude)?;

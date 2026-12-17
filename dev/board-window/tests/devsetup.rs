@@ -290,13 +290,17 @@ fn a_wrong_part_prints_the_parts_and_exits_2() {
     let text = said(&out);
     for part in [
         "work", "state", "agent", "board", "hooks", "memory", "githooks", "rust", "mirror",
-        "sonar", "ci", "macos", "check",
+        "sonar", "macos", "check",
     ] {
         assert!(
             text.contains(&format!("\n{part} ")) || text.starts_with(&format!("{part} ")),
             "{part} missing in: {text}"
         );
     }
+    assert!(
+        !text.contains("\nci ") && !text.starts_with("ci "),
+        "ci still listed in: {text}"
+    );
     let _ = fs::remove_dir_all(&top);
 }
 
@@ -586,4 +590,117 @@ The watch, in every prompt: "<Mode> watch. Check the devboard's Lanes."
     assert!(plain.contains("## Gotchas"), "{plain}");
     assert!(plain.contains("1. Run `prw-dev run mode"), "{plain}");
     assert!(plain.contains("2. Confirm in one line"), "{plain}");
+}
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf()
+}
+
+fn walk_text_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if path.is_dir() {
+            if matches!(
+                name.as_ref(),
+                "target" | "node_modules" | ".git" | "shots" | "mockups"
+            ) {
+                continue;
+            }
+            walk_text_files(&path, out);
+        } else if path.is_file() {
+            out.push(path);
+        }
+    }
+}
+
+#[test]
+fn ci_is_no_longer_a_setup_part() {
+    let (top, repo) = clone("no-ci");
+    let out = setup(&top, &repo, "ci", &[]);
+    assert_eq!(out.status.code(), Some(2), "{}", said(&out));
+    let text = said(&out);
+    assert!(
+        !text.contains("\nci ") && !text.starts_with("ci "),
+        "ci still listed in: {text}"
+    );
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
+fn no_source_names_self_hosted_ci_runners() {
+    let root = repo_root();
+    let needles = [
+        concat!("actions/runners/", "registration-token"),
+        concat!("actions-runner", "-prw"),
+        concat!("prw-linux", "-runner"),
+    ];
+    let mut files = Vec::new();
+    for sub in ["dev", "bin", ".github", "docs"] {
+        walk_text_files(&root.join(sub), &mut files);
+    }
+    let mut hits = Vec::new();
+    for file in files {
+        let Ok(text) = fs::read_to_string(&file) else {
+            continue;
+        };
+        for needle in needles {
+            if text.contains(needle) {
+                hits.push(format!("{}: {needle}", file.display()));
+            }
+        }
+    }
+    assert!(
+        hits.is_empty(),
+        "self-hosted runner references remain:\n{}",
+        hits.join("\n")
+    );
+}
+
+#[test]
+fn dev_tools_doc_names_no_ci_runner_setup() {
+    let text = read(&repo_root().join("docs/development/dev-tools.md"));
+    let setup_ci = concat!("setup ", "ci");
+    let win_pass = concat!("--windows", "logonpassword");
+    assert!(
+        !text.contains(setup_ci),
+        "dev-tools.md still mentions {setup_ci}"
+    );
+    assert!(
+        !text.contains(win_pass),
+        "dev-tools.md still mentions {win_pass}"
+    );
+}
+
+#[test]
+fn workflows_never_use_self_hosted_runners() {
+    let dir = repo_root().join(".github/workflows");
+    let mut hits = Vec::new();
+    for entry in fs::read_dir(&dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("yml") {
+            continue;
+        }
+        let text = read(&path);
+        for (i, line) in text.lines().enumerate() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("runs-on:") && trimmed.contains("self-hosted") {
+                hits.push(format!("{}:{}: {trimmed}", path.display(), i + 1));
+            }
+        }
+    }
+    assert!(
+        hits.is_empty(),
+        "workflow uses self-hosted runner:\n{}",
+        hits.join("\n")
+    );
 }

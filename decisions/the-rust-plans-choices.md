@@ -22,3 +22,6 @@ queue has its own number of workers" says. Was: live sessions capped by a settin
 
 Then (2026-11-17): the rust workflow on the github.com copy is disabled, and its file stays. Windows and Linux give no
 verdict until it is turned on again. Its last 19 runs were all cancelled.
+
+Then (2026-12-17, topic security-tokens-updates-network): no self-hosted runner is set up any more; Windows, Linux and
+macOS jobs run on GitHub's own machines. Why: the repo is public and a fork PR can run a job on a self-hosted runner.

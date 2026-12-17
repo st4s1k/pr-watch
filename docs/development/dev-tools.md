@@ -99,14 +99,7 @@ and the split"): a Refactor item ships on this Mac's cargo, never on the other s
 the watchdog starts `prw-dev run systems-day` (session `pr-watch-systems`, `board-window/src/cmds/systemsday.rs`): when main's head changed `crates/` since the
 last run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
 (`board-window/src/cmds/systemsrun.rs`). The workflow also runs nightly at 03:00 UTC on `main` and runs `prw-window --features dev` tests on macOS and Linux. A system that fails is one line in queue.log and one notification on the dev board, once per sha;
-one that does not answer is a line and nothing more. `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` is on: each failing system queues one `S · bug` item in `bugs`, skipped when an open or parked `bugs` item already covers that system and error. `prw-dev run setup ci` sets
-up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, once:
-1. Install Git for Windows and rustup (the minimal profile, with `rustfmt` and `clippy`).
-2. On the copy: Settings › Actions › Runners › New runner › Windows; download the zip and unpack it.
-3. Get a token there; run `config.cmd --url https://github.com/st4s1k/pr-watch --token <token> --labels Windows --runasservice --windowslogonaccount <your Windows user> --windowslogonpassword <its password>`
-   (as that user, so the service finds your cargo; the default account has none).
-4. The runner then runs as a service; check it shows Idle on that page.
-5. Its name is up to you; the workflow picks it by the labels `self-hosted` and `Windows`.
+one that does not answer is a line and nothing more. `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` is on: each failing system queues one `S · bug` item in `bugs`, skipped when an open or parked `bugs` item already covers that system and error.
 
 ## Layout
 

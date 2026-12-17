@@ -1,7 +1,6 @@
 pub(crate) mod agent;
 pub mod board;
 mod builds;
-mod ci;
 pub mod exclude;
 mod folders;
 pub mod hooks;
@@ -14,7 +13,6 @@ use crate::cmds::devhome::DevHome;
 use agent::LaunchAgent;
 use board::BoardTools;
 use builds::BuildsPart;
-use ci::CiRunners;
 use folders::Folders;
 use hooks::SessionHooks;
 use machine::Machine;
@@ -26,7 +24,7 @@ use ticketboard::TicketBoard;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const PARTS: [(&str, &str); 15] = [
+const PARTS: [(&str, &str); 14] = [
     ("work", "the work folders, together in pr-watch-work.noindex beside the clone (Spotlight skips a name ending in .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a worktree of this clone at origin/main; and ~/.pr-watch-dev/queue, the worktree of the branch queue"),
     ("builds", "the builds disk: ~/.pr-watch-dev/prw-builds.sparseimage, a sparse APFS image made and attached without sudo at ~/.pr-watch-dev/prw-builds, its fsevents log off; the runners' cargo builds put their target folders there"),
     ("state", "the local files (state, sessions, topics, queue, mockups, usage, shots) moved once from dev/ to ~/.pr-watch-dev, while the runners are stopped; ~/.pr-watch-dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json) where it has none; a Mac whose runner never ran also gets STOPPED, its runner waits for Start on the dev board"),
@@ -39,7 +37,6 @@ const PARTS: [(&str, &str); 15] = [
     ("rust", "Rust (rustup, the minimal profile, both Mac targets), the pinned cargo-nextest and cargo-sweep"),
     ("mirror", "where origin has a second push address on github.com (the personal copy), git config prwatch.afterRelease, so bin/release.sh copies each release there; run once when set, to catch up"),
     ("sonar", "SonarQube for the releases' scan: the sonar CLI linked in ~/.local/bin, host.docker.internal in /etc/hosts, Docker, the server at localhost:9000 and the CLI's login; it prints what is missing and runs no sudo and no login"),
-    ("ci", "the three systems' runners for the github.com copy: Actions on there, a macOS runner in ~/actions-runner-prw and a Linux runner in Docker (prw-linux-runner), each only when not there yet"),
     ("macos", "times the first start of a tiny new program; over 1 s, one line says to add your terminal under System Settings › Privacy & Security › Developer Tools; it never fails setup"),
     ("check", "GitHub token in the Keychain for origin's host, Claude Code or Antigravity logged in, the strings check's words file there (~/.pr-watch-dev/strings.txt, copied by hand from another Mac); for each one missing, the one command that fixes it"),
 ];
@@ -213,7 +210,6 @@ impl Setup {
                 "rust" => Machine::rust(&mut s),
                 "mirror" => Mirror::part(&mut s),
                 "sonar" => Machine::sonar(&mut s),
-                "ci" => CiRunners::ensure(&mut s),
                 "macos" => FirstStart::ensure(&mut s),
                 _ => Machine::check(&mut s),
             }

@@ -2125,6 +2125,7 @@ mod status_threads {
     }
 
     fn review(w: &World, words: &[&str]) {
+        common::ghworld::review_session(&w.s, "s1", "orders#301");
         let run = w.run(&[("PR_WATCH_BACKGROUND", "s1")], "", words);
         assert_eq!(run.code, 0, "{}{}", run.out, run.err);
     }

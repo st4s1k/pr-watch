@@ -2961,6 +2961,7 @@ mod word_checks_first {
             assert_eq!(run.code, code, "{words:?}: {}", run.err);
             assert!(run.err.contains(line), "{words:?}: {}", run.err);
         }
+        common::ghworld::review_session(&s, session_name().1, "orders#7");
         let run = s.prw_with(
             &[session_name()],
             "",
@@ -3049,6 +3050,7 @@ mod word_checks_first {
             assert_eq!(run.code, code, "{words:?}: {}", run.err);
             assert!(run.err.contains(line), "{words:?}: {}", run.err);
         }
+        common::ghworld::review_session(&s, session_name().1, "orders#7");
         for (words, line) in [
         (
             &["review", "limit", "orders", "7"][..],

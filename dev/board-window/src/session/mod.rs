@@ -453,32 +453,7 @@ impl<'a> Session<'a> {
             } else {
                 String::new()
             };
-            let skip_why = if quota.gated == Gated::Subscription && step != Step::Subscription {
-                let figs = crate::cmds::usage::gate::GateRun::figures(&quota.why);
-                if !skip_told {
-                    let taken = if on_agy && !agy_model.is_empty() {
-                        format!("{} {}", step.short_name(), Settings::shown(&agy_model))
-                    } else {
-                        step.short_name().to_string()
-                    };
-                    let detail = if figs.is_empty() {
-                        String::new()
-                    } else {
-                        format!(" ({figs})")
-                    };
-                    self.state.say(&format!(
-                        "  {label} session: Claude subscription is skipped, the usage gate has no room{detail}, it runs on {taken}"
-                    ));
-                    skip_told = true;
-                }
-                if figs.is_empty() {
-                    "Claude subscription skipped: usage gate".to_string()
-                } else {
-                    format!("Claude subscription skipped: usage gate ({figs})")
-                }
-            } else {
-                String::new()
-            };
+            let skip_why = self.gate_skip_why(label, step, &agy_model, &quota, &mut skip_told);
             if !sid.is_empty() && sid_agy != on_agy {
                 sid.clear();
                 sid_dir.clear();
@@ -1137,6 +1112,41 @@ impl<'a> Session<'a> {
         (walk.waits(masters) && !steps.iter().any(|s| self.sources.ready(s)))
             || quota.gated.any()
             || self.rule(walk).skips_subscription(steps)
+    }
+
+    fn gate_skip_why(
+        &self,
+        label: &str,
+        step: Step,
+        agy_model: &str,
+        quota: &QuotaPick,
+        skip_told: &mut bool,
+    ) -> String {
+        if quota.gated != Gated::Subscription || step == Step::Subscription {
+            return String::new();
+        }
+        let figs = crate::cmds::usage::gate::GateRun::figures(&quota.why);
+        if !*skip_told {
+            let taken = if matches!(step, Step::Agy(..)) && !agy_model.is_empty() {
+                format!("{} {}", step.short_name(), Settings::shown(agy_model))
+            } else {
+                step.short_name().to_string()
+            };
+            let detail = if figs.is_empty() {
+                String::new()
+            } else {
+                format!(" ({figs})")
+            };
+            self.state.say(&format!(
+                "  {label} session: Claude subscription is skipped, the usage gate has no room{detail}, it runs on {taken}"
+            ));
+            *skip_told = true;
+        }
+        if figs.is_empty() {
+            "Claude subscription skipped: usage gate".to_string()
+        } else {
+            format!("Claude subscription skipped: usage gate ({figs})")
+        }
     }
 
     fn held_wait_line(

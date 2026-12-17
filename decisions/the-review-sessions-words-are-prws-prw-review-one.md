@@ -35,3 +35,4 @@ said "rebuild means no template". A built-in template still needs a rebuild to r
 Then (2026-11-09): the stepper and an open "How this review works" fold are back; see that entry's Then of 12:50.
 Then (2026-11-04), see "The review lock shows its six steps as rows from step 1": the lock holds one row per step from
 step 1, and "How this review works" is no fold. Was: "How this review works" as its own closed fold, from step 1.
+Then (2026-12-17, topic security-outside-text): a review session's words work only on its own PR.

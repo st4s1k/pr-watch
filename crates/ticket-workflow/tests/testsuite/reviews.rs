@@ -1279,6 +1279,7 @@ mod reviews_fold_old {
     }
 
     fn start(s: &Sandbox) {
+        common::ghworld::review_session(s, "s1", "orders#301");
         let run = s.prw_with(
             &[
                 ("PR_WATCH_BACKGROUND", "s1"),
@@ -1818,6 +1819,7 @@ mod reviews_lock_note {
     }
 
     fn prw(s: &Sandbox, words: &[&str]) -> Run {
+        common::ghworld::review_session(s, "s1", "orders#301");
         let env = [
             ("PR_WATCH_BACKGROUND", "s1"),
             ("PRW_NOW", "2026-10-29T15:09:00Z"),
@@ -5702,6 +5704,7 @@ mod reviews_words {
         ),
     ]);
         s.world(&json!({ "answers": answers }).to_string());
+        common::ghworld::review_session(s, "s1", "orders#301");
     }
 
     fn starter(login: &str) -> String {
@@ -5710,6 +5713,7 @@ mod reviews_words {
     }
 
     fn prw(s: &Sandbox, session: &str, words: &[&str]) -> Run {
+        common::ghworld::review_session(s, session, "orders#301");
         s.prw_with(&[("PR_WATCH_BACKGROUND", session)], "", words)
     }
 
@@ -6906,6 +6910,7 @@ mod review_bands {
     }
 
     fn as_session(w: &World, words: &[&str]) {
+        common::ghworld::review_session(&w.s, session_name(), "acme-orders#171");
         *w.now.borrow_mut() = T1.into();
         let run = w.run(
             &[
@@ -7505,6 +7510,7 @@ mod review_words {
     #[test]
     fn a_position_said_again_goes_to_you_and_your_session_answers_it_no_more() {
         let w = told();
+        common::ghworld::review_session(&w.s, review_id(), "orders#167");
         assert_eq!(
             at(
                 &w,
@@ -8555,6 +8561,7 @@ mod leftovers_locks {
     }
 
     fn prw(s: &Sandbox, words: &[&str]) -> Run {
+        common::ghworld::review_session(s, "s1", "orders#301");
         s.prw_with(&[("PR_WATCH_BACKGROUND", "s1")], "", words)
     }
 
@@ -8709,6 +8716,7 @@ mod act_review_post {
     }
 
     fn prw(s: &Sandbox, words: &[&str]) -> Run {
+        common::ghworld::review_session(s, "s1", "orders#301");
         s.prw_with(&[("PR_WATCH_BACKGROUND", "s1")], "", words)
     }
 

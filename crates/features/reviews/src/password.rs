@@ -80,6 +80,42 @@ impl<'a> PassWord<'a> {
         ShortPost::of(p.state_dir, p.host.ok(), p.host.ok(), close)
     }
 
+    fn session_record(
+        conn: &prw_store::store::Db,
+        session_id: &str,
+    ) -> Result<Option<Record>, Failure> {
+        match session_id.parse() {
+            Ok(sid) => Record::get(conn, &sid).map_err(usage),
+            Err(_) => Ok(None),
+        }
+    }
+
+    fn own_pr(conn: &prw_store::store::Db, session_id: &str, pr: &PrKey) -> Result<(), Failure> {
+        if session_id.is_empty() {
+            return Ok(());
+        }
+        let key = pr.to_string();
+        match Self::session_record(conn, session_id)? {
+            Some(one) if one.pr == key => Ok(()),
+            _ => Err(refused(format!("{key} is not your PR"))),
+        }
+    }
+
+    fn own_repo(conn: &prw_store::store::Db, session_id: &str, repo: &Repo) -> Result<(), Failure> {
+        if session_id.is_empty() {
+            return Ok(());
+        }
+        let matches = Self::session_record(conn, session_id)?
+            .and_then(|one| one.pr.parse::<PrKey>().ok())
+            .and_then(|pr| pr.repo_name())
+            .is_some_and(|name| name == repo.name);
+        if matches {
+            Ok(())
+        } else {
+            Err(refused(format!("{} is not your PR", repo.name)))
+        }
+    }
+
     pub fn run(&self, ctx: &mut Ctx, said: Parsed<Pass>) -> Reply {
         let p = &self.parts;
         let close = Close::of(p.state_dir, p.sessions, p.programs);
@@ -97,9 +133,11 @@ impl<'a> PassWord<'a> {
                 ctx,
                 &PrKey::said(self.watched(repo)?.name.as_str(), pr)?.to_string(),
             ),
-            Pass::Resolve { repo, thread } => self
-                .words(&close)?
-                .resolve_own(&self.watched(repo)?, thread),
+            Pass::Resolve { repo, thread } => {
+                let repo = self.watched(repo)?;
+                Self::own_repo(ctx.conn, &session_id, &repo)?;
+                self.words(&close)?.resolve_own(&repo, thread)
+            }
             Pass::Reply {
                 repo,
                 pr,
@@ -108,12 +146,14 @@ impl<'a> PassWord<'a> {
             } => {
                 let repo = self.watched(repo)?;
                 let pr = PrKey::said(repo.name.as_str(), pr)?;
+                Self::own_pr(ctx.conn, &session_id, &pr)?;
                 self.words(&close)?.reply(&repo, &pr, thread, file)
             }
             Pass::OnPr { repo, pr, step } => {
                 let repo: Repo = self.watched(repo)?;
                 let pr = PrKey::said(repo.name.as_str(), pr)?;
                 let id = in_session()?;
+                Self::own_pr(ctx.conn, id, &pr)?;
                 self.on_pr(ctx, &repo, &pr, step?, id, &close)
             }
         }
@@ -274,3 +314,7 @@ impl<'a> PassWord<'a> {
         )
     }
 }
+
+#[cfg(test)]
+#[path = "tests/password.rs"]
+mod tests;

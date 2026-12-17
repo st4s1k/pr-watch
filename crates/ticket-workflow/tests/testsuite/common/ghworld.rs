@@ -370,3 +370,15 @@ pub fn ticket_session(s: &testkit::Sandbox, ticket: &str) {
     })
     .unwrap();
 }
+
+pub fn review_session(s: &testkit::Sandbox, id: &str, pr: &str) {
+    let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+    db.write(|tx| {
+        tx.exec(
+            "INSERT OR IGNORE INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+         VALUES (?1, 'review', '', ?2, '', '', '', 1, 'ended')",
+            [id, pr],
+        )
+    })
+    .unwrap();
+}

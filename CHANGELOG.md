@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session's words work only on the pull request it was started for
+
+- **Fixed** A review session now reads, comments on and approves only the pull request it was started for.
+
 ### Claude's settings file keeps its private rights
 
 - **Fixed** PR Watch keeps the file rights of Claude's settings file in your home folder when it adds a trusted folder for a session.

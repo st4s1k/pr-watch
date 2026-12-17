@@ -8,6 +8,7 @@ pub(super) struct Call {
     pub headers: Vec<(&'static str, String)>,
     pub json: Option<Value>,
     pub limit: Duration,
+    pub retryable: bool,
 }
 
 impl Call {
@@ -18,6 +19,7 @@ impl Call {
             headers: Vec::new(),
             json: None,
             limit,
+            retryable: true,
         }
     }
 
@@ -29,10 +31,20 @@ impl Call {
         }
     }
 
+    pub fn mutate(path: &str, json: Value, limit: Duration) -> Call {
+        Call {
+            method: "POST",
+            json: Some(json),
+            retryable: false,
+            ..Call::get(path, limit)
+        }
+    }
+
     pub fn write(method: &'static str, path: &str, json: Option<Value>, limit: Duration) -> Call {
         Call {
             method,
             json,
+            retryable: false,
             ..Call::get(path, limit)
         }
     }

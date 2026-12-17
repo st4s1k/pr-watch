@@ -285,6 +285,8 @@ fn a_pr_stopped_twice_waits() {
             },
             repos: &[],
             failed: &[],
+            main_shas: Round::no_shas(),
+            jira_me: None,
             found: &mut found,
         };
         let parts = RunParts {

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use prw_core::git::{said, Git};
@@ -19,6 +20,7 @@ pub(crate) struct RefSync<'a> {
     state_dir: Option<&'a StateDir>,
     jira_site: String,
     board: Option<&'a dyn TicketBoard>,
+    known_tips: Option<&'a HashMap<String, String>>,
 }
 
 struct OriginHead {
@@ -34,7 +36,13 @@ impl<'a> RefSync<'a> {
             state_dir: None,
             jira_site: String::new(),
             board: None,
+            known_tips: None,
         }
+    }
+
+    pub(crate) fn with_known_tips(mut self, tips: &'a HashMap<String, String>) -> Self {
+        self.known_tips = Some(tips);
+        self
     }
 
     pub(crate) fn with_confluence(
@@ -115,9 +123,34 @@ impl<'a> RefSync<'a> {
         .ok_or_else(|| Error::Git(format!("origin/{branch} names no commit here")))
     }
 
-    fn fetched(&self) -> Result<(String, String, Option<String>), Error> {
+    fn fetched(&self, name: &str) -> Result<(String, String, Option<String>), Error> {
         let git = self.git()?;
         let dir = Path::new(self.path);
+        let mut remote_loaded: Option<Option<String>> = None;
+        if let Some(tips) = self.known_tips {
+            let url = git.remote_url(dir);
+            let known = url
+                .as_deref()
+                .and_then(RefRead::web_url)
+                .map(|web| web.to_ascii_lowercase())
+                .and_then(|key| tips.get(&key))
+                .or_else(|| tips.get(&name.to_ascii_lowercase()));
+            if let Some(remote_sha) = known {
+                if let Ok(branch) = self.default_branch(None) {
+                    let web = url.as_deref().and_then(RefRead::github_web_url);
+                    let tip = if self.tip(&branch).ok().as_deref() == Some(remote_sha.as_str()) {
+                        remote_sha.clone()
+                    } else {
+                        git.fetch_ref(dir, &branch).map_err(|why| {
+                            Error::Refused(format!("fetch failed: {}", said(why)))
+                        })?;
+                        self.tip(&branch)?
+                    };
+                    return Ok((tip, branch, web));
+                }
+            }
+            remote_loaded = Some(url);
+        }
         let listed = git
             .origin_symrefs(dir)
             .map_err(|why| Error::Refused(format!("fetch failed: {}", said(why))))?;
@@ -134,9 +167,8 @@ impl<'a> RefSync<'a> {
                 self.tip(&origin.branch)?
             }
         };
-        let web = git
-            .remote_url(dir)
-            .and_then(|remote| RefRead::github_web_url(&remote));
+        let remote = remote_loaded.unwrap_or_else(|| git.remote_url(dir));
+        let web = remote.as_deref().and_then(RefRead::github_web_url);
         Ok((tip, origin.branch, web))
     }
 
@@ -192,7 +224,7 @@ impl<'a> RefSync<'a> {
                 }
                 Err(why) => failed(&mut record, &why.to_string(), &now),
             },
-            Kind::Git => match self.fetched() {
+            Kind::Git => match self.fetched(name) {
                 Ok((sha, branch, web)) => {
                     recorded(&mut record, &sha, Some(&branch), web.as_deref(), &now);
                 }

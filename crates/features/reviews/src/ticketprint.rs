@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use prw_core::jira::ticket::Ticket;
-use prw_core::ticketboard::{TicketBoard, TicketScope};
+use prw_core::ticketboard::{RoundMe, TicketBoard, TicketScope};
 use prw_jira::OwnComments;
 use prw_pr::engine::{Ctx, PrivateHead};
 use prw_store::keep;
@@ -54,11 +54,18 @@ type Read = (BTreeMap<String, Value>, Option<Decided>);
 
 pub struct TicketPrint<'a> {
     board: Option<&'a dyn TicketBoard>,
+    me: Option<&'a RoundMe>,
 }
 
 impl<'a> TicketPrint<'a> {
     pub fn of(board: Option<&'a dyn TicketBoard>) -> Self {
-        Self { board }
+        Self { board, me: None }
+    }
+
+    #[must_use]
+    pub fn with_me(mut self, me: Option<&'a RoundMe>) -> Self {
+        self.me = me;
+        self
     }
 
     pub(crate) fn short_hash(value: &Value) -> String {
@@ -114,8 +121,11 @@ impl<'a> TicketPrint<'a> {
 
     fn board_for(&self) -> Option<(&'a dyn TicketBoard, String)> {
         let board = self.board?;
-        let me = board
-            .me()
+        let fetched = match self.me {
+            Some(me) => me.get(board),
+            None => board.me(),
+        };
+        let me = fetched
             .ok()
             .and_then(|me| me.account_id)
             .map(|id| id.to_string())

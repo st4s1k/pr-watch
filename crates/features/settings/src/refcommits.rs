@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
@@ -17,6 +18,7 @@ pub struct RefCommits<'a> {
     repos: RefRepos<'a>,
     git: Option<&'a dyn Git>,
     board: Option<&'a dyn TicketBoard>,
+    known_tips: Option<&'a HashMap<String, String>>,
 }
 
 impl<'a> RefCommits<'a> {
@@ -26,12 +28,19 @@ impl<'a> RefCommits<'a> {
             repos: RefRepos::of(state_dir),
             git,
             board: None,
+            known_tips: None,
         }
     }
 
     #[must_use]
     pub fn with_board(mut self, board: Option<&'a dyn TicketBoard>) -> Self {
         self.board = board;
+        self
+    }
+
+    #[must_use]
+    pub fn with_known_tips(mut self, tips: &'a HashMap<String, String>) -> Self {
+        self.known_tips = Some(tips);
         self
     }
 
@@ -70,9 +79,15 @@ impl<'a> RefCommits<'a> {
                     let dispatch = dispatch.clone();
                     scope.spawn(move || {
                         tracing::dispatcher::with_default(&dispatch, || {
-                            RefSync::of(path, self.git)
-                                .with_confluence(self.state_dir, site.to_string(), self.board)
-                                .sync_one(name, before)
+                            let mut sync = RefSync::of(path, self.git).with_confluence(
+                                self.state_dir,
+                                site.to_string(),
+                                self.board,
+                            );
+                            if let Some(tips) = self.known_tips {
+                                sync = sync.with_known_tips(tips);
+                            }
+                            sync.sync_one(name, before)
                         })
                     })
                 })

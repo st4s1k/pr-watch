@@ -1,4 +1,5 @@
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use reqwest::blocking::Client;
 use reqwest::header::HeaderMap;
@@ -11,9 +12,15 @@ use prw_core::process::{self, Failed};
 const REASON: usize = 300;
 const PAGES: usize = 100;
 const CONNECT_LIMIT: Duration = Duration::from_secs(10);
+const RETRY_WAITS: [Duration; 3] = [
+    Duration::from_secs(2),
+    Duration::from_secs(4),
+    Duration::from_secs(8),
+];
 
 pub(super) struct Api {
     client: Client,
+    sleep: Arc<dyn Fn(Duration) + Send + Sync>,
 }
 
 struct SendErr {
@@ -93,7 +100,16 @@ impl Api {
             .connect_timeout(limit)
             .build()
             .map_err(|why| Failed::Said(format!("the HTTPS client cannot start: {why}")))?;
-        Ok(Api { client })
+        Ok(Api {
+            client,
+            sleep: Arc::new(std::thread::sleep),
+        })
+    }
+
+    #[cfg(test)]
+    pub(super) fn with_sleep(mut self, sleep: impl Fn(Duration) + Send + Sync + 'static) -> Self {
+        self.sleep = Arc::new(sleep);
+        self
     }
 
     pub fn base(host: &str) -> String {
@@ -248,6 +264,21 @@ impl Api {
         self.post_graphql(host, Keychain::get(host).as_deref(), &call)
     }
 
+    pub fn mutate(
+        &self,
+        host: &str,
+        query: &str,
+        variables: &Value,
+        limit: Duration,
+    ) -> Result<String, Failed> {
+        let call = Call::mutate(
+            &Self::graphql_url(host),
+            json!({"query": query, "variables": variables}),
+            limit,
+        );
+        self.post_graphql(host, Keychain::get(host).as_deref(), &call)
+    }
+
     fn post_graphql(&self, host: &str, token: Option<&str>, call: &Call) -> Result<String, Failed> {
         let limit = Self::limit(call);
         let what = format!("{} {}", call.method, endpoint(&call.path));
@@ -257,10 +288,13 @@ impl Api {
             what = what.as_str(),
             status = tracing::field::Empty,
             ok = tracing::field::Empty,
-            why = tracing::field::Empty
+            why = tracing::field::Empty,
+            tries = tracing::field::Empty
         )
         .entered();
-        let answer = match self.send(host, token, call, limit) {
+        let (result, tries) = self.send_with_retry(host, token, call, limit);
+        span.record("tries", tries);
+        let answer = match result {
             Ok(answer) => answer,
             Err(err) => {
                 Self::record_span(&span, err.status, false, Some(err.why));
@@ -299,10 +333,13 @@ impl Api {
             what = what.as_str(),
             status = tracing::field::Empty,
             ok = tracing::field::Empty,
-            why = tracing::field::Empty
+            why = tracing::field::Empty,
+            tries = tracing::field::Empty
         )
         .entered();
-        match self.send(host, token, call, limit) {
+        let (result, tries) = self.send_with_retry(host, token, call, limit);
+        span.record("tries", tries);
+        match result {
             Ok(answer) => {
                 let good = Self::is_good_status(answer.status);
                 Self::record_span(&span, Some(answer.status), good, (!good).then_some("http"));
@@ -311,6 +348,36 @@ impl Api {
             Err(err) => {
                 Self::record_span(&span, err.status, false, Some(err.why));
                 Err(err.failed)
+            }
+        }
+    }
+
+    fn send_with_retry(
+        &self,
+        host: &str,
+        token: Option<&str>,
+        call: &Call,
+        limit: Duration,
+    ) -> (Result<Answer, SendErr>, u64) {
+        let began = Instant::now();
+        let mut tries = 0u64;
+        loop {
+            tries += 1;
+            let left = limit.saturating_sub(began.elapsed());
+            match self.send(host, token, call, left) {
+                Ok(answer) => return (Ok(answer), tries),
+                Err(err) => {
+                    let within_tries = usize::try_from(tries).is_ok_and(|n| n <= RETRY_WAITS.len());
+                    let network = matches!(err.why, "connect" | "timeout" | "closed");
+                    if !(call.retryable && within_tries && network && !process::is_halted()) {
+                        return (Err(err), tries);
+                    }
+                    let wait = RETRY_WAITS[(tries - 1) as usize];
+                    if limit.saturating_sub(began.elapsed()) <= wait {
+                        return (Err(err), tries);
+                    }
+                    (self.sleep)(wait);
+                }
             }
         }
     }

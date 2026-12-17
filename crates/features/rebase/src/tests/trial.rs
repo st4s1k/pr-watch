@@ -41,10 +41,12 @@ fn stopped(from: &'static str) -> MockGit {
 
 fn filled(world: &World, git: &MockGit, picture: &mut Picture) {
     let branches = MockGitHost::new();
+    let main_shas = HashMap::new();
     let trial = Trial {
         state_dir: &world.state_dir,
         git,
         branches: &branches,
+        main_shas: &main_shas,
     };
     trial.fill_all(&Settings::of(&world.state_dir), vec![picture]);
 }
@@ -170,10 +172,12 @@ fn a_clone_with_four_pr_branches_gets_one_fetch() {
         })
         .collect();
     let branches = MockGitHost::new();
+    let main_shas = HashMap::new();
     let trial = Trial {
         state_dir: &world.state_dir,
         git: &git,
         branches: &branches,
+        main_shas: &main_shas,
     };
     trial.fill_all(&Settings::of(&world.state_dir), four.iter_mut().collect());
 }
@@ -203,12 +207,100 @@ fn one_gone_branch_loses_only_its_own_trial_merge() {
         })
         .collect();
     let branches = MockGitHost::new();
+    let main_shas = HashMap::new();
     let trial = Trial {
         state_dir: &world.state_dir,
         git: &git,
         branches: &branches,
+        main_shas: &main_shas,
     };
     trial.fill_all(&Settings::of(&world.state_dir), four.iter_mut().collect());
     let behind: Vec<bool> = four.iter().map(|one| one.main_diff.behind_main).collect();
     assert_eq!(behind, [true, true, false, true]);
+}
+
+#[test]
+fn trial_skips_fetch_when_clone_has_base_and_head() {
+    let world = world("skip-fetch");
+    let base_sha: prw_types::CommitSha =
+        "aaaa111122223333444455556666777788889999".parse().unwrap();
+    let mut main_shas = HashMap::new();
+    main_shas.insert("orders".to_string(), base_sha.clone());
+
+    let mut present_git = MockGit::new();
+    present_git.expect_fetch().times(0);
+    present_git
+        .expect_default_branch()
+        .returning(|_| "main".into());
+    present_git.expect_has_commit().returning(|_, _| true);
+    present_git.expect_is_ancestor().returning(|_, _, _| true);
+    present_git.expect_merges().returning(|_, _, _| Ok(true));
+    present_git.expect_rebasing_from().returning(|_| None);
+
+    let branches = MockGitHost::new();
+    let mut seen = card();
+    let trial = Trial {
+        state_dir: &world.state_dir,
+        git: &present_git,
+        branches: &branches,
+        main_shas: &main_shas,
+    };
+    trial.fill_all(&Settings::of(&world.state_dir), vec![&mut seen]);
+    assert!(!seen.main_diff.conflicts);
+
+    let mut missing_head_git = MockGit::new();
+    missing_head_git
+        .expect_fetch()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    missing_head_git
+        .expect_default_branch()
+        .returning(|_| "main".into());
+    missing_head_git
+        .expect_has_commit()
+        .returning(|_, rev| rev.as_str() != "0000111");
+    missing_head_git
+        .expect_is_ancestor()
+        .returning(|_, _, _| true);
+    missing_head_git
+        .expect_merges()
+        .returning(|_, _, _| Ok(true));
+    missing_head_git.expect_rebasing_from().returning(|_| None);
+
+    let mut missing_head = card();
+    let trial = Trial {
+        state_dir: &world.state_dir,
+        git: &missing_head_git,
+        branches: &branches,
+        main_shas: &main_shas,
+    };
+    trial.fill_all(&Settings::of(&world.state_dir), vec![&mut missing_head]);
+
+    let mut missing_base_git = MockGit::new();
+    missing_base_git
+        .expect_fetch()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    missing_base_git
+        .expect_default_branch()
+        .returning(|_| "main".into());
+    missing_base_git
+        .expect_has_commit()
+        .returning(move |_, rev| *rev != base_sha);
+    missing_base_git
+        .expect_is_ancestor()
+        .returning(|_, _, _| true);
+    missing_base_git
+        .expect_merges()
+        .returning(|_, _, _| Ok(true));
+    missing_base_git.expect_rebasing_from().returning(|_| None);
+
+    let mut missing_base = card();
+    let trial = Trial {
+        state_dir: &world.state_dir,
+        git: &missing_base_git,
+        branches: &branches,
+        main_shas: &main_shas,
+    };
+    trial.fill_all(&Settings::of(&world.state_dir), vec![&mut missing_base]);
 }

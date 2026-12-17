@@ -425,7 +425,11 @@ impl Check for Checker {
             cards: read.found.len(),
         });
         let unread = read.unread_repos();
+        let round_me = prw_core::ticketboard::RoundMe::new();
+        let main_shas = &read.main_shas;
         let mut round = ctx.round(&repos, &unread, &mut read.found);
+        round.main_shas = main_shas;
+        round.jira_me = Some(&round_me);
         let lines = Self::acted(&mut round, &answers);
         progress(Progress::Act { lines });
         #[cfg(feature = "plus")]
@@ -433,7 +437,12 @@ impl Check for Checker {
             run: &self.parts.ticket_run(round.state_dir, None),
             now: round.now,
         }
-        .run(round.registry, round.conn, self.parts.board());
+        .run_with_me(
+            round.registry,
+            round.conn,
+            self.parts.board(),
+            Some(&round_me),
+        );
         #[cfg(not(feature = "plus"))]
         let jira = JiraStep::skipped("reviews-only edition");
         round.run(Place::After);

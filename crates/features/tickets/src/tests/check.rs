@@ -539,3 +539,44 @@ fn a_missing_site_is_not_set_up_whatever_its_words_say() {
     let step = skipped_step("site", Fail::NoSite("any words".into()));
     assert_eq!(step.summary, "not set up");
 }
+
+#[test]
+fn round_me_calls_myself_once_across_reads_and_again_next_round() {
+    use prw_core::ticketboard::RoundMe;
+
+    let mut board = MockTicketBoard::new();
+    board.expect_me().times(2).returning(|| {
+        Ok(Person {
+            account_id: "me-id".parse().ok(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_my_tickets().returning(|_| {
+        Ok(TicketList {
+            tickets: Vec::new(),
+            has_sprints: false,
+            has_points: false,
+        })
+    });
+
+    let round_one = RoundMe::new();
+    let p1 = round_one.get(&board).unwrap();
+    assert_eq!(p1.display_name, "Me");
+    let data = Read::fetch_with(
+        &board,
+        &Value::Null,
+        1_000_000,
+        &Testing::default(),
+        Some(&round_one),
+    )
+    .unwrap();
+    assert_eq!(data["me"], "Me");
+
+    let round_two = RoundMe::new();
+    let p2 = round_two.get(&board).unwrap();
+    assert_eq!(p2.display_name, "Me");
+}

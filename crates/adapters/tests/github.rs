@@ -1840,4 +1840,36 @@ mod github_owner_reviews {
         assert!(detail.checks[0].required);
         assert!(!detail.checks[1].required);
     }
+
+    #[test]
+    fn prs_keeps_main_sha_across_chunks_without_overwriting_with_none() {
+        let mut chunk1 = serde_json::Map::new();
+        chunk1.insert(
+            "defaultBranchRef".into(),
+            json!({"name": "main", "target": {"oid": "aaaa111122223333444455556666777788889999"}}),
+        );
+        for n in 1..=10 {
+            chunk1.insert(format!("pr{n}"), pr(n));
+        }
+        let mut chunk2 = serde_json::Map::new();
+        chunk2.insert("defaultBranchRef".into(), Value::Null);
+        chunk2.insert("pr11".into(), pr(11));
+
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "has": ["pr11:"], "body": {"data": {"repository": chunk2}}},
+            {"call": "POST graphql", "has": ["pr10:"], "body": {"data": {"repository": chunk1}}}
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let numbers: Vec<PrNumber> = (1..=11).map(PrNumber::new).collect();
+        let batch = host
+            .prs(&repo(), &numbers, Duration::from_secs(30))
+            .expect("the batch");
+        assert_eq!(batch.main, "main");
+        assert_eq!(
+            batch.main_sha.as_ref().map(|sha| sha.as_str()),
+            Some("aaaa111122223333444455556666777788889999")
+        );
+        assert_eq!(batch.prs.len(), 11);
+    }
 }

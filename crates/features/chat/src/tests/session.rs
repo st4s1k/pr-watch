@@ -753,6 +753,8 @@ fn a_restart_found_late_in_a_check_round_has_the_time_it_ran() {
         },
         repos: &[],
         failed: &[],
+        main_shas: Round::no_shas(),
+        jira_me: None,
         found: &mut found,
     };
     prw_types::clock::fix(&prw_types::clock::stamp(NOW + 240));

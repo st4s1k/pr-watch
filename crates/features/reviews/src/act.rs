@@ -68,6 +68,19 @@ const LACKING_SOURCE: &str = "background reviews";
 impl Act {
     pub fn run(round: &mut Round, parts: &RunParts<'_>) {
         let (state_dir, offline) = (round.state_dir, round.offline());
+        let jira_me = round.jira_me;
+        let known_tips: std::collections::HashMap<String, String> = round
+            .repos
+            .iter()
+            .filter_map(|repo| {
+                let sha = round.main_shas.get(repo.name.as_str())?;
+                Some((
+                    format!("https://{}/{}", repo.host_or_default(), repo.repo)
+                        .to_ascii_lowercase(),
+                    sha.to_string(),
+                ))
+            })
+            .collect();
         let ctx = &mut Ctx::of(round);
         let mut start = Start::of(
             state_dir,
@@ -114,8 +127,10 @@ impl Act {
                     .sweep(ctx);
                 }
             })
-            .and_then(|()| TicketPrint::of(parts.board).watch(ctx))
-            .and_then(|()| RefsChange::watch(ctx, state_dir, parts.git, parts.board))
+            .and_then(|()| TicketPrint::of(parts.board).with_me(jira_me).watch(ctx))
+            .and_then(|()| {
+                RefsChange::watch_with(ctx, state_dir, parts.git, parts.board, &known_tips)
+            })
             .and_then(|()| TextPass::watch(ctx))
             .and_then(|()| Clear::of(parts.writes).run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))

@@ -234,6 +234,45 @@ mod read {
             .expect("the read");
         assert_eq!(got.pictures[0].hide_refused, Vec::<String>::new());
     }
+
+    #[test]
+    fn main_sha_from_batch_skips_branch_tips_for_default_branch() {
+        let mut host = MockGitHost::new();
+        host.expect_open_numbers()
+            .returning(|_, _| Ok(vec![PrNumber::new(7)]));
+        host.expect_prs().returning(|_, _, _| {
+            let mut b = batch(&[seven(false)]);
+            b.main_sha = Some("aaaa1111234".parse().unwrap());
+            Ok(b)
+        });
+        host.expect_branch_tips().times(0);
+        host.expect_behind()
+            .withf(|_, tip, _, _| tip == "aaaa1111234")
+            .times(1)
+            .returning(|_, _, _, _| {
+                Ok(Compared {
+                    behind: 3,
+                    base: "abcdef1234".parse().unwrap(),
+                })
+            });
+
+        let repo = orders("me");
+        let got = Repo::new(&host, &repo, LIMIT)
+            .read(&[])
+            .1
+            .expect("the read");
+        assert_eq!(
+            got.main_sha.as_ref().map(|sha| sha.as_str()),
+            Some("aaaa1111234")
+        );
+        assert_eq!(
+            got.pictures[0]
+                .tip
+                .as_ref()
+                .map(prw_types::CommitSha::as_str),
+            Some("aaaa111")
+        );
+    }
 }
 
 mod big {

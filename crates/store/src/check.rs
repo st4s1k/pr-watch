@@ -1,10 +1,13 @@
 use crate::registry::Registry;
 use crate::store::Db;
 use prw_core::reach::says_network;
+use prw_core::ticketboard::RoundMe;
+use prw_types::commitsha::CommitSha;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use std::any::Any;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
@@ -43,10 +46,17 @@ pub struct Round<'a> {
     pub auto_branch: AutoBranch,
     pub repos: &'a [Repo],
     pub failed: &'a [(String, String)],
+    pub main_shas: &'a HashMap<String, CommitSha>,
+    pub jira_me: Option<&'a RoundMe>,
     pub found: &'a mut dyn Any,
 }
 
 impl<'a> Round<'a> {
+    pub fn no_shas() -> &'static HashMap<String, CommitSha> {
+        static EMPTY: OnceLock<HashMap<String, CommitSha>> = OnceLock::new();
+        EMPTY.get_or_init(HashMap::new)
+    }
+
     pub fn run(&mut self, place: Place) {
         let steps: Vec<Step> = self.registry.steps(place).collect();
         for step in steps {

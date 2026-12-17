@@ -189,3 +189,39 @@ fn branch_tips_error_skips_check_runs_and_uses_ten_second_limit() {
     assert_eq!(kept["state"], "green");
     assert!(kept["error"].as_str().is_some(), "{kept}");
 }
+
+#[test]
+fn absent_main_sha_calls_branch_tips_while_present_skips_it() {
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let now = clock::parse(AT).unwrap();
+    let sha: CommitSha = "abc1234def5678".parse().unwrap();
+
+    let green = runs_of(vec![run("build", "success", RED_AT)]);
+    assert_eq!(
+        check(&green, &mut conn, &[repo()], &HashMap::new(), now),
+        []
+    );
+
+    let mut present = prw_core::githost::MockGitHost::new();
+    present.expect_branch_tips().times(0);
+    present.expect_check_runs().times(0);
+    let mut shas = HashMap::new();
+    shas.insert("orders".to_string(), sha);
+    assert_eq!(check(&present, &mut conn, &[repo()], &shas, now + 60), []);
+
+    let mut absent = prw_core::githost::MockGitHost::new();
+    absent
+        .expect_branch_tips()
+        .times(1)
+        .returning(|_, names, _| {
+            Ok(vec![prw_core::githost::Keyed {
+                key: names[0].clone(),
+                result: Ok(Some("abc1234def5678".parse().unwrap())),
+            }])
+        });
+    absent.expect_check_runs().times(0);
+    assert_eq!(
+        check(&absent, &mut conn, &[repo()], &HashMap::new(), now + 120),
+        []
+    );
+}

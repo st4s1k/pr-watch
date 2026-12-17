@@ -72,7 +72,7 @@ impl Behind {
             .and_then(|pic| pic.head.clone().map(|head| (head, number_of(&pic.key))))
     }
 
-    pub fn fill_tips(&mut self, ask: &mut Ask<'_>) {
+    pub fn fill_tips(&mut self, main_tip: Option<(&str, &CommitSha)>, ask: &mut Ask<'_>) {
         let _part = tracing::info_span!(
             target: "spans",
             "check.part",
@@ -90,7 +90,7 @@ impl Behind {
                 .as_ref()
                 .map_or(PrNumber::default(), |(_, number)| *number);
         }
-        let tips = self.base_tips(&siblings, ask);
+        let tips = self.base_tips(&siblings, main_tip, ask);
         let mut indices = Vec::new();
         let mut items = Vec::new();
         for (at, sibling) in siblings.into_iter().enumerate() {
@@ -99,7 +99,10 @@ impl Behind {
             }
             let tip = match sibling {
                 Some((sha, _)) => Some(sha),
-                None => tip_of(&tips, &self.pictures[at]),
+                None => main_tip
+                    .filter(|(base, _)| self.pictures[at].base == *base)
+                    .map(|(_, sha)| sha.clone())
+                    .or_else(|| tip_of(&tips, &self.pictures[at])),
             };
             let Some(tip) = tip else {
                 continue;
@@ -134,11 +137,13 @@ impl Behind {
     fn base_tips(
         &self,
         siblings: &[Option<(CommitSha, PrNumber)>],
+        main_tip: Option<(&str, &CommitSha)>,
         ask: &mut Ask<'_>,
     ) -> Result<Vec<Keyed<String, CommitSha>>, Error> {
         let mut names: Vec<String> = Vec::new();
         for (pic, sibling) in self.pictures.iter().zip(siblings) {
-            if wanted(pic) && sibling.is_none() && !names.contains(&pic.base) {
+            let covered_by_batch = main_tip.is_some_and(|(base, _)| pic.base == base);
+            if wanted(pic) && sibling.is_none() && !covered_by_batch && !names.contains(&pic.base) {
                 names.push(pic.base.clone());
             }
         }

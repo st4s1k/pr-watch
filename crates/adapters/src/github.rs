@@ -158,7 +158,7 @@ impl GithubApi {
     }
 
     pub(super) fn write_graphql(&self, repo: &Repo, query: &str, variables: &Value) -> Wrote {
-        match self.api.graphql(&repo.host, query, variables, LIMIT) {
+        match self.api.mutate(&repo.host, query, variables, LIMIT) {
             Ok(out) => Wrote::Done(out.trim().to_string()),
             Err(failed) => WriteAnswer::classify(&failed),
         }
@@ -387,7 +387,12 @@ impl GitHost for GithubApi {
             let out = self.graphql_within(repo, &PrQuery::of(chunk).text(), Map::new(), limit)?;
             let read = PrAnswer::read(&out).map_err(|why| Self::garbled(repo, why))?;
             let batch = read.batch(chunk);
-            all.main = batch.main;
+            if all.main.is_empty() && !batch.main.is_empty() {
+                all.main = batch.main;
+            }
+            if all.main_sha.is_none() {
+                all.main_sha = batch.main_sha;
+            }
             all.prs.extend(batch.prs);
         }
         Ok(all)
@@ -1070,6 +1075,8 @@ impl GitHost for GithubApi {
             .and_then(|body| body["login"].as_str()?.parse().ok())
             .ok_or_else(|| SignInRefused::Unsaved("GitHub did not say who the token is".into()))?;
         Keychain::put(host, token).map_err(unsaved)?;
+        let cache_host = if host.is_empty() { "github.com" } else { host };
+        prw_core::login::LoginCache::put(cache_host, login.clone(), prw_types::clock::now());
         Ok(login)
     }
 

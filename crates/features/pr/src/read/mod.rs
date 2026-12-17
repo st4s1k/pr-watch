@@ -75,18 +75,23 @@ pub struct Repos {
     pub seen: HashSet<String>,
     pub names: Vec<(prw_types::GitLogin, String)>,
     unread: Vec<(String, prw_types::PrNumber, String)>,
-    main_shas: HashMap<String, CommitSha>,
+    pub main_shas: HashMap<String, CommitSha>,
     main: Vec<Notice>,
 }
 
 impl Repos {
-    fn cached_login(conn: &Db, host: &str, now: i64) -> Option<prw_types::GitLogin> {
+    pub fn main_shas(&self) -> &HashMap<String, CommitSha> {
+        &self.main_shas
+    }
+
+    fn cached_login(conn: &Db, host: &str, now: i64) -> Option<(i64, prw_types::GitLogin)> {
         let notes = keep::Keep::on(conn);
         let at: i64 = notes.note_get(LOGIN_AT_NOTE, host).ok()??.parse().ok()?;
         if now - at >= CACHE_TTL {
             return None;
         }
-        notes.note_get(LOGIN_NOTE, host).ok()??.parse().ok()
+        let login = notes.note_get(LOGIN_NOTE, host).ok()??.parse().ok()?;
+        Some((at, login))
     }
 
     fn cached_teams(conn: &Db, host: &str, now: i64) -> Option<Vec<String>> {
@@ -192,10 +197,15 @@ impl Repos {
                     return repo;
                 }
                 let login = cache.entry(host.clone()).or_insert_with(|| {
-                    if let Some(kept) = Self::cached_login(conn, &host, now) {
+                    if let Some(mem) = prw_core::login::LoginCache::get(&host, now) {
+                        return Some(mem);
+                    }
+                    if let Some((at, kept)) = Self::cached_login(conn, &host, now) {
+                        prw_core::login::LoginCache::put(&host, kept.clone(), at);
                         return Some(kept);
                     }
-                    let fetched = account.and_then(|a| a.login(&host).ok())?;
+                    let fetched = account
+                        .and_then(|a| prw_core::login::LoginCache::resolve(&host, a, now).ok())?;
                     let notes = keep::Keep::on(conn);
                     let _ = notes.note_put(LOGIN_NOTE, &host, fetched.as_str());
                     let _ = notes.note_put(LOGIN_AT_NOTE, &host, &now.to_string());
@@ -314,13 +324,16 @@ impl Repos {
             picture.settle_closed(ctx.conn);
             picture.read_app_draft(ctx.conn);
         });
-        ctx.round(repos, &self.unread_repos(), &mut self.found)
-            .run(Place::Read);
+        let unread = self.unread_repos();
+        let mut round = ctx.round(repos, &unread, &mut self.found);
+        round.main_shas = &self.main_shas;
+        round.run(Place::Read);
         self.main = reads
             .map(|reads| crate::mainred::check(reads, ctx.conn, repos, &self.main_shas, ctx.now))
             .unwrap_or_default();
-        ctx.round(repos, &self.unread_repos(), &mut self.found)
-            .run(Place::Base);
+        let mut round = ctx.round(repos, &unread, &mut self.found);
+        round.main_shas = &self.main_shas;
+        round.run(Place::Base);
     }
 
     pub fn unread_repos(&self) -> Vec<(String, String)> {

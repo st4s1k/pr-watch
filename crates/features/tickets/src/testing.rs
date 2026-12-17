@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 const KEPT: &str = "tickets-statuses";
 const DAY: i64 = 86_400;
 
+#[derive(Default)]
 pub struct Testing(Vec<String>);
 
 impl std::ops::Deref for Testing {

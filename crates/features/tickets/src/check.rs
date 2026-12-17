@@ -4,7 +4,7 @@ use prw_core::jira::Fail;
 use prw_core::log;
 use prw_core::reach::says_network;
 use prw_core::session::Kind;
-use prw_core::ticketboard::TicketBoard;
+use prw_core::ticketboard::{RoundMe, TicketBoard};
 use prw_errors::Report;
 use prw_pr::check::JiraStep;
 use prw_sessions::handover::Handover;
@@ -81,6 +81,16 @@ impl Check<'_> {
     }
 
     pub fn run(&self, reg: &Registry, conn: &mut Db, board: &dyn TicketBoard) -> JiraStep {
+        self.run_with_me(reg, conn, board, None)
+    }
+
+    pub fn run_with_me(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        board: &dyn TicketBoard,
+        me: Option<&RoundMe>,
+    ) -> JiraStep {
         let Self { now, .. } = *self;
         let began = clock::begin();
         match board.check_login() {
@@ -114,7 +124,7 @@ impl Check<'_> {
             )
             .entered();
             let testing = Testing::read(state_dir, conn, board);
-            match Read::fetch(board, &Read::kept(conn), now, &testing) {
+            match Read::fetch_with(board, &Read::kept(conn), now, &testing, me) {
                 Ok(data) => data,
                 Err(fail) => return self.failed_read(conn, &fail, began),
             }

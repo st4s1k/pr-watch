@@ -58,7 +58,14 @@ fn a_refused_graphql_call_says_why_and_its_status() {
 
 #[test]
 fn a_dropped_answer_is_a_network_failure() {
-    let (_s, result) = asked(&json!([{"call": "POST graphql", "drop": true}]));
+    let _s = testkit::Sandbox::answering(&json!([{"call": "POST graphql", "drop": true}]));
+    let api = Api::new().expect("the client").with_sleep(|_| {});
+    let result = api.graphql(
+        "github.com",
+        "query($owner: String!) { viewer { login } }",
+        &json!({"owner": "acme", "number": 7}),
+        LIMIT,
+    );
 
     let err = result.expect_err("dropped");
     assert!(err.is_network());
@@ -72,9 +79,11 @@ fn a_refused_connection_is_offline() {
     let addr = listener.local_addr().expect("addr");
     drop(listener);
     std::env::set_var("PRW_GITHUB_API", format!("http://{addr}"));
-    let result = Api::new()
-        .expect("the client")
-        .read("github.com", "user", LIMIT);
+    let result =
+        Api::new()
+            .expect("the client")
+            .with_sleep(|_| {})
+            .read("github.com", "user", LIMIT);
     let err = result.expect_err("refused");
     assert!(err.is_network());
     assert_eq!(err.reach(), prw_core::reach::Reach::Offline);
@@ -95,6 +104,7 @@ fn an_unreachable_host_fails_fast_as_offline() {
     let started = std::time::Instant::now();
     let result = Api::with_connect_timeout(Duration::from_millis(50))
         .expect("the client")
+        .with_sleep(|_| {})
         .read("ghe.example.com", "user", Duration::from_secs(5));
     let elapsed = started.elapsed();
     let err = result.expect_err("unreachable");
@@ -456,10 +466,133 @@ fn github_call_span_records_status_ok_and_why() {
     drop(listener);
     std::env::set_var("PRW_GITHUB_API", format!("http://{addr}"));
     let (_, connect_lines) = Spans::caught(&state2, || {
-        let _ = api.read("github.com", "user", LIMIT);
+        let _ = api.read("github.com", "user", Duration::from_millis(500));
     });
     let last = connect_lines.last().expect("connect span");
     assert!(last.get("status").is_none(), "{last:?}");
     assert_eq!(last["ok"], false);
     assert_eq!(last["why"], "connect");
+}
+
+fn drop_then_ok(drops: usize) -> (String, std::thread::JoinHandle<usize>) {
+    use std::io::{Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
+    let addr = listener.local_addr().expect("addr");
+    let handle = std::thread::spawn(move || {
+        let mut seen = 0usize;
+        for stream in listener.incoming().flatten() {
+            seen += 1;
+            let mut stream = stream;
+            let mut buf = [0u8; 512];
+            let _ = stream.read(&mut buf);
+            if seen <= drops {
+                drop(stream);
+                continue;
+            }
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 8\r\nConnection: close\r\n\r\n{\"ok\":1}",
+            );
+            break;
+        }
+        seen
+    });
+    (format!("http://{addr}"), handle)
+}
+
+#[test]
+fn read_retries_at_2_4_8_and_skips_4xx_graphql_and_writes() {
+    use std::sync::{Arc, Mutex};
+
+    use prw_core::spans::Spans;
+    use prw_types::statedir::StateDir;
+
+    let waits = Arc::new(Mutex::new(Vec::<Duration>::new()));
+    let record_waits = Arc::clone(&waits);
+    let sleeper = move |dur: Duration| {
+        record_waits.lock().unwrap().push(dur);
+    };
+
+    let s = testkit::Sandbox::answering(&json!([]));
+    let state = StateDir::new(s.state());
+    let (url2, handle2) = drop_then_ok(2);
+    std::env::set_var("PRW_GITHUB_API", &url2);
+    let api = Api::new().expect("the client").with_sleep(sleeper.clone());
+    let (res, lines) = Spans::caught(&state, || {
+        api.read("github.com", "retry-two", Duration::from_secs(30))
+    });
+    assert!(res.is_ok(), "{res:?}");
+    assert_eq!(handle2.join().unwrap(), 3);
+    assert_eq!(
+        *waits.lock().unwrap(),
+        [Duration::from_secs(2), Duration::from_secs(4)]
+    );
+    assert_eq!(lines[0]["tries"], 3);
+
+    waits.lock().unwrap().clear();
+    let (url3, handle3) = drop_then_ok(3);
+    std::env::set_var("PRW_GITHUB_API", &url3);
+    let api3 = Api::new().expect("the client").with_sleep(sleeper.clone());
+    let res3 = api3.read("github.com", "retry-three", Duration::from_secs(30));
+    assert!(res3.is_ok(), "{res3:?}");
+    assert_eq!(handle3.join().unwrap(), 4);
+    assert_eq!(
+        *waits.lock().unwrap(),
+        [
+            Duration::from_secs(2),
+            Duration::from_secs(4),
+            Duration::from_secs(8)
+        ]
+    );
+
+    waits.lock().unwrap().clear();
+    let _s4 = testkit::Sandbox::answering(&json!([
+        {"call": "GET not-found", "status": 404, "body": {"message": "no"}},
+        {"call": "GET unproc", "status": 422, "body": {"message": "bad"}},
+        {"call": "POST graphql", "has": ["viewer"], "body": {"errors": [{"message": "nope"}]}},
+        {"call": "POST repos/acme/orders/issues", "sleep_ms": 200, "body": {}},
+        {"call": "POST graphql", "has": ["mutation"], "sleep_ms": 200, "body": {}}
+    ]));
+    let api4 = Api::new().expect("the client").with_sleep(sleeper.clone());
+    assert!(api4
+        .read("github.com", "not-found", Duration::from_secs(30))
+        .is_err());
+    assert!(api4
+        .read("github.com", "unproc", Duration::from_secs(30))
+        .is_err());
+    assert!(api4
+        .graphql(
+            "github.com",
+            "query { viewer { login } }",
+            &json!({}),
+            Duration::from_secs(30)
+        )
+        .is_err());
+    std::env::set_var("PRW_GITHUB_LIMIT_MS", "50");
+    assert!(api4
+        .write(
+            "github.com",
+            "POST",
+            "repos/acme/orders/issues",
+            Some(json!({})),
+            Duration::from_secs(30)
+        )
+        .is_err());
+    assert!(api4
+        .mutate(
+            "github.com",
+            "mutation { m { id } }",
+            &json!({}),
+            Duration::from_secs(30)
+        )
+        .is_err());
+    std::env::remove_var("PRW_GITHUB_LIMIT_MS");
+    assert_eq!(*waits.lock().unwrap(), Vec::<Duration>::new());
+
+    waits.lock().unwrap().clear();
+    let (url5, _handle5) = drop_then_ok(10);
+    std::env::set_var("PRW_GITHUB_API", &url5);
+    let api5 = Api::new().expect("the client").with_sleep(sleeper);
+    let _ = api5.read("github.com", "capped", Duration::from_secs(3));
+    assert_eq!(*waits.lock().unwrap(), [Duration::from_secs(2)]);
 }

@@ -237,6 +237,8 @@ impl<'a> Ctx<'a> {
             auto_branch: self.auto_branch,
             repos,
             failed,
+            main_shas: Round::no_shas(),
+            jira_me: None,
             found,
         }
     }

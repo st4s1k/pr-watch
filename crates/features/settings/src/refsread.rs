@@ -492,7 +492,7 @@ impl<'a> RefRead<'a> {
         list
     }
 
-    fn web_url(remote: &str) -> Option<String> {
+    pub(crate) fn web_url(remote: &str) -> Option<String> {
         let url = remote.trim().trim_end_matches('/').trim_end_matches(".git");
         let (host, repo) = if let Some((_, rest)) = url.split_once("://") {
             let rest = rest.rsplit_once('@').map_or(rest, |(_, after)| after);

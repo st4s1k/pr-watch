@@ -212,11 +212,28 @@ impl RefsChange {
         found
     }
 
+    #[cfg(test)]
     pub fn watch(
         ctx: &mut Ctx,
         state_dir: &StateDir,
         git: Option<&dyn Git>,
         board: Option<&dyn TicketBoard>,
+    ) -> Result<(), Failure> {
+        Self::watch_with(
+            ctx,
+            state_dir,
+            git,
+            board,
+            &std::collections::HashMap::new(),
+        )
+    }
+
+    pub fn watch_with(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        git: Option<&dyn Git>,
+        board: Option<&dyn TicketBoard>,
+        known_tips: &std::collections::HashMap<String, String>,
     ) -> Result<(), Failure> {
         let _part =
             tracing::info_span!(target: "spans", "check.part", step = "act", part = "refs_watch")
@@ -244,6 +261,7 @@ impl RefsChange {
         }
         let tips: BTreeMap<String, String> = RefCommits::of(state_dir, git)
             .with_board(board)
+            .with_known_tips(known_tips)
             .sync()
             .into_iter()
             .filter_map(|r| {

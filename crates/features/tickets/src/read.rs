@@ -3,7 +3,7 @@ use std::cell::Cell;
 
 use prw_core::jira::ticket::{LinkSide, Sprint, Ticket};
 use prw_core::jira::Fail;
-use prw_core::ticketboard::TicketBoard;
+use prw_core::ticketboard::{RoundMe, TicketBoard};
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::{clock, TicketKey};
@@ -142,7 +142,20 @@ impl Read {
         now: i64,
         testing: &Testing,
     ) -> Result<Value, Fail> {
-        let me = board.me()?;
+        Self::fetch_with(board, kept, now, testing, None)
+    }
+
+    pub fn fetch_with(
+        board: &dyn TicketBoard,
+        kept: &Value,
+        now: i64,
+        testing: &Testing,
+        me: Option<&RoundMe>,
+    ) -> Result<Value, Fail> {
+        let me = match me {
+            Some(cached) => cached.get(board)?,
+            None => board.me()?,
+        };
         let me_id = me.account_id.as_ref();
         let site = board.site();
         let list = board.my_tickets(testing)?;

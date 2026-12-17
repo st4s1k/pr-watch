@@ -9,6 +9,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
 use prw_store::check::Round;
 use prw_store::checkouts::Checkouts;
+use prw_types::commitsha::CommitSha;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -31,6 +32,7 @@ pub struct Trial<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
     pub branches: &'a dyn GitHost,
+    pub main_shas: &'a HashMap<String, CommitSha>,
 }
 
 impl Trial<'_> {
@@ -42,6 +44,7 @@ impl Trial<'_> {
             state_dir: round.state_dir,
             git,
             branches,
+            main_shas: round.main_shas,
         };
         let settings = Settings::of(round.state_dir);
         let pictures = Pictures::found(round.found);
@@ -56,6 +59,33 @@ impl Trial<'_> {
         let pr = picture.key.parse::<PrKey>().ok()?;
         let repo = pr.repo_name().and_then(|name| settings.repo(&name))?;
         Some((pr, repo))
+    }
+
+    fn clone_has_all(
+        &self,
+        checkouts: &Checkouts<'_>,
+        repo: &Repo,
+        pictures: &[&Picture],
+    ) -> Option<PathBuf> {
+        let clone = checkouts.clone_dir(repo);
+        if !clone.join(".git").exists() {
+            return None;
+        }
+        let base_sha = self.main_shas.get(repo.name.as_str())?;
+        if !self.git.has_commit(&clone, base_sha) {
+            return None;
+        }
+        let default_branch = self.git.default_branch(&clone);
+        for picture in pictures {
+            if picture.base != default_branch {
+                continue;
+            }
+            let head = picture.head.as_ref()?;
+            if !self.git.has_commit(&clone, head) {
+                return None;
+            }
+        }
+        Some(clone)
     }
 
     fn fill_all(&self, settings: &Settings, pictures: Vec<&mut Picture>) {
@@ -85,8 +115,19 @@ impl Trial<'_> {
                 .map(|(name, (repo, refs))| {
                     let checkouts = &checkouts;
                     let dispatch = dispatch.clone();
+                    let repo_pics: Vec<&Picture> = pictures
+                        .iter()
+                        .filter(|pic| {
+                            Self::owner_of(settings, pic)
+                                .is_some_and(|(_, owner)| owner.name == repo.name)
+                        })
+                        .map(|pic| &**pic)
+                        .collect();
                     scope.spawn(move || {
                         tracing::dispatcher::with_default(&dispatch, || {
+                            if let Some(clone) = self.clone_has_all(checkouts, repo, &repo_pics) {
+                                return (name.clone(), Ok(clone));
+                            }
                             let _part = tracing::info_span!(
                                 target: "spans",
                                 "check.part",
@@ -141,11 +182,13 @@ impl Trial<'_> {
     }
 
     fn fill(&self, settings: &Settings, picture: &mut Picture, fetched: &Result<PathBuf, String>) {
-        let Some((pr, _)) = Self::owner_of(settings, picture) else {
+        let Some((pr, repo)) = Self::owner_of(settings, picture) else {
             return;
         };
         let looked = match fetched {
-            Ok(clone) => self.look(clone, picture).map_err(|why| why.to_string()),
+            Ok(clone) => self
+                .look(clone, repo.name.as_str(), picture)
+                .map_err(|why| why.to_string()),
             Err(why) => Err(why.clone()),
         };
         match looked {
@@ -176,30 +219,42 @@ impl Trial<'_> {
     fn look(
         &self,
         clone: &Path,
+        repo_name: &str,
         picture: &Picture,
     ) -> Result<Option<(bool, bool, Option<BaseFacts>)>, Error> {
         if picture.base != self.git.default_branch(clone) {
             return Ok(None);
         }
-        let base = format!("refs/remotes/origin/{}", picture.base);
+        let remote_ref = format!("refs/remotes/origin/{}", picture.base);
+        let known = self
+            .main_shas
+            .get(repo_name)
+            .filter(|sha| self.git.has_commit(clone, sha));
+        let base = known.map_or(remote_ref.as_str(), CommitSha::as_str);
         let Some(head) = &picture.head else {
             return Err(Error::NotFetched);
         };
         if !self.git.has_commit(clone, head) {
             return Err(Error::NotFetched);
         }
-        let behind = !self.git.is_ancestor(clone, &base, head.as_str());
-        let merges = self.git.merges(clone, &base, head.as_str())?;
+        let behind = !self.git.is_ancestor(clone, base, head.as_str());
+        let merges = self.git.merges(clone, base, head.as_str())?;
         let facts = if behind {
-            self.base_facts(clone, &base, head.as_str())
+            self.base_facts(clone, base, known, head.as_str())
         } else {
             None
         };
         Ok(Some((behind, !merges, facts)))
     }
 
-    fn base_facts(&self, clone: &Path, base: &str, head: &str) -> Option<BaseFacts> {
-        let tip = self.git.resolve(clone, base)?;
+    fn base_facts(
+        &self,
+        clone: &Path,
+        base: &str,
+        known: Option<&CommitSha>,
+        head: &str,
+    ) -> Option<BaseFacts> {
+        let tip = known.cloned().or_else(|| self.git.resolve(clone, base))?;
         let lacks = self.git.count(clone, head, base).ok()?;
         let forked = self.git.merge_base(clone, base, head).ok()?;
         Some(BaseFacts {

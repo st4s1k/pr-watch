@@ -129,3 +129,151 @@ fn the_label_of_a_docs_folder_is_docs_and_its_short_hash() {
     let record = json!({"kind": "docs", "sha": "abcdef1234567890", "branch": null});
     assert_eq!(label(&record).as_deref(), Some("docs abcdef1"));
 }
+
+#[test]
+fn known_tip_skips_ls_remote_and_fetch_when_local_matches() {
+    use std::collections::HashMap;
+
+    let world = RefWorld::new("sync-known-tip");
+    let folder = world.folder("platform");
+    let dir = Path::new(&folder).to_path_buf();
+
+    let mut tips = HashMap::new();
+    tips.insert(
+        "https://github.com/acme/platform".to_string(),
+        "11111112222222".to_string(),
+    );
+
+    let mut matching = MockGit::new();
+    matching.expect_prefix().returning(|_| Ok(String::new()));
+    matching
+        .expect_remote_url()
+        .returning(|_| Some("git@github.com:acme/platform.git".into()));
+    matching
+        .expect_default_branch()
+        .returning(|_| "main".into());
+    matching.expect_resolve().returning(|_, name| match name {
+        "refs/remotes/origin/main" | "refs/remotes/origin/main^{commit}" => {
+            "11111112222222".parse().ok()
+        }
+        _ => None,
+    });
+    matching.expect_origin_symrefs().times(0);
+    matching.expect_fetch_ref().times(0);
+
+    let record = RefSync::of(&folder, Some(&matching))
+        .with_known_tips(&tips)
+        .sync_one("platform", &Value::Null);
+    assert_eq!(record["sha"], json!("11111112222222"));
+    assert_eq!(record["branch"], json!("main"));
+    assert_eq!(record["error"], Value::Null);
+
+    let mut moved = MockGit::new();
+    moved.expect_prefix().returning(|_| Ok(String::new()));
+    moved
+        .expect_remote_url()
+        .returning(|_| Some("git@github.com:acme/platform.git".into()));
+    moved.expect_default_branch().returning(|_| "main".into());
+    let fetched = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let fetched_check = std::sync::Arc::clone(&fetched);
+    moved
+        .expect_fetch_ref()
+        .with(eq(dir), eq("main"))
+        .times(1)
+        .returning(move |_, _| {
+            fetched_check.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        });
+    let fetched_read = std::sync::Arc::clone(&fetched);
+    moved.expect_resolve().returning(move |_, name| match name {
+        "refs/remotes/origin/main" => "11111112222222".parse().ok(),
+        "refs/remotes/origin/main^{commit}" => {
+            if fetched_read.load(std::sync::atomic::Ordering::SeqCst) {
+                "22222223333333".parse().ok()
+            } else {
+                "11111112222222".parse().ok()
+            }
+        }
+        _ => None,
+    });
+    moved.expect_origin_symrefs().times(0);
+
+    let mut moved_tips = HashMap::new();
+    moved_tips.insert(
+        "https://github.com/acme/platform".to_string(),
+        "22222223333333".to_string(),
+    );
+    let moved_record = RefSync::of(&folder, Some(&moved))
+        .with_known_tips(&moved_tips)
+        .sync_one("platform", &Value::Null);
+    assert_eq!(moved_record["sha"], json!("22222223333333"));
+
+    let mut unwatched = MockGit::new();
+    unwatched.expect_prefix().returning(|_| Ok(String::new()));
+    unwatched
+        .expect_remote_url()
+        .returning(|_| Some("git@github.com:acme/other.git".into()));
+    unwatched
+        .expect_origin_symrefs()
+        .times(1)
+        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n33333334444444\trefs/heads/main\n".into()));
+    unwatched.expect_fetch_ref().times(0);
+    unwatched
+        .expect_resolve()
+        .returning(|_, _| "33333334444444".parse().ok());
+    let unwatched_record = RefSync::of(&folder, Some(&unwatched))
+        .with_known_tips(&tips)
+        .sync_one("other", &Value::Null);
+    assert_eq!(unwatched_record["sha"], json!("33333334444444"));
+}
+
+#[test]
+fn known_tip_falls_through_to_origin_symrefs_when_local_branch_missing() {
+    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let world = RefWorld::new("sync-known-tip-fallback");
+    let folder = world.folder("platform");
+    let dir = Path::new(&folder).to_path_buf();
+
+    let mut tips = HashMap::new();
+    tips.insert(
+        "https://github.com/acme/platform".to_string(),
+        "44444445555555".to_string(),
+    );
+
+    let fetched = Arc::new(AtomicBool::new(false));
+    let fetched_set = Arc::clone(&fetched);
+    let fetched_read = Arc::clone(&fetched);
+
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_remote_url()
+        .returning(|_| Some("git@github.com:acme/platform.git".into()));
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_origin_symrefs()
+        .times(1)
+        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n44444445555555\trefs/heads/main\n".into()));
+    git.expect_fetch_ref()
+        .with(eq(dir), eq("main"))
+        .times(1)
+        .returning(move |_, _| {
+            fetched_set.store(true, Ordering::SeqCst);
+            Ok(())
+        });
+    git.expect_resolve().returning(move |_, name| {
+        if fetched_read.load(Ordering::SeqCst) && name == "refs/remotes/origin/main^{commit}" {
+            "44444445555555".parse().ok()
+        } else {
+            None
+        }
+    });
+
+    let record = RefSync::of(&folder, Some(&git))
+        .with_known_tips(&tips)
+        .sync_one("platform", &Value::Null);
+    assert_eq!(record["sha"], json!("44444445555555"));
+    assert_eq!(record["branch"], json!("main"));
+    assert_eq!(record["error"], Value::Null);
+}

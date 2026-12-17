@@ -103,3 +103,149 @@ fn a_reviewed_pr_sends_its_stored_summary() {
     let shown = Shown::new(&card, "github.com", "acme/orders");
     assert_eq!(shown.review_part(&[])["summary"], "S");
 }
+
+#[test]
+fn status_json_uses_login_cache_without_calling_github_again() {
+    prw_core::login::LoginCache::clear();
+    let dir = std::env::temp_dir().join(format!("prw-cards-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    std::fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+
+    let pic = Picture {
+        key: "orders#1".into(),
+        mine: true,
+        merged: true,
+        merged_by: "me".into(),
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(PR, "orders#1", now, &serde_json::to_string(&pic).unwrap())
+        .unwrap();
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now,
+        auto_work: prw_store::check::AutoWork::default(),
+        auto_branch: prw_store::check::AutoBranch::default(),
+    };
+    PullRequest::first_seen(&mut ctx, "orders#1", PrEvent::SeenDraft, Pr::Draft).unwrap();
+    let pr = PullRequest::load(&ctx, "orders#1").unwrap();
+    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+    let pr = PullRequest::load(&ctx, "orders#1").unwrap();
+    pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged")
+        .unwrap();
+
+    prw_core::login::LoginCache::put("github.com", "me".parse().unwrap(), now);
+    let mut account = MockGitHost::new();
+    account.expect_login().times(0);
+
+    let out = Status::of(&state_dir, &conn, &reg)
+        .json(now, Some(&account), &|_| Vec::new())
+        .unwrap();
+    let mine = out["merged"]["mine"].as_array().unwrap();
+    assert_eq!(mine[0]["byYou"], json!(true));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn status_json_does_not_refresh_expired_or_untimestamped_login_cache() {
+    let dir = std::env::temp_dir().join(format!("prw-cards-status-ttl-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    let host = "ghe.status.test";
+    std::fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "host": host}]}).to_string(),
+    )
+    .unwrap();
+
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+
+    let pic = Picture {
+        key: "orders#1".into(),
+        mine: true,
+        merged: true,
+        merged_by: "old".into(),
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(PR, "orders#1", now, &serde_json::to_string(&pic).unwrap())
+        .unwrap();
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now,
+        auto_work: prw_store::check::AutoWork::default(),
+        auto_branch: prw_store::check::AutoBranch::default(),
+    };
+    PullRequest::first_seen(&mut ctx, "orders#1", PrEvent::SeenDraft, Pr::Draft).unwrap();
+    let pr = PullRequest::load(&ctx, "orders#1").unwrap();
+    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+    let pr = PullRequest::load(&ctx, "orders#1").unwrap();
+    pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged")
+        .unwrap();
+
+    prw_core::login::LoginCache::forget(host);
+    keep::Keep::on(&conn)
+        .note_put("github_login", host, "old")
+        .unwrap();
+    let _ = Status::of(&state_dir, &conn, &reg)
+        .json(now, None, &|_| Vec::new())
+        .unwrap();
+    assert!(
+        prw_core::login::LoginCache::get(host, now).is_none(),
+        "un-timestamped note must not populate LoginCache"
+    );
+
+    prw_core::login::LoginCache::forget(host);
+    keep::Keep::on(&conn)
+        .note_put("github_login_at", host, &(now - 4000).to_string())
+        .unwrap();
+    let _ = Status::of(&state_dir, &conn, &reg)
+        .json(now, None, &|_| Vec::new())
+        .unwrap();
+    assert!(
+        prw_core::login::LoginCache::get(host, now).is_none(),
+        "expired note must not populate LoginCache"
+    );
+
+    prw_core::login::LoginCache::forget(host);
+    keep::Keep::on(&conn)
+        .note_put("github_login_at", host, &(now - 100).to_string())
+        .unwrap();
+    let _ = Status::of(&state_dir, &conn, &reg)
+        .json(now, None, &|_| Vec::new())
+        .unwrap();
+    assert_eq!(
+        prw_core::login::LoginCache::get(host, now)
+            .as_ref()
+            .map(prw_types::GitLogin::as_str),
+        Some("old")
+    );
+    assert!(
+        prw_core::login::LoginCache::get(host, now + 3550).is_none(),
+        "real timestamp must preserve original expiry"
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}

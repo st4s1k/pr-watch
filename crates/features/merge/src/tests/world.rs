@@ -116,6 +116,8 @@ impl World {
             },
             repos: &[],
             failed: &[],
+            main_shas: Round::no_shas(),
+            jira_me: None,
             found,
         }
     }

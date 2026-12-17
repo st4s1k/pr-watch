@@ -331,16 +331,32 @@ impl<'a> Status<'a> {
                         .borrow_mut()
                         .entry(host.to_string())
                         .or_insert_with(|| {
-                            keep::Keep::on(self.conn)
+                            if let Some(cached) = prw_core::login::LoginCache::get(host, now) {
+                                return cached.to_string();
+                            }
+                            let notes = keep::Keep::on(self.conn);
+                            if let Some(kept) = notes
                                 .note_get("github_login", host)
                                 .ok()
                                 .flatten()
-                                .filter(|login| !login.trim().is_empty())
-                                .or_else(|| {
-                                    account
-                                        .and_then(|a| a.login(host).ok())
-                                        .map(|login| login.to_string())
+                                .and_then(|login| login.trim().parse::<prw_types::GitLogin>().ok())
+                            {
+                                if let Some(at) = notes
+                                    .note_get("github_login_at", host)
+                                    .ok()
+                                    .flatten()
+                                    .and_then(|stamp| stamp.parse::<i64>().ok())
+                                    .filter(|&at| now - at < prw_core::login::LoginCache::TTL)
+                                {
+                                    prw_core::login::LoginCache::put(host, kept.clone(), at);
+                                }
+                                return kept.to_string();
+                            }
+                            account
+                                .and_then(|a| {
+                                    prw_core::login::LoginCache::resolve(host, a, now).ok()
                                 })
+                                .map(|login| login.to_string())
                                 .unwrap_or_default()
                         })
                         .clone()

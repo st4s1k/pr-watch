@@ -136,11 +136,14 @@ impl<'a> Repo<'a> {
                 numbers.push(*number);
             }
         }
-        let (mut got, mut ran) = (Got::default(), Vec::new());
+        let (mut got, mut ran, mut main_branch) = (Got::default(), Vec::new(), String::new());
         for (at, chunk) in numbers.chunks(PrBatch::SIZE).enumerate() {
             let first = at * PrBatch::SIZE + 1;
             let name = format!("PRs {first}–{}", first + chunk.len() - 1);
             let batch = ask.timed(name, |host, repo, left| host.prs(repo, chunk, left))?;
+            if main_branch.is_empty() && !batch.main.is_empty() {
+                main_branch = batch.main.clone();
+            }
             if got.main_sha.is_none() {
                 got.main_sha = batch.main_sha;
             }
@@ -152,7 +155,7 @@ impl<'a> Repo<'a> {
                 let (mut picture, who) = Node::of(repo.name.as_str(), me, &pull)
                     .with_teams(self.teams)
                     .picture();
-                picture.main.clone_from(&batch.main);
+                picture.main.clone_from(&main_branch);
                 if picture.mine {
                     picture.hide_refused = hide_old_notes(self.host, repo, &pull, picture.merged);
                 }
@@ -161,9 +164,14 @@ impl<'a> Repo<'a> {
                 got.names.extend(who);
             }
         }
+        let main_tip = got
+            .main_sha
+            .as_ref()
+            .filter(|_| !main_branch.is_empty())
+            .map(|sha| (main_branch.as_str(), sha));
         let mut behind = Behind::of(std::mem::take(&mut got.pictures));
         behind.fill_missing(&ran);
-        behind.fill_tips(ask);
+        behind.fill_tips(main_tip, ask);
         got.pictures = behind.into_pictures();
         Ok(got)
     }

@@ -60,7 +60,7 @@ impl<'a> Checkouts<'a> {
         }
     }
 
-    fn clone_dir(&self, repo: &Repo) -> PathBuf {
+    pub fn clone_dir(&self, repo: &Repo) -> PathBuf {
         self.state
             .checkouts()
             .join(".repos")

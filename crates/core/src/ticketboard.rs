@@ -175,6 +175,28 @@ pub trait TicketBoard: Send + Sync {
     }
 }
 
+#[derive(Default)]
+pub struct RoundMe(std::sync::Mutex<Option<Person>>);
+
+impl RoundMe {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn get(&self, board: &dyn TicketBoard) -> Result<Person, Fail> {
+        let mut guard = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(person) = guard.as_ref() {
+            return Ok(person.clone());
+        }
+        let person = board.me()?;
+        *guard = Some(person.clone());
+        Ok(person)
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/ticketboard.rs"]
 mod tests;

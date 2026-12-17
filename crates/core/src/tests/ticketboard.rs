@@ -511,3 +511,160 @@ fn ticket_from_rest_for_uses_known_key_when_omitted_and_rejects_bad_key() {
         "{missing}"
     );
 }
+
+#[test]
+fn round_me_serializes_concurrent_me_calls() {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use crate::ticketboard::RoundMe;
+
+    struct SlowBoard {
+        calls: AtomicUsize,
+        gate: Mutex<bool>,
+    }
+
+    impl TicketBoard for SlowBoard {
+        fn site(&self) -> String {
+            String::new()
+        }
+        fn signed_in(&self) -> bool {
+            true
+        }
+        fn wants_login(&self) -> bool {
+            false
+        }
+        fn check_login(&self) -> Result<(), Fail> {
+            Ok(())
+        }
+        fn login_info(&self) -> BoardLogin {
+            BoardLogin::default()
+        }
+        fn test_login(&self, _: &str, _: &str, _: &str) -> Result<Person, Fail> {
+            Ok(Person::default())
+        }
+        fn save_login(&self, _: &str, _: &str) -> Result<PathBuf, Fail> {
+            Ok(PathBuf::new())
+        }
+        fn me(&self) -> Result<Person, Fail> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(40));
+            *self.gate.lock().unwrap() = true;
+            Ok(Person {
+                display_name: "Me".into(),
+                ..Person::default()
+            })
+        }
+        fn read_ticket(&self, _: &TicketKey, _: TicketScope) -> Result<Ticket, Fail> {
+            unreachable!()
+        }
+        fn my_tickets(&self, _: &[String]) -> Result<TicketList, Fail> {
+            unreachable!()
+        }
+        fn subtasks_of(&self, _: &[TicketKey]) -> Result<Vec<Ticket>, Fail> {
+            unreachable!()
+        }
+        fn search_text(&self, _: &str, _: usize) -> Result<Vec<Ticket>, Fail> {
+            unreachable!()
+        }
+        fn board_tickets(
+            &self,
+            _: Option<String>,
+            _: Option<String>,
+            _: usize,
+        ) -> Result<Vec<Ticket>, Fail> {
+            unreachable!()
+        }
+        fn recent_created(&self, _: &str, _: Option<TicketKey>) -> Result<Vec<Ticket>, Fail> {
+            unreachable!()
+        }
+        fn status_samples(&self, _: &str, _: &str, _: &[String]) -> Result<Vec<Ticket>, Fail> {
+            unreachable!()
+        }
+        fn export_xml(&self, _: &TicketKey) -> Result<String, Fail> {
+            unreachable!()
+        }
+        fn comments(&self, _: &TicketKey) -> Result<Vec<Comment>, Fail> {
+            unreachable!()
+        }
+        fn recent_comments(&self, _: &TicketKey, _: usize) -> Result<Vec<Comment>, Fail> {
+            unreachable!()
+        }
+        fn comment_by_id(&self, _: &TicketKey, _: &str) -> Result<Comment, Fail> {
+            unreachable!()
+        }
+        fn find_people(&self, _: &str) -> Result<Vec<Person>, Fail> {
+            unreachable!()
+        }
+        fn transitions(&self, _: &TicketKey) -> Result<Vec<Transition>, Fail> {
+            unreachable!()
+        }
+        fn all_statuses(&self) -> Result<Vec<StatusSpec>, Fail> {
+            unreachable!()
+        }
+        fn project_statuses(&self, _: &str) -> Result<Vec<StatusSpec>, Fail> {
+            unreachable!()
+        }
+        fn project_sprints(&self, _: &str) -> Result<Vec<crate::jira::ticket::Sprint>, Fail> {
+            unreachable!()
+        }
+        fn sprint_columns(&self, _: i64) -> Result<Vec<Vec<String>>, Fail> {
+            unreachable!()
+        }
+        fn add_comment(
+            &self,
+            _: &TicketKey,
+            _: &RichText,
+            _: Option<i64>,
+        ) -> Result<Comment, Fail> {
+            unreachable!()
+        }
+        fn edit_comment(&self, _: &TicketKey, _: &str, _: &RichText) -> Result<Comment, Fail> {
+            unreachable!()
+        }
+        fn move_ticket(&self, _: &TicketKey, _: &str) -> Result<(), Fail> {
+            unreachable!()
+        }
+        fn create_ticket(&self, _: &TicketFields) -> Result<TicketKey, Fail> {
+            unreachable!()
+        }
+        fn set_description(&self, _: &TicketKey, _: &RichText) -> Result<(), Fail> {
+            unreachable!()
+        }
+        fn edit_ticket(&self, _: &TicketKey, _: &TicketFields) -> Result<(), Fail> {
+            unreachable!()
+        }
+        fn assign_ticket(&self, _: &TicketKey, _: &prw_types::AccountId) -> Result<(), Fail> {
+            unreachable!()
+        }
+        fn set_sprint(&self, _: &TicketKey, _: i64) -> Result<(), Fail> {
+            unreachable!()
+        }
+        fn link_tickets(&self, _: &str, _: &TicketKey, _: &TicketKey) -> Result<(), Fail> {
+            unreachable!()
+        }
+    }
+
+    let board = Arc::new(SlowBoard {
+        calls: AtomicUsize::new(0),
+        gate: Mutex::new(false),
+    });
+    let round_me = Arc::new(RoundMe::new());
+    let start = Arc::new(Barrier::new(2));
+    std::thread::scope(|scope| {
+        let mut tasks = Vec::new();
+        for _ in 0..2 {
+            let b = Arc::clone(&board);
+            let r = Arc::clone(&round_me);
+            let s = Arc::clone(&start);
+            tasks.push(scope.spawn(move || {
+                s.wait();
+                r.get(&*b).unwrap()
+            }));
+        }
+        for t in tasks {
+            assert_eq!(t.join().unwrap().display_name, "Me");
+        }
+    });
+    assert_eq!(board.calls.load(Ordering::SeqCst), 1);
+}

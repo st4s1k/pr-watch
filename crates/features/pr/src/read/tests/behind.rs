@@ -31,7 +31,7 @@ fn filled(host: &MockGitHost, pictures: Vec<Picture>) -> Vec<Picture> {
     let repo = orders();
     let mut ask = Ask::new(host, &repo, Duration::from_secs(30));
     let mut behind = Behind::of(pictures);
-    behind.fill_tips(&mut ask);
+    behind.fill_tips(None, &mut ask);
     behind.into_pictures()
 }
 

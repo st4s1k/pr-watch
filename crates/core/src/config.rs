@@ -5,12 +5,13 @@ use std::sync::Mutex;
 use serde::Deserialize;
 
 use crate::githost::GitHost;
+use crate::login::LoginCache;
+use prw_types::clock;
 
 use crate::cli::Cli;
 use crate::environment::Environment;
 use crate::githost::MergeMethod;
 use crate::ConfigError;
-use prw_types::gitlogin::GitLogin;
 use prw_types::reponame::RepoName;
 use prw_types::reposlug::RepoSlug;
 use prw_types::settings::{hours_of, within, Repo};
@@ -406,7 +407,9 @@ impl Settings {
     pub fn resolve_login(mut repo: Repo, account: Option<&dyn GitHost>) -> Repo {
         if repo.me.is_none() {
             if let Some(account) = account {
-                if let Ok(login) = account.login(repo.host_or_default()) {
+                if let Ok(login) =
+                    LoginCache::resolve(repo.host_or_default(), account, clock::now())
+                {
                     repo.me = Some(login);
                 }
             }
@@ -415,16 +418,13 @@ impl Settings {
     }
 
     pub fn watched_with_logins(&self, account: Option<&dyn GitHost>) -> Vec<Repo> {
-        let mut cache: BTreeMap<String, Option<GitLogin>> = BTreeMap::new();
+        let now = clock::now();
         self.watched()
             .into_iter()
             .map(|mut repo| {
                 if repo.me.is_none() {
-                    let host = repo.host_or_default().to_string();
-                    let login = cache
-                        .entry(host.clone())
-                        .or_insert_with(|| account.and_then(|a| a.login(&host).ok()));
-                    repo.me.clone_from(login);
+                    let host = repo.host_or_default();
+                    repo.me = account.and_then(|a| LoginCache::resolve(host, a, now).ok());
                 }
                 repo
             })

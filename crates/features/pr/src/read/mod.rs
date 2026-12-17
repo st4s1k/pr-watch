@@ -101,6 +101,9 @@ impl Repos {
         repos: &[settings::Repo],
         now: i64,
     ) -> HashMap<String, Option<Vec<String>>> {
+        let _part =
+            tracing::info_span!(target: "spans", "check.part", step = "github", part = "teams")
+                .entered();
         let mut teams = HashMap::new();
         for repo in repos {
             if teams.contains_key(&repo.host) {
@@ -144,6 +147,7 @@ impl Repos {
         };
         let limit = limit();
         let teams = Self::teams_by_host(conn, host, repos, now);
+        let dispatch = tracing::dispatcher::get_default(Clone::clone);
         thread::scope(|scope| {
             let tasks: Vec<_> = repos
                 .iter()
@@ -151,7 +155,12 @@ impl Repos {
                 .map(|(repo, known)| {
                     let wanted = [known.clone(), numbers_of(again, repo)].concat();
                     let mine = teams.get(&repo.host).and_then(Option::as_deref);
-                    scope.spawn(move || Repo::new(host, repo, limit).with_teams(mine).read(&wanted))
+                    let dispatch = dispatch.clone();
+                    scope.spawn(move || {
+                        tracing::dispatcher::with_default(&dispatch, || {
+                            Repo::new(host, repo, limit).with_teams(mine).read(&wanted)
+                        })
+                    })
                 })
                 .collect();
             tasks
@@ -170,6 +179,9 @@ impl Repos {
         account: Option<&dyn GitHost>,
         now: i64,
     ) -> Vec<settings::Repo> {
+        let _part =
+            tracing::info_span!(target: "spans", "check.part", step = "github", part = "logins")
+                .entered();
         let mut cache: HashMap<String, Option<prw_types::GitLogin>> = HashMap::new();
         repos
             .into_iter()

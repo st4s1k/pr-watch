@@ -141,6 +141,14 @@ impl<'a> RefSync<'a> {
     }
 
     pub(crate) fn sync_one(&self, name: &str, before: &Value) -> Value {
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "act",
+            part = "ref_sync",
+            repo = name
+        )
+        .entered();
         let path = self.path;
         let now = clock::stamp(clock::now());
         let mut record = RefRepos::blank(path, name);

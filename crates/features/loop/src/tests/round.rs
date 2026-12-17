@@ -33,9 +33,91 @@ fn a_check_round_writes_one_span() {
         )
     });
     assert!(!outcome.ok);
-    assert_eq!(lines.len(), 1);
-    assert_eq!(lines[0]["span"], "check.round");
-    assert_eq!(lines[0]["ok"], false);
+    let rounds: Vec<_> = lines
+        .iter()
+        .filter(|line| line["span"] == "check.round")
+        .collect();
+    assert_eq!(rounds.len(), 1, "{lines:?}");
+    assert_eq!(rounds[0]["ok"], false);
+}
+
+#[test]
+fn check_step_spans_cover_four_steps_in_order() {
+    use prw_pr::check::{JiraStep, RepoRead};
+    use std::collections::{HashMap, HashSet};
+
+    struct FourSteps;
+
+    impl Check for FourSteps {
+        fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+            let read = vec![RepoRead {
+                name: "orders".into(),
+                start: 0,
+                end: 0,
+                error: None,
+                skipped: None,
+                prs: 0,
+                calls: Vec::new(),
+            }];
+            progress(Progress::Read { repos: &read });
+            progress(Progress::Cards { cards: 0 });
+            progress(Progress::Act { lines: Vec::new() });
+            Ok(Report {
+                repos: 1,
+                calls: 0,
+                names: 0,
+                read,
+                unread: Vec::new(),
+                seen: HashSet::new(),
+                failed: Vec::new(),
+                stuck: Vec::new(),
+                worked: Vec::new(),
+                prs: Vec::new(),
+                found: Vec::new(),
+                before: HashMap::new(),
+                jira: JiraStep::skipped("not set up"),
+                main: Vec::new(),
+            })
+        }
+
+        fn offline(&self) {}
+    }
+
+    let dir = std::env::temp_dir().join(format!("prw-round-steps-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let (outcome, lines) = Spans::caught(&state_dir, || {
+        Outcome::run(
+            &state_dir,
+            &FourSteps,
+            &FixedClock(1_800_000_000),
+            &MockNotifier::new(),
+            None,
+            false,
+        )
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(outcome.ok);
+    let steps: Vec<_> = lines
+        .iter()
+        .filter(|line| line["span"] == "check.step")
+        .collect();
+    let names: Vec<&str> = steps
+        .iter()
+        .filter_map(|line| line["step"].as_str())
+        .collect();
+    assert_eq!(names, ["github", "cards", "act", "jira"]);
+    let round_ms = lines
+        .iter()
+        .find(|line| line["span"] == "check.round")
+        .and_then(|line| line["ms"].as_f64())
+        .unwrap();
+    for step in steps {
+        let step_ms = step["ms"].as_f64().unwrap();
+        assert!(step_ms <= round_ms + 0.1, "{step_ms} > {round_ms}");
+    }
 }
 
 #[test]

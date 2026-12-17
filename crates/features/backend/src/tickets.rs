@@ -40,6 +40,13 @@ impl TicketRoutes {
     }
 
     pub fn tab_read(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "jira",
+            part = "tab_read"
+        )
+        .entered();
         let at_once = request["now"] == true;
         let now = clock::now();
         let kept = runtime

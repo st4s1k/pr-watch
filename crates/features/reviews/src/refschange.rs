@@ -218,6 +218,9 @@ impl RefsChange {
         git: Option<&dyn Git>,
         board: Option<&dyn TicketBoard>,
     ) -> Result<(), Failure> {
+        let _part =
+            tracing::info_span!(target: "spans", "check.part", step = "act", part = "refs_watch")
+                .entered();
         if RefRepos::of(state_dir).folders().is_empty() {
             return Ok(());
         }

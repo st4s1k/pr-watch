@@ -67,6 +67,13 @@ impl Branches<'_> {
     }
 
     pub fn look(&self, conn: &mut Db, data: &Value) -> Vec<String> {
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "jira",
+            part = "ticket_branches"
+        )
+        .entered();
         let state_dir = self.state_dir;
         let keys: Vec<&str> = read::all(data)
             .into_iter()
@@ -130,12 +137,14 @@ fn at_once<T: Send>(
     repos: &[Repo],
     list: impl Fn(&Repo) -> Result<T, HostError> + Sync,
 ) -> Vec<Result<T, HostError>> {
+    let dispatch = tracing::dispatcher::get_default(Clone::clone);
     std::thread::scope(|scope| {
         let jobs: Vec<_> = repos
             .iter()
             .map(|repo| {
                 let list = &list;
-                scope.spawn(move || list(repo))
+                let dispatch = dispatch.clone();
+                scope.spawn(move || tracing::dispatcher::with_default(&dispatch, || list(repo)))
             })
             .collect();
         jobs.into_iter()

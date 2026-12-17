@@ -16,6 +16,12 @@ pub(super) struct Api {
     client: Client,
 }
 
+struct SendErr {
+    status: Option<u16>,
+    why: &'static str,
+    failed: Failed,
+}
+
 pub(super) struct Answer {
     pub status: u16,
     pub headers: HeaderMap,
@@ -184,12 +190,23 @@ impl Api {
             target: "spans",
             "github.download",
             what = what.as_str(),
-            ok = tracing::field::Empty
+            status = tracing::field::Empty,
+            ok = tracing::field::Empty,
+            why = tracing::field::Empty
         )
         .entered();
-        let result = self.send_bytes(host, Keychain::get(host).as_deref(), &call, limit);
-        span.record("ok", result.is_ok());
-        result
+        match self.send_bytes(host, Keychain::get(host).as_deref(), &call, limit) {
+            Ok((status, bytes)) => {
+                Self::record_span(&span, Some(status), true, None);
+                Ok(bytes)
+            }
+            Err(err) => {
+                let good = err.status == Some(304);
+                let why = if good { None } else { Some(err.why) };
+                Self::record_span(&span, err.status, good, why);
+                Err(err.failed)
+            }
+        }
     }
 
     pub fn pages(&self, host: &str, path: &str, limit: Duration) -> Result<Vec<Value>, Failed> {
@@ -228,33 +245,93 @@ impl Api {
             json!({"query": query, "variables": variables}),
             limit,
         );
-        let answer = self
-            .fetch(host, Keychain::get(host).as_deref(), &call)?
-            .ok()?;
-        let said = serde_json::from_str::<Value>(&answer.body)
-            .ok()
-            .and_then(|body| {
-                let errors = body["errors"].as_array().filter(|list| !list.is_empty())?;
-                let messages: Vec<&str> = errors
-                    .iter()
-                    .filter_map(|one| one["message"].as_str())
-                    .collect();
-                Some(messages.join(", "))
-            });
-        match said {
-            Some(messages) => Err(Failed::Said(format!("GraphQL: {messages}"))),
-            None => Ok(answer.body),
+        self.post_graphql(host, Keychain::get(host).as_deref(), &call)
+    }
+
+    fn post_graphql(&self, host: &str, token: Option<&str>, call: &Call) -> Result<String, Failed> {
+        let limit = Self::limit(call);
+        let what = format!("{} {}", call.method, endpoint(&call.path));
+        let span = tracing::info_span!(
+            target: "spans",
+            "github.call",
+            what = what.as_str(),
+            status = tracing::field::Empty,
+            ok = tracing::field::Empty,
+            why = tracing::field::Empty
+        )
+        .entered();
+        let answer = match self.send(host, token, call, limit) {
+            Ok(answer) => answer,
+            Err(err) => {
+                Self::record_span(&span, err.status, false, Some(err.why));
+                return Err(err.failed);
+            }
+        };
+        let status = answer.status;
+        if let Some(messages) = Self::graphql_errors(&answer.body) {
+            if Self::is_good_status(status) {
+                Self::record_span(&span, Some(status), false, Some("graphql"));
+                return Err(Failed::Said(format!("GraphQL: {messages}")));
+            }
         }
+        let good = Self::is_good_status(status);
+        Self::record_span(&span, Some(status), good, (!good).then_some("http"));
+        Ok(answer.ok()?.body)
+    }
+
+    fn graphql_errors(body: &str) -> Option<String> {
+        serde_json::from_str::<Value>(body).ok().and_then(|body| {
+            let errors = body["errors"].as_array().filter(|list| !list.is_empty())?;
+            let messages: Vec<&str> = errors
+                .iter()
+                .filter_map(|one| one["message"].as_str())
+                .collect();
+            Some(messages.join(", "))
+        })
     }
 
     pub fn fetch(&self, host: &str, token: Option<&str>, call: &Call) -> Result<Answer, Failed> {
         let limit = Self::limit(call);
         let what = format!("{} {}", call.method, endpoint(&call.path));
-        let span = tracing::info_span!(target: "spans", "github.call", what = what.as_str(), ok = tracing::field::Empty)
-            .entered();
-        let result = self.send(host, token, call, limit);
-        span.record("ok", result.is_ok());
-        result
+        let span = tracing::info_span!(
+            target: "spans",
+            "github.call",
+            what = what.as_str(),
+            status = tracing::field::Empty,
+            ok = tracing::field::Empty,
+            why = tracing::field::Empty
+        )
+        .entered();
+        match self.send(host, token, call, limit) {
+            Ok(answer) => {
+                let good = Self::is_good_status(answer.status);
+                Self::record_span(&span, Some(answer.status), good, (!good).then_some("http"));
+                Ok(answer)
+            }
+            Err(err) => {
+                Self::record_span(&span, err.status, false, Some(err.why));
+                Err(err.failed)
+            }
+        }
+    }
+
+    fn is_good_status(status: u16) -> bool {
+        (200..300).contains(&status) || status == 304
+    }
+
+    fn record_span(
+        span: &tracing::span::EnteredSpan,
+        status: Option<u16>,
+        ok: bool,
+        why: Option<&str>,
+    ) {
+        if let Some(code) = status {
+            span.record("status", u64::from(code));
+        }
+        span.record("ok", ok);
+        if let Some(why) = why {
+            span.record("why", why);
+        }
     }
 
     fn limit(call: &Call) -> Duration {
@@ -270,13 +347,21 @@ impl Api {
         token: Option<&str>,
         call: &Call,
         limit: Duration,
-    ) -> Result<reqwest::blocking::RequestBuilder, Failed> {
+    ) -> Result<reqwest::blocking::RequestBuilder, SendErr> {
         if process::is_halted() {
-            return Err(Failed::Said(format!("GitHub {}", process::STOPPED)));
+            return Err(SendErr {
+                status: None,
+                why: "halted",
+                failed: Failed::Said(format!("GitHub {}", process::STOPPED)),
+            });
         }
         let url = Self::url(host, &call.path);
-        let method = reqwest::Method::from_bytes(call.method.as_bytes())
-            .map_err(|why| Failed::Said(format!("not an HTTP method: {why}")))?;
+        let method =
+            reqwest::Method::from_bytes(call.method.as_bytes()).map_err(|why| SendErr {
+                status: None,
+                why: "http",
+                failed: Failed::Said(format!("not an HTTP method: {why}")),
+            })?;
         let mut request = self
             .client
             .request(method, url)
@@ -307,13 +392,25 @@ impl Api {
         token: Option<&str>,
         call: &Call,
         limit: Duration,
-    ) -> Result<Answer, Failed> {
+    ) -> Result<Answer, SendErr> {
         let reply = self
             .build_request(host, token, call, limit)?
             .send()
-            .map_err(|why| Self::failed(host, &why))?;
+            .map_err(|why| SendErr {
+                status: None,
+                why: Self::reqwest_why(&why),
+                failed: Self::failed(host, &why),
+            })?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
-        let body = reply.text().map_err(|why| Self::failed(host, &why))?;
+        let body = reply.text().map_err(|why| SendErr {
+            status: Some(status),
+            why: if why.is_timeout() {
+                "timeout"
+            } else {
+                "closed"
+            },
+            failed: Self::failed(host, &why),
+        })?;
         Ok(Answer {
             status,
             headers,
@@ -327,25 +424,63 @@ impl Api {
         token: Option<&str>,
         call: &Call,
         limit: Duration,
-    ) -> Result<Vec<u8>, Failed> {
+    ) -> Result<(u16, Vec<u8>), SendErr> {
         let reply = self
             .build_request(host, token, call, limit)?
             .send()
-            .map_err(|why| Self::failed(host, &why))?;
+            .map_err(|why| SendErr {
+                status: None,
+                why: Self::reqwest_why(&why),
+                failed: Self::failed(host, &why),
+            })?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
         if status == 304 || status >= 400 {
-            let bytes = reply.bytes().map_err(|why| Self::failed(host, &why))?;
+            let bytes = reply.bytes().map_err(|why| SendErr {
+                status: Some(status),
+                why: if why.is_timeout() {
+                    "timeout"
+                } else {
+                    "closed"
+                },
+                failed: Self::failed(host, &why),
+            })?;
             let answer = Answer {
                 status,
                 headers,
                 body: String::from_utf8_lossy(&bytes).into_owned(),
             };
-            return answer.ok().map(|_| Vec::new());
+            return answer
+                .ok()
+                .map(|_| (status, Vec::new()))
+                .map_err(|failed| SendErr {
+                    status: Some(status),
+                    why: "http",
+                    failed,
+                });
         }
-        reply
+        let bytes = reply
             .bytes()
             .map(|bytes| bytes.to_vec())
-            .map_err(|why| Self::failed(host, &why))
+            .map_err(|why| SendErr {
+                status: Some(status),
+                why: if why.is_timeout() {
+                    "timeout"
+                } else {
+                    "closed"
+                },
+                failed: Self::failed(host, &why),
+            })?;
+        Ok((status, bytes))
+    }
+
+    fn reqwest_why(why: &reqwest::Error) -> &'static str {
+        if why.is_connect() {
+            "connect"
+        } else if why.is_timeout() {
+            "timeout"
+        } else {
+            "closed"
+        }
     }
 
     fn failed(host: &str, why: &reqwest::Error) -> Failed {

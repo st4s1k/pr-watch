@@ -139,3 +139,86 @@ fn clone_https_clones_a_relative_and_an_absolute_target() {
     assert!(root.join("abs/orders/.git").is_dir());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn git_call_span_covers_remote_only_and_hides_credentials() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+
+    use prw_core::git::Git;
+    use prw_core::spans::Spans;
+    use prw_types::statedir::StateDir;
+
+    use crate::gitcli::GitCli;
+
+    let root = std::env::temp_dir().join(format!("prw-gitcli-{}-spans", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let bin = root.join("bin");
+    let work = root.join("work");
+    let state = StateDir::new(root.join("state"));
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(&state.logs()).unwrap();
+
+    let fake_git = bin.join("git");
+    std::fs::write(
+        &fake_git,
+        "#!/bin/sh\nfor a in \"$@\"; do\n  case \"$a\" in\n    *fail-branch*)\n      echo \"fatal: remote failed\" >&2\n      exit 1\n      ;;\n  esac\ndone\nexit 0\n",
+    )
+    .unwrap();
+    let mut perms = std::fs::metadata(&fake_git).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&fake_git, perms).unwrap();
+
+    let old_path = std::env::var_os("PATH").unwrap_or_default();
+    let mut joined = bin.as_os_str().to_os_string();
+    joined.push(":");
+    joined.push(&old_path);
+    std::env::set_var("PATH", &joined);
+
+    let git = GitCli::find().unwrap();
+    let secret_url = "https://user:SECRET@example.test/acme/orders.git";
+    let clone_target = root.join("cloned");
+
+    let (_, lines) = Spans::caught(&state, || {
+        git.fetch_branch(&work, "main").unwrap();
+        let _ = git.remote_head(&work, "main").unwrap();
+        let _ = git.head(&work);
+        let _ = git.diff_paths(&work, "HEAD~1", "HEAD", &["f".into()]);
+        let _ = git.fetch_branch(&work, "fail-branch");
+        GitCli::clone_https(
+            secret_url,
+            &clone_target.to_string_lossy(),
+            Duration::from_secs(5),
+        )
+        .unwrap();
+    });
+
+    std::env::set_var("PATH", old_path);
+    let _ = std::fs::remove_dir_all(&root);
+
+    let raw = serde_json::to_string(&lines).unwrap();
+    assert!(!raw.contains("SECRET"), "{raw}");
+    assert!(!raw.contains("example.test"), "{raw}");
+
+    assert_eq!(lines.len(), 4, "{lines:?}");
+    assert_eq!(lines[0]["span"], "git.call");
+    assert_eq!(lines[0]["what"], "fetch");
+    assert_eq!(lines[0]["ok"], true);
+    let mut keys: Vec<&str> = lines[0].keys().map(String::as_str).collect();
+    keys.sort();
+    assert_eq!(keys, ["ms", "ok", "span", "what"]);
+
+    assert_eq!(lines[1]["span"], "git.call");
+    assert_eq!(lines[1]["what"], "ls-remote");
+    assert_eq!(lines[1]["ok"], true);
+
+    assert_eq!(lines[2]["span"], "git.call");
+    assert_eq!(lines[2]["what"], "fetch");
+    assert_eq!(lines[2]["ok"], false);
+    assert_eq!(lines[2]["why"], "failed");
+
+    assert_eq!(lines[3]["span"], "git.call");
+    assert_eq!(lines[3]["what"], "clone");
+    assert_eq!(lines[3]["ok"], true);
+}

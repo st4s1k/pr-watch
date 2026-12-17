@@ -86,7 +86,41 @@ impl GitCli {
         })
     }
 
+    fn remote_what(args: &[&str]) -> &'static str {
+        match args.first().copied() {
+            Some("fetch") => "fetch",
+            Some("ls-remote") => "ls-remote",
+            Some("push") => "push",
+            _ => "remote",
+        }
+    }
+
+    fn git_why(failed: &Failed) -> &'static str {
+        match failed {
+            Failed::TimedOut => "timeout",
+            Failed::Said(why) if why.contains(prw_core::process::STOPPED) => "halted",
+            Failed::Said(_) => "failed",
+        }
+    }
+
     pub(crate) fn clone_https(url: &str, target: &str, limit: Duration) -> Result<(), Failed> {
+        let span = tracing::info_span!(
+            target: "spans",
+            "git.call",
+            what = "clone",
+            ok = tracing::field::Empty,
+            why = tracing::field::Empty
+        )
+        .entered();
+        let result = Self::run_clone_https(url, target, limit);
+        span.record("ok", result.is_ok());
+        if let Err(ref failed) = result {
+            span.record("why", Self::git_why(failed));
+        }
+        result
+    }
+
+    fn run_clone_https(url: &str, target: &str, limit: Duration) -> Result<(), Failed> {
         let program = Self::locate().map_err(|why| Failed::Said(why.to_string()))?;
         let args = signed(&["clone", "--quiet", "--no-checkout", url, target]);
         let mut command = Command::new(program);
@@ -146,9 +180,22 @@ impl GitCli {
     }
 
     fn run_signed(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
+        let span = tracing::info_span!(
+            target: "spans",
+            "git.call",
+            what = Self::remote_what(args),
+            ok = tracing::field::Empty,
+            why = tracing::field::Empty
+        )
+        .entered();
         let owned = signed(args);
         let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
-        self.run(dir, &refs)
+        let result = self.run(dir, &refs);
+        span.record("ok", result.is_ok());
+        if let Err(ref failed) = result {
+            span.record("why", Self::git_why(failed));
+        }
+        result
     }
 
     fn done_signed(&self, dir: &Path, args: &[&str]) -> Result<(), Failed> {

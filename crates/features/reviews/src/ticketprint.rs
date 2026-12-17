@@ -206,6 +206,13 @@ impl<'a> TicketPrint<'a> {
     }
 
     pub fn watch(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "act",
+            part = "ticket_print"
+        )
+        .entered();
         let mut due: Vec<(String, Read)> = Vec::new();
         for (key, text) in keep::Keep::on(ctx.conn).notes(READ)? {
             let reviewed = PrivateHead::get(ctx.conn, &key)?;

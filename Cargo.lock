@@ -4789,6 +4789,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "tracing",
 ]
 
 [[package]]
@@ -5092,6 +5093,7 @@ dependencies = [
  "serde_json",
  "testkit",
  "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -5133,6 +5135,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -5195,6 +5198,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -5247,6 +5251,7 @@ dependencies = [
  "prw-types",
  "serde_json",
  "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]

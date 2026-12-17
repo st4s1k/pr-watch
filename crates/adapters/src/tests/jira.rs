@@ -13,3 +13,110 @@ fn a_jira_with_no_site_is_its_own_fail_and_points_to_settings() {
     };
     assert!(said.contains("Settings › Jira"), "{said}");
 }
+
+#[test]
+fn jira_call_span_records_status_ok_and_why() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    use prw_core::spans::Spans;
+
+    let root = std::env::temp_dir().join(format!("prw-jira-span-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let state = StateDir::new(root.clone());
+
+    let fake = testkit::FakeJira::start(&[
+        ("GET /err", "500 {\"errorMessages\":[\"boom\"]}"),
+        ("GET /bad-json", "not json"),
+        ("GET /ok", "{\"ok\":true}"),
+    ]);
+    let jira = Jira::with_client(
+        &fake.url,
+        Login {
+            email: "a@b.c".into(),
+            token: "SECRET-JIRA-TOKEN".into(),
+        },
+        Jira::client().unwrap(),
+    );
+
+    let (_, lines) = Spans::caught(&state, || {
+        let _ = jira.get("/err");
+        let _ = jira.get("/bad-json");
+        let _ = jira.get("/ok");
+    });
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(lines[0]["span"], "jira.call");
+    assert_eq!(lines[0]["status"], 500);
+    assert_eq!(lines[0]["ok"], false);
+    assert_eq!(lines[0]["why"], "http");
+
+    assert_eq!(lines[1]["span"], "jira.call");
+    assert_eq!(lines[1]["status"], 200);
+    assert_eq!(lines[1]["ok"], false);
+    assert_eq!(lines[1]["why"], "garbled");
+
+    assert_eq!(lines[2]["span"], "jira.call");
+    assert_eq!(lines[2]["status"], 200);
+    assert_eq!(lines[2]["ok"], true);
+    assert!(lines[2].get("why").is_none(), "{:?}", lines[2]);
+
+    let raw = serde_json::to_string(&lines).unwrap();
+    assert!(!raw.contains("SECRET-JIRA-TOKEN"), "{raw}");
+
+    let closed_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let closed_addr = closed_listener.local_addr().unwrap();
+    drop(closed_listener);
+    let closed_jira = Jira::with_client(
+        &format!("http://{closed_addr}"),
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::client().unwrap(),
+    );
+    let state_conn = StateDir::new(root.join("conn"));
+    fs::create_dir_all(state_conn.logs()).unwrap();
+    let (_, conn_lines) = Spans::caught(&state_conn, || {
+        let _ = closed_jira.get("/ok");
+    });
+    assert_eq!(conn_lines.len(), 1, "{conn_lines:?}");
+    assert!(conn_lines[0].get("status").is_none(), "{conn_lines:?}");
+    assert_eq!(conn_lines[0]["ok"], false);
+    assert_eq!(conn_lines[0]["why"], "connect");
+
+    let slow = TcpListener::bind("127.0.0.1:0").unwrap();
+    let slow_addr = slow.local_addr().unwrap();
+    let handle = std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = slow.accept() {
+            let mut buf = [0u8; 256];
+            let _ = stream.read(&mut buf);
+            std::thread::sleep(Duration::from_millis(200));
+            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+        }
+    });
+    let slow_jira = Jira::with_client(
+        &format!("http://{slow_addr}"),
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::client().unwrap(),
+    );
+    let state_timeout = StateDir::new(root.join("timeout"));
+    fs::create_dir_all(state_timeout.logs()).unwrap();
+    let (_, timeout_lines) = Spans::caught(&state_timeout, || {
+        let req = slow_jira.http.get(format!("{}/slow", slow_jira.site()));
+        let _ = slow_jira.answer(req, Duration::from_millis(50));
+    });
+    let _ = handle.join();
+    let _ = fs::remove_dir_all(&root);
+
+    assert_eq!(timeout_lines.len(), 1, "{timeout_lines:?}");
+    assert!(
+        timeout_lines[0].get("status").is_none(),
+        "{timeout_lines:?}"
+    );
+    assert_eq!(timeout_lines[0]["ok"], false);
+    assert_eq!(timeout_lines[0]["why"], "timeout");
+}

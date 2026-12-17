@@ -73,6 +73,13 @@ impl Behind {
     }
 
     pub fn fill_tips(&mut self, ask: &mut Ask<'_>) {
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "github",
+            part = "base_tips"
+        )
+        .entered();
         let siblings: Vec<Option<(CommitSha, PrNumber)>> = self
             .pictures
             .iter()

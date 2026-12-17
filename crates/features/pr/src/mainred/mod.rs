@@ -81,6 +81,14 @@ fn read_one(
     known: Option<&CommitSha>,
     at: &str,
 ) -> Value {
+    let _part = tracing::info_span!(
+        target: "spans",
+        "check.part",
+        step = "cards",
+        part = "main_ci_repo",
+        repo = repo.name.as_str()
+    )
+    .entered();
     let ci = Ci::at(before, at);
     let Some(before) = before.filter(|one| {
         one["error"].is_null()
@@ -116,19 +124,28 @@ pub fn check<S: std::hash::BuildHasher>(
     main_shas: &HashMap<String, CommitSha, S>,
     now: i64,
 ) -> Vec<Notice> {
+    let _part =
+        tracing::info_span!(target: "spans", "check.part", step = "cards", part = "main_ci")
+            .entered();
     let stamp = clock::stamp(now);
     let at = stamp.as_str();
     let before: Vec<Option<Value>> = repos
         .iter()
         .map(|repo| Main::of(repo.name.as_str()).ci(conn))
         .collect();
+    let dispatch = tracing::dispatcher::get_default(Clone::clone);
     let reads: Vec<Value> = thread::scope(|scope| {
         let tasks: Vec<_> = repos
             .iter()
             .zip(&before)
             .map(|(repo, before)| {
                 let known = main_shas.get(repo.name.as_str());
-                scope.spawn(move || read_one(reads, repo, before.as_ref(), known, at))
+                let dispatch = dispatch.clone();
+                scope.spawn(move || {
+                    tracing::dispatcher::with_default(&dispatch, || {
+                        read_one(reads, repo, before.as_ref(), known, at)
+                    })
+                })
             })
             .collect();
         tasks

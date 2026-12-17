@@ -60,16 +60,20 @@ impl<'a> RefCommits<'a> {
         let _alone = self.repos.one_at_a_time();
         let mut known = self.repos.saved();
         let jira_site = self.jira_site();
+        let dispatch = tracing::dispatcher::get_default(Clone::clone);
         let records: Vec<Value> = std::thread::scope(|scope| {
             let handles: Vec<_> = repos
                 .iter()
                 .map(|(path, name)| {
                     let before = known.get(path).unwrap_or(&Value::Null);
                     let site = jira_site.as_str();
+                    let dispatch = dispatch.clone();
                     scope.spawn(move || {
-                        RefSync::of(path, self.git)
-                            .with_confluence(self.state_dir, site.to_string(), self.board)
-                            .sync_one(name, before)
+                        tracing::dispatcher::with_default(&dispatch, || {
+                            RefSync::of(path, self.git)
+                                .with_confluence(self.state_dir, site.to_string(), self.board)
+                                .sync_one(name, before)
+                        })
                     })
                 })
                 .collect();

@@ -52,21 +52,26 @@ impl<'a> Ask<'a> {
             return Vec::new();
         }
         let (host, repo, limit, began) = (self.host, self.repo, self.limit, self.began);
+        let read = &read;
+        let dispatch = tracing::dispatcher::get_default(Clone::clone);
         let answers: Vec<(Call, Result<T, HostError>)> = std::thread::scope(|scope| {
             let tasks: Vec<_> = items
                 .iter()
                 .map(|(name, item)| {
-                    scope.spawn(|| {
-                        let left = limit.saturating_sub(began.elapsed());
-                        let start = clock::wall_ms();
-                        let answer = read(host, repo, item, left);
-                        let call = Call {
-                            name: name.clone(),
-                            start,
-                            end: clock::wall_ms(),
-                            tries: 1,
-                        };
-                        (call, answer)
+                    let dispatch = dispatch.clone();
+                    scope.spawn(move || {
+                        tracing::dispatcher::with_default(&dispatch, || {
+                            let left = limit.saturating_sub(began.elapsed());
+                            let start = clock::wall_ms();
+                            let answer = read(host, repo, item, left);
+                            let call = Call {
+                                name: name.clone(),
+                                start,
+                                end: clock::wall_ms(),
+                                tries: 1,
+                            };
+                            (call, answer)
+                        })
                     })
                 })
                 .collect();

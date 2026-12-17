@@ -77,6 +77,17 @@ struct Jira {
     http: Client,
 }
 
+struct JiraReply {
+    status: u16,
+    body: Vec<u8>,
+}
+
+struct JiraErr {
+    status: Option<u16>,
+    why: &'static str,
+    fail: Fail,
+}
+
 impl Jira {
     fn site_of(state_dir: &StateDir) -> String {
         Settings::of(state_dir)
@@ -133,44 +144,127 @@ impl Jira {
             .header("Accept", accept)
     }
 
-    fn answer(&self, request: RequestBuilder, limit: Duration) -> Result<Vec<u8>, Fail> {
-        let span =
-            tracing::info_span!(target: "spans", "jira.call", ok = tracing::field::Empty).entered();
-        let answered = self.read_answer(request, limit);
-        span.record("ok", answered.is_ok());
-        answered
+    fn reqwest_why(why: &reqwest::Error) -> &'static str {
+        if why.is_connect() {
+            "connect"
+        } else if why.is_timeout() {
+            "timeout"
+        } else {
+            "closed"
+        }
     }
 
-    fn read_answer(&self, request: RequestBuilder, limit: Duration) -> Result<Vec<u8>, Fail> {
-        let sent = request.timeout(limit).send().map_err(|why| Fail::Failed {
+    fn record_span(
+        span: &tracing::span::EnteredSpan,
+        status: Option<u16>,
+        ok: bool,
+        why: Option<&str>,
+    ) {
+        if let Some(code) = status {
+            span.record("status", u64::from(code));
+        }
+        span.record("ok", ok);
+        if let Some(why) = why {
+            span.record("why", why);
+        }
+    }
+
+    fn answer(&self, request: RequestBuilder, limit: Duration) -> Result<Vec<u8>, Fail> {
+        let span = tracing::info_span!(
+            target: "spans",
+            "jira.call",
+            status = tracing::field::Empty,
+            ok = tracing::field::Empty,
+            why = tracing::field::Empty
+        )
+        .entered();
+        match self.read_answer(request, limit) {
+            Ok(reply) => {
+                Self::record_span(&span, Some(reply.status), true, None);
+                Ok(reply.body)
+            }
+            Err(err) => {
+                Self::record_span(&span, err.status, false, Some(err.why));
+                Err(err.fail)
+            }
+        }
+    }
+
+    fn answer_json(&self, request: RequestBuilder, limit: Duration) -> Result<Value, Fail> {
+        let span = tracing::info_span!(
+            target: "spans",
+            "jira.call",
+            status = tracing::field::Empty,
+            ok = tracing::field::Empty,
+            why = tracing::field::Empty
+        )
+        .entered();
+        let reply = match self.read_answer(request, limit) {
+            Ok(reply) => reply,
+            Err(err) => {
+                Self::record_span(&span, err.status, false, Some(err.why));
+                return Err(err.fail);
+            }
+        };
+        match Self::json_of(&reply.body) {
+            Ok(value) => {
+                Self::record_span(&span, Some(reply.status), true, None);
+                Ok(value)
+            }
+            Err(fail) => {
+                Self::record_span(&span, Some(reply.status), false, Some("garbled"));
+                Err(fail)
+            }
+        }
+    }
+
+    fn read_answer(&self, request: RequestBuilder, limit: Duration) -> Result<JiraReply, JiraErr> {
+        let sent = request.timeout(limit).send().map_err(|why| JiraErr {
             status: None,
-            line: format!("no answer from {}: {}", self.site, short(&why.to_string())),
+            why: Self::reqwest_why(&why),
+            fail: Fail::Failed {
+                status: None,
+                line: format!("no answer from {}: {}", self.site, short(&why.to_string())),
+            },
         })?;
         let code = sent.status().as_u16();
-        let body = sent.bytes().map_err(|why| Fail::Failed {
+        let body = sent.bytes().map_err(|why| JiraErr {
             status: Some(code),
-            line: format!(
-                "the answer from {} was cut off: {}",
-                self.site,
-                short(&why.to_string())
-            ),
+            why: if why.is_timeout() {
+                "timeout"
+            } else {
+                "closed"
+            },
+            fail: Fail::Failed {
+                status: Some(code),
+                line: format!(
+                    "the answer from {} was cut off: {}",
+                    self.site,
+                    short(&why.to_string())
+                ),
+            },
         })?;
         let body = body.to_vec();
         if (200..300).contains(&code) {
-            return Ok(body);
+            return Ok(JiraReply { status: code, body });
         }
         let mut line = format!("HTTP {code}");
         let detail = detail_of(&body);
         if !detail.is_empty() {
             line = format!("{line}: {detail}");
         }
-        Err(if code == 401 || code == 403 {
+        let fail = if code == 401 || code == 403 {
             Fail::Refused(format!("Jira refused the login ({line}): {LOGIN_HINT}"))
         } else {
             Fail::Failed {
                 status: Some(code),
                 line,
             }
+        };
+        Err(JiraErr {
+            status: Some(code),
+            why: "http",
+            fail,
         })
     }
 
@@ -189,7 +283,7 @@ impl Jira {
             self.http.get(format!("{}{path}", self.site)),
             "application/json",
         );
-        Self::json_of(&self.answer(request, TIMEOUT)?)
+        self.answer_json(request, TIMEOUT)
     }
 
     fn text(&self, path: &str, accept: &str) -> Result<String, Fail> {
@@ -211,7 +305,7 @@ impl Jira {
                 "application/json",
             )
             .json(body);
-        Self::json_of(&self.answer(request, TIMEOUT)?)
+        self.answer_json(request, TIMEOUT)
     }
 
     fn post(&self, path: &str, body: &Value) -> Result<Value, Fail> {
@@ -221,7 +315,7 @@ impl Jira {
                 "application/json",
             )
             .json(body);
-        Self::json_of(&self.answer(request, TIMEOUT)?)
+        self.answer_json(request, TIMEOUT)
     }
 
     fn put(&self, path: &str, body: &Value) -> Result<Value, Fail> {
@@ -231,7 +325,7 @@ impl Jira {
                 "application/json",
             )
             .json(body);
-        Self::json_of(&self.answer(request, TIMEOUT)?)
+        self.answer_json(request, TIMEOUT)
     }
 
     fn log_request(&self, key: &TicketKey, request: &Value) -> Result<Wrote, Fail> {

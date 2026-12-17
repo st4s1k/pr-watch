@@ -105,11 +105,27 @@ impl Check<'_> {
             branches,
             ..
         } = *run;
-        let testing = Testing::read(state_dir, conn, board);
-        let data = match Read::fetch(board, &Read::kept(conn), now, &testing) {
-            Ok(data) => data,
-            Err(fail) => return self.failed_read(conn, &fail, began),
+        let data = {
+            let _part = tracing::info_span!(
+                target: "spans",
+                "check.part",
+                step = "jira",
+                part = "jira_fetch"
+            )
+            .entered();
+            let testing = Testing::read(state_dir, conn, board);
+            match Read::fetch(board, &Read::kept(conn), now, &testing) {
+                Ok(data) => data,
+                Err(fail) => return self.failed_read(conn, &fail, began),
+            }
         };
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "jira",
+            part = "jira_follow"
+        )
+        .entered();
         Read::keep(conn, &data);
         Columns::follow(state_dir, conn, board, &data, now);
         Keys { state_dir, conn }.renew(&data);
@@ -222,6 +238,13 @@ impl Check<'_> {
     }
 
     pub fn fetch_now(&self, kept: &Kept, board: &dyn TicketBoard) -> Option<Fetched> {
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "jira",
+            part = "jira_fetch"
+        )
+        .entered();
         let began = clock::begin();
         if board.check_login().is_err() {
             return None;

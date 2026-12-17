@@ -56,6 +56,21 @@ struct Open {
     fields: Map<String, Value>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpanWindow {
+    pub start_ms: f64,
+    pub end_ms: f64,
+}
+
+impl SpanWindow {
+    pub fn from_line(close_ms: f64, ms: f64) -> Self {
+        Self {
+            start_ms: close_ms - ms.max(0.0),
+            end_ms: close_ms,
+        }
+    }
+}
+
 pub struct Spans {
     state: StateDir,
     follow_active: bool,
@@ -114,6 +129,42 @@ impl Spans {
             .filter_map(|line| line.split_once(' '))
             .filter_map(|(_, json)| serde_json::from_str(json).ok())
             .collect()
+    }
+
+    pub fn uncovered_ms(round: SpanWindow, children: &[SpanWindow]) -> f64 {
+        let round_len = (round.end_ms - round.start_ms).max(0.0);
+        if round_len == 0.0 {
+            return 0.0;
+        }
+        let mut clipped: Vec<SpanWindow> = children
+            .iter()
+            .filter_map(|child| {
+                let start_ms = child.start_ms.max(round.start_ms);
+                let end_ms = child.end_ms.min(round.end_ms);
+                (end_ms > start_ms).then_some(SpanWindow { start_ms, end_ms })
+            })
+            .collect();
+        clipped.sort_by(|a, b| a.start_ms.total_cmp(&b.start_ms));
+        let mut covered = 0.0;
+        let mut current: Option<SpanWindow> = None;
+        for next in clipped {
+            match current {
+                Some(ref mut prev) if next.start_ms <= prev.end_ms => {
+                    if next.end_ms > prev.end_ms {
+                        prev.end_ms = next.end_ms;
+                    }
+                }
+                Some(prev) => {
+                    covered += prev.end_ms - prev.start_ms;
+                    current = Some(next);
+                }
+                None => current = Some(next),
+            }
+        }
+        if let Some(prev) = current {
+            covered += prev.end_ms - prev.start_ms;
+        }
+        (round_len - covered).max(0.0)
     }
 
     fn state_dir(&self) -> StateDir {

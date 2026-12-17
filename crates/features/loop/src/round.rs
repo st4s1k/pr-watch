@@ -4,7 +4,7 @@ use prw_core::notifier::Notifier;
 use prw_core::reach::says_network;
 use prw_core::{log, process};
 use prw_errors::Report;
-use prw_pr::check::Check;
+use prw_pr::check::{Check, Progress};
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
@@ -62,9 +62,26 @@ impl Outcome {
             .entered();
         let steps = Steps::new(state_dir);
         steps.begin(clock.now());
+        let mut active_step =
+            Some(tracing::info_span!(target: "spans", "check.step", step = "github").entered());
         let report = checker
-            .check(&mut |progress| Steps::new(state_dir).progressed(progress))
+            .check(&mut |progress| {
+                let next_step = match &progress {
+                    Progress::Read { .. } => Some("cards"),
+                    Progress::Cards { .. } => Some("act"),
+                    Progress::Act { .. } => Some("jira"),
+                };
+                if let Some(step_name) = next_step {
+                    active_step.take();
+                    active_step = Some(
+                        tracing::info_span!(target: "spans", "check.step", step = step_name)
+                            .entered(),
+                    );
+                }
+                Steps::new(state_dir).progressed(progress);
+            })
             .map_err(|failure| failure.line);
+        drop(active_step);
         let outcome = match report {
             Err(why) if process::is_halted() => {
                 steps.failed(&why, clock.now());

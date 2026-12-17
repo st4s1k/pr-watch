@@ -386,3 +386,80 @@ fn read_bytes_records_a_download_span_not_a_github_call() {
     assert_eq!(lines[0]["span"], "github.download");
     assert_eq!(lines[0]["ok"], true);
 }
+
+#[test]
+fn github_call_span_records_status_ok_and_why() {
+    use prw_core::spans::Spans;
+    use prw_types::statedir::StateDir;
+
+    let s = testkit::Sandbox::answering(&json!([
+        {"call": "GET user", "status": 500, "body": {"message": "server error"}},
+        {"call": "POST graphql", "body": {"errors": [{"message": "bad node"}]}},
+        {"call": "GET releases", "status": 304, "body": ""}
+    ]));
+    let state = StateDir::new(s.state());
+    let api = Api::new().expect("the client");
+
+    let (_, lines) = Spans::caught(&state, || {
+        let _ = api.get("github.com", "user", LIMIT);
+        let _ = api.graphql(
+            "github.com",
+            "query { viewer { login } }",
+            &json!({}),
+            LIMIT,
+        );
+        let _ = api.get("github.com", "releases", LIMIT);
+    });
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(lines[0]["span"], "github.call");
+    assert_eq!(lines[0]["status"], 500);
+    assert_eq!(lines[0]["ok"], false);
+    assert_eq!(lines[0]["why"], "http");
+
+    assert_eq!(lines[1]["span"], "github.call");
+    assert_eq!(lines[1]["status"], 200);
+    assert_eq!(lines[1]["ok"], false);
+    assert_eq!(lines[1]["why"], "graphql");
+
+    assert_eq!(lines[2]["span"], "github.call");
+    assert_eq!(lines[2]["status"], 304);
+    assert_eq!(lines[2]["ok"], true);
+    assert!(lines[2].get("why").is_none(), "{:?}", lines[2]);
+
+    let raw = serde_json::to_string(&lines).unwrap();
+    assert!(!raw.contains("test-token"), "{raw}");
+
+    let s2 = testkit::Sandbox::answering(&json!([
+        {"call": "POST graphql", "sleep_ms": 200, "body": {}}
+    ]));
+    let state2 = StateDir::new(s2.state());
+    std::env::set_var("PRW_GITHUB_LIMIT_MS", "50");
+    let (_, timeout_lines2) = Spans::caught(&state2, || {
+        let _ = api.graphql(
+            "github.com",
+            "query { viewer { login } }",
+            &json!({}),
+            LIMIT,
+        );
+    });
+    std::env::remove_var("PRW_GITHUB_LIMIT_MS");
+    assert_eq!(timeout_lines2.len(), 1, "{timeout_lines2:?}");
+    assert!(
+        timeout_lines2[0].get("status").is_none(),
+        "{timeout_lines2:?}"
+    );
+    assert_eq!(timeout_lines2[0]["ok"], false);
+    assert_eq!(timeout_lines2[0]["why"], "timeout");
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
+    let addr = listener.local_addr().expect("addr");
+    drop(listener);
+    std::env::set_var("PRW_GITHUB_API", format!("http://{addr}"));
+    let (_, connect_lines) = Spans::caught(&state2, || {
+        let _ = api.read("github.com", "user", LIMIT);
+    });
+    let last = connect_lines.last().expect("connect span");
+    assert!(last.get("status").is_none(), "{last:?}");
+    assert_eq!(last["ok"], false);
+    assert_eq!(last["why"], "connect");
+}

@@ -59,6 +59,13 @@ impl Trial<'_> {
     }
 
     fn fill_all(&self, settings: &Settings, pictures: Vec<&mut Picture>) {
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "cards",
+            part = "trial_merge"
+        )
+        .entered();
         let mut wanted: BTreeMap<String, (Repo, BTreeSet<String>)> = BTreeMap::new();
         for picture in &pictures {
             if let Some((_, repo)) = Self::owner_of(settings, picture) {
@@ -71,17 +78,29 @@ impl Trial<'_> {
             }
         }
         let checkouts = Checkouts::new(self.state_dir, self.git, self.branches);
+        let dispatch = tracing::dispatcher::get_default(Clone::clone);
         let clones = std::thread::scope(|scope| {
             let jobs: Vec<_> = wanted
                 .iter()
                 .map(|(name, (repo, refs))| {
                     let checkouts = &checkouts;
+                    let dispatch = dispatch.clone();
                     scope.spawn(move || {
-                        let refs: Vec<&str> = refs.iter().map(String::as_str).collect();
-                        let fetched = checkouts
-                            .clone_fetch(repo, &refs)
-                            .map_err(|why| why.to_string());
-                        (name.clone(), fetched)
+                        tracing::dispatcher::with_default(&dispatch, || {
+                            let _part = tracing::info_span!(
+                                target: "spans",
+                                "check.part",
+                                step = "cards",
+                                part = "trial_fetch",
+                                repo = name.as_str()
+                            )
+                            .entered();
+                            let refs: Vec<&str> = refs.iter().map(String::as_str).collect();
+                            let fetched = checkouts
+                                .clone_fetch(repo, &refs)
+                                .map_err(|why| why.to_string());
+                            (name.clone(), fetched)
+                        })
                     })
                 })
                 .collect();

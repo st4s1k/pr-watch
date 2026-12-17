@@ -107,6 +107,14 @@ impl<'a> Repo<'a> {
     }
 
     pub fn read(&self, known: &[PrNumber]) -> (Timed, Result<Got, Error>) {
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "github",
+            part = "repo",
+            repo = self.target.name.as_str()
+        )
+        .entered();
         let mut ask = Ask::new(self.host, self.target, self.limit);
         let mut timed = Timed {
             start: clock::wall_ms(),

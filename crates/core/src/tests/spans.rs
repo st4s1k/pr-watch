@@ -122,3 +122,31 @@ fn an_over_budget_span_hands_its_slowest_step_to_the_hook() {
     let text = std::fs::read_to_string(state.log("hooked")).unwrap();
     assert!(text.trim_end().ends_with("bars 4"), "{text}");
 }
+
+#[test]
+fn uncovered_ms_subtracts_merged_overlapping_children() {
+    let round = SpanWindow::from_line(10_000.0, 10_000.0);
+    let children = [
+        SpanWindow::from_line(3_000.0, 3_000.0),
+        SpanWindow::from_line(5_000.0, 3_000.0),
+        SpanWindow::from_line(12_000.0, 4_000.0),
+    ];
+    let uncovered = Spans::uncovered_ms(round, &children);
+    assert!((uncovered - 3_000.0).abs() < 1e-6, "{uncovered}");
+
+    let exact_gap = Spans::uncovered_ms(
+        SpanWindow::from_line(10_000.0, 10_000.0),
+        &[
+            SpanWindow::from_line(2_000.0, 2_000.0),
+            SpanWindow::from_line(4_000.0, 3_000.0),
+            SpanWindow::from_line(10_000.0, 1_000.0),
+        ],
+    );
+    assert!((exact_gap - 5_000.0).abs() < 1e-6, "{exact_gap}");
+
+    let full = Spans::uncovered_ms(
+        SpanWindow::from_line(5_000.0, 5_000.0),
+        &[SpanWindow::from_line(6_000.0, 7_000.0)],
+    );
+    assert!((full - 0.0).abs() < 1e-6, "{full}");
+}

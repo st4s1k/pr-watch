@@ -1,0 +1,131 @@
+# Rust for a job, on a kept build of the dependencies. The one owner of the toolchain, the compiler's settings, and the
+# name and the folders of the kept builds. Every run reads them: the exact name, else the newest older one of its kind.
+# Only .github/workflows/kept-builds.yml gives `save`, on main: GitHub shows a kept build of main to every branch, one of
+# another branch to that branch alone, and the repo may keep 10 GB in all.
+name: Rust on a kept build
+description: Rust, nextest and the kept build of the dependencies
+
+inputs:
+  kind:
+    description: "what the job builds: lint, dev, linux, board, windows or macos"
+    required: true
+  save:
+    description: "true: only look for the name, and when it is missing build the dependencies and keep them"
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Name the kept build
+      id: name
+      shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+      run: |
+        RUST_VERSION="1.99.1"
+        OPT_LEVEL="1"
+        BOARD=""
+        case "$KIND" in dev|board) BOARD=dev/board-window/Cargo.toml ;; esac
+        THIRD_PARTY=$({ grep -E '^(source|checksum) = ' Cargo.lock; cat $BOARD < /dev/null; } | git hash-object --stdin | cut -c1-16)
+        PREFIX="kept-$KIND-$RUST_VERSION-opt$OPT_LEVEL-"
+        echo "RUST_VERSION=$RUST_VERSION" >> "$GITHUB_ENV"
+        echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+        if [ "$RUNNER_OS" = "Linux" ]; then
+          echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "$GITHUB_ENV"
+          echo "CARGO_BUILD_JOBS=4" >> "$GITHUB_ENV"
+        fi
+        mkdir -p "$HOME/.cargo"
+        printf '[profile.dev.package."*"]\nopt-level = %s\n' "$OPT_LEVEL" > "$HOME/.cargo/config.toml"
+        {
+          echo "prefix=$PREFIX"
+          echo "key=$PREFIX$THIRD_PARTY"
+          echo "folders<<END"
+          echo "~/.cargo/registry/index"
+          echo "~/.cargo/registry/cache"
+          echo "target"
+          echo "dev/board-window/target"
+          echo "dev/board-window/Cargo.lock"
+          echo "END"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restore dependencies
+      id: kept
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.name.outputs.folders }}
+        key: ${{ steps.name.outputs.key }}
+        restore-keys: ${{ steps.name.outputs.prefix }}
+        lookup-only: ${{ inputs.save }}
+
+    - name: Toolchain
+      if: inputs.save != 'true' || steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        case "$RUNNER_OS" in Linux) OS=linux ;; macOS) OS=mac ;; *) OS=windows-tar ;; esac
+        if [ "$OS" = "linux" ]; then
+          for f in /etc/apt/sources.list.d/*; do
+            [ -f "$f" ] && grep -q 'packages\.microsoft\.com' "$f" && sudo rm -f "$f" || true
+          done
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld zsh rsync lsof procps
+        fi
+        [ -x "$HOME/.cargo/bin/cargo" ] \
+          || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
+        "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
+        curl -LsSf "https://get.nexte.st/0.9.150/$OS" | tar zxf - -C "$HOME/.cargo/bin"
+
+    - name: Build dependencies
+      if: inputs.save == 'true' && steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+      run: |
+        case "$KIND" in
+          lint)
+            cargo clippy --all-targets
+            cargo clippy -p prw-app -p prw-window --all-targets --features dev
+            cargo nextest run --no-run -p ticket-workflow
+            cargo nextest run --no-run -p prw-ui --test all
+            ;;
+          dev)
+            cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets
+            cargo nextest run --no-run -p prw-app -p prw-window --features dev
+            ;;
+          linux)
+            cargo nextest run --no-run
+            ;;
+          board)
+            cargo build -p prw-host
+            cargo nextest run --no-run --manifest-path dev/board-window/Cargo.toml
+            ;;
+          windows|macos)
+            cargo clippy --lib --bins
+            cargo clippy --all-targets
+            cargo nextest run --no-run
+            if [ "$KIND" = "macos" ]; then
+              cargo nextest run --no-run -p prw-app -p prw-window --features dev
+            fi
+            ;;
+          *)
+            echo "no kept build of the kind $KIND"
+            exit 1
+            ;;
+        esac
+
+    - name: Keep dependencies only
+      if: inputs.save == 'true' && steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        for dir in . dev/board-window; do
+          [ -d "$dir/target" ] || continue
+          (cd "$dir" && cargo clean $(cargo metadata --format-version 1 | jq -r '.packages[] | select(.source == null) | "-p " + .name' | tr -d '\r'))        done
+
+    - name: Save dependencies
+      if: inputs.save == 'true' && steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.name.outputs.folders }}
+        key: ${{ steps.name.outputs.key }}

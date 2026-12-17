@@ -18,3 +18,5 @@ later, never a paid one.
 
 Why: the maintainer, 2026-10-29: "yeah, it's an open source free app, I'm not paying for a certificate, if someone
 doesn't trust my app, they can read my code".
+
+Then (2026-12-17): updates carry no key of ours. The app takes them from PR Watch's GitHub releases over https and checks the SHA-256 that the release lists. The earlier plan relied on Tauri's updater, which is gone. A key of our own would only add cover for a taken-over GitHub account, and that is not worth its upkeep here.

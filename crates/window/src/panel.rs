@@ -110,6 +110,19 @@ pub struct PanelSwitch {
     pub on: bool,
 }
 
+impl PanelSwitch {
+    pub fn label_parts(&self) -> (&str, Option<&str>) {
+        match self.name.find(" \u{b7} ") {
+            Some(at) => (&self.name[..at], Some(&self.name[at..])),
+            None => (&self.name, None),
+        }
+    }
+
+    pub fn accessible_name(&self) -> &str {
+        self.label_parts().0
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelPreset {
@@ -266,6 +279,12 @@ pub struct PanelHours {
     pub after_every: i64,
 }
 
+impl PanelHours {
+    pub fn switch_label(&self) -> String {
+        format!("Working hours \u{b7} {}\u{2013}{}", self.from, self.to)
+    }
+}
+
 impl Default for PanelHours {
     fn default() -> Self {
         Self {
@@ -358,6 +377,16 @@ impl PanelAnswer {
         self.after_hours
             .as_ref()
             .map_or(self.hours.after_every, |after| after.every)
+    }
+
+    pub fn popover_interval_label(&self) -> String {
+        if let Some(after) = &self.after_hours {
+            if !after.from.is_empty() {
+                return format!("until {}", after.from);
+            }
+            return self.interval_label(after.every).into_owned();
+        }
+        self.every().into_owned()
     }
 
     pub fn interval_pill(&self) -> String {

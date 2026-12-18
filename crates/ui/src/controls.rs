@@ -145,6 +145,14 @@ pub fn toggle_face<'a>(
         .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
 }
 
+pub fn pill_face<'a>(atoms: impl egui::IntoAtoms<'a>, open: bool, t: &Palette) -> egui::Button<'a> {
+    let fill = if open { t.active_fill } else { t.panel };
+    button(atoms)
+        .fill(fill)
+        .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
+        .image_tint_follows_text_color(true)
+}
+
 pub fn chevron_face<'a>(words: &str, t: &Palette) -> egui::Button<'a> {
     let (name, effort) = words
         .rsplit_once(" \u{b7} ")

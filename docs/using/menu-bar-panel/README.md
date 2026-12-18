@@ -21,14 +21,11 @@ window. Back to [Using the dashboard](../README.md) · the [README](../../../REA
 A click on the icon opens it, in your theme, on the Space you are on (also over a full-screen app). It is small
 (300 px) and does its work in place.
 
-- **The first line**, buttons only: the red power button at the left (it asks first, inside the panel); at the right
-  the interval dropdown (**Manual** to 1 hour) and **Check now**. Pressed, Check now makes the state say "Checking"
-  until it answers.
+- **The first line** shows the status dot and short age on the left, beside the interval pill (**Manual** to 1 hour,
+  or the moon and `until HH:MM` outside working hours) and **Check now** on the right. Longer status messages and errors
+  wrap in full on a line below. Pressed, Check now makes the state say "Checking" until it answers.
 - **A question** (Shut down, or Quit while a review runs) opens under the first line, in place of the state and the
   counts: the question, one short line, then its answers as rows.
-- **The state**, between two thin lines: "2 min ago" (in Manual too), "Checking", "no check yet",
-  "Can't reach GitHub · VPN?" (the menu-bar icon dims, as in Manual; both once the drop has lasted a
-  minute, a shorter one shows nothing), then a line about what waits for you.
 - **Four counts**: **needs you**, **reviewing**, **queued**, **my PRs** (blue while some need you). A click
   on one shows its PRs under it, headed by its name; the count stays on the tile. It opens nothing.
 - **One line a PR**: repo, title, and its number, failing check, step ("step 3/6"), place ("starting" while a free
@@ -36,10 +33,13 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   fails and nothing more urgent shows). A click on the row opens the PR
   on GitHub. A cut title shows in full on hover. Past 5, "+3 more" opens it in the window.
 - A new release, with **Update**.
-- **Switches**: **Automatic review**, **Notifications**, **Auto-rebase**, **Private review of my PRs**.
-- **Menu**: **Open PR Watch**, **Logs**, **Errors** (with the count of open ones), **Sessions**, **Settings…** and
-  **Quit PR Watch**. Each of the first five opens the window there.
-- Shut down: only the power button, the state and the menu.
+- **Switches**: **Automatic review**, **Notifications**, and **Working hours** (with its time range). **Auto-rebase**
+  and **Private review of my PRs** stay in Settings.
+- **Menu**: **Open PR Watch**, then **Errors** (with a count badge), **Sessions**, and **Logs**, then **Settings…**.
+  Each row opens the window there.
+- **Footer**: **Shut down** (or **Power on** while shut down) on the left and **Quit PR Watch** on the right. Both keep
+  their in-place confirmation.
+- Shut down: only the status line, the menu, and the footer.
 
 ## Every state
 
@@ -68,9 +68,10 @@ on (see [The header → Quit the app](../header/README.md#check-now-and-power)).
 The single app process draws the menu-bar icon and panel in-process with no local HTTP server. The icon sits under one fixed name, `PRWatchStatusItem`, so macOS keeps
 its place. Both refresh in-process every ten seconds while the panel is shut and every two while it is open.
 
-The new panel has the power button (it asks first), the interval's presets and Check now. It has the state, a waiting release with Update, the four tiles
-with their first five PRs and the four switches. The rows are Open PR Watch, Logs, Errors, Sessions, Settings… and Quit. A
-click on a PR opens it on GitHub, and "+3 more" opens the pane.
+The panel has the status dot, age, interval pill, and Check now on the first line. It has a waiting release with Update,
+the four tiles with their first five PRs, and three quick switches (Automatic review, Notifications, and Working hours).
+The grouped menu holds Open PR Watch, Errors, Sessions, Logs, and Settings…, above a footer with Shut down (or Power on)
+and Quit PR Watch. A click on a PR opens it on GitHub, and "+3 more" opens the pane.
 
 Closing the window hides it and the app goes on from the menu bar, with the icon and the panel. The panel's Open PR Watch
 and a click on the Dock icon show the window again, and Quit ends the app. The window's top bar has the same Power button

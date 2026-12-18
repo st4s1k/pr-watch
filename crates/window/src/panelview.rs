@@ -42,7 +42,7 @@ impl PanelView {
             go = go.or(Self::switches(ui, answer));
         }
         go = go.or(Self::menu(ui, answer));
-        ui.add_space(theme::SMALL_GAP);
+        go = go.or(Self::footer(ui, answer));
         go
     }
 
@@ -60,6 +60,22 @@ impl PanelView {
         ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::click())
     }
 
+    fn is_short_status(answer: &PanelAnswer) -> bool {
+        answer.off
+            || answer.state.at.is_some()
+            || matches!(
+                answer.state.text.as_str(),
+                "Checking" | "no check yet" | "just now"
+            )
+            || answer.state.text.len() <= 14
+    }
+
+    fn divider(ui: &mut Ui) {
+        ui.add_space(theme::ROW_GAP);
+        ui.separator();
+        ui.add_space(theme::ROW_GAP);
+    }
+
     fn tool(ui: &mut Ui, answer: &PanelAnswer, checking: bool) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -67,22 +83,12 @@ impl PanelView {
             Frame::new().inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y));
         frame.show(ui, |ui| {
             ui.horizontal(|ui| {
-                let name = if answer.off { "Power on" } else { "Shut down" };
-                let power = widgets::icon_button(ui, Icon::Power, name, false);
-                ui.painter().rect(
-                    power.rect,
-                    theme::corner(),
-                    t.red_wash,
-                    Stroke::new(1.0, t.red_edge),
-                    egui::StrokeKind::Inside,
-                );
-                Icon::Power.paint(
-                    ui,
-                    Rect::from_center_size(power.rect.center(), Vec2::splat(theme::ICON)),
-                    t.red,
-                );
-                if power.clicked() {
-                    go = Some(PanelGo::Power);
+                if Self::is_short_status(answer) {
+                    controls::dot(ui, answer.state.tone.tone().colour(t), true);
+                    ui.label(RichText::new(&answer.state.text).font(theme::semibold(theme::BODY)));
+                    if let Some(since) = &answer.state.since {
+                        ui.label(RichText::new(format!("since {since}")).color(t.muted));
+                    }
                 }
                 if answer.off {
                     return;
@@ -114,7 +120,7 @@ impl PanelView {
             .after_hours
             .as_ref()
             .map_or(answer.interval, |night| night.every);
-        let label = answer.interval_label(active).into_owned();
+        let label = answer.popover_interval_label();
         let tip = answer.interval_tip();
         let chevron = if open { Icon::Up } else { Icon::Down };
         let mut atoms = Atoms::default();
@@ -123,7 +129,8 @@ impl PanelView {
         }
         atoms.push_right(RichText::new(&label).color(t.text));
         atoms.push_right(chevron.image(theme::CARET));
-        let face = controls::toggle_face(atoms, open, t).image_tint_follows_text_color(true);
+        let face = controls::pill_face(atoms, open, t)
+            .min_size(egui::vec2(theme::NO_GAP, theme::HEAD_ROW));
         let response = ui.add(face);
         response.widget_info(|| {
             let mut info = WidgetInfo::labeled(Role::ComboBox, true, "Check every");
@@ -165,36 +172,47 @@ impl PanelView {
 
     fn status(ui: &mut Ui, answer: &PanelAnswer, failed: Option<&str>) {
         let t = theme::tokens(ui.ctx());
-        ui.separator();
-        let frame =
-            Frame::new().inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y));
-        frame.show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                controls::dot(ui, answer.state.tone.tone().colour(t), true);
-                ui.label(RichText::new(&answer.state.text).font(theme::semibold(theme::BODY)));
-                if let Some(since) = &answer.state.since {
-                    ui.label(RichText::new(format!("since {since}")).color(t.muted));
+        let long_state = !Self::is_short_status(answer);
+        let line = (!answer.off
+            && !answer.panel_line.is_empty()
+            && answer.panel_line != "Nothing waits for you")
+            .then_some(answer.panel_line.as_str());
+        if answer.off || long_state || line.is_some() || failed.is_some() {
+            let frame = Frame::new().inner_margin(Margin {
+                left: theme::DETAIL_PAD_X,
+                right: theme::DETAIL_PAD_X,
+                top: theme::NO_MARGIN,
+                bottom: theme::DETAIL_PAD_Y,
+            });
+            frame.show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                if long_state {
+                    ui.horizontal_wrapped(|ui| {
+                        controls::dot(ui, answer.state.tone.tone().colour(t), true);
+                        ui.label(
+                            RichText::new(&answer.state.text).font(theme::semibold(theme::BODY)),
+                        );
+                    });
+                }
+                if answer.off {
+                    ui.label(
+                        RichText::new("Nothing is checked or reviewed until you power it on.")
+                            .color(t.muted)
+                            .font(theme::regular(theme::BADGE_TEXT)),
+                    );
+                } else if let Some(words) = line {
+                    let tone = if answer.needs_you > 0 {
+                        Tone::Amber
+                    } else {
+                        Tone::Muted
+                    };
+                    ui.label(RichText::new(words).color(tone.colour(t)));
+                }
+                if let Some(why) = failed {
+                    ui.label(RichText::new(why).color(t.red));
                 }
             });
-            if answer.off {
-                ui.label(
-                    RichText::new("Nothing is checked or reviewed until you power it on.")
-                        .color(t.muted)
-                        .font(theme::regular(theme::BADGE_TEXT)),
-                );
-            } else if !answer.panel_line.is_empty() {
-                let tone = if answer.needs_you > 0 {
-                    Tone::Amber
-                } else {
-                    Tone::Muted
-                };
-                ui.label(RichText::new(&answer.panel_line).color(tone.colour(t)));
-            }
-            if let Some(why) = failed {
-                ui.label(RichText::new(why).color(t.red));
-            }
-        });
+        }
         ui.separator();
     }
 
@@ -221,21 +239,26 @@ impl PanelView {
                     });
                     let tinted = picked && tile.count > 0;
                     let fill = if tinted {
-                        t.selected
+                        t.blue_wash
                     } else if response.hovered() {
                         t.hover
                     } else {
                         t.bg
                     };
-                    let edge = if tinted { t.green_edge } else { t.hair };
+                    let edge = if tinted { t.blue } else { t.hair };
+                    let width_px = if tinted { 1.5 } else { theme::KIT_STROKE };
                     ui.painter().rect(
                         rect,
                         theme::corner(),
                         fill,
-                        Stroke::new(1.0, edge),
+                        Stroke::new(width_px, edge),
                         egui::StrokeKind::Inside,
                     );
-                    let count_colour = Self::count_colour(tile, answer, t);
+                    let count_colour = if tinted && tile.id != "me" {
+                        t.blue
+                    } else {
+                        Self::count_colour(tile, answer, t)
+                    };
                     let pad = theme::SMALL_GAP;
                     ui.painter().text(
                         rect.left_top() + Vec2::new(pad, theme::TIGHT_GAP),
@@ -386,31 +409,112 @@ impl PanelView {
     }
 
     fn switches(ui: &mut Ui, answer: &PanelAnswer) -> Option<PanelGo> {
+        let t = theme::tokens(ui.ctx());
         let mut go = None;
-        ui.separator();
+        Self::divider(ui);
         for one in &answer.switches {
             let mut on = one.on;
-            ui.horizontal(|ui| {
-                ui.add_space(theme::DETAIL_PAD_X.into());
-                ui.label(&one.name);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let (title, detail) = one.label_parts();
+            ui.allocate_ui_with_layout(
+                Vec2::new(ui.available_width(), theme::ROW),
+                Layout::left_to_right(Align::Center),
+                |ui| {
                     ui.add_space(theme::DETAIL_PAD_X.into());
-                    if widgets::switch(ui, &mut on, &one.name).clicked() {
-                        go = Some(PanelGo::Switch {
-                            id: one.id.clone(),
-                            on,
-                        });
+                    ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+                    ui.label(RichText::new(title).color(t.text));
+                    if let Some(rest) = detail {
+                        ui.label(RichText::new(rest).color(t.muted));
                     }
-                });
-            });
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.add_space(theme::DETAIL_PAD_X.into());
+                        if widgets::switch(ui, &mut on, one.accessible_name()).clicked() {
+                            go = Some(PanelGo::Switch {
+                                id: one.id.clone(),
+                                on,
+                            });
+                        }
+                    });
+                },
+            );
         }
         go
+    }
+
+    fn open_row(ui: &mut Ui) -> Option<PanelGo> {
+        let t = theme::tokens(ui.ctx());
+        let (rect, response) = Self::row(ui, theme::HEAD_ROW);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Open PR Watch"));
+        let fill = if response.hovered() { t.hover } else { t.head };
+        ui.painter().rect_filled(rect, 0.0, fill);
+        let pad = f32::from(theme::DETAIL_PAD_X);
+        let icon_rect = Rect::from_center_size(
+            egui::pos2(rect.left() + pad + theme::ICON / 2.0, rect.center().y),
+            Vec2::splat(theme::ICON),
+        );
+        Icon::AppWindow.paint(ui, icon_rect, t.text);
+        ui.painter().text(
+            egui::pos2(icon_rect.right() + theme::SMALL_GAP, rect.center().y),
+            Align2::LEFT_CENTER,
+            "Open PR Watch",
+            theme::semibold(theme::BODY),
+            t.text,
+        );
+        let arrow = Rect::from_center_size(
+            egui::pos2(rect.right() - pad - theme::CARET / 2.0, rect.center().y),
+            Vec2::splat(theme::CARET),
+        );
+        Icon::Right.paint(ui, arrow, t.muted);
+        response
+            .on_hover_cursor(CursorIcon::PointingHand)
+            .clicked()
+            .then_some(PanelGo::Pane(Pane::List))
+    }
+
+    fn menu_row(
+        ui: &mut Ui,
+        icon: Icon,
+        icon_colour: Color32,
+        shown: &str,
+        accessible: &str,
+        badge: Option<(&str, Tone)>,
+    ) -> bool {
+        let t = theme::tokens(ui.ctx());
+        let (rect, response) = Self::row(ui, theme::ROW);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, accessible));
+        if response.hovered() {
+            ui.painter().rect_filled(rect, 0.0, t.hover);
+        }
+        let pad = f32::from(theme::DETAIL_PAD_X);
+        let icon_rect = Rect::from_center_size(
+            egui::pos2(rect.left() + pad + theme::ICON / 2.0, rect.center().y),
+            Vec2::splat(theme::ICON),
+        );
+        icon.paint(ui, icon_rect, icon_colour);
+        ui.painter().text(
+            egui::pos2(icon_rect.right() + theme::SMALL_GAP, rect.center().y),
+            Align2::LEFT_CENTER,
+            shown,
+            theme::regular(theme::BODY),
+            t.text,
+        );
+        if let Some((text, tone)) = badge {
+            let side = theme::KIT_BADGE_SIZE.y;
+            let width = widgets::badge_width(ui, text).max(side);
+            let badge_rect = Rect::from_min_size(
+                egui::pos2(rect.right() - pad - width, rect.center().y - side / 2.0),
+                Vec2::new(width, side),
+            );
+            widgets::badge(ui, badge_rect, text, tone);
+        }
+        response.on_hover_cursor(CursorIcon::PointingHand).clicked()
     }
 
     fn menu(ui: &mut Ui, answer: &PanelAnswer) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
-        ui.separator();
+        if !answer.off {
+            Self::divider(ui);
+        }
         if let Some(update) = &answer.update {
             ui.horizontal(|ui| {
                 ui.add_space(theme::DETAIL_PAD_X.into());
@@ -423,63 +527,92 @@ impl PanelView {
                     }
                 });
             });
-            ui.separator();
+            Self::divider(ui);
         }
+        go = go.or(Self::open_row(ui));
+        Self::divider(ui);
         let errors = answer.errors.open;
+        let critical = answer.errors.worst.as_deref() == Some("critical");
         let errors_name: Cow<'static, str> = if errors > 0 {
             Cow::Owned(format!("Errors, {errors} open"))
         } else {
             Cow::Borrowed("Errors")
         };
-        let rows = [
-            ("Open PR Watch", None, Some(PanelGo::Pane(Pane::List))),
-            ("Logs", None, Some(PanelGo::Pane(Pane::Logs))),
-            (
-                &*errors_name,
-                (errors > 0).then(|| errors.to_string()),
-                Some(PanelGo::Pane(Pane::Errors)),
-            ),
-            ("Sessions", None, Some(PanelGo::Pane(Pane::Sessions))),
-            ("Settings…", None, Some(PanelGo::Pane(Pane::Settings))),
-            ("Quit PR Watch", None, Some(PanelGo::Quit)),
-        ];
-        for (name, note, press) in rows {
-            let (rect, response) = Self::row(ui, theme::ROW);
-            response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
-            if response.hovered() {
-                ui.painter().rect_filled(rect, 0.0, t.hover);
-            }
-            let pad = f32::from(theme::DETAIL_PAD_X);
-            ui.painter().text(
-                rect.left_center() + Vec2::new(pad, theme::NO_GAP),
-                Align2::LEFT_CENTER,
-                if name.starts_with("Errors") {
-                    "Errors"
-                } else {
-                    name
-                },
-                theme::regular(theme::BODY),
-                t.text,
-            );
-            if let Some(note) = note {
-                let colour = if answer.errors.worst.as_deref() == Some("critical") {
-                    t.red
-                } else {
-                    t.amber
-                };
-                ui.painter().text(
-                    rect.right_center() - Vec2::new(pad, theme::NO_GAP),
-                    Align2::RIGHT_CENTER,
-                    note,
-                    theme::semibold(theme::BADGE_TEXT),
-                    colour,
-                );
-            }
-            if response.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-                go = press;
-            }
+        let errors_count = (errors > 0).then(|| errors.to_string());
+        let errors_tone = if critical { Tone::Red } else { Tone::Amber };
+        let errors_icon = if critical {
+            t.red
+        } else if errors > 0 {
+            t.amber
+        } else {
+            t.muted
+        };
+        if Self::menu_row(
+            ui,
+            Icon::Warning,
+            errors_icon,
+            "Errors",
+            &errors_name,
+            errors_count.as_deref().map(|count| (count, errors_tone)),
+        ) {
+            go = Some(PanelGo::Pane(Pane::Errors));
         }
-        ui.add_space(theme::TIGHT_GAP);
+        if Self::menu_row(ui, Icon::Sessions, t.muted, "Sessions", "Sessions", None) {
+            go = Some(PanelGo::Pane(Pane::Sessions));
+        }
+        if Self::menu_row(ui, Icon::Logs, t.muted, "Logs", "Logs", None) {
+            go = Some(PanelGo::Pane(Pane::Logs));
+        }
+        Self::divider(ui);
+        if Self::menu_row(ui, Icon::Gear, t.muted, "Settings…", "Settings…", None) {
+            go = Some(PanelGo::Pane(Pane::Settings));
+        }
+        go
+    }
+
+    fn footer(ui: &mut Ui, answer: &PanelAnswer) -> Option<PanelGo> {
+        let t = theme::tokens(ui.ctx());
+        let mut go = None;
+        ui.add_space(theme::ROW_GAP);
+        ui.separator();
+        let frame =
+            Frame::new().inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y));
+        frame.show(ui, |ui| {
+            ui.horizontal(|ui| {
+                if answer.off {
+                    let words = RichText::new("Power on")
+                        .color(t.green)
+                        .font(theme::semibold(theme::BODY));
+                    let face =
+                        controls::green_face((Icon::Power.image(theme::POWER_ICON), words), t)
+                            .image_tint_follows_text_color(true);
+                    if ui
+                        .add(face)
+                        .on_hover_cursor(CursorIcon::PointingHand)
+                        .clicked()
+                    {
+                        go = Some(PanelGo::Power);
+                    }
+                } else if controls::danger_button(
+                    ui,
+                    Some(Icon::Power.image(theme::POWER_ICON)),
+                    "Shut down",
+                )
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .clicked()
+                {
+                    go = Some(PanelGo::Power);
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if controls::word_button(ui, "Quit PR Watch", t.muted)
+                        .on_hover_cursor(CursorIcon::PointingHand)
+                        .clicked()
+                    {
+                        go = Some(PanelGo::Quit);
+                    }
+                });
+            });
+        });
         go
     }
 

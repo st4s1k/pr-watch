@@ -2186,7 +2186,17 @@ mod my_prs_band {
             .collect();
         assert_eq!(ids, ["me", "reviewing", "queued", "mine"], "{panel}");
         assert_eq!(panel["tiles"][0]["rows"][0]["number"], 301, "{panel}");
-        assert_eq!(panel["switches"].as_array().unwrap().len(), 4, "{panel}");
+        let switch_ids: Vec<&str> = panel["switches"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| one["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            switch_ids,
+            ["auto-review", "notify", "working-hours"],
+            "{panel}"
+        );
     }
 
     #[test]

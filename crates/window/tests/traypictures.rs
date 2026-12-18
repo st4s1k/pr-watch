@@ -21,6 +21,14 @@ pub(crate) struct PanelShot {
 
 impl PanelShot {
     pub(crate) fn new(world: &str, go: Option<PanelGo>) -> PanelShot {
+        Self::in_theme(&prw_ui::theme::SPRING_NIGHT, world, go)
+    }
+
+    pub(crate) fn in_theme(
+        palette: &'static prw_ui::theme::Palette,
+        world: &str,
+        go: Option<PanelGo>,
+    ) -> PanelShot {
         let (prw, _) = panelled::Panelled::new(&[world]);
         let mut state = PanelState::default();
         state.poll(&prw, 0.0);
@@ -30,14 +38,13 @@ impl PanelShot {
         }
         let height = Rc::new(Cell::new(0.0f32));
         let measured = Rc::clone(&height);
-        let mut harness =
-            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-                .with_size(egui::vec2(300.0, 640.0))
-                .with_render_cursor(false)
-                .build_ui(move |ui| {
-                    PanelView::show(ui, &state, false);
-                    measured.set(ui.min_rect().height());
-                });
+        let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
+            .with_size(egui::vec2(300.0, 640.0))
+            .with_render_cursor(false)
+            .build_ui(move |ui| {
+                PanelView::show(ui, &state, false);
+                measured.set(ui.min_rect().height());
+            });
         harness.run_steps(6);
         PanelShot { harness, height }
     }
@@ -75,7 +82,8 @@ fn menu_panel_picture() {
         return;
     };
     let sheet = side_by_side(&[
-        PanelShot::new(WORLD, None).picture(),
+        PanelShot::in_theme(&prw_ui::theme::SPRING_NIGHT, WORLD, None).picture(),
+        PanelShot::in_theme(&prw_ui::themes::LIGHT, WORLD, None).picture(),
         PanelShot::new(OFF, None).picture(),
         PanelShot::new(WORLD, Some(PanelGo::Power)).picture(),
     ]);

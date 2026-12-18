@@ -232,17 +232,24 @@ fn a_list_stops_at_five_and_counts_the_rest() {
 #[test]
 fn the_switches_follow_the_state() {
     let mut on = state(&[], &[]);
-    on["autoReview"] = json!({"enabled": false});
-    on["autoRebase"] = json!({"on": true, "running": []});
+    on["autoReview"] = json!({
+        "enabled": false,
+        "hours": {"on": true, "from": "09:00", "to": "18:00", "afterEvery": 3600},
+    });
     let panel = Panel::of(&on, now());
     let switches = panel["switches"].as_array().unwrap();
     let word = |id: &str| switches.iter().find(|one| one["id"] == id).unwrap().clone();
     assert_eq!(word("auto-review")["on"], false);
     assert_eq!(word("auto-review")["name"], "Automatic review");
     assert_eq!(word("notify")["on"], true);
-    assert_eq!(word("auto-rebase")["on"], true);
-    assert_eq!(word("mine-review")["on"], true);
-    assert_eq!(switches.len(), 4);
+    assert_eq!(word("working-hours")["on"], true);
+    assert_eq!(
+        word("working-hours")["name"],
+        "Working hours \u{b7} 09:00\u{2013}18:00"
+    );
+    assert!(switches.iter().all(|one| one["id"] != "auto-rebase"));
+    assert!(switches.iter().all(|one| one["id"] != "mine-review"));
+    assert_eq!(switches.len(), 3);
 }
 
 #[test]

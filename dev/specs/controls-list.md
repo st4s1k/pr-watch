@@ -72,7 +72,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Mark a hold's condition met (button) · `POST /api/waits/met` · rust-pr-actions · test: pr_merge · window: My PRs › Mark met · at once: Marking…
 - From reviewers, mark a comment (menu) · `POST /api/teamcomments/mark` · rust-pr-actions · test: pr_fix · window: My PRs › Mark this comment · at once: Done
 - From reviewers, Post the answer (button) · `POST /api/teamcomments/post` · rust-pr-actions · test: act_post_reply · window: My PRs › Post the answer · at once: Posting…
-- Auto-rebase in the band's title (switch) · `POST /api/action auto-rebase-on` `POST /api/action auto-rebase-off` · rust-settings · test: settings · window: Settings › Auto-rebase · sends POST /api/settings/set auto_rebase.on · window: Menu-bar panel › Auto-rebase
+- Auto-rebase in the band's title (switch) · `POST /api/action auto-rebase-on` `POST /api/action auto-rebase-off` · rust-settings · test: settings · window: Settings › Auto-rebase · sends POST /api/settings/set auto_rebase.on
 - Flow: Private review (switch) · `POST /api/action mine-review-on` `POST /api/action mine-review-off` · rust-settings · test: reviews_private · window: Settings › Private review · sends POST /api/settings/set auto_review.mine.on
 - Flow: Auto-fix (switch) · `POST /api/action auto-fix-on` `POST /api/action auto-fix-off` · rust-settings · test: settings · window: Settings › Auto-fix · sends POST /api/settings/set auto_fix.on
 - Flow: Auto-push (switch) · `POST /api/action auto-push-on` `POST /api/action auto-push-off` · rust-settings · test: settings · window: Settings › Auto-push · sends POST /api/settings/set auto_push.on
@@ -225,7 +225,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### Menu-bar panel
 - Quit, Open the dashboard, Settings, Sessions, Logs, Errors (button) · the app and links, no request except the words of the cards above · rust-serve · test: serve · window: Menu-bar panel › Quit PR Watch · sends PR Watch quits · window: Menu-bar panel › Open PR Watch · sends the window shows My PRs · window: Menu-bar panel › Settings… · sends the window shows Settings · window: Menu-bar panel › Sessions · sends the window shows Sessions · window: Menu-bar panel › Logs · sends the window shows Logs · window: Menu-bar panel › Errors · sends the window shows Errors
-- Notifications and Auto-rebase rows (switch) · same words as the header and My PRs · rust-settings · test: settings · window: Menu-bar panel › Notifications · sends POST /api/action notify-off · window: Menu-bar panel › Auto-rebase · sends POST /api/action auto-rebase-on
+- Notifications and Working hours rows (switch) · same words as the header and Settings · rust-settings · test: settings · window: Menu-bar panel › Notifications · sends POST /api/action notify-off · window: Menu-bar panel › Working hours · sends POST /api/action hours
 
 ### Page, reads and reports
 - The state of every card (read) · `GET /api/status` · rust-serve · test: serve · window: dropped · DECISIONS "The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS"

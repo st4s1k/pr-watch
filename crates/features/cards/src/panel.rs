@@ -244,8 +244,12 @@ impl<'a> Panel<'a> {
 
     fn switches(&self) -> Vec<Value> {
         let answer = self.answer;
+        let hours = &answer["autoReview"]["hours"];
+        let from = hours["from"].as_str().unwrap_or("08:00");
+        let to = hours["to"].as_str().unwrap_or("19:00");
+        let working_hours = format!("Working hours \u{b7} {from}\u{2013}{to}");
         let one = |id: &str, name: &str, on: bool| json!({"id": id, "name": name, "on": on});
-        let mut list = vec![
+        vec![
             one(
                 "auto-review",
                 "Automatic review",
@@ -256,20 +260,8 @@ impl<'a> Panel<'a> {
                 "Notifications",
                 truthy(&answer["watcher"]["notify"]),
             ),
-        ];
-        if self.plus {
-            list.push(one(
-                "auto-rebase",
-                "Auto-rebase",
-                truthy(&answer["autoRebase"]["on"]),
-            ));
-            list.push(one(
-                "mine-review",
-                "Private review of my PRs",
-                answer["mineReview"]["on"] != false,
-            ));
-        }
-        list
+            one("working-hours", &working_hours, truthy(&hours["on"])),
+        ]
     }
 
     fn running(&self) -> Vec<String> {

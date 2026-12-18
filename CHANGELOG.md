@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Compact menu bar popover with three quick switches and a power footer
+
+- **Changed** The menu bar popover puts the status dot and age on line 1 beside the interval pill and `Check now`. Outside working hours, the pill shows the moon icon and `until HH:MM`. Longer status messages wrap in full on a line below.
+- **Changed** Quick switches now show `Automatic review`, `Notifications`, and `Working hours` with its time range. `Auto-rebase` and `Private review of my PRs` stay in Settings.
+- **Changed** Menu rows now group `Open PR Watch`, then `Errors` with a count badge, `Sessions`, and `Logs`, then `Settings…`. `Shut down` (or `Power on`) and `Quit PR Watch` sit in the bottom footer with their in-place confirmations.
+
 ### Each pane of the window asks, waits and answers for itself
 - **Changed** Nothing changes for you, only internal window code. Every pane now polls and answers its own actions through `Reading<T>`, and `app.rs` only orders each frame.
 

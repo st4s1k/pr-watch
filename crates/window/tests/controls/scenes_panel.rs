@@ -36,9 +36,9 @@ impl PanelScenes {
             Scene::panel("Menu-bar panel › Notifications", || Self::world(WORLD))
                 .pressing(Target::last("Notifications"))
                 .sends("POST /api/action notify-off"),
-            Scene::panel("Menu-bar panel › Auto-rebase", || Self::world(WORLD))
-                .pressing(Target::last("Auto-rebase"))
-                .sends("POST /api/action auto-rebase-on"),
+            Scene::panel("Menu-bar panel › Working hours", || Self::world(WORLD))
+                .pressing(Target::last("Working hours"))
+                .sends("POST /api/action hours"),
             Scene::panel("Menu-bar panel › Open PR Watch", || Self::world(WORLD))
                 .sends("the window shows My PRs"),
             Scene::panel("Menu-bar panel › Logs", || Self::world(WORLD))

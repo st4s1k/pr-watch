@@ -432,14 +432,14 @@ mod panel {
         panel.harness.run();
         panel
             .harness
-            .get_by_role_and_label(Role::CheckBox, "Auto-rebase")
+            .get_by_role_and_label(Role::CheckBox, "Notifications")
             .click();
         panel.harness.run();
         assert_eq!(
             panel.asked.lock().unwrap().presses,
             [PanelPress::Switch {
-                id: "auto-rebase".into(),
-                on: true
+                id: "notify".into(),
+                on: false
             }]
         );
         let on = panel
@@ -450,10 +450,67 @@ mod panel {
             .unwrap()
             .switches
             .iter()
-            .find(|s| s.id == "auto-rebase")
+            .find(|s| s.id == "notify")
             .unwrap()
             .on;
-        assert!(on, "the switch stands on before the next read");
+        assert!(!on, "the switch stands off before the next read");
+    }
+
+    #[test]
+    fn working_hours_switch_toggles_working_hours_on_and_drops_settings_only_switches() {
+        let mut panel = shown(|_| {});
+        panel.harness.run();
+        assert!(
+            panel
+                .harness
+                .query_by_role_and_label(Role::CheckBox, "Auto-rebase")
+                .is_none(),
+            "Auto-rebase stays in Settings"
+        );
+        assert!(
+            panel
+                .harness
+                .query_by_role_and_label(Role::CheckBox, "Private review of my PRs")
+                .is_none(),
+            "Private review of my PRs stays in Settings"
+        );
+        panel
+            .harness
+            .get_by_role_and_label(Role::CheckBox, "Working hours")
+            .click();
+        panel.harness.run();
+        assert_eq!(
+            panel.asked.lock().unwrap().presses,
+            [PanelPress::Hours {
+                from: "08:00".into(),
+                to: "19:00".into(),
+                on: Some(true),
+            }]
+        );
+        let state = panel.state.borrow();
+        let answer = state.answer.as_ref().unwrap();
+        assert!(answer.hours.on, "working_hours.on flips at once");
+        assert!(
+            answer
+                .switches
+                .iter()
+                .find(|s| s.id == "working-hours")
+                .unwrap()
+                .on,
+            "the switch state stays in sync"
+        );
+    }
+
+    #[test]
+    fn a_longer_status_message_wraps_in_full_below_line_one() {
+        let message = "Can't reach GitHub · VPN?";
+        let mut panel = shown(|answer| {
+            answer.state.at = None;
+            answer.state.text = message.into();
+            answer.state.tone = prw_window::panel::PanelTone::Amber;
+        });
+        panel.harness.run();
+        panel.harness.get_by_label(message);
     }
 
     #[test]
@@ -577,7 +634,7 @@ mod panel {
         });
         panel.harness.run();
         let node = panel.harness.get_by_label("Check every");
-        assert_eq!(node.value().as_deref(), Some("30 min"));
+        assert_eq!(node.value().as_deref(), Some("until 08:00"));
         node.click();
         panel.harness.run();
         panel.harness.get_by_label("5 min").click();

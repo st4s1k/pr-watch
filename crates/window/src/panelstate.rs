@@ -304,23 +304,7 @@ impl PanelState {
                 }
                 self.press(PanelPress::Interval { after, seconds }, prw);
             }
-            PanelGo::Hours { from, to, on } => {
-                if let Some(answer) = &mut self.answer {
-                    if let Some(on) = on {
-                        answer.hours.on = on;
-                        if !on {
-                            answer.after_hours = None;
-                        }
-                    }
-                    if !from.is_empty() {
-                        answer.hours.from.clone_from(&from);
-                    }
-                    if !to.is_empty() {
-                        answer.hours.to.clone_from(&to);
-                    }
-                }
-                self.press(PanelPress::Hours { from, to, on }, prw);
-            }
+            PanelGo::Hours { from, to, on } => self.set_hours(from, to, on, prw),
             PanelGo::NoteSeen => {
                 if let Some(answer) = &mut self.answer {
                     answer.pause_note = None;
@@ -370,17 +354,7 @@ impl PanelState {
                 self.press(PanelPress::PauseNoteSeen, prw);
             }
             PanelGo::Take => self.press(PanelPress::TakeWatcher, prw),
-            PanelGo::Switch { id, on } => {
-                if let Some(one) = self
-                    .answer
-                    .iter_mut()
-                    .flat_map(|answer| answer.switches.iter_mut())
-                    .find(|one| one.id == id)
-                {
-                    one.on = on;
-                }
-                self.press(PanelPress::Switch { id, on }, prw);
-            }
+            PanelGo::Switch { id, on } => self.set_switch(id, on, prw),
             PanelGo::Url(url) => return Some(Outside::Url(url)),
             PanelGo::Pane(pane) => return Some(Outside::Pane(pane)),
             PanelGo::Update => return Some(Outside::Update),
@@ -402,6 +376,55 @@ impl PanelState {
             PanelGo::Cancel => self.asking = None,
         }
         None
+    }
+
+    fn set_hours(&mut self, from: String, to: String, on: Option<bool>, prw: &dyn Prw) {
+        if let Some(answer) = &mut self.answer {
+            if let Some(on) = on {
+                answer.hours.on = on;
+                if !on {
+                    answer.after_hours = None;
+                }
+            }
+            if !from.is_empty() {
+                answer.hours.from.clone_from(&from);
+            }
+            if !to.is_empty() {
+                answer.hours.to.clone_from(&to);
+            }
+            let label = answer.hours.switch_label();
+            let hours_on = answer.hours.on;
+            if let Some(one) = answer
+                .switches
+                .iter_mut()
+                .find(|one| one.id == "working-hours")
+            {
+                one.on = hours_on;
+                one.name = label;
+            }
+        }
+        self.press(PanelPress::Hours { from, to, on }, prw);
+    }
+
+    fn set_switch(&mut self, id: String, on: bool, prw: &dyn Prw) {
+        if id == "working-hours" {
+            let (from, to) = self
+                .answer
+                .as_ref()
+                .map(|answer| (answer.hours.from.clone(), answer.hours.to.clone()))
+                .unwrap_or_default();
+            self.set_hours(from, to, Some(on), prw);
+            return;
+        }
+        if let Some(one) = self
+            .answer
+            .iter_mut()
+            .flat_map(|answer| answer.switches.iter_mut())
+            .find(|one| one.id == id)
+        {
+            one.on = on;
+        }
+        self.press(PanelPress::Switch { id, on }, prw);
     }
 
     fn press(&mut self, press: PanelPress, prw: &dyn Prw) {

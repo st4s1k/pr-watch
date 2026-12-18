@@ -5,7 +5,7 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream as Stream;
 use std::path::PathBuf;
 
-use super::{Duplex, Endpoint};
+use super::{Accept, Duplex, Endpoint};
 
 pub struct Connector<'a> {
     endpoint: Endpoint<'a>,
@@ -64,5 +64,11 @@ impl Listener {
 
     pub fn close(&self) {
         let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+impl Accept for Listener {
+    async fn accept(&mut self) -> io::Result<Box<dyn Duplex>> {
+        Listener::accept(self).await
     }
 }

@@ -16,6 +16,10 @@ pub use windows::{Connector, Listener};
 pub trait Duplex: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Duplex for T {}
 
+pub trait Accept {
+    async fn accept(&mut self) -> std::io::Result<Box<dyn Duplex>>;
+}
+
 const SUFFIX: &str = ".sock";
 
 pub const SOCKET_PATH_MAX: usize = 100;

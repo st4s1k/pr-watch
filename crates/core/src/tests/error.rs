@@ -286,6 +286,10 @@ fn the_other_errors_keep_their_words() {
             ClientError::NoAnswer("s1".into()).into(),
             "session s1 closed without an answer".into(),
         ),
+        (
+            ClientError::NotTakingInput("s1".into()).into(),
+            "session s1 does not take input now".into(),
+        ),
     ];
     for (error, words) in said {
         assert_eq!(error.to_string(), words);

@@ -37,4 +37,8 @@ fn life_of_maps_each_info_outcome() {
         Life::of(&Err(ClientError::NoAnswer("s1".into()))),
         Life::Silent
     );
+    assert_eq!(
+        Life::of(&Err(ClientError::NotTakingInput("s1".into()))),
+        Life::Silent
+    );
 }

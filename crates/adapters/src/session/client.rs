@@ -122,11 +122,13 @@ impl<'a> Client<'a> {
     }
 
     pub fn send(&self, id: &SessionId, text: &str) -> Result<(), ClientError> {
-        self.ask(id, &Frame::new(Kind::Send, text)).map(|_| ())
+        let answer = self.ask(id, &Frame::new(Kind::Send, text))?;
+        check_taken(id, &answer)
     }
 
     pub fn press(&self, id: &SessionId, keys: &[u8]) -> Result<(), ClientError> {
-        self.ask(id, &Frame::new(Kind::Press, keys)).map(|_| ())
+        let answer = self.ask(id, &Frame::new(Kind::Press, keys))?;
+        check_taken(id, &answer)
     }
 
     pub fn end(&self, id: &SessionId) -> Result<(), ClientError> {
@@ -145,6 +147,16 @@ impl<'a> Client<'a> {
         }
         live
     }
+}
+
+fn check_taken(id: &SessionId, answer: &Value) -> Result<(), ClientError> {
+    if answer
+        .get("refused")
+        .is_some_and(|value| !value.is_null() && *value != Value::Bool(false))
+    {
+        return Err(ClientError::NotTakingInput(id.to_string()));
+    }
+    Ok(())
 }
 
 #[cfg(all(test, unix))]

@@ -475,6 +475,10 @@ fn a_new_key_told_to_no_session_is_sent_once_when_one_runs_again() {
     let again = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
     assert_eq!(again["ok"], true, "{again}");
     common::ticketworld::check(&w, T0);
+    assert!(
+        common::wait(|| typed_lines(&w, needle) >= 1),
+        "the next check tells it"
+    );
     assert_eq!(typed_lines(&w, needle), 1, "the next check tells it");
     common::ticketworld::check(&w, T0);
     assert_eq!(typed_lines(&w, needle), 1, "and only once");

@@ -107,3 +107,54 @@ fn a_dead_host_keeps_its_socket_and_a_new_bind_replaces_it() {
     assert!(kept, "Client::list must not delete a dead socket file");
     assert!(ok, "Listener::bind must replace a dead socket file");
 }
+
+fn reply_host(dir: &StateDir, id: &str, replies: Vec<String>) -> std::thread::JoinHandle<()> {
+    std::fs::create_dir_all(dir.join("sessions")).unwrap();
+    let socket = UnixListener::bind(dir.join("sessions").join(format!("{id}.sock"))).unwrap();
+    std::thread::spawn(move || {
+        for body in replies {
+            let Ok((mut conn, _)) = socket.accept() else {
+                return;
+            };
+            let _ = Frame::read(&mut conn);
+            let _ = Frame::hello().write(&mut conn);
+            let _ = Frame::read(&mut conn);
+            let _ = Frame::new(Kind::Reply, body).write(&mut conn);
+        }
+    })
+}
+
+#[test]
+fn refusal_reply_errors_and_old_host_reply_succeeds() {
+    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-cr-{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(&dir);
+    let server = reply_host(
+        &dir,
+        "ref",
+        vec![
+            r#"{"sent":false,"refused":"the session does not take input now"}"#.into(),
+            r#"{"pressed":false,"refused":"the session does not take input now"}"#.into(),
+            r#"{"sent":true}"#.into(),
+            r#"{"pressed":true}"#.into(),
+        ],
+    );
+    let id: prw_types::SessionId = "ref".parse().unwrap();
+    let client = Client::new(&dir);
+    let send_refused = client.send(&id, "hi");
+    let press_refused = client.press(&id, b"x");
+    let send_old = client.send(&id, "hi");
+    let press_old = client.press(&id, b"x");
+    let _ = server.join();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(matches!(
+        send_refused,
+        Err(ClientError::NotTakingInput(ref s)) if s == "ref"
+    ));
+    assert!(matches!(
+        press_refused,
+        Err(ClientError::NotTakingInput(ref s)) if s == "ref"
+    ));
+    assert!(send_old.is_ok(), "{send_old:?}");
+    assert!(press_old.is_ok(), "{press_old:?}");
+}

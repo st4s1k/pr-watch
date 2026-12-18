@@ -20,4 +20,6 @@ pub enum ClientError {
     Older(String),
     #[error("session {0} closed without an answer")]
     NoAnswer(String),
+    #[error("session {0} does not take input now")]
+    NotTakingInput(String),
 }

@@ -8,7 +8,7 @@ use serde_json::json;
 use tokio::io::{split, AsyncWriteExt};
 use tokio::sync::mpsc::{channel, Sender};
 
-use super::endpoint::{Duplex, Endpoint, Listener};
+use super::endpoint::{Accept, Duplex, Endpoint, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
 use super::hoststart::HostStart;
 use super::launchd::{self, Handoff, Launchctl, RealLaunchctl};
@@ -24,6 +24,15 @@ use prw_types::statedir::StateDir;
 
 const START_SIZE: (u16, u16) = (80, 24);
 pub(crate) const EAGAIN_EXIT: u8 = 35;
+const KEYS_CAPACITY: usize = 64;
+const ENTER_DELAY: Duration = Duration::from_millis(150);
+const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
+const NOT_TAKING_INPUT: &str = "the session does not take input now";
+
+enum Input {
+    Keys(Vec<u8>),
+    Message(Vec<u8>),
+}
 
 #[derive(Clone)]
 struct Meta {
@@ -39,7 +48,7 @@ struct Terminal {
     master: Box<dyn MasterPty + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
     child_pid: Option<u32>,
-    keys: Box<dyn Write + Send>,
+    keys: std::sync::mpsc::SyncSender<Input>,
     screen: TermScreen,
     watchers: Vec<(u64, Sender<Frame>)>,
     count: u64,
@@ -67,9 +76,8 @@ impl Terminal {
         was
     }
 
-    fn type_in(&mut self, bytes: &[u8]) {
-        let _ = self.keys.write_all(bytes);
-        let _ = self.keys.flush();
+    fn type_in(&self, input: Input) -> bool {
+        self.keys.try_send(input).is_ok()
     }
 
     fn tell(&mut self, frame: &Frame) {
@@ -200,11 +208,12 @@ impl<'a> Host<'a> {
             .master
             .try_clone_reader()
             .map_err(|why| HostError::NoReader(why.to_string()))?;
+        let writer = pair
+            .master
+            .take_writer()
+            .map_err(|why| HostError::NoWriter(why.to_string()))?;
         let terminal: Shared = Arc::new(Mutex::new(Terminal {
-            keys: pair
-                .master
-                .take_writer()
-                .map_err(|why| HostError::NoWriter(why.to_string()))?,
+            keys: spawn_writer(writer),
             master: pair.master,
             killer: child.clone_killer(),
             child_pid,
@@ -234,14 +243,7 @@ impl<'a> Host<'a> {
             let _ = ended.blocking_send(());
         });
 
-        loop {
-            tokio::select! {
-                _ = ends.recv() => break,
-                Ok(conn) = listener.accept() => {
-                    tokio::spawn(serve(conn, Arc::clone(&terminal), meta.clone()));
-                }
-            }
-        }
+        accept_all(&mut listener, &mut ends, &terminal, &meta).await;
         let status = child.wait().ok();
         if let Some(pid) = child_pid {
             kill_pgid_force(pid);
@@ -312,12 +314,18 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
             Kind::Info => reply(&info(&terminal, &meta)),
             Kind::Screen => reply(&screen(&terminal, asked_since(&request.body))),
             Kind::Send => {
-                message(&terminal, &request.body).await;
-                reply(&json!({"sent": true}))
+                if message(&terminal, &request.body) {
+                    reply(&json!({"sent": true}))
+                } else {
+                    reply(&json!({"sent": false, "refused": NOT_TAKING_INPUT}))
+                }
             }
             Kind::Press => {
-                lock(&terminal).type_in(&request.body);
-                reply(&json!({"pressed": true}))
+                if lock(&terminal).type_in(Input::Keys(request.body)) {
+                    reply(&json!({"pressed": true}))
+                } else {
+                    reply(&json!({"pressed": false, "refused": NOT_TAKING_INPUT}))
+                }
             }
             Kind::End => {
                 let mut terminal = lock(&terminal);
@@ -336,7 +344,7 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
             },
             Kind::Attach => {
                 if let Some((cols, rows)) = request.window() {
-                    attach(conn, &terminal, cols, rows).await;
+                    attach(conn, &terminal, &meta.id, cols, rows).await;
                 }
                 return;
             }
@@ -368,20 +376,23 @@ fn screen(terminal: &Shared, since: Option<&str>) -> serde_json::Value {
     lock(terminal).screen.answer(since)
 }
 
-async fn message(terminal: &Shared, text: &[u8]) {
-    {
-        let mut terminal = lock(terminal);
-        if terminal.screen.bracketed_paste() {
-            terminal.type_in(&[b"\x1b[200~", text, b"\x1b[201~"].concat());
-        } else {
-            terminal.type_in(text);
-        }
-    }
-    tokio::time::sleep(Duration::from_millis(150)).await;
-    lock(terminal).type_in(b"\r");
+fn message(terminal: &Shared, text: &[u8]) -> bool {
+    let paste = lock(terminal).screen.bracketed_paste();
+    let bytes = if paste {
+        [b"\x1b[200~", text, b"\x1b[201~"].concat()
+    } else {
+        text.to_vec()
+    };
+    lock(terminal).type_in(Input::Message(bytes))
 }
 
-async fn attach(conn: Box<dyn Duplex>, terminal: &Shared, cols: u16, rows: u16) {
+async fn attach(
+    conn: Box<dyn Duplex>,
+    terminal: &Shared,
+    session_id: &SessionId,
+    cols: u16,
+    rows: u16,
+) {
     let (mut from, mut to) = split(conn);
     let (live, mut frames) = channel::<Frame>(256);
     let id = {
@@ -401,9 +412,19 @@ async fn attach(conn: Box<dyn Duplex>, terminal: &Shared, cols: u16, rows: u16) 
         }
         let _ = to.shutdown().await;
     });
+    let mut full = false;
     while let Ok(Some(frame)) = Frame::read_async(&mut from).await {
         match frame.kind {
-            Kind::Keys => lock(terminal).type_in(&frame.body),
+            Kind::Keys => {
+                if lock(terminal).type_in(Input::Keys(frame.body)) {
+                    full = false;
+                } else if !full {
+                    full = true;
+                    log::action(&format!(
+                        "host {session_id}: dropped keys, {NOT_TAKING_INPUT}"
+                    ));
+                }
+            }
             Kind::Resize => {
                 if let Some((cols, rows)) = frame.window() {
                     lock(terminal).resize(cols, rows);
@@ -417,6 +438,53 @@ async fn attach(conn: Box<dyn Duplex>, terminal: &Shared, cols: u16, rows: u16) 
         .watchers
         .retain(|(watcher, _)| *watcher != id);
     writing.abort();
+}
+
+fn spawn_writer(mut writer: Box<dyn Write + Send>) -> std::sync::mpsc::SyncSender<Input> {
+    let (keys, typed) = std::sync::mpsc::sync_channel::<Input>(KEYS_CAPACITY);
+    std::thread::spawn(move || {
+        for input in typed {
+            let wrote = match input {
+                Input::Keys(bytes) => writer.write_all(&bytes).and_then(|()| writer.flush()),
+                Input::Message(bytes) => writer
+                    .write_all(&bytes)
+                    .and_then(|()| writer.flush())
+                    .and_then(|()| {
+                        std::thread::sleep(ENTER_DELAY);
+                        writer.write_all(b"\r").and_then(|()| writer.flush())
+                    }),
+            };
+            if wrote.is_err() {
+                break;
+            }
+        }
+    });
+    keys
+}
+
+async fn accept_all(
+    listener: &mut impl Accept,
+    ends: &mut tokio::sync::mpsc::Receiver<()>,
+    terminal: &Shared,
+    meta: &Meta,
+) {
+    loop {
+        tokio::select! {
+            _ = ends.recv() => break,
+            accepted = listener.accept() => match accepted {
+                Ok(conn) => {
+                    tokio::spawn(serve(conn, Arc::clone(terminal), meta.clone()));
+                }
+                Err(why) => {
+                    log::action(&format!("host {}: accept failed: {why}", meta.id));
+                    tokio::select! {
+                        _ = ends.recv() => break,
+                        () = tokio::time::sleep(ACCEPT_PAUSE) => {}
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn tell_each(watchers: &mut Vec<(u64, Sender<Frame>)>, frame: &Frame) {

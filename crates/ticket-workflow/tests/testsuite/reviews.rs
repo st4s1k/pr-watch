@@ -964,17 +964,23 @@ mod threads {
     #[test]
     fn a_session_that_has_not_answered_in_ten_minutes_is_reminded_once() {
         let w = told();
-        let before = told_lines(&w);
-        assert!(before >= 1, "the work was told");
+        let reminders = || {
+            std::fs::read_to_string(w.log("fix"))
+                .unwrap_or_default()
+                .lines()
+                .filter(|line| line.contains("for your answer since"))
+                .count()
+        };
+        assert!(wait(|| told_lines(&w) >= 1), "the work was told");
         assert_eq!(at(&w, LATE, &["check", "--once"]).code, 0);
         assert!(
-            told_lines(&w) > before,
+            wait(|| reminders() >= 1),
             "no reminder after 12 minutes: {} lines",
             told_lines(&w)
         );
-        let reminded = told_lines(&w);
+        assert_eq!(reminders(), 1, "one reminder was sent");
         assert_eq!(at(&w, STUCK, &["check", "--once"]).code, 0);
-        assert_eq!(told_lines(&w), reminded, "a second reminder was sent");
+        assert_eq!(reminders(), 1, "a second reminder was sent");
         let owner = my_card(&w, STUCK)["thread"]["owners"]["c1"].clone();
         assert_eq!(
             (owner["kind"].as_str(), owner["nudged"].as_str()),

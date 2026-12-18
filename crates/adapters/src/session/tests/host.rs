@@ -151,3 +151,417 @@ mod label {
         assert_eq!(seen, "none");
     }
 }
+
+#[cfg(unix)]
+struct Typed {
+    sent: Result<(), prw_core::session::ClientError>,
+    info: Result<serde_json::Value, prw_core::session::ClientError>,
+    heard: usize,
+}
+
+#[cfg(unix)]
+fn type_into(name: &str, writes: usize, text: &str) -> Typed {
+    use crate::session::client::Client;
+    use crate::session::hoststart::HostStart;
+    use std::time::{Duration, Instant};
+
+    let root = std::env::temp_dir().join(format!("prw-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let heard = root.join("heard");
+    let script = format!(
+        "stty raw -echo; echo ready; sleep 1; head -c {writes} /dev/zero | tr '\\0' x; head -c {} > '{}'; sleep 60",
+        text.len(),
+        heard.display()
+    );
+    let state = StateDir::new(root.clone());
+    let id: SessionId = name.parse().unwrap();
+    let (host_state, host_name) = (state.clone(), name.to_string());
+    let host = std::thread::spawn(move || {
+        let command = vec!["/bin/sh".to_string(), "-c".to_string(), script];
+        Host::new(&host_state).run(&HostStart {
+            id: Some(&host_name),
+            job: "fix",
+            ticket: "",
+            pr: "",
+            command: &command,
+        })
+    });
+    let client = Client::new(&state);
+    let ready = Instant::now() + Duration::from_secs(20);
+    while Instant::now() < ready
+        && !client
+            .screen(&id)
+            .is_ok_and(|screen| screen.to_string().contains("ready"))
+    {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let meta: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(Host::new(&state).meta_path(name)).unwrap())
+            .unwrap();
+    let program = i32::try_from(meta["pid"].as_i64().unwrap()).unwrap();
+
+    let sent = client.send(&id, text);
+    let info = client.info(&id);
+    let len = || std::fs::metadata(&heard).map_or(0, |file| file.len());
+    let read = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < read && len() < text.len() as u64 {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let heard = usize::try_from(len()).unwrap();
+
+    unsafe {
+        libc::kill(-program, libc::SIGKILL);
+    }
+    if sent.is_ok() {
+        let _ = host.join().unwrap();
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    Typed { sent, info, heard }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_long_message_to_a_quiet_program_arrives_whole() {
+    let text = "m".repeat(60_000);
+    let typed = type_into("quiet", 0, &text);
+    assert!(typed.sent.is_ok(), "{:?}", typed.sent);
+    assert!(typed.info.is_ok(), "{:?}", typed.info);
+    assert_eq!(typed.heard, text.len());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_long_message_to_a_program_that_is_writing_arrives_whole() {
+    let text = "m".repeat(60_000);
+    let typed = type_into("busy", 400_000, &text);
+    assert!(
+        typed.sent.is_ok() && typed.info.is_ok(),
+        "the host hangs: sent {:?}, info {:?}, {} of {} bytes heard",
+        typed.sent,
+        typed.info,
+        typed.heard,
+        text.len()
+    );
+    assert_eq!(typed.heard, text.len());
+}
+
+#[cfg(unix)]
+fn start_host(
+    name: &str,
+    script: String,
+) -> (
+    std::path::PathBuf,
+    StateDir,
+    SessionId,
+    i32,
+    std::thread::JoinHandle<ExitCode>,
+) {
+    use crate::session::client::Client;
+    use crate::session::hoststart::HostStart;
+    use std::time::{Duration, Instant};
+
+    let root = std::env::temp_dir().join(format!("prw-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let state = StateDir::new(root.clone());
+    let id: SessionId = name.parse().unwrap();
+    let (host_state, host_name) = (state.clone(), name.to_string());
+    let host = std::thread::spawn(move || {
+        let command = vec!["/bin/sh".to_string(), "-c".to_string(), script];
+        Host::new(&host_state).run(&HostStart {
+            id: Some(&host_name),
+            job: "fix",
+            ticket: "",
+            pr: "",
+            command: &command,
+        })
+    });
+    let client = Client::new(&state);
+    let ready = Instant::now() + Duration::from_secs(20);
+    while Instant::now() < ready
+        && !client
+            .screen(&id)
+            .is_ok_and(|screen| screen.to_string().contains("ready"))
+    {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let meta: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(Host::new(&state).meta_path(name)).unwrap())
+            .unwrap();
+    let program = i32::try_from(meta["pid"].as_i64().unwrap()).unwrap();
+    (root, state, id, program, host)
+}
+
+#[cfg(unix)]
+#[test]
+fn end_stops_a_host_whose_write_is_stuck() {
+    use crate::session::client::Client;
+    use prw_core::session::ClientError;
+    use std::time::{Duration, Instant};
+
+    let (root, state, id, program, host) =
+        start_host("stuck-end", "stty raw -echo; echo ready; sleep 60".into());
+    let client = Client::new(&state);
+    let big = "w".repeat(16_384);
+    let mut refused = false;
+    for _ in 0..(KEYS_CAPACITY + 16) {
+        if matches!(client.send(&id, &big), Err(ClientError::NotTakingInput(_))) {
+            refused = true;
+            break;
+        }
+    }
+    assert!(refused, "deaf program must fill the writer channel");
+
+    let ended = client.end(&id);
+    assert!(ended.is_ok(), "{ended:?}");
+
+    let (done, done_rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = done.send(host.join().is_ok());
+    });
+    assert_eq!(
+        done_rx.recv_timeout(Duration::from_secs(5)),
+        Ok(true),
+        "host must return after end even with a stuck write"
+    );
+
+    let wait_dead = Instant::now() + Duration::from_secs(3);
+    while unsafe { libc::kill(program, 0) } == 0 && Instant::now() < wait_dead {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    assert_ne!(unsafe { libc::kill(program, 0) }, 0, "program must be gone");
+    assert!(
+        !Host::new(&state).meta_path("stuck-end").exists(),
+        "meta.json must be removed"
+    );
+    assert!(
+        !Endpoint::new(&state)
+            .folder()
+            .join("stuck-end.sock")
+            .exists(),
+        "socket must be removed"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_full_input_channel_refuses_send_and_press_at_once() {
+    use crate::session::client::Client;
+    use prw_core::session::ClientError;
+    use std::time::{Duration, Instant};
+
+    let (root, state, id, _program, host) =
+        start_host("full-chan", "stty raw -echo; echo ready; sleep 60".into());
+    let client = Client::new(&state);
+    let big = "f".repeat(16_384);
+    let start = Instant::now();
+    let mut send_err = None;
+    for _ in 0..(KEYS_CAPACITY + 16) {
+        if let Err(err) = client.send(&id, &big) {
+            send_err = Some(err);
+            break;
+        }
+    }
+    assert!(
+        matches!(send_err, Some(ClientError::NotTakingInput(_))),
+        "expected NotTakingInput, got {send_err:?}"
+    );
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "refusal must not wait for client timeout: {:?}",
+        start.elapsed()
+    );
+
+    let press_start = Instant::now();
+    let pressed = client.press(&id, b"x");
+    assert!(
+        matches!(pressed, Err(ClientError::NotTakingInput(_))),
+        "press must refuse when full: {pressed:?}"
+    );
+    assert!(press_start.elapsed() < Duration::from_secs(2));
+    assert!(client.info(&id).is_ok());
+    assert!(client.screen(&id).is_ok());
+
+    client.end(&id).unwrap();
+    let _ = host.join().unwrap();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(unix)]
+#[test]
+fn concurrent_messages_and_a_press_never_mix() {
+    use crate::session::client::Client;
+    use std::sync::{Arc, Barrier};
+    use std::time::{Duration, Instant};
+
+    let out_dir = std::env::temp_dir().join(format!("prw-order-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out_dir);
+    std::fs::create_dir_all(&out_dir).unwrap();
+    let heard = out_dir.join("heard");
+    let first = "A".repeat(200);
+    let second = "B".repeat(200);
+    let total = first.len() + 1 + second.len() + 1 + 1;
+    let script = format!(
+        "stty raw -echo; echo ready; head -c {total} > '{}'; sleep 60",
+        heard.display()
+    );
+    let (root, state, id, _program, host) = start_host("order-mix", script);
+
+    let barrier = Arc::new(Barrier::new(3));
+    let (s1, id1, b1, t1) = (
+        state.clone(),
+        id.clone(),
+        Arc::clone(&barrier),
+        first.clone(),
+    );
+    let h1 = std::thread::spawn(move || {
+        b1.wait();
+        Client::new(&s1).send(&id1, &t1)
+    });
+    let (s2, id2, b2, t2) = (
+        state.clone(),
+        id.clone(),
+        Arc::clone(&barrier),
+        second.clone(),
+    );
+    let h2 = std::thread::spawn(move || {
+        b2.wait();
+        Client::new(&s2).send(&id2, &t2)
+    });
+    let (s3, id3, b3) = (state.clone(), id.clone(), Arc::clone(&barrier));
+    let h3 = std::thread::spawn(move || {
+        b3.wait();
+        Client::new(&s3).press(&id3, b"P")
+    });
+
+    assert!(h1.join().unwrap().is_ok());
+    assert!(h2.join().unwrap().is_ok());
+    assert!(h3.join().unwrap().is_ok());
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline
+        && std::fs::metadata(&heard).map_or(0, |f| f.len()) < total as u64
+    {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let got = std::fs::read(&heard).unwrap_or_default();
+    Client::new(&state).end(&id).unwrap();
+    let _ = host.join().unwrap();
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&out_dir);
+
+    let p1 = format!("{first}\r");
+    let p2 = format!("{second}\r");
+    let p3 = "P";
+    let valid = [
+        format!("{p1}{p2}{p3}"),
+        format!("{p1}{p3}{p2}"),
+        format!("{p2}{p1}{p3}"),
+        format!("{p2}{p3}{p1}"),
+        format!("{p3}{p1}{p2}"),
+        format!("{p3}{p2}{p1}"),
+    ];
+    let got_str = String::from_utf8_lossy(&got);
+    assert!(
+        valid.iter().any(|expected| expected.as_bytes() == got),
+        "messages or press interleaved: got {} bytes: {:?}",
+        got.len(),
+        got_str
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn host_stays_reachable_after_an_accept_error() {
+    use crate::session::client::Client;
+
+    #[derive(Clone, Debug)]
+    struct NoKiller;
+
+    impl ChildKiller for NoKiller {
+        fn kill(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+
+        fn clone_killer(&self) -> Box<dyn ChildKiller + Send + Sync> {
+            Box::new(self.clone())
+        }
+    }
+
+    struct FailOnce {
+        failed: bool,
+        inner: Listener,
+    }
+
+    impl Accept for FailOnce {
+        async fn accept(&mut self) -> std::io::Result<Box<dyn Duplex>> {
+            if !self.failed {
+                self.failed = true;
+                return Err(std::io::Error::other("too many open files"));
+            }
+            self.inner.accept().await
+        }
+    }
+
+    let root = std::env::temp_dir().join(format!("prw-acc-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let state = StateDir::new(root.clone());
+    let id: SessionId = "accept-err".parse().unwrap();
+    let pair = native_pty_system()
+        .openpty(PtySize {
+            rows: START_SIZE.1,
+            cols: START_SIZE.0,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .unwrap();
+    let (keys, _typed) = std::sync::mpsc::sync_channel::<Input>(KEYS_CAPACITY);
+    let terminal: Shared = Arc::new(Mutex::new(Terminal {
+        keys,
+        master: pair.master,
+        killer: Box::new(NoKiller),
+        child_pid: None,
+        screen: TermScreen::new(START_SIZE.0, START_SIZE.1),
+        watchers: Vec::new(),
+        count: 0,
+    }));
+    let meta = Meta {
+        id: id.clone(),
+        job: "fix".into(),
+        ticket: String::new(),
+        pr: String::new(),
+        since: "2026-12-18T00:00:00Z".into(),
+        command: vec!["sh".into()],
+    };
+    let (ended, mut ends) = channel::<()>(1);
+    let (bound_tx, bound_rx) = std::sync::mpsc::sync_channel(1);
+    let state_bg = state.clone();
+    let server = std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let listener = Listener::bind(&state_bg, "accept-err").unwrap();
+            let _ = bound_tx.send(());
+            let mut flaky = FailOnce {
+                failed: false,
+                inner: listener,
+            };
+            accept_all(&mut flaky, &mut ends, &terminal, &meta).await;
+            flaky.inner.close();
+        });
+    });
+    bound_rx.recv().unwrap();
+
+    let answer = Client::new(&state).info(&id);
+    let _ = ended.blocking_send(());
+    server.join().unwrap();
+    let _ = std::fs::remove_dir_all(&root);
+
+    let info = answer.expect("host must stay reachable after an accept error");
+    assert_eq!(info["id"], "accept-err");
+}

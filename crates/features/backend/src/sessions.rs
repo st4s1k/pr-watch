@@ -88,7 +88,8 @@ impl SessionRoutes {
                     | ClientError::BadAnswer { .. }
                     | ClientError::NotAHost(_)
                     | ClientError::Older(_)
-                    | ClientError::NoAnswer(_) => Self::failed(409, &why.to_string()),
+                    | ClientError::NoAnswer(_)
+                    | ClientError::NotTakingInput(_) => Self::failed(409, &why.to_string()),
                 }
             }
             None => {

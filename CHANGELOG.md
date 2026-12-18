@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A long message no longer freezes a session
+
+- **Fixed** Sending a long message to a busy session no longer freezes it.
+  A session that stops taking input now refuses new input at once instead of hanging.
+  A transient socket accept error also no longer leaves a session unreachable.
+
 ### Buttons on a PR card no longer hold up other saves while GitHub answers
 
 - **Fixed** Post, Approve, Mark ready, Re-run, Reviewers, Send, Stop and Delete branch no longer make every other save wait while GitHub or a session answers.

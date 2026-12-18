@@ -20,7 +20,8 @@ impl Life {
                 | ClientError::BadAnswer { .. }
                 | ClientError::NotAHost(_)
                 | ClientError::Older(_)
-                | ClientError::NoAnswer(_),
+                | ClientError::NoAnswer(_)
+                | ClientError::NotTakingInput(_),
             ) => Self::Silent,
         }
     }

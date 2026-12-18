@@ -10,7 +10,7 @@ use windows_sys::Win32::Security::Authorization::{
 };
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 
-use super::{Duplex, Endpoint};
+use super::{Accept, Duplex, Endpoint};
 
 const YOUR_USER_ONLY: &str = "D:P(A;;GA;;;OW)";
 
@@ -64,6 +64,12 @@ impl Listener {
 
     pub fn close(&self) {
         let _ = std::fs::remove_file(&self.marker);
+    }
+}
+
+impl Accept for Listener {
+    async fn accept(&mut self) -> io::Result<Box<dyn Duplex>> {
+        Listener::accept(self).await
     }
 }
 

@@ -85,7 +85,7 @@ impl Rebase {
                     wait / 60
                 ));
                 w.sleep(wait);
-                crate::standing::update_current(|s, now| s.clear_wait(now));
+                crate::standing::update_current(crate::standing::Standing::clear_wait);
             }
             w.fetch();
             wait = (wait * 2).min(LONGEST_WAIT);

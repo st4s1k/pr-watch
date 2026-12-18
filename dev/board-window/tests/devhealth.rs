@@ -90,6 +90,7 @@ fn world() -> Facts {
         agy_telemetry: AgyTelemetry::Off,
         sources_out: None,
         serve: Serving::Answers(vec![]),
+        standings: BTreeMap::new(),
     }
 }
 fn without(mut f: Facts, name: &str) -> Facts {

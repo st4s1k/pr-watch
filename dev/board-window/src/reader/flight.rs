@@ -25,6 +25,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
 use crate::control::worker::LaneWorker;
 use crate::ship::cargo::Cargo;
+use crate::standing::{self, Standing, Verdict};
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -196,6 +197,8 @@ pub(super) struct Ctx<'a> {
     pub(super) waited: Option<Timestamp>,
     pub(super) asleep: Vec<Note>,
     pub(super) lifted: &'a [(String, Priority)],
+    pub(super) standing: Option<Standing>,
+    pub(super) ship_standing: Option<Standing>,
 }
 
 impl Ctx<'_> {
@@ -226,7 +229,40 @@ impl Ctx<'_> {
         }
     }
 
+    fn pid_alive(&self, pid: i32) -> bool {
+        pid <= 0 || self.with.table.iter().any(|p| p.pid == pid.to_string())
+    }
+
+    fn judge_standing(
+        &self,
+        s: &Standing,
+        usuals: &hang::Usual,
+        extra_life: Option<Timestamp>,
+        fallback_stage: StageName,
+    ) -> Option<(StageName, f64, f64)> {
+        let step_time = s
+            .stage
+            .session_label()
+            .and_then(|label| self.steps().get(label).copied().flatten());
+        let life = hang::newest(
+            hang::newest(hang::last_at(self.lines), step_time),
+            extra_life,
+        );
+        match s.judge(usuals, &self.asleep, life, self.pid_alive(s.pid), self.now) {
+            Verdict::Stuck { minutes, usual } => Some((
+                s.stage.board_stage().unwrap_or(fallback_stage),
+                minutes,
+                usual,
+            )),
+            Verdict::Runs | Verdict::Waits | Verdict::Stopped => None,
+        }
+    }
+
     pub(super) fn stuck_ship(&self, u: &hang::Usual, ship: &Ship) -> Option<(StageName, f64, f64)> {
+        let ship_start = ship.secs.map(|s| hang::since(self.now, s));
+        if let Some(s) = Standing::usable(self.ship_standing.as_ref(), ship_start) {
+            return self.judge_standing(s, u, self.waited, StageName::Check);
+        }
         let r = hang::ship_stage(self.lines, hang::since(self.now, ship.secs?), u)?;
         let life = hang::newest(
             hang::last_at(self.lines),
@@ -252,6 +288,17 @@ impl Ctx<'_> {
         name: StageName,
         expected: f64,
     ) -> Option<(StageName, f64, f64)> {
+        if let Some(s) =
+            Standing::usable(self.standing.as_ref(), standing::runner_start(self.lines))
+        {
+            let usuals = hang::Usual {
+                plan: expected,
+                build: expected,
+                review: expected,
+                ..hang::Usual::default()
+            };
+            return self.judge_standing(s, &usuals, None, name);
+        }
         let since = stamp_at(self.lines.iter().rfind(|l| is_start(l))?).filter(|_| !self.held)?;
         let life = hang::newest(
             hang::last_at(self.lines),
@@ -354,6 +401,8 @@ pub fn read(
         let waited = kept
             .json(&state.join(LaneMark::file_name(&state, row.key)))
             .and_then(|marks| hang::waited_at(marks.get("waited")?.as_str()?));
+        let standing = Standing::read(&state.join(Standing::worker_file(row.key)));
+        let ship_standing = Standing::read(&state.join(Standing::ship_file(row.key)));
         let c = Ctx {
             row,
             with,
@@ -366,6 +415,8 @@ pub fn read(
             waited,
             asleep: asleep.clone(),
             lifted: &lifted,
+            standing,
+            ship_standing,
         };
         out.push((row.key, lane(kept, &c)));
     }

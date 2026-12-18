@@ -6,7 +6,7 @@ use prw_dev::watchdog::lane::Lane;
 use prw_dev::watchdog::look::Look;
 use prw_dev::watchdog::seen::Seen;
 use prw_dev::watchdog::stuck::Stuck;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use watchkit::{ago, at, proc, NOW};
 
 struct Case {
@@ -44,6 +44,8 @@ fn look<'a>(c: &'a Case, key: &str) -> Look<'a> {
         waited_at: None,
         net_down: false,
         net_at: None,
+        standing: None,
+        ship_standing: None,
     }
 }
 
@@ -607,6 +609,7 @@ fn seen(log: &[String], table: Vec<Proc>, tmux: &str) -> Seen {
         net_down: false,
         net_at: None,
         first_seen: HashMap::new(),
+        standings: BTreeMap::new(),
     }
 }
 

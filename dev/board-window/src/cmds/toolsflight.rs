@@ -271,7 +271,7 @@ fn standing_from_record(
     let note = text(record.get("note")).to_string();
     let (stage, check_kind) = standing_stage(stage_str, &note);
     let since = text(record.get("since"));
-    let since_sec = iso(since).map_or(now, |t| t.as_second());
+    let since_sec = iso(since).map_or(now, Timestamp::as_second);
     let at_stages = record
         .get("at")
         .and_then(Value::as_object)
@@ -357,8 +357,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     let existing = Standing::read(path);
     let old = existing
         .as_ref()
-        .map(record_from_standing)
-        .unwrap_or_else(|| files::object(path));
+        .map_or_else(|| files::object(path), record_from_standing);
     match moved(old, args, &find, &when) {
         Moved::Skip => 0,
         Moved::Refused(why) => {

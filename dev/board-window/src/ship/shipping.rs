@@ -692,7 +692,11 @@ impl<'a> Shipping<'a> {
         } else {
             "  the fix session was cut off (the API credit): the check again in 30 min".to_string()
         });
-        if !end.auth.login {
+        if end.auth.login {
+            crate::standing::update_current(|s, now| {
+                s.set_wait(crate::standing::WaitWhy::Login, None, now);
+            });
+        } else {
             let why = if end.limited {
                 crate::standing::WaitWhy::Room
             } else {
@@ -704,11 +708,7 @@ impl<'a> Shipping<'a> {
             } else {
                 CUT_WAIT
             });
-            crate::standing::update_current(|s, now| s.clear_wait(now));
-        } else {
-            crate::standing::update_current(|s, now| {
-                s.set_wait(crate::standing::WaitWhy::Login, None, now);
-            });
+            crate::standing::update_current(crate::standing::Standing::clear_wait);
         }
     }
 

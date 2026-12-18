@@ -475,8 +475,8 @@ fn a_tools_worker_two_claims_as_two_and_builds_in_its_own_folder() {
     assert_eq!(claims, json!({"2": ["First item."]}));
 
     ToolsWorld::flight(&mut real, &["build", "--item", "First item."]);
-    assert!(state.join("tools-flight-2.json").exists());
-    assert!(!state.join("tools-flight.json").exists());
+    assert!(state.join("standing-tools2.json").exists());
+    assert!(!state.join("standing-tools.json").exists());
 
     assert!(ToolsWorld::fresh_tree(&mut real, BRANCH));
     assert!(w.tmp.join("work/tools-2/.git").exists());

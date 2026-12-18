@@ -88,13 +88,7 @@ pub struct TestsJob;
 
 impl TestsJob {
     pub fn main(tools: &Path) -> i32 {
-        let standing_path = crate::cmds::devhome::DevHome::of(tools)
-            .join("state")
-            .join(Standing::worker_file("tests"));
-        let _ = Standing::new("tests", "tests", Stage::Idle, standing::now_seconds())
-            .write(&standing_path);
-        let _guard = standing::scope(standing_path.clone(), false);
-        standing::set_process_env(&standing_path);
+        let _guard = standing::start_worker(tools, "tests");
         let rest = |w: &mut Real| {
             w.nap(NAP);
             w.stopped()

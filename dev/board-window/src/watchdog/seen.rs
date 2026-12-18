@@ -5,8 +5,10 @@ use super::releases::Releases;
 use super::sessions::Sessions;
 use super::sleep::Sleep;
 use super::state::WatchState;
+use crate::control::worker::LaneWorker;
 use crate::reader::hang::Note;
 use crate::reader::procs::Proc;
+use crate::standing::Standing;
 use jiff::Timestamp;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
@@ -33,6 +35,7 @@ pub struct Seen {
     pub net_down: bool,
     pub net_at: Option<Timestamp>,
     pub first_seen: HashMap<String, i64>,
+    pub standings: BTreeMap<String, Standing>,
 }
 
 impl Seen {
@@ -86,10 +89,12 @@ impl Seen {
         };
         let (net_down, net_at) = Seen::net(state, seconds);
         let pids: Vec<String> = table.iter().map(|p| p.pid.clone()).collect();
+        let panes = sessions.panes();
+        let standings = Seen::read_standings(state, &panes);
         Seen {
             own: Lane::lines_by_key(&log),
             log,
-            panes: sessions.panes(),
+            panes,
             held,
             now: Timestamp::from_second(seconds).unwrap_or_default(),
             lock,
@@ -103,7 +108,24 @@ impl Seen {
             table,
             pid,
             train_pid,
+            standings,
         }
+    }
+
+    fn read_standings(
+        state: &dyn WatchState,
+        panes: &[(String, String)],
+    ) -> BTreeMap<String, Standing> {
+        let mut standings = BTreeMap::new();
+        let sessions_json = state.read("sessions.json");
+        let mut read = |name: &str| state.read(name);
+        for lane in Lane::all() {
+            crate::standing::load_worker_standings(&mut standings, lane.key, &mut read);
+        }
+        for worker in LaneWorker::present(&sessions_json, panes) {
+            crate::standing::load_worker_standings(&mut standings, worker.key(), &mut read);
+        }
+        standings
     }
 
     fn net(state: &dyn WatchState, now: i64) -> (bool, Option<Timestamp>) {

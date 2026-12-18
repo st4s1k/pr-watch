@@ -128,7 +128,7 @@ impl MacWait {
             clock.sleep(POLL);
         }
         if waited {
-            crate::standing::update_current(|s, now| s.clear_wait(now));
+            crate::standing::update_current(crate::standing::Standing::clear_wait);
         }
     }
 }

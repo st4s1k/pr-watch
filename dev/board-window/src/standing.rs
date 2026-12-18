@@ -497,6 +497,15 @@ pub fn scope(path: PathBuf, remove_on_drop: bool) -> StandingScope {
     }
 }
 
+pub fn start_worker(tools: &Path, lane: &str) -> StandingScope {
+    let path = crate::cmds::devhome::DevHome::of(tools)
+        .join("state")
+        .join(Standing::worker_file(lane));
+    let _ = Standing::new(lane, lane, Stage::Idle, now_seconds()).write(&path);
+    set_process_env(&path);
+    scope(path, false)
+}
+
 pub fn current_path() -> Option<PathBuf> {
     if let Some(path) = CURRENT.with(|slot| slot.borrow().clone()) {
         return Some(path);
@@ -527,5 +536,30 @@ pub fn update_file(path: &Path, f: impl FnOnce(&mut Standing, i64)) {
 pub fn update_current(f: impl FnOnce(&mut Standing, i64)) {
     if let Some(path) = current_path() {
         update_file(&path, f);
+    }
+}
+
+pub fn runner_start(lines: &[String]) -> Option<Timestamp> {
+    lines
+        .iter()
+        .rev()
+        .find(|line| {
+            let said = crate::reader::lanes::text(line);
+            said.starts_with("started:") || said.contains("its code changed")
+        })
+        .and_then(|line| crate::reader::lanes::stamp_at(line))
+}
+
+pub fn load_worker_standings(
+    standings: &mut BTreeMap<String, Standing>,
+    key: &str,
+    read: &mut dyn FnMut(&str) -> String,
+) {
+    for name in [Standing::worker_file(key), Standing::ship_file(key)] {
+        if let std::collections::btree_map::Entry::Vacant(e) = standings.entry(name) {
+            if let Some(s) = Standing::parse(&read(e.key())) {
+                e.insert(s);
+            }
+        }
     }
 }

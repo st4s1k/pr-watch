@@ -133,7 +133,9 @@ impl LockWorld<'_> {
                         Self::put(lock, "pid", pid);
                         if !StopAll::stops_now(&(self.stopped)()) {
                             if !told.is_empty() {
-                                crate::standing::update_current(|s, now| s.clear_wait(now));
+                                crate::standing::update_current(
+                                    crate::standing::Standing::clear_wait,
+                                );
                                 (self.say)(&format!(
                                     "  {}{TURN}{}",
                                     Self::waiter(step.who),

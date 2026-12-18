@@ -96,7 +96,7 @@ impl Run {
     }
 
     pub fn start(&mut self, ctx: &StartCtx, opts: &mut Opts) -> RunOutcome {
-        crate::standing::update_current(|s, now| s.clear_wait(now));
+        crate::standing::update_current(crate::standing::Standing::clear_wait);
         let on_agy = matches!(ctx.step, Step::Agy(..));
         let mut ram = 0;
         let in_cloud = if ctx.step == Step::Subscription && ctx.label == "build" {

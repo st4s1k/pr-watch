@@ -184,7 +184,7 @@ impl Real {
                     s.set_wait(crate::standing::WaitWhy::BuildsCompact, None, now);
                 });
             } else if line.contains(crate::ship::hold::TURN) {
-                crate::standing::update_current(|s, now| s.clear_wait(now));
+                crate::standing::update_current(crate::standing::Standing::clear_wait);
             }
             Self::line_out(&tools, &tag, line, loud);
         });

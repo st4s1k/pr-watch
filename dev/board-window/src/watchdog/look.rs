@@ -6,11 +6,12 @@ use super::state::WatchState;
 use super::stuck::Stuck;
 use crate::cmds::devhome::DevHome;
 use crate::program::PROGRAM;
-use crate::reader::hang::{self, Note, Running, Step};
+use crate::reader::hang::{self, Note, Running, Step, Usual};
 use crate::reader::jobs::{suite_minutes, walk};
 use crate::reader::lanes::{stamp_at, text};
 use crate::reader::procs::{self, Proc};
 use crate::reader::shipping::ShipRun;
+use crate::standing::{self, Standing, Stop, Verdict};
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use regex::Regex;
@@ -32,6 +33,8 @@ static TESTS_JOB: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(&format!(r"/{PROGRAM} run tests\b")).ok());
 static SHIP: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(&format!(r"/{PROGRAM} run ship ([0-9a-f]{{7,40}})\b")).ok());
+static TOOLS_LAND: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(&format!(r"/{PROGRAM} run tools-land\b")).ok());
 static HEALTH_CHECK: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"prw-dev run health-check\b"));
 static NEW_ERRORS: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^\d+ new: "));
@@ -62,6 +65,8 @@ pub struct Look<'a> {
     pub waited_at: Option<Timestamp>,
     pub net_down: bool,
     pub net_at: Option<Timestamp>,
+    pub standing: Option<&'a Standing>,
+    pub ship_standing: Option<&'a Standing>,
 }
 
 impl<'a> Look<'a> {
@@ -118,8 +123,14 @@ impl<'a> Look<'a> {
             .filter_map(|pid| s.first_seen.get(pid))
             .max()
             .and_then(|at| Timestamp::from_second(*at).ok());
+        let lines = Lane::lines_of(&s.own, l.key);
+        let standing = Standing::usable(
+            s.standings.get(&Standing::worker_file(l.key)),
+            standing::runner_start(lines),
+        );
+        let ship_standing = s.standings.get(&Standing::ship_file(l.key));
         Look {
-            lines: Lane::lines_of(&s.own, l.key),
+            lines,
             log: &s.log,
             now: s.now,
             table: &s.table,
@@ -139,6 +150,8 @@ impl<'a> Look<'a> {
             waited_at: None,
             net_down: s.net_down,
             net_at: s.net_at,
+            standing,
+            ship_standing,
         }
     }
 
@@ -189,6 +202,17 @@ impl<'a> Look<'a> {
                     DevHome::of(&dev).display()
                 ));
             }
+            if let Some(dev) = TOOLS_LAND
+                .as_ref()
+                .and_then(|re| re.find(&p.command))
+                .map(|m| before(&p.command, m.start()))
+                .filter(|dev| !dev.is_empty())
+            {
+                files.push(format!(
+                    "{}/sessions/tools-check-*.log",
+                    DevHome::of(&dev).display()
+                ));
+            }
         }
         files
     }
@@ -226,6 +250,45 @@ impl<'a> Look<'a> {
             .rev()
             .find(|l| !Look::said(l).starts_with(' '))
             .is_some_and(|top| Look::is_stop(Look::said(top)))
+    }
+
+    pub fn stop_for(&self, from: usize) -> Option<(usize, String)> {
+        if let Some(s) = self.standing {
+            let stop = s
+                .stop
+                .filter(|stop| !stop.is_maintainers() && *stop != Stop::Restart)?;
+            if let found @ Some(_) = Look::stop_in(self.lines, from) {
+                return found;
+            }
+            let run_start = self
+                .lines
+                .iter()
+                .rposition(|l| Look::said(l).starts_with("started: "))
+                .unwrap_or(0);
+            if Look::stop_in(self.lines, run_start).is_some() || from >= self.lines.len() {
+                return None;
+            }
+            let unseen_tail = from <= run_start + 1
+                || from
+                    .checked_sub(1)
+                    .and_then(|i| self.lines.get(i))
+                    .and_then(|l| stamp_at(l))
+                    .is_none_or(|t| t.as_second() < s.at - s.at.rem_euclid(60));
+            return unseen_tail.then(|| {
+                (
+                    self.lines.len() - 1,
+                    format!("0000-00-00 00:00 {}", stop.words()),
+                )
+            });
+        }
+        Look::stop_in(self.lines, from)
+    }
+
+    pub fn ended_for(&self) -> bool {
+        if let Some(s) = self.standing {
+            return s.stop.is_some_and(|stop| stop != Stop::Restart);
+        }
+        Look::ended(self.lines)
     }
 
     pub fn release_in(lines: &[String], from: usize) -> Option<(usize, String, String)> {
@@ -328,6 +391,14 @@ impl<'a> Look<'a> {
     }
 
     pub fn running(&self, lane: &Lane) -> Vec<Stuck> {
+        let mut all = self.worker_running(lane);
+        if !matches!(lane.key, "health" | "tests" | "errors") {
+            all.extend(self.shipping(lane));
+        }
+        all
+    }
+
+    fn worker_running(&self, lane: &Lane) -> Vec<Stuck> {
         match lane.key {
             "health" => {
                 let check = self
@@ -386,56 +457,53 @@ impl<'a> Look<'a> {
                     .into_iter()
                     .collect()
             }
-            _ => {
-                let named = procs::labels(self.table);
-                let building = self.table.iter().any(|p| {
-                    self.tree.contains(&p.pid)
-                        && named.get(&p.ppid).is_some_and(|label| label == "build")
-                });
-                let since = if building && !self.held {
-                    Look::open_since(self.lines, &START, "build")
-                } else {
-                    None
-                };
-                let build = since.map(|at| {
-                    Stuck::from_line(
-                        "Build",
-                        at,
-                        hang::usuals(self.lines, self.log).build,
-                        self.step_of("build"),
-                    )
-                });
-                let sessions = (!self.held)
-                    .then(|| {
-                        self.table
-                            .iter()
-                            .filter(|p| self.tree.contains(&p.pid))
-                            .filter_map(|p| {
-                                let (_, label) = procs::live_of(&p.command)?;
-                                let stage = Look::session_stage(label)?;
-                                let usual = match label {
-                                    "fix" => hang::usuals(self.lines, self.log).fix,
-                                    _ => hang::session_minutes(self.lines, label, 10.0),
-                                };
-                                Some(Stuck {
-                                    stage,
-                                    since: hang::since(self.now, p.secs),
-                                    usual,
-                                    sha: String::new(),
-                                    id: p.pid.clone(),
-                                    step: self.step_of(label),
-                                })
-                            })
-                    })
-                    .into_iter()
-                    .flatten();
-                self.shipping(lane)
-                    .into_iter()
-                    .chain(build)
-                    .chain(sessions)
-                    .collect()
-            }
+            _ => self.runner_running(),
         }
+    }
+
+    fn runner_running(&self) -> Vec<Stuck> {
+        let named = procs::labels(self.table);
+        let building = self.table.iter().any(|p| {
+            self.tree.contains(&p.pid) && named.get(&p.ppid).is_some_and(|label| label == "build")
+        });
+        let since = if building && !self.held {
+            Look::open_since(self.lines, &START, "build")
+        } else {
+            None
+        };
+        let build = since.map(|at| {
+            Stuck::from_line(
+                "Build",
+                at,
+                hang::usuals(self.lines, self.log).build,
+                self.step_of("build"),
+            )
+        });
+        let sessions = (!self.held)
+            .then(|| {
+                self.table
+                    .iter()
+                    .filter(|p| self.tree.contains(&p.pid))
+                    .filter_map(|p| {
+                        let (_, label) = procs::live_of(&p.command)?;
+                        let stage = Look::session_stage(label)?;
+                        let usual = match label {
+                            "fix" => hang::usuals(self.lines, self.log).fix,
+                            _ => hang::session_minutes(self.lines, label, 10.0),
+                        };
+                        Some(Stuck {
+                            stage,
+                            since: hang::since(self.now, p.secs),
+                            usual,
+                            sha: String::new(),
+                            id: p.pid.clone(),
+                            step: self.step_of(label),
+                        })
+                    })
+            })
+            .into_iter()
+            .flatten();
+        build.into_iter().chain(sessions).collect()
     }
 
     pub fn life_of(&self, s: &Stuck) -> Option<Timestamp> {
@@ -447,7 +515,7 @@ impl<'a> Look<'a> {
         let signs = [
             lane_line,
             s.step,
-            when(&["suite", "Tests", "Push"], self.report),
+            when(&["suite", "Check", "Tests", "Push"], self.report),
             when(&["Push", "Check"], self.born),
             when(&["triage", "Build", "Fix", "Plan", "Review"], self.held_at),
             when(&["Check", "Tests", "Push", "Release"], self.waited_at),
@@ -456,11 +524,73 @@ impl<'a> Look<'a> {
         signs.into_iter().flatten().max()
     }
 
+    fn pid_alive(&self, pid: i32) -> bool {
+        pid <= 0 || self.table.iter().any(|p| p.pid == pid.to_string())
+    }
+
+    fn stuck_from_standing(
+        &self,
+        s: &Standing,
+        usuals: &Usual,
+        sha: String,
+        id: String,
+    ) -> Option<Stuck> {
+        let since = Timestamp::from_second(s.since).unwrap_or(self.now);
+        let cand = Stuck {
+            stage: s.stage.watchdog_name(),
+            since,
+            usual: s.usual_for(usuals),
+            sha,
+            id,
+            step: s
+                .stage
+                .session_label()
+                .and_then(|label| self.step_of(label)),
+        };
+        let life = self.life_of(&cand);
+        match s.judge(usuals, self.asleep, life, self.pid_alive(s.pid), self.now) {
+            Verdict::Stuck { usual, .. } => Some(Stuck { usual, ..cand }),
+            Verdict::Runs | Verdict::Waits | Verdict::Stopped => None,
+        }
+    }
+
     pub fn stuck_in(&self, lane: &Lane) -> Option<Stuck> {
         if self.yields || self.net_down {
             return None;
         }
-        self.running(lane)
+        let mut usuals = hang::usuals(self.lines, self.log);
+        usuals.suite = suite_minutes(self.log)
+            .filter(|m| *m != 0)
+            .unwrap_or(45)
+            .to_f64()
+            .unwrap_or_default();
+        if !matches!(lane.key, "health" | "tests" | "errors" | "tools") {
+            let ship_run = procs::ship_run(self.table, &self.tree);
+            let ship_start = ship_run.as_ref().map(|r| hang::since(self.now, r.secs));
+            if let Some(ship) =
+                ship_start.and_then(|start| Standing::usable(self.ship_standing, Some(start)))
+            {
+                let sha = ship_run.map(|r| r.sha).unwrap_or_default();
+                let id = format!("{} {} {}", ship.pid, sha, ship.since);
+                if let Some(stuck) = self.stuck_from_standing(ship, &usuals, sha, id) {
+                    return Some(stuck);
+                }
+            } else if let Some(ship) = self
+                .shipping(lane)
+                .filter(|r| hang::stuck(self.now, r.since, self.life_of(r), r.usual, self.asleep))
+            {
+                return Some(ship);
+            }
+        }
+        if let Some(s) = self.standing {
+            let id = if s.pid > 0 {
+                format!("{} {}", s.pid, s.since)
+            } else {
+                format!("{} {}", s.stage.watchdog_name(), s.since)
+            };
+            return self.stuck_from_standing(s, &usuals, String::new(), id);
+        }
+        self.worker_running(lane)
             .into_iter()
             .find(|r| hang::stuck(self.now, r.since, self.life_of(r), r.usual, self.asleep))
     }

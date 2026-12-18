@@ -10,7 +10,7 @@ use crate::loops::cmd::UntilStop;
 use crate::loops::pass::Pass;
 use crate::loops::passworld::NEW_CODE;
 use crate::program::PROGRAM;
-use crate::standing::{self, Stage, Standing, Stop, WaitWhy};
+use crate::standing::{self, Stage, Stop, WaitWhy};
 use serde_json::Value;
 use std::path::Path;
 use world::Real;
@@ -40,13 +40,7 @@ pub struct ErrorsLoop;
 
 impl ErrorsLoop {
     pub fn main(tools: &Path) -> i32 {
-        let standing_path = DevHome::of(tools)
-            .join("state")
-            .join(Standing::worker_file("errors"));
-        let _ = Standing::new("errors", "errors", Stage::Idle, standing::now_seconds())
-            .write(&standing_path);
-        let _guard = standing::scope(standing_path.clone(), false);
-        standing::set_process_env(&standing_path);
+        let _guard = standing::start_worker(tools, "errors");
         let rest = |w: &mut Real| {
             w.nap(NAP);
             w.stopped()

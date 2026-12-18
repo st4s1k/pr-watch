@@ -1,5 +1,6 @@
 use super::*;
 use jiff::tz::TimeZone;
+use std::collections::BTreeMap;
 
 const NOW: i64 = 1_760_000_000;
 
@@ -43,6 +44,7 @@ fn seen(lane: &Lane, log: Vec<String>, table: Vec<Proc>) -> Seen {
         net_down: false,
         net_at: None,
         first_seen: HashMap::new(),
+        standings: BTreeMap::new(),
     }
 }
 

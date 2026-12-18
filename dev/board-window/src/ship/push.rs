@@ -187,11 +187,11 @@ impl Push {
                         s.set_wait(crate::standing::WaitWhy::Room, None, now);
                     });
                     if !release.wait_for_source() {
-                        crate::standing::update_current(|s, now| s.clear_wait(now));
+                        crate::standing::update_current(crate::standing::Standing::clear_wait);
                         release.say("  stopped while it waited for a source: nothing pushed");
                         return Err(None);
                     }
-                    crate::standing::update_current(|s, now| s.clear_wait(now));
+                    crate::standing::update_current(crate::standing::Standing::clear_wait);
                     release.say("  a source has room, the ship lock is taken again");
                     git.fetch();
                     first = true;
@@ -232,7 +232,7 @@ impl Push {
             s.set_wait(crate::standing::WaitWhy::PushRetry, None, now);
         });
         crate::pausespan::PauseSpan::of("push").in_scope(|| clock.sleep(wait));
-        crate::standing::update_current(|s, now| s.clear_wait(now));
+        crate::standing::update_current(crate::standing::Standing::clear_wait);
         git.fetch();
     }
 

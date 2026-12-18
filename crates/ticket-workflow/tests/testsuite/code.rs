@@ -6932,3 +6932,136 @@ mod draw_reads_nothing {
         );
     }
 }
+
+mod standing_owner {
+    use super::code_shape::{board_sources, code, is_ident};
+
+    fn has_token(text: &str, token: &str) -> bool {
+        let mut rest = text;
+        let bytes = token.as_bytes();
+        while let Some(pos) = rest.find(token) {
+            let before_ok = pos == 0 || !is_ident(rest.as_bytes()[pos - 1]);
+            let after_idx = pos + bytes.len();
+            let after_ok = after_idx >= rest.len() || !is_ident(rest.as_bytes()[after_idx]);
+            if before_ok && after_ok {
+                return true;
+            }
+            rest = &rest[pos + 1..];
+        }
+        false
+    }
+
+    fn without_cfg_test(text: &str) -> &str {
+        text.split("#[cfg(test)]").next().unwrap_or(text)
+    }
+
+    fn allowed_is_stop(path: &str) -> bool {
+        matches!(
+            path,
+            "dev/board-window/src/watchdog/look.rs" | "dev/board-window/src/control/health.rs"
+        )
+    }
+
+    fn allowed_pattern(path: &str, pat: &str) -> bool {
+        if path == "dev/board-window/src/standing.rs" {
+            return true;
+        }
+        let fallbacks = [
+            "dev/board-window/src/reader/hang.rs",
+            "dev/board-window/src/reader/lanes.rs",
+            "dev/board-window/src/reader/errors.rs",
+            "dev/board-window/src/reader/shipping.rs",
+            "dev/board-window/src/reader/stagelog.rs",
+            "dev/board-window/src/reader/stages.rs",
+            "dev/board-window/src/errors/runner.rs",
+            "dev/board-window/src/watchdog/look.rs",
+            "dev/board-window/src/control/health.rs",
+        ];
+        if fallbacks.contains(&path) {
+            return true;
+        }
+        let writers = [
+            "dev/board-window/src/loops/tools.rs",
+            "dev/board-window/src/loops/buildrun.rs",
+            "dev/board-window/src/session/world.rs",
+            "dev/board-window/src/ship/push.rs",
+            "dev/board-window/src/ship/cicheck.rs",
+            "dev/board-window/src/ship/shipping.rs",
+            "dev/board-window/src/ship/train.rs",
+            "dev/board-window/src/toolsland/mod.rs",
+        ];
+        writers.contains(&path) && !pat.contains('|')
+    }
+
+    fn violations(files: &[(String, String, String)]) -> Vec<String> {
+        let patterns = [
+            "does not parse|fails test_docs",
+            "the fix session did not finish: one more",
+            "runs its changed files' tests",
+            "runs on the three systems",
+            "pushes to Linux CI",
+            "waits for the runner's tests job run of",
+            "the usage gate has no room: the session waits",
+            "waits for the merge train",
+            "push failed (GitHub",
+            r"push failed \(GitHub",
+            "the usage limit stopped the fix session",
+            r"stopping|stopped \(STOP|the queue is empty|no progress on",
+            r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on",
+            r"stopped \(STOP|the queue is empty",
+            "stopped (STOP",
+            "no progress on",
+        ];
+        let mut out = Vec::new();
+        for (_, path, text) in files {
+            if path.contains("/tests/") || path.ends_with("/tests.rs") {
+                continue;
+            }
+            let blanked = code(text);
+            if has_token(&blanked, "is_stop") && !allowed_is_stop(path) {
+                out.push(format!(
+                    "{path} defines or calls `is_stop` outside fallback"
+                ));
+            }
+            let shipped = without_cfg_test(text);
+            for pat in patterns {
+                if shipped.contains(pat) && !allowed_pattern(path, pat) {
+                    out.push(format!(
+                        "{path} matches `{pat}` outside Standing/writers/fallback"
+                    ));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn only_standing_and_fallback_read_queue_log_standing() {
+        let found = violations(&board_sources());
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_planted_standing_regex_outside_owner_fails() {
+        let files = vec![
+            (
+                "board-window".to_string(),
+                "dev/board-window/src/reader/flight.rs".to_string(),
+                "fn is_stop(w: &str) -> bool { false }".to_string(),
+            ),
+            (
+                "board-window".to_string(),
+                "dev/board-window/src/watchdog/trouble.rs".to_string(),
+                r#"fn bad() { let _ = "the usage gate has no room: the session waits"; }"#
+                    .to_string(),
+            ),
+            (
+                "board-window".to_string(),
+                "dev/board-window/src/reader/doctors.rs".to_string(),
+                r#"fn bad2(w: &str) -> bool { w.contains("stopped (STOP") }"#.to_string(),
+            ),
+        ];
+        let found = violations(&files);
+        assert_eq!(found.len(), 3, "{found:?}");
+    }
+}

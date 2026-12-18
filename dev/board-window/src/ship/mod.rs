@@ -91,7 +91,7 @@ pub fn wait_for_room(clock: &dyn Clock, release: &dyn ShipRelease, sha: &str) {
         clock.sleep(seconds);
         release.disk_free()
     });
-    crate::standing::update_current(|s, now| s.clear_wait(now));
+    crate::standing::update_current(crate::standing::Standing::clear_wait);
 }
 
 pub fn short(sha: &str) -> String {

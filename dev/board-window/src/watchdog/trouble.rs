@@ -110,7 +110,7 @@ impl Trouble {
         was_up: bool,
     ) -> bool {
         let from = l.seen(state, k.lines);
-        if let Some((n, line)) = Look::stop_in(k.lines, from).filter(|_| l.runner) {
+        if let Some((n, line)) = k.stop_for(from).filter(|_| l.runner) {
             l.mark(state, k.lines, n + 1);
             let word = Look::said(&line).trim();
             let what = format!("stopped ({word})");
@@ -154,7 +154,7 @@ impl Trouble {
             .waiting
             .get(LoopSessions::key_of(l.tmux))
             .is_some_and(|why| why == OFF_WHY);
-        if (!was_up && !ALWAYS.contains(&l.tmux)) || off || (l.runner && Look::ended(k.lines)) {
+        if (!was_up && !ALWAYS.contains(&l.tmux)) || off || (l.runner && k.ended_for()) {
             return false;
         }
         let last = k

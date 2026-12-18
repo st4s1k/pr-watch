@@ -9,8 +9,7 @@ limited to unsticking runners, "too narrow of a rule". Who does what: `runner/ch
 
 tmux `pr-watch-watchdog` (`prw-dev run watch`, in `board-window/src/watchdog/`: the look and the loop are `mod.rs`) looks once a minute at each lane: the runner, the bug runner, the
 tools runner, the tests job, the errors loop and the health loop (`lanes.rs`, from the lanes table in `board-window/src/reader/doctors.rs`: each lane's
-tmux session and its own lines in queue.log, split as the dev board splits them). What the watchdog does about trouble is `trouble.rs`. A stage or
-session stuck is `look.rs`, by the rule the board reads too (`board-window/src/reader/hang.rs`):
+tmux session and its own lines in queue.log, split as the dev board splits them). What the watchdog does about trouble is `trouble.rs`. `Standing::judge` in `board-window/src/standing.rs` decides every stage, wait, and stop. The watchdog, dev board, and health check all call it on `state/standing-<worker>.json` and `state/standing-<worker>-ship.json`. With no standing file from the current run, each reader falls back to the log text and `board-window/src/reader/hang.rs`:
 
 - **A stop** of a runner that is not the maintainer's (`stopped (STOP …)`): one
   doctor session, then the runner starts again (the feature and the bug runner: the commit the doctor names first).

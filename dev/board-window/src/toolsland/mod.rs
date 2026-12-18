@@ -207,7 +207,7 @@ impl ToolsLand<'_> {
                     } else {
                         CUT_WAIT
                     });
-                    crate::standing::update_current(|s, now| s.clear_wait(now));
+                    crate::standing::update_current(crate::standing::Standing::clear_wait);
                 }
                 settled = true;
             }
@@ -258,7 +258,7 @@ impl ToolsLand<'_> {
             self.clock.sleep(seconds);
             self.run.disk_free()
         });
-        crate::standing::update_current(|s, now| s.clear_wait(now));
+        crate::standing::update_current(crate::standing::Standing::clear_wait);
     }
 
     fn check_failed(&self, log: &str) -> Result<(), CheckFailed> {
@@ -289,7 +289,7 @@ impl ToolsLand<'_> {
                 s.set_wait(crate::standing::WaitWhy::PushRetry, None, now);
             });
             crate::pausespan::PauseSpan::of("push").in_scope(|| self.clock.sleep(wait));
-            crate::standing::update_current(|s, now| s.clear_wait(now));
+            crate::standing::update_current(crate::standing::Standing::clear_wait);
             tries += 1;
         };
         self.run.let_go_ship();

@@ -196,26 +196,26 @@ impl MergeTrain {
         loop {
             if let Some(result) = w.read_result(&car.id) {
                 if waited {
-                    crate::standing::update_current(|s, now| s.clear_wait(now));
+                    crate::standing::update_current(crate::standing::Standing::clear_wait);
                 }
                 return result;
             }
             if w.stopped() {
                 if waited {
-                    crate::standing::update_current(|s, now| s.clear_wait(now));
+                    crate::standing::update_current(crate::standing::Standing::clear_wait);
                 }
                 return TrainResult::Stopping;
             }
             if let Some(failed) = Self::red_alone(w, car) {
                 if waited {
-                    crate::standing::update_current(|s, now| s.clear_wait(now));
+                    crate::standing::update_current(crate::standing::Standing::clear_wait);
                 }
                 return failed;
             }
             if w.try_lead() {
                 drop(waiting.take());
                 if waited {
-                    crate::standing::update_current(|s, now| s.clear_wait(now));
+                    crate::standing::update_current(crate::standing::Standing::clear_wait);
                 }
                 let _guard = LeadGuard(w);
                 if let Some(result) = Self::lead_until(w, car) {

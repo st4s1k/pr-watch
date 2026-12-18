@@ -640,7 +640,7 @@ impl<'a> Session<'a> {
                     .unwrap_or(chain.steps.len()),
             };
             if at < chain.steps.len() {
-                standing::update_current(|s, now| s.clear_wait(now));
+                standing::update_current(standing::Standing::clear_wait);
                 if chain.quota.sub_passed_for_week && chain.steps.get(at) == Some(&Step::Api) {
                     self.state
                         .say("  the Claude week is full: the session goes on to the API credit");

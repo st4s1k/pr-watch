@@ -12,6 +12,7 @@ use crate::queue::Queue;
 use crate::reader::doctors::LANES;
 use crate::reader::lanes::{self, stamp_at, text as said};
 use crate::reader::{holds::iso, Kept};
+use crate::standing::{self, Standing, Stop, Verdict};
 use jiff::{Timestamp, Zoned};
 use num_traits::ToPrimitive;
 use prw_types::statedir::StateDir;
@@ -80,6 +81,7 @@ pub struct Facts {
     pub agy_telemetry: AgyTelemetry,
     pub sources_out: Option<Timestamp>,
     pub serve: Serving,
+    pub standings: BTreeMap<String, Standing>,
 }
 
 #[derive(Serialize, Clone)]
@@ -397,6 +399,15 @@ impl Facts {
 
     fn left_to_you(&self, l: &Lane, mine: &[String]) -> bool {
         let key = LoopSessions::key_of(l.tmux);
+        let standing_left = if l.runner {
+            Standing::usable(
+                self.standings.get(&Standing::worker_file(l.key)),
+                standing::runner_start(mine),
+            )
+            .map(|s| s.stop.is_some_and(Stop::is_maintainers))
+        } else {
+            None
+        };
         let stop_at = mine.iter().rposition(|x| Self::is_stop(said(x)));
         let ended = |i: usize| {
             Self::is_maintainers(said(&mine[i]))
@@ -409,7 +420,7 @@ impl Facts {
                 (l.runner && self.holds.paused.contains_key(ALL))
                     || self.holds.paused.contains_key(p)
             })
-            || (l.runner && stop_at.is_some_and(ended))
+            || standing_left.unwrap_or_else(|| l.runner && stop_at.is_some_and(ended))
     }
 
     pub fn watchdog_looks(&self) -> Vec<Problem> {
@@ -507,10 +518,25 @@ impl Facts {
                 .any(|(lane, t)| lane == &m[1] && crate::queue::text::no_dots(t) == title);
         }
         if let Some(m) = STOPPED.captures(said) {
-            if self.worker_runs(
-                m.get(1).map_or(1, |n| n.as_str().parse().unwrap_or(1)),
-                &m[2],
-            ) {
+            let n = m.get(1).map_or(1, |n| n.as_str().parse().unwrap_or(1));
+            if let Some(l) = LANES.iter().take(5).find(|l| l.3 == &m[2]) {
+                let worker = Standing::worker_for(l.1, n);
+                if let Some(s) =
+                    Standing::usable(self.standings.get(&Standing::worker_file(&worker)), None)
+                {
+                    let verdict = s.judge(
+                        &crate::reader::hang::Usual::default(),
+                        &[],
+                        None,
+                        self.worker_runs(n, &m[2]),
+                        self.now.timestamp(),
+                    );
+                    if !matches!(verdict, Verdict::Stopped) {
+                        return false;
+                    }
+                }
+            }
+            if self.worker_runs(n, &m[2]) {
                 return false;
             }
         }
@@ -1023,7 +1049,17 @@ impl Facts {
             serve: StateDir::find(None).map_or(Serving::Silent, |state| {
                 Serving::read(crate::reader::procs::ps().ok().as_deref(), &state)
             }),
+            standings: Self::read_standings(w, &table),
         }
+    }
+
+    fn read_standings(w: &World, table: &[Lane]) -> BTreeMap<String, Standing> {
+        let mut standings = BTreeMap::new();
+        let mut read = |name: &str| w.read(name);
+        for l in table {
+            standing::load_worker_standings(&mut standings, l.key, &mut read);
+        }
+        standings
     }
 
     pub(crate) fn told(w: &World, first: &str) -> Told {

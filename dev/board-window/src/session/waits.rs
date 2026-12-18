@@ -101,17 +101,17 @@ impl Waits {
         loop {
             if over() {
                 state.waiting("");
-                standing::update_current(|s, now| s.clear_wait(now));
+                standing::update_current(standing::Standing::clear_wait);
                 return false;
             }
             if !item.is_empty() && state.item_parked(item) {
                 state.waiting("");
-                standing::update_current(|s, now| s.clear_wait(now));
+                standing::update_current(standing::Standing::clear_wait);
                 return false;
             }
             if state.came(file) && (!said.is_empty() || !h.said.is_empty() || !wait_only) {
                 state.waiting("");
-                standing::update_current(|s, now| s.clear_wait(now));
+                standing::update_current(standing::Standing::clear_wait);
                 return false;
             }
             let why = Self::why_not(clock, state, config, held);
@@ -133,7 +133,7 @@ impl Waits {
                     continue;
                 }
                 state.waiting("");
-                standing::update_current(|s, now| s.clear_wait(now));
+                standing::update_current(standing::Standing::clear_wait);
                 return true;
             }
             if why != said {

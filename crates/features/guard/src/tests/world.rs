@@ -415,5 +415,15 @@ pub(crate) fn tool_call_for(cli: Cli, tool: &str, arg: &str, cwd: &str, session:
 }
 
 pub(crate) fn check_for(cli: Cli, s: &World, limits: &str, call: &Value) -> Said {
-    hook_for(cli, nowhere, s, limits, call)
+    let limits = Limits::parse(cli, limits, no_cache, nowhere, untracked).unwrap();
+    match ToolCall::of(call, &limits, Some(&s.state_dir)).check() {
+        Ok(_) => Said {
+            code: 0,
+            err: String::new(),
+        },
+        Err(line) => Said {
+            code: 2,
+            err: format!("PR Watch's guard: {line}.\n"),
+        },
+    }
 }

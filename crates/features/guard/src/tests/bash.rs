@@ -40,12 +40,13 @@ fn a_session_reads_line_ranges_with_sed_n_print_only() {
     let (s, folder) = world();
     let build = limits("build", &folder, &[]);
     let run = |command: &str| bash(&s, &build, &folder, command);
+    let folder_cmd = crate::world::bash_path(&folder);
     for command in [
         "sed -n 195,300p a.txt".to_string(),
         "sed -n 5p a.txt".to_string(),
         "sed -n '/foo/p' a.txt".to_string(),
         "sed -n '2,$p' a.txt".to_string(),
-        format!("sed -n 1,3p {folder}/a.txt"),
+        format!("sed -n 1,3p {folder_cmd}/a.txt"),
     ] {
         assert_eq!(run(&command).code, 0, "{command}");
     }
@@ -112,11 +113,12 @@ fn a_plan_session_prints_the_numbers_of_matching_lines_with_sed_n_equals() {
     let (s, folder) = world();
     let plan = limits("plan", &folder, &[]);
     let run = |command: &str| bash(&s, &plan, &folder, command);
+    let folder_cmd = crate::world::bash_path(&folder);
     for command in [
         "sed -n \"/Test: GoldenSignals/=\" a.txt".to_string(),
         "sed -n 5= a.txt".to_string(),
         "sed -n '$=' a.txt".to_string(),
-        format!("sed -n '/a/=' {folder}/a.txt"),
+        format!("sed -n '/a/=' {folder_cmd}/a.txt"),
     ] {
         let found = run(&command);
         assert_eq!(found.code, 0, "{command}: {}", found.err);

@@ -349,8 +349,9 @@ impl ReadCall<'_> {
             None => args.iter().map(String::as_str).collect(),
         };
         let outside = paths.into_iter().find(|arg| {
-            let far =
-                arg.starts_with(['/', '~']) || arg.split(['/', '\\']).any(|part| part == "..");
+            let far = arg.starts_with(['/', '~'])
+                || Path::new(arg).is_absolute()
+                || arg.split(['/', '\\']).any(|part| part == "..");
             let on_disk = cwd.join(expand(arg)).symlink_metadata().is_ok();
             let look = limits.spec.builds
                 && ["ls", "stat"].contains(&program)

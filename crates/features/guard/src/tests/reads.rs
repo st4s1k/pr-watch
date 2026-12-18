@@ -329,19 +329,20 @@ fn read_commands_follow_symlinks_and_refuse_file_reading_options() {
                 assert!(refused(&out), "{kind}: {cmd}: {}", out.err);
             }
         }
+        let folder_cmd = crate::world::bash_path(&folder);
         for cmd in [
-            format!("diff --from-file={folder}/a.txt b.txt"),
-            format!("diff --from-file {folder}/a.txt b.txt"),
-            format!("diff --to-file={folder}/a.txt b.txt"),
-            format!("wc --files0-from={folder}/a.txt"),
-            format!("rg --ignore-file={folder}/a.txt x"),
-            format!("rg --ignore-file {folder}/a.txt x"),
+            format!("diff --from-file={folder_cmd}/a.txt b.txt"),
+            format!("diff --from-file {folder_cmd}/a.txt b.txt"),
+            format!("diff --to-file={folder_cmd}/a.txt b.txt"),
+            format!("wc --files0-from={folder_cmd}/a.txt"),
+            format!("rg --ignore-file={folder_cmd}/a.txt x"),
+            format!("rg --ignore-file {folder_cmd}/a.txt x"),
         ] {
             let out = bash(&s, &own, &folder, &cmd);
             assert!(refused(&out), "{kind}: {cmd}: {}", out.err);
         }
         for cmd in [
-            format!("cat {folder}/a.txt"),
+            format!("cat {folder_cmd}/a.txt"),
             "cat a.txt b.txt".to_string(),
             "rg --hidden x".to_string(),
             "wc -l a.txt".to_string(),

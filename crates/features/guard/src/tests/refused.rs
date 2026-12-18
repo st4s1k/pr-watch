@@ -46,12 +46,16 @@ fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
     assert_eq!(refusal_records(&s), 1);
 }
 
+#[cfg(unix)]
 #[test]
 fn a_refused_read_of_claudes_shared_temp_folder_is_info() {
     let (s, folder) = world();
     let fix = json!({"kind": "fix", "folders": [folder, "/tmp"], "jira_keys": []}).to_string();
-    let real = std::fs::canonicalize("/tmp").unwrap();
-    let find = format!("find {}/claude-502", real.display());
+    let real = std::fs::canonicalize("/tmp").unwrap_or_else(|_| std::path::PathBuf::from("/tmp"));
+    let find = format!(
+        "find {}/claude-502",
+        crate::world::bash_path(&real.to_string_lossy())
+    );
     for command in [
         &format!("{find} -maxdepth 4 -name '*.md'"),
         "ls /tmp/claude-502/other/scratchpad",
@@ -709,7 +713,10 @@ fn a_session_writes_its_findings_in_its_own_jobs_folder_only() {
 #[test]
 fn a_refused_write_to_a_read_only_folder_is_info() {
     let (s, folder) = world();
-    let ticket_dir = "/x/.pr-watch/tickets/team-repo-7652";
+    let ticket_dir = format!(
+        "{}/.pr-watch/tickets/team-repo-7652",
+        crate::world::outside_dir()
+    );
     let fix = json!({
         "kind": "fix",
         "folders": [folder],
@@ -814,7 +821,8 @@ fn writes_under_git_are_refused_as_info() {
         let own = limits(kind.word(), &folder, &[]);
         for path in &denied {
             for tool in ["Write", "Edit"] {
-                let out = hook(
+                let out = crate::world::check_for(
+                    Cli::Claude,
                     &s,
                     &own,
                     &json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder}),
@@ -823,7 +831,8 @@ fn writes_under_git_are_refused_as_info() {
                 assert!(out.err.contains(".git"), "{path}: {}", out.err);
             }
             for tool in ["write_file", "edit_file"] {
-                let out = agy_hook(
+                let out = crate::world::check_for(
+                    Cli::Agy,
                     &s,
                     &own,
                     &json!({"toolCall": {"name": tool, "args": {"Path": path}}, "cwd": folder}),
@@ -834,7 +843,8 @@ fn writes_under_git_are_refused_as_info() {
         }
         for path in &allowed {
             for tool in ["Write", "Edit"] {
-                let out = hook(
+                let out = crate::world::check_for(
+                    Cli::Claude,
                     &s,
                     &own,
                     &json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder}),
@@ -842,7 +852,8 @@ fn writes_under_git_are_refused_as_info() {
                 assert_eq!(out.code, 0, "{} {tool} {path}: {}", kind.word(), out.err);
             }
             for tool in ["write_file", "edit_file"] {
-                let out = agy_hook(
+                let out = crate::world::check_for(
+                    Cli::Agy,
                     &s,
                     &own,
                     &json!({"toolCall": {"name": tool, "args": {"Path": path}}, "cwd": folder}),
@@ -889,7 +900,8 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
         let own = limits(kind.word(), &folder, &[]);
         for path in &denied {
             for tool in ["Write", "Edit"] {
-                let out = hook(
+                let out = crate::world::check_for(
+                    Cli::Claude,
                     &s,
                     &own,
                     &json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder}),
@@ -902,7 +914,8 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
                 );
             }
             for tool in ["write_file", "edit_file"] {
-                let out = agy_hook(
+                let out = crate::world::check_for(
+                    Cli::Agy,
                     &s,
                     &own,
                     &json!({"toolCall": {"name": tool, "args": {"Path": path}}, "cwd": folder}),
@@ -917,7 +930,8 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
         }
         for path in &allowed {
             for tool in ["Write", "Edit"] {
-                let out = hook(
+                let out = crate::world::check_for(
+                    Cli::Claude,
                     &s,
                     &own,
                     &json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder}),
@@ -925,7 +939,8 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
                 assert_eq!(out.code, 0, "{} {tool} {path}: {}", kind.word(), out.err);
             }
             for tool in ["write_file", "edit_file"] {
-                let out = agy_hook(
+                let out = crate::world::check_for(
+                    Cli::Agy,
                     &s,
                     &own,
                     &json!({"toolCall": {"name": tool, "args": {"Path": path}}, "cwd": folder}),
@@ -963,12 +978,17 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
         );
         assert_eq!(mem.code, 0, "{}", mem.err);
     }
+    let claude_pad_file = Cli::Claude
+        .provider()
+        .scratchpad_folder(Path::new(&folder), "s1".parse().ok())
+        .unwrap()
+        .join("notes.md");
     let claude_pad = hook(
         &s,
         &build,
         &json!({
             "tool_name": "Write",
-            "tool_input": {"file_path": "/tmp/claude-1000/-proj/s1/scratchpad/notes.md"},
+            "tool_input": {"file_path": claude_pad_file},
             "cwd": folder,
             "session_id": "s1"
         }),

@@ -380,10 +380,17 @@ fn word_cases(kind: &str, bin: &str, p: &str, second: &str) -> Vec<(String, Mode
 #[test]
 fn word_file_operands_stay_in_session_folders() {
     let (s, folder) = world();
-    let proj = "/opt/prw-work/repo";
-    let ro = "/opt/prw-ro";
+    let outside = crate::world::outside_dir();
+    let proj = format!("{outside}/repo");
+    let ro = crate::world::read_dir();
     let own_jobs = s.state_dir.join("jobs").join("sess-1");
-    let other_jobs = s.state_dir.join("jobs").join("sess-2").join("f");
+    let other_jobs = crate::world::bash_path(
+        &s.state_dir
+            .join("jobs")
+            .join("sess-2")
+            .join("f")
+            .to_string_lossy(),
+    );
     let link = Path::new(&folder).join("link");
     #[cfg(unix)]
     std::os::unix::fs::symlink("/etc/hosts", &link).unwrap();
@@ -391,51 +398,66 @@ fn word_file_operands_stay_in_session_folders() {
     for kind in crate::kinds::guarded() {
         let own = json!({
             "kind": kind.word(),
-            "folders": [&folder, proj, own_jobs.to_string_lossy()],
-            "read": [ro],
+            "folders": [&folder, &proj, own_jobs.to_string_lossy()],
+            "read": [&ro],
             "jira_keys": ["PRJ-1"]
         })
         .to_string();
         let bin = kind.binary();
         let mut bad = vec![
-            "/etc/hosts".to_string(),
+            format!("{outside}/hosts"),
             "~/outside-dir/file.txt".to_string(),
             format!("{proj}/../x"),
-            "/opt/prw-state/jobs/sess-2/f".to_string(),
+            format!("{outside}/state/jobs/sess-2/f"),
         ];
         if cfg!(unix) {
-            bad.push(link.to_string_lossy().into_owned());
+            bad.push(crate::world::bash_path(&link.to_string_lossy()));
         }
         for path in &bad {
             for (cmd, _) in word_cases(kind.word(), bin, path, path) {
-                let out = bash(&s, &own, &folder, &cmd);
+                let out = crate::world::check_for(
+                    Cli::Claude,
+                    &s,
+                    &own,
+                    &json!({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": folder}),
+                );
                 assert!(refused(&out), "{}: {cmd}: {}", kind.word(), out.err);
             }
         }
-        for (cmd, mode) in word_cases(
-            kind.word(),
-            bin,
-            &other_jobs.to_string_lossy(),
-            &other_jobs.to_string_lossy(),
-        ) {
+        for (cmd, mode) in word_cases(kind.word(), bin, &other_jobs, &other_jobs) {
             if matches!(mode, Mode::Out) {
-                let out = bash(&s, &own, &folder, &cmd);
+                let out = crate::world::check_for(
+                    Cli::Claude,
+                    &s,
+                    &own,
+                    &json!({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": folder}),
+                );
                 assert!(refused(&out), "{}: {cmd}: {}", kind.word(), out.err);
             }
         }
         for (cmd, mode) in word_cases(kind.word(), bin, &format!("{ro}/f"), &format!("{ro}/f")) {
-            let out = bash(&s, &own, &folder, &cmd);
+            let out = crate::world::check_for(
+                Cli::Claude,
+                &s,
+                &own,
+                &json!({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": folder}),
+            );
             match mode {
                 Mode::Out => assert!(refused(&out), "{}: {cmd}: {}", kind.word(), out.err),
                 Mode::In => assert_eq!(out.code, 0, "{}: {cmd}: {}", kind.word(), out.err),
             }
         }
         if kind.word() == "build" {
-            let ok_first = format!("{folder}/ok.txt");
+            let ok_first = format!("{}/ok.txt", crate::world::bash_path(&folder));
             let bad_second = format!("{proj}/../x");
             for (cmd, _) in word_cases(kind.word(), bin, &ok_first, &bad_second) {
                 if cmd.contains("--body-file") && cmd.contains("pr-staged") {
-                    let out = bash(&s, &own, &folder, &cmd);
+                    let out = crate::world::check_for(
+                        Cli::Claude,
+                        &s,
+                        &own,
+                        &json!({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": folder}),
+                    );
                     assert!(refused(&out), "{cmd}: {}", out.err);
                 }
             }
@@ -457,9 +479,17 @@ fn word_file_operands_stay_in_session_folders() {
 #[test]
 fn word_file_operands_pass_in_allowed_folders() {
     let (s, folder) = world();
+    let folder_cmd = crate::world::bash_path(&folder);
     let own_jobs = s.state_dir.join("jobs").join("sess-1");
     let ticket_dir = s.state_dir.join("tickets").join("PRJ-1");
-    let claude_pad = "/tmp/claude-1000/-proj/s1/scratchpad/f";
+    let claude_pad = crate::world::bash_path(
+        &Cli::Claude
+            .provider()
+            .scratchpad_folder(Path::new(&folder), "s1".parse().ok())
+            .unwrap()
+            .join("f")
+            .to_string_lossy(),
+    );
     let conv: ConversationId = "conv-1".parse().unwrap();
     let agy_pad = Cli::Agy
         .provider()
@@ -474,10 +504,10 @@ fn word_file_operands_pass_in_allowed_folders() {
         .to_string();
         let bin = kind.binary();
         let places = [
-            format!("{folder}/f"),
+            format!("{folder_cmd}/f"),
             "f".to_string(),
-            own_jobs.join("f").to_string_lossy().into_owned(),
-            ticket_dir.join("f").to_string_lossy().into_owned(),
+            crate::world::bash_path(&own_jobs.join("f").to_string_lossy()),
+            crate::world::bash_path(&ticket_dir.join("f").to_string_lossy()),
         ];
         for path in &places {
             for (cmd, _) in word_cases(kind.word(), bin, path, path) {
@@ -485,7 +515,7 @@ fn word_file_operands_pass_in_allowed_folders() {
                 assert_eq!(out.code, 0, "{}: {cmd}: {}", kind.word(), out.err);
             }
         }
-        for (cmd, _) in word_cases(kind.word(), bin, claude_pad, claude_pad) {
+        for (cmd, _) in word_cases(kind.word(), bin, &claude_pad, &claude_pad) {
             let call = json!({
                 "tool_name": "Bash",
                 "tool_input": {"command": cmd},
@@ -496,7 +526,7 @@ fn word_file_operands_pass_in_allowed_folders() {
             assert_eq!(out.code, 0, "{}: {cmd}: {}", kind.word(), out.err);
         }
         if let Some(ref pad) = agy_pad {
-            let agy_file = pad.join("f").to_string_lossy().into_owned();
+            let agy_file = crate::world::bash_path(&pad.join("f").to_string_lossy());
             for (cmd, _) in word_cases(kind.word(), bin, &agy_file, &agy_file) {
                 let call = json!({
                     "toolCall": {"name": "run_command", "args": {"CommandLine": cmd}},
@@ -515,6 +545,10 @@ fn read_job_run_log_save_allow_own_jobs_folder_and_ignore_repo_path() {
     let (s, folder) = world();
     let own_jobs = s.state_dir.join("jobs").join("sess-1");
     let other_jobs = s.state_dir.join("jobs").join("sess-2");
+    let own_1_log = crate::world::bash_path(&own_jobs.join("1.log").to_string_lossy());
+    let other_1_log = crate::world::bash_path(&other_jobs.join("1.log").to_string_lossy());
+    let own_a_rs = crate::world::bash_path(&own_jobs.join("a.rs").to_string_lossy());
+    let other_a_rs = crate::world::bash_path(&other_jobs.join("a.rs").to_string_lossy());
 
     for kind in crate::kinds::guarded() {
         let spec = crate::kinds::spec(kind);
@@ -528,33 +562,18 @@ fn read_job_run_log_save_allow_own_jobs_folder_and_ignore_repo_path() {
         for (form, ok_cmd, bad_cmd) in [
             (
                 "job",
-                format!("{bin} read job auth 1 {}", own_jobs.join("1.log").display()),
-                format!(
-                    "{bin} read job auth 1 {}",
-                    other_jobs.join("1.log").display()
-                ),
+                format!("{bin} read job auth 1 {own_1_log}"),
+                format!("{bin} read job auth 1 {other_1_log}"),
             ),
             (
                 "run-log",
-                format!(
-                    "{bin} read run-log auth 1 {}",
-                    own_jobs.join("1.log").display()
-                ),
-                format!(
-                    "{bin} read run-log auth 1 {}",
-                    other_jobs.join("1.log").display()
-                ),
+                format!("{bin} read run-log auth 1 {own_1_log}"),
+                format!("{bin} read run-log auth 1 {other_1_log}"),
             ),
             (
                 "save",
-                format!(
-                    "{bin} read save auth 1 /outside/in/repo {}",
-                    own_jobs.join("a.rs").display()
-                ),
-                format!(
-                    "{bin} read save auth 1 src/a.rs {}",
-                    other_jobs.join("a.rs").display()
-                ),
+                format!("{bin} read save auth 1 /outside/in/repo {own_a_rs}"),
+                format!("{bin} read save auth 1 src/a.rs {other_a_rs}"),
             ),
         ] {
             if spec.has_form(prw_action::action::Word::Read, form) {

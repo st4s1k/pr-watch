@@ -10,6 +10,7 @@ use prw_window::liveline::WATCH_TIP;
 use prw_window::myprs::{CardStep, MyPrs};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 fn fix_clock() {
     clock::fix("2026-11-23T14:46:00Z");
@@ -209,4 +210,44 @@ fn breathing_dot_does_not_animate_under_reduced_motion() {
         frame(true, 0.0) == frame(true, 1.0),
         "breathing dot must stay still when reduced motion is on"
     );
+}
+
+fn aged_step(since_secs_ago: i64) -> CardStep {
+    let now = clock::now();
+    let at = clock::stamp(now - since_secs_ago);
+    CardStep {
+        since: at.clone(),
+        doing_since: at,
+        ..active_fix_step("")
+    }
+}
+
+#[test]
+fn a_card_fact_waits_until_its_text_changes() {
+    fix_clock();
+    let now = clock::now();
+    let wait = |ago: i64| aged_step(ago).shown_fact(now).1;
+    assert_eq!(wait(30), Some(Duration::from_secs(1)));
+    assert_eq!(wait(310), Some(Duration::from_secs(20)));
+    assert_eq!(wait(3 * 3600), Some(Duration::from_secs(1800)));
+    assert_eq!(wait(3569), Some(Duration::from_secs(1)));
+    let none = CardStep {
+        since: String::new(),
+        ..aged_step(30)
+    };
+    assert_eq!(none.shown_fact(now).1, None);
+}
+
+#[test]
+fn a_doing_age_waits_until_its_text_changes() {
+    fix_clock();
+    let now = clock::now();
+    let wait = |ago: i64| aged_step(ago).shown_doing_age(now).1;
+    assert_eq!(wait(30), Some(Duration::from_secs(1)));
+    assert_eq!(wait(3 * 3600), Some(Duration::from_secs(1800)));
+    let none = CardStep {
+        doing_since: String::new(),
+        ..aged_step(30)
+    };
+    assert_eq!(none.shown_doing_age(now).1, None);
 }

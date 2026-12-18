@@ -25,8 +25,8 @@ impl LiveLine {
         ui.add_space(theme::ROW_GAP);
         let t = theme::tokens(ui.ctx());
         let (age, ticks) = step.shown_doing_age(clock::now());
-        if ticks {
-            ui.ctx().request_repaint_after(Duration::from_secs(1));
+        if let Some(wait) = ticks {
+            ui.ctx().request_repaint_after(wait);
         }
         let said = step.shown_said();
         let watch = step.watch();
@@ -114,8 +114,8 @@ impl LiveLine {
     pub fn step_fact(ui: &mut Ui, step: &CardStep, outs: &mut Outs) {
         let t = theme::tokens(ui.ctx());
         let (fact, ticks) = step.shown_fact(clock::now());
-        if ticks {
-            ui.ctx().request_repaint_after(Duration::from_secs(1));
+        if let Some(wait) = ticks {
+            ui.ctx().request_repaint_after(wait);
         }
         if fact.is_empty() {
             return;

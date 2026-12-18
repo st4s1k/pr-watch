@@ -1,11 +1,9 @@
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chrono::{Local, Offset, TimeZone};
-use num_traits::ToPrimitive;
 
 #[cfg(any(test, feature = "mocks"))]
 use crate::clocks::{Clock, Sleeping};
-use crate::whole::Whole;
 
 pub const DAY: i64 = 86_400;
 
@@ -356,19 +354,38 @@ fn clock_of(moment: i64) -> String {
     format!("{:02}:{:02}", rest / 3600, rest % 3600 / 60)
 }
 
+const SPAN_UNITS: [(i64, &str, i64); 4] = [
+    (60, "min", 60),
+    (3600, "h", 24),
+    (86400, "d", 7),
+    (604_800, "w", i64::MAX),
+];
+
+fn span_unit(secs: i64) -> (i64, &'static str) {
+    let (size, unit, _) = SPAN_UNITS
+        .iter()
+        .find(|(size, _, top)| (secs + size / 2) / size < *top)
+        .unwrap_or(&SPAN_UNITS[SPAN_UNITS.len() - 1]);
+    (*size, unit)
+}
+
 pub fn span(secs: i64) -> String {
     let secs = secs.max(0);
     if secs < 60 {
         return format!("{secs} s");
     }
-    for (size, unit, top) in [(60, "min", 60), (3600, "h", 24), (86400, "d", 7)] {
-        let count = Whole::of(secs.to_f64().unwrap_or_default() / f64::from(size) + 0.5);
-        if count < top {
-            return format!("{count} {unit}");
-        }
+    let (size, unit) = span_unit(secs);
+    format!("{} {unit}", (secs + size / 2) / size)
+}
+
+pub fn span_change(secs: i64) -> Duration {
+    let secs = secs.max(0);
+    if secs < 60 {
+        return Duration::from_secs(1);
     }
-    let weeks = Whole::of(secs.to_f64().unwrap_or_default() / 604_800.0 + 0.5);
-    format!("{weeks} w")
+    let (size, _) = span_unit(secs);
+    let wait = size - (secs + size / 2) % size;
+    Duration::from_secs(u64::try_from(wait).unwrap_or(1))
 }
 
 pub fn held(secs: i64) -> String {

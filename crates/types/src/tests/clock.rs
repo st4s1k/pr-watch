@@ -115,3 +115,39 @@ fn week_monday_returns_local_monday_for_every_weekday_and_offset() {
     assert_eq!(week_monday(at("2026-12-20T22:30:00Z")), "2026-12-21");
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
 }
+
+#[test]
+fn the_wait_ends_when_the_span_text_changes() {
+    let ages = [
+        0,
+        1,
+        42,
+        59,
+        60,
+        89,
+        90,
+        310,
+        3569,
+        3570,
+        3 * 3600,
+        23 * 3600 + 29 * 60 + 59,
+        23 * 3600 + 30 * 60,
+        2 * 86400 + 5000,
+        6 * 86400 + 43_000,
+        6 * 86400 + 43_200,
+        3 * 604_800 + 11,
+        40 * 604_800,
+    ];
+    for age in ages {
+        let wait = i64::try_from(span_change(age).as_secs()).unwrap();
+        assert!(wait >= 1, "age {age}");
+        assert_eq!(span(age + wait - 1), span(age), "age {age} wait {wait}");
+        assert_ne!(span(age + wait), span(age), "age {age} wait {wait}");
+    }
+}
+
+#[test]
+fn the_wait_of_a_young_span_is_one_second() {
+    assert_eq!(span_change(30), Duration::from_secs(1));
+    assert_eq!(span_change(-5), Duration::from_secs(1));
+}

@@ -326,25 +326,28 @@ impl CardStep {
         })
     }
 
-    pub fn shown_fact(&self, now: i64) -> (String, bool) {
+    pub fn shown_fact(&self, now: i64) -> (String, Option<std::time::Duration>) {
         if !self.since.is_empty() && !self.lead.is_empty() {
             if let Some(began) = prw_types::clock::parse(&self.since) {
                 return (
                     format!("{}{}", self.lead, prw_types::clock::span(now - began)),
-                    true,
+                    Some(prw_types::clock::span_change(now - began)),
                 );
             }
         }
-        (self.fact.clone(), false)
+        (self.fact.clone(), None)
     }
 
-    pub fn shown_doing_age(&self, now: i64) -> (String, bool) {
+    pub fn shown_doing_age(&self, now: i64) -> (String, Option<std::time::Duration>) {
         if !self.doing_since.is_empty() {
             if let Some(began) = prw_types::clock::parse(&self.doing_since) {
-                return (prw_types::clock::span(now - began), true);
+                return (
+                    prw_types::clock::span(now - began),
+                    Some(prw_types::clock::span_change(now - began)),
+                );
             }
         }
-        (self.doing_clock.clone(), false)
+        (self.doing_clock.clone(), None)
     }
 
     pub fn shown_said(&self) -> Option<&str> {

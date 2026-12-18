@@ -331,19 +331,6 @@ impl<'a> ChatSession<'a> {
         (pick.cli, Options::chosen(&job, state_dir, &pick))
     }
 
-    pub fn face(state_dir: &StateDir, cli: Cli, model: &RunsOn) -> String {
-        let models = Models::of(cli, state_dir);
-        let name = models
-            .list()
-            .iter()
-            .find(|one| one.id == model.name)
-            .map_or("Default", |one| one.name.as_str());
-        let effort = Some(model.effort.as_str())
-            .filter(|effort| !effort.is_empty())
-            .unwrap_or("default");
-        format!("{name} \u{b7} {effort}")
-    }
-
     pub fn choose(&self, conn: &mut Db, model: &str, effort: &str, now: i64) -> Result<(), Error> {
         let chat = self.chat;
         if chat.model == model && chat.effort == effort {
@@ -354,7 +341,7 @@ impl<'a> ChatSession<'a> {
         if live.is_some_and(|record| record.state != "idle") {
             let chosen = Chat::get(conn, &chat.id).ok_or(Error::Gone)?;
             let (cli, model) = Self::model(self.state_dir, conn, &chosen);
-            let face = Self::face(self.state_dir, cli, &model);
+            let face = Models::face(self.state_dir, cli, &model);
             let line = format!("Its session starts again on {face} after this reply.");
             Chat::status(conn, &chat.id, &line, now);
         }
@@ -371,7 +358,7 @@ impl<'a> ChatSession<'a> {
         Record::set_state(conn, &record.id, Session::Ended)?;
         Self::finish(self.state_dir, self.sessions, self.programs, &record);
         let (cli, model) = Self::model(self.state_dir, conn, &chat);
-        let face = Self::face(self.state_dir, cli, &model);
+        let face = Models::face(self.state_dir, cli, &model);
         Chat::status(
             conn,
             &chat.id,

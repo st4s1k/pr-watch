@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy, Entry};
 
-const MODEL_TIP: &str = "The model it runs with: Settings → Reviews, Model per review";
+const MODEL_TIP: &str = "The model it runs with: Settings → Reviews, Model per kind of session";
 const NOTHING: &str = "Open terminal starts a closed review session again only while the CLI still has it and its folder can be made again";
 const NO_REVIEW: &str = "The next private review reads what is on GitHub.";
 const LOCAL_ONLY: &str = "A push of what the review read locally needs no new review.";

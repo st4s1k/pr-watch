@@ -1,5 +1,7 @@
+use prw_core::cli::models::Models;
 use prw_core::config::Settings;
 use prw_pr::engine::Ctx;
+use prw_sessions::modelnote::ModelNote;
 use prw_store::pass::PassEvent;
 use prw_store::{door, keep};
 use prw_types::failure::Failure;
@@ -199,6 +201,9 @@ impl View {
                     })
                 {
                     phase["cli"] = json!(record.cli.word());
+                    if let Some(model) = ModelNote::of(ctx.conn, record.id.as_str()) {
+                        phase["model"] = json!(Models::face(state_dir, record.cli, &model));
+                    }
                     phase["cliName"] = json!(record.cli.name());
                     phase["cliWhy"] = json!(record.cli_why);
                     phase["continuedFrom"] = json!(record

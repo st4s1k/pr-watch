@@ -9,7 +9,7 @@ use crate::reviewgo::ReviewGo;
 use crate::reviewrun::ReviewRun;
 
 const SHOWN: usize = 3;
-const MODEL_TIP: &str = "The model it runs with: Settings → Reviews, Model per review";
+const MODEL_TIP: &str = "The model it runs with: Settings → Reviews, Model per kind of session";
 const NOTHING: &str = "Open terminal starts a closed review session again only while the CLI still has it and its folder can be made again";
 pub(crate) const COMMENTS_WHY: &str = ": the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request";
 

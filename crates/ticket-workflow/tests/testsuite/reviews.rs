@@ -828,6 +828,34 @@ mod private {
         assert!(end.err.contains("narrows"), "{}", end.err);
     }
 
+    fn model_config(model: &str) -> String {
+        CONFIG.replace(
+            "\"at_once\"",
+            &format!(
+                "\"models\": {{\"mine_first\": {{\"model\": \"{model}\", \"effort\": \"high\"}}}}, \"at_once\""
+            ),
+        )
+    }
+
+    #[test]
+    fn a_running_private_review_says_the_model_its_kind_was_set_to_and_keeps_it_when_the_setting_moves(
+    ) {
+        let (w, _) = world_on(&model_config("sonnet"));
+        begin(&w, T1);
+        let words = || card(&w, T2)["background"]["model"].clone();
+        assert_eq!(words(), "Sonnet \u{b7} high", "{}", card(&w, T2));
+        std::fs::write(w.s.state().join("config.json"), model_config("haiku")).unwrap();
+        assert_eq!(words(), "Sonnet \u{b7} high");
+    }
+
+    #[test]
+    fn a_running_private_review_with_no_model_set_says_the_default_of_its_kind() {
+        let (w, _) = world();
+        begin(&w, T1);
+        let shown = card(&w, T2)["background"]["model"].clone();
+        assert_eq!(shown, "Opus \u{b7} high", "{}", card(&w, T2));
+    }
+
     #[test]
     fn a_recheck_card_counts_what_the_last_pass_closed_and_found_and_a_first_pass_says_nothing() {
         let (w, remote) = world();

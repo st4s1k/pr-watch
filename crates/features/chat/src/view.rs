@@ -98,7 +98,7 @@ impl<'a> View<'a> {
             .iter()
             .map(|one| json!({"id": one.id, "name": one.name, "efforts": one.efforts}))
             .collect();
-        json!({"face": ChatSession::face(self.state_dir, cli, &model), "id": model.name,
+        json!({"face": Models::face(self.state_dir, cli, &model), "id": model.name,
             "effort": model.effort, "models": models, "restart": chat.restart})
     }
 

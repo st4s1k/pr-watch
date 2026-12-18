@@ -145,6 +145,19 @@ impl Models {
             .collect()
     }
 
+    pub fn face(state_dir: &StateDir, cli: Cli, model: &RunsOn) -> String {
+        let models = Models::of(cli, state_dir);
+        let name = models
+            .items()
+            .iter()
+            .find(|one| one.id == model.name)
+            .map_or("Default", |one| one.name.as_str());
+        let effort = Some(model.effort.as_str())
+            .filter(|effort| !effort.is_empty())
+            .unwrap_or("default");
+        format!("{name} \u{b7} {effort}")
+    }
+
     pub fn items(&self) -> &[Model] {
         &self.models
     }

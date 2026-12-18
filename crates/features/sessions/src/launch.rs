@@ -29,6 +29,7 @@ use prw_core::session::Kind;
 use crate::end::End;
 use crate::handover::Handover;
 use crate::keys::Keys;
+use crate::modelnote::ModelNote;
 use crate::options::{Job, Options};
 use crate::record::{Claim, Record, Restarted};
 use crate::sessionfolder::SessionFolder;
@@ -454,6 +455,7 @@ impl<'a> Launcher<'a> {
             }
             options.end_standing(job);
         }
+        ModelNote::keep(conn, session.id.as_str(), &options.model)?;
         if let Err(why) = self.first_skill_loads(job.kind, session) {
             Record::set_state(conn, &session.id, Session::Ended)?;
             return Err(why);

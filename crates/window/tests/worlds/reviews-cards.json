@@ -36,7 +36,7 @@
               "line": [],
               "session": [
                 {"words": "review done · open for questions until 15:40", "tone": "", "tip": "tmux attach -t prw-review-212 in a terminal opens it"},
-                {"words": "Opus", "tone": "", "tip": "The model it runs with: Settings → Reviews, Model per review"}
+                {"words": "Opus", "tone": "", "tip": "The model it runs with: Settings → Reviews, Model per kind of session"}
               ],
               "gone": "",
               "approve": null,
@@ -134,7 +134,7 @@
               "run": {
                 "meta": [
                   {"words": "12 actions", "tone": "", "tip": ""},
-                  {"words": "Opus", "tone": "", "tip": "The model it runs with: Settings → Reviews, Model per review"}
+                  {"words": "Opus", "tone": "", "tip": "The model it runs with: Settings → Reviews, Model per kind of session"}
                 ],
                 "steps": [
                   {"name": "Next check", "state": "done", "words": "seen 14:35"},

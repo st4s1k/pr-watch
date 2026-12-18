@@ -27,6 +27,7 @@ mod logplace;
 pub mod messenger;
 mod messengererror;
 pub mod mine;
+pub mod modelnote;
 pub mod netstop;
 pub mod now;
 pub mod once;

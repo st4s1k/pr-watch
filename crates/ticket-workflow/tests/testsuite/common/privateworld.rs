@@ -115,7 +115,11 @@ pub fn finding(title: &str, extra: &Value) -> Value {
 }
 
 pub fn world() -> (World, Remote) {
-    let w = World::new(CONFIG);
+    world_on(CONFIG)
+}
+
+pub fn world_on(config: &str) -> (World, Remote) {
+    let w = World::new(config);
     let remote = remote(&w.s);
     github(&w, &remote.head, TITLE);
     check(&w, T0);

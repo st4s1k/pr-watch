@@ -134,7 +134,6 @@ pub enum WaitWhy {
     PushRetry,
     Paused,
     Hold,
-    BuildsCompact,
     DiskFull,
     Login,
     Network,
@@ -160,8 +159,6 @@ impl WaitWhy {
             Self::Login
         } else if lower.contains("paused") || lower.contains("stop now") {
             Self::Paused
-        } else if lower.contains("builds disk compact") {
-            Self::BuildsCompact
         } else if lower.contains("disk") || lower.contains("space") {
             Self::DiskFull
         } else if lower.contains("holds:") || lower.contains("for the mac") {

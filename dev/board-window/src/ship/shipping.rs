@@ -20,7 +20,7 @@ use super::trainworld::TrainReal;
 use super::world::Real;
 use super::wrong::Wrong;
 use super::{short, Replayed, ShipJoins, ShipWorld, MAIN};
-use crate::cmds::targetsweep::{Real as Sweep, Worktrees};
+use crate::cmds::targetsweep::Worktrees;
 use crate::loops::prompts::On;
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -829,7 +829,7 @@ impl Shipping<'_> {
         if std::env::var_os("LANE").is_none_or(|lane| lane.is_empty()) {
             real.lane = Lane::by_hand(word(0));
         }
-        real.say_disk_waits();
+        real.say_seeds();
         let lane = real.lane.clone();
         let _ship_standing = (!lane.is_hand()).then(|| {
             let worker =
@@ -864,7 +864,7 @@ impl Shipping<'_> {
             let _ = std::fs::write(word(1), format!("{answer}\n"));
         }
         if lane.is_hand() {
-            Worktrees::drop_hand(&Sweep::here(), tools, &real.q.branch.repo, &real.fix());
+            Worktrees::drop_hand(tools, &real.q.branch.repo, &real.fix());
         }
         how.exit()
     }

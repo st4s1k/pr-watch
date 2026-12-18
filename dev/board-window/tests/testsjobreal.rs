@@ -207,8 +207,6 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
     assert_eq!(real.checkout(&sha), "");
     let home = w.tmp.join("cargo");
     real.cargo = home.clone();
-    real.builds = w.tmp.join("builds");
-    fs::create_dir_all(real.builds.join("test/target")).unwrap();
     let suite = real.suite_log(&sha);
     let none = real.run(&[], 4, &suite);
     assert!(
@@ -266,10 +264,6 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
     assert!(
         !swept.contains(&live),
         "the live builds disk is swept: {swept}"
-    );
-    assert!(
-        !swept.contains("builds/test"),
-        "no twin for a folder outside the work folder: {swept}"
     );
 }
 

@@ -10,7 +10,7 @@ struct Fake {
     volume_in_use: bool,
     held: RefCell<Vec<PathBuf>>,
     in_flight: bool,
-    image: RefCell<Option<bool>>,
+    state: PathBuf,
     trees: RefCell<Vec<PathBuf>>,
     calls: RefCell<Vec<String>>,
     compiler: Option<PathBuf>,
@@ -26,7 +26,7 @@ impl Fake {
             volume_in_use: false,
             held: RefCell::new(vec![]),
             in_flight: false,
-            image: RefCell::new(None),
+            state: dir.join("state"),
             trees: RefCell::new(vec![]),
             calls: RefCell::new(vec![]),
             compiler: Some(dir.join("bin/prw-cargo-slot")),
@@ -74,17 +74,8 @@ impl BuildsWorld for Fake {
         Ok(())
     }
 
-    fn detach_image(&self) -> Result<bool, Error> {
-        let now = *self.image.borrow();
-        match now {
-            None => Ok(false),
-            Some(true) => Err(Error::Waits("in use".into())),
-            Some(false) => {
-                self.calls.borrow_mut().push("detach".into());
-                *self.image.borrow_mut() = None;
-                Ok(true)
-            }
-        }
+    fn state_dir(&self) -> PathBuf {
+        self.state.clone()
     }
 
     fn add_worktree(&self, at: &Path) -> bool {
@@ -266,24 +257,6 @@ fn a_held_lane_folder_keeps_the_link() {
 }
 
 #[test]
-fn the_image_is_detached_when_idle_and_kept_while_in_use() {
-    let dir = space("image");
-    let w = Fake::on(&dir);
-    let work = dir.join("ws/pr-watch-work");
-    let part = BuildsPart { w: &w, work: &work };
-    *w.image.borrow_mut() = Some(true);
-    let busy = part.moves();
-    assert!(busy.waits.iter().any(|l| l.contains("image")), "{busy:?}");
-    assert_eq!(*w.image.borrow(), Some(true));
-    *w.image.borrow_mut() = Some(false);
-    let idle = part.moves();
-    assert!(idle.did.iter().any(|l| l.contains("detached")), "{idle:?}");
-    assert!(w.called("detach"));
-    assert_eq!(*w.image.borrow(), None);
-    gone(&dir);
-}
-
-#[test]
 fn a_volume_in_use_gets_its_no_log_without_a_remount() {
     let dir = space("in-use");
     let mut w = Fake::on(&dir);
@@ -296,5 +269,49 @@ fn a_volume_in_use_gets_its_no_log_without_a_remount() {
         moved.did.iter().any(|l| l.contains("next mount")),
         "{moved:?}"
     );
+    gone(&dir);
+}
+
+#[test]
+fn setup_removes_the_compact_marks_the_image_left_in_state() {
+    let dir = space("marks");
+    let w = Fake::on(&dir);
+    fs::create_dir_all(&w.state).unwrap();
+    let marks = [
+        "builds-compact.want",
+        "builds-compacted.at",
+        "builds-compact.at",
+        "builds-compact.failed",
+        "builds-compact.stuck",
+        "builds-skip-said.at",
+    ];
+    for mark in marks {
+        fs::write(w.state.join(mark), "1").unwrap();
+    }
+    fs::write(w.state.join("target-net.failed"), "kept").unwrap();
+    let work = dir.join("ws/pr-watch-work");
+    let part = BuildsPart { w: &w, work: &work };
+
+    let first = part.setup();
+    for mark in marks {
+        assert!(!w.state.join(mark).exists(), "{mark}: {first:?}");
+    }
+    assert!(w.state.join("target-net.failed").is_file());
+
+    let second = part.setup();
+    assert_eq!(second.did, [format!("there at {}", w.root().display())]);
+    gone(&dir);
+}
+
+#[test]
+fn an_unmounted_volume_still_loses_the_compact_marks() {
+    let dir = space("marks-unmounted");
+    let mut w = Fake::on(&dir);
+    w.mounted = false;
+    fs::create_dir_all(&w.state).unwrap();
+    fs::write(w.state.join("builds-compact.want"), "").unwrap();
+    let work = dir.join("ws/pr-watch-work");
+    BuildsPart { w: &w, work: &work }.setup();
+    assert!(!w.state.join("builds-compact.want").exists());
     gone(&dir);
 }

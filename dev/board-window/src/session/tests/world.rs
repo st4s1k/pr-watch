@@ -77,3 +77,21 @@ fn a_ready_cloud_tip_points_the_branch_at_the_parent_and_leaves_the_folders_bran
     assert_eq!(git_in(&clone, &["rev-parse", "cloud/lane/item"]), parent);
     let _ = fs::remove_dir_all(&base);
 }
+
+#[test]
+fn a_compact_want_the_image_left_behind_holds_no_session_start() {
+    let dir = std::env::temp_dir().join(format!("prw-stale-want-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("state")).unwrap();
+    fs::write(dir.join("state/builds-compact.want"), "").unwrap();
+    let w = Real::at(
+        &dir,
+        &dir,
+        Flags {
+            pauses: Some("tools".to_string()),
+            ..Flags::default()
+        },
+    );
+    assert_eq!(w.mac_wait(), None);
+    let _ = fs::remove_dir_all(&dir);
+}

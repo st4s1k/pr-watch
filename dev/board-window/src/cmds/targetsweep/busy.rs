@@ -1,5 +1,4 @@
 use super::World;
-use crate::buildsdisk::BuildsDisk;
 use crate::cmds::files;
 use crate::loops::handholds::HandHolds;
 use crate::reader::procs::Proc;
@@ -8,15 +7,12 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const BUILDERS: [&str; 3] = ["cargo", "cargo-nextest", "rustc"];
-
 struct Cmd {
     pid: String,
     text: String,
 }
 
 struct Live {
-    pids: HashSet<String>,
     commands: Vec<Cmd>,
     cwds: Vec<(String, PathBuf)>,
     ships: HashMap<String, String>,
@@ -35,11 +31,9 @@ impl Busy {
         let ship_pids: HashSet<String> = ships.keys().cloned().collect();
         let mut quiet = Self::shells_above(&table, &ship_pids);
         quiet.extend(ship_pids);
-        let mut pids = HashSet::new();
         let mut commands = Vec::new();
         for p in table {
             if !mine.contains(&p.pid) {
-                pids.insert(p.pid.clone());
                 commands.push(Cmd {
                     pid: p.pid,
                     text: p.command,
@@ -47,7 +41,6 @@ impl Busy {
             }
         }
         Busy(Some(Live {
-            pids,
             commands,
             cwds: cwds
                 .into_iter()
@@ -109,58 +102,6 @@ impl Busy {
             pid = parent;
         }
         found
-    }
-
-    pub fn builds(&self) -> bool {
-        let Some(live) = &self.0 else {
-            return true;
-        };
-        live.commands
-            .iter()
-            .filter_map(|c| Path::new(c.text.split_whitespace().next()?).file_name())
-            .any(|name| BUILDERS.iter().any(|b| name == *b))
-    }
-
-    pub fn builds_sessions(&self, sessions: &Path) -> bool {
-        let Some(live) = &self.0 else {
-            return true;
-        };
-        let live_cmd = live.commands.iter().any(|c| {
-            let tokens: Vec<&str> = c.text.split_whitespace().collect();
-            tokens.windows(2).any(|pair| pair == ["run", "live"])
-                && tokens
-                    .last()
-                    .is_some_and(|label| BuildsDisk::uses_session_target(label))
-        });
-        if live_cmd {
-            return true;
-        }
-        fs::read_dir(sessions)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .any(|entry| {
-                let Ok(name) = entry.file_name().into_string() else {
-                    return false;
-                };
-                if name.starts_with('.') {
-                    return false;
-                }
-                let Some(stem) = name.strip_suffix(".txt.pid") else {
-                    return false;
-                };
-                let Some((_, label)) = stem.rsplit_once('-') else {
-                    return false;
-                };
-                if !BuildsDisk::uses_session_target(label) {
-                    return false;
-                }
-                let Ok(pid) = fs::read_to_string(entry.path()) else {
-                    return false;
-                };
-                let pid = pid.trim();
-                !pid.is_empty() && live.pids.contains(pid)
-            })
     }
 
     fn used_by(&self, folder: &Path, who: impl Fn(&Live, &str) -> bool) -> bool {

@@ -11,6 +11,15 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+const IMAGE_MARKS: [&str; 6] = [
+    "builds-compact.want",
+    "builds-compacted.at",
+    "builds-compact.at",
+    "builds-compact.failed",
+    "builds-compact.stuck",
+    "builds-skip-said.at",
+];
+
 pub trait BuildsWorld {
     fn volume(&self) -> PathBuf;
     fn mounted(&self) -> bool;
@@ -18,7 +27,7 @@ pub trait BuildsWorld {
     fn held(&self, folder: &Path) -> bool;
     fn runner_in_flight(&self) -> bool;
     fn remount(&self) -> Result<(), Error>;
-    fn detach_image(&self) -> Result<bool, Error>;
+    fn state_dir(&self) -> PathBuf;
     fn add_worktree(&self, at: &Path) -> bool;
     fn remove_worktree(&self, at: &Path) -> Result<(), Error>;
     fn worktrees(&self) -> Vec<PathBuf>;
@@ -53,17 +62,16 @@ impl BuildsPart<'_> {
     }
 
     pub fn setup(&self) -> Moved {
+        let mut m = Moved::default();
+        self.image_marks(&mut m);
         let volume = self.w.volume();
         if !self.w.mounted() {
-            return Moved {
-                did: vec![],
-                waits: vec![format!(
-                    "{} not mounted: builds stay where they are",
-                    volume.display()
-                )],
-            };
+            m.waits.push(format!(
+                "{} not mounted: builds stay where they are",
+                volume.display()
+            ));
+            return m;
         }
-        let mut m = Moved::default();
         self.marks(&volume, &mut m);
         let moved = self.moves();
         m.did.extend(moved.did);
@@ -82,14 +90,16 @@ impl BuildsPart<'_> {
                 self.drain(&mut m);
             }
         }
-        match self.w.detach_image() {
-            Ok(true) => m
-                .did
-                .push("the image is detached, its file stays".to_string()),
-            Ok(false) => {}
-            Err(why) => m.waits.push(format!("the image: {why}")),
-        }
         m
+    }
+
+    fn image_marks(&self, m: &mut Moved) {
+        let state = self.w.state_dir();
+        for mark in IMAGE_MARKS {
+            if fs::remove_file(state.join(mark)).is_ok() {
+                m.did.push(format!("{mark}: removed, the image is gone"));
+            }
+        }
     }
 
     fn root(&self) -> PathBuf {
@@ -414,16 +424,8 @@ impl BuildsWorld for RealBuilds<'_> {
         Self::told(Command::new("diskutil").arg("mount").arg(&node)).map(|_| ())
     }
 
-    fn detach_image(&self) -> Result<bool, Error> {
-        if !self.disk.image_mounted() {
-            return Ok(false);
-        }
-        if Self::open_on(self.disk.image_mount()) {
-            return Err(Error::Waits(
-                "in use, detached when its last build ends".into(),
-            ));
-        }
-        self.disk.let_go()
+    fn state_dir(&self) -> PathBuf {
+        self.state()
     }
 
     fn add_worktree(&self, at: &Path) -> bool {

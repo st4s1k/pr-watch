@@ -1,7 +1,6 @@
 #![allow(dead_code)]
 
 use jiff::Timestamp;
-use prw_dev::buildsdisk::COMPACT_WAIT;
 use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::{Pool, Step, Way};
@@ -79,7 +78,6 @@ pub struct Fake {
     pub pauses: &'static str,
     pub charter: &'static str,
     pub looks: VecDeque<bool>,
-    pub compact_waits: VecDeque<bool>,
     pub hold: HoldFlags,
     pub agy: bool,
     pub on: VecDeque<Masters>,
@@ -144,7 +142,6 @@ pub fn world(runs: &[Run]) -> Fake {
         pauses: "queue",
         charter: "",
         looks: VecDeque::new(),
-        compact_waits: VecDeque::new(),
         hold: HoldFlags::default(),
         agy: false,
         on: VecDeque::new(),
@@ -296,11 +293,7 @@ impl SessionState for Roles {
     }
     fn mac_wait(&self) -> Option<&'static str> {
         let mut w = self.borrow_mut();
-        if w.hold.crowded.pop_front() == Some(true) {
-            return Some(CROWDED_WHY);
-        }
-        let compacting = w.compact_waits.pop_front().unwrap_or(false);
-        compacting.then_some(COMPACT_WAIT)
+        (w.hold.crowded.pop_front() == Some(true)).then_some(CROWDED_WHY)
     }
     fn came(&self, stop: &str) -> bool {
         let w = self.borrow();

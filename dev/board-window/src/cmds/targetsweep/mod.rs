@@ -12,7 +12,6 @@ use busy::Busy;
 use disk::Disk;
 use room::{Need, Room};
 
-use crate::buildsdisk::{CompactReport, COMPACTED_MARK, WASTE_GB};
 use crate::cmds::files::say;
 use crate::error::IoAt;
 use crate::loops::cmd::LoopCmd;
@@ -37,15 +36,7 @@ const LOW_GB: f64 = 30.0;
 pub const BUILDS_LOW_GB: f64 = 10.0;
 const GB: u64 = 1_000_000_000;
 const GONE: &str = ".gone";
-const SKIP_SAID: &str = "state/builds-skip-said.at";
 pub const NET_FAILED: &str = "target-net.failed";
-pub const COMPACT_FAILED: &str = "builds-compact.failed";
-pub const COMPACT_STUCK: &str = "builds-compact.stuck";
-const GAIN: f64 = 0.50;
-const NEAR_USED_GB: f64 = 10.0;
-const URGENT_FREE_GB: f64 = 25.0;
-const URGENT_WASTE_GB: f64 = 10.0;
-const URGENT_MARK: &str = "urgent";
 const TARGETS: [&str; 4] = [
     "target",
     "dev/board-window/target",
@@ -83,18 +74,8 @@ impl TargetSweep {
     pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         match words.as_slice() {
-            ["stamp", folder] => Self::stamp(
-                &Cargo::home(),
-                &Real::here().builds_disk(),
-                tools,
-                Path::new(folder),
-            ),
-            ["used", folder] => Self::used(
-                tools,
-                &Cargo::home(),
-                &Real::here().builds_disk(),
-                Path::new(folder),
-            ),
+            ["stamp", folder] => Self::stamp(&Cargo::home(), tools, Path::new(folder)),
+            ["used", folder] => Self::used(tools, &Cargo::home(), Path::new(folder)),
             ["drop", "--hook"] => Ok(Self::drop_hook(tools)),
             ["drop", folder] => Ok(Self::drop_at(&Real::here(), tools, Path::new(folder))),
             ["net"] => Ok(Self::net_at(&Real::here(), tools, &Self::places(tools))),
@@ -113,28 +94,13 @@ impl TargetSweep {
         all
     }
 
-    fn twin(tools: &Path, folder: &Path, disk: &Path) -> Option<PathBuf> {
-        let real = |path: &Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        let parent = real(folder.parent()?);
-        let ours = Self::places(tools)
-            .iter()
-            .any(|place| real(place) == parent);
-        ours.then(|| disk.join(folder.file_name().unwrap_or_default()))
-    }
-
-    fn roots(tools: &Path, folder: &Path, disk: &Path) -> Vec<(PathBuf, PathBuf)> {
-        let twin = Self::twin(tools, folder, disk);
+    fn roots(folder: &Path) -> Vec<(PathBuf, PathBuf)> {
         let mut found = vec![];
         for inside in ["", "dev/board-window"] {
             let root = folder.join(inside);
-            let built = twin.as_ref().map(|twin| twin.join(inside).join("target"));
-            if root.join("Cargo.toml").is_file() {
-                found.extend(
-                    std::iter::once(root.join("target"))
-                        .chain(built)
-                        .filter(|t| t.is_dir())
-                        .map(|t| (root.clone(), t)),
-                );
+            let target = root.join("target");
+            if root.join("Cargo.toml").is_file() && target.is_dir() {
+                found.push((root, target));
             }
         }
         found
@@ -154,14 +120,6 @@ impl TargetSweep {
 
     fn clone_targets(clone: &Path) -> Vec<PathBuf> {
         Self::targets_in_list(clone, &CLONE_TARGETS)
-    }
-
-    fn targets(tools: &Path, folder: &Path, disk: &Path) -> Vec<PathBuf> {
-        let mut all = Self::targets_in(folder);
-        if let Some(twin) = Self::twin(tools, folder, disk) {
-            all.extend(Self::targets_in(&twin));
-        }
-        all
     }
 
     fn sweeper(cargo: &Path) -> Option<PathBuf> {
@@ -198,12 +156,12 @@ impl TargetSweep {
         )))
     }
 
-    pub fn stamp(cargo: &Path, disk: &Path, tools: &Path, folder: &Path) -> Result<String, Error> {
+    pub fn stamp(cargo: &Path, tools: &Path, folder: &Path) -> Result<String, Error> {
         let Some(program) = Self::sweeper(cargo) else {
             return Ok(String::new());
         };
         Self::seed_before_stamp(tools, folder);
-        for (_, target) in Self::roots(tools, folder, disk) {
+        for (_, target) in Self::roots(folder) {
             for f in &Disk::fingerprints(&target) {
                 Disk::unread(f);
             }
@@ -219,12 +177,12 @@ impl TargetSweep {
         HandItem::seed_folder(tools, folder, &RealSeed::with_say(&say_line));
     }
 
-    pub fn used(tools: &Path, cargo: &Path, disk: &Path, folder: &Path) -> Result<String, Error> {
+    pub fn used(tools: &Path, cargo: &Path, folder: &Path) -> Result<String, Error> {
         let Some(program) = Self::sweeper(cargo) else {
             return Ok(String::new());
         };
         let mut freed = 0;
-        for (root, target) in Self::roots(tools, folder, disk) {
+        for (root, target) in Self::roots(folder) {
             let stamp = target.join(STAMP);
             let Ok(at) = fs::metadata(&stamp).and_then(|m| m.modified()) else {
                 continue;
@@ -357,7 +315,7 @@ impl TargetSweep {
 
     pub fn drop_at(w: &dyn World, tools: &Path, folder: &Path) -> String {
         let disk = w.builds_disk();
-        let targets = Self::targets(tools, folder, &disk);
+        let targets = Self::targets_in(folder);
         if targets.is_empty() || Busy::in_use(w, folder) {
             return String::new();
         }
@@ -392,135 +350,6 @@ impl TargetSweep {
             Self::drop_at(&Real::here(), tools, &tree);
         }
         String::new()
-    }
-
-    fn compact(w: &dyn World, tools: &Path, free: f64) -> Option<String> {
-        let want = w.builds_want();
-        let wanted = want.exists();
-        if !w.builds_mounted() {
-            let _ = fs::remove_file(&want);
-            return None;
-        }
-        let state = DevHome::of(tools).join("state");
-        let mark = state.join("builds-compact.at");
-        let waste = w.builds_waste_gb();
-        let stuck = state.join(COMPACT_STUCK).is_file();
-        let urgent = free < URGENT_FREE_GB && waste >= URGENT_WASTE_GB;
-        let over = waste >= WASTE_GB || urgent || (stuck && waste > NEAR_USED_GB);
-        let urgent_mark = fs::read_to_string(&mark).is_ok_and(|t| t.trim() == URGENT_MARK);
-        let tried = Self::within_the_hour(&mark, w.now()) && (!urgent || urgent_mark);
-        if !wanted && (tried || !over) {
-            let line =
-                format!("builds disk: not compacted: tried under an hour ago, {waste:.0} GB waste");
-            return over.then(|| Self::skipped(w, tools, line)).flatten();
-        }
-        if !wanted {
-            let _ = fs::write(&want, "");
-        }
-        let mark_body = if urgent { URGENT_MARK } else { "" };
-        let sessions = DevHome::of(tools).join("sessions");
-        let busy = Busy::of(w);
-        if busy.holds(&w.builds_disk()) || busy.builds() || busy.builds_sessions(&sessions) {
-            let line = if !wanted {
-                "builds disk: compact wanted, new builds wait up to an hour"
-            } else if Self::within_the_hour(&want, w.now()) {
-                return None;
-            } else {
-                let _ = fs::remove_file(&want);
-                let _ = fs::write(&mark, mark_body);
-                "builds disk: not compacted: held for an hour, builds go on"
-            };
-            say(tools, line);
-            return Some(line.into());
-        }
-        let _ = fs::write(&mark, mark_body);
-        let compacted = w.compact_builds();
-        let result = match compacted {
-            Ok(report) => {
-                let after = w.builds_image_gb();
-                let leftover = (after - w.builds_used_gb()).max(0.0);
-                let gave = report.given_back_gb();
-                let force = Self::forced(&report);
-                if leftover <= NEAR_USED_GB || (leftover < WASTE_GB && gave >= waste * GAIN) {
-                    Self::compacted_ok(&state);
-                    let line = format!(
-                        "builds disk: compacted, main disk {:.0} GB free, {gave:.0} of {waste:.0} GB waste given back{force}",
-                        w.free_gb(tools)
-                    );
-                    say(tools, &line);
-                    Some(line)
-                } else {
-                    let line = format!(
-                        "builds disk: compact gave back {gave:.0} of {waste:.0} GB waste, image still {after:.0} GB{force}"
-                    );
-                    Some(Self::no_gain(w, tools, &state, line))
-                }
-            }
-            Err(e) => {
-                let _ = fs::write(state.join(COMPACT_FAILED), e.to_string());
-                let line = format!("builds disk: not compacted: {e}");
-                say(tools, &line);
-                Some(line)
-            }
-        };
-        let _ = fs::remove_file(&want);
-        result
-    }
-
-    fn forced(report: &CompactReport) -> &'static str {
-        if report.forced_detach {
-            ", forced detach"
-        } else {
-            ""
-        }
-    }
-
-    fn compacted_ok(state: &Path) {
-        let _ = fs::write(state.join(COMPACTED_MARK), "");
-        let _ = fs::remove_file(state.join(COMPACT_FAILED));
-        let _ = fs::remove_file(state.join(COMPACT_STUCK));
-    }
-
-    fn no_gain(w: &dyn World, tools: &Path, state: &Path, line: String) -> String {
-        let stuck = state.join(COMPACT_STUCK);
-        let runs = fs::read_to_string(&stuck)
-            .ok()
-            .and_then(|t| t.trim().parse::<u32>().ok())
-            .unwrap_or(0)
-            + 1;
-        if runs < 2 {
-            let _ = fs::write(&stuck, runs.to_string());
-            say(tools, &line);
-            return line;
-        }
-        match w.recreate_builds() {
-            Ok(report) => {
-                Self::compacted_ok(state);
-                let line = format!(
-                    "builds disk: compacted by a fresh image, {:.0} GB given back{}",
-                    report.given_back_gb(),
-                    Self::forced(&report)
-                );
-                say(tools, &line);
-                line
-            }
-            Err(e) => {
-                let _ = fs::write(state.join(COMPACT_FAILED), e.to_string());
-                let line = format!("builds disk: not compacted: fresh image failed: {e}");
-                say(tools, &line);
-                line
-            }
-        }
-    }
-
-    fn skipped(w: &dyn World, tools: &Path, line: String) -> Option<String> {
-        let mark = DevHome::of(tools).join(SKIP_SAID);
-        if Self::within_the_hour(&mark, w.now()) {
-            return None;
-        }
-        let _ = fs::write(&mark, "");
-        say(tools, &line);
-        Some(line)
     }
 
     pub fn net_kept(tools: &Path, net: impl FnOnce() -> Result<String, Error>) {
@@ -571,19 +400,9 @@ impl TargetSweep {
         let state = DevHome::of(tools).join("state");
         let disk = w.builds_disk();
         let folders: Vec<PathBuf> = places.iter().flat_map(|p| Disk::folders(p)).collect();
-        let alone: Vec<PathBuf> = Disk::folders(&disk)
-            .into_iter()
-            .filter(|twin| !folders.iter().any(|f| f.file_name() == twin.file_name()))
-            .collect();
-        let with_twins = folders
-            .iter()
-            .map(|f| (f.clone(), Self::targets(tools, f, &disk)));
-        let each = with_twins.chain(alone.into_iter().map(|twin| {
-            let targets = Self::targets_in(&twin);
-            (twin, targets)
-        }));
         let mut found = vec![];
-        for (folder, targets) in each {
+        for folder in folders {
+            let targets = Self::targets_in(&folder);
             if targets.is_empty() {
                 continue;
             }
@@ -681,7 +500,6 @@ impl TargetSweep {
         for line in &said {
             say(tools, line);
         }
-        said.extend(Self::compact(w, tools, room.main));
         if Self::within_the_hour(&mark, now) && room.main >= LOW_GB && !room.builds_low() {
             return said.join("\n");
         }

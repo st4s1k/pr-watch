@@ -936,29 +936,6 @@ fn a_push_whose_lock_wait_ended_a_minute_ago_is_not_stuck_and_one_quiet_past_its
 }
 
 #[test]
-fn a_ship_that_waits_for_the_builds_disk_compact_is_not_stuck_and_one_quiet_past_its_time_after_it_is(
-) {
-    let waiting = with(
-        ships(),
-        &[
-            ago(202, "  3cf1224 runs cargo (fmt, clippy)"),
-            ago(
-                201,
-                "  waits for the builds disk compact, then runs its cargo",
-            ),
-        ],
-    );
-    let c = case(&waiting, ship(205));
-    assert_eq!(stage("runner", &look(&c, "runner")), None);
-    let after = |minutes| {
-        let line = ago(minutes, "  waited its turn and now runs its cargo");
-        case(&with(waiting.clone(), &[line]), ship(205))
-    };
-    assert_eq!(stage("runner", &look(&after(1), "runner")), None);
-    assert_eq!(stage("runner", &look(&after(190), "runner")), Some("Check"));
-}
-
-#[test]
 fn a_lane_paused_for_the_network_is_not_stuck_and_its_clock_restarts_when_it_ends() {
     let hung = case(&ships(), ship(240));
     let mut k = look(&hung, "runner");

@@ -3,6 +3,7 @@ use crate::cmds::targetsweep::disk::Disk;
 use crate::cmds::targetsweep::Real as SweepWorld;
 use crate::ship::cargo::Cargo;
 use std::cell::OnceCell;
+use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -16,7 +17,10 @@ const CARGO_LOCK: &str = ".cargo-lock";
 const GONE: &str = ".gone";
 const SEEDING: &str = ".seeding";
 
+type Say = Box<dyn Fn(&str) + Send + Sync>;
+
 static RUSTC: OnceLock<Option<String>> = OnceLock::new();
+static SAY: OnceLock<Say> = OnceLock::new();
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SeedCandidate {
@@ -115,6 +119,104 @@ struct Ranked<'a> {
 pub struct WarmSeed;
 
 impl WarmSeed {
+    pub fn say_through(say: impl Fn(&str) + Send + Sync + 'static) {
+        let _ = SAY.set(Box::new(say));
+    }
+
+    pub fn seed_cmd(cmd: &Command) {
+        let say = |line: &str| {
+            if let Some(say) = SAY.get() {
+                say(line);
+            }
+        };
+        if let Some(target) = Self::root_of(cmd).and_then(|root| Self::target_for(&root)) {
+            Self::seed_target(&target, &say);
+        }
+    }
+
+    fn uses_session_target(label: &str) -> bool {
+        matches!(label, "build" | "fix" | "check" | "plan" | "review")
+    }
+
+    pub fn session_target(
+        label: &str,
+        dir: &Path,
+        work: &Path,
+        dev: &str,
+        fix: &str,
+        lane_runner: bool,
+    ) -> Option<PathBuf> {
+        if !Self::uses_session_target(label) {
+            return None;
+        }
+        let real = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let dir = real(dir);
+        let work = real(work);
+        if let Some(tree) = dir
+            .ancestors()
+            .find(|a| a.parent().is_some_and(|p| p == work))
+        {
+            return Some(tree.join("target"));
+        }
+        if lane_runner {
+            let name = if label == "fix" { fix } else { dev };
+            if !name.is_empty() {
+                return Some(work.join(name).join("target"));
+            }
+        }
+        None
+    }
+
+    pub fn root_of(cmd: &Command) -> Option<PathBuf> {
+        let here = cmd
+            .get_current_dir()
+            .map(Path::to_path_buf)
+            .or_else(|| std::env::current_dir().ok())?;
+        let args: Vec<&OsStr> = cmd.get_args().collect();
+        let named = args
+            .iter()
+            .enumerate()
+            .find_map(|(i, arg)| match arg.to_str()? {
+                "--manifest-path" => args.get(i + 1).map(PathBuf::from),
+                other => other.strip_prefix("--manifest-path=").map(PathBuf::from),
+            });
+        match named {
+            Some(manifest) => here.join(manifest).parent().map(Path::to_path_buf),
+            None => Some(here),
+        }
+    }
+
+    pub fn target_for(root: &Path) -> Option<PathBuf> {
+        let root = fs::canonicalize(root).ok()?;
+        root.ancestors()
+            .any(|folder| folder.join(".git").exists())
+            .then(|| root.join("target"))
+    }
+
+    pub fn seed_target(target: &Path, say: &dyn Fn(&str)) -> bool {
+        let Some(top) = target
+            .ancestors()
+            .skip(1)
+            .find(|folder| folder.join(".git").exists())
+        else {
+            return false;
+        };
+        let (Some(work), Some(folder), Ok(rel)) = (
+            top.parent(),
+            top.file_name().and_then(|n| n.to_str()),
+            target.strip_prefix(top),
+        ) else {
+            return false;
+        };
+        let candidates = Self::candidates_in(work, rel, folder, None);
+        Self::seed(
+            &RealSeed::with_say(say),
+            target,
+            &Self::label_of(folder, rel),
+            &candidates,
+        )
+    }
+
     pub fn rustc_of(target: &Path) -> Option<String> {
         let text = fs::read_to_string(target.join(RUSTC_INFO)).ok()?;
         let value: serde_json::Value = serde_json::from_str(&text).ok()?;

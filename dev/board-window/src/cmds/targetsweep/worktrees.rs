@@ -4,7 +4,6 @@ use super::{TargetSweep, World, IDLE};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::say;
 use crate::ship::lane::Lane;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::SystemTime;
@@ -108,11 +107,8 @@ impl Worktrees {
         Some(line)
     }
 
-    pub fn drop_hand(w: &dyn World, tools: &Path, clone: &Path, folder: &Path) -> Option<String> {
+    pub fn drop_hand(tools: &Path, clone: &Path, folder: &Path) -> Option<String> {
         Lane::hand_pid(folder.file_name()?.to_str()?).filter(|_| folder.is_dir())?;
-        if let Some(twin) = TargetSweep::twin(tools, folder, &w.builds_disk()) {
-            let _ = fs::remove_dir_all(twin);
-        }
         Self::removed(tools, clone, folder, &["--force"])
     }
 
@@ -153,7 +149,7 @@ impl Worktrees {
             }
             if Lane::hand_pid(name).is_some() {
                 if !Busy::state_holds(&state, &folder) && !Busy::in_use(w, &folder) {
-                    pruned.extend(Self::drop_hand(w, tools, clone, &folder));
+                    pruned.extend(Self::drop_hand(tools, clone, &folder));
                 }
                 continue;
             }

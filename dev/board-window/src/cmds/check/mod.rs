@@ -140,7 +140,7 @@ impl Check {
         if let Some(tmp) = tmp {
             cmd.env("TMPDIR", tmp);
         }
-        crate::buildsdisk::BuildsDisk::here().aim(cmd);
+        crate::warmseed::WarmSeed::seed_cmd(cmd);
         let ended = limited::run(
             cmd.stdin(Stdio::null()),
             Duration::MAX,

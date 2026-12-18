@@ -1,4 +1,3 @@
-use prw_dev::buildsdisk::{BuildsDisk, CompactReport, COMPACTED_MARK};
 use prw_dev::cmds::targetsweep::{TargetSweep, World};
 use prw_dev::reader::procs::Proc;
 use prw_dev::reader::stuck::{self, Tone};
@@ -70,20 +69,9 @@ struct Fake {
     free: f64,
     now: SystemTime,
     builds: PathBuf,
-    compacted: std::cell::Cell<u32>,
-    image: std::cell::Cell<f64>,
-    used: f64,
-    want: PathBuf,
-    refused: bool,
-    stuck: bool,
-    forced: bool,
-    recreate_err: Option<&'static str>,
-    rebuilt: std::cell::Cell<u32>,
-    want_at_recreate: std::cell::Cell<bool>,
     builds_free: Option<f64>,
     starts_later: Option<PathBuf>,
     cwd_reads: std::cell::Cell<u32>,
-    shrink_by: Option<f64>,
     linux_target_gb: Option<f64>,
     containers: Containers,
     linux_removed: std::cell::Cell<u32>,
@@ -93,61 +81,9 @@ impl World for Fake {
     fn builds_disk(&self) -> PathBuf {
         self.builds.clone()
     }
-    fn builds_mounted(&self) -> bool {
-        self.builds.is_dir()
-    }
-    fn compact_builds(&self) -> Result<CompactReport, Error> {
-        self.compacted.set(self.compacted.get() + 1);
-        if self.refused {
-            return Err(Error::Failed("hdiutil detach: busy".into()));
-        }
-        let before_gb = self.image.get();
-        if let Some(by) = self.shrink_by {
-            self.image.set((before_gb - by).max(self.used));
-        } else if !self.stuck {
-            self.image.set(self.used + 1.0);
-        }
-        Ok(CompactReport {
-            before_gb,
-            after_gb: self.image.get(),
-            forced_detach: self.forced,
-            ..CompactReport::default()
-        })
-    }
-    fn recreate_builds(&self) -> Result<CompactReport, Error> {
-        self.want_at_recreate.set(self.want.exists());
-        self.rebuilt.set(self.rebuilt.get() + 1);
-        if let Some(why) = self.recreate_err {
-            return Err(Error::Failed(why.into()));
-        }
-        let before_gb = self.image.get();
-        self.image.set(self.used + 1.0);
-        Ok(CompactReport {
-            before_gb,
-            after_gb: self.image.get(),
-            forced_detach: self.forced,
-            rebuilt: true,
-            ..CompactReport::default()
-        })
-    }
-    fn builds_used_gb(&self) -> f64 {
-        self.used
-    }
     fn builds_free_gb(&self) -> Option<f64> {
         self.builds_free
             .map(|gb| gb + Gives::back(&self.gives, true))
-    }
-    fn builds_waste_gb(&self) -> f64 {
-        if !self.builds_mounted() {
-            return 0.0;
-        }
-        (self.image.get() - self.used).max(0.0)
-    }
-    fn builds_image_gb(&self) -> f64 {
-        self.image.get()
-    }
-    fn builds_want(&self) -> PathBuf {
-        self.want.clone()
     }
     fn procs(&self) -> Result<Vec<Proc>, Error> {
         self.procs.clone().map_err(Error::Failed)
@@ -189,20 +125,9 @@ fn idle(hours: u64) -> Fake {
         free: 100.0,
         now: SystemTime::now() + Duration::from_secs(hours * HOUR),
         builds: PathBuf::from("/var/empty"),
-        compacted: std::cell::Cell::default(),
-        image: std::cell::Cell::default(),
-        used: 0.0,
-        want: PathBuf::from("/var/empty/no-want"),
-        refused: false,
-        stuck: false,
-        forced: false,
-        recreate_err: None,
-        rebuilt: std::cell::Cell::default(),
-        want_at_recreate: std::cell::Cell::default(),
         builds_free: Some(50.0),
         starts_later: None,
         cwd_reads: std::cell::Cell::default(),
-        shrink_by: None,
         linux_target_gb: None,
         containers: Containers::Idle,
         linux_removed: std::cell::Cell::default(),
@@ -532,69 +457,6 @@ fn a_check_that_fails_keeps_the_folder() {
 }
 
 #[test]
-fn an_ended_worktree_keeps_no_target_on_the_builds_disk_either() {
-    let dir = temp("droptwin");
-    let tools = dir.join("clone/dev");
-    let tree = folder(&dir.join("pr-watch-work/dev"));
-    let twin = folder(&dir.join("builds/dev"));
-    TargetSweep::drop_at(
-        &Fake {
-            builds: dir.join("builds"),
-            ..idle(0)
-        },
-        &tools,
-        &tree,
-    );
-    assert!(
-        !tree.join("target").exists()
-            && !twin.join("target").exists()
-            && !twin.join("dev/board-window/target").exists()
-    );
-    assert_eq!(
-        log(&tools).len(),
-        4,
-        "one line per target/: {:?}",
-        log(&tools)
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn the_net_sweeps_a_twin_with_its_work_folder_and_one_without_only_when_idle() {
-    let dir = temp("nettwin");
-    let tools = dir.join("clone/dev");
-    let work = dir.join("pr-watch-work");
-    let builds = dir.join("builds");
-    let roots = [work.clone()];
-    let work_dev = folder(&work.join("dev"));
-    let twin = folder(&builds.join("dev"));
-    let alone = folder(&builds.join("gone"));
-    let w = |hours: u64, free: f64| Fake {
-        builds: builds.clone(),
-        free,
-        ..idle(hours)
-    };
-    TargetSweep::net_at(&w(23, 100.0), &tools, &roots);
-    assert!(work_dev.join("target").exists(), "100 GB free, 23 h idle");
-    assert!(
-        twin.join("target").exists(),
-        "100 GB free, 23 h idle: builds-disk twin stays"
-    );
-    assert!(
-        alone.join("target").exists(),
-        "100 GB free, 23 h idle: orphan twin stays"
-    );
-    TargetSweep::net_at(&w(25, 100.0), &tools, &roots);
-    assert!(
-        !twin.join("target").exists()
-            && !alone.join("target").exists()
-            && !alone.join("dev/board-window/target").exists(),
-        "idle 25 h: deleted"
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn the_net_deletes_a_stale_target_beside_a_fresh_one() {
     let dir = temp("net-stale");
     let tools = dir.join("clone/dev");
@@ -617,369 +479,6 @@ fn the_net_deletes_a_stale_target_beside_a_fresh_one() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-fn wasting(dir: &Path, image: f64, free: f64) -> Fake {
-    let builds = dir.join("builds");
-    fs::create_dir_all(&builds).unwrap();
-    Fake {
-        free,
-        builds,
-        image: std::cell::Cell::new(image),
-        used: 6.9,
-        want: dir.join("want"),
-        ..idle(0)
-    }
-}
-
-#[test]
-fn the_state_of_2026_11_30_compacts() {
-    let dir = temp("waste-1130");
-    let tools = dir.join("clone/dev");
-    let work = folder(&dir.join("work/dev"));
-    let w = Fake {
-        cwds: Ok(vec![("7".into(), fs::canonicalize(&work).unwrap())]),
-        ..wasting(&dir, 200.0, 15.0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(
-        w.compacted.get(),
-        1,
-        "a session in a work folder is no build"
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn waste_over_50_gb_compacts_with_room_on_the_main_disk() {
-    let dir = temp("waste-room");
-    let tools = dir.join("clone/dev");
-    let w = wasting(&dir, 200.0, 200.0);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 1);
-    assert!(tools.join("state").join(COMPACTED_MARK).exists());
-    assert!(
-        log(&tools).iter().any(|l| l.contains(
-            "builds disk: compacted, main disk 200 GB free, 192 of 193 GB waste given back"
-        )),
-        "{:?}",
-        log(&tools)
-    );
-    assert!(!w.want.exists(), "the builds go on");
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_build_on_the_disk_sets_the_want_and_waits() {
-    let dir = temp("waste-busy");
-    let tools = dir.join("clone/dev");
-    let mut w = wasting(&dir, 200.0, 200.0);
-    let rustc = format!("rustc --out-dir {}/dev/target", w.builds.display());
-    w.procs = Ok(vec![proc("42", &rustc)]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 0, "a running build is never stopped");
-    assert!(w.want.exists(), "new builds wait");
-    w.procs = Ok(vec![]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 1, "a want does not wait for the hour");
-    assert!(!w.want.exists());
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_cargo_run_that_names_no_path_on_the_disk_holds_the_compact() {
-    let dir = temp("waste-cargo");
-    let tools = dir.join("clone/dev");
-    let mut w = wasting(&dir, 200.0, 200.0);
-    let nextest = "/Users/x/.cargo/bin/cargo-nextest nextest run --no-fail-fast";
-    w.procs = Ok(vec![proc("42", nextest)]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(
-        w.compacted.get(),
-        0,
-        "a running test run keeps its binaries"
-    );
-    assert!(w.want.exists(), "new builds wait");
-    w.procs = Ok(vec![]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 1);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_live_runner_session_holds_the_compact_even_between_cargo_calls() {
-    let dir = temp("waste-live-session");
-    let tools = dir.join("clone/dev");
-    let mut w = wasting(&dir, 200.0, 200.0);
-    w.procs = Ok(vec![proc(
-        "42",
-        "/w/prw-dev run live /t/sessions/20261213-120000-build.txt build",
-    )]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 0, "live build session holds compact");
-    assert!(w.want.exists());
-    w.procs = Ok(vec![]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 1);
-
-    let dir2 = temp("waste-live-pid");
-    let tools2 = dir2.join("clone/dev");
-    put(&tools2.join("sessions/20261213-120000-fix.txt.pid"), "55\n");
-    let mut w2 = wasting(&dir2, 200.0, 200.0);
-    w2.procs = Ok(vec![proc("55", "agy -p task")]);
-    TargetSweep::net_at(&w2, &tools2, &[dir2.join("work")]);
-    assert_eq!(w2.compacted.get(), 0, "live .pid for fix holds compact");
-    assert!(w2.want.exists());
-    w2.procs = Ok(vec![]);
-    TargetSweep::net_at(&w2, &tools2, &[dir2.join("work")]);
-    assert_eq!(w2.compacted.get(), 1, "stale .pid does not hold compact");
-
-    let dir3 = temp("waste-doctor-pid");
-    let tools3 = dir3.join("clone/dev");
-    put(
-        &tools3.join("sessions/20261213-120000-doctor.txt.pid"),
-        "66\n",
-    );
-    let w3 = Fake {
-        procs: Ok(vec![
-            proc("66", "agy -p doc"),
-            proc(
-                "67",
-                "/w/prw-dev run live /t/sessions/20261213-120000-doctor.txt doctor",
-            ),
-        ]),
-        ..wasting(&dir3, 200.0, 200.0)
-    };
-    TargetSweep::net_at(&w3, &tools3, &[dir3.join("work")]);
-    assert_eq!(
-        w3.compacted.get(),
-        1,
-        "doctor session does not hold compact"
-    );
-
-    let _ = fs::remove_dir_all(&dir);
-    let _ = fs::remove_dir_all(&dir2);
-    let _ = fs::remove_dir_all(&dir3);
-}
-
-fn aged(path: &Path, hours: u64) {
-    fs::File::options()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
-        .unwrap()
-        .set_modified(SystemTime::now() - Duration::from_secs(hours * HOUR))
-        .unwrap();
-}
-
-#[test]
-fn a_disk_held_for_an_hour_lets_the_builds_go() {
-    let dir = temp("waste-held");
-    let tools = dir.join("clone/dev");
-    let disk = BuildsDisk::of(&dir.join("home"));
-    fs::create_dir_all(disk.want().parent().unwrap()).unwrap();
-    let mut w = Fake {
-        want: disk.want(),
-        ..wasting(&dir, 200.0, 200.0)
-    };
-    let shell = format!("{}/dev/target/debug/deps/hung", w.builds.display());
-    w.procs = Ok(vec![proc("42", &shell)]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert!(
-        log(&tools).iter().any(|l| l.contains("new builds wait")),
-        "{:?}",
-        log(&tools)
-    );
-    aged(&w.want, 2);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    let mut pauses = 0;
-    disk.ready(Path::new("/w/prw-dev"), &|_| {}, || {
-        pauses += 1;
-        fs::remove_file(disk.want()).unwrap();
-    });
-    assert_eq!(pauses, 0, "a look does not start the hour again");
-    assert!(
-        log(&tools).iter().any(|l| l.contains("builds go on")),
-        "{:?}",
-        log(&tools)
-    );
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert!(!w.want.exists(), "the next wait is an hour off");
-    assert_eq!(w.compacted.get(), 0);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_failing_compact_still_shows_in_health_after_a_day() {
-    let dir = temp("waste-refused");
-    let tools = dir.join("clone/dev");
-    let mark = tools.join("state").join(COMPACTED_MARK);
-    aged(&mark, 48);
-    let w = Fake {
-        refused: true,
-        ..wasting(&dir, 200.0, 200.0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 1);
-    assert_eq!(BuildsDisk::age_of(&mark).map(|age| age / HOUR), Some(48));
-    fs::remove_file(&mark).unwrap();
-    aged(&tools.join("state/builds-compact.at"), 2);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(BuildsDisk::age_of(&mark), None);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn waste_under_20_gb_does_nothing() {
-    let dir = temp("waste-small");
-    let tools = dir.join("clone/dev");
-    let w = wasting(&dir, 20.0, 50.0);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 0);
-    assert!(!w.want.exists());
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn waste_over_20_gb_compacts() {
-    let dir = temp("waste-over-20");
-    let tools = dir.join("clone/dev");
-    let w = wasting(&dir, 30.0, 100.0);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 1);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn urgent_low_main_disk_bypasses_hour_throttle_at_10_gb_waste() {
-    let dir = temp("waste-urgent");
-    let tools = dir.join("clone/dev");
-    let w = wasting(&dir, 20.0, 20.0);
-    aged(&tools.join("state/builds-compact.at"), 0);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 1);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn urgent_give_up_and_error_cool_down_for_an_hour() {
-    let dir = temp("urgent-cooldown-giveup");
-    let tools = dir.join("clone/dev");
-    let mut w = wasting(&dir, 20.0, 20.0);
-    w.procs = Ok(vec![proc("42", "rustc --version")]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert!(w.want.exists());
-    aged(&w.want, 2);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert!(!w.want.exists());
-    assert!(
-        log(&tools).iter().any(|l| l.contains("builds go on")),
-        "{:?}",
-        log(&tools)
-    );
-    w.procs = Ok(vec![]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert!(!w.want.exists(), "urgent give-up cools down for an hour");
-    assert_eq!(w.compacted.get(), 0);
-    let _ = fs::remove_dir_all(&dir);
-
-    let dir2 = temp("urgent-cooldown-err");
-    let tools2 = dir2.join("clone/dev");
-    let w2 = Fake {
-        refused: true,
-        ..wasting(&dir2, 20.0, 20.0)
-    };
-    TargetSweep::net_at(&w2, &tools2, &[dir2.join("work")]);
-    assert_eq!(w2.compacted.get(), 1);
-    TargetSweep::net_at(&w2, &tools2, &[dir2.join("work")]);
-    assert_eq!(w2.compacted.get(), 1, "urgent error cools down for an hour");
-    let errs = log(&tools2)
-        .into_iter()
-        .filter(|l| l.contains("not compacted: hdiutil"))
-        .count();
-    assert_eq!(errs, 1, "no 60s error log spam");
-
-    let later = Fake {
-        now: w2.now + Duration::from_secs(2 * HOUR),
-        refused: true,
-        ..wasting(&dir2, 20.0, 20.0)
-    };
-    TargetSweep::net_at(&later, &tools2, &[dir2.join("work")]);
-    assert_eq!(later.compacted.get(), 1, "retries after cooldown hour");
-    let _ = fs::remove_dir_all(&dir2);
-}
-
-#[test]
-fn two_looks_without_a_want_compact_once_an_hour() {
-    let dir = temp("waste-hour");
-    let tools = dir.join("clone/dev");
-    let w = wasting(&dir, 200.0, 50.0);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    w.image.set(156.9);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 1);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-fn logging_sweeper(cargo: &Path) {
-    let program = cargo.join("bin/cargo-sweep");
-    put(
-        &program,
-        "#!/bin/sh\necho \"$* $CARGO_TARGET_DIR\" >> \"$(dirname \"$0\")/../said\"\n",
-    );
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
-}
-
-#[test]
-fn a_folder_outside_the_work_folder_gets_no_twin() {
-    let dir = temp("no-twin");
-    let tools = dir.join("clone/dev");
-    let (cargo, builds) = (dir.join("cargo"), dir.join("builds"));
-    let tree = folder(&dir.join("elsewhere/test"));
-    let twin = folder(&builds.join("test"));
-    for at in [&tree, &twin] {
-        put(&at.join("Cargo.toml"), "[workspace]\n");
-    }
-    logging_sweeper(&cargo);
-    TargetSweep::stamp(&cargo, &builds, &tools, &tree).unwrap();
-    TargetSweep::used(&tools, &cargo, &builds, &tree).unwrap();
-    TargetSweep::drop_at(
-        &Fake {
-            builds: builds.clone(),
-            ..idle(0)
-        },
-        &tools,
-        &tree,
-    );
-    let said = fs::read_to_string(cargo.join("said")).unwrap();
-    assert!(
-        said.contains("elsewhere/test/target"),
-        "its own target is stamped: {said}"
-    );
-    assert!(!said.contains("builds/test"), "{said}");
-    assert!(twin.join("target").exists(), "the twin is not its own");
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn the_state_of_2026_12_01_compacts_at_once() {
-    let dir = temp("waste-1201");
-    let tools = dir.join("clone/dev");
-    let w = Fake {
-        used: 8.3,
-        ..wasting(&dir, 199.0, 0.1)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 1);
-    assert!(
-        log(&tools)
-            .iter()
-            .any(|l| l.contains("builds disk: compacted")),
-        "{:?}",
-        log(&tools)
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
-
 #[test]
 fn the_old_main_disk_folder_is_a_sweep_place_while_it_drains() {
     let dir = temp("draining");
@@ -999,75 +498,6 @@ fn the_old_main_disk_folder_is_a_sweep_place_while_it_drains() {
     let places = TargetSweep::places(&tools);
     assert!(places.contains(&old), "{places:?}");
     assert_eq!(places.first(), Some(&work));
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_detached_image_stays_detached_and_the_net_says_nothing_of_it() {
-    let dir = temp("image-detached");
-    let tools = dir.join("clone/dev");
-    let w = Fake {
-        builds: PathBuf::from("/var/empty/no-builds-disk"),
-        image: std::cell::Cell::new(199.0),
-        ..idle(0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 0);
-    let said = log(&tools);
-    assert!(said.is_empty(), "{said:?}");
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_full_builds_disk_deletes_builds_disk_targets_only() {
-    let dir = temp("builds-full");
-    let tools = dir.join("clone/dev");
-    let work = dir.join("pr-watch-work");
-    let builds = dir.join("builds");
-    let one = folder(&work.join("one"));
-    let twin = folder(&builds.join("one"));
-    TargetSweep::net_at(
-        &Fake {
-            free: 32.0,
-            builds,
-            builds_free: Some(2.0),
-            ..idle(0)
-        },
-        &tools,
-        &[work],
-    );
-    assert!(one.join("target").exists(), "main-disk target stays");
-    assert!(!twin.join("target").exists(), "builds-disk target deleted");
-    let said = log(&tools);
-    assert!(
-        said.iter().any(|l| l.contains("builds disk 2 GB free")),
-        "{said:?}"
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_full_builds_disk_keeps_a_target_held_by_a_running_build() {
-    let dir = temp("builds-full-busy");
-    let tools = dir.join("clone/dev");
-    let work = dir.join("pr-watch-work");
-    let builds = dir.join("builds");
-    let one = folder(&work.join("one"));
-    let twin = folder(&builds.join("one"));
-    TargetSweep::net_at(
-        &Fake {
-            free: 32.0,
-            builds,
-            builds_free: Some(2.0),
-            cwds: Ok(vec![("41".into(), one.join("target/debug"))]),
-            ..idle(0)
-        },
-        &tools,
-        &[work],
-    );
-    assert!(one.join("target").exists(), "held target kept");
-    assert!(twin.join("target").exists(), "held twin kept");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1122,35 +552,6 @@ fn a_builds_disk_with_room_acts_as_before() {
 }
 
 #[test]
-fn a_compact_tried_an_hour_ago_says_so_once_an_hour() {
-    let dir = temp("waste-tried");
-    let tools = dir.join("clone/dev");
-    let w = wasting(&dir, 200.0, 50.0);
-    aged(&tools.join("state/builds-compact.at"), 0);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    let said = log(&tools);
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(
-        said[0].contains("tried under an hour ago, 193 GB waste"),
-        "{said:?}"
-    );
-    assert_eq!(w.compacted.get(), 0);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_look_under_20_gb_writes_no_line() {
-    let dir = temp("waste-quiet");
-    let tools = dir.join("clone/dev");
-    let w = wasting(&dir, 20.0, 50.0);
-    aged(&tools.join("state/builds-compact.at"), 0);
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert!(log(&tools).is_empty(), "{:?}", log(&tools));
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn a_net_that_panics_shows_in_errors_until_a_clean_net() {
     let dir = temp("net-failed");
     let tools = dir.join("clone/dev");
@@ -1161,10 +562,10 @@ fn a_net_that_panics_shows_in_errors_until_a_clean_net() {
     assert_eq!(row.key, "net-failed");
     assert_eq!(row.tone, Tone::Error);
     assert_eq!(row.what, "target-sweep net failed: no cargo-sweep");
-    TargetSweep::net_kept(&tools, || Err(Error::Failed("hdiutil: busy".into())));
+    TargetSweep::net_kept(&tools, || Err(Error::Failed("lsof: busy".into())));
     assert_eq!(
         failed_row("net-failed", &state).unwrap().what,
-        "target-sweep net failed: hdiutil: busy"
+        "target-sweep net failed: lsof: busy"
     );
     TargetSweep::net_kept(&tools, || Ok(String::new()));
     assert_eq!(failed_row("net-failed", &state), None);
@@ -1172,177 +573,14 @@ fn a_net_that_panics_shows_in_errors_until_a_clean_net() {
 }
 
 #[test]
-fn zero_gain_compact_logs_gave_back_without_compacted_or_mark() {
-    let dir = temp("zero-gain");
-    let tools = dir.join("clone/dev");
-    let w = Fake {
-        stuck: true,
-        ..wasting(&dir, 149.0, 200.0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    let lines = log(&tools);
-    assert!(
-        lines
-            .iter()
-            .any(|l| l.contains("compact gave back 0 of 142 GB waste")),
-        "{lines:?}"
-    );
-    assert!(lines.iter().all(|l| !l.contains("compacted")), "{lines:?}");
-    assert!(!tools.join("state").join(COMPACTED_MARK).exists());
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.compacted.get(), 1, "no second try within the hour");
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn compact_error_logs_not_compacted_and_shows_in_errors() {
-    let dir = temp("compact-error");
-    let tools = dir.join("clone/dev");
-    let w = Fake {
-        refused: true,
-        ..wasting(&dir, 200.0, 200.0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert!(
-        log(&tools)
-            .iter()
-            .any(|l| l.contains("not compacted: hdiutil detach: busy")),
-        "{:?}",
-        log(&tools)
-    );
-    let row = failed_row("compact-failed", &tools.join("state")).unwrap();
-    assert!(row.what.contains("busy"), "{}", row.what);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn two_no_gain_compacts_rebuild_a_fresh_image() {
-    let dir = temp("rebuild");
-    let tools = dir.join("clone/dev");
-    let w = Fake {
-        stuck: true,
-        ..wasting(&dir, 149.0, 200.0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.rebuilt.get(), 0);
-    let later = Fake {
-        now: w.now + Duration::from_secs(2 * HOUR),
-        stuck: true,
-        ..wasting(&dir, 149.0, 200.0)
-    };
-    TargetSweep::net_at(&later, &tools, &[dir.join("work")]);
-    assert_eq!(later.rebuilt.get(), 1);
-    assert!(
-        later.want_at_recreate.get(),
-        "want stays held during recreate_builds"
-    );
-    assert!(!later.want.exists());
-    assert!(tools.join("state").join(COMPACTED_MARK).exists());
-    assert!(
-        log(&tools)
-            .iter()
-            .any(|l| l.contains("compacted by a fresh image, 141 GB given back")),
-        "{:?}",
-        log(&tools)
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn failed_recreate_logs_even_when_skip_said_recently() {
-    let dir = temp("recreate-fail");
-    let tools = dir.join("clone/dev");
-    put(&tools.join("state/builds-compact.stuck"), "1");
-    put(&tools.join("state/builds-skip-said.at"), "");
-    let w = Fake {
-        stuck: true,
-        recreate_err: Some("hdiutil create: no space"),
-        ..wasting(&dir, 149.0, 200.0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    let lines = log(&tools);
-    assert!(
-        lines
-            .iter()
-            .any(|l| l.contains("not compacted: fresh image failed: hdiutil create: no space")),
-        "{lines:?}"
-    );
-    assert!(failed_row("compact-failed", &tools.join("state")).is_some());
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn forced_detach_is_logged_on_compact_and_recreate() {
-    let dir = temp("forced-log");
-    let tools = dir.join("clone/dev");
-    let w = Fake {
-        forced: true,
-        ..wasting(&dir, 200.0, 15.0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert!(
-        log(&tools)
-            .iter()
-            .any(|l| l.contains("compacted, ") && l.contains(", forced detach")),
-        "{:?}",
-        log(&tools)
-    );
-
-    let dir2 = temp("forced-recreate");
-    let tools2 = dir2.join("clone/dev");
-    put(&tools2.join("state/builds-compact.stuck"), "1");
-    let w2 = Fake {
-        stuck: true,
-        forced: true,
-        ..wasting(&dir2, 149.0, 200.0)
-    };
-    TargetSweep::net_at(&w2, &tools2, &[dir2.join("work")]);
-    assert!(
-        log(&tools2)
-            .iter()
-            .any(|l| l.contains("compacted by a fresh image,") && l.contains(", forced detach")),
-        "{:?}",
-        log(&tools2)
-    );
-    let _ = fs::remove_dir_all(&dir);
-    let _ = fs::remove_dir_all(&dir2);
-}
-
-#[test]
-fn no_gain_and_compact_error_leave_compacted_mark_untouched() {
-    let dir = temp("keep-mark");
-    let tools = dir.join("clone/dev");
-    put(&tools.join("state").join(COMPACTED_MARK), "");
-    let w = Fake {
-        stuck: true,
-        ..wasting(&dir, 149.0, 200.0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert!(tools.join("state").join(COMPACTED_MARK).exists());
-
-    let w2 = Fake {
-        now: w.now + Duration::from_secs(2 * HOUR),
-        refused: true,
-        ..wasting(&dir, 149.0, 200.0)
-    };
-    TargetSweep::net_at(&w2, &tools, &[dir.join("work")]);
-    assert!(tools.join("state").join(COMPACTED_MARK).exists());
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn low_main_disk_takes_volume_targets_too_and_active_state_protects_worktrees() {
+fn a_low_main_disk_takes_volume_targets_and_active_state_protects_worktrees() {
     let dir = temp("low-main-state");
     let tools = dir.join("clone/dev");
-    let work = dir.join("pr-watch-work");
-    let builds = dir.join("builds");
+    let (builds, work) = on_the_volume(&dir);
     let state = tools.join("state");
     let dev = folder(&work.join("dev"));
-    let dev_twin = folder(&builds.join("dev"));
     let bugfix = folder(&work.join("bugfix"));
-    let bugfix_twin = folder(&builds.join("bugfix"));
     let bugs2 = folder(&work.join("bugs-2-fix"));
-    let bugs2_twin = folder(&builds.join("bugs-2-fix"));
     let tools_wt = folder(&work.join("tools"));
     let ship_wt = folder(&work.join("ship"));
     let train_wt = folder(&work.join("train"));
@@ -1360,17 +598,16 @@ fn low_main_disk_takes_volume_targets_too_and_active_state_protects_worktrees() 
         &tools,
         &[work],
     );
-    assert!(!dev.join("target").exists(), "main-disk target deleted");
     assert!(
-        !dev_twin.join("target").exists(),
+        !dev.join("target").exists(),
         "the volume shares the main disk's space, so a target there frees it too"
     );
     assert!(
-        bugfix.join("target").exists() && bugfix_twin.join("target").exists(),
+        bugfix.join("target").exists(),
         "shipping-bugs.json protects bugfix"
     );
     assert!(
-        bugs2.join("target").exists() && bugs2_twin.join("target").exists(),
+        bugs2.join("target").exists(),
         "shipping-bugs.json protects bugs-2-fix"
     );
     assert!(
@@ -1597,11 +834,7 @@ fn git_ok(dir: &Path, args: &[&str]) {
 fn a_hand_ships_folder_is_busy_while_it_runs_and_goes_once_its_process_is_gone() {
     let dir = temp("hand-ship");
     let clone = dir.join("clone");
-    let (tools, work, builds) = (
-        clone.join("dev"),
-        dir.join("pr-watch-work"),
-        dir.join("builds"),
-    );
+    let (tools, work) = (clone.join("dev"), dir.join("pr-watch-work"));
     fs::create_dir_all(&work).unwrap();
     put(&clone.join("README.md"), "hi\n");
     git_ok(&clone, &["init", "-b", "main"]);
@@ -1618,26 +851,24 @@ fn a_hand_ships_folder_is_busy_while_it_runs_and_goes_once_its_process_is_gone()
         let at = work.join(&name);
         let shown = at.to_string_lossy().to_string();
         git_ok(&clone, &["worktree", "add", "--detach", &shown, "HEAD"]);
-        (folder(&at), folder(&builds.join(&name)))
+        folder(&at)
     });
 
     TargetSweep::net_at(
         &Fake {
             free: 20.0,
-            builds,
-            builds_free: Some(50.0),
             ..idle(0)
         },
         &tools,
         std::slice::from_ref(&work),
     );
 
-    assert!(runs.0.join("target").exists() && runs.1.join("target").exists());
+    assert!(runs.join("target").exists());
     assert!(
-        !gone.0.exists() && !gone.1.exists(),
-        "its process is gone: folder and build folder go, files left in them too"
+        !gone.exists(),
+        "its process is gone: the folder goes, files left in it too"
     );
-    assert!(builder.0.exists(), "a builder's worktree is no hand ship");
+    assert!(builder.exists(), "a builder's worktree is no hand ship");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1726,70 +957,6 @@ fn the_net_prunes_clean_detached_idle_non_runner_worktrees_only() {
             work.join("stale").display()
         ))),
         "{said:?}"
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn partial_compact_leaving_48_gb_waste_routes_to_no_gain_and_recreates() {
-    let dir = temp("partial-compact");
-    let tools = dir.join("clone/dev");
-    let state = tools.join("state");
-    let w = Fake {
-        used: 26.0,
-        shrink_by: Some(8.0),
-        ..wasting(&dir, 82.0, 200.0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.rebuilt.get(), 0);
-    assert!(!state.join(COMPACTED_MARK).exists());
-    assert_eq!(
-        fs::read_to_string(state.join("builds-compact.stuck")).unwrap_or_default(),
-        "1"
-    );
-    assert!(
-        log(&tools)
-            .iter()
-            .any(|l| l.contains("compact gave back 8 of 56 GB waste")),
-        "{:?}",
-        log(&tools)
-    );
-
-    let later = Fake {
-        now: w.now + Duration::from_secs(2 * HOUR),
-        used: 26.0,
-        shrink_by: Some(0.0),
-        ..wasting(&dir, 74.0, 200.0)
-    };
-    TargetSweep::net_at(&later, &tools, &[dir.join("work")]);
-    assert_eq!(later.rebuilt.get(), 1);
-    assert!(state.join(COMPACTED_MARK).exists());
-    assert!(!state.join("builds-compact.stuck").exists());
-    assert!(
-        log(&tools)
-            .iter()
-            .any(|l| l.contains("compacted by a fresh image")),
-        "{:?}",
-        log(&tools)
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn compact_leaving_waste_over_50_gb_routes_to_no_gain() {
-    let dir = temp("partial-over-50");
-    let tools = dir.join("clone/dev");
-    let state = tools.join("state");
-    let w = Fake {
-        used: 26.0,
-        shrink_by: Some(60.0),
-        ..wasting(&dir, 146.0, 200.0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert!(!state.join(COMPACTED_MARK).exists());
-    assert_eq!(
-        fs::read_to_string(state.join("builds-compact.stuck")).unwrap_or_default(),
-        "1"
     );
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1900,7 +1067,7 @@ fn a_full_builds_disk_deletes_the_oldest_until_the_goal_and_no_more() {
             ..idle(0)
         },
         &tools,
-        &[dir.join("work")],
+        &[builds],
     );
     assert_eq!(alive(&five), [false, false, true, true, true]);
     let _ = fs::remove_dir_all(&dir);
@@ -1921,7 +1088,7 @@ fn deletes_that_free_nothing_still_leave_the_newest_full_target() {
             ..idle(0)
         },
         &tools,
-        &[dir.join("work")],
+        &[builds],
     );
     assert_eq!(alive(&five), [false, false, false, false, true]);
     let _ = fs::remove_dir_all(&dir);
@@ -1957,12 +1124,13 @@ fn idle_targets_go_but_the_newest_full_one_of_the_disk_stays() {
     let main: Vec<PathBuf> = (1..=3)
         .map(|n| full_folder(&work.join(format!("m{n}")), n))
         .collect();
-    let twins: Vec<PathBuf> = (1..=3)
+    let on_builds: Vec<PathBuf> = (1..=3)
         .map(|n| full_folder(&builds.join(format!("b{n}")), n))
         .collect();
-    TargetSweep::net_at(&Fake { builds, ..idle(25) }, &tools, &[work]);
+    let places = [work, builds.clone()];
+    TargetSweep::net_at(&Fake { builds, ..idle(25) }, &tools, &places);
     assert_eq!(alive(&main), [true, false, false]);
-    assert_eq!(alive(&twins), [true, false, false]);
+    assert_eq!(alive(&on_builds), [true, false, false]);
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1980,6 +1148,7 @@ fn a_full_builds_disk_leaves_a_main_disk_target_alone() {
         full_folder(&builds.join("b1"), 5),
         full_folder(&builds.join("b2"), 4),
     ];
+    let places = [work, builds.clone()];
     TargetSweep::net_at(
         &Fake {
             builds,
@@ -1987,43 +1156,10 @@ fn a_full_builds_disk_leaves_a_main_disk_target_alone() {
             ..idle(0)
         },
         &tools,
-        &[work],
+        &places,
     );
     assert_eq!(alive(&on_main), [true, true]);
     assert_eq!(alive(&on_builds), [false, true]);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_hand_builds_folder_between_two_cargo_calls_keeps_its_target() {
-    let dir = temp("hand-between");
-    let tools = dir.join("clone/dev");
-    let work = dir.join("pr-watch-work");
-    let builds = dir.join("builds");
-    let hand = full_folder(&work.join("mine"), 9);
-    let twins = [
-        full_folder(&builds.join("mine"), 9),
-        full_folder(&builds.join("other"), 8),
-        full_folder(&builds.join("newest"), 1),
-    ];
-    let folder = hand.display().to_string();
-    assert!(prw_dev::loops::handholds::HandHolds::put(
-        &tools.join("state"),
-        "mine",
-        &folder
-    ));
-    TargetSweep::net_at(
-        &Fake {
-            free: 20.0,
-            builds,
-            builds_free: Some(2.0),
-            ..idle(0)
-        },
-        &tools,
-        &[work],
-    );
-    assert_eq!(alive(&twins), [true, false, true]);
-    assert!(hand.join("target").exists(), "the work folder's own target");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -2330,7 +1466,7 @@ fn deleting_a_clone_that_frees_nothing_reports_zero_gb_freed() {
             ..idle(0)
         },
         &tools,
-        &[dir.join("work")],
+        &[builds],
     );
     assert!(
         said.contains("0.0 GB freed (builds disk 9 GB free)"),

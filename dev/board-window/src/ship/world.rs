@@ -23,7 +23,6 @@ use super::sessionend::SessionEnd;
 use super::suite::Suite;
 use super::trylock::TryLock;
 use super::{short, Commit, Replayed, ShipJoins, ShipWorld, MAIN};
-use crate::buildsdisk::BuildsDisk;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
@@ -176,16 +175,9 @@ impl Real {
         )
     }
 
-    pub(crate) fn say_disk_waits(&self) {
+    pub(crate) fn say_seeds(&self) {
         let (tools, tag, loud) = (self.q.tools.clone(), self.lane.tag.clone(), self.loud);
-        crate::buildsdisk::BuildsDisk::say_waits_through(move |line| {
-            if line.contains(crate::buildsdisk::COMPACT_WAIT) {
-                crate::standing::update_current(|s, now| {
-                    s.set_wait(crate::standing::WaitWhy::BuildsCompact, None, now);
-                });
-            } else if line.contains(crate::ship::hold::TURN) {
-                crate::standing::update_current(crate::standing::Standing::clear_wait);
-            }
+        crate::warmseed::WarmSeed::say_through(move |line| {
             Self::line_out(&tools, &tag, line, loud);
         });
     }
@@ -1293,8 +1285,8 @@ impl ShipWorld for Real {
     fn cargo(&self, sha: &str, log: &str, checks: &Checks) -> Vec<String> {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
         let lock = Cargo::slots_in(&Cargo::home())[0].clone();
-        let (sweeper, builds) = (Cargo::home(), BuildsDisk::here().mount().to_path_buf());
-        if let Err(why) = TargetSweep::stamp(&sweeper, &builds, &tools, &fix) {
+        let sweeper = Cargo::home();
+        if let Err(why) = TargetSweep::stamp(&sweeper, &tools, &fix) {
             self.say(&format!("  target-sweep: {why}"));
         }
         let mut flakes: Vec<String> = vec![];
@@ -1322,7 +1314,7 @@ impl ShipWorld for Real {
         if !flakes.is_empty() {
             self.flaky(sha, &flakes);
         }
-        if let Err(why) = TargetSweep::used(&tools, &sweeper, &builds, &fix) {
+        if let Err(why) = TargetSweep::used(&tools, &sweeper, &fix) {
             self.say(&format!("  target-sweep: {why}"));
         }
         bad

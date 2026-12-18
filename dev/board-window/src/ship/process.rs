@@ -46,7 +46,7 @@ impl Process {
 
     pub(crate) fn own_env(command: &mut Command) {
         Self::prepare_env(command, |cmd| {
-            crate::buildsdisk::BuildsDisk::here().aim(cmd);
+            crate::warmseed::WarmSeed::seed_cmd(cmd);
         });
     }
 

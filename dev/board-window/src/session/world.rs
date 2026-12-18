@@ -19,8 +19,6 @@ use super::sources::{Room, SessionSources, StageOrder};
 use super::state::SessionState;
 use super::texts::Texts;
 use super::{Session, Settings};
-use crate::buildsdisk::COMPACT_WAIT;
-use crate::buildsdisk::{BuildsDisk, COMPACT_WANT};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::object;
 use crate::cmds::switches::Switches;
@@ -53,7 +51,7 @@ use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
 use crate::signals::Signals;
-use crate::warmseed::RealSeed;
+use crate::warmseed::{RealSeed, WarmSeed};
 use crate::watchdog::pressure;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -233,8 +231,7 @@ impl Real {
     }
 
     fn seed_session_folder(&self, label: &str) {
-        let disk = BuildsDisk::here();
-        let Some(folder) = BuildsDisk::session_target(
+        let Some(folder) = WarmSeed::session_target(
             label,
             &self.dir,
             &self.ship.work,
@@ -251,11 +248,6 @@ impl Real {
         let say_line = |line: &str| {
             Ship::line_out(&tools, &tag, line, loud);
         };
-        disk.ready(
-            &std::env::current_exe().unwrap_or_default(),
-            &say_line,
-            || std::thread::sleep(Duration::from_secs(10)),
-        );
         HandItem::seed_folder(&tools, &folder, &RealSeed::with_say(&say_line));
     }
 
@@ -438,10 +430,8 @@ impl SessionState for Real {
     fn mac_wait(&self) -> Option<&'static str> {
         if self.pauses.is_empty() {
             None
-        } else if pressure::held_in(&self.state()) {
-            Some(pressure::CROWDED_WHY)
         } else {
-            BuildsDisk::want_active(&self.state().join(COMPACT_WANT)).then_some(COMPACT_WAIT)
+            pressure::held_in(&self.state()).then_some(pressure::CROWDED_WHY)
         }
     }
 

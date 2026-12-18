@@ -208,10 +208,26 @@ pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
         let digs = crate::loops::digs::Real::at(tools).in_order();
         let settle_flag = crate::settle::flag_modified(tools);
         let mut snap = Snapshot::from_read(&read, topics, digs, settle_flag);
-        snap.load_limit = crate::buildsdisk::BuildsDisk::config_limit();
+        snap.load_limit = load_limit();
         crate::chart::Chart::fill_snapshot(&mut snap, &jiff::tz::TimeZone::system());
         Arc::new(snap)
     })
+}
+
+pub fn load_limit() -> Option<f32> {
+    let path = std::env::var_os("PR_WATCH_CONFIG")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pr-watch/config.json"))
+        })?;
+    let text = std::fs::read_to_string(path).ok()?;
+    let config: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let raw = config
+        .pointer("/testfix/load")
+        .or_else(|| config.get("testfix.load"))
+        .and_then(serde_json::Value::as_f64)?;
+    let limit = num_traits::ToPrimitive::to_f32(&raw)?;
+    (limit > 0.0).then_some(limit)
 }
 
 pub fn guarded(read: impl FnOnce() -> Arc<Snapshot>) -> Reading {

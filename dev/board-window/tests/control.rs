@@ -2046,3 +2046,24 @@ fn a_runner_the_watchdog_starts_for_more_workers_says_the_watchdog_started_it() 
     );
     assert!(!log.contains("by Claude"), "{log}");
 }
+
+#[test]
+fn health_with_the_compact_marks_the_image_left_shows_no_compact_line() {
+    let lab = Lab::new("stale-compact-marks", &[]);
+    for (mark, text) in [
+        ("builds-compact.want", ""),
+        ("builds-compacted.at", ""),
+        ("builds-compact.at", ""),
+        ("builds-compact.failed", "hdiutil compact: failed"),
+        ("builds-compact.stuck", "2"),
+        ("builds-skip-said.at", ""),
+    ] {
+        lab.put(mark, text);
+    }
+    let told = lab.run(&["health"]);
+    assert!(
+        !told.out.contains("compact") && !told.out.contains("wastes"),
+        "{}",
+        told.out
+    );
+}

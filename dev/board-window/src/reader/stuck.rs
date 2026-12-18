@@ -12,7 +12,7 @@ use super::stages::Stage;
 use super::suitelog;
 use super::watchdog::Watchdog;
 use crate::cmds::devhome::DevHome;
-use crate::cmds::targetsweep::{COMPACT_FAILED, NET_FAILED};
+use crate::cmds::targetsweep::NET_FAILED;
 use crate::control::worker::LaneWorker;
 use crate::ship::pictures::PICTURES_FAILED;
 use crate::watchdog::pressure::PROC_WHY;
@@ -102,13 +102,8 @@ fn row(key: String, tone: Tone, what: String, since: &str) -> StuckRow {
     }
 }
 
-const FAILED_MARKS: [(&str, &str, &str); 3] = [
+const FAILED_MARKS: [(&str, &str, &str); 2] = [
     (NET_FAILED, "net-failed", "target-sweep net failed"),
-    (
-        COMPACT_FAILED,
-        "compact-failed",
-        "builds disk not compacted",
-    ),
     (
         PICTURES_FAILED,
         "docs-pictures-failed",

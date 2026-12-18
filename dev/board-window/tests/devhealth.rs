@@ -79,10 +79,6 @@ fn world() -> Facts {
         board: board(),
         builds_mounted: true,
         builds_free_gb: Some(50.0),
-        builds_waste_gb: 0.0,
-        builds_compacted: None,
-        builds_compact_failed: None,
-        builds_compact_runs: 0,
         free_gb: 100.0,
         compiler_gone: None,
         parked: vec![],
@@ -651,47 +647,6 @@ fn a_builds_disk_under_10_gb_free_shows_for_dev_session() {
         ..world()
     };
     assert_eq!(lines(Facts::builds_disk, &ok), none());
-}
-
-#[test]
-fn a_builds_disk_never_compacted_with_50_gb_waste_is_one_line() {
-    let wasting = |builds_compacted: Option<u64>| Facts {
-        builds_waste_gb: 150.0,
-        builds_compacted,
-        ..world()
-    };
-    assert_eq!(
-        lines(Facts::builds_disk, &wasting(None)),
-        ["builds disk image wastes 150 GB, last compacted never · tools"]
-    );
-    assert_eq!(
-        lines(Facts::builds_disk, &wasting(Some(30 * 3600))),
-        ["builds disk image wastes 150 GB, last compacted 30 h ago · tools"]
-    );
-    assert_eq!(lines(Facts::builds_disk, &wasting(Some(2 * 3600))), none());
-}
-
-#[test]
-fn a_builds_disk_with_stuck_or_failed_compact_shows_even_when_compacted_lately() {
-    let stuck = Facts {
-        builds_waste_gb: 150.0,
-        builds_compacted: Some(2 * 3600),
-        builds_compact_runs: 1,
-        ..world()
-    };
-    assert_eq!(
-        lines(Facts::builds_disk, &stuck),
-        ["builds disk image wastes 150 GB, last compacted 2 h ago · tools"]
-    );
-    let failed = Facts {
-        builds_compacted: Some(2 * 3600),
-        builds_compact_failed: Some("hdiutil compact: failed".into()),
-        ..world()
-    };
-    assert_eq!(
-        lines(Facts::builds_disk, &failed),
-        ["builds disk not compacted: hdiutil compact: failed · tools"]
-    );
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use crate::buildsdisk::{BuildsDisk, CompactReport};
+use crate::buildsdisk::BuildsDisk;
 use crate::cmds::devsetup::builds::{BuildsPart, RealBuilds};
 use crate::diskfull::DiskFull;
 use crate::error::IoAt;
@@ -14,14 +14,7 @@ pub trait World {
     fn free_gb(&self, at: &Path) -> f64;
     fn now(&self) -> SystemTime;
     fn builds_disk(&self) -> PathBuf;
-    fn builds_mounted(&self) -> bool;
-    fn builds_waste_gb(&self) -> f64;
-    fn builds_image_gb(&self) -> f64;
-    fn builds_want(&self) -> PathBuf;
-    fn builds_used_gb(&self) -> f64;
     fn builds_free_gb(&self) -> Option<f64>;
-    fn compact_builds(&self) -> Result<CompactReport, Error>;
-    fn recreate_builds(&self) -> Result<CompactReport, Error>;
     fn move_builds(&self, _tools: &Path) -> Vec<String> {
         vec![]
     }
@@ -53,36 +46,8 @@ impl World for Real {
         self.disk.mount().to_path_buf()
     }
 
-    fn builds_mounted(&self) -> bool {
-        self.disk.image_mounted()
-    }
-
-    fn builds_waste_gb(&self) -> f64 {
-        self.disk.waste_gb()
-    }
-
-    fn builds_image_gb(&self) -> f64 {
-        self.disk.image_gb()
-    }
-
-    fn builds_want(&self) -> PathBuf {
-        self.disk.want()
-    }
-
-    fn builds_used_gb(&self) -> f64 {
-        DiskFull::used_gb(self.disk.image_mount())
-    }
-
     fn builds_free_gb(&self) -> Option<f64> {
         self.disk.free_gb()
-    }
-
-    fn compact_builds(&self) -> Result<CompactReport, Error> {
-        self.disk.compact_again()
-    }
-
-    fn recreate_builds(&self) -> Result<CompactReport, Error> {
-        self.disk.recreate()
     }
 
     fn procs(&self) -> Result<Vec<Proc>, Error> {

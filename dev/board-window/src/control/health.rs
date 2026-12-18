@@ -3,7 +3,7 @@ use super::runners::{LoopSessions, HEALTH, WATCHDOG};
 use super::serving::Serving;
 use super::worker::{LaneWorker, BUILD_LANES};
 use super::World;
-use crate::buildsdisk::{BuildsDisk, COMPACTED_MARK, WASTE_GB};
+use crate::buildsdisk::BuildsDisk;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::compilers::CompilerLimit;
 use crate::cmds::told::Told;
@@ -21,8 +21,6 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
-
-const DAY: u64 = 24 * 3600;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AgyTelemetry {
@@ -70,10 +68,6 @@ pub struct Facts {
     pub board: Value,
     pub builds_mounted: bool,
     pub builds_free_gb: Option<f64>,
-    pub builds_waste_gb: f64,
-    pub builds_compacted: Option<u64>,
-    pub builds_compact_failed: Option<String>,
-    pub builds_compact_runs: u32,
     pub free_gb: f64,
     pub compiler_gone: Option<std::path::PathBuf>,
     pub parked: Vec<(String, String)>,
@@ -709,43 +703,18 @@ impl Facts {
                 String::new(),
             )];
         }
-        let mut out = vec![];
-        if let Some(gb) = self
-            .builds_free_gb
+        self.builds_free_gb
             .filter(|gb| *gb < crate::cmds::targetsweep::BUILDS_LOW_GB)
-        {
-            out.push(Problem::new(
-                "builds",
-                format!("builds disk low: {gb:.0} GB free"),
-                "dev session",
-                String::new(),
-            ));
-        }
-        if let Some(err) = &self.builds_compact_failed {
-            out.push(Problem::new(
-                "builds",
-                format!("builds disk not compacted: {err}"),
-                "tools",
-                String::new(),
-            ));
-        }
-        let lately =
-            self.builds_compact_runs == 0 && self.builds_compacted.is_some_and(|age| age <= DAY);
-        if self.builds_waste_gb > WASTE_GB && !lately {
-            let last = self
-                .builds_compacted
-                .map_or("never".to_string(), |age| format!("{} h ago", age / 3600));
-            out.push(Problem::new(
-                "builds",
-                format!(
-                    "builds disk image wastes {:.0} GB, last compacted {last}",
-                    self.builds_waste_gb
-                ),
-                "tools",
-                String::new(),
-            ));
-        }
-        out
+            .map(|gb| {
+                Problem::new(
+                    "builds",
+                    format!("builds disk low: {gb:.0} GB free"),
+                    "dev session",
+                    String::new(),
+                )
+            })
+            .into_iter()
+            .collect()
     }
 
     pub fn compiler_wrapper(&self) -> Vec<Problem> {
@@ -1024,18 +993,6 @@ impl Facts {
             board,
             builds_mounted: builds.mounted(),
             builds_free_gb: builds.free_gb(),
-            builds_waste_gb: builds.waste_gb(),
-            builds_compacted: BuildsDisk::age_of(&w.state(COMPACTED_MARK)),
-            builds_compact_failed: {
-                let text = w.read(crate::cmds::targetsweep::COMPACT_FAILED);
-                let trimmed = text.trim();
-                (!trimmed.is_empty()).then(|| trimmed.to_string())
-            },
-            builds_compact_runs: w
-                .read(crate::cmds::targetsweep::COMPACT_STUCK)
-                .trim()
-                .parse()
-                .unwrap_or(0),
             free_gb: DiskFull::main_free_gb(),
             compiler_gone: CompilerLimit::gone(&crate::reader::sessions::work_of(w.tools)),
             parked: Self::parked_items(w),

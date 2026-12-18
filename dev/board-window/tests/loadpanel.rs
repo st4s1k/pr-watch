@@ -114,8 +114,8 @@ fn the_panel_says_it_reads_until_the_first_answer() {
 
 const PS: &str = "\
   PID  %CPU    RSS UCOMM            ARGS
-73445 458.2 1875488 rustc            /Users/x/.rustup/toolchains/stable/bin/rustc --crate-name prw_dev --out-dir /Users/x/.pr-watch-dev/prw-builds/fix/dev/board-window/target/debug/deps
-73446  60.0 800000 rustc            /Users/x/.rustup/toolchains/stable/bin/rustc --crate-name prw_ui --out-dir /Users/x/.pr-watch-dev/prw-builds/fix/target/debug
+73445 458.2 1875488 rustc            /Users/x/.rustup/toolchains/stable/bin/rustc --crate-name prw_dev --out-dir /Volumes/prw-work/pr-watch-work.noindex/fix/dev/board-window/target/debug/deps
+73446  60.0 800000 rustc            /Users/x/.rustup/toolchains/stable/bin/rustc --crate-name prw_ui --out-dir /Volumes/prw-work/pr-watch-work.noindex/fix/target/debug
 73447   2.0  90000 cargo            /Users/x/.rustup/toolchains/stable/bin/cargo build --manifest-path=/Users/x/Workspace/pr-watch-work.noindex/load-panel/Cargo.toml
 94024  11.9 728864 2.1.330          claude --settings /x.json --continue
 56924   0.1 360944 2.1.331          claude -p # Who does what

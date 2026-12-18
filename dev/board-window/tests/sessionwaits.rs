@@ -1,6 +1,5 @@
 use crate::common::traced;
 use crate::sessionkit;
-use prw_dev::buildsdisk::COMPACT_WAIT;
 use prw_dev::reader::settings::Source;
 use prw_dev::session::waits::{PAUSED_WHY, STOP_WHY};
 use prw_dev::session::Opts;
@@ -50,18 +49,6 @@ fn a_pause_holds_a_start_and_is_said_once() {
     assert_eq!(red.said, [why, RESUMED]);
     assert_eq!(red.waits, [why, "PRJ-1 waits for the Mac since 13:17", ""]);
     assert_eq!(red.slept, [30, 10]);
-}
-
-#[test]
-fn compact_wanted_holds_session_start_until_cleared() {
-    let mut w = Fake {
-        compact_waits: [true, true, false].into(),
-        ..world(&[])
-    };
-    assert!(starts(&mut w, "", false));
-    assert_eq!(w.said, [COMPACT_WAIT, RESUMED]);
-    assert_eq!(w.waits, [COMPACT_WAIT, ""]);
-    assert_eq!(w.slept, [30, 30]);
 }
 
 #[test]

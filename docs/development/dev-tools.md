@@ -10,8 +10,9 @@ part of the product: the app never ships them. The maintainer, 2026-10-13: "I wa
 from any github host or machine, so pr-watch-tools has to become part of the repo". Every folder they use comes from
 where the clone is (`work_of` in `board-window/src/reader/sessions.rs`): the tools root is the clone's `dev/`, and each work folder is
 `work(<name>)`, together in `../pr-watch-work/` beside the clone (the maintainer: "yes group them"), unless
-`PR_WATCH_WORK` names another place. `prw-dev run setup` keeps them really in `pr-watch-work.noindex` (Spotlight skips that
-name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both paths name the same folders.
+`PR_WATCH_WORK` names another place. `prw-dev run setup` keeps them really in `pr-watch-work.noindex` on the builds volume
+`/Volumes/prw-work` (Spotlight skips that name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both paths
+name the same folders. While the volume is not mounted they stay in the folder beside the clone.
 A build in progress lives in the worktree `../pr-watch-work/dev` on a branch named after its item; `../pr-watch-work/test` is only for test runs.
 
 ## Continue on another Mac
@@ -717,7 +718,7 @@ Between two items it looks at its own program file. When a build changed the fil
 
 ## One compiler count for every build (2026-12-17)
 
-Cargo's `build.rustc-wrapper` in `../pr-watch-work.noindex/.cargo/config.toml` names `~/.pr-watch-dev/bin/prw-cargo-slot` (`dev/cargo-slot`: its own crate, no dependency, builds in a second). Each rustc of a real compile waits for one of N lock files in `~/.cargo/prw-rustc-slots/`; N is half the cores in mode normal and all cores in mode away (`~/.pr-watch/dev-mode.json`, read at each start). A call that only asks (`-vV`, `--print`, `- --crate-name ___`) takes no slot. The lock is held by rustc itself (the lock file is its stdin), so a kill -9 frees it. `prw-dev run setup board` builds and installs the program and writes the config; the post-merge release build in the main checkout passes it as `RUSTC_WRAPPER`; `prw-dev run health` names a config whose program is gone. DECISIONS "At most two cargo checks at once on this Mac, and builds share one number of compilers".
+Cargo's `build.rustc-wrapper` in `pr-watch-work.noindex/.cargo/config.toml` (on the builds volume, `prw-dev run setup builds` writes it) names `~/.pr-watch-dev/bin/prw-cargo-slot` (`dev/cargo-slot`: its own crate, no dependency, builds in a second). Each rustc of a real compile waits for one of N lock files in `~/.cargo/prw-rustc-slots/`; N is half the cores in mode normal and all cores in mode away (`~/.pr-watch/dev-mode.json`, read at each start). A call that only asks (`-vV`, `--print`, `- --crate-name ___`) takes no slot. The lock is held by rustc itself (the lock file is its stdin), so a kill -9 frees it. `prw-dev run setup board` builds and installs the program and writes the config; the post-merge release build in the main checkout passes it as `RUSTC_WRAPPER`; `prw-dev run health` names a config whose program is gone. DECISIONS "At most two cargo checks at once on this Mac, and builds share one number of compilers".
 
 ## Build files (2026-11-10)
 
@@ -730,9 +731,10 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
 - `drop` runs when an agent stops. Its worktree loses its `target/` folders (a SubagentStop hook, `prw-dev run setup
   hooks`). A hand build that keeps its worktree runs it itself. The tools runner removes its worktree whole.
 - `net` is the watchdog's, at most once an hour. It deletes each `target/` folder of a work folder or agent worktree that
-  nothing changed for 24 hours. Under 30 GB free disk it skips the wait for the targets on the main disk; under 10 GB
-  free on the builds disk, for the targets on that disk. It deletes the oldest first, reads the free space again after
-  each delete and stops at 40 GB (main disk) or 20 GB (builds disk). The newest full target of each disk always stays.
+  nothing changed for 24 hours. Under 30 GB free on the main disk it skips the wait for the targets on the main disk and
+  on the builds volume (the volume shares the Mac's free space, so a delete there frees the main disk too); under 10 GB
+  free on the builds volume, for the targets on the volume only. It deletes the oldest first, reads the free space again after
+  each delete and stops at 40 GB (main disk) or 20 GB (builds volume). The newest full target of each place always stays.
   Each delete is one queue.log line with the GB, capped at how much free space came back.
   It also sweeps the main checkout's `target/`, `dev/ticketboard/crates/ticketboard/target/`,
   `dev/board-window/target/debug`, `dev/board-window/target/tmp`, and any leftover old target folder under the same
@@ -744,22 +746,21 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
   starts again. A cargo, rustc or test program in the folder keeps it.
 A folder that a process works in or names is kept. So is one where the check fails. `net` checks again just before
 each delete, so a build that starts while it deletes keeps its folder. A folder outside the work folder
-and the agent worktrees has no twin on the builds disk, so a test never touches the disk.
+and the agent worktrees is never on the builds volume, so a test never touches it.
 
-The builds disk (2026-11-24): every cargo write went through fseventsd. At load 140 to 210 it held 9.1 GB and swap was
-59 of 60 GB. So the runners' cargo runs build on a disk of their own, with its fsevents log off:
-`~/.pr-watch-dev/prw-builds.sparseimage`, capped at 60 GB and mounted at `~/.pr-watch-dev/prw-builds` (`prw-dev run setup builds`, no sudo).
-The runners' check, the tests job, the release, `prw-dev run check`, and runner build, fix, check, plan, and review
-agent sessions set `CARGO_TARGET_DIR` to `<disk>/<work folder>/<crate folder>/target` (`board-window/src/buildsdisk.rs`). Boot and the dev board attach the
-disk; while it is not mounted, cargo builds where it did and `prw-dev run health` says so in one line. The sweep covers
-the disk too: a work folder's twin goes with it. Idle builds-disk targets go after 24 idle hours or when the builds disk
-has under 10 GB free; a low main disk takes no builds-disk
-target, as none gives main-disk space back until a compact. The image does not shrink while mounted; each attach
-compacts it first, and so does `target-sweep net` at 20 GB of waste.
+The builds volume (2026-11-24, a real volume since 2026-12-18): every cargo write went through fseventsd. At load 140 to
+210 it held 9.1 GB and swap was 59 of 60 GB. So every lane and hand build works on `/Volumes/prw-work`, an APFS volume of
+its own (quota 150 GB, sharing the free space of the Mac's container), with its fsevents log off (`.fseventsd/no_log`) and
+Spotlight off (`.metadata_never_index`). `prw-dev run setup builds` makes the work root `pr-watch-work.noindex` on it, the
+lane worktrees, the compiler config and the link, and removes the marks the old image left in `state/` (no sudo). Cargo
+builds in the plain `target/` of each work folder, with no `CARGO_TARGET_DIR`. While the volume is not mounted, cargo builds
+where it did and `prw-dev run health` says so in one line; it says one more line when the volume has under 10 GB free. The
+sweep covers the volume as above. The old image file `~/.pr-watch-dev/prw-builds.sparseimage` is detached for good and its
+file stays until it is deleted by hand.
 
-Each work folder builds in its own twin, `tools` and `tools-N` too (2026-12-04). Workers on different commits overwrite each other's test binaries in a shared folder, so a check ran another worker's code. A shared `tools-shared` folder (2026-12-03) took 150 s at load 36 with three workers from empty; sccache took 208 s at load 97, so the cache was not kept.
+Each work folder builds in its own `target/`, `tools` and `tools-N` too (2026-12-04). Workers on different commits overwrite each other's test binaries in a shared folder, so a check ran another worker's code. A shared `tools-shared` folder (2026-12-03) took 150 s at load 36 with three workers from empty; sccache took 208 s at load 97, so the cache was not kept.
 
-An empty target starts warm as an APFS clone (`cp -c -R -p`) of the newest idle target on the same volume with the same rustc (`board-window/src/warmseed.rs`). The builds disk seeds before `target-sweep stamp`, in `BuildsDisk::aim`, and at runner agent session start. Hand builds seed in `prw-dev run plan` from another hand worktree or the main checkout. Each clone writes to a temp folder beside the target, removes `sweep.timestamp`, and renames when whole. Each seeded folder logs one `starts warm from` line in `queue.log`.
+An empty target starts warm as an APFS clone (`cp -c -R -p`) of the newest idle target on the same volume with the same rustc (`board-window/src/warmseed.rs`). A cargo run seeds before it starts (`WarmSeed::seed_cmd`), the sweep's `stamp` seeds before it stamps, and runner agent sessions seed at their start. Hand builds seed in `prw-dev run plan` from another hand worktree or the main checkout. Each clone writes to a temp folder beside the target, removes `sweep.timestamp`, and renames when whole. Each seeded folder logs one `starts warm from` line in `queue.log`.
 
 A full disk (2026-11-26): the linker ran out of room and the runner read it as a failing test. Now a check whose log
 holds "No space left on device" or errno=28 is not a failing commit (`board-window/src/diskfull.rs`):
@@ -767,21 +768,6 @@ holds "No space left on device" or errno=28 is not a failing commit (`board-wind
   disk has 20 GB free. The devboard's check stage says "disk full" and the free space.
 - The release suite does not count that run; the next cut runs it again.
 - `prw-dev run health` warns in one line while the main disk has under 20 GB free.
-- At 20 GB of waste, `target-sweep net` sets `state/builds-compact.want`. New runner builds and new runner agent
-  sessions wait then, an hour at most. If main disk free space drops under 25 GB with at least 10 GB of waste, compact
-  runs urgently and bypasses the 1 hour throttle. A disk still held after an hour drops the want, says so in queue.log,
-  and asks again an hour later. A program that runs from the disk itself does not wait. A ship that waits says so in
-  queue.log and again when it goes on, so the watchdog counts none of it as stuck time. Once no process uses the
-  disk and no cargo or runner session builds on it, net detaches and compacts the disk. Then it attaches the disk again
-  and clears the want. Without a want, net tries at most once an hour unless urgent. The health line counts from the last
-  compact that worked (`state/builds-compacted.at`). A compact counts as done only when leftover waste is 10 GB or less,
-  or under 20 GB with at least half reclaimed. Otherwise two runs recreate a fresh image.
-- A look over 20 GB of waste leaves a line in queue.log: the compact, the hold, or why there was none. A
-  wait for a build says so once. A skip names the cause: the disk is not mounted (with the `HOME` it read) or a compact
-  was tried under an hour ago. A skip line comes at
-  most once an hour (`state/builds-skip-said.at`). The waste is the image's size less what the volume says it holds
-  (`ATTR_VOL_SPACEUSED`). On a full main disk `statvfs` counted the whole image as used, so 199 GB of waste read 0 on
-  2026-12-01 at 18:42.
 - A net that fails or panics writes `state/target-net.failed`. The Errors card shows it until a clean net removes it.
 
 Test leftovers: a killed test process leaves its `prw-sandbox-<pid>-<n>` folder in the temp folder, and its sessions.

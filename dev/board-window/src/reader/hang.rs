@@ -427,7 +427,7 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
             r = now(Step::Check, LINUX_CI_MINUTES, None);
         } else if CARGO_RUN.is_match(l) {
             r = now(Step::Check, u.cargo, None);
-        } else if JOB_WAIT.is_match(l) || l.contains(crate::buildsdisk::COMPACT_WAIT) {
+        } else if JOB_WAIT.is_match(l) {
             r = r.map(|x| x.marked(|w| w.told = true));
         } else if TRAIN_WAIT.is_match(l) {
             if let Some(x) = r.as_mut() {

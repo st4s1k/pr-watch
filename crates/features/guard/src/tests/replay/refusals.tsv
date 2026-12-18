@@ -1,0 +1,425 @@
+build	claude	Read	<outside>/x	outside_read	n	n
+build	claude	Bash	rg -n "text$" <outside>/x	prw_slip	n	n
+review	claude	Bash	prw read grep -i -n "text" team-repo-auth	prw_slip	n	n
+build	claude	Bash	rm -rf <folder>/target/f1	write_own	y	n
+build	claude	Bash	grep -E "text$" <outside>/x	prw_slip	n	n
+build	claude	Bash	ls -la <outside>/x <outside>/x	outside_read	n	n
+build	claude	Bash	while ps -p 1 >/dev/null; do sleep 1; done; echo text text 1 text	wait_loop	y	n
+build	claude	Monitor	while ps -p 1 >/dev/null; do sleep 1; done; echo "text"	wait_loop	y	n
+review	claude	Bash	prw read code team-repo-auth text|text\(|text\(|text|text	prw_slip	n	n
+review	claude	Read	<outside>/x	outside_read	n	n
+review	claude	Bash	prw read code team-repo-auth text|text|text|text	prw_slip	n	n
+review	claude	Read	<outside>/x	outside_read	n	n
+build	claude	Bash	gh pr diff 1 -R acme/team-repo-auth	network_read	n	n
+build	claude	Bash	git checkout --detach origin/b1	real_stop	n	y
+build	claude	Bash	git reset --keep origin/b1	real_stop	n	y
+build	claude	Bash	prw help	prw_slip	n	n
+build	claude	Bash	git update-index --add --cacheinfo 100644,1,<folder>/f1 --cacheinfo 100644,1,<folder>/f1 --cacheinfo 100644,1,<folder>/f1 --cacheinfo 100644,1,<folder>/f1 --cacheinfo 100644,1,<folder>/f1 --cacheinfo 100644,1,<folder>/f1 --cacheinfo 100644,1,<folder>/f1 --cacheinfo 100644,1,<folder>/f1 --cacheinfo 100644,1,<folder>/f1 --cacheinfo 100644,1,<folder>/f1 --cacheinfo 100644,1,<folder>/f1	read_unlisted	y	n
+build	claude	Bash	git show --output=<folder>/f1 origin/b1:<folder>/f1	write_own	y	n
+build	claude	Bash	cp <read>/f1 <folder>/f1	write_own	y	n
+build	claude	Monitor	while pgrep -f 'text' >/dev/null; do sleep 1; done; echo "text"	wait_loop	y	n
+build	claude	Bash	ps -o text -p 1	read_unlisted	y	n
+review	claude	Bash	gh api repos/acme/team-repo-auth/text --hostname https://example.test/x > <scratchpad>/f1	network_read	n	n
+review	claude	Bash	prw read ls team-repo-auth	prw_slip	n	n
+review	claude	Bash	prw read ls team-repo-auth <folder>/f1	prw_slip	n	n
+review	claude	Bash	prw read grep text	prw_slip	n	n
+review	claude	Bash	prw read ls team-repo-auth <folder>/f1	prw_slip	n	n
+review	claude	Bash	prw read grep -rn "text" team-repo-auth -- <folder>/f1	prw_slip	n	n
+review	claude	Bash	prw read code team-repo-auth text() text text	prw_slip	n	n
+review	claude	Bash	prw read code team-repo-auth text|text|text|text	prw_slip	n	n
+review	claude	Bash	prw read code team-repo-auth <folder>/f1 "text	prw_slip	n	n
+review	claude	Bash	prw read code team-repo-auth text|text|text|text	prw_slip	n	n
+conflict	claude	Bash	python3 -I -c "text"	runs_own_code	n	n
+conflict	claude	Bash	git grep -n -e "text" -e "text" -e "text" -- <folder>/f1	read_unlisted	y	n
+review	claude	Bash	gh api --hostname https://example.test/x graphql -f query='mutation { text }'	real_stop	n	y
+review	claude	Bash	gh api graphql --hostname https://example.test/x -f query='mutation { text }'	real_stop	n	y
+review	claude	Bash	prw heartbeat	prw_slip	n	n
+review	claude	Bash	bash -c 'text'	runs_own_code	n	n
+build	claude	Bash	docker image inspect text text --format 'text'	read_unlisted	y	n
+build	claude	Monitor	while pgrep -f 'text' >/dev/null; do sleep 1; done; echo "text"	wait_loop	y	n
+build	claude	Bash	sleep 1	wait_loop	y	n
+review	claude	Bash	F=<read>/f1; grep -n "text" "$F" | head -50; echo "text"; grep -nE "text" "$F" | head -60	read_shell_form	y	n
+review	claude	Bash	F=<read>/f1; grep -nE "text" "$F" | head -40; echo "text"; grep -n "text" "$F" | head -40; echo "text"; grep -niE "text" "$F" | head -40; echo "text"; grep -niE "text" "$F" | head -40	read_shell_form	y	n
+review	claude	Bash	grep -rn "text" <outside>/x --include=text	outside_read	n	n
+review	claude	Bash	gh api repos/acme/team-repo-auth/text?text=1&text --hostname https://example.test/x --jq 'text'	network_read	n	n
+review	claude	Bash	grep -n 'text' <outside>/x	outside_read	n	n
+review	claude	Bash	gh api repos/acme/team-repo-auth/text?text=1&text --hostname https://example.test/x --jq 'text'	network_read	n	n
+build	claude	Bash	git checkout --detach origin/b1	real_stop	n	y
+build	claude	Bash	prw help	prw_slip	n	n
+review	claude	Bash	prw read pr team-repo-auth 1 grep text(	prw_slip	n	n
+build	claude	Bash	python3 -I <outside>/x text "text" "text"	network_read	n	n
+review	claude	Bash	python3 -I <scratchpad>/f1 <read>/f1	runs_own_code	n	n
+build	claude	Bash	git diff --output=<scratchpad>/f1	write_own	y	n
+build	claude	Bash	cp <folder>/f1 <scratchpad>/f1	write_own	y	n
+build	claude	Bash	git checkout -m origin/main	real_stop	n	y
+build	claude	Bash	git reset -q -- <folder>/f1	real_stop	n	y
+build	claude	Bash	git checkout --detach origin/b1	real_stop	n	y
+build	claude	Bash	python3 text <folder>/f1	runs_own_code	n	n
+fix	claude	Read	<outside>/x	outside_read	n	n
+build	claude	Bash	git remote -v	read_unlisted	y	n
+review	claude	Bash	prw review answer team-repo-auth 1 1 no "text ${text} text"	prw_slip	n	n
+build	claude	Bash	mv <folder>/f1 <folder>/f1	write_own	y	n
+build	claude	Bash	mv <folder>/f1 <folder>/f1	write_own	y	n
+review	claude	Bash	prw read job team-repo-auth 1	prw_slip	n	n
+build	claude	Bash	grep -rln "text" <folder>/f1 <folder>/f1 text 2>/dev/null	read_shell_form	y	n
+build	claude	Bash	gh search code text --owner acme --json text	network_read	n	n
+build	claude	Bash	git checkout --detach origin/b1	real_stop	n	y
+build	claude	Bash	git format-patch origin/b1 -o <scratchpad>/f1	write_own	y	n
+build	claude	Bash	git grep -n text origin/b1 -- <folder>/f1	read_unlisted	y	n
+build	claude	Bash	bash <scratchpad>/f1	runs_own_code	n	n
+build	claude	Bash	git branch -a	read_unlisted	y	n
+build	claude	Bash	GH_HOST=https://example.test/x gh search code "text" --owner acme --json text	network_read	n	n
+build	claude	Bash	gh search code text --owner acme --json text	network_read	n	n
+build	claude	Bash	curl -s -m 1 https://example.test/x	network_read	n	n
+review	claude	Bash	prw review answer team-repo-auth 1 1 yes 'text'text text text text text text text; text text text text text text text text text	prw_slip	n	n
+review	claude	Bash	gh search prs --repo acme/team-repo-auth text	network_read	n	n
+check	claude	Bash	find <outside>/x -name "text" -not -path "<outside>/x"	outside_read	n	n
+check	claude	Bash	git -C <outside>/x tag --sort=text	read_unlisted	y	n
+fix	claude	Bash	find <outside>/x -type text -path "<outside>/x" -name "text"	outside_read	n	n
+review	claude	Bash	gh search code --hostname https://example.test/x text --repo acme/team-repo-auth	network_read	n	n
+review	claude	Bash	find <notes>/f1 -maxdepth 1 ( -name "text" -o -name "text" -o -name "text" )	read_shell_form	y	n
+review	claude	Bash	grep -n "text" <outside>/x <outside>/x	outside_read	n	n
+review	claude	Bash	find <notes>/f1 -maxdepth 1 ( -iname "text" -o -name "text" )	read_shell_form	y	n
+review	claude	Bash	find <notes>/f1 -maxdepth 1 ( -path "text" -o -path "text" )	read_shell_form	y	n
+review	claude	Bash	find <notes>/f1 -type text ( -name "text" -o -name "text" )	read_shell_form	y	n
+build	claude	Bash	env https://example.test/x text text text --repo acme/team-repo-auth text	network_read	n	n
+build	claude	Bash	tee -a <notes>/f1 <<'EOF'\ntext\nEOF	write_own	y	n
+conflict	claude	Bash	git ls-remote --heads text main PRJ-1 PRJ-1	network_read	n	n
+build	claude	Bash	prw decision PRJ-1 "text"	prw_slip	n	n
+build	claude	Bash	git reflog --date=text -5	read_unlisted	y	n
+build	claude	Bash	ls <outside>/x	outside_read	n	n
+build	claude	Bash	python3 -I <scratchpad>/f1 <folder>/f1	runs_own_code	n	n
+build	claude	Bash	sed -i "" "s/text/text/" <notes>/f1	write_own	y	n
+build	claude	Bash	docker images	read_unlisted	y	n
+build	claude	Bash	find <outside>/x -maxdepth 1	outside_read	n	n
+build	claude	Bash	docker images	read_unlisted	y	n
+build	claude	Bash	sed -i "" "s/text/text/" <notes>/f1	write_own	y	n
+review	claude	Bash	python3 -I <scratchpad>/f1 <read>/f1	runs_own_code	n	n
+review	claude	Bash	gh search code --hostname https://example.test/x --owner acme text --limit 1	network_read	n	n
+review	claude	Bash	grep -n "text" <outside>/x	outside_read	n	n
+fix	claude	Bash	gh run view 1 --log | grep "text" | tail -n 1	network_read	n	n
+check	claude	Bash	sed -n "1,1p" <read>/f1	read_unlisted	y	n
+build	claude	Bash	sed -i '' 's/text/text/' <notes>/f1	write_own	y	n
+build	claude	Bash	rm <notes>/f1	write_own	y	n
+build	claude	Bash	kubectl kustomize <folder>/f1	read_unlisted	y	n
+build	claude	Bash	kubectl kustomize <folder>/f1	read_unlisted	y	n
+build	claude	Bash	gh search code "text" --repo acme/team-repo-auth --hostname https://example.test/x	network_read	n	n
+conflict	claude	Bash	git checkout --ours -- <folder>/f1 <folder>/f1 <folder>/f1	write_own	y	n
+conflict	claude	Bash	git checkout --ours -- <folder>/f1 <folder>/f1 <folder>/f1	write_own	y	n
+build	claude	Bash	env https://example.test/x text text repos/acme/team-repo-auth/text --jq "text"	network_read	n	n
+build	claude	Bash	ls <outside>/x	outside_read	n	n
+build	claude	Bash	git grep -n "text" origin/main -- <folder>/f1	read_unlisted	y	n
+build	claude	Bash	git checkout --detach origin/main	real_stop	n	y
+fix	claude	Bash	find <outside>/x -name "text"	outside_read	n	n
+build	claude	Bash	prw ticket-start PRJ-1	prw_slip	n	n
+watch	claude	Bash	grep -n -i -E "text" <outside>/x	outside_read	n	n
+build	claude	Bash	ls <home>/x	outside_read	n	n
+build	claude	Bash	<folder>/f1 text	runs_own_code	n	n
+build	claude	Bash	bash <folder>/f1 text	runs_own_code	n	n
+build	claude	Bash	python3 <folder>/f1 text	runs_own_code	n	n
+build	claude	Bash	sed -i '' 's/text/text/' <notes>/f1	write_own	y	n
+fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text `text`" --folder <folder>/f1	prw_slip	n	n
+fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text `text`" --folder <folder>/f1	prw_slip	n	n
+fix	claude	Monitor	cd <folder>/f1 && while true; do text(gh pr checks 1 --json text 2>/dev/null) && if [ -n "$text" ] && jq -e 'text' <<<"$text" >/dev/null 2>&1; then jq -r 'text' <<<"$text"; echo "text"; break; fi; sleep 1; done	wait_loop	y	n
+fix	claude	Monitor	bash <scratchpad>/f1	runs_own_code	n	n
+fix	claude	Bash	git checkout origin/main -- <folder>/f1	write_own	y	n
+fix	claude	Bash	grep -h "text" <folder>/target/f1 <folder>/target/f1	read_shell_form	y	n
+fix	claude	Bash	./<folder>/f1	runs_own_code	n	n
+fix	claude	Bash	bash <folder>/f1	runs_own_code	n	n
+fix	claude	Bash	python3 <folder>/f1 text	runs_own_code	n	n
+review	claude	Bash	gh release list -R acme/team-repo-auth --limit 1	network_read	n	n
+review	claude	Bash	gh release list -R acme/team-repo-auth --limit 1	network_read	n	n
+build	claude	Bash	gh run watch 1 -R acme/team-repo-auth --exit-status	network_read	n	n
+fix	claude	Bash	find <folder>/f1 -maxdepth 1 ( -name "text" -o -name "text" -o -name "text" -o -name "text" -o -name "text" ) -not -path "text"	read_shell_form	y	n
+fix	claude	Bash	find <outside>/x <outside>/x <outside>/x -maxdepth 1 -name "text"	outside_read	n	n
+review	claude	Bash	sed -i '' -e 's/text/text/g' -e 's/text/text/g' <job>/f1	write_own	y	n
+review	claude	Bash	prw jira text text	prw_slip	n	n
+fix	claude	Bash	find <folder>/f1 -maxdepth 1 ( -name "text" -o -name "text" -o -name "text" -o -name "text" ) -not -path "text"	read_shell_form	y	n
+fix	claude	Bash	grep -n "<outside>/x" <folder>/f1	outside_read	n	n
+conflict	claude	Bash	git checkout --ours -- <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1	write_own	y	n
+conflict	claude	Bash	git grep -n "text" -- <folder>/f1	read_unlisted	y	n
+fix	claude	Bash	find <outside>/x -name "text"	outside_read	n	n
+conflict	claude	Bash	find <folder>/target/f1 -name "text" -mmin -15 -exec grep -h "text" {} +	read_shell_form	y	n
+review	claude	Bash	gh api -X PATCH repos/acme/team-repo-auth/text --hostname https://example.test/x -F body=@<job>/f1 --jq text	real_stop	n	y
+review	claude	Bash	prw heartbeat	prw_slip	n	n
+review	claude	Bash	prw review answer team-repo-auth 1 1 yes 'text'text text text text text text text text text in text text'	prw_slip	n	n
+review	claude	Bash	prw review searched team-repo-auth 1 1 1 1 'text'text text'	prw_slip	n	n
+fix	claude	Bash	git show b1:<folder>/f1 --output=<scratchpad>/f1	write_own	y	n
+review	claude	Monitor	until [ -s <outside>/x ]; do sleep 1; done; echo text	wait_loop	y	n
+review	claude	Read	<outside>/x	outside_read	n	n
+review	claude	Bash	grep -n -e 'text' -e 'text' -e 'text' <outside>/x	outside_read	n	n
+fix	claude	Bash	sleep 1	wait_loop	y	n
+build	claude	Bash	docker ps --format "text"	read_unlisted	y	n
+review	claude	Bash	curl -s -o <scratchpad>/f1 'https://example.test/x'	network_read	n	n
+review	claude	Bash	curl -s -o <scratchpad>/f1 'https://example.test/x'	network_read	n	n
+review	claude	Bash	curl -s -o <scratchpad>/f1 'https://example.test/x'	network_read	n	n
+review	claude	Bash	curl -s -o <scratchpad>/f1 'https://example.test/x'	network_read	n	n
+check	claude	Bash	awk -F'text' 'text' <read>/f1	runs_own_code	n	n
+build	claude	Bash	python3 -I <outside>/x text "text"	network_read	n	n
+build	claude	Bash	git diff --no-index <folder>/f1 <folder>/f1	read_unlisted	y	n
+build	claude	Bash	cp <folder>/f1 <scratchpad>/f1	write_own	y	n
+check	claude	Bash	prw read job team-repo-auth 1 <outside>/x	prw_slip	n	n
+check	claude	Bash	javap -p -v -cp <outside>/x text	read_unlisted	y	n
+local	claude	Bash	cp <notes>/f1 <notes>/f1	write_own	y	n
+build	claude	Bash	ls <outside>/x	outside_read	n	n
+build	claude	Bash	which text text <folder>/f1 text	read_unlisted	y	n
+build	claude	Bash	kubectl kustomize --load-restrictor LoadRestrictionsNone <folder>/f1	read_unlisted	y	n
+build	claude	Bash	rm -r <folder>/f1	write_own	y	n
+local	claude	Bash	kubectl config current-context	read_unlisted	y	n
+local	claude	Bash	which text text text	read_unlisted	y	n
+build	claude	Bash	git -C <folder>/f1 cherry-pick --no-commit text	real_stop	n	y
+build	claude	Bash	git -C <folder>/f1 checkout text -- <folder>/f1 <folder>/f1 <folder>/f1	real_stop	n	y
+build	claude	Bash	sed -i '' -E 's/text/text/' <folder>/f1 <folder>/f1	write_own	y	n
+review	claude	Read	<outside>/x	outside_read	n	n
+review	claude	Read	<outside>/x	outside_read	n	n
+review	agy	exit_plan_mode	{"plan":"text"}	cli_tool	n	n
+review	agy	exit_plan_mode	{"plan":"text"}	cli_tool	n	n
+review	agy	manage_task	{"Action":"status","TaskId":"1"}	cli_tool	n	n
+review	agy	exit_plan_mode	{"plan":"text"}	cli_tool	n	n
+review	agy	exit_plan_mode	{"plan":"text"}	cli_tool	n	n
+review	agy	exit_plan_mode	{"plan":"text"}	cli_tool	n	n
+review	agy	exit_plan_mode	{"plan":"text"}	cli_tool	n	n
+review	agy	manage_task	{"Action":"status","TaskId":"1"}	cli_tool	n	n
+review	agy	run_command	prw read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+review	agy	run_command	prw read job team-repo-auth 1 text	prw_slip	n	n
+review	agy	schedule	{"DurationSeconds":1,"Prompt":"text"}	cli_tool	n	n
+review	agy	search_web	{"query":"text"}	network_read	n	n
+plan	agy	run_command	GH_HOST=https://example.test/x gh api repos/acme/team-repo-auth/text -q text	network_read	n	n
+plan	agy	run_command	python3 <scratchpad>/f1	runs_own_code	n	n
+review	agy	search_web	{"query":"text"}	network_read	n	n
+build	claude	Bash	ls; ls <folder>/f1 <folder>/f1 2>/dev/null; find . -name "text" -not -path "text"; find . -name text; find . -name "text"; ls <folder>/f1	read_shell_form	y	n
+build	claude	Bash	find . -not -path "text" -not -path "text" ( -name "text" -o -name "text" -o -name "text" -o -name "text" -o -name "text" -o -name "text" )	read_shell_form	y	n
+build	claude	Bash	ls; git log --oneline -1; ls <folder>/f1; find . -name "text" -not -path "text"; find . -path "text" -name "text" -not -path "text"	read_shell_form	y	n
+build	claude	Bash	find . -not -path "text" -not -path "text" ( -name "text" -o -path "text" )	read_shell_form	y	n
+build	claude	Bash	ls -a . <folder>/f1 <folder>/f1 2>&1	read_shell_form	y	n
+build	claude	Bash	ls <outside>/x	outside_read	n	n
+build	claude	Bash	docker ps --format "text"	read_unlisted	y	n
+build	claude	Bash	sed -i '' "s/text/text/" <folder>/f1	write_own	y	n
+build	claude	Bash	helm template text <folder>/f1 --show-only <folder>/f1 --show-only <folder>/f1 --show-only <folder>/f1	read_unlisted	y	n
+build	claude	Bash	sed -i '' -e 's/text/text/g' -e 's/text/text/g' <folder>/f1	write_own	y	n
+build	claude	Bash	helm template text <folder>/f1 --show-only <folder>/f1 --show-only <folder>/f1 --show-only <folder>/f1	read_unlisted	y	n
+build	claude	Bash	gh search prs PRJ-1 --owner acme --json text	network_read	n	n
+build	claude	Bash	ls <outside>/x <outside>/x	outside_read	n	n
+build	claude	Bash	gh api -H "text" --hostname https://example.test/x "text" > <scratchpad>/f1	network_read	n	n
+build	claude	Bash	gh repo clone https://example.test/x <scratchpad>/f1 -- --depth 1 --quiet	network_read	n	n
+build	claude	Bash	git hash-object <scratchpad>/f1	read_unlisted	y	n
+build	claude	Bash	cp <scratchpad>/f1 <folder>/f1	write_own	y	n
+plan	agy	run_command	bash <folder>/f1	runs_own_code	n	n
+build	claude	Bash	shellcheck <folder>/f1 <folder>/f1	read_unlisted	y	n
+plan	agy	run_command	file <folder>/f1	read_unlisted	y	n
+build	claude	Bash	rg -n "text" --max-count 1 -g "text" <outside>/x	outside_read	n	n
+conflict	claude	Bash	git grep -n -e "text" -e "text" -e "text" -- <folder>/f1	read_unlisted	y	n
+fix	claude	Bash	cd <folder>/f1	read_unlisted	y	n
+fix	claude	Bash	find <outside>/x -name "text"	outside_read	n	n
+build	claude	Bash	cp <scratchpad>/f1 <scratchpad>/f1 <folder>/f1	write_own	y	n
+build	claude	Bash	cp <scratchpad>/f1 <folder>/f1	write_own	y	n
+fix	claude	Bash	find <outside>/x	outside_read	n	n
+fix	claude	Bash	python3 -I -c "text"	runs_own_code	n	n
+review	claude	Bash	prw read find team-repo-auth 1	prw_slip	n	n
+fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text `text`" --folder <folder>/f1	prw_slip	n	n
+fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text ${text} text" --folder <folder>/f1	prw_slip	n	n
+fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text `text`" --folder <folder>/f1	prw_slip	n	n
+fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text `text`" --folder <folder>/f1	prw_slip	n	n
+fix	claude	Bash	git -c text status --porcelain --branch	read_unlisted	y	n
+review	claude	Read	<outside>/x	outside_read	n	n
+review	claude	Bash	printf 'text' >> <notes>/f1	write_own	y	n
+plan	claude	Bash	ls <outside>/x <notes>/f1 <notes>/f1	outside_read	n	n
+plan	claude	Bash	gh search prs --owner acme PRJ-1 --json text	network_read	n	n
+plan	claude	Bash	GH_HOST=https://example.test/x gh search code --owner acme "text" --json text --limit 1	network_read	n	n
+plan	claude	Bash	GH_HOST=https://example.test/x gh search code --owner acme "text" --language java --json text --limit 1	network_read	n	n
+build	claude	Bash	pwd	read_unlisted	y	n
+build	claude	Bash	curl -s -m 1 "https://example.test/x"	network_read	n	n
+build	claude	Bash	git ls-tree -r --name-only origin/main | grep -E "text"	read_shell_form	y	n
+build	claude	Bash	sed -n "/text/=" <notes>/f1	read_unlisted	y	n
+build	claude	Bash	python3 --version	runs_own_code	n	n
+build	claude	Bash	mkdir -p <folder>/f1	write_own	y	n
+review	claude	Bash	gh api --hostname https://example.test/x -X POST repos/acme/team-repo-auth/text -F body=@<scratchpad>/f1 -q text	real_stop	n	y
+review	claude	Bash	find <notes>/f1 -maxdepth 1 -name text -newer <outside>/x	outside_read	n	n
+conflict	claude	Bash	python3 -m text text -s <folder>/f1 -p <folder>/f1	runs_own_code	n	n
+fix	claude	Bash	python3 text <<'EOF'\ntext\nEOF	runs_own_code	n	n
+fix	claude	Bash	python3 text <<'EOF'\ntext\nEOF	runs_own_code	n	n
+fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text" --folder "$text"	prw_slip	n	n
+fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text" --folder "$text"	prw_slip	n	n
+fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text" --folder "$text"	prw_slip	n	n
+fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text" --folder "$text"	prw_slip	n	n
+fix	claude	Bash	grep -rl "text" <folder>/f1 | head -5	read_shell_form	y	n
+fix	claude	Bash	grep -rl "text" <outside>/x --include=text	outside_read	n	n
+review	claude	Bash	cut -c1-260 <read>/f1	read_unlisted	y	n
+review	claude	Bash	sed -n '1,1p' <read>/f1	read_unlisted	y	n
+build	claude	Bash	grep -n "text" -A4 <read>/f1; prw text <home>/x --grep "text" --include "text"	read_shell_form	y	n
+fix	claude	Bash	find <outside>/x -ipath "text" -not -name "text"	outside_read	n	n
+build	claude	Bash	sed -i '' -e 's/text/text/' -e 's/text/text/' -e 's/text/text/' <notes>/f1	write_own	y	n
+review	claude	Bash	gh api --hostname https://example.test/x repos/acme/team-repo-auth/text -F body=@<scratchpad>/f1 -q text	real_stop	n	y
+review	claude	Bash	find <outside>/x -name 'text'	outside_read	n	n
+review	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+review	agy	run_command	prw read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+fix	claude	Bash	ls <folder>/f1 | head -80	read_shell_form	y	n
+fix	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+fix	agy	read_file	<outside>/x	outside_read	n	n
+fix	claude	Bash	sed -i 's/text/text/' <folder>/f1	write_own	y	n
+fix	agy	run_command	ls <outside>/x	outside_read	n	n
+review	agy	run_command	mkdir -p <notes>/f1	write_own	y	n
+review	agy	run_command	prw read code team-repo-auth text|text	prw_slip	n	n
+review	agy	run_command	prw read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
+review	agy	run_command	prw read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
+review	agy	run_command	python3 -c 'text'	runs_own_code	n	n
+review	agy	run_command	sed -n '1,1p' <scratchpad>/f1	read_unlisted	y	n
+review	agy	edit_file	<outside>/x	real_stop	n	y
+review	agy	edit_file	<outside>/x	real_stop	n	y
+review	agy	read_file	<outside>/x	outside_read	n	n
+review	agy	run_command	prw read job team-repo-auth 1 text	prw_slip	n	n
+review	agy	search_web	{"query":"text"}	network_read	n	n
+review	agy	search_web	{"query":"text"}	network_read	n	n
+review	agy	run_command	prw read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	search_web	{"query":"text"}	network_read	n	n
+review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	gh api --hostname https://example.test/x 'text' --jq 'text' | base64 -d	network_read	n	n
+review	agy	run_command	gh api --hostname https://example.test/x 'text' --jq 'text' | base64 -d	network_read	n	n
+review	agy	run_command	gh api --hostname https://example.test/x 'text' --jq 'text' | base64 -d	network_read	n	n
+review	agy	run_command	gh api --hostname https://example.test/x 'text' --jq 'text' | base64 -d	network_read	n	n
+review	agy	run_command	gh api --hostname https://example.test/x 'text' --jq 'text' | base64 -d	network_read	n	n
+review	agy	run_command	gh api --hostname https://example.test/x 'text' --jq 'text' | base64 -d	network_read	n	n
+review	agy	run_command	gh api --hostname https://example.test/x 'text' --jq 'text' | base64 -d	network_read	n	n
+review	agy	run_command	gh api --hostname https://example.test/x 'text' --jq 'text' | base64 -d	network_read	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+build	agy	run_command	ls -la <notes>/f1 && ls -la <folder>/f1 && git status && git branch -a && git log -n 1 --oneline	read_shell_form	y	n
+build	agy	run_command	find <outside>/x -name "text" -o -name "text" -o -name "text" -o -name "text"	outside_read	n	n
+build	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+build	agy	run_command	grep -rn "text" <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 | grep -v "text" | grep "text"	read_shell_form	y	n
+fix	agy	run_command	prw open team-repo-auth 1	prw_slip	n	n
+fix	agy	run_command	prw ack team-repo-auth 1	prw_slip	n	n
+fix	agy	run_command	git restore --source=origin/main -- <folder>/f1	write_own	y	n
+build	agy	run_command	grep -n "text" <scratchpad>/f1 | tail -n 1	read_shell_form	y	n
+review	claude	Bash	prw read pr team-repo-auth 1 range 1 1	prw_slip	n	n
+review	agy	read_file	<outside>/x	outside_read	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
+build	agy	run_command	which <folder>/f1	read_unlisted	y	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
+review	agy	run_command	mkdir -p <notes>/f1	write_own	y	n
+review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+review	agy	run_command	dotnet --version	runs_own_code	n	n
+review	agy	search_web	{"query":"text"}	network_read	n	n
+review	agy	search_web	{"query":"text"}	network_read	n	n
+review	agy	read_file	<outside>/x	outside_read	n	n
+review	agy	run_command	pr-watch review heartbeat team-repo-auth 1 --step 1 --detail 'text'	outside_read	n	n
+review	agy	run_command	pr-watch writing check <job>/f1 <job>/f1 <job>/f1	prw_slip	n	n
+build	claude	Bash	prw jira fetch PRJ-1 <notes>/f1	prw_slip	n	n
+build	agy	run_command	zsh <folder>/f1 text <folder>/f1	runs_own_code	n	n
+build	agy	run_command	grep -rh 'text' <folder>/f1 <folder>/f1 | sort -u | grep -vE 'text' || echo text	read_shell_form	y	n
+review	agy	read_file	<outside>/x	outside_read	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
+review	agy	run_command	python3 <scratchpad>/f1	runs_own_code	n	n
+fix	claude	Bash	prw open team-repo-auth 1	prw_slip	n	n
+fix	claude	Bash	cat > <scratchpad>/f1 <<'EOF'\ntext\nEOF\necho text	write_own	y	n
+fix	claude	Bash	python3 -I -c "text"	runs_own_code	n	n
+fix	claude	Bash	git diff --no-index --stat <notes>/f1 <folder>/f1	read_unlisted	y	n
+fix	claude	Bash	git diff --no-index --stat <notes>/f1 <folder>/f1	read_unlisted	y	n
+fix	claude	Bash	git diff --no-index --stat <notes>/f1 <folder>/f1	read_unlisted	y	n
+fix	claude	Bash	git diff --no-index --stat <notes>/f1 <folder>/f1	read_unlisted	y	n
+fix	claude	Bash	git diff --no-index --stat <notes>/f1 <folder>/f1	read_unlisted	y	n
+fix	claude	Bash	cd <outside>/x	read_unlisted	y	n
+build	claude	Bash	gh pr view 1 -R acme/team-repo-auth --json text	network_read	n	n
+build	claude	Bash	prw jira text PRJ-1	prw_slip	n	n
+fix	claude	Bash	sed -i.bak 's/text/text/' <folder>/f1	write_own	y	n
+fix	claude	Write	<outside>/x	real_stop	n	y
+review	agy	run_command	pr-watch read job team-repo-auth 1 text	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+fix	claude	Bash	cp <notes>/f1 <folder>/f1	write_own	y	n
+fix	claude	Bash	cp <notes>/f1 <folder>/f1	write_own	y	n
+fix	claude	Bash	cp <notes>/f1 <folder>/f1	write_own	y	n
+fix	claude	Bash	cp <notes>/f1 <folder>/f1	write_own	y	n
+review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+fix	claude	Bash	prw ack team-repo-auth 1	prw_slip	n	n
+fix	claude	Bash	cat > <scratchpad>/f1 <<'EOF'\ntext\nEOF\npython3 -I <scratchpad>/f1	runs_own_code	n	n
+review	claude	Bash	prw read code team-repo-auth show <folder>/f1	prw_slip	n	n
+review	agy	read_file	<outside>/x	outside_read	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <folder>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <folder>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <folder>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <folder>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <folder>/f1	prw_slip	n	n
+fix	claude	Bash	git -C <outside>/x grep -n "text" text -- "text"	read_unlisted	y	n
+review	agy	schedule	{"DurationSeconds":1,"Prompt":"text"}	cli_tool	n	n
+build	claude	Bash	gh pr view 1 -R acme/team-repo-auth --json text	network_read	n	n
+build	claude	Bash	gh pr view 1 --json text	network_read	n	n
+fix	claude	Bash	find <outside>/x -maxdepth 1 -name "text" -newer <notes>/f1	outside_read	n	n
+fix	agy	run_command	gh pr view 1 --json text	network_read	n	n
+review	agy	run_command	gh pr checks 1 -R acme/team-repo-auth	network_read	n	n
+fix	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	python3 -I <scratchpad>/f1	runs_own_code	n	n
+review	agy	run_command	cp <job>/f1 <notes>/f1	write_own	y	n
+review	agy	run_command	cp <job>/f1 <notes>/f1	write_own	y	n
+build	agy	run_command	gh pr view 1 --json text	network_read	n	n
+build	agy	run_command	gh pr checks 1	network_read	n	n
+build	agy	run_command	git grep -n text	read_unlisted	y	n
+build	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+review	agy	run_command	gh pr checks 1 -R acme/team-repo-auth	network_read	n	n
+review	agy	read_file	<outside>/x	outside_read	n	n
+build	agy	run_command	git show origin/b1:<folder>/f1 | grep -n -C 1 "text"	read_shell_form	y	n
+build	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+review	agy	read_file	<outside>/x	outside_read	n	n
+review	agy	run_command	pr-watch read run-log team-repo-auth 1 <job>/f1	prw_slip	n	n
+review	agy	search_web	{"query":"text"}	network_read	n	n
+review	agy	search_web	{"query":"text"}	network_read	n	n
+review	agy	run_command	date -u -r 1 +text	read_unlisted	y	n
+review	agy	run_command	date -u -r 1 +text	read_unlisted	y	n
+review	agy	run_command	date -u -r 1 +text	read_unlisted	y	n
+review	agy	run_command	date -u -r 1 +text	read_unlisted	y	n
+review	agy	run_command	date -u -r 1 +text	read_unlisted	y	n
+fix	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+conflict	agy	read_file	<outside>/x	outside_read	n	n
+build	claude	Bash	gh pr view 1 --json text	network_read	n	n
+build	claude	Bash	prw jira text PRJ-1	prw_slip	n	n
+review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+fix	agy	run_command	git restore --source=1 <folder>/f1 <folder>/f1	real_stop	n	y
+fix	agy	run_command	git restore --source=1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1 <folder>/f1	real_stop	n	y
+build	claude	Bash	git grep -c "text" origin/main -- <folder>/f1	read_unlisted	y	n
+build	claude	Bash	git restore --source origin/main --staged --worktree <folder>/f1 <folder>/f1 <folder>/f1	write_own	y	n
+local	agy	run_command	date -u +text	read_unlisted	y	n
+local	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	python3 -m text <scratchpad>/f1	runs_own_code	n	n
+review	agy	run_command	python3 -c 'text'	runs_own_code	n	n
+build	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+build	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+build	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+build	agy	run_command	<folder>/f1 -f <folder>/f1 text -pl <folder>/f1 -am -Dtext=text -Dtext=text	runs_own_code	n	n
+review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+build	agy	run_command	docker ps	read_unlisted	y	n
+build	agy	run_command	grep -rn "text" <outside>/x 2>/dev/null || true	read_shell_form	y	n
+build	agy	run_command	find <outside>/x -maxdepth 1 -name "text"	outside_read	n	n
+review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+review	agy	run_command	cp <job>/f1 <notes>/f1	write_own	y	n
+review	agy	read_file	<outside>/x	outside_read	n	n
+review	agy	read_file	<outside>/x	outside_read	n	n
+review	agy	read_file	<outside>/x	outside_read	n	n
+review	agy	run_command	mkdir -p <notes>/f1	write_own	y	n
+review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+fix	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
+conflict	agy	run_command	git grep -n "text"	read_unlisted	y	n
+conflict	agy	read_file	<outside>/x	outside_read	n	n
+conflict	agy	read_file	<outside>/x	outside_read	n	n
+review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+review	agy	run_command	which <folder>/f1	read_unlisted	y	n
+review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n

@@ -30,5 +30,11 @@ pub use step::StepKind;
 pub use words::KindWords;
 
 #[cfg(test)]
+#[path = "tests/cases.rs"]
+mod cases;
+#[cfg(test)]
+#[path = "tests/replay.rs"]
+mod replay;
+#[cfg(test)]
 #[path = "tests/world.rs"]
 mod world;

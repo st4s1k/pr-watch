@@ -265,3 +265,155 @@ pub(crate) fn nothing_to_add(s: &World, step: &str) -> String {
     assert!(!hint.contains("lacks it"), "{hint}");
     hint
 }
+
+impl World {
+    pub(crate) fn work_dir(&self) -> PathBuf {
+        self.root.join("work")
+    }
+
+    pub(crate) fn job_dir(&self) -> PathBuf {
+        let dir = self.state_dir.join("jobs").join("job-1");
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    }
+
+    pub(crate) fn other_job_dir(&self) -> PathBuf {
+        let dir = self.state_dir.join("jobs").join("job-2");
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    }
+
+    pub(crate) fn scratchpad_for(cli: Cli, cwd: &Path, session: &str) -> PathBuf {
+        cli.provider()
+            .scratchpad_folder(cwd, session.parse::<prw_types::ConversationId>().ok())
+            .expect("scratchpad folder")
+    }
+
+    pub(crate) fn target_dir(&self) -> PathBuf {
+        let dir = self.work_dir().join("target");
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    }
+}
+
+pub(crate) fn outside_dir() -> String {
+    if cfg!(windows) {
+        "C:/prw-guard-outside".into()
+    } else {
+        "/var/prw-guard-outside".into()
+    }
+}
+
+pub(crate) fn read_dir() -> String {
+    if cfg!(windows) {
+        "C:/prw-guard-read".into()
+    } else {
+        "/var/prw-guard-read".into()
+    }
+}
+
+pub(crate) fn notes_dir() -> String {
+    if cfg!(windows) {
+        "C:/prw-guard-notes".into()
+    } else {
+        "/var/prw-guard-notes".into()
+    }
+}
+
+pub(crate) fn home_dir() -> String {
+    "~/prw-guard-home".into()
+}
+
+pub(crate) fn limits_full(s: &World, kind: &str) -> String {
+    let work = s.work_dir().to_string_lossy().into_owned();
+    let job = s.job_dir().to_string_lossy().into_owned();
+    let read_only = read_dir();
+    let notes = notes_dir();
+    let prw = if kind == "review" {
+        "pr-watch"
+    } else {
+        "ticket-workflow"
+    };
+    let (folders, read, jira_keys, tickets_dir): (Vec<String>, Vec<String>, Vec<&str>, String) =
+        match kind {
+            "review" => (vec![job], vec![work, read_only], vec![], notes),
+            "fix" => (
+                vec![work],
+                vec![read_only, notes],
+                vec!["PRJ-1"],
+                String::new(),
+            ),
+            "plan" | "build" | "local" => (
+                vec![work, notes],
+                vec![read_only],
+                vec!["PRJ-1"],
+                String::new(),
+            ),
+            "conflict" | "check" => (vec![work], vec![read_only], vec!["PRJ-1"], String::new()),
+            _ => (vec![work], vec![read_only], vec![], String::new()),
+        };
+    json!({
+        "kind": kind,
+        "folders": folders,
+        "read": read,
+        "jira_keys": jira_keys,
+        "tickets_dir": tickets_dir,
+        "prw": prw,
+    })
+    .to_string()
+}
+
+pub(crate) fn claude_tool(tool: &str, arg: &str, cwd: &str, session: &str) -> Value {
+    let input = match tool {
+        "Bash" | "Monitor" => json!({"command": arg}),
+        "Read" | "Write" | "Edit" => json!({"file_path": arg}),
+        _ => json!({"arg": arg}),
+    };
+    json!({
+        "tool_name": tool,
+        "tool_input": input,
+        "cwd": cwd,
+        "session_id": session,
+    })
+}
+
+pub(crate) fn agy_tool(tool: &str, arg: &str, cwd: &str, session: &str) -> Value {
+    let input = match tool {
+        "run_command" => json!({"CommandLine": arg, "Cwd": cwd}),
+        "read_file" => json!({"AbsolutePath": arg}),
+        "edit_file" | "write_file" => json!({"TargetFile": arg}),
+        "call_mcp_tool" => {
+            let (server, name) = arg.split_once(' ').unwrap_or((arg, "call"));
+            json!({"ServerName": server, "ToolName": name})
+        }
+        _ => serde_json::from_str::<Value>(arg).unwrap_or_else(|_| json!({"arg": arg})),
+    };
+    json!({
+        "toolCall": {"name": tool, "args": input},
+        "conversationId": session,
+        "cwd": cwd,
+    })
+}
+
+pub(crate) fn mcp_call(cli: Cli, server: &str, tool_name: &str, cwd: &str, session: &str) -> Value {
+    match cli {
+        Cli::Claude => claude_tool(&format!("mcp__{server}__{tool_name}"), "", cwd, session),
+        Cli::Agy => agy_tool(
+            "call_mcp_tool",
+            &format!("{server} {tool_name}"),
+            cwd,
+            session,
+        ),
+    }
+}
+
+pub(crate) fn tool_call_for(cli: Cli, tool: &str, arg: &str, cwd: &str, session: &str) -> Value {
+    match cli {
+        Cli::Claude => claude_tool(tool, arg, cwd, session),
+        Cli::Agy => agy_tool(tool, arg, cwd, session),
+    }
+}
+
+pub(crate) fn check_for(cli: Cli, s: &World, limits: &str, call: &Value) -> Said {
+    hook_for(cli, nowhere, s, limits, call)
+}

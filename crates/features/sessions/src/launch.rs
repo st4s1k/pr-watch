@@ -775,7 +775,7 @@ impl<'a> Launcher<'a> {
         env
     }
 
-    fn read_folders(&self, kind: Kind, on_ticket: bool) -> Vec<String> {
+    pub fn read_folders(&self, kind: Kind, on_ticket: bool) -> Vec<String> {
         let copies = self.state_dir.join("skills");
         let plugin = self.state_dir.session_skills();
         if on_ticket {

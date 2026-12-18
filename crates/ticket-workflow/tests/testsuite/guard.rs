@@ -2090,3 +2090,337 @@ fn two_concurrent_hook_processes_refusing_at_once_lose_no_week_count() {
     assert_eq!(stats["total"], 10);
     assert_eq!(stats["missing"]["yq"], 10);
 }
+
+struct DocSource {
+    skill: String,
+    rel_dir: std::path::PathBuf,
+    text: String,
+}
+
+fn collect_skill_docs(root: &Path, skill: &str) -> Vec<DocSource> {
+    let base = root.join(skill);
+    let mut docs = Vec::new();
+    let skill_md = base.join("SKILL.md");
+    if let Ok(text) = fs::read_to_string(&skill_md) {
+        docs.push(DocSource {
+            skill: skill.to_string(),
+            rel_dir: std::path::PathBuf::new(),
+            text,
+        });
+    }
+    let refs_dir = base.join("references");
+    if refs_dir.is_dir() {
+        collect_md_tree(
+            &refs_dir,
+            &std::path::PathBuf::from("references"),
+            skill,
+            &mut docs,
+        );
+    }
+    docs
+}
+
+fn collect_md_tree(dir: &Path, rel: &Path, skill: &str, docs: &mut Vec<DocSource>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        let next_rel = rel.join(&name);
+        if path.is_dir() {
+            collect_md_tree(&path, &next_rel, skill, docs);
+        } else if path.extension().and_then(|e| e.to_str()) == Some("md") {
+            if let Ok(text) = fs::read_to_string(&path) {
+                docs.push(DocSource {
+                    skill: skill.to_string(),
+                    rel_dir: rel.to_path_buf(),
+                    text,
+                });
+            }
+        }
+    }
+}
+
+fn clean_path_token(raw: &str) -> &str {
+    raw.trim_start_matches(['`', '\'', '"', ',', ';', '('])
+        .trim_end_matches(['`', '\'', '"', ',', ';', ')', '.', ':'])
+}
+
+fn normalize_dots(path: &Path) -> Option<std::path::PathBuf> {
+    let mut out = std::path::PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            std::path::Component::ParentDir => {
+                if !out.pop() {
+                    return None;
+                }
+            }
+            std::path::Component::CurDir => {}
+            other => out.push(other),
+        }
+    }
+    Some(out)
+}
+
+fn push_skill_roots(
+    skill: &str,
+    sub: &str,
+    home: &Path,
+    state: &prw_types::statedir::StateDir,
+    targets: &mut Vec<std::path::PathBuf>,
+) {
+    if prw_types::paths::SESSION_ONLY.contains(&skill) {
+        targets.push(state.session_skills().join("skills").join(skill).join(sub));
+        targets.push(state.join("skills").join(skill).join(sub));
+    } else {
+        targets.push(home.join(".claude/skills").join(skill).join(sub));
+        targets.push(state.join("skills").join(skill).join(sub));
+    }
+}
+
+fn extract_readable_paths(
+    doc: &DocSource,
+    skills_root: &Path,
+    home: &Path,
+    state: &prw_types::statedir::StateDir,
+) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for line in doc.text.lines() {
+        let mut search_from = 0usize;
+        while let Some(pos) = line[search_from..].find('`') {
+            let start = search_from + pos + 1;
+            let Some(end_rel) = line[start..].find('`') else {
+                break;
+            };
+            let span = &line[start..start + end_rel];
+            let before = &line[..search_from + pos];
+            search_from = start + end_rel + 1;
+            let negated = before.ends_with("(not ") || before.ends_with("not ");
+            if negated {
+                continue;
+            }
+            let tok = clean_path_token(span);
+            if tok.contains('*') || tok.contains('<') || tok.contains('{') || tok.contains("...") {
+                continue;
+            }
+            if tok == "TEAM.md" && doc.skill.is_empty() {
+                out.push(home.join(".claude/skills/ticket-workflow/TEAM.md"));
+            } else if let Some(rest) = tok.strip_prefix("~/.claude/skills/") {
+                out.push(home.join(".claude/skills").join(rest));
+            } else if let Some(rest) = tok.strip_prefix("~/.pr-watch/skills/") {
+                out.push(state.join("skills").join(rest));
+            } else if let Some(rest) = tok.strip_prefix("~/.pr-watch/session-skills/") {
+                out.push(state.session_skills().join(rest));
+            } else if let Some(rest) = tok.strip_prefix("~/.pr-watch/tickets/") {
+                out.push(state.tickets().join(rest));
+            } else if let Some(rest) = tok.strip_prefix("~/") {
+                let package_cache = rest.starts_with(".m2")
+                    || rest.starts_with(".nuget")
+                    || rest.starts_with(".gradle")
+                    || rest.starts_with(".cargo")
+                    || rest.starts_with("go/pkg/mod");
+                let forbidden_or_example = rest.starts_with(".pr-watch/checkouts")
+                    || rest.starts_with(".config/")
+                    || rest.starts_with(".claude/projects")
+                    || rest == "Workspace";
+                if !package_cache && !forbidden_or_example {
+                    out.push(home.join(rest));
+                }
+            } else if !doc.skill.is_empty() && tok.starts_with("references/") {
+                push_skill_roots(&doc.skill, tok, home, state, &mut out);
+            } else if !doc.skill.is_empty() && tok.starts_with("../") {
+                let candidate = Path::new(&doc.skill).join(&doc.rel_dir).join(tok);
+                if let Some(norm) = normalize_dots(&candidate) {
+                    let mut comps = norm.components();
+                    if let Some(std::path::Component::Normal(target_skill)) = comps.next() {
+                        let rest: std::path::PathBuf = comps.collect();
+                        let s_name = target_skill.to_string_lossy();
+                        let r_str = rest.to_string_lossy();
+                        if doc.rel_dir.as_os_str().is_empty()
+                            || s_name.as_ref() != doc.skill
+                            || skills_root.join(&norm).exists()
+                        {
+                            push_skill_roots(&s_name, &r_str, home, state, &mut out);
+                        } else {
+                            let from_root = Path::new(&doc.skill).join(tok);
+                            if let Some(sibling) = normalize_dots(&from_root) {
+                                let mut s_comps = sibling.components();
+                                if let Some(std::path::Component::Normal(sib_skill)) =
+                                    s_comps.next()
+                                {
+                                    let sib_rest: std::path::PathBuf = s_comps.collect();
+                                    push_skill_roots(
+                                        &sib_skill.to_string_lossy(),
+                                        &sib_rest.to_string_lossy(),
+                                        home,
+                                        state,
+                                        &mut out,
+                                    );
+                                }
+                            } else {
+                                push_skill_roots(&doc.skill, &r_str, home, state, &mut out);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn test_outside_root() -> &'static str {
+    if cfg!(windows) {
+        "C:/prw-test-read-check"
+    } else {
+        "/var/prw-test-read-check"
+    }
+}
+
+fn find_unreadable_paths(
+    kind: Kind,
+    s: &Sandbox,
+    skills_root: &Path,
+    extra_docs: &[DocSource],
+) -> Vec<String> {
+    use prw_adapters::notify::HostNotifier;
+    use prw_adapters::programs::HostPrograms;
+    use prw_adapters::provider::HostProvider;
+    use prw_adapters::session::sessionhost::SessionHost;
+    use prw_guard::{Frame, KindWords};
+    use prw_sessions::launch::Launcher;
+    use prw_types::statedir::StateDir;
+    use std::collections::BTreeSet;
+
+    let root = test_outside_root();
+    let test_home = std::path::PathBuf::from(format!("{root}/home"));
+    let state_dir = StateDir::new(format!("{root}/state"));
+    let folder = format!("{root}/work");
+    let tickets_root = format!("{root}/tickets");
+    let sessions = SessionHost::new(&state_dir);
+    let launcher = Launcher::of(
+        &state_dir,
+        &sessions,
+        &HostPrograms,
+        &HostProvider,
+        &HostNotifier,
+    );
+    let on_ticket = kind.on_ticket() && matches!(kind, Kind::Plan | Kind::Build | Kind::Local);
+    let mut read = launcher.read_folders(kind, on_ticket);
+    let mut folders = vec![folder.clone()];
+    let ticket_work = state_dir.tickets().join("PRJ-1");
+    if on_ticket {
+        folders.push(ticket_work.display().to_string());
+    } else if matches!(kind, Kind::Fix) {
+        read.push(ticket_work.display().to_string());
+    }
+    let lim = json!({
+        "kind": kind.word(),
+        "folders": folders,
+        "read": read,
+        "jira_keys": ["PRJ-1"],
+        "tickets_dir": if matches!(kind, Kind::Review) {
+            tickets_root
+        } else {
+            String::new()
+        },
+        "prw": kind.binary(),
+    })
+    .to_string();
+
+    let mut docs = Vec::new();
+    for skill in prw_guard::spec(kind).skills {
+        docs.extend(collect_skill_docs(skills_root, skill));
+    }
+    if let Some(frame) = Frame::of_kind(kind) {
+        docs.push(DocSource {
+            skill: String::new(),
+            rel_dir: std::path::PathBuf::new(),
+            text: frame.text_in(&state_dir),
+        });
+    }
+    docs.push(DocSource {
+        skill: String::new(),
+        rel_dir: std::path::PathBuf::new(),
+        text: KindWords(kind).block(),
+    });
+    docs.extend(extra_docs.iter().map(|d| DocSource {
+        skill: d.skill.clone(),
+        rel_dir: d.rel_dir.clone(),
+        text: d.text.clone(),
+    }));
+
+    let mut unique = BTreeSet::new();
+    for doc in &docs {
+        for path in extract_readable_paths(doc, skills_root, &test_home, &state_dir) {
+            unique.insert(path.to_string_lossy().into_owned());
+        }
+    }
+
+    let home_str = test_home.to_string_lossy().into_owned();
+    let mut failures = Vec::new();
+    for p_str in unique {
+        let call = json!({
+            "tool_name": "Read",
+            "tool_input": {"file_path": p_str},
+            "cwd": folder,
+        })
+        .to_string();
+        let out = s.prw_with(
+            &[("HOME", &home_str), ("USERPROFILE", &home_str)],
+            &call,
+            &["guard", &lim],
+        );
+        if refused(&out) {
+            failures.push(format!("{} {}: {}", kind.word(), p_str, out.err.trim()));
+        }
+    }
+    failures
+}
+
+#[test]
+fn read_folders_cover_every_path_each_kind_is_told_to_read() {
+    let skills_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills-prw");
+    let review_bin = testkit::sibling_bin(Path::new(PRW), "pr-watch", "pr-watch");
+    for kind in guarded_kinds() {
+        let s = if kind == Kind::Review {
+            Sandbox::new(review_bin.to_str().unwrap())
+        } else {
+            Sandbox::new(PRW)
+        };
+        let failures = find_unreadable_paths(kind, &s, &skills_root, &[]);
+        assert!(
+            failures.is_empty(),
+            "read-folder gaps for {}:\n{}",
+            kind.word(),
+            failures.join("\n")
+        );
+    }
+}
+
+#[test]
+fn planted_skill_path_outside_read_folders_fails_read_check() {
+    let skills_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills-prw");
+    let review_bin = testkit::sibling_bin(Path::new(PRW), "pr-watch", "pr-watch");
+    let s = Sandbox::new(review_bin.to_str().unwrap());
+    let planted = vec![DocSource {
+        skill: "prw-pr-review".into(),
+        rel_dir: std::path::PathBuf::new(),
+        text: "Read `~/.claude/skills/unlisted-skill/secret.md` and `../unlisted-skill/SKILL.md`."
+            .into(),
+    }];
+    let failures = find_unreadable_paths(Kind::Review, &s, &skills_root, &planted);
+    assert!(
+        failures
+            .iter()
+            .any(|f| f.contains("unlisted-skill/secret.md")),
+        "missing expected failure on explicit unlisted path: {failures:#?}"
+    );
+    assert!(
+        failures
+            .iter()
+            .any(|f| f.contains("unlisted-skill/SKILL.md")),
+        "missing expected failure on relative unlisted path: {failures:#?}"
+    );
+}

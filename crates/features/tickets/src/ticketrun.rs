@@ -216,30 +216,42 @@ impl TicketRun<'_> {
     }
 
     pub fn begin_plan(&self, conn: &mut Db, key: &str, row: &Value) -> Result<String, Error> {
+        self.begin_plan_in(&Direct::on(conn), key, row)
+    }
+
+    pub(crate) fn begin_plan_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        row: &Value,
+    ) -> Result<String, Error> {
         let state_dir = self.state_dir;
-        let ticket = Ticket::of(conn, key);
-        if !ticket.sessions(conn).is_empty() {
-            return Ok(format!("{key}: a session works on it"));
-        }
-        if let Some(line) = ticket.on_it(state_dir, conn, self.branches)? {
-            return Err(Error::Refused(line));
-        }
-        if let Some(session) = ticket.last_session(conn) {
-            self.go_on(
-                conn,
-                &ticket,
+        let last = lane.read(|conn| {
+            let ticket = Ticket::of(conn, key);
+            if !ticket.sessions(conn).is_empty() {
+                return Ok(Err(format!("{key}: a session works on it")));
+            }
+            if let Some(line) = ticket.on_it(state_dir, conn, self.branches)? {
+                return Err(Error::Refused(line));
+            }
+            Ok::<_, Error>(Ok(ticket.last_session(conn)))
+        })??;
+        let last = match last {
+            Ok(last) => last,
+            Err(busy) => return Ok(busy),
+        };
+        if let Some(session) = last {
+            self.go_on_in(
+                lane,
+                key,
                 &session,
                 "Go on with the plan: the ticket is yours to work on again.",
             )?;
             return Ok(format!("{key}: session {} goes on", session.id));
         }
-        let work = self.work_for(conn, key, row)?;
+        let work = self.work_for_in(lane, key, row)?;
         let launcher = self.launcher();
-        Ok(work.launch_plan(&launcher, state_dir, conn, row, true)?)
-    }
-
-    fn work_for(&self, conn: &mut Db, key: &str, row: &Value) -> Result<Work, Error> {
-        self.work_for_in(&Direct::on(conn), key, row)
+        Ok(lane.read(|conn| work.launch_plan(&launcher, state_dir, conn, row, true))??)
     }
 
     fn work_for_in(&self, lane: &impl Lane, key: &str, row: &Value) -> Result<Work, Error> {
@@ -301,16 +313,6 @@ impl TicketRun<'_> {
         }
         self.go_on_in(lane, key, last, last.go_on_words())?;
         Ok(last.id.to_string())
-    }
-
-    pub(crate) fn go_on(
-        &self,
-        conn: &mut Db,
-        ticket: &Ticket,
-        session: &Record,
-        text: &str,
-    ) -> Result<(), Error> {
-        self.go_on_in(&Direct::on(conn), ticket.key(), session, text)
     }
 
     pub(crate) fn go_on_in(

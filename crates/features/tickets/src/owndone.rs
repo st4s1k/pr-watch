@@ -4,6 +4,7 @@ use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use serde_json::Value;
+use std::sync::Arc;
 
 use crate::claims::{Claims, GiveBack};
 use crate::prs::{self, Pr};
@@ -35,9 +36,10 @@ impl OwnDone<'_> {
     }
 
     pub(crate) fn run(&self, conn: &mut Db) -> Vec<String> {
+        let reg = Arc::new(self.reg.clone());
         let back = GiveBack {
             run: self.run,
-            reg: self.reg,
+            reg: &reg,
             by: Who::Check,
             now: self.now,
             take: false,

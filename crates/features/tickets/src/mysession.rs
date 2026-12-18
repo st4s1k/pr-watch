@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::read::Read;
 use crate::ticketrun::TicketRun;
 use crate::Error;
@@ -7,6 +9,7 @@ use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_sessions::compose::Compose;
+use prw_sessions::lane::Lane;
 use prw_sessions::mine::Mine;
 use prw_sessions::record::Record;
 use prw_store::registry::Registry;
@@ -65,15 +68,8 @@ impl MySession<'_> {
         })
     }
 
-    pub fn start(
-        &self,
-        reg: &Registry,
-        conn: &mut Db,
-        key: &str,
-        now: i64,
-    ) -> Result<String, Error> {
+    fn named(&self, conn: &Db, key: &str) -> Result<(String, bool), Error> {
         let state_dir = self.run.state_dir;
-        let skill = Instructions { state_dir }.mine_usable()?;
         let data = Read::kept(conn);
         let rows = read::all(&data);
         let row = rows
@@ -99,6 +95,20 @@ impl MySession<'_> {
             .unwrap_or_else(|| {
                 Work::pick_repo(state_dir, conn, self.run.branches, self.run.reads, row)
             });
+        Ok((named, Claims::held(conn, key).is_none()))
+    }
+
+    pub fn start_in(
+        &self,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
+        key: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        let state_dir = self.run.state_dir;
+        let skill = Instructions { state_dir }.mine_usable()?;
+        let (named, made) = lane.read(|conn| self.named(conn, key))??;
+        let settings = Settings::of(state_dir);
         let repo = named
             .parse()
             .ok()
@@ -110,9 +120,8 @@ impl MySession<'_> {
         })?;
         let folder = repo.your_folder_or_why()?;
         let page = Compose::write_mine(state_dir, &named, key, &skill)?;
-        let made = Claims::held(conn, key).is_none();
         let claims = self.run.claims();
-        claims.claim(reg, conn, key, Holder::Session(BY.into()), now)?;
+        claims.claim_in(lane, reg, key, Holder::Session(BY.into()), now)?;
         let prompt = format!("let's work on {key}");
         match Mine::of(
             state_dir,
@@ -133,7 +142,9 @@ impl MySession<'_> {
             }
             Err(why) => {
                 if made {
-                    claims.release(reg, conn, key, now).or_log("release claim");
+                    claims
+                        .release_in(lane, reg, key, now)
+                        .or_log("release claim");
                 }
                 Err(Error::Refused(format!("Your session did not open: {why}")))
             }

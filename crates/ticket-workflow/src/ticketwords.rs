@@ -289,12 +289,12 @@ impl TicketWords<'_> {
             reg: &registry,
             now: clock::now(),
         };
-        let done = if Press::whole(&conn, &button) {
-            press.run_whole(&mut conn, adapters.board(), &button)
-        } else {
-            let lane = prw_sessions::lane::Direct::on(&mut conn);
-            press.run_in(&lane, adapters.board(), button, &Value::Null)
-        };
+        let done = press.run_in(
+            &prw_sessions::lane::Direct::on(&mut conn),
+            adapters.board(),
+            button,
+            &Value::Null,
+        );
         let line = done.map_err(refused)?;
         let pressed = Caller::of(&conn).pressed(&self.args.words());
         Logs::new(self.app.state_dir()).line(log::ACTIONS, &pressed);

@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use prw_core::config::Settings;
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -162,33 +164,48 @@ impl Steps {
         note.save(conn, key)
     }
 
-    pub fn give(
+    fn by_of(&self, words: &str) -> Option<(By, By)> {
+        self.list
+            .iter()
+            .find(|step| step.words == words)
+            .map(|step| (step.by, step.planned))
+    }
+
+    pub fn give_in(
         claims: &Claims<'_>,
-        reg: &Registry,
-        conn: &mut Db,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
         key: &str,
         words: &str,
         now: i64,
     ) -> Result<String, Error> {
-        let steps = Self::of(claims.run.state_dir, conn, key);
-        let step = steps
-            .list
-            .iter()
-            .find(|step| step.words == words)
+        let state_dir = claims.run.state_dir;
+        let (by, planned, own) = lane
+            .read(|conn| {
+                Self::of(state_dir, conn, key)
+                    .by_of(words)
+                    .map(|(by, planned)| (by, planned, Claims::own_task(conn, key).is_some()))
+            })?
             .ok_or_else(|| Error::Refused(format!("{key} has no step \"{words}\"")))?;
-        let to = step.by.other();
-        if to == By::Agent && Claims::own_task(conn, key).is_some() {
-            claims.release(reg, conn, key, now)?;
+        let to = by.other();
+        if to == By::Agent && own {
+            claims.release_in(lane, reg, key, now)?;
         }
-        let mut note = Note::of(conn, key);
-        if step.planned == to {
-            note.owners.remove(words);
-        } else {
-            note.owners.insert(words.to_string(), to);
-        }
-        note.save(conn, key)?;
+        let (state, own_key, own_words) = (state_dir.clone(), key.to_string(), words.to_string());
+        lane.write(move |conn| {
+            if Self::of(&state, conn, &own_key).by_of(&own_words) != Some((by, planned)) {
+                return Err(Error::Stale);
+            }
+            let mut note = Note::of(conn, &own_key);
+            if planned == to {
+                note.owners.remove(&own_words);
+            } else {
+                note.owners.insert(own_words, to);
+            }
+            note.save(conn, &own_key)
+        })??;
         let line = format!("{key}: {words} · {}", to.label());
-        Ok(Self::own_if_yours(claims, reg, conn, key, now).unwrap_or(line))
+        Ok(Self::own_if_yours_in(claims, lane, reg, key, now).unwrap_or(line))
     }
 
     fn state(step: &TicketStep, conn: &Db, key: &str, prs: &[Pr]) -> &'static str {
@@ -294,10 +311,23 @@ impl Steps {
         key: &str,
         now: i64,
     ) -> Option<String> {
-        let steps = Self::of(claims.run.state_dir, conn, key);
-        let mine = steps.yours_only() && !steps.left().is_empty();
-        (mine && Claims::held(conn, key).is_none())
-            .then(|| claims.own(reg, conn, key, BY, WHY, now).ok())
+        Self::own_if_yours_in(claims, &Direct::on(conn), &Arc::new(reg.clone()), key, now)
+    }
+
+    fn own_if_yours_in(
+        claims: &Claims<'_>,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
+        key: &str,
+        now: i64,
+    ) -> Option<String> {
+        let mine = lane
+            .read(|conn| {
+                let steps = Self::of(claims.run.state_dir, conn, key);
+                steps.yours_only() && !steps.left().is_empty() && Claims::held(conn, key).is_none()
+            })
+            .ok()?;
+        mine.then(|| claims.own_in(lane, reg, key, BY, WHY, now).ok())
             .flatten()
     }
 }

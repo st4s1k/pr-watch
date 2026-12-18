@@ -10,7 +10,7 @@ use crate::failure;
 use crate::issue::Issue;
 use crate::qa::HEADING;
 use crate::section::Section;
-use crate::status::Status;
+use crate::status::{Status, Writer};
 
 const MARK: &str = "By hand (";
 
@@ -30,13 +30,13 @@ impl ByHand<'_> {
         json!({"type": "paragraph", "content": [{"type": "text", "text": said}]})
     }
 
-    pub fn carry(&self, story: &str, key: &str, text: &str) -> Result<(), Failure> {
+    pub fn carry(&self, story: &str, key: &str, text: &str) -> Result<Option<String>, Failure> {
         let story_key: TicketKey = story.parse()?;
         if Issue::status_comment_on(self.board, &story_key)
             .map_err(failure)?
             .is_none()
         {
-            return Ok(());
+            return Ok(None);
         }
         let status = Status {
             board: self.board,
@@ -45,10 +45,14 @@ impl ByHand<'_> {
             dry_run: false,
         };
         status
-            .edit(story, |doc| {
+            .sent(story, |doc| {
                 Ok(Self::with_line(doc, &Self::line(key, text)))
             })
-            .map(|_| ())
+            .map(Some)
+    }
+
+    pub fn keep_own(conn: &Db, own: &str) -> Result<(), Failure> {
+        Writer::keep(conn, own)
     }
 
     pub(crate) fn kept(old: &Value, body: &mut Value) {

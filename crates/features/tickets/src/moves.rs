@@ -55,6 +55,13 @@ struct Due<'a> {
     standin: bool,
 }
 
+fn failed(failure: prw_types::failure::Failure) -> Fail {
+    Fail::Failed {
+        status: None,
+        line: failure.line,
+    }
+}
+
 fn story_status<'a>(wanted: &'a [(&'static str, Row)]) -> Option<&'a str> {
     wanted
         .iter()
@@ -512,11 +519,24 @@ impl Moves<'_> {
         round: &Round,
         key: &str,
     ) -> Result<(), Fail> {
+        match self.handed(conn, board, round, key)? {
+            Some(own) => prw_jira::ByHand::keep_own(conn, &own).map_err(failed),
+            None => Ok(()),
+        }
+    }
+
+    fn handed(
+        &self,
+        conn: &Db,
+        board: &dyn TicketBoard,
+        round: &Round,
+        key: &str,
+    ) -> Result<Option<String>, Fail> {
         let (Some(story), Some(text)) = (
             round.story_of(key),
             LeftByHand::left(self.state_dir, conn, key),
         ) else {
-            return Ok(());
+            return Ok(None);
         };
         prw_jira::ByHand {
             board,
@@ -524,10 +544,7 @@ impl Moves<'_> {
             state_dir: self.state_dir,
         }
         .carry(story, key, &text)
-        .map_err(|failure| Fail::Failed {
-            status: None,
-            line: failure.line,
-        })
+        .map_err(failed)
     }
 
     fn make(
@@ -587,10 +604,6 @@ impl Moves<'_> {
         })
     }
 
-    pub(crate) fn carrying(conn: &Db, key: &str, point: &str) -> bool {
-        Self::asked_flag(conn, key, point).is_some_and(|flag| flag["carry"] == true)
-    }
-
     fn declined(
         &self,
         reg: &Registry,
@@ -626,85 +639,12 @@ impl Moves<'_> {
         (true, String::new())
     }
 
-    pub(crate) fn answer(
-        &self,
-        reg: &Registry,
-        conn: &mut Db,
-        board: &dyn TicketBoard,
-        claims: &Claims<'_>,
-        slot: Slot<'_>,
-        yes: bool,
-    ) -> (bool, String) {
-        let Slot { key, point } = slot;
-        let Some(mut flag) = Self::asked_flag(conn, key, point) else {
-            return (false, "There is nothing to move.".into());
-        };
-        if !yes {
-            return self.declined(reg, conn, slot, flag);
-        }
-        let text = |name: &str| flag[name].as_str().unwrap_or("").to_string();
-        let (issue, target) = (text("issue"), text("target"));
-        if let Err(fail) = board.check_login() {
-            return (false, fail.to_string());
-        }
-        let read = Read::kept(conn);
-        let columns = Columns::for_key(self.state_dir, conn, board, &read, &issue, clock::now());
-        let slot = Slot { key: &issue, point };
-        let moved = if flag["carry"] == true {
-            let round = Round {
-                rows: read::all(&read),
-                read: &read,
-                prs: Pr::by_ticket_as(conn, false),
-                delivered: Pr::merged_notes(conn),
-            };
-            self.hand_over(conn, board, &round, &issue)
-        } else {
-            Ok(())
-        }
-        .and_then(|()| {
-            (Mover { board }).to_status(slot, &target, "you said move", columns.as_ref())
-        });
-        match moved {
-            Ok(said) if said.starts_with(STUCK) => {
-                let from = Standing::of(&read, &issue).status;
-                Self::put(conn, key, &stuck(flag, &said, &from));
-                (true, String::new())
-            }
-            Ok(said) => {
-                if flag["carry"] == true {
-                    LeftByHand::clear(claims, reg, conn, key, clock::now());
-                }
-                let declined = flag["declined"].clone();
-                if declined.as_array().is_some_and(|list| !list.is_empty()) {
-                    flag = json!({"column": flag["column"], "step": flag["step"], "state": "declined", "declined": declined});
-                    Self::put(conn, key, &flag);
-                } else {
-                    self.clear(conn, key);
-                }
-                (
-                    true,
-                    if said.starts_with(PAST) {
-                        said
-                    } else {
-                        String::new()
-                    },
-                )
-            }
-            Err(fail) => (
-                false,
-                format!(
-                    "Move to {target} failed: {}",
-                    fail.to_string().chars().take(200).collect::<String>()
-                ),
-            ),
-        }
-    }
-
     pub(crate) fn answer_in(
         &self,
         reg: &Arc<Registry>,
         lane: &impl Lane,
         board: &dyn TicketBoard,
+        claims: &Claims<'_>,
         slot: Slot<'_>,
         yes: bool,
     ) -> Result<(bool, String), prw_sessions::Error> {
@@ -712,12 +652,7 @@ impl Moves<'_> {
         let Some(flag) = lane.read(|conn| Self::asked_flag(conn, key, point))? else {
             return Ok((false, "There is nothing to move.".into()));
         };
-        if yes && flag["carry"] == true {
-            return Ok((
-                false,
-                "A move that carries a part left by hand runs inside the writer".into(),
-            ));
-        }
+        let carry = flag["carry"] == true;
         let owned = (
             self.state_dir.clone(),
             Arc::clone(reg),
@@ -749,8 +684,30 @@ impl Moves<'_> {
         let read = lane.read(Read::kept)?;
         let columns = Columns::for_key_in(self.state_dir, lane, board, &read, &issue, clock::now());
         let slot = Slot { key: &issue, point };
-        let moved = (Mover { board }).to_status(slot, &target, "you said move", columns.as_ref());
-        let (state_dir, _, key, _) = owned;
+        let handed = if carry {
+            lane.read(|conn| {
+                let round = Round {
+                    rows: read::all(&read),
+                    read: &read,
+                    prs: Pr::by_ticket_as(conn, false),
+                    delivered: Pr::merged_notes(conn),
+                };
+                self.handed(conn, board, &round, &issue)
+            })?
+        } else {
+            Ok(None)
+        };
+        let moved = match handed {
+            Ok(own) => {
+                if let Some(own) = own {
+                    lane.write(move |conn| prw_jira::ByHand::keep_own(conn, &own))?
+                        .or_log("own comment note");
+                }
+                (Mover { board }).to_status(slot, &target, "you said move", columns.as_ref())
+            }
+            Err(fail) => Err(fail),
+        };
+        let (state_dir, reg, key, _) = owned;
         match moved {
             Ok(said) if said.starts_with(STUCK) => {
                 let from = Standing::of(&read, &issue).status;
@@ -759,6 +716,9 @@ impl Moves<'_> {
                 Ok((true, String::new()))
             }
             Ok(said) => {
+                if carry {
+                    LeftByHand::clear_in(claims, lane, &reg, &key, clock::now());
+                }
                 let declined = flag["declined"].clone();
                 lane.write(move |conn| {
                     if declined.as_array().is_some_and(|list| !list.is_empty()) {

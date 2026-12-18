@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use prw_action::action::TicketWord;
@@ -11,6 +12,7 @@ use prw_store::keep::Keep;
 use prw_tickets::event::StepEvent;
 use prw_tickets::ticket::Ticket;
 use prw_tickets::{Asked, Words};
+use prw_types::claim::{Claim, Holder};
 use serde_json::{json, Value};
 
 use super::TicketRoutes;
@@ -19,6 +21,10 @@ use crate::runtime::tests::{Lean, TestParts};
 
 const KEY: &str = "PRJ-7199";
 const SESSION: &str = "PRJ-7199-plan";
+
+fn home() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap())
+}
 
 async fn read_row(lean: &Lean) {
     lean.runtime
@@ -143,6 +149,188 @@ async fn a_jira_move_press_does_not_block_writer_while_jira_answers() {
     lean.end().await;
     assert!(free, "a write waited behind Jira");
     assert_eq!(answer.0, 400, "{}", answer.1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_carried_jira_move_press_does_not_block_writer_while_jira_answers() {
+    let (gate, hold) = chatroutes::holding();
+    let mut parts = TestParts::new();
+    parts.board = MockTicketBoard::new();
+    parts.board.expect_site().returning(String::new);
+    parts.board.expect_signed_in().returning(|| true);
+    parts.board.expect_check_login().returning(move || {
+        hold();
+        Err(Fail::NoLogin("no login".into()))
+    });
+    let lean = Lean::start("tickets-carry", parts).await;
+    lean.runtime
+        .write(|db| {
+            Keep::on(db)
+                .note_put(
+                    "jira-move",
+                    KEY,
+                    &json!({"state": "asked", "point": "hand", "issue": KEY, "target": "Closed",
+                        "column": "merged", "step": "done", "carry": true})
+                    .to_string(),
+                )
+                .unwrap();
+        })
+        .await
+        .unwrap();
+
+    let (free, answer) = chatroutes::call(
+        &lean,
+        &gate,
+        press(
+            TicketWord::JiraMove,
+            json!({"key": KEY, "point": "hand", "yes": true}),
+        ),
+    )
+    .await;
+
+    lean.end().await;
+    assert!(free, "a write waited behind Jira");
+    assert_eq!(answer.0, 400, "{}", answer.1);
+}
+
+async fn claimed_by(lean: &Lean, holder: Holder) {
+    lean.runtime
+        .write(move |db| {
+            let claim = Claim {
+                holder,
+                at: "2026-12-18T10:00:00Z".into(),
+            };
+            Keep::on(db)
+                .note_put(prw_store::claimed::NOTE, KEY, &claim.note().to_string())
+                .unwrap();
+        })
+        .await
+        .unwrap();
+}
+
+fn running(name: &str) {
+    let claude = home().join("claude");
+    std::fs::create_dir_all(claude.join("sessions")).unwrap();
+    std::env::set_var("CLAUDE_CONFIG_DIR", &claude);
+    std::fs::write(
+        claude.join("sessions/holder.json"),
+        json!({"pid": std::process::id(), "sessionId": "s-holder", "cwd": "/work/orders",
+            "name": name, "status": "idle",
+            "messagingSocketPath": home().join("holder.sock").display().to_string(),
+            "startedAt": 1_000, "updatedAt": 2_000})
+        .to_string(),
+    )
+    .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unclaim_press_does_not_block_writer_while_the_holder_is_told() {
+    let (gate, hold) = chatroutes::holding();
+    let mut parts = TestParts::new();
+    parts.claude.expect_message().returning(move |_, _, _| {
+        hold();
+        Ok("SENT".into())
+    });
+    let lean = Lean::start("tickets-unclaim", parts).await;
+    read_row(&lean).await;
+    running("PRJ-7199-orders");
+    claimed_by(&lean, Holder::Session("PRJ-7199-orders".into())).await;
+
+    let (free, answer) = chatroutes::call(
+        &lean,
+        &gate,
+        press(TicketWord::Unclaim, json!({"key": KEY})),
+    )
+    .await;
+
+    let held = lean
+        .runtime
+        .write(|db| prw_tickets::Claims::held(db, KEY))
+        .await
+        .unwrap();
+    lean.end().await;
+    assert!(free, "a write waited behind the session");
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(held, None, "the claim is given back");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_give_press_does_not_block_writer_while_the_session_ends() {
+    let (gate, hold) = chatroutes::holding();
+    let mut parts = TestParts::new();
+    parts.sessions = chatroutes::hosts(&hold);
+    parts.programs = chatroutes::pruning();
+    let lean = Lean::start("tickets-give", parts).await;
+    read_row(&lean).await;
+    plan_session(&lean, Cli::Claude).await;
+    let work = lean.state_dir.ticket_work(&KEY.parse().unwrap());
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(
+        work.join("plan.md"),
+        "## Steps\n\n- Agent: Build the cap\n- You: Check the cap on staging\n",
+    )
+    .unwrap();
+
+    let (free, answer) = chatroutes::call(
+        &lean,
+        &gate,
+        press(
+            TicketWord::Steps,
+            json!({"key": KEY, "does": "give", "step": "Build the cap"}),
+        ),
+    )
+    .await;
+
+    let own = lean
+        .runtime
+        .write(|db| prw_tickets::Claims::own_task(db, KEY))
+        .await
+        .unwrap();
+    lean.end().await;
+    assert!(free, "a write waited behind the host");
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert!(own.is_some(), "the ticket is your own task");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mine_press_does_not_block_writer_while_your_session_opens() {
+    let (gate, hold) = chatroutes::holding();
+    let mut parts = TestParts::new();
+    parts.sessions = chatroutes::hosts(&hold);
+    parts.programs = chatroutes::pruning();
+    let lean = Lean::start("tickets-mine", parts).await;
+    chatroutes::claude_installed();
+    let skill = home().join(".claude/skills/my-skill");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: my-skill\n---\n").unwrap();
+    let instructions = lean.state_dir.join("instructions");
+    std::fs::create_dir_all(&instructions).unwrap();
+    std::fs::write(
+        instructions.join("mine.json"),
+        json!({"skill": "my-skill"}).to_string(),
+    )
+    .unwrap();
+    let repo = home().join("Workspace/orders");
+    std::fs::create_dir_all(&repo).unwrap();
+    std::fs::write(
+        lean.state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "path": repo}]}).to_string(),
+    )
+    .unwrap();
+    read_row(&lean).await;
+
+    let (free, answer) =
+        chatroutes::call(&lean, &gate, press(TicketWord::Mine, json!({"key": KEY}))).await;
+
+    let held = lean
+        .runtime
+        .write(|db| prw_tickets::Claims::held(db, KEY))
+        .await
+        .unwrap();
+    lean.end().await;
+    assert!(free, "a write waited behind the host");
+    assert_eq!(answer.0, 400, "{}", answer.1);
+    assert_eq!(held, None, "a failed open gives the claim back");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

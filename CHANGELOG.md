@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Start in my session, Claim, step owners and carried Jira moves no longer hold up other saves
+
+- **Fixed** Start in my session, Claim, giving a step to the agent or to you, and a Jira move that carries a part left by hand no longer make other saves wait while Jira or a session answers.
+
 ### Rebase, push, check again and resume buttons no longer hold up other saves
 
 - **Fixed** Rebase now, Solve conflict, Check again, Resume, the fix session buttons and Push no longer make other saves wait while git or GitHub works.

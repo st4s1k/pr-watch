@@ -5,6 +5,7 @@ use prw_core::log::{self, OrLog};
 use prw_core::table::Who;
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
+use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::listed::Listed;
 use prw_sessions::messenger::Messenger;
 use prw_sessions::record::Record;
@@ -13,8 +14,11 @@ use prw_store::registry::Registry;
 use prw_store::store::{AsRx, Db};
 use prw_store::{claimed, keep};
 use prw_types::claim::{Claim, Holder};
+use prw_types::statedir::StateDir;
 use prw_types::{clock, TicketKey};
+use serde_json::Value;
 use std::fmt::Write as _;
+use std::sync::Arc;
 
 use crate::event::StepEvent;
 use crate::prs::{self, Pr, TicketPrs};
@@ -56,13 +60,25 @@ impl Claims<'_> {
         holder: Holder,
         now: i64,
     ) -> Result<String, Error> {
-        self.keep_claim(reg, conn, key, holder, now)
+        self.claim_in(&Direct::on(conn), &Arc::new(reg.clone()), key, holder, now)
     }
 
     pub fn own(
         &self,
         reg: &Registry,
         conn: &mut Db,
+        key: &str,
+        by: &str,
+        why: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        self.own_in(&Direct::on(conn), &Arc::new(reg.clone()), key, by, why, now)
+    }
+
+    pub(crate) fn own_in(
+        &self,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
         key: &str,
         by: &str,
         why: &str,
@@ -76,11 +92,13 @@ impl Claims<'_> {
                 "yield needs the reason: ticket-workflow yield <KEY> \"<why>\"".into(),
             ));
         }
-        let data = Read::kept(conn);
-        if read::all(&data)
-            .iter()
-            .any(|row| row["parent"]["key"] == key)
-        {
+        let story = lane.read(|conn| {
+            let data = Read::kept(conn);
+            read::all(&data)
+                .iter()
+                .any(|row| row["parent"]["key"] == key)
+        })?;
+        if story {
             return Err(Error::Refused(
                 "yield takes a subtask or a lone ticket".into(),
             ));
@@ -89,7 +107,7 @@ impl Claims<'_> {
             by: by.to_string(),
             why: why.to_string(),
         };
-        let said = self.keep_claim(reg, conn, key, holder, now)?;
+        let said = self.claim_in(lane, reg, key, holder, now)?;
         Ok(if said.contains("claimed already") {
             said
         } else {
@@ -143,10 +161,10 @@ impl Claims<'_> {
         line
     }
 
-    fn keep_claim(
+    pub fn claim_in(
         &self,
-        reg: &Registry,
-        conn: &mut Db,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
         key: &str,
         holder: Holder,
         now: i64,
@@ -158,7 +176,7 @@ impl Claims<'_> {
             ..
         } = *self.run;
         let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
-        if let Some(before) = claimed::Claims(conn).kept(&ticket) {
+        if let Some(before) = lane.read(|conn| claimed::Claims(conn).kept(&ticket))? {
             return Ok(format!(
                 "{key}: claimed already, by {} since {}.",
                 before.name(),
@@ -169,8 +187,31 @@ impl Claims<'_> {
             holder,
             at: clock::stamp(now),
         };
+        let (state, shared, own) = (state_dir.clone(), Arc::clone(reg), key.to_string());
+        let closing =
+            lane.write(move |conn| Self::keep_claim(conn, &shared, &state, &own, &claim, now))??;
+        let end = prw_sessions::end::End::of(state_dir, sessions, programs);
+        for session in &closing {
+            end.close_in(lane, session).or_log("close ticket session");
+        }
+        Ok(format!(
+        "{key}: claimed. PR Watch starts nothing on it; its own session on it stops before its next step."
+    ))
+    }
+
+    fn keep_claim(
+        conn: &mut Db,
+        reg: &Registry,
+        state_dir: &StateDir,
+        key: &str,
+        claim: &Claim,
+        now: i64,
+    ) -> Result<Vec<Record>, Error> {
+        let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
+        if claimed::Claims(conn).kept(&ticket).is_some() {
+            return Err(Error::Stale);
+        }
         keep::Keep::on(conn).note_put(claimed::NOTE, key, &claim.note().to_string())?;
-        let own = claim.own();
         let reached = Self::reach(conn, key);
         for one in &reached {
             autofix::FixOwner::clear_taken(conn, one)?;
@@ -178,23 +219,20 @@ impl Claims<'_> {
         let rows = Read::kept(conn);
         let rows = read::all(&rows);
         let steps = Ticket::with_steps(conn, &rows);
+        let why = match claim.own() {
+            Some(why) => format!("{key} is your own task: {why}"),
+            None => claimed_why(key),
+        };
+        let mut closing = Vec::new();
         let at_work = reached
             .iter()
             .filter_map(|one| steps.get(one))
             .filter(|ticket| ticket.takes(reg, StepEvent::Claimed, BY));
         for ticket in at_work {
-            let why = match own {
-                Some(why) => format!("{key} is your own task: {why}"),
-                None => format!("you claimed {key}"),
-            };
             if let Ok(Moved::Moved { .. }) =
                 ticket.advance(conn, reg, StepEvent::Claimed, &why, BY, now)
             {
-                for session in ticket.sessions(conn) {
-                    prw_sessions::end::End::of(state_dir, sessions, programs)
-                        .close(conn, &session)
-                        .or_log("close ticket session");
-                }
+                closing.extend(ticket.sessions(conn));
             }
         }
         let all_prs = Pr::by_ticket(conn);
@@ -215,12 +253,10 @@ impl Claims<'_> {
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
                 autofix::FixOwner::clear_taken(ctx.conn, &pr.key())?;
-                pr.leave_fixing(&mut ctx, sessions, programs, &claimed_why(key));
+                closing.extend(pr.leave_fixing(&mut ctx, &claimed_why(key)));
             }
         }
-        Ok(format!(
-        "{key}: claimed. PR Watch starts nothing on it; its own session on it stops before its next step."
-    ))
+        Ok(closing)
     }
 
     pub fn unclaim(
@@ -230,23 +266,33 @@ impl Claims<'_> {
         key: &str,
         now: i64,
     ) -> Result<String, Error> {
-        self.give_back(reg, conn, key, now, true)
+        self.unclaim_in(&Direct::on(conn), &Arc::new(reg.clone()), key, now)
     }
 
-    pub(crate) fn release(
+    pub fn unclaim_in(
         &self,
-        reg: &Registry,
-        conn: &mut Db,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
         key: &str,
         now: i64,
     ) -> Result<String, Error> {
-        self.give_back(reg, conn, key, now, false)
+        self.give_back(lane, reg, key, now, true)
+    }
+
+    pub(crate) fn release_in(
+        &self,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
+        key: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        self.give_back(lane, reg, key, now, false)
     }
 
     fn give_back(
         &self,
-        reg: &Registry,
-        conn: &mut Db,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
         key: &str,
         now: i64,
         take: bool,
@@ -258,7 +304,7 @@ impl Claims<'_> {
             now,
             take,
         }
-        .key(conn, key)
+        .key_in(lane, key)
     }
 }
 
@@ -284,18 +330,65 @@ impl<'a> Yours<'a> {
 
 pub(crate) struct GiveBack<'a> {
     pub run: &'a TicketRun<'a>,
-    pub reg: &'a Registry,
-    pub by: Who<'a>,
+    pub reg: &'a Arc<Registry>,
+    pub by: Who<'static>,
     pub now: i64,
     pub take: bool,
 }
 
 impl GiveBack<'_> {
     pub(crate) fn key(&self, conn: &mut Db, key: &str) -> Result<String, Error> {
-        let (state_dir, reg, by, now) = (self.run.state_dir, self.reg, self.by, self.now);
+        self.key_in(&Direct::on(conn), key)
+    }
+
+    pub(crate) fn key_in(&self, lane: &impl Lane, key: &str) -> Result<String, Error> {
         let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
-        let Some(claim) = claimed::Claims(conn).kept(&ticket) else {
+        let Some((claim, told)) = lane.read(|conn| self.read(conn, key, &ticket))?? else {
             return Ok(format!("{key}: nobody claimed it."));
+        };
+        let handing = Handing {
+            state_dir: self.run.state_dir.clone(),
+            reg: Arc::clone(self.reg),
+            key: key.to_string(),
+            take: self.take && claim.own().is_none(),
+            claim,
+            by: self.by,
+            now: self.now,
+        };
+        let Handed {
+            open_prs,
+            kept_prs,
+            plans,
+        } = lane.write(move |conn| handing.keep(conn))??;
+        for (one, row) in &plans {
+            self.run.begin_plan_in(lane, one, row).or_log("begin plan");
+        }
+        if let Some(session) = told {
+            let text = Handing::take_message(key, &open_prs);
+            if let Err(why) =
+                Messenger::of(self.run.state_dir, self.run.claude).send(&session, &text)
+            {
+                log::action(&format!("{key}: {} was not told: {why}", session.name));
+            }
+        }
+        if !kept_prs.is_empty() {
+            return Ok(format!(
+                "{key}: given back. PR Watch looks after {}.",
+                kept_prs.join(", ")
+            ));
+        }
+        Ok(format!("{key}: let go. PR Watch may start on it again."))
+    }
+
+    fn read(
+        &self,
+        conn: &Db,
+        key: &str,
+        ticket: &TicketKey,
+    ) -> Result<Option<(Claim, Option<Listed>)>, Error> {
+        let state_dir = self.run.state_dir;
+        let Some(claim) = claimed::Claims(conn).kept(ticket) else {
+            return Ok(None);
         };
         let data = Read::kept(conn);
         let rows = read::all(&data);
@@ -320,8 +413,7 @@ impl GiveBack<'_> {
                 }
             }
         }
-        let take = self.take && claim.own().is_none();
-        let running_holder = if take {
+        let told = if self.take && claim.own().is_none() {
             Record::all(conn).ok().and_then(|records| {
                 let running = Listed::with_mine(&records);
                 Claimer {
@@ -336,6 +428,51 @@ impl GiveBack<'_> {
         } else {
             None
         };
+        Ok(Some((claim, told)))
+    }
+}
+
+struct Handing {
+    state_dir: StateDir,
+    reg: Arc<Registry>,
+    key: String,
+    claim: Claim,
+    by: Who<'static>,
+    now: i64,
+    take: bool,
+}
+
+struct Handed {
+    open_prs: Vec<Pr>,
+    kept_prs: Vec<String>,
+    plans: Vec<(String, Value)>,
+}
+
+impl Handing {
+    fn keep(&self, conn: &mut Db) -> Result<Handed, Error> {
+        let Self {
+            ref state_dir,
+            ref reg,
+            ref key,
+            ref claim,
+            by,
+            now,
+            take,
+        } = *self;
+        let (key, reg) = (key.as_str(), &**reg);
+        let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
+        if claimed::Claims(conn).kept(&ticket).as_ref() != Some(claim) {
+            return Err(Error::Stale);
+        }
+        let data = Read::kept(conn);
+        let rows = read::all(&data);
+        let steps = Ticket::with_steps(conn, &rows);
+        let at_not_yours = |one: &str| {
+            steps
+                .get(one)
+                .is_some_and(|ticket| ticket.id() == "not_yours")
+        };
+        let prs = TicketPrs::read(conn);
         keep::Keep::on(conn).note_del(claimed::NOTE, key)?;
         let freed: Vec<String> = Claims::reach(conn, key)
             .into_iter()
@@ -371,7 +508,7 @@ impl GiveBack<'_> {
         for pr in &open_prs {
             pr.back_to_fixing(&mut ctx, &claimed_why(key));
         }
-        let mut kept_prs = Vec::new();
+        let (mut kept_prs, mut plans) = (Vec::new(), Vec::new());
         for one in Claims::reach(conn, key) {
             let row = rows
                 .iter()
@@ -404,22 +541,14 @@ impl GiveBack<'_> {
             if let Ok(Moved::Moved { .. }) =
                 ticket.advance(conn, reg, StepEvent::BackOnIt, &why, by, now)
             {
-                self.run.begin_plan(conn, &one, row).or_log("begin plan");
+                plans.push((one.clone(), (*row).clone()));
             }
         }
-        if let Some(session) = running_holder {
-            let text = Self::take_message(key, &open_prs);
-            if let Err(why) = Messenger::of(state_dir, self.run.claude).send(&session, &text) {
-                log::action(&format!("{key}: {} was not told: {why}", session.name));
-            }
-        }
-        if !kept_prs.is_empty() {
-            return Ok(format!(
-                "{key}: given back. PR Watch looks after {}.",
-                kept_prs.join(", ")
-            ));
-        }
-        Ok(format!("{key}: let go. PR Watch may start on it again."))
+        Ok(Handed {
+            open_prs,
+            kept_prs,
+            plans,
+        })
     }
 
     fn take_message(key: &str, open_prs: &[Pr]) -> String {

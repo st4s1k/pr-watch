@@ -14,6 +14,7 @@ use prw_core::table::Who;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_sessions::lane::Direct;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db};
@@ -83,7 +84,16 @@ fn answer(
             reads: None,
         },
     };
-    moves.answer(reg, conn, board, &claims, Slot { key, point }, yes)
+    moves
+        .answer_in(
+            &Arc::new(reg.clone()),
+            &Direct::on(conn),
+            board,
+            &claims,
+            Slot { key, point },
+            yes,
+        )
+        .unwrap()
 }
 
 static RUN: AtomicU32 = AtomicU32::new(0);

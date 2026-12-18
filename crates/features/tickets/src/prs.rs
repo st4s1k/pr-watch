@@ -4,8 +4,6 @@ use std::cell::Cell;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use std::collections::{HashMap, HashSet};
 
 use prw_core::session::Kind;
@@ -165,29 +163,21 @@ impl Pr {
         })
     }
 
-    pub(crate) fn leave_fixing(
-        &self,
-        ctx: &mut Ctx,
-        sessions: &dyn Sessions,
-        programs: &dyn Programs,
-        why: &str,
-    ) {
+    pub(crate) fn leave_fixing(&self, ctx: &mut Ctx, why: &str) -> Vec<Record> {
         let named = self.key();
         let Ok(Some(card)) = PullRequest::read(ctx, &named) else {
-            return;
+            return Vec::new();
         };
         if !card.is_fixing() {
-            return;
+            return Vec::new();
         }
         card.enter(ctx, PrState::YourCall, Who::App, why)
             .or_log("move pr to your call");
-        for session in Record::live(ctx.conn).unwrap_or_default() {
-            if session.pr == named && session.kind == Kind::Fix {
-                prw_sessions::end::End::of(ctx.state_dir, sessions, programs)
-                    .close(ctx.conn, &session)
-                    .or_log("close fix session");
-            }
-        }
+        Record::live(ctx.conn)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|session| session.pr == named && session.kind == Kind::Fix)
+            .collect()
     }
 
     pub(crate) fn back_to_fixing(&self, ctx: &mut Ctx, why: &str) {

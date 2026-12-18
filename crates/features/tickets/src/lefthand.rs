@@ -1,4 +1,7 @@
+use std::sync::Arc;
+
 use prw_core::log::{self, OrLog};
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -37,14 +40,32 @@ impl LeftByHand<'_> {
     }
 
     pub(crate) fn clear(claims: &Claims<'_>, reg: &Registry, conn: &mut Db, key: &str, now: i64) {
-        let kept = keep::Keep::on(conn).note_get(KIND, key).ok().flatten();
-        if kept.is_some() {
-            keep::Keep::on(conn)
-                .note_del(KIND, key)
-                .or_log("left-hand note");
-            claims
-                .release(reg, conn, key, now)
-                .or_log("left-hand claim");
+        Self::clear_in(claims, &Direct::on(conn), &Arc::new(reg.clone()), key, now);
+    }
+
+    pub(crate) fn clear_in(
+        claims: &Claims<'_>,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
+        key: &str,
+        now: i64,
+    ) {
+        let own = key.to_string();
+        let kept = lane.write(move |conn| {
+            let kept = keep::Keep::on(conn).note_get(KIND, &own).ok().flatten();
+            if kept.is_some() {
+                keep::Keep::on(conn)
+                    .note_del(KIND, &own)
+                    .or_log("left-hand note");
+            }
+            kept.is_some()
+        });
+        match kept {
+            Ok(true) => claims
+                .release_in(lane, reg, key, now)
+                .or_log("left-hand claim"),
+            Ok(false) => {}
+            Err(why) => Err::<(), _>(why).or_log("left-hand note"),
         }
     }
 

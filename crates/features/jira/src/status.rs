@@ -20,10 +20,24 @@ pub(crate) struct Writer<'a> {
 
 impl Writer<'_> {
     pub(crate) fn put(&self, story: &TicketKey, id: &str, body: &Value) -> Result<(), Failure> {
-        self.board
+        let own = Self::send(self.board, story, id, body)?;
+        Self::keep(self.conn, &own)
+    }
+
+    fn send(
+        board: &dyn TicketBoard,
+        story: &TicketKey,
+        id: &str,
+        body: &Value,
+    ) -> Result<String, Failure> {
+        board
             .edit_comment(story, id, &RichText::from(body.clone()))
             .map_err(failure)?;
-        keep::Keep::on(self.conn).note_put(OWN, &format!("{story} {id}"), "1")
+        Ok(format!("{story} {id}"))
+    }
+
+    pub(crate) fn keep(conn: &Db, own: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(OWN, own, "1")
     }
 }
 
@@ -50,24 +64,44 @@ impl Status<'_> {
             Some(Self::turn(self.state_dir)?)
         };
         let (board, conn) = (self.board, self.conn);
+        let (story, id, body) = self.changed(key, change)?;
+        if self.dry_run {
+            return Ok(format!("{}\n", Word::pretty(&body)));
+        }
+        Writer { board, conn }.put(&story, &id, &body)?;
+        Ok(format!(
+            "200 {id} {}/browse/{story}?focusedCommentId={id}\n",
+            board.site()
+        ))
+    }
+
+    pub(crate) fn sent(
+        &self,
+        key: &str,
+        change: impl FnOnce(&Value) -> Result<Vec<Value>, Failure>,
+    ) -> Result<String, Failure> {
+        let _turn = Self::turn(self.state_dir)?;
+        let (story, id, body) = self.changed(key, change)?;
+        Writer::send(self.board, &story, &id, &body)
+    }
+
+    fn changed(
+        &self,
+        key: &str,
+        change: impl FnOnce(&Value) -> Result<Vec<Value>, Failure>,
+    ) -> Result<(TicketKey, String, Value), Failure> {
         let ticket: TicketKey = key.parse()?;
-        let story = claimed::Claims(conn).story_of(&ticket).unwrap_or(ticket);
-        let found = Issue::status_comment_on(board, &story).map_err(failure)?;
+        let story = claimed::Claims(self.conn)
+            .story_of(&ticket)
+            .unwrap_or(ticket);
+        let found = Issue::status_comment_on(self.board, &story).map_err(failure)?;
         let Some(comment) = found else {
             return Err(refused(format!(
                 "{story} has no status comment yet: post it with `ticket-workflow jira comment` first"
             )));
         };
-        let id = &comment.id;
         let body = json!({"type": "doc", "version": 1, "content": change(&comment.body)?});
-        if self.dry_run {
-            return Ok(format!("{}\n", Word::pretty(&body)));
-        }
-        Writer { board, conn }.put(&story, id, &body)?;
-        Ok(format!(
-            "200 {id} {}/browse/{story}?focusedCommentId={id}\n",
-            board.site()
-        ))
+        Ok((story, comment.id, body))
     }
 }
 

@@ -9,6 +9,7 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
+use prw_sessions::lane::Direct;
 use prw_store::door::Call;
 use prw_store::store;
 use std::path::PathBuf;
@@ -72,6 +73,19 @@ impl World {
 
     fn steps(&self) -> Steps {
         Steps::of(&self.dir, &self.conn, KEY)
+    }
+
+    fn give(&mut self, mocks: &Mocks, now: i64) -> Result<String, Error> {
+        let (reg, dir) = (Arc::new(self.reg.clone()), self.dir.clone());
+        let run = mocks.run(&dir);
+        Steps::give_in(
+            &run.claims(),
+            &Direct::on(&mut self.conn),
+            &reg,
+            KEY,
+            "Build the cap",
+            now,
+        )
     }
 }
 
@@ -275,17 +289,7 @@ fn an_open_pr(conn: &Db) {
 fn giving_the_last_agent_step_makes_an_own_task() {
     let mut world = World::new("give", CHECKED);
     let mocks = Mocks::new();
-    let run = mocks.run(&world.dir);
-    let claims = run.claims();
-    Steps::give(
-        &claims,
-        &world.reg,
-        &mut world.conn,
-        KEY,
-        "Build the cap",
-        T0 + 60,
-    )
-    .unwrap();
+    world.give(&mocks, T0 + 60).unwrap();
     assert_eq!(world.steps().list[0].by, By::You);
     assert!(world.steps().yours_only());
     assert_eq!(Claims::own_task(&world.conn, KEY).as_deref(), Some(WHY));
@@ -295,15 +299,7 @@ fn giving_the_last_agent_step_makes_an_own_task() {
     );
 
     an_open_pr(&world.conn);
-    let said = Steps::give(
-        &claims,
-        &world.reg,
-        &mut world.conn,
-        KEY,
-        "Build the cap",
-        T0 + 120,
-    )
-    .unwrap();
+    let said = world.give(&mocks, T0 + 120).unwrap();
     assert_eq!(said, "PRJ-7: Build the cap · Agent");
     assert_eq!(world.steps().list[0].by, By::Agent);
     assert_eq!(Claims::own_task(&world.conn, KEY), None);
@@ -314,29 +310,11 @@ fn giving_the_last_agent_step_makes_an_own_task() {
 fn a_press_hands_over_a_step_the_new_plan_already_gives_you() {
     let mut world = World::new("give-kept", MIXED);
     let mocks = Mocks::new();
-    let run = mocks.run(&world.dir);
-    let claims = run.claims();
-    Steps::give(
-        &claims,
-        &world.reg,
-        &mut world.conn,
-        KEY,
-        "Build the cap",
-        T0 + 60,
-    )
-    .unwrap();
+    world.give(&mocks, T0 + 60).unwrap();
     world.plan("## Steps\n\n- You: Build the cap\n- You: Check the cap on staging\n");
     an_open_pr(&world.conn);
 
-    let said = Steps::give(
-        &claims,
-        &world.reg,
-        &mut world.conn,
-        KEY,
-        "Build the cap",
-        T0 + 120,
-    )
-    .unwrap();
+    let said = world.give(&mocks, T0 + 120).unwrap();
 
     assert_eq!(said, "PRJ-7: Build the cap · Agent");
     assert_eq!(world.steps().list[0].by, By::Agent);

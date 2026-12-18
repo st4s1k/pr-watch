@@ -6,6 +6,7 @@ use prw_core::programs::MockPrograms;
 use prw_core::session::StartError;
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
+use prw_sessions::lane::Direct;
 use prw_store::store;
 use serde_json::json;
 
@@ -81,7 +82,12 @@ fn start_claims_the_ticket_and_opens_your_session_once() {
             reads: None,
         },
     }
-    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .start_in(
+        &Direct::on(&mut conn),
+        &Arc::new(reg.clone()),
+        "PRJ-1",
+        1_000_000,
+    )
     .unwrap();
 
     assert_eq!(said, "PRJ-1: your session PRJ-1-orders-mine is open");
@@ -116,7 +122,12 @@ fn a_failed_open_unclaims_the_ticket_it_claimed() {
             reads: None,
         },
     }
-    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .start_in(
+        &Direct::on(&mut conn),
+        &Arc::new(reg.clone()),
+        "PRJ-1",
+        1_000_000,
+    )
     .unwrap_err()
     .to_string();
 
@@ -169,7 +180,12 @@ fn a_failed_open_leaves_no_taken_note() {
             reads: None,
         },
     }
-    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .start_in(
+        &Direct::on(&mut conn),
+        &Arc::new(reg.clone()),
+        "PRJ-1",
+        1_000_000,
+    )
     .unwrap_err();
 
     assert!(Claims::held(&conn, "PRJ-1").is_none());
@@ -266,7 +282,12 @@ fn opened(name: &str, rows: &[serde_json::Value]) -> (Vec<String>, String) {
             reads: None,
         },
     }
-    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .start_in(
+        &Direct::on(&mut conn),
+        &Arc::new(reg.clone()),
+        "PRJ-1",
+        1_000_000,
+    )
     .unwrap();
     let command = flag.lock().unwrap().clone();
     let at = command
@@ -344,7 +365,12 @@ fn a_gone_piece_opens_no_session_and_makes_no_claim() {
             reads: None,
         },
     }
-    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .start_in(
+        &Direct::on(&mut conn),
+        &Arc::new(reg.clone()),
+        "PRJ-1",
+        1_000_000,
+    )
     .unwrap_err()
     .to_string();
     let claimed = Claims::held(&conn, "PRJ-1").is_some();
@@ -384,7 +410,12 @@ fn nothing_picked_still_refuses() {
             reads: None,
         },
     }
-    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .start_in(
+        &Direct::on(&mut conn),
+        &Arc::new(reg.clone()),
+        "PRJ-1",
+        1_000_000,
+    )
     .unwrap_err()
     .to_string();
     drop(conn);

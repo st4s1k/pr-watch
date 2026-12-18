@@ -1,10 +1,8 @@
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use prw_action::action::{TicketButton, TicketWord};
 use prw_core::log::OrLog;
 use prw_store::power::Power;
-use prw_store::registry::Registry;
 use prw_store::store::Store;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -165,40 +163,18 @@ impl TicketRoutes {
             }
         };
         let version = request["version"].clone();
-        let whole = runtime
-            .reader()
-            .is_ok_and(|conn| prw_tickets::Press::whole(&conn, &button));
-        let outcome = if whole {
-            let state_dir = runtime.state_dir.clone();
-            let parts = Arc::clone(&runtime.parts);
-            let registry: Arc<Registry> = Arc::clone(&runtime.registry);
-            let body = request.clone();
-            match runtime.write_blocking(move |conn| {
-                let button = TicketButton::parse(word, &body);
-                prw_tickets::Press {
-                    run: &parts.ticket_run(&state_dir, None),
-                    reg: &registry,
-                    now: clock::now(),
-                }
-                .run_whole(conn, parts.board(), &button)
-            }) {
-                Ok(outcome) => outcome,
-                Err(why) => return (500, json!({"ok": false, "message": why.to_string()})),
-            }
-        } else {
-            let run = runtime.parts.ticket_run(&runtime.state_dir, None);
-            prw_tickets::Press {
-                run: &run,
-                reg: &runtime.registry,
-                now: clock::now(),
-            }
-            .run_in(
-                &RuntimeLane(runtime),
-                runtime.parts.board(),
-                button,
-                &version,
-            )
-        };
+        let run = runtime.parts.ticket_run(&runtime.state_dir, None);
+        let outcome = prw_tickets::Press {
+            run: &run,
+            reg: &runtime.registry,
+            now: clock::now(),
+        }
+        .run_in(
+            &RuntimeLane(runtime),
+            runtime.parts.board(),
+            button,
+            &version,
+        );
         let (_, answer) = Self::tab(&runtime.state_dir, &*runtime.parts);
         let mut said = json!({"ok": outcome.is_ok(), "answer": answer});
         let line = outcome

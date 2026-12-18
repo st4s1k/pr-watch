@@ -12,8 +12,8 @@ use crate::file::ConfigFile;
 use crate::refdocs::RefDocs;
 use crate::Error;
 
-pub use crate::refsread::Reads;
 pub use crate::refsync::{label, line};
+pub use prw_store::sessionreads::Reads;
 
 pub(crate) const STATE: &str = "refs.json";
 

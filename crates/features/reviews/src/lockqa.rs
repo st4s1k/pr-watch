@@ -6,7 +6,10 @@ use prw_types::binary::Binary;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
+
+use crate::refschange::RefsChange;
 
 const PLAN: &str = "review-plan";
 
@@ -222,6 +225,7 @@ pub struct Source {
     pub date: Option<String>,
     pub error: Option<String>,
     pub web: Option<String>,
+    pub used: bool,
 }
 
 impl Source {
@@ -239,7 +243,39 @@ impl Source {
                 date: record["date"].as_str().map(str::to_string),
                 error: record["error"].as_str().map(str::to_string),
                 web: record["web"].as_str().map(str::to_string),
+                used: false,
             })
             .collect()
+    }
+
+    pub fn read_by(conn: &Db, key: &str, session: &str, known: &[Source]) -> Vec<Source> {
+        let mut found = Vec::new();
+        for (name, paths) in RefsChange::reads(conn, key, session) {
+            if !name.contains('/') || known.iter().any(|one| one.name == name) {
+                continue;
+            }
+            let web = match name.matches('/').count() {
+                2 => format!("https://{name}"),
+                _ => format!("https://github.com/{name}"),
+            };
+            let commits: BTreeSet<&String> = paths.values().collect();
+            found.extend(commits.into_iter().map(|sha| Source {
+                name: name.clone(),
+                kind: Kind::Git,
+                sha: sha.clone(),
+                date: None,
+                error: None,
+                web: Some(web.clone()),
+                used: true,
+            }));
+        }
+        found
+    }
+
+    pub fn listed(conn: &Db, key: &str, session: &str, state_dir: &StateDir) -> Vec<Source> {
+        let mut repos = Source::all(state_dir);
+        let read = Source::read_by(conn, key, session, &repos);
+        repos.extend(read);
+        repos
     }
 }

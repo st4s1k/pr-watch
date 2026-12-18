@@ -59,7 +59,7 @@ fn form_says(binary: &str, name: Word, form: &str) -> Option<std::borrow::Cow<'s
         (Word::Jira, "transition") => "move a ticket to another status: `<KEY> [<id>]`",
         (Word::Read, "refs") => "read the reference repos at their latest main",
         (Word::Read, "repo") => "print a repo's owner/repo slug: `[<name>]`",
-        (Word::Read, "code") => "search or show a file in a repo: `<repo> <pattern> [<path>]` or `<repo> show <path>`",
+        (Word::Read, "code") => "search or show a file in a repo: `<repo>[@<commit>] <pattern> [<path>]` or `<repo>[@<commit>] show <path>`",
         (Word::Read, "pr") => "read a PR, its diff, range-diff, file or grep: `<repo> <pr> [diff [<from-line>]|range|file|grep ...]`",
         (Word::Read, "prs") => "list PRs: `[<which>] [--state open|merged|all] [--search <q>]`",
         (Word::Read, "checks") => "list a PR's checks: `<repo> <pr> [--required] [--watch]`",

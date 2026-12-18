@@ -20,3 +20,9 @@ from disk, so your own edits count. A hash of its files stands for the commit. A
 number. Settings refuses a folder it cannot read when you save, not at the first fetch. Web pages wait for a site with
 no repo. Why: someone else, or the maintainer on another project, may keep docs in another way. It is a what-if for
 later users. The maintainer picked this at 02:37.
+Then (2026-12-18): a review may also read a repo that is neither a reference repo nor watched: `pr-watch read code
+<repo>[@<commit>]`, cloned on demand into the app's own clone store, never your folders, dropped after the days logs are
+kept without a read. It is read as a user of the repo, never as an authority, and is never a reference repo: not in
+`reference_repos`, not in `read refs`. Why: a PR often uses a library pinned at a commit or a service that consumes its
+messages, and the review wrote "not in this session's repos". The dev chat added this; the maintainer asked for the
+root fix on 2026-12-18.

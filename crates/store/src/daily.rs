@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use crate::door;
 use crate::keep::Keep;
+use crate::ondemand::OnDemand;
 use crate::registry::Registry;
 use crate::store::{self, Db, SqlResult};
 use prw_core::config::Settings;
@@ -37,8 +38,9 @@ impl<'a> Daily<'a> {
         let running = Self::running_sessions(&conn)
             .map_err(|why| usage(format!("the sessions cannot be read: {why}")))?;
         let jobs = JobFolders::new(self.state).prune(at, keep, &running);
+        let clones = OnDemand::of(self.state).drop_unread(keep).len();
         let line = format!(
-            "daily: {} logs archived, {} archives deleted, {forgotten} keys forgotten, {screens} last screens deleted, {jobs} job folders deleted",
+            "daily: {} logs archived, {} archives deleted, {forgotten} keys forgotten, {screens} last screens deleted, {jobs} job folders deleted, {clones} unread repo clones dropped",
             rotated.archived, rotated.deleted
         );
         log::action(&line);

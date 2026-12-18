@@ -4,9 +4,9 @@ use prw_core::git::Git;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::{Ctx, PrivateHead};
 use prw_settings::refcommits::RefCommits;
-use prw_settings::refs::{Kind, Reads, RefRepos};
-use prw_settings::refsread::RefRead;
+use prw_settings::refs::{Kind, RefRepos};
 use prw_store::keep;
+use prw_store::sessionreads::{Reads, SessionReads};
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -32,6 +32,14 @@ impl RefsChange {
         } else {
             path.to_string()
         }
+    }
+
+    pub(crate) fn reads(conn: &Db, key: &str, session: &str) -> Reads {
+        let (_, mut read) = Self::kept_reads(conn, key);
+        for (name, paths) in SessionReads::reads_of(conn, session) {
+            read.entry(name).or_default().extend(paths);
+        }
+        read
     }
 
     fn kept_reads(conn: &Db, key: &str) -> (String, Reads) {
@@ -105,7 +113,7 @@ impl RefsChange {
         head: &str,
         ticket_changed: bool,
     ) -> Result<Option<(bool, String)>, Failure> {
-        RefRead::forget_reads(ctx.conn, session);
+        SessionReads::forget_reads(ctx.conn, session);
         keep::Keep::on(ctx.conn).note_del(START, key)?;
         let Some(say) = Self::marked(ctx.conn, key) else {
             return Ok(None);
@@ -144,12 +152,8 @@ impl RefsChange {
         let only = start["only"].as_bool().unwrap_or(false);
         let checked: BTreeMap<String, String> =
             serde_json::from_value(start["to"].clone()).unwrap_or_default();
-        let session_reads = RefRead::reads_of(ctx.conn, session);
-        RefRead::forget_reads(ctx.conn, session);
-        let (_, mut read) = Self::kept_reads(ctx.conn, key);
-        for (name, paths) in session_reads {
-            read.entry(name).or_default().extend(paths);
-        }
+        let mut read = Self::reads(ctx.conn, key, session);
+        SessionReads::forget_reads(ctx.conn, session);
         if !checked.is_empty() {
             let records = RefRepos::of(state_dir).status();
             for (name, tip) in &checked {

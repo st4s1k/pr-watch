@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_store::checkouts::Checkouts;
+use prw_store::sessionreads::SessionReads;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
 
@@ -20,6 +21,9 @@ pub(crate) struct CodeText<'a> {
     pub(crate) repo: &'a Repo,
     pub(crate) git: &'a dyn Git,
     pub(crate) checkouts: Checkouts<'a>,
+    pub(crate) commit: Option<&'a str>,
+    pub(crate) watched: bool,
+    pub(crate) reads: SessionReads<'a>,
 }
 
 impl CodeText<'_> {
@@ -72,9 +76,9 @@ impl CodeText<'_> {
 
     pub(crate) fn log(&self, path: Option<&str>) -> Result<String, Failure> {
         let path = under(path)?;
-        let clone = self.main_clone()?;
+        let (clone, rev) = self.main_clone()?;
         self.git
-            .log(&clone, "origin/main", COMMITS, path)
+            .log(&clone, &rev, COMMITS, path)
             .map(|out| format!("{}\n{out}\n", self.repo.gh_arg()))
             .map_err(|why| usage(said(why)))
     }
@@ -82,8 +86,11 @@ impl CodeText<'_> {
     pub(crate) fn code(&self, pattern: &str, path: Option<&str>) -> Result<String, Failure> {
         let pattern = Arg(pattern).pattern()?;
         let path = under(path)?;
-        let clone = self.main_clone()?;
-        self.grep(&clone, "origin/main", pattern, path)
+        let (clone, rev) = self.main_clone()?;
+        let noted = path.clone().unwrap_or_else(|| ".".into());
+        let found = self.grep(&clone, &rev, pattern, path)?;
+        self.noted(&clone, &rev, &noted);
+        Ok(found)
     }
 
     pub(crate) fn pr_grep(
@@ -99,10 +106,13 @@ impl CodeText<'_> {
 
     pub(crate) fn show(&self, path: &str) -> Result<String, Failure> {
         let path = Arg(path).path()?;
-        let clone = self.main_clone()?;
-        self.git
-            .show(&clone, "origin/main", path)
-            .map_err(|why| usage(said(why)))
+        let (clone, rev) = self.main_clone()?;
+        let shown = self
+            .git
+            .show(&clone, &rev, path)
+            .map_err(|why| usage(said(why)))?;
+        self.noted(&clone, &rev, path);
+        Ok(shown)
     }
 
     fn pr_clone(&self, n: prw_types::PrNumber) -> Result<PathBuf, Failure> {
@@ -163,10 +173,41 @@ impl CodeText<'_> {
         Ok(sha)
     }
 
-    fn main_clone(&self) -> Result<PathBuf, Failure> {
-        self.checkouts
-            .clone_read(self.repo, &["main"])
-            .map_err(usage)
+    fn main_clone(&self) -> Result<(PathBuf, String), Failure> {
+        let (clone, branch) = if self.watched {
+            let clone = self
+                .checkouts
+                .clone_read(self.repo, &["main"])
+                .map_err(usage)?;
+            (clone, "main".to_string())
+        } else {
+            self.checkouts
+                .clone_read_default(self.repo)
+                .map_err(usage)?
+        };
+        let Some(at) = self.commit else {
+            return Ok((clone, format!("origin/{branch}")));
+        };
+        if !self.holds(&clone, at) {
+            self.git.fetch(&clone, &[at.to_string()]).map_err(|why| {
+                usage(format!(
+                    "{at} is not in {}: {}",
+                    self.repo.gh_arg(),
+                    said(why)
+                ))
+            })?;
+        }
+        Ok((clone, at.to_string()))
+    }
+
+    fn noted(&self, clone: &Path, rev: &str, path: &str) {
+        if self.watched {
+            return;
+        }
+        if let Some(sha) = self.git.resolve(clone, rev) {
+            self.reads
+                .noted(&self.repo.gh_arg(), sha.as_str(), &[path.to_string()]);
+        }
     }
 
     fn grep(

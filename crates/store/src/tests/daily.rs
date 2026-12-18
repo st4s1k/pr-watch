@@ -98,3 +98,27 @@ fn daily_keeps_the_spans_day() {
     assert_eq!(kept["spans"][0]["count"], 1);
     let _ = std::fs::remove_dir_all(state.join(""));
 }
+
+#[test]
+fn the_daily_step_drops_an_unread_on_demand_clone_and_counts_it() {
+    let state = StateDir::new(
+        std::env::temp_dir().join(format!("prw-daily-clones-{}", std::process::id())),
+    );
+    let clones = state.checkouts().join(".repos");
+    let (old, fresh, watched) = (
+        clones.join("acme__money-lib"),
+        clones.join("acme__billing"),
+        clones.join("orders"),
+    );
+    for clone in [&old, &fresh, &watched] {
+        std::fs::create_dir_all(clone.join(".git")).unwrap();
+    }
+    let at = |days: u64| SystemTime::now() - Duration::from_secs(days * 86_400);
+    crate::stamps::Stamps::of(&old).touch("ondemand", at(8));
+    crate::stamps::Stamps::of(&fresh).touch("ondemand", at(1));
+
+    let reply = Daily::new(&state).run(&Registry::default()).unwrap();
+    assert!(reply.contains("1 unread repo clones dropped"), "{reply}");
+    assert!(!old.exists() && fresh.exists() && watched.exists());
+    let _ = std::fs::remove_dir_all(state.join(""));
+}

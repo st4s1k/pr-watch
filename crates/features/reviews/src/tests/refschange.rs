@@ -6,10 +6,12 @@ use prw_pr::engine::PrivateHead;
 use prw_pr::picture::Picture;
 use prw_settings::refcommits::RefCommits;
 use prw_settings::refconfluence::PAGE_FILE;
+use prw_settings::refs::Kind;
 use prw_store::keep;
 use serde_json::json;
 
 use super::*;
+use crate::lockqa::Source;
 use crate::sessionworld::{World, KEY};
 
 const SITE: &str = "https://acme.atlassian.net";
@@ -77,4 +79,74 @@ fn a_newer_confluence_page_version_marks_the_review_out_of_date_by_title() {
         Some("Architecture decisions changed")
     );
     assert_eq!(PrivateHead::get(&world.conn, KEY).unwrap(), None);
+}
+
+fn read_note(world: &World, reads: &serde_json::Value) {
+    keep::Keep::on(&world.conn)
+        .note_put(
+            READ,
+            KEY,
+            &json!({"head": "abc1230", "reads": reads}).to_string(),
+        )
+        .unwrap();
+}
+
+#[test]
+fn a_repo_read_outside_the_reference_repos_is_listed_with_its_commit_and_a_link() {
+    let world = World::new("refschange-read-repos");
+    read_note(
+        &world,
+        &json!({
+            "acme/money-lib": {"src/lib.rs": "aaaa1111", ".": "aaaa1111"},
+            "ghe.test/acme/billing": {"a.rs": "bbbb2222"},
+            "Docs CI/CD": {"page": "7"},
+            "architecture": {"a.md": "cccc3333"},
+        }),
+    );
+    let known = vec![Source {
+        name: "Docs CI/CD".into(),
+        kind: Kind::Confluence,
+        sha: "7".into(),
+        date: None,
+        error: None,
+        web: None,
+        used: false,
+    }];
+
+    let listed: Vec<(String, String, Option<String>, bool)> =
+        Source::read_by(&world.conn, KEY, "s1", &known)
+            .into_iter()
+            .map(|one| (one.name, one.sha, one.web, one.used))
+            .collect();
+    assert_eq!(
+        listed,
+        vec![
+            (
+                "acme/money-lib".to_string(),
+                "aaaa1111".to_string(),
+                Some("https://github.com/acme/money-lib".to_string()),
+                true
+            ),
+            (
+                "ghe.test/acme/billing".to_string(),
+                "bbbb2222".to_string(),
+                Some("https://ghe.test/acme/billing".to_string()),
+                true
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_repo_read_outside_the_reference_repos_is_never_marked_changed() {
+    let world = World::new("refschange-read-unchanged");
+    read_note(
+        &world,
+        &json!({"acme/money-lib": {"src/lib.rs": "aaaa1111"}}),
+    );
+    let (_, read) = RefsChange::kept_reads(&world.conn, KEY);
+    let tips =
+        std::collections::BTreeMap::from([("architecture".to_string(), "dddd4444".to_string())]);
+    let state_dir = world.state_dir();
+    assert!(RefsChange::changes(&state_dir, None, &read, &tips).is_empty());
 }

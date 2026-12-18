@@ -30,6 +30,7 @@ Why: on 2026-11-25 a pass approved with two questions not settled, and the rule 
 - [ ] Reference repos fetched at the start (`pr-watch read refs sync`) and read only through `pr-watch read refs`; a failed fetch
       named in the record, and the findings that rest on it marked "as of <its last fetch>"
 - [ ] House convention judged by the sibling services; contracts and shared libraries by the reference repos
+- [ ] A repo the PR needs that is in neither list read with `pr-watch read code <repo>[@<commit>]`, as a user of it; one that cannot be read named under "Not checked" with its reason
 - [ ] A claim about a pinned library version rests on its package, read through `pr-watch libfile`
 - [ ] The questions written with `pr-watch review ask`, one per AC and ask of the ticket, then the change's and the standing ones
 

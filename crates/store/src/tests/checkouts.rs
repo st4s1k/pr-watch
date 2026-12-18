@@ -570,3 +570,100 @@ fn ensure_at_the_own_head_keeps_staged_files() {
         .unwrap();
     assert_eq!(found, place);
 }
+
+fn unwatched() -> Repo {
+    Repo::unwatched("github.com", "acme/money-lib".parse().unwrap())
+}
+
+fn clone_that_makes_git_folder(branches: &mut MockGitHost) {
+    branches.expect_clone_repo().times(1).returning(|_, to| {
+        fs::create_dir_all(format!("{to}/.git")).unwrap();
+        Ok(())
+    });
+}
+
+fn default_is(git: &mut MockGit, branch: &'static str) {
+    git.expect_default_branch()
+        .returning(move |_| branch.into());
+    git.expect_resolve()
+        .returning(|_, _| Some("aaaa111".parse().unwrap()));
+}
+
+#[test]
+fn an_unwatched_repo_is_cloned_once_by_owner_and_read_at_its_default_branch() {
+    let home = Home::new("unwatched-default");
+    let (mut git, mut branches) = (MockGit::new(), MockGitHost::new());
+    clone_that_makes_git_folder(&mut branches);
+    git.expect_fetch().times(1).returning(|_, _| Ok(()));
+    default_is(&mut git, "master");
+    let checkouts = home.checkouts(&git, &branches);
+
+    let (clone, branch) = checkouts.clone_read_default(&unwatched()).unwrap();
+    assert_eq!(
+        clone,
+        home.state
+            .checkouts()
+            .join(".repos")
+            .join("acme__money-lib")
+    );
+    assert_eq!(branch, "master");
+    let again = checkouts.clone_read_default(&unwatched()).unwrap();
+    assert_eq!(again, (clone, branch));
+}
+
+#[test]
+fn an_unwatched_clone_is_marked_with_its_last_read() {
+    let home = Home::new("unwatched-mark");
+    let (mut git, mut branches) = (MockGit::new(), MockGitHost::new());
+    clone_that_makes_git_folder(&mut branches);
+    git.expect_fetch().returning(|_, _| Ok(()));
+    default_is(&mut git, "main");
+    let (clone, _) = home
+        .checkouts(&git, &branches)
+        .clone_read_default(&unwatched())
+        .unwrap();
+    assert!(clone.join(".git/prw-fetched/ondemand").exists());
+    assert!(!home.clone_at().join(".git/prw-fetched/ondemand").exists());
+}
+
+#[test]
+fn an_unreadable_repo_says_so_in_one_line_and_leaves_no_clone() {
+    let home = Home::new("unwatched-gone");
+    let git = MockGit::new();
+    let mut branches = MockGitHost::new();
+    branches
+        .expect_clone_repo()
+        .returning(|_, _| Err(Failed::Said("repository not found".into())));
+    branches.expect_unreadable().returning(|_, _| {
+        Some(prw_core::githost::Unread {
+            why: "not found".into(),
+            reach: prw_core::reach::Reach::Answered,
+        })
+    });
+    let repo = Repo::unwatched("github.com", "acme/billing".parse().unwrap());
+    let why = home
+        .checkouts(&git, &branches)
+        .clone_read_default(&repo)
+        .unwrap_err();
+    assert_eq!(
+        why.to_string(),
+        "acme/billing: not found, or your token cannot read it"
+    );
+    assert!(!home.state.checkouts().join(".repos/acme__billing").exists());
+}
+
+#[test]
+fn a_clone_that_fails_for_the_net_keeps_its_own_words() {
+    let home = Home::new("unwatched-net");
+    let git = MockGit::new();
+    let mut branches = MockGitHost::new();
+    branches
+        .expect_clone_repo()
+        .returning(|_, _| Err(Failed::Said("could not resolve host".into())));
+    branches.expect_unreadable().returning(|_, _| None);
+    let why = home
+        .checkouts(&git, &branches)
+        .clone_read_default(&unwatched())
+        .unwrap_err();
+    assert_eq!(why.to_string(), "acme/money-lib: could not resolve host");
+}

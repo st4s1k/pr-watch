@@ -42,6 +42,11 @@ Never `cat`, `Read` or `grep` those folders themselves: they may hold local edit
 on with what is there, record it in Scope ("platform: fetch failed (<why>); read main at def5678 as of 2026-09-23 10:01
 UTC"), and tag findings resting on it "(platform as of 2026-09-23 10:01 UTC)" in comments and `WORK.md`.
 
+**A repo the PR needs that is not a reference repo and not watched** (a library pinned at a commit, a service that consumes its
+messages): `pr-watch read code <repo>[@<commit>] <pattern>` or `pr-watch read code <repo>[@<commit>] show <path>`. A bare name is
+under the owner of your repos; `owner/repo` is any repo your token can read. Read it as a user of that repo, never as an authority on
+contracts. Never write "not in this session's repos". When it cannot be read (exit 1), put its one reason line under "Not checked".
+
 **What the pinned version ships: read its package cache through `pr-watch libfile`.** Caches: Maven (`~/.m2/repository`),
 Gradle (`~/.gradle/caches/modules-2`), NuGet (`~/.nuget/packages`), `node_modules`, `.venv/lib`, `~/go/pkg/mod`,
 `~/.cargo/registry/src`. Never run raw `find`, `grep` or `unzip` there.

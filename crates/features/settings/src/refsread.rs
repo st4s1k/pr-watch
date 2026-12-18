@@ -1,16 +1,12 @@
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::ops::{Deref, DerefMut};
 use std::path::Path;
 
 use prw_action::action::{GrepWords, Refs};
 use prw_core::git::{self, Git};
 use prw_core::jira::confluence;
-use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
-use prw_store::store::Db;
-use prw_store::{keep, store};
+use prw_store::sessionreads::SessionReads;
 use prw_types::binary::Binary;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -21,43 +17,6 @@ use crate::refconfluence::{self, RefConfluence};
 use crate::refdocs::RefDocs;
 use crate::refs::{label, line, Kind, RefRepos};
 
-#[derive(Default, serde::Serialize, serde::Deserialize)]
-#[serde(transparent)]
-pub struct Reads(BTreeMap<String, BTreeMap<String, String>>);
-
-impl Deref for Reads {
-    type Target = BTreeMap<String, BTreeMap<String, String>>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl DerefMut for Reads {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
-
-impl IntoIterator for Reads {
-    type Item = (String, BTreeMap<String, String>);
-    type IntoIter = std::collections::btree_map::IntoIter<String, BTreeMap<String, String>>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.0.into_iter()
-    }
-}
-
-impl<'a> IntoIterator for &'a Reads {
-    type Item = (&'a String, &'a BTreeMap<String, String>);
-    type IntoIter = std::collections::btree_map::Iter<'a, String, BTreeMap<String, String>>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.0.iter()
-    }
-}
-
-const SESSION_READS: &str = "refs-session";
 const OLD: i64 = 3600;
 const HIDDEN: [&str; 2] = [":(exclude,glob)**/.*", ":(exclude,glob)**/.*/**"];
 
@@ -219,7 +178,7 @@ impl<'a> RefRead<'a> {
                 (text, commit, refconfluence::PAGE_FILE.to_string())
             }
         };
-        self.noted(Self::who(&record), &commit, &[noted_path]);
+        SessionReads::of(self.state_dir).noted(Self::who(&record), &commit, &[noted_path]);
         Ok(out)
     }
 
@@ -404,7 +363,7 @@ impl<'a> RefRead<'a> {
                     Kind::Confluence => commit.clone(),
                 };
                 if !at.is_empty() {
-                    self.noted(who, &at, &[one]);
+                    SessionReads::of(self.state_dir).noted(who, &at, &[one]);
                 }
             }
             matched |= hit;
@@ -414,44 +373,6 @@ impl<'a> RefRead<'a> {
         } else {
             Err((1, "no match".to_string()))
         }
-    }
-
-    pub fn noted(&self, repo: &str, commit: &str, paths: &[String]) {
-        let Ok(session) = std::env::var("PR_WATCH_BACKGROUND") else {
-            return;
-        };
-        if session.is_empty() || repo.is_empty() || paths.is_empty() {
-            return;
-        }
-        let Ok(conn) = store::open(&self.state_dir.db()) else {
-            return;
-        };
-        let mut kept = Self::reads_of(&conn, &session);
-        let mine = kept.entry(repo.to_string()).or_default();
-        for one in paths {
-            mine.entry(one.clone())
-                .or_insert_with(|| commit.to_string());
-        }
-        if let Ok(text) = serde_json::to_string(&kept) {
-            keep::Keep::on(&conn)
-                .note_put(SESSION_READS, &session, &text)
-                .or_log("session reads note");
-        }
-    }
-
-    pub fn reads_of(conn: &Db, session: &str) -> Reads {
-        keep::Keep::on(conn)
-            .note_get(SESSION_READS, session)
-            .ok()
-            .flatten()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
-    }
-
-    pub fn forget_reads(conn: &mut Db, session: &str) {
-        keep::Keep::on(conn)
-            .note_del(SESSION_READS, session)
-            .or_log("session reads note");
     }
 
     fn match_path(rest: &str) -> Option<&str> {

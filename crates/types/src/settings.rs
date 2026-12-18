@@ -60,6 +60,16 @@ impl Repo {
         }
     }
 
+    pub fn unwatched(host: &str, repo: RepoSlug) -> Repo {
+        Repo {
+            name: RepoName::from_known(format!("{}__{}", repo.owner(), repo.name())),
+            repo,
+            host: host.into(),
+            me: None,
+            folder: String::new(),
+        }
+    }
+
     pub fn pull_of(link: &str) -> Option<(Repo, PrNumber)> {
         let at = link.find("/pull/")?;
         let start = link[..at].rfind("://")? + 3;

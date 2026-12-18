@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review reads any repo it needs, not only the ones in Settings
+
+- **Added** A review can read a repo that is not in Settings: `pr-watch read code <repo>[@<commit>] ...` takes a bare name (under the owner of your repos) or owner/repo, and a commit for a library pinned at one. The repo is cloned on first need into PR Watch's own folder, never yours, and dropped when nothing has read it for as many days as logs are kept. The review lock lists it as a repo read, with its commit linked. Reference repos work as before.
+
 ### The dot of main follows its checks that are run again or start later
 
 - **Fixed** Main's red or green dot, its "main went red" and "main is green again" notices, and the stop of a PR's check session while main is red now follow the newest run of each check on main. A failed job run again that passes turns main green at the next check, and a later red run on a green commit turns it red. Before, the answer was kept until main got a new commit.

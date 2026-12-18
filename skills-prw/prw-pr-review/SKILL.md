@@ -11,7 +11,7 @@ metadata:
      dashboard's Errors panel. For everyone: change this skill in the pr-watch repository. -->
 
 A review session's folder is not a git checkout: `git show` and `git diff` fail there; read with `pr-watch read code`, `pr-watch read pr <repo> <pr> file <path>`, `pr-watch read pr <repo> <pr> grep <pattern>` and `pr-watch read pr <repo> <pr> diff <line>` (all three read the head the pass reviews, even after a push); the prompt names the repo. A search pattern (an extended regex) goes in single quotes:
-`pr-watch read code <repo> 'a|b' [<path>]`. Works in whichever service repo you are standing in. PR Watch puts `head:` and `lock:` in your opening prompt. PR Watch's start and end of this step says how a pass starts and ends, with the claim and the lock around it. A manual pass starts with the start word (§5): it prints
+`pr-watch read code <repo> 'a|b' [<path>]` (also a repo you do not watch: `pr-watch read code <repo>[@<commit>] ...` / `<owner>/<repo>`). Works in whichever service repo you are standing in. PR Watch puts `head:` and `lock:` in your opening prompt. PR Watch's start and end of this step says how a pass starts and ends, with the claim and the lock around it. A manual pass starts with the start word (§5): it prints
 the head and the rest the pass needs. Before that (picking a PR, a question), resolve these values once, one
 command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME` or
 `$TICKETS`. The values come from PR Watch's settings (everything is editable in its Settings):

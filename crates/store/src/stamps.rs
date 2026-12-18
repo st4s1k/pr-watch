@@ -20,12 +20,15 @@ impl Stamps {
         self.0.join(key.replace('/', "%2F"))
     }
 
-    pub(crate) fn younger(&self, key: &str) -> bool {
+    pub(crate) fn age(&self, key: &str) -> Option<Duration> {
         fs::metadata(self.file(key))
             .and_then(|stamp| stamp.modified())
             .ok()
             .and_then(|at| SystemTime::now().duration_since(at).ok())
-            .is_some_and(|age| age < FRESH)
+    }
+
+    pub(crate) fn younger(&self, key: &str) -> bool {
+        self.age(key).is_some_and(|age| age < FRESH)
     }
 
     pub(crate) fn touch(&self, key: &str, at: SystemTime) {

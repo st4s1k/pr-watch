@@ -246,6 +246,7 @@ fn no_lock_body_holds_a_macro_github_refuses() {
         date: None,
         error: None,
         web: None,
+        used: false,
     }];
     let skips = [(2, "no ticket".to_string())];
     let pass = |step, waiting, skips| Running {
@@ -310,6 +311,7 @@ fn source(name: &str, sha: &str, error: Option<&str>) -> Source {
         date: None,
         error: error.map(str::to_string),
         web: None,
+        used: false,
     }
 }
 
@@ -429,6 +431,7 @@ fn a_confluence_page_says_its_version_and_date_with_the_page_link() {
         date: Some("2026-11-03".into()),
         error: None,
         web: Some("https://acme.atlassian.net/wiki/spaces/ENG/pages/123456".into()),
+        used: false,
     };
     let mut states = all("next");
     states[1] = ("done", None);
@@ -437,6 +440,54 @@ fn a_confluence_page_says_its_version_and_date_with_the_page_link() {
         said.contains(
             "\n   - Architecture decisions [page version 12 of 2026-11-03](https://acme.atlassian.net/wiki/spaces/ENG/pages/123456)"
         ),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_repo_the_review_read_is_listed_apart_from_the_reference_repos_with_its_commit_linked() {
+    let full = |sha: &str| format!("{sha}{}", "0".repeat(40 - sha.len()));
+    let read = Source {
+        used: true,
+        web: Some("https://github.com/acme/money-lib".into()),
+        ..source("acme/money-lib", &full("4e5f6a7"), None)
+    };
+    let repos = [
+        on_github(source("architecture", &full("a1b2c3d"), None)),
+        read,
+    ];
+    let mut states = all("next");
+    states[1] = ("done", None);
+    let said = LockBody::how(&states, &repos, true);
+    assert!(
+        said.contains(&format!(
+            "   Reference repos, at their latest main:\n   - architecture at [a1b2c3d](https://github.com/o/r/commit/{})\n",
+            full("a1b2c3d")
+        )),
+        "{said}"
+    );
+    assert!(
+        said.contains(&format!(
+            "   Repos this review read, at the commit it read:\n   - acme/money-lib at [4e5f6a7](https://github.com/acme/money-lib/commit/{})\n",
+            full("4e5f6a7")
+        )),
+        "{said}"
+    );
+}
+
+#[test]
+fn repos_read_without_any_reference_repo_still_say_no_reference_repos() {
+    let read = Source {
+        used: true,
+        ..source("acme/money-lib", "4e5f6a7000", None)
+    };
+    let mut states = all("next");
+    states[1] = ("done", None);
+    let said = LockBody::how(&states, &[read], true);
+    assert!(said.contains("No reference repos set"), "{said}");
+    assert!(said.contains("Repos this review read"), "{said}");
+    assert!(
+        !said.contains("Reference repos, at their latest main"),
         "{said}"
     );
 }

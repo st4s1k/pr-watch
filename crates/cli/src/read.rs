@@ -34,7 +34,7 @@ const READ_FORMS: [(&str, &str); 18] = [
     ("log", "log <repo> [<path>]"),
     (
         "code",
-        "code <repo> <pattern> [<path>] | code <repo> show <path>",
+        "code <repo>[@<commit>] <pattern> [<path>] | code <repo>[@<commit>] show <path>",
     ),
     ("job", "job <repo> <job-id> <file>"),
     ("save", "save <repo> <pr> <path> <file>"),

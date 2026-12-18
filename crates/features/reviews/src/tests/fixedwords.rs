@@ -59,6 +59,7 @@ fn repos() -> Vec<Source> {
             date: None,
             error: None,
             web: Some("https://github.com/o/r".into()),
+            used: false,
         },
         Source {
             name: "platform library".into(),
@@ -67,6 +68,7 @@ fn repos() -> Vec<Source> {
             date: None,
             error: Some("no access to origin".into()),
             web: None,
+            used: false,
         },
         Source {
             name: "team-notes".into(),
@@ -75,6 +77,7 @@ fn repos() -> Vec<Source> {
             date: None,
             error: None,
             web: None,
+            used: false,
         },
         Source {
             name: "Architecture decisions".into(),
@@ -83,6 +86,7 @@ fn repos() -> Vec<Source> {
             date: Some("2026-11-03".into()),
             error: None,
             web: Some("https://acme.atlassian.net/wiki/spaces/ENG/pages/123456".into()),
+            used: false,
         },
     ]
 }

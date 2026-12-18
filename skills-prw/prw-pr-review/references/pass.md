@@ -103,4 +103,4 @@ the pass gets its own pass.
 **The tools PR Watch gives a pass are its words.** `pr-watch report "<what went wrong>" --pr <repo> <number>`,
 `pr-watch read refs`, `pr-watch read` (`code`, `pr`, `prs`, `log`, `job`, `save`), `pr-watch libfile`, `pr-watch config`,
 `pr-watch writing check`, `pr-watch waiting`, read-only `pr-watch jira`, and `pr-watch review ...`. Nothing else of PR
-Watch's is on the list.
+Watch's is on the list. `pr-watch read code` also reads a repo that is not in Settings: `pr-watch read code <repo>[@<commit>]`.

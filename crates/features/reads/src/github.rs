@@ -3,6 +3,7 @@ use prw_core::git::Git;
 use prw_core::githost::{GitHost, RunFilter};
 use prw_core::session::Tool;
 use prw_store::checkouts::Checkouts;
+use prw_store::sessionreads::SessionReads;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -11,6 +12,7 @@ use std::time::Duration;
 use crate::codetext::CodeText;
 use crate::openprs::OpenPrs;
 use crate::prtext::PrText;
+use crate::target::Target;
 
 pub struct GitHubRead<'a> {
     pub state_dir: &'a StateDir,
@@ -61,12 +63,30 @@ impl<'a> GitHubRead<'a> {
         read: impl FnOnce(&CodeText) -> Result<String, Failure>,
     ) -> Result<String, Failure> {
         let repo = self.repo()?;
+        self.source_of(
+            &Target {
+                repo,
+                commit: None,
+                watched: true,
+            },
+            read,
+        )
+    }
+
+    fn source_of(
+        &self,
+        target: &Target,
+        read: impl FnOnce(&CodeText) -> Result<String, Failure>,
+    ) -> Result<String, Failure> {
         let git = self.git.map_err(usage)?;
         let branches = self.branches.map_err(usage)?;
         read(&CodeText {
-            repo: &repo,
+            repo: &target.repo,
             git,
             checkouts: Checkouts::new(self.state_dir, git, branches),
+            commit: target.commit.as_deref(),
+            watched: target.watched,
+            reads: SessionReads::of(self.state_dir),
         })
     }
 
@@ -216,11 +236,13 @@ impl<'a> GitHubRead<'a> {
     }
 
     pub fn code(&self, pattern: &str, path: Option<&str>) -> Result<String, Failure> {
-        self.source(|code| code.code(pattern, path))
+        let target = Target::of(self.state_dir, self.name)?;
+        self.source_of(&target, |code| code.code(pattern, path))
     }
 
     pub fn show(&self, path: &str) -> Result<String, Failure> {
-        self.source(|code| code.show(path))
+        let target = Target::of(self.state_dir, self.name)?;
+        self.source_of(&target, |code| code.show(path))
     }
 }
 

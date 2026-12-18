@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::keep;
+use crate::ondemand::OnDemand;
 use crate::stamps::Stamps;
 use crate::store::{AsRx, Db};
 use crate::CheckoutsError;
@@ -10,6 +11,7 @@ use prw_core::filelock::FileLock;
 use prw_core::git::{said, Failed, Files, Git};
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
+use prw_core::reach::Reach;
 use prw_core::GitError;
 use prw_types::clock;
 use prw_types::commitsha::CommitSha;
@@ -93,6 +95,38 @@ impl<'a> Checkouts<'a> {
 
     pub fn clone_read_pr(&self, repo: &Repo, number: PrNumber) -> Result<PathBuf, CheckoutsError> {
         self.clone_read_specs(repo, &[Self::pr_spec(number)])
+    }
+
+    pub fn clone_read_default(&self, repo: &Repo) -> Result<(PathBuf, String), CheckoutsError> {
+        let clone = self.clone_dir(repo);
+        let made = !clone.join(".git").exists();
+        if made {
+            self.fetched(repo, &[], false)
+                .map_err(|why| self.unreadable(repo, &why))?;
+        }
+        OnDemand::read(&clone);
+        let branch = self.git.default_branch(&clone);
+        let spec = Self::branch_specs(&[&branch]);
+        if made {
+            Stamps::of(&clone).touch(Stamps::dest(&spec[0]), SystemTime::now());
+        }
+        self.clone_read_specs(repo, &spec)?;
+        Ok((clone, branch))
+    }
+
+    fn unreadable(&self, repo: &Repo, why: &CheckoutsError) -> CheckoutsError {
+        match self.branches.unreadable(repo.host_or_default(), &repo.repo) {
+            Some(unread) if unread.reach == Reach::Answered => GitError::Git(format!(
+                "{}: not found, or your token cannot read it",
+                repo.repo
+            ))
+            .into(),
+            _ => GitError::Git(
+                why.to_string()
+                    .replacen(repo.name.as_str(), repo.repo.as_str(), 1),
+            )
+            .into(),
+        }
     }
 
     pub fn pushed(&self, repo: &Repo) {

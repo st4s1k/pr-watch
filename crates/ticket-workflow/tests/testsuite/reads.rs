@@ -79,7 +79,10 @@ mod read_usage {
         let s = Sandbox::new(PRW);
         let id = session_id(Kind::Review, "", "orders", "190");
         let line = usage_under(&s, id, "check", "review");
-        assert!(line.contains("code <repo> <pattern> [<path>]"), "{line}");
+        assert!(
+            line.contains("code <repo>[@<commit>] <pattern> [<path>]"),
+            "{line}"
+        );
         assert!(!line.contains("not this session's read"), "{line}");
     }
 
@@ -483,5 +486,154 @@ mod github_reads {
             let help = s.prw(&["read", word, "--help"]);
             assert_eq!(help.code, 0, "{word}: {}", help.err);
         }
+    }
+}
+
+mod read_unlisted_repo {
+    use std::fs;
+    use std::io::Write as _;
+
+    use crate::common;
+
+    use common::chatworld::{jira_with_create, story};
+    use common::gitworld::git;
+    use common::ticketworld::world_of;
+    use common::World;
+    use serde_json::json;
+
+    fn world() -> World {
+        let jira = jira_with_create(&[story("PRJ-2121", "Add the gift flag to orders")]);
+        let w = world_of(&jira, &[("acme/orders", "orders")]);
+        common::gitworld::remote(&w.s);
+        w
+    }
+
+    fn library(w: &World) -> (String, String) {
+        let home = w.s.home();
+        let bare = home.join("money-lib.git");
+        git(
+            &w.s,
+            &home,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "--initial-branch=master",
+                bare.to_str().unwrap(),
+            ],
+        );
+        let work = home.join("money-lib-work");
+        fs::create_dir_all(work.join("src")).unwrap();
+        git(&w.s, &work, &["init", "-q", "-b", "master"]);
+        git(
+            &w.s,
+            &work,
+            &["remote", "add", "origin", bare.to_str().unwrap()],
+        );
+        let commit = |text: &str| {
+            fs::write(work.join("src/lib.rs"), text).unwrap();
+            git(&w.s, &work, &["add", "src/lib.rs"]);
+            git(&w.s, &work, &["commit", "-q", "-m", "change"]);
+            git(&w.s, &work, &["rev-parse", "HEAD"])
+        };
+        let pinned = commit("pub fn add() {}\n");
+        let latest = commit("pub fn add_two() {}\n");
+        git(&w.s, &work, &["push", "-q", "origin", "master"]);
+        let mut config = fs::OpenOptions::new()
+            .append(true)
+            .open(home.join(".gitconfig"))
+            .unwrap();
+        write!(
+            config,
+            "[url \"{}\"]\n\tinsteadOf = https://github.com/acme/money-lib.git\n\
+             [url \"{}\"]\n\tinsteadOf = https://github.com/acme/billing.git\n",
+            bare.display(),
+            home.join("no-such-remote.git").display()
+        )
+        .unwrap();
+        (pinned, latest)
+    }
+
+    #[test]
+    fn a_repo_that_is_not_watched_is_read_at_a_commit_and_at_its_default_branch() {
+        let w = world();
+        let (pinned, _) = library(&w);
+        w.s.world(&json!({"answers": []}).to_string());
+        let before = fs::read_to_string(w.s.state().join("config.json")).unwrap();
+
+        let old = w.s.prw(&[
+            "read",
+            "code",
+            &format!("acme/money-lib@{pinned}"),
+            "show",
+            "src/lib.rs",
+        ]);
+        assert_eq!(old.code, 0, "{}", old.err);
+        assert_eq!(old.out, "pub fn add() {}\n");
+
+        let latest =
+            w.s.prw(&["read", "code", "money-lib", "show", "src/lib.rs"]);
+        assert_eq!(latest.code, 0, "{}", latest.err);
+        assert_eq!(latest.out, "pub fn add_two() {}\n");
+
+        let found = w.s.prw(&["read", "code", "money-lib", "add_two"]);
+        assert_eq!(found.code, 0, "{}", found.err);
+        assert_eq!(
+            found.out,
+            "acme/money-lib\nsrc/lib.rs:1:pub fn add_two() {}\n"
+        );
+
+        let noted = w.s.prw_with(
+            &[("PR_WATCH_BACKGROUND", "review-session")],
+            "",
+            &["read", "code", "money-lib", "show", "src/lib.rs"],
+        );
+        assert_eq!(noted.code, 0, "{}", noted.err);
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        let reads = prw_store::sessionreads::SessionReads::reads_of(&db, "review-session");
+        let read = reads.get("acme/money-lib").expect("the repo read is noted");
+        assert_eq!(read.get("src/lib.rs").map(String::len), Some(40));
+
+        let clone = w.s.state().join("checkouts/.repos/acme__money-lib");
+        assert!(clone.join(".git").exists());
+        assert_eq!(
+            before,
+            fs::read_to_string(w.s.state().join("config.json")).unwrap(),
+            "reference_repos and the config stay as they were"
+        );
+        let refs = w.s.prw(&["read", "refs", "status"]);
+        assert!(!refs.out.contains("money-lib"), "{}", refs.out);
+        let shown =
+            w.s.prw(&["read", "refs", "show", "money-lib", "src/lib.rs"]);
+        assert_ne!(shown.code, 0, "{}", shown.out);
+    }
+
+    #[test]
+    fn a_repo_that_cannot_be_cloned_is_one_line_and_leaves_no_clone() {
+        let w = world();
+        library(&w);
+        w.s.world(&json!({"answers": []}).to_string());
+
+        let gone = w.s.prw(&["read", "code", "acme/billing", "show", "a.rs"]);
+        assert_eq!(gone.code, 2, "{}", gone.out);
+        assert_eq!(gone.err.trim().lines().count(), 1, "{}", gone.err);
+        assert!(gone.err.contains("acme/billing"), "{}", gone.err);
+        assert!(!w.s.state().join("checkouts/.repos/acme__billing").exists());
+    }
+
+    #[test]
+    fn a_review_session_may_read_an_unlisted_repo_and_not_clone_it_by_hand() {
+        let (s, folder) = common::guardworld::world();
+        let review = common::guardworld::limits("review", &folder, &[]);
+
+        let read = common::guardworld::bash(
+            &s,
+            &review,
+            &folder,
+            "pr-watch read code acme/money-lib@abc1234 show src/lib.rs",
+        );
+        assert_eq!(read.code, 0, "{}", read.err);
+        let clone = common::guardworld::bash(&s, &review, &folder, "gh repo clone acme/money-lib");
+        assert!(common::guardworld::refused(&clone), "{}", clone.err);
     }
 }

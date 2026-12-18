@@ -103,7 +103,7 @@ pub const ENTRIES: [Entry; 35] = [
     Entry {
         path: "checkouts/.repos/<repo>/",
         owner: "prw-core's checkouts",
-        lifetime: "one clone per repo PR Watch fixes in; kept",
+        lifetime: "one clone per repo PR Watch fixes in, kept; a repo a review reads that is not watched is cloned as <owner>__<repo> and dropped once nothing uses it and its last read is older than the days logs are kept",
     },
     Entry {
         path: "checkouts/<repo>-<pr>/",

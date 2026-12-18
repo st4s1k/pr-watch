@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
 use prw_store::checkouts::Checkouts;
+use prw_store::sessionreads::SessionReads;
 use prw_types::failure::Failure;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -15,6 +16,8 @@ struct World {
     repo: Repo,
     git: MockGit,
     branches: MockGitHost,
+    commit: Option<&'static str>,
+    watched: bool,
 }
 
 impl World {
@@ -32,6 +35,8 @@ impl World {
             },
             git: MockGit::new(),
             branches: MockGitHost::new(),
+            commit: None,
+            watched: true,
         }
     }
 
@@ -57,6 +62,9 @@ impl World {
             repo: &self.repo,
             git: &self.git,
             checkouts: Checkouts::new(&self.state_dir, &self.git, &self.branches),
+            commit: self.commit,
+            watched: self.watched,
+            reads: SessionReads::of(&self.state_dir),
         };
         read(&code).map_err(|why| why.code)
     }
@@ -340,4 +348,134 @@ fn a_range_with_a_commit_missing_fetches_the_pr_head() {
         world.read(|code| code.range("190", "abc1234", "def5678")),
         Ok("+later".into())
     );
+}
+
+impl World {
+    fn unwatched(mut self, commit: Option<&'static str>) -> World {
+        self.repo = Repo::unwatched("github.com", "acme/money-lib".parse().unwrap());
+        self.watched = false;
+        self.commit = commit;
+        self.branches
+            .expect_clone_repo()
+            .times(1)
+            .returning(|_, to| {
+                std::fs::create_dir_all(format!("{to}/.git")).unwrap();
+                Ok(())
+            });
+        self.git
+            .expect_default_branch()
+            .returning(|_| "master".into());
+        self.git
+            .expect_resolve()
+            .returning(|_, _| Some("aaaa1111".parse().unwrap()));
+        self
+    }
+
+    fn said(&self, read: impl FnOnce(&CodeText) -> Result<String, Failure>) -> String {
+        let code = CodeText {
+            repo: &self.repo,
+            git: &self.git,
+            checkouts: Checkouts::new(&self.state_dir, &self.git, &self.branches),
+            commit: self.commit,
+            watched: self.watched,
+            reads: SessionReads::of(&self.state_dir),
+        };
+        read(&code).unwrap_or_else(|why| why.line)
+    }
+}
+
+#[test]
+fn a_file_of_an_unwatched_repo_is_read_at_the_commit_asked() {
+    let mut world = World::new("pinned-show").unwatched(Some("abc1234"));
+    world.git.expect_fetch().times(1).returning(|_, _| Ok(()));
+    world.git.expect_has_commit().return_const(true);
+    world
+        .git
+        .expect_show()
+        .withf(|clone, rev, path| {
+            clone.ends_with(".repos/acme__money-lib") && rev == "abc1234" && path == "src/lib.rs"
+        })
+        .returning(|_, _, _| Ok("pub fn add() {}\n".into()));
+
+    assert_eq!(
+        world.read(|code| code.show("src/lib.rs")),
+        Ok("pub fn add() {}\n".into())
+    );
+}
+
+#[test]
+fn an_unwatched_search_without_a_commit_reads_the_default_branch_and_fetches_once() {
+    let mut world = World::new("default-grep").unwatched(None);
+    world.git.expect_fetch().times(1).returning(|_, _| Ok(()));
+    world
+        .git
+        .expect_grep()
+        .withf(|clone, rev, _, _| {
+            clone.ends_with(".repos/acme__money-lib") && rev == "origin/master"
+        })
+        .times(2)
+        .returning(|_, _, _, _| Ok("origin/master:src/lib.rs:1:add\n".into()));
+
+    let found = Ok("acme/money-lib\nsrc/lib.rs:1:add\n".to_string());
+    assert_eq!(world.read(|code| code.code("add", None)), found);
+    assert_eq!(world.read(|code| code.code("add", None)), found);
+}
+
+#[test]
+fn a_commit_the_clone_lacks_is_fetched_by_its_sha() {
+    let mut world = World::new("pinned-fetch").unwatched(Some("abc1234"));
+    world
+        .git
+        .expect_fetch()
+        .withf(|_, refs| refs.is_empty())
+        .times(1)
+        .returning(|_, _| Ok(()));
+    world.git.expect_has_commit().return_const(false);
+    world
+        .git
+        .expect_fetch()
+        .withf(|_, refs| refs == ["abc1234".to_string()])
+        .times(1)
+        .returning(|_, _| Ok(()));
+    world
+        .git
+        .expect_show()
+        .returning(|_, _, _| Ok("pub fn add() {}\n".into()));
+
+    assert!(world.read(|code| code.show("src/lib.rs")).is_ok());
+}
+
+#[test]
+fn a_commit_the_repo_does_not_have_is_one_line_naming_the_repo_and_the_commit() {
+    let mut world = World::new("pinned-gone").unwatched(Some("abc1234"));
+    world
+        .git
+        .expect_fetch()
+        .withf(|_, refs| refs.is_empty())
+        .returning(|_, _| Ok(()));
+    world.git.expect_has_commit().return_const(false);
+    world
+        .git
+        .expect_fetch()
+        .withf(|_, refs| refs == ["abc1234".to_string()])
+        .returning(|_, _| Err(prw_core::git::Failed::Said("not our ref".into())));
+
+    assert_eq!(
+        world.said(|code| code.show("src/lib.rs")),
+        "abc1234 is not in acme/money-lib: not our ref"
+    );
+}
+
+#[test]
+fn a_watched_repo_pinned_to_a_commit_reads_its_main_clone_at_that_commit() {
+    let mut world = World::new("watched-pin").fetches();
+    world.commit = Some("abc1234");
+    world.git.expect_has_commit().return_const(true);
+    world
+        .git
+        .expect_show()
+        .withf(|_, rev, _| rev == "abc1234")
+        .returning(|_, _, _| Ok("old\n".into()));
+
+    assert_eq!(world.read(|code| code.show("a.txt")), Ok("old\n".into()));
 }

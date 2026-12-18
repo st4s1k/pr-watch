@@ -376,15 +376,27 @@ impl LockBody {
 
     fn ticket_lines(repos: &[Source]) -> Vec<String> {
         let mut lines = vec![format!("   {READS}")];
-        if repos.is_empty() {
-            lines.push(format!("   {NO_REPOS}"));
-        } else {
-            lines.push("   Reference repos, at their latest main:".into());
-            lines.extend(
-                repos
+        let (read, reference): (Vec<&Source>, Vec<&Source>) =
+            repos.iter().partition(|repo| repo.used);
+        let listed = |heading: &str, group: Vec<&Source>| -> Vec<String> {
+            let mut out = vec![format!("   {heading}")];
+            out.extend(
+                group
                     .iter()
                     .map(|repo| format!("   - {}", Self::source_words(repo))),
             );
+            out
+        };
+        if reference.is_empty() {
+            lines.push(format!("   {NO_REPOS}"));
+        } else {
+            lines.extend(listed("Reference repos, at their latest main:", reference));
+        }
+        if !read.is_empty() {
+            lines.extend(listed(
+                "Repos this review read, at the commit it read:",
+                read,
+            ));
         }
         lines
     }

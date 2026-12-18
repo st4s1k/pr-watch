@@ -43,3 +43,7 @@ mod said;
 #[cfg(test)]
 #[path = "tests/reopened.rs"]
 mod reopened;
+
+#[cfg(test)]
+#[path = "tests/ended_while_waiting.rs"]
+mod ended_while_waiting;

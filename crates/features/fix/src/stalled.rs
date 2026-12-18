@@ -67,9 +67,12 @@ impl<'a> Stalled<'a> {
             }
             return NetStop::of(ctx.conn, id).clear();
         }
-        let Some(session) = session.filter(|session| session.state != "ended") else {
+        let Some(session) = session else {
             return NetStop::of(ctx.conn, id).clear();
         };
+        if session.state == "ended" {
+            return Self::release_ended(ctx, &session, |ctx| NetStop::of(ctx.conn, id).clear());
+        }
         match note {
             NetStop::DUE => {
                 Self::works_again(ctx, &session.pr)?;
@@ -138,11 +141,12 @@ impl<'a> Stalled<'a> {
             }
             return OwnStop::of(ctx.conn, id).clear();
         }
-        let Some(session) =
-            session.filter(|session| session.state != "ended" && session.kind == Kind::Fix)
-        else {
+        let Some(session) = session.filter(|session| session.kind == Kind::Fix) else {
             return OwnStop::of(ctx.conn, id).clear();
         };
+        if session.state == "ended" {
+            return Self::release_ended(ctx, &session, |ctx| OwnStop::of(ctx.conn, id).clear());
+        }
         if mark.state != OwnStop::WAITS {
             return Ok(());
         }
@@ -189,6 +193,15 @@ impl<'a> Stalled<'a> {
             )),
         }
         Ok(())
+    }
+
+    fn release_ended(
+        ctx: &mut Ctx,
+        session: &Record,
+        clear: impl FnOnce(&mut Ctx) -> Result<(), Failure>,
+    ) -> Result<(), Failure> {
+        Self::works_again(ctx, &session.pr)?;
+        clear(ctx)
     }
 
     fn works_again(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {

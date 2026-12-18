@@ -11,6 +11,8 @@ pub enum CheckoutsError {
     Unsaved(PathBuf),
     #[error("{0}: there is no checkout to move")]
     NoCheckout(String),
+    #[error("{0}: there is nothing left to keep")]
+    NothingToKeep(String),
     #[error("{0}: your changes clash with the PR's new head; they are left as they were")]
     Clash(String),
     #[error("cannot remove {at}: {why}")]

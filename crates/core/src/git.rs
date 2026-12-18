@@ -4,8 +4,12 @@ pub use crate::process::Failed;
 use crate::GitError;
 use prw_types::commitsha::CommitSha;
 
+mod aside;
 mod files;
+mod setaside;
+pub use aside::Aside;
 pub use files::Files;
+pub use setaside::SetAside;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait Git: Send + Sync {
@@ -15,8 +19,8 @@ pub trait Git: Send + Sync {
     fn has_commit(&self, dir: &Path, sha: &CommitSha) -> bool;
     fn is_ancestor(&self, dir: &Path, old: &str, new: &str) -> bool;
     fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<CommitSha, Failed>;
-    fn staged(&self, dir: &Path) -> bool;
-    fn unsaved(&self, dir: &Path) -> bool;
+    fn staged(&self, dir: &Path) -> Result<bool, Failed>;
+    fn unsaved(&self, dir: &Path) -> Result<bool, Failed>;
     fn clean(&self, dir: &Path) -> bool;
     fn tracks(&self, dir: &Path, name: &str) -> bool;
     fn files(&self, dir: &Path, which: Files) -> Result<Vec<String>, Failed>;
@@ -93,12 +97,10 @@ pub trait Git: Send + Sync {
     fn unpushed(&self, dir: &Path) -> Result<bool, Failed>;
     fn merge_file(&self, mine: &Path, base: &Path, new: &Path) -> Result<String, Failed>;
     fn prune_worktrees(&self, dir: &Path);
-    fn stash(&self, dir: &Path) -> Result<(), Failed>;
-    fn stash_as(&self, dir: &Path, name: &str) -> Result<(), Failed>;
-    fn stash_pop(&self, dir: &Path) -> Result<(), Failed>;
-    fn stash_pop_index(&self, dir: &Path) -> Result<(), Failed>;
-    fn stashes(&self, dir: &Path) -> Result<Vec<(String, String)>, Failed>;
-    fn drop_stash(&self, dir: &Path, stash: &str) -> Result<(), Failed>;
+    fn set_aside(&self, dir: &Path, what: SetAside) -> Result<Option<Aside>, Failed>;
+    fn bring_back(&self, dir: &Path, aside: &Aside, with_index: bool) -> Result<(), Failed>;
+    fn stashes(&self, dir: &Path) -> Result<Vec<(Aside, String)>, Failed>;
+    fn drop_stash(&self, dir: &Path, aside: &Aside) -> Result<(), Failed>;
     fn reset_hard(&self, dir: &Path) -> Result<(), Failed>;
     fn remove_untracked(&self, dir: &Path) -> Result<(), Failed>;
     fn add_all(&self, dir: &Path) -> Result<(), Failed>;
@@ -141,7 +143,6 @@ pub trait Git: Send + Sync {
     ) -> Result<(bool, String), Failed>;
     fn object_kind(&self, dir: &Path, object: &str) -> Result<String, Failed>;
     fn fetch_prune(&self, dir: &Path) -> Result<(), Failed>;
-    fn stash_tracked(&self, dir: &Path) -> Result<(), Failed>;
     fn checkout_branch(&self, dir: &Path, branch: &str, target: &str) -> Result<(), Failed>;
     fn commit_file(&self, dir: &Path, message: &Path) -> Result<(), Failed>;
     fn push_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed>;

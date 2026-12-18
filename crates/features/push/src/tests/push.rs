@@ -35,7 +35,7 @@ fn pushing(name: &str) -> World {
 
 fn committed() -> MockGit {
     let mut git = MockGit::new();
-    git.expect_staged().returning(|_| true);
+    git.expect_staged().returning(|_| Ok(true));
     git.expect_amend().times(1).returning(|_, _| Ok(()));
     git
 }
@@ -110,7 +110,7 @@ fn a_pr_merged_or_closed_by_hand_meanwhile_is_not_pushed_to() {
     ] {
         let mut world = pushing(name);
         let mut git = MockGit::new();
-        git.expect_staged().returning(|_| true);
+        git.expect_staged().returning(|_| Ok(true));
         git.expect_amend().never();
         git.expect_push_leased().never();
         let said = run(&mut world, &git, &MockGitHost::new(), &still(state));
@@ -140,7 +140,7 @@ fn read_by_the_review(world: &mut World) {
     let mut git = MockGit::new();
     git.expect_head()
         .returning(|_| Ok("aaaa111".parse().unwrap()));
-    git.expect_unsaved().returning(|_| false);
+    git.expect_unsaved().returning(|_| Ok(false));
     git.expect_write_tree().returning(|_| Ok("tree".into()));
     let ctx = world.ctx(NOW);
     TreeRead::begin(&ctx, &git, KEY, "aaaa111", true).unwrap();
@@ -302,7 +302,7 @@ const NEW_MESSAGE: &str = "Grants return a boolean";
 
 fn message_only(amends: usize) -> MockGit {
     let mut git = MockGit::new();
-    git.expect_staged().returning(|_| false);
+    git.expect_staged().returning(|_| Ok(false));
     git.expect_message()
         .withf(|_, rev| rev == "HEAD")
         .returning(|_, _| Ok(OLD_MESSAGE.into()));
@@ -377,7 +377,7 @@ fn a_push_retried_after_a_crash_keeps_its_replies_and_makes_them_due() {
     let mut world = pushing("retry-after-crash");
     world.reply(KEY, "th-1", "Done.");
     let mut git = MockGit::new();
-    git.expect_staged().returning(|_| false);
+    git.expect_staged().returning(|_| Ok(false));
     git.expect_push_leased()
         .times(1)
         .returning(|_, _, _| Err(Failed::Said("! [rejected] stale info".into())));
@@ -397,6 +397,19 @@ fn a_push_retried_after_a_crash_keeps_its_replies_and_makes_them_due() {
     assert_eq!(outcome, Outcome::Pushed);
     assert_eq!(world.state(KEY), Pr::InReview);
     assert!(world.written(KEY).is_empty());
+}
+
+#[test]
+fn a_git_error_when_checking_staged_does_not_amend_or_push() {
+    let mut world = pushing("staged-git-err");
+    let mut git = MockGit::new();
+    git.expect_staged()
+        .returning(|_| Err(Failed::Said("index locked".into())));
+    git.expect_amend().never();
+    git.expect_push_leased().never();
+    let said = quietly(&mut world, &git);
+    let why = said.err().map(|why| why.line).unwrap_or_default();
+    assert!(why.contains("index locked"), "{why}");
 }
 
 #[test]

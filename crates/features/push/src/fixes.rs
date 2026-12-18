@@ -161,7 +161,8 @@ impl<'a> Stage<'a> {
         let folder: PathBuf = folder.map_or_else(|| state_dir.pr_worktree(pr), PathBuf::from);
         Self::in_worktree(&folder)?;
         let local = self.git.head(&folder).map_err(|why| usage(said(why)))?;
-        let staged = self.git.staged(&folder) || Reword(&key).kept(ctx)?.is_some();
+        let staged = self.git.staged(&folder).map_err(|why| refused(said(why)))?
+            || Reword(&key).kept(ctx)?.is_some();
         let origin = ctx.picture(&key)?;
         let moved = origin.head.as_ref().is_some_and(|head| *head != local);
         let rebased = moved

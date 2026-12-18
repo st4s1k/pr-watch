@@ -46,7 +46,7 @@ impl TreeRead {
             .as_ref()
             .map(prw_types::CommitSha::as_str)
             != Some(head)
-            || git.unsaved(folder)
+            || !matches!(git.unsaved(folder), Ok(false))
         {
             return Ok(());
         }

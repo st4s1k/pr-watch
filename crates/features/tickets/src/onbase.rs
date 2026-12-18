@@ -326,10 +326,12 @@ impl Try<'_> {
         dirty: bool,
     ) -> Result<(), crate::Error> {
         let target = self.target;
-        if dirty {
-            git.stash_tracked(self.folder)
-                .map_err(|said| crate::Error::Refused(git::said(said)))?;
-        }
+        let aside = if dirty {
+            git.set_aside(self.folder, prw_core::git::SetAside::Tracked)
+                .map_err(|said| crate::Error::Refused(git::said(said)))?
+        } else {
+            None
+        };
         let moved = if ahead {
             git.rebase_onto(self.folder, target, self.delivered.clone())
                 .map_err(|said| {
@@ -339,8 +341,8 @@ impl Try<'_> {
                         .map(|sha| sha.to_string())
                         .unwrap_or_default();
                     git.rebase_abort(self.folder).or_log("rebase abort");
-                    if dirty {
-                        git.stash_pop_index(self.folder).or_log("stash pop");
+                    if let Some(aside) = aside.as_ref() {
+                        git.bring_back(self.folder, aside, true).or_log("stash pop");
                     }
                     crate::Error::Refused(format!(
                         "Its commit {stopped} does not fit on {target}: {}",
@@ -349,17 +351,16 @@ impl Try<'_> {
                 })
         } else {
             git.detach(self.folder, target).map_err(|said| {
-                if dirty {
-                    git.stash_pop_index(self.folder).or_log("stash pop");
+                if let Some(aside) = aside.as_ref() {
+                    git.bring_back(self.folder, aside, true).or_log("stash pop");
                 }
                 crate::Error::Refused(git::said(said))
             })
         };
         moved?;
-        let popped = if dirty {
-            git.stash_pop_index(self.folder)
-        } else {
-            Ok(())
+        let popped = match aside.as_ref() {
+            Some(aside) => git.bring_back(self.folder, aside, true),
+            None => Ok(()),
         };
         if let Err(said) = popped {
             if let Err(reset_err) = git.reset_hard_to(self.folder, head) {
@@ -375,7 +376,9 @@ impl Try<'_> {
                 ));
                 return Err(crate::Error::Refused(why));
             }
-            git.stash_pop_index(self.folder).or_log("stash pop");
+            if let Some(aside) = aside.as_ref() {
+                git.bring_back(self.folder, aside, true).or_log("stash pop");
+            }
             return Err(crate::Error::Refused(format!(
                 "Its change does not fit on {target}. {}",
                 git::said(said)

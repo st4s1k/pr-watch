@@ -159,7 +159,7 @@ fn a_deleted_worktree_folder_is_omitted_from_worktrees() {
 fn the_staged_and_unsaved_files_are_listed_apart() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());
-    assert!(git.clean(&work) && !git.staged(&work) && !git.unsaved(&work));
+    assert!(git.clean(&work) && !git.staged(&work).unwrap() && !git.unsaved(&work).unwrap());
     std::fs::write(work.join("a.txt"), "staged").expect("a file");
     repos.run(&work, &["add", "a.txt"]);
     std::fs::write(work.join("b.txt"), "unsaved").expect("a file");
@@ -171,7 +171,7 @@ fn the_staged_and_unsaved_files_are_listed_apart() {
         git.files(&work, Files::Unsaved).expect("the unsaved"),
         ["b.txt"]
     );
-    assert!(!git.clean(&work) && git.staged(&work) && git.unsaved(&work));
+    assert!(!git.clean(&work) && git.staged(&work).unwrap() && git.unsaved(&work).unwrap());
 }
 
 #[test]
@@ -238,9 +238,77 @@ fn a_rebased_patch_pairs_with_its_old_self_in_the_range_diff() {
 fn a_stash_of_a_clean_folder_makes_no_stash() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());
-    git.stash_as(&work, "pr-watch: orders#167 leftovers")
+    let first = git
+        .set_aside(
+            &work,
+            prw_core::git::SetAside::Named("pr-watch: orders#167 leftovers".into()),
+        )
         .expect("a stash of nothing");
+    assert_eq!(first, None);
     assert_eq!(git.stashes(&work).expect("the stashes"), []);
+
+    std::fs::write(work.join("older.txt"), "older").expect("older");
+    let older = git
+        .set_aside(&work, prw_core::git::SetAside::All)
+        .expect("older stash")
+        .expect("an aside");
+    let second = git
+        .set_aside(&work, prw_core::git::SetAside::All)
+        .expect("clean folder with older stash");
+    assert_eq!(second, None);
+    assert_eq!(git.stashes(&work).expect("still one").len(), 1);
+    assert_eq!(git.stashes(&work).expect("same sha")[0].0, older);
+}
+
+#[test]
+fn bring_back_takes_only_its_own_stash_even_under_a_newer_worktree_stash() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let other = work.parent().unwrap().join("other-wt");
+    git.add_worktree(&work, &other, "HEAD").expect("worktree");
+
+    std::fs::write(work.join("mine.txt"), "mine").expect("mine");
+    let mine = git
+        .set_aside(&work, prw_core::git::SetAside::All)
+        .expect("mine stash")
+        .expect("mine aside");
+
+    std::fs::write(other.join("theirs.txt"), "theirs").expect("theirs");
+    let theirs = git
+        .set_aside(
+            &other,
+            prw_core::git::SetAside::Named("pr-watch: orders#10 leftovers".into()),
+        )
+        .expect("theirs stash")
+        .expect("theirs aside");
+
+    git.bring_back(&work, &mine, false).expect("bring back");
+    assert_eq!(
+        std::fs::read_to_string(work.join("mine.txt")).expect("mine back"),
+        "mine"
+    );
+    assert!(!work.join("theirs.txt").exists());
+    let left = git.stashes(&work).expect("remaining");
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].0, theirs);
+}
+
+#[test]
+fn bring_back_that_clashes_leaves_the_stash_entry_in_place() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    std::fs::write(work.join("a.txt"), "from stash\n").expect("edit");
+    let aside = git
+        .set_aside(&work, prw_core::git::SetAside::All)
+        .expect("stash")
+        .expect("aside");
+    repos.commit(&work, "a.txt", "from head\n");
+
+    let clash = git.bring_back(&work, &aside, false);
+    assert!(clash.is_err());
+    let left = git.stashes(&work).expect("still there");
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].0, aside);
 }
 
 #[test]
@@ -500,7 +568,7 @@ fn a_restore_puts_the_named_files_back_as_the_head_has_them() {
         (read("a.txt").as_str(), read("b.txt").as_str()),
         ("one", "mine too")
     );
-    assert!(!git.staged(&work));
+    assert!(!git.staged(&work).unwrap());
 }
 
 #[test]
@@ -877,7 +945,10 @@ fn stash_tracked_leaves_untracked_files_in_place() {
     let (git, work) = (&repos.git, repos.work());
     std::fs::write(work.join("a.txt"), "edited").expect("tracked");
     std::fs::write(work.join("extra.txt"), "kept").expect("untracked");
-    git.stash_tracked(&work).expect("stash");
+    let aside = git
+        .set_aside(&work, prw_core::git::SetAside::Tracked)
+        .expect("stash")
+        .expect("aside");
     assert_eq!(
         std::fs::read_to_string(work.join("a.txt")).expect("read a"),
         "one"
@@ -886,7 +957,7 @@ fn stash_tracked_leaves_untracked_files_in_place() {
         std::fs::read_to_string(work.join("extra.txt")).expect("read extra"),
         "kept"
     );
-    git.stash_pop_index(&work).expect("pop");
+    git.bring_back(&work, &aside, true).expect("pop");
     assert_eq!(
         std::fs::read_to_string(work.join("a.txt")).expect("read a back"),
         "edited"

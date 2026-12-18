@@ -292,7 +292,7 @@ impl<'a> Push<'a> {
             Some(text) => self.git.message(folder, "HEAD").map_err(broken)? != *text,
             None => false,
         };
-        if self.git.staged(folder) || reworded {
+        if self.git.staged(folder).map_err(broken)? || reworded {
             self.git.amend(folder, message).map_err(broken)?;
         }
         let Some(read) = &staged.read else {

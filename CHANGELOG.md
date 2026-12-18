@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Keep brings back only this PR's own files
+
+- **Fixed** Pressing Keep on a clean folder no longer brings back another PR's set-aside files. It now leaves the folder alone and tells you there is nothing left to keep.
+- **Fixed** A git error while checking staged or unsaved files no longer reads as changed files. PR Watch now reports the error and leaves the folder unchanged.
+
 ### Session guard judges what a command does
 
 - **Changed** Background sessions now chain allowed reads, write inside their own folders, and delete files in scratchpads or `target/` folders.

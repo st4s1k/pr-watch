@@ -85,7 +85,10 @@ impl Place<'_> {
     }
 
     fn staged(folder: &str, git: &dyn Git) -> Result<(), Failure> {
-        if !git.staged(Path::new(folder)) {
+        let staged = git
+            .staged(Path::new(folder))
+            .map_err(|why| refused(prw_core::git::said(why)))?;
+        if !staged {
             return Err(refused(format!(
                 "nothing is staged in {folder}: `git add` the fix first ({})",
                 prw_push::nopush::NO_STAGE
@@ -114,12 +117,15 @@ impl Place<'_> {
         }
     }
 
-    fn holds_work(self, git: &dyn Git) -> bool {
+    fn holds_work(self, git: &dyn Git) -> Result<bool, Failure> {
         match self {
-            Place::Folder(_) => self
-                .there()
-                .is_ok_and(|folder| git.staged(Path::new(&folder))),
-            Place::Diff(_) => self.there().is_ok(),
+            Place::Folder(_) => match self.there() {
+                Ok(folder) => git
+                    .staged(Path::new(&folder))
+                    .map_err(|why| refused(prw_core::git::said(why))),
+                Err(_) => Ok(false),
+            },
+            Place::Diff(_) => Ok(self.there().is_ok()),
         }
     }
 
@@ -309,7 +315,7 @@ impl Of<'_, '_> {
             }
         };
         LocalPath::refuse(reply)?;
-        Promise::kept_to(reply, || Ok(reworded || place.holds_work(self.close.git)))?;
+        Promise::kept_to(reply, || Ok(reworded || place.holds_work(self.close.git)?))?;
         let posted = Comments::say(ctx, self.state_dir, self.key, thread, word, why, reply)?;
         prw_core::log::action(&format!(
             "{}: {} settled {} by session:{} ({})",

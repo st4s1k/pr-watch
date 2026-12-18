@@ -14,7 +14,7 @@ use crate::pushworld::{no_local_branch, picture, quiet_thread, World, KEY, NOW};
 
 fn pushes() -> MockGit {
     let mut git = MockGit::new();
-    git.expect_staged().returning(|_| false);
+    git.expect_staged().returning(|_| Ok(false));
     git.expect_push_leased().returning(|_, _, _| Ok(()));
     git.expect_head()
         .returning(|_| Ok("bbbb222".parse().unwrap()));

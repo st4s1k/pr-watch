@@ -100,7 +100,7 @@ fn a_folder_with_nothing_staged_is_refused_with_its_words() {
     std::fs::create_dir_all(folder.join(".git")).unwrap();
     let there = folder.to_str().unwrap();
     let mut mocks = Mocks::default();
-    mocks.git.expect_staged().returning(|_| false);
+    mocks.git.expect_staged().returning(|_| Ok(false));
     let place = Place::Folder(Some(there));
     let refused = settled(
         &mut world,
@@ -114,6 +114,32 @@ fn a_folder_with_nothing_staged_is_refused_with_its_words() {
     .unwrap_err();
     let words = format!("nothing is staged in {there}: `git add` the fix first (");
     assert!(refused.line.starts_with(&words), "{}", refused.line);
+    assert_eq!(world.item_state("f1"), "open");
+}
+
+#[test]
+fn a_git_error_when_checking_staged_refuses_settled_fixed() {
+    let mut world = told("staged-err");
+    let folder = world.folder.join("fix");
+    std::fs::create_dir_all(folder.join(".git")).unwrap();
+    let there = folder.to_str().unwrap();
+    let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_staged()
+        .returning(|_| Err(prw_core::git::Failed::Said("not a git repo".into())));
+    let place = Place::Folder(Some(there));
+    let refused = settled(
+        &mut world,
+        &mocks,
+        "f1",
+        Outcome::Fixed,
+        "renamed",
+        None,
+        place,
+    )
+    .unwrap_err();
+    assert!(refused.line.contains("not a git repo"), "{}", refused.line);
     assert_eq!(world.item_state("f1"), "open");
 }
 
@@ -279,7 +305,7 @@ fn asking_for_the_commit_message(name: &str) -> World {
 fn fixed_in(world: &mut World, staged: bool, reply: &str) -> Result<String, Failure> {
     let there = worktree(world);
     let mut mocks = Mocks::default();
-    mocks.git.expect_staged().returning(move |_| staged);
+    mocks.git.expect_staged().returning(move |_| Ok(staged));
     let place = Place::Folder(Some(&there));
     let sent = (Outcome::Fixed, "done");
     settled_with(world, &mocks, "t-1", sent, (Some(reply), None), place)

@@ -97,6 +97,21 @@ fn tracked_files_ignores_inherited_git_env() {
 }
 
 #[test]
+fn staged_and_unsaved_fail_outside_a_git_repo() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+    let dir = std::env::temp_dir().join(format!("prw-gitcli-{}-nogit", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let git = GitCli::find().unwrap();
+    let staged = git.staged(&dir);
+    let unsaved = git.unsaved(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(staged.is_err(), "expected Err, got {staged:?}");
+    assert!(unsaved.is_err(), "expected Err, got {unsaved:?}");
+}
+
+#[test]
 fn clone_https_clones_a_relative_and_an_absolute_target() {
     use crate::gitcli::GitCli;
     use std::time::Duration;

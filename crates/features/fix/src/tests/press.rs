@@ -102,15 +102,26 @@ fn pressed_row(world: &mut World, mocks: &Mocks, how: Tell) -> Said {
 fn the_keep_button_that_clashes_says_so_and_starts_no_session() {
     let mut world = dirty("clash");
     let mut mocks = held_checkout();
-    mocks.git.expect_stash().returning(|_| Ok(()));
-    mocks.git.expect_detach().returning(|_, _| Ok(()));
+    let aside = prw_core::git::Aside::new("1111111".parse().unwrap());
+    let returned = aside.clone();
     mocks
         .git
-        .expect_stash_pop()
-        .returning(|_| Err(Failed::Said("conflict".into())));
+        .expect_set_aside()
+        .returning(move |_, _| Ok(Some(returned.clone())));
+    mocks.git.expect_detach().returning(|_, _| Ok(()));
+    let expected = aside.clone();
+    mocks
+        .git
+        .expect_bring_back()
+        .withf(move |_, back, with_index| *back == expected && !with_index)
+        .returning(|_, _, _| Err(Failed::Said("conflict".into())));
     mocks.git.expect_reset_hard().returning(|_| Ok(()));
     mocks.git.expect_remove_untracked().returning(|_| Ok(()));
-    mocks.git.expect_stash_pop_index().returning(|_| Ok(()));
+    mocks
+        .git
+        .expect_bring_back()
+        .withf(move |_, back, with_index| *back == aside && *with_index)
+        .returning(|_, _, _| Ok(()));
 
     let (done, line) = pressed_row(&mut world, &mocks, Tell::Keep);
 
@@ -126,7 +137,7 @@ fn the_keep_button_that_clashes_says_so_and_starts_no_session() {
 fn the_throw_away_button_leaves_a_clean_checkout_at_the_head() {
     let mut world = dirty("throw");
     let mut mocks = held_checkout();
-    mocks.git.expect_stash_as().returning(|_, _| Ok(()));
+    mocks.git.expect_set_aside().returning(|_, _| Ok(None));
     mocks.git.expect_force_detach().returning(|_, _| Ok(()));
     mocks.git.expect_remove_untracked().returning(|_| Ok(()));
 
@@ -167,7 +178,13 @@ fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_ther
         .parse()
         .unwrap())
     });
-    mocks.git.expect_stash().times(1).returning(|_| Ok(()));
+    let aside = prw_core::git::Aside::new("2222222".parse().unwrap());
+    let returned = aside.clone();
+    mocks
+        .git
+        .expect_set_aside()
+        .times(1)
+        .returning(move |_, _| Ok(Some(returned.clone())));
     mocks
         .git
         .expect_detach()
@@ -177,7 +194,12 @@ fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_ther
             moved.store(true, Ordering::SeqCst);
             Ok(())
         });
-    mocks.git.expect_stash_pop().times(1).returning(|_| Ok(()));
+    mocks
+        .git
+        .expect_bring_back()
+        .withf(move |_, back, with_index| *back == aside && !with_index)
+        .times(1)
+        .returning(|_, _, _| Ok(()));
     mocks.git.expect_add_all().times(1).returning(|_| Ok(()));
     mocks
         .sessions
@@ -211,7 +233,7 @@ fn started_on_what_was_already_there(name: &str) -> (World, Mocks) {
         .expect_head()
         .returning(|_| Ok("aaaa111".parse().unwrap()));
     mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
-    mocks.git.expect_staged().returning(|_| true);
+    mocks.git.expect_staged().returning(|_| Ok(true));
     mocks
         .sessions
         .expect_start()

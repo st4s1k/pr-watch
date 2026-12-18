@@ -2087,6 +2087,44 @@ mod checkout_dirty {
     }
 
     #[test]
+    fn keep_on_a_clean_pr_never_takes_another_prs_stash() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        send(
+            &w.s,
+            &[
+                picture(&remote.head, &json!({"key": "orders#10"})),
+                picture(&remote.head, &json!({"key": "orders#20"})),
+            ],
+        );
+        let first = w.s.prw(&["checkout", "orders", "10"]);
+        assert_eq!(first.code, 0, "{}", first.err);
+        let dirty = PathBuf::from(first.out.trim());
+        std::fs::write(dirty.join("other.txt"), "from pr 10\n").unwrap();
+
+        let second = w.s.prw(&["checkout", "orders", "20"]);
+        assert_eq!(second.code, 0, "{}", second.err);
+        let clean = PathBuf::from(second.out.trim());
+
+        let thrown = w.s.prw(&["checkout-throw", "orders", "10"]);
+        assert_eq!(thrown.code, 0, "{}", thrown.err);
+
+        let kept = w.s.prw(&["checkout-keep", "orders", "20"]);
+        assert_ne!(kept.code, 0, "keep on a clean folder must refuse");
+        assert!(
+            kept.err.contains("nothing left to keep"),
+            "got: {}",
+            kept.err
+        );
+        assert_eq!(git(&w.s, &clean, &["status", "--porcelain"]), "");
+        let stashes = git(&w.s, &dirty, &["stash", "list"]);
+        assert!(
+            stashes.contains("pr-watch: orders#10 leftovers "),
+            "{stashes}"
+        );
+    }
+
+    #[test]
     fn the_card_names_the_leftover_files_for_the_dialog() {
         let w = World::new(CONFIG);
         let (_, folder, _) = behind_and_dirty(&w);

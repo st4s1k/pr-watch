@@ -69,12 +69,20 @@ fn put_moves_a_clean_folder_and_keeps_intent_to_add_when_carrying() {
         .with(eq(folder.clone()), eq(Files::Tracked))
         .returning(|_, _| Ok(vec!["src/lib.rs".into()]));
     git.expect_cherry_ahead().returning(|_, _| Ok(true));
-    git.expect_stash_tracked().times(1).returning(|_| Ok(()));
+    let aside = prw_core::git::Aside::new("1111111".parse().unwrap());
+    let returned = aside.clone();
+    git.expect_set_aside()
+        .withf(|_, what| *what == prw_core::git::SetAside::Tracked)
+        .times(1)
+        .returning(move |_, _| Ok(Some(returned.clone())));
     git.expect_rebase_onto()
         .times(1)
         .with(eq(folder.clone()), eq("origin/main"), eq(None))
         .returning(|_, _, _| Ok(()));
-    git.expect_stash_pop_index().times(1).returning(|_| Ok(()));
+    git.expect_bring_back()
+        .withf(move |_, back, with_index| *back == aside && *with_index)
+        .times(1)
+        .returning(|_, _, _| Ok(()));
     git.expect_short_sha()
         .with(eq(folder.clone()), eq("abcdef123456"))
         .returning(|_, _| Ok("abcdef1".parse().unwrap()));
@@ -232,21 +240,31 @@ fn put_reports_open_rebase_dirty_without_carry_missing_base_and_pop_clash() {
         .expect_files()
         .returning(|_, _| Ok(vec!["big.txt".into()]));
     clash.expect_cherry_ahead().returning(|_, _| Ok(false));
-    clash.expect_stash_tracked().times(1).returning(|_| Ok(()));
+    let aside = prw_core::git::Aside::new("2222222".parse().unwrap());
+    let returned = aside.clone();
+    clash
+        .expect_set_aside()
+        .withf(|_, what| *what == prw_core::git::SetAside::Tracked)
+        .times(1)
+        .returning(move |_, _| Ok(Some(returned.clone())));
     clash
         .expect_detach()
         .times(1)
         .with(eq(folder.clone()), eq("origin/main"))
         .returning(|_, _| Ok(()));
     let mut pops = 0;
-    clash.expect_stash_pop_index().times(2).returning(move |_| {
-        pops += 1;
-        if pops == 1 {
-            Err(Failed::Said("CONFLICT".into()))
-        } else {
-            Ok(())
-        }
-    });
+    clash
+        .expect_bring_back()
+        .withf(move |_, back, with_index| *back == aside && *with_index)
+        .times(2)
+        .returning(move |_, _, _| {
+            pops += 1;
+            if pops == 1 {
+                Err(Failed::Said("CONFLICT".into()))
+            } else {
+                Ok(())
+            }
+        });
     clash
         .expect_reset_hard_to()
         .times(1)
@@ -510,11 +528,17 @@ fn reset_hard_to_failure_names_reset_and_folder() {
     git.expect_files()
         .returning(|_, _| Ok(vec!["big.txt".into()]));
     git.expect_cherry_ahead().returning(|_, _| Ok(false));
-    git.expect_stash_tracked().times(1).returning(|_| Ok(()));
-    git.expect_detach().times(1).returning(|_, _| Ok(()));
-    git.expect_stash_pop_index()
+    let aside = prw_core::git::Aside::new("3333333".parse().unwrap());
+    let returned = aside.clone();
+    git.expect_set_aside()
+        .withf(|_, what| *what == prw_core::git::SetAside::Tracked)
         .times(1)
-        .returning(|_| Err(Failed::Said("CONFLICT".into())));
+        .returning(move |_, _| Ok(Some(returned.clone())));
+    git.expect_detach().times(1).returning(|_, _| Ok(()));
+    git.expect_bring_back()
+        .withf(move |_, back, with_index| *back == aside && *with_index)
+        .times(1)
+        .returning(|_, _, _| Err(Failed::Said("CONFLICT".into())));
     git.expect_reset_hard_to()
         .times(1)
         .returning(|_, _| Err(Failed::Said("index.lock exists".into())));

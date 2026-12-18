@@ -6,7 +6,7 @@ use mockall::Sequence;
 
 use crate::CheckoutsError;
 use prw_core::filelock::FileLock;
-use prw_core::git::{Failed, Files, MockGit};
+use prw_core::git::{Aside, Failed, Files, MockGit, SetAside};
 use prw_core::githost::MockGitHost;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
@@ -385,21 +385,24 @@ fn keep_moves_the_changes_onto_the_head_and_stages_them() {
     home.cloned();
     let place = home.worktree();
     let mut git = held();
+    let aside = Aside::new("1111111".parse().unwrap());
+    let returned = aside.clone();
     let at = place.clone();
-    git.expect_stash()
-        .withf(move |dir| dir == at)
+    git.expect_set_aside()
+        .withf(move |dir, what| dir == at && *what == SetAside::All)
         .times(1)
-        .returning(|_| Ok(()));
+        .returning(move |_, _| Ok(Some(returned.clone())));
     let at = place.clone();
     git.expect_detach()
         .withf(move |dir, target| dir == at && target == "aaaa111")
         .times(1)
         .returning(|_, _| Ok(()));
     let at = place.clone();
-    git.expect_stash_pop()
-        .withf(move |dir| dir == at)
+    let expected = aside.clone();
+    git.expect_bring_back()
+        .withf(move |dir, back, with_index| dir == at && *back == expected && !with_index)
         .times(1)
-        .returning(|_| Ok(()));
+        .returning(|_, _, _| Ok(()));
     let at = place.clone();
     git.expect_add_all()
         .withf(move |dir| dir == at)
@@ -414,17 +417,45 @@ fn keep_moves_the_changes_onto_the_head_and_stages_them() {
 }
 
 #[test]
+fn keep_with_nothing_to_stash_refuses_before_detaching() {
+    let home = Home::new("keep-clean");
+    home.cloned();
+    let place = home.worktree();
+    let mut git = held();
+    let at = place.clone();
+    git.expect_set_aside()
+        .withf(move |dir, what| dir == at && *what == SetAside::All)
+        .times(1)
+        .returning(|_, _| Ok(None));
+    git.expect_detach().never();
+    git.expect_bring_back().never();
+    git.expect_add_all().never();
+    let branches = MockGitHost::new();
+    let head = "aaaa111".parse().unwrap();
+    let found =
+        home.checkouts(&git, &branches)
+            .keep(&Home::repo(), &Home::pr(), "topic", Some(&head));
+    assert!(matches!(found, Err(CheckoutsError::NothingToKeep(repo)) if repo == "orders"));
+}
+
+#[test]
 fn keep_that_clashes_puts_the_changes_back_on_the_old_head() {
     let home = Home::new("clash");
     home.cloned();
     let place = home.worktree();
     let mut git = held();
-    git.expect_stash().returning(|_| Ok(()));
+    let aside = Aside::new("2222222".parse().unwrap());
+    let returned = aside.clone();
+    git.expect_set_aside()
+        .returning(move |_, _| Ok(Some(returned.clone())));
     git.expect_detach()
         .withf(|_, target| target == "aaaa111")
         .returning(|_, _| Ok(()));
-    git.expect_stash_pop()
-        .returning(|_| Err(Failed::Said("conflict".into())));
+    let expected = aside.clone();
+    git.expect_bring_back()
+        .withf(move |_, back, with_index| *back == expected && !with_index)
+        .times(1)
+        .returning(|_, _, _| Err(Failed::Said("conflict".into())));
     let at = place.clone();
     git.expect_reset_hard()
         .withf(move |dir| dir == at)
@@ -441,10 +472,10 @@ fn keep_that_clashes_puts_the_changes_back_on_the_old_head() {
         .times(1)
         .returning(|_, _| Ok(()));
     let at = place.clone();
-    git.expect_stash_pop_index()
-        .withf(move |dir| dir == at)
+    git.expect_bring_back()
+        .withf(move |dir, back, with_index| dir == at && *back == aside && *with_index)
         .times(1)
-        .returning(|_| Ok(()));
+        .returning(|_, _, _| Ok(()));
     let branches = MockGitHost::new();
     let head = "aaaa111".parse().unwrap();
     let found =
@@ -461,10 +492,10 @@ fn throw_away_stashes_under_the_prs_mark_and_cleans_at_the_head() {
     let mut git = fetched();
     let name = format!("pr-watch: orders#167 leftovers {}", clock::stamp(NOW));
     let at = place.clone();
-    git.expect_stash_as()
-        .withf(move |dir, as_name| dir == at && as_name == name)
+    git.expect_set_aside()
+        .withf(move |dir, what| dir == at && *what == SetAside::Named(name.clone()))
         .times(1)
-        .returning(|_, _| Ok(()));
+        .returning(|_, _| Ok(None));
     let at = place.clone();
     git.expect_force_detach()
         .withf(move |dir, target| dir == at && target == "aaaa111")
@@ -493,20 +524,34 @@ fn remove_drops_only_the_prs_stashes() {
     let clone = home.cloned();
     let place = home.worktree();
     let mut git = MockGit::new();
-    git.expect_stashes().returning(|_| {
-        let stash = |name: &str, subject: &str| (name.to_string(), subject.to_string());
-        Ok(vec![
-            stash("stash@{0}", "On main: pr-watch: orders#167 leftovers 2026"),
-            stash("stash@{1}", "On main: mine"),
-            stash("stash@{2}", "On main: pr-watch: orders#167 leftovers 2025"),
-            stash("stash@{3}", "On main: pr-watch: orders#16 leftovers 2025"),
-        ])
-    });
+    let aside = |sha: &str| Aside::new(sha.parse().unwrap());
+    let (s0, s1, s2, s3) = (
+        aside("aaaa000"),
+        aside("bbbb111"),
+        aside("cccc222"),
+        aside("dddd333"),
+    );
+    let listed = vec![
+        (
+            s0.clone(),
+            "On main: pr-watch: orders#167 leftovers 2026".to_string(),
+        ),
+        (s1, "On main: mine".to_string()),
+        (
+            s2.clone(),
+            "On main: pr-watch: orders#167 leftovers 2025".to_string(),
+        ),
+        (
+            s3,
+            "On main: pr-watch: orders#16 leftovers 2025".to_string(),
+        ),
+    ];
+    git.expect_stashes().returning(move |_| Ok(listed.clone()));
     let mut order = Sequence::new();
-    for named in ["stash@{2}", "stash@{0}"] {
+    for named in [s2, s0] {
         let at = clone.clone();
         git.expect_drop_stash()
-            .withf(move |dir, stash| dir == at && stash == named)
+            .withf(move |dir, stash| dir == at && *stash == named)
             .times(1)
             .in_sequence(&mut order)
             .returning(|_, _| Ok(()));

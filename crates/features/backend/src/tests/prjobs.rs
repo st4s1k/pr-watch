@@ -140,8 +140,8 @@ impl Parts {
         git.expect_resolve().returning(|_, _| None);
         git.expect_expanded_url().returning(|_| None);
         git.expect_worktrees().returning(|_| Vec::new());
-        git.expect_staged().return_const(false);
-        git.expect_unsaved().return_const(false);
+        git.expect_staged().returning(|_| Ok(false));
+        git.expect_unsaved().returning(|_| Ok(false));
         git.expect_rebasing().return_const(false);
         git.expect_write_tree()
             .returning(|_| Err(Failed::Said("no tree here".into())));

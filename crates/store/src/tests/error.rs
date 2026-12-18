@@ -52,6 +52,10 @@ fn the_store_errors_keep_their_words() {
             "o/r#1: there is no checkout to move".into(),
         ),
         (
+            CheckoutsError::NothingToKeep("o/r#1".into()).into(),
+            "o/r#1: there is nothing left to keep".into(),
+        ),
+        (
             CheckoutsError::Clash("o/r#1".into()).into(),
             "o/r#1: your changes clash with the PR's new head; they are left as they were".into(),
         ),

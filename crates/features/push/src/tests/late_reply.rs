@@ -90,7 +90,7 @@ fn push_world(name: &str) -> (World, i64, Arc<Mutex<Vec<String>>>, MockSessions,
         Ok(())
     });
     let mut git = MockGit::new();
-    git.expect_staged().returning(|_| false);
+    git.expect_staged().returning(|_| Ok(false));
     git.expect_push_leased().returning(|_, _, _| Ok(()));
     git.expect_head()
         .returning(|_| Ok("bbbb222".parse().unwrap()));

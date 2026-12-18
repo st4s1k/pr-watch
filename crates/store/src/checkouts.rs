@@ -8,7 +8,7 @@ use crate::stamps::Stamps;
 use crate::store::{AsRx, Db};
 use crate::CheckoutsError;
 use prw_core::filelock::FileLock;
-use prw_core::git::{said, Failed, Files, Git};
+use prw_core::git::{said, Aside, Failed, Files, Git, SetAside};
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
 use prw_core::reach::Reach;
@@ -294,16 +294,18 @@ impl<'a> Checkouts<'a> {
         let (place, target) = self.held(repo, pr, branch, head)?;
         let broken = |why| repo_said(repo.name.as_str(), why);
         let old = self.git.head(&place).map_err(broken)?;
-        self.git.stash(&place).map_err(broken)?;
+        let Some(aside) = self.git.set_aside(&place, SetAside::All).map_err(broken)? else {
+            return Err(CheckoutsError::NothingToKeep(repo.name.to_string()));
+        };
         let moved = self
             .git
             .detach(&place, &target)
-            .and_then(|()| self.git.stash_pop(&place));
+            .and_then(|()| self.git.bring_back(&place, &aside, false));
         if moved.is_err() {
             self.git.reset_hard(&place).or_log("reset checkout");
             self.git.remove_untracked(&place).or_log("clean checkout");
             self.git.detach(&place, old.as_str()).map_err(broken)?;
-            self.git.stash_pop_index(&place).map_err(broken)?;
+            self.git.bring_back(&place, &aside, true).map_err(broken)?;
             return Err(CheckoutsError::Clash(repo.name.to_string()));
         }
         self.git.add_all(&place).map_err(broken)?;
@@ -321,7 +323,10 @@ impl<'a> Checkouts<'a> {
         let (place, target) = self.held(repo, pr, branch, head)?;
         let broken = |why| repo_said(repo.name.as_str(), why);
         let name = format!("{}{}", leftovers_mark(pr), clock::stamp(now));
-        self.git.stash_as(&place, &name).map_err(broken)?;
+        let _ = self
+            .git
+            .set_aside(&place, SetAside::Named(name))
+            .map_err(broken)?;
         self.git.force_detach(&place, &target).map_err(broken)?;
         self.git.remove_untracked(&place).map_err(broken)?;
         Ok(place)
@@ -375,16 +380,16 @@ impl<'a> Checkouts<'a> {
         }
         let mark = leftovers_mark(pr);
         let broken = |why| repo_said(pr.repo(), why);
-        let mine: Vec<String> = self
+        let mine: Vec<Aside> = self
             .git
             .stashes(clone)
             .map_err(broken)?
             .into_iter()
             .filter(|(_, subject)| subject.contains(&mark))
-            .map(|(stash, _)| stash)
+            .map(|(aside, _)| aside)
             .collect();
-        for stash in mine.iter().rev() {
-            self.git.drop_stash(clone, stash).map_err(broken)?;
+        for aside in mine.iter().rev() {
+            self.git.drop_stash(clone, aside).map_err(broken)?;
         }
         Ok(())
     }

@@ -19,7 +19,7 @@ fn rebased(range: &'static str) -> MockGit {
     let mut git = MockGit::new();
     git.expect_head()
         .returning(|_| Ok("dddd444".parse().unwrap()));
-    git.expect_staged().returning(|_| true);
+    git.expect_staged().returning(|_| Ok(true));
     git.expect_fetch().returning(|_, _| Ok(()));
     git.expect_merge_base().returning(|_, one, _| {
         let base = if one == "dddd444" {
@@ -129,7 +129,7 @@ fn a_staged_message_with_nothing_else_staged_is_staged_not_no_push() {
     let mut git = MockGit::new();
     git.expect_head()
         .returning(|_| Ok("aaaa111".parse().unwrap()));
-    git.expect_staged().returning(|_| false);
+    git.expect_staged().returning(|_| Ok(false));
     let staged = stage(&mut world, &git).unwrap();
     assert_ne!(staged.outcome, "no_push");
     assert!(world.staged_heads(KEY).is_some());
@@ -172,7 +172,7 @@ fn staging_from_a_fix_session_takes_the_pr_back_from_ready_to_merge() {
     let mut git = MockGit::new();
     git.expect_head()
         .returning(|_| Ok("aaaa111".parse().unwrap()));
-    git.expect_staged().returning(|_| true);
+    git.expect_staged().returning(|_| Ok(true));
     let staged = stage(&mut world, &git).unwrap();
     assert_eq!(staged.outcome, "staged");
     assert_ne!(world.state(KEY), Pr::ReadyToMerge);
@@ -187,7 +187,7 @@ fn a_stage_held_by_your_checkout_keeps_no_push_outcome() {
     let mut git = MockGit::new();
     git.expect_head()
         .returning(|_| Ok("aaaa111".parse().unwrap()));
-    git.expect_staged().returning(|_| true);
+    git.expect_staged().returning(|_| Ok(true));
     git.expect_resolve().returning(|_, _| None);
     git.expect_worktrees()
         .returning(|dir| vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))]);

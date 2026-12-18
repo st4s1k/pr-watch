@@ -123,7 +123,7 @@ fn pushed(world: &mut World, wanted: &Pushed) {
         .put_staged(KEY, &staged, NOW)
         .unwrap();
     let mut git = MockGit::new();
-    git.expect_staged().returning(|_| true);
+    git.expect_staged().returning(|_| Ok(true));
     git.expect_amend().returning(|_, _| Ok(()));
     let lost = *wanted == Pushed::LeaseLost;
     git.expect_push_leased().times(1).returning(move |_, _, _| {

@@ -73,6 +73,7 @@ impl<'a> Checkout<'a> {
                 prw_store::CheckoutsError::Unsaved(_) => Error::Unsaved(why.to_string()),
                 why @ (prw_store::CheckoutsError::OwnerWorking(_)
                 | prw_store::CheckoutsError::NoCheckout(_)
+                | prw_store::CheckoutsError::NothingToKeep(_)
                 | prw_store::CheckoutsError::Clash(_)
                 | prw_store::CheckoutsError::NotRemoved { .. }
                 | prw_store::CheckoutsError::NotMade { .. }

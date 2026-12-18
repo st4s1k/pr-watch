@@ -2,7 +2,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use prw_core::git::{Failed, Files, Git};
+use prw_core::filelock::FileLock;
+use prw_core::git::{Aside, Failed, Files, Git, SetAside};
+use prw_core::log::OrLog;
 use prw_core::reach;
 use prw_core::GitError;
 use prw_types::commitsha::{BadCommitSha, CommitSha};
@@ -275,6 +277,30 @@ impl GitCli {
             .map(String::from)
             .collect())
     }
+
+    fn stash_lock(&self, dir: &Path) -> Result<FileLock, Failed> {
+        let common = self.run(dir, &["rev-parse", "--git-common-dir"])?;
+        let common = Path::new(&common);
+        let root = if common.is_absolute() {
+            common.to_path_buf()
+        } else {
+            dir.join(common)
+        };
+        FileLock::wait(&root.join("pr-watch-stash.lock"))
+            .map_err(|why| Failed::Said(why.to_string()))
+    }
+
+    fn stash_tip(&self, dir: &Path) -> Result<Option<CommitSha>, Failed> {
+        let (code, out) = self.read(
+            dir,
+            &["rev-parse", "--verify", "--quiet", "refs/stash"],
+            &[1],
+        )?;
+        if code == 1 {
+            return Ok(None);
+        }
+        parse_sha(out.trim()).map(Some)
+    }
 }
 
 impl Git for GitCli {
@@ -306,12 +332,14 @@ impl Git for GitCli {
             .and_then(|sha| parse_sha(&sha))
     }
 
-    fn staged(&self, dir: &Path) -> bool {
-        !self.holds(dir, &["diff", "--cached", "--quiet"])
+    fn staged(&self, dir: &Path) -> Result<bool, Failed> {
+        let (code, _) = self.read(dir, &["diff", "--cached", "--quiet"], &[1])?;
+        Ok(code == 1)
     }
 
-    fn unsaved(&self, dir: &Path) -> bool {
-        !self.holds(dir, &["diff", "--quiet"])
+    fn unsaved(&self, dir: &Path) -> Result<bool, Failed> {
+        let (code, _) = self.read(dir, &["diff", "--quiet"], &[1])?;
+        Ok(code == 1)
     }
 
     fn clean(&self, dir: &Path) -> bool {
@@ -774,43 +802,67 @@ impl Git for GitCli {
         let _ = self.run(dir, &["worktree", "prune"]);
     }
 
-    fn stash(&self, dir: &Path) -> Result<(), Failed> {
-        self.done(dir, &["stash", "push", "--quiet", "--include-untracked"])
+    fn set_aside(&self, dir: &Path, what: SetAside) -> Result<Option<Aside>, Failed> {
+        let _lock = self.stash_lock(dir)?;
+        let before = self.stash_tip(dir)?;
+        match what {
+            SetAside::All => {
+                self.done(dir, &["stash", "push", "--quiet", "--include-untracked"])?;
+            }
+            SetAside::Named(name) => self.done(
+                dir,
+                &[
+                    "stash",
+                    "push",
+                    "--quiet",
+                    "--include-untracked",
+                    "-m",
+                    &name,
+                ],
+            )?,
+            SetAside::Tracked => self.done(dir, &["stash", "push", "--quiet"])?,
+        }
+        let after = self.stash_tip(dir)?;
+        Ok(after
+            .filter(|sha| before.as_ref() != Some(sha))
+            .map(Aside::new))
     }
 
-    fn stash_as(&self, dir: &Path, name: &str) -> Result<(), Failed> {
-        self.done(
-            dir,
-            &[
-                "stash",
-                "push",
-                "--quiet",
-                "--include-untracked",
-                "-m",
-                name,
-            ],
-        )
+    fn bring_back(&self, dir: &Path, aside: &Aside, with_index: bool) -> Result<(), Failed> {
+        if with_index {
+            self.done(
+                dir,
+                &["stash", "apply", "--quiet", "--index", aside.as_str()],
+            )?;
+        } else {
+            self.done(dir, &["stash", "apply", "--quiet", aside.as_str()])?;
+        }
+        self.drop_stash(dir, aside).or_log("stash drop");
+        Ok(())
     }
 
-    fn stash_pop(&self, dir: &Path) -> Result<(), Failed> {
-        self.done(dir, &["stash", "pop", "--quiet"])
-    }
-
-    fn stash_pop_index(&self, dir: &Path) -> Result<(), Failed> {
-        self.done(dir, &["stash", "pop", "--quiet", "--index"])
-    }
-
-    fn stashes(&self, dir: &Path) -> Result<Vec<(String, String)>, Failed> {
+    fn stashes(&self, dir: &Path) -> Result<Vec<(Aside, String)>, Failed> {
         Ok(self
-            .lines(dir, &["stash", "list", "--format=%gd\t%gs"])?
+            .lines(dir, &["stash", "list", "--format=%H\t%gs"])?
             .iter()
             .filter_map(|line| line.split_once('\t'))
-            .map(|(stash, subject)| (stash.to_string(), subject.to_string()))
+            .filter_map(|(sha, subject)| Some((Aside::new(sha.parse().ok()?), subject.to_string())))
             .collect())
     }
 
-    fn drop_stash(&self, dir: &Path, stash: &str) -> Result<(), Failed> {
-        self.done(dir, &["stash", "drop", "--quiet", stash])
+    fn drop_stash(&self, dir: &Path, aside: &Aside) -> Result<(), Failed> {
+        let _lock = self.stash_lock(dir)?;
+        let slot = self
+            .lines(dir, &["stash", "list", "--format=%gd\t%H"])?
+            .into_iter()
+            .find_map(|line| {
+                let (name, sha) = line.split_once('\t')?;
+                (sha == aside.as_str()).then(|| name.to_string())
+            });
+        if let Some(slot) = slot {
+            self.done(dir, &["stash", "drop", "--quiet", &slot])?;
+        }
+        Ok(())
     }
 
     fn reset_hard(&self, dir: &Path) -> Result<(), Failed> {
@@ -992,10 +1044,6 @@ impl Git for GitCli {
 
     fn fetch_prune(&self, dir: &Path) -> Result<(), Failed> {
         self.fetched(dir, &["fetch", "--quiet", "--prune", "origin"])
-    }
-
-    fn stash_tracked(&self, dir: &Path) -> Result<(), Failed> {
-        self.done(dir, &["stash", "push", "--quiet"])
     }
 
     fn checkout_branch(&self, dir: &Path, branch: &str, target: &str) -> Result<(), Failed> {

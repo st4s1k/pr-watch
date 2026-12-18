@@ -127,6 +127,7 @@ impl FirstPr<'_> {
                 "the base {base} has a merged PR. Change {base_file}'s `Base:` line to main and say the word again."
             )));
         }
+        let staged = git.staged(folder)?;
         let current = git.current_branch(folder);
         let on_branch = current.as_deref() == Some(branch);
         if !on_branch {
@@ -143,7 +144,6 @@ impl FirstPr<'_> {
             .run()
             .map_err(|moved| FirstPrError::Refused(moved.why))?;
         }
-        let staged = git.staged(folder);
         if !staged && git.count(folder, &target, "HEAD")? == 0 {
             return Err(FirstPrError::Refused(format!(
                 "nothing is staged in {}: `git add` the change first",
@@ -348,8 +348,12 @@ impl FirstPr<'_> {
             now,
         };
         if let Some(found) = found {
-            if has_folder && self.git.is_some_and(|git| git.staged(&folder)) {
-                self.pushed(&landing, Self::base_named(state_dir, key))?;
+            if has_folder {
+                if let Some(git) = self.git {
+                    if git.staged(&folder).map_err(FirstPrError::from)? {
+                        self.pushed(&landing, Self::base_named(state_dir, key))?;
+                    }
+                }
             }
             unit.ended(self.git, reg, conn, found.pr.as_deref(), false)?;
             return Ok(format!("{key}: {} is open, no second PR", found.shown));

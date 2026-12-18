@@ -370,6 +370,7 @@ impl<'a> Status<'a> {
         let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
         Ok(json!({
             "configured": self.state_dir.config().is_file(), "loading": loading,
+            "configProblem": ConfigFile::of(self.state_dir).problem(),
             "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
             "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
             "timeline": Timeline::of(self.conn, self.reg, &cards, &watched)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},

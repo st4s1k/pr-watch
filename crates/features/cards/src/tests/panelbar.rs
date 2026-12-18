@@ -75,7 +75,7 @@ fn the_banner_is_one_line_for_the_worst_thing() {
     let banner = &bar(&typo)["banner"];
     assert_eq!(
         banner["text"],
-        "config.json line 4: expected a comma · nothing is checked until it reads again."
+        "config.json line 4: expected a comma · using the last good settings until it reads again."
     );
     assert_eq!(banner["detail"], "Undo last save is there");
     assert_eq!(banner["button"], "settings");

@@ -68,3 +68,31 @@ fn me_keeps_legacy_config_me_when_present() {
     let got = ConfigFile::of(&state_dir).get("me", None).unwrap();
     assert_eq!(got, "legacy-octo\n");
 }
+
+#[test]
+fn a_config_that_does_not_parse_is_a_problem_with_or_without_its_backup() {
+    let state_dir = world("problem", &json!({"repos": []}));
+    assert!(ConfigFile::of(&state_dir).problem().is_null());
+
+    fs::write(
+        state_dir.config(),
+        "{\"repos\": [\n  {\"repo\": \"acme/api\"\n  {}]}",
+    )
+    .unwrap();
+    let problem = ConfigFile::of(&state_dir).problem();
+    assert!(
+        problem["text"].as_str().unwrap().contains("parse"),
+        "{problem}"
+    );
+    assert_eq!(problem["hasBackup"], false);
+    assert_eq!(problem["path"], json!(state_dir.config()));
+
+    fs::write(state_dir.config().with_extension("json.bak"), "{}").unwrap();
+    assert_eq!(ConfigFile::of(&state_dir).problem()["hasBackup"], true);
+
+    fs::write(state_dir.config(), "{}").unwrap();
+    assert!(
+        ConfigFile::of(&state_dir).problem().is_null(),
+        "a fixed file: no bar"
+    );
+}

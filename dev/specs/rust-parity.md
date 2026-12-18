@@ -1023,7 +1023,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/sh
 - in Rust: pr.staleMain (the "Base moved / update the branch" pill) and pr.changesUrl (the link on the "Changes requested" pill), test cards_pills.rs.
 - in Rust: a red Stale main (required or not, any case) is its pill only: not in ci.failing, not a check row, not CI red, no Re-run or failing-check pass (2026-11-07, the dev chat added it), tests cards_ci_dot.rs, pr_merge.rs, short_passes.rs.
 - in Rust: pr.liveLock and pr.readyAt (the lock a pass has up; when its approval was offered), tests status_reviews.rs.
-- missing: state.configProblem: the "typo in config.json, showing the last good settings" bar.
+- in Rust: state.configProblem: the "typo in config.json, using the last good settings" bar (cards/src/status.rs, panelbar.rs).
 - in Rust: pr.level and pr.levelWhy (the rule, the repo or "global" that gave it), test parity_reviews_d.rs.
 
 ### Review queue note (pr.queued; ui/queuerow, ui/minecard, ui/minesay, index.html)
@@ -1146,8 +1146,7 @@ Uninstall.
   ticket-workflow, ticket board), Permission rules (Add them for me + copy); phone_access switch; update_branch.
 - in Rust (Settings in Rust, part 2): Phone shows the address, Copy, the QR code and the lines that say what blocks it,
   and the switch acts at once (pages/src/phone.rs); it keeps `phone_access` in config.json.
-- missing: the "typo in config.json, showing the last good settings" bar reads `state.configProblem`, which prw's state
-  does not carry; Settings shows its own bar for a config that does not read (the app falling back to the last good
-  config is rust-parity-small-state).
+- in Rust: the "typo in config.json" bar reads `state.configProblem`, which the state carries since 2026-12-18; Settings shows its own
+  bar too (the app falls back to the last good config).
 - not a Rust thing (part 2): `label` (LaunchAgent name, old Advanced field) has no row; likely retired with the LaunchAgent, but it is still
   in defaults and checked on Save.

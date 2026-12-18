@@ -416,3 +416,34 @@ fn a_private_review_of_a_pr_with_no_ticket_says_so() {
     };
     assert_eq!(review_of(with_ticket)["noTicket"], false);
 }
+
+#[test]
+fn a_config_that_does_not_parse_is_in_the_state_until_it_is_fixed() {
+    let dir = std::env::temp_dir().join(format!("prw-cards-config-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    let conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let read = || {
+        Status::of(&state_dir, &conn, &reg)
+            .json(now, None, &|_| Vec::new())
+            .unwrap()["configProblem"]
+            .clone()
+    };
+    std::fs::write(state_dir.config(), "{\"repos\": [").unwrap();
+    let problem = read();
+    assert!(
+        problem["text"].as_str().unwrap().contains("does not parse"),
+        "{problem}"
+    );
+    assert_eq!(problem["hasBackup"], false);
+    std::fs::write(state_dir.config().with_extension("json.bak"), "{}").unwrap();
+    assert_eq!(read()["hasBackup"], true);
+    std::fs::write(state_dir.config(), "{}").unwrap();
+    assert!(read().is_null(), "a fixed file: no bar");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}

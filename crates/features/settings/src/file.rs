@@ -43,6 +43,16 @@ impl<'a> ConfigFile<'a> {
         self.read_raw().ok().flatten().unwrap_or_default()
     }
 
+    pub fn problem(&self) -> Value {
+        match self.broken() {
+            Some(text) => json!({
+                "text": text, "hasBackup": self.state_dir.config().with_extension("json.bak").exists(),
+                "path": self.state_dir.config(),
+            }),
+            None => Value::Null,
+        }
+    }
+
     pub fn broken(&self) -> Option<String> {
         self.read_raw().err().map(|why| why.to_string())
     }

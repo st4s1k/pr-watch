@@ -65,7 +65,7 @@ impl<'a> PanelBar<'a> {
                 format!("fix {} by hand", text(&bad["path"]))
             };
             return json!({
-                "text": format!("{} · nothing is checked until it reads again.", text(&bad["text"])),
+                "text": format!("{} · using the last good settings until it reads again.", text(&bad["text"])),
                 "detail": detail, "tone": "red", "button": "settings",
             });
         }

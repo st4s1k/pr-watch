@@ -8,7 +8,7 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
-use prw_core::githost::Wrote;
+use prw_core::githost::{Why, Wrote};
 use prw_core::log::OrLog;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
@@ -18,20 +18,43 @@ use prw_pr::request::PullRequest;
 use prw_push::checkout;
 use prw_push::push::Outcome as PushOutcome;
 use prw_sessions::owner::Owner;
+use prw_sessions::record::Record;
 use prw_store::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
 use prw_store::keep;
 
 use crate::act::Act;
 use crate::autofix::Wait;
-use crate::comments::Comments;
+use crate::comments::{Comments, Posting};
 use crate::fixes::Fixes;
 use crate::message::Open;
 use crate::{tell, Error};
+use prw_push::post::Delivery;
 
 pub type Said = (bool, String);
 
 const PUSH_SWITCH: &str = "auto_push";
 const HELD: &str = "send-held";
+
+pub struct Sending {
+    key: String,
+    toast: String,
+    session: Record,
+    text: String,
+    ids: String,
+    heard: String,
+}
+
+pub enum Dispatched {
+    Held(String),
+    Typed,
+    Failed(String),
+}
+
+pub struct Readying {
+    repo: Repo,
+    pr: PrKey,
+    toast: String,
+}
 
 pub struct Press;
 
@@ -62,15 +85,27 @@ impl Press {
         pr: &PrKey,
         ids: &[&str],
     ) -> Said {
-        let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
-            Ok(found) => found,
-            Err(why) => return (false, why.to_string()),
+        let plan = match Self::send_plan(ctx, state_dir, pr, ids) {
+            Ok(plan) => plan,
+            Err(said) => return said,
         };
+        let dispatched = Self::send_call(state_dir, sessions, &plan);
+        Self::send_keep(ctx, &plan, dispatched)
+    }
+
+    pub fn send_plan(
+        ctx: &Ctx,
+        state_dir: &StateDir,
+        pr: &PrKey,
+        ids: &[&str],
+    ) -> Result<Sending, Said> {
+        let (key, toast) =
+            Self::pr_of(ctx, state_dir, pr).map_err(|why| (false, why.to_string()))?;
         let Ok(picture) = ctx.picture(&key) else {
-            return (false, format!("{toast}: its picture is not readable"));
+            return Err((false, format!("{toast}: its picture is not readable")));
         };
         let Ok(open) = Open::read(ctx, &key, &picture) else {
-            return (false, format!("{toast}: its items are not readable"));
+            return Err((false, format!("{toast}: its items are not readable")));
         };
         let open = if ids.is_empty() {
             open
@@ -78,53 +113,73 @@ impl Press {
             open.only(ids, &picture)
         };
         if open.is_empty() {
-            return (false, format!("{toast}: no open findings to send"));
+            return Err((false, format!("{toast}: no open findings to send")));
         }
         let Some(session) = tell::Tell::holder(ctx.conn, &key) else {
             let on = picture
                 .ticket
                 .as_ref()
                 .map_or(picture.branch.as_str(), prw_types::TicketKey::as_str);
-            return (false, format!("{toast}: no session on {on} to tell"));
+            return Err((false, format!("{toast}: no session on {on} to tell")));
         };
         if tell::Tell::of(session.id.as_str(), &key).stopped(ctx.conn) {
-            return (
+            return Err((
                 false,
                 format!(
                     "{toast}: you stopped telling {}: Tell again first",
                     session.id
                 ),
-            );
+            ));
         }
-        let text = open.work(
-            ctx,
-            &key,
-            &picture,
-            Some(&session.folder)
-                .filter(|f| !f.is_empty())
-                .map(String::as_str),
-        );
-        let ids = open.ids();
-        match Sender::new(state_dir, sessions).send(&session, &text) {
-            Ok(Sent::NotNow(wait)) => {
-                keep::Keep::on(ctx.conn)
-                    .note_put(HELD, &key, &ids)
-                    .or_log("held comment note");
-                (
-                    false,
-                    format!(
-                        "{toast}: {} {wait}; it is sent {}",
-                        session.id,
-                        wait.until()
-                    ),
-                )
+        let folder = Some(&session.folder).filter(|f| !f.is_empty());
+        let text = open.work(ctx, &key, &picture, folder.map(String::as_str));
+        Ok(Sending {
+            key,
+            toast,
+            session,
+            text,
+            ids: open.ids(),
+            heard: open.heard(),
+        })
+    }
+
+    pub fn send_call(state_dir: &StateDir, sessions: &dyn Sessions, plan: &Sending) -> Dispatched {
+        let (toast, session) = (&plan.toast, &plan.session);
+        match Sender::new(state_dir, sessions).send(session, &plan.text) {
+            Ok(Sent::NotNow(wait)) => Dispatched::Held(format!(
+                "{toast}: {} {wait}; it is sent {}",
+                session.id,
+                wait.until()
+            )),
+            Ok(Sent::Typed) => Dispatched::Typed,
+            Err(why) => {
+                Dispatched::Failed(format!("{toast}: {} did not take it: {why}", session.id))
             }
-            Ok(Sent::Typed) => {
+        }
+    }
+
+    pub fn send_keep(ctx: &mut Ctx, plan: &Sending, dispatched: Dispatched) -> Said {
+        let Sending {
+            key,
+            toast,
+            session,
+            ids,
+            heard,
+            ..
+        } = plan;
+        match dispatched {
+            Dispatched::Held(line) => {
                 keep::Keep::on(ctx.conn)
-                    .note_del(HELD, &key)
+                    .note_put(HELD, key, ids)
                     .or_log("held comment note");
-                tell::Tell::of(session.id.as_str(), &key)
-                    .heard(ctx.conn, &open.heard(), ctx.now)
+                (false, line)
+            }
+            Dispatched::Typed => {
+                keep::Keep::on(ctx.conn)
+                    .note_del(HELD, key)
+                    .or_log("held comment note");
+                tell::Tell::of(session.id.as_str(), key)
+                    .heard(ctx.conn, heard, ctx.now)
                     .or_log("heard comment");
                 (
                     true,
@@ -135,10 +190,7 @@ impl Press {
                     ),
                 )
             }
-            Err(why) => (
-                false,
-                format!("{toast}: {} did not take it: {why}", session.id),
-            ),
+            Dispatched::Failed(line) => (false, line),
         }
     }
 
@@ -437,21 +489,34 @@ impl Press {
         Self::said(Comments::mark(ctx, pr, id, mark))
     }
 
-    pub fn post(
+    pub fn post_open(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<Repo, Said> {
+        Self::pr_of(ctx, state_dir, pr).map_err(|why| (false, why.to_string()))?;
+        Comments::watched(state_dir, pr).map_err(|why| (false, why.line))
+    }
+
+    pub fn post_claim(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        fixes: Result<Fixes<'_>, &str>,
+        watched: Repo,
         pr: &PrKey,
         id: &str,
-    ) -> Said {
-        if let Err(why) = Self::pr_of(ctx, state_dir, pr) {
-            return (false, why.to_string());
+    ) -> Result<Posting, Said> {
+        Self::pr_of(ctx, state_dir, pr).map_err(|why| (false, why.to_string()))?;
+        match Comments::post_claim(ctx, watched, pr, id) {
+            Ok(Ok(posting)) => Ok(posting),
+            Ok(Err(sent)) => Err(Self::said(Comments::post_said(&pr.to_string(), id, sent))),
+            Err(why) => Err((false, why.line)),
         }
-        let fixes = match fixes {
-            Ok(fixes) => fixes,
-            Err(why) => return (false, format!("{pr}: not posted: {why}")),
-        };
-        Self::said(Comments::post(ctx, state_dir, fixes.post(), pr, id))
+    }
+
+    pub fn post_settle(
+        ctx: &mut Ctx,
+        pr: &PrKey,
+        id: &str,
+        posting: &Posting,
+        delivered: Result<Delivery, prw_push::Error>,
+    ) -> Said {
+        Self::said(Comments::post_settle(ctx, pr, id, posting, delivered))
     }
 
     pub fn push(
@@ -521,30 +586,44 @@ impl Press {
         fixes: Result<Fixes<'_>, &str>,
         pr: &PrKey,
     ) -> Said {
-        let (_, toast) = match Self::pr_of(ctx, state_dir, pr) {
-            Ok(found) => found,
-            Err(why) => return (false, why.to_string()),
+        let plan = match Self::ready_plan(ctx, state_dir, pr) {
+            Ok(plan) => plan,
+            Err(said) => return said,
         };
+        let fixes = match fixes {
+            Ok(fixes) => fixes,
+            Err(why) => return (false, format!("{}: {why}", plan.toast)),
+        };
+        let wrote = Self::ready_call(&fixes, &plan);
+        Self::ready_keep(ctx, &plan, wrote)
+    }
+
+    pub fn ready_plan(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<Readying, Said> {
+        let (_, toast) = Self::pr_of(ctx, state_dir, pr).map_err(|why| (false, why.to_string()))?;
         let Some(repo) = pr
             .repo_name()
             .and_then(|name| Settings::of(state_dir).repo(&name))
         else {
-            return (false, Error::NoPr.to_string());
+            return Err((false, Error::NoPr.to_string()));
         };
-        let fixes = match fixes {
-            Ok(fixes) => fixes,
-            Err(why) => return (false, format!("{toast}: {why}")),
-        };
-        Self::ready(ctx, fixes, &repo, pr, &toast)
+        Ok(Readying {
+            repo,
+            pr: pr.clone(),
+            toast,
+        })
     }
 
-    pub(crate) fn ready(ctx: &mut Ctx, fixes: Fixes, repo: &Repo, pr: &PrKey, toast: &str) -> Said {
-        let key = pr.to_string();
-        match fixes.writes.ready(repo, pr.number()) {
-            Wrote::Done(_) | Wrote::Already => {}
-            Wrote::Refused(why) | Wrote::Unreached(why) | Wrote::Unsure(why) => {
-                return (false, format!("{toast}: {why}"));
-            }
+    pub fn ready_call(fixes: &Fixes, plan: &Readying) -> Result<(), Why> {
+        match fixes.writes.ready(&plan.repo, plan.pr.number()) {
+            Wrote::Done(_) | Wrote::Already => Ok(()),
+            Wrote::Refused(why) | Wrote::Unreached(why) | Wrote::Unsure(why) => Err(why),
+        }
+    }
+
+    pub fn ready_keep(ctx: &mut Ctx, plan: &Readying, wrote: Result<(), Why>) -> Said {
+        let (key, toast) = (plan.pr.to_string(), &plan.toast);
+        if let Err(why) = wrote {
+            return (false, format!("{toast}: {why}"));
         }
         if let Err(why) = Picture::clear_draft(ctx, &key) {
             return (false, format!("{toast}: {}", why.line));
@@ -555,6 +634,16 @@ impl Press {
             }
         }
         (true, format!("{toast}: marked ready on GitHub"))
+    }
+
+    pub(crate) fn ready(ctx: &mut Ctx, fixes: Fixes, repo: &Repo, pr: &PrKey, toast: &str) -> Said {
+        let plan = Readying {
+            repo: repo.clone(),
+            pr: pr.clone(),
+            toast: toast.to_string(),
+        };
+        let wrote = Self::ready_call(&fixes, &plan);
+        Self::ready_keep(ctx, &plan, wrote)
     }
 }
 

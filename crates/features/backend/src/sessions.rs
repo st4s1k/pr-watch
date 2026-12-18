@@ -218,7 +218,7 @@ impl SessionRoutes {
     }
 }
 
-struct RuntimeLane<'a>(&'a AppRuntime);
+pub(crate) struct RuntimeLane<'a>(pub(crate) &'a AppRuntime);
 
 impl Lane for RuntimeLane<'_> {
     fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, prw_sessions::Error> {

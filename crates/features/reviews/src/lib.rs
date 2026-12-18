@@ -61,7 +61,7 @@ mod wordsread;
 mod wrongs;
 
 pub use act::{Act, RunParts};
-pub use approve::Approve;
+pub use approve::{Approve, Asked};
 pub use checkspass::ChecksPass;
 pub use closes::Close;
 pub use commentedit::{CommentDone, CommentEdit};

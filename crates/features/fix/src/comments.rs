@@ -4,12 +4,13 @@ use prw_pr::engine::Ctx;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
-use prw_push::post::{Post, Sent, TAKEN};
+use prw_push::post::{Claimed, Delivery, Post, Sent, TAKEN};
 use prw_push::reply::LocalPath;
 use prw_push::reword::Reword;
-use prw_store::keep::{self, SayEvent, SayMove};
+use prw_store::keep::{self, Reply, SayEvent, SayMove};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use crate::promise::Promise;
@@ -17,6 +18,11 @@ use crate::promise::Promise;
 const MARK: usize = 40;
 
 pub struct Comments;
+
+pub struct Posting {
+    pub reply: Reply,
+    pub claimed: Claimed,
+}
 
 impl Comments {
     fn open_thread(ctx: &Ctx, key: &str, thread: &str) -> Result<Thread, Failure> {
@@ -104,20 +110,21 @@ impl Comments {
         }
     }
 
-    pub fn post(
+    pub fn watched(state_dir: &StateDir, pr: &PrKey) -> Result<Repo, Failure> {
+        let repo = pr.repo();
+        pr.repo_name()
+            .and_then(|name| Settings::of(state_dir).repo(&name))
+            .ok_or_else(|| refused(format!("{repo} is not a watched repo")))
+    }
+
+    pub fn post_claim(
         ctx: &mut Ctx,
-        state_dir: &StateDir,
-        post: Post,
+        watched: Repo,
         pr: &PrKey,
         thread: &str,
-    ) -> Result<String, Failure> {
+    ) -> Result<Result<Posting, Sent>, Failure> {
         let key = pr.to_string();
         PullRequest::load(ctx, &key)?;
-        let repo = pr.repo();
-        let watched = pr
-            .repo_name()
-            .and_then(|name| Settings::of(state_dir).repo(&name))
-            .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
         let draft = keep::Replies::on(ctx.conn)
             .draft(&key, thread)?
             .ok_or_else(|| refused(format!("{key}: no draft of {thread} to post")))?;
@@ -127,7 +134,33 @@ impl Comments {
             why: "you pressed Post",
         };
         keep::Replies::on(ctx.conn).move_to(ctx.reg, draft.id, &pressed, ctx.now)?;
-        match post.one(ctx, &watched, &key, &draft) {
+        let claimed = match Post::claim(ctx, watched, &key, &draft) {
+            Ok(Ok(claimed)) => claimed,
+            Ok(Err(sent)) => return Ok(Err(sent)),
+            Err(why) => return Ok(Err(Sent::Failed(why.to_string()))),
+        };
+        Ok(Ok(Posting {
+            reply: draft,
+            claimed,
+        }))
+    }
+
+    pub fn post_settle(
+        ctx: &mut Ctx,
+        pr: &PrKey,
+        thread: &str,
+        posting: &Posting,
+        delivered: Result<Delivery, prw_push::Error>,
+    ) -> Result<String, Failure> {
+        let key = pr.to_string();
+        let before = posting.claimed.before;
+        let sent = Post::settle(ctx, &key, &posting.reply, before, delivered)
+            .unwrap_or_else(|why| Sent::Failed(why.to_string()));
+        Self::post_said(&key, thread, sent)
+    }
+
+    pub fn post_said(key: &str, thread: &str, sent: Sent) -> Result<String, Failure> {
+        match sent {
             Sent::Posted => Ok(format!("{key}: posted in {thread}\n")),
             Sent::Dropped(why) | Sent::Held(why) | Sent::Failed(why) => {
                 Err(refused(format!("{key}: not posted: {why}")))

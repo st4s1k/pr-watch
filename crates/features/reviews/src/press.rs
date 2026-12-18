@@ -107,8 +107,8 @@ impl<'a> Press<'a> {
         self
     }
 
-    pub fn quiet(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
-        let (key, toast) = match Self::named(self.start.state_dir, pr) {
+    pub fn quiet(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
+        let (key, toast) = match Self::named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
         };

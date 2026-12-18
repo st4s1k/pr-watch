@@ -18,6 +18,10 @@ no line, or a file whose first heading differs from its line.
   You see an error only after two slow misses in a row.
 - **Fixed** A server that refuses connections still fails within 4 seconds and pauses the check at once instead of looking slow.
 
+### Buttons on a PR card no longer hold up other saves while GitHub answers
+
+- **Fixed** Post, Approve, Mark ready, Re-run, Reviewers, Send, Stop and Delete branch no longer make every other save wait while GitHub or a session answers.
+
 ### Checking and ending sessions no longer holds up other saves
 
 - **Fixed** The check of your sessions every 30 seconds and the End button no longer make every other save wait while a session answers.

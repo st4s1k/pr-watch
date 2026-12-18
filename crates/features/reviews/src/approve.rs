@@ -8,6 +8,13 @@ use serde_json::{json, Value};
 use crate::claim::Claim;
 use crate::lock::Lock;
 
+pub struct Asked {
+    repo: prw_types::settings::Repo,
+    number: prw_types::PrNumber,
+    key: String,
+    head: String,
+}
+
 pub struct Approve<'a> {
     state_dir: &'a StateDir,
     writes: Result<&'a dyn GitHost, &'a str>,
@@ -30,51 +37,80 @@ impl<'a> Approve<'a> {
     }
 
     pub fn press(&self, ctx: &mut Ctx, request: &Value) -> (u16, Value) {
+        let asked = match self.ask(ctx, request) {
+            Ok(asked) => asked,
+            Err(answer) => return answer,
+        };
+        match self.land(&asked) {
+            Some(answer) => answer,
+            None => Self::keep(ctx, &asked),
+        }
+    }
+
+    pub fn ask(&self, ctx: &Ctx, request: &Value) -> Result<Asked, (u16, Value)> {
         let (name, head) = (
             request["repo"].as_str().unwrap_or_default(),
             request["head"].as_str().unwrap_or_default(),
         );
         let number = prw_types::PrNumber::new(request["pr"].as_u64().unwrap_or(0));
-        let said =
-            |code: u16, ok: bool, message: String| (code, json!({"ok": ok, "message": message}));
         let Some(repo) = name
             .parse()
             .ok()
             .and_then(|name| Settings::of(self.state_dir).repo_with_login(&name, self.account))
             .filter(|_| number.get() > 0)
         else {
-            return said(
+            return Err(Self::said(
                 400,
                 false,
                 format!("{name} #{number} is not a PR of a repo prw watches"),
-            );
+            ));
         };
         let key = PrKey::new(repo.name.clone(), number).to_string();
         if let Some(refused) = Self::refusal(ctx, &key, head) {
-            return said(409, false, refused);
+            return Err(Self::said(409, false, refused));
         }
-        let refused = match (self.writes, head.parse()) {
+        Ok(Asked {
+            repo,
+            number,
+            key,
+            head: head.to_string(),
+        })
+    }
+
+    pub fn land(&self, asked: &Asked) -> Option<(u16, Value)> {
+        let refused = match (self.writes, asked.head.parse()) {
             (Ok(writes), Ok(head)) => writes
-                .approve(&repo, number, &head)
+                .approve(&asked.repo, asked.number, &head)
                 .landed()
                 .err()
                 .map(|why| why.to_string()),
             (Ok(_), Err(why)) => Some(why.to_string()),
             (Err(missing), _) => Some(missing.to_string()),
         };
-        if let Some(line) = refused {
-            return said(
+        refused.map(|line| {
+            Self::said(
                 502,
                 false,
                 format!("GitHub did not take the approval: {line}"),
-            );
+            )
+        })
+    }
+
+    pub fn keep(ctx: &mut Ctx, asked: &Asked) -> (u16, Value) {
+        let (key, head) = (&asked.key, &asked.head);
+        if let Some(refused) = Self::refusal(ctx, key, head) {
+            return Self::said(409, false, refused);
         }
-        let kept = Claim::offer(ctx.conn, &key, None)
-            .and_then(|()| Claim::drop_approval(ctx.conn, &key, None));
+        let kept = Claim::offer(ctx.conn, key, None)
+            .and_then(|()| Claim::drop_approval(ctx.conn, key, None));
         match kept {
-            Ok(()) => said(200, true, format!("Approved {key} at {head}")),
-            Err(why) => said(500, false, why.line),
+            Ok(()) => Self::said(200, true, format!("Approved {key} at {head}")),
+            Err(why) => Self::said(500, false, why.line),
         }
+    }
+
+    fn said(code: u16, ok: bool, message: impl Into<String>) -> (u16, Value) {
+        (code, json!({"ok": ok, "message": message.into()}))
     }
 
     fn refusal(ctx: &Ctx, key: &str, head: &str) -> Option<String> {

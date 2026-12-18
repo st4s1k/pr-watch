@@ -7,11 +7,24 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_store::keep;
 use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
 use serde_json::{json, Value};
 
 pub const REFUSED: &str = "branch-refused";
 
 type Answer = (u16, Value);
+
+pub struct Deleting {
+    key: String,
+    repo: Repo,
+    branch: String,
+}
+
+pub enum Verdict {
+    Stop(Answer),
+    Refused(String),
+    Deleted(String),
+}
 
 pub struct Branch<'a> {
     branches: &'a dyn GitHost,
@@ -48,9 +61,18 @@ impl Branch<'_> {
     }
 
     fn delete_one(&self, ctx: &mut Ctx, key: &str) -> Answer {
-        if let Err(answer) = Self::merged(ctx, key) {
-            return answer;
+        let deleting = match Self::plan(ctx, key) {
+            Ok(deleting) => deleting,
+            Err(answer) => return answer,
+        };
+        match self.call(&deleting) {
+            Verdict::Stop(answer) => answer,
+            verdict => Self::keep_deleted(ctx, &deleting, verdict),
         }
+    }
+
+    pub fn plan(ctx: &Ctx, key: &str) -> Result<Deleting, Answer> {
+        Self::merged(ctx, key)?;
         let picture = ctx.picture(key).unwrap_or_default();
         let branch = picture.branch;
         let Some(repo) = PrKey::repo_of(key)
@@ -59,7 +81,11 @@ impl Branch<'_> {
             .ok()
             .and_then(|name| Settings::of(ctx.state_dir).repo(&name))
         else {
-            return Self::said(404, false, format!("{key}: its repo is no longer watched"));
+            return Err(Self::said(
+                404,
+                false,
+                format!("{key}: its repo is no longer watched"),
+            ));
         };
         if keep::Keep::on(ctx.conn)
             .note_get(BRANCH_DELETED, key)
@@ -67,48 +93,74 @@ impl Branch<'_> {
             .flatten()
             .is_some()
         {
-            return Self::said(200, true, format!("{branch} is already deleted"));
+            return Err(Self::said(
+                200,
+                true,
+                format!("{branch} is already deleted"),
+            ));
         }
         if picture.branch_state.fork {
-            return Self::said(
+            return Err(Self::said(
                 409,
                 false,
                 format!("{branch} lives in a fork: delete it there"),
-            );
+            ));
         }
-        match self.branches.open_prs_on(&repo, &branch) {
+        Ok(Deleting {
+            key: key.to_string(),
+            repo,
+            branch,
+        })
+    }
+
+    pub fn call(&self, deleting: &Deleting) -> Verdict {
+        let Deleting { repo, branch, .. } = deleting;
+        match self.branches.open_prs_on(repo, branch) {
             Err(why) => {
-                return Self::said(
+                return Verdict::Stop(Self::said(
                     502,
                     false,
                     format!(
                         "Not deleted: GitHub did not say which PRs are open on {branch}: {why}"
                     ),
-                )
+                ))
             }
             Ok(open) if !open.is_empty() => {
                 let (list, verb) = (
                     format!("#{}", open.join(", #")),
                     if open.len() == 1 { "is" } else { "are" },
                 );
-                return Self::said(
+                return Verdict::Stop(Self::said(
                     409,
                     false,
                     format!("Not deleted: {list} {verb} open on {branch}; GitHub would close it"),
-                );
+                ));
             }
             Ok(_) => {}
         }
-        let told = match self.branches.delete_branch(&repo, &branch) {
-            Wrote::Done(_) => format!("Deleted {branch} on GitHub"),
-            Wrote::Already => format!("{branch} was already deleted on GitHub"),
+        match self.branches.delete_branch(repo, branch) {
+            Wrote::Done(_) => Verdict::Deleted(format!("Deleted {branch} on GitHub")),
+            Wrote::Already => Verdict::Deleted(format!("{branch} was already deleted on GitHub")),
             Wrote::Unsure(why) | Wrote::Unreached(why) | Wrote::Refused(why) => {
-                let why = why.to_string();
+                Verdict::Refused(why.to_string())
+            }
+        }
+    }
+
+    pub fn keep_deleted(ctx: &mut Ctx, deleting: &Deleting, verdict: Verdict) -> Answer {
+        let Deleting { key, branch, .. } = deleting;
+        if let Err(answer) = Self::merged(ctx, key) {
+            return answer;
+        }
+        let told = match verdict {
+            Verdict::Stop(answer) => return answer,
+            Verdict::Refused(why) => {
                 keep::Keep::on(ctx.conn)
                     .note_put(REFUSED, key, &why)
                     .or_log("refused note");
                 return Self::said(502, false, format!("{branch} not deleted: {why}"));
             }
+            Verdict::Deleted(told) => told,
         };
         keep::Keep::on(ctx.conn)
             .note_del(REFUSED, key)
@@ -189,11 +241,24 @@ impl Branch<'_> {
     }
 
     pub fn branch(ctx: &mut Ctx, request: &Value, branches: Result<&dyn GitHost, &str>) -> Answer {
+        Self::branch_with(request, branches, &mut |branch, key| {
+            branch.delete_one(ctx, key)
+        })
+    }
+
+    pub fn branch_with(
+        request: &Value,
+        branches: Result<&dyn GitHost, &str>,
+        act: &mut dyn FnMut(&Branch, &str) -> Answer,
+    ) -> Answer {
+        Self::hosted(branches, |branch| {
+            Self::one(request, &mut |key| act(branch, key))
+        })
+    }
+
+    fn hosted(branches: Result<&dyn GitHost, &str>, run: impl FnOnce(&Branch) -> Answer) -> Answer {
         match branches {
-            Ok(branches) => {
-                let branch = Branch { branches };
-                Self::one(request, &mut |key| branch.delete_one(ctx, key))
-            }
+            Ok(branches) => run(&Branch { branches }),
             Err(why) => Self::said(502, false, format!("not deleted: {why}")),
         }
     }
@@ -212,18 +277,20 @@ impl Branch<'_> {
         request: &Value,
         branches: Result<&dyn GitHost, &str>,
     ) -> Answer {
-        match branches {
-            Ok(branches) => {
-                let branch = Branch { branches };
-                Self::many(
-                    request,
-                    "Deleted",
-                    "merged branches on GitHub",
-                    &mut |key| branch.delete_one(ctx, key),
-                )
-            }
-            Err(why) => Self::said(502, false, format!("not deleted: {why}")),
-        }
+        Self::branches_with(request, branches, &mut |branch, key| {
+            branch.delete_one(ctx, key)
+        })
+    }
+
+    pub fn branches_with(
+        request: &Value,
+        branches: Result<&dyn GitHost, &str>,
+        act: &mut dyn FnMut(&Branch, &str) -> Answer,
+    ) -> Answer {
+        Self::hosted(branches, |branch| {
+            let each = &mut |key: &str| act(branch, key);
+            Self::many(request, "Deleted", "merged branches on GitHub", each)
+        })
     }
 }
 

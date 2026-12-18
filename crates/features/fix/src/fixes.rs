@@ -26,7 +26,7 @@ pub struct Fixes<'a> {
 }
 
 impl<'a> Fixes<'a> {
-    pub(crate) fn post(&self) -> Post<'a> {
+    pub fn post(&self) -> Post<'a> {
         Post::of(self.writes, self.reads).with_account(self.account)
     }
 

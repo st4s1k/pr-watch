@@ -16,6 +16,8 @@ use prw_types::statedir::StateDir;
 
 use crate::error::Hold;
 use crate::parts::BackendParts;
+use crate::presslane::PressLane;
+use crate::sessions::RuntimeLane;
 
 pub trait PrStarters {
     fn fix(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold>;
@@ -76,6 +78,11 @@ impl PrStarters for LiveStarters<'_> {
     }
 }
 
+pub struct Stopping {
+    key: String,
+    sessions: Vec<Record>,
+}
+
 pub struct PrHold;
 
 impl PrHold {
@@ -117,15 +124,51 @@ impl PrHold {
     }
 
     pub fn stop_with(ctx: &mut Ctx, pr: &PrKey, end: &End<'_>) -> (bool, String) {
+        let stopping = match Self::stop_plan(ctx, pr) {
+            Ok(stopping) => stopping,
+            Err(said) => return said,
+        };
+        let ended = stopping
+            .sessions
+            .iter()
+            .filter(|session| end.close(ctx.conn, session).is_ok())
+            .count();
+        Self::stopped(&stopping.key, ended)
+    }
+
+    pub(crate) fn stop_in(lane: &PressLane, pr: &PrKey) -> (bool, String) {
+        let asked = pr.clone();
+        let stopping = match lane.write(move |ctx| Self::stop_plan(ctx, &asked)) {
+            Ok(Ok(stopping)) => stopping,
+            Ok(Err(said)) => return said,
+            Err(why) => return (false, why.to_string()),
+        };
+        let runtime = lane.runtime;
+        let parts = &*runtime.parts;
+        let end = End::of(&runtime.state_dir, parts.sessions(), parts.programs());
+        let by = RuntimeLane(runtime);
+        let ended = stopping
+            .sessions
+            .iter()
+            .filter(|session| end.close_in(&by, session).is_ok())
+            .count();
+        Self::stopped(&stopping.key, ended)
+    }
+
+    pub fn stopped(key: &str, ended: usize) -> (bool, String) {
+        (true, format!("{key}: stopped ({ended} session(s) ended)"))
+    }
+
+    pub fn stop_plan(ctx: &mut Ctx, pr: &PrKey) -> Result<Stopping, (bool, String)> {
         let key = pr.to_string();
         let card = match PullRequest::read(ctx, &key) {
             Ok(Some(card)) => card,
-            Ok(None) => return (false, format!("{key}: not tracked")),
-            Err(err) => return (false, err.line),
+            Ok(None) => return Err((false, format!("{key}: not tracked"))),
+            Err(err) => return Err((false, err.line)),
         };
         let left = card.state();
         if let Err(err) = card.stop(ctx) {
-            return (false, err.line);
+            return Err((false, err.line));
         }
         let ticket = keep::Keep::on(ctx.conn)
             .picture(PR, &key)
@@ -149,15 +192,12 @@ impl PrHold {
                 }
             }
         }
-        let mut ended = 0usize;
-        for session in Record::live(ctx.conn).unwrap_or_default() {
-            if Self::matches_stop(left, &key, pr.repo(), ticket.as_ref(), &session)
-                && end.close(ctx.conn, &session).is_ok()
-            {
-                ended += 1;
-            }
-        }
-        (true, format!("{key}: stopped ({ended} session(s) ended)"))
+        let sessions = Record::live(ctx.conn)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|session| Self::matches_stop(left, &key, pr.repo(), ticket.as_ref(), session))
+            .collect();
+        Ok(Stopping { key, sessions })
     }
 
     pub fn resume(

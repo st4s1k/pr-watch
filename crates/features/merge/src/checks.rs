@@ -9,6 +9,7 @@ use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::HostError;
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
@@ -39,6 +40,15 @@ pub struct CheckParts<'a> {
     pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
+}
+
+pub struct Rerunning {
+    key: String,
+    toast: String,
+    check: String,
+    run: String,
+    repo: Repo,
+    head: String,
 }
 
 pub struct Checks<'a> {
@@ -180,32 +190,53 @@ impl<'a> Checks<'a> {
         reads: Option<&dyn GitHost>,
         writes: Result<&dyn GitHost, &str>,
     ) -> (bool, String) {
+        match Self::hosted(pr, check, reads, writes) {
+            Ok(checks) => checks.rerun_one(ctx, pr, check),
+            Err(said) => said,
+        }
+    }
+
+    pub fn hosted<'h>(
+        pr: &PrKey,
+        check: &str,
+        reads: Option<&'h dyn GitHost>,
+        writes: Result<&'h dyn GitHost, &str>,
+    ) -> Result<Checks<'h>, (bool, String)> {
         match (reads, writes) {
-            (Some(reads), Ok(writes)) => Checks::of(reads, writes).rerun_one(ctx, pr, check),
-            (_, Err(why)) => (false, format!("{}: {check} not re-run: {why}", pr.shown())),
-            (None, Ok(_)) => (
+            (Some(reads), Ok(writes)) => Ok(Checks::of(reads, writes)),
+            (_, Err(why)) => Err((false, format!("{}: {check} not re-run: {why}", pr.shown()))),
+            (None, Ok(_)) => Err((
                 false,
                 format!(
                     "{}: {check} not re-run: GitHub is not available",
                     pr.shown()
                 ),
-            ),
+            )),
         }
     }
 
     fn rerun_one(&self, ctx: &mut Ctx, pr: &PrKey, check: &str) -> (bool, String) {
+        let plan = match Self::rerun_plan(ctx, pr, check) {
+            Ok(plan) => plan,
+            Err(said) => return said,
+        };
+        let outcome = self.rerun_call(&plan);
+        Self::rerun_keep(ctx, &plan, outcome)
+    }
+
+    pub fn rerun_plan(ctx: &Ctx, pr: &PrKey, check: &str) -> Result<Rerunning, (bool, String)> {
         let (key, toast) = (pr.to_string(), pr.shown());
         let picture = match ctx.picture(&key) {
             Ok(picture) if picture.mine && Self::red(&picture) => picture,
             _ => {
-                return (
+                return Err((
                     false,
                     format!("{toast} is not one of your PRs with a red check"),
-                )
+                ))
             }
         };
         let Some(row) = picture.checks.rows.iter().find(|row| row.name == check) else {
-            return (
+            return Err((
                 false,
                 format!(
                     "{toast}: {} does not fail now",
@@ -215,28 +246,56 @@ impl<'a> Checks<'a> {
                         check
                     }
                 ),
-            );
+            ));
         };
         let Some(run) = row.run() else {
-            return (
+            return Err((
                 false,
                 format!("{toast}: {check} is not a GitHub Actions run: re-run it where it runs"),
-            );
+            ));
         };
         let Some(repo) = Self::repo_of(ctx.state_dir, &key) else {
-            return (false, format!("{toast}: which repo?"));
+            return Err((false, format!("{toast}: which repo?")));
         };
-        match self.writes.rerun_failed(&repo, run).landed() {
-            Ok(_) => {
+        Ok(Rerunning {
+            key,
+            toast,
+            check: check.to_string(),
+            run: run.to_string(),
+            repo,
+            head: picture.head_str().to_string(),
+        })
+    }
+
+    pub fn rerun_call(&self, plan: &Rerunning) -> Result<(), HostError> {
+        let landed = self.writes.rerun_failed(&plan.repo, &plan.run).landed();
+        landed.map(|_| ())
+    }
+
+    pub fn rerun_keep(
+        ctx: &mut Ctx,
+        plan: &Rerunning,
+        outcome: Result<(), HostError>,
+    ) -> (bool, String) {
+        let Rerunning {
+            key,
+            toast,
+            check,
+            run,
+            head,
+            ..
+        } = plan;
+        match outcome {
+            Ok(()) => {
                 log::action(&format!("{key}: run {run} of {check} runs again, by you"));
                 let tried = Rerun {
                     at: clock::stamp(ctx.now),
                     by: "you".into(),
-                    head: picture.head_str().to_string(),
+                    head: head.clone(),
                     ok: true,
                     why: String::new(),
                 };
-                if let Err(why) = tried.put(ctx.conn, &key, check) {
+                if let Err(why) = tried.put(ctx.conn, key, check) {
                     log::action(&why.line);
                 }
                 (true, format!("{toast}: {check}'s failed jobs run again"))

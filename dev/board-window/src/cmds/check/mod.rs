@@ -28,6 +28,7 @@ const OWN_TEMP: [&str; 2] = ["tests", "window"];
 const NODE_CACHE: &str = "node-compile-cache";
 const DAY: u64 = 86400;
 const SHOWN: usize = 25;
+const SHOWN_LINE: usize = 200;
 const NEW_PYTHON: &str = "new Python in dev/: write it in Rust (DECISIONS: Rust for everything but UI; the kept ones: specs/ts-kept.txt):";
 
 static KILLED: AtomicBool = AtomicBool::new(false);
@@ -84,10 +85,16 @@ impl Check {
         format!("FAIL  {part}{by}\n{}", end.join("\n"))
     }
 
-    fn shown(command: &str) -> String {
+    pub fn shown(command: &str) -> String {
         let program = command.split(' ').next().unwrap_or("");
         let from = program.rfind('/').map_or(0, |slash| slash + 1);
-        command[from..].chars().take(200).collect()
+        let chars: Vec<char> = command[from..].chars().collect();
+        if chars.len() <= SHOWN_LINE {
+            return chars.into_iter().collect();
+        }
+        let head: String = chars[..SHOWN_LINE / 2].iter().collect();
+        let end: String = chars[chars.len() - (SHOWN_LINE / 2 - 1)..].iter().collect();
+        format!("{head}…{end}")
     }
 
     fn left_lines(

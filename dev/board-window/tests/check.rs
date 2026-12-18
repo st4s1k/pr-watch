@@ -1,3 +1,4 @@
+use prw_dev::cmds::check::Check;
 use prw_dev::ship::process::Process;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -699,4 +700,20 @@ fn the_window_part_cleans_day_fixtures_and_still_catches_other_leftovers() {
         "{}",
         bad.out
     );
+}
+
+#[test]
+fn a_long_command_keeps_its_program_and_its_end() {
+    let command = format!("/opt/bin/prog {} end-folder/tests/loop", "x".repeat(280));
+    let shown = Check::shown(&command);
+    assert!(shown.starts_with("prog xxx"), "{shown}");
+    assert!(shown.contains('…'), "{shown}");
+    assert!(shown.ends_with(&command[command.len() - 99..]), "{shown}");
+    assert!(shown.chars().count() <= 200, "{shown}");
+}
+
+#[test]
+fn a_short_command_comes_back_unchanged() {
+    let command = format!("/opt/bin/prog {}", "y".repeat(137));
+    assert_eq!(Check::shown(&command), command["/opt/bin/".len()..]);
 }

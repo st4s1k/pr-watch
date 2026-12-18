@@ -267,3 +267,20 @@ fn a_silent_host_is_killed_and_leaves_no_socket() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_socket_path_too_long_to_address_is_named_and_never_called_running() {
+    let root = std::env::temp_dir().join(format!("prw-launch-long-{}", std::process::id()));
+    let state = StateDir::new(root.join("s".repeat(120)));
+    let id: SessionId = "long-test".parse().unwrap();
+
+    let said = Launch::new(&state)
+        .with_host(root.join("never-run"))
+        .start(&id, &Job::default(), &Setup::default(), &["true".into()])
+        .unwrap_err()
+        .to_string();
+
+    assert!(said.contains("too long"), "{said}");
+    assert!(said.contains(&"s".repeat(120)), "{said}");
+    assert!(said.contains(" bytes"), "{said}");
+}

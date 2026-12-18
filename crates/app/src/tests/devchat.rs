@@ -11,7 +11,15 @@ use std::fs;
 use std::path::PathBuf;
 
 fn temp_world(name: &str) -> (PathBuf, StateDir, PathBuf, PathBuf) {
-    let root = std::env::temp_dir().join(format!("prw-devchat-test-{name}-{}", std::process::id()));
+    world_in(&std::env::temp_dir(), name)
+}
+
+fn temp_world_with_short_path(name: &str) -> (PathBuf, StateDir, PathBuf, PathBuf) {
+    world_in(std::path::Path::new("/tmp"), name)
+}
+
+fn world_in(base: &std::path::Path, name: &str) -> (PathBuf, StateDir, PathBuf, PathBuf) {
+    let root = base.join(format!("prw-devchat-test-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let app_state_dir = root.join("app-state");
     let dev_home = root.join("dev-home");
@@ -180,7 +188,7 @@ fn dev_chat_prepare_for_clears_stale_provider_rules_on_handover() {
 fn dev_chat_send_points_use_program_at_bundle_bin_prw() {
     use std::os::unix::fs::PermissionsExt;
 
-    let (root, app_state, dev_home, checkout) = temp_world("send-program");
+    let (root, app_state, dev_home, checkout) = temp_world_with_short_path("send-program");
     let app = root.join("PR Watch (Dev).app");
     let macos_exe = app.join("Contents/MacOS/PR Watch (Dev)");
     let res = app.join("Contents/Resources/pr-watch");

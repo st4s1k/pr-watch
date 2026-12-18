@@ -6,6 +6,12 @@ pub enum StartError {
     NoCommand,
     #[error("session {0} is running")]
     AlreadyRunning(String),
+    #[error("the session socket path is too long: {path} is {len} bytes, the limit is {max}")]
+    SocketPathTooLong {
+        path: String,
+        len: usize,
+        max: usize,
+    },
     #[error("the host does not start: {0}")]
     HostNotStarted(#[source] std::io::Error),
     #[error("the session's program ended at once: {0}")]

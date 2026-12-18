@@ -18,7 +18,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> Duplex for T {}
 
 const SUFFIX: &str = ".sock";
 
-const SOCKET_PATH_MAX: usize = 100;
+pub const SOCKET_PATH_MAX: usize = 100;
 
 pub struct Endpoint<'a> {
     state: &'a StateDir,
@@ -31,6 +31,11 @@ impl<'a> Endpoint<'a> {
 
     pub fn folder(&self) -> PathBuf {
         self.state.join("sessions")
+    }
+
+    pub fn unaddressable(&self, id: &str) -> Option<PathBuf> {
+        let path = self.marker(id);
+        (cfg!(unix) && path.as_os_str().len() > SOCKET_PATH_MAX).then_some(path)
     }
 
     fn marker(&self, id: &str) -> PathBuf {

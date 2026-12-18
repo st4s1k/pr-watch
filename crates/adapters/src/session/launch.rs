@@ -12,7 +12,7 @@ use prw_core::session::start::{bin_dir, host_exe_name, Job, Setup, READY};
 use prw_core::session::{Life, StartError};
 
 use super::client::Client;
-use super::endpoint::Endpoint;
+use super::endpoint::{Endpoint, SOCKET_PATH_MAX};
 use super::host::{kill_pgid_force, EAGAIN_EXIT};
 use super::launchd::{self, Label, Launchctl, Launchd, Outcome, RealLaunchctl, Spec};
 use prw_core::log;
@@ -141,6 +141,13 @@ impl<'a> Launch<'a> {
     ) -> Result<(), StartError> {
         if command.is_empty() {
             return Err(StartError::NoCommand);
+        }
+        if let Some(path) = Endpoint::new(self.state).unaddressable(id.as_str()) {
+            return Err(StartError::SocketPathTooLong {
+                len: path.as_os_str().len(),
+                max: SOCKET_PATH_MAX,
+                path: path.display().to_string(),
+            });
         }
         if Life::of(&Client::new(self.state).info(id)) != Life::Gone {
             return Err(StartError::AlreadyRunning(id.to_string()));

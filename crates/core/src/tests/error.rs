@@ -242,6 +242,15 @@ fn the_other_errors_keep_their_words() {
             "session s1 is running".into(),
         ),
         (
+            StartError::SocketPathTooLong {
+                path: "/s/sessions/a.sock".into(),
+                len: 19,
+                max: 10,
+            }
+            .into(),
+            "the session socket path is too long: /s/sessions/a.sock is 19 bytes, the limit is 10".into(),
+        ),
+        (
             StartError::HostNotStarted(io()).into(),
             "the host does not start: it is gone".into(),
         ),

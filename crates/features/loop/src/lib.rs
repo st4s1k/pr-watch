@@ -16,4 +16,4 @@ mod watcher;
 pub use chip::Facts;
 pub use schedule::Timing;
 pub use steps::Steps;
-pub use watcher::Watcher;
+pub use watcher::{Restart, Watcher};

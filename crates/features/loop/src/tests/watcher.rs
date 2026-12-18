@@ -101,6 +101,15 @@ fn hourly_after_hours(name: &str) -> PathBuf {
 }
 
 fn watcher(dir: &Path, checker: Arc<dyn Check>, clock: Arc<dyn Clock>) -> Arc<Watcher> {
+    restarting(dir, checker, clock, Arc::new(|| {}))
+}
+
+fn restarting(
+    dir: &Path,
+    checker: Arc<dyn Check>,
+    clock: Arc<dyn Clock>,
+    restart: Restart,
+) -> Arc<Watcher> {
     Watcher::with_parts(
         StateDir::new(dir),
         Arc::new(Registry::default()),
@@ -108,6 +117,7 @@ fn watcher(dir: &Path, checker: Arc<dyn Check>, clock: Arc<dyn Clock>) -> Arc<Wa
         clock,
         Arc::new(MockNotifier::new()),
         Arc::new(|| None),
+        restart,
     )
 }
 
@@ -226,6 +236,7 @@ async fn watcher_reads_account_fresh_on_each_check() {
                 .returning(|host| host == "github.com");
             Some(Arc::new(account) as Arc<dyn GitHost>)
         }),
+        Arc::new(|| {}),
     );
 
     watcher.check().await;
@@ -301,7 +312,7 @@ async fn a_press_right_after_a_check_began_gets_a_check_that_began_after_it() {
     let pressed = Arc::clone(&target);
     Arc::get_mut(&mut watcher).unwrap().on_begun = Some(Box::new(move |watcher: &Watcher| {
         if pressed.load(Ordering::SeqCst) == 0 {
-            pressed.store(watcher.press(), Ordering::SeqCst);
+            pressed.store(watcher.press().unwrap(), Ordering::SeqCst);
         }
     }));
 
@@ -324,7 +335,7 @@ async fn a_press_before_a_check_began_is_answered_by_that_check() {
     assert!(watcher.due());
     watcher.check().await;
 
-    assert_eq!(target, 1);
+    assert_eq!(target, Some(1));
     assert_eq!(*watcher.ended.borrow(), 1);
     assert!(!watcher.due(), "a second check for one press");
     std::fs::remove_dir_all(&dir).unwrap();
@@ -406,4 +417,219 @@ async fn a_daily_cleanup_that_panics_is_tried_once_that_day() {
 
     assert_eq!(tries.count(), 1);
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+struct Held {
+    calls: AtomicU64,
+    live: AtomicU64,
+    most: AtomicU64,
+    entered: tokio::sync::mpsc::Sender<()>,
+    release: Mutex<std::sync::mpsc::Receiver<()>>,
+}
+
+impl Held {
+    fn new() -> (
+        Arc<Held>,
+        std::sync::mpsc::SyncSender<()>,
+        tokio::sync::mpsc::Receiver<()>,
+    ) {
+        let (release, held) = std::sync::mpsc::sync_channel(1);
+        let (entered, entering) = tokio::sync::mpsc::channel(8);
+        let checker = Arc::new(Held {
+            calls: AtomicU64::new(0),
+            live: AtomicU64::new(0),
+            most: AtomicU64::new(0),
+            entered,
+            release: Mutex::new(held),
+        });
+        (checker, release, entering)
+    }
+}
+
+impl Check for Held {
+    fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        let live = self.live.fetch_add(1, Ordering::SeqCst) + 1;
+        self.most.fetch_max(live, Ordering::SeqCst);
+        let _ = self.entered.try_send(());
+        let _ = self.release.lock().unwrap().recv();
+        self.live.fetch_sub(1, Ordering::SeqCst);
+        Ok(report_of(Vec::new()))
+    }
+
+    fn offline(&self) {}
+}
+
+struct Halting(AtomicU64);
+
+impl Check for Halting {
+    fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+        if self.0.fetch_add(1, Ordering::SeqCst) == 0 {
+            while !process::is_halted() {
+                std::thread::yield_now();
+            }
+            return Err(refused("ended on the halt"));
+        }
+        Ok(report_of(Vec::new()))
+    }
+
+    fn offline(&self) {}
+}
+
+fn every_minute(name: &str) -> PathBuf {
+    let dir = manual(name);
+    std::fs::write(dir.join("config.json"), r#"{"check_interval": 60}"#).unwrap();
+    dir
+}
+
+fn bounded(watcher: &mut Arc<Watcher>, unwind: Duration) {
+    let watcher = Arc::get_mut(watcher).unwrap();
+    watcher.bounds = Bounds {
+        limit: Duration::ZERO,
+        unwind,
+        answer: Duration::from_secs(30),
+    };
+    watcher.daily_work = Arc::new(|_, _, _| Ok(()));
+}
+
+fn counted() -> (Restart, tokio::sync::mpsc::Receiver<()>) {
+    let (asked, restarts) = tokio::sync::mpsc::channel(8);
+    let restart: Restart = Arc::new(move || {
+        let _ = asked.try_send(());
+    });
+    (restart, restarts)
+}
+
+async fn within<T>(work: impl std::future::Future<Output = T>) -> T {
+    tokio::time::timeout(Duration::from_secs(30), work)
+        .await
+        .expect("it never came")
+}
+
+fn records(dir: &Path) -> Vec<prw_errors::Record> {
+    let conn = store::open(&StateDir::new(dir).db()).unwrap();
+    prw_errors::Record::list(&conn, false).unwrap()
+}
+
+const STUCK: &str =
+    "check: stopped after 0 s, its limit; a part of it still runs, so PR Watch starts again";
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stopped_check_that_still_runs_starts_no_more_rounds_and_asks_for_a_restart() {
+    let dir = every_minute("stuck-restart");
+    let (held, release, mut entered) = Held::new();
+    let (restart, mut restarts) = counted();
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let mut watcher = restarting(&dir, Arc::<Held>::clone(&held), clock, restart);
+    bounded(&mut watcher, Duration::ZERO);
+    let stop = CancellationToken::new();
+    let run = tokio::spawn(Arc::clone(&watcher).run(stop.clone()));
+
+    within(entered.recv()).await;
+    within(watcher.ended.subscribe().wait_for(|ended| *ended >= 1))
+        .await
+        .unwrap();
+    let pressed = watcher.check_now().await;
+    assert_eq!(watcher.mark().begun, 1, "a round beside the stopped one");
+    within(restarts.recv()).await;
+    stop.cancel();
+    within(run).await.unwrap();
+
+    assert_eq!(pressed["ok"], false, "{pressed}");
+    assert!(restarts.try_recv().is_err(), "a second restart");
+    assert_eq!(held.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(held.most.load(Ordering::SeqCst), 1);
+    drop(release);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stopped_check_that_ends_on_the_halt_restarts_nothing_and_the_next_check_runs() {
+    let dir = every_minute("stuck-ended");
+    let checker = Arc::new(Halting(AtomicU64::new(0)));
+    let (restart, mut restarts) = counted();
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let mut watcher = restarting(&dir, Arc::<Halting>::clone(&checker), clock, restart);
+    bounded(&mut watcher, Duration::from_secs(30));
+    let stop = CancellationToken::new();
+    let run = tokio::spawn(Arc::clone(&watcher).run(stop.clone()));
+
+    within(watcher.ended.subscribe().wait_for(|ended| *ended >= 1))
+        .await
+        .unwrap();
+    let pressed = watcher.check_now().await;
+    stop.cancel();
+    within(run).await.unwrap();
+
+    assert_eq!(
+        pressed["message"], "check: stopped after 0 s, its limit",
+        "the press got no check of its own"
+    );
+    assert!(restarts.try_recv().is_err(), "a restart");
+    assert_eq!(watcher.mark().begun, 2);
+    assert_eq!(checker.0.load(Ordering::SeqCst), 2);
+    let said: Vec<_> = records(&dir)
+        .into_iter()
+        .map(|record| record.message)
+        .collect();
+    assert_eq!(said, ["check: stopped after 0 s, its limit"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stopped_check_that_still_runs_is_said_once_and_a_press_after_it_is_answered_at_once() {
+    let dir = every_minute("stuck-said");
+    let (held, release, _entered) = Held::new();
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let mut watcher = watcher(&dir, held, clock);
+    bounded(&mut watcher, Duration::ZERO);
+
+    watcher.check().await;
+    let pressed = within(watcher.check_now()).await;
+
+    assert_eq!(
+        pressed,
+        json!({"ok": false, "message": "PR Watch starts again now"})
+    );
+    let said: Vec<_> = records(&dir)
+        .into_iter()
+        .map(|record| record.message)
+        .collect();
+    assert_eq!(said, [STUCK]);
+    drop(release);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_daily_cleanup_that_still_runs_after_its_stop_asks_for_a_restart_and_no_check() {
+    let dir = every_minute("stuck-daily");
+    let (held, release, _entered) = Held::new();
+    let (restart, mut restarts) = counted();
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let mut watcher = restarting(&dir, Arc::<Held>::clone(&held), clock, restart);
+    bounded(&mut watcher, Duration::ZERO);
+    let (let_go, holding) = std::sync::mpsc::sync_channel::<()>(1);
+    let holding = Mutex::new(holding);
+    Arc::get_mut(&mut watcher).unwrap().daily_work = Arc::new(move |_, _, _| {
+        let _ = holding.lock().unwrap().recv();
+        Ok(())
+    });
+    let stop = CancellationToken::new();
+    let run = tokio::spawn(Arc::clone(&watcher).run(stop.clone()));
+
+    within(restarts.recv()).await;
+    stop.cancel();
+    within(run).await.unwrap();
+
+    assert_eq!(held.calls.load(Ordering::SeqCst), 0);
+    let said: Vec<_> = records(&dir)
+        .into_iter()
+        .map(|record| record.message)
+        .collect();
+    assert_eq!(
+        said,
+        ["daily cleanup: stopped after 0 s, its limit; a part of it still runs, so PR Watch starts again"]
+    );
+    drop((let_go, release));
+    let _ = std::fs::remove_dir_all(&dir);
 }

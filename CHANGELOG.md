@@ -18,6 +18,11 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** Check now pressed just as a check began is no longer lost. A check that begins after the press now always follows. Before, in Manual, such a press waited and then said "Check still running", and no check came.
 
+### A check that was stopped never runs beside the next one
+
+- **Fixed** A check stopped at its 10-minute limit whose work still runs 10 s later no longer has a second check started beside it. PR Watch now says so once in Errors and starts again by itself, with the window shown or hidden as before. The next check comes once the old app is gone.
+- **Fixed** The daily cleanup now has the same 10-minute limit and the same way out. A cleanup that hangs no longer stops every check after it.
+
 ### A failed daily cleanup is tried again
 
 - **Fixed** A daily cleanup that fails, for example while the database is locked, is now tried again a few seconds later until it works. Before, it waited until the next day or a restart. The actions log names the failure once a day.

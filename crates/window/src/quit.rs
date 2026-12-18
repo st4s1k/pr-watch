@@ -40,6 +40,12 @@ impl Quit {
         };
     }
 
+    pub fn restart(&mut self, around: &dyn Around, shown: bool) {
+        if matches!(self.state, State::Running) {
+            self.leave(around, shown, "stuck check");
+        }
+    }
+
     pub fn leave_to(&mut self, around: &dyn Around, bundle: &Path, shown: bool, reason: &str) {
         if matches!(self.state, State::Running) {
             self.state = State::Leaving {

@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::sync_channel;
 use std::sync::Arc;
+use std::time::Duration;
 
 #[cfg(target_os = "macos")]
 use crate::notifier::{Notifier, Posted};
@@ -15,7 +16,7 @@ use prw_core::here::Here;
 use prw_core::log::{self, Logs};
 use prw_core::spans::Spans;
 use prw_sessions::rogue::Rogue;
-use prw_store::applock::AppLock;
+use prw_store::applock::{AppLock, RESTART_WAIT};
 use prw_store::asks::{Ask, Asks};
 use prw_store::store::Store;
 use prw_store::Role;
@@ -164,22 +165,34 @@ impl Runner {
     pub(crate) fn acquire_lock(
         state_dir: &StateDir,
         relaunched: Option<window::Window>,
+        wait: Duration,
     ) -> Result<Option<AppLock>, prw_types::failure::Failure> {
-        let wait_for_swap = relaunched == Some(window::Window::Shown);
-        let Some(lock) = AppLock::acquire(state_dir, wait_for_swap)? else {
-            if relaunched != Some(window::Window::Hidden) {
+        if let Some(lock) = AppLock::acquire_with_wait(state_dir, relaunched.map(|_| wait))? {
+            return Ok(Some(lock));
+        }
+        match relaunched {
+            Some(window::Window::Hidden) => Ok(None),
+            Some(window::Window::Shown) => Err(usage(
+                "another PR Watch app holds this state folder and did not stop",
+            )),
+            None => {
                 Self::enqueue_show_window(state_dir)?;
+                Ok(None)
             }
-            return Ok(None);
-        };
-        Ok(Some(lock))
+        }
+    }
+
+    pub fn leave_tokio(tokio: Arc<tokio::runtime::Runtime>, stuck: bool) {
+        if stuck {
+            std::mem::forget(tokio);
+        }
     }
 
     fn open(state_dir: &StateDir, relaunched: Option<window::Window>) -> Reply {
         prw_core::session::env::clear_marks();
         Store::set_process_role(Role::App);
         prw_adapters::session::launchd::allow();
-        let Some(lock) = Self::acquire_lock(state_dir, relaunched)? else {
+        let Some(lock) = Self::acquire_lock(state_dir, relaunched, RESTART_WAIT)? else {
             return Ok(String::new());
         };
         Spans::over_budget_to(prw_errors::Report::over_budget);
@@ -265,6 +278,7 @@ impl Runner {
             Some(start),
         );
         tokio.block_on(runtime.shutdown("window close"));
+        Self::leave_tokio(tokio, runtime.watcher.stuck());
         outcome.map_err(|failed| usage(format!("the window did not open: {failed}")))?;
         Ok(String::new())
     }

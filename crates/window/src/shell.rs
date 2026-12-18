@@ -126,6 +126,10 @@ impl Shell {
         self.quit.left()
     }
 
+    pub fn restart(&mut self, shown: bool) {
+        self.quit.restart(&*self.around, shown);
+    }
+
     pub fn switch_to(&mut self, bundle: &std::path::Path, shown: bool, reason: &str) {
         self.quit.leave_to(&*self.around, bundle, shown, reason);
     }
@@ -249,6 +253,12 @@ impl ShellHost {
             tray.remove();
         }
         true
+    }
+
+    pub fn restart(&mut self, shown: bool) {
+        if let Some(shell) = &mut self.shell {
+            shell.restart(shown);
+        }
     }
 
     pub fn switch_to(&mut self, bundle: &Path, shown: bool, reason: &str) -> bool {

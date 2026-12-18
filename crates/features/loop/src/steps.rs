@@ -105,6 +105,15 @@ impl<'a> Steps<'a> {
         round
     }
 
+    pub(crate) fn running(&self) -> Option<String> {
+        self.shown()["steps"]
+            .as_array()?
+            .iter()
+            .find(|one| one["state"] == "running")
+            .and_then(|one| one["name"].as_str())
+            .map(String::from)
+    }
+
     fn save(&self, round: &Value) {
         if let Ok(conn) = store::open(&self.state_dir.db()) {
             keep::Keep::on(&conn)

@@ -1,4 +1,5 @@
 use eframe::egui::{Context, ViewportCommand, ViewportId};
+use prw_types::leave::Leave;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 
 const SETTLING: u8 = 3;
@@ -7,6 +8,16 @@ const SETTLING: u8 = 3;
 pub enum Knock {
     Reopen,
     Quit(&'static str),
+    Restart,
+}
+
+impl From<Leave> for Knock {
+    fn from(leave: Leave) -> Knock {
+        match leave {
+            Leave::Quit => Knock::Quit("prw quit / api"),
+            Leave::Restart => Knock::Restart,
+        }
+    }
 }
 
 pub struct Presence {
@@ -64,7 +75,7 @@ impl Presence {
         self.hidden = true;
     }
 
-    pub fn frame(&mut self, ctx: &Context) -> Option<&'static str> {
+    pub fn frame(&mut self, ctx: &Context) -> Option<Knock> {
         self.painted_at = Some(ctx.input(|i| i.time));
         if self.settling > 0 {
             self.settling -= 1;
@@ -80,10 +91,7 @@ impl Presence {
         if knocks.contains(&Knock::Reopen) {
             self.show(ctx);
         }
-        knocks.into_iter().find_map(|knock| match knock {
-            Knock::Quit(reason) => Some(reason),
-            Knock::Reopen => None,
-        })
+        knocks.into_iter().find(|knock| *knock != Knock::Reopen)
     }
 
     pub fn show(&mut self, ctx: &Context) {

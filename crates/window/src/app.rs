@@ -17,7 +17,7 @@ use crate::myprsread::MyPrsRead;
 use crate::pane::Pane;
 use crate::panelstate::{Outside, PanelGo};
 use crate::pending::Listed;
-use crate::presence::Presence;
+use crate::presence::{Knock, Presence};
 #[cfg(feature = "dev")]
 use crate::profile::Profiler;
 use crate::prw::{CardAction, Prw};
@@ -153,11 +153,11 @@ impl App {
         #[cfg(feature = "dev")]
         self.profiler.new_frame();
         crate::profile_fn!();
-        let quit_knocked = self.timed("presence", |app| app.presence.frame(ui.ctx()));
+        let knocked = self.timed("presence", |app| app.presence.frame(ui.ctx()));
         if let Some(refusal) = &self.refusal {
             ui.painter()
                 .rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
-            if refusal.show(ui.ctx()) || quit_knocked.is_some() {
+            if refusal.show(ui.ctx()) || knocked.is_some() {
                 self.presence.quit(ui.ctx());
             }
             return;
@@ -171,13 +171,7 @@ impl App {
                 app.presence.quit(ui.ctx());
             }
         });
-        if let Some(reason) = quit_knocked {
-            self.timed("quit", |app| {
-                app.shell.set_quit_reason(reason);
-                let now = ui.ctx().input(|i| i.time);
-                app.menu_chose(Choice::Quit, ui.ctx(), now);
-            });
-        }
+        self.knocked(knocked, ui.ctx());
         if self.presence.is_hidden() {
             self.timed("close_windows", Self::close_windows);
             let now = ui.ctx().input(|i| i.time);
@@ -493,6 +487,18 @@ impl App {
             Some(PanelEffect::Setting(section)) => self.open_setting(section),
             Some(PanelEffect::OpenUpdate) => self.state.update.open(),
             None => {}
+        }
+    }
+
+    fn knocked(&mut self, knock: Option<Knock>, ctx: &Context) {
+        match knock {
+            Some(Knock::Quit(reason)) => self.timed("quit", |app| {
+                app.shell.set_quit_reason(reason);
+                let now = ctx.input(|i| i.time);
+                app.menu_chose(Choice::Quit, ctx, now);
+            }),
+            Some(Knock::Restart) => self.shell.restart(!self.presence.is_hidden()),
+            Some(Knock::Reopen) | None => {}
         }
     }
 

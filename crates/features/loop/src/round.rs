@@ -39,6 +39,15 @@ impl Outcome {
         error.send(state_dir);
     }
 
+    pub fn stuck(state_dir: &StateDir, step: Option<String>, why: &str) {
+        let mut error = Report::new("watcher", "error", why);
+        error.detail = step;
+        error.fix_hint = Some(
+            "The next check comes after the restart. In Manual, press Check now again.".into(),
+        );
+        error.send(state_dir);
+    }
+
     fn paused(place: Place) -> Outcome {
         Outcome {
             said: place.text(),

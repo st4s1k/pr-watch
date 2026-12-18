@@ -28,12 +28,34 @@ use crate::pause::Pause;
 use crate::reviewing::Reviewing;
 use crate::round::Outcome;
 use crate::schedule::{self, Timing};
+use crate::steps::Steps;
 
 const SLICE: f64 = 5.0;
 const LIMIT_SECS: u64 = 600;
+const UNWIND_SECS: u64 = 10;
 const ANSWER_SECS: u64 = 25;
 const DAILY: &str = "daily";
-const UNWIND: Duration = Duration::from_secs(10);
+
+struct Bounds {
+    limit: Duration,
+    unwind: Duration,
+    answer: Duration,
+}
+
+impl Bounds {
+    fn read() -> Bounds {
+        Bounds {
+            limit: Self::secs("PRW_CHECK_LIMIT_SECS", LIMIT_SECS),
+            unwind: Self::secs("PRW_CHECK_UNWIND_SECS", UNWIND_SECS),
+            answer: Self::secs("PRW_CHECK_NOW_ANSWER_SECS", ANSWER_SECS),
+        }
+    }
+
+    fn secs(name: &str, or: u64) -> Duration {
+        let secs = std::env::var(name).ok().and_then(|secs| secs.parse().ok());
+        Duration::from_secs(secs.unwrap_or(or))
+    }
+}
 
 #[derive(Default)]
 struct Mark {
@@ -45,10 +67,18 @@ struct Mark {
     paused: Option<Pause>,
     daily: String,
     told: String,
+    stuck: bool,
     reviewing: Reviewing,
 }
 
+enum Ran<T> {
+    Done(T),
+    Panicked,
+    Stopped(String),
+}
+
 pub type HostLookup = Arc<dyn Fn() -> Option<Arc<dyn GitHost>> + Send + Sync>;
+pub type Restart = Arc<dyn Fn() + Send + Sync>;
 type DailyWork = Arc<dyn Fn(&StateDir, &Registry, &str) -> Result<(), Failure> + Send + Sync>;
 #[cfg(test)]
 type Begun = Box<dyn Fn(&Watcher) + Send + Sync>;
@@ -60,7 +90,9 @@ pub struct Watcher {
     clock: Arc<dyn Clock>,
     notifier: Arc<dyn Notifier>,
     account: HostLookup,
+    restart: Restart,
     daily_work: DailyWork,
+    bounds: Bounds,
     gauge: Arc<Gauge>,
     off: AtomicBool,
     wake: Notify,
@@ -68,20 +100,6 @@ pub struct Watcher {
     ended: watch::Sender<u64>,
     #[cfg(test)]
     on_begun: Option<Begun>,
-}
-
-fn limit() -> Duration {
-    let secs = std::env::var("PRW_CHECK_LIMIT_SECS")
-        .ok()
-        .and_then(|secs| secs.parse().ok());
-    Duration::from_secs(secs.unwrap_or(LIMIT_SECS))
-}
-
-fn answer_within() -> Duration {
-    let secs = std::env::var("PRW_CHECK_NOW_ANSWER_SECS")
-        .ok()
-        .and_then(|secs| secs.parse().ok());
-    Duration::from_secs(secs.unwrap_or(ANSWER_SECS))
 }
 
 impl Watcher {
@@ -92,6 +110,7 @@ impl Watcher {
         clock: Arc<dyn Clock>,
         notifier: Arc<dyn Notifier>,
         account: HostLookup,
+        restart: Restart,
     ) -> Arc<Watcher> {
         Arc::new(Watcher {
             off: AtomicBool::new(Power::of(&state_dir).is_off()),
@@ -101,7 +120,9 @@ impl Watcher {
             clock,
             notifier,
             account,
+            restart,
             daily_work: Arc::new(Self::cleanup),
+            bounds: Bounds::read(),
             gauge: Arc::new(Gauge::own()),
             wake: Notify::new(),
             mark: Mutex::new(Mark::default()),
@@ -129,8 +150,15 @@ impl Watcher {
             if stop.is_cancelled() {
                 return;
             }
+            if self.stuck() {
+                (self.restart)();
+                return stop.cancelled().await;
+            }
             uncounted::tick();
             self.daily().await;
+            if self.stuck() {
+                continue;
+            }
             self.switched_on();
             if self.due() {
                 self.check().await;
@@ -179,10 +207,44 @@ impl Watcher {
         )
     }
 
-    async fn end(work: JoinHandle<Outcome>) {
+    async fn bounded<T>(&self, mut work: JoinHandle<T>, what: &str) -> Ran<T> {
+        match tokio::time::timeout(self.bounds.limit, &mut work).await {
+            Ok(Ok(done)) => Ran::Done(done),
+            Ok(Err(_)) => Ran::Panicked,
+            Err(_) => Ran::Stopped(self.stopped(work, what).await),
+        }
+    }
+
+    async fn stopped<T>(&self, work: JoinHandle<T>, what: &str) -> String {
+        let limit = self.bounds.limit.as_secs();
+        if self.end(work).await {
+            let said = format!("{what}: stopped after {limit} s, its limit");
+            log::action(&said);
+            Outcome::reported(&self.state_dir, None, &said);
+            return said;
+        }
+        self.mark().stuck = true;
+        let said = format!(
+            "{what}: stopped after {limit} s, its limit; a part of it still runs, so PR Watch starts again"
+        );
+        log::action(&said);
+        Outcome::stuck(
+            &self.state_dir,
+            Steps::new(&self.state_dir).running(),
+            &said,
+        );
+        said
+    }
+
+    async fn end<T>(&self, work: JoinHandle<T>) -> bool {
         process::halt(true);
-        let _ = tokio::time::timeout(UNWIND, work).await;
+        let ended = tokio::time::timeout(self.bounds.unwind, work).await.is_ok();
         process::halt(false);
+        ended
+    }
+
+    pub fn stuck(&self) -> bool {
+        self.mark().stuck
     }
 
     async fn check(&self) {
@@ -203,7 +265,7 @@ impl Watcher {
         let (clock, notifier) = (Arc::clone(&self.clock), Arc::clone(&self.notifier));
         let account = Arc::clone(&self.account);
         let gauge = Arc::clone(&self.gauge);
-        let mut work = tokio::task::spawn_blocking(move || {
+        let work = tokio::task::spawn_blocking(move || {
             let account = account();
             Outcome::run(
                 &state_dir,
@@ -215,16 +277,10 @@ impl Watcher {
                 &gauge,
             )
         });
-        let outcome = match tokio::time::timeout(limit(), &mut work).await {
-            Ok(Ok(outcome)) => outcome,
-            Ok(Err(_)) => Outcome::failed("a check panicked".into()),
-            Err(_) => {
-                let said = format!("check: stopped after {} s, its limit", limit().as_secs());
-                log::action(&said);
-                Outcome::reported(&self.state_dir, None, &said);
-                Self::end(work).await;
-                Outcome::failed(said)
-            }
+        let outcome = match self.bounded(work, "check").await {
+            Ran::Done(outcome) => outcome,
+            Ran::Panicked => Outcome::failed("a check panicked".into()),
+            Ran::Stopped(said) => Outcome::failed(said),
         };
         let now = self.clock.now();
         {
@@ -261,9 +317,10 @@ impl Watcher {
         }
         let (state_dir, registry) = (self.state_dir.clone(), Arc::clone(&self.registry));
         let (work, day) = (Arc::clone(&self.daily_work), today.clone());
-        match tokio::task::spawn_blocking(move || work(&state_dir, &registry, &day)).await {
-            Ok(Err(why)) => self.told_once(&today, why),
-            Ok(Ok(())) | Err(_) => self.mark().daily = today,
+        let work = tokio::task::spawn_blocking(move || work(&state_dir, &registry, &day));
+        match self.bounded(work, "daily cleanup").await {
+            Ran::Done(Err(why)) => self.told_once(&today, why),
+            Ran::Done(Ok(())) | Ran::Panicked | Ran::Stopped(_) => self.mark().daily = today,
         }
     }
 
@@ -283,10 +340,13 @@ impl Watcher {
         keep::Keep::on(&conn).serve_put(DAILY, today)
     }
 
-    fn press(&self) -> u64 {
+    fn press(&self) -> Option<u64> {
         let mut mark = self.mark();
+        if mark.stuck {
+            return None;
+        }
         mark.asked = true;
-        mark.begun + 1
+        Some(mark.begun + 1)
     }
 
     pub async fn check_now(&self) -> Value {
@@ -294,9 +354,12 @@ impl Watcher {
             return Self::answer(false, "shut down: Power on first");
         }
         let mut ended = self.ended.subscribe();
-        let target = self.press();
+        let Some(target) = self.press() else {
+            return Self::answer(false, "PR Watch starts again now");
+        };
         self.wake.notify_one();
-        match tokio::time::timeout(answer_within(), ended.wait_for(|count| *count >= target)).await
+        match tokio::time::timeout(self.bounds.answer, ended.wait_for(|count| *count >= target))
+            .await
         {
             Err(_) => return Self::answer(true, "Check still running: its result shows in Recent"),
             Ok(Err(_)) => return Self::answer(false, "PR Watch is stopping"),

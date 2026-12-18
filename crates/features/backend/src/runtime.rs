@@ -3,7 +3,7 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
 use arc_swap::ArcSwap;
@@ -11,7 +11,7 @@ use prw_action::action::LoopButton;
 use prw_core::laststatus::LastStatus;
 use prw_core::log::{self, OrLog};
 use prw_firstrun::login::CliLogin;
-use prw_loop::Watcher;
+use prw_loop::{Restart, Watcher};
 use prw_pr::check::Check;
 use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, AskRow, Asks};
@@ -19,6 +19,7 @@ use prw_store::registry::Registry;
 use prw_store::store::{Db, Store};
 use prw_types::clock;
 use prw_types::failure::Failure;
+use prw_types::leave::Leave;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 use tokio::sync::Notify;
@@ -63,7 +64,7 @@ pub struct AppRuntime {
     writer: Mutex<Option<DbWriter>>,
     app_lock: Mutex<Option<AppLock>>,
     show_window: Mutex<Option<SyncSender<()>>>,
-    quit_window: Mutex<Option<SyncSender<()>>>,
+    quit_window: Mutex<Option<SyncSender<Leave>>>,
     watch_wake: Arc<Notify>,
     eyes: Eyes,
     on_change: Arc<Mutex<Option<ChangeCallback>>>,
@@ -88,7 +89,7 @@ impl AppRuntime {
         parts: Arc<dyn BackendParts>,
         lock: AppLock,
         show_window: Option<SyncSender<()>>,
-        quit_window: Option<SyncSender<()>>,
+        quit_window: Option<SyncSender<Leave>>,
     ) -> Result<Arc<AppRuntime>, Failure> {
         Self::settle();
         let wanted =
@@ -111,6 +112,7 @@ impl AppRuntime {
         });
         let registry = Checker::registry_with(&parts, Arc::new(PressJobs(jobs.clone())));
         let lookup = Arc::clone(&parts);
+        let itself: Arc<OnceLock<Weak<AppRuntime>>> = Arc::default();
         let watcher = Watcher::with_parts(
             state_dir.clone(),
             Arc::clone(&registry),
@@ -118,6 +120,7 @@ impl AppRuntime {
             parts.watcher_clock(),
             parts.watcher_notifier(),
             Arc::new(move || lookup.watcher_host()),
+            Self::restarting(Arc::clone(&itself)),
         );
 
         let slices = Slices::new_store();
@@ -145,6 +148,7 @@ impl AppRuntime {
             on_change: Arc::clone(&on_change),
             stopped: AtomicBool::new(false),
         });
+        let _ = itself.set(Arc::downgrade(&runtime));
 
         let mut tasks = Tasks::new(cancel.clone()).with_state_dir(state_dir.clone());
         tasks.spawn("watcher", watcher.run(cancel.clone()));
@@ -177,6 +181,14 @@ impl AppRuntime {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(tasks);
         runtime.nudge();
         Ok(runtime)
+    }
+
+    fn restarting(itself: Arc<OnceLock<Weak<AppRuntime>>>) -> Restart {
+        Arc::new(move || {
+            if let Some(runtime) = itself.get().and_then(Weak::upgrade) {
+                runtime.leave(Leave::Restart);
+            }
+        })
     }
 
     fn repainting(hook: Arc<Mutex<Option<ChangeCallback>>>) -> Arc<dyn Fn() + Send + Sync> {
@@ -331,6 +343,10 @@ impl AppRuntime {
     }
 
     pub fn request_quit(self: &Arc<Self>) {
+        self.leave(Leave::Quit);
+    }
+
+    fn leave(self: &Arc<Self>, leave: Leave) {
         let sender = self
             .quit_window
             .lock()
@@ -338,11 +354,15 @@ impl AppRuntime {
             .as_ref()
             .cloned();
         if let Some(sender) = sender {
-            let _ = sender.try_send(());
+            let _ = sender.try_send(leave);
         } else {
             let rt = Arc::clone(self);
+            let reason = match leave {
+                Leave::Quit => "prw quit / api",
+                Leave::Restart => "stuck check",
+            };
             self.tokio.spawn(async move {
-                rt.shutdown("prw quit / api").await;
+                rt.shutdown(reason).await;
             });
         }
     }
@@ -485,7 +505,11 @@ impl AppRuntime {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
-        drop(lock);
+        if self.watcher.stuck() {
+            std::mem::forget(lock);
+        } else {
+            drop(lock);
+        }
         log::action(&format!("app: stopped ({reason})"));
     }
 }

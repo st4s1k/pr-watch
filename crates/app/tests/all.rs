@@ -33,6 +33,46 @@ fn sibling(name: &str) -> PathBuf {
     bin
 }
 
+const STUCK_CHILD: &str = "PRW_STUCK_CHILD";
+
+#[test]
+fn a_runtime_left_with_a_stuck_thread_lets_the_process_end() {
+    if std::env::var_os(STUCK_CHILD).is_some() {
+        let tokio = Arc::new(tokio::runtime::Builder::new_multi_thread().build().unwrap());
+        drop(tokio.spawn_blocking(|| loop {
+            std::thread::park();
+        }));
+        prw_app::runner::Runner::leave_tokio(tokio, true);
+        return;
+    }
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "a_runtime_left_with_a_stuck_thread_lets_the_process_end",
+            "--exact",
+        ])
+        .env(STUCK_CHILD, "1")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let pid = child.id().to_string();
+    let (ended, ending) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = ended.send(child.wait().map(|status| status.success()));
+    });
+
+    let ended = ending.recv_timeout(Duration::from_secs(20));
+    if ended.is_err() {
+        let _ = std::process::Command::new("kill")
+            .args(["-9", &pid])
+            .status();
+    }
+    assert!(
+        matches!(ended, Ok(Ok(true))),
+        "the process did not end: {ended:?}"
+    );
+}
+
 #[test]
 fn second_app_start_enqueues_show_window_and_exits_zero() {
     let s = Sandbox::new(APP);
@@ -269,7 +309,7 @@ fn twenty_processes_write_and_ask_concurrently_without_sqlite_busy() {
 
 fn started(
     state_dir: &StateDir,
-    quit_window: Option<std::sync::mpsc::SyncSender<()>>,
+    quit_window: Option<std::sync::mpsc::SyncSender<prw_types::leave::Leave>>,
 ) -> (tokio::runtime::Runtime, Arc<AppRuntime>) {
     let lock = AppLock::acquire(state_dir, false)
         .unwrap()

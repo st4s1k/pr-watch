@@ -12,7 +12,7 @@ use prw_core::open::Target;
 use prw_errors::Report;
 use prw_types::statedir::StateDir;
 use prw_types::window::Window;
-use prw_window::around::Around;
+use prw_window::around::{Around, Knocking};
 use prw_window::heard::Heard;
 use prw_window::loginitem::AskedStore;
 use prw_window::presence::Knock;
@@ -156,15 +156,9 @@ impl Around for AppAround {
         crate::swap::Swap::watch(program, every, wake)
     }
 
-    fn forward_knock(
-        &self,
-        rx: Receiver<()>,
-        knocks: SyncSender<Knock>,
-        knock: Knock,
-        ctx: Context,
-    ) {
+    fn forward_knock(&self, from: Knocking, knocks: SyncSender<Knock>, ctx: Context) {
         std::thread::spawn(move || {
-            while rx.recv().is_ok() {
+            for knock in from {
                 if matches!(knocks.try_send(knock), Err(TrySendError::Disconnected(_))) {
                     break;
                 }

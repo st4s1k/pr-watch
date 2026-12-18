@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::time::Duration;
 
+pub type Knocking = Box<dyn Iterator<Item = Knock> + Send>;
+
 pub trait Around: Send + Sync {
     fn stop_everything(&self, reason: &str) -> Receiver<String>;
 
@@ -27,14 +29,7 @@ pub trait Around: Send + Sync {
         never()
     }
 
-    fn forward_knock(
-        &self,
-        _rx: Receiver<()>,
-        _knocks: SyncSender<Knock>,
-        _knock: Knock,
-        _ctx: Context,
-    ) {
-    }
+    fn forward_knock(&self, _from: Knocking, _knocks: SyncSender<Knock>, _ctx: Context) {}
 
     fn setup_notices(&self, _heard: SyncSender<Heard>, _ctx: Context, _allow: bool) {}
 

@@ -21,6 +21,7 @@ use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, AskRow};
 use prw_store::chat::Chat;
 use prw_types::clocks::{Clock, Sleeping};
+use prw_types::leave::Leave;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
@@ -58,6 +59,8 @@ pub(crate) struct TestParts {
     notifier: MockNotifier,
     pub(crate) board: MockTicketBoard,
     reads: Arc<AtomicUsize>,
+    clock: Arc<dyn Clock>,
+    held: Option<Mutex<mpsc::Receiver<()>>>,
 }
 
 impl TestParts {
@@ -76,6 +79,8 @@ impl TestParts {
             notifier: MockNotifier::new(),
             board,
             reads: Arc::new(AtomicUsize::new(0)),
+            clock: Arc::new(TestClock),
+            held: None,
         }
     }
 }
@@ -126,7 +131,7 @@ impl BackendParts for TestParts {
     }
 
     fn watcher_clock(&self) -> Arc<dyn Clock> {
-        Arc::new(TestClock)
+        Arc::clone(&self.clock)
     }
 
     fn watcher_notifier(&self) -> Arc<dyn Notifier> {
@@ -134,8 +139,110 @@ impl BackendParts for TestParts {
     }
 
     fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
+        if let Some(held) = &self.held {
+            let _ = held.lock().unwrap().recv();
+        }
         None
     }
+}
+
+struct StillClock;
+
+impl Clock for StillClock {
+    fn now(&self) -> i64 {
+        0
+    }
+
+    fn begin(&self) -> std::time::Instant {
+        prw_types::clock::begin()
+    }
+
+    fn elapsed(&self, _since: std::time::Instant) -> f64 {
+        0.0
+    }
+
+    fn sleep(&self, _secs: f64) -> Sleeping {
+        Box::pin(std::future::pending())
+    }
+}
+
+struct Stuck {
+    runtime: Arc<AppRuntime>,
+    state_dir: StateDir,
+    leave: mpsc::Receiver<Leave>,
+    let_go: mpsc::SyncSender<()>,
+}
+
+impl Stuck {
+    async fn start(name: &str) -> Stuck {
+        std::env::set_var("PRW_CHECK_LIMIT_SECS", "0");
+        std::env::set_var("PRW_CHECK_UNWIND_SECS", "0");
+        let dir = std::env::temp_dir().join(format!("prw-runtime-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let state_dir = StateDir::new(&dir);
+        fs::write(state_dir.config(), "{}").unwrap();
+        Logs::new(&state_dir).init();
+        let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+        let (let_go, held) = mpsc::sync_channel(1);
+        let mut parts = TestParts::new();
+        parts.clock = Arc::new(StillClock);
+        parts.held = Some(Mutex::new(held));
+        let (asked, leave) = mpsc::sync_channel(1);
+        let runtime =
+            AppRuntime::start(state_dir.clone(), Arc::new(parts), lock, None, Some(asked))
+                .await
+                .unwrap();
+        Stuck {
+            runtime,
+            state_dir,
+            leave,
+            let_go,
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stopped_check_that_still_runs_asks_the_window_for_a_restart_and_the_stop_keeps_the_lock()
+{
+    let Stuck {
+        runtime,
+        state_dir,
+        leave,
+        let_go,
+    } = Stuck::start("stuck").await;
+
+    let asked = tokio::task::spawn_blocking(move || leave.recv_timeout(Duration::from_secs(30)))
+        .await
+        .unwrap();
+    runtime.shutdown("test").await;
+
+    assert_eq!(asked, Ok(Leave::Restart));
+    assert!(
+        AppLock::is_running(&state_dir),
+        "the lock went while a part still runs"
+    );
+    drop(let_go);
+    let _ = fs::remove_dir_all(state_dir.join(""));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stop_with_no_stopped_check_frees_the_lock() {
+    let dir = std::env::temp_dir().join(format!("prw-runtime-frees-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    fs::write(state_dir.config(), "{}").unwrap();
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(TestParts::new());
+    let runtime = AppRuntime::start(state_dir.clone(), parts, lock, None, None)
+        .await
+        .unwrap();
+
+    runtime.shutdown("test").await;
+
+    assert!(!AppLock::is_running(&state_dir));
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

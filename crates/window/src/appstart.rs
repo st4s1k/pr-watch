@@ -6,6 +6,7 @@ use crate::refusal::Refusal;
 use crate::shell::Shell;
 use crate::wake::Wake;
 use eframe::egui::Context;
+use prw_types::leave::Leave;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
@@ -20,7 +21,7 @@ pub struct AppStart {
     pub program: PathBuf,
     pub checkout: bool,
     pub show_window: Option<Receiver<()>>,
-    pub quit_window: Option<Receiver<()>>,
+    pub quit_window: Option<Receiver<Leave>>,
 }
 
 impl AppStart {
@@ -42,12 +43,14 @@ impl AppStart {
         let hidden = self.hidden(login_launch);
         let knocks = app.knocks();
         if let Some(rx) = self.show_window {
+            let reopen = rx.into_iter().map(|()| Knock::Reopen);
             self.around
-                .forward_knock(rx, knocks.clone(), Knock::Reopen, ctx.clone());
+                .forward_knock(Box::new(reopen), knocks.clone(), ctx.clone());
         }
         if let Some(rx) = self.quit_window {
+            let leave = rx.into_iter().map(Knock::from);
             self.around
-                .forward_knock(rx, knocks, Knock::Quit("prw quit / api"), ctx.clone());
+                .forward_knock(Box::new(leave), knocks, ctx.clone());
         }
         let swapped = if self.checkout {
             crate::prw::never()

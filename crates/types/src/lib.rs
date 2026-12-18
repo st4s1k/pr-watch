@@ -11,6 +11,7 @@ pub mod failure;
 pub mod footer;
 pub mod gitlogin;
 pub mod inline;
+pub mod leave;
 pub mod loads;
 pub mod optid;
 pub mod paths;

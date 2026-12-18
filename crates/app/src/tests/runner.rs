@@ -143,10 +143,65 @@ fn relaunched_hidden_exits_quietly_when_app_lock_is_already_held() {
         .unwrap()
         .expect("first lock");
 
-    let second = Runner::acquire_lock(&state, Some(window::Window::Hidden)).unwrap();
+    let second = Runner::acquire_lock(
+        &state,
+        Some(window::Window::Hidden),
+        Duration::from_millis(100),
+    )
+    .unwrap();
     assert!(second.is_none());
     assert!(!state.db().exists());
 
     drop(held);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn relaunched_shown_says_so_when_the_app_lock_stays_held_after_the_wait() {
+    let folder = std::env::temp_dir().join(format!("prw-relaunched-shown-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let state = StateDir::new(&folder);
+    let held = AppLock::acquire(&state, false)
+        .unwrap()
+        .expect("first lock");
+
+    let second = Runner::acquire_lock(
+        &state,
+        Some(window::Window::Shown),
+        Duration::from_millis(100),
+    );
+
+    assert!(second.is_err());
+    drop(held);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn relaunched_hidden_gets_an_app_lock_freed_during_its_wait() {
+    let folder = std::env::temp_dir().join(format!("prw-relaunched-wait-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let state = StateDir::new(&folder);
+    let held = AppLock::acquire(&state, false)
+        .unwrap()
+        .expect("first lock");
+    let (got, getting) = sync_channel(1);
+    let waiting = state.clone();
+    std::thread::spawn(move || {
+        let lock = Runner::acquire_lock(
+            &waiting,
+            Some(window::Window::Hidden),
+            Duration::from_secs(30),
+        );
+        let _ = got.send(lock.map(|lock| lock.is_some()));
+    });
+
+    assert!(
+        getting.recv_timeout(Duration::from_millis(300)).is_err(),
+        "it did not wait"
+    );
+    drop(held);
+
+    let lock = getting.recv_timeout(Duration::from_secs(30)).unwrap();
+    assert!(lock.unwrap(), "the freed lock was not taken");
     let _ = std::fs::remove_dir_all(&folder);
 }

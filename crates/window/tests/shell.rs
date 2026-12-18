@@ -15,7 +15,7 @@ use prw_window::loginitem::{Login, LoginFailed, LoginItem, LoginState, LOOK_EVER
 use prw_window::menuaction::MenuAction;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
-use prw_window::presence::Presence;
+use prw_window::presence::{Knock, Presence};
 use prw_window::prw::Told as Said;
 use prw_window::quit::Quit;
 use prw_window::refusal::Refusal;
@@ -953,6 +953,43 @@ fn a_hidden_window_leaves_and_exits_from_logic_passes_alone_when_swapped() {
         .viewport_commands
         .get(&ViewportId::ROOT)
         .is_some_and(|commands| commands.contains(&ViewportCommand::Close)));
+}
+
+#[test]
+fn a_restart_knock_leaves_with_the_window_shown_and_ends_the_app_when_done() {
+    let mut run = running("restart-shown", WORLD, FakeLogin::new().0);
+    run.harness.state().knocks().send(Knock::Restart).unwrap();
+    run.step();
+    assert_eq!(run.told.calls(), ["leaving shown=true stuck check"]);
+    assert!(!run.commands.contains(&ViewportCommand::Close));
+    run.told.finish_stop();
+    run.step();
+    assert!(run.commands.contains(&ViewportCommand::Close));
+}
+
+#[test]
+fn a_restart_knock_on_a_hidden_window_leaves_with_it_hidden() {
+    let mut run = running("restart-hidden", WORLD, FakeLogin::new().0);
+    run.harness
+        .input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(egui::ViewportEvent::Close);
+    run.step();
+    run.harness.state().knocks().send(Knock::Restart).unwrap();
+    run.step();
+    assert_eq!(run.told.calls(), ["leaving shown=false stuck check"]);
+}
+
+#[test]
+fn a_restart_knock_during_a_quit_changes_nothing() {
+    let mut run = running("restart-quitting", WORLD, FakeLogin::new().0);
+    run.choose(Choice::Quit);
+    run.harness.state().knocks().send(Knock::Restart).unwrap();
+    run.step();
+    assert_eq!(run.told.calls(), ["stop tray menu"]);
 }
 
 #[test]

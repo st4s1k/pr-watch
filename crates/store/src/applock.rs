@@ -11,7 +11,7 @@ use prw_types::statedir::StateDir;
 
 use crate::store::{create_private_dir, set_private_file_mode};
 
-const RESTART_WAIT: Duration = Duration::from_secs(30);
+pub const RESTART_WAIT: Duration = Duration::from_secs(30);
 const POLL: Duration = Duration::from_millis(50);
 
 pub struct AppLock {
@@ -141,14 +141,8 @@ impl AppLock {
                     return;
                 }
                 Err(why) if why.kind() == ErrorKind::WouldBlock => {
-                    let Some(limit) = wait else {
+                    if wait.is_none_or(|limit| began.elapsed() >= limit) {
                         let _ = ready.send(Ok(false));
-                        return;
-                    };
-                    if began.elapsed() >= limit {
-                        let _ = ready.send(Err(usage(
-                            "another PR Watch app holds this state folder and did not stop",
-                        )));
                         return;
                     }
                     std::thread::sleep(POLL);

@@ -11,13 +11,6 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
-### Slow repos keep their cards and show their age
-
-- **Changed** Each repo check now stops after 8 seconds and keeps its last cards when GitHub is slow.
-  Kept cards show how old they are at the end of the grey line and on hover.
-  You see an error only after two slow misses in a row.
-- **Fixed** A server that refuses connections still fails within 4 seconds and pauses the check at once instead of looking slow.
-
 ### Buttons on a PR card no longer hold up other saves while GitHub answers
 
 - **Fixed** Post, Approve, Mark ready, Re-run, Reviewers, Send, Stop and Delete branch no longer make every other save wait while GitHub or a session answers.
@@ -27,20 +20,9 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** Pressing Create, Update, Undo, Close, a chat button or a model change no longer makes every other save wait while Jira, GitHub or a session answers.
 - **Fixed** A new-ticket draft keeps the ticket key at once, so a press that is cut off never creates the ticket twice.
 
-### Checking and ending sessions no longer holds up other saves
-
-- **Fixed** The check of your sessions every 30 seconds and the End button no longer make every other save wait while a session answers.
-- **Fixed** The log line for a slow save now names the place that asked for it.
-
-### A card shows the facts it was meant to show
-
-- **Fixed** A review that waits at a question now shows "Asks you" and no Pause, and its hover says how to open its session. A running review shows the model and effort it started with.
-- **Fixed** A recheck of your PR says "recheck since abc1234: 2 fixed, 1 new", a PR with no ticket says "no ticket", and a decision the architecture has not caught up with shows as a heads-up.
-- **Fixed** A conflicting PR lists the files that conflict, and a PR from a fork offers no rebase. A comment you answered last has no draft and no Post.
-- **Fixed** A finding and a criterion open their line at the head that was reviewed. A finding's fallback shows under its fix with what it leaves open. A config.json that does not parse shows its red bar again.
-
 ## 2026-12
 
+- [v1.445.0](changelog/v1.445.0.md) · 2026-12-18 · Slow repos keep their cards and show their age; Checking and ending sessions no longer holds up other saves; A card shows the facts it was meant to show
 - [v1.444.1](changelog/v1.444.1.md) · 2026-12-18 · A rebase checks the folder and base branch first; A network drop is told once, where the answer comes in; A session's command takes your GitHub name from what PR Watch kept; A first PR that GitHub opened is found again when its answer was lost; A session reads a PR's code from its copy on this Mac; While the window is out of sight, the pages are read once in 30 seconds, not after every change; A card no longer reads facts that nothing writes; Merge waits until your teammate has read a "not changed" reply of yours; A text that is only an inline code piece sits level with the words beside it; A ticket's first PR keeps every commit made in its folder; My PRs show the check that still runs; While the window is out of sight, a check reads the pages once at its end; The hours of a session reach Jira also when Jira was away at its end; A session's end and its start each leave a clean record; Pages and checks load once what they used to load again for each ticket; The one-minute session check no longer opens every conversation folder
 - [v1.444.0](changelog/v1.444.0.md) · 2026-12-17 · PR Watch says a week before that Claude's sign-in ends; A teammate's PR with open review findings no longer shows "Reviewed"; The 30-second session timer reads the pages only when it changed something; The chat's quote bar and bold text with code are drawn right; An Antigravity session never works without its hooks and its guard; A check ends while a rebase, a push or a session start still runs; My tickets and the PR cards find a story's sub-tasks in one pass; The review queue no longer sends its whole order with every card; A message to a session waits while the session asks you something; Inline code is a light box with a thin edge; A PR merges only when one list of conditions holds, and its card shows the same list; A comment or finding that is not really fixed is open work again, and its session is told; Hung commands now stop on time and failed saves are logged
 - [v1.443.0](changelog/v1.443.0.md) · 2026-12-17 · PR Watch shows one icon in the Dock, also after an update and after a closed chat; An answer to a teammate waits only for its own comment, and its thread is resolved after the answer is posted; Bounded internal channels, single note owners, and shallower crates; Each check round writes down its CPU and memory; A step is noted as done only after it was done; My tickets and each check stay fast with many pull requests; A review session's words work only on the pull request it was started for; Claude's settings file keeps its private rights; Accented and non-Latin letters in outside text no longer stop PR Watch; Faster check rounds with full timing; The support bundle hides names that are private to you; Tokens of more kinds are blanked in logs and Errors; The Dev app's memory no longer grows while its window is hidden; Removed unused chart, diagram, route and mockup code; The session guard refuses writes under .git, the rg hostname option and Maven deploy goals; A session's file arguments to PR Watch's own words stay in the folders it may use; The session guard refuses writes to agent settings and hook files; The session guard checks every file a read command names; Fewer ticket reads and no idle page refreshes

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use prw_core::config::Settings;
 use prw_core::jira::Fail;
@@ -18,10 +18,14 @@ use crate::columns::Columns;
 use crate::event::StepEvent;
 use crate::lefthand::LeftByHand;
 use crate::mover::{Mover, Qa, PAST, STUCK};
+use crate::path;
 use crate::points;
 use crate::prs::Pr;
 use crate::read::{self, Read};
-use crate::rules::moves::{before, lowered, Fact, Known, Left, Need, Owing, Row, Settle, Turned};
+use crate::rules::moves::{
+    before, lowered, Fact, Known, Left, Need, Owing, Row, Settle, Turn, Turned,
+};
+use crate::rules::standin::StandInInput;
 use crate::standing::{column_of, source, stuck, Owed, Round, Slot, Standing, KIND};
 use crate::step::{Column, Step};
 use crate::storywait::Wait;
@@ -46,6 +50,14 @@ struct Due<'a> {
     column: Column,
     owes: bool,
     last: bool,
+    standin: bool,
+}
+
+fn story_status<'a>(wanted: &'a [(&'static str, Row)]) -> Option<&'a str> {
+    wanted
+        .iter()
+        .find(|(name, _)| *name == "story")
+        .and_then(|(_, (status, _))| status.as_deref())
 }
 
 pub struct Moves<'a> {
@@ -125,10 +137,9 @@ impl Moves<'_> {
         }
     }
 
-    fn due<'r>(&self, conn: &Db, round: &'r Round) -> Vec<Due<'r>> {
+    fn due<'r>(&self, conn: &Db, round: &'r Round, target: Option<&str>) -> Vec<Due<'r>> {
         let theirs = points::foreign(round.read);
         let steps = Ticket::with_steps(conn, &round.rows);
-        let finished = |key: &str| round.prs.get(key).is_some_and(|prs| points::finished(prs));
         round
             .rows
             .iter()
@@ -140,20 +151,27 @@ impl Moves<'_> {
                     && !story_in(row).is_some_and(|story| theirs.contains(story));
                 match step {
                     Some(Step::Done) => {
+                        let done = round.finished(key);
                         let last = owes
-                            && finished(key)
+                            && done
                             && round.story_of(key).is_some_and(|story| {
-                                Self::last_of(round, &steps, key, story, &finished)
+                                Self::last_of(round, &steps, key, story, target)
                             });
-                        let by_hand = owes
-                            && finished(key)
-                            && LeftByHand::left(self.state_dir, conn, key).is_some();
-                        (last || by_hand).then_some(Due {
+                        let by_hand =
+                            owes && done && LeftByHand::left(self.state_dir, conn, key).is_some();
+                        let standin = owes
+                            && done
+                            && target.is_some_and(|status| {
+                                path::plain(&Standing::of(round.read, key).status)
+                                    == path::plain(status)
+                            });
+                        (last || by_hand || standin).then_some(Due {
                             key,
                             step,
                             column: Column::Merged,
                             owes,
                             last,
+                            standin,
                         })
                     }
                     Some(step) if owes => Some(Due {
@@ -162,6 +180,7 @@ impl Moves<'_> {
                         column: column_of(step)?,
                         owes,
                         last: false,
+                        standin: false,
                     }),
                     Some(Step::MovingJira | Step::YourCall) => Some(Due {
                         key,
@@ -169,14 +188,16 @@ impl Moves<'_> {
                         column: Column::Merged,
                         owes,
                         last: false,
+                        standin: false,
                     }),
                     Some(_) => None,
-                    None => (owes && finished(key)).then_some(Due {
+                    None => (owes && round.finished(key)).then_some(Due {
                         key,
                         step,
                         column: Column::Merged,
                         owes,
                         last: false,
+                        standin: false,
                     }),
                 }
             })
@@ -188,8 +209,11 @@ impl Moves<'_> {
         steps: &HashMap<String, Ticket>,
         key: &str,
         story: &str,
-        finished: &dyn Fn(&str) -> bool,
+        target: Option<&str>,
     ) -> bool {
+        let key_at = target.is_some_and(|status| {
+            path::plain(&Standing::of(round.read, key).status) == path::plain(status)
+        });
         round
             .rows
             .iter()
@@ -197,7 +221,19 @@ impl Moves<'_> {
             .filter(|other| *other != key && round.story_of(other) == Some(story))
             .all(|other| match steps.get(other).and_then(Ticket::step) {
                 Some(Step::Local | Step::MovingJira | Step::YourCall | Step::Over) => false,
-                Some(Step::Done) => !finished(other) || other > key,
+                Some(Step::Done) => {
+                    if !round.finished(other) {
+                        return true;
+                    }
+                    let other_at = target.is_some_and(|status| {
+                        path::plain(&Standing::of(round.read, other).status) == path::plain(status)
+                    });
+                    match (key_at, other_at) {
+                        (true, false) => true,
+                        (false, true) => false,
+                        _ => other > key,
+                    }
+                }
                 _ => true,
             })
     }
@@ -216,6 +252,7 @@ impl Moves<'_> {
             read,
             rows: read::all(read),
             prs: Pr::by_ticket_as(conn, false),
+            delivered: Pr::merged_notes(conn),
         };
         let wanted = self.rows();
         let check = Check {
@@ -229,42 +266,58 @@ impl Moves<'_> {
             .top(),
             now,
         };
-        let due = self.due(conn, &round);
+        let due = self.due(conn, &round, story_status(&wanted));
         for (name, _) in keep::Keep::on(conn).notes(KIND).unwrap_or_default() {
             if !due.iter().any(|one| one.key == name) {
                 self.clear(conn, &name);
             }
         }
         let mut lines = Vec::new();
+        let mut stories_moved = HashSet::new();
         for one in &due {
-            lines.extend(self.reconcile(reg, conn, &check, one));
+            lines.extend(self.reconcile(reg, conn, &check, one, &mut stories_moved));
         }
         lines
     }
 
-    fn reconcile(&self, reg: &Registry, conn: &mut Db, check: &Check, due: &Due) -> Vec<String> {
+    fn reconcile(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        check: &Check,
+        due: &Due,
+        stories_moved: &mut HashSet<String>,
+    ) -> Vec<String> {
         let Due {
             key,
             step,
             column,
             owes,
             last,
+            standin,
         } = *due;
         let kept = Self::flag(conn, key);
         let before = before(kept.as_ref(), column);
+        let target = story_status(check.wanted);
         let mut owed = if owes {
-            check.round.owed(self.state_dir, conn, key, column)
+            check.round.owed(self.state_dir, conn, key, column, target)
         } else {
             Vec::new()
         };
         if step == Some(Step::Done) {
-            owed.retain(|one| last && one.point == "story" && one.issue != key);
+            owed.retain(|one| {
+                (last && one.point == "story" && one.issue != key)
+                    || (standin && one.point == "merge" && one.issue == key)
+            });
         }
         let mut lines = Vec::new();
         let mut turns = Vec::new();
         let again = step == Some(Step::YourCall);
         for one in &owed {
-            let turned = self.turn(conn, check, one, before, again);
+            let turned = self.turn(conn, check, one, before, again, stories_moved);
+            if one.point == "story" && matches!(turned.turn, Turn::At(_)) {
+                stories_moved.insert(one.issue.clone());
+            }
             lines.extend(turned.line);
             for action in &turned.actions {
                 action.report(self.state_dir);
@@ -351,8 +404,20 @@ impl Moves<'_> {
         one: &Owed,
         before: Option<&Value>,
         again: bool,
+        stories_moved: &HashSet<String>,
     ) -> Turned {
         let at = Standing::of(check.round.read, &one.issue);
+        let standin = (one.point == "merge")
+            .then(|| check.round.story_of(&one.issue))
+            .flatten()
+            .map(|story| StandInInput {
+                finish_in_jira: Ticket::finishes(self.state_dir),
+                story_yours: check.round.yours(story),
+                teammates: check.round.teammates(story),
+                own: check.round.own_subtasks(conn, story),
+                story_at: Standing::of(check.round.read, story),
+                story_moved: stories_moved.contains(story),
+            });
         let owing = Owing {
             owed: one,
             carries: one.point == "hand" && self.carries(conn, check.round, &one.issue),
@@ -362,6 +427,7 @@ impl Moves<'_> {
             again,
             full: check.full,
             now: check.now,
+            standin,
         };
         let mut known = Known::default();
         loop {
@@ -392,14 +458,28 @@ impl Moves<'_> {
                 known.way = Some(matches!((Mover { board }).way(issue, &target), Ok(true)));
             }
             Need::Wait => {
-                known.wait = Fact::Read(Wait::of(
-                    self.state_dir,
-                    conn,
-                    check.claims.run.reads,
-                    round.read,
-                    issue,
-                    now,
-                ));
+                let wait = if owing.owed.point == "merge" {
+                    round.story_of(issue).and_then(|story| {
+                        Wait::own_of(
+                            self.state_dir,
+                            conn,
+                            check.claims.run.reads,
+                            &round.rows,
+                            story,
+                            now,
+                        )
+                    })
+                } else {
+                    Wait::of(
+                        self.state_dir,
+                        conn,
+                        check.claims.run.reads,
+                        round.read,
+                        issue,
+                        now,
+                    )
+                };
+                known.wait = Fact::Read(wait);
             }
             Need::Qa => {
                 let story = round.story_of(issue).unwrap_or(issue);
@@ -491,8 +571,12 @@ impl Moves<'_> {
             rows: read::all(&read),
             read: &read,
             prs: Pr::by_ticket_as(conn, false),
+            delivered: Pr::merged_notes(conn),
         };
-        round.owed(self.state_dir, conn, key, Column::Merged).len() <= 1
+        round
+            .owed(self.state_dir, conn, key, Column::Merged, None)
+            .len()
+            <= 1
     }
 
     pub(crate) fn answer(
@@ -549,6 +633,7 @@ impl Moves<'_> {
                 rows: read::all(&read),
                 read: &read,
                 prs: Pr::by_ticket_as(conn, false),
+                delivered: Pr::merged_notes(conn),
             };
             self.hand_over(conn, board, &round, &issue)
         } else {

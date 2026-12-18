@@ -15,6 +15,7 @@ pub mod pull;
 mod pullref;
 mod pullrows;
 pub mod pullstate;
+pub mod standin;
 mod statecell;
 pub mod storyfacts;
 mod swap;

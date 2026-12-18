@@ -7,6 +7,9 @@ use crate::decision::Action;
 use crate::event::StepEvent;
 use crate::mover::{Note, Qa, EMPTY_NOTE, PAST, STUCK};
 use crate::path;
+use crate::rules::standin::{
+    self, place_of, MainRun, OwnSubtask, Place, QaAnswer, StandIn, StandInInput,
+};
 use crate::standing::{reached, source, stuck, Owed, Standing};
 use crate::step::{Column, Step};
 use crate::storywait::Wait;
@@ -108,9 +111,16 @@ pub struct Owing<'a> {
     pub again: bool,
     pub full: bool,
     pub now: i64,
+    pub standin: Option<StandInInput>,
 }
 
-impl Owing<'_> {
+enum StandInStep<'a> {
+    Keep,
+    Override(String, &'a str),
+    Done(Turned),
+}
+
+impl<'a> Owing<'a> {
     fn flag(&self, state: &str, target: &str, said: &str) -> Value {
         let Owed { issue, point, .. } = self.owed;
         json!({"issue": issue, "point": point, "target": target, "state": state, "said": said, "url": "", "note": false, "from": "", "error": false, "at": self.now})
@@ -129,12 +139,139 @@ impl Owing<'_> {
         })
     }
 
-    pub fn decide(&self, known: &Known) -> Result<Turned, Need> {
+    fn standin_step(
+        &self,
+        known: &Known,
+        columns: Option<&Columns>,
+        merge_status: &str,
+        mine: Option<&Value>,
+    ) -> Result<StandInStep<'a>, Need> {
+        let Owed { issue, point, .. } = self.owed;
+        let Some(input) = (*point == "merge" && !self.carries)
+            .then_some(self.standin.as_ref())
+            .flatten()
+        else {
+            return Ok(StandInStep::Keep);
+        };
+        let story_row = self.wanted.iter().find(|(name, _)| *name == "story");
+        let story_status = story_row.and_then(|(_, (s, _))| s.as_deref());
+        let story_how = story_row.map_or("auto", |(_, (_, h))| h.as_str());
+        let qa = match known.qa.as_ref() {
+            None => None,
+            Some(Ok(Qa::Can)) => Some(QaAnswer::Can),
+            Some(Ok(Qa::Cannot)) => Some(QaAnswer::Cannot),
+            Some(Ok(Qa::Empty(_))) => Some(QaAnswer::Empty),
+            Some(Err(fail)) => {
+                return Ok(StandInStep::Done(Turned::said(
+                    Turn::Blocked { wait_stands: false },
+                    Some(format!("{issue}: its status comment was not read: {fail}")),
+                )));
+            }
+        };
+        let run = match &known.wait {
+            Fact::Unread => None,
+            Fact::Read(None) => Some(MainRun::Green),
+            Fact::Read(Some(_)) => Some(MainRun::Waiting),
+        };
+        let (own, this_place, story_reached) = match story_status {
+            Some(target) => (
+                input
+                    .own
+                    .iter()
+                    .map(|sub| OwnSubtask {
+                        key: sub.key.clone(),
+                        finished: sub.finished,
+                        merged_at: sub.merged_at,
+                        place: place_of(columns, &sub.at, target),
+                    })
+                    .collect(),
+                place_of(columns, self.at, target),
+                input.story_moved || reached(columns, &input.story_at, target),
+            ),
+            None => (Vec::new(), Place::Before, false),
+        };
+        let ctx = standin::Context {
+            finish_in_jira: input.finish_in_jira,
+            story_yours: input.story_yours,
+            story_status,
+            merge_status: Some(merge_status),
+            teammates: input.teammates,
+            own: &own,
+            this: issue.as_str(),
+            this_place,
+            story_reached,
+        };
+        match ctx.decide(qa, run) {
+            StandIn::NeedQa => Err(Need::Qa),
+            StandIn::NeedRun => Err(Need::Wait),
+            StandIn::WaitRun => match known.wait.read(Need::Wait)? {
+                Some(wait) => {
+                    let target = story_status.unwrap_or(merge_status);
+                    Ok(StandInStep::Done(self.waits(
+                        wait,
+                        self.flag("waits", target, ""),
+                        mine,
+                    )))
+                }
+                None => Ok(StandInStep::Keep),
+            },
+            StandIn::Stay => Ok(StandInStep::Done(Turned::quiet(Turn::Passed))),
+            StandIn::StoryRow => Ok(match story_status {
+                Some(target) => StandInStep::Override(target.to_string(), story_how),
+                None => StandInStep::Keep,
+            }),
+            StandIn::AsToday => Ok(StandInStep::Keep),
+        }
+    }
+
+    fn ask_or_move(
+        &self,
+        known: &Known,
+        status: &str,
+        how: &str,
+        empty: Option<String>,
+        mine: Option<&Value>,
+    ) -> Result<Turned, Need> {
         let Owed {
-            issue,
-            point,
-            words: why,
+            issue, words: why, ..
         } = self.owed;
+        let same = mine.is_some_and(|flag| flag["state"] == "asked" && flag["target"] == status);
+        if let Some(link) = empty {
+            let mut asked = self.flag("asked", status, EMPTY_NOTE);
+            (asked["note"], asked["url"]) = (json!(true), json!(link));
+            let new = !(same && mine.is_some_and(|flag| flag["note"] == true));
+            return Ok(Turned::said(
+                Turn::Holds(asked),
+                new.then(|| format!("{issue}: asks for its QA note")),
+            ));
+        }
+        if same && !self.full && mine.is_some_and(|flag| flag["note"] != true) {
+            return Ok(Turned::quiet(Turn::Holds(
+                mine.cloned().unwrap_or_default(),
+            )));
+        }
+        if how == "ask" && !self.full {
+            let said = if self.carries {
+                format!("Close {issue}? Its by-hand checks go to its story's For QA.")
+            } else {
+                format!("{}. Move it to {status}?", lowered(why))
+            };
+            let mut asked = self.flag("asked", status, &said);
+            asked["carry"] = json!(self.carries);
+            return Ok(Turned::said(
+                Turn::Holds(asked),
+                Some(format!("{issue}: asks to move to {status}")),
+            ));
+        }
+        let moved = known
+            .moved
+            .as_ref()
+            .ok_or_else(|| Need::Move(status.to_string()))?;
+        Ok(self.made(moved, status))
+    }
+
+    pub fn decide(&self, known: &Known) -> Result<Turned, Need> {
+        let Owed { issue, point, .. } = self.owed;
         let row: &str = if self.carries { "merge" } else { point };
         let Some((_, (Some(status), how))) = self.wanted.iter().find(|(name, _)| *name == row)
         else {
@@ -169,20 +306,26 @@ impl Owing<'_> {
             }
             return Ok(Turned::quiet(Turn::Holds(stuck.clone())));
         }
+        let (status, how, standin_checked) =
+            match self.standin_step(known, columns, status, mine)? {
+                StandInStep::Done(turned) => return Ok(turned),
+                StandInStep::Override(target, target_how) => (target, target_how, true),
+                StandInStep::Keep => (status.clone(), how, false),
+            };
         let waiting = if *point == "story" {
             known.wait.read(Need::Wait)?
         } else {
             None
         };
         if let Some(wait) = waiting {
-            let target = if passed(status) {
-                self.noted(known, status)?.map(|note| note.target(status))
+            let target = if passed(&status) {
+                self.noted(known, &status)?.map(|note| note.target(&status))
             } else {
                 Ok(status.clone())
             };
             match target {
                 Ok(target) if passed(&target) => {}
-                Ok(_) => return Ok(self.waits(wait, self.flag("waits", status, ""), mine)),
+                Ok(_) => return Ok(self.waits(wait, self.flag("waits", &status, ""), mine)),
                 Err(line) => {
                     return Ok(Turned::said(
                         Turn::Blocked { wait_stands: true },
@@ -192,17 +335,21 @@ impl Owing<'_> {
             }
         }
         let mut empty = None;
-        let status = match self.noted(known, status)? {
-            Ok(Note::Target(target)) => target,
-            Ok(Note::Empty(link)) => {
-                empty = Some(link);
-                status.clone()
-            }
-            Err(line) => {
-                return Ok(Turned::said(
-                    Turn::Blocked { wait_stands: false },
-                    Some(line),
-                ))
+        let status = if standin_checked {
+            status
+        } else {
+            match self.noted(known, &status)? {
+                Ok(Note::Target(target)) => target,
+                Ok(Note::Empty(link)) => {
+                    empty = Some(link);
+                    status
+                }
+                Err(line) => {
+                    return Ok(Turned::said(
+                        Turn::Blocked { wait_stands: false },
+                        Some(line),
+                    ))
+                }
             }
         };
         if path::plain(&at.status) == path::plain(&status) {
@@ -220,40 +367,7 @@ impl Owing<'_> {
         if passed(&status) {
             return Ok(Turned::quiet(Turn::Passed));
         }
-        let same =
-            mine.is_some_and(|flag| flag["state"] == "asked" && flag["target"] == status.as_str());
-        if let Some(link) = empty {
-            let mut asked = self.flag("asked", &status, EMPTY_NOTE);
-            (asked["note"], asked["url"]) = (json!(true), json!(link));
-            let new = !(same && mine.is_some_and(|flag| flag["note"] == true));
-            return Ok(Turned::said(
-                Turn::Holds(asked),
-                new.then(|| format!("{issue}: asks for its QA note")),
-            ));
-        }
-        if same && !self.full && mine.is_some_and(|flag| flag["note"] != true) {
-            return Ok(Turned::quiet(Turn::Holds(
-                mine.cloned().unwrap_or_default(),
-            )));
-        }
-        if how == "ask" && !self.full {
-            let said = if self.carries {
-                format!("Close {issue}? Its by-hand checks go to its story's For QA.")
-            } else {
-                format!("{}. Move it to {status}?", lowered(why))
-            };
-            let mut asked = self.flag("asked", &status, &said);
-            asked["carry"] = json!(self.carries);
-            return Ok(Turned::said(
-                Turn::Holds(asked),
-                Some(format!("{issue}: asks to move to {status}")),
-            ));
-        }
-        let moved = known
-            .moved
-            .as_ref()
-            .ok_or_else(|| Need::Move(status.clone()))?;
-        Ok(self.made(moved, &status))
+        self.ask_or_move(known, &status, how, empty, mine)
     }
 
     fn waits(&self, wait: &Wait, mut flag: Value, before: Option<&Value>) -> Turned {

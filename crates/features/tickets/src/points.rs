@@ -34,6 +34,7 @@ pub(crate) struct Story<'a> {
     key: &'a str,
     subtasks: Vec<&'a Value>,
     prs: &'a HashMap<String, Vec<Pr>>,
+    delivered: Option<&'a HashSet<String>>,
 }
 
 impl<'a> Story<'a> {
@@ -44,7 +45,17 @@ impl<'a> Story<'a> {
             .filter(|row| story_in(row) == Some(key))
             .collect();
         subtasks.sort_by_key(|row| row["key"].as_str().unwrap_or_default());
-        Self { key, subtasks, prs }
+        Self {
+            key,
+            subtasks,
+            prs,
+            delivered: None,
+        }
+    }
+
+    pub(crate) fn with_delivered(mut self, delivered: &'a HashSet<String>) -> Self {
+        self.delivered = Some(delivered);
+        self
     }
 
     pub(crate) fn around(
@@ -69,10 +80,13 @@ impl<'a> Story<'a> {
     }
 
     fn finished(&self, row: &Value) -> bool {
-        row["key"]
-            .as_str()
-            .and_then(|key| self.prs.get(key))
-            .is_some_and(|ours| finished(ours))
+        let Some(key) = row["key"].as_str() else {
+            return false;
+        };
+        match self.prs.get(key) {
+            Some(ours) if !ours.is_empty() => finished(ours),
+            _ => self.delivered.is_some_and(|set| set.contains(key)),
+        }
     }
 
     pub(crate) fn open(&self) -> Option<&'a str> {

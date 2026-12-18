@@ -107,7 +107,7 @@ ticket's PR as a draft and marks it ready once the private review has nothing le
 draft on, but the Jira move and the status comment wait for the ready PR. Why: the team sees no PR, and Jira shows no
 review, before the private review is done (the maintainer, 2026-12-02, topic check-before-pr).
 
-Then (2026-12-17, topic jira-kept-current-by-itself): one exception to the rule that only the story is tested. All your
+Then (2026-12-17, topic jira-kept-current-by-itself): one exception to the rule that only the story is tested (Then 2026-12-04). All your
 subtasks of a story are finished, a teammate's subtask is still open, and For QA says that something can be tested: then
 your last finished subtask goes to Ready to Test, not to Closed. When the story itself goes to Ready to Test, that subtask
 closes, unless QA has taken it by then. Why: QA's board showed nothing although the work could be tested, and twice in three

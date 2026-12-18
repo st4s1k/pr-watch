@@ -125,7 +125,10 @@ fn set_step(conn: &mut Db, reg: &Registry, key: &str, events: &[StepEvent]) {
     for event in events {
         let who = if *event == StepEvent::BuildIt {
             Who::You
-        } else if *event == StepEvent::Merged || *event == StepEvent::Delivered {
+        } else if matches!(
+            *event,
+            StepEvent::Merged | StepEvent::Delivered | StepEvent::InJira
+        ) {
             Who::Check
         } else {
             Who::Session("t")
@@ -1113,4 +1116,290 @@ fn the_pr_move_waits_for_a_draft_just_opened_by_pr_staged() {
         .unwrap();
     };
     assert_eq!(pr_moves_made("pr-just-opened", opened), 0);
+}
+
+fn qa_can_comment() -> Comment {
+    Comment::from_rest(&json!({
+        "id": "88",
+        "body": {"type": "doc", "version": 1, "content": [
+            {"type": "paragraph", "content": [{"type": "text", "text": "Status"}]},
+            {"type": "heading", "attrs": {"level": 4}, "content": [{"type": "text", "text": "For QA"}]},
+            {"type": "paragraph", "content": [{"type": "text", "text": "Yes, check the new order view."}]}
+        ]}
+    }))
+}
+
+fn teammate_row(key: &str, parent: &str, status: &str, category: &str) -> Value {
+    json!({
+        "key": key,
+        "title": "Teammate work",
+        "status": status,
+        "category": category,
+        "type": "Sub-task",
+        "subtask": true,
+        "mine": false,
+        "assignee": "Ana",
+        "parent": {"key": parent, "title": "The story"},
+    })
+}
+
+fn standin_columns(conn: &Db, at: i64) {
+    keep::Keep::on(conn)
+        .serve_put(
+            "tickets-board-columns",
+            &json!({
+                "1": {
+                    "at": at,
+                    "columns": [["To Do"], ["In Progress"], ["Pending"], ["Ready to Test"], ["Testing"], ["Closed"]]
+                }
+            })
+            .to_string(),
+        )
+        .unwrap();
+}
+
+fn with_sprint(mut row: Value) -> Value {
+    row["sprint"] = json!({"id": 1, "name": "Sprint 1", "state": "active"});
+    row
+}
+
+fn add_merged_pr_at(conn: &Db, number: u32, key: &str, merged_at: &str, since: i64) {
+    let pr_key = format!("orders#{number}");
+    let picture = Picture {
+        key: pr_key.clone(),
+        mine: true,
+        ticket: key.parse().ok(),
+        merged: true,
+        closed: true,
+        merged_at: merged_at.into(),
+        ..Picture::default()
+    };
+    keep::Keep::on(conn)
+        .put_picture(PR, &pr_key, NOW, &serde_json::to_string(&picture).unwrap())
+        .unwrap();
+    conn.write(|tx| tx.exec(
+        "INSERT OR REPLACE INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, 'merged', 1, ?3, 'check', 'test')",
+        prw_store::store::params![PR, pr_key, since],
+    ))
+    .unwrap();
+}
+
+fn standin_board(
+    statuses: Arc<Mutex<std::collections::HashMap<String, (String, String)>>>,
+    log: Arc<Mutex<Vec<(String, String)>>>,
+) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(|| "https://jira.test".into());
+    board
+        .expect_comments()
+        .returning(|_| Ok(vec![qa_can_comment()]));
+    let read_statuses = Arc::clone(&statuses);
+    board.expect_read_ticket().returning(move |key, _| {
+        let (status, cat) = read_statuses
+            .lock()
+            .unwrap()
+            .get(key.as_str())
+            .cloned()
+            .unwrap_or_else(|| ("Pending".into(), "indeterminate".into()));
+        Ok(ticket_state(&status, &cat, "Sub-task"))
+    });
+    board.expect_transitions().returning(|_| {
+        Ok(transition_list(&[
+            ("41", "Ready to Test", "indeterminate"),
+            ("51", "Closed", "done"),
+        ]))
+    });
+    board.expect_move_ticket().returning(move |key, id| {
+        let (target, cat) = if id == "41" {
+            ("Ready to Test", "indeterminate")
+        } else {
+            ("Closed", "done")
+        };
+        log.lock()
+            .unwrap()
+            .push((key.to_string(), target.to_string()));
+        statuses
+            .lock()
+            .unwrap()
+            .insert(key.to_string(), (target.to_string(), cat.to_string()));
+        Ok(())
+    });
+    board
+}
+
+#[test]
+fn standin_moves_last_own_subtask_to_ready_then_closes_after_story_unless_in_testing() {
+    let config = json!({
+        "me": "me",
+        "tickets": {
+            "finish_in_jira": true,
+            "jira_moves": {
+                "merge": {"status": "Closed", "how": "auto"},
+                "story": {"status": "Ready to Test", "how": "auto"}
+            }
+        }
+    });
+    let (state_dir, mut conn, reg) = world("standin-flow", &config);
+    standin_columns(&conn, NOW);
+    let to_moving = [
+        StepEvent::Plan,
+        StepEvent::Written,
+        StepEvent::BuildIt,
+        StepEvent::Test,
+        StepEvent::PrOpened,
+        StepEvent::Merged,
+        StepEvent::Delivered,
+    ];
+    set_step(&mut conn, &reg, "ABC-14", &to_moving);
+    add_merged_pr_at(&conn, 13, "ABC-13", "2026-12-17T10:00:00Z", NOW - 120);
+    add_merged_pr_at(&conn, 14, "ABC-14", "2026-12-17T11:00:00Z", NOW - 60);
+
+    let statuses = Arc::new(Mutex::new(std::collections::HashMap::from([
+        (
+            "ABC-12".into(),
+            ("In Progress".into(), "indeterminate".into()),
+        ),
+        ("ABC-13".into(), ("Closed".into(), "done".into())),
+        ("ABC-14".into(), ("Pending".into(), "indeterminate".into())),
+    ])));
+    let moved = Arc::new(Mutex::new(Vec::new()));
+    let board = standin_board(Arc::clone(&statuses), Arc::clone(&moved));
+
+    let open_read = json!({
+        "rows": [
+            with_sprint(issue_row("ABC-12", "In Progress", "indeterminate", None)),
+            issue_row("ABC-13", "Closed", "done", Some("ABC-12")),
+            issue_row("ABC-14", "Pending", "indeterminate", Some("ABC-12")),
+        ],
+        "family": [teammate_row("ABC-15", "ABC-12", "In Progress", "indeterminate")]
+    });
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    follow(&moves, &reg, &mut conn, &board, &open_read, NOW);
+    assert_eq!(
+        *moved.lock().unwrap(),
+        vec![("ABC-14".to_string(), "Ready to Test".to_string())]
+    );
+    moved.lock().unwrap().clear();
+
+    let ended_read = json!({
+        "rows": [
+            with_sprint(issue_row("ABC-12", "In Progress", "indeterminate", None)),
+            issue_row("ABC-13", "Closed", "done", Some("ABC-12")),
+            issue_row("ABC-14", "Ready to Test", "indeterminate", Some("ABC-12")),
+        ],
+        "family": [teammate_row("ABC-15", "ABC-12", "Closed", "done")]
+    });
+    follow(&moves, &reg, &mut conn, &board, &ended_read, NOW + 60);
+    assert_eq!(
+        *moved.lock().unwrap(),
+        vec![
+            ("ABC-12".to_string(), "Ready to Test".to_string()),
+            ("ABC-14".to_string(), "Closed".to_string()),
+        ]
+    );
+    let _ = fs::remove_dir_all(&state_dir);
+
+    let (state_dir, mut conn, reg) = world("standin-testing", &config);
+    standin_columns(&conn, NOW);
+    set_step(&mut conn, &reg, "ABC-14", &to_moving);
+    add_merged_pr_at(&conn, 13, "ABC-13", "2026-12-17T10:00:00Z", NOW - 120);
+    add_merged_pr_at(&conn, 14, "ABC-14", "2026-12-17T11:00:00Z", NOW - 60);
+    let statuses = Arc::new(Mutex::new(std::collections::HashMap::from([
+        (
+            "ABC-12".into(),
+            ("In Progress".into(), "indeterminate".into()),
+        ),
+        ("ABC-13".into(), ("Closed".into(), "done".into())),
+        ("ABC-14".into(), ("Testing".into(), "indeterminate".into())),
+    ])));
+    let moved = Arc::new(Mutex::new(Vec::new()));
+    let board = standin_board(Arc::clone(&statuses), Arc::clone(&moved));
+    let testing_read = json!({
+        "rows": [
+            with_sprint(issue_row("ABC-12", "In Progress", "indeterminate", None)),
+            issue_row("ABC-13", "Closed", "done", Some("ABC-12")),
+            issue_row("ABC-14", "Testing", "indeterminate", Some("ABC-12")),
+        ],
+        "family": [teammate_row("ABC-15", "ABC-12", "Closed", "done")]
+    });
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    follow(&moves, &reg, &mut conn, &board, &testing_read, NOW);
+    assert_eq!(
+        *moved.lock().unwrap(),
+        vec![("ABC-12".to_string(), "Ready to Test".to_string())]
+    );
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn standin_closes_after_story_when_pr_pictures_were_pruned_and_merged_note_remains() {
+    let config = json!({
+        "me": "me",
+        "tickets": {
+            "finish_in_jira": true,
+            "jira_moves": {
+                "merge": {"status": "Closed", "how": "auto"},
+                "story": {"status": "Ready to Test", "how": "auto"}
+            }
+        }
+    });
+    let (state_dir, mut conn, reg) = world("standin-pruned", &config);
+    let day9 = NOW + 9 * 86_400;
+    standin_columns(&conn, day9);
+    let to_done = [
+        StepEvent::Plan,
+        StepEvent::Written,
+        StepEvent::BuildIt,
+        StepEvent::Test,
+        StepEvent::PrOpened,
+        StepEvent::Merged,
+        StepEvent::Delivered,
+        StepEvent::InJira,
+    ];
+    set_step(&mut conn, &reg, "ABC-13", &to_done);
+    set_step(&mut conn, &reg, "ABC-14", &to_done);
+    keep::Keep::on(&conn)
+        .note_put(prw_pr::pictures::MERGED_NOTE, "ABC-13", "1")
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_put(prw_pr::pictures::MERGED_NOTE, "ABC-14", "1")
+        .unwrap();
+
+    let statuses = Arc::new(Mutex::new(std::collections::HashMap::from([
+        (
+            "ABC-12".into(),
+            ("In Progress".into(), "indeterminate".into()),
+        ),
+        ("ABC-13".into(), ("Closed".into(), "done".into())),
+        (
+            "ABC-14".into(),
+            ("Ready to Test".into(), "indeterminate".into()),
+        ),
+    ])));
+    let moved = Arc::new(Mutex::new(Vec::new()));
+    let board = standin_board(Arc::clone(&statuses), Arc::clone(&moved));
+    let day9_read = json!({
+        "rows": [
+            with_sprint(issue_row("ABC-12", "In Progress", "indeterminate", None)),
+            issue_row("ABC-13", "Closed", "done", Some("ABC-12")),
+            issue_row("ABC-14", "Ready to Test", "indeterminate", Some("ABC-12")),
+        ],
+        "family": [teammate_row("ABC-15", "ABC-12", "Closed", "done")]
+    });
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    follow(&moves, &reg, &mut conn, &board, &day9_read, day9);
+    assert_eq!(
+        *moved.lock().unwrap(),
+        vec![
+            ("ABC-12".to_string(), "Ready to Test".to_string()),
+            ("ABC-14".to_string(), "Closed".to_string()),
+        ]
+    );
+    let _ = fs::remove_dir_all(&state_dir);
 }

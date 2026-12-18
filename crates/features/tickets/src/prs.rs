@@ -45,19 +45,43 @@ pub struct Pr {
 }
 
 impl Pr {
-    pub(crate) fn merged_at(conn: &Db, prs: &[Pr]) -> Option<i64> {
+    fn max_merged(prs: &[Pr], time: impl Fn(&Pr) -> i64) -> Option<i64> {
         if prs.is_empty() || prs.iter().any(Pr::open) {
             return None;
         }
-        prs.iter()
-            .filter(|pr| pr.merged)
-            .map(|pr| {
-                door::Kept::read(conn, PR, &pr.key())
-                    .ok()
-                    .flatten()
-                    .map_or(0, |kept| kept.since)
-            })
-            .max()
+        prs.iter().filter(|pr| pr.merged).map(time).max()
+    }
+
+    pub(crate) fn merged_at(conn: &Db, prs: &[Pr]) -> Option<i64> {
+        Self::max_merged(prs, |pr| {
+            door::Kept::read(conn, PR, &pr.key())
+                .ok()
+                .flatten()
+                .map_or(0, |kept| kept.since)
+        })
+    }
+
+    pub(crate) fn newest_merge(conn: &Db, prs: &[Pr]) -> Option<i64> {
+        Self::max_merged(prs, |pr| {
+            pr.picture(conn)
+                .and_then(|pic| prw_types::clock::parse(&pic.merged_at))
+                .or_else(|| {
+                    door::Kept::read(conn, PR, &pr.key())
+                        .ok()
+                        .flatten()
+                        .map(|kept| kept.since)
+                })
+                .unwrap_or(0)
+        })
+    }
+
+    pub(crate) fn merged_notes(conn: &impl AsRx) -> HashSet<String> {
+        keep::Keep::on(conn)
+            .notes(MERGED_NOTE)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(ticket, _)| ticket)
+            .collect()
     }
 
     fn place(&self) -> (&str, PrNumber) {
@@ -211,14 +235,8 @@ pub struct TicketPrs {
 
 impl TicketPrs {
     pub fn read(conn: &impl AsRx) -> Self {
-        let merged = keep::Keep::on(conn)
-            .notes(MERGED_NOTE)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(ticket, _)| ticket)
-            .collect();
         Self {
-            merged,
+            merged: Pr::merged_notes(conn),
             ..Self::walk(conn, true)
         }
     }

@@ -48,8 +48,19 @@ impl Wait {
         if let Some(wait) = TeammateWait::in_rows(&rows, key) {
             return Some(Wait::Teammate(wait));
         }
+        Self::own_of(state_dir, conn, reads, &rows, key, now)
+    }
+
+    pub(crate) fn own_of(
+        state_dir: &StateDir,
+        conn: &Db,
+        reads: Option<&dyn GitHost>,
+        rows: &[&Value],
+        key: &str,
+        now: i64,
+    ) -> Option<Wait> {
         let mut tickets: Vec<String> = rows
-            .into_iter()
+            .iter()
             .filter(|row| prw_store::claimed::story_in(row) == Some(key))
             .filter_map(|row| row["key"].as_str().map(String::from))
             .collect();

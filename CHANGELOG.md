@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your last finished subtask goes to `Ready to Test` while a teammate's subtask is open
+
+- **Changed** Your last finished subtask now goes to the Story done status when a teammate's subtask is still open.
+  This happens only if all your subtasks are finished, For QA has steps, and main's run is green. Once the teammate's
+  subtask ends and the story moves, PR Watch closes that subtask. It leaves the subtask alone if QA has already moved
+  it past that status.
+
 ### A checkout folder you deleted no longer holds the push
 
 - **Fixed** Removing a worktree folder by hand no longer blocks PR Watch from pushing its branch. PR Watch now skips

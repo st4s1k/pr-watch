@@ -57,7 +57,9 @@ back to Plan, and its fix PR's merge moves it again.
 
 A ticket already at or past the target, by the order of its board's columns, or done, is not asked and not moved; a
 question it had goes away. A status the board does not list asks as before. Before each move, and at each check of an
-open question, the QA note is read again: when QA cannot test it, the target is Closed.
+open question, the QA note is read again: when QA cannot test it, the target is Closed. When all your subtasks of your
+story are finished, a teammate's subtask is still open and For QA says something can be tested, your last finished
+subtask goes to the **Story done** status instead of Closed, and closes once the story moves unless QA has taken it.
 After its last merge a ticket stands at **Moving in Jira**, between Finishing and Done, until Jira is at each status
 its rows name; the start and PR rows run while it works, at the step that wants them. At each check PR Watch reads Jira
 and moves the ticket only when Jira is behind: never back, never out of done, and a move you made by hand ahead of the

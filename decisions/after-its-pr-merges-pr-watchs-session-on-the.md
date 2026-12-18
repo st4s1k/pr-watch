@@ -56,4 +56,6 @@ is written; the maintainer, 2026-12-04: "too much manual intervention".
 Then (2026-12-17, topic jira-kept-current-by-itself): the facts of the status comment become PR Watch's own work, see "PR
 Watch's own code keeps the facts in a story's status comment true at each check". A session then writes only words there:
 Summary, Differs from the ticket, Not changed and For QA. Each part of that item takes its share of this text over when it
-is on main.
+is on main. When all your subtasks of your story are finished while a teammate's subtask is open and For QA says something
+can be tested, your last finished subtask stands in at Ready to Test; see Then (2026-12-17) in
+"Jira moves map each point of a ticket's work to a status, by itself or asked first".

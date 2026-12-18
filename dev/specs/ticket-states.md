@@ -105,8 +105,9 @@ A reply that changes nothing posts itself after the push (item 48).
 
 **T11. Merged to In testing or Done** (item 55, changed). The session writes words only: the PR description made
 true, "anything for QA: yes or no", the QA steps and the status comment. PR Watch posts them and moves the ticket. A
-subtask goes to Closed once all its PRs merged. A story or a lone ticket goes to Ready to Test on "yes", to Closed on
-"no".
+subtask goes to Closed once all its PRs merged, except your last finished subtask of your story while a teammate's
+subtask is open and For QA says something can be tested, which goes to Ready to Test and closes once the story moves
+unless QA has taken it. A story or a lone ticket goes to Ready to Test on "yes", to Closed on "no".
 
 **T12. A story's status follows its subtasks** (new). Its first subtask in progress moves the story from To Do to In
 Progress. When all its subtasks are done, yours and others', the story goes to Ready to Test if any QA answer said

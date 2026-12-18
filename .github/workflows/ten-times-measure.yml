@@ -1,0 +1,112 @@
+# One measurement of how the app's work grows with the data, run on GitHub's macOS machine (same chip family as a developer
+# Mac, quiet, has `sample`). Only on a push to measure/ten-times-3. Nothing here ships.
+# This branch carries a scratch test (tentimes.rs) and counters in the code under test.
+name: ten-times-measure
+
+on:
+  push:
+    branches: ["measure/ten-times-3"]
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: "1.99.1"
+  CARGO_PROFILE_RELEASE_LTO: "off"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+  CARGO_PROFILE_RELEASE_STRIP: "none"
+  CARGO_INCREMENTAL: "0"
+  TT_BLOCKS: "20"
+  TT_SAMPLE_DIR: ${{ github.workspace }}/samples
+
+jobs:
+  measure:
+    name: ${{ matrix.name }}
+    runs-on: macos-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: after
+            sizes: "60 240 960"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: The code under test
+        uses: actions/checkout@v4
+        with:
+          path: tree
+
+      - name: Machine
+        run: |
+          sw_vers
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          uptime
+          df -h . | tail -1
+          command -v sample pgrep python3
+          git -C tree log --oneline -1
+
+      - name: Stubs and git
+        run: |
+          mkdir -p "$RUNNER_TEMP/prw-stub/bin"
+          printf '#!/bin/sh\nexit 0\n' > "$RUNNER_TEMP/prw-stub/bin/claude"
+          printf '#!/bin/sh\necho "stub"\nexit 0\n' > "$RUNNER_TEMP/prw-stub/bin/agy"
+          chmod +x "$RUNNER_TEMP/prw-stub/bin/claude" "$RUNNER_TEMP/prw-stub/bin/agy"
+          echo "$RUNNER_TEMP/prw-stub/bin" >> "$GITHUB_PATH"
+          git config --global init.defaultBranch main
+          git config --global user.name measure
+          git config --global user.email measure@example.invalid
+
+      - name: Rust
+        run: |
+          [ -x "$HOME/.cargo/bin/cargo" ] \
+            || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal
+          "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
+
+      - name: Build
+        id: build
+        timeout-minutes: 75
+        working-directory: tree
+        run: |
+          cargo test --release -p ticket-workflow --test testsuite --no-run
+          cargo build --release -p testkit -p prw-host --bins
+
+      - name: Size 60
+        if: ${{ steps.build.outcome == 'success' && contains(matrix.sizes, '60') }}
+        timeout-minutes: 25
+        working-directory: tree
+        env:
+          TT_PRS: "60"
+        run: cargo test --release -p ticket-workflow --test testsuite tentimes -- --ignored --nocapture --test-threads=1
+
+      - name: Show 60
+        if: ${{ always() && steps.build.outcome == 'success' && contains(matrix.sizes, '60') }}
+        run: bash tree/.github/ten-times/show.sh 60
+
+      - name: Size 240
+        if: ${{ steps.build.outcome == 'success' && contains(matrix.sizes, '240') }}
+        timeout-minutes: 60
+        working-directory: tree
+        env:
+          TT_PRS: "240"
+        run: cargo test --release -p ticket-workflow --test testsuite tentimes -- --ignored --nocapture --test-threads=1
+
+      - name: Show 240
+        if: ${{ always() && steps.build.outcome == 'success' && contains(matrix.sizes, '240') }}
+        run: bash tree/.github/ten-times/show.sh 240
+
+      - name: Size 960
+        if: ${{ steps.build.outcome == 'success' && contains(matrix.sizes, '960') }}
+        timeout-minutes: 75
+        working-directory: tree
+        env:
+          TT_PRS: "960"
+        run: cargo test --release -p ticket-workflow --test testsuite tentimes -- --ignored --nocapture --test-threads=1
+
+      - name: Show 960
+        if: ${{ always() && steps.build.outcome == 'success' && contains(matrix.sizes, '960') }}
+        run: bash tree/.github/ten-times/show.sh 960

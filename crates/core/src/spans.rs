@@ -51,8 +51,31 @@ impl Visit for Fields<'_> {
     }
 }
 
+#[repr(C)]
+struct Ts {
+    sec: i64,
+    nsec: i64,
+}
+
+extern "C" {
+    fn clock_gettime(clock: u32, ts: *mut Ts) -> i32;
+}
+
+pub fn process_cpu_ms() -> f64 {
+    let mut ts = Ts { sec: 0, nsec: 0 };
+    unsafe { clock_gettime(12, &mut ts) };
+    ts.sec as f64 * 1000.0 + ts.nsec as f64 / 1e6
+}
+
+pub fn thread_cpu_ms() -> f64 {
+    let mut ts = Ts { sec: 0, nsec: 0 };
+    unsafe { clock_gettime(16, &mut ts) };
+    ts.sec as f64 * 1000.0 + ts.nsec as f64 / 1e6
+}
+
 struct Open {
     began: Instant,
+    cpu0: f64,
     fields: Map<String, Value>,
 }
 
@@ -214,6 +237,7 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Spans {
         if let Some(span) = ctx.span(id) {
             span.extensions_mut().insert(Open {
                 began: Instant::now(),
+                cpu0: process_cpu_ms(),
                 fields,
             });
         }
@@ -245,6 +269,14 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Spans {
         fields.insert("span".into(), name.into());
         let ms = (open.began.elapsed().as_secs_f64() * 10_000.0).round() / 10.0;
         fields.insert("ms".into(), ms.into());
+        let cpu = ((process_cpu_ms() - open.cpu0) * 10.0).round() / 10.0;
+        fields.entry("cpu_ms").or_insert(cpu.into());
+        if name.starts_with("check.") {
+            if let Some(bytes) = prw_types::computer::Computer::own_footprint() {
+                let mb = (bytes as f64 / 1_048_576.0 * 10.0).round() / 10.0;
+                fields.entry("mem_mb").or_insert(mb.into());
+            }
+        }
         self.write(fields);
     }
 }

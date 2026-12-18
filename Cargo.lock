@@ -6930,11 +6930,15 @@ dependencies = [
 name = "ticket-workflow"
 version = "0.1.0"
 dependencies = [
+ "eframe",
+ "egui_kittest",
+ "libc",
  "num-traits",
  "portable-pty",
  "prw-action",
  "prw-activity",
  "prw-adapters",
+ "prw-app",
  "prw-backend",
  "prw-cards",
  "prw-chat",

@@ -34,6 +34,8 @@ pub(crate) fn picture_parses() -> usize {
     PICTURE_PARSES.get()
 }
 
+pub static TT_BY_TICKET: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 #[derive(Clone, Debug)]
 pub struct Pr {
     pub repo: String,
@@ -232,6 +234,7 @@ impl TicketPrs {
     }
 
     fn walk(conn: &impl AsRx, kept: bool) -> Self {
+        TT_BY_TICKET.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut found = Self::default();
         for key in keep::Keep::on(conn).picture_keys(PR).unwrap_or_default() {
             let Some(picture) = keep::Keep::on(conn)

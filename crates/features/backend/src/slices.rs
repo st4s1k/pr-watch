@@ -15,6 +15,18 @@ use crate::errorslice::ErrorSlice;
 use crate::routes::Backend;
 use crate::runtime::AppRuntime;
 
+thread_local! {
+    pub static TT_PIECES: std::cell::RefCell<Vec<(&'static str, f64)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+pub static TT_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub static TT_READ_CPU_US: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn tt_mark(name: &'static str, last: &mut f64) {
+    let now = prw_core::spans::thread_cpu_ms();
+    TT_PIECES.with(|pieces| pieces.borrow_mut().push((name, now - *last)));
+    *last = now;
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Slices {
     pub status: Value,
@@ -94,17 +106,32 @@ impl Sent {
     }
 
     pub fn read(runtime: &AppRuntime) -> Vec<(&'static str, Value)> {
+        let began = prw_core::spans::thread_cpu_ms();
+        let mut last = began;
+        let found = Self::read_marked(runtime, &mut last);
+        let spent = prw_core::spans::thread_cpu_ms() - began;
+        TT_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        TT_READ_CPU_US.fetch_add((spent * 1000.0) as u64, std::sync::atomic::Ordering::Relaxed);
+        found
+    }
+
+    fn read_marked(runtime: &AppRuntime, last: &mut f64) -> Vec<(&'static str, Value)> {
         let now = clock::now();
         let mut found = Vec::new();
         let Ok(conn) = runtime.reader() else {
             return found;
         };
+        tt_mark("conn", last);
         if let Some(errors) = ErrorSlice::of(&conn).read(now) {
             found.push(("errors", errors));
         }
+        tt_mark("errors", last);
         found.push(("ui", Backend::look_on(&conn)));
+        tt_mark("ui", last);
         if let Ok(state) = CardRoutes::state_on(runtime, &conn) {
+            tt_mark("state(status)", last);
             found.push(("session", Self::session(&state)));
+            tt_mark("session", last);
             found.push((
                 "my_prs",
                 CardRoutes::my_prs_from(
@@ -115,6 +142,7 @@ impl Sent {
                     now,
                 ),
             ));
+            tt_mark("my_prs", last);
             found.push((
                 "reviews",
                 json!({
@@ -122,11 +150,14 @@ impl Sent {
                     "cover": Cover::of(&state, now),
                 }),
             ));
+            tt_mark("reviews", last);
             found.push((
                 "queue",
                 ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
             ));
+            tt_mark("queue", last);
             found.push(("panel", Panel::of_for(&state, now, cfg!(feature = "plus"))));
+            tt_mark("panel", last);
             found.push(("status", state));
         }
         found

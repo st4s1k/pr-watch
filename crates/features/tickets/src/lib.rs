@@ -156,3 +156,11 @@ pub use words::Words;
 #[cfg(test)]
 #[path = "tests/proof.rs"]
 mod proof;
+
+pub fn tt_by_ticket_calls() -> usize {
+    prs::TT_BY_TICKET.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn tt_by_ticket_once(conn: &prw_store::store::Db) -> usize {
+    prs::Pr::by_ticket(conn).len()
+}

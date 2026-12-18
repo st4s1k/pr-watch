@@ -58,6 +58,10 @@ vt100.workspace = true
 sha2.workspace = true
 stateright.workspace = true
 zip.workspace = true
+prw-app = { path = "../app" }
+eframe.workspace = true
+egui_kittest.workspace = true
+libc.workspace = true
 
 [build-dependencies]
 winresource.workspace = true

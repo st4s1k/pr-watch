@@ -219,32 +219,37 @@ impl Check<'_> {
             part = "jira_follow"
         )
         .entered();
-        Read::keep(conn, &data);
-        Worked::of(state_dir).pay(conn, board);
-        Columns::follow(state_dir, conn, board, &data, now);
-        Keys { state_dir, conn }.renew(&data);
+        macro_rules! tt {
+            ($name:expr, $e:expr $(,)?) => {{
+                let _p = tracing::info_span!(target: "spans", "check.part", step = "jira", part = concat!("f/", $name)).entered();
+                $e
+            }};
+        }
+        tt!("keep", Read::keep(conn, &data));
+        tt!("columns", Columns::follow(state_dir, conn, board, &data, now));
+        tt!("keys", Keys { state_dir, conn }.renew(&data));
         prw_errors::Record::recovered(state_dir, SOURCE);
-        let mut lines = Branches {
+        let mut lines = tt!("branches", Branches {
             state_dir,
             branches,
         }
-        .look_with(conn, &data, branches_prefetched);
-        lines.extend(StoryLines { state_dir, now }.follow(conn, board, &data, branches_prefetched));
-        lines.extend(flow::Flow { run, reg, now }.follow(conn, &data));
-        Others::close_done(state_dir, conn, &data);
+        .look_with(conn, &data, branches_prefetched));
+        lines.extend(tt!("merged", StoryLines { state_dir, now }.follow(conn, board, &data, branches_prefetched)));
+        lines.extend(tt!("flow", flow::Flow { run, reg, now }.follow(conn, &data)));
+        tt!("close_done", Others::close_done(state_dir, conn, &data));
         let claims = run.claims();
-        lines.extend(Moves { state_dir }.follow(reg, conn, board, &claims, &data, now));
-        lines.extend(Auto { state_dir }.follow(reg, conn, run, &data, now));
-        lines.extend(Ended { state_dir }.follow(reg, conn, run, &data, now));
+        lines.extend(tt!("moves", Moves { state_dir }.follow(reg, conn, board, &claims, &data, now)));
+        lines.extend(tt!("auto", Auto { state_dir }.follow(reg, conn, run, &data, now)));
+        lines.extend(tt!("ended", Ended { state_dir }.follow(reg, conn, run, &data, now)));
         let launcher = run.launcher();
-        lines.extend(Self::handover_limited(conn, &launcher, now));
-        lines.extend(Parts { run }.follow(conn, &data));
-        lines.extend(OnBase::follow(conn, run));
-        lines.extend(Back { board, data: &data }.follow(conn, run));
-        lines.extend(Triage::follow(
+        lines.extend(tt!("handover", Self::handover_limited(conn, &launcher, now)));
+        lines.extend(tt!("parts", Parts { run }.follow(conn, &data)));
+        lines.extend(tt!("onbase", OnBase::follow(conn, run)));
+        lines.extend(tt!("back", Back { board, data: &data }.follow(conn, run)));
+        lines.extend(tt!("triage", Triage::follow(
             state_dir, conn, board, claude, notifier, &data, now,
-        ));
-        lines.extend(
+        )));
+        lines.extend(tt!("finishlate",
             FinishLate {
                 state_dir,
                 sessions,
@@ -252,27 +257,28 @@ impl Check<'_> {
                 now,
             }
             .run(reg, conn),
-        );
-        lines.extend(Reread { run, now }.run(reg, conn));
-        lines.extend(
+        ));
+        lines.extend(tt!("reread", Reread { run, now }.run(reg, conn)));
+        lines.extend(tt!("strays",
             Strays {
                 sessions,
                 data: &data,
                 now,
             }
             .end(conn),
-        );
-        lines.extend(
+        ));
+        lines.extend(tt!("newcomments",
             NewComments {
                 board,
                 data: &data,
                 now,
             }
             .follow(reg, conn),
-        );
-        MergeAfters { board }.follow(conn);
-        lines.extend(Remind { run }.run(reg, conn, now));
+        ));
+        tt!("mergeafters", MergeAfters { board }.follow(conn));
+        lines.extend(tt!("remind", Remind { run }.run(reg, conn, now)));
         let count = data["rows"].as_array().map_or(0, Vec::len);
+        log::action(&format!("tt-by-ticket {}", crate::prs::TT_BY_TICKET.load(std::sync::atomic::Ordering::Relaxed)));
         log::action(&format!(
             "tickets: {count} tickets read from Jira, {} moves",
             lines.len()

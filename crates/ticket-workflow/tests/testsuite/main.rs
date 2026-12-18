@@ -28,6 +28,7 @@ mod sessions;
 mod settings;
 mod skills;
 mod switch;
+mod tentimes;
 mod tickets;
 mod updates;
 mod usage;

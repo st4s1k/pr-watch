@@ -310,6 +310,9 @@ impl Triage {
         data: &Value,
         now: i64,
     ) -> Vec<String> {
+        if std::env::var_os("TT_NO_TRIAGE").is_some() {
+            return Vec::new();
+        }
         let mut lines = Vec::new();
         let mut failure = None;
         let pick =

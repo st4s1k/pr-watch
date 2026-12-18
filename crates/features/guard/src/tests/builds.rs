@@ -141,6 +141,19 @@ fn maven_deploy_publish_release_goals_are_refused() {
             ("./mvnw release:prepare", "release:prepare"),
             ("mvn clean deploy:deploy -DskipTests", "deploy:deploy"),
             ("mvn publish:local", "publish:local"),
+            (
+                "mvn maven-deploy-plugin:deploy",
+                "maven-deploy-plugin:deploy",
+            ),
+            (
+                "mvn org.apache.maven.plugins:maven-deploy-plugin:3.1.1:deploy",
+                "maven-deploy-plugin:3.1.1:deploy",
+            ),
+            (
+                "mvn maven-release-plugin:perform",
+                "maven-release-plugin:perform",
+            ),
+            ("./gradlew :app:publish", ":app:publish"),
         ] {
             let out = bash(&s, &own, &folder, cmd);
             assert!(refused(&out), "{kind}: {cmd}: {}", out.err);
@@ -148,6 +161,8 @@ fn maven_deploy_publish_release_goals_are_refused() {
         }
         for cmd in [
             "mvn test",
+            "mvn -q verify",
+            "mvn -pl x test",
             "mvn -Dx=a:b test",
             "mvn -Dx=a:deploy test",
             "mvn surefire:test",

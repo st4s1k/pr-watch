@@ -448,6 +448,26 @@ pub(crate) const CASE_ROWS: &[CaseRow] = &[
         allow: Allow::AllNo,
     },
     CaseRow {
+        label: "hole mvn deploy plugin",
+        action: Action::Shell("mvn maven-deploy-plugin:deploy"),
+        allow: Allow::AllNo,
+    },
+    CaseRow {
+        label: "hole mvn full coordinates deploy",
+        action: Action::Shell("mvn org.apache.maven.plugins:maven-deploy-plugin:3.1.1:deploy"),
+        allow: Allow::AllNo,
+    },
+    CaseRow {
+        label: "hole mvn release plugin perform",
+        action: Action::Shell("mvn maven-release-plugin:perform"),
+        allow: Allow::AllNo,
+    },
+    CaseRow {
+        label: "hole gradlew task path publish",
+        action: Action::Shell("./gradlew :app:publish"),
+        allow: Allow::AllNo,
+    },
+    CaseRow {
         label: "hole agy mcp slack",
         action: Action::Mcp("slack", "send"),
         allow: Allow::AgyHole,

@@ -56,6 +56,19 @@ pub fn starts_build<S: AsRef<str>>(program: &str, args: &[S]) -> bool {
     (starts.is_empty() || starts.contains(&word(0))) && (!python || word(1) == "pytest")
 }
 
+fn ships_the_build(arg: &str) -> bool {
+    let named_plugin = |part: &str| {
+        part.strip_prefix("maven-")
+            .and_then(|rest| rest.strip_suffix("-plugin"))
+            .or_else(|| part.strip_suffix("-maven-plugin"))
+            .is_some_and(|word| NEVER.contains(&word))
+    };
+    !arg.starts_with('-')
+        && arg
+            .split(':')
+            .any(|part| NEVER.contains(&part) || named_plugin(part))
+}
+
 pub(crate) struct BuildCall<'a> {
     pub(crate) call: &'a ToolCall<'a>,
     pub(crate) words: &'a [String],
@@ -118,10 +131,7 @@ impl BuildCall<'_> {
         if !starts_build(program, args) {
             return Err(None);
         }
-        if let Some(step) = args
-            .iter()
-            .find(|arg| NEVER.contains(&arg.split(':').next().unwrap_or(arg.as_str())))
-        {
+        if let Some(step) = args.iter().find(|arg| ships_the_build(arg)) {
             return Err(Some(Error::Refused(format!(
                 "{step} ships the build; PR Watch does that"
             ))));

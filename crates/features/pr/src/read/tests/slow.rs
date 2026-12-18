@@ -19,7 +19,8 @@ use prw_types::PrNumber;
 use serde_json::{json, Value};
 use testkit::Whole;
 
-use super::{Repos, LIMIT_SECS};
+use super::hostgate::{HostGate, Turn};
+use super::{Repos, TeamsByHost, LIMIT_SECS};
 use crate::engine::{Ctx, PR};
 use crate::event::PrEvent;
 use crate::pictures::Pictures;
@@ -129,6 +130,16 @@ fn sandbox(name: &str) -> (std::path::PathBuf, StateDir, store::Db, Registry) {
     let mut reg = Registry::default();
     register(&mut reg);
     (dir, state_dir, conn, reg)
+}
+
+fn cache_teams(conn: &store::Db, now: i64) {
+    keep::Keep::on(conn)
+        .note_put(
+            "github_teams",
+            "github.com",
+            &json!({"at": now, "teams": []}).to_string(),
+        )
+        .unwrap();
 }
 
 #[test]
@@ -516,21 +527,18 @@ fn slow_repo_is_excluded_from_branches_even_on_late_answer() {
 }
 
 #[test]
-fn cached_teams_and_many_known_prs_on_dead_host_make_one_failed_call() {
+fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
     let (dir, state_dir, mut conn, reg) = sandbox("cached-dead-host");
     let repos = [
         repo("a", "acme/a"),
         repo("b", "acme/b"),
         repo("c", "acme/c"),
+        repo("d", "acme/d"),
+        repo("e", "acme/e"),
+        repo("f", "acme/f"),
     ];
     let now = 1_800_000_000;
-    keep::Keep::on(&conn)
-        .note_put(
-            "github_teams",
-            "github.com",
-            &json!({"at": now, "teams": []}).to_string(),
-        )
-        .unwrap();
+    cache_teams(&conn, now);
     {
         let mut ctx = Ctx {
             conn: &mut conn,
@@ -562,7 +570,7 @@ fn cached_teams_and_many_known_prs_on_dead_host_make_one_failed_call() {
     });
     host.expect_repo_document().returning(move |_, _, _, _| {
         doc_ref.fetch_add(1, Ordering::SeqCst);
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(100));
         Err(HostError::Unreached {
             reach: Reach::Offline,
             why: "error connecting to github.com: refused".into(),
@@ -590,10 +598,55 @@ fn cached_teams_and_many_known_prs_on_dead_host_make_one_failed_call() {
     };
 
     assert_eq!(team_calls.load(Ordering::SeqCst), 0);
-    assert_eq!(doc_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(prs_calls.load(Ordering::SeqCst), 0);
-    assert_eq!(read.skipped.len(), 3);
+    assert_eq!(doc_calls.load(Ordering::SeqCst), 4);
+    assert!(prs_calls.load(Ordering::SeqCst) <= 2);
+    assert_eq!(read.skipped.len(), 6);
     assert_eq!(read.slow, Vec::new());
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cached_teams_make_the_host_start_with_no_probe() {
+    let (dir, _state_dir, conn, _reg) = sandbox("cached-gate");
+    let repos = [repo("a", "acme/a"), repo("b", "acme/b")];
+    let now = 1_800_000_000;
+    cache_teams(&conn, now);
+    let mut host = MockGitHost::new();
+    host.expect_my_teams().never();
+
+    let TeamsByHost {
+        teams,
+        alive,
+        offline,
+    } = Repos::teams_by_host(&conn, &host, &repos, now);
+    let gate = HostGate::new(alive, offline);
+
+    assert_eq!(teams.get(""), Some(&Some(Vec::new())));
+    assert!(matches!(gate.enter(""), Turn::Go));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_host_that_gave_no_teams_is_probed_by_one_repo_first() {
+    let (dir, _state_dir, conn, _reg) = sandbox("probe-gate");
+    let repos = [repo("a", "acme/a"), repo("b", "acme/b")];
+    let mut host = MockGitHost::new();
+    host.expect_my_teams()
+        .returning(|_| Err(HostError::Said("teams not answered".into())));
+
+    let TeamsByHost {
+        teams,
+        alive,
+        offline,
+    } = Repos::teams_by_host(&conn, &host, &repos, 1_800_000_000);
+    let gate = HostGate::new(alive, offline);
+
+    assert_eq!(teams.get(""), Some(&None));
+    assert!(matches!(gate.enter(""), Turn::Probe(_)));
 
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);

@@ -132,6 +132,7 @@ impl Repos {
             }
             let host_key = repo.host_or_default();
             if let Some(slugs) = Self::cached_teams(conn, host_key, now) {
+                alive.insert(repo.host.clone());
                 teams.insert(repo.host.clone(), Some(slugs));
                 continue;
             }

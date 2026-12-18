@@ -34,6 +34,10 @@ no line, or a file whose first heading differs from its line.
   A session that stops taking input now refuses new input at once instead of hanging.
   A transient socket accept error also no longer leaves a session unreachable.
 
+### A check reads its repos at once again
+
+- **Fixed** A check starts reading its first four repos together again, so it ends about 3 seconds sooner. The last release made it read the first repo alone.
+
 ### Buttons on a PR card no longer hold up other saves while GitHub answers
 
 - **Fixed** Post, Approve, Mark ready, Re-run, Reviewers, Send, Stop and Delete branch no longer make every other save wait while GitHub or a session answers.

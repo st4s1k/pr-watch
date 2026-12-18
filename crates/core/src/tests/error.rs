@@ -116,6 +116,14 @@ fn the_other_errors_keep_their_words() {
             .into(),
             "/s cannot be written: it is gone".into(),
         ),
+        (
+            EnvError::NotRead {
+                path: "/s".into(),
+                why: "half".into(),
+            }
+            .into(),
+            "/s cannot be read, so it is left as it is: half".into(),
+        ),
         (ConfigError::NoSetting.into(), "which setting?".into()),
         (
             ConfigError::NotSaved {
@@ -124,6 +132,14 @@ fn the_other_errors_keep_their_words() {
             }
             .into(),
             "/s is not saved: it is gone".into(),
+        ),
+        (
+            ConfigError::NotRead {
+                path: "/s".into(),
+                why: "half".into(),
+            }
+            .into(),
+            "/s cannot be read, so nothing is saved: half".into(),
         ),
         (
             OpenError::OpenerNotStarted(io()).into(),

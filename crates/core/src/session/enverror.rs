@@ -16,6 +16,8 @@ pub enum EnvError {
         #[source]
         why: std::io::Error,
     },
+    #[error("{} cannot be read, so it is left as it is: {why}", path.display())]
+    NotRead { path: PathBuf, why: String },
     #[error("no random bytes: {0}")]
     NoRandom(#[from] getrandom::Error),
     #[error(transparent)]

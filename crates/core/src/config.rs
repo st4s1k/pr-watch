@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::path::Path;
 use std::sync::Mutex;
 
 use serde::Deserialize;
@@ -44,10 +45,7 @@ impl Settings {
         let (file, Some((last, parents))) = (state.config(), path.split_last()) else {
             return Err(ConfigError::NoSetting);
         };
-        let mut config = Self::read(state);
-        if !config.is_object() {
-            config = serde_json::json!({});
-        }
+        let mut config = Self::load(&file)?.unwrap_or_else(|| serde_json::json!({}));
         let mut at = &mut config;
         for name in parents {
             if !at[*name].is_object() {
@@ -66,28 +64,52 @@ impl Settings {
             .map_err(|why| ConfigError::NotSaved { path: file, why })
     }
 
-    fn read(state: &StateDir) -> serde_json::Value {
-        Loads::note(Load::Config);
-        let Ok(text) = fs::read_to_string(state.config()) else {
-            Self::remember(state, None);
-            return serde_json::Value::default();
+    fn load(file: &Path) -> Result<Option<serde_json::Value>, ConfigError> {
+        let not_read = |why: String| ConfigError::NotRead {
+            path: file.to_path_buf(),
+            why,
+        };
+        let text = match fs::read_to_string(file) {
+            Ok(text) => text,
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(why) => return Err(not_read(why.to_string())),
         };
         match serde_json::from_str::<serde_json::Value>(&text) {
-            Ok(good) => {
+            Ok(good) if good.is_object() => Ok(Some(good)),
+            Ok(_) => Err(not_read("it is not a JSON object".to_string())),
+            Err(why) => Err(not_read(why.to_string())),
+        }
+    }
+
+    fn read(state: &StateDir) -> serde_json::Value {
+        Loads::note(Load::Config);
+        match Self::load(&state.config()) {
+            Ok(Some(good)) => {
                 Self::remember(state, Some(&good));
                 good
             }
-            Err(_) => LAST_GOOD
-                .lock()
-                .ok()
-                .and_then(|known| {
-                    known
-                        .iter()
-                        .find(|(folder, _)| folder == state)
-                        .map(|(_, good)| good.clone())
-                })
+            Ok(None) => {
+                Self::remember(state, None);
+                serde_json::Value::default()
+            }
+            Err(_) => Self::last_good(state)
+                .or_else(|| Self::from_backup(state))
                 .unwrap_or_default(),
         }
+    }
+
+    fn last_good(state: &StateDir) -> Option<serde_json::Value> {
+        let known = LAST_GOOD.lock().ok()?;
+        known
+            .iter()
+            .find(|(folder, _)| folder == state)
+            .map(|(_, good)| good.clone())
+    }
+
+    fn from_backup(state: &StateDir) -> Option<serde_json::Value> {
+        let good = Self::load(&state.config().with_extension("json.bak")).ok()??;
+        Self::remember(state, Some(&good));
+        Some(good)
     }
 
     fn remember(state: &StateDir, good: Option<&serde_json::Value>) {

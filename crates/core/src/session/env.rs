@@ -6,11 +6,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 const DOCKER_LIMIT: Duration = Duration::from_secs(5);
+const READ_TRIES: u32 = 5;
+const READ_WAIT: Duration = Duration::from_millis(200);
 
 use serde_json::{json, Map, Value};
 
 use super::EnvError;
 use crate::cli::Cli;
+use crate::filelock::FileLock;
 use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
 use prw_types::statedir::StateDir;
@@ -192,11 +195,12 @@ pub fn trust(folder: &Path) -> Result<(), EnvError> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let home = Computer::user_dir().ok_or(EnvError::NoUserHome)?;
     let file = home.join(".claude.json");
-    let mut kept: Value = fs::read_to_string(&file)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .filter(Value::is_object)
-        .unwrap_or_else(|| json!({}));
+    let lock_path = home.join(".claude.json.prw.lock");
+    let _lock = FileLock::wait(&lock_path).map_err(|why| EnvError::CannotWrite {
+        path: lock_path.clone(),
+        why: std::io::Error::other(why.to_string()),
+    })?;
+    let mut kept = read_claude_json(&file)?;
     let real = folder
         .canonicalize()
         .unwrap_or_else(|_| folder.to_path_buf());
@@ -220,6 +224,29 @@ pub fn trust(folder: &Path) -> Result<(), EnvError> {
             let _ = fs::remove_file(&temp);
             EnvError::CannotWrite { path: file, why }
         })
+}
+
+fn read_claude_json(file: &Path) -> Result<Value, EnvError> {
+    let mut tries = 1;
+    loop {
+        let why = match fs::read_to_string(file) {
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(json!({})),
+            Err(why) => why.to_string(),
+            Ok(text) => match serde_json::from_str::<Value>(&text) {
+                Ok(good) if good.is_object() => return Ok(good),
+                Ok(_) => "it is not a JSON object".to_string(),
+                Err(why) => why.to_string(),
+            },
+        };
+        if tries == READ_TRIES {
+            return Err(EnvError::NotRead {
+                path: file.to_path_buf(),
+                why,
+            });
+        }
+        tries += 1;
+        std::thread::sleep(READ_WAIT);
+    }
 }
 
 fn keep_permissions(existing: &Path, temp: &Path) -> std::io::Result<()> {

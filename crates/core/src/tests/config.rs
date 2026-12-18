@@ -1,7 +1,9 @@
 use super::Settings;
 use crate::githost::MergeMethod;
+use crate::ConfigError;
 use prw_types::gitlogin::GitLogin;
 use prw_types::reponame::RepoName;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 use std::collections::BTreeSet;
 
@@ -113,4 +115,71 @@ fn watched_ignores_top_level_me_and_resolves_login_per_host() {
     );
     assert_eq!(crate::login::Wrong::check(&account, &resolved[0]), Ok(()));
     assert_eq!(crate::login::Wrong::check(&account, &resolved[1]), Ok(()));
+}
+
+fn scratch_state(name: &str) -> StateDir {
+    let dir = std::env::temp_dir().join(format!("prw-config-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    StateDir::new(dir)
+}
+
+#[test]
+fn a_press_that_saves_does_not_write_over_a_config_that_does_not_parse() {
+    let state = scratch_state("put-invalid");
+    std::fs::write(state.config(), r#"{"repos": [{"repo": "acme/or"#).unwrap();
+
+    let result = Settings::put(&state, &["auto_review", "on"], json!(false));
+
+    assert!(matches!(result, Err(ConfigError::NotRead { .. })));
+    assert_eq!(
+        std::fs::read(state.config()).unwrap(),
+        br#"{"repos": [{"repo": "acme/or"#
+    );
+    let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
+}
+
+#[test]
+fn a_press_that_saves_does_not_write_over_a_config_that_is_not_an_object() {
+    let state = scratch_state("put-array");
+    std::fs::write(state.config(), "[1]").unwrap();
+
+    assert!(Settings::put(&state, &["auto_review", "on"], json!(false)).is_err());
+
+    assert_eq!(std::fs::read(state.config()).unwrap(), b"[1]");
+    let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
+}
+
+#[test]
+fn a_press_that_saves_makes_the_config_when_there_is_none() {
+    let state = scratch_state("put-missing");
+
+    Settings::put(&state, &["auto_review", "on"], json!(false)).unwrap();
+
+    assert!(!Settings::of(&state).auto_review());
+    let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
+}
+
+#[test]
+fn a_config_that_does_not_parse_gives_its_backup_at_start() {
+    let state = scratch_state("bak-good");
+    std::fs::write(state.config(), "{broken").unwrap();
+    std::fs::write(
+        state.config().with_extension("json.bak"),
+        r#"{"auto_review": {"on": false}}"#,
+    )
+    .unwrap();
+
+    assert!(!Settings::of(&state).auto_review());
+    let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
+}
+
+#[test]
+fn a_config_that_does_not_parse_and_has_no_backup_gives_the_defaults() {
+    let state = scratch_state("bak-none");
+    std::fs::write(state.config(), "{broken").unwrap();
+
+    assert!(Settings::of(&state).auto_review());
+    assert_eq!(std::fs::read(state.config()).unwrap(), b"{broken");
+    let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
 }

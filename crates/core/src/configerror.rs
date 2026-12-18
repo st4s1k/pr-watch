@@ -10,6 +10,8 @@ pub enum ConfigError {
         #[source]
         why: std::io::Error,
     },
+    #[error("{} cannot be read, so nothing is saved: {why}", path.display())]
+    NotRead { path: PathBuf, why: String },
     #[error("{step}: {why}")]
     Json {
         step: &'static str,

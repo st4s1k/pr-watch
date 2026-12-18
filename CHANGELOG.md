@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A settings file that cannot be read is never written over
+
+- **Fixed** A saved setting that meets a config.json it cannot read now says it was not saved and leaves the file as it is. At start the app takes the settings from config.json.bak when config.json is broken.
+- **Fixed** Starting a session no longer rewrites Claude Code's own ~/.claude.json when it cannot be read at that moment; it tries again for a second, then leaves the file alone. Two starts at once keep both trust marks.
+
 ### Start in my session, Claim, step owners and carried Jira moves no longer hold up other saves
 
 - **Fixed** Start in my session, Claim, giving a step to the agent or to you, and a Jira move that carries a part left by hand no longer make other saves wait while Jira or a session answers.

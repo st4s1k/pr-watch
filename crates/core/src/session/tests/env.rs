@@ -103,3 +103,103 @@ fn endpoint_times_out_without_hanging() {
     let _ = fs::remove_dir_all(&dir);
     assert_eq!(out, None);
 }
+
+#[test]
+fn trust_leaves_a_file_that_does_not_parse_as_it_was() {
+    let home = scratch_home("trust-invalid");
+    let file = home.join(".claude.json");
+    let folder = home.join("repo");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(&file, r#"{"oauthAccount": {"half"#).unwrap();
+
+    assert!(trust(&folder).is_err());
+
+    assert_eq!(fs::read(&file).unwrap(), br#"{"oauthAccount": {"half"#);
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn trust_leaves_a_file_that_is_not_an_object_as_it_was() {
+    let home = scratch_home("trust-array");
+    let file = home.join(".claude.json");
+    let folder = home.join("repo");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(&file, "[]").unwrap();
+
+    assert!(trust(&folder).is_err());
+
+    assert_eq!(fs::read(&file).unwrap(), b"[]");
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn trust_leaves_a_file_it_cannot_read_as_it_was() {
+    let home = scratch_home("trust-unreadable");
+    let file = home.join(".claude.json");
+    let folder = home.join("repo");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(&file, r#"{"keep": 1}"#).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
+
+    let result = trust(&folder);
+
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+    if fs::read(&file).is_ok() {
+        assert!(result.is_err());
+    }
+    assert_eq!(fs::read(&file).unwrap(), br#"{"keep": 1}"#);
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn two_trusts_at_once_both_keep_their_mark() {
+    let home = scratch_home("trust-parallel");
+    let file = home.join(".claude.json");
+    for round in 0..20 {
+        let first = home.join(format!("one-{round}"));
+        let second = home.join(format!("two-{round}"));
+        fs::create_dir_all(&first).unwrap();
+        fs::create_dir_all(&second).unwrap();
+        fs::write(&file, r#"{"keep": 1}"#).unwrap();
+        let (a, b) = (first.clone(), second.clone());
+        let one = std::thread::spawn(move || trust(&a).unwrap());
+        let two = std::thread::spawn(move || trust(&b).unwrap());
+        one.join().unwrap();
+        two.join().unwrap();
+        let kept: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+        for folder in [&first, &second] {
+            assert_eq!(
+                kept["projects"][folder.to_string_lossy().as_ref()]["hasTrustDialogAccepted"],
+                true,
+                "round {round}"
+            );
+        }
+        assert_eq!(kept["keep"], 1);
+    }
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn trust_waits_for_a_file_another_program_is_still_writing() {
+    let home = scratch_home("trust-retry");
+    let file = home.join(".claude.json");
+    let folder = home.join("repo");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(&file, r#"{"keep": "#).unwrap();
+    let late = file.clone();
+    let writer = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        fs::write(&late, r#"{"keep": 1}"#).unwrap();
+    });
+
+    trust(&folder).unwrap();
+
+    writer.join().unwrap();
+    let kept: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(kept["keep"], 1);
+    assert_eq!(
+        kept["projects"][folder.to_string_lossy().as_ref()]["hasTrustDialogAccepted"],
+        true
+    );
+    let _ = fs::remove_dir_all(&home);
+}

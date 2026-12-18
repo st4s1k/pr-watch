@@ -32,6 +32,9 @@ fn world(name: &str) -> World {
     std::fs::create_dir_all(&yours).unwrap();
     std::fs::write(yours.join("config.json"), "{}").unwrap();
     std::env::set_var("DOCKER_CONFIG", &yours);
+    let home = dir.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    std::env::set_var("HOME", &home);
     let conn = store::open(&dir.join("pr-watch.db")).unwrap();
     World { dir, conn }
 }

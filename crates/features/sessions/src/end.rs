@@ -76,7 +76,9 @@ impl Host for RealHost<'_> {
     }
 
     fn trust(&self, folder: &Path) {
-        let _ = env::trust(folder);
+        if let Err(why) = env::trust(folder) {
+            log::action(&format!("trust mark not saved: {why}"));
+        }
     }
 
     fn open(&self, session: &Record) -> Result<(), ClientError> {

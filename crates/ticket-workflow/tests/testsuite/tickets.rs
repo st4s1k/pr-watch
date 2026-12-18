@@ -1861,6 +1861,7 @@ mod tickets_folders {
         let mut child = Command::new("sh")
             .args(["-c", hook])
             .env("HOME", w.s.home())
+            .env_remove("PR_WATCH_DEV_HOME")
             .env("TMPDIR", "/var/empty")
             .stdin(Stdio::piped())
             .stdout(Stdio::null())

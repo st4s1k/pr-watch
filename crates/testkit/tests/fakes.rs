@@ -55,6 +55,23 @@ fn a_fake_that_is_built_goes_into_the_sandbox_bin() {
         .is_file());
 }
 
+#[cfg(unix)]
+#[test]
+fn sandbox_command_drops_parent_pr_watch_dev_home() {
+    let sandbox = Sandbox::new("");
+    let prev = std::env::var_os("PR_WATCH_DEV_HOME");
+    std::env::set_var("PR_WATCH_DEV_HOME", "/x");
+    let mut cmd = sandbox.command(std::path::Path::new("/bin/sh"));
+    cmd.args(["-c", "printf '%s' \"${PR_WATCH_DEV_HOME:-}\""]);
+    let out = cmd.output().expect("sh runs");
+    match prev {
+        Some(v) => std::env::set_var("PR_WATCH_DEV_HOME", v),
+        None => std::env::remove_var("PR_WATCH_DEV_HOME"),
+    }
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "");
+}
+
 fn raw_get(url: &str, path: &str) -> Result<(u16, Vec<u8>), String> {
     let addr = url.trim_start_matches("http://");
     let mut stream = TcpStream::connect(addr).map_err(|why| format!("connect: {why}"))?;

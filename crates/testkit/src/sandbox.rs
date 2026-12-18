@@ -328,7 +328,8 @@ impl Sandbox {
             .env("FAKE_AGY_LOGGED_OUT", "1")
             .env("GIT_ALLOW_PROTOCOL", "file")
             .env_remove("PRW_PLAN_ADDRESS")
-            .env_remove("PRW_NOW");
+            .env_remove("PRW_NOW")
+            .env_remove("PR_WATCH_DEV_HOME");
         for (name, _) in QUIET_START {
             command.env_remove(name);
         }

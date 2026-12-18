@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn named_takes_full_paths_only() {
+    std::env::remove_var("PR_WATCH_DEV_HOME");
     let home = Path::new("/Users/you");
     let text = "See `~/.pr-watch-dev/mockups/card/before.png` and after.png (or ~/.pr-watch-dev/mockups/card/after.png).";
     assert_eq!(
@@ -21,6 +22,7 @@ fn named_takes_full_paths_only() {
 
 #[test]
 fn named_takes_each_path_once() {
+    std::env::remove_var("PR_WATCH_DEV_HOME");
     let home = Path::new("/Users/you");
     let text = "First ~/.pr-watch-dev/mockups/a.png, then `~/.pr-watch-dev/mockups/a.png` again.";
     assert_eq!(

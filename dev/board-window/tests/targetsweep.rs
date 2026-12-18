@@ -154,7 +154,7 @@ fn folder(at: &Path) -> PathBuf {
 }
 
 fn cargo(ws: &Path, what: &[&str]) {
-    let cargo = PathBuf::from(std::env::var("HOME").unwrap()).join(".cargo/bin/cargo");
+    let cargo = prw_dev::ship::cargo::Cargo::home().join("bin/cargo");
     let ran = Command::new(cargo)
         .args(what)
         .current_dir(ws)
@@ -200,9 +200,10 @@ fn app(ws: &Path, gone: bool) {
     ignore = "macOS only: cargo-sweep is installed on the Mac only"
 )]
 fn a_dependency_three_builds_used_stays_and_a_dropped_one_goes() {
-    let home = PathBuf::from(std::env::var("HOME").unwrap());
     assert!(
-        home.join(".cargo/bin/cargo-sweep").exists(),
+        prw_dev::ship::cargo::Cargo::home()
+            .join("bin/cargo-sweep")
+            .exists(),
         "cargo-sweep is not installed: prw-dev run setup rust"
     );
     let dir = temp("real");

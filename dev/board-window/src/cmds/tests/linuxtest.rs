@@ -1,5 +1,4 @@
 use super::*;
-use crate::cmds::devhome::DevHome;
 use crate::cmds::windowstest::SESSION_PREFIX;
 use crate::control::HostSessions;
 
@@ -10,7 +9,7 @@ fn long_folder(letter: char, tail: &str) -> PathBuf {
 
 #[test]
 fn a_long_folder_name_keeps_its_session_socket_under_the_limit() {
-    let sessions = HostSessions::direct_at(DevHome::mac().join("h"));
+    let sessions = HostSessions::direct_at(PathBuf::from("/Users/developer/.pr-watch-dev/h"));
     for lane in ["tools", "refactor"] {
         let name = named(SESSION_PREFIX, lane, &long_folder('a', ""));
         assert_eq!(sessions.sock_path_refusal(&name), None, "{name}");

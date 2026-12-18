@@ -24,6 +24,7 @@ fn only_new_app_and_ticketboard_releases_are_noted() {
 
 #[test]
 fn drawn_picture_waits_surface_in_notifications_with_clickable_link() {
+    std::env::remove_var("PR_WATCH_DEV_HOME");
     let home = Path::new("/Users/you");
     let pic = "~/.pr-watch-dev/mockups/card/after.png";
     let drawn = QueueRow {

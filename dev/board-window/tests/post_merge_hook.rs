@@ -372,6 +372,8 @@ fn live_after(c: &Clone, cargo: i32, words: &[&str]) -> (Option<i32>, String) {
         .args(["run", "live-after", "abc1234"])
         .args(words)
         .env_remove("RUSTC_WRAPPER")
+        .env_remove("CARGO_HOME")
+        .env_remove("PR_WATCH_DEV_HOME")
         .env("HOME", &home)
         .env("PR_WATCH_TOOLS", c.repo.join("dev"));
     let out = program.output().unwrap();

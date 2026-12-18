@@ -437,7 +437,12 @@ impl Cargo<'_> {
     }
 
     pub fn home() -> PathBuf {
-        PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo")
+        std::env::var_os("CARGO_HOME")
+            .filter(|dir| !dir.is_empty())
+            .map_or_else(
+                || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo"),
+                PathBuf::from,
+            )
     }
 
     pub fn slots_beside(first: &Path) -> [PathBuf; 2] {

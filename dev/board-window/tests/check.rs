@@ -177,6 +177,8 @@ impl Made {
             .env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR"));
         check
             .env("HOME", self.root.join("../home"))
+            .env_remove("CARGO_HOME")
+            .env_remove("PR_WATCH_DEV_HOME")
             .env_remove(Process::SLOT_HELD);
         let out = check.envs(env.iter().copied()).output().unwrap();
         Ran {

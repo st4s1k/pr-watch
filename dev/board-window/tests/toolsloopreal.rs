@@ -247,6 +247,7 @@ fn draw_line(ship: &Ship, id: &str, brief: &str) -> bool {
 }
 
 fn with_pictures(name: &str) -> (World, Real) {
+    std::env::remove_var("PR_WATCH_DEV_HOME");
     let (w, real) = made(name);
     real.ship.borrow_mut().home = w.tmp.join("home");
     fs::create_dir_all(&real.ship.borrow().home).unwrap();

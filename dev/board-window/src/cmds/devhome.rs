@@ -11,7 +11,9 @@ impl DevHome {
 
     pub fn mac_for(home: &Path) -> DevHome {
         let named = std::env::var_os("PR_WATCH_DEV_HOME").filter(|dir| !dir.is_empty());
-        DevHome(named.map_or_else(|| home.join(".pr-watch-dev"), PathBuf::from))
+        Self::guard(DevHome(
+            named.map_or_else(|| home.join(".pr-watch-dev"), PathBuf::from),
+        ))
     }
 
     pub fn mac() -> DevHome {
@@ -24,17 +26,64 @@ impl DevHome {
     pub fn of(tools: impl AsRef<Path>) -> DevHome {
         let tools = tools.as_ref();
         if !tools.join("board-window/Cargo.toml").is_file() {
-            return DevHome(tools.to_path_buf());
+            return Self::guard(DevHome(tools.to_path_buf()));
         }
         if !tools.join("../.git").is_dir() {
-            return DevHome(tools.join("board-window/target/dev-home"));
+            return Self::guard(DevHome(tools.join("board-window/target/dev-home")));
         }
         let mac = Self::mac();
         if mac.join("state").exists() || !tools.join("state").exists() {
             mac
         } else {
-            DevHome(tools.to_path_buf())
+            Self::guard(DevHome(tools.to_path_buf()))
         }
+    }
+
+    #[cfg(unix)]
+    pub fn real_user_home() -> Option<PathBuf> {
+        use std::ffi::{CStr, OsStr};
+        use std::os::unix::ffi::OsStrExt;
+        let bytes = unsafe {
+            let entry = libc::getpwuid(libc::getuid());
+            if entry.is_null() || (*entry).pw_dir.is_null() {
+                return None;
+            }
+            CStr::from_ptr((*entry).pw_dir).to_bytes().to_vec()
+        };
+        Some(PathBuf::from(OsStr::from_bytes(&bytes)))
+    }
+
+    #[cfg(not(unix))]
+    pub fn real_user_home() -> Option<PathBuf> {
+        None
+    }
+
+    fn in_test() -> bool {
+        cfg!(test) || std::env::var_os("NEXTEST_RUN_ID").is_some_and(|id| !id.is_empty())
+    }
+
+    fn is_real(path: &Path, real: &Path) -> bool {
+        if path == real || path.starts_with(real) {
+            return true;
+        }
+        match (std::fs::canonicalize(path), std::fs::canonicalize(real)) {
+            (Ok(left), Ok(right)) => left == right || left.starts_with(&right),
+            _ => false,
+        }
+    }
+
+    fn guard(home: DevHome) -> DevHome {
+        if Self::in_test() {
+            if let Some(real_home) = Self::real_user_home() {
+                let real = real_home.join(".pr-watch-dev");
+                assert!(
+                    !Self::is_real(&home.0, &real),
+                    "test resolved real dev home: {}",
+                    home.0.display()
+                );
+            }
+        }
+        home
     }
 
     pub fn save_tools(&self, tools: &Path) -> std::io::Result<()> {

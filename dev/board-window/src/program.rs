@@ -27,7 +27,7 @@ impl Program {
     }
 
     pub fn cargo() -> PathBuf {
-        PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin/cargo")
+        crate::ship::cargo::Cargo::home().join("bin/cargo")
     }
 
     pub fn cargo_of_env() -> PathBuf {

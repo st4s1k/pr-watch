@@ -106,3 +106,49 @@ fn a_clone_takes_the_home_only_once_its_state_is_there() {
     gate_set(&tools, &home);
     assert!(home.join("state/gate.json").is_file());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_test_gets_a_temp_dev_home_even_after_removing_pr_watch_dev_home() {
+    let real = prw_dev::cmds::devhome::DevHome::real_user_home()
+        .unwrap()
+        .join(".pr-watch-dev");
+    let first = prw_dev::cmds::devhome::DevHome::mac();
+    assert_ne!(first.as_ref(), real.as_path());
+    std::env::remove_var("PR_WATCH_DEV_HOME");
+    let second = prw_dev::cmds::devhome::DevHome::mac();
+    assert_ne!(second.as_ref(), real.as_path());
+}
+
+#[cfg(unix)]
+#[test]
+fn the_guard_panics_naming_the_path_when_a_test_resolves_real_dev_home() {
+    let real_home = prw_dev::cmds::devhome::DevHome::real_user_home().unwrap();
+    let real = real_home.join(".pr-watch-dev");
+    let prev_home = std::env::var_os("HOME");
+    let prev_dev = std::env::var_os("PR_WATCH_DEV_HOME");
+    std::env::set_var("HOME", &real_home);
+    std::env::remove_var("PR_WATCH_DEV_HOME");
+    let hit = std::panic::catch_unwind(prw_dev::cmds::devhome::DevHome::mac);
+    match prev_home {
+        Some(v) => std::env::set_var("HOME", v),
+        None => std::env::remove_var("HOME"),
+    }
+    match prev_dev {
+        Some(v) => std::env::set_var("PR_WATCH_DEV_HOME", v),
+        None => std::env::remove_var("PR_WATCH_DEV_HOME"),
+    }
+    let Err(payload) = hit else {
+        panic!("expected guard panic for {}", real.display());
+    };
+    let text = payload
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| payload.downcast_ref::<&str>().copied())
+        .unwrap_or_default();
+    assert!(
+        text.contains(&real.display().to_string()),
+        "guard panic must name {}: {text}",
+        real.display()
+    );
+}

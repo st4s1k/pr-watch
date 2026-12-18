@@ -207,7 +207,8 @@ A job cut at the 45 minute limit is read like a failed one: when its log holds f
   (`board-window/src/cmds/devhome.rs`): in the clone this Mac's folder (`PR_WATCH_DEV_HOME` names another) once its `state/` is there, until then
   the clone's own; in a worktree its own `board-window/target/dev-home`, so a build never writes this Mac's; in a test world with no
   `board-window/Cargo.toml` the tools folder itself. The words files (`strings.txt`, `neutral-words.local.txt`) and a mockup path
-  in an item are this Mac's always (`DevHome::mac()`).
+  in an item are this Mac's always (`DevHome::mac()`). Each board-window test run gets a fresh temp `HOME` and `PR_WATCH_DEV_HOME`
+  from the nextest setup script (`board-window/.config/nextest.toml`). `DevHome` panics when a test resolves this Mac's `~/.pr-watch-dev`.
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
   `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`, `queue-add` and `unpark` run whole in `prw-dev`
   (`board-window/src/queue/`: `mod.rs` the verbs of `Queue` (a new item and its place, replace, fold, the moves, the sync of files written by hand), `branch.rs` git on the branch,

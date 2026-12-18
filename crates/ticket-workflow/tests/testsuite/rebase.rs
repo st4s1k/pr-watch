@@ -410,6 +410,7 @@ pub(crate) mod pr_rebase {
             .args(["rebase", "-q", "refs/remotes/origin/main"])
             .current_dir(&folder)
             .env("HOME", w.s.home())
+            .env_remove("PR_WATCH_DEV_HOME")
             .output()
             .unwrap();
         assert!(!stopped.status.success(), "the rebase stops on b.txt");

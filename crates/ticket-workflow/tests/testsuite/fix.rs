@@ -2096,6 +2096,7 @@ mod fix_start_stopped_rebase {
             .args(["rebase", "-q", &other])
             .current_dir(folder)
             .env("HOME", w.s.home())
+            .env_remove("PR_WATCH_DEV_HOME")
             .output()
             .unwrap();
         assert!(!stopped.status.success(), "the rebase stops on b.txt");

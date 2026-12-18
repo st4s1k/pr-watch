@@ -38,6 +38,7 @@ fn yes_is_an_action_only_when_a_row_is_drawn() {
 
 #[test]
 fn missing_path_line_drops_once_file_exists_on_disk() {
+    std::env::remove_var("PR_WATCH_DEV_HOME");
     let home = std::env::temp_dir().join(format!("prw-queuecard-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     let drawn_path = "~/.pr-watch-dev/mockups/card/drawn.png";

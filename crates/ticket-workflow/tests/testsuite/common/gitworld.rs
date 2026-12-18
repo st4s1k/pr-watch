@@ -15,6 +15,7 @@ pub fn git(s: &Sandbox, dir: &Path, args: &[&str]) -> String {
         .args(args)
         .current_dir(dir)
         .env("HOME", s.home())
+        .env_remove("PR_WATCH_DEV_HOME")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()
         .expect("git runs");

@@ -28,7 +28,8 @@ fn setup(top: &Path, repo: &Path, part: &str, env: &[(&str, &str)]) -> Output {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
     cmd.args(["run", "setup", part])
         .env("PR_WATCH_TOOLS", repo.join("dev"))
-        .env("HOME", top.join("home"));
+        .env("HOME", top.join("home"))
+        .env_remove("PR_WATCH_DEV_HOME");
     for (key, _) in std::env::vars() {
         if key.starts_with("GIT_") {
             cmd.env_remove(key);

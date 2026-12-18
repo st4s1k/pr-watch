@@ -1,42 +1,40 @@
-use crate::panelstate::{PanelGo, PanelState};
-use crate::panelview::PanelView;
+use crate::panelhandover::{Handed, PanelHandover, PanelSaid};
+use crate::panelstate::PanelState;
 use crate::tray::Click;
-use eframe::egui::{self, Context, Key, Pos2, Vec2, ViewportBuilder, ViewportCommand, ViewportId};
+use eframe::egui::mutex::Mutex;
+use eframe::egui::{Context, Pos2, Vec2, ViewportBuilder, ViewportCommand, ViewportId};
 use prw_ui::theme;
+use std::sync::Arc;
 
 const REOPEN_AFTER: f64 = 0.3;
 
-pub struct PanelShown {
-    pub go: Option<PanelGo>,
-    pub close: bool,
-}
-
 pub struct PanelWindow {
     spot: Pos2,
-    height: f32,
-    seen_focus: bool,
     closed_at: f64,
+    handover: Arc<Mutex<PanelHandover>>,
 }
 
 impl Default for PanelWindow {
     fn default() -> Self {
         PanelWindow {
             spot: Pos2::ZERO,
-            height: theme::PANEL_WIDTH,
-            seen_focus: false,
             closed_at: f64::NEG_INFINITY,
+            handover: Arc::default(),
         }
     }
 }
 
 impl PanelWindow {
+    fn id() -> ViewportId {
+        ViewportId::from_hash_of("prw menu-bar panel")
+    }
+
     pub fn just_closed(&self, now: f64) -> bool {
         now - self.closed_at < REOPEN_AFTER
     }
 
     pub fn closed(&mut self, now: f64) {
         self.closed_at = now;
-        self.seen_focus = false;
     }
 
     pub fn place(&mut self, click: Click, ctx: &Context) {
@@ -51,53 +49,36 @@ impl PanelWindow {
             x.max(theme::PANEL_EDGE),
             (click.y + click.height) / scale + theme::PANEL_GAP,
         );
-        self.seen_focus = false;
     }
 
-    pub fn show(&mut self, ctx: &Context, state: &PanelState, checking: bool) -> PanelShown {
+    pub fn said(&mut self) -> PanelSaid {
+        self.handover.lock().take()
+    }
+
+    pub fn show(&mut self, ctx: &Context, state: &PanelState, checking: bool) {
         crate::profile_fn!();
+        if ctx.cumulative_pass_nr() == 0 || (!state.open && ctx.embed_viewports()) {
+            return;
+        }
+        let handed = self.handover.lock().hand(state, checking);
         let builder = ViewportBuilder::default()
             .with_title("PR Watch")
-            .with_inner_size(Vec2::new(theme::PANEL_WIDTH, self.height))
-            .with_position(self.spot)
+            .with_inner_size(Vec2::splat(theme::PANEL_WIDTH))
             .with_decorations(false)
             .with_resizable(false)
             .with_always_on_top()
-            .with_taskbar(false);
-        let (mut seen, mut height) = (self.seen_focus, self.height);
-        let mut close = false;
-        let mut go = None;
-        ctx.show_viewport_immediate(
-            ViewportId::from_hash_of("prw menu-bar panel"),
-            builder,
-            |ui, _| {
-                go = PanelView::show(ui, state, checking);
-                let (focused, escape, asked) = ui.input(|i| {
-                    (
-                        i.viewport().focused,
-                        i.key_pressed(Key::Escape),
-                        i.viewport().close_requested(),
-                    )
-                });
-                match focused {
-                    Some(true) => seen = true,
-                    Some(false) if seen => close = true,
-                    _ => {}
-                }
-                close |= escape || asked;
-                let wanted = ui.min_rect().height();
-                if (wanted - height).abs() > 0.5 {
-                    height = wanted;
-                    ui.ctx()
-                        .send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(
-                            theme::PANEL_WIDTH,
-                            wanted,
-                        )));
-                }
-            },
-        );
-        self.seen_focus = seen;
-        self.height = height;
-        PanelShown { go, close }
+            .with_taskbar(false)
+            .with_visible(state.open);
+        let handover = Arc::clone(&self.handover);
+        ctx.show_viewport_deferred(Self::id(), builder, move |ui, _| {
+            handover.lock().draw(ui);
+        });
+        if handed == Handed::Opened {
+            ctx.send_viewport_cmd_to(Self::id(), ViewportCommand::OuterPosition(self.spot));
+            ctx.send_viewport_cmd_to(Self::id(), ViewportCommand::Focus);
+        }
+        if handed != Handed::Same {
+            ctx.request_repaint_of(Self::id());
+        }
     }
 }

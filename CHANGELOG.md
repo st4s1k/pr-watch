@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The menu-bar panel opens at once, also after a break
+
+- **Fixed** A click on the menu-bar icon now shows the panel at once, the first time and every time after, also when the Mac was away. Before, each click made a new panel window and the main window stood still for 0.2 to 1.4 s. The panel window is now made once, hidden, shortly after the app starts, and only hidden when it closes.
+
 ### Push, rebase, merge, fix, and reviews pass one bundle of tools
 
 - **Changed** Nothing changes for you. Five workflow steps now pass their shared tools as one bundle instead of separate fields.

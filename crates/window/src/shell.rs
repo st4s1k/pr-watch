@@ -392,6 +392,11 @@ impl ShellHost {
             #[cfg(feature = "dev")]
             dev_tray,
         );
+        let said = self.panel_window.said();
+        if said.close && panel.open {
+            self.close_panel(panel, now);
+        }
+        let outside = said.go.and_then(|go| panel.go(go, prw));
         if let Some(click) = events.clicked {
             if panel.open {
                 self.close_panel(panel, now);
@@ -400,16 +405,7 @@ impl ShellHost {
                 panel.open();
             }
         }
-        let mut outside = None;
-        if panel.open {
-            let shown = self.panel_window.show(ctx, panel, checking);
-            if shown.close {
-                self.close_panel(panel, now);
-            }
-            if let Some(go) = shown.go {
-                outside = panel.go(go, prw);
-            }
-        }
+        self.panel_window.show(ctx, panel, checking);
         PanelFrame {
             chosen: events.chosen,
             outside,

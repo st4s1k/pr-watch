@@ -185,6 +185,27 @@ impl PanelState {
         self.asking = None;
     }
 
+    #[must_use]
+    pub fn shown_copy(&self) -> PanelState {
+        PanelState {
+            answer: self.answer.clone(),
+            failed: self.failed.clone(),
+            lost: self.lost.clone(),
+            open: self.open,
+            pick: self.pick.clone(),
+            asking: self.asking,
+            ..PanelState::default()
+        }
+    }
+
+    pub fn shows_same(&self, other: &PanelState) -> bool {
+        self.answer == other.answer
+            && self.failed == other.failed
+            && self.lost == other.lost
+            && self.pick == other.pick
+            && self.asking == other.asking
+    }
+
     pub fn sync_pick(&mut self) {
         let Some(answer) = &self.answer else {
             return;

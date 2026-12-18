@@ -83,6 +83,7 @@ mod myprs;
 mod mytickets;
 mod narrow;
 mod panelclose;
+mod panelkept;
 mod pending;
 mod picturedialog;
 #[cfg(feature = "dev")]

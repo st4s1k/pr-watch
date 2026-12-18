@@ -124,6 +124,7 @@ pub mod pane;
 pub mod panehead;
 pub mod panel;
 pub mod panelgrip;
+pub mod panelhandover;
 pub mod panelsizes;
 pub mod panelstate;
 pub mod panelview;

@@ -8,12 +8,15 @@ use crate::expand::Comments;
 use crate::fields::Fields;
 use crate::health::Health;
 use crate::history::HistoryAnswer;
+use crate::layout::{LayoutStore, MemLayoutStore};
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::merged::{MergedAnswer, MergedPress};
 use crate::minepress::MinePress;
 use crate::myprs::MyPrs;
 use crate::panel::{PanelAnswer, PanelPress};
 use crate::pending::{Control, Flight, Intent, Listed};
+#[cfg(feature = "dev")]
+use crate::profile::{MemProfileStore, ProfileStore};
 use crate::queue::QueueAnswer;
 use crate::queuepress::QueuePress;
 use crate::rebaseask::RebaseFacts;
@@ -29,7 +32,12 @@ use crate::welcome::Welcome;
 use crate::whatsnew::WhatsNew;
 use prw_types::prkey::{PrKey, PrNumber};
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
+
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct ReadFileError(pub String);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CardAction {
@@ -610,4 +618,17 @@ pub trait Prw {
     fn draw_lag(&self, _key: &str, _state: &str, _gap_secs: i64) {}
 
     fn drawn(&self) {}
+
+    fn read_file(&self, _path: PathBuf) -> Receiver<Result<Vec<u8>, ReadFileError>> {
+        never()
+    }
+
+    fn layout_store(&self, _path: PathBuf) -> Box<dyn LayoutStore> {
+        Box::new(MemLayoutStore)
+    }
+
+    #[cfg(feature = "dev")]
+    fn profile_store(&self, _path: PathBuf) -> Box<dyn ProfileStore> {
+        Box::new(MemProfileStore::default())
+    }
 }

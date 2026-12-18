@@ -575,7 +575,7 @@ fn snapshot_cards_match_recorded_world() {
     let h = common::drawn_from(board, common::WIDE);
     let mut labels: Vec<String> = h
         .query_all(By::new())
-        .filter_map(|n| n.accesskit_node().label().map(String::from))
+        .filter_map(|n| n.accesskit_node().label())
         .collect();
     labels.sort();
     assert_eq!(labels, EXPECTED_LABELS);
@@ -668,4 +668,22 @@ fn sixty_frames_with_large_reading_stay_under_50ms() {
         worst < Duration::from_millis(50),
         "slowest tick+draw took {worst:?}"
     );
+}
+
+#[test]
+fn snapshot_same_detects_load_limit_change() {
+    let a = Snapshot::of(&common::saved());
+    let mut b = a.clone();
+    b.load_limit = Some(12.0);
+    assert!(
+        !a.same(&b),
+        "changing load_limit from None to Some must count as different"
+    );
+    let mut c = b.clone();
+    c.load_limit = Some(16.0);
+    assert!(
+        !b.same(&c),
+        "changing load_limit value must count as different"
+    );
+    assert!(b.same(&b));
 }

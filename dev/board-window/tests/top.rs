@@ -175,7 +175,8 @@ fn pictures_of_the_update_item() {
     ];
     for (n, (newer, auto, failed, building, open, hover)) in states.into_iter().enumerate() {
         let mut h = board(WIDE);
-        h.state_mut().snap = std::sync::Arc::new(prw_dev::snapshot::Snapshot::empty());
+        h.state_mut().snap =
+            std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(&serde_json::json!({})));
         h.state().restart.newer.set(newer);
         h.state_mut().restart.tried = Some("x".into());
         h.state_mut().switches.insert("Auto-update".into(), auto);

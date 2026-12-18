@@ -3,7 +3,6 @@ use crate::framelayout::FrameLayout;
 use crate::keptframe::KeptFrame;
 use serde::Deserialize;
 use serde_json::Value;
-use std::path::PathBuf;
 
 #[derive(Deserialize)]
 struct Kept {
@@ -11,8 +10,23 @@ struct Kept {
     folds: Folds,
 }
 
+pub trait LayoutStore: Send + Sync {
+    fn read(&self) -> Option<String>;
+    fn write(&self, json: String);
+}
+
+pub struct MemLayoutStore;
+
+impl LayoutStore for MemLayoutStore {
+    fn read(&self) -> Option<String> {
+        None
+    }
+
+    fn write(&self, _json: String) {}
+}
+
 pub struct Layout {
-    file: PathBuf,
+    store: Box<dyn LayoutStore>,
     kept: Option<(FrameLayout, Folds)>,
 }
 
@@ -23,8 +37,8 @@ impl Layout {
             .map(KeptFrame::into_frame)
     }
 
-    pub fn open(file: PathBuf) -> (Layout, FrameLayout, Folds) {
-        let text = std::fs::read_to_string(&file).ok();
+    pub fn open(store: Box<dyn LayoutStore>) -> (Layout, FrameLayout, Folds) {
+        let text = store.read();
         let raw = text
             .as_deref()
             .and_then(|json| serde_json::from_str::<Value>(json).ok());
@@ -39,7 +53,7 @@ impl Layout {
         let read_frame = raw
             .as_ref()
             .and_then(|_| text.as_deref().and_then(Self::frame_of));
-        let mut layout = Layout { file, kept: None };
+        let mut layout = Layout { store, kept: None };
         let frame = if let Some(mut frame) = read_frame {
             frame.normalize();
             let now = Self::value(&frame, &folds);
@@ -76,25 +90,7 @@ impl Layout {
         {
             return;
         }
-        if self
-            .replace_file(&Self::value(frame, folds).to_string())
-            .is_ok()
-        {
-            self.kept = Some((frame.clone(), folds.clone()));
-        }
-    }
-
-    fn replace_file(&self, json: &str) -> std::io::Result<()> {
-        if let Some(dir) = self.file.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let mut own = self.file.clone().into_os_string();
-        own.push(format!(".{}.tmp", std::process::id()));
-        let own = PathBuf::from(own);
-        let moved = std::fs::write(&own, json).and_then(|()| std::fs::rename(&own, &self.file));
-        if moved.is_err() {
-            let _ = std::fs::remove_file(&own);
-        }
-        moved
+        self.store.write(Self::value(frame, folds).to_string());
+        self.kept = Some((frame.clone(), folds.clone()));
     }
 }

@@ -1,5 +1,5 @@
-use crate::screen::{layout, median, Screen};
-use prw_window::profile::Profiler;
+use crate::screen::{median, Screen};
+use prw_window::profile::{MemProfileStore, Profiler};
 use prw_window::profilecost::Cost;
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -14,7 +14,7 @@ pub struct Measured {
 
 impl Measured {
     pub fn of(screen: &Screen) -> Measured {
-        let mut profiler = Profiler::new(layout("measured"));
+        let mut profiler = Profiler::new(Box::new(MemProfileStore::default()));
         let mut shown = screen.warmed();
         profiler.toggle();
         let mut times = Vec::new();

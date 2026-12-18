@@ -65,7 +65,13 @@ impl<'a> SectionView<'a> {
             let one = self.setting(setting, &raw, &defaults, statuses, &settings);
             sections.entry(setting.section).or_default().push(one);
         }
-        json!({"sections": sections})
+        json!({
+            "sections": sections,
+            "models": {
+                "claude": Models::claude(),
+                "agy": Models::of(Cli::Agy, self.state_dir),
+            }
+        })
     }
 
     fn shown(setting: &Setting, jira: bool, used: &[Cli]) -> bool {

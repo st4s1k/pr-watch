@@ -8,7 +8,6 @@ use resvg::usvg::{Options, Tree};
 use std::collections::btree_map::Entry;
 use std::collections::BTreeMap;
 use std::fmt;
-use std::fs;
 use std::path::Path;
 
 const ICNS_CHUNKS: [([u8; 4], u32); 10] = [
@@ -152,12 +151,11 @@ impl AppIcon {
         }
     }
 
-    pub fn write_png(path: &Path, size: u32) -> Result<(), IconError> {
-        let png = Self::render_png(Self::active_svg(), size)?;
-        Self::save_bytes(path, &png)
+    pub fn encode_png(size: u32) -> Result<Vec<u8>, IconError> {
+        Self::render_png(Self::active_svg(), size)
     }
 
-    pub fn write_icns(path: &Path) -> Result<(), IconError> {
+    pub fn encode_icns() -> Result<Vec<u8>, IconError> {
         let mut rendered: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
         for (_, size) in ICNS_CHUNKS {
             if let Entry::Vacant(slot) = rendered.entry(size) {
@@ -179,10 +177,10 @@ impl AppIcon {
             out.extend_from_slice(&chunk_len.to_be_bytes());
             out.extend_from_slice(png);
         }
-        Self::save_bytes(path, &out)
+        Ok(out)
     }
 
-    pub fn write_ico(path: &Path) -> Result<(), IconError> {
+    pub fn encode_ico() -> Result<Vec<u8>, IconError> {
         let mut frames = Vec::with_capacity(ICO_SIZES.len());
         for size in ICO_SIZES {
             let png = Self::render_png(Self::active_svg(), size)?;
@@ -195,30 +193,22 @@ impl AppIcon {
         }
         let mut out = Vec::new();
         IcoEncoder::new(&mut out).encode_images(&frames)?;
-        Self::save_bytes(path, &out)
+        Ok(out)
     }
 
-    pub fn write_file(path: &Path, size: Option<u32>) -> Result<(), IconError> {
+    pub fn encode_file(path: &Path, size: Option<u32>) -> Result<Vec<u8>, IconError> {
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or_default();
         if ext.eq_ignore_ascii_case("icns") {
-            Self::write_icns(path)
+            Self::encode_icns()
         } else if ext.eq_ignore_ascii_case("ico") {
-            Self::write_ico(path)
+            Self::encode_ico()
         } else if ext.eq_ignore_ascii_case("png") {
-            Self::write_png(path, size.unwrap_or(DEFAULT_PNG_SIZE))
+            Self::encode_png(size.unwrap_or(DEFAULT_PNG_SIZE))
         } else {
             Err(IconError::UnsupportedFormat(ext.to_string()))
         }
-    }
-
-    fn save_bytes(path: &Path, bytes: &[u8]) -> Result<(), IconError> {
-        if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(path, bytes)?;
-        Ok(())
     }
 }

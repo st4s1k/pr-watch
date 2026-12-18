@@ -166,7 +166,7 @@ impl Board {
                 }
             }
         });
-        let base = Arc::new(Snapshot::of(&read));
+        let base = Arc::new(Snapshot::of_owned(read));
         Board {
             snap: Arc::clone(&base),
             base,
@@ -374,12 +374,12 @@ impl Board {
                     if next_arc.topics.is_some()
                         && (self.topics.is_none() || self.base.topics != next_arc.topics)
                     {
-                        self.topics = (*next_arc.topics).clone();
+                        self.topics.clone_from(&next_arc.topics);
                     }
                     if next_arc.digs.is_some()
                         && (self.digs.is_none() || self.base.digs != next_arc.digs)
                     {
-                        self.digs = (*next_arc.digs).clone();
+                        self.digs.clone_from(&next_arc.digs);
                     }
                 } else {
                     self.topics = None;

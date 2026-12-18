@@ -81,11 +81,9 @@ impl Quit {
 
     pub fn on_exit(&mut self, around: &dyn Around) {
         match std::mem::replace(&mut self.state, State::Stopped) {
-            State::Running => {
-                let _ = around.stop_everything("window close").recv();
-            }
+            State::Running => around.wait_exit(None, "window close"),
             State::Stopping { done, .. } | State::Leaving { done } => {
-                let _ = done.recv();
+                around.wait_exit(Some(done), "window close");
             }
             State::Stopped => {}
         }

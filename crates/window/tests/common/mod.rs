@@ -12,9 +12,11 @@ use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::claimask::ClaimQuestion;
 use prw_window::expand::Comments;
+use prw_window::layout::LayoutStore;
+use prw_window::loginitem::AskedStore;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw, Told};
+use prw_window::prw::{CardAction, Prw, ReadFileError, Told};
 use prw_window::stages::StagesAnswer;
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
@@ -24,6 +26,74 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
+
+pub struct FileLayoutStore(pub PathBuf);
+
+impl LayoutStore for FileLayoutStore {
+    fn read(&self) -> Option<String> {
+        std::fs::read_to_string(&self.0).ok()
+    }
+
+    fn write(&self, json: String) {
+        if let Some(dir) = self.0.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let mut own = self.0.clone().into_os_string();
+        own.push(format!(".{}.tmp", std::process::id()));
+        let own = PathBuf::from(own);
+        let moved = std::fs::write(&own, json).and_then(|()| std::fs::rename(&own, &self.0));
+        if moved.is_err() {
+            let _ = std::fs::remove_file(&own);
+        }
+    }
+}
+
+pub struct FileAsked(pub PathBuf);
+
+impl AskedStore for FileAsked {
+    fn exists(&self) -> bool {
+        self.0.exists()
+    }
+
+    fn mark(&self) {
+        if let Some(dir) = self.0.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(&self.0, "");
+    }
+
+    fn clear(&self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+#[cfg(feature = "dev")]
+pub struct FileProfileStore(pub PathBuf);
+
+#[cfg(feature = "dev")]
+impl prw_window::profile::ProfileStore for FileProfileStore {
+    fn label(&self) -> String {
+        self.0.display().to_string()
+    }
+
+    fn save(&self, bytes: &[u8]) -> Result<(), prw_window::profile::SaveError> {
+        if let Some(dir) = self.0.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        std::fs::write(&self.0, bytes)?;
+        Ok(())
+    }
+
+    fn load(&self) -> Result<Vec<u8>, prw_window::profile::SaveError> {
+        Ok(std::fs::read(&self.0)?)
+    }
+}
+
+pub fn read_file_sync(path: &std::path::Path) -> Receiver<Result<Vec<u8>, ReadFileError>> {
+    let (send, rx) = mpsc::channel();
+    let _ = send.send(std::fs::read(path).map_err(|why| ReadFileError(why.to_string())));
+    rx
+}
 
 pub fn setup(ctx: &egui::Context) {
     Window::setup(ctx);

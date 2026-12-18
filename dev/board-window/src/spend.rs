@@ -185,8 +185,7 @@ pub fn lane_eta_snap(
 ) -> (usize, Option<i64>) {
     let rows = snap
         .lane(read_key(lane))
-        .map(|l| l.queue.rows.as_slice())
-        .unwrap_or(&[]);
+        .map_or(&[][..], |l| l.queue.rows.as_slice());
     eta_of_rows(rows, u, tz)
 }
 

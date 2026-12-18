@@ -4,8 +4,6 @@ use crate::theme::{self, regular, semibold, Palette, Tone, BODY};
 use crate::whole::Whole;
 use egui::{pos2, vec2, Color32, Context, Id, Label, Rect, Response, RichText, Sense, Ui};
 use num_traits::ToPrimitive;
-use serde_json::Value;
-use std::path::PathBuf;
 
 const CELLS: u8 = 10;
 const CELL_W: f32 = 3.0;
@@ -17,6 +15,7 @@ const EVERY: f64 = 5.0;
 #[derive(Clone, Copy)]
 pub struct MeterSource {
     pub show_builds: bool,
+    pub limit: Option<f32>,
     pub read_reading: fn() -> Reading,
     pub run_command: fn(&str, &[&str]) -> String,
 }
@@ -144,41 +143,25 @@ fn top_now(ui: &Ui, run_command: fn(&str, &[&str]) -> String) -> String {
     t
 }
 
-pub fn limit_from(config: &Value, cores: usize) -> f32 {
-    let set = config
-        .pointer("/testfix/load")
-        .or_else(|| config.get("testfix.load"));
+pub fn limit_from(limit: Option<f32>, cores: usize) -> f32 {
     let twice = 2.0 * cores.to_f32().unwrap_or_default();
-    set.and_then(Value::as_f64)
-        .filter(|n| *n > 0.0)
-        .map_or(twice, |n| n.to_f32().unwrap_or_default())
-}
-
-pub fn config() -> Value {
-    let path = std::env::var_os("PR_WATCH_CONFIG")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pr-watch/config.json"))
-        });
-    path.and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or(Value::Null)
+    limit.filter(|n| *n > 0.0).unwrap_or(twice)
 }
 
 #[cfg(unix)]
-fn read() -> Option<Meter> {
+fn read(limit: Option<f32>) -> Option<Meter> {
     let mut one = [0f64; 1];
     let got = unsafe { libc::getloadavg(one.as_mut_ptr(), 1) };
     let cores = std::thread::available_parallelism().ok()?.get();
     (got >= 1).then(|| Meter {
         load: one[0].to_f32().unwrap_or_default(),
         cores,
-        limit: limit_from(&config(), cores),
+        limit: limit_from(limit, cores),
     })
 }
 
 #[cfg(not(unix))]
-fn read() -> Option<Meter> {
+fn read(_limit: Option<f32>) -> Option<Meter> {
     None
 }
 
@@ -196,14 +179,19 @@ pub fn show_with(ui: &mut Ui, shown: MeterShow, colours: MeterColours, source: M
     let now = ui.input(|i| i.time);
     let id = Id::unique("load-meter");
     let kept: Option<(f64, Option<Meter>)> = ui.data(|d| d.get_temp(id));
-    let meter = match kept {
+    let mut meter = match kept {
         Some((at, m)) if now - at < EVERY => m,
         _ => {
-            let m = fixed.map_or_else(read, |reading| Some(Meter::of(&reading())));
+            let m = fixed.map_or_else(|| read(source.limit), |reading| Some(Meter::of(&reading())));
             ui.data_mut(|d| d.insert_temp(id, (now, m)));
             m
         }
     };
+    if fixed.is_none() {
+        if let Some(m) = &mut meter {
+            m.limit = limit_from(source.limit, m.cores);
+        }
+    }
     let at = draw_with(ui, meter, shown, colours, Some(source.run_command));
     let panel_id = Id::unique(if source.show_builds {
         "load-panel-dev"

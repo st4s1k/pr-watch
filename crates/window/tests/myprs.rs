@@ -323,6 +323,10 @@ impl Prw for FakePrw {
     ) -> std::sync::mpsc::Receiver<Result<String, String>> {
         std::sync::mpsc::channel().1
     }
+
+    fn layout_store(&self, path: PathBuf) -> Box<dyn prw_window::layout::LayoutStore> {
+        Box::new(crate::common::FileLayoutStore(path))
+    }
 }
 
 fn harness(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {

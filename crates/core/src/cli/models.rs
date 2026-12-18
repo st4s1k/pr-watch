@@ -94,8 +94,9 @@ const FALLBACK_AGY: [(&str, &str, &[&str]); 7] = [
     ),
 ];
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Models {
+    #[serde(default)]
     models: Vec<Model>,
 }
 
@@ -132,6 +133,12 @@ impl Models {
             })
             .collect();
         Models { models }
+    }
+
+    pub fn agy_defaults() -> Models {
+        Models {
+            models: Self::fallback_agy(),
+        }
     }
 
     fn fallback_agy() -> Vec<Model> {

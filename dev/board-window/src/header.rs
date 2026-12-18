@@ -33,6 +33,7 @@ impl Header {
         let colours = loadmeter::MeterColours::from_palette(prw_ui::theme::tokens(ui.ctx()));
         let source = loadmeter::MeterSource {
             show_builds: true,
+            limit: b.snap.load_limit,
             read_reading: crate::buildsdisk::BuildsDisk::reading,
             run_command: prw_core::process::command_output,
         };
@@ -110,6 +111,7 @@ impl Header {
                     loadmeter::MeterColours::from_palette(prw_ui::theme::tokens(ui.ctx())),
                     loadmeter::MeterSource {
                         show_builds: true,
+                        limit: b.snap.load_limit,
                         read_reading: crate::buildsdisk::BuildsDisk::reading,
                         run_command: prw_core::process::command_output,
                     },
@@ -159,7 +161,7 @@ impl Header {
             let (figure, colour) = match pace.used() {
                 Some(used) => (
                     format!("{used:.1} %"),
-                    crate::usage::UsageCard::tone(&pace).colour(tok),
+                    crate::usage::UsageCard::tone(pace).colour(tok),
                 ),
                 None => ("-".into(), tok.faint),
             };

@@ -69,6 +69,22 @@ impl BuildsDisk {
         Self::of(&PathBuf::from(std::env::var_os("HOME").unwrap_or_default()))
     }
 
+    pub fn config_limit() -> Option<f32> {
+        let path = std::env::var_os("PR_WATCH_CONFIG")
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pr-watch/config.json"))
+            })?;
+        let text = fs::read_to_string(path).ok()?;
+        let config: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let raw = config
+            .pointer("/testfix/load")
+            .or_else(|| config.get("testfix.load"))
+            .and_then(serde_json::Value::as_f64)?;
+        let limit = num_traits::ToPrimitive::to_f32(&raw)?;
+        (limit > 0.0).then_some(limit)
+    }
+
     pub fn reading() -> crate::loadreading::Reading {
         let builds = Self::here();
         let df_builds = builds.mounted().then(|| {
@@ -77,6 +93,7 @@ impl BuildsDisk {
         crate::loadreading::Reading::read_with(
             prw_core::process::command_output,
             df_builds,
+            Self::config_limit(),
             |name| prw_core::cli::Cli::parse(name).is_some(),
         )
     }

@@ -280,7 +280,7 @@ impl ChatBox<'_> {
                 .retain(|event| !matches!(event, Event::Paste(_)));
         });
         for path in paths {
-            input.attach_path(&path);
+            input.queue_path(&path, false);
         }
     }
 

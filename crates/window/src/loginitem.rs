@@ -1,10 +1,9 @@
 use crate::systemerror::SystemError;
 use crate::wake::Wake;
 use eframe::egui::{Context, Id, Modal, RichText};
-use prw_core::log::OrLog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
-use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
@@ -20,6 +19,29 @@ pub trait LoginItem: Send + Sync {
     fn register(&self) -> Result<(), SystemError>;
     fn unregister(&self) -> Result<(), SystemError>;
     fn open_settings(&self);
+}
+
+pub trait AskedStore: Send + Sync {
+    fn exists(&self) -> bool;
+    fn mark(&self);
+    fn clear(&self);
+}
+
+#[derive(Default)]
+pub struct MemAsked(AtomicBool);
+
+impl AskedStore for MemAsked {
+    fn exists(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    fn mark(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    fn clear(&self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,7 +81,7 @@ pub const LOOK_EVERY: f64 = 2.0;
 
 pub struct Login {
     pub item: Arc<dyn LoginItem>,
-    asked: PathBuf,
+    asked: Arc<dyn AskedStore>,
     wake: Wake,
     on: Option<bool>,
     looked: Option<f64>,
@@ -67,10 +89,10 @@ pub struct Login {
 }
 
 impl Login {
-    pub fn new(item: Box<dyn LoginItem>, asked: PathBuf) -> Self {
+    pub fn new(item: Box<dyn LoginItem>, asked: Box<dyn AskedStore>) -> Self {
         Login {
             item: item.into(),
-            asked,
+            asked: Arc::from(asked),
             wake: Wake::default(),
             on: None,
             looked: None,
@@ -104,14 +126,21 @@ impl Login {
     }
 
     pub fn once_by_default(&self) -> Result<(), LoginFailed> {
-        if self.asked.exists() {
+        Self::once_in(&*self.item, &*self.asked)
+    }
+
+    pub(crate) fn once_by_default_bg(&self) -> Receiver<Result<(), LoginFailed>> {
+        let item = Arc::clone(&self.item);
+        let asked = Arc::clone(&self.asked);
+        self.wake.on_thread(move || Self::once_in(&*item, &*asked))
+    }
+
+    fn once_in(item: &dyn LoginItem, asked: &dyn AskedStore) -> Result<(), LoginFailed> {
+        if asked.exists() {
             return Ok(());
         }
-        if let Some(folder) = self.asked.parent() {
-            std::fs::create_dir_all(folder).or_log("login item folder");
-        }
-        std::fs::write(&self.asked, "").or_log("login item marker");
-        self.turn(true)
+        asked.mark();
+        Self::turn_item(item, true)
     }
 
     pub fn toggle(&mut self) -> Result<(), LoginFailed> {
@@ -120,7 +149,7 @@ impl Login {
             .unwrap_or_else(|| self.item.state() == LoginState::On);
         self.looking = None;
         self.looked = None;
-        let turned = self.turn(on);
+        let turned = Self::turn_item(&*self.item, on);
         if turned.is_ok() {
             self.on = Some(on);
         }
@@ -132,24 +161,31 @@ impl Login {
         self.looking = None;
         self.looked = None;
         let _ = self.item.unregister();
-        let _ = std::fs::remove_file(&self.asked);
+        self.asked.clear();
     }
 
-    fn turn(&self, on: bool) -> Result<(), LoginFailed> {
+    pub(crate) fn forget_bg(&mut self) {
+        self.on = Some(false);
+        self.looking = None;
+        self.looked = None;
+        let item = Arc::clone(&self.item);
+        let asked = Arc::clone(&self.asked);
+        let _ = self.wake.on_thread(move || {
+            let _ = item.unregister();
+            asked.clear();
+        });
+    }
+
+    fn turn_item(item: &dyn LoginItem, on: bool) -> Result<(), LoginFailed> {
         let failed = |detail: String| LoginFailed {
             way: if on { "on" } else { "off" },
             detail,
         };
         if !on {
-            return self
-                .item
-                .unregister()
-                .map_err(|why| failed(why.to_string()));
+            return item.unregister().map_err(|why| failed(why.to_string()));
         }
-        self.item
-            .register()
-            .map_err(|why| failed(why.to_string()))?;
-        if self.item.state() == LoginState::NeedsApproval {
+        item.register().map_err(|why| failed(why.to_string()))?;
+        if item.state() == LoginState::NeedsApproval {
             return Err(failed(
                 "it waits for your approval in System Settings".into(),
             ));

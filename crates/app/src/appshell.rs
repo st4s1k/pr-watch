@@ -1,16 +1,41 @@
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{sync_channel, Receiver};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
+use std::time::Duration;
 
+use eframe::egui::Context;
 use prw_backend::AppRuntime;
+use prw_core::log::OrLog;
 use prw_core::open::Target;
 use prw_errors::Report;
 use prw_types::statedir::StateDir;
 use prw_types::window::Window;
 use prw_window::around::Around;
+use prw_window::heard::Heard;
+use prw_window::loginitem::AskedStore;
+use prw_window::presence::Knock;
 use prw_window::systemerror::SystemError;
+
+struct FileAsked(PathBuf);
+
+impl AskedStore for FileAsked {
+    fn exists(&self) -> bool {
+        self.0.exists()
+    }
+
+    fn mark(&self) {
+        if let Some(folder) = self.0.parent() {
+            std::fs::create_dir_all(folder).or_log("login item asked folder");
+        }
+        std::fs::write(&self.0, "").or_log("login item asked marker");
+    }
+
+    fn clear(&self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
 
 pub struct AppAround {
     state_dir: StateDir,
@@ -120,6 +145,48 @@ impl Around for AppAround {
         return prw_window::trash::Trash::put(bundle);
         #[cfg(not(target_os = "macos"))]
         Err(SystemError::NoTrash(bundle.display().to_string()))
+    }
+
+    fn wait_exit(&self, done: Option<Receiver<String>>, reason: &str) {
+        let receiver = done.unwrap_or_else(|| self.stop_everything(reason));
+        let _ = receiver.recv();
+    }
+
+    fn watch_swap(&self, program: PathBuf, every: Duration, wake: Context) -> Receiver<()> {
+        crate::swap::Swap::watch(program, every, wake)
+    }
+
+    fn forward_knock(
+        &self,
+        rx: Receiver<()>,
+        knocks: SyncSender<Knock>,
+        knock: Knock,
+        ctx: Context,
+    ) {
+        std::thread::spawn(move || {
+            while rx.recv().is_ok() {
+                if matches!(knocks.try_send(knock), Err(TrySendError::Disconnected(_))) {
+                    break;
+                }
+                ctx.request_repaint();
+            }
+        });
+    }
+
+    fn setup_notices(&self, heard: SyncSender<Heard>, ctx: Context, allow: bool) {
+        #[cfg(target_os = "macos")]
+        {
+            crate::notifier::Notifier::listen(heard, ctx);
+            if allow {
+                crate::notifier::Notifier::allow();
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (heard, ctx, allow);
+    }
+
+    fn login_asked(&self, path: PathBuf) -> Box<dyn AskedStore> {
+        Box::new(FileAsked(path))
     }
 }
 

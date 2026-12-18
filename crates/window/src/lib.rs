@@ -115,8 +115,6 @@ pub mod modalhost;
 pub mod myprs;
 pub mod neededcard;
 pub mod notices;
-#[cfg(target_os = "macos")]
-pub mod notifier;
 pub mod offer;
 pub mod openterminal;
 pub mod pager;
@@ -199,7 +197,6 @@ pub mod state;
 pub mod status;
 pub mod statuses;
 pub mod statusessection;
-pub mod swap;
 pub mod systemdesk;
 pub mod systemerror;
 pub mod thememenu;

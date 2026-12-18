@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window draws a ready snapshot
+
+- **Changed** The window now draws ready snapshots built off the UI thread instead of parsing JSON or reading files during a frame.
+  Nothing changes in how screens look or work, and frames stay fast.
+
 ### A card that waits for you says why PR Watch stopped
 
 - **Fixed** A Your call card shows why PR Watch stopped, such as a refused push, a failed fix start or a lost rework, beside the open comments. Its comment link names only an open comment.

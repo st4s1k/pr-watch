@@ -1,5 +1,3 @@
-use crate::banner::Banner;
-use crate::heard::Heard;
 use block2::RcBlock;
 use eframe::egui::Context;
 use objc2::rc::Retained;
@@ -12,6 +10,8 @@ use objc2_user_notifications::{
     UNNotificationSettings, UNNotificationSound, UNUserNotificationCenter,
     UNUserNotificationCenterDelegate,
 };
+use prw_window::banner::Banner;
+use prw_window::heard::Heard;
 use std::ptr::NonNull;
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::time::Duration;

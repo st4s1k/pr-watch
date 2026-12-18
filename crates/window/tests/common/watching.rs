@@ -504,6 +504,17 @@ impl Watching {
 }
 
 impl Prw for Watching {
+    fn read_file(
+        &self,
+        path: PathBuf,
+    ) -> Receiver<Result<Vec<u8>, prw_window::prw::ReadFileError>> {
+        crate::common::read_file_sync(&path)
+    }
+
+    fn layout_store(&self, path: PathBuf) -> Box<dyn prw_window::layout::LayoutStore> {
+        Box::new(crate::common::FileLayoutStore(path))
+    }
+
     fn activity(&self, ask: ActivityAsk) -> Receiver<Answer<ActivityAnswer>> {
         self.seen.lock().unwrap().activity.push(ask.clone());
         let answer = self.activity.lock().unwrap().take().map(|mut answer| {

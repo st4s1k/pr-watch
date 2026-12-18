@@ -5,7 +5,6 @@ use prw_ui::loadmeter::{draw, limit_from, top, Meter};
 use prw_ui::loadpanel::LoadPanel;
 use prw_ui::loadreading::{Reading, Texts};
 use prw_ui::theme::SPRING_NIGHT;
-use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -14,7 +13,7 @@ fn on_ten(load: f32) -> Meter {
     Meter {
         load,
         cores: 10,
-        limit: limit_from(&json!({}), 10),
+        limit: limit_from(None, 10),
     }
 }
 
@@ -70,7 +69,7 @@ fn the_limit_follows_the_setting() {
     let m = Meter {
         load: 12.0,
         cores: 10,
-        limit: limit_from(&json!({"testfix": {"load": 30}}), 10),
+        limit: limit_from(Some(30.0), 10),
     };
     assert_eq!(m.cells(), 4);
     assert!(m.tip(None).contains("Above 30 a ticket session waits"));

@@ -74,7 +74,9 @@ fn a_fold_is_read_with_no_allocation() {
 
 #[test]
 fn a_layout_that_did_not_change_is_kept_with_no_allocation() {
-    let (mut layout, frame, mut folds) = Layout::open(screen::layout("kept"));
+    let (mut layout, frame, mut folds) = Layout::open(Box::new(crate::common::FileLayoutStore(
+        screen::layout("kept"),
+    )));
     folds.keep(&Folds::ticket("API-31"), true);
     layout.keep(&frame, &folds);
     let allocated = Counting::during(|| layout.keep(&frame, &folds));

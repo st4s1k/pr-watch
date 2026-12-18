@@ -109,6 +109,7 @@ pub struct ChatInput {
     pub adding: Option<AddText>,
     pub why: String,
     pub gone: Vec<String>,
+    pub pending_paths: Vec<(std::path::PathBuf, bool)>,
 }
 
 impl ChatInput {
@@ -304,14 +305,7 @@ impl ChatInput {
         }
     }
 
-    pub fn attach_path(&mut self, path: &Path) {
-        let name = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("file");
-        match std::fs::read(path) {
-            Ok(bytes) => self.attach_file(name, &bytes),
-            Err(why) => self.why = format!("{name} could not be read: {why}."),
-        }
+    pub fn queue_path(&mut self, path: &Path, once: bool) {
+        self.pending_paths.push((path.to_path_buf(), once));
     }
 }

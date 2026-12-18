@@ -56,6 +56,10 @@ fn silent<T>() -> Reply<T> {
 }
 
 impl Prw for Panelled {
+    fn layout_store(&self, path: std::path::PathBuf) -> Box<dyn prw_window::layout::LayoutStore> {
+        Box::new(crate::common::FileLayoutStore(path))
+    }
+
     fn drawn(&self) {
         self.asked.lock().unwrap().drawn += 1;
     }

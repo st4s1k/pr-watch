@@ -99,6 +99,10 @@ impl Fake {
 }
 
 impl Prw for Fake {
+    fn layout_store(&self, path: std::path::PathBuf) -> Box<dyn prw_window::layout::LayoutStore> {
+        Box::new(crate::common::FileLayoutStore(path))
+    }
+
     fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
         std::sync::mpsc::channel().1
     }
@@ -1226,4 +1230,23 @@ fn claude_row_signs_in_and_shows_account() {
 #[test]
 fn settings_draws_fewer_rows_than_it_holds() {
     crate::screen::Screen::named("Settings").draws_fewer_rows_than_it_holds();
+}
+
+#[test]
+fn provider_models_from_fields() {
+    let fields = prw_window::fields::Fields::parse(
+        r#"{
+            "sections": {},
+            "models": {
+                "claude": { "models": [{ "id": "custom-claude", "name": "Custom Claude", "efforts": ["high"] }] },
+                "agy": { "models": [{ "id": "custom-agy", "name": "Custom Agy", "efforts": ["low", "high"] }] }
+            }
+        }"#,
+    )
+    .unwrap();
+    let mut state = prw_window::settings::SettingsState::new();
+    state.fields.answer = Some(Arc::new(fields));
+    let (claude, agy) = state.provider_models();
+    assert_eq!(claude.items()[0].id, "custom-claude");
+    assert_eq!(agy.items()[0].id, "custom-agy");
 }

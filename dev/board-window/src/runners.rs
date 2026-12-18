@@ -271,8 +271,8 @@ fn now(ui: &mut Ui, b: &mut Board) {
             (*key, *name, state, share, running, idle)
         })
         .collect();
-    let others = share(&shares, "others");
-    let most = most_share(&shares);
+    let others = share(shares, "others");
+    let most = most_share(shares);
     let label_w = rows
         .iter()
         .map(|x| x.3.words.as_str())

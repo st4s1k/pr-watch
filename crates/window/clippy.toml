@@ -1,0 +1,44 @@
+# Who may run `gh`, start a program or read the clock (DECISIONS "The code is one tree of types under `App`", rule 5).
+# Each stray has an allow line, and the `reason` of its method below names the item that removes it.
+# `core`, `store`, `types`, `adapters` and the test kit own the outside world.
+disallowed-types = [
+    { path = "std::sync::RwLock", reason = "use Mutex or an actor owning the state" },
+    { path = "tokio::sync::RwLock", reason = "use Mutex or an actor owning the state", allow-invalid = true },
+]
+
+disallowed-methods = [
+    { path = "prw_adapters::github::GithubApi::new", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::gitcli::GitCli::find", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::jira::RestBoard::new", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::jira::RestBoard::with", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
+    { path = "std::process::Command::new", reason = "programs start in core only" },
+    { path = "std::process::Command::output", reason = "wait through process::run, it has a limit" },
+    { path = "std::process::Command::status", reason = "wait through process::run, it has a limit" },
+    { path = "std::time::SystemTime::now", reason = "the clock is owned by `Clock` in prw-types" },
+    { path = "std::time::Instant::now", reason = "the clock is owned by `Clock` in prw-types" },
+    { path = "chrono::Utc::now", reason = "the clock is owned by `Clock` in prw-types" },
+    { path = "chrono::Local::now", reason = "the clock is owned by `Clock` in prw-types" },
+    { path = "tokio::sync::mpsc::unbounded_channel", reason = "use bounded tokio::sync::mpsc::channel", allow-invalid = true },
+    { path = "std::sync::mpsc::channel", reason = "unbounded: use sync_channel with a size, or a slot that keeps the newest" },
+    { path = "rusqlite::Connection::transaction", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::transaction_with_behavior", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::unchecked_transaction", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::execute", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::execute_batch", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Transaction::execute", reason = "write only through prw_store::store::Tx::exec", allow-invalid = true },
+    { path = "egui_kittest::HarnessBuilder::with_context_setup", reason = "use prw_ui::kit_harness::builder so light palettes get the light theme", allow-invalid = true },
+    { path = "std::fs::read", reason = "UI crate reads no files; move file IO to prw-app or a background thread" },
+    { path = "std::fs::read_to_string", reason = "UI crate reads no files; move file IO to prw-app or a background thread" },
+    { path = "std::fs::write", reason = "UI crate writes no files; move file IO to prw-app or a background thread" },
+    { path = "std::fs::rename", reason = "UI crate touches no files; move file IO to prw-app or a background thread" },
+    { path = "std::fs::remove_file", reason = "UI crate removes no files; move file IO to prw-app or a background thread" },
+    { path = "std::fs::read_dir", reason = "UI crate lists no folders; move file IO to prw-app or a background thread" },
+    { path = "std::fs::metadata", reason = "UI crate reads no file metadata; move file IO to prw-app or a background thread" },
+    { path = "std::fs::create_dir_all", reason = "UI crate creates no folders; move file IO to prw-app or a background thread" },
+    { path = "std::fs::File::open", reason = "UI crate opens no files; move file IO to prw-app or a background thread" },
+    { path = "std::sync::mpsc::Receiver::recv", reason = "UI thread never blocks on recv; use try_recv or move to prw-app" },
+    { path = "std::sync::mpsc::Receiver::recv_timeout", reason = "UI thread never blocks on recv_timeout; move to prw-app" },
+]
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

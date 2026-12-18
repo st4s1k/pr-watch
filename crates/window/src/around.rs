@@ -1,6 +1,12 @@
+use crate::heard::Heard;
+use crate::loginitem::{AskedStore, MemAsked};
+use crate::presence::Knock;
+use crate::prw::never;
 use crate::systemerror::SystemError;
-use std::path::Path;
-use std::sync::mpsc::Receiver;
+use eframe::egui::Context;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, SyncSender};
+use std::time::Duration;
 
 pub trait Around: Send + Sync {
     fn stop_everything(&self, reason: &str) -> Receiver<String>;
@@ -14,4 +20,25 @@ pub trait Around: Send + Sync {
     fn uninstalled(&self);
 
     fn trash_app(&self) -> Result<(), SystemError>;
+
+    fn wait_exit(&self, _done: Option<Receiver<String>>, _reason: &str) {}
+
+    fn watch_swap(&self, _program: PathBuf, _every: Duration, _wake: Context) -> Receiver<()> {
+        never()
+    }
+
+    fn forward_knock(
+        &self,
+        _rx: Receiver<()>,
+        _knocks: SyncSender<Knock>,
+        _knock: Knock,
+        _ctx: Context,
+    ) {
+    }
+
+    fn setup_notices(&self, _heard: SyncSender<Heard>, _ctx: Context, _allow: bool) {}
+
+    fn login_asked(&self, _path: PathBuf) -> Box<dyn AskedStore> {
+        Box::new(MemAsked::default())
+    }
 }

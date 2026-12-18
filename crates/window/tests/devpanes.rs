@@ -528,6 +528,11 @@ fn dev_restart_quits_without_stopping_watcher() {
             self.0.lock().unwrap().push("trash");
             Ok(())
         }
+
+        fn wait_exit(&self, done: Option<Receiver<String>>, reason: &str) {
+            let rx = done.unwrap_or_else(|| self.stop_everything(reason));
+            let _ = rx.recv();
+        }
     }
 
     struct NoopLogin;
@@ -552,7 +557,10 @@ fn dev_restart_quits_without_stopping_watcher() {
     let layout = common::watching::fresh("dev-restart-leaves-watcher.json");
     let shell = Shell::new(
         Box::new(FakeAround(Arc::clone(&calls))),
-        Login::new(Box::new(NoopLogin), layout.with_extension("login")),
+        Login::new(
+            Box::new(NoopLogin),
+            Box::new(crate::common::FileAsked(layout.with_extension("login"))),
+        ),
         swapped,
     );
     let (prw, _) = Watching::new();
@@ -2693,4 +2701,31 @@ fn top_bar_dev_after_pictures() {
                 .unwrap();
         }
     }
+}
+
+#[test]
+fn top_strip_load_meter_uses_board_snapshot_load_limit() {
+    common::watching::fix_clock();
+    let (prw, _) = Watching::new();
+    let layout = common::watching::fresh("dev-load-limit.json");
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, |ctx| {
+        prw_window::window::Window::setup(ctx);
+        prw_ui::collision::watch(ctx);
+    })
+    .with_size(vec2(1400.0, 900.0))
+    .with_accessibility_check(true)
+    .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    let mut board = Board::new(board_fixture());
+    let mut snap = (*board.snap).clone();
+    snap.load_limit = Some(11.5);
+    board.snap = std::sync::Arc::new(snap);
+    harness.state_mut().state.dev_panes.set_board(board);
+    harness.state_mut().frame.set_dev_tools(true);
+    harness.run_steps(4);
+    harness.get_by_label("Load").hover();
+    harness.run_steps(4);
+    assert!(
+        harness.query_by_label_contains("Above 11.5").is_some(),
+        "expected configured limit 11.5 in load meter tip"
+    );
 }

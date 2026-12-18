@@ -3,6 +3,8 @@ use std::process::ExitCode;
 use std::sync::mpsc::sync_channel;
 use std::sync::Arc;
 
+#[cfg(target_os = "macos")]
+use crate::notifier::{Notifier, Posted};
 use prw_action::action::{Action, Word};
 use prw_action::wire::{finish, Args};
 use prw_backend::AppRuntime;
@@ -27,8 +29,6 @@ use prw_types::window;
 use prw_window::appstart::AppStart;
 use prw_window::banner::Banner;
 use prw_window::icon::AppIcon;
-#[cfg(target_os = "macos")]
-use prw_window::notifier::{Notifier, Posted};
 use prw_window::refusal::Refusal;
 use prw_window::window::Window;
 use serde_json::json;
@@ -133,7 +133,14 @@ impl Runner {
     }
 
     pub fn icon(path: &str, size: Option<u32>) -> Reply {
-        AppIcon::write_file(Path::new(path), size)
+        let dest = Path::new(path);
+        let bytes = AppIcon::encode_file(dest, size)
+            .map_err(|failed| usage(format!("the app icon could not be written: {failed}")))?;
+        if let Some(dir) = dest.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(dir)
+                .map_err(|failed| usage(format!("the app icon could not be written: {failed}")))?;
+        }
+        std::fs::write(dest, bytes)
             .map_err(|failed| usage(format!("the app icon could not be written: {failed}")))?;
         Ok(String::new())
     }

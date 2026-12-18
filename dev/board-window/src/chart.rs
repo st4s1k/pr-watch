@@ -39,20 +39,20 @@ impl Chart {
     pub fn of(read: &Value, u: &Usage, tz: &TimeZone) -> Value {
         let room = Room::of(read, u, tz);
         let lift = lift_of(read, u, tz);
-        Self::build(u, room, lift.as_ref(), tz)
+        Self::build(u, &room, lift.as_ref(), tz)
     }
 
     pub fn of_snap(snap: &Snapshot, u: &Usage, tz: &TimeZone) -> Value {
         let room = Room::of_snap(snap, u, tz);
         let lift = lift_of_snap(snap, u, tz);
-        Self::build(u, room, lift.as_ref(), tz)
+        Self::build(u, &room, lift.as_ref(), tz)
     }
 
-    fn build(u: &Usage, room: Value, lift: Option<&Lift>, tz: &TimeZone) -> Value {
+    fn build(u: &Usage, room: &Value, lift: Option<&Lift>, tz: &TimeZone) -> Value {
         let steps = keep_steps(u, tz).map_or(Value::Null, |s| {
             s.iter().map(super::keepsteps::Step::json).collect()
         });
-        let days = days(u, &room, lift, tz);
+        let days = days(u, room, lift, tz);
         let path = week_path_with(u, lift);
         let out = path.as_ref().and_then(|z| z.out);
         let out_base = lift
@@ -62,6 +62,6 @@ impl Chart {
         json!({ "zone": tz.iana_name(), "room": room, "steps": steps, "days": days, "out": out,
             "out_base": out_base, "zig": zig, "week_line": week_line_path(u, tz),
             "week_room": week_room(u, tz).map(|(y, words)| json!({ "y": y, "words": words })),
-            "limits": Limits::limits(u, &room, lift, tz) })
+            "limits": Limits::limits(u, room, lift, tz) })
     }
 }

@@ -30,6 +30,10 @@ struct Looking {
 }
 
 impl Prw for Looking {
+    fn layout_store(&self, path: std::path::PathBuf) -> Box<dyn prw_window::layout::LayoutStore> {
+        Box::new(crate::common::FileLayoutStore(path))
+    }
+
     fn look(&self) -> Receiver<Result<Appearance, String>> {
         match &self.read {
             Some(look) => answered(Ok(look.clone())),

@@ -151,6 +151,7 @@ pub struct Snapshot {
     pub topics: Arc<Option<Vec<Topic>>>,
     pub digs: Arc<Option<Vec<Dig>>>,
     pub settle_flag: Option<SystemTime>,
+    pub load_limit: Option<f32>,
 }
 
 impl Default for Snapshot {
@@ -391,6 +392,7 @@ impl Snapshot {
             topics: Arc::new(None),
             digs: Arc::new(None),
             settle_flag: None,
+            load_limit: None,
         }
     }
 
@@ -407,6 +409,21 @@ impl Snapshot {
             v => serde_json::from_value(v.clone()).ok(),
         };
         Self::build(r, topics, digs, None)
+    }
+
+    pub fn of_owned(mut r: Value) -> Self {
+        if r.is_null() {
+            return Self::empty();
+        }
+        let topics: Option<Vec<Topic>> = match r.get_mut("topics").map(Value::take) {
+            None | Some(Value::Null) => None,
+            Some(v) => serde_json::from_value(v).ok(),
+        };
+        let digs: Option<Vec<Dig>> = match r.get_mut("digs").map(Value::take) {
+            None | Some(Value::Null) => None,
+            Some(v) => serde_json::from_value(v).ok(),
+        };
+        Self::build(&r, topics, digs, None)
     }
 
     pub fn from_read(
@@ -478,6 +495,7 @@ impl Snapshot {
             topics: Arc::new(topics),
             digs: Arc::new(digs),
             settle_flag,
+            load_limit: None,
         }
     }
 
@@ -532,6 +550,7 @@ impl Snapshot {
             && self.now == other.now
             && self.has_pace == other.has_pace
             && self.settle_flag == other.settle_flag
+            && self.load_limit.map(f32::to_bits) == other.load_limit.map(f32::to_bits)
             && same_arc(&self.holds, &other.holds)
             && same_arc(&self.settings, &other.settings)
             && same_arc(&self.watchdog, &other.watchdog)

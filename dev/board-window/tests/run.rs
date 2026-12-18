@@ -770,15 +770,10 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     let rows = read()["done"]["queue"]["Ok"].as_array().unwrap().len();
     assert!(rows > 0);
     click_in(&mut h, "FEATURES DONE", "Mark all seen");
-    assert!(h
-        .state()
-        .snap
-        .lane("queue")
-        .unwrap()
-        .done
-        .as_ref()
-        .unwrap()
-        .is_empty());
+    assert!(matches!(
+        h.state().snap.lane("queue").unwrap().done.as_deref(),
+        Ok([])
+    ));
     assert!(rec.calls().len() <= 1);
 
     let rec = Recorder::new();

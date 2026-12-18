@@ -1,5 +1,6 @@
 use crate::myprs::null_default;
 use crate::prw::Prw;
+use prw_core::cli::models::Models;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -83,11 +84,28 @@ pub struct FieldSetting {
     pub parts: Vec<FieldPart>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct FieldModels {
+    pub claude: Models,
+    pub agy: Models,
+}
+
+impl Default for FieldModels {
+    fn default() -> Self {
+        Self {
+            claude: Models::claude(),
+            agy: Models::agy_defaults(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Fields {
     #[serde(deserialize_with = "null_default")]
     pub sections: BTreeMap<String, Vec<FieldSetting>>,
+    pub models: FieldModels,
 }
 
 impl Fields {

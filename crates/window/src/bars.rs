@@ -385,9 +385,12 @@ impl Bars<'_> {
     }
 
     fn standard_load_reading() -> prw_ui::loadreading::Reading {
-        prw_ui::loadreading::Reading::read_with(prw_core::process::command_output, None, |name| {
-            prw_core::cli::Cli::parse(name).is_some()
-        })
+        prw_ui::loadreading::Reading::read_with(
+            prw_core::process::command_output,
+            None,
+            None,
+            |name| prw_core::cli::Cli::parse(name).is_some(),
+        )
     }
 
     fn cached_text_width(
@@ -570,12 +573,17 @@ impl Bars<'_> {
                 bool,
                 fn() -> prw_ui::loadreading::Reading,
             ) = (false, Self::standard_load_reading);
+            #[cfg(feature = "dev")]
+            let limit = dev.and_then(|d| d.board()).and_then(|b| b.snap.load_limit);
+            #[cfg(not(feature = "dev"))]
+            let limit = None;
             prw_ui::loadmeter::show_with(
                 ui,
                 shown,
                 colours,
                 prw_ui::loadmeter::MeterSource {
                     show_builds,
+                    limit,
                     read_reading,
                     run_command: prw_core::process::command_output,
                 },

@@ -312,6 +312,17 @@ impl Fixed {
 }
 
 impl Prw for Fixed {
+    fn read_file(
+        &self,
+        path: std::path::PathBuf,
+    ) -> Receiver<Result<Vec<u8>, prw_window::prw::ReadFileError>> {
+        crate::common::read_file_sync(&path)
+    }
+
+    fn layout_store(&self, path: std::path::PathBuf) -> Box<dyn prw_window::layout::LayoutStore> {
+        Box::new(crate::common::FileLayoutStore(path))
+    }
+
     fn tool_read(&self, path: String) -> Receiver<Told> {
         self.log(format!("GET {path}"));
         let (send, receive) = mpsc::channel();
@@ -820,5 +831,13 @@ impl Prw for Fixed {
     ) -> std::sync::mpsc::Receiver<Result<String, String>> {
         self.log(format!("POST /api/action {}", reveal.word()));
         std::sync::mpsc::channel().1
+    }
+
+    #[cfg(feature = "dev")]
+    fn profile_store(
+        &self,
+        path: std::path::PathBuf,
+    ) -> Box<dyn prw_window::profile::ProfileStore> {
+        Box::new(super::FileProfileStore(path))
     }
 }

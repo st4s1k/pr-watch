@@ -368,3 +368,76 @@ fn pr_watch_app_handles_git_credential_get_store_and_erase() {
         assert!(!run.err.contains("usage: pr-watch-app"), "{}", run.err);
     }
 }
+
+#[test]
+fn the_app_sees_that_an_update_swapped_its_program() {
+    let dir = std::env::temp_dir().join(format!("prw-app-swap-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let program = dir.join("PR Watch");
+    std::fs::write(&program, "old").unwrap();
+    let swapped = prw_app::swap::Swap::watch(
+        program.clone(),
+        Duration::from_millis(20),
+        eframe::egui::Context::default(),
+    );
+    assert!(
+        swapped.recv_timeout(Duration::from_millis(150)).is_err(),
+        "nothing swapped it yet"
+    );
+    let new = dir.join("PR Watch.new");
+    std::fs::write(&new, "new").unwrap();
+    std::fs::rename(&new, &program).unwrap();
+    assert!(swapped.recv_timeout(Duration::from_secs(3)).is_ok());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_program_that_is_not_there_while_the_swap_runs_is_looked_at_again() {
+    let dir = std::env::temp_dir().join(format!("prw-app-swap-mid-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let program = dir.join("PR Watch");
+    std::fs::write(&program, "old").unwrap();
+    let swapped = prw_app::swap::Swap::watch(
+        program.clone(),
+        Duration::from_millis(20),
+        eframe::egui::Context::default(),
+    );
+    std::fs::remove_file(&program).unwrap();
+    assert!(swapped.recv_timeout(Duration::from_millis(200)).is_err());
+    std::fs::write(&program, "new").unwrap();
+    assert!(swapped.recv_timeout(Duration::from_secs(3)).is_ok());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn file_layout_store_keeps_newest_write_under_burst() {
+    use prw_app::layoutstore::FileLayoutStore;
+    use prw_window::layout::LayoutStore;
+
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("layout-burst-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("layout.json");
+    let store = FileLayoutStore::new(file.clone());
+    for i in 0..200 {
+        store.write(format!(r#"{{"n":{i}}}"#));
+    }
+    drop(store);
+    let deadline = clock::begin() + Duration::from_secs(2);
+    let mut last = None;
+    while clock::begin() < deadline {
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            if text == r#"{"n":199}"# {
+                last = Some(text);
+                break;
+            }
+            last = Some(text);
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(last.as_deref(), Some(r#"{"n":199}"#));
+    let _ = std::fs::remove_dir_all(&dir);
+}

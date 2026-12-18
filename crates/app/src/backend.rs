@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
@@ -16,11 +17,14 @@ use prw_window::expand::Comments;
 use prw_window::fields::Fields;
 use prw_window::health::Health;
 use prw_window::history::HistoryAnswer;
+use prw_window::layout::LayoutStore;
 use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::merged::{MergedAnswer, MergedPr, MergedPress};
 use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
-use prw_window::prw::{CardAction, Prw, TicketPress, Told};
+#[cfg(feature = "dev")]
+use prw_window::profile::ProfileStore;
+use prw_window::prw::{CardAction, Prw, ReadFileError, TicketPress, Told};
 use prw_window::query::Query;
 use prw_window::queue::QueueAnswer;
 use prw_window::rebaseask::RebaseFacts;
@@ -824,6 +828,20 @@ impl Prw for BackendPrw {
 
     fn drawn(&self) {
         self.runtime.drawn();
+    }
+
+    fn read_file(&self, path: PathBuf) -> Receiver<Result<Vec<u8>, ReadFileError>> {
+        self.wake
+            .on_thread(move || std::fs::read(&path).map_err(|why| ReadFileError(why.to_string())))
+    }
+
+    fn layout_store(&self, path: PathBuf) -> Box<dyn LayoutStore> {
+        Box::new(crate::layoutstore::FileLayoutStore::new(path))
+    }
+
+    #[cfg(feature = "dev")]
+    fn profile_store(&self, path: PathBuf) -> Box<dyn ProfileStore> {
+        Box::new(crate::profilestore::FileProfileStore(path))
     }
 }
 

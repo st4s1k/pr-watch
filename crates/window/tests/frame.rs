@@ -82,6 +82,10 @@ impl Counting {
 }
 
 impl Prw for Counting {
+    fn layout_store(&self, path: std::path::PathBuf) -> Box<dyn prw_window::layout::LayoutStore> {
+        Box::new(crate::common::FileLayoutStore(path))
+    }
+
     fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
         std::sync::mpsc::channel().1
     }

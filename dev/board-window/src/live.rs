@@ -208,6 +208,7 @@ pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
         let digs = crate::loops::digs::Real::at(tools).in_order();
         let settle_flag = crate::settle::flag_modified(tools);
         let mut snap = Snapshot::from_read(&read, topics, digs, settle_flag);
+        snap.load_limit = crate::buildsdisk::BuildsDisk::config_limit();
         crate::chart::Chart::fill_snapshot(&mut snap, &jiff::tz::TimeZone::system());
         Arc::new(snap)
     })

@@ -74,10 +74,11 @@ impl Reading {
     pub fn read_with(
         run: impl Fn(&str, &[&str]) -> String,
         df_builds: Option<String>,
+        limit: Option<f32>,
         is_provider: fn(&str) -> bool,
     ) -> Reading {
         let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
-        let limit = loadmeter::limit_from(&loadmeter::config(), cores);
+        let limit = loadmeter::limit_from(limit, cores);
         Self::parse(
             load_avg(),
             cores,

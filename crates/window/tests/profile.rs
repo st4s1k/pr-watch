@@ -6,7 +6,7 @@ use egui_kittest::kittest::Queryable;
 use prw_window::app::App;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::profile::Profiler;
+use prw_window::profile::{MemProfileStore, Profiler};
 use prw_window::settings::Section;
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::window::Window;
@@ -183,7 +183,7 @@ fn profiles_all_seventeen_screens_over_long_lists() {
 
 #[test]
 fn a_saved_profile_names_its_scopes_after_more_frames_than_the_view_keeps() {
-    let mut profiler = Profiler::new(layout("names-after-many-frames").with_extension("puffin"));
+    let mut profiler = Profiler::new(Box::new(MemProfileStore::default()));
     profiler.toggle();
     frame(&profiler, Duration::ZERO);
     for _ in 0..KEPT_FRAMES + MORE_FRAMES {
@@ -203,7 +203,7 @@ fn a_saved_profile_names_its_scopes_after_more_frames_than_the_view_keeps() {
 
 #[test]
 fn a_save_that_cannot_write_says_so() {
-    let mut profiler = Profiler::new(layout("save-cannot-write").with_extension("puffin"));
+    let mut profiler = Profiler::new(Box::new(MemProfileStore::default()));
     profiler.toggle();
     frame(&profiler, Duration::from_micros(50));
     profiler.new_frame();
@@ -218,7 +218,7 @@ fn a_save_that_cannot_write_says_so() {
 
 #[test]
 fn the_ui_kit_pane_is_a_scope_of_the_profile() {
-    let mut profiler = Profiler::new(layout("ui-kit-scope").with_extension("puffin"));
+    let mut profiler = Profiler::new(Box::new(MemProfileStore::default()));
     profiler.toggle();
     let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, Window::setup)
         .with_size(egui::vec2(1040.0, 920.0))

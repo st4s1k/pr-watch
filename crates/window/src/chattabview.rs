@@ -65,7 +65,7 @@ impl ChatTabView<'_> {
             return;
         }
         for file in files {
-            self.state.input.attach_path(file.path());
+            self.state.input.queue_path(file.path(), false);
         }
     }
 

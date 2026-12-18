@@ -20,7 +20,6 @@ use prw_window::prw::Told as Said;
 use prw_window::quit::Quit;
 use prw_window::refusal::Refusal;
 use prw_window::shell::{Shell, Told};
-use prw_window::swap::Swap;
 use prw_window::systemerror::SystemError;
 use prw_window::tray::{Bar, Item, Listen, Tray};
 use prw_window::traymenu::{Choice, Entry, TrayMenu};
@@ -100,6 +99,11 @@ impl Around for FakeAround {
         self.0.calls.lock().unwrap().push("trash".into());
         Ok(())
     }
+
+    fn wait_exit(&self, done: Option<Receiver<String>>, reason: &str) {
+        let rx = done.unwrap_or_else(|| self.stop_everything(reason));
+        let _ = rx.recv();
+    }
 }
 
 type Asks = Arc<Mutex<Vec<&'static str>>>;
@@ -166,7 +170,10 @@ fn folder(name: &str) -> PathBuf {
 fn the_first_start_opens_at_login_and_no_later_start_asks_again() {
     let dir = folder("login-once");
     let (fake, state, asked) = FakeLogin::new();
-    let mut login = Login::new(Box::new(fake), dir.join("login-asked"));
+    let mut login = Login::new(
+        Box::new(fake),
+        Box::new(crate::common::FileAsked(dir.join("login-asked"))),
+    );
     login.once_by_default().unwrap();
     assert_eq!(*state.lock().unwrap(), LoginState::On);
     login.toggle().unwrap();
@@ -180,7 +187,10 @@ fn a_refused_login_item_says_why_and_a_wait_for_approval_is_a_refusal_too() {
     let dir = folder("login-refused");
     let (mut fake, _, _) = FakeLogin::new();
     fake.refuses = Some("not in a bundle");
-    let login = Login::new(Box::new(fake), dir.join("login-asked"));
+    let login = Login::new(
+        Box::new(fake),
+        Box::new(crate::common::FileAsked(dir.join("login-asked"))),
+    );
     let failed = login.once_by_default().unwrap_err();
     assert_eq!(
         failed,
@@ -204,7 +214,10 @@ fn a_refused_login_item_says_why_and_a_wait_for_approval_is_a_refusal_too() {
 
     let (mut waiting, _, _) = FakeLogin::new();
     waiting.approval = true;
-    let mut login = Login::new(Box::new(waiting), dir.join("login-asked-2"));
+    let mut login = Login::new(
+        Box::new(waiting),
+        Box::new(crate::common::FileAsked(dir.join("login-asked-2"))),
+    );
     assert_eq!(
         login.toggle().unwrap_err().detail,
         "it waits for your approval in System Settings"
@@ -215,7 +228,10 @@ fn a_refused_login_item_says_why_and_a_wait_for_approval_is_a_refusal_too() {
 fn an_uninstall_takes_the_login_item_and_its_mark_away_so_a_reinstall_opens_at_login_again() {
     let dir = folder("login-forget");
     let (fake, state, asked) = FakeLogin::new();
-    let mut login = Login::new(Box::new(fake), dir.join("login-asked"));
+    let mut login = Login::new(
+        Box::new(fake),
+        Box::new(crate::common::FileAsked(dir.join("login-asked"))),
+    );
     login.once_by_default().unwrap();
     login.forget();
     assert_eq!(*state.lock().unwrap(), LoginState::Off);
@@ -282,7 +298,11 @@ fn sixty_frames_in_a_second_ask_macos_for_the_login_item_once() {
     let dir = folder("login-looks");
     let (counting, state, looks) = CountingLogin::new();
     let (wake, came) = waking();
-    let mut login = Login::new(Box::new(counting), dir.join("login-asked")).with_wake(wake);
+    let mut login = Login::new(
+        Box::new(counting),
+        Box::new(crate::common::FileAsked(dir.join("login-asked"))),
+    )
+    .with_wake(wake);
     assert_eq!(login.seen_on(0.0), None, "no answer yet: unknown");
     answer_came(&came);
     for frame in 1..60 {
@@ -314,7 +334,11 @@ fn a_login_toggle_shows_in_the_next_frame() {
     let dir = folder("login-toggle-seen");
     let (counting, _, _) = CountingLogin::new();
     let (wake, came) = waking();
-    let mut login = Login::new(Box::new(counting), dir.join("login-asked")).with_wake(wake);
+    let mut login = Login::new(
+        Box::new(counting),
+        Box::new(crate::common::FileAsked(dir.join("login-asked"))),
+    )
+    .with_wake(wake);
     assert_eq!(login.seen_on(0.0), None);
     answer_came(&came);
     assert_eq!(login.seen_on(0.1), Some(false));
@@ -352,7 +376,7 @@ fn the_look_at_the_login_item_runs_off_the_frames_thread_and_wakes_the_window() 
     let (wake, came) = waking();
     let mut login = Login::new(
         Box::new(WhereLogin(Arc::clone(&looked_on))),
-        dir.join("login-asked"),
+        Box::new(crate::common::FileAsked(dir.join("login-asked"))),
     )
     .with_wake(wake);
     login.seen_on(0.0);
@@ -369,7 +393,7 @@ fn a_login_toggle_off_asks_macos_for_no_state_on_the_frames_thread() {
     let (wake, came) = waking();
     let mut login = Login::new(
         Box::new(WhereLogin(Arc::clone(&looked_on))),
-        dir.join("login-asked"),
+        Box::new(crate::common::FileAsked(dir.join("login-asked"))),
     )
     .with_wake(wake);
     login.seen_on(0.0);
@@ -446,42 +470,6 @@ fn an_update_or_an_uninstall_ends_the_app_with_no_stop() {
     quit.leave_alone();
     quit.on_exit(&around);
     assert_eq!(told.calls(), Vec::<String>::new());
-}
-
-#[test]
-fn the_app_sees_that_an_update_swapped_its_program() {
-    let dir = folder("swap");
-    let program = dir.join("PR Watch");
-    std::fs::write(&program, "old").unwrap();
-    let swapped = Swap::watch(
-        program.clone(),
-        Duration::from_millis(20),
-        Context::default(),
-    );
-    assert!(
-        swapped.recv_timeout(Duration::from_millis(150)).is_err(),
-        "nothing swapped it yet"
-    );
-    let new = dir.join("PR Watch.new");
-    std::fs::write(&new, "new").unwrap();
-    std::fs::rename(&new, &program).unwrap();
-    assert!(swapped.recv_timeout(Duration::from_secs(3)).is_ok());
-}
-
-#[test]
-fn a_program_that_is_not_there_while_the_swap_runs_is_looked_at_again() {
-    let dir = folder("swap-mid");
-    let program = dir.join("PR Watch");
-    std::fs::write(&program, "old").unwrap();
-    let swapped = Swap::watch(
-        program.clone(),
-        Duration::from_millis(20),
-        Context::default(),
-    );
-    std::fs::remove_file(&program).unwrap();
-    assert!(swapped.recv_timeout(Duration::from_millis(200)).is_err());
-    std::fs::write(&program, "new").unwrap();
-    assert!(swapped.recv_timeout(Duration::from_secs(3)).is_ok());
 }
 
 #[test]
@@ -784,7 +772,10 @@ fn running(name: &str, world: &str, login: FakeLogin) -> Running {
     let asked = Arc::clone(&login.asked);
     let shell = Shell::new(
         Box::new(FakeAround(Arc::clone(&told))),
-        Login::new(Box::new(login), dir.join("login-asked")),
+        Login::new(
+            Box::new(login),
+            Box::new(crate::common::FileAsked(dir.join("login-asked"))),
+        ),
         swapped,
     );
     let heard = shell.heard_to();
@@ -1079,7 +1070,10 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
     let (_swap, swapped) = channel();
     let shell = Shell::new(
         Box::new(FakeAround(Arc::clone(&asked))),
-        Login::new(Box::new(login), dir.join("login-asked")),
+        Login::new(
+            Box::new(login),
+            Box::new(crate::common::FileAsked(dir.join("login-asked"))),
+        ),
         swapped,
     );
     let mut harness =
@@ -1142,7 +1136,10 @@ fn power_on_in_the_menu_presses_the_same_word_as_the_panel() {
     let (_swap, swapped) = channel();
     let shell = Shell::new(
         Box::new(FakeAround(told)),
-        Login::new(Box::new(FakeLogin::new().0), dir.join("login-asked")),
+        Login::new(
+            Box::new(FakeLogin::new().0),
+            Box::new(crate::common::FileAsked(dir.join("login-asked"))),
+        ),
         swapped,
     );
     let tray = Tray::new(Box::new(FakeBar(bars.clone())));
@@ -1170,7 +1167,10 @@ fn a_shell_tells_what_it_heard_and_when_to_exit() {
     let (_, swapped) = channel();
     let mut shell = Shell::new(
         Box::new(FakeAround(Arc::clone(&told))),
-        Login::new(Box::new(FakeLogin::new().0), folder("shell-poll").join("m")),
+        Login::new(
+            Box::new(FakeLogin::new().0),
+            Box::new(crate::common::FileAsked(folder("shell-poll").join("m"))),
+        ),
         swapped,
     );
     shell.heard_to().send(Heard::Show).unwrap();
@@ -1289,7 +1289,9 @@ fn shell_leave_alone_skips_stop_on_exit() {
         Box::new(FakeAround(Arc::clone(&told))),
         Login::new(
             Box::new(FakeLogin::new().0),
-            folder("shell-leave-alone").join("m"),
+            Box::new(crate::common::FileAsked(
+                folder("shell-leave-alone").join("m"),
+            )),
         ),
         swapped,
     );
@@ -1316,7 +1318,10 @@ fn install_plus_completion_releases_lock_via_shell_switch_to() {
     let (_swap, swapped) = channel();
     let shell = Shell::new(
         Box::new(FakeAround(Arc::clone(&told))),
-        Login::new(Box::new(FakeLogin::new().0), dir.join("login-asked")),
+        Login::new(
+            Box::new(FakeLogin::new().0),
+            Box::new(crate::common::FileAsked(dir.join("login-asked"))),
+        ),
         swapped,
     );
     let tray = Tray::new(Box::new(FakeBar(bars)));

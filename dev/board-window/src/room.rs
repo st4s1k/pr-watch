@@ -123,8 +123,7 @@ impl Room {
             .filter(|key| !Self::off_subscription_set(&snap.settings, key))
             .map(|key| {
                 snap.lane(key)
-                    .map(|l| l.queue.rows.as_slice())
-                    .unwrap_or(&[])
+                    .map_or(&[][..], |l| l.queue.rows.as_slice())
                     .iter()
                     .filter(|i| i.building && i.on_subscription())
                     .map(Self::still_spends)

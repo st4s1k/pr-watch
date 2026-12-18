@@ -113,8 +113,10 @@ impl App {
     pub fn new(layout: PathBuf, prw: Box<dyn Prw>) -> Self {
         #[cfg(feature = "dev")]
         let profile = layout.with_extension("puffin");
-        let (layout, frame, folds) = Layout::open(layout);
+        let (layout, frame, folds) = Layout::open(prw.layout_store(layout));
         let changes = prw.changes();
+        #[cfg(feature = "dev")]
+        let profiler = Profiler::new(prw.profile_store(profile));
         let mut app = App {
             frame,
             tool_drag: ToolDrag::default(),
@@ -141,7 +143,7 @@ impl App {
             refusal: None,
             timing: Frames::default(),
             #[cfg(feature = "dev")]
-            profiler: Profiler::new(profile),
+            profiler,
         };
         app.read_my_prs();
         app.state.welcome.read(&*app.prw);
@@ -1052,13 +1054,7 @@ impl App {
                 .attach_context(discuss.chip_name(), &discuss.prefill());
             if let Some(home) = std::env::var_os("HOME") {
                 if let Some(path) = discuss.picture_path(std::path::Path::new(&home)) {
-                    if let Ok(bytes) = std::fs::read(&path) {
-                        let name = path
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .unwrap_or("mockup.png");
-                        chat.input.attach_file_once(name, &bytes);
-                    }
+                    chat.input.queue_path(&path, true);
                 }
             }
             chat.focus = true;

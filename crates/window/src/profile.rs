@@ -15,11 +15,9 @@ use prw_ui::widgets;
 #[cfg(feature = "dev")]
 use puffin::{FrameView, GlobalFrameView, GlobalProfiler, ScopeCollection};
 #[cfg(feature = "dev")]
-use std::fs::File;
+use std::io::{BufWriter, Cursor, Write};
 #[cfg(feature = "dev")]
-use std::io::{BufReader, BufWriter, Write};
-#[cfg(feature = "dev")]
-use std::path::PathBuf;
+use std::sync::Mutex;
 
 #[cfg(feature = "dev")]
 const SHOWN: usize = 20;
@@ -35,13 +33,49 @@ pub enum SaveError {
     Io(#[from] std::io::Error),
     #[error("{0}")]
     Frame(String),
+    #[error("No profile saved yet")]
+    Missing,
+}
+
+#[cfg(feature = "dev")]
+pub trait ProfileStore: Send + Sync {
+    fn label(&self) -> String;
+    fn save(&self, bytes: &[u8]) -> Result<(), SaveError>;
+    fn load(&self) -> Result<Vec<u8>, SaveError>;
+}
+
+#[cfg(feature = "dev")]
+#[derive(Default)]
+pub struct MemProfileStore(Mutex<Option<Vec<u8>>>);
+
+#[cfg(feature = "dev")]
+impl ProfileStore for MemProfileStore {
+    fn label(&self) -> String {
+        "memory".into()
+    }
+
+    fn save(&self, bytes: &[u8]) -> Result<(), SaveError> {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(bytes.to_vec());
+        Ok(())
+    }
+
+    fn load(&self) -> Result<Vec<u8>, SaveError> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .ok_or(SaveError::Missing)
+    }
 }
 
 #[cfg(feature = "dev")]
 pub struct Profiler {
     view: GlobalFrameView,
     open: bool,
-    file: PathBuf,
+    store: Box<dyn ProfileStore>,
     loaded: Option<FrameView>,
     said: String,
 }
@@ -56,12 +90,12 @@ struct Pressed {
 
 #[cfg(feature = "dev")]
 impl Profiler {
-    pub fn new(file: PathBuf) -> Self {
+    pub fn new(store: Box<dyn ProfileStore>) -> Self {
         puffin::set_scopes_on(false);
         Profiler {
             view: GlobalFrameView::default(),
             open: false,
-            file,
+            store,
             loaded: None,
             said: String::new(),
         }
@@ -105,11 +139,10 @@ impl Profiler {
     }
 
     pub fn save(&mut self) {
-        let wrote = File::create(&self.file)
-            .map_err(SaveError::from)
-            .and_then(|file| self.save_to(file));
+        let mut out = Vec::new();
+        let wrote = self.save_to(&mut out).and_then(|()| self.store.save(&out));
         self.said = match wrote {
-            Ok(()) => format!("Saved to {}", self.file.display()),
+            Ok(()) => format!("Saved to {}", self.store.label()),
             Err(why) => format!("Not saved: {why}"),
         };
     }
@@ -137,14 +170,13 @@ impl Profiler {
     }
 
     pub fn load(&mut self) {
-        let read = File::open(&self.file)
-            .map_err(|err| err.to_string())
-            .and_then(|file| {
-                FrameView::read(&mut BufReader::new(file)).map_err(|err| err.to_string())
-            });
+        let read = self.store.load().and_then(|bytes| {
+            FrameView::read(&mut Cursor::new(bytes))
+                .map_err(|err| SaveError::Frame(err.to_string()))
+        });
         match read {
             Ok(view) => {
-                self.said = format!("Read {}", self.file.display());
+                self.said = format!("Read {}", self.store.label());
                 self.loaded = Some(view);
             }
             Err(why) => self.said = format!("Not read: {why}"),

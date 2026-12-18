@@ -7,7 +7,7 @@ use crate::chattext::ChatText;
 use crate::desk::Desk;
 use crate::draftstate::DraftState;
 use crate::picturedialog::PictureDialog;
-use crate::prw::{Prw, Told};
+use crate::prw::{Prw, ReadFileError, Told};
 use crate::query::Query;
 use prw_ui::surface::Held;
 use prw_ui::tabs::TabMark;
@@ -21,6 +21,7 @@ const READ_EVERY: f64 = 3.0;
 const SENDING: &str = "Sending\u{2026}";
 
 type Answer = Receiver<Told>;
+type PendingRead = (String, bool, Receiver<Result<Vec<u8>, ReadFileError>>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChatUse {
@@ -192,6 +193,7 @@ pub struct ChatState {
     pub picture: Option<PictureDialog>,
     pub focus: bool,
     picking: Option<Receiver<Vec<PathBuf>>>,
+    reading_files: Vec<PendingRead>,
     reading: Option<Answer>,
     flags: PollFlags,
     next: f64,
@@ -226,6 +228,7 @@ impl Default for ChatState {
             picture: None,
             focus: false,
             picking: None,
+            reading_files: Vec::new(),
             reading: None,
             flags: PollFlags::default(),
             next: 0.0,
@@ -653,8 +656,40 @@ impl ChatState {
         };
         self.picking = None;
         for path in paths {
-            self.input.attach_path(&path);
+            self.input.queue_path(&path, false);
         }
+    }
+
+    fn drain_paths(&mut self, prw: &dyn Prw) {
+        for (path, once) in std::mem::take(&mut self.input.pending_paths) {
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or(if once { "mockup.png" } else { "file" })
+                .to_string();
+            let rx = prw.read_file(path);
+            self.reading_files.push((name, once, rx));
+        }
+        let mut waiting = Vec::new();
+        for (name, once, rx) in std::mem::take(&mut self.reading_files) {
+            match rx.try_recv() {
+                Ok(Ok(bytes)) => {
+                    if once {
+                        self.input.attach_file_once(&name, &bytes);
+                    } else {
+                        self.input.attach_file(&name, &bytes);
+                    }
+                }
+                Ok(Err(why)) => {
+                    if !once {
+                        self.input.why = format!("{name} could not be read: {why}.");
+                    }
+                }
+                Err(TryRecvError::Empty) => waiting.push((name, once, rx)),
+                Err(TryRecvError::Disconnected) => {}
+            }
+        }
+        self.reading_files = waiting;
     }
 
     pub fn poll(
@@ -665,6 +700,7 @@ impl ChatState {
         draft_shown: bool,
     ) -> Option<ChatEvent> {
         self.picked();
+        self.drain_paths(prw);
         let shown = look.every().is_some();
         self.every = look.every().unwrap_or(READ_EVERY);
         self.flags.viewed = look == ChatLook::Viewed;

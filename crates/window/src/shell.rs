@@ -2,7 +2,7 @@ use crate::around::Around;
 use crate::heard::Heard;
 use crate::loginitem::{Login, LoginFailed, LoginGo};
 use crate::quit::Quit;
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Told {
@@ -17,6 +17,7 @@ pub struct Shell {
     swapped: Receiver<()>,
     heard: Receiver<Heard>,
     heard_to: SyncSender<Heard>,
+    starting: Option<Receiver<Result<(), LoginFailed>>>,
     failed: Option<LoginFailed>,
     uninstalled: bool,
 }
@@ -31,19 +32,23 @@ impl Shell {
             swapped,
             heard,
             heard_to,
+            starting: None,
             failed: None,
             uninstalled: false,
         }
+    }
+
+    pub fn setup_notices_through(&self, ctx: &eframe::egui::Context, allow: bool) {
+        self.around
+            .setup_notices(self.heard_to(), ctx.clone(), allow);
     }
 
     pub fn heard_to(&self) -> SyncSender<Heard> {
         self.heard_to.clone()
     }
 
-    pub fn start(&self) {
-        if let Err(failed) = self.login.once_by_default() {
-            self.keep(&failed);
-        }
+    pub fn start(&mut self) {
+        self.starting = Some(self.login.once_by_default_bg());
     }
 
     pub fn login_is_on(&mut self, now: f64) -> Option<bool> {
@@ -86,7 +91,7 @@ impl Shell {
     }
 
     pub fn uninstalled(&mut self) {
-        self.login.forget();
+        self.login.forget_bg();
         self.around.uninstalled();
         self.uninstalled = true;
         self.quit.leave_alone();
@@ -112,6 +117,16 @@ impl Shell {
     }
 
     pub fn poll(&mut self, now: f64) -> Vec<Told> {
+        if let Some(rx) = &self.starting {
+            match rx.try_recv() {
+                Ok(Err(failed)) => {
+                    self.keep(&failed);
+                    self.starting = None;
+                }
+                Ok(Ok(())) | Err(TryRecvError::Disconnected) => self.starting = None,
+                Err(TryRecvError::Empty) => {}
+            }
+        }
         let mut told: Vec<Told> = self.heard.try_iter().map(Told::Heard).collect();
         if self.quit.is_stopping() && self.quit.finished(now) {
             told.push(Told::Exit);

@@ -65,22 +65,34 @@ fn window_icon_and_template_svg_render_expected_pixels() {
     );
 }
 
+fn write_icon(
+    path: &std::path::Path,
+    size: Option<u32>,
+) -> Result<(), prw_window::icon::IconError> {
+    let bytes = AppIcon::encode_file(path, size)?;
+    if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(path, bytes)?;
+    Ok(())
+}
+
 #[test]
 fn write_file_produces_valid_png_ico_and_icns() {
     let work = temp_dir("formats");
 
     let png_default = work.join("default.png");
-    AppIcon::write_file(&png_default, None).expect("write default png");
+    write_icon(&png_default, None).expect("write default png");
     let decoded = image::open(&png_default).expect("decode default png");
     assert_eq!((decoded.width(), decoded.height()), (1024, 1024));
 
     let png_small = work.join("small.png");
-    AppIcon::write_file(&png_small, Some(128)).expect("write 128 px png");
+    write_icon(&png_small, Some(128)).expect("write 128 px png");
     let decoded_small = image::open(&png_small).expect("decode 128 px png");
     assert_eq!((decoded_small.width(), decoded_small.height()), (128, 128));
 
     let ico_path = work.join("app.ico");
-    AppIcon::write_file(&ico_path, None).expect("write ico");
+    write_icon(&ico_path, None).expect("write ico");
     let ico_bytes = std::fs::read(&ico_path).expect("read ico");
     let decoder = IcoDecoder::new(Cursor::new(&ico_bytes)).expect("decode ico");
     assert_eq!(decoder.dimensions(), (256, 256));
@@ -103,7 +115,7 @@ fn write_file_produces_valid_png_ico_and_icns() {
     assert_eq!(ico_sizes, vec![16, 32, 48, 256]);
 
     let icns_path = work.join("AppIcon.icns");
-    AppIcon::write_file(&icns_path, None).expect("write icns");
+    write_icon(&icns_path, None).expect("write icns");
     let icns_bytes = std::fs::read(&icns_path).expect("read icns");
     assert_eq!(&icns_bytes[..4], b"icns");
     let total_len = u32::from_be_bytes(icns_bytes[4..8].try_into().unwrap()) as usize;
@@ -168,8 +180,8 @@ fn write_file_produces_valid_png_ico_and_icns() {
         }
     }
 
-    assert!(AppIcon::write_file(&work.join("icon.bmp"), None).is_err());
-    assert!(AppIcon::write_file(&work.join("icon"), None).is_err());
+    assert!(write_icon(&work.join("icon.bmp"), None).is_err());
+    assert!(write_icon(&work.join("icon"), None).is_err());
 
     let _ = std::fs::remove_dir_all(&work);
 }

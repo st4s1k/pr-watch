@@ -238,7 +238,6 @@ pub struct SettingsState {
     pub fields: FieldsState,
     pub tools: Tools,
     pub find: String,
-    provider_models: Option<(prw_core::cli::models::Models, prw_core::cli::models::Models)>,
     ensured: BTreeSet<Section>,
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
@@ -265,7 +264,6 @@ impl SettingsState {
     pub fn send(&mut self, ask: SettingsAsk, prw: &dyn Prw) {
         match ask {
             SettingsAsk::Read => {
-                self.provider_models = None;
                 self.read(prw);
                 self.fields.read(prw);
             }
@@ -689,19 +687,16 @@ impl SettingsState {
         }
     }
 
-    pub(crate) fn provider_models(
-        &mut self,
+    pub fn provider_models(
+        &self,
     ) -> (prw_core::cli::models::Models, prw_core::cli::models::Models) {
-        self.provider_models
-            .get_or_insert_with(|| {
-                let state_dir = prw_types::statedir::StateDir::find(None)
-                    .unwrap_or_else(|_| prw_types::statedir::StateDir::new(""));
-                (
-                    prw_core::cli::models::Models::claude(),
-                    prw_core::cli::models::Models::of(prw_core::cli::Cli::Agy, &state_dir),
-                )
-            })
-            .clone()
+        self.fields.answer.as_ref().map_or_else(
+            || {
+                let defaults = crate::fields::FieldModels::default();
+                (defaults.claude, defaults.agy)
+            },
+            |fields| (fields.models.claude.clone(), fields.models.agy.clone()),
+        )
     }
 
     pub(crate) fn edit(

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One failed answer from Jira no longer wipes a ticket's sprint
+
+- **Fixed** A brief Jira failure no longer wipes sprints or story points from My tickets. The app keeps the last list
+  and asks again on the next check.
+- **Fixed** Batch ticket reads now follow every search page and fail cleanly when Jira returns no list of issues.
+  After you update, the app checks any History link without a sprint once more.
+
 ### The window draws a ready snapshot
 
 - **Changed** The window now draws ready snapshots built off the UI thread instead of parsing JSON or reading files during a frame.

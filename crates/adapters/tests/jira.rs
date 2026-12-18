@@ -219,7 +219,7 @@ fn rest_board_retries_single_keys_on_batch_400() {
 }
 
 #[test]
-fn rest_board_batches_changes_in_one_get_search_call() {
+fn rest_board_batches_changes_in_one_post_search_call() {
     let found = json!({
         "issues": [{
             "key": "PRJ-1",
@@ -231,7 +231,7 @@ fn rest_board_batches_changes_in_one_get_search_call() {
         }]
     })
     .to_string();
-    let fake = FakeJira::start(&[("GET /rest/api/3/search/jql", &found)]);
+    let fake = FakeJira::start(&[("POST /rest/api/3/search/jql", &found)]);
     let board = RestBoard::with(&fake.url, "me@example.test", "secret");
     let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
     let batch = board.read_tickets(&keys, TicketScope::Changes);
@@ -257,7 +257,7 @@ fn rest_board_changes_retries_single_keys_on_batch_400() {
     .to_string();
     let fake = FakeJira::start(&[
         (
-            "GET /rest/api/3/search/jql",
+            "POST /rest/api/3/search/jql",
             "400 {\"errorMessages\":[\"PRJ-2 invalid\"]}",
         ),
         ("GET /rest/api/3/issue/PRJ-1", &prj1),
@@ -304,7 +304,7 @@ fn rest_board_batches_keep_duplicate_keys_as_ok() {
     .to_string();
     let fake = FakeJira::start(&[
         ("POST /rest/api/3/search/jql", &print_page),
-        ("GET /rest/api/3/search/jql", &changes_page),
+        ("POST /rest/api/3/search/jql", &changes_page),
     ]);
     let board = RestBoard::with(&fake.url, "me@example.test", "secret");
     let keys = vec![tk("PRJ-1"), tk("PRJ-1")];

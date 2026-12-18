@@ -100,7 +100,7 @@ impl RestBoard {
         Ok(Jira::with_client(&site, login, self.client()?))
     }
 
-    fn field_ids(&self, jira: &Jira) -> FieldIds {
+    fn field_ids(&self, jira: &Jira) -> Result<FieldIds, Fail> {
         let site = jira.site().to_string();
         if let Some((cached_site, ids)) = self
             .fields
@@ -109,17 +109,17 @@ impl RestBoard {
             .as_ref()
         {
             if *cached_site == site {
-                return ids.clone();
+                return Ok(ids.clone());
             }
         }
-        let Ok(listed) = jira.get("/rest/api/3/field") else {
-            return FieldIds::default();
-        };
+        let listed = jira.get("/rest/api/3/field")?;
+        let entries = listed.as_array().ok_or_else(|| Fail::Failed {
+            status: None,
+            line: "Jira's field list answered with no list of fields".into(),
+        })?;
         let named = |wanted: &[&str]| -> Vec<String> {
-            listed
-                .as_array()
-                .into_iter()
-                .flatten()
+            entries
+                .iter()
                 .filter(|field| wanted.contains(&field["name"].as_str().unwrap_or("")))
                 .filter_map(|field| field["id"].as_str().map(String::from))
                 .collect()
@@ -132,16 +132,10 @@ impl RestBoard {
             .fields
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((site, ids.clone()));
-        ids
+        Ok(ids)
     }
 
-    fn issues(jira: &Jira, jql: &str, ids: &FieldIds) -> Result<Vec<Ticket>, Fail> {
-        let mut fields: Vec<String> = BASE_FIELDS
-            .iter()
-            .map(std::string::ToString::to_string)
-            .collect();
-        fields.extend(ids.sprint.clone());
-        fields.extend(ids.points.clone());
+    fn search_pages(jira: &Jira, jql: &str, fields: &[&str]) -> Result<Vec<Value>, Fail> {
         let (mut found, mut token) = (Vec::new(), None::<String>);
         for _ in 0..PAGES {
             let mut body = json!({"jql": jql, "fields": fields, "maxResults": 100});
@@ -153,20 +147,26 @@ impl RestBoard {
                 status: None,
                 line: "Jira's search answered with no list of issues".into(),
             })?;
-            for raw in listed {
-                found.push(Ticket::from_rest(
-                    raw,
-                    ids.sprint.as_deref(),
-                    &ids.points,
-                    false,
-                )?);
-            }
+            found.extend(listed.iter().cloned());
             token = page["nextPageToken"].as_str().map(String::from);
             if page["isLast"].as_bool().unwrap_or(false) || token.is_none() {
-                break;
+                return Ok(found);
             }
         }
-        Ok(found)
+        Err(Fail::Failed {
+            status: None,
+            line: format!("Jira's search did not finish in {PAGES} pages"),
+        })
+    }
+
+    fn issues(jira: &Jira, jql: &str, ids: &FieldIds) -> Result<Vec<Ticket>, Fail> {
+        let mut fields: Vec<&str> = BASE_FIELDS.to_vec();
+        fields.extend(ids.sprint.as_deref());
+        fields.extend(ids.points.iter().map(String::as_str));
+        Self::search_pages(jira, jql, &fields)?
+            .iter()
+            .map(|raw| Ticket::from_rest(raw, ids.sprint.as_deref(), &ids.points, false))
+            .collect()
     }
 
     pub(crate) fn testing_jql(statuses: &[String]) -> String {
@@ -223,12 +223,12 @@ impl RestBoard {
         chunk: &[TicketKey],
         scope: TicketScope,
         sprint_field: Option<&str>,
-        answer: Result<Value, Fail>,
+        answer: Result<Vec<Value>, Fail>,
     ) -> Vec<BatchItem<Ticket>> {
         match answer {
-            Ok(page) => {
+            Ok(issues) => {
                 let mut by_key: HashMap<TicketKey, Result<Ticket, Fail>> = HashMap::new();
-                for raw in page["issues"].as_array().into_iter().flatten() {
+                for raw in &issues {
                     match Ticket::from_rest(raw, sprint_field, &[], false) {
                         Ok(ticket) => {
                             by_key.insert(ticket.key.clone(), Ok(ticket));
@@ -256,24 +256,31 @@ impl RestBoard {
         }
     }
 
-    fn print_batch(&self, jira: &Jira, chunk: &[TicketKey]) -> Vec<BatchItem<Ticket>> {
+    fn key_list_jql(chunk: &[TicketKey]) -> String {
         let joined: Vec<&str> = chunk.iter().map(TicketKey::as_str).collect();
-        let body = json!({
-            "jql": format!("key in ({})", joined.join(", ")),
-            "fields": PRINT_FIELDS,
-            "maxResults": 100
-        });
-        self.batch_answer(chunk, TicketScope::Print, None, jira.search(&body))
+        format!("key in ({})", joined.join(", "))
+    }
+
+    fn print_batch(&self, jira: &Jira, chunk: &[TicketKey]) -> Vec<BatchItem<Ticket>> {
+        self.batch_answer(
+            chunk,
+            TicketScope::Print,
+            None,
+            Self::search_pages(jira, &Self::key_list_jql(chunk), &PRINT_FIELDS),
+        )
     }
 
     fn changes_batch(&self, jira: &Jira, chunk: &[TicketKey]) -> Vec<BatchItem<Ticket>> {
-        let jql: Vec<&str> = chunk.iter().map(TicketKey::as_str).collect();
-        let path = format!(
-            "/rest/api/3/search/jql?jql=key%20in%20({})&fields=updated,summary,status&maxResults={}",
-            jql.join(","),
-            chunk.len()
-        );
-        self.batch_answer(chunk, TicketScope::Changes, None, jira.get(&path))
+        self.batch_answer(
+            chunk,
+            TicketScope::Changes,
+            None,
+            Self::search_pages(
+                jira,
+                &Self::key_list_jql(chunk),
+                &["updated", "summary", "status"],
+            ),
+        )
     }
 
     fn sprints_batch(
@@ -282,19 +289,13 @@ impl RestBoard {
         ids: &FieldIds,
         chunk: &[TicketKey],
     ) -> Vec<BatchItem<Ticket>> {
-        let joined: Vec<&str> = chunk.iter().map(TicketKey::as_str).collect();
-        let mut fields: Vec<String> = vec!["parent".into(), "issuetype".into()];
-        fields.extend(ids.sprint.clone());
-        let body = json!({
-            "jql": format!("key in ({})", joined.join(", ")),
-            "fields": fields,
-            "maxResults": 100
-        });
+        let mut fields = vec!["parent", "issuetype"];
+        fields.extend(ids.sprint.as_deref());
         self.batch_answer(
             chunk,
             TicketScope::Sprints,
             ids.sprint.as_deref(),
-            jira.search(&body),
+            Self::search_pages(jira, &Self::key_list_jql(chunk), &fields),
         )
     }
 }
@@ -433,7 +434,7 @@ impl TicketBoard for RestBoard {
                 false,
             ),
             TicketScope::Check => {
-                let ids = self.field_ids(&jira);
+                let ids = self.field_ids(&jira)?;
                 let path = match &ids.sprint {
                     Some(field) => {
                         format!("/rest/api/3/issue/{key}?fields=assignee,status,{field}")
@@ -456,7 +457,7 @@ impl TicketBoard for RestBoard {
                 false,
             ),
             TicketScope::Sprints => {
-                let ids = self.field_ids(&jira);
+                let ids = self.field_ids(&jira)?;
                 let path = match &ids.sprint {
                     Some(field) => {
                         format!("/rest/api/3/issue/{key}?fields={field},parent,issuetype")
@@ -499,7 +500,10 @@ impl TicketBoard for RestBoard {
                     Ok(jira) => jira,
                     Err(fail) => return BatchItem::all_failed(keys, &fail),
                 };
-                let ids = self.field_ids(&jira);
+                let ids = match self.field_ids(&jira) {
+                    Ok(ids) => ids,
+                    Err(fail) => return BatchItem::all_failed(keys, &fail),
+                };
                 keys.chunks(CHUNK)
                     .flat_map(|chunk| self.sprints_batch(&jira, &ids, chunk))
                     .collect()
@@ -520,7 +524,7 @@ impl TicketBoard for RestBoard {
 
     fn my_tickets(&self, testing_statuses: &[String]) -> Result<TicketList, Fail> {
         let jira = self.jira()?;
-        let ids = self.field_ids(&jira);
+        let ids = self.field_ids(&jira)?;
         let tickets = Self::issues(&jira, &Self::testing_jql(testing_statuses), &ids)?;
         Ok(TicketList {
             tickets,
@@ -534,7 +538,7 @@ impl TicketBoard for RestBoard {
             return Ok(Vec::new());
         }
         let jira = self.jira()?;
-        let ids = self.field_ids(&jira);
+        let ids = self.field_ids(&jira)?;
         let mut all = Vec::new();
         for chunk in parent_keys.chunks(CHUNK) {
             let keys: Vec<&str> = chunk.iter().map(TicketKey::as_str).collect();

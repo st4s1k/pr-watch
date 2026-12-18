@@ -362,3 +362,39 @@ fn the_app_s_open_adds_the_index_on_the_session_key_and_keeps_the_rows() {
         .unwrap();
     assert!(plan.contains("sessions_key"), "{plan}");
 }
+
+#[test]
+fn the_app_s_open_clears_none_sprints_in_pr_links_and_keeps_others() {
+    let folder = Folder::new("pr-links-clear-none");
+    make_older(&folder, super::SCHEMA - 1);
+    rusqlite::Connection::open(folder.db())
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO pr_links (pr, ticket, story, sprint) VALUES
+                ('acme/harbor#1', 'KIT-1', 'KIT-10', 'none'),
+                ('acme/harbor#2', 'KIT-2', 'KIT-20', '{\"name\":\"Sprint 22\"}')",
+        )
+        .unwrap();
+
+    let conn = super::open_app_at(&folder.db()).unwrap();
+
+    let rows: Vec<(String, String, String)> = conn
+        .rx()
+        .query_map(
+            "SELECT pr, story, sprint FROM pr_links ORDER BY pr",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        rows,
+        vec![
+            ("acme/harbor#1".into(), "KIT-10".into(), String::new()),
+            (
+                "acme/harbor#2".into(),
+                "KIT-20".into(),
+                "{\"name\":\"Sprint 22\"}".into(),
+            ),
+        ]
+    );
+}

@@ -231,3 +231,71 @@ fn missing_tickets_chunk_at_100_and_second_pass_makes_zero_calls() {
 
     assert_eq!(*sizes.lock().unwrap(), vec![100, 50]);
 }
+
+#[test]
+fn failed_ticket_read_keeps_link_empty_and_retries_next_run() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let active = sprint(
+        24,
+        "Sprint 24",
+        "active",
+        "2026-12-01T09:00:00Z",
+        "2026-12-14T17:00:00Z",
+    );
+    let found = json!({
+        "at": {"github.com": "2026-12-02T12:00:00Z"},
+        "prs": [
+            {"key": "acme/harbor#9", "host": "github.com", "title": "Fix", "ticket": "KIT-9"},
+        ]
+    });
+
+    let calls = Arc::new(Mutex::new(0usize));
+    let calls_seen = Arc::clone(&calls);
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_tickets()
+        .times(2)
+        .withf(|keys, scope| *scope == TicketScope::Sprints && keys == [tk("KIT-9")])
+        .returning(move |_, _| {
+            let mut count = calls_seen.lock().unwrap();
+            *count += 1;
+            if *count == 1 {
+                vec![BatchItem {
+                    key: tk("KIT-9"),
+                    result: Err(prw_core::jira::Fail::Failed {
+                        status: Some(502),
+                        line: "HTTP 502".into(),
+                    }),
+                }]
+            } else {
+                let mut ticket = Ticket::stub(tk("KIT-9"));
+                ticket.sprints = Some(vec![active.clone()]);
+                vec![BatchItem {
+                    key: tk("KIT-9"),
+                    result: Ok(Some(ticket)),
+                }]
+            }
+        });
+
+    HistoryLink {
+        conn: &conn,
+        board: Some(&board),
+    }
+    .run(&found)
+    .unwrap();
+    let after_first = PrLinks(&conn).all().unwrap();
+    assert_eq!(after_first.len(), 1);
+    assert_eq!(after_first[0].sprint, "");
+
+    HistoryLink {
+        conn: &conn,
+        board: Some(&board),
+    }
+    .run(&found)
+    .unwrap();
+    let after_second = PrLinks(&conn).all().unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&after_second[0].sprint).unwrap()["name"],
+        "Sprint 24"
+    );
+}

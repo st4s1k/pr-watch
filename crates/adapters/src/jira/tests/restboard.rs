@@ -1,6 +1,7 @@
 use super::RestBoard;
+use prw_core::jira::Fail;
 use prw_core::ticketboard::richtext::RichText;
-use prw_core::ticketboard::TicketBoard;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 use testkit::FakeJira;
@@ -87,4 +88,214 @@ fn rest_board_edits_a_comment_quietly_only_when_asked_to() {
             "/rest/api/3/issue/PRJ-12/comment/9?notifyUsers=false"
         ]
     );
+}
+
+fn tk(key: &str) -> TicketKey {
+    key.parse().unwrap()
+}
+
+fn sample_issue(key: &str, summary: &str) -> Value {
+    json!({
+        "key": key,
+        "fields": {
+            "summary": summary,
+            "updated": "2026-12-01T10:00:00.000+0000",
+            "status": {"name": "In Progress"},
+            "description": null,
+            "comment": {"comments": [], "total": 0},
+            "issuetype": {"subtask": false},
+            "customfield_10020": [{
+                "id": 22,
+                "name": "Sprint 22",
+                "state": "active"
+            }]
+        }
+    })
+}
+
+#[test]
+fn rest_board_field_list_failure_errors_instead_of_dropping_sprints() {
+    let issue = sample_issue("PRJ-1", "One").to_string();
+    let search = json!({"issues": [sample_issue("PRJ-1", "One")]}).to_string();
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/field", "502 {}"),
+        ("POST /rest/api/3/search/jql", &search),
+        ("GET /rest/api/3/issue/PRJ-1", &issue),
+    ]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let key = tk("PRJ-1");
+
+    let mine = board.my_tickets(&[]).unwrap_err();
+    assert_eq!(mine.status(), Some(502), "{mine:?}");
+    let check = board.read_ticket(&key, TicketScope::Check).unwrap_err();
+    assert_eq!(check.status(), Some(502), "{check:?}");
+    let subs = board.subtasks_of(std::slice::from_ref(&key)).unwrap_err();
+    assert_eq!(subs.status(), Some(502), "{subs:?}");
+    let sprint_one = board.read_ticket(&key, TicketScope::Sprints).unwrap_err();
+    assert_eq!(sprint_one.status(), Some(502), "{sprint_one:?}");
+    let sprint_batch = board.read_tickets(std::slice::from_ref(&key), TicketScope::Sprints);
+    assert_eq!(sprint_batch.len(), 1);
+    assert_eq!(
+        sprint_batch[0].result.as_ref().unwrap_err().status(),
+        Some(502)
+    );
+}
+
+#[test]
+fn rest_board_does_not_cache_failed_or_malformed_field_list() {
+    let fields = r#"[{"id": "customfield_10020", "name": "Sprint"}]"#;
+    let search = json!({"issues": [sample_issue("PRJ-1", "One")]}).to_string();
+
+    let jira_502 = FakeJira::start(&[
+        ("GET /rest/api/3/field", "502 {}"),
+        ("GET /rest/api/3/field", fields),
+        ("POST /rest/api/3/search/jql", &search),
+    ]);
+    let board_502 = RestBoard::with(&jira_502.url, "me@example.test", "secret");
+    assert!(board_502.my_tickets(&[]).is_err());
+    let second = board_502.my_tickets(&[]).unwrap();
+    assert!(second.has_sprints);
+    assert_eq!(
+        second.tickets[0].sprints.as_ref().unwrap()[0].name,
+        "Sprint 22"
+    );
+
+    let jira_obj = FakeJira::start(&[
+        ("GET /rest/api/3/field", "{}"),
+        ("GET /rest/api/3/field", fields),
+        ("POST /rest/api/3/search/jql", &search),
+    ]);
+    let board_obj = RestBoard::with(&jira_obj.url, "me@example.test", "secret");
+    let err = board_obj.my_tickets(&[]).unwrap_err();
+    assert!(matches!(err, Fail::Failed { status: None, .. }), "{err:?}");
+    let recovered = board_obj.my_tickets(&[]).unwrap();
+    assert!(recovered.has_sprints);
+    assert_eq!(
+        recovered.tickets[0].sprints.as_ref().unwrap()[0].name,
+        "Sprint 22"
+    );
+}
+
+#[test]
+fn rest_board_batch_reads_follow_next_page_token() {
+    let fields = r#"[{"id": "customfield_10020", "name": "Sprint"}]"#;
+    let page1 = json!({
+        "issues": [sample_issue("PRJ-1", "First")],
+        "nextPageToken": "tok-2",
+        "isLast": false
+    })
+    .to_string();
+    let page2 = json!({
+        "issues": [sample_issue("PRJ-2", "Second")],
+        "isLast": true
+    })
+    .to_string();
+    let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
+
+    for scope in [
+        TicketScope::Print,
+        TicketScope::Changes,
+        TicketScope::Sprints,
+    ] {
+        let jira = FakeJira::start(&[
+            ("GET /rest/api/3/field", fields),
+            ("POST /rest/api/3/search/jql ~tok-2", &page2),
+            ("POST /rest/api/3/search/jql", &page1),
+        ]);
+        let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+        let batch = board.read_tickets(&keys, scope);
+        assert_eq!(batch.len(), 2, "{scope:?}");
+        assert!(
+            batch[0].result.as_ref().unwrap().is_some(),
+            "{scope:?} first"
+        );
+        assert!(
+            batch[1].result.as_ref().unwrap().is_some(),
+            "{scope:?} second"
+        );
+    }
+}
+
+#[test]
+fn rest_board_batch_reads_error_when_search_has_no_issues_list() {
+    let fields = r#"[{"id": "customfield_10020", "name": "Sprint"}]"#;
+    let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
+
+    for scope in [
+        TicketScope::Print,
+        TicketScope::Changes,
+        TicketScope::Sprints,
+    ] {
+        let jira = FakeJira::start(&[
+            ("GET /rest/api/3/field", fields),
+            ("POST /rest/api/3/search/jql", "{}"),
+        ]);
+        let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+        let batch = board.read_tickets(&keys, scope);
+        assert_eq!(batch.len(), 2, "{scope:?}");
+        for item in batch {
+            let err = item.result.unwrap_err();
+            assert!(
+                matches!(err, Fail::Failed { status: None, .. }),
+                "{scope:?} {err:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn rest_board_batch_reads_error_when_second_page_fails() {
+    let page1 = json!({
+        "issues": [sample_issue("PRJ-1", "First")],
+        "nextPageToken": "tok-2",
+        "isLast": false
+    })
+    .to_string();
+    let jira = FakeJira::start(&[
+        ("POST /rest/api/3/search/jql ~tok-2", "502 {}"),
+        ("POST /rest/api/3/search/jql", &page1),
+    ]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
+
+    let batch = board.read_tickets(&keys, TicketScope::Print);
+    assert_eq!(batch.len(), 2);
+    assert_eq!(batch[1].result.as_ref().unwrap_err().status(), Some(502));
+}
+
+#[test]
+fn rest_board_batch_reads_return_none_for_key_missing_after_last_page() {
+    let page1 = json!({
+        "issues": [sample_issue("PRJ-1", "First")],
+        "isLast": true
+    })
+    .to_string();
+    let jira = FakeJira::start(&[("POST /rest/api/3/search/jql", &page1)]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
+
+    let batch = board.read_tickets(&keys, TicketScope::Print);
+    assert_eq!(batch.len(), 2);
+    assert!(batch[0].result.as_ref().unwrap().is_some());
+    assert!(batch[1].result.as_ref().unwrap().is_none());
+}
+
+#[test]
+fn rest_board_batch_reads_error_when_page_limit_reached_with_token() {
+    let page = json!({
+        "issues": [sample_issue("PRJ-1", "First")],
+        "nextPageToken": "tok-more",
+        "isLast": false
+    })
+    .to_string();
+    let jira = FakeJira::start(&[("POST /rest/api/3/search/jql", &page)]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
+
+    let batch = board.read_tickets(&keys, TicketScope::Print);
+    assert_eq!(batch.len(), 2);
+    for item in batch {
+        let err = item.result.unwrap_err();
+        assert!(matches!(err, Fail::Failed { status: None, .. }), "{err:?}");
+    }
 }

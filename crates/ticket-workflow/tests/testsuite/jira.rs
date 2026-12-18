@@ -954,7 +954,7 @@ mod jira_words {
         let found = |updated: &str| {
             json!({"issues": [{"key": "PRJ-1", "fields": {"updated": updated, "summary": "A story", "status": {"name": "In Progress"}}}]}).to_string()
         };
-        let search = "GET /rest/api/3/search/jql?jql=key%20in%20(PRJ-1)&fields=updated,summary,status&maxResults=1";
+        let search = "POST /rest/api/3/search/jql";
         let (first, second) = (
             found("2026-10-28T10:00:00.000+0000"),
             found("2026-10-29T10:00:00.000+0000"),

@@ -1,4 +1,5 @@
 use crate::controls;
+pub use crate::restartwatch::{let_go, Newer};
 use crate::run::{cmd, Then};
 use crate::tips::Tips;
 use crate::widths::Widths;
@@ -6,60 +7,9 @@ use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Layout, Pos2, RichText, Ui, Vec2};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, BODY, ICON_BOX, SMALL};
-use std::path::Path;
-use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 pub const BUILT: Option<&str> = option_env!("BOARD_COMMIT");
-
-#[derive(Default)]
-pub struct Newer {
-    state: AtomicU8,
-    main: Mutex<Option<String>>,
-    ctx: Arc<Mutex<Option<egui::Context>>>,
-}
-
-impl Newer {
-    pub fn waking(ctx: Arc<Mutex<Option<egui::Context>>>) -> Self {
-        Newer {
-            state: AtomicU8::new(0),
-            main: Mutex::new(None),
-            ctx,
-        }
-    }
-
-    fn wake(&self) {
-        if let Some(ctx) = self
-            .ctx
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-        {
-            ctx.request_repaint();
-        }
-    }
-
-    pub fn set(&self, newer: bool) {
-        let was = self.state.swap(1 + u8::from(newer), Ordering::Relaxed);
-        if was != 1 + u8::from(newer) {
-            self.wake();
-        }
-    }
-
-    pub fn main(&self) -> Option<String> {
-        self.main
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
-
-    pub fn get(&self) -> Option<bool> {
-        match self.state.load(Ordering::Relaxed) {
-            0 => None,
-            n => Some(n == 2),
-        }
-    }
-}
 
 #[derive(Default)]
 pub struct Restart {
@@ -145,13 +95,7 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
         let button =
             prw_ui::controls::image_button(Icon::Refresh.image(ICON_BOX).tint(t.muted), "Update")
                 .image_tint_follows_text_color(true);
-        let soon = due(
-            newer,
-            on,
-            &b.restart,
-            b.restart.newer.main().as_deref(),
-            false,
-        ) && !failed;
+        let soon = due(newer, on, &b.restart, b.restart.newer.main(), false) && !failed;
         let r = ui
             .add_enabled(can_update(newer, &b.restart), button)
             .on_hover_text(Tips::tip("Update", if soon { "auto-update" } else { "" }));
@@ -212,20 +156,8 @@ pub fn answered(b: &mut Board, ok: bool) {
     b.restart.failed = !ok;
     if ok {
         b.restart.closed = true;
-        if let Some(ctx) = b
-            .ctx
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-        {
+        if let Some(ctx) = b.ctx.get() {
             ctx.request_repaint();
         }
-    }
-}
-
-pub fn let_go(pid_file: &Path, own: u32) {
-    let holds = std::fs::read_to_string(pid_file).is_ok_and(|p| p.trim() == own.to_string());
-    if holds {
-        let _ = std::fs::remove_file(pid_file);
     }
 }

@@ -267,7 +267,7 @@ fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
             );
             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
                 if Controls::quiet(ui, b, Icon::Cross, "Dismiss", &words, true, vec![]) {
-                    b.seen.mark([key.clone()]);
+                    b.mark_seen([key.clone()]);
                 }
                 ui.vertical(|ui| {
                     ui.add_space(lift);
@@ -308,7 +308,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
                     vec![],
                 )
             {
-                b.seen.mark(seen);
+                b.mark_seen(seen);
             }
         },
         |ui, b| notifications_rows(ui, b, all),
@@ -543,7 +543,7 @@ pub fn alerts_body(ui: &mut Ui, b: &mut Board) {
                     vec![],
                 )
             {
-                b.seen.mark(seen);
+                b.mark_seen(seen);
             }
         },
         |ui, b| {

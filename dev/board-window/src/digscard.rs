@@ -1,6 +1,6 @@
 use crate::cards::{section, Head};
 use crate::controls::Controls;
-use crate::loops::digs::{Dig, Real};
+use crate::loops::digs::Dig;
 use crate::parts::{fact, Fact};
 use crate::reader::gateheld::GatePause;
 use crate::sessionview::{Target, View};
@@ -115,14 +115,11 @@ impl DigsCard {
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
-        let all = match (&b.digs, &b.tools) {
-            (Some(cached), _) => cached.clone(),
-            (None, Some(tools)) => b
-                .digs
-                .get_or_insert_with(|| Real::at(tools).in_order())
-                .clone(),
-            (None, None) => vec![],
-        };
+        let all = b
+            .digs
+            .clone()
+            .or_else(|| (*b.snap.digs).clone())
+            .unwrap_or_default();
         let live = b.snap.job_session("dig").cloned();
         let minutes = live.as_ref().map(|s| s.minutes);
         let gate = b.snap.usage.held.clone();
@@ -146,11 +143,14 @@ impl DigsCard {
     }
 
     pub fn show(ui: &mut Ui, b: &mut Board) {
-        let Some(tools) = b.tools.clone() else { return };
+        if b.tools.is_none() {
+            return;
+        }
         let all = b
             .digs
-            .get_or_insert_with(|| Real::at(&tools).in_order())
-            .clone();
+            .clone()
+            .or_else(|| (*b.snap.digs).clone())
+            .unwrap_or_default();
         let live = b.snap.job_session("dig").cloned();
         let minutes = live.as_ref().map(|s| s.minutes);
         let gate = b.snap.usage.held.clone();

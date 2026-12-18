@@ -590,7 +590,7 @@ fn target_of_ended_carries_agy_live_path() {
         &dir.join("missing-claude"),
         "SESSIONS",
         target,
-        Arc::new(std::sync::Mutex::new(None)),
+        Arc::new(std::sync::OnceLock::new()),
     );
     let mut h = showing(view);
     until(&mut h, |h| h.query_by_label("src/lib.rs").is_some());

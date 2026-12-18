@@ -7,7 +7,7 @@ use prw_dev::panes::DevCard;
 use prw_dev::tray::menu::{Press as DevPress, Shown as DevShown};
 use prw_dev::Board;
 use prw_ui::theme;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -32,6 +32,8 @@ pub struct DevPanes {
     live: Live,
     last_revive: Option<f64>,
     settle_busy_at: Option<SystemTime>,
+    settle_cleared: Option<SystemTime>,
+    settle_checking: Option<Receiver<bool>>,
     settle_restart: bool,
 }
 
@@ -50,6 +52,8 @@ impl DevPanes {
             live: Live::Off,
             last_revive: None,
             settle_busy_at: None,
+            settle_cleared: None,
+            settle_checking: None,
             settle_restart: false,
         }
     }
@@ -143,7 +147,7 @@ impl DevPanes {
 
     pub fn check_settle(
         &mut self,
-        tools: &Path,
+        ctx: &egui::Context,
         tabs: &mut ChatTabs,
         prw: &dyn Prw,
         now_secs: i64,
@@ -156,6 +160,7 @@ impl DevPanes {
         else {
             self.settle_busy_at = None;
             self.settle_restart = false;
+            self.settle_checking = None;
             return;
         };
         if self.settle_restart && !state.is_clearing() {
@@ -165,15 +170,48 @@ impl DevPanes {
         }
         if state.thread.as_ref().is_some_and(|thread| thread.busy) {
             self.settle_busy_at.get_or_insert(now);
+            self.settle_checking = None;
             return;
+        }
+        if let Some(rx) = self.settle_checking.take() {
+            match rx.try_recv() {
+                Ok(true) => {
+                    state.clear(prw);
+                    self.settle_restart = true;
+                    return;
+                }
+                Ok(false) | Err(TryRecvError::Disconnected) => return,
+                Err(TryRecvError::Empty) => {
+                    self.settle_checking = Some(rx);
+                    return;
+                }
+            }
         }
         let Some(busy_at) = self.settle_busy_at.take() else {
             return;
         };
-        if prw_dev::settle::fresh_flag(tools, busy_at, now) {
-            state.clear(prw);
-            self.settle_restart = true;
+        if let Some(made) = self.board.as_ref().and_then(|b| b.snap.settle_flag) {
+            if self.settle_cleared != Some(made) && prw_dev::settle::is_fresh(made, busy_at, now) {
+                self.settle_cleared = Some(made);
+                if let Some(tools) = self.tools.clone() {
+                    std::thread::spawn(move || prw_dev::settle::clear_flag(&tools));
+                }
+                state.clear(prw);
+                self.settle_restart = true;
+                return;
+            }
         }
+        let tools = self.tools.clone();
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        let bg_ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let fresh = tools
+                .or_else(Self::tools_dir)
+                .is_some_and(|dir| prw_dev::settle::fresh_flag(&dir, busy_at, now));
+            let _ = tx.send(fresh);
+            bg_ctx.request_repaint();
+        });
+        self.settle_checking = Some(rx);
     }
 
     pub fn tick(&mut self, ctx: &egui::Context) {

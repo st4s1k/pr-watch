@@ -184,6 +184,125 @@ fn settle_flag_clears_and_restarts_dev_chat() {
 }
 
 #[test]
+fn settle_flag_clears_even_when_board_snapshot_has_not_caught_up() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("devchat-settle-lag-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let tools = root.join("dev");
+    let state = tools.join("state");
+    fs::create_dir_all(&state).unwrap();
+    let prev_tools = std::env::var_os("PR_WATCH_TOOLS");
+    let prev_dev_tools = std::env::var_os("PRW_DEV_TOOLS");
+    std::env::remove_var("PR_WATCH_TOOLS");
+    std::env::set_var("PRW_DEV_TOOLS", &tools);
+
+    let open_reply = json!({
+        "ok": true,
+        "chat": {
+            "id": "dev123",
+            "title": "pr-watch-dev",
+            "args": {"name": "pr-watch-dev"},
+            "state": "running"
+        }
+    });
+    let clear_reply = json!({
+        "ok": true,
+        "chat": {
+            "id": "dev456",
+            "title": "pr-watch-dev",
+            "args": {"name": "pr-watch-dev"},
+            "state": "stopped"
+        }
+    });
+    let (base_prw, seen) = Watching::new();
+    let prw = base_prw
+        .tool_post_answers(
+            "/api/chat/open",
+            vec![Told {
+                ok: true,
+                body: open_reply,
+            }],
+        )
+        .tool_read_answers(
+            "/api/chat",
+            vec![
+                Told {
+                    ok: true,
+                    body: dev_thread("dev123", true),
+                },
+                Told {
+                    ok: true,
+                    body: dev_thread("dev123", false),
+                },
+                Told {
+                    ok: true,
+                    body: dev_thread("dev456", false),
+                },
+            ],
+        )
+        .tool_post_answers(
+            "/api/chat/clear",
+            vec![Told {
+                ok: true,
+                body: clear_reply,
+            }],
+        );
+
+    let mut harness = window("devchat-settle-lag.json", prw);
+    harness
+        .state_mut()
+        .state
+        .dev_panes
+        .set_board(prw_dev::Board::new(serde_json::Value::Null));
+    harness.state_mut().menu_action(MenuAction::DevChat);
+    for step in 0..8 {
+        harness.input_mut().time = Some(f64::from(step) * 0.2);
+        harness.step();
+    }
+
+    std::thread::sleep(Duration::from_millis(20));
+    fs::write(state.join(".settle-clear"), "pr-watch-dev").unwrap();
+
+    harness.input_mut().time = Some(10.0);
+    harness.step();
+    for step in 1..20 {
+        std::thread::sleep(Duration::from_millis(10));
+        let input = RawInput {
+            time: Some(10.0 + f64::from(step) * 0.2),
+            ..RawInput::default()
+        };
+        let _ = std::mem::replace(harness.input_mut(), input);
+        harness.step();
+        if !posted(&seen, "/api/chat/send").is_empty() {
+            break;
+        }
+    }
+
+    assert!(
+        !posted(&seen, "/api/chat/clear").is_empty(),
+        "expected /api/chat/clear even when board snap.settle_flag is None: {:?}",
+        seen.lock().unwrap().tool_posts
+    );
+    assert!(
+        posted(&seen, "/api/chat/send")
+            .iter()
+            .any(|b| b["id"] == "dev456" && b["start"] == true),
+        "expected start_again /api/chat/send: {:?}",
+        seen.lock().unwrap().tool_posts
+    );
+
+    match prev_tools {
+        Some(value) => std::env::set_var("PR_WATCH_TOOLS", value),
+        None => std::env::remove_var("PR_WATCH_TOOLS"),
+    }
+    match prev_dev_tools {
+        Some(value) => std::env::set_var("PRW_DEV_TOOLS", value),
+        None => std::env::remove_var("PRW_DEV_TOOLS"),
+    }
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
 fn slash_clear_in_dev_chat_keeps_dev_identity_and_starts_no_session() {
     let open_reply = json!({
         "ok": true,

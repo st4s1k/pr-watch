@@ -49,6 +49,7 @@ fn board(w: &World) -> H {
         b.folded.insert(k.to_string());
     }
     b.tools = Some(w.0.clone());
+    b.topics = Some(prw_dev::topics::open(&w.0));
     let mut h = common::drawn_from(b, 700.0);
     settle(&mut h);
     h

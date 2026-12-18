@@ -6,7 +6,7 @@ use crate::links::Links;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
-use crate::topics::{grouped, open, Topic, TopicBucket};
+use crate::topics::{grouped, Topic, TopicBucket};
 use crate::Board;
 use eframe::egui::{
     self, vec2, Align, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui, UiBuilder,
@@ -94,11 +94,11 @@ impl TopicsCard {
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
-        let all = match (&b.topics, &b.tools) {
-            (Some(cached), _) => cached.clone(),
-            (None, Some(tools)) => b.topics.get_or_insert_with(|| open(tools)).clone(),
-            (None, None) => vec![],
-        };
+        let all = b
+            .topics
+            .clone()
+            .or_else(|| (*b.snap.topics).clone())
+            .unwrap_or_default();
         let groups = Self::groups(all);
         ui.add_space(6.0);
         if groups.is_empty() {
@@ -134,19 +134,16 @@ impl TopicsCard {
     }
 
     pub fn pane_body(ui: &mut Ui, b: &mut Board) {
-        let topics = match (&b.topics, &b.tools) {
-            (Some(cached), _) => cached.clone(),
-            (None, Some(tools)) => b.topics.get_or_insert_with(|| open(tools)).clone(),
-            (None, None) => vec![],
-        };
-        let digs = match (&b.digs, &b.tools) {
-            (Some(cached), _) => cached.clone(),
-            (None, Some(tools)) => b
-                .digs
-                .get_or_insert_with(|| crate::loops::digs::Real::at(tools).in_order())
-                .clone(),
-            (None, None) => vec![],
-        };
+        let topics = b
+            .topics
+            .clone()
+            .or_else(|| (*b.snap.topics).clone())
+            .unwrap_or_default();
+        let digs = b
+            .digs
+            .clone()
+            .or_else(|| (*b.snap.digs).clone())
+            .unwrap_or_default();
         let minutes = b.snap.job_session("dig").map(|s| s.minutes);
         let gate = b.snap.usage.held.clone();
         let topics_head = Head::new("PANE TOPICS", "Topics").facts(Self::heading_facts(&topics));
@@ -169,8 +166,14 @@ impl TopicsCard {
     }
 
     pub fn show(ui: &mut Ui, b: &mut Board) {
-        let Some(tools) = b.tools.clone() else { return };
-        let all = b.topics.get_or_insert_with(|| open(&tools)).clone();
+        if b.tools.is_none() {
+            return;
+        }
+        let all = b
+            .topics
+            .clone()
+            .or_else(|| (*b.snap.topics).clone())
+            .unwrap_or_default();
         Self::fold_first(b, Self::KEY);
         let head = Head::new(Self::KEY, "Topics")
             .column(Column::Half)

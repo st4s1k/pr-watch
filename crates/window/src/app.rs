@@ -258,7 +258,7 @@ impl App {
         self.timed("poll_merged", Self::poll_merged);
         self.timed("poll_history", |app| app.state.history.poll(&*app.prw));
         self.timed("poll_recent", Self::poll_recent);
-        self.timed("poll_chat", |app| app.poll_chat(now));
+        self.timed("poll_chat", |app| app.poll_chat(ui.ctx(), now));
         self.timed("poll_update", |app| app.state.update.poll(&*app.prw));
         if let Some(bundle) = self.state.update.take_switch_to() {
             self.switch_app(&bundle, ui.ctx());
@@ -1065,7 +1065,7 @@ impl App {
         }
     }
 
-    fn poll_chat(&mut self, now: f64) {
+    fn poll_chat(&mut self, ctx: &Context, now: f64) {
         let (chat, draft) = (self.on_screen(Pane::Chat), self.on_screen(Pane::Draft));
         match self.state.chats.poll(&*self.prw, now, chat, draft) {
             Some(ChatEvent::Needed(ask)) => self.state.tickets.asks.open_chat(ask),
@@ -1075,15 +1075,15 @@ impl App {
         for ask in self.state.tickets.asks.take_opened() {
             self.open_chat(ChatUse::needed(&ask));
         }
+        #[cfg(not(feature = "dev"))]
+        let _ = ctx;
         #[cfg(feature = "dev")]
-        if let Some(tools) = crate::devpanes::DevPanes::tools_dir() {
-            self.state.dev_panes.check_settle(
-                &tools,
-                &mut self.state.chats,
-                &*self.prw,
-                prw_types::clock::now(),
-            );
-        }
+        self.state.dev_panes.check_settle(
+            ctx,
+            &mut self.state.chats,
+            &*self.prw,
+            prw_types::clock::now(),
+        );
     }
 
     fn chat_go(&mut self, go: Option<ChatGo>, ctx: &Context) {

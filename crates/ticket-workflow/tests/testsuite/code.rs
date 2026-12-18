@@ -6812,3 +6812,122 @@ mod network_drop_owner {
         assert_eq!(found.len(), 2, "{found:?}");
     }
 }
+
+mod draw_reads_nothing {
+    use super::code_shape::{board_sources, code, is_ident};
+
+    const BANNED: [&str; 7] = [
+        "std::fs",
+        "fs::",
+        "Command::new",
+        ".recv(",
+        "from_value",
+        "from_str",
+        ".lock(",
+    ];
+
+    fn fn_sig_at(text: &str, mut i: usize) -> Option<(String, usize)> {
+        let bytes = text.as_bytes();
+        let (mut depth, mut parens) = (0usize, 0usize);
+        let start = i;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'(' => parens += 1,
+                b')' => parens = parens.saturating_sub(1),
+                b'<' if parens == 0 => depth += 1,
+                b'>' if parens == 0 => depth = depth.saturating_sub(1),
+                b'{' | b';' if parens == 0 && depth == 0 => {
+                    return Some((
+                        text[start..i]
+                            .split_whitespace()
+                            .collect::<Vec<_>>()
+                            .join(" "),
+                        i + 1,
+                    ));
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        None
+    }
+
+    fn is_draw_file(blanked: &str) -> bool {
+        let bytes = blanked.as_bytes();
+        let mut rest = blanked;
+        let mut offset = 0usize;
+        while let Some(pos) = rest.find("fn") {
+            let abs = offset + pos;
+            let before_ok = abs == 0 || !is_ident(bytes[abs - 1]);
+            let after_ok = bytes.get(abs + 2).is_some_and(u8::is_ascii_whitespace);
+            if before_ok && after_ok {
+                if let Some((sig, next)) = fn_sig_at(blanked, abs + 2) {
+                    if sig.contains("&mut Ui")
+                        || sig.contains("&mut egui::Ui")
+                        || sig.contains("&Context")
+                        || sig.contains("&egui::Context")
+                    {
+                        return true;
+                    }
+                    offset = next;
+                    rest = &blanked[offset..];
+                    continue;
+                }
+            }
+            offset = abs + 2;
+            rest = &blanked[offset..];
+        }
+        false
+    }
+
+    fn violations(files: &[(String, String, String)]) -> Vec<String> {
+        let mut out = Vec::new();
+        for (_, path, text) in files {
+            if path == "dev/board-window/src/live.rs" {
+                continue;
+            }
+            let blanked = code(text);
+            if !is_draw_file(&blanked) {
+                continue;
+            }
+            for token in BANNED {
+                if blanked.contains(token) {
+                    out.push(format!("{path} uses `{token}` in a draw file"));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn draw_files_do_no_io_parsing_or_locking() {
+        let found = violations(&board_sources());
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn planted_draw_file_fails() {
+        let files = vec![
+            (
+                "board-window".to_string(),
+                "dev/board-window/src/planted.rs".to_string(),
+                "fn draw(ui: &mut Ui) { let _ = std::fs::read(\"x\"); }".to_string(),
+            ),
+            (
+                "board-window".to_string(),
+                "dev/board-window/src/helper.rs".to_string(),
+                "fn read_disk() { let _ = std::fs::read(\"x\"); }".to_string(),
+            ),
+            (
+                "board-window".to_string(),
+                "dev/board-window/src/live.rs".to_string(),
+                "fn slot(ctx: &Context, m: std::sync::Mutex<()>) { let _ = m.lock(); }".to_string(),
+            ),
+        ];
+        let found = violations(&files);
+        assert!(
+            !found.is_empty() && found.iter().all(|s| s.contains("planted.rs")),
+            "{found:?}"
+        );
+    }
+}

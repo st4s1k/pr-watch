@@ -393,20 +393,38 @@ fn resume(tools: &Path, session: &str) -> bool {
     took
 }
 
+pub fn flag_modified(tools: &Path) -> Option<std::time::SystemTime> {
+    let flag = DevHome::of(tools).join(FLAG);
+    let made = fs::metadata(&flag).and_then(|meta| meta.modified()).ok()?;
+    dock_owned(&flag).then_some(made)
+}
+
+pub fn clear_flag(tools: &Path) {
+    let flag = DevHome::of(tools).join(FLAG);
+    let _ = fs::remove_file(&flag);
+}
+
+pub fn is_fresh(
+    made: std::time::SystemTime,
+    busy_at: std::time::SystemTime,
+    now: std::time::SystemTime,
+) -> bool {
+    let young = now
+        .duration_since(made)
+        .map_or(true, |age| age.as_secs() <= STALE_SECS);
+    made >= busy_at && young
+}
+
 pub fn fresh_flag(
     tools: &Path,
     busy_at: std::time::SystemTime,
     now: std::time::SystemTime,
 ) -> bool {
     let flag = DevHome::of(tools).join(FLAG);
-    let Ok(made) = fs::metadata(&flag).and_then(|meta| meta.modified()) else {
+    let Some(made) = flag_modified(tools) else {
         return false;
     };
-    let young = now
-        .duration_since(made)
-        .map_or(true, |age| age.as_secs() <= STALE_SECS);
-    let mine = dock_owned(&flag);
-    mine && made >= busy_at && young && fs::remove_file(&flag).is_ok()
+    is_fresh(made, busy_at, now) && fs::remove_file(&flag).is_ok()
 }
 
 pub fn main(args: &[String]) -> i32 {

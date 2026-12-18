@@ -1,10 +1,11 @@
+use crate::boardstore::BoardStore;
 use crate::cells::ROW_HIGH;
 use crate::cmds::groomcut::{CutSettler, RealCutSettler};
 use crate::discard::Discard;
 use crate::fonts;
 use crate::jobs::Jobs;
 use crate::lane::Lanes;
-use crate::now::Press;
+use crate::now::PressOp;
 use crate::reader::flight::Flight;
 use crate::reader::stagelog::Want;
 use crate::reader::stages::StageName;
@@ -19,15 +20,15 @@ use crate::{
     side, topics, usage, whatsnew, Error,
 };
 use eframe::egui::{self, style::ScrollAnimation, Context, Id, Key, Modifiers, Ui};
-use num_traits::ToPrimitive;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, OnceLock};
 
 pub struct Board {
+    pub base: Arc<Snapshot>,
     pub snap: Arc<Snapshot>,
     pub folded: HashSet<String>,
     pub touched: HashMap<String, bool>,
@@ -68,11 +69,9 @@ pub struct Board {
     pending_jobs: VecDeque<Job>,
     answers: Receiver<Done>,
     logs: SuiteLogChannel,
-    undo: HashMap<String, Arc<Snapshot>>,
     holds: hold::Holds,
     live: Option<live::Live>,
-    pub(crate) ctx: Arc<Mutex<Option<egui::Context>>>,
-    ctx_set: bool,
+    pub(crate) ctx: Arc<OnceLock<egui::Context>>,
 }
 
 type SuiteLogChannel = (
@@ -96,6 +95,11 @@ enum Work {
         pick: String,
         why: String,
     },
+    WriteFile {
+        path: PathBuf,
+        seq: u64,
+        body: String,
+    },
 }
 
 struct Job {
@@ -107,13 +111,6 @@ struct Job {
 const WIDEST: f32 = 1100.0;
 
 const FAR: f32 = 1e7;
-
-const SESSION: &str = "session high";
-const LOG_HIGH: &str = "log high";
-const FOLDS: &str = "folds";
-const ROWS: &str = "rows";
-const CHART: &str = "chart";
-const DAY: &str = "day";
 
 const FOLDED: [&str; 9] = [
     "NEXT RELEASE",
@@ -135,10 +132,14 @@ impl Board {
     pub fn running(read: Value, runner: Arc<dyn Runner>) -> Self {
         let (jobs, waiting) = sync_channel::<Job>(64);
         let (done, answers) = sync_channel::<Done>(64);
-        let ctx: Arc<Mutex<Option<egui::Context>>> = Arc::default();
+        let ctx: Arc<OnceLock<egui::Context>> = Arc::default();
         let again = Arc::clone(&ctx);
         std::thread::spawn(move || {
             for Job { what, work, then } in waiting {
+                if let Work::WriteFile { path, seq, body } = work {
+                    seen::Seen::write_file(&path, seq, body);
+                    continue;
+                }
                 let answer = match work {
                     Work::Cmd(steps) => run::run_steps(runner.as_ref(), &steps),
                     Work::SettleCut {
@@ -157,19 +158,18 @@ impl Board {
                         span.record("result", if out.is_ok() { "ok" } else { "err" });
                         out
                     }
+                    Work::WriteFile { .. } => unreachable!(),
                 };
                 let _ = done.send(Done { what, then, answer });
-                let wakeup = again
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .clone();
-                if let Some(ctx) = wakeup {
+                if let Some(ctx) = again.get() {
                     ctx.request_repaint();
                 }
             }
         });
+        let base = Arc::new(Snapshot::of(&read));
         Board {
-            snap: Arc::new(Snapshot::of(&read)),
+            snap: Arc::clone(&base),
+            base,
             folded: FOLDED
                 .iter()
                 .map(std::string::ToString::to_string)
@@ -212,11 +212,9 @@ impl Board {
             pending_jobs: VecDeque::new(),
             answers,
             logs: sync_channel(16),
-            undo: HashMap::new(),
             holds: hold::Holds::default(),
             live: None,
             ctx,
-            ctx_set: false,
         }
     }
 
@@ -290,18 +288,33 @@ impl Board {
         }
     }
 
+    pub fn holding(&self) -> bool {
+        self.holds.any()
+    }
+
+    pub fn mark_seen(&mut self, keys: impl IntoIterator<Item = String>) {
+        if let Some((path, seq, body)) = self.seen.stage_write(keys) {
+            self.enqueue_job(Job {
+                what: String::new(),
+                work: Work::WriteFile { path, seq, body },
+                then: Then::Nothing,
+            });
+        }
+    }
+
+    fn rebuild_snap(&mut self) {
+        let next = self.holds.apply_all(&self.base);
+        self.discard.later(std::mem::replace(&mut self.snap, next));
+    }
+
     pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {
         if let Some(args) = steps.first() {
-            let snap = Arc::make_mut(&mut self.snap);
-            if let Some(old) = Press::apply(snap, args) {
-                if !Arc::ptr_eq(&old.usage, &snap.usage)
-                    || !Arc::ptr_eq(&old.settings, &snap.settings)
-                {
-                    chart::Chart::fill_snapshot(snap, &jiff::tz::TimeZone::system());
-                }
-                self.undo.insert(what.to_string(), Arc::new(old));
+            let op = PressOp::of(args);
+            let applied = op.is_some();
+            self.holds.note(what, op);
+            if applied {
+                self.rebuild_snap();
             }
-            self.holds.note(what, args);
         }
         self.enqueue_job(Job {
             what: what.to_string(),
@@ -325,15 +338,14 @@ impl Board {
         pick: &str,
         why: &str,
     ) {
-        let old = Arc::clone(&self.snap);
-        let snap = Arc::make_mut(&mut self.snap);
-        if let Some(l) = Arc::make_mut(&mut snap.lanes)
-            .iter_mut()
-            .find(|l| l.key == lane)
-        {
-            l.parked.rows.retain(|x| x.title != title);
-        }
-        self.undo.insert(what.to_string(), old);
+        self.holds.note(
+            what,
+            Some(PressOp::SettleCut {
+                lane: lane.to_string(),
+                title: title.to_string(),
+            }),
+        );
+        self.rebuild_snap();
         self.enqueue_job(Job {
             what: what.to_string(),
             work: Work::SettleCut {
@@ -349,17 +361,7 @@ impl Board {
     pub fn reading(&mut self, reading: live::Reading) {
         match reading {
             Ok(mut next_arc) => {
-                let held_changed = if self.holds.any() {
-                    let usage_before = Arc::clone(&next_arc.usage);
-                    let settings_before = Arc::clone(&next_arc.settings);
-                    self.holds.over(Arc::make_mut(&mut next_arc));
-                    !Arc::ptr_eq(&next_arc.usage, &usage_before)
-                        || !Arc::ptr_eq(&next_arc.settings, &settings_before)
-                } else {
-                    false
-                };
-                if held_changed
-                    || (next_arc.usage.chart.is_null() && next_arc.usage.series().is_some())
+                if (next_arc.usage.chart.is_null() && next_arc.usage.series().is_some())
                     || (!next_arc.has_pace
                         && crate::usage::UsageCard::active_pool(&next_arc.settings).is_some())
                 {
@@ -370,12 +372,12 @@ impl Board {
                 }
                 if self.tools.is_some() {
                     if next_arc.topics.is_some()
-                        && (self.topics.is_none() || self.snap.topics != next_arc.topics)
+                        && (self.topics.is_none() || self.base.topics != next_arc.topics)
                     {
                         self.topics = (*next_arc.topics).clone();
                     }
                     if next_arc.digs.is_some()
-                        && (self.digs.is_none() || self.snap.digs != next_arc.digs)
+                        && (self.digs.is_none() || self.base.digs != next_arc.digs)
                     {
                         self.digs = (*next_arc.digs).clone();
                     }
@@ -384,8 +386,9 @@ impl Board {
                     self.digs = None;
                 }
                 self.discard
-                    .later(std::mem::replace(&mut self.snap, next_arc));
-                self.discard.later(std::mem::take(&mut self.undo));
+                    .later(std::mem::replace(&mut self.base, next_arc));
+                self.holds.prune(&self.base);
+                self.rebuild_snap();
                 self.read_failed = false;
                 if !self.holds.any() {
                     self.switches.clear();
@@ -420,7 +423,6 @@ impl Board {
             .map(|l| l.took.load(Ordering::Relaxed))
             .filter(|ms| *ms > 0);
         while let Ok(d) = self.answers.try_recv() {
-            let old = self.undo.remove(&d.what);
             if d.then == Then::Restart {
                 restart::answered(self, d.answer.is_ok());
             }
@@ -428,25 +430,16 @@ impl Board {
                 self.holds.answered(&d.what);
             } else {
                 self.holds.failed(&d.what);
+                self.rebuild_snap();
             }
             if let Some(live) = &self.live {
                 let _ = live.wake.try_send(());
             }
-            match (d.answer, d.then) {
-                (Err(why), _) => {
-                    if let Some(old) = old {
-                        self.discard.later(std::mem::replace(&mut self.snap, old));
-                    }
-                    self.fail(
-                        format!("{} failed: {}", d.what, run::failure_line(&why.to_string())),
-                        jiff::Timestamp::now().as_millisecond(),
-                    );
-                }
-                (Ok(_), Then::Nothing | Then::Restart) => {
-                    if let Some(old) = old {
-                        self.discard.later(old);
-                    }
-                }
+            if let Err(why) = d.answer {
+                self.fail(
+                    format!("{} failed: {}", d.what, run::failure_line(&why.to_string())),
+                    jiff::Timestamp::now().as_millisecond(),
+                );
             }
         }
     }
@@ -491,9 +484,9 @@ impl Board {
         board.keep_built(tools, restart::BUILT);
         board.web = crate::Links::web(tools.parent().unwrap_or(tools));
         let mut live = live::start(tools, Some(ctx.clone()));
-        board.restart.newer = Arc::new(restart::Newer::waking(Arc::new(Mutex::new(Some(
-            ctx.clone(),
-        )))));
+        let newer_ctx = Arc::new(OnceLock::new());
+        let _ = newer_ctx.set(ctx.clone());
+        board.restart.newer = Arc::new(restart::Newer::waking(newer_ctx));
         live.slow = Some(crate::slow::start(
             tools,
             crate::slow::Calls::of(tools),
@@ -505,12 +498,8 @@ impl Board {
     }
 
     fn remember_ctx(&mut self, ctx: &egui::Context) {
-        if !self.ctx_set {
-            *self
-                .ctx
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(ctx.clone());
-            self.ctx_set = true;
+        if self.ctx.get().is_none() {
+            let _ = self.ctx.set(ctx.clone());
         }
     }
 
@@ -588,11 +577,7 @@ impl Board {
         let (tag, send, again) = (tag.to_string(), self.logs.0.clone(), Arc::clone(&self.ctx));
         std::thread::spawn(move || {
             let _ = send.try_send(suitelog::read(&tools, &tag));
-            let wakeup = again
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clone();
-            if let Some(ctx) = wakeup {
+            if let Some(ctx) = again.get() {
                 ctx.request_repaint();
             }
         });
@@ -709,54 +694,11 @@ impl Board {
     }
 
     pub fn restore(&mut self, s: &dyn eframe::Storage) {
-        self.session_high = s.get_string(SESSION).and_then(|h| h.parse().ok());
-        for (key, folded) in object(s, FOLDS) {
-            let Some(folded) = folded.as_bool() else {
-                continue;
-            };
-            self.touched.insert(key.clone(), folded);
-            if folded {
-                self.folded.insert(key);
-            } else {
-                self.folded.remove(&key);
-            }
-        }
-        for (key, n) in object(s, ROWS) {
-            if let Some(n) = n.as_u64() {
-                self.rows
-                    .insert(key, usize::try_from(n).unwrap_or(usize::MAX));
-            }
-        }
-        for (key, h) in object(s, LOG_HIGH) {
-            if let Some(h) = h.as_f64().and_then(|v| v.to_f32()) {
-                self.log_high.insert(key, h);
-            }
-        }
-        if let Some(chart) = s
-            .get_string(CHART)
-            .filter(|c| matches!(c.as_str(), "Week" | "Day" | "5h"))
-        {
-            self.picks.insert("chart".into(), chart);
-        }
-        self.day = s.get_string(DAY).and_then(|d| d.parse().ok());
+        BoardStore::restore(self, s);
     }
 
     fn keep(&self, s: &mut dyn eframe::Storage) {
-        match self.session_high {
-            Some(high) => s.set_string(SESSION, high.to_string()),
-            None => s.remove_string(SESSION),
-        }
-        s.set_string(FOLDS, json!(self.touched).to_string());
-        s.set_string(ROWS, json!(self.rows).to_string());
-        s.set_string(LOG_HIGH, json!(self.log_high).to_string());
-        match self.picks.get("chart") {
-            Some(chart) => s.set_string(CHART, chart.clone()),
-            None => s.remove_string(CHART),
-        }
-        match self.day {
-            Some(day) => s.set_string(DAY, day.to_string()),
-            None => s.remove_string(DAY),
-        }
+        BoardStore::keep(self, s);
     }
 
     pub(crate) fn set_up(ctx: &Context) {
@@ -807,11 +749,4 @@ impl eframe::App for Board {
     fn persist_egui_memory(&self) -> bool {
         false
     }
-}
-
-fn object(s: &dyn eframe::Storage, key: &str) -> serde_json::Map<String, Value> {
-    s.get_string(key)
-        .and_then(|v| serde_json::from_str::<Value>(&v).ok())
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default()
 }

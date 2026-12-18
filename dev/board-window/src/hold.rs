@@ -1,5 +1,7 @@
-use crate::now::Press;
+use crate::chart::Chart;
+use crate::now::PressOp;
 use crate::snapshot::Snapshot;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const HOLD: Duration = Duration::from_millis(1500);
@@ -8,7 +10,7 @@ pub const BUSY_AFTER: Duration = Duration::from_millis(200);
 
 struct Held {
     what: String,
-    args: Vec<String>,
+    op: Option<PressOp>,
     since: Instant,
     answered: Option<Instant>,
 }
@@ -17,10 +19,10 @@ struct Held {
 pub struct Holds(Vec<Held>);
 
 impl Holds {
-    pub fn note(&mut self, what: &str, args: &[String]) {
+    pub fn note(&mut self, what: &str, op: Option<PressOp>) {
         self.0.push(Held {
             what: what.to_string(),
-            args: args.to_vec(),
+            op,
             since: Instant::now(),
             answered: None,
         });
@@ -46,12 +48,31 @@ impl Holds {
         }
     }
 
-    pub fn over(&mut self, snap: &mut Snapshot) {
-        self.0
-            .retain(|h| h.answered.is_none_or(|at| at.elapsed() < HOLD));
-        for h in &self.0 {
-            Press::apply(snap, &h.args);
+    pub fn prune(&mut self, next: &Snapshot) {
+        self.0.retain(|h| {
+            let Some(at) = h.answered else {
+                return true;
+            };
+            let expired = h.op.is_none() || at.elapsed() >= HOLD;
+            let agreed = h.op.as_ref().is_some_and(|op| op.agrees(next));
+            !expired && !agreed
+        });
+    }
+
+    pub fn apply_all(&self, base: &Arc<Snapshot>) -> Arc<Snapshot> {
+        if !self.0.iter().any(|h| h.op.is_some()) {
+            return Arc::clone(base);
         }
+        let mut out = (**base).clone();
+        for h in &self.0 {
+            if let Some(op) = &h.op {
+                op.apply(&mut out);
+            }
+        }
+        if !Arc::ptr_eq(&out.usage, &base.usage) || !Arc::ptr_eq(&out.settings, &base.settings) {
+            Chart::fill_snapshot(&mut out, &jiff::tz::TimeZone::system());
+        }
+        Arc::new(out)
     }
 
     pub fn any(&self) -> bool {

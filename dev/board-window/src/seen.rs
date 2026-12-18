@@ -1,5 +1,8 @@
 use crate::cmds::devhome::DevHome;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 #[derive(Debug)]
 pub struct Failed {
@@ -8,6 +11,13 @@ pub struct Failed {
 }
 
 pub const KEEP: usize = 1000;
+
+static NEXT_SEQ: AtomicU64 = AtomicU64::new(1);
+static PENDING: OnceLock<Mutex<HashMap<PathBuf, (u64, String)>>> = OnceLock::new();
+
+fn pending() -> &'static Mutex<HashMap<PathBuf, (u64, String)>> {
+    PENDING.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 #[derive(Default)]
 pub struct Seen {
@@ -18,8 +28,13 @@ pub struct Seen {
 impl Seen {
     pub fn read(tools: &Path) -> Seen {
         let file = DevHome::of(tools).join("state/.board-seen.json");
-        let keys = std::fs::read_to_string(&file)
-            .ok()
+        let staged = pending()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&file)
+            .map(|(_, body)| body.clone());
+        let text = staged.or_else(|| std::fs::read_to_string(&file).ok());
+        let keys = text
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default();
         Seen {
@@ -32,7 +47,10 @@ impl Seen {
         self.keys.iter().any(|k| k == key)
     }
 
-    pub fn mark(&mut self, keys: impl IntoIterator<Item = String>) {
+    pub fn stage_write(
+        &mut self,
+        keys: impl IntoIterator<Item = String>,
+    ) -> Option<(PathBuf, u64, String)> {
         for key in keys {
             if !self.has(&key) {
                 self.keys.push(key);
@@ -40,8 +58,34 @@ impl Seen {
         }
         let extra = self.keys.len().saturating_sub(KEEP);
         self.keys.drain(..extra);
-        if let Some(file) = &self.file {
-            let _ = std::fs::write(file, serde_json::json!(self.keys).to_string());
+        let file = self.file.clone()?;
+        let body = serde_json::json!(self.keys).to_string();
+        let seq = NEXT_SEQ.fetch_add(1, Ordering::Relaxed);
+        pending()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(file.clone(), (seq, body.clone()));
+        Some((file, seq, body))
+    }
+
+    pub fn write_file(path: &Path, seq: u64, body: String) {
+        let _ = std::fs::write(path, body);
+        Self::wrote(path, seq);
+    }
+
+    pub fn wrote(path: &Path, seq: u64) {
+        let mut map = pending()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if map.get(path).is_some_and(|(s, _)| *s == seq) {
+            map.remove(path);
+        }
+    }
+
+    pub fn mark(&mut self, keys: impl IntoIterator<Item = String>) {
+        if let Some((file, seq, body)) = self.stage_write(keys) {
+            let _ = std::fs::write(&file, body);
+            Self::wrote(&file, seq);
         }
     }
 }

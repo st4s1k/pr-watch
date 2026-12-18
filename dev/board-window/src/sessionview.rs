@@ -1,10 +1,9 @@
 use crate::cards::{chevron, part, Head};
 use crate::cells::ROW_HIGH;
-use crate::cmds::files::alive;
-use crate::cmds::livestream::parse_step;
 use crate::controls::Controls;
 use crate::reader::sessions::{On, Own, RunnerSession};
-use crate::reader::transcripts::{logs_of, record_of};
+pub use crate::sessionfollow::follow;
+use crate::sessionfollow::{Msg, SessionFollow};
 use crate::steps::{self, Step, Tone};
 use crate::wheel::Wheel;
 use crate::Board;
@@ -15,11 +14,9 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use serde_json::Value;
 use std::collections::HashSet;
-use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, Receiver};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, OnceLock};
 
 pub(crate) const KEY: &str = "SESSION";
 const SHOWN: usize = 3;
@@ -29,9 +26,6 @@ const MARK: f32 = 20.0;
 const SHARE: f32 = 0.55;
 const LEAST: f32 = 96.0;
 const ROOM: f32 = 120.0;
-const IDLE: f64 = 3.0;
-const NO_LIVE: &str = "No log for this session: the runner kept none.";
-const NONE: &str = "No transcript for this session: it ended, or it kept no log.";
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Target {
@@ -75,14 +69,6 @@ impl Target {
     }
 }
 
-enum Msg {
-    Entry(Value),
-    Step(Step),
-    Say(String),
-    Tick,
-    Ended,
-}
-
 pub struct View {
     pub at: String,
     pub label: String,
@@ -118,31 +104,11 @@ impl View {
         view
     }
 
-    pub fn open(
-        claude: &Path,
-        at: &str,
-        t: Target,
-        ctx: Arc<Mutex<Option<egui::Context>>>,
-    ) -> View {
+    pub fn open(claude: &Path, at: &str, t: Target, ctx: Arc<OnceLock<egui::Context>>) -> View {
         let (tx, rx) = sync_channel(256);
-        let (label, target, claude) = (t.label.clone(), t.clone(), claude.to_path_buf());
-        std::thread::spawn(move || {
-            let send = |m: Msg| {
-                let quiet = matches!(m, Msg::Tick);
-                let sent = tx.send(m).is_ok();
-                if sent && !quiet {
-                    let wakeup = ctx
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .clone();
-                    if let Some(ctx) = wakeup {
-                        ctx.request_repaint();
-                    }
-                }
-                sent
-            };
-            work(&claude, &t, &send);
-        });
+        let label = t.label.clone();
+        let target = t.clone();
+        SessionFollow::spawn(claude.to_path_buf(), t.pid, t.sid, t.agy, t.live, tx, ctx);
         let mut view = View::new(at, &label, rx);
         view.target = Some(target);
         view
@@ -171,120 +137,6 @@ impl View {
             (None, false) => " · running",
         };
         format!("Session · {}{state}", self.label)
-    }
-}
-
-fn work(claude: &Path, t: &Target, send: &impl Fn(Msg) -> bool) {
-    let numbered = t.pid.parse::<i32>().ok().filter(|p| *p > 0);
-    let running = || numbered.is_some_and(alive);
-    if t.agy {
-        if t.live.as_os_str().is_empty() {
-            send(Msg::Say(NO_LIVE.into()));
-            return;
-        }
-        let idle = if numbered.is_some() { IDLE } else { 0.0 };
-        let wait = &mut || {
-            std::thread::sleep(Duration::from_millis(500));
-            send(Msg::Tick)
-        };
-        let step = &mut |line: &[u8]| {
-            let line = String::from_utf8_lossy(line);
-            parse_step(&line).is_none_or(|(at, word, head)| {
-                send(Msg::Step(Step {
-                    at: at.into(),
-                    word: word.into(),
-                    head: head.into(),
-                    whole: head.into(),
-                    ..Step::default()
-                }))
-            })
-        };
-        if follow_lines(&t.live, running, step, wait, idle) {
-            send(Msg::Ended);
-        }
-        return;
-    }
-    let find = || {
-        let (sid, cwd) = record_of(claude, &t.pid)
-            .ok()
-            .or_else(|| (!t.sid.is_empty()).then(|| (t.sid.clone(), String::new())))?;
-        logs_of(claude, &sid, &cwd).into_iter().next()
-    };
-    let mut path = find();
-    while path.is_none() && running() {
-        std::thread::sleep(Duration::from_secs(1));
-        if !send(Msg::Tick) {
-            return;
-        }
-        path = find();
-    }
-    let Some(path) = path else {
-        send(Msg::Say(NONE.into()));
-        return;
-    };
-    let idle = if numbered.is_some() { IDLE } else { 0.0 };
-    let wait = &mut || {
-        std::thread::sleep(Duration::from_millis(500));
-        send(Msg::Tick)
-    };
-    if follow(&path, running, &mut |e| send(Msg::Entry(e)), wait, idle) {
-        send(Msg::Ended);
-    }
-}
-
-fn read_from(path: &Path, seen: u64) -> Vec<u8> {
-    let mut got = Vec::new();
-    if let Ok(mut file) = std::fs::File::open(path) {
-        if file.seek(SeekFrom::Start(seen)).is_ok() {
-            let _ = file.read_to_end(&mut got);
-        }
-    }
-    got
-}
-
-pub fn follow(
-    path: &Path,
-    alive: impl Fn() -> bool,
-    got: &mut impl FnMut(Value) -> bool,
-    wait: &mut impl FnMut() -> bool,
-    idle: f64,
-) -> bool {
-    let mut line = |bytes: &[u8]| {
-        serde_json::from_slice::<Value>(bytes)
-            .ok()
-            .filter(Value::is_object)
-            .is_none_or(&mut *got)
-    };
-    follow_lines(path, alive, &mut line, wait, idle)
-}
-
-fn follow_lines(
-    path: &Path,
-    alive: impl Fn() -> bool,
-    got: &mut impl FnMut(&[u8]) -> bool,
-    wait: &mut impl FnMut() -> bool,
-    idle: f64,
-) -> bool {
-    let (mut seen, mut rest, mut quiet) = (0u64, Vec::<u8>::new(), 0.0);
-    loop {
-        let more = read_from(path, seen);
-        seen += more.len() as u64;
-        rest.extend(more);
-        let mut whole = 0;
-        while let Some(end) = rest.iter().position(|b| *b == b'\n') {
-            let line: Vec<u8> = rest.drain(..=end).collect();
-            whole += 1;
-            if !got(&line[..end]) {
-                return false;
-            }
-        }
-        quiet = if whole > 0 { 0.0 } else { quiet + 0.5 };
-        if !alive() && quiet >= idle {
-            return true;
-        }
-        if !wait() {
-            return false;
-        }
     }
 }
 

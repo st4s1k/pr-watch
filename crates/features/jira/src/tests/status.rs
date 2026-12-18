@@ -174,3 +174,45 @@ fn an_edit_waits_while_another_holds_the_comment_lock_and_a_dry_run_does_not() {
     writer.join().unwrap();
     assert!(done.load(Ordering::SeqCst));
 }
+
+#[test]
+fn a_change_that_leaves_the_comment_as_it_is_sends_nothing() {
+    let mut board = board("PRJ-1");
+    board.expect_edit_comment().times(0);
+    let (conn, dir) = (memory(), state());
+    let status = Status {
+        board: &board,
+        conn: &conn,
+        state_dir: &dir,
+        dry_run: false,
+    };
+    let said = status
+        .sent("PRJ-1", |_| Ok(vec![heading("Status"), paragraph("old")]))
+        .unwrap();
+    assert_eq!(said, "PRJ-1 91");
+}
+
+#[test]
+fn a_change_that_alters_the_comment_sends_it_once() {
+    let mut board = board("PRJ-1");
+    board
+        .expect_edit_comment()
+        .with(
+            eq(tk("PRJ-1")),
+            eq("91"),
+            eq(RichText::from(doc(&[heading("Status"), paragraph("new")]))),
+        )
+        .times(1)
+        .returning(|_, _, _| Ok(Comment::default()));
+    let (conn, dir) = (memory(), state());
+    let status = Status {
+        board: &board,
+        conn: &conn,
+        state_dir: &dir,
+        dry_run: false,
+    };
+    let said = status
+        .sent("PRJ-1", |_| Ok(vec![heading("Status"), paragraph("new")]))
+        .unwrap();
+    assert_eq!(said, "PRJ-1 91");
+}

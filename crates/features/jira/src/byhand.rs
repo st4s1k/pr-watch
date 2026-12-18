@@ -1,5 +1,6 @@
 use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
+use prw_store::keep::Keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -13,6 +14,7 @@ use crate::section::Section;
 use crate::status::{Status, Writer};
 
 const MARK: &str = "By hand (";
+const CARRIED: &str = "jira-by-hand-carried";
 
 pub struct ByHand<'a> {
     pub board: &'a dyn TicketBoard,
@@ -31,6 +33,10 @@ impl ByHand<'_> {
     }
 
     pub fn carry(&self, story: &str, key: &str, text: &str) -> Result<Option<String>, Failure> {
+        let kept = Keep::on(self.conn);
+        if kept.note_get(CARRIED, key)?.as_deref() == Some(text) {
+            return Ok(None);
+        }
         let story_key: TicketKey = story.parse()?;
         if Issue::status_comment_on(self.board, &story_key)
             .map_err(failure)?
@@ -44,11 +50,11 @@ impl ByHand<'_> {
             state_dir: self.state_dir,
             dry_run: false,
         };
-        status
-            .sent(story, |doc| {
-                Ok(Self::with_line(doc, &Self::line(key, text)))
-            })
-            .map(Some)
+        let own = status.sent(story, |doc| {
+            Ok(Self::with_line(doc, &Self::line(key, text)))
+        })?;
+        kept.note_put(CARRIED, key, text)?;
+        Ok(Some(own))
     }
 
     pub fn keep_own(conn: &Db, own: &str) -> Result<(), Failure> {

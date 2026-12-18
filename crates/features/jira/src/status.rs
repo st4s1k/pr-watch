@@ -33,12 +33,23 @@ impl Writer<'_> {
         board
             .edit_comment(story, id, &RichText::from(body.clone()))
             .map_err(failure)?;
-        Ok(format!("{story} {id}"))
+        Ok(Self::own(story, id))
+    }
+
+    fn own(story: &TicketKey, id: &str) -> String {
+        format!("{story} {id}")
     }
 
     pub(crate) fn keep(conn: &Db, own: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(OWN, own, "1")
     }
+}
+
+struct Change {
+    story: TicketKey,
+    id: String,
+    body: Value,
+    same: bool,
 }
 
 pub(crate) struct Status<'a> {
@@ -64,11 +75,18 @@ impl Status<'_> {
             Some(Self::turn(self.state_dir)?)
         };
         let (board, conn) = (self.board, self.conn);
-        let (story, id, body) = self.changed(key, change)?;
+        let Change {
+            story,
+            id,
+            body,
+            same,
+        } = self.changed(key, change)?;
         if self.dry_run {
             return Ok(format!("{}\n", Word::pretty(&body)));
         }
-        Writer { board, conn }.put(&story, &id, &body)?;
+        if !same {
+            Writer { board, conn }.put(&story, &id, &body)?;
+        }
         Ok(format!(
             "200 {id} {}/browse/{story}?focusedCommentId={id}\n",
             board.site()
@@ -81,7 +99,15 @@ impl Status<'_> {
         change: impl FnOnce(&Value) -> Result<Vec<Value>, Failure>,
     ) -> Result<String, Failure> {
         let _turn = Self::turn(self.state_dir)?;
-        let (story, id, body) = self.changed(key, change)?;
+        let Change {
+            story,
+            id,
+            body,
+            same,
+        } = self.changed(key, change)?;
+        if same {
+            return Ok(Writer::own(&story, &id));
+        }
         Writer::send(self.board, &story, &id, &body)
     }
 
@@ -89,7 +115,7 @@ impl Status<'_> {
         &self,
         key: &str,
         change: impl FnOnce(&Value) -> Result<Vec<Value>, Failure>,
-    ) -> Result<(TicketKey, String, Value), Failure> {
+    ) -> Result<Change, Failure> {
         let ticket: TicketKey = key.parse()?;
         let story = claimed::Claims(self.conn)
             .story_of(&ticket)
@@ -101,7 +127,13 @@ impl Status<'_> {
             )));
         };
         let body = json!({"type": "doc", "version": 1, "content": change(&comment.body)?});
-        Ok((story, comment.id, body))
+        let same = body == comment.body;
+        Ok(Change {
+            story,
+            id: comment.id,
+            body,
+            same,
+        })
     }
 }
 

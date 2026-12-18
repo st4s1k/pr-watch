@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check edits a story's comment only when its text changes
+
+- **Fixed** A check no longer sends a story's status comment to Jira again when its text is the same, so a check makes 18 fewer Jira calls and no watcher can get a mail for an edit that changed nothing.
+- **Fixed** A by-hand step is added to the story's comment once per text: the next checks skip it until the text changes.
+
 ### A search with many stars ends at once, and the sign-in text shows every letter whole
 - **Fixed** A search with an `--include` pattern that has many `*` now finishes at once instead of hanging.
 - **Fixed** Sign-in output from the CLI now keeps multi-byte letters whole when a read splits them across two chunks.

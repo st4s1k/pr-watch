@@ -1,9 +1,8 @@
 use crate::merged::{MergedAnswer, MergedList, MergedPr, MergedPress, MergedRow, Sure, Which};
 use crate::prw::Prw;
+use crate::reading::Reading;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::mpsc::{Receiver, TryRecvError};
-
-type Reading = Receiver<Result<MergedAnswer, String>>;
+use std::sync::mpsc::Receiver;
 
 struct Pressing {
     press: MergedPress,
@@ -21,15 +20,12 @@ pub struct MergedQuestion {
 struct ReadFlags {
     once: bool,
     was_shown: bool,
-    again: bool,
 }
 
 #[derive(Default)]
 pub struct MergedState {
-    pub answer: Option<MergedAnswer>,
-    pub failed: Option<String>,
     pub asking: Option<MergedQuestion>,
-    reading: Option<Reading>,
+    reading: Reading<MergedAnswer>,
     repo: Option<String>,
     read: ReadFlags,
     removed: BTreeSet<String>,
@@ -42,6 +38,18 @@ pub struct MergedState {
 }
 
 impl MergedState {
+    pub fn answer(&self) -> Option<&MergedAnswer> {
+        self.reading.answer()
+    }
+
+    pub fn failed(&self) -> Option<&str> {
+        self.reading.failed()
+    }
+
+    pub fn set_answer(&mut self, answer: Option<MergedAnswer>) {
+        self.reading.set_answer(answer);
+    }
+
     pub fn is_removed(&self, key: &str) -> bool {
         self.removed.contains(key)
     }
@@ -65,11 +73,9 @@ impl MergedState {
     pub fn read(&mut self, prw: &dyn Prw, repo: Option<&str>) {
         self.repo = repo.map(str::to_string);
         self.read.once = true;
-        if self.reading.is_some() {
-            self.read.again = true;
-        } else {
-            self.reading = Some(prw.merged(self.repo.clone()));
-        }
+        let repo = self.repo.clone();
+        self.reading
+            .ask_as("Reading the merged lists", || prw.merged(repo));
     }
 
     pub fn opened(&mut self, prw: &dyn Prw, shown: bool, repo: Option<&str>) {
@@ -115,8 +121,7 @@ impl MergedState {
 
     pub fn ask_branches(&mut self, which: Which) {
         let bulk = self
-            .answer
-            .as_ref()
+            .answer()
             .and_then(|answer| answer.list(which))
             .and_then(|list| list.bulk.clone());
         if let Some(bulk) = bulk.filter(|_| !self.is_deleting_all(which)) {
@@ -155,7 +160,7 @@ impl MergedState {
     }
 
     fn row(&self, key: &str) -> Option<MergedRow> {
-        let answer = self.answer.as_ref()?;
+        let answer = self.answer()?;
         [Which::Prs, Which::Mine]
             .into_iter()
             .filter_map(|which| answer.list(which))
@@ -165,8 +170,7 @@ impl MergedState {
     }
 
     fn lines(&self, which: Which) -> Vec<MergedRow> {
-        self.answer
-            .as_ref()
+        self.answer()
             .and_then(|answer| answer.list(which))
             .map(|list| self.shown(list).cloned().collect())
             .unwrap_or_default()
@@ -174,7 +178,7 @@ impl MergedState {
 
     fn which_of(&self, prs: &[MergedPr]) -> Option<Which> {
         let first = prs.first()?;
-        let answer = self.answer.as_ref()?;
+        let answer = self.answer()?;
         [Which::Prs, Which::Mine].into_iter().find(|which| {
             answer
                 .list(*which)
@@ -206,20 +210,13 @@ impl MergedState {
         self.opened(prw, shown, repo);
         let mut answered = None;
         for mut one in std::mem::take(&mut self.pressing) {
-            let result = match one.answer.try_recv() {
-                Ok(result) => result,
-                Err(TryRecvError::Empty) => {
-                    self.pressing.push(one);
-                    continue;
-                }
-                Err(TryRecvError::Disconnected) => {
-                    Err("The press ended without an answer".to_string())
-                }
+            let Some(result) = Reading::recv(&one.answer, "The press") else {
+                self.pressing.push(one);
+                continue;
             };
             self.finished(&mut one, &result);
             answered = Some(result);
-            self.reading = None;
-            self.read.again = false;
+            self.reading.cancel();
             let repo = self.repo.clone();
             self.read(prw, repo.as_deref());
         }
@@ -255,34 +252,14 @@ impl MergedState {
     }
 
     fn take_answer(&mut self, prw: &dyn Prw) {
-        if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Err(
-                    "Reading the merged lists ended without an answer".into(),
-                )),
-            };
-            if let Some(result) = result {
-                self.reading = None;
-                match result {
-                    Ok(answer) => {
-                        self.failed = None;
-                        self.answer = Some(answer);
-                        let settled = std::mem::take(&mut self.settled);
-                        self.removed.retain(|key| !settled.contains(key));
-                        self.deleting.retain(|key| !settled.contains(key));
-                        if std::mem::take(&mut self.settled_all) {
-                            self.deleting_all.clear();
-                        }
-                    }
-                    Err(why) => self.failed = Some(why),
-                }
+        let repo = self.repo.clone();
+        if self.reading.poll(|| prw.merged(repo)).is_some() {
+            let settled = std::mem::take(&mut self.settled);
+            self.removed.retain(|key| !settled.contains(key));
+            self.deleting.retain(|key| !settled.contains(key));
+            if std::mem::take(&mut self.settled_all) {
+                self.deleting_all.clear();
             }
-        }
-        if self.read.again && self.reading.is_none() {
-            self.read.again = false;
-            self.reading = Some(prw.merged(self.repo.clone()));
         }
     }
 }

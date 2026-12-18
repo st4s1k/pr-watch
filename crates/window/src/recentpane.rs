@@ -23,7 +23,7 @@ impl RecentPane<'_> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-        if let Some(why) = &self.state.failed {
+        if let Some(why) = self.state.failed() {
             PaneHead::line(ui, &format!("Recent did not answer: {why}"), t.amber);
         }
         let now = clock::now();
@@ -32,8 +32,8 @@ impl RecentPane<'_> {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-                let Some(answer) = &self.state.answer else {
-                    if self.state.failed.is_none() {
+                let Some(answer) = self.state.answer() else {
+                    if self.state.failed().is_none() {
                         PaneHead::line(ui, "Reading Recent\u{2026}", t.muted);
                     }
                     return;

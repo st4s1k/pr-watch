@@ -1,10 +1,10 @@
 use crate::myprs::null_default;
 use crate::prw::Prw;
 use crate::query::Query;
+use crate::reading::Reading;
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
-use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RecentKind {
@@ -151,25 +151,25 @@ impl RecentAsk {
     }
 }
 
-type Reading = Receiver<Result<RecentAnswer, String>>;
-
 #[derive(Default)]
 pub struct RecentState {
-    pub answer: Option<RecentAnswer>,
-    pub failed: Option<String>,
     pub ask: RecentAsk,
-    reading: Option<Reading>,
-    again: bool,
+    reading: Reading<RecentAnswer>,
     was_shown: bool,
 }
 
 impl RecentState {
+    pub fn answer(&self) -> Option<&RecentAnswer> {
+        self.reading.answer()
+    }
+
+    pub fn failed(&self) -> Option<&str> {
+        self.reading.failed()
+    }
+
     pub fn read(&mut self, prw: &dyn Prw) {
-        if self.reading.is_some() {
-            self.again = true;
-        } else {
-            self.reading = Some(prw.recent(self.ask.clone()));
-        }
+        self.reading
+            .ask_as("Reading Recent", || prw.recent(self.ask.clone()));
     }
 
     pub fn opened(&mut self, prw: &dyn Prw, shown: bool, repo: Option<&str>) {
@@ -187,34 +187,16 @@ impl RecentState {
 
     pub fn page(&mut self, prw: &dyn Prw, page: usize) {
         self.ask.page = page.max(1);
-        self.again = false;
-        self.reading = Some(prw.recent(self.ask.clone()));
+        self.reading
+            .replace_as("Reading Recent", prw.recent(self.ask.clone()));
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
-        if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => result,
-                Err(TryRecvError::Empty) => return,
-                Err(TryRecvError::Disconnected) => {
-                    Err("Reading Recent ended without an answer".into())
-                }
-            };
-            self.reading = None;
-            match result {
-                Ok(answer) => {
-                    self.failed = None;
-                    if !self.again {
-                        self.ask.page = answer.page.max(1);
-                    }
-                    self.answer = Some(answer);
-                }
-                Err(why) => self.failed = Some(why),
+        let again = self.reading.has_again();
+        if let Some(answer) = self.reading.poll(|| prw.recent(self.ask.clone())) {
+            if !again {
+                self.ask.page = answer.page.max(1);
             }
-        }
-        if self.again && self.reading.is_none() {
-            self.again = false;
-            self.reading = Some(prw.recent(self.ask.clone()));
         }
     }
 }

@@ -1,5 +1,6 @@
 use crate::prw::Prw;
 use crate::query::Query;
+use crate::reading::Reading;
 use crate::toolfeed::Presses;
 use prw_types::PrNumber;
 use prw_ui::icons::Icon;
@@ -7,7 +8,6 @@ use prw_ui::theme::Tone;
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::BTreeMap;
-use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActivityKind {
@@ -224,37 +224,37 @@ pub enum ActivityGo {
     PromoteLearned { rev_id: String, accept: bool },
 }
 
-type Reading = Receiver<Result<ActivityAnswer, String>>;
-
 pub struct ActivityState {
-    pub answer: Option<ActivityAnswer>,
-    pub failed: Option<String>,
     pub ask: ActivityAsk,
     pub models_open: bool,
-    reading: Option<Reading>,
+    pub(crate) reading: Reading<ActivityAnswer>,
     presses: Presses,
-    again: bool,
     was_shown: bool,
 }
 
 impl Default for ActivityState {
     fn default() -> Self {
         ActivityState {
-            answer: None,
-            failed: None,
             ask: ActivityAsk::default(),
             models_open: true,
-            reading: None,
+            reading: Reading::new("Reading Activity"),
             presses: Presses::default(),
-            again: false,
             was_shown: false,
         }
     }
 }
 
 impl ActivityState {
+    pub fn answer(&self) -> Option<&ActivityAnswer> {
+        self.reading.answer()
+    }
+
+    pub fn failed(&self) -> Option<&str> {
+        self.reading.failed()
+    }
+
     pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
+        self.reading.is_reading()
     }
 
     pub fn undo_learned(&mut self, rev_id: &str, prw: &dyn Prw) {
@@ -272,11 +272,7 @@ impl ActivityState {
     }
 
     pub fn read(&mut self, prw: &dyn Prw) {
-        if self.reading.is_some() {
-            self.again = true;
-        } else {
-            self.reading = Some(prw.activity(self.ask.clone()));
-        }
+        self.reading.ask(|| prw.activity(self.ask.clone()));
     }
 
     pub fn opened(&mut self, prw: &dyn Prw, shown: bool) {
@@ -304,37 +300,23 @@ impl ActivityState {
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
-        if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => result,
-                Err(TryRecvError::Empty) => return,
-                Err(TryRecvError::Disconnected) => {
-                    Err("Reading Activity ended without an answer".into())
-                }
-            };
-            self.reading = None;
-            match result {
-                Ok(answer) => {
-                    self.failed = None;
-                    if !self.again {
-                        self.ask.page = answer.page.max(1);
-                    }
-                    self.answer = Some(answer);
-                }
-                Err(why) => self.failed = Some(why),
+        let again = self.reading.has_again();
+        if let Some(answer) = self.reading.poll_once() {
+            if !again {
+                self.ask.page = answer.page.max(1);
             }
+        } else if self.reading.is_reading() {
+            return;
         }
         for (_, told) in self.presses.poll() {
             if told.ok {
-                self.failed = None;
+                self.reading.set_failed(None);
                 self.read(prw);
             } else {
-                self.failed = Some(told.message());
+                self.reading.set_failed(Some(told.message()));
             }
         }
-        if self.again && self.reading.is_none() {
-            self.again = false;
-            self.reading = Some(prw.activity(self.ask.clone()));
-        }
+        self.reading
+            .retry_if_again(|| prw.activity(self.ask.clone()));
     }
 }

@@ -55,7 +55,7 @@ impl ActivityPane<'_> {
 
     fn head(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
-        if let Some(why) = &self.state.failed {
+        if let Some(why) = self.state.failed() {
             let words = format!("Activity did not answer: {why}");
             ui.label(RichText::new(words).color(t.amber));
         }
@@ -64,8 +64,8 @@ impl ActivityPane<'_> {
     fn body(&mut self, ui: &mut Ui, go: &mut Option<ActivityGo>) {
         let t = theme::tokens(ui.ctx());
         let state = &mut *self.state;
-        let Some(answer) = &state.answer else {
-            if state.failed.is_none() {
+        let Some(answer) = state.reading.answer() else {
+            if state.reading.failed().is_none() {
                 ui.label(RichText::new("Reading Activity…").color(t.muted));
             }
             return;

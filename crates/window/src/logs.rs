@@ -2,10 +2,11 @@ use crate::errors::Severity;
 use crate::logdays::{Day, LogDays};
 use crate::logrow::LogRow;
 use crate::prw::Prw;
+use crate::reading::Reading;
 use prw_types::{clock, PrNumber};
 use serde::Deserialize;
 use std::collections::HashSet;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 pub const LOGS_EVERY: f64 = 3.0;
 
@@ -280,16 +281,12 @@ impl LogFollow {
         scrolled_down: bool,
         shows: impl Fn(&LogLine) -> bool,
     ) -> Took {
-        let Some((wanted, receiver)) = &self.reading else {
+        let Some((wanted, rx)) = &self.reading else {
             return Took::Nothing;
         };
         let wanted = *wanted;
-        let result = match receiver.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return Took::Nothing,
-            Err(TryRecvError::Disconnected) => {
-                Err("Reading the log ended without an answer".into())
-            }
+        let Some(result) = Reading::recv(rx, "Reading the log") else {
+            return Took::Nothing;
         };
         self.reading = None;
         self.next = now + LOGS_EVERY;

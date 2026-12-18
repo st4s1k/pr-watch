@@ -306,7 +306,7 @@ fn page_replaces_an_in_flight_read_immediately_and_applies_the_new_page() {
         .unwrap();
     state.poll(&prw);
 
-    assert_eq!(state.answer.as_ref().map(|a| a.page), Some(2));
+    assert_eq!(state.answer().map(|a| a.page), Some(2));
     assert_eq!(state.ask.page, 2);
     assert_eq!(prw.asks.lock().unwrap().len(), 2);
 }

@@ -144,6 +144,7 @@ pub mod queuerow;
 pub mod quit;
 pub mod raise;
 pub mod raisedialog;
+pub mod reading;
 pub mod rebaseask;
 pub mod recent;
 pub mod recentpane;

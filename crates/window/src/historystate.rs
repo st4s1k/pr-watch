@@ -1,58 +1,50 @@
-use std::sync::mpsc::{Receiver, TryRecvError};
-
 use crate::history::HistoryAnswer;
 use crate::prw::Prw;
-
-type Reading = Receiver<Result<HistoryAnswer, String>>;
+use crate::reading::Reading;
 
 #[derive(Default)]
 pub struct HistoryState {
-    pub answer: Option<HistoryAnswer>,
-    pub failed: Option<String>,
-    reading: Option<Reading>,
+    reading: Reading<HistoryAnswer>,
     again: Option<bool>,
 }
 
 impl HistoryState {
+    pub fn answer(&self) -> Option<&HistoryAnswer> {
+        self.reading.answer()
+    }
+
+    pub fn failed(&self) -> Option<&str> {
+        self.reading.failed()
+    }
+
+    pub fn set_answer(&mut self, answer: Option<HistoryAnswer>) {
+        self.reading.set_answer(answer);
+    }
+
     pub fn read(&mut self, prw: &dyn Prw, open: bool) {
-        if self.reading.is_some() {
+        if self.reading.is_reading() {
             self.again = Some(self.again.unwrap_or(false) || open);
-        } else if open && self.answer.is_none() {
-            self.reading = Some(prw.history(false));
+        } else if open && self.answer().is_none() {
+            self.reading
+                .replace_as("Reading History", prw.history(false));
             self.again = Some(true);
         } else {
-            self.reading = Some(prw.history(open));
+            self.reading
+                .replace_as("Reading History", prw.history(open));
         }
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
-        if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => {
-                    Some(Err("Reading History ended without an answer".into()))
-                }
-            };
-            if let Some(result) = result {
-                self.reading = None;
-                match result {
-                    Ok(answer) => {
-                        self.failed = None;
-                        self.answer = Some(answer);
-                    }
-                    Err(why) => self.failed = Some(why),
-                }
-            }
-        }
-        if self.reading.is_none() {
+        self.reading.poll_once();
+        if !self.reading.is_reading() {
             if let Some(open) = self.again.take() {
-                self.reading = Some(prw.history(open));
+                self.reading
+                    .replace_as("Reading History", prw.history(open));
             }
         }
     }
 
     pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
+        self.reading.is_reading()
     }
 }

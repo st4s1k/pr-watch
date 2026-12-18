@@ -1,10 +1,10 @@
 use crate::health::HealthState;
 use crate::logs::LogName;
 use crate::prw::Prw;
+use crate::reading::Reading;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
 use std::collections::HashSet;
-use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
@@ -221,36 +221,41 @@ pub enum ErrorsAsk {
     SignIn(String),
 }
 
-type Reading = Receiver<Result<ErrorsAnswer, String>>;
-
 struct Pressing {
     rereads: bool,
-    answer: Receiver<Result<String, String>>,
+    answer: std::sync::mpsc::Receiver<Result<String, String>>,
 }
 
 #[derive(Default)]
 pub struct ErrorsState {
-    pub answer: Option<ErrorsAnswer>,
-    pub failed: Option<String>,
     pub filter: Filter,
     pub health: HealthState,
     pub resolved_open: bool,
     pub details: HashSet<String>,
-    reading: Option<Reading>,
-    again: bool,
+    pub(crate) reading: Reading<ErrorsAnswer>,
     pressing: Option<Pressing>,
     was_shown: bool,
 }
 
 impl ErrorsState {
+    pub fn answer(&self) -> Option<&ErrorsAnswer> {
+        self.reading.answer()
+    }
+
+    pub fn failed(&self) -> Option<&str> {
+        self.reading.failed()
+    }
+
+    pub fn set_answer(&mut self, answer: Option<ErrorsAnswer>) {
+        self.reading.set_answer(answer);
+    }
+
     pub fn open(&self) -> usize {
-        self.answer.as_ref().map_or(0, |answer| answer.summary.open)
+        self.answer().map_or(0, |answer| answer.summary.open)
     }
 
     pub fn worst(&self) -> Option<Severity> {
-        self.answer
-            .as_ref()
-            .and_then(|answer| answer.summary.worst())
+        self.answer().and_then(|answer| answer.summary.worst())
     }
 
     pub fn is_pressing(&self) -> bool {
@@ -258,11 +263,7 @@ impl ErrorsState {
     }
 
     pub fn read(&mut self, prw: &dyn Prw) {
-        if self.reading.is_some() {
-            self.again = true;
-        } else {
-            self.reading = Some(prw.errors());
-        }
+        self.reading.ask_as("Reading Errors", || prw.errors());
     }
 
     pub fn read_round(&mut self, prw: &dyn Prw, shown: bool) {
@@ -283,17 +284,15 @@ impl ErrorsState {
         match ask {
             ErrorsAsk::CheckAgain => self.health.read(prw, true),
             ErrorsAsk::Acknowledge(which) if self.pressing.is_none() => {
-                let answer = prw.acknowledge_errors(which);
                 self.pressing = Some(Pressing {
                     rereads: true,
-                    answer,
+                    answer: prw.acknowledge_errors(which),
                 });
             }
             ErrorsAsk::Reveal(reveal) if self.pressing.is_none() => {
-                let answer = prw.reveal(reveal);
                 self.pressing = Some(Pressing {
                     rereads: false,
-                    answer,
+                    answer: prw.reveal(reveal),
                 });
             }
             ErrorsAsk::Acknowledge(_) | ErrorsAsk::Reveal(_) | ErrorsAsk::SignIn(_) => {}
@@ -305,45 +304,20 @@ impl ErrorsState {
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> Option<Result<String, String>> {
-        self.poll_read();
+        if let Some(answer) = self.reading.poll_once() {
+            self.filter.forget_gone_source(&answer.errors);
+        }
         let pressed = self.poll_press(prw);
         if self.health.poll(now) {
             self.read(prw);
         }
-        if self.again && self.reading.is_none() {
-            self.again = false;
-            self.reading = Some(prw.errors());
-        }
+        self.reading.retry_if_again(|| prw.errors());
         pressed
-    }
-
-    fn poll_read(&mut self) {
-        let Some(receiver) = &self.reading else {
-            return;
-        };
-        let result = match receiver.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("Reading Errors ended without an answer".into()),
-        };
-        self.reading = None;
-        match result {
-            Ok(answer) => {
-                self.failed = None;
-                self.filter.forget_gone_source(&answer.errors);
-                self.answer = Some(answer);
-            }
-            Err(why) => self.failed = Some(why),
-        }
     }
 
     fn poll_press(&mut self, prw: &dyn Prw) -> Option<Result<String, String>> {
         let pressing = self.pressing.as_ref()?;
-        let result = match pressing.answer.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return None,
-            Err(TryRecvError::Disconnected) => Err("The press ended without an answer".into()),
-        };
+        let result = Reading::recv(&pressing.answer, "The press")?;
         let rereads = pressing.rereads;
         self.pressing = None;
         if rereads {

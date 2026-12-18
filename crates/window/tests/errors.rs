@@ -573,13 +573,13 @@ fn a_failed_read_keeps_the_last_rows_and_says_why() {
     let mut state = ErrorsState::default();
     state.read(&recorder);
     state.poll(&recorder, 1.0);
-    assert_eq!(state.answer.as_ref().map(|a| a.errors.len()), Some(4));
+    assert_eq!(state.answer().map(|a| a.errors.len()), Some(4));
     *recorder.errors.lock().unwrap() = Err("prw serve is not running".into());
     state.read(&recorder);
     state.poll(&recorder, 2.0);
-    assert_eq!(state.failed.as_deref(), Some("prw serve is not running"));
+    assert_eq!(state.failed(), Some("prw serve is not running"));
     assert_eq!(
-        state.answer.as_ref().map(|a| a.errors.len()),
+        state.answer().map(|a| a.errors.len()),
         Some(4),
         "the last rows stay"
     );

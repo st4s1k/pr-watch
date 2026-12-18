@@ -142,7 +142,7 @@ fn opening_history_reads_cached_rows_first_then_refreshes_in_place() {
 
     state.poll(&prw);
     assert_eq!(
-        state.answer.as_ref().map(|a| (a.searched, a.count)),
+        state.answer().map(|a| (a.searched, a.count)),
         Some((true, 6))
     );
     assert!(state.is_reading());
@@ -150,7 +150,7 @@ fn opening_history_reads_cached_rows_first_then_refreshes_in_place() {
 
     state.poll(&prw);
     assert_eq!(
-        state.answer.as_ref().map(|a| (a.searched, a.count)),
+        state.answer().map(|a| (a.searched, a.count)),
         Some((true, 7))
     );
     assert!(!state.is_reading());
@@ -218,7 +218,7 @@ fn my_prs_history_picture() {
             .build_eframe(move |_cc| {
                 let mut app = App::new(layout, Box::new(prw));
                 app.state.my_prs = Some(MyPrs::default());
-                app.state.history.answer = Some(sample_history());
+                app.state.history.set_answer(Some(sample_history()));
                 app.state.folds.keep(&Folds::history("all"), true);
                 app.state
                     .folds

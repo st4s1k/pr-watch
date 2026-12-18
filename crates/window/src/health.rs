@@ -1,7 +1,8 @@
 use crate::prw::Prw;
+use crate::reading::Reading;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 const LIT_FOR: f64 = 4.0;
 
@@ -103,8 +104,6 @@ impl Said {
     }
 }
 
-type Reading = Receiver<Result<Health, String>>;
-
 #[derive(Default)]
 pub struct HealthState {
     pub answer: Option<Health>,
@@ -112,8 +111,8 @@ pub struct HealthState {
     pub failed: Option<String>,
     lit: Vec<String>,
     lit_until: f64,
-    loading: Option<Reading>,
-    checking: Option<Reading>,
+    loading: Option<Receiver<Result<Health, String>>>,
+    checking: Option<Receiver<Result<Health, String>>>,
 }
 
 impl HealthState {
@@ -140,20 +139,23 @@ impl HealthState {
     }
 
     pub fn poll(&mut self, now: f64) -> bool {
-        let loaded = Self::arrived(&mut self.loading).is_some_and(|result| self.loaded(result));
-        let checked =
-            Self::arrived(&mut self.checking).is_some_and(|result| self.checked(result, now));
+        let loaded = self
+            .loading
+            .as_ref()
+            .and_then(|rx| Reading::recv(rx, "Reading Health"))
+            .is_some_and(|result| {
+                self.loading = None;
+                self.loaded(result)
+            });
+        let checked = self
+            .checking
+            .as_ref()
+            .and_then(|rx| Reading::recv(rx, "Reading Health"))
+            .is_some_and(|result| {
+                self.checking = None;
+                self.checked(result, now)
+            });
         loaded || checked
-    }
-
-    fn arrived(reading: &mut Option<Reading>) -> Option<Result<Health, String>> {
-        let result = match reading.as_ref()?.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return None,
-            Err(TryRecvError::Disconnected) => Err("Reading Health ended without an answer".into()),
-        };
-        *reading = None;
-        Some(result)
     }
 
     fn loaded(&mut self, result: Result<Health, String>) -> bool {

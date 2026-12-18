@@ -124,10 +124,7 @@ impl List<'_> {
 
         LongList::area().auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-            let yours = merged
-                .answer
-                .as_ref()
-                .and_then(|answer| answer.list(Which::Mine));
+            let yours = merged.answer().and_then(|answer| answer.list(Which::Mine));
             let (go, opened_history) = ui
                 .scope(|ui| {
                     Self::cards(
@@ -150,8 +147,8 @@ impl List<'_> {
                     });
                     let opened = my_prs.is_some()
                         && HistoryView {
-                            answer: history.answer.as_ref(),
-                            failed: history.failed.as_deref(),
+                            answer: history.answer(),
+                            failed: history.failed(),
                             reading: history.is_reading(),
                             folds,
                         }

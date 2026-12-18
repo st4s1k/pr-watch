@@ -90,6 +90,7 @@ mod profile;
 #[cfg(feature = "plus")]
 mod questions;
 mod queue;
+mod reading;
 #[cfg(feature = "plus")]
 mod rebaseask;
 #[cfg(feature = "plus")]

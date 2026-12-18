@@ -1,12 +1,13 @@
 use crate::myprs::null_default;
 use crate::prw::Prw;
+use crate::reading::Reading;
 use eframe::egui::Color32;
 use prw_ui::usage::{Figure, Swatch};
 use prw_ui::weekchart::WeekPlot;
 use serde::Deserialize;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
@@ -498,9 +499,6 @@ impl ChartView {
     }
 }
 
-type Reading = Receiver<Result<UsageAnswer, String>>;
-type Saving = Receiver<Result<String, String>>;
-
 pub(crate) struct CachedWeek {
     pub(crate) source_id: String,
     pub(crate) week_start: i64,
@@ -539,8 +537,6 @@ impl UsageDrawCache {
 
 #[derive(Default)]
 pub struct UsageState {
-    pub answer: Option<UsageAnswer>,
-    pub failed: Option<String>,
     pub view: ChartView,
     pub source: Option<String>,
     pub day_start: Option<i64>,
@@ -549,21 +545,31 @@ pub struct UsageState {
     pub refusals: BTreeMap<UsageKey, String>,
     pub(crate) cache: RefCell<UsageDrawCache>,
     pending: BTreeMap<UsageKey, String>,
-    saving: Vec<(UsageKey, Saving)>,
-    reading: Option<Reading>,
-    again: bool,
+    saving: Vec<(UsageKey, Receiver<Result<String, String>>)>,
+    reading: Reading<UsageAnswer>,
     was_shown: bool,
 }
 
 impl UsageState {
+    pub fn answer(&self) -> Option<&UsageAnswer> {
+        self.reading.answer()
+    }
+
+    pub fn failed(&self) -> Option<&str> {
+        self.reading.failed()
+    }
+
+    pub fn set_answer(&mut self, answer: Option<UsageAnswer>) {
+        self.reading.set_answer(answer);
+    }
+
     pub fn is_reading(&self) -> bool {
-        self.reading.is_some() || !self.saving.is_empty()
+        self.reading.is_reading() || !self.saving.is_empty()
     }
 
     fn ask(&mut self, prw: &dyn Prw) {
-        if self.reading.is_none() {
-            self.again = false;
-            self.reading = Some(prw.usage());
+        if !self.reading.is_reading() {
+            self.reading.replace_as("Reading Usage", prw.usage());
         }
     }
 
@@ -575,7 +581,7 @@ impl UsageState {
     }
 
     pub fn refresh(&mut self, prw: &dyn Prw) {
-        self.again = true;
+        self.reading.mark_again();
         self.ask(prw);
     }
 
@@ -598,14 +604,10 @@ impl UsageState {
 
     pub fn poll(&mut self, prw: &dyn Prw) {
         let mut reread = false;
-        for (key, receiver) in std::mem::take(&mut self.saving) {
-            let result = match receiver.try_recv() {
-                Ok(result) => result,
-                Err(TryRecvError::Empty) => {
-                    self.saving.push((key, receiver));
-                    continue;
-                }
-                Err(TryRecvError::Disconnected) => Err("Saving ended without an answer".into()),
+        for (key, rx) in std::mem::take(&mut self.saving) {
+            let Some(result) = Reading::recv(&rx, "Saving") else {
+                self.saving.push((key, rx));
+                continue;
             };
             match result {
                 Ok(_) => reread = true,
@@ -616,34 +618,15 @@ impl UsageState {
             }
         }
         if reread {
-            self.reading = None;
-            self.again = true;
+            self.reading.cancel();
+            self.reading.mark_again();
         }
-        if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => {
-                    Some(Err("Reading Usage ended without an answer".into()))
-                }
-            };
-            if let Some(result) = result {
-                self.reading = None;
-                match result {
-                    Ok(answer) => {
-                        self.failed = None;
-                        self.answer = Some(answer);
-                        self.cache.borrow_mut().clear();
-                        if self.saving.is_empty() {
-                            self.pending.clear();
-                        }
-                    }
-                    Err(why) => self.failed = Some(why),
-                }
+        if self.reading.poll_once().is_some() {
+            self.cache.borrow_mut().clear();
+            if self.saving.is_empty() {
+                self.pending.clear();
             }
         }
-        if self.again {
-            self.ask(prw);
-        }
+        self.reading.retry_if_again(|| prw.usage());
     }
 }

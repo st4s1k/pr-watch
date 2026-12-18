@@ -57,7 +57,7 @@ impl ErrorsPane<'_> {
 
     fn head(&self, ui: &mut Ui, free: bool, ask: &mut Option<ErrorsAsk>) {
         let t = theme::tokens(ui.ctx());
-        if let Some(why) = &self.state.failed {
+        if let Some(why) = self.state.failed() {
             ui.label(RichText::new(why).color(t.red));
         }
         let bundle_hover = SupportBundle::hover();
@@ -234,8 +234,8 @@ impl ErrorsPane<'_> {
     fn list(&mut self, ui: &mut Ui, free: bool, ask: &mut Option<ErrorsAsk>) {
         let t = theme::tokens(ui.ctx());
         let state = &mut *self.state;
-        let Some(answer) = &state.answer else {
-            if state.failed.is_none() {
+        let Some(answer) = state.reading.answer() else {
+            if state.reading.failed().is_none() {
                 ui.label(RichText::new("Reading Errors…").color(t.muted));
             }
             return;

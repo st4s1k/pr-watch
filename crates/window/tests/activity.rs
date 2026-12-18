@@ -111,7 +111,7 @@ fn the_tab_reads_once_as_it_opens_and_a_filter_reads_page_1() {
     state.opened(&prw, true);
     state.poll(&prw);
     assert_eq!(asked(&seen), [first_page()], "once, as it came into view");
-    assert_eq!(state.answer.as_ref().map(|a| a.items.len()), Some(5));
+    assert_eq!(state.answer().map(|a| a.items.len()), Some(5));
 
     state.page(&prw, 2);
     state.poll(&prw);
@@ -220,7 +220,7 @@ fn a_failed_read_keeps_the_rows_and_says_why() {
     assert!(harness.query_by_label(row).is_some(), "the last rows stay");
     harness.get_by_label("Refresh Activity").click();
     harness.run_steps(6);
-    assert!(harness.state().state.activity.failed.is_none());
+    assert!(harness.state().state.activity.failed().is_none());
     assert!(harness
         .query_by_label_contains("Activity did not answer")
         .is_none());

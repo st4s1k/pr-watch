@@ -41,7 +41,7 @@ impl UsagePane<'_> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-        if let Some(why) = &self.state.failed {
+        if let Some(why) = self.state.failed() {
             PaneHead::line(ui, &format!("Usage did not answer: {why}"), t.amber);
         }
         ui.spacing_mut().scroll = ScrollStyle::solid();
@@ -73,9 +73,9 @@ impl UsagePane<'_> {
         let t = theme::tokens(ui.ctx());
         let state = self.state;
         let _ = &self.folds;
-        let Some(answer) = &state.answer else {
+        let Some(answer) = state.answer() else {
             self.first_row(ui, go, |ui| {
-                if state.failed.is_none() {
+                if state.failed().is_none() {
                     ui.label(RichText::new("Reading Usage…").color(t.muted));
                 }
             });

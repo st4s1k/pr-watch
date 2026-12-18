@@ -210,8 +210,7 @@ impl ActivityView<'_> {
                                     .color(t.muted),
                             )
                             .truncate(),
-                        )
-                        .on_hover_text(&cmd.command);
+                        );
                     });
                 });
             });

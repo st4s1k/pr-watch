@@ -313,8 +313,12 @@ impl Sources {
 
     pub(crate) fn red_note(ui: &mut Ui, why: &str) {
         let t = theme::tokens(ui.ctx());
-        ui.add(Label::new(RichText::new(why).color(t.red)).truncate())
-            .on_hover_text(why);
+        ui.add(
+            Label::new(RichText::new(why).color(t.red))
+                .truncate()
+                .show_tooltip_when_elided(false),
+        )
+        .on_hover_text(why);
     }
 
     pub fn card(ui: &mut Ui, b: &mut Board) {
@@ -423,8 +427,12 @@ impl Sources {
                 } else {
                     tone.colour(t)
                 };
-                ui.add(Label::new(RichText::new(&text).color(colour)).truncate())
-                    .on_hover_text(&text);
+                ui.add(
+                    Label::new(RichText::new(&text).color(colour))
+                        .truncate()
+                        .show_tooltip_when_elided(false),
+                )
+                .on_hover_text(&text);
             });
         });
     }

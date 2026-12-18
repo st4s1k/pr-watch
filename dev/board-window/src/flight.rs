@@ -366,7 +366,9 @@ impl FlightPart {
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
                             ui.add(
-                                egui::Label::new(RichText::new(words).color(tok.faint)).truncate(),
+                                egui::Label::new(RichText::new(words).color(tok.faint))
+                                    .truncate()
+                                    .show_tooltip_when_elided(false),
                             )
                             .on_hover_text(&hover);
                             if let Some(link) = &on.link {
@@ -378,7 +380,8 @@ impl FlightPart {
                                 egui::Label::new(
                                     RichText::new(why).font(regular(SMALL)).color(tok.faint),
                                 )
-                                .truncate(),
+                                .truncate()
+                                .show_tooltip_when_elided(false),
                             )
                             .on_hover_text(&hover);
                         }

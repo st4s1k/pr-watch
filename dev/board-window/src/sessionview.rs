@@ -276,8 +276,13 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
         if words {
             ui.add(Label::new(head).wrap().selectable(true));
         } else {
-            ui.add(Label::new(head).truncate().selectable(true))
-                .on_hover_text(&step.head);
+            ui.add(
+                Label::new(head)
+                    .truncate()
+                    .show_tooltip_when_elided(false)
+                    .selectable(true),
+            )
+            .on_hover_text(&step.head);
         }
     });
     let hang = TIME + WORD + MARK + 3.0 * ui.spacing().item_spacing.x;

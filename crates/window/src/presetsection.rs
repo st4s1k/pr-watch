@@ -3,6 +3,7 @@ use crate::toolparts::{self, AddLine, Added};
 use crate::tools::ToolAsk;
 use eframe::egui::{self, Align, Label, Layout, RichText, TextEdit, Ui, Vec2};
 use prw_ui::icons::Icon;
+use prw_ui::parts::text_width;
 use prw_ui::theme;
 use prw_ui::widgets;
 use serde_json::json;
@@ -280,11 +281,16 @@ impl PresetsSection<'_> {
                 let column = Vec2::new(theme::KIT_FIELD_WIDTH, theme::ICON_BUTTON.y);
                 ui.allocate_ui_with_layout(column, Layout::left_to_right(Align::Center), |ui| {
                     ui.set_min_width(column.x);
-                    let words = RichText::new(&row.name)
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text);
-                    ui.add(Label::new(words).truncate())
-                        .on_hover_text(&row.path);
+                    let font = theme::semibold(theme::BODY);
+                    let cut = text_width(ui.ctx(), &row.name, font.clone()) > ui.available_width();
+                    let tip = if cut {
+                        format!("{}\n{}", row.name, row.path)
+                    } else {
+                        row.path.clone()
+                    };
+                    let words = RichText::new(&row.name).font(font).color(t.text);
+                    ui.add(Label::new(words).truncate().show_tooltip_when_elided(false))
+                        .on_hover_text(tip);
                 });
                 let colour = if row.bad { t.red } else { t.muted };
                 ui.add(Label::new(RichText::new(&row.line).color(colour)).wrap());

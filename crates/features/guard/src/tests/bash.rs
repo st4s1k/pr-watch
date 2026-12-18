@@ -116,6 +116,7 @@ fn a_plan_session_prints_the_numbers_of_matching_lines_with_sed_n_equals() {
     let folder_cmd = crate::world::bash_path(&folder);
     for command in [
         "sed -n \"/Test: GoldenSignals/=\" a.txt".to_string(),
+        "sed -n = a.txt".to_string(),
         "sed -n 5= a.txt".to_string(),
         "sed -n '$=' a.txt".to_string(),
         format!("sed -n '/a/=' {folder_cmd}/a.txt"),
@@ -125,7 +126,6 @@ fn a_plan_session_prints_the_numbers_of_matching_lines_with_sed_n_equals() {
     }
     for command in [
         "sed -i '/a/=' a.txt",
-        "sed -n = a.txt",
         "sed -n '1,3=' a.txt",
         "sed -n '/a/=;1w out' a.txt",
         "sed -n '/a/w out' a.txt",

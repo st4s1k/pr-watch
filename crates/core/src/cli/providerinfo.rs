@@ -12,6 +12,7 @@ pub const FLAG_GUARD_OTHER: u8 = 1 << 3;
 pub const FLAG_SKILL_TOOL: u8 = 1 << 4;
 pub const FLAG_CLAUDE_MODEL_RULES: u8 = 1 << 5;
 pub const FLAG_LOCAL_USAGE_HOLD: u8 = 1 << 6;
+pub const FLAG_GUARD_MCP: u8 = 1 << 7;
 
 pub struct ProviderInfo {
     pub id: Cli,
@@ -68,6 +69,10 @@ impl ProviderInfo {
 
     pub const fn has_local_usage_hold(&self) -> bool {
         self.flags & FLAG_LOCAL_USAGE_HOLD != 0
+    }
+
+    pub const fn guard_allows_mcp(&self) -> bool {
+        self.flags & FLAG_GUARD_MCP != 0
     }
 
     pub fn is_logged_out_error(&self, why: &str) -> bool {

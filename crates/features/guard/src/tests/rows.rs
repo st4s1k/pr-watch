@@ -1,4 +1,15 @@
-use crate::world::{bash, limits, refusal_records, refused, world};
+use std::path::Path;
+
+use prw_core::cli::Cli;
+use serde_json::json;
+
+use crate::keptoff;
+use crate::rows::Rows;
+use crate::world::{
+    agy_hook, bash, check_for, limits, limits_full, mcp_call, refusal_record, refusal_records,
+    refused, week_records, world,
+};
+use crate::{gitrows, KindWords};
 
 #[test]
 fn a_session_may_list_processes_with_pgrep_f_l_a_only() {
@@ -97,6 +108,7 @@ fn a_session_renders_local_manifests_with_kubectl_kustomize_in_its_folder() {
     assert_eq!(run("kubectl kustomize storefront/overlays/sandbox").code, 0);
     let dir = crate::world::bash_path(&folder);
     assert_eq!(run(&format!("kubectl kustomize {dir}/overlays")).code, 0);
+    assert_eq!(run("kubectl config current-context").code, 0);
     for command in [
         "kubectl get pods",
         "kubectl apply -f a.yaml",
@@ -170,6 +182,8 @@ fn a_build_session_checks_docker_and_looks_at_the_maven_settings_and_sockets() {
     for command in [
         "docker info",
         "docker version",
+        "docker ps",
+        "docker images",
         "docker info --format \"{{.ServerVersion}}\"",
         "ls ~/.m2/settings.xml /var/run/docker.sock ~/.docker/run/docker.sock",
         "stat /var/run/docker.sock",
@@ -179,16 +193,21 @@ fn a_build_session_checks_docker_and_looks_at_the_maven_settings_and_sockets() {
     }
     for command in [
         "docker run alpine",
-        "docker ps",
         "docker info --format",
         "cat /var/run/docker.sock",
     ] {
         assert!(refused(&bash(&s, &build, &folder, command)), "{command}");
     }
     let review = limits("review", &folder, &[]);
-    for command in ["docker info", "ls /var/run/docker.sock"] {
-        assert!(refused(&bash(&s, &review, &folder, command)), "{command}");
+    for command in ["docker info", "docker ps"] {
+        assert_eq!(bash(&s, &review, &folder, command).code, 0, "{command}");
     }
+    assert!(refused(&bash(
+        &s,
+        &review,
+        &folder,
+        "ls /var/run/docker.sock"
+    )));
 }
 
 #[test]
@@ -312,11 +331,11 @@ fn rg_hostname_bin_is_refused() {
 #[test]
 fn read_commands_follow_symlinks_and_refuse_file_reading_options() {
     let (s, folder) = world();
-    std::fs::write(std::path::Path::new(&folder).join("b.txt"), "b\n").unwrap();
+    std::fs::write(Path::new(&folder).join("b.txt"), "b\n").unwrap();
     #[cfg(unix)]
     {
         use std::os::unix::fs::symlink;
-        let base = std::path::Path::new(&folder);
+        let base = Path::new(&folder);
         symlink("/etc/hosts", base.join("link")).unwrap();
         symlink("/usr/bin", base.join("dirlink")).unwrap();
     }
@@ -349,6 +368,315 @@ fn read_commands_follow_symlinks_and_refuse_file_reading_options() {
         ] {
             let out = bash(&s, &own, &folder, &cmd);
             assert_eq!(out.code, 0, "{kind}: {cmd}: {}", out.err);
+        }
+    }
+}
+
+#[test]
+fn row_parser_handles_equals_joined_short_flags_dashes_and_unlisted_options() {
+    let (s, _) = world();
+    let lim = limits_full(&s, "build");
+    let cwd = s.work_dir().to_string_lossy().into_owned();
+    let run = |cmd: &str| {
+        check_for(
+            Cli::Claude,
+            &s,
+            &lim,
+            &json!({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": cwd}),
+        )
+    };
+    for ok in [
+        "grep -rn x a.txt",
+        "grep --after-context=2 --color=never x a.txt",
+        "grep -e -v -- -not-an-option a.txt",
+        "grep -f a.txt a.txt",
+        "head -20 a.txt",
+        "tail -n=5 a.txt",
+        "cut -c1-260 a.txt",
+    ] {
+        let out = run(ok);
+        assert_eq!(out.code, 0, "{ok}: {}", out.err);
+    }
+
+    for row in Rows::all() {
+        let prefix = if row.sub.is_empty() {
+            String::new()
+        } else {
+            format!("{} ", row.sub.join(" "))
+        };
+        let cmd = format!("{} {prefix}--unlisted-opt-xyz", row.program);
+        let out = run(&cmd);
+        assert!(refused(&out), "{cmd} must refuse");
+        assert!(
+            out.err.contains(row.program) && out.err.contains("--unlisted-opt-xyz"),
+            "{cmd}: {}",
+            out.err
+        );
+    }
+}
+
+#[test]
+fn w3_read_rows_pass_across_review_plan_and_build_and_dangerous_options_stay_refused() {
+    let (s, _) = world();
+    for kind in ["review", "plan", "build"] {
+        let lim = limits_full(&s, kind);
+        let cwd = if kind == "review" {
+            s.job_dir()
+        } else {
+            s.work_dir()
+        };
+        let cwd_s = cwd.to_string_lossy().into_owned();
+        let file = crate::world::bash_path(&s.work_dir().join("a.txt").to_string_lossy());
+        for cmd in [
+            "docker ps".to_string(),
+            "docker info".to_string(),
+            "javap -p -cp ~/.m2/repository/a/1/a-1.jar com.example.Foo".to_string(),
+            "kubectl kustomize".to_string(),
+            "date -u +%Y-%m-%d".to_string(),
+            "ps -o etime= -p 1".to_string(),
+            "pgrep -fl x".to_string(),
+            format!("which {file}"),
+            format!("cut -c1-20 {file}"),
+            format!("file {file}"),
+            format!("shellcheck {file}"),
+            "git grep -n text".to_string(),
+        ] {
+            let out = check_for(
+                Cli::Claude,
+                &s,
+                &lim,
+                &json!({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": cwd_s}),
+            );
+            assert_eq!(out.code, 0, "{kind}: {cmd}: {}", out.err);
+        }
+        for bad in ["git grep -O vim text", "sort -o /tmp/zz", "tree -o /tmp/zz"] {
+            let out = check_for(
+                Cli::Claude,
+                &s,
+                &lim,
+                &json!({"tool_name": "Bash", "tool_input": {"command": bad}, "cwd": cwd_s}),
+            );
+            assert!(refused(&out), "{kind}: {bad}: {}", out.err);
+        }
+    }
+}
+
+#[test]
+fn unknown_program_and_unlisted_option_log_info_and_count_in_week_record() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let unknown = bash(&s, &review, &folder, "yq x");
+    assert!(refused(&unknown), "{}", unknown.err);
+    let rec = refusal_record(&s, "yq x");
+    assert_eq!(rec["severity"], "info", "{rec}");
+
+    let unlisted = bash(&s, &review, &folder, "cat --bogus-flag a.txt");
+    assert!(refused(&unlisted), "{}", unlisted.err);
+    assert!(unlisted.err.contains("cat") && unlisted.err.contains("--bogus-flag"));
+    let rec2 = refusal_record(&s, "cat --bogus-flag");
+    assert_eq!(rec2["severity"], "info", "{rec2}");
+
+    let weeks = week_records(&s);
+    assert_eq!(weeks.len(), 1, "{weeks:?}");
+    let detail = weeks[0]["detail"].as_str().unwrap_or_default();
+    assert!(
+        detail.contains("yq 1") && detail.contains("cat --bogus-flag 1"),
+        "{detail}"
+    );
+}
+
+#[test]
+fn sed_allow_list_permits_read_commands_and_refuses_w_r_e() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    for ok in [
+        "sed -n '1p' a.txt",
+        "sed -n '5=' a.txt",
+        "sed -n '2d;1p' a.txt",
+        "sed -n '3q' a.txt",
+        "sed -n 's/a/b/gp2' a.txt",
+        "sed -n 's/a/b/i' a.txt",
+        "sed -n -e 's|a|b|p' a.txt",
+    ] {
+        let out = bash(&s, &review, &folder, ok);
+        assert_eq!(out.code, 0, "{ok}: {}", out.err);
+    }
+    for bad in [
+        "sed -n 'w out' a.txt",
+        "sed -n '1r other' a.txt",
+        "sed -n '1e id' a.txt",
+        "sed -n 's/a/b/w out' a.txt",
+        "sed -n 's/a/b/e' a.txt",
+        "sed -i 's/a/b/' a.txt",
+        "sed '1p' a.txt",
+    ] {
+        let out = bash(&s, &review, &folder, bad);
+        assert!(refused(&out), "{bad}: {}", out.err);
+    }
+}
+
+#[test]
+fn mcp_on_agy_is_refused_as_info_while_claude_stays_unchanged() {
+    let (s, _) = world();
+    let lim = limits_full(&s, "build");
+    let cwd = s.work_dir().to_string_lossy().into_owned();
+    let agy = agy_hook(&s, &lim, &mcp_call(Cli::Agy, "slack", "send", &cwd, "s1"));
+    assert!(refused(&agy), "{}", agy.err);
+    let rec = refusal_record(&s, "call_mcp_tool");
+    assert_eq!(rec["severity"], "info", "{rec}");
+
+    let claude = check_for(
+        Cli::Claude,
+        &s,
+        &lim,
+        &mcp_call(Cli::Claude, "slack", "list_channels", &cwd, "s1"),
+    );
+    assert_eq!(claude.code, 0, "{}", claude.err);
+}
+
+#[test]
+fn part_4_structure_ratchets_hold() {
+    assert!(
+        keptoff::STEPS.len() <= 6,
+        "keptoff: {}",
+        keptoff::STEPS.len()
+    );
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    assert!(!src.join("reads.rs").exists(), "reads.rs must stay gone");
+    assert!(!src.join("search.rs").exists(), "search.rs must stay gone");
+
+    let perms = KindWords(prw_core::session::Kind::Review).permissions();
+    for cmd in Rows::permission_commands() {
+        let rule = format!("Bash({cmd}:*)");
+        assert!(perms.contains(&rule), "missing {rule}");
+    }
+    for sub in gitrows::READ_SUBS {
+        let rule = format!("Bash(git {sub}:*)");
+        assert!(perms.contains(&rule), "missing {rule}");
+    }
+
+    let (s, folder) = world();
+    let out = bash(
+        &s,
+        &limits("review", &folder, &[]),
+        &folder,
+        "unknown_cmd x",
+    );
+    assert!(refused(&out), "{}", out.err);
+    for prog in Rows::read_programs() {
+        assert!(
+            out.err.contains(prog),
+            "not_yours missing {prog}: {}",
+            out.err
+        );
+    }
+}
+
+#[test]
+fn sed_regex_brackets_stay_in_sync_and_refuse_hidden_writes() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    for ok in [
+        "sed -n 's/[a-z0-9_]+/x/gp' a.txt",
+        "sed -n 's|[a-z/]+|x|gp' a.txt",
+        "sed -n 's/[[:space:]]+/ /gp' a.txt",
+        "sed -n '/^[0-9]/p' a.txt",
+    ] {
+        let out = bash(&s, &review, &folder, ok);
+        assert_eq!(out.code, 0, "{ok}: {}", out.err);
+    }
+    for bad in [
+        "sed -n 's/[/]/;s/w /tmp/p' a.txt",
+        "sed -n 's/[/]/;s/e;/a/p' a.txt",
+        "sed -n '/[/]/w /tmp/p' a.txt",
+        "sed -n 's/[]/]/;s/w /tmp/p' a.txt",
+        "sed -n 's/[^]/]/;s/w /tmp/p' a.txt",
+        r"sed -n 's/[\]]/x/' a.txt",
+    ] {
+        let out = bash(&s, &review, &folder, bad);
+        assert!(refused(&out), "{bad}: {}", out.err);
+    }
+}
+
+#[test]
+fn git_read_operands_optional_flags_ls_stat_tag_and_reflog_are_tightened() {
+    let (s, _) = world();
+    let build = limits_full(&s, "build");
+    let work = crate::world::bash_path(&s.work_dir().to_string_lossy());
+    let ro = crate::world::read_dir();
+    let out = crate::world::outside_dir();
+
+    for cmd in [
+        "git diff HEAD~1..HEAD",
+        "git diff origin/main...HEAD",
+        "git diff a.txt",
+        "git grep /api/v1",
+        "git diff -M",
+        "git diff -M50%",
+        "git diff -C",
+        "git diff -C50%",
+        "git blame --abbrev a.txt",
+        "git blame --abbrev=10 a.txt",
+        "ls --ignore='*.tmp' .",
+        "stat -c '%s' a.txt",
+        "git tag",
+        "git tag -l",
+        "git tag -l 'v1.*'",
+        "git tag --list 'v*'",
+        "git tag --sort=-creatordate",
+        "git reflog",
+        "git reflog --date=iso -5",
+        "git reflog show HEAD",
+        "git reflog list",
+    ] {
+        let run = bash(&s, &build, &work, cmd);
+        assert_eq!(run.code, 0, "ok '{cmd}': {}", run.err);
+    }
+
+    for bad in [
+        "git diff /etc/hosts /dev/null".to_string(),
+        format!("git diff {out}/x a.txt"),
+        "git diff ../../../../../../etc/hosts a.txt".to_string(),
+        format!("git -C {ro} diff ../outside a.txt"),
+        "git log /etc/hosts".to_string(),
+        "git grep foo /etc/hosts".to_string(),
+        "git grep -e foo /etc/hosts".to_string(),
+        format!("git -C {ro} hash-object ../outside"),
+        format!("git -C {ro} grep -f {out}/x foo"),
+        format!("git diff -M --output={out}/x"),
+        "git diff -C --ext-diff".to_string(),
+        "git blame --abbrev --contents=/etc/hosts a.txt".to_string(),
+        "git branch --contains -D".to_string(),
+        "git tag --contains -d v1.0".to_string(),
+        "ls -I /etc".to_string(),
+        "ls -I ~/.ssh".to_string(),
+        "stat -f /etc/passwd".to_string(),
+    ] {
+        let run = bash(&s, &build, &work, &bad);
+        assert!(refused(&run), "must refuse '{bad}': code={}", run.code);
+    }
+
+    for kind in ["review", "plan", "build"] {
+        let lim = limits_full(&s, kind);
+        let cwd = if kind == "review" {
+            crate::world::bash_path(&s.job_dir().to_string_lossy())
+        } else {
+            work.clone()
+        };
+        for bad in [
+            "git tag v1.0",
+            "git tag -n v1.0",
+            "git reflog expire --all",
+            "git reflog drop HEAD",
+            "git reflog delete HEAD@{0}",
+        ] {
+            let run = bash(&s, &lim, &cwd, bad);
+            assert!(
+                refused(&run),
+                "{kind} must refuse '{bad}': code={}",
+                run.code
+            );
         }
     }
 }

@@ -14,16 +14,17 @@ use crate::world::{
 use crate::Error;
 
 #[test]
-fn a_refused_git_grep_is_info_with_nothing_to_add_and_a_step_the_list_lacks_a_warning() {
+fn a_refused_git_grep_o_is_info_with_week_count() {
     let (s, folder) = world();
     let conflict = limits("conflict", &folder, &[]);
 
-    let grep = bash(&s, &conflict, &folder, r#"git grep -l -i "x" -- "*.java""#);
-    assert!(refused(&grep), "{}", grep.err);
-    assert!(grep.err.contains("Grep tool"), "{}", grep.err);
-    assert!(!grep.err.contains("PR Watch does git grep"), "{}", grep.err);
-    let hint = nothing_to_add(&s, "git grep");
-    assert!(hint.contains("Grep tool"), "{hint}");
+    let grep_o = bash(&s, &conflict, &folder, "git grep -O vim x");
+    assert!(refused(&grep_o), "{}", grep_o.err);
+    assert!(grep_o.err.contains("-O"), "{}", grep_o.err);
+    let rec = refusal_record(&s, "git grep");
+    assert_eq!(rec["severity"], "info", "{rec}");
+    let hint = rec["fixHint"].as_str().unwrap_or_default();
+    assert!(hint.contains("week's count"), "{hint}");
 
     let stash = bash(&s, &conflict, &folder, "git stash");
     assert!(refused(&stash), "{}", stash.err);
@@ -166,7 +167,7 @@ fn a_refused_curl_is_info_and_names_pr_watch_read_words() {
 }
 
 #[test]
-fn a_refused_mkdir_is_info_and_names_the_write_tool() {
+fn a_refused_mkdir_in_part_4_is_info() {
     let (s, folder) = world();
     for kind in ["build", "review"] {
         let mkdir = bash(
@@ -176,10 +177,9 @@ fn a_refused_mkdir_is_info_and_names_the_write_tool() {
             "mkdir -p docs/readiness/x",
         );
         assert!(refused(&mkdir), "{kind}: {}", mkdir.err);
-        assert!(mkdir.err.contains("Write tool"), "{kind}: {}", mkdir.err);
     }
-    let hint = nothing_to_add(&s, "mkdir -p");
-    assert!(hint.contains("Write tool"), "{hint}");
+    let rec = refusal_record(&s, "mkdir -p");
+    assert_eq!(rec["severity"], "info", "{rec}");
 }
 
 #[test]
@@ -218,7 +218,7 @@ fn a_refused_git_fetch_is_info_and_names_the_read_of_origin_main() {
 }
 
 #[test]
-fn a_refused_cp_is_info_and_names_the_scratchpad() {
+fn a_refused_cp_in_part_4_is_info() {
     let (s, folder) = world();
     let cp = bash(
         &s,
@@ -227,9 +227,8 @@ fn a_refused_cp_is_info_and_names_the_scratchpad() {
         "cp a.sh /tmp/x/a.sh",
     );
     assert!(refused(&cp), "{}", cp.err);
-    assert!(cp.err.contains("Read and Write tools"), "{}", cp.err);
-    let hint = nothing_to_add(&s, "A fix session: a step was refused: cp");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let rec = refusal_record(&s, "A fix session: a step was refused: cp");
+    assert_eq!(rec["severity"], "info", "{rec}");
 }
 
 #[test]
@@ -242,14 +241,13 @@ fn a_refused_git_option_that_writes_a_file_is_info() {
         "git show HEAD~1:a.sh --output=old.sh",
     );
     assert!(refused(&show), "{}", show.err);
-    assert!(
-        show.err
-            .contains("--output=old.sh can write a file or run a command"),
-        "{}",
-        show.err
-    );
-    let hint = nothing_to_add(&s, "A fix session: a step was refused: git show");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    assert!(show.err.contains("--output"), "{}", show.err);
+    let rec = refusal_record(&s, "A fix session: a step was refused: git show");
+    assert_eq!(rec["severity"], "info", "{rec}");
+    let weeks = week_records(&s);
+    assert_eq!(weeks.len(), 1, "{weeks:?}");
+    let detail = weeks[0]["detail"].as_str().unwrap_or_default();
+    assert!(detail.contains("git show --output 1"), "{detail}");
 }
 
 #[test]
@@ -472,21 +470,17 @@ fn a_refused_dotnet_in_a_review_session_logs_as_info() {
 }
 
 #[test]
-fn a_refused_docker_ps_in_a_build_session_is_info_with_the_same_line() {
+fn docker_ps_and_info_pass_in_build_and_review_and_run_stays_refused() {
     let (s, folder) = world();
-    let build = limits("build", &folder, &[]);
-
-    let ps = bash(&s, &build, &folder, r#"docker ps --format "{{.Names}}""#);
-    assert!(refused(&ps), "{}", ps.err);
-    assert!(
-        ps.err.contains("docker runs only as docker info"),
-        "{}",
-        ps.err
-    );
-    nothing_to_add(&s, "docker ps");
-
-    let info = bash(&s, &build, &folder, "docker info");
-    assert_eq!(info.code, 0, "{}", info.err);
+    for kind in ["build", "review"] {
+        let lim = limits(kind, &folder, &[]);
+        for ok in [r#"docker ps --format "{{.Names}}""#, "docker info"] {
+            let res = bash(&s, &lim, &folder, ok);
+            assert_eq!(res.code, 0, "{kind} {ok}: {}", res.err);
+        }
+        let run = bash(&s, &lim, &folder, "docker run alpine");
+        assert!(refused(&run), "{kind}: {}", run.err);
+    }
 }
 
 #[test]
@@ -577,29 +571,19 @@ fn a_refused_cd_is_info_and_names_the_full_path_and_git_c() {
 }
 
 #[test]
-fn a_refused_file_shellcheck_or_hash_object_is_info_and_names_what_to_use() {
+fn file_shellcheck_and_git_hash_object_pass_with_w3() {
     let (s, folder) = world();
-    for (kind, command, step, instead) in [
-        ("plan", "file a.txt", "file a.txt", "file stays off"),
-        (
-            "build",
-            "shellcheck a.sh",
-            "shellcheck",
-            "shellcheck stays off",
-        ),
-        (
-            "build",
-            "git hash-object a.txt",
-            "git hash-object",
-            "git hash-object stays off",
-        ),
+    for (kind, command) in [
+        ("plan", "file a.txt"),
+        ("build", "shellcheck a.txt"),
+        ("build", "git hash-object a.txt"),
+        ("review", "file a.txt"),
+        ("review", "git hash-object a.txt"),
     ] {
         let run = bash(&s, &limits(kind, &folder, &[]), &folder, command);
-        assert!(refused(&run), "{command}: {}", run.err);
-        assert!(run.err.contains(instead), "{command}: {}", run.err);
-        nothing_to_add(&s, step);
+        assert_eq!(run.code, 0, "{kind} {command}: {}", run.err);
     }
-    assert_eq!(refusal_records(&s), 3);
+    assert_eq!(refusal_records(&s), 0);
 }
 
 #[test]
@@ -1046,7 +1030,7 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
 }
 
 #[test]
-fn which_helm_in_review_is_info_on_claude_and_agy() {
+fn which_helm_in_review_passes_on_claude_and_agy_while_unknown_helm_is_info() {
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
     let claude = hook(
@@ -1054,14 +1038,22 @@ fn which_helm_in_review_is_info_on_claude_and_agy() {
         &review,
         &json!({"tool_name": "Bash", "tool_input": {"command": "which helm"}, "cwd": folder}),
     );
-    assert!(refused(&claude), "{}", claude.err);
+    assert_eq!(claude.code, 0, "{}", claude.err);
     let agy = agy_hook(
         &s,
         &review,
         &json!({"cwd": folder, "conversationId": "c1", "toolCall": {"name": "run_command", "args": {"CommandLine": "which helm"}}}),
     );
-    assert!(refused(&agy), "{}", agy.err);
-    let record = refusal_record(&s, "which helm");
+    assert_eq!(agy.code, 0, "{}", agy.err);
+    assert_eq!(refusal_records(&s), 0);
+
+    let unknown = hook(
+        &s,
+        &review,
+        &json!({"tool_name": "Bash", "tool_input": {"command": "yq ."}, "cwd": folder}),
+    );
+    assert!(refused(&unknown), "{}", unknown.err);
+    let record = refusal_record(&s, "yq .");
     assert_eq!(record["severity"], "info", "{record}");
     assert!(
         !record["fixHint"]

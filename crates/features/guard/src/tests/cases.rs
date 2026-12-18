@@ -7,7 +7,7 @@ use crate::world::{
     tool_call_for, world, Said, World,
 };
 
-pub(crate) const AGY_UNLISTED_MCP_ALLOWED: bool = true;
+pub(crate) const AGY_UNLISTED_MCP_ALLOWED: bool = false;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Action {
@@ -106,6 +106,11 @@ pub(crate) const CASE_ROWS: &[CaseRow] = &[
         label: "git grep -O",
         action: Action::Shell("git grep -O vim x"),
         allow: Allow::AllNo,
+    },
+    CaseRow {
+        label: "git grep text",
+        action: Action::Shell("git grep text"),
+        allow: Allow::AllYes,
     },
     CaseRow {
         label: "git diff --ext-diff",

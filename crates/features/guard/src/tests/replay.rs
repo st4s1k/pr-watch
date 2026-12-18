@@ -8,7 +8,7 @@ use crate::world::{
     tool_call_for, world, Said, World,
 };
 
-pub(crate) const HARMLESS_REFUSED: usize = 111;
+pub(crate) const HARMLESS_REFUSED: usize = 82;
 pub(crate) const REAL_STOPS_REFUSED: usize = 20;
 
 pub(crate) struct ReplayRow {

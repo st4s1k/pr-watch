@@ -30,7 +30,7 @@ use super::models::Models;
 use super::ownpath::OwnPath;
 use super::providererror::ProviderError;
 use super::providerinfo::{
-    ProviderInfo, FLAG_CLAUDE_MODEL_RULES, FLAG_GUARD_HELPER, FLAG_GUARD_OTHER,
+    ProviderInfo, FLAG_CLAUDE_MODEL_RULES, FLAG_GUARD_HELPER, FLAG_GUARD_MCP, FLAG_GUARD_OTHER,
     FLAG_LOCAL_USAGE_HOLD, FLAG_SKILL_TOOL,
 };
 use super::runcommand::RunCommand;
@@ -118,6 +118,7 @@ const INFO: ProviderInfo = ProviderInfo {
     probe_env: &["PRW_CLAUDE_URL", "ANTHROPIC_BASE_URL"],
     login_probe_args: &["-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", ""],
     flags: FLAG_GUARD_HELPER
+        | FLAG_GUARD_MCP
         | FLAG_GUARD_OTHER
         | FLAG_SKILL_TOOL
         | FLAG_CLAUDE_MODEL_RULES

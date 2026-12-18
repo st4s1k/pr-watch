@@ -1017,3 +1017,9 @@ fn the_search_for_no_log_opens_no_folder() {
     assert_eq!(SessionLog::folders_opened(), opened);
     std::fs::remove_dir_all(home).unwrap();
 }
+
+#[test]
+fn claude_allows_mcp_and_agy_does_not() {
+    assert!(Cli::Claude.provider().info().guard_allows_mcp());
+    assert!(!Cli::Agy.provider().info().guard_allows_mcp());
+}

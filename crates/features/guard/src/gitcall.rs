@@ -3,76 +3,59 @@ use std::path::Path;
 use prw_action::action::Word;
 use prw_core::lent::Lent;
 
+use crate::gitrows::{GitRows, READ_SUBS};
 use crate::keptoff::KeptOff;
 use crate::kinds::PutBack;
 use crate::pass::Pass;
+use crate::roweval::{CwdAccess, Operands, Opt, OptKind, Row, ShortMode};
 use crate::tools::ToolCall;
 use crate::Error;
 
-pub(crate) const READS: [&str; 12] = [
-    "diff",
-    "log",
-    "show",
-    "status",
-    "blame",
-    "rev-parse",
-    "merge-base",
-    "ls-files",
-    "ls-tree",
-    "cat-file",
-    "range-diff",
-    "merge-tree",
-];
-const REMOTE_READS: &str = "remote, remote -v, remote get-url <name>";
-const BRANCH_READS: &str =
-    "branch, branch -a, -r, -v, -vv, --list, --show-current, --contains <ref>, --merged <ref>";
-const BRANCH_FLAGS: [&str; 8] = [
-    "-a",
-    "--all",
-    "-r",
-    "--remotes",
-    "-v",
-    "-vv",
-    "--list",
-    "--show-current",
-];
-const BRANCH_AT: [&str; 2] = ["--contains", "--merged"];
 const CHMOD_ONLY: &str = "git update-index runs only as --chmod=+x <path> in your folder";
-const DENIED: [&str; 12] = [
-    "--output",
-    "--upload-pack",
-    "--open-files-in-pager",
-    "--ext-diff",
-    "--textconv",
-    "--no-index",
-    "-O",
-    "--contents",
-    "--pathspec-from-file",
-    "--exclude-from",
-    "--exclude-per-directory",
-    "--ignore-revs-file",
-];
 
-fn is_remote_read(rest: &[String]) -> bool {
-    match rest {
-        [] => true,
-        [flag] => flag == "-v" || flag == "--verbose",
-        [get, name] => get == "get-url" && !name.starts_with('-'),
-        _ => false,
-    }
-}
+const ADD_OPTS: &[Opt] = &[Opt {
+    names: &[
+        "-A",
+        "--all",
+        "-N",
+        "--intent-to-add",
+        "-u",
+        "--update",
+        "-v",
+        "--verbose",
+        "-n",
+        "--dry-run",
+        "--renormalize",
+        "--ignore-errors",
+    ],
+    kind: OptKind::Flag,
+}];
 
-fn is_branch_read(rest: &[String]) -> bool {
-    match rest {
-        [] => true,
-        [flag, at, more @ ..]
-            if BRANCH_AT.iter().any(|at_flag| *at_flag == flag) && !at.starts_with('-') =>
-        {
-            is_branch_read(more)
-        }
-        [flag, more @ ..] => {
-            BRANCH_FLAGS.iter().any(|known| *known == flag) && is_branch_read(more)
-        }
+const RM_OPTS: &[Opt] = &[Opt {
+    names: &["-r", "-f", "-n", "--dry-run", "--cached", "-q", "--quiet"],
+    kind: OptKind::Flag,
+}];
+
+const MV_OPTS: &[Opt] = &[Opt {
+    names: &["-f", "-n", "-v", "-k"],
+    kind: OptKind::Flag,
+}];
+
+const ADD_ROW: Row = write_row("git add", ADD_OPTS);
+const RM_ROW: Row = write_row("git rm", RM_OPTS);
+const MV_ROW: Row = write_row("git mv", MV_OPTS);
+
+const fn write_row(program: &'static str, options: &'static [Opt]) -> Row {
+    Row {
+        program,
+        sub: &[],
+        permission: program,
+        options,
+        operands: Operands::OptionalTexts,
+        short_mode: ShortMode::Clusters,
+        require_flag: None,
+        cwd_access: CwdAccess::Any,
+        usage: None,
     }
 }
 
@@ -124,13 +107,11 @@ impl<'a> GitCall<'a> {
         if let Some(line) = KeptOff::line(&format!("git {sub}")) {
             return Err(Error::KeptOff(line.into()));
         }
-        let remote_read = sub == "remote" && is_remote_read(&args[1..]);
-        let branch_read = sub == "branch" && is_branch_read(&args[1..]);
-        let is_read = READS.contains(&sub.as_str()) || remote_read || branch_read;
-        if !is_read && !spec.git_writes.contains(&sub.as_str()) {
+        let is_read = GitRows::is_read(sub);
+        if !is_read && !spec.git_writes.iter().any(|&w| w == sub) {
             return Err(Error::Refused(format!(
-                "PR Watch does git {sub}. You may read ({}, {REMOTE_READS}, {BRANCH_READS}){}",
-                READS.join(", "),
+                "PR Watch does git {sub}. You may read ({}){}",
+                READ_SUBS.join(", "),
                 if spec.git_writes.is_empty() {
                     String::new()
                 } else {
@@ -138,48 +119,57 @@ impl<'a> GitCall<'a> {
                 }
             )));
         }
-        if sub == "update-index" {
-            self.chmod_x(&args[1..])?;
-        }
-        if sub == "checkout" || sub == "restore" {
-            self.put_back()?;
-        }
-        if let Some(option) = args[1..]
-            .iter()
-            .take_while(|arg| arg.as_str() != "--")
-            .find(|arg| {
-                DENIED.iter().any(|denied| arg.starts_with(denied)) || has_short_orderfile(arg)
-            })
-        {
-            return Err(Error::DeniedOption(option.clone()));
-        }
         let folder = self.folder.to_string_lossy();
-        let reads_here = is_read && call.limits.may_read(&folder, &call.cwd);
-        if !reads_here && !call.limits.may_write(&folder, &call.cwd) {
+        let scoped = call.in_dir(self.folder);
+        if is_read {
+            if !call.limits.may_read(&folder, &call.cwd) {
+                return Err(call.limits.outside_read(&folder, &call.cwd));
+            }
+            GitRows::eval_read(&scoped, sub, &args[1..])?;
+            return Ok(Pass::Plain);
+        }
+        if !call.limits.may_write(&folder, &call.cwd) {
             return Err("git runs only in your own folder".into());
         }
+        if ToolCall::is_under_git(&scoped.cwd) {
+            return Err(Error::KeptOff(
+                "cannot run git write commands inside .git".into(),
+            ));
+        }
+        self.check_write(&scoped, sub, &args[1..])?;
         Ok(Pass::Plain)
     }
 
-    fn chmod_x(&self, rest: &[String]) -> Result<(), Error> {
+    fn check_write(&self, scoped: &ToolCall<'_>, sub: &str, rest: &[String]) -> Result<(), Error> {
+        match sub {
+            "update-index" => Self::chmod_x(scoped, rest),
+            "checkout" | "restore" => self.put_back(scoped),
+            "add" => ADD_ROW.eval(scoped, rest, &[]),
+            "rm" => RM_ROW.eval(scoped, rest, &[]),
+            "mv" => MV_ROW.eval(scoped, rest, &[]),
+            _ => Ok(()),
+        }
+    }
+
+    fn chmod_x(scoped: &ToolCall<'_>, rest: &[String]) -> Result<(), Error> {
         match rest {
-            [flag, paths @ ..] if flag == "--chmod=+x" => self.inside(paths, CHMOD_ONLY),
+            [flag, paths @ ..] if flag == "--chmod=+x" => Self::inside(scoped, paths, CHMOD_ONLY),
             _ => Err(CHMOD_ONLY.into()),
         }
     }
 
-    fn put_back(&self) -> Result<(), Error> {
-        let put_back = self.call.limits.spec.put_back;
+    fn put_back(&self, scoped: &ToolCall<'_>) -> Result<(), Error> {
+        let put_back = scoped.limits.spec.put_back;
         let line = put_back.line();
         match self.args {
             [sub, source, dashes, paths @ ..]
                 if sub == "checkout" && put_back.takes(source) && dashes == "--" =>
             {
-                self.inside(paths, line)
+                Self::inside(scoped, paths, line)
             }
             [sub, rest @ ..] if sub == "restore" => {
                 let paths = Self::restore_paths(rest, put_back, line)?;
-                self.inside(paths, line)
+                Self::inside(scoped, paths, line)
             }
             _ => Err(line.into()),
         }
@@ -223,12 +213,12 @@ impl<'a> GitCall<'a> {
         Ok(rest)
     }
 
-    fn inside(&self, paths: &[String], refused: &str) -> Result<(), Error> {
-        let ToolCall { limits, cwd, .. } = self.call;
+    fn inside(scoped: &ToolCall<'_>, paths: &[String], refused: &str) -> Result<(), Error> {
+        let ToolCall { limits, cwd, .. } = scoped;
         let within = |path: &String| {
             !path.starts_with('-')
                 && !path.split(['/', '\\']).any(|part| part == "..")
-                && limits.may_write(&cwd.join(self.folder).join(path).to_string_lossy(), cwd)
+                && limits.may_write(path, cwd)
         };
         if !paths.is_empty() && paths.iter().all(within) {
             Ok(())
@@ -267,27 +257,6 @@ impl<'a> GitCall<'a> {
             None => "PR Watch pushes, you do not".into(),
         }
     }
-}
-
-fn has_short_orderfile(arg: &str) -> bool {
-    let Some(rest) = arg.strip_prefix('-') else {
-        return false;
-    };
-    if rest.is_empty() || rest.starts_with('-') {
-        return false;
-    }
-    for ch in rest.chars() {
-        if ch == 'O' {
-            return true;
-        }
-        if matches!(
-            ch,
-            'S' | 'G' | 'L' | 'U' | 'n' | 'C' | 'M' | 'B' | 'l' | 'X' | 'x'
-        ) {
-            return false;
-        }
-    }
-    false
 }
 
 #[cfg(test)]

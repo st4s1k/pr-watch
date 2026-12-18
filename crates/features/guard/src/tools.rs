@@ -58,6 +58,17 @@ impl<'a> ToolCall<'a> {
         }
     }
 
+    pub(crate) fn in_dir(&self, dir: &Path) -> ToolCall<'a> {
+        let cwd = crate::limits::resolve(&crate::limits::expand(&dir.to_string_lossy()), &self.cwd);
+        ToolCall {
+            parsed: self.parsed.clone(),
+            cwd,
+            session: self.session.clone(),
+            limits: self.limits,
+            state_dir: self.state_dir,
+        }
+    }
+
     pub(crate) fn check(&self) -> Result<Pass, Error> {
         match &self.parsed.call {
             Call::Shell(command) => {
@@ -66,7 +77,7 @@ impl<'a> ToolCall<'a> {
             }
             Call::Read(path) => self.read(path).map(|()| Pass::Plain),
             Call::Write(path) => self.write(path).map(|()| Pass::Plain),
-            Call::Server(name) => Self::server(name).map(|()| Pass::Plain),
+            Call::Server(name) => self.server(name).map(|()| Pass::Plain),
             Call::Asks | Call::Task => Ok(Pass::Plain),
             Call::Helper => {
                 if self
@@ -178,7 +189,7 @@ impl<'a> ToolCall<'a> {
         }
     }
 
-    fn is_under_git(target: &Path) -> bool {
+    pub(crate) fn is_under_git(target: &Path) -> bool {
         target.components().any(|part| {
             matches!(
                 part,
@@ -234,7 +245,12 @@ impl<'a> ToolCall<'a> {
         }
     }
 
-    fn server(raw: &str) -> Result<(), Error> {
+    fn server(&self, raw: &str) -> Result<(), Error> {
+        if !self.limits.cli.provider().info().guard_allows_mcp() {
+            return Err(Error::KeptOff(
+                "PR Watch's sessions do not use MCP tools".into(),
+            ));
+        }
         let name = raw.to_lowercase();
         let verb = if name.contains("__") {
             name.rsplit("__").next().unwrap_or_default()

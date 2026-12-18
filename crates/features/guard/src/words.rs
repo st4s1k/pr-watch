@@ -9,8 +9,9 @@ use prw_action::wire::{json, Args};
 use prw_core::session::Kind;
 use prw_types::failure::{usage, Reply};
 
+use crate::gitrows::READ_SUBS;
 use crate::kinds::{self, spec};
-use crate::reads;
+use crate::rows::Rows;
 use crate::Frame;
 
 const ENDING: &str = "Run one plain command per call, no pipe, && or $(…).";
@@ -41,13 +42,12 @@ impl KindWords {
             .flat_map(|word| word.commands(binary))
             .map(|command| format!("Bash({command}:*)"))
             .collect();
-        rules.extend(reads::READS.iter().map(|read| format!("Bash({read}:*)")));
-        rules.extend(reads::CHECKS.iter().map(|check| format!("Bash({check}:*)")));
         rules.extend(
-            crate::gitcall::READS
-                .iter()
-                .map(|sub| format!("Bash(git {sub}:*)")),
+            Rows::permission_commands()
+                .into_iter()
+                .map(|cmd| format!("Bash({cmd}:*)")),
         );
+        rules.extend(READ_SUBS.iter().map(|sub| format!("Bash(git {sub}:*)")));
         rules.extend(
             spec.git_writes
                 .iter()

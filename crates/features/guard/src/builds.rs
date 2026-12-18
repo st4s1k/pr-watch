@@ -56,23 +56,6 @@ pub fn starts_build<S: AsRef<str>>(program: &str, args: &[S]) -> bool {
     (starts.is_empty() || starts.contains(&word(0))) && (!python || word(1) == "pytest")
 }
 
-fn inspect_ok(words: &[String]) -> bool {
-    let mut images = 0;
-    let mut rest = words.iter();
-    while let Some(word) = rest.next() {
-        if word == "--format" || word == "-f" {
-            if rest.next().is_none_or(String::is_empty) {
-                return false;
-            }
-        } else if word.starts_with('-') || word.is_empty() {
-            return false;
-        } else {
-            images += 1;
-        }
-    }
-    images > 0
-}
-
 pub(crate) struct BuildCall<'a> {
     pub(crate) call: &'a ToolCall<'a>,
     pub(crate) words: &'a [String],
@@ -150,29 +133,6 @@ impl BuildCall<'_> {
                     "python3 runs only as python3 -I {CLOUDBEAVER_SCRIPT} <connection id> \"select ...\"{tracked}{pytest}"
                 )))
             }
-        }
-    }
-
-    pub(crate) fn docker(&self) -> Result<(), Error> {
-        if self.docker_read() {
-            Ok(())
-        } else {
-            Err(Error::KeptOff(
-                "docker runs only as docker info, docker version, docker inspect or docker image inspect (with --format)".into(),
-            ))
-        }
-    }
-
-    fn docker_read(&self) -> bool {
-        match self.words.get(1..) {
-            Some([word, rest @ ..]) if word == "info" || word == "version" => match rest {
-                [] => true,
-                [flag, template] => (flag == "--format" || flag == "-f") && !template.is_empty(),
-                _ => false,
-            },
-            Some([word, rest @ ..]) if word == "inspect" => inspect_ok(rest),
-            Some([word, sub, rest @ ..]) if word == "image" && sub == "inspect" => inspect_ok(rest),
-            _ => false,
         }
     }
 

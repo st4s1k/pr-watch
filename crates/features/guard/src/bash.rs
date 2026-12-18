@@ -3,7 +3,7 @@ use crate::gitcall::GitCall;
 use crate::keptoff::KeptOff;
 use crate::pass::Pass;
 use crate::prwcall::PrwCall;
-use crate::reads::{self, ReadCall};
+use crate::rows::Rows;
 use crate::scripts::Scripts;
 use crate::shell::Words;
 use crate::tools::ToolCall;
@@ -29,8 +29,9 @@ impl BashCall<'_> {
             }
             _ => String::new(),
         };
+        let programs = Rows::read_programs().join(", ");
         format!(
-            "{program} is not one of this session's commands.{instead} Use `{}` with the words of your list, {git}, grep, rg, find, ls, cat, pwd, pgrep -fl, ps -o <fields> -p <pid>, bash -n, sed -n, kubectl kustomize or kustomize build (one flag: --load-restrictor LoadRestrictionsNone), rm of a file git tracks in a plan session, javap, date{}.",
+            "{program} is not one of this session's commands.{instead} Use `{}` with the words of your list, {git}, {programs}, rm of a file git tracks in a plan session{}.",
             self.call.limits.kind.binary(),
             if spec.builds {
                 " and the repo's own build and test commands"
@@ -81,50 +82,35 @@ impl BashCall<'_> {
         if scripts.runs(&self.words) {
             return Ok(Pass::Plain);
         }
-        let reading = |name, args| ReadCall {
-            call,
-            name,
-            args,
-            expandable: self.words.expandable(),
-        };
         let build = BuildCall {
             call,
             words: &self.words,
         };
-        match name {
-            "git" => GitCall::of(call, args).check(),
-            "pgrep" => reading("pgrep", args).pgrep().map(|()| Pass::Plain),
-            "ps" => reading("ps", args).ps().map(|()| Pass::Plain),
-            "sed" => {
-                if args.iter().any(|arg| {
-                    arg == "-i"
-                        || arg.starts_with("-i")
-                        || arg == "--in-place"
-                        || arg.starts_with("--in-place=")
-                }) {
-                    return Err(Error::KeptOff(KeptOff::SED_IN_PLACE.into()));
-                }
-                let files = ReadCall::sed_files(args).ok_or_else(|| reads::SED_ONLY.to_string())?;
-                reading("sed", files).check().map(|()| Pass::Plain)
+        if name == "git" {
+            return GitCall::of(call, args).check();
+        }
+        if name == "python3" && !(limits.spec.builds && builds::starts_build(name, args)) {
+            if limits.spec.builds || limits.kind == Kind::Plan {
+                return build.cloudbeaver().map(|()| Pass::Plain);
             }
-            "docker" if limits.spec.builds => build.docker().map(|()| Pass::Plain),
-            "python3" if !(limits.spec.builds && builds::starts_build(name, args)) => {
-                if limits.spec.builds || limits.kind == Kind::Plan {
-                    build.cloudbeaver().map(|()| Pass::Plain)
-                } else {
-                    Err(Error::KeptOff(self.not_yours(name)))
-                }
+            return Err(Error::KeptOff(self.not_yours(name)));
+        }
+        if name == "dotnet" && !limits.spec.builds {
+            return Err(Error::KeptOff(self.not_yours(name)));
+        }
+        if name == "rm" {
+            if limits.spec.builds {
+                return build.rm().map(|()| Pass::Plain);
             }
-            "dotnet" if !limits.spec.builds => Err(Error::KeptOff(self.not_yours(name))),
-            "rm" if limits.spec.builds => build.rm().map(|()| Pass::Plain),
-            "rm" if limits.kind == Kind::Plan => build.plan_rm().map(|()| Pass::Plain),
-            "bash" => reading("bash", args).syntax().map(|()| Pass::Plain),
-            "kubectl" | "kustomize" => reading(name, args).kustomize().map(|()| Pass::Plain),
-            "javap" => reading("javap", args).javap().map(|()| Pass::Plain),
-            "date" => reading("date", args).date().map(|()| Pass::Plain),
-            "pwd" if args.is_empty() => Ok(Pass::Plain),
-            _ if reads::is_read(name) => reading(name, args).check().map(|()| Pass::Plain),
-            _ if limits.spec.builds => build
+            if limits.kind == Kind::Plan {
+                return build.plan_rm().map(|()| Pass::Plain);
+            }
+        }
+        if let Some(result) = Rows::eval(call, name, args, self.words.expandable()) {
+            return result.map(|()| Pass::Plain);
+        }
+        if limits.spec.builds {
+            return build
                 .check()
                 .map_err(|why| {
                     why.unwrap_or_else(|| Error::UnknownProgram {
@@ -132,12 +118,12 @@ impl BashCall<'_> {
                         message: self.not_yours(name),
                     })
                 })
-                .map(|()| Pass::Heavy),
-            _ => Err(Error::UnknownProgram {
-                program: name.to_string(),
-                message: self.not_yours(name),
-            }),
+                .map(|()| Pass::Heavy);
         }
+        Err(Error::UnknownProgram {
+            program: name.to_string(),
+            message: self.not_yours(name),
+        })
     }
 }
 

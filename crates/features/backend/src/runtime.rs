@@ -261,32 +261,49 @@ impl AppRuntime {
         guard.as_ref().ok_or(Write::Closed)?.handle()
     }
 
-    pub async fn write<T: Send + 'static>(
+    #[track_caller]
+    pub fn write<T: Send + 'static>(
         &self,
         job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> Result<T, Write> {
-        let result = self.write_quiet(job).await;
-        self.nudge();
-        result
+    ) -> impl Future<Output = Result<T, Write>> + '_ {
+        let quiet = self.write_quiet(job);
+        async move {
+            let result = quiet.await;
+            self.nudge();
+            result
+        }
     }
 
-    pub async fn write_quiet<T: Send + 'static>(
+    #[track_caller]
+    pub fn write_quiet<T: Send + 'static>(
         &self,
         job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> Result<T, Write> {
+    ) -> impl Future<Output = Result<T, Write>> + '_ {
         let loc = std::panic::Location::caller();
-        let handle = self.write_handle()?;
-        let began = clock::begin();
-        let result = handle.write(job).await;
-        Slow::note(
-            &format!("DB job at {}:{}", loc.file(), loc.line()),
-            Duration::from_secs_f64(clock::elapsed(began)),
-        );
-        result
+        async move {
+            let handle = self.write_handle()?;
+            let began = clock::begin();
+            let result = handle.write(job).await;
+            Slow::note(
+                &format!("DB job at {}:{}", loc.file(), loc.line()),
+                Duration::from_secs_f64(clock::elapsed(began)),
+            );
+            result
+        }
     }
 
     #[track_caller]
     pub fn write_blocking<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, Write> {
+        let result = self.write_blocking_quiet(job);
+        self.nudge();
+        result
+    }
+
+    #[track_caller]
+    pub fn write_blocking_quiet<T: Send + 'static>(
         &self,
         job: impl FnOnce(&mut Db) -> T + Send + 'static,
     ) -> Result<T, Write> {
@@ -298,7 +315,6 @@ impl AppRuntime {
             &format!("DB job at {}:{}", loc.file(), loc.line()),
             Duration::from_secs_f64(clock::elapsed(began)),
         );
-        self.nudge();
         result
     }
 

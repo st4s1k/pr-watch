@@ -161,6 +161,13 @@ impl Record {
             && !matches!(Pass::kept(conn, &self.pr), Ok(Some(Pass::Paused)))
     }
 
+    pub fn is_still(&self, conn: &impl AsRx) -> bool {
+        Record::get(conn, &self.id)
+            .ok()
+            .flatten()
+            .is_some_and(|kept| kept.state == self.state && kept.began == self.began)
+    }
+
     pub fn has_conversation(&self, folder: &Path) -> bool {
         self.conversation
             .as_ref()

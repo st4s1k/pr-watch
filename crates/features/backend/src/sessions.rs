@@ -5,12 +5,13 @@ use std::time::Duration;
 use prw_core::log::{self, OrLog};
 use prw_core::session::ClientError;
 use prw_sessions::end::End;
+use prw_sessions::lane::Lane;
 use prw_sessions::page::Page;
-use prw_sessions::pulse::Pulse;
+use prw_sessions::pulse::Reach;
 use prw_sessions::record::Record;
 use prw_sessions::view::View;
 use prw_sessions::watch::Watched;
-use prw_store::store::Store;
+use prw_store::store::{Db, Store};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
@@ -121,27 +122,30 @@ impl SessionRoutes {
     }
 
     pub fn end_session(runtime: &AppRuntime, id: &str) -> (u16, Value) {
-        let state_dir = runtime.state_dir.clone();
-        let parts = Arc::clone(&runtime.parts);
-        let id_owned = id.to_string();
-        let outcome = runtime.write_blocking(move |conn| {
-            let Some(record) = Record::live(conn)
-                .map_err(|why| (500u16, why.to_string()))?
-                .into_iter()
-                .find(|one| one.id.as_str() == id_owned)
-            else {
-                return Err((404u16, "No such session is running.".into()));
-            };
-            if Page::job_open(conn, &record) {
-                return Err((409u16, "Its job is still open: use Stop instead.".into()));
-            }
-            End::of(&state_dir, parts.sessions(), parts.programs())
-                .close(conn, &record)
-                .map_err(|why| (500u16, why.to_string()))
-        });
-        match outcome {
-            Ok(Ok(())) => (200, json!({"ok": true})),
-            Ok(Err((code, message))) => Self::failed(code, &message),
+        let Some(_flight) = runtime.inflight.try_enter(&format!("session:{id}")) else {
+            return Self::failed(409, "It is being ended already.");
+        };
+        let conn = match runtime.reader() {
+            Ok(conn) => conn,
+            Err(why) => return Self::failed(500, &why.to_string()),
+        };
+        let record = match Record::live(&conn) {
+            Ok(live) => live.into_iter().find(|one| one.id.as_str() == id),
+            Err(why) => return Self::failed(500, &why.to_string()),
+        };
+        let Some(record) = record else {
+            return Self::failed(404, "No such session is running.");
+        };
+        if Page::job_open(&conn, &record) {
+            return Self::failed(409, "Its job is still open: use Stop instead.");
+        }
+        drop(conn);
+        let parts = &*runtime.parts;
+        let ended = End::of(&runtime.state_dir, parts.sessions(), parts.programs())
+            .close_in(&RuntimeLane(runtime), &record);
+        match ended {
+            Ok(true) => (200, json!({"ok": true})),
+            Ok(false) => Self::failed(404, "No such session is running."),
             Err(why) => Self::failed(500, &why.to_string()),
         }
     }
@@ -190,28 +194,48 @@ impl SessionRoutes {
                 () = tokio::time::sleep(every) => {}
             }
             let looking = Arc::clone(&runtime);
-            let target = Arc::clone(&looking);
-            looking
-                .write_quiet(move |db| {
-                    let state_dir = &target.state_dir;
-                    let parts = &*target.parts;
-                    let board = parts.board();
-                    let board_opt = board.signed_in().then_some(board);
-                    let reaped = End::of(state_dir, parts.sessions(), parts.programs()).reap(db);
-                    Pulse::new(
-                        db,
-                        state_dir,
-                        parts.sessions(),
-                        parts.programs(),
-                        parts.claude(),
-                        parts.notifier(),
-                        board_opt,
-                    )
-                    .run();
-                    reaped
-                })
-                .await
+            let _ = tokio::task::spawn_blocking(move || Self::tick_once(&looking)).await;
+        }
+    }
+
+    pub(crate) fn tick_once(runtime: &AppRuntime) {
+        let lane = RuntimeLane(runtime);
+        let parts = &*runtime.parts;
+        {
+            let _span = tracing::info_span!(target: "spans", "tick.reap").entered();
+            End::of(&runtime.state_dir, parts.sessions(), parts.programs())
+                .reap_in(&lane)
                 .or_log("sessions tick");
         }
+        Reach {
+            state_dir: &runtime.state_dir,
+            sessions: parts.sessions(),
+            programs: parts.programs(),
+            claude: parts.claude(),
+            notifier: parts.notifier(),
+        }
+        .run(&lane);
+    }
+}
+
+struct RuntimeLane<'a>(&'a AppRuntime);
+
+impl Lane for RuntimeLane<'_> {
+    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, prw_sessions::Error> {
+        let conn = self
+            .0
+            .reader()
+            .map_err(|why| prw_sessions::Error::Stored(why.to_string()))?;
+        Ok(job(&conn))
+    }
+
+    #[track_caller]
+    fn write<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, prw_sessions::Error> {
+        self.0
+            .write_blocking_quiet(job)
+            .map_err(|why| prw_sessions::Error::Stored(why.to_string()))
     }
 }

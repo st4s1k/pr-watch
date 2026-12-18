@@ -1012,7 +1012,7 @@ fn a_nudge_at_a_prompt_is_not_counted_and_goes_once_after_the_prompt() {
             None,
         );
         pulse.do_act(Act::Nudge(session.clone(), Sign::Silent, "f1".into()), at);
-        pulse.sent(&session).0
+        Pulse::sent(pulse.conn, &session).0
     };
 
     assert_eq!(nudge(&mut w, Session::WaitsForApproval, T0 + 1000), 0);

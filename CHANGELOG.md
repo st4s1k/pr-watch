@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Checking and ending sessions no longer holds up other saves
+
+- **Fixed** The check of your sessions every 30 seconds and the End button no longer make every other save wait while a session answers.
+- **Fixed** The log line for a slow save now names the place that asked for it.
+
 ### A card shows the facts it was meant to show
 
 - **Fixed** A review that waits at a question now shows "Asks you" and no Pause, and its hover says how to open its session. A running review shows the model and effort it started with.

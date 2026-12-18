@@ -138,6 +138,10 @@ impl<'a> Pulse<'a> {
     }
 
     fn put_told(&mut self, session: &Record, told: Told) {
+        Self::put_told_on(self.conn, session, told);
+    }
+
+    fn put_told_on(conn: &Db, session: &Record, told: Told) {
         let kept = format!(
             "{}:{}:{}:{}",
             session.began,
@@ -145,17 +149,17 @@ impl<'a> Pulse<'a> {
             told.at,
             told.step.word()
         );
-        keep::Keep::on(self.conn)
+        keep::Keep::on(conn)
             .note_put(SIGN, session.id.as_str(), &kept)
             .or_log("pulse sign note");
     }
 
-    fn sent(&self, session: &Record) -> (u32, i64) {
+    fn sent(conn: &Db, session: &Record) -> (u32, i64) {
         Nudges {
             note: NUDGES,
             key: session.id.as_str(),
         }
-        .sent(self.conn, session.began)
+        .sent(conn, session.began)
     }
 
     fn is_asking(conn: &Db, id: &str) -> bool {
@@ -204,8 +208,12 @@ impl<'a> Pulse<'a> {
     }
 
     pub fn look(&self, now: i64) -> Vec<Act> {
-        SessionFolder::sweep(self.state_dir, self.conn);
-        let live = Record::live(self.conn).unwrap_or_default();
+        Self::look_on(self.conn, self.state_dir, now)
+    }
+
+    pub fn look_on(conn: &Db, state_dir: &StateDir, now: i64) -> Vec<Act> {
+        SessionFolder::sweep(state_dir, conn);
+        let live = Record::live(conn).unwrap_or_default();
         let mut acts = Vec::new();
         let watched: Vec<&Record> = live
             .iter()
@@ -221,7 +229,7 @@ impl<'a> Pulse<'a> {
         let marks = if watched.is_empty() {
             Vec::new()
         } else {
-            Macwait::new(self.state_dir).live()
+            Macwait::new(state_dir).live()
         };
         let seen_at = |session: &Record| {
             let transcript = places.path(session);
@@ -245,19 +253,19 @@ impl<'a> Pulse<'a> {
             let calls = transcript.as_deref().map_or_else(Vec::new, |path| {
                 Call::calls_for(session.cli, path, CALLS, session.began)
             });
-            let items = Owed::of(session).items(self.conn);
+            let items = Owed::of(session).items(conn);
             let seen = Seen {
                 session,
                 silent,
                 idle: uncounted::awake(session.event_at, now),
-                held: Pulse::is_asking(self.conn, session.id.as_str())
-                    || OwnStop::of(self.conn, session.id.as_str()).is_held()
+                held: Pulse::is_asking(conn, session.id.as_str())
+                    || OwnStop::of(conn, session.id.as_str()).is_held()
                     || Pulse::held(session, &calls, transcript.as_ref()),
                 open: items.is_some(),
-                over_for: Owed::over_for(self.conn, session, now),
+                over_for: Owed::over_for(conn, session, now),
                 calls: &calls,
             };
-            let own = keep::Keep::on(self.conn)
+            let own = keep::Keep::on(conn)
                 .note_get(SESSION_BEAT, session.id.as_str())
                 .ok()
                 .flatten()
@@ -266,7 +274,7 @@ impl<'a> Pulse<'a> {
                 acts.push(Act::SessionBeat(session.id.to_string(), latest));
             }
             if !session.pr.is_empty() && !matches!(session.kind, Kind::Review | Kind::Chat) {
-                let kept = keep::Keep::on(self.conn)
+                let kept = keep::Keep::on(conn)
                     .note_get(OWNER_BEAT, &session.pr)
                     .ok()
                     .flatten()
@@ -275,8 +283,8 @@ impl<'a> Pulse<'a> {
                     acts.push(Act::Beat(session.pr.clone(), latest));
                 }
             }
-            if now - WatchLog::read(self.conn, session.id.as_str()).last_at() >= LOG_EVERY {
-                let entry = Entry::of_session(self.conn, session, silent, now, "");
+            if now - WatchLog::read(conn, session.id.as_str()).last_at() >= LOG_EVERY {
+                let entry = Entry::of_session(conn, session, silent, now, "");
                 acts.push(Act::Log(session.id.to_string(), entry));
             }
             let refused = if session.cli.has_skill_tool() {
@@ -285,7 +293,7 @@ impl<'a> Pulse<'a> {
                 0
             };
             if refused > 0 && skillcheck::first_of(session.kind).is_some() {
-                let tried = Pulse::skill_tried(self.conn, session);
+                let tried = Pulse::skill_tried(conn, session);
                 if tried.is_none_or(|tried| refused > tried) {
                     acts.push(Act::UnknownSkill(session.clone(), refused));
                 }
@@ -298,19 +306,19 @@ impl<'a> Pulse<'a> {
             };
             let waits_on_you = matches!(session.state.as_str(), "starting" | "waits_for_approval");
             let sign = if waits_on_you { None } else { seen.sign(skip) };
-            acts.extend(self.decide(session, sign, items, now));
+            acts.extend(Self::decide(conn, session, sign, items, now));
         }
         acts
     }
 
     fn decide(
-        &self,
+        conn: &Db,
         session: &Record,
         sign: Option<Sign>,
         items: Option<String>,
         now: i64,
     ) -> Option<Act> {
-        let told = Pulse::told(self.conn, session);
+        let told = Pulse::told(conn, session);
         let Some(sign) = sign else {
             return told.map(|_| Act::Clear(session.clone()));
         };
@@ -320,7 +328,7 @@ impl<'a> Pulse<'a> {
                 due.then(|| Act::Look(session.clone(), sign))
             }
             _ => {
-                let (count, sent) = self.sent(session);
+                let (count, sent) = Self::sent(conn, session);
                 if sent > 0 && now - sent < LOOK_AFTER {
                     return Some(Act::Count(session.clone(), sign, sent));
                 }
@@ -328,7 +336,7 @@ impl<'a> Pulse<'a> {
                     return Some(Act::Count(session.clone(), sign, now));
                 }
                 if session.kind != Kind::Watch
-                    && Tell::of(session.id.as_str(), &session.pr).stopped(self.conn)
+                    && Tell::of(session.id.as_str(), &session.pr).stopped(conn)
                 {
                     return None;
                 }
@@ -338,31 +346,32 @@ impl<'a> Pulse<'a> {
         }
     }
 
-    fn do_act(&mut self, act: Act, now: i64) {
+    fn apply_db(conn: &mut Db, act: Act) {
         match act {
-            Act::Log(id, entry) => entry.keep(self.conn, &id),
+            Act::Log(id, entry) => entry.keep(conn, &id),
             Act::Beat(pr, at) => {
-                let kept = keep::Keep::on(self.conn)
+                let kept = keep::Keep::on(conn)
                     .note_get(OWNER_BEAT, &pr)
                     .ok()
                     .flatten()
                     .and_then(|text| text.parse::<i64>().ok())
                     .unwrap_or(0);
-                keep::Keep::on(self.conn)
+                keep::Keep::on(conn)
                     .note_put(OWNER_BEAT, &pr, &at.max(kept).to_string())
                     .or_log("owner beat note");
             }
             Act::SessionBeat(id, at) => {
-                keep::Keep::on(self.conn)
+                keep::Keep::on(conn)
                     .note_put(SESSION_BEAT, &id, &at.to_string())
                     .or_log("session beat note");
             }
             Act::Clear(session) => {
-                keep::Keep::on(self.conn)
+                keep::Keep::on(conn)
                     .note_del(SIGN, session.id.as_str())
                     .or_log("pulse sign note");
             }
-            Act::Count(session, sign, at) => self.put_told(
+            Act::Count(session, sign, at) => Self::put_told_on(
+                conn,
                 &session,
                 Told {
                     sign,
@@ -370,27 +379,61 @@ impl<'a> Pulse<'a> {
                     step: Step::Told,
                 },
             ),
+            Act::Nudge(..) | Act::Look(..) | Act::UnknownSkill(..) | Act::CloseJudge(..) => {}
+        }
+    }
+
+    fn is_db_only(act: &Act) -> bool {
+        matches!(
+            act,
+            Act::Log(..) | Act::Beat(..) | Act::SessionBeat(..) | Act::Clear(..) | Act::Count(..)
+        )
+    }
+
+    fn is_current(conn: &Db, act: &Act) -> bool {
+        match act {
+            Act::Clear(session) | Act::Count(session, ..) => session.is_still(conn),
+            Act::Log(..)
+            | Act::Beat(..)
+            | Act::SessionBeat(..)
+            | Act::Nudge(..)
+            | Act::Look(..)
+            | Act::UnknownSkill(..)
+            | Act::CloseJudge(..) => true,
+        }
+    }
+
+    fn keep_nudge(conn: &mut Db, session: &Record, sign: Sign, now: i64) {
+        let why = format!("told: {}", sign.says());
+        Entry::of_session(conn, session, 0, now, &why).keep(conn, session.id.as_str());
+        let (count, _) = Self::sent(conn, session);
+        let sent = format!("{}:{}:{now}", session.began, count + 1);
+        keep::Keep::on(conn)
+            .note_put(NUDGES, session.id.as_str(), &sent)
+            .or_log("nudges note");
+        let told = Told {
+            sign,
+            at: now,
+            step: Step::Told,
+        };
+        Self::put_told_on(conn, session, told);
+    }
+
+    fn do_act(&mut self, act: Act, now: i64) {
+        match act {
+            act @ (Act::Log(..)
+            | Act::Beat(..)
+            | Act::SessionBeat(..)
+            | Act::Clear(..)
+            | Act::Count(..)) => Self::apply_db(self.conn, act),
             Act::Nudge(session, sign, items) => {
                 match Sender::new(self.state_dir, self.sessions)
                     .send(&session, &Pulse::message(sign, &items))
                 {
                     Ok(Sent::NotNow(_)) => {}
                     Ok(Sent::Typed) => {
-                        let why = format!("told: {}", sign.says());
-                        log::action(&format!("{}: {why}", session.id));
-                        Entry::of_session(self.conn, &session, 0, now, &why)
-                            .keep(self.conn, session.id.as_str());
-                        let (count, _) = self.sent(&session);
-                        let sent = format!("{}:{}:{now}", session.began, count + 1);
-                        keep::Keep::on(self.conn)
-                            .note_put(NUDGES, session.id.as_str(), &sent)
-                            .or_log("nudges note");
-                        let told = Told {
-                            sign,
-                            at: now,
-                            step: Step::Told,
-                        };
-                        self.put_told(&session, told);
+                        log::action(&format!("{}: told: {}", session.id, sign.says()));
+                        Self::keep_nudge(self.conn, &session, sign, now);
                     }
                     Err(why) => log::action(&format!(
                         "{}: the message to its {} session broke: {why}",
@@ -562,6 +605,9 @@ impl<'a> Pulse<'a> {
         }
     }
 }
+
+mod tick;
+pub use tick::Reach;
 
 #[cfg(test)]
 #[path = "tests/pulse.rs"]

@@ -18,8 +18,9 @@ use prw_types::statedir::StateDir;
 use prw_types::{clock, SessionId};
 
 use crate::end::End;
-use crate::launch::{Launcher, Started};
-use crate::options::{Job, Pass};
+use crate::lane::Lane;
+use crate::launch::Launcher;
+use crate::pulse::Reach;
 use crate::record::{Change, Record};
 use crate::sender::{Sender, Sent};
 use crate::signs::Sign;
@@ -151,30 +152,45 @@ impl Judge<'_> {
             ));
             return Ok(false);
         }
-        let job = Job {
-            kind: Kind::Watch,
-            repo: "",
-            pr: "",
-            ticket: id,
-            folder: None,
-            input: text,
-            short: false,
-            pass: Pass::Full,
-            model: None,
+        let reach = Reach {
+            state_dir: self.state_dir,
+            sessions: self.sessions,
+            programs: self.programs,
+            claude: self.claude,
+            notifier: self.notifier,
         };
-        if let Started::Started(judge) = Launcher::of(
-            self.state_dir,
-            self.sessions,
-            self.programs,
-            self.claude,
-            self.notifier,
-        )
-        .start(&job)?
-        {
-            log::action(&format!("{id}: a look at it started ({judge}): {why}"));
+        if reach.launch_look(id, text, why)? {
             kept.push(now);
-            keep::Keep::on(self.conn)
-                .note_put(LOOKS, id, &serde_json::json!(kept).to_string())
+            Self::keep_looks(self.conn, id, &kept);
+        }
+        Ok(true)
+    }
+
+    fn keep_looks(conn: &Db, id: &str, kept: &[i64]) {
+        keep::Keep::on(conn)
+            .note_put(LOOKS, id, &serde_json::json!(kept).to_string())
+            .or_log("judge looks note");
+    }
+
+    pub(crate) fn wake_through(
+        reach: &Reach,
+        lane: &impl Lane,
+        session: &Record,
+        sign: Sign,
+        now: i64,
+    ) -> Result<bool, Error> {
+        let id = session.id.to_string();
+        let mut kept = lane.read(|db| Self::looks_of(db, &id, now))?;
+        if kept.len() >= LIMIT {
+            log::action(&format!(
+                "{id}: no look at it: {} already",
+                Self::limit_words()
+            ));
+            return Ok(false);
+        }
+        if reach.launch_look(&id, &Judge::prompt(session, sign), sign.word())? {
+            kept.push(now);
+            lane.write(move |db| Self::keep_looks(db, &id, &kept))
                 .or_log("judge looks note");
         }
         Ok(true)

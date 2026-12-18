@@ -1,7 +1,7 @@
 use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use prw_core::cli::provider::{MockProvider, Provider};
@@ -11,8 +11,12 @@ use prw_core::log::{self, Logs};
 use prw_core::notifier::{MockNotifier, Notifier};
 use prw_core::programs::{MockPrograms, Programs};
 use prw_core::releasefeed::ReleaseFeed;
+use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::{MockSessions, Sessions};
+use prw_core::spans::Spans;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+use prw_sessions::record::Record;
+use prw_sessions::Session;
 use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, AskRow};
 use prw_types::clocks::{Clock, Sleeping};
@@ -260,4 +264,309 @@ async fn a_quiet_write_that_changes_a_row_is_read_once() {
 
     assert_eq!(idle.reads(), before + 1);
     idle.end().await;
+}
+
+struct Lean {
+    runtime: Arc<AppRuntime>,
+    state_dir: StateDir,
+    dir: std::path::PathBuf,
+}
+
+impl Lean {
+    async fn start(name: &str, parts: TestParts) -> Lean {
+        let dir = std::env::temp_dir().join(format!("prw-runtime-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("HOME", &dir);
+        std::env::set_var("PR_WATCH_DEV_HOME", &dir);
+        let state_dir = StateDir::new(&dir);
+        fs::write(state_dir.config(), "{}").unwrap();
+        Logs::new(&state_dir).init();
+        let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+        let runtime = AppRuntime::start(state_dir.clone(), Arc::new(parts), lock, None, None)
+            .await
+            .unwrap();
+        Lean {
+            runtime,
+            state_dir,
+            dir,
+        }
+    }
+
+    async fn keep(&self, state: &str) {
+        let record = Record {
+            kind: Kind::Review,
+            pr: "orders#167".into(),
+            host: Some(SESSION.parse().unwrap()),
+            state: state.into(),
+            began: prw_types::clock::now(),
+            since: prw_types::clock::now(),
+            ..Record::new(SESSION.parse().unwrap())
+        };
+        let state = if state == "idle" {
+            Session::Idle
+        } else {
+            Session::Working
+        };
+        self.runtime
+            .write(move |db| {
+                Record::claim(db, &record, false)?;
+                Record::set_state(db, &record.id, state)
+            })
+            .await
+            .unwrap()
+            .unwrap();
+    }
+
+    async fn record(&self) -> Record {
+        self.runtime
+            .write(|db| Record::get(db, &SESSION.parse().unwrap()))
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap()
+    }
+
+    async fn end(self) {
+        self.runtime.shutdown("test").await;
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+const SESSION: &str = "orders-167-review";
+
+struct Gate {
+    entered: mpsc::Receiver<()>,
+    go: mpsc::SyncSender<()>,
+}
+
+impl Gate {
+    fn pair() -> (Gate, mpsc::SyncSender<()>, Mutex<mpsc::Receiver<()>>) {
+        let (entered_tx, entered) = mpsc::sync_channel(8);
+        let (go, go_rx) = mpsc::sync_channel(8);
+        (Gate { entered, go }, entered_tx, Mutex::new(go_rx))
+    }
+
+    fn wait_inside(&self) {
+        self.entered
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the host was never asked");
+    }
+
+    fn let_go(&self) {
+        let _ = self.go.send(());
+    }
+}
+
+fn quiet_docker() -> MockPrograms {
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_docker_prune()
+        .returning(|_| Err(prw_core::process::Failed::Said("no docker".into())));
+    programs
+}
+
+fn asking_host(gone_after: bool) -> (TestParts, Gate) {
+    let (gate, entered, go) = Gate::pair();
+    let mut parts = TestParts::new();
+    parts.sessions = MockSessions::new();
+    parts.sessions.expect_list().returning(Vec::new);
+    let mut first = true;
+    parts.sessions.expect_info().returning(move |_| {
+        if std::mem::take(&mut first) {
+            let _ = entered.send(());
+            let _ = go.lock().unwrap().recv();
+        }
+        if gone_after {
+            Err(ClientError::NotRunning(SESSION.into()))
+        } else {
+            Ok(json!({"attached": false}))
+        }
+    });
+    parts.programs = quiet_docker();
+    (parts, gate)
+}
+
+async fn a_second_write_comes_back_at_once(runtime: &Arc<AppRuntime>) -> bool {
+    let second = tokio::time::timeout(Duration::from_millis(100), runtime.write(|_| 7)).await;
+    matches!(second, Ok(Ok(7)))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_slow_job_names_the_line_that_wrote_it() {
+    let lean = Lean::start("slow-name", TestParts::new()).await;
+    let job = || std::thread::sleep(Duration::from_millis(1100));
+    lean.runtime.write(move |_| job()).await.unwrap();
+    lean.runtime.write_quiet(move |_| job()).await.unwrap();
+    let rt = Arc::clone(&lean.runtime);
+    tokio::task::spawn_blocking(move || rt.write_blocking(move |_| job()))
+        .await
+        .unwrap()
+        .unwrap();
+
+    let actions = fs::read_to_string(lean.state_dir.log(log::ACTIONS)).unwrap_or_default();
+    lean.end().await;
+    let named = |place: &str| {
+        actions
+            .lines()
+            .filter(|line| line.contains("slow DB job") && line.contains(place))
+            .count()
+    };
+    assert_eq!(named("src/tests/runtime.rs:"), 3, "{actions}");
+    assert_eq!(named("backend/src/runtime.rs:"), 0, "{actions}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_session_tick_does_not_hold_the_writer_while_a_host_answers() {
+    let (parts, gate) = asking_host(false);
+    let lean = Lean::start("tick-barrier", parts).await;
+    lean.keep("working").await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let tick = tokio::task::spawn_blocking(move || SessionRoutes::tick_once(&rt));
+    gate.wait_inside();
+    let free = a_second_write_comes_back_at_once(&lean.runtime).await;
+    gate.let_go();
+    tick.await.unwrap();
+    lean.end().await;
+    assert!(free, "a write waited behind the tick");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tick_whose_session_changed_while_it_looked_writes_nothing() {
+    let (parts, gate) = asking_host(true);
+    let lean = Lean::start("tick-stale", parts).await;
+    lean.keep("working").await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let tick = tokio::task::spawn_blocking(move || SessionRoutes::tick_once(&rt));
+    gate.wait_inside();
+    let moved = tokio::time::timeout(
+        Duration::from_secs(2),
+        lean.runtime
+            .write(|db| Record::set_state(db, &SESSION.parse().unwrap(), Session::Idle)),
+    )
+    .await;
+    gate.let_go();
+    tick.await.unwrap();
+    assert!(moved.is_ok(), "the write waited behind the tick");
+
+    let after = lean.record().await;
+    lean.end().await;
+    assert_eq!(after.state, "idle");
+    assert_eq!(after.ended_why, "");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tick_ends_a_session_whose_host_is_gone_once() {
+    let (parts, gate) = asking_host(true);
+    let lean = Lean::start("tick-gone", parts).await;
+    lean.keep("working").await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let tick = tokio::task::spawn_blocking(move || {
+        SessionRoutes::tick_once(&rt);
+        SessionRoutes::tick_once(&rt);
+    });
+    gate.wait_inside();
+    gate.let_go();
+    tick.await.unwrap();
+
+    let after = lean.record().await;
+    lean.end().await;
+    assert_eq!(after.state, "ended");
+    assert_eq!(after.ended_why, "its window closed");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tick_writes_one_span_for_each_of_its_steps() {
+    let (parts, gate) = asking_host(false);
+    let lean = Lean::start("tick-spans", parts).await;
+    lean.keep("working").await;
+    gate.let_go();
+
+    let rt = Arc::clone(&lean.runtime);
+    let state_dir = lean.state_dir.clone();
+    let lines = tokio::task::spawn_blocking(move || {
+        Spans::caught(&state_dir, || SessionRoutes::tick_once(&rt)).1
+    })
+    .await
+    .unwrap();
+    lean.end().await;
+    let names: Vec<&str> = lines
+        .iter()
+        .filter_map(|line| line["span"].as_str())
+        .collect();
+    for step in ["tick.reap", "tick.look", "tick.acts"] {
+        assert_eq!(
+            names.iter().filter(|name| **name == step).count(),
+            1,
+            "{names:?}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ending_a_session_does_not_hold_the_writer_while_its_host_ends() {
+    let (gate, entered, go) = Gate::pair();
+    let mut parts = TestParts::new();
+    parts.sessions = MockSessions::new();
+    parts.sessions.expect_list().returning(Vec::new);
+    parts.sessions.expect_end().returning(move |_| {
+        let _ = entered.send(());
+        let _ = go.lock().unwrap().recv();
+        Ok(())
+    });
+    parts
+        .sessions
+        .expect_info()
+        .returning(|_| Err(ClientError::NotRunning(SESSION.into())));
+    parts.programs = quiet_docker();
+    let lean = Lean::start("end-barrier", parts).await;
+    lean.keep("idle").await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let ending = tokio::task::spawn_blocking(move || SessionRoutes::end_session(&rt, SESSION));
+    gate.wait_inside();
+    let free = a_second_write_comes_back_at_once(&lean.runtime).await;
+    gate.let_go();
+    let (code, _) = ending.await.unwrap();
+
+    let after = lean.record().await;
+    lean.end().await;
+    assert!(free, "a write waited behind the end");
+    assert_eq!(code, 200);
+    assert_eq!(after.state, "ended");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ending_a_session_whose_host_went_before_the_write_ends_it_once() {
+    let mut parts = TestParts::new();
+    parts.sessions = MockSessions::new();
+    parts.sessions.expect_list().returning(Vec::new);
+    parts
+        .sessions
+        .expect_end()
+        .returning(|_| Err(ClientError::NotRunning(SESSION.into())));
+    parts
+        .sessions
+        .expect_info()
+        .returning(|_| Err(ClientError::NotRunning(SESSION.into())));
+    parts.programs = quiet_docker();
+    let lean = Lean::start("end-rerun", parts).await;
+    lean.keep("idle").await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let (first, second) = tokio::task::spawn_blocking(move || {
+        (
+            SessionRoutes::end_session(&rt, SESSION),
+            SessionRoutes::end_session(&rt, SESSION),
+        )
+    })
+    .await
+    .unwrap();
+
+    lean.end().await;
+    assert_eq!(first.0, 200);
+    assert_eq!(second.0, 404);
 }

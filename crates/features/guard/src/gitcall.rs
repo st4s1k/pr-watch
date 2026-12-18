@@ -8,6 +8,7 @@ use crate::keptoff::KeptOff;
 use crate::kinds::PutBack;
 use crate::pass::Pass;
 use crate::roweval::{CwdAccess, Operands, Opt, OptKind, Row, ShortMode};
+use crate::shell::ShellWord;
 use crate::tools::ToolCall;
 use crate::Error;
 
@@ -62,24 +63,38 @@ const fn write_row(program: &'static str, options: &'static [Opt]) -> Row {
 pub(crate) struct GitCall<'a> {
     call: &'a ToolCall<'a>,
     folder: &'a Path,
-    args: &'a [String],
+    folder_glob: bool,
+    args: &'a [ShellWord],
 }
 
 impl<'a> GitCall<'a> {
-    pub(crate) fn of(call: &'a ToolCall<'a>, args: &'a [String]) -> GitCall<'a> {
-        let (folder, args) = match args {
-            [flag, folder, rest @ ..] if flag == "-C" => (Path::new(folder.as_str()), rest),
-            _ => (Path::new("."), args),
+    pub(crate) fn of(call: &'a ToolCall<'a>, args: &'a [ShellWord]) -> GitCall<'a> {
+        let (folder, folder_glob, args) = match args {
+            [flag, folder, rest @ ..] if flag.text == "-C" => (
+                Path::new(folder.text.as_str()),
+                folder.glob_prefix.is_some(),
+                rest,
+            ),
+            _ => (Path::new("."), false, args),
         };
-        GitCall { call, folder, args }
+        GitCall {
+            call,
+            folder,
+            folder_glob,
+            args,
+        }
     }
 
     pub(crate) fn check(&self) -> Result<Pass, Error> {
         let (call, args) = (self.call, self.args);
         let spec = &call.limits.spec;
-        let Some(sub) = args.first() else {
+        if self.folder_glob {
+            return Err(Error::Refused("git -C folder cannot use wildcards".into()));
+        }
+        let Some(first) = args.first() else {
             return Err("git needs a command".into());
         };
+        let sub = first.text.as_str();
         if sub.starts_with('-') {
             return Err(Error::KeptOff(
                 "git's own options (-c, --git-dir) can run commands; leave them out".into(),
@@ -108,7 +123,7 @@ impl<'a> GitCall<'a> {
             return Err(Error::KeptOff(line.into()));
         }
         let is_read = GitRows::is_read(sub);
-        if !is_read && !spec.git_writes.iter().any(|&w| w == sub) {
+        if !is_read && !spec.git_writes.contains(&sub) {
             return Err(Error::Refused(format!(
                 "PR Watch does git {sub}. You may read ({}){}",
                 READ_SUBS.join(", "),
@@ -140,13 +155,19 @@ impl<'a> GitCall<'a> {
         Ok(Pass::Plain)
     }
 
-    fn check_write(&self, scoped: &ToolCall<'_>, sub: &str, rest: &[String]) -> Result<(), Error> {
+    fn check_write(
+        &self,
+        scoped: &ToolCall<'_>,
+        sub: &str,
+        rest: &[ShellWord],
+    ) -> Result<(), Error> {
+        let texts: Vec<String> = rest.iter().map(|word| word.text.clone()).collect();
         match sub {
-            "update-index" => Self::chmod_x(scoped, rest),
+            "update-index" => Self::chmod_x(scoped, &texts),
             "checkout" | "restore" => self.put_back(scoped),
-            "add" => ADD_ROW.eval(scoped, rest, &[]),
-            "rm" => RM_ROW.eval(scoped, rest, &[]),
-            "mv" => MV_ROW.eval(scoped, rest, &[]),
+            "add" => ADD_ROW.eval(scoped, rest),
+            "rm" => RM_ROW.eval(scoped, rest),
+            "mv" => MV_ROW.eval(scoped, rest),
             _ => Ok(()),
         }
     }
@@ -161,7 +182,8 @@ impl<'a> GitCall<'a> {
     fn put_back(&self, scoped: &ToolCall<'_>) -> Result<(), Error> {
         let put_back = scoped.limits.spec.put_back;
         let line = put_back.line();
-        match self.args {
+        let texts: Vec<String> = self.args.iter().map(|word| word.text.clone()).collect();
+        match texts.as_slice() {
             [sub, source, dashes, paths @ ..]
                 if sub == "checkout" && put_back.takes(source) && dashes == "--" =>
             {
@@ -169,21 +191,21 @@ impl<'a> GitCall<'a> {
             }
             [sub, rest @ ..] if sub == "restore" => {
                 let paths = Self::restore_paths(rest, put_back, line)?;
-                Self::inside(scoped, paths, line)
+                Self::inside(scoped, &paths, line)
             }
             _ => Err(line.into()),
         }
     }
 
     fn restore_paths(
-        mut rest: &'a [String],
+        mut rest: &[String],
         put_back: PutBack,
         line: &str,
-    ) -> Result<&'a [String], Error> {
+    ) -> Result<Vec<String>, Error> {
         let mut saw_source = false;
         while let Some((first, tail)) = rest.split_first() {
             if first == "--" {
-                return Ok(tail);
+                return Ok(tail.to_vec());
             }
             if matches!(first.as_str(), "--staged" | "-S" | "--worktree" | "-W") {
                 rest = tail;
@@ -208,9 +230,9 @@ impl<'a> GitCall<'a> {
             if first.starts_with('-') {
                 return Err(line.into());
             }
-            return Ok(rest);
+            return Ok(rest.to_vec());
         }
-        Ok(rest)
+        Ok(rest.to_vec())
     }
 
     fn inside(scoped: &ToolCall<'_>, paths: &[String], refused: &str) -> Result<(), Error> {
@@ -230,7 +252,7 @@ impl<'a> GitCall<'a> {
     fn is_lent(&self) -> bool {
         let cwd = &self.call.cwd;
         let words: Vec<String> = std::iter::once("git".to_string())
-            .chain(self.args.iter().cloned())
+            .chain(self.args.iter().map(|word| word.text.clone()))
             .collect();
         self.call
             .limits

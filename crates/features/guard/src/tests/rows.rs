@@ -398,7 +398,7 @@ fn row_parser_handles_equals_joined_short_flags_dashes_and_unlisted_options() {
         assert_eq!(out.code, 0, "{ok}: {}", out.err);
     }
 
-    for row in Rows::all() {
+    for row in Rows::all().chain(crate::writerows::WriteRows::rows().iter()) {
         let prefix = if row.sub.is_empty() {
             String::new()
         } else {
@@ -508,7 +508,8 @@ fn sed_allow_list_permits_read_commands_and_refuses_w_r_e() {
         "sed -n '1e id' a.txt",
         "sed -n 's/a/b/w out' a.txt",
         "sed -n 's/a/b/e' a.txt",
-        "sed -i 's/a/b/' a.txt",
+        "sed -i '1e id' a.txt",
+        "sed -i 's/a/b/' /etc/passwd",
         "sed '1p' a.txt",
     ] {
         let out = bash(&s, &review, &folder, bad);

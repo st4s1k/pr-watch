@@ -1,26 +1,59 @@
-use super::{System, Words, PLAIN};
+use super::{CommandLine, Redirect, System};
 use crate::Error;
 
 #[test]
 fn plain_command_splits_literal_words_and_tracks_globs() {
-    let words = Words::split("grep -rn 'a b' src/*.rs").unwrap();
-    assert_eq!(&*words, &["grep", "-rn", "a b", "src/*.rs"]);
-    assert_eq!(words.expandable(), &["src/*.rs"]);
+    let line = CommandLine::parse("grep -rn 'a b' src/*.rs").unwrap();
+    assert_eq!(line.parts.len(), 1);
+    let words: Vec<&str> = line.parts[0]
+        .words
+        .iter()
+        .map(|w| w.text.as_str())
+        .collect();
+    assert_eq!(words, &["grep", "-rn", "a b", "src/*.rs"]);
+    assert_eq!(line.parts[0].words[3].glob_prefix.as_deref(), Some("src/"));
 
-    let quoted_glob = Words::split(r#"git grep -l "x" -- "*.java""#).unwrap();
-    assert_eq!(&*quoted_glob, &["git", "grep", "-l", "x", "--", "*.java"]);
-    assert_eq!(quoted_glob.expandable(), &[] as &[&str]);
+    let quoted_glob = CommandLine::parse(r#"git grep -l "x" -- "*.java""#).unwrap();
+    let qwords: Vec<&str> = quoted_glob.parts[0]
+        .words
+        .iter()
+        .map(|w| w.text.as_str())
+        .collect();
+    assert_eq!(qwords, &["git", "grep", "-l", "x", "--", "*.java"]);
+    assert!(quoted_glob.parts[0].words[5].glob_prefix.is_none());
+}
+
+#[test]
+fn pipelines_lists_redirects_and_quoted_heredocs_parse_into_parts() {
+    let pipe = CommandLine::parse("grep -rn x a.txt | sort | head -5").unwrap();
+    assert_eq!(pipe.parts.len(), 3);
+
+    let list = CommandLine::parse("cat a.txt && git status || echo fail; ls\npwd").unwrap();
+    assert_eq!(list.parts.len(), 5);
+
+    let redir = CommandLine::parse("cat < in.txt > out.txt 2>&1").unwrap();
+    assert_eq!(
+        redir.parts[0].redirects,
+        vec![
+            Redirect::Read("in.txt".into()),
+            Redirect::Write("out.txt".into()),
+            Redirect::DupStderrToStdout,
+        ]
+    );
+
+    let heredoc = CommandLine::parse("cat <<'EOF'\nhello $USER\nEOF").unwrap();
+    assert_eq!(heredoc.parts[0].redirects, vec![Redirect::HeredocQuoted]);
 }
 
 #[test]
 fn parse_error_and_open_quotes_are_refused() {
     for bad in ["git log (", "&&", "ls | | cat", "ls `id", "cat )"] {
-        let err = Words::split(bad).unwrap_err();
+        let err = CommandLine::parse(bad).unwrap_err();
         assert!(matches!(err, Error::Shell(_)), "{bad}: {err}");
     }
 
     for open in [r#"git log "unclosed"#, "git log 'unclosed", r#"echo "a\""#] {
-        let err = Words::split(open).unwrap_err();
+        let err = CommandLine::parse(open).unwrap_err();
         assert!(
             matches!(err, Error::Shell(ref msg) if msg.contains("a quote is not closed")),
             "{open}: {err}"
@@ -29,15 +62,8 @@ fn parse_error_and_open_quotes_are_refused() {
 }
 
 #[test]
-fn non_plain_shell_constructs_are_refused() {
+fn unsupported_shell_constructs_are_refused_with_hints() {
     for form in [
-        "ls | wc -l",
-        "ls && pwd",
-        "ls || pwd",
-        "ls ; pwd",
-        "ls\npwd",
-        "ls > out.txt",
-        "cat < in.txt",
         "(ls)",
         "$(pwd)",
         "`pwd`",
@@ -49,17 +75,14 @@ fn non_plain_shell_constructs_are_refused() {
         "f() { ls; }",
         "ls {a,b}",
         "cat <(ls)",
-        "cat <<'EOF'\nhi\nEOF",
+        "cat <<EOF\nhi\nEOF",
         "# comment",
         "echo $HOME",
         "=git",
-        "foo=bar",
+        "ls &",
     ] {
-        let err = Words::split(form).unwrap_err();
-        assert!(
-            matches!(err, Error::Shell(ref msg) if msg == PLAIN),
-            "{form}: {err}"
-        );
+        let err = CommandLine::parse(form).unwrap_err();
+        assert!(matches!(err, Error::Shell(_)), "{form}: {err}");
     }
 
     for expands in [
@@ -68,21 +91,31 @@ fn non_plain_shell_constructs_are_refused() {
         r#"grep "$(pwd)" f"#,
         r#"grep "`id`" f"#,
     ] {
-        let err = Words::split(expands).unwrap_err();
+        let err = CommandLine::parse(expands).unwrap_err();
         assert!(matches!(err, Error::Expands), "{expands}: {err}");
     }
 }
 
 #[test]
 fn trailing_dollar_in_double_quotes_passes_as_literal() {
-    let words = Words::split(r#"grep -nE "Skipped: [0-9]+$" build.log"#).unwrap();
-    assert_eq!(&*words, &["grep", "-nE", "Skipped: [0-9]+$", "build.log"]);
+    let line = CommandLine::parse(r#"grep -nE "Skipped: [0-9]+$" build.log"#).unwrap();
+    let words: Vec<&str> = line.parts[0]
+        .words
+        .iter()
+        .map(|w| w.text.as_str())
+        .collect();
+    assert_eq!(words, &["grep", "-nE", "Skipped: [0-9]+$", "build.log"]);
 }
 
 #[test]
 fn windows_backslash_rule_allows_safe_regex_and_single_quotes() {
-    let unix_space = Words::split_for(r"grep foo\ bar src/a.rs", System::Unix).unwrap();
-    assert_eq!(&*unix_space, &["grep", "foo bar", "src/a.rs"]);
+    let unix_space = CommandLine::parse_for(r"grep foo\ bar src/a.rs", System::Unix).unwrap();
+    let words: Vec<&str> = unix_space.parts[0]
+        .words
+        .iter()
+        .map(|w| w.text.as_str())
+        .collect();
+    assert_eq!(words, &["grep", "foo bar", "src/a.rs"]);
 
     for win_bad in [
         r"grep foo\ bar src/a.rs",
@@ -92,7 +125,7 @@ fn windows_backslash_rule_allows_safe_regex_and_single_quotes() {
         r#"grep "a\"b" src/a.rs"#,
         r#"grep "a\\b" src/a.rs"#,
     ] {
-        let err = Words::split_for(win_bad, System::Windows).unwrap_err();
+        let err = CommandLine::parse_for(win_bad, System::Windows).unwrap_err();
         assert!(
             matches!(err, Error::Shell(ref msg) if msg.contains("use / or single quotes")),
             "{win_bad}: {err}"
@@ -105,11 +138,11 @@ fn windows_backslash_rule_allows_safe_regex_and_single_quotes() {
         "cat dir/file.txt",
     ] {
         assert!(
-            Words::split_for(both_ok, System::Unix).is_ok(),
+            CommandLine::parse_for(both_ok, System::Unix).is_ok(),
             "unix: {both_ok}"
         );
         assert!(
-            Words::split_for(both_ok, System::Windows).is_ok(),
+            CommandLine::parse_for(both_ok, System::Windows).is_ok(),
             "win: {both_ok}"
         );
     }

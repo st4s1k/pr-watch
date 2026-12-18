@@ -51,19 +51,13 @@ live lock is already up: skip and post nothing (for a manual ask, name the holde
 stop and say why, never read it as "skip". Claims expire after 3 hours; release at end (`end-pass`) or on early stop
 (`end-pass --no-mark` or `review release`).
 
-**One plain command per Bash call.** Background sessions run in don't-ask mode; compound commands (`;`, `&&`, `|`,
-`$(...)`, `VAR=value`, heredocs) are refused. A backslash before a space is refused: quote the argument
-(`-L '/a == b/,+1'`). Write concrete values in every call. **Text arguments go in single quotes** so `$`, backticks and
-`!` stay literal (escape inner `'` as `'\''`). Do not run `echo $?`. Write files with the Write tool in your session
-folder. Search with `grep`/`rg`/Grep and find files with `find`/`ls`/Glob; `find` only reads (no `-exec`, `-delete`,
-`-fprint`) and `grep`/`rg` take no `--pre` or `--filter`.
+**Write literal values in each Bash call.** Background sessions run in don't-ask mode. You may pipe or chain allowed reads and write inside your own folders. Expansion (`$(...)`, `$VAR`, `VAR=value`, subshells, unquoted heredocs) is refused. On Windows, backslashes in arguments or targets are refused, so use `/` or single quotes. **Text arguments go in single quotes** so `$`, backticks and `!` stay literal (escape inner `'` as `'\''`). Do not run `echo $?`. Write files with the Write tool in your session folder. Search with `grep`/`rg`/Grep and find files with `find`/`ls`/Glob. `find` only touches paths your session may reach, and `grep`/`rg` take no `--pre` or `--filter`.
 
 Start in one call after checking `WORK.md`: `start-pass` checks gates, claims, locks and prints `head:`, `base:`,
 `author:`, `lock:`, `review level:`, `verdict:` and `pass:`. With `pass: a full review` (`--full`), review the whole PR
 and ticket as a first review while keeping §7 for earlier threads. Re-check `pr-watch read pr <repo> <pr>` before every
 post and post only on `OPEN`.
 
-<!-- one plain command per Bash call -->
 ```bash
 pr-watch review start-pass <repo> <pr>
 pr-watch read pr <repo> <pr>
@@ -74,7 +68,6 @@ pr-watch jira fetch <ticket-key>
 Reading and finding (§3, §4): if a job's log is too big, save it with `pr-watch read job` (read with `sed -n`), and save
 PR images with `pr-watch read save` (`curl` is refused).
 
-<!-- one plain command per Bash call -->
 ```bash
 pr-watch read job <repo> <job-id> <scratchpad>/<job-id>.log
 pr-watch read save <repo> <pr> <path> <scratchpad>/<name>.png
@@ -89,7 +82,6 @@ pr-watch review post <repo> <pr> <review-file>
 ```
 
 Next round (§7):
-<!-- one plain command per Bash call -->
 ```bash
 pr-watch review threads <repo> <pr>
 pr-watch review resolve <repo> <thread-id>

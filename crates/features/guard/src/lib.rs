@@ -1,6 +1,7 @@
 mod bash;
 mod builds;
 mod error;
+mod findexec;
 mod frame;
 mod gitcall;
 mod gitrows;
@@ -21,6 +22,7 @@ mod step;
 mod tools;
 mod week;
 mod words;
+mod writerows;
 
 pub use builds::starts_build;
 pub use error::Error;
@@ -35,6 +37,9 @@ pub use words::KindWords;
 #[cfg(test)]
 #[path = "tests/cases.rs"]
 mod cases;
+#[cfg(test)]
+#[path = "tests/parts.rs"]
+mod parts;
 #[cfg(test)]
 #[path = "tests/replay.rs"]
 mod replay;

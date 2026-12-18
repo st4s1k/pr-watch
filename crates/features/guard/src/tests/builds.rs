@@ -10,6 +10,7 @@ fn a_build_session_removes_its_own_target_output_and_nothing_else() {
             "rm -rf target/surefire-reports",
             "rm -r target/a target/b",
             "rm -f target/x.log",
+            "rm target/x.log",
             "rm -rf svc/target/classes",
         ] {
             let said = run(command);
@@ -21,7 +22,6 @@ fn a_build_session_removes_its_own_target_output_and_nothing_else() {
             "rm -rf target/../src",
             "rm -rf target",
             "rm -rf /etc/target/x",
-            "rm target/x.log",
             "rm -rf",
             "rm -rf target/a src",
             "rm -rfv target/a",

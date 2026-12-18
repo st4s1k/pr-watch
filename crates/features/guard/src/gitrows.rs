@@ -1,4 +1,5 @@
 use crate::roweval::{CwdAccess, EvalSummary, Operands, Opt, OptKind, Row, ShortMode, ValueRule};
+use crate::shell::{glob_dir, ShellWord};
 use crate::tools::ToolCall;
 use crate::Error;
 
@@ -22,6 +23,8 @@ pub(crate) const READ_SUBS: [&str; 18] = [
     "reflog",
     "tag",
 ];
+
+const BRANCH_USAGE: &str = "git branch lists branches only (`git branch -a`, `-r`, `-v`, `-vv`, `--list`, `--show-current`, `--contains <ref>`, `--merged <ref>`) and takes no extra names";
 
 const DIFF_OPTS: &[Opt] = &[
     Opt {
@@ -79,6 +82,10 @@ const DIFF_OPTS: &[Opt] = &[
             "--diff-filter",
         ],
         kind: OptKind::Value(ValueRule::Any),
+    },
+    Opt {
+        names: &["--output"],
+        kind: OptKind::WritePath,
     },
 ];
 
@@ -146,6 +153,10 @@ const LOG_OPTS: &[Opt] = &[
             "-L",
         ],
         kind: OptKind::Value(ValueRule::Any),
+    },
+    Opt {
+        names: &["--output"],
+        kind: OptKind::WritePath,
     },
 ];
 
@@ -500,7 +511,10 @@ const GIT_ROWS: &[Row] = &[
         false,
     ),
     git_row("git remote", &[], REMOTE_OPTS, Operands::None, false),
-    git_row("git branch", &[], BRANCH_OPTS, Operands::None, false),
+    Row {
+        usage: Some(BRANCH_USAGE),
+        ..git_row("git branch", &[], BRANCH_OPTS, Operands::None, false)
+    },
     git_row(
         "git grep",
         &[],
@@ -561,7 +575,11 @@ impl GitRows {
         READ_SUBS.contains(&sub)
     }
 
-    pub(crate) fn eval_read(call: &ToolCall<'_>, sub: &str, args: &[String]) -> Result<(), Error> {
+    pub(crate) fn eval_read(
+        call: &ToolCall<'_>,
+        sub: &str,
+        args: &[ShellWord],
+    ) -> Result<(), Error> {
         let mut matching: Vec<&Row> = GIT_ROWS
             .iter()
             .filter(|row| row.program.strip_prefix("git ") == Some(sub))
@@ -572,11 +590,11 @@ impl GitRows {
                 && args
                     .iter()
                     .zip(row.sub.iter())
-                    .all(|(arg, expected)| arg == expected);
+                    .all(|(arg, expected)| arg.text == *expected);
             if matches_sub {
                 let tail = &args[row.sub.len()..];
-                let summary = row.eval_summary(call, tail, &[])?;
-                if sub == "tag" && !summary.positionals.is_empty() && !summary.has_required_flag {
+                let summary = row.eval_summary(call, tail)?;
+                if sub == "tag" && !summary.positionals.is_empty() && !summary.has_quiet_flag {
                     return Err(Error::Refused(
                         "git tag lists tags only (`git tag` or `git tag -l <pattern>`); creating tags is kept off".into(),
                     ));
@@ -593,28 +611,37 @@ impl GitRows {
 fn check_git_operands(
     call: &ToolCall<'_>,
     sub: &str,
-    tail: &[String],
+    tail: &[ShellWord],
     summary: &EvalSummary<'_>,
 ) -> Result<(), Error> {
     let no_index = tail
         .iter()
-        .take_while(|arg| arg.as_str() != "--")
-        .any(|arg| arg == "--no-index");
+        .take_while(|arg| arg.text != "--")
+        .any(|arg| arg.text == "--no-index");
     let mut skip_first_grep_pattern = sub == "grep" && !summary.has_explicit_pattern;
     for pos in &summary.positionals {
-        let arg = pos.arg;
+        let word = pos.word;
+        let arg = word.text.as_str();
         if skip_first_grep_pattern {
             skip_first_grep_pattern = false;
-            if !pos.after_dashes {
+            if !pos.after_dashes && word.glob_prefix.is_none() {
                 continue;
             }
         }
-        let far = arg.starts_with(['/', '~'])
+        let target = match &word.glob_prefix {
+            Some(prefix) => match glob_dir(prefix) {
+                Some(dir) => dir,
+                None => return Err(call.limits.outside_read(arg, &call.cwd)),
+            },
+            None => arg,
+        };
+        let far = word.glob_prefix.is_some()
+            || arg.starts_with(['/', '~'])
             || std::path::Path::new(arg).is_absolute()
             || arg.split(['/', '\\']).any(|part| part == "..");
         let on_disk = call
             .cwd
-            .join(crate::limits::expand(arg))
+            .join(crate::limits::expand(target))
             .symlink_metadata()
             .is_ok();
         let check = no_index
@@ -622,10 +649,13 @@ fn check_git_operands(
             || far
             || ((pos.after_dashes || sub == "diff" || sub == "grep") && on_disk);
         if check
-            && !call.limits.may_read(arg, &call.cwd)
+            && !call.limits.may_read(target, &call.cwd)
             && !call
                 .limits
-                .is_own_tool_output(arg, &call.cwd, call.session.as_ref())
+                .is_own_tool_output(target, &call.cwd, call.session.as_ref())
+            && !call
+                .limits
+                .is_own_scratchpad(target, &call.cwd, call.session.as_ref())
         {
             return Err(call.limits.outside_read(arg, &call.cwd));
         }

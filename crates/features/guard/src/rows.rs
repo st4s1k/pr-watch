@@ -2,10 +2,11 @@ use std::collections::BTreeSet;
 
 use crate::inspectrows::InspectRows;
 use crate::roweval::{CwdAccess, Operands, Opt, OptKind, Row, ShortMode, ValueRule};
+use crate::shell::ShellWord;
 use crate::tools::ToolCall;
 use crate::Error;
 
-const SED_USAGE: &str = "sed runs only as sed -n 'N,Mp' <file> (print lines) or sed -n '/text/=' <file> (line numbers) in your folders";
+const SED_USAGE: &str = "sed runs only as sed -n 'N,Mp' <file>, sed -n '/text/=' <file>, or sed -i '...' <file> in your folders";
 
 const LS_OPTS: &[Opt] = &[
     Opt {
@@ -316,8 +317,8 @@ const DIFF_OPTS: &[Opt] = &[
 const FIND_OPTS: &[Opt] = &[
     Opt {
         names: &[
-            "-H", "-L", "-P", "-E", "-d", "-depth", "-not", "-o", "-a", "-print", "-print0",
-            "-prune", "-empty",
+            "-H", "-L", "-P", "-E", "-d", "-depth", "-delete", "-not", "-o", "-a", "-print",
+            "-print0", "-prune", "-empty",
         ],
         kind: OptKind::Flag,
     },
@@ -341,12 +342,20 @@ const FIND_OPTS: &[Opt] = &[
         names: &["-newer"],
         kind: OptKind::ReadPath,
     },
+    Opt {
+        names: &["-fprint", "-fls", "-fprint0"],
+        kind: OptKind::WritePath,
+    },
 ];
 
 const SED_OPTS: &[Opt] = &[
     Opt {
         names: &["-n", "--quiet", "--silent"],
         kind: OptKind::RequireFlag,
+    },
+    Opt {
+        names: &["-i", "--in-place"],
+        kind: OptKind::InPlace,
     },
     Opt {
         names: &["-E", "-r", "--regexp-extended"],
@@ -458,35 +467,41 @@ pub(crate) const READ_ROWS: &[Row] = &[
         cwd_access: CwdAccess::MustRead,
         usage: None,
     },
-    Row {
-        program: "find",
-        sub: &[],
-        permission: "find",
-        options: FIND_OPTS,
-        operands: Operands::FindExpr,
-        short_mode: ShortMode::Plain,
-        require_flag: None,
-        cwd_access: CwdAccess::MustRead,
-        usage: None,
-    },
+    FIND_ROW,
     Row {
         program: "sed",
         sub: &[],
         permission: "sed",
         options: SED_OPTS,
-        operands: Operands::SedScriptThenReadPaths,
+        operands: Operands::SedScriptThenPaths,
         short_mode: ShortMode::Clusters,
-        require_flag: Some("-n"),
-        cwd_access: CwdAccess::MustRead,
+        require_flag: None,
+        cwd_access: CwdAccess::Any,
         usage: Some(SED_USAGE),
     },
 ];
+
+const FIND_ROW: Row = Row {
+    program: "find",
+    sub: &[],
+    permission: "find",
+    options: FIND_OPTS,
+    operands: Operands::FindExpr,
+    short_mode: ShortMode::Plain,
+    require_flag: None,
+    cwd_access: CwdAccess::MustRead,
+    usage: None,
+};
 
 pub(crate) struct Rows;
 
 impl Rows {
     pub(crate) fn all() -> impl Iterator<Item = &'static Row> {
         READ_ROWS.iter().chain(InspectRows::rows().iter())
+    }
+
+    pub(crate) fn find_row() -> &'static Row {
+        &FIND_ROW
     }
 
     pub(crate) fn read_programs() -> Vec<&'static str> {
@@ -514,8 +529,7 @@ impl Rows {
     pub(crate) fn eval(
         call: &ToolCall<'_>,
         program: &str,
-        args: &[String],
-        expandable: &[String],
+        args: &[ShellWord],
     ) -> Option<Result<(), Error>> {
         let mut matching: Vec<&Row> = Self::all().filter(|row| row.program == program).collect();
         if matching.is_empty() {
@@ -527,22 +541,22 @@ impl Rows {
                 && args
                     .iter()
                     .zip(row.sub.iter())
-                    .all(|(arg, expected)| arg == expected);
+                    .all(|(arg, expected)| arg.text == *expected);
             if matches_sub {
-                return Some(row.eval(call, &args[row.sub.len()..], expandable));
+                return Some(row.eval(call, &args[row.sub.len()..]));
             }
         }
         let usage = matching[0].usage.unwrap_or("subcommand is not allowed");
         Some(Err(match args.first() {
-            Some(first) if !first.starts_with('-') => Error::UnknownOption {
+            Some(first) if !first.text.starts_with('-') => Error::UnknownOption {
                 program: program.into(),
-                option: first.clone(),
-                message: format!("{program}: unknown subcommand `{first}`; {usage}"),
+                option: first.text.clone(),
+                message: format!("{program}: unknown subcommand `{}`; {usage}", first.text),
             },
             Some(first) => Error::UnknownOption {
                 program: program.into(),
-                option: first.clone(),
-                message: format!("{program}: option `{first}` is not allowed; {usage}"),
+                option: first.text.clone(),
+                message: format!("{program}: option `{}` is not allowed; {usage}", first.text),
             },
             None => Error::Refused(usage.into()),
         }))

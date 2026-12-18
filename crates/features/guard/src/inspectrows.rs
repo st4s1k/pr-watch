@@ -197,7 +197,16 @@ const SORT_OPTS: &[Opt] = &[
         names: &["-k", "--key", "-t", "--field-separator"],
         kind: OptKind::Value(ValueRule::Any),
     },
+    Opt {
+        names: &["-o", "--output"],
+        kind: OptKind::WritePath,
+    },
 ];
+
+const ECHO_OPTS: &[Opt] = &[Opt {
+    names: &["-n", "-e", "-E"],
+    kind: OptKind::Flag,
+}];
 
 const TREE_OPTS: &[Opt] = &[
     Opt {
@@ -234,6 +243,10 @@ const TREE_OPTS: &[Opt] = &[
     Opt {
         names: &["-I", "-P", "--charset"],
         kind: OptKind::Value(ValueRule::Any),
+    },
+    Opt {
+        names: &["-o"],
+        kind: OptKind::WritePath,
     },
 ];
 
@@ -467,6 +480,39 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
         short_mode: ShortMode::Plain,
         require_flag: None,
         cwd_access: CwdAccess::MustRead,
+        usage: None,
+    },
+    Row {
+        program: "echo",
+        sub: &[],
+        permission: "echo",
+        options: ECHO_OPTS,
+        operands: Operands::OptionalTexts,
+        short_mode: ShortMode::Clusters,
+        require_flag: None,
+        cwd_access: CwdAccess::Any,
+        usage: None,
+    },
+    Row {
+        program: "printf",
+        sub: &[],
+        permission: "printf",
+        options: &[],
+        operands: Operands::NonEmptyTexts,
+        short_mode: ShortMode::Plain,
+        require_flag: None,
+        cwd_access: CwdAccess::Any,
+        usage: None,
+    },
+    Row {
+        program: "true",
+        sub: &[],
+        permission: "true",
+        options: &[],
+        operands: Operands::OptionalTexts,
+        short_mode: ShortMode::Plain,
+        require_flag: None,
+        cwd_access: CwdAccess::Any,
         usage: None,
     },
 ];

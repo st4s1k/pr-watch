@@ -62,29 +62,6 @@ pub(crate) struct BuildCall<'a> {
 }
 
 impl BuildCall<'_> {
-    pub(crate) fn rm(&self) -> Result<(), Error> {
-        let ToolCall { limits, cwd, .. } = self.call;
-        let (flags, paths): (Vec<_>, Vec<_>) = self.words[1..]
-            .iter()
-            .partition(|word| word.starts_with('-'));
-        let flags_ok = flags
-            .iter()
-            .all(|flag| flag.len() > 1 && flag[1..].chars().all(|c| c == 'r' || c == 'f'));
-        let inside_target = |path: &&String| {
-            let parts: Vec<&str> = path.split(['/', '\\']).collect();
-            !parts.contains(&"..")
-                && parts.iter().rev().skip(1).any(|part| *part == "target")
-                && limits.may_write(path, cwd)
-        };
-        if flags_ok && !flags.is_empty() && !paths.is_empty() && paths.iter().all(inside_target) {
-            Ok(())
-        } else {
-            Err(Error::KeptOff(
-                "rm runs only as rm -r, -f or -rf on paths inside a target/ folder of your folders. Elsewhere use git rm. A new file is git added first. A temporary file goes in your session's scratchpad".into(),
-            ))
-        }
-    }
-
     pub(crate) fn plan_rm(&self) -> Result<(), Error> {
         let ToolCall { limits, cwd, .. } = self.call;
         let paths = &self.words[1..];
@@ -148,6 +125,11 @@ impl BuildCall<'_> {
             return Err(Some(Error::Refused(format!(
                 "{step} ships the build; PR Watch does that"
             ))));
+        }
+        if ToolCall::is_under_git(&self.call.cwd) {
+            return Err(Some(Error::KeptOff(
+                "cannot run build commands under .git".into(),
+            )));
         }
         let target = if own_script(program) { program } else { "." };
         if !self.call.limits.may_write(target, &self.call.cwd) {

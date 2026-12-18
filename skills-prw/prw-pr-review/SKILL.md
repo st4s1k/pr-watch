@@ -12,11 +12,10 @@ metadata:
 
 A review session's folder is not a git checkout: `git show` and `git diff` fail there; read with `pr-watch read code`, `pr-watch read pr <repo> <pr> file <path>`, `pr-watch read pr <repo> <pr> grep <pattern>` and `pr-watch read pr <repo> <pr> diff <line>` (all three read the head the pass reviews, even after a push); the prompt names the repo. A search pattern (an extended regex) goes in single quotes:
 `pr-watch read code <repo> 'a|b' [<path>]` (also a repo you do not watch: `pr-watch read code <repo>[@<commit>] ...` / `<owner>/<repo>`). Works in whichever service repo you are standing in. PR Watch puts `head:` and `lock:` in your opening prompt. PR Watch's start and end of this step says how a pass starts and ends, with the claim and the lock around it. A manual pass starts with the start word (§5): it prints
-the head and the rest the pass needs. Before that (picking a PR, a question), resolve these values once, one
-command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME` or
+the head and the rest the pass needs. Before that (picking a PR, a question), resolve these values once.
+Write each printed value where commands below show `$REPO`, `$ME`, or
 `$TICKETS`. The values come from PR Watch's settings (everything is editable in its Settings):
 
-<!-- one plain command per Bash call -->
 ```bash
 pr-watch read repo
 pr-watch config me
@@ -25,8 +24,8 @@ pr-watch config tickets_dir
 
 In that order: `$REPO` (e.g. acme/payments-api), `$ME` (the reviewer's GitHub login) and `$TICKETS` (where ticket
 folders and WORK.md live). `pr-watch config <key>` prints any other value (`reference_repos`, ...).
-Why one per call: a background session runs in don't-ask mode, and a compound command (`VAR=$(...)`, `;`,
-`&&`) is refused there (§2, "How a pass runs").
+Why literal values: a background session runs in don't-ask mode, where expansions (`$(...)`, `$VAR`, subshells) are
+refused (§2, "How a pass runs").
 
 **Every Bash description is "<what it does> — to <why>"**, the why being what the review wants to know: "read the
 REST exception handler at the PR head — to see how errors map to HTTP status", "read the PR's check states —

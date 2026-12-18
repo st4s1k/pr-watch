@@ -20,7 +20,7 @@ Why: on 2026-11-25 a pass approved with two questions not settled, and the rule 
 - [ ] The lock is up before the diff is read; `pr-watch review heartbeat` at every step, progress only
 - [ ] A lock step skipped from the start named with `--skip '<n>=<why>'`; a wait of your own with `--waiting`
 - [ ] The turn ends with your `pr-watch` word (`end-pass`), never to wait for PR Watch
-- [ ] One plain command per Bash call, the values written in; files found with `find`, `ls` or the Glob tool
+- [ ] Write literal values in each Bash call; files found with `find`, `ls` or the Glob tool
 
 ## Reading
 

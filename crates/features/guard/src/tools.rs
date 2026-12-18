@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::bash::BashCall;
 use crate::limits::Limits;
 use crate::pass::Pass;
-use crate::shell::Words;
+use crate::shell::{glob_dir, CommandLine, ShellWord};
 use crate::Error;
 
 const GITHUB_WRITES: [&str; 6] = [
@@ -72,8 +72,14 @@ impl<'a> ToolCall<'a> {
     pub(crate) fn check(&self) -> Result<Pass, Error> {
         match &self.parsed.call {
             Call::Shell(command) => {
-                let words = Words::split(command).map_err(|why| self.job_log_hint(command, why))?;
-                BashCall { call: self, words }.check()
+                let line =
+                    CommandLine::parse(command).map_err(|why| self.job_log_hint(command, why))?;
+                BashCall {
+                    call: self,
+                    parts: &line.parts,
+                    depth: 0,
+                }
+                .check()
             }
             Call::Read(path) => self.read(path).map(|()| Pass::Plain),
             Call::Write(path) => self.write(path).map(|()| Pass::Plain),
@@ -125,12 +131,129 @@ impl<'a> ToolCall<'a> {
 
     pub(crate) fn read(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
-        if limits.may_read(path, cwd) || limits.is_own_tool_output(path, cwd, self.session.as_ref())
+        if limits.may_read(path, cwd)
+            || limits.is_own_tool_output(path, cwd, self.session.as_ref())
+            || limits.is_own_scratchpad(path, cwd, self.session.as_ref())
         {
             Ok(())
         } else {
             Err(limits.outside_read(path, cwd))
         }
+    }
+
+    pub(crate) fn delete(&self, path: &str, glob_prefix: Option<&str>) -> Result<(), Error> {
+        if path.is_empty() || path.split(['/', '\\']).any(|part| part == "..") {
+            return Err(Error::Refused(format!(
+                "{path} cannot be deleted by this session"
+            )));
+        }
+        let dir_buf: String;
+        let target_str = match glob_prefix {
+            Some("") => {
+                return Err(Error::Refused(format!(
+                    "{path} is too broad to delete; name a path inside your scratchpad, own job folder, or target/"
+                )))
+            }
+            Some(prefix) => {
+                let Some(dir) = glob_dir(prefix) else {
+                    return Err(Error::Refused(format!(
+                        "{path} cannot be deleted by this session"
+                    )));
+                };
+                dir_buf = dir.to_string();
+                dir_buf.as_str()
+            }
+            None => path,
+        };
+        self.write(target_str)?;
+        let cwd = &self.cwd;
+        if self
+            .limits
+            .is_own_scratchpad(target_str, cwd, self.session.as_ref())
+        {
+            return Ok(());
+        }
+        let resolved = crate::limits::resolve(&crate::limits::expand(target_str), cwd);
+        if let Some(state_dir) = self.state_dir {
+            let jobs = crate::limits::resolve(&state_dir.join("jobs"), cwd);
+            if self.limits.owns_folder_under(&jobs, &resolved) {
+                return Ok(());
+            }
+        }
+        let mut names: Vec<&str> = resolved
+            .components()
+            .filter_map(|part| match part {
+                Component::Normal(name) => name.to_str(),
+                _ => None,
+            })
+            .collect();
+        if glob_prefix.is_none() {
+            names.pop();
+        }
+        if self.limits.spec.builds
+            && names.contains(&"target")
+            && self.limits.may_write(target_str, cwd)
+        {
+            Ok(())
+        } else {
+            Err(Error::KeptOff(format!(
+                "{path} cannot be deleted here; delete only inside your scratchpad, own job folder, or under a target/ folder"
+            )))
+        }
+    }
+
+    pub(crate) fn write_from(
+        &self,
+        dest: &str,
+        src: &ShellWord,
+        recursive: bool,
+    ) -> Result<(), Error> {
+        self.write(dest)?;
+        let joined = if src.glob_prefix.is_none() {
+            let name = Path::new(&src.text)
+                .components()
+                .next_back()
+                .and_then(|part| match part {
+                    Component::Normal(name) => name.to_str(),
+                    _ => None,
+                });
+            if let Some(name) = name {
+                let full = format!("{}/{name}", dest.trim_end_matches(['/', '\\']));
+                self.write(&full)?;
+                Some(full)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let dir_copy = recursive
+            || src.glob_prefix.is_some()
+            || src.text == "."
+            || src.text.ends_with(['/', '\\'])
+            || src.text.ends_with("/.")
+            || src.text.ends_with("\\.");
+        if dir_copy {
+            let own_pad = self
+                .limits
+                .scratchpad_folder(&self.cwd, self.session.as_ref())
+                .map(|pad| crate::limits::resolve(&pad, &self.cwd));
+            let dest_target = crate::limits::resolve(&crate::limits::expand(dest), &self.cwd);
+            if let Some(name) = Self::agent_parent_dir(&dest_target, own_pad.as_deref()) {
+                return Err(Error::KeptOff(format!(
+                    "{name} is read by the agent CLI at its start; PR Watch sets it"
+                )));
+            }
+            if let Some(ref full) = joined {
+                let joined_target = crate::limits::resolve(&crate::limits::expand(full), &self.cwd);
+                if let Some(name) = Self::agent_parent_dir(&joined_target, own_pad.as_deref()) {
+                    return Err(Error::KeptOff(format!(
+                        "{name} is read by the agent CLI at its start; PR Watch sets it"
+                    )));
+                }
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn write(&self, path: &str) -> Result<(), Error> {
@@ -197,6 +320,23 @@ impl<'a> ToolCall<'a> {
                     if name.to_str().is_some_and(|n| n.eq_ignore_ascii_case(".git"))
             )
         })
+    }
+
+    fn agent_parent_dir(target: &Path, own_pad: Option<&Path>) -> Option<&'static str> {
+        let path = own_pad
+            .and_then(|pad| target.strip_prefix(pad).ok())
+            .unwrap_or(target);
+        let last = path.components().next_back().and_then(|part| match part {
+            Component::Normal(name) => name.to_str().map(str::to_ascii_lowercase),
+            _ => None,
+        });
+        match last.as_deref() {
+            Some(".claude") => Some(".claude"),
+            Some(".agents") => Some(".agents"),
+            Some(".claude-plugin") => Some(".claude-plugin"),
+            Some(".antigravity-plugin") => Some(".antigravity-plugin"),
+            _ => None,
+        }
     }
 
     fn agent_config(target: &Path, own_pad: Option<&Path>) -> Option<&'static str> {

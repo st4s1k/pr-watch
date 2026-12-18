@@ -73,7 +73,6 @@ Post the verdict without being asked. On someone else's PR, PR Watch claims and 
 puts `head:` and `lock:` in your opening prompt (start at step 2 with `pr-watch review heartbeat`). Otherwise call
 `start-pass` (idempotent for the same session and head):
 
-<!-- one plain command per Bash call -->
 ```bash
 pr-watch review start-pass <repo> <pr>
 ```
@@ -84,7 +83,6 @@ own, not reviewed, or claimed by another session: stop. Exit 2: wrong call or er
 **Keep the body a live status with visible progress.** Update at each step change; PR Watch refreshes the lock every
 minute:
 
-<!-- one plain command per Bash call -->
 ```bash
 pr-watch review heartbeat <repo> <pr> --step 3 --detail 'reading the code, 9 of 19 files'
 ```
@@ -121,7 +119,6 @@ in the heartbeat detail and clear it when done.
 **End the pass in one call.** `end-pass` finalizes and dismisses the lock, posts the verdict and triage note (deleting
 older notes), marks `<head>` and frees the claim:
 
-<!-- one plain command per Bash call -->
 ```bash
 pr-watch review end-pass <repo> <pr> --head <head> --verdict approve --note <note-file>
 ```
@@ -170,7 +167,6 @@ One review with all the inline comments, written as JSON:
 Add `"existing": true` only when the defect is on `main` without this PR (PR Watch labels it "Already there", never
 `--verdict request`). A defect the PR makes reachable or worse is not existing, even off the diff.
 
-<!-- one plain command per Bash call -->
 ```bash
 pr-watch review post <repo> <pr> <file>
 ```

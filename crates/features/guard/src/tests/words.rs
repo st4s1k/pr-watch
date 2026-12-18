@@ -115,7 +115,7 @@ fn the_word_block_lists_exactly_the_kinds_table() {
         assert!(
             block
                 .trim_end()
-                .ends_with("one plain command per call, no pipe, && or $(…)."),
+                .ends_with("You may chain allowed reads and write in your own folders; no $(…), subshells, or loops."),
             "{kind}: {block}"
         );
         for skill in table["skills"].as_array().unwrap() {

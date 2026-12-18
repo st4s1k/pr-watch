@@ -33,7 +33,7 @@ ticket-workflow rules                   # prints permission rules with this inst
 - **Session-only skills.** PR Watch links `prw-chat-widgets`, `prw-local-work`, `prw-pr-check`, `prw-pr-conflict`, `prw-pr-fix`, `prw-pr-implement`, and `prw-session-watch` into `<state>/session-skills/skills/` for its own sessions.
 - **Merging edits.** On each update, PR Watch merges your skill edits against `<state_dir>/skills-base/`. Unedited files take the release copy, and clean merges write automatically.
 - **Clashes and backups.** If both changed the same lines, your copy stays active and the release copy saves as `<file>.new` with an **Errors** notice. Taken edits save under `<state_dir>/skill-edits/`, and Health › **Skills** lists edited files.
-- **Guard hook limits.** A guard hook blocks `prw-pr-fix` and `prw-pr-implement` from merging, pushing with `git push`, writing outside their folders, or writing to Jira. It allows only repo build/test commands, git reads, and fixed `ticket-workflow` actions, and logs refused steps in **Errors**.
+- **Guard hook limits.** A guard hook judges each command by its effect, blocking merges, pushes, external writes, and Jira edits. It allows chained reads, own-folder writes, safe deletes, repo builds, and fixed `ticket-workflow` actions, and logs refused steps as info in **Errors**.
 
 </details>
 
@@ -65,7 +65,7 @@ With automatic review on, PR Watch starts one background session per PR in its o
 - **Folder trust and failures.** If a new folder asks for trust, the card warns after 3 minutes so you can attach or stop. Repo or PR start errors record once in **Errors** and recover automatically once a pass works.
 - **Network pauses.** If GitHub or the AI provider drops, running passes pause (`paused: no network`) with their lock kept. PR Watch resumes them with `continue` once reachable.
 - **Plan limits.** When your plan hits its limit, running passes stop, remove their lock, wait until reset (or 1 hour), and log one **Errors** entry per reset.
-- **Sandbox and permissions.** Background sessions run non-interactively with web search disabled and write only inside `tickets_dir` or their own job folder. They read code at `origin/main` in PR Watch's clone, require a reason per command, and log any refused step in **Errors**.
+- **Sandbox and permissions.** Background sessions run non-interactively with web search disabled and write only inside `tickets_dir`, their own job folder, or their scratchpad. They read code at `origin/main` in PR Watch's clone, require a reason per command, and log any refused step as info in **Errors**.
 - **Export.** Press **Export** in **Sessions** to save a session's log to `<state_dir>/exports/` as Markdown without using tokens.
 
 </details>

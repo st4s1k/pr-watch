@@ -11,7 +11,6 @@ answer again a thread an earlier pass decided.
 If the author resolved your comment, that overrules the finding (see table); check whether anything else is open and
 approve when clean. List threads and check each against the **new** head (`outdated` only means the line moved):
 
-<!-- one plain command per Bash call -->
 ```bash
 pr-watch review threads <repo> <pr>
 ```

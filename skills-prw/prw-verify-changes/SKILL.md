@@ -47,8 +47,8 @@ LOG=${CLAUDE_JOB_DIR:-/tmp}/tmp/build-$(date +%H%M%S).log; mkdir -p "$(dirname "
 ./mvnw test [-Dtest=<Class>] -Dsurefire.failIfNoSpecifiedTests=false > "$LOG" 2>&1
 ```
 
-- **One plain command per call.** A session PR Watch started has no `>`, pipe, `&&`, `;` or `$`. Each command below
-  is one line, with its pattern in single quotes. Only a block marked "With a shell of your own" needs more.
+- **Write literal values in each command.** Background sessions allow pipes, lists, and redirects in own folders, while refusing `$(...)` and `$VAR`.
+  Write each command cleanly with its pattern in single quotes. Only a block marked "With a shell of your own" needs more.
 - **A log file with a name of its own.** A fixed name such as `/tmp/build.log` is clobbered by a parallel session.
   Delete your old logs when you are done. They grow to megabytes.
 - **A repo with no wrapper** (`./mvnw` missing) is run with plain `mvn`. An absent wrapper may write an empty log and

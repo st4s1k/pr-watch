@@ -654,8 +654,9 @@ fn pr_review_names_the_two_checks() {
 
 const OWN_SHELL: &str = "# With a shell of your own";
 
-const NOT_PLAIN: [&str; 4] = [
-    "one plain command per call",
+const NOT_PLAIN: [&str; 5] = [
+    "is not allowed",
+    "lists, pipelines, redirects",
     "is expanded by the shell",
     "a quote is not closed",
     "the command is empty",
@@ -773,6 +774,45 @@ fn a_session_can_run_every_command_its_skill_teaches() {
         "the guard refuses {} lines a skill teaches:\n{}",
         refused.len(),
         refused.join("\n")
+    );
+}
+
+#[test]
+fn no_shipped_text_says_one_plain_command_per_call() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut paths = files(&skills());
+    paths.extend(files(&root.join("docs")));
+    let readme = root.join("README.md");
+    if readme.exists() {
+        paths.push(readme);
+    }
+    let crates_root = root.join("crates");
+    let mut stack = vec![crates_root];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if path.file_name().is_some_and(|n| n != "tests") {
+                    stack.push(path);
+                }
+            } else if path.extension().is_some_and(|ext| ext == "rs") {
+                paths.push(path);
+            }
+        }
+    }
+    let found: Vec<String> = paths
+        .into_iter()
+        .filter(|path| !path.to_string_lossy().contains("src/tests/"))
+        .filter_map(|path| {
+            let text = fs::read_to_string(&path).ok()?;
+            text.to_ascii_lowercase()
+                .contains("one plain command")
+                .then(|| path.display().to_string())
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "still says one plain command per call: {found:?}"
     );
 }
 

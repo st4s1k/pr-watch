@@ -2,6 +2,7 @@ use std::path::Path;
 
 use crate::limits::{expand, resolve};
 use crate::sed::SedScript;
+use crate::shell::{glob_dir, ShellWord};
 use crate::tools::ToolCall;
 use crate::Error;
 
@@ -56,10 +57,12 @@ pub(crate) enum OptKind {
     OptionalValue(ValueRule),
     Value(ValueRule),
     ReadPath,
+    WritePath,
     Pattern,
     Classpath,
     SedScript,
     RequireFlag,
+    InPlace,
 }
 
 pub(crate) struct Opt {
@@ -86,7 +89,10 @@ pub(crate) enum Operands {
     ReadPaths,
     ReadPathsOneRequired,
     PatternThenReadPaths,
-    SedScriptThenReadPaths,
+    SedScriptThenPaths,
+    CopyPaths,
+    WritePaths,
+    OptionalWritePaths,
     ClassNames,
     SinglePattern,
     SingleDateFormat,
@@ -98,6 +104,7 @@ pub(crate) enum Operands {
     None,
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct Row {
     pub program: &'static str,
     pub sub: &'static [&'static str],
@@ -110,23 +117,68 @@ pub(crate) struct Row {
     pub usage: Option<&'static str>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ScriptMode {
+    Default,
+    Quiet,
+    InPlace,
+    Both,
+}
+
+impl ScriptMode {
+    fn with_quiet(self) -> Self {
+        match self {
+            Self::Default | Self::Quiet => Self::Quiet,
+            Self::InPlace | Self::Both => Self::Both,
+        }
+    }
+
+    fn with_in_place(self) -> Self {
+        match self {
+            Self::Default | Self::InPlace => Self::InPlace,
+            Self::Quiet | Self::Both => Self::Both,
+        }
+    }
+
+    fn has_quiet(self) -> bool {
+        matches!(self, Self::Quiet | Self::Both)
+    }
+
+    fn has_in_place(self) -> bool {
+        matches!(self, Self::InPlace | Self::Both)
+    }
+
+    fn any_sed_mode(self) -> bool {
+        !matches!(self, Self::Default)
+    }
+}
+
 pub(crate) struct Positional<'a> {
-    pub arg: &'a str,
+    pub word: &'a ShellWord,
     pub after_dashes: bool,
 }
 
 pub(crate) struct EvalSummary<'a> {
     pub positionals: Vec<Positional<'a>>,
     pub has_explicit_pattern: bool,
-    pub has_required_flag: bool,
+    pub has_quiet_flag: bool,
+}
+
+enum InPlaceSuffix<'a> {
+    None,
+    Bare,
+    Explicit(&'a str),
 }
 
 struct ParsedArgs<'a> {
     positionals: Vec<Positional<'a>>,
-    read_files: Vec<&'a str>,
+    read_files: Vec<&'a ShellWord>,
+    write_files: Vec<(&'a str, bool)>,
+    in_place_suffix: InPlaceSuffix<'a>,
+    script_mode: ScriptMode,
     has_explicit_pattern: bool,
-    has_required_flag: bool,
     invalid_required: bool,
+    is_recursive: bool,
 }
 
 impl Row {
@@ -153,20 +205,14 @@ impl Row {
         Error::Refused(self.usage.unwrap_or(fallback).into())
     }
 
-    pub(crate) fn eval(
-        &self,
-        call: &ToolCall<'_>,
-        args: &[String],
-        expandable: &[String],
-    ) -> Result<(), Error> {
-        self.eval_summary(call, args, expandable).map(|_| ())
+    pub(crate) fn eval(&self, call: &ToolCall<'_>, args: &[ShellWord]) -> Result<(), Error> {
+        self.eval_summary(call, args).map(|_| ())
     }
 
     pub(crate) fn eval_summary<'a>(
         &self,
         call: &ToolCall<'_>,
-        args: &'a [String],
-        expandable: &[String],
+        args: &'a [ShellWord],
     ) -> Result<EvalSummary<'a>, Error> {
         match self.cwd_access {
             CwdAccess::Any => {}
@@ -181,37 +227,49 @@ impl Row {
         }
         let parsed = self.parse_args(args, call)?;
         if let Some(flag) = self.require_flag {
-            if !parsed.has_required_flag || parsed.invalid_required {
+            if !parsed.script_mode.has_quiet() || parsed.invalid_required {
                 return Err(self.usage_error(&format!("{} requires {flag}", self.program)));
             }
         }
         for file in &parsed.read_files {
-            self.check_read_path(call, file)?;
+            self.check_read_word(call, file)?;
         }
-        self.check_operands(call, &parsed, expandable)?;
+        for &(path, has_glob) in &parsed.write_files {
+            if has_glob {
+                return Err(Error::Refused(format!(
+                    "{} cannot write to wildcard path {path}",
+                    self.program
+                )));
+            }
+            call.write(path)?;
+        }
+        self.check_operands(call, &parsed)?;
         Ok(EvalSummary {
             positionals: parsed.positionals,
             has_explicit_pattern: parsed.has_explicit_pattern,
-            has_required_flag: parsed.has_required_flag,
+            has_quiet_flag: parsed.script_mode.has_quiet(),
         })
     }
 
     fn parse_args<'a>(
         &self,
-        args: &'a [String],
+        args: &'a [ShellWord],
         call: &ToolCall<'_>,
     ) -> Result<ParsedArgs<'a>, Error> {
         let mut parsed = ParsedArgs {
             positionals: Vec::new(),
             read_files: Vec::new(),
+            write_files: Vec::new(),
+            in_place_suffix: InPlaceSuffix::None,
+            script_mode: ScriptMode::Default,
             has_explicit_pattern: false,
-            has_required_flag: false,
             invalid_required: false,
+            is_recursive: false,
         };
         let mut after_dashes = false;
-        let mut iter = args.iter().enumerate();
-        while let Some((_, raw)) = iter.next() {
-            let arg = raw.as_str();
+        let mut iter = args.iter().peekable();
+        while let Some(word) = iter.next() {
+            let arg = word.text.as_str();
             if !after_dashes && arg == "--" {
                 after_dashes = true;
                 continue;
@@ -220,28 +278,32 @@ impl Row {
                 && matches!(self.operands, Operands::SingleDateFormat)
                 && arg.starts_with('+')
             {
-                parsed.positionals.push(Positional { arg, after_dashes });
-                self.handle_long(arg, &mut iter, call, &mut parsed)?;
+                parsed.positionals.push(Positional { word, after_dashes });
+                continue;
+            }
+            if !after_dashes && arg.starts_with("--") {
+                self.handle_long(word, &mut iter, call, &mut parsed)?;
                 continue;
             }
             if !after_dashes && arg.starts_with('-') && arg.len() > 1 {
-                self.handle_short(arg, &mut iter, call, &mut parsed)?;
+                self.handle_short(word, &mut iter, call, &mut parsed)?;
                 continue;
             }
-            parsed.positionals.push(Positional { arg, after_dashes });
+            parsed.positionals.push(Positional { word, after_dashes });
         }
         Ok(parsed)
     }
 
     fn handle_long<'a>(
         &self,
-        arg: &'a str,
-        iter: &mut std::iter::Enumerate<std::slice::Iter<'a, String>>,
+        word: &'a ShellWord,
+        iter: &mut std::iter::Peekable<std::slice::Iter<'a, ShellWord>>,
         call: &ToolCall<'_>,
         parsed: &mut ParsedArgs<'a>,
     ) -> Result<(), Error> {
+        let arg = word.text.as_str();
         let (name, attached) = match arg.split_once('=') {
-            Some((k, v)) => (k, Some(v)),
+            Some((k, v)) => (k, Some((v, word.glob_prefix.is_some()))),
             None => (arg, None),
         };
         let Some(opt) = self.find_option(name) else {
@@ -252,18 +314,19 @@ impl Row {
 
     fn handle_short<'a>(
         &self,
-        arg: &'a str,
-        iter: &mut std::iter::Enumerate<std::slice::Iter<'a, String>>,
+        word: &'a ShellWord,
+        iter: &mut std::iter::Peekable<std::slice::Iter<'a, ShellWord>>,
         call: &ToolCall<'_>,
         parsed: &mut ParsedArgs<'a>,
     ) -> Result<(), Error> {
+        let arg = word.text.as_str();
         if self.short_mode == ShortMode::ClustersAndDigits
             && arg[1..].bytes().all(|b| b.is_ascii_digit())
         {
             return Ok(());
         }
         let (exact_name, attached) = match arg.split_once('=') {
-            Some((k, v)) => (k, Some(v)),
+            Some((k, v)) => (k, Some((v, word.glob_prefix.is_some()))),
             None => (arg, None),
         };
         if let Some(opt) = self.find_option(exact_name) {
@@ -286,10 +349,12 @@ impl Row {
                 OptKind::OptionalValue(_)
                 | OptKind::Value(_)
                 | OptKind::ReadPath
+                | OptKind::WritePath
                 | OptKind::Pattern
                 | OptKind::Classpath
-                | OptKind::SedScript => {
-                    let val = (!rest.is_empty()).then_some(rest);
+                | OptKind::SedScript
+                | OptKind::InPlace => {
+                    let val = (!rest.is_empty()).then_some((rest, word.glob_prefix.is_some()));
                     return self.consume_opt(opt, &short, val, iter, call, parsed);
                 }
             }
@@ -301,8 +366,8 @@ impl Row {
         &self,
         opt: &Opt,
         flag: &str,
-        attached: Option<&'a str>,
-        iter: &mut std::iter::Enumerate<std::slice::Iter<'a, String>>,
+        attached: Option<(&'a str, bool)>,
+        iter: &mut std::iter::Peekable<std::slice::Iter<'a, ShellWord>>,
         call: &ToolCall<'_>,
         parsed: &mut ParsedArgs<'a>,
     ) -> Result<(), Error> {
@@ -311,21 +376,46 @@ impl Row {
                 if attached.is_some() {
                     return Err(self.unknown_option(flag));
                 }
+                if self.program == "cp"
+                    && matches!(flag, "-r" | "-R" | "-a" | "--recursive" | "--archive")
+                {
+                    parsed.is_recursive = true;
+                }
                 Ok(())
             }
             OptKind::RequireFlag => {
                 if attached.is_some() {
                     return Err(self.unknown_option(flag));
                 }
-                parsed.has_required_flag = true;
+                parsed.script_mode = parsed.script_mode.with_quiet();
+                Ok(())
+            }
+            OptKind::InPlace => {
+                parsed.script_mode = parsed.script_mode.with_in_place();
+                if let Some((ext, _)) = attached {
+                    if ext.contains(['/', '\\']) || ext.contains("..") {
+                        return Err(self.usage_error("sed backup suffix cannot cross folders"));
+                    }
+                    parsed.in_place_suffix = InPlaceSuffix::Explicit(ext);
+                } else if flag == "--in-place" {
+                } else if iter.peek().is_some_and(|next| next.text.is_empty()) {
+                    let _ = iter.next();
+                } else {
+                    if iter.peek().is_some_and(|next| next.text.starts_with('-')) {
+                        return Err(self.usage_error(
+                            "sed -i before another option needs an explicit suffix (-i '' or -i.bak)",
+                        ));
+                    }
+                    parsed.in_place_suffix = InPlaceSuffix::Bare;
+                }
                 Ok(())
             }
             OptKind::OptionalValue(rule) => match attached {
-                Some(val) if !rule.accepts(val) => Err(self.unknown_option(flag)),
+                Some((val, _)) if !rule.accepts(val) => Err(self.unknown_option(flag)),
                 _ => Ok(()),
             },
             OptKind::Value(rule) => {
-                let Some(val) = take_value(attached, iter) else {
+                let Some((val, _)) = take_text_value(attached, iter) else {
                     return Err(
                         self.usage_error(&format!("{} option {flag} needs a value", self.program))
                     );
@@ -339,26 +429,77 @@ impl Row {
                     )))
                 }
             }
+            OptKind::ReadPath
+            | OptKind::WritePath
+            | OptKind::Pattern
+            | OptKind::Classpath
+            | OptKind::SedScript => {
+                self.consume_rich_opt(opt.kind, flag, attached, iter, call, parsed)
+            }
+        }
+    }
+
+    fn consume_rich_opt<'a>(
+        &self,
+        kind: OptKind,
+        flag: &str,
+        attached: Option<(&'a str, bool)>,
+        iter: &mut std::iter::Peekable<std::slice::Iter<'a, ShellWord>>,
+        call: &ToolCall<'_>,
+        parsed: &mut ParsedArgs<'a>,
+    ) -> Result<(), Error> {
+        match kind {
             OptKind::ReadPath => {
-                let Some(val) = take_value(attached, iter) else {
+                if let Some((val, glob)) = attached {
+                    if glob {
+                        return Err(self.usage_error(&format!(
+                            "{} option {flag} cannot use a wildcard",
+                            self.program
+                        )));
+                    }
+                    self.check_read_path(call, val)?;
+                    parsed.has_explicit_pattern = true;
+                    return Ok(());
+                }
+                let Some(word) = iter.next() else {
                     return Err(
                         self.usage_error(&format!("{} option {flag} needs a path", self.program))
                     );
                 };
                 parsed.has_explicit_pattern = true;
-                parsed.read_files.push(val);
+                parsed.read_files.push(word);
+                Ok(())
+            }
+            OptKind::WritePath => {
+                let Some((val, glob)) = take_text_value(attached, iter) else {
+                    return Err(
+                        self.usage_error(&format!("{} option {flag} needs a path", self.program))
+                    );
+                };
+                parsed.write_files.push((val, glob));
                 Ok(())
             }
             OptKind::Pattern => {
-                if take_value(attached, iter).is_none() {
-                    return Err(self
-                        .usage_error(&format!("{} option {flag} needs a pattern", self.program)));
+                if let Some((val, glob)) = attached {
+                    if glob {
+                        self.check_read_path(call, val)?;
+                    }
+                } else {
+                    let Some(word) = iter.next() else {
+                        return Err(self.usage_error(&format!(
+                            "{} option {flag} needs a pattern",
+                            self.program
+                        )));
+                    };
+                    if word.glob_prefix.is_some() {
+                        self.check_read_word(call, word)?;
+                    }
                 }
                 parsed.has_explicit_pattern = true;
                 Ok(())
             }
             OptKind::Classpath => {
-                let Some(val) = take_value(attached, iter) else {
+                let Some((val, _)) = take_text_value(attached, iter) else {
                     return Err(self.usage_error(&format!(
                         "{} option {flag} needs a classpath",
                         self.program
@@ -374,7 +515,7 @@ impl Row {
                 }
             }
             OptKind::SedScript => {
-                let Some(val) = take_value(attached, iter) else {
+                let Some((val, _)) = take_text_value(attached, iter) else {
                     return Err(
                         self.usage_error(&format!("{} option {flag} needs a script", self.program))
                     );
@@ -387,6 +528,29 @@ impl Row {
                     Err(self.usage_error(&format!("sed script `{val}` uses an unlisted command")))
                 }
             }
+            OptKind::Flag
+            | OptKind::RequireFlag
+            | OptKind::InPlace
+            | OptKind::OptionalValue(_)
+            | OptKind::Value(_) => Ok(()),
+        }
+    }
+
+    pub(crate) fn check_read_word(
+        &self,
+        call: &ToolCall<'_>,
+        word: &ShellWord,
+    ) -> Result<(), Error> {
+        if let Some(prefix) = &word.glob_prefix {
+            if word.text.split(['/', '\\']).any(|part| part == "..") {
+                return Err(call.limits.outside_read(&word.text, &call.cwd));
+            }
+            let Some(target) = glob_dir(prefix) else {
+                return Err(call.limits.outside_read(&word.text, &call.cwd));
+            };
+            self.check_read_path(call, target)
+        } else {
+            self.check_read_path(call, &word.text)
         }
     }
 
@@ -408,6 +572,7 @@ impl Row {
             && !look
             && !limits.may_read(arg, cwd)
             && !limits.is_own_tool_output(arg, cwd, session.as_ref())
+            && !limits.is_own_scratchpad(arg, cwd, session.as_ref())
         {
             Err(limits.outside_read(arg, cwd))
         } else {
@@ -415,44 +580,59 @@ impl Row {
         }
     }
 
-    fn check_operands(
-        &self,
-        call: &ToolCall<'_>,
-        parsed: &ParsedArgs<'_>,
-        expandable: &[String],
-    ) -> Result<(), Error> {
+    fn check_write_word(&self, call: &ToolCall<'_>, word: &ShellWord) -> Result<(), Error> {
+        if word.glob_prefix.is_some() {
+            return Err(Error::Refused(format!(
+                "{} cannot write to wildcard path {}",
+                self.program, word.text
+            )));
+        }
+        call.write(&word.text)
+    }
+
+    fn check_operands(&self, call: &ToolCall<'_>, parsed: &ParsedArgs<'_>) -> Result<(), Error> {
         match self.operands {
-            Operands::ReadPaths => {
-                for pos in &parsed.positionals {
-                    self.check_read_path(call, pos.arg)?;
-                }
-                Ok(())
-            }
+            Operands::ReadPaths => self.check_all_read_paths(call, &parsed.positionals),
             Operands::ReadPathsOneRequired => {
                 if parsed.positionals.is_empty() {
                     return Err(
                         self.usage_error(&format!("{} needs at least one file", self.program))
                     );
                 }
-                for pos in &parsed.positionals {
-                    self.check_read_path(call, pos.arg)?;
-                }
-                Ok(())
+                self.check_all_read_paths(call, &parsed.positionals)
             }
             Operands::PatternThenReadPaths => {
                 let mut skip_first = !parsed.has_explicit_pattern;
                 for pos in &parsed.positionals {
                     if skip_first {
                         skip_first = false;
-                        if !expandable.iter().any(|g| g == pos.arg) {
+                        if pos.word.glob_prefix.is_none() {
                             continue;
                         }
                     }
-                    self.check_read_path(call, pos.arg)?;
+                    self.check_read_word(call, pos.word)?;
                 }
                 Ok(())
             }
-            Operands::SedScriptThenReadPaths => self.check_sed_operands(call, parsed),
+            Operands::SedScriptThenPaths => self.check_sed_operands(call, parsed),
+            Operands::CopyPaths => self.check_copy_operands(call, parsed),
+            Operands::WritePaths => {
+                if parsed.positionals.is_empty() {
+                    return Err(
+                        self.usage_error(&format!("{} needs at least one target", self.program))
+                    );
+                }
+                for pos in &parsed.positionals {
+                    self.check_write_word(call, pos.word)?;
+                }
+                Ok(())
+            }
+            Operands::OptionalWritePaths => {
+                for pos in &parsed.positionals {
+                    self.check_write_word(call, pos.word)?;
+                }
+                Ok(())
+            }
             Operands::ClassNames => self.check_class_names(parsed),
             Operands::SinglePattern => match parsed.positionals.as_slice() {
                 [_] => Ok(()),
@@ -464,7 +644,7 @@ impl Row {
             Operands::FindExpr => self.check_find_operands(call, parsed),
             Operands::NonEmptyTexts => {
                 if !parsed.positionals.is_empty()
-                    && parsed.positionals.iter().all(|pos| !pos.arg.is_empty())
+                    && parsed.positionals.iter().all(|p| !p.word.text.is_empty())
                 {
                     Ok(())
                 } else {
@@ -482,29 +662,85 @@ impl Row {
         }
     }
 
+    fn check_all_read_paths(
+        &self,
+        call: &ToolCall<'_>,
+        words: &[Positional<'_>],
+    ) -> Result<(), Error> {
+        for pos in words {
+            self.check_read_word(call, pos.word)?;
+        }
+        Ok(())
+    }
+
+    fn check_copy_operands(
+        &self,
+        call: &ToolCall<'_>,
+        parsed: &ParsedArgs<'_>,
+    ) -> Result<(), Error> {
+        let Some((dest, sources)) = parsed.positionals.split_last() else {
+            return Err(self.usage_error("cp needs source and destination"));
+        };
+        if sources.is_empty() {
+            return Err(self.usage_error("cp needs source and destination"));
+        }
+        if dest.word.glob_prefix.is_some() {
+            return Err(Error::Refused(format!(
+                "{} cannot write to wildcard path {}",
+                self.program, dest.word.text
+            )));
+        }
+        for src in sources {
+            self.check_read_word(call, src.word)?;
+            call.write_from(&dest.word.text, src.word, parsed.is_recursive)?;
+        }
+        Ok(())
+    }
+
     fn check_sed_operands(
         &self,
         call: &ToolCall<'_>,
         parsed: &ParsedArgs<'_>,
     ) -> Result<(), Error> {
+        if !parsed.script_mode.any_sed_mode() || parsed.invalid_required {
+            return Err(self.usage_error("sed requires -n or -i"));
+        }
         let mut rest = parsed.positionals.as_slice();
         if !parsed.has_explicit_pattern {
-            let Some((script_pos, tail)) = rest.split_first() else {
+            let Some((script, tail)) = rest.split_first() else {
                 return Err(self.usage_error("sed needs a script and file"));
             };
-            let script = script_pos.arg;
-            if !SedScript::is_read_only(script) {
-                return Err(
-                    self.usage_error(&format!("sed script `{script}` uses an unlisted command"))
-                );
+            if !SedScript::is_read_only(&script.word.text) {
+                return Err(self.usage_error(&format!(
+                    "sed script `{}` uses an unlisted command",
+                    script.word.text
+                )));
             }
             rest = tail;
+        }
+        if matches!(parsed.in_place_suffix, InPlaceSuffix::Bare)
+            && (parsed.has_explicit_pattern || rest.len() != 1)
+        {
+            return Err(self.usage_error(
+                "sed -i with multiple files or -e needs an explicit suffix (-i '' or -i.bak)",
+            ));
         }
         if rest.is_empty() {
             return Err(self.usage_error("sed needs at least one file"));
         }
-        for pos in rest {
-            self.check_read_path(call, pos.arg)?;
+        if parsed.script_mode.has_in_place() {
+            for file in rest {
+                self.check_write_word(call, file.word)?;
+                if let InPlaceSuffix::Explicit(ext) = parsed.in_place_suffix {
+                    if !ext.is_empty() {
+                        call.write(&format!("{}{ext}", file.word.text))?;
+                    }
+                }
+            }
+        } else {
+            for file in rest {
+                self.check_read_word(call, file.word)?;
+            }
         }
         Ok(())
     }
@@ -514,7 +750,7 @@ impl Row {
             return Err(self.usage_error("javap needs at least one class name"));
         }
         for pos in &parsed.positionals {
-            let arg = pos.arg;
+            let arg = pos.word.text.as_str();
             let valid = !arg.is_empty()
                 && !arg.starts_with(['-', '@'])
                 && !arg.contains(['/', '\\'])
@@ -532,7 +768,7 @@ impl Row {
     fn check_date_operands(&self, parsed: &ParsedArgs<'_>) -> Result<(), Error> {
         match parsed.positionals.as_slice() {
             [] => Ok(()),
-            [pos] if pos.arg.starts_with('+') => Ok(()),
+            [pos] if pos.word.text.starts_with('+') => Ok(()),
             _ => Err(self.usage_error("date runs only with +<format>")),
         }
     }
@@ -544,9 +780,10 @@ impl Row {
     ) -> Result<(), Error> {
         match parsed.positionals.as_slice() {
             [pos]
-                if !pos.arg.starts_with('-')
-                    && !pos.arg.split(['/', '\\']).any(|part| part == "..")
-                    && call.limits.may_read(pos.arg, &call.cwd) =>
+                if pos.word.glob_prefix.is_none()
+                    && !pos.word.text.starts_with('-')
+                    && !pos.word.text.split(['/', '\\']).any(|part| part == "..")
+                    && call.limits.may_read(&pos.word.text, &call.cwd) =>
             {
                 Ok(())
             }
@@ -561,7 +798,12 @@ impl Row {
     ) -> Result<(), Error> {
         let dir = match parsed.positionals.as_slice() {
             [] => ".",
-            [pos] => pos.arg,
+            [pos] => {
+                if pos.word.glob_prefix.is_some() {
+                    return Err(self.usage_error("kustomize folder cannot use wildcards"));
+                }
+                pos.word.text.as_str()
+            }
             _ => return Err(self.usage_error("kustomize takes at most one folder")),
         };
         if !dir.starts_with('-')
@@ -582,21 +824,23 @@ impl Row {
         parsed: &ParsedArgs<'_>,
     ) -> Result<(), Error> {
         for pos in &parsed.positionals {
-            let arg = pos.arg;
-            if matches!(arg, "!" | "(" | ")") {
+            if matches!(pos.word.text.as_str(), "!" | "(" | ")") {
                 continue;
             }
-            self.check_read_path(call, arg)?;
+            self.check_read_word(call, pos.word)?;
         }
         Ok(())
     }
 }
 
-fn take_value<'a>(
-    attached: Option<&'a str>,
-    iter: &mut std::iter::Enumerate<std::slice::Iter<'a, String>>,
-) -> Option<&'a str> {
-    attached.or_else(|| iter.next().map(|(_, v)| v.as_str()))
+fn take_text_value<'a>(
+    attached: Option<(&'a str, bool)>,
+    iter: &mut std::iter::Peekable<std::slice::Iter<'a, ShellWord>>,
+) -> Option<(&'a str, bool)> {
+    attached.or_else(|| {
+        iter.next()
+            .map(|word| (word.text.as_str(), word.glob_prefix.is_some()))
+    })
 }
 
 fn classpath_ok(value: &str, call: &ToolCall<'_>) -> bool {

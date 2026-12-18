@@ -85,12 +85,11 @@ Read `references/settle.md` when a rule settles a point or you ask someone a que
 ## Your commands
 
 PR Watch starts you in don't-ask mode, with a list fixed at your start. What is not on it is refused, and nothing
-waits for your user. Run one plain command per call: no `;`, `&&`, `|`, `>`, `$(...)` or `VAR=value`. No pipe goes. PR Watch
-reads the staged diff itself, from the folder `--folder` names on the settled word. git runs in the folder you are in: `cd` to the PR's worktree
-first, never `git -C`. The list:
+waits for your user. You may chain allowed reads, redirect, and write inside your own folders (`cp`, `mkdir`, `sed -i`, `tee`).
+Use literal values, with no `$(...)`, `$VAR`, `VAR=value`, subshells, or loops. Pass full paths or `git -C` instead of `cd`. PR Watch
+reads the staged diff itself, from the folder `--folder` names on the settled word. The list:
 
-- Read, `grep`, `rg` and `find` (only reading: no `find -exec` or `-delete`, no `grep --pre`), the Grep and Glob tools
-  where there are some, and git's reads (`status`, `diff`, `log`, `show`, `blame` …).
+- Read, Grep, Glob, `grep`, `rg`, and `find` (`-fprint` or `-exec` of allowed steps; no `grep --pre`). Also git reads (`status`, `diff`, `log`, `show`, `blame` …).
 - The skills prw-pr-fix, tests, diagnose, check-reference, writing-std and prw-verify-changes, and your user's verify-changes when it exists
   (its rules win over prw-verify-changes where they differ). No other skill loads.
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,

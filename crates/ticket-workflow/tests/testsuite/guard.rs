@@ -32,7 +32,12 @@ fn the_guard_keeps_a_session_inside_its_kind() {
     assert!(refused(&bash(&s, &review, &folder, "git add a.txt")));
     assert!(refused(&bash(&s, &fix, &folder, "git commit -m x")));
     assert!(refused(&bash(&s, &fix, &folder, "git -C /etc status")));
-    assert!(refused(&bash(&s, &fix, &folder, "git diff --output=x")));
+    assert!(refused(&bash(
+        &s,
+        &fix,
+        &folder,
+        "git diff --output=/etc/x"
+    )));
 
     assert_eq!(
         bash(&s, &fix, &folder, "ticket-workflow fixes-staged").code,
@@ -74,15 +79,11 @@ fn the_guard_keeps_a_session_inside_its_kind() {
         "pr-watch read nothing orders 12"
     )));
 
-    for command in [
-        "cat a | grep b",
-        "ls && ls",
-        "ls; ls",
-        "echo $(ls)",
-        "echo `ls`",
-        "ls > out",
-    ] {
+    for command in ["(ls)", "echo $(ls)", "echo `ls`", "ls > /etc/out"] {
         assert!(refused(&bash(&s, &fix, &folder, command)), "{command}");
+    }
+    for command in ["cat a | grep b", "ls && ls", "ls; ls", "ls > out"] {
+        assert_eq!(bash(&s, &fix, &folder, command).code, 0, "{command}");
     }
 
     assert_eq!(
@@ -1324,15 +1325,13 @@ mod leftovers_guard {
             assert_eq!(told.code, 0, "{allowed}: {}", told.err);
         }
         let piped = run("pr-watch read code orders a | grep y");
-        assert!(
-            refused(&piped) && piped.err.contains("no pipe"),
-            "{}",
-            piped.err
-        );
+        assert_eq!(piped.code, 0, "{}", piped.err);
+        let sub = run("pr-watch read code orders $(id)");
+        assert!(refused(&sub) && sub.err.contains("$("), "{}", sub.err);
         let dollar = run("pr-watch read code orders \"select($n)\"");
         assert!(refused(&dollar), "{}", dollar.err);
         assert!(
-            dollar.err.contains('$') && !dollar.err.contains("no pipe"),
+            dollar.err.contains('$') && !dollar.err.contains("$("),
             "{}",
             dollar.err
         );
@@ -1471,16 +1470,18 @@ fn a_dollar_in_double_quotes_is_refused_only_where_an_expansion_can_start() {
 }
 
 #[test]
-fn sed_in_place_names_edit_tool_and_is_info() {
+fn sed_in_place_allows_own_folder_and_refuses_outside_as_info() {
     let (s, folder) = world();
     let build = limits("build", &folder, &[]);
     fs::write(Path::new(&folder).join("a.txt"), "a\n").unwrap();
 
     let in_place = bash(&s, &build, &folder, "sed -i '' 's/a/b/' a.txt");
-    assert!(refused(&in_place), "{}", in_place.err);
-    assert!(in_place.err.contains("Edit tool"), "{}", in_place.err);
-    let hint = nothing_to_add(&s, "sed -i");
-    assert!(hint.contains("Edit tool"), "{hint}");
+    assert_eq!(in_place.code, 0, "{}", in_place.err);
+
+    let outside = bash(&s, &build, &folder, "sed -i '' 's/a/b/' /etc/passwd");
+    assert!(refused(&outside), "{}", outside.err);
+    let outside_rec = refusal_record(&s, "sed -i");
+    assert_eq!(outside_rec["severity"], "info", "{outside_rec}");
 
     let print = bash(&s, &build, &folder, "sed -n '1,5p' a.txt");
     assert_eq!(print.code, 0, "{}", print.err);
@@ -1612,7 +1613,10 @@ mod agy {
             &folder,
             "ticket-workflow read pr orders 12"
         )));
-        for bad in ["cat a | grep b", "ls && ls", "ls; ls", "echo $(ls)"] {
+        for ok in ["cat a | grep b", "ls && ls", "ls; ls"] {
+            assert!(allowed(&agy_run(&s, &fix, &folder, ok)), "{ok}");
+        }
+        for bad in ["(ls)", "echo $(ls)", "ls > /etc/out"] {
             assert!(denied(&agy_run(&s, &fix, &folder, bad)).is_some(), "{bad}");
         }
 

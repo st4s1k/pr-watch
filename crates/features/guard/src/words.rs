@@ -14,7 +14,8 @@ use crate::kinds::{self, spec};
 use crate::rows::Rows;
 use crate::Frame;
 
-const ENDING: &str = "Run one plain command per call, no pipe, && or $(…).";
+const ENDING: &str =
+    "You may chain allowed reads and write in your own folders; no $(…), subshells, or loops.";
 
 pub struct KindWords(pub Kind);
 

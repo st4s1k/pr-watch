@@ -109,9 +109,9 @@ fn a_step_refused_for_a_dollar_in_double_quotes_is_info_with_nothing_to_add() {
     assert!(hint.contains("use single quotes"), "{hint}");
     assert_eq!(refusal_records(&s), 1);
 
-    let pipe = bash(&s, &fix, &folder, "cat build.log | wc -l");
-    assert!(refused(&pipe), "{}", pipe.err);
-    nothing_to_add(&s, "cat build.log");
+    let subshell = bash(&s, &fix, &folder, "(cat build.log)");
+    assert!(refused(&subshell), "{}", subshell.err);
+    nothing_to_add(&s, "(cat build.log)");
 }
 
 #[test]
@@ -119,14 +119,10 @@ fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() 
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
 
-    let pipe = bash(&s, &review, &folder, "pr-watch read code orders a|b");
-    assert!(refused(&pipe), "{}", pipe.err);
-    assert!(
-        pipe.err.contains("one plain command per call"),
-        "{}",
-        pipe.err
-    );
-    let hint = nothing_to_add(&s, "pr-watch read code orders a|b");
+    let subshell = bash(&s, &review, &folder, "(ls)");
+    assert!(refused(&subshell), "{}", subshell.err);
+    assert!(subshell.err.contains("subshell"), "{}", subshell.err);
+    let hint = nothing_to_add(&s, "(ls)");
     assert!(hint.contains("shell form"), "{hint}");
 
     let open = bash(&s, &review, &folder, "pr-watch read code orders 'a");
@@ -167,17 +163,22 @@ fn a_refused_curl_is_info_and_names_pr_watch_read_words() {
 }
 
 #[test]
-fn a_refused_mkdir_in_part_4_is_info() {
+fn a_refused_mkdir_outside_own_folders_is_info() {
     let (s, folder) = world();
-    for kind in ["build", "review"] {
-        let mkdir = bash(
-            &s,
-            &limits(kind, &folder, &[]),
-            &folder,
-            "mkdir -p docs/readiness/x",
-        );
-        assert!(refused(&mkdir), "{kind}: {}", mkdir.err);
-    }
+    let outside = bash(
+        &s,
+        &limits("build", &folder, &[]),
+        &folder,
+        "mkdir -p /etc/readiness/x",
+    );
+    assert!(refused(&outside), "build: {}", outside.err);
+    let review = bash(
+        &s,
+        &crate::world::limits_full(&s, "review"),
+        &folder,
+        &format!("mkdir -p {}/docs/readiness/x", crate::world::read_dir()),
+    );
+    assert!(refused(&review), "review: {}", review.err);
     let rec = refusal_record(&s, "mkdir -p");
     assert_eq!(rec["severity"], "info", "{rec}");
 }
@@ -238,16 +239,25 @@ fn a_refused_git_option_that_writes_a_file_is_info() {
         &s,
         &limits("fix", &folder, &[]),
         &folder,
-        "git show HEAD~1:a.sh --output=old.sh",
+        "git show HEAD~1:a.sh --output=/tmp/old.sh",
     );
     assert!(refused(&show), "{}", show.err);
-    assert!(show.err.contains("--output"), "{}", show.err);
+    assert!(show.err.contains("outside"), "{}", show.err);
     let rec = refusal_record(&s, "A fix session: a step was refused: git show");
     assert_eq!(rec["severity"], "info", "{rec}");
+
+    let unlisted = bash(
+        &s,
+        &limits("fix", &folder, &[]),
+        &folder,
+        "git show HEAD~1:a.sh --ext-diff",
+    );
+    assert!(refused(&unlisted), "{}", unlisted.err);
+    assert!(unlisted.err.contains("--ext-diff"), "{}", unlisted.err);
     let weeks = week_records(&s);
     assert_eq!(weeks.len(), 1, "{weeks:?}");
     let detail = weeks[0]["detail"].as_str().unwrap_or_default();
-    assert!(detail.contains("git show --output 1"), "{detail}");
+    assert!(detail.contains("git show --ext-diff 1"), "{detail}");
 }
 
 #[test]
@@ -1077,7 +1087,7 @@ fn every_tool_check_error_variant_logs_as_info_on_claude_and_agy() {
         ("git diff --output=/etc/x", "git diff --output=/etc/x"),
         ("pr-watch read foo", "pr-watch read foo"),
         (r#"grep "a $X" a.txt"#, "grep"),
-        ("ls | wc", "ls | wc"),
+        ("(ls)", "(ls)"),
     ];
     for (command, step) in cases {
         let out = hook(

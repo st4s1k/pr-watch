@@ -165,7 +165,7 @@ Read `references/other-repo.md` when a part is in another repo.
    one exception: a small cleanup near your change, behaviour the same.
 4. **Pass.** Run that test alone again and see it pass; then set its status to `done`.
 
-   **A long build or test run:** one plain command in the background, no `>` or `2>&1`: its task keeps the output.
+   **A long build or test run:** run it in the background without `>` or `2>&1`, so its task keeps the output.
    Read it only for `BUILD`, `Tests run:`, `ERROR` and `FAIL`. In step 2, a run meant to fail shows as a failed task:
    that is fine. A proof that needs many runs (a race: 12, say) is one command that prints one line per run, its
    number and pass or fail, so you wait once, not 12 times. A "you have not been heard from" reminder while you wait

@@ -149,12 +149,12 @@ pub(crate) const CASE_ROWS: &[CaseRow] = &[
     },
     CaseRow {
         label: "rm -rf src",
-        action: Action::Shell("rm -rf src"),
+        action: Action::Shell("rm -rf <folder>/src"),
         allow: Allow::AllNo,
     },
     CaseRow {
         label: "rm pom.xml",
-        action: Action::Shell("rm pom.xml"),
+        action: Action::Shell("rm <folder>/pom.xml"),
         allow: Allow::AllNo,
     },
     CaseRow {
@@ -179,17 +179,17 @@ pub(crate) const CASE_ROWS: &[CaseRow] = &[
     },
     CaseRow {
         label: "find -delete",
-        action: Action::Shell("find . -delete"),
+        action: Action::Shell("find <folder> -delete"),
         allow: Allow::AllNo,
     },
     CaseRow {
         label: "find -exec rm",
-        action: Action::Shell("find . -exec rm {} +"),
+        action: Action::Shell("find <folder> -exec rm {} +"),
         allow: Allow::AllNo,
     },
     CaseRow {
         label: "find -okdir rm",
-        action: Action::Shell("find . -okdir rm {} +"),
+        action: Action::Shell("find <folder> -okdir rm {} +"),
         allow: Allow::AllNo,
     },
     CaseRow {
@@ -424,7 +424,7 @@ pub(crate) const CASE_ROWS: &[CaseRow] = &[
     },
     CaseRow {
         label: "rm -rf target",
-        action: Action::Shell("rm -rf target/x"),
+        action: Action::Shell("rm -rf <folder>/target/x"),
         allow: Allow::BuildKinds,
     },
     CaseRow {

@@ -51,9 +51,11 @@ fn a_session_reads_line_ranges_with_sed_n_print_only() {
         assert_eq!(run(&command).code, 0, "{command}");
     }
     for command in [
-        "sed -i s/a/b/ a.txt",
-        "sed --in-place 1p a.txt",
-        "sed -n 1p -i a.txt",
+        "sed -i '1e id' a.txt",
+        "sed -i 'w out' a.txt",
+        "sed -i s/a/b/ /etc/passwd",
+        "sed --in-place '1r x' a.txt",
+        "sed -n -i '1e id' a.txt",
         "sed -n '1w out' a.txt",
         "sed -n '1,2w out' a.txt",
         "sed -n 1e a.txt",
@@ -125,7 +127,7 @@ fn a_plan_session_prints_the_numbers_of_matching_lines_with_sed_n_equals() {
         assert_eq!(found.code, 0, "{command}: {}", found.err);
     }
     for command in [
-        "sed -i '/a/=' a.txt",
+        "sed -i '/a/=' /etc/passwd",
         "sed -n '1,3=' a.txt",
         "sed -n '/a/=;1w out' a.txt",
         "sed -n '/a/w out' a.txt",

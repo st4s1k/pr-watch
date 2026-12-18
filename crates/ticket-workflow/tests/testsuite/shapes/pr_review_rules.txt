@@ -25,7 +25,7 @@ nothing on the PR lists what was found correct or recaps the PR | - | references
 every answered thread decided by the table of step 7 | A review and your session settle each finding together | references/checklist.md | Every answered thread decided by the table in §7 | github
 every comment left still asks for something | - | references/checklist.md | Every comment left on the PR still asks for something | github
 end-pass gives the lock its final body, dismisses it, posts the verdict and the note | - | references/checklist.md | `end-pass` ends the pass | github
-one plain command per Bash call, files found with find | A review's commands say why | references/checklist.md | One plain command per Bash call, the values written in | github
+literal values per Bash call, files found with find | A review's commands say why | references/checklist.md | Write literal values in each Bash call; files found with `find`, `ls` or the Glob tool | github
 WORK.md updated | - | references/checklist.md | `WORK.md` updated | local
 Spec check in the checklist | Outside skills: we take nine changes | references/checklist.md | Spec check. Each finding quotes the ticket line it fails | github
 Standards check in the checklist | Outside skills: we take nine changes | references/checklist.md | Standards check. `code-style-rules` first | github
@@ -34,8 +34,8 @@ a comment about behaviour carries its proof or says not run | Outside skills: we
 the Verdict step prints the checklist, ticked before end-pass | - | SKILL.md | Tick each of its lines before the end word | github: Tick each line before `end-pass`
 a review session's folder is not a git checkout: read through pr-watch read | - | SKILL.md | A review session's folder is not a git checkout | local
 a search pattern goes in single quotes | - | SKILL.md | A search pattern (an extended regex) goes in single quotes | local
-$REPO, $ME and $TICKETS resolved once, one command per call | - | SKILL.md | resolve these values once | local
-one command per Bash call, and why | - | SKILL.md | Why one per call: a background session runs in don't-ask mode | github: One plain command per Bash call, the values written in
+$REPO, $ME and $TICKETS resolved once, literal values in commands | - | SKILL.md | resolve these values once | local
+literal values per Bash call, and why | - | SKILL.md | Why literal values: a background session runs in don't-ask mode | github: Write literal values in each Bash call; files found with `find`, `ls` or the Glob tool
 every Bash description says why | A review's commands say why | SKILL.md | Every Bash description is | local
 a PR Watch problem is reported, never asked about | - | SKILL.md | A PR Watch problem you notice is reported, never asked about | local
 in private mode you answer to the story's session | A private review's report goes to its story's session only | SKILL.md | In private mode you answer to the story's session | local
@@ -73,11 +73,11 @@ a retargeted child never ran CI | - | references/pass.md | has still never been 
 a pass over its time limit is stopped | - | references/pass.md | a pass over its time limit is stopped | local
 one session per review pass | - | references/pass.md | **One session per review pass.** | github: exit 1: stop and say why
 a non-zero exit other than 1: stop and say why | - | references/pass.md | never read it as "skip" | github: exit 1: stop and say why
-one plain command per Bash call, in a pass | - | references/pass.md | **One plain command per Bash call.** | github: One plain command per Bash call
-a backslash before a space is refused: quote the argument | - | references/pass.md | A backslash before a space is refused | local
+literal values per Bash call, in a pass | - | references/pass.md | **Write literal values in each Bash call.** | github: Write literal values in each Bash call; files found with `find`, `ls` or the Glob tool
+backslashes on Windows refused: quote or slash | - | references/pass.md | On Windows, backslashes in arguments or targets are refused | local
 text arguments go in single quotes | - | references/pass.md | **Text arguments go in single quotes** | local
 files written with the Write tool, in the session's folder | - | references/pass.md | Write files with the Write tool | local
-find only reads, grep and rg run no command | - | references/pass.md | `find` only reads | local
+find checks paths and exec commands, grep and rg run no command | - | references/pass.md | `find` only touches paths your session may reach | local
 a full review reviews the whole PR, earlier threads kept by step 7 | - | references/pass.md | With `pass: a full review` | github: With `pass: a full review`, the whole PR
 a job's log too big is saved with pr-watch read job | - | references/pass.md | save it with `pr-watch read job` | local
 the pass ends at the head start-pass printed | - | references/pass.md | `--head` is always the head | github: `end-pass --head <head>`

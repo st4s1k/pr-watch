@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check reads Jira in as few calls as before 1.446.0
+
+- **Fixed** A check no longer reads the status comment of each ticket that Jira already shows done. Since 1.446.0 every old ticket with a merged PR asked for it at each check, so Read Jira took about 20 s in place of 5 s. Each Jira call in the speed log now names its call and, for a search, its page.
+
 ### A review reads any repo it needs, not only the ones in Settings
 
 - **Added** A review can read a repo that is not in Settings: `pr-watch read code <repo>[@<commit>] ...` takes a bare name (under the owner of your repos) or owner/repo, and a commit for a library pinned at one. The repo is cloned on first need into PR Watch's own folder, never yours, and dropped when nothing has read it for as many days as logs are kept. The review lock lists it as a repo read, with its commit linked. Reference repos work as before.

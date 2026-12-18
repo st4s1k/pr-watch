@@ -7,6 +7,7 @@ use crate::decision::Action;
 use crate::event::StepEvent;
 use crate::mover::{Note, Qa, EMPTY_NOTE, PAST, STUCK};
 use crate::path;
+use crate::read;
 use crate::rules::standin::{
     self, place_of, MainRun, OwnSubtask, Place, QaAnswer, StandIn, StandInInput,
 };
@@ -270,6 +271,26 @@ impl<'a> Owing<'a> {
         Ok(self.made(moved, status))
     }
 
+    fn declined(&self) -> bool {
+        let Owed { issue, point, .. } = self.owed;
+        let id = format!("{issue}:{point}");
+        self.before.is_some_and(|flag| {
+            flag["declined"]
+                .as_array()
+                .is_some_and(|list| list.iter().any(|one| *one == id.as_str()))
+        })
+    }
+
+    fn done_in_jira(&self, status: &str) -> Option<Turned> {
+        (self.at.category == read::DONE && !self.carries).then(|| {
+            Turned::quiet(if path::plain(&self.at.status) == path::plain(status) {
+                Turn::At(status.to_string())
+            } else {
+                Turn::Passed
+            })
+        })
+    }
+
     pub fn decide(&self, known: &Known) -> Result<Turned, Need> {
         let Owed { issue, point, .. } = self.owed;
         let row: &str = if self.carries { "merge" } else { point };
@@ -281,12 +302,7 @@ impl<'a> Owing<'a> {
         let mine = self
             .before
             .filter(|flag| flag["issue"] == issue.as_str() && flag["point"] == *point);
-        let id = format!("{issue}:{point}");
-        if self.before.is_some_and(|flag| {
-            flag["declined"]
-                .as_array()
-                .is_some_and(|list| list.iter().any(|one| *one == id.as_str()))
-        }) {
+        if self.declined() {
             return Ok(Turned::quiet(Turn::Passed));
         }
         let at = self.at;
@@ -305,6 +321,9 @@ impl<'a> Owing<'a> {
                 }
             }
             return Ok(Turned::quiet(Turn::Holds(stuck.clone())));
+        }
+        if let Some(turned) = self.done_in_jira(status) {
+            return Ok(turned);
         }
         let (status, how, standin_checked) =
             match self.standin_step(known, columns, status, mine)? {

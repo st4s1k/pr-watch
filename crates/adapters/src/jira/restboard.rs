@@ -137,12 +137,12 @@ impl RestBoard {
 
     fn search_pages(jira: &Jira, jql: &str, fields: &[&str]) -> Result<Vec<Value>, Fail> {
         let (mut found, mut token) = (Vec::new(), None::<String>);
-        for _ in 0..PAGES {
+        for number in 1..=PAGES {
             let mut body = json!({"jql": jql, "fields": fields, "maxResults": 100});
             if let Some(token) = &token {
                 body["nextPageToken"] = json!(token);
             }
-            let page = jira.search(&body)?;
+            let page = jira.search(&body, number)?;
             let listed = page["issues"].as_array().ok_or_else(|| Fail::Failed {
                 status: None,
                 line: "Jira's search answered with no list of issues".into(),
@@ -553,11 +553,14 @@ impl TicketBoard for RestBoard {
 
     fn search_text(&self, query: &str, max_results: usize) -> Result<Vec<Ticket>, Fail> {
         let jql = format!("text ~ {}", Self::quoted(&Self::quoted(query)));
-        let found = self.jira()?.search(&json!({
-            "jql": jql,
-            "fields": ["summary", "status"],
-            "maxResults": max_results
-        }))?;
+        let found = self.jira()?.search(
+            &json!({
+                "jql": jql,
+                "fields": ["summary", "status"],
+                "maxResults": max_results
+            }),
+            1,
+        )?;
         found["issues"]
             .as_array()
             .into_iter()
@@ -585,11 +588,14 @@ impl TicketBoard for RestBoard {
             ),
             None => format!("{scope}statusCategory != Done ORDER BY updated DESC"),
         };
-        let found = self.jira()?.search(&json!({
-            "jql": jql,
-            "fields": ["summary", "status", "assignee"],
-            "maxResults": max_results
-        }))?;
+        let found = self.jira()?.search(
+            &json!({
+                "jql": jql,
+                "fields": ["summary", "status", "assignee"],
+                "maxResults": max_results
+            }),
+            1,
+        )?;
         found["issues"]
             .as_array()
             .into_iter()
@@ -607,11 +613,14 @@ impl TicketBoard for RestBoard {
             || format!("project = {project}"),
             |key| format!("parent = {key}"),
         );
-        let found = self.jira()?.search(&json!({
-            "jql": format!("{place} AND creator = currentUser() AND created >= -10m"),
-            "fields": ["summary", "parent"],
-            "maxResults": 50
-        }))?;
+        let found = self.jira()?.search(
+            &json!({
+                "jql": format!("{place} AND creator = currentUser() AND created >= -10m"),
+                "fields": ["summary", "parent"],
+                "maxResults": 50
+            }),
+            1,
+        )?;
         found["issues"]
             .as_array()
             .into_iter()
@@ -637,11 +646,14 @@ impl TicketBoard for RestBoard {
         if !issue_type.is_empty() {
             let _ = write!(jql, " AND issuetype = \"{issue_type}\"");
         }
-        let page = self.jira()?.search(&json!({
-            "jql": jql,
-            "fields": ["status"],
-            "maxResults": 100
-        }))?;
+        let page = self.jira()?.search(
+            &json!({
+                "jql": jql,
+                "fields": ["status"],
+                "maxResults": 100
+            }),
+            1,
+        )?;
         page["issues"]
             .as_array()
             .into_iter()

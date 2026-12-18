@@ -14,12 +14,16 @@ use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
 
+mod call;
 mod restboard;
+
+use call::JiraCall;
 
 pub use restboard::RestBoard;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const LONG: Duration = Duration::from_secs(60);
+const SEARCH: &str = "/rest/api/3/search/jql";
 
 #[derive(Clone)]
 struct Login {
@@ -170,15 +174,13 @@ impl Jira {
         }
     }
 
-    fn answer(&self, request: RequestBuilder, limit: Duration) -> Result<Vec<u8>, Fail> {
-        let span = tracing::info_span!(
-            target: "spans",
-            "jira.call",
-            status = tracing::field::Empty,
-            ok = tracing::field::Empty,
-            why = tracing::field::Empty
-        )
-        .entered();
+    fn answer(
+        &self,
+        call: &JiraCall,
+        request: RequestBuilder,
+        limit: Duration,
+    ) -> Result<Vec<u8>, Fail> {
+        let span = call.span();
         match self.read_answer(request, limit) {
             Ok(reply) => {
                 Self::record_span(&span, Some(reply.status), true, None);
@@ -191,15 +193,13 @@ impl Jira {
         }
     }
 
-    fn answer_json(&self, request: RequestBuilder, limit: Duration) -> Result<Value, Fail> {
-        let span = tracing::info_span!(
-            target: "spans",
-            "jira.call",
-            status = tracing::field::Empty,
-            ok = tracing::field::Empty,
-            why = tracing::field::Empty
-        )
-        .entered();
+    fn answer_json(
+        &self,
+        call: &JiraCall,
+        request: RequestBuilder,
+        limit: Duration,
+    ) -> Result<Value, Fail> {
+        let span = call.span();
         let reply = match self.read_answer(request, limit) {
             Ok(reply) => reply,
             Err(err) => {
@@ -298,29 +298,28 @@ impl Jira {
             self.http.get(format!("{}{path}", self.site)),
             "application/json",
         );
-        self.answer_json(request, TIMEOUT)
+        self.answer_json(&JiraCall::of("GET", path), request, TIMEOUT)
     }
 
     fn text(&self, path: &str, accept: &str) -> Result<String, Fail> {
         let request = self.asking(self.http.get(format!("{}{path}", self.site)), accept);
-        let body = self.answer(request, LONG)?;
+        let body = self.answer(&JiraCall::of("GET", path), request, LONG)?;
         Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
     fn bytes(&self, path: &str) -> Result<Vec<u8>, Fail> {
         let request = self.asking(self.http.get(format!("{}{path}", self.site)), "*/*");
-        self.answer(request, LONG)
+        self.answer(&JiraCall::of("GET", path), request, LONG)
     }
 
-    fn search(&self, body: &Value) -> Result<Value, Fail> {
+    fn search(&self, body: &Value, page: usize) -> Result<Value, Fail> {
         let request = self
             .asking(
-                self.http
-                    .post(format!("{}/rest/api/3/search/jql", self.site)),
+                self.http.post(format!("{}{SEARCH}", self.site)),
                 "application/json",
             )
             .json(body);
-        self.answer_json(request, TIMEOUT)
+        self.answer_json(&JiraCall::of("POST", SEARCH).page(page), request, TIMEOUT)
     }
 
     fn post(&self, path: &str, body: &Value) -> Result<Value, Fail> {
@@ -330,7 +329,7 @@ impl Jira {
                 "application/json",
             )
             .json(body);
-        self.answer_json(request, TIMEOUT)
+        self.answer_json(&JiraCall::of("POST", path), request, TIMEOUT)
     }
 
     fn put(&self, path: &str, body: &Value) -> Result<Value, Fail> {
@@ -340,7 +339,7 @@ impl Jira {
                 "application/json",
             )
             .json(body);
-        self.answer_json(request, TIMEOUT)
+        self.answer_json(&JiraCall::of("PUT", path), request, TIMEOUT)
     }
 
     fn log_request(&self, key: &TicketKey, request: &Value) -> Result<Wrote, Fail> {

@@ -904,7 +904,8 @@ mod code_shape {
             .collect()
     }
 
-    const PARENT_READS: [(&str, usize); 11] = [
+    const PARENT_READS: [(&str, usize); 12] = [
+        ("crates/testkit/src/jirasearch.rs", 1),
         ("crates/features/tickets/src/auto.rs", 1),
         ("crates/features/tickets/src/children.rs", 1),
         ("crates/features/tickets/src/claims.rs", 2),

@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use crate::jirasearch::JiraSearch;
+
 #[derive(Clone, Debug)]
 pub struct Seen {
     pub method: String,
@@ -32,14 +34,22 @@ pub struct FakeJira {
 
 impl FakeJira {
     pub fn start(routes: &[(&str, &str)]) -> FakeJira {
-        Self::serve(None, routes)
+        Self::serve(None, routes, None)
     }
 
     pub fn start_in(folder: PathBuf, routes: &[(&str, &str)]) -> FakeJira {
-        Self::serve(Some(folder), routes)
+        Self::serve(Some(folder), routes, None)
     }
 
-    fn serve(folder: Option<PathBuf>, routes: &[(&str, &str)]) -> FakeJira {
+    pub fn start_searching(routes: &[(&str, &str)], search: JiraSearch) -> FakeJira {
+        Self::serve(None, routes, Some(search))
+    }
+
+    fn serve(
+        folder: Option<PathBuf>,
+        routes: &[(&str, &str)],
+        search: Option<JiraSearch>,
+    ) -> FakeJira {
         let listener =
             TcpListener::bind("127.0.0.1:0").unwrap_or_else(|why| panic!("a free port: {why}"));
         let url = format!(
@@ -55,6 +65,7 @@ impl FakeJira {
                 .collect(),
         );
         let folder = Arc::new(folder);
+        let search = Arc::new(search);
         let seen = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
         let server = {
@@ -64,9 +75,21 @@ impl FakeJira {
                     if stop.load(Ordering::SeqCst) {
                         break;
                     }
-                    let (routes, folder, seen) =
-                        (Arc::clone(&routes), Arc::clone(&folder), Arc::clone(&seen));
-                    thread::spawn(move || answer(stream, &routes, folder.as_deref(), &seen));
+                    let (routes, folder, search, seen) = (
+                        Arc::clone(&routes),
+                        Arc::clone(&folder),
+                        Arc::clone(&search),
+                        Arc::clone(&seen),
+                    );
+                    thread::spawn(move || {
+                        answer(
+                            stream,
+                            &routes,
+                            folder.as_deref(),
+                            search.as_ref().as_ref(),
+                            &seen,
+                        );
+                    });
                 }
             })
         };
@@ -217,11 +240,27 @@ fn answer(
     mut stream: TcpStream,
     routes: &[(String, String)],
     folder: Option<&Path>,
+    search: Option<&JiraSearch>,
     seen: &Mutex<Vec<Seen>>,
 ) {
     let Some(request) = read_request(&mut stream) else {
         return;
     };
+    if let Some(search) = search.filter(|search| search.answers(&request)) {
+        let said = search.answer(&request.body);
+        seen.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(request);
+        crate::http::HttpReply::write(
+            &mut stream,
+            "200 OK",
+            "application/json",
+            &[],
+            said.as_bytes(),
+            None,
+        );
+        return;
+    }
     let key = route_of(routes, &request);
     let mut log = seen
         .lock()

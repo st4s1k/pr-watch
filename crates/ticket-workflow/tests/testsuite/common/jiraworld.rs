@@ -61,6 +61,115 @@ pub fn board() -> Vec<(String, String)> {
     ]
 }
 
+pub struct Desk {
+    pub issues: Vec<Value>,
+    pub merged: Vec<String>,
+}
+
+impl Desk {
+    pub fn like_the_maintainers() -> Desk {
+        let open = [
+            ("In Progress", "indeterminate"),
+            ("Pending", "indeterminate"),
+            ("Pending", "indeterminate"),
+            ("Ready to Test", "indeterminate"),
+            ("Ready to Test", "indeterminate"),
+            ("Ready to Test", "indeterminate"),
+        ];
+        let mut issues = Vec::new();
+        for n in 1..=80 {
+            let (status, sprint) = match open.get(n - 1) {
+                Some(status) => (*status, "active"),
+                None if n <= 74 => (("Closed", "done"), "closed"),
+                None => (("Verified on Dev", "indeterminate"), "active"),
+            };
+            issues.push(issue(
+                &format!("PRJ-{n}"),
+                "A story",
+                "Story",
+                status,
+                Some(sprint),
+            ));
+        }
+        for n in 81..=187 {
+            let mut one = issue(
+                &format!("PRJ-{n}"),
+                "A subtask",
+                "Sub-task",
+                ("Closed", "done"),
+                Some("closed"),
+            );
+            one["fields"]["parent"] = json!({"key": format!("PRJ-{}", 1 + (n - 81) % 80), "fields": {"issuetype": {"name": "Story", "subtask": false}}});
+            issues.push(one);
+        }
+        let merged = (7..=29)
+            .chain(87..=111)
+            .map(|n| format!("PRJ-{n}"))
+            .collect();
+        Desk { issues, merged }
+    }
+
+    pub fn routes(&self) -> Vec<(String, String)> {
+        let mut routes = base(&[]);
+        routes.retain(|(route, _)| route != SEARCH);
+        routes.extend(board());
+        for one in &self.issues {
+            let key = one["key"].as_str().unwrap_or_default();
+            routes.push((
+                format!("GET /rest/api/3/issue/{key}/comment"),
+                r#"{"comments": [], "total": 0}"#.into(),
+            ));
+        }
+        routes
+    }
+
+    pub fn start(&self, heavy_page: usize) -> FakeJira {
+        let routes = self.routes();
+        let list: Vec<(&str, &str)> = routes
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
+        FakeJira::start_searching(
+            &list,
+            testkit::JiraSearch::of(SEARCH, self.issues.clone(), "me-id", heavy_page),
+        )
+    }
+
+    pub fn seed(&self, s: &Sandbox) {
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        for key in &self.merged {
+            prw_store::keep::Keep::on(&db)
+                .note_put(prw_pr::pictures::MERGED_NOTE, key, "orders#1")
+                .unwrap();
+        }
+    }
+}
+
+pub fn calls_by_kind(jira: &FakeJira) -> Vec<(String, usize)> {
+    let mut counted: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for seen in jira.seen() {
+        let bare = seen.path.split('?').next().unwrap_or_default();
+        let shape: Vec<&str> = bare
+            .split('/')
+            .map(|part| {
+                if part.starts_with("PRJ-") {
+                    "{key}"
+                } else {
+                    part
+                }
+            })
+            .collect();
+        let asked: Value = serde_json::from_str(&seen.body).unwrap_or_default();
+        let fields = asked["fields"].as_array().map_or(String::new(), |list| {
+            format!(" {}", Value::Array(list.clone()))
+        });
+        *counted
+            .entry(format!("{} {}{fields}", seen.method, shape.join("/")))
+            .or_default() += 1;
+    }
+    counted.into_iter().collect()
+}
+
 pub fn start(routes: &[(String, String)]) -> FakeJira {
     let list: Vec<(&str, &str)> = routes
         .iter()

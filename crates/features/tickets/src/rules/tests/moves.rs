@@ -60,6 +60,24 @@ fn a_slot_reads_its_columns_before_anything_else() {
 }
 
 #[test]
+fn a_ticket_done_in_jira_asks_jira_for_nothing_more() {
+    let closed = Standing {
+        status: "Closed".into(),
+        category: "done".into(),
+    };
+    let rows = vec![
+        ("merge", (Some("Closed".into()), "auto".to_string())),
+        ("story", (Some("Ready to Test".into()), "ask".to_string())),
+    ];
+    let story = owed("story");
+    let turned = owing(&story, &rows, None, &closed).decide(&read_columns());
+    assert_eq!(turned.map(|one| one.turn), Ok(Turn::Passed));
+    let merge = owed("merge");
+    let turned = owing(&merge, &rows, None, &closed).decide(&read_columns());
+    assert_eq!(turned.map(|one| one.turn), Ok(Turn::At("Closed".into())));
+}
+
+#[test]
 fn with_the_start_row_at_a_dash_a_started_session_moves_nothing() {
     let (one, at) = (owed("start"), in_progress());
     let rows = vec![("start", (None, "auto".to_string()))];

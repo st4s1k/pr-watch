@@ -107,7 +107,11 @@ fn jira_call_span_records_status_ok_and_why() {
     fs::create_dir_all(state_timeout.logs()).unwrap();
     let ((), timeout_lines) = Spans::caught(&state_timeout, || {
         let req = slow_jira.http.get(format!("{}/slow", slow_jira.site()));
-        let _ = slow_jira.answer(req, Duration::from_millis(50));
+        let _ = slow_jira.answer(
+            &JiraCall::of("GET", "/slow"),
+            req,
+            Duration::from_millis(50),
+        );
     });
     let _ = handle.join();
     let _ = fs::remove_dir_all(&root);
@@ -119,6 +123,52 @@ fn jira_call_span_records_status_ok_and_why() {
     );
     assert_eq!(timeout_lines[0]["ok"], false);
     assert_eq!(timeout_lines[0]["why"], "timeout");
+}
+
+#[test]
+fn jira_call_span_names_its_call_and_search_page() {
+    use prw_core::spans::Spans;
+
+    let root = std::env::temp_dir().join(format!("prw-jira-kind-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let state = StateDir::new(root.clone());
+    let fake = testkit::FakeJira::start(&[
+        ("GET /rest/api/3/issue/PRJ-7", "{}"),
+        ("GET /rest/api/3/field", "[]"),
+        ("GET /rest/agile/1.0/board/42/configuration", "{}"),
+        ("POST /rest/api/3/search/jql", "{\"issues\":[]}"),
+    ]);
+    let jira = Jira::with_client(
+        &fake.url,
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::client().unwrap(),
+    );
+
+    let ((), lines) = Spans::caught(&state, || {
+        let _ = jira.get("/rest/api/3/issue/PRJ-7?fields=status,assignee");
+        let _ = jira.search(&serde_json::json!({"jql": "key in (PRJ-7)"}), 2);
+        let _ = jira.get("/rest/api/3/field");
+        let _ = jira.get("/rest/agile/1.0/board/42/configuration");
+    });
+    let _ = fs::remove_dir_all(&root);
+
+    assert_eq!(lines.len(), 4, "{lines:?}");
+    assert_eq!(lines[0]["kind"], "GET /rest/api/3/issue/{key}");
+    assert!(lines[0].get("page").is_none(), "{:?}", lines[0]);
+    assert_eq!(lines[1]["kind"], "POST /rest/api/3/search/jql");
+    assert_eq!(lines[1]["page"], 2);
+    assert_eq!(lines[2]["kind"], "GET /rest/api/3/field");
+    assert_eq!(
+        lines[3]["kind"],
+        "GET /rest/agile/1.0/board/{n}/configuration"
+    );
+    let raw = serde_json::to_string(&lines).unwrap();
+    assert!(!raw.contains("PRJ-7"), "{raw}");
+    assert!(!raw.contains("127.0.0.1"), "{raw}");
 }
 
 #[test]
@@ -147,7 +197,7 @@ fn jira_drop_cut_and_timeout_are_network_failures() {
             "application/json",
         );
         let err = jira
-            .answer_json(req, limit)
+            .answer_json(&JiraCall::of("GET", path), req, limit)
             .expect_err(&format!("{name} must fail"));
         assert!(err.is_network(), "{name}: {err:?}");
         assert!(

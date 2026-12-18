@@ -90,6 +90,30 @@ fn rest_board_edits_a_comment_quietly_only_when_asked_to() {
     );
 }
 
+#[test]
+fn a_batch_jira_cuts_at_50_is_read_whole_in_its_2_pages_and_no_more() {
+    let issues: Vec<Value> = (1..=100)
+        .map(|n| sample_issue(&format!("PRJ-{n}"), "One"))
+        .collect();
+    let jira = FakeJira::start_searching(
+        &[],
+        testkit::JiraSearch::of("POST /rest/api/3/search/jql", issues, "me-id", 50),
+    );
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let keys: Vec<TicketKey> = (1..=100).map(|n| tk(&format!("PRJ-{n}"))).collect();
+
+    let read = board.read_tickets(&keys, TicketScope::Print);
+
+    assert_eq!(read.len(), 100);
+    assert!(
+        read.iter()
+            .all(|one| matches!(&one.result, Ok(Some(ticket)) if ticket.key == one.key)),
+        "{:?}",
+        read.iter().map(|one| &one.result).collect::<Vec<_>>()
+    );
+    assert_eq!(jira.seen().len(), 2, "{:?}", jira.seen());
+}
+
 fn tk(key: &str) -> TicketKey {
     key.parse().unwrap()
 }

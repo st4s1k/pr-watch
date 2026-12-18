@@ -1874,3 +1874,44 @@ fn slow_server_keeps_cards_without_pausing_when_repo_sleeps() {
     );
     server.stop();
 }
+
+mod jira_calls {
+    use super::common::jiraworld::{calls_by_kind, check, sandbox, Desk};
+    use serde_json::json;
+
+    const HEAVY_PAGE: usize = 50;
+
+    #[test]
+    fn a_check_of_187_tickets_asks_jira_only_for_the_pages_it_has() {
+        let desk = Desk::like_the_maintainers();
+        let jira = desk.start(HEAVY_PAGE);
+        let s = sandbox(&jira, &json!({}));
+        desk.seed(&s);
+
+        check(&s);
+
+        let counted = calls_by_kind(&jira);
+        let total: usize = counted.iter().map(|(_, n)| n).sum();
+        let of = |kind: &str| {
+            counted
+                .iter()
+                .filter(|(name, _)| name.starts_with(kind))
+                .map(|(_, n)| n)
+                .sum::<usize>()
+        };
+        let mine_pages = desk.issues.len().div_ceil(HEAVY_PAGE);
+        let fixed = [
+            "myself",
+            "field",
+            "project statuses",
+            "all statuses",
+            "sprint",
+            "board configuration",
+            "family page",
+        ]
+        .len();
+        assert!(total <= mine_pages + fixed, "{total} calls: {counted:#?}");
+        assert!(of("GET /rest/api/3/field") <= 1, "{counted:#?}");
+        assert_eq!(of("GET /rest/api/3/issue/{key}/comment"), 0, "{counted:#?}");
+    }
+}

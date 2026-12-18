@@ -54,9 +54,9 @@ impl PushNotes {
         }
     }
 
-    pub fn line(&self, state: Pr, head: &str) -> Value {
+    pub fn line(&self, state: Pr, head: &str, held: bool) -> Value {
         let mut push = json!({"on": self.auto});
-        let hold = if state == Pr::Staged {
+        let hold = if state == Pr::Staged && held {
             Some("Fixes staged, waiting for you: Auto-push is off".to_string())
         } else if state == Pr::Pushing && !self.hold.is_empty() {
             Some(format!("Fixes staged, the push waits: {}", self.hold))

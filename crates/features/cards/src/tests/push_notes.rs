@@ -19,7 +19,7 @@ fn notes(lost: &str, rebase: Value) -> PushNotes {
 
 #[test]
 fn a_push_lost_at_this_head_says_not_pushed_pushed_meanwhile() {
-    let line = notes(HEAD, Value::Null).line(Pr::Fixing, HEAD);
+    let line = notes(HEAD, Value::Null).line(Pr::Fixing, HEAD, true);
     assert_eq!(
         line["line"],
         json!({"text": "not pushed: pushed meanwhile", "needs": false})
@@ -28,7 +28,7 @@ fn a_push_lost_at_this_head_says_not_pushed_pushed_meanwhile() {
 
 #[test]
 fn a_push_lost_at_an_older_head_says_nothing() {
-    let line = notes("0123456789", Value::Null).line(Pr::Fixing, HEAD);
+    let line = notes("0123456789", Value::Null).line(Pr::Fixing, HEAD, true);
     assert_eq!(line, json!({"on": true}));
 }
 

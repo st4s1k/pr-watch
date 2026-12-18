@@ -17,7 +17,7 @@ use crate::engine::{
 use crate::fact::{Fact, BEFORE_FACT, CALLED_FOR};
 use crate::items::{ItemRow, DETAIL};
 use crate::jobs::Job;
-use crate::picture::{Mark, Picture};
+use crate::picture::{Mark, Picture, StagedFlags};
 use crate::pr::Pr;
 use crate::refusal::Refusal;
 use crate::waits::Held;
@@ -135,10 +135,12 @@ impl<'a> Look<'a> {
             && keep::Keep::on(self.conn)
                 .note_get(STAGED_UNREAD, key)?
                 .is_some();
-        picture.staged.hold_push = !(self.auto_work.push
-            && keep::Keep::on(self.conn)
+        picture.staged.hold_push = StagedFlags::held(
+            self.auto_work.push,
+            keep::Keep::on(self.conn)
                 .switch(key, "auto_push")?
-                .unwrap_or(false));
+                .unwrap_or(false),
+        );
         self.merge_facts(&mut picture)?;
         Ok(picture)
     }

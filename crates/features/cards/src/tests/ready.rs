@@ -352,3 +352,146 @@ fn a_call_made_by_a_session_or_leftover_files_keeps_its_own_text() {
         "The check session handed it to you: your_call"
     );
 }
+
+struct StagedRow {
+    card: Card,
+    pr_watch_pushes: bool,
+}
+
+impl StagedRow {
+    fn new(global: bool, own: bool) -> StagedRow {
+        let dir = std::env::temp_dir().join(format!(
+            "prw-cards-pushwho-{}-{global}-{own}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let state_dir = prw_types::statedir::StateDir::new(&dir);
+        prw_core::config::Settings::put(
+            &state_dir,
+            &["auto_push", "on"],
+            serde_json::json!(global),
+        )
+        .unwrap();
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+        let mut reg = prw_store::registry::Registry::default();
+        prw_pr::register(&mut reg);
+        let now = prw_types::clock::parse("2026-12-06T12:00:00Z").unwrap();
+        let key = "orders#167";
+        let pic = Picture {
+            key: key.into(),
+            mine: true,
+            head: "abc1234".parse().ok(),
+            ..Picture::default()
+        };
+        prw_store::keep::Keep::on(&conn)
+            .put_picture(
+                prw_pr::engine::PR,
+                key,
+                now,
+                &serde_json::to_string(&pic).unwrap(),
+            )
+            .unwrap();
+        prw_pr::engine::PrivateHead::set(&conn, key, "abc1234").unwrap();
+        prw_store::keep::Keep::on(&conn)
+            .put_staged(
+                key,
+                &prw_store::keep::Staged {
+                    folder: "folder".into(),
+                    head: None,
+                    read: None,
+                },
+                now,
+            )
+            .unwrap();
+        prw_store::keep::Keep::on(&conn)
+            .put_switch(key, "auto_push", own)
+            .unwrap();
+        let mut ctx = prw_pr::engine::Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now,
+            auto_work: prw_store::check::AutoWork::default(),
+            auto_branch: prw_store::check::AutoBranch::default(),
+        };
+        prw_pr::request::PullRequest::first_seen(
+            &mut ctx,
+            key,
+            prw_pr::event::PrEvent::SeenDraft,
+            Pr::Draft,
+        )
+        .unwrap();
+        for (to, who) in [
+            (Pr::InReview, prw_core::table::Who::You),
+            (Pr::Fixing, prw_core::table::Who::App),
+            (Pr::Staged, prw_core::table::Who::ANY_SESSION),
+        ] {
+            let pr = prw_pr::request::PullRequest::load(&ctx, key).unwrap();
+            pr.enter(&mut ctx, to, who, "step").unwrap();
+        }
+        let settings = prw_core::config::Settings::of(&state_dir);
+        let seen = prw_pr::look::Look::new(&conn, &reg, &state_dir, &settings, now)
+            .picture(key)
+            .unwrap();
+        let pr_watch_pushes = Pr::Staged.answer(prw_pr::fact::Fact::first(&seen)).moves();
+        let card = Card::all_in(&conn, &reg, &state_dir)
+            .unwrap()
+            .into_iter()
+            .next()
+            .unwrap();
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+        StagedRow {
+            card,
+            pr_watch_pushes,
+        }
+    }
+
+    fn check(global: bool, own: bool) {
+        let row = StagedRow::new(global, own);
+        let found = points(&row.card, 1);
+        let local: Vec<_> = found.iter().filter(|p| p["kind"] == "local").collect();
+        assert_eq!(local.len(), 1, "{found:?}");
+        let head = row.card.pic.head_str().to_string();
+        let line = row
+            .card
+            .push
+            .line(Pr::Staged, &head, row.card.pic.staged.hold_push);
+        if row.pr_watch_pushes {
+            assert_eq!(local[0]["owner"], "PR Watch", "{local:?}");
+            assert!(local[0]["act"].is_null(), "{local:?}");
+            assert!(line["holding"].is_null(), "{line}");
+        } else {
+            assert_eq!(local[0]["owner"], "you", "{local:?}");
+            assert_eq!(local[0]["act"], "Push", "{local:?}");
+            assert_eq!(local[0]["again"]["do"], "pr-push", "{local:?}");
+            assert_eq!(line["holding"], true, "{line}");
+            assert!(
+                line["says"].as_str().unwrap().contains("Auto-push is off"),
+                "{line}"
+            );
+        }
+        assert_eq!(row.card.pic.staged.hold_push, !row.pr_watch_pushes);
+    }
+}
+
+#[test]
+fn staged_fixes_with_both_switches_off_are_pushed_by_you() {
+    StagedRow::check(false, false);
+}
+
+#[test]
+fn staged_fixes_with_only_the_pr_switch_on_are_pushed_by_you() {
+    StagedRow::check(false, true);
+}
+
+#[test]
+fn staged_fixes_with_only_the_global_switch_on_are_pushed_by_you() {
+    StagedRow::check(true, false);
+}
+
+#[test]
+fn staged_fixes_with_both_switches_on_are_pushed_by_pr_watch() {
+    StagedRow::check(true, true);
+}

@@ -363,6 +363,12 @@ pub struct StagedFlags {
     pub hold_push: bool,
 }
 
+impl StagedFlags {
+    pub fn held(global_push: bool, own_switch: bool) -> bool {
+        !(global_push && own_switch)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TalkFlags {
     pub change_asked: bool,

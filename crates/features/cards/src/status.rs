@@ -248,7 +248,7 @@ impl<'a> Shown<'a> {
                 "id": fix.id,
                 "endedAt": (fix.ended_at > 0).then(|| clock::stamp(fix.ended_at)),
             })).collect::<Vec<_>>(),
-            "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, pic.head_str()),
+            "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, pic.head_str(), pic.staged.hold_push),
             "conflict": card.push.conflict_part(pic.head_str()), "fork": pic.branch_state.fork,
             "settle": card.items.settle(pic), "solve": null, "wait": card.merge.wait(pic.ticket.as_ref()),
             "fromReviewers": Team::new(card).json(), "steps": steps,

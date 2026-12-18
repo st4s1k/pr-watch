@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A staged fix names who pushes it
+
+- **Fixed** A card with staged fixes now says who pushes them, from both Auto-push switches: PR Watch when both are on, you (with a Push button) otherwise. Before, a PR whose own switch was on stayed stuck with no button once the global switch went off.
+
 ### The session guard refuses a Maven deploy named by its plugin
 
 - **Fixed** Build sessions can no longer ship through a Maven plugin name such as `maven-deploy-plugin:deploy`, a full `groupId:artifactId:version:deploy` goal, or a Gradle task path such as `:app:publish`.

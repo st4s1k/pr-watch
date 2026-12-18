@@ -6,7 +6,7 @@ use prw_pr::engine::{PrivateHead, PASS_MARK, QUESTIONS, STOPPED_FROM};
 use prw_pr::jobs::Job;
 use prw_pr::look::Look;
 use prw_pr::missing::Missing;
-use prw_pr::picture::{Mark, Picture, Thread};
+use prw_pr::picture::{Mark, Picture, StagedFlags, Thread};
 use prw_pr::pr::{def as pr_def, Pr, LEGACY_WAITS_FOR_GITHUB};
 use prw_settings::prauto::PrAuto;
 use prw_store::checkouts::FIX_STARTED;
@@ -339,7 +339,7 @@ impl Card {
             }
             card.auto_review =
                 PrAuto::of(conn, state_dir, &card.key, &card.pic.author, card.pic.mine);
-            card.pic.staged.hold_push = !(settings.auto_push() && card.push.auto);
+            card.pic.staged.hold_push = StagedFlags::held(settings.auto_push(), card.push.auto);
             let level =
                 prw_settings::level::Level::of_pr(conn, state_dir, &card.key, &card.pic.author);
             card.level = level.pass();

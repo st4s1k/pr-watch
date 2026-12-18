@@ -190,10 +190,10 @@ impl<'a> Ready<'a> {
             ));
         }
         if !self.card.review.lock_live && pic.reviewed() && self.card.state == Pr::Staged {
-            let (owner, act) = if self.card.push.auto {
-                ("PR Watch", None)
-            } else {
+            let (owner, act) = if pic.staged.hold_push {
                 ("you", Some(PUSH))
+            } else {
+                ("PR Watch", None)
             };
             let mut item = point(1, "local", "Fixes not pushed", owner, act);
             if act.is_some() {

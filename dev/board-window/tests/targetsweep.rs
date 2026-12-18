@@ -159,8 +159,12 @@ impl World for Fake {
         }
         Ok(cwds)
     }
-    fn free_gb(&self, _at: &Path) -> f64 {
-        self.free + Gives::back(&self.gives, false)
+    fn free_gb(&self, at: &Path) -> f64 {
+        let real = |path: &Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        if real(at).starts_with(real(&self.builds)) {
+            return self.builds_free_gb().unwrap_or(100.0);
+        }
+        self.free + Gives::back(&self.gives, false) + Gives::back(&self.gives, true)
     }
     fn now(&self) -> SystemTime {
         self.now
@@ -570,16 +574,8 @@ fn the_net_sweeps_a_twin_with_its_work_folder_and_one_without_only_when_idle() {
         free,
         ..idle(hours)
     };
-    TargetSweep::net_at(&w(23, 20.0), &tools, &roots);
-    assert!(
-        !work_dev.join("target").exists(),
-        "20 GB free: main-disk target goes"
-    );
-    assert!(
-        twin.join("target").exists() && alone.join("target").exists(),
-        "20 GB free on the main disk: builds-disk targets stay"
-    );
     TargetSweep::net_at(&w(23, 100.0), &tools, &roots);
+    assert!(work_dev.join("target").exists(), "100 GB free, 23 h idle");
     assert!(
         twin.join("target").exists(),
         "100 GB free, 23 h idle: builds-disk twin stays"
@@ -1335,7 +1331,7 @@ fn no_gain_and_compact_error_leave_compacted_mark_untouched() {
 }
 
 #[test]
-fn low_main_disk_spares_builds_disk_targets_and_active_state_protects_worktrees() {
+fn low_main_disk_takes_volume_targets_too_and_active_state_protects_worktrees() {
     let dir = temp("low-main-state");
     let tools = dir.join("clone/dev");
     let work = dir.join("pr-watch-work");
@@ -1366,8 +1362,8 @@ fn low_main_disk_spares_builds_disk_targets_and_active_state_protects_worktrees(
     );
     assert!(!dev.join("target").exists(), "main-disk target deleted");
     assert!(
-        dev_twin.join("target").exists(),
-        "a builds-disk twin gives the main disk nothing back, so it stays"
+        !dev_twin.join("target").exists(),
+        "the volume shares the main disk's space, so a target there frees it too"
     );
     assert!(
         bugfix.join("target").exists() && bugfix_twin.join("target").exists(),
@@ -2028,6 +2024,139 @@ fn a_hand_builds_folder_between_two_cargo_calls_keeps_its_target() {
     );
     assert_eq!(alive(&twins), [true, false, true]);
     assert!(hand.join("target").exists(), "the work folder's own target");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn on_the_volume(dir: &Path) -> (PathBuf, PathBuf) {
+    let volume = dir.join("volume");
+    let root = volume.join("pr-watch-work.noindex");
+    fs::create_dir_all(&root).unwrap();
+    let work = dir.join("pr-watch-work");
+    std::os::unix::fs::symlink(&root, &work).unwrap();
+    (volume, work)
+}
+
+#[test]
+fn a_low_volume_deletes_its_oldest_targets_to_the_goal_and_leaves_the_main_disk_alone() {
+    let dir = temp("volume-low");
+    let tools = dir.join("clone/dev");
+    let (volume, work) = on_the_volume(&dir);
+    let old = dir.join("pr-watch-work.noindex");
+    let five: Vec<PathBuf> = (1..=5)
+        .map(|n| full_folder(&work.join(format!("v{n}")), 9 - n))
+        .collect();
+    let main = [
+        full_folder(&old.join("m1"), 20),
+        full_folder(&old.join("m2"), 19),
+    ];
+    TargetSweep::net_at(
+        &Fake {
+            builds: volume,
+            builds_free: Some(9.0),
+            gives: gives(&five, 6.0, true),
+            ..idle(0)
+        },
+        &tools,
+        &[work, old],
+    );
+    assert_eq!(alive(&five), [false, false, true, true, true]);
+    assert_eq!(alive(&main), [true, true]);
+    let said = log(&tools);
+    assert!(
+        said.iter().any(|l| l.contains("builds disk 9 GB free")),
+        "{said:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_low_main_disk_deletes_oldest_first_across_the_disk_and_the_volume() {
+    let dir = temp("main-low-volume");
+    let tools = dir.join("clone/dev");
+    let (volume, work) = on_the_volume(&dir);
+    let old = dir.join("pr-watch-work.noindex");
+    let on_volume: Vec<PathBuf> = (1..=4)
+        .map(|n| full_folder(&work.join(format!("v{n}")), 9 - n))
+        .collect();
+    let main = [
+        full_folder(&old.join("m1"), 10),
+        full_folder(&old.join("m2"), 1),
+    ];
+    let mut gives = gives(&on_volume, 8.0, true);
+    gives.extend(self::gives(&main, 8.0, false));
+    TargetSweep::net_at(
+        &Fake {
+            free: 25.0,
+            builds: volume,
+            builds_free: Some(50.0),
+            gives,
+            ..idle(0)
+        },
+        &tools,
+        &[work, old],
+    );
+    assert_eq!(alive(&main), [false, true], "the newest full one stays");
+    assert_eq!(
+        alive(&on_volume),
+        [false, true, true, true],
+        "one volume target frees the main disk to its goal"
+    );
+    let said = log(&tools);
+    assert!(
+        said.iter().any(|l| l.contains("free disk 25 GB")),
+        "{said:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_main_disk_with_room_leaves_the_volume_targets_alone() {
+    let dir = temp("main-room-volume");
+    let tools = dir.join("clone/dev");
+    let (volume, work) = on_the_volume(&dir);
+    let three: Vec<PathBuf> = (1..=3)
+        .map(|n| full_folder(&work.join(format!("v{n}")), 9 - n))
+        .collect();
+    TargetSweep::net_at(
+        &Fake {
+            free: 31.0,
+            builds: volume,
+            builds_free: Some(40.0),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert_eq!(alive(&three), [true, true, true]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_low_volume_keeps_the_target_of_a_held_hand_build() {
+    let dir = temp("volume-hand");
+    let tools = dir.join("clone/dev");
+    let (volume, work) = on_the_volume(&dir);
+    let three = [
+        full_folder(&work.join("mine"), 9),
+        full_folder(&work.join("other"), 8),
+        full_folder(&work.join("newest"), 1),
+    ];
+    let real = fs::canonicalize(&three[0]).unwrap().display().to_string();
+    assert!(prw_dev::loops::handholds::HandHolds::put(
+        &tools.join("state"),
+        "mine",
+        &real
+    ));
+    TargetSweep::net_at(
+        &Fake {
+            builds: volume,
+            builds_free: Some(2.0),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert_eq!(alive(&three), [true, false, true]);
     let _ = fs::remove_dir_all(&dir);
 }
 

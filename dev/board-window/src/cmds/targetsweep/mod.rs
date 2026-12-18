@@ -10,7 +10,7 @@ pub use world::{Real, World};
 use crate::cmds::devhome::DevHome;
 use busy::Busy;
 use disk::Disk;
-use room::Room;
+use room::{Need, Room};
 
 use crate::buildsdisk::{CompactReport, COMPACTED_MARK, WASTE_GB};
 use crate::cmds::files::say;
@@ -72,7 +72,7 @@ struct Candidate {
     folder: PathBuf,
     target: PathBuf,
     why: String,
-    low: bool,
+    need: Need,
     kind: Kind,
     on_builds: bool,
 }
@@ -554,7 +554,7 @@ impl TargetSweep {
                 folder: clone.to_path_buf(),
                 target,
                 why: String::new(),
-                low: false,
+                need: Need::default(),
                 kind: Kind::Clone,
                 on_builds: false,
             })
@@ -606,7 +606,7 @@ impl TargetSweep {
                 on_builds: Room::on_builds(&target, &disk),
                 target,
                 why: String::new(),
-                low: false,
+                need: Need::default(),
                 kind: if ships { Kind::Waiting } else { Kind::Folder },
             }));
         }
@@ -633,9 +633,9 @@ impl TargetSweep {
             .enumerate()
             .filter(|(at, _)| !seeds.contains(at))
             .filter_map(|(_, mut c)| {
-                let (why, low) = room.why(c.on_builds, c.newest, now)?;
+                let (why, need) = room.why(c.on_builds, c.newest, now)?;
                 c.why = why;
-                c.low = low;
+                c.need = need;
                 Some(c)
             })
             .collect();
@@ -643,16 +643,11 @@ impl TargetSweep {
         picked
     }
 
-    fn delete_oldest(
-        w: &dyn World,
-        tools: &Path,
-        places: &[PathBuf],
-        picked: Vec<Candidate>,
-    ) -> Vec<String> {
+    fn delete_oldest(w: &dyn World, tools: &Path, picked: Vec<Candidate>) -> Vec<String> {
         let state = DevHome::of(tools).join("state");
         let mut said = vec![];
         for c in picked {
-            if c.low && Room::read(w, places).reached(c.on_builds) {
+            if c.need.any() && Room::read(w, tools).reached(c.need) {
                 continue;
             }
             let ok = if c.kind == Kind::Clone {
@@ -675,7 +670,7 @@ impl TargetSweep {
 
     pub fn net_at(w: &dyn World, tools: &Path, places: &[PathBuf]) -> String {
         let now = w.now();
-        let room = Room::read(w, places);
+        let room = Room::read(w, tools);
         let state = DevHome::of(tools).join("state");
         let mark = state.join("target-sweep.at");
         let mut said: Vec<String> = w
@@ -697,7 +692,7 @@ impl TargetSweep {
         let mut entries = Self::folder_candidates(w, tools, places, room.main < LOW_GB, &mut seen);
         entries.extend(Self::clone_candidates(w, tools, &mut seen));
         let picked = Self::picked(entries, &room, now);
-        said.extend(Self::delete_oldest(w, tools, places, picked));
+        said.extend(Self::delete_oldest(w, tools, picked));
         said.extend(worktrees::Worktrees::prune_at(
             w, tools, places, now, &mut seen,
         ));

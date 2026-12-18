@@ -58,6 +58,13 @@ own container, with an upper limit (quota) of 150 GB. The maintainer made it wit
 attach step. Lanes and hand builds both build there, each in its work folder's own `target`, so a warm clone always
 stays inside one volume. The compact, its waste count, its wait and the stuck-image steps go with the image.
 
+Then (2026-12-18, later still, a chat build added it). The volume shares the Mac's container with the main disk, so a
+delete on it raises the main disk's free space too. A target counts as on the volume by its real path, so the work
+link no longer hides it. The main disk's free space is read at the main checkout, never at the work folder (that now
+reads the volume). A low volume (free space is the smaller of its quota left and the container's) still takes only
+volume targets. A low main disk takes the volume's targets too, oldest first across both, up to the main disk's goal.
+The newest full target of each place and the holds stay.
+
 Why: an image gives no space back while it is mounted. From 12-14 to 12-17 builds waited 525 minutes for its compact,
 and two compacts gave back nothing. Writes of many small files were 3 to 4 times slower than on a volume. Hand builds
 stayed on the main disk and took it down to 12 GB free on 12-17.

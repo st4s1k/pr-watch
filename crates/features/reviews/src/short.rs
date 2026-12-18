@@ -124,12 +124,18 @@ impl Kind {
         Some((Self::find(kind)?, due.to_string()))
     }
 
-    pub fn wanted(&self, state_dir: &StateDir, rules: &Rules, picture: &Picture) -> Option<String> {
+    pub fn wanted(
+        &self,
+        conn: &Db,
+        state_dir: &StateDir,
+        rules: &Rules,
+        picture: &Picture,
+    ) -> Option<String> {
         let repo = PrKey::repo_of(&picture.key)?;
         if picture.mine || picture.flags.draft || picture.merged || picture.closed {
             return None;
         }
-        let level = Level::of(state_dir, repo, &picture.author);
+        let level = Level::of_pr(conn, state_dir, &picture.key, &picture.author);
         if level.level == "none" || !(self.on)(&level) || !rules.auto_on(state_dir, repo) {
             return None;
         }
@@ -169,7 +175,7 @@ impl Kind {
             }
             let picture = ctx.picture(&key)?;
             for kind in &KINDS {
-                let Some(due) = kind.wanted(state_dir, &rules, &picture) else {
+                let Some(due) = kind.wanted(ctx.conn, state_dir, &rules, &picture) else {
                     continue;
                 };
                 if kind.done(ctx.conn, &key, &due) {

@@ -313,7 +313,9 @@ impl Act {
             let wanted = Self::reviewable_for(ctx, &key, include_mine)
                 && match Kind::of(ctx.conn, &key) {
                     Some((kind, due)) => ctx.picture(&key).is_ok_and(|picture| {
-                        kind.wanted(state_dir, &rules, &picture).as_deref() == Some(due.as_str())
+                        kind.wanted(ctx.conn, state_dir, &rules, &picture)
+                            .as_deref()
+                            == Some(due.as_str())
                     }),
                     None => asked || retry || Self::by_itself(ctx, state_dir, &key),
                 };

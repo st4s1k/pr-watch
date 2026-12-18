@@ -7,6 +7,7 @@ use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
+use prw_settings::prauto::PrAuto;
 use prw_store::store::Db;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
@@ -131,7 +132,7 @@ impl<'a> SessionWords<'a> {
             .map(|claim| claim.head)
     }
 
-    fn reviewable(&self, repo: &Repo, pr: &PrKey, full: bool) -> Result<Facts, Failure> {
+    fn reviewable(&self, conn: &Db, repo: &Repo, pr: &PrKey, full: bool) -> Result<Facts, Failure> {
         let key = pr.to_string();
         let facts = self
             .reads
@@ -149,8 +150,9 @@ impl<'a> SessionWords<'a> {
                 "{key} is your own PR: its review is private"
             )));
         }
-        if Level::of(self.state_dir, repo.name.as_str(), facts.author.as_str()).level == "none"
-            && !full
+        if !full
+            && (PrAuto::switched_off(conn, &key)
+                || Level::of_pr(conn, self.state_dir, &key, facts.author.as_str()).level == "none")
         {
             return Err(refused(format!(
                 "{key} is not reviewed: only Review now reviews it"
@@ -169,7 +171,7 @@ impl<'a> SessionWords<'a> {
         full: bool,
     ) -> Said {
         let key = pr.to_string();
-        let facts = self.reviewable(repo, pr, full)?;
+        let facts = self.reviewable(ctx.conn, repo, pr, full)?;
         let head = head.unwrap_or(facts.head.as_str());
         Claim::take(
             ctx.conn,
@@ -190,13 +192,13 @@ impl<'a> SessionWords<'a> {
         full: bool,
     ) -> Said {
         let key = pr.to_string();
-        let facts = self.reviewable(repo, pr, full)?;
+        let facts = self.reviewable(ctx.conn, repo, pr, full)?;
         let since = ReviewPass::of(&key).news(ctx)?;
         let news = since.is_some();
         let retry = Entry::get(ctx.conn, &key)?.is_some_and(|e| e.retry);
         let picture = ctx.picture(&key).ok();
         let out_of_date = Act::out_of_date(ctx, &key, picture.as_ref());
-        let level = Level::of(self.state_dir, repo.name.as_str(), facts.author.as_str());
+        let level = Level::of_pr(ctx.conn, self.state_dir, &key, facts.author.as_str());
         let existing = match Claim::held(ctx.conn, &key, ctx.now)? {
             Some(claim) if claim.session == session && claim.head == facts.head.as_str() => {
                 Lock::get(ctx.conn, &key)?.filter(|lock| {

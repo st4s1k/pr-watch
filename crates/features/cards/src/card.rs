@@ -340,7 +340,8 @@ impl Card {
             card.auto_review =
                 PrAuto::of(conn, state_dir, &card.key, &card.pic.author, card.pic.mine);
             card.pic.staged.hold_push = !(settings.auto_push() && card.push.auto);
-            let level = prw_settings::level::Level::of(state_dir, &card.repo, &card.pic.author);
+            let level =
+                prw_settings::level::Level::of_pr(conn, state_dir, &card.key, &card.pic.author);
             card.level = level.pass();
             card.level_why = level.why;
             card.asking.set_groups(&settings, &card.repo);

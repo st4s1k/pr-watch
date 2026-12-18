@@ -110,7 +110,7 @@ impl<'a> EndPass<'a> {
                 ));
             }
             if let Some(why) =
-                Level::of(self.state_dir, repo.name.as_str(), &claim.author).refuses(ask.verdict)
+                Level::of_pr(ctx.conn, self.state_dir, &key, &claim.author).refuses(ask.verdict)
             {
                 return Err(refused(why));
             }
@@ -298,7 +298,7 @@ impl<'a> EndPass<'a> {
     ) -> Result<Option<StopCause>, Error> {
         let key = pr.to_string();
         let facts = self.reads.facts(repo, pr.number())?;
-        let level = Level::of(self.state_dir, repo.name.as_str(), &claim.author);
+        let level = Level::of_pr(ctx.conn, self.state_dir, &key, &claim.author);
         let early = ask.no_mark.then(|| {
             if facts.head.as_str() == claim.head {
                 StopCause::Unknown
@@ -405,7 +405,7 @@ impl<'a> EndPass<'a> {
     ) -> Result<bool, Error> {
         let head = &facts.head;
         let key = &pr.to_string();
-        let level = Level::of(self.state_dir, repo.name.as_str(), &claim.author);
+        let level = Level::of_pr(ctx.conn, self.state_dir, key, &claim.author);
         let (event, body) = match ask.verdict.as_str() {
             "comment" => (
                 ReviewEvent::Comment,

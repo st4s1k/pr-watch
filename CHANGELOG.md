@@ -15,6 +15,10 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** Main's red or green dot, its "main went red" and "main is green again" notices, and the stop of a PR's check session while main is red now follow the newest run of each check on main. A failed job run again that passes turns main green at the next check, and a later red run on a green commit turns it red. Before, the answer was kept until main got a new commit.
 
+### A PR whose Auto review you switched on is reviewed even when its repo's rule says none
+
+- **Fixed** A PR with Auto review switched on in its card no longer sits in Queued when its repo's rule says no review. It is reviewed at the level the next rule gives, and a PR switched off is never started by itself.
+
 ### A settings file that cannot be read is never written over
 
 - **Fixed** A saved setting that meets a config.json it cannot read now says it was not saved and leaves the file as it is. At start the app takes the settings from config.json.bak when config.json is broken.

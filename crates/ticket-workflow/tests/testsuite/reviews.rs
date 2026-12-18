@@ -5602,6 +5602,67 @@ mod reviews_second_pass_words {
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
+    fn switch_card(w: &World, number: u32, on: bool) {
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        prw_store::keep::Keep::on(&db)
+            .put_switch(&format!("orders#{number}"), "auto_review", on)
+            .unwrap();
+    }
+
+    #[test]
+    fn a_pr_switched_on_in_a_repo_whose_rule_says_none_is_reviewed_at_the_global_level() {
+        let w = world(
+            r#"}], "review_level": "full", "rules": [{"repo": "orders", "review_level": "none"}]}"#,
+            1,
+        );
+        switch_card(&w, 201, true);
+        check(&w, T1);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
+        let run = start_pass(&w, "201", false);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert!(run.out.contains("review level: full"), "{}", run.out);
+    }
+
+    #[test]
+    fn a_pr_switched_off_is_never_started_by_itself_whatever_the_rule_says() {
+        let w = world(
+            r#"}], "rules": [{"repo": "orders", "review_level": "comments"}]}"#,
+            4,
+        );
+        switch_card(&w, 201, false);
+        check(&w, T1);
+        assert_eq!(
+            running(&w),
+            [
+                session_id(Kind::Review, "", "orders", "202"),
+                session_id(Kind::Review, "", "orders", "204"),
+            ]
+        );
+        let now = prw(&w, T1, &["review-now", "orders", "201"]);
+        assert_eq!(now.code, 0, "{}", now.err);
+        let refused = start_pass(&w, "201", false);
+        assert_eq!(refused.code, 1);
+        assert!(
+            refused.err.contains("only Review now reviews it"),
+            "{}",
+            refused.err
+        );
+        let run = start_pass(&w, "201", true);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    #[test]
+    fn a_pr_in_a_repo_whose_rule_says_none_with_no_switch_is_not_queued() {
+        let w = world(
+            r#"}], "rules": [{"repo": "orders", "review_level": "none"}]}"#,
+            1,
+        );
+        check(&w, T1);
+        assert_eq!(running(&w), Vec::<String>::new());
+        let refused = start_pass(&w, "201", false);
+        assert_eq!(refused.code, 1);
+    }
+
     #[test]
     fn automatic_review_queues_only_what_the_winning_level_starts() {
         let w = world(r#", "auto_review": false}]}"#, 4);

@@ -1,4 +1,6 @@
 use prw_core::config::Settings;
+use prw_store::{keep, store};
+use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
 use crate::effective;
@@ -14,6 +16,13 @@ pub enum RuleKind {
     Author,
     #[default]
     Everyone,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reading {
+    Rules,
+    SwitchAsks,
+    SwitchOn,
 }
 
 pub struct LevelExtras {
@@ -95,14 +104,23 @@ fn applies(config: &Value, own: Option<&Value>, rule: &Value, repo: &str, login:
 
 impl Level {
     pub fn of(state_dir: &StateDir, repo: &str, author: &str) -> Level {
-        Self::resolve(state_dir, repo, author, false)
+        Self::resolve(state_dir, repo, author, Reading::Rules)
+    }
+
+    pub fn of_pr(conn: &store::Db, state_dir: &StateDir, key: &str, author: &str) -> Level {
+        let repo = PrKey::repo_of(key).unwrap_or(key);
+        let reading = match keep::Keep::on(conn).switch(key, keep::AUTO_REVIEW) {
+            Ok(Some(true)) => Reading::SwitchOn,
+            _ => Reading::Rules,
+        };
+        Self::resolve(state_dir, repo, author, reading)
     }
 
     pub fn auto_source(state_dir: &StateDir, repo: &str, author: &str) -> (bool, RuleKind) {
         if !Settings::of(state_dir).auto_review() {
             return (false, RuleKind::Everyone);
         }
-        let level = Self::resolve(state_dir, repo, author, true);
+        let level = Self::resolve(state_dir, repo, author, Reading::SwitchAsks);
         (matches!(level.level, "full" | "comments"), level.kind)
     }
 
@@ -123,7 +141,7 @@ impl Level {
         (on, RuleKind::Repo)
     }
 
-    fn resolve(state_dir: &StateDir, repo: &str, author: &str, switch_asks: bool) -> Level {
+    fn resolve(state_dir: &StateDir, repo: &str, author: &str, reading: Reading) -> Level {
         let config = ConfigFile::of(state_dir).read_or_empty();
         let (repo_key, login) = (repo.to_lowercase(), author.to_lowercase());
         let repo_entry = config["repos"]
@@ -147,7 +165,10 @@ impl Level {
         let switch_off = serde_json::json!({"review_level": "ask"});
         let own = repo_entry.map(|entry| {
             let off = entry["auto_review"].as_bool() == Some(false);
-            if switch_asks && off && entry["review_level"].as_str() != Some("none") {
+            if reading == Reading::SwitchAsks
+                && off
+                && entry["review_level"].as_str() != Some("none")
+            {
                 &switch_off
             } else {
                 entry
@@ -165,7 +186,10 @@ impl Level {
             .find_map(|(at, source)| {
                 LEVELS
                     .iter()
-                    .find(|name| source["review_level"].as_str() == Some(name))
+                    .find(|name| {
+                        source["review_level"].as_str() == Some(name)
+                            && !(reading == Reading::SwitchOn && **name == "none")
+                    })
                     .map(|name| (*name, at))
             })
             .unwrap_or(("comments", sources.len() - 1));
@@ -264,3 +288,7 @@ impl Level {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/level.rs"]
+mod tests;

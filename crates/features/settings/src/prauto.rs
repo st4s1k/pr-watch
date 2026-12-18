@@ -50,6 +50,13 @@ impl PrAuto {
         }
     }
 
+    pub fn switched_off(conn: &store::Db, key: &str) -> bool {
+        matches!(
+            keep::Keep::on(conn).switch(key, Self::SWITCH),
+            Ok(Some(false))
+        )
+    }
+
     pub fn words(self) -> &'static str {
         match self.from {
             AutoFrom::Rule(RuleKind::Repo) => "From the repo rule",

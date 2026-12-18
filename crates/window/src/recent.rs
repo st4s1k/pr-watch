@@ -2,6 +2,7 @@ use crate::myprs::null_default;
 use crate::prw::Prw;
 use crate::query::Query;
 use crate::reading::Reading;
+use crate::recentpane::RecentGo;
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
@@ -189,6 +190,21 @@ impl RecentState {
         self.ask.page = page.max(1);
         self.reading
             .replace_as("Reading Recent", prw.recent(self.ask.clone()));
+    }
+
+    pub fn go(&mut self, go: RecentGo, prw: &dyn Prw) -> bool {
+        match go {
+            RecentGo::Page(page) => {
+                self.page(prw, page);
+                false
+            }
+            RecentGo::Update => true,
+        }
+    }
+
+    pub fn poll_pane(&mut self, prw: &dyn Prw, shown: bool, repo: Option<&str>) {
+        self.opened(prw, shown, repo);
+        self.poll(prw);
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {

@@ -117,6 +117,17 @@ impl TicketsState {
         self.chats.poll(prw, now, shown, &self.chat_keys);
     }
 
+    pub fn poll_pane(&mut self, prw: &dyn Prw, now: f64, signed_in: bool, shown: bool) -> bool {
+        let landed = self.poll(prw, now);
+        self.follow_pick(prw);
+        let settled = landed && !self.is_reading();
+        if signed_in {
+            self.read_when_due(prw, now);
+        }
+        self.poll_chats(prw, now, shown);
+        settled
+    }
+
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> bool {
         if self.asks.poll(prw) {
             self.read(prw, TicketsRead::Kept);

@@ -1,9 +1,13 @@
-use crate::busyask::BusyQuestion;
+use crate::app::App;
+use crate::ask::Ask;
+use crate::busyask::{BusyAsk, BusyQuestion};
+use crate::pane::Pane;
 use crate::prw::{CardAction, Told};
 use crate::raise::Raise;
 use crate::reading::Reading;
 use crate::reviewnow::Pressed;
-use std::collections::BTreeMap;
+use crate::said::{Press, Said};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -141,6 +145,61 @@ impl Flight for Receiver<Told> {
 pub struct Ended {
     pub action: CardAction,
     pub result: Result<Heard, String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Refresh {
+    Repos,
+    Sessions,
+    Tickets,
+    Queue,
+    ReviewNow,
+    Reviews,
+    MyPrs,
+}
+
+#[derive(Default)]
+pub struct PendingDone {
+    pub refresh: BTreeSet<Refresh>,
+    pub resends: Vec<CardAction>,
+    pub busy: Option<BusyAsk>,
+    pub raising: Option<Raise>,
+    pub asking: Option<Ask>,
+    pub review_now_refused: Vec<(String, String)>,
+}
+
+impl PendingDone {
+    pub fn apply(self, app: &mut App) {
+        for action in self.resends {
+            app.send_card_action(action);
+        }
+        if let Some(busy) = self.busy {
+            app.state.busy = Some(busy);
+        }
+        if let Some(ask) = self.raising {
+            app.state.queue.raising = Some(ask);
+        }
+        if let Some(ask) = self.asking {
+            app.state.asking = Some(ask);
+        }
+        for (key, why) in self.review_now_refused {
+            app.state.reviews.now.refuse(&key, why);
+        }
+        for what in self.refresh {
+            match what {
+                Refresh::Repos => app.state.settings.tools.repos.refresh(&*app.prw),
+                Refresh::Sessions => app.state.sessions.refresh(&*app.prw),
+                Refresh::Tickets => app.state.tickets.read_after_press(&*app.prw),
+                Refresh::Queue => app.state.queue.read_after_press(&*app.prw),
+                Refresh::ReviewNow => app.state.reviews.read_after_press(&*app.prw),
+                Refresh::Reviews if app.on_screen(Pane::Reviews) => {
+                    app.state.reviews.refresh(&*app.prw);
+                }
+                Refresh::Reviews => {}
+                Refresh::MyPrs => app.read_my_prs_fresh(),
+            }
+        }
+    }
 }
 
 #[derive(Default)]
@@ -296,5 +355,122 @@ impl Pending {
 
     pub fn take_fresh(&mut self) -> bool {
         std::mem::take(&mut self.fresh)
+    }
+
+    pub fn poll_cards(&mut self, said: &mut Said) -> PendingDone {
+        let mut done = PendingDone::default();
+        for Ended { action, result } in self.poll() {
+            done.refresh.insert(Refresh::MyPrs);
+            if matches!(action, CardAction::Ticket { .. }) {
+                done.refresh.insert(Refresh::Tickets);
+            }
+            if matches!(
+                action,
+                CardAction::Approve { .. }
+                    | CardAction::Press { .. }
+                    | CardAction::Busy { .. }
+                    | CardAction::HeldMine { .. }
+                    | CardAction::ReviewResume { .. }
+            ) {
+                done.refresh.insert(Refresh::Reviews);
+            }
+            if matches!(
+                action,
+                CardAction::Press { .. }
+                    | CardAction::Busy { .. }
+                    | CardAction::HeldMine { .. }
+                    | CardAction::ReviewResume { .. }
+                    | CardAction::Queue { .. }
+            ) {
+                done.refresh.insert(Refresh::Queue);
+            }
+            if matches!(action, CardAction::Session { .. }) {
+                done.refresh.insert(Refresh::Sessions);
+            }
+            if matches!(
+                action,
+                CardAction::RepoAutoReview { .. } | CardAction::AutoReview { .. }
+            ) && result.is_ok()
+            {
+                done.refresh.insert(Refresh::Repos);
+            }
+            if matches!(
+                action,
+                CardAction::ReviewNow { .. }
+                    | CardAction::ReviewResume { .. }
+                    | CardAction::PrAutoReview { .. }
+            ) {
+                done.refresh.insert(Refresh::ReviewNow);
+            }
+            self.finish_card(&mut done, said, action, result);
+        }
+        done
+    }
+
+    fn finish_card(
+        &mut self,
+        done: &mut PendingDone,
+        said: &mut Said,
+        action: CardAction,
+        result: Result<Heard, String>,
+    ) {
+        if result.is_ok() {
+            said.worked(&Press::Card(action.keys()));
+        }
+        match result {
+            Ok(Heard::Words(_)) => {}
+            Ok(Heard::Busy(question)) => match question.kept.clone() {
+                Some(how) => {
+                    if let Some(press) = question.answer(&how, false) {
+                        done.resends.push(press);
+                    }
+                }
+                None => done.busy = Some(BusyAsk::new(*question)),
+            },
+            Ok(Heard::Raise(ask)) => done.raising = Some(*ask),
+            Ok(Heard::Ask { title, sub, yes }) => {
+                if let CardAction::ReviewResume {
+                    key, repo, number, ..
+                } = action
+                {
+                    done.asking = Some(Ask::calm(
+                        &title,
+                        &sub,
+                        &yes,
+                        CardAction::ReviewResume {
+                            key,
+                            repo,
+                            number,
+                            force: true,
+                        },
+                    ));
+                }
+            }
+            Err(why) => match &action {
+                CardAction::ReviewNow { key, .. } => {
+                    for (control, target) in action.keys() {
+                        self.clear_reasons(&control, &[target]);
+                    }
+                    done.review_now_refused.push((key.clone(), why));
+                }
+                CardAction::Queue { .. } => {}
+                CardAction::AutoFix { .. }
+                | CardAction::AutoPush { .. }
+                | CardAction::Press { .. }
+                | CardAction::Start { .. }
+                | CardAction::Approve { .. }
+                | CardAction::Session { .. }
+                | CardAction::Busy { .. }
+                | CardAction::HeldMine { .. }
+                | CardAction::ReviewResume { .. }
+                | CardAction::Ticket { .. }
+                | CardAction::Mine { .. }
+                | CardAction::RepoAutoReview { .. }
+                | CardAction::AutoReview { .. }
+                | CardAction::PrAutoReview { .. } => {
+                    said.failed(Press::Card(action.keys()), why);
+                }
+            },
+        }
     }
 }

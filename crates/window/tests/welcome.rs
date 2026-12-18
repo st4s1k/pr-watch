@@ -44,6 +44,7 @@ struct Lacking {
     last: Mutex<Answer>,
     reads: Arc<AtomicUsize>,
     token_saves: Arc<Mutex<Vec<(String, String)>>>,
+    calls: Arc<Mutex<Vec<String>>>,
 }
 
 impl Lacking {
@@ -54,6 +55,7 @@ impl Lacking {
             last: Mutex::new(Ok(nothing())),
             reads: Arc::clone(&reads),
             token_saves: Arc::new(Mutex::new(Vec::new())),
+            calls: Arc::new(Mutex::new(Vec::new())),
         };
         (fake, reads)
     }
@@ -102,6 +104,7 @@ impl Prw for Lacking {
 
     fn welcome(&self) -> Receiver<Answer> {
         self.reads.fetch_add(1, Ordering::SeqCst);
+        self.calls.lock().unwrap().push("welcome".into());
         let mut last = self.last.lock().unwrap();
         if let Some(next) = self.answers.lock().unwrap().pop_front() {
             *last = next;
@@ -148,8 +151,14 @@ impl Prw for Lacking {
         receive
     }
 
-    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
+    fn set_setting(&self, key: String, value: String) -> Receiver<Result<String, String>> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("set:{key}={value}"));
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok("ok".into()));
+        receive
     }
 
     fn save_github_token(&self, host: String, token: String) -> Receiver<Result<String, String>> {
@@ -666,4 +675,27 @@ fn the_welcome_token_row_shows_scope_hint_only_with_a_token_page() {
         vec![Ok(welcome(without_page))],
     );
     assert!(h_hidden.query_by_label(hint).is_none());
+}
+
+#[test]
+fn picking_a_provider_writes_the_setting_before_rereading_welcome() {
+    let body = r#"{"rows": [
+        {"key": "provider", "title": "Choose AI provider", "say": "Pick one.",
+         "button": "", "link": "", "after": "",
+         "choices": [{"value": "claude", "label": "Claude Code"}]}
+    ]}"#;
+    let (prw, _) = Lacking::new(vec![Ok(welcome(body)), Ok(nothing())]);
+    let calls = Arc::clone(&prw.calls);
+    let mut h = harness_at(fresh("welcome-provider-order.json"), prw);
+    h.get_by_role_and_label(Role::Link, "Claude Code").click();
+    h.run_steps(4);
+
+    assert_eq!(
+        *calls.lock().unwrap(),
+        vec![
+            "welcome".to_string(),
+            "set:sessions.cli=claude".to_string(),
+            "welcome".to_string(),
+        ]
+    );
 }

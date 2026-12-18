@@ -1,5 +1,7 @@
+use crate::ask::Ask;
 use crate::myprs::{null_default, FoldPress};
-use crate::prw::Prw;
+use crate::prw::{CardAction, Prw};
+use crate::queuepane::QueueGo;
 use crate::raise::Raise;
 use crate::reading::Reading;
 use crate::reviews::Held;
@@ -227,8 +229,33 @@ impl QueueState {
         self.refresh(prw);
     }
 
+    pub fn go(&mut self, go: QueueGo, prw: &dyn Prw) -> Option<QueueOut> {
+        match go {
+            QueueGo::Refresh => {
+                self.refresh(prw);
+                None
+            }
+            QueueGo::Open { key, opens } => Some(QueueOut::Open { key, opens }),
+            QueueGo::Card(action) => Some(QueueOut::Card(action)),
+            QueueGo::Copy(prompt) => Some(QueueOut::Copy(prompt)),
+            QueueGo::Ask(ask) => Some(QueueOut::Ask(ask)),
+        }
+    }
+
+    pub fn poll_pane(&mut self, prw: &dyn Prw, shown: bool) -> bool {
+        self.opened(prw, shown);
+        self.poll(prw)
+    }
+
     pub fn poll(&mut self, prw: &dyn Prw) -> bool {
         let landed = self.reading.poll(|| prw.queue()).is_some();
         landed && !self.reading.is_reading()
     }
+}
+
+pub enum QueueOut {
+    Open { key: String, opens: QueueOpens },
+    Card(CardAction),
+    Copy(String),
+    Ask(Ask),
 }

@@ -1,6 +1,6 @@
 use crate::prw::Prw;
 use crate::reading::Reading;
-use crate::settings::Section;
+use crate::settings::{Section, SettingsAsk};
 use crate::tokenrow::{GithubTokens, TokenRow};
 use eframe::egui::{Frame, OpenUrl, RichText, ScrollArea, Ui};
 use prw_ui::{theme, widgets};
@@ -70,24 +70,11 @@ pub enum Shown {
     Keep,
 }
 
+#[derive(Default)]
 pub struct WelcomeState {
-    pub answer: Option<Welcome>,
-    pub failed: Option<String>,
     reading: Reading<Welcome>,
     answered_once: bool,
     had_rows: bool,
-}
-
-impl Default for WelcomeState {
-    fn default() -> Self {
-        WelcomeState {
-            answer: None,
-            failed: None,
-            reading: Reading::new("Reading Welcome"),
-            answered_once: false,
-            had_rows: false,
-        }
-    }
 }
 
 impl WelcomeState {
@@ -95,9 +82,21 @@ impl WelcomeState {
         Self::default()
     }
 
+    pub fn answer(&self) -> Option<&Welcome> {
+        self.reading.answer()
+    }
+
+    pub fn failed(&self) -> Option<&str> {
+        self.reading.failed()
+    }
+
+    pub fn set_answer(&mut self, answer: Option<Welcome>) {
+        self.reading.set_answer(answer);
+    }
+
     pub fn read(&mut self, prw: &dyn Prw) {
         if !self.reading.is_reading() {
-            self.reading.replace(prw.welcome());
+            self.reading.replace_as("Reading Welcome", prw.welcome());
         }
     }
 
@@ -112,27 +111,36 @@ impl WelcomeState {
     }
 
     pub fn poll(&mut self) -> Shown {
-        let Some(result) = self.reading.take() else {
+        let Some(answer) = self.reading.poll_once() else {
             return Shown::Keep;
         };
-        let answer = match result {
-            Ok(answer) => answer,
-            Err(why) => {
-                self.failed = Some(why);
-                return Shown::Keep;
-            }
-        };
-        self.failed = None;
         let has_rows = !answer.rows.is_empty();
         let first = !std::mem::replace(&mut self.answered_once, true);
         let emptied = std::mem::replace(&mut self.had_rows, has_rows) && !has_rows;
-        self.answer = Some(answer);
         match (first, has_rows, emptied) {
             (true, true, _) => Shown::Open,
             (true, false, _) | (false, _, true) => Shown::Close,
             _ => Shown::Keep,
         }
     }
+
+    pub fn go(&mut self, go: Go) -> WelcomeOut {
+        match go {
+            Go::Settings(section) => WelcomeOut::Settings(section),
+            Go::SaveToken { host, token } => {
+                WelcomeOut::SettingsAsk(SettingsAsk::SaveGithubToken { host, token })
+            }
+            Go::AddRepo => WelcomeOut::AddRepo,
+            Go::PickProvider(cli) => WelcomeOut::PickProvider(cli),
+        }
+    }
+}
+
+pub enum WelcomeOut {
+    Settings(Section),
+    AddRepo,
+    SettingsAsk(SettingsAsk),
+    PickProvider(String),
 }
 
 pub struct WelcomePane<'a> {
@@ -159,10 +167,10 @@ impl WelcomePane<'_> {
                                 .color(t.text),
                         );
                         ui.add_space(theme::ROW_GAP);
-                        if let Some(why) = &self.state.failed {
+                        if let Some(why) = self.state.failed() {
                             ui.label(RichText::new(why).color(t.red));
                         }
-                        let Some(answer) = &self.state.answer else {
+                        let Some(answer) = self.state.answer() else {
                             ui.label(RichText::new("Looking at what is missing…").color(t.muted));
                             return;
                         };

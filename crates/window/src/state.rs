@@ -2,6 +2,7 @@ use crate::activity::ActivityState;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::busyask::BusyAsk;
+use crate::chatstate::{ChatEvent, ChatUse};
 use crate::chattabs::ChatTabs;
 use crate::claimask::{ClaimAskState, ClaimTarget};
 #[cfg(feature = "dev")]
@@ -11,13 +12,15 @@ use crate::drawlag::DrawLag;
 use crate::errors::ErrorsState;
 use crate::expand::ExpandView;
 use crate::folds::Folds;
+use crate::framelayout::FrameLayout;
 use crate::historystate::HistoryState;
 use crate::logs::LogsState;
 use crate::mergedstate::MergedState;
 use crate::myprs::MyPrs;
+use crate::pane::Pane;
 use crate::panelstate::PanelState;
 use crate::pending::Pending;
-use crate::prw::CardAction;
+use crate::prw::{CardAction, Prw};
 use crate::queue::QueueState;
 use crate::rebaseask::RebaseState;
 use crate::recent::RecentState;
@@ -26,10 +29,11 @@ use crate::reviews::ReviewsState;
 use crate::rowactions::Show;
 use crate::search::Search;
 use crate::sessions::{SessionsState, Watch};
-use crate::settings::SettingsState;
+use crate::settings::{Section, SettingsAsk, SettingsState};
 use crate::stages::StagesView;
 use crate::startask::StartAsk;
 use crate::ticketlist::TicketsState;
+use crate::tools::ToolAsk;
 #[cfg(feature = "dev")]
 use crate::uikit::UiKitState;
 use crate::updateline::UpdateState;
@@ -37,6 +41,7 @@ use crate::usage::UsageState;
 use crate::waitform::WaitForm;
 use crate::welcome::WelcomeState;
 use crate::whatsnew::WhatsNewState;
+use eframe::egui::Context;
 
 pub struct State {
     pub jira_signed_in: bool,
@@ -87,6 +92,12 @@ pub struct State {
     pub recent: RecentState,
     pub chats: ChatTabs,
     pub draw_lag: DrawLag,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl State {
@@ -151,10 +162,96 @@ impl State {
         }
         changed
     }
-}
 
-impl Default for State {
-    fn default() -> Self {
-        State::new()
+    pub fn open_setting(&mut self, section: Section) {
+        self.settings.section = section;
+    }
+
+    pub fn show_mine(&mut self, key: String) {
+        self.selected = Some(key);
+    }
+
+    pub fn open_add_reference(&mut self) {
+        let listed = self
+            .settings
+            .tools
+            .repos
+            .feed
+            .answer
+            .iter()
+            .flat_map(|view| &view.refs.rows)
+            .map(|row| row.path.clone())
+            .collect();
+        self.add_repo
+            .get_or_insert_with(|| AddRepo::reference(listed));
+    }
+
+    pub fn settings_ask(&mut self, ask: SettingsAsk, prw: &dyn Prw) {
+        match ask {
+            SettingsAsk::Tool(ToolAsk::OpenAddRepo) => {
+                self.add_repo.get_or_insert_with(AddRepo::new);
+            }
+            SettingsAsk::Tool(ToolAsk::OpenAddReference) => self.open_add_reference(),
+            ask => self.settings.send(ask, prw),
+        }
+    }
+
+    pub fn record_draw_lag(&mut self, prw: &dyn Prw) {
+        if let Some(reviews) = self.reviews.answer() {
+            self.draw_lag
+                .record(reviews, prw_types::clock::now(), |key, state, gap| {
+                    prw.draw_lag(key, state, gap);
+                });
+        }
+    }
+
+    pub fn poll_chat(
+        &mut self,
+        ctx: &Context,
+        prw: &dyn Prw,
+        now: f64,
+        chat: bool,
+        draft: bool,
+    ) -> bool {
+        match self.chats.poll(prw, now, chat, draft) {
+            Some(ChatEvent::Needed(ask)) => self.tickets.asks.open_chat(ask),
+            Some(ChatEvent::Seen) => self.tickets.chats.refresh(),
+            None => {}
+        }
+        let mut opened = false;
+        for ask in self.tickets.asks.take_opened() {
+            self.chats.open(prw, ChatUse::needed(&ask));
+            opened = true;
+        }
+        #[cfg(not(feature = "dev"))]
+        let _ = ctx;
+        #[cfg(feature = "dev")]
+        self.dev_panes
+            .check_settle(ctx, &mut self.chats, prw, prw_types::clock::now());
+        opened
+    }
+
+    pub fn next_wait(
+        &self,
+        now: f64,
+        frame: &FrameLayout,
+        my_prs_wait: Option<f64>,
+    ) -> Option<f64> {
+        let waits = [
+            self.panel.next_wait(now),
+            self.settings.next_sign_in_wait(now),
+            self.errors.next_wait(now),
+            self.logs.next_wait(now, frame.on_screen(Pane::Logs)),
+            self.sessions
+                .next_wait(now, frame.on_screen(Pane::Sessions)),
+            self.reviews.next_wait(now, frame.on_screen(Pane::Reviews)),
+            self.chats.next_wait(
+                now,
+                frame.on_screen(Pane::Chat),
+                frame.on_screen(Pane::Draft),
+            ),
+            my_prs_wait,
+        ];
+        waits.into_iter().flatten().reduce(f64::min)
     }
 }

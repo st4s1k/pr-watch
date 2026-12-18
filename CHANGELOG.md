@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Each pane of the window asks, waits and answers for itself
+- **Changed** Nothing changes for you, only internal window code. Every pane now polls and answers its own actions through `Reading<T>`, and `app.rs` only orders each frame.
+
 ### Check now always starts a check
 
 - **Fixed** Check now pressed just as a check began is no longer lost. A check that begins after the press now always follows. Before, in Manual, such a press waited and then said "Check still running", and no check came.

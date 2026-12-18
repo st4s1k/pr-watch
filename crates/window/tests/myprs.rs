@@ -808,6 +808,54 @@ fn check_finishing_during_an_in_flight_read_triggers_a_fresh_read() {
 }
 
 #[test]
+fn a_failed_check_answer_still_refreshes_my_prs() {
+    let (prw, handle) = PendingPrw::new(
+        vec![Scripted::Immediate(Err("one repo offline".into()))],
+        vec![
+            Scripted::Immediate(Ok(calm_world("Initial"))),
+            Scripted::Immediate(Ok(calm_world("Refreshed"))),
+        ],
+    );
+    let layout = fresh("failed-check-refreshes.json");
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1600.0, 900.0))
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(2);
+    assert!(harness.query_by_label("Initial").is_some());
+    assert_eq!(handle.reads.load(Ordering::SeqCst), 1);
+
+    harness.get_by_label("Check now").click();
+    harness.run_steps(3);
+    assert_eq!(handle.reads.load(Ordering::SeqCst), 2);
+    assert!(harness.query_by_label("Refreshed").is_some());
+}
+
+#[test]
+fn a_dropped_check_sender_skips_refresh_and_says_why() {
+    let (prw, handle) = PendingPrw::new(
+        vec![Scripted::Pending],
+        vec![Scripted::Immediate(Ok(calm_world("Initial")))],
+    );
+    let layout = fresh("dropped-check-no-refresh.json");
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1600.0, 900.0))
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(2);
+    assert_eq!(handle.reads.load(Ordering::SeqCst), 1);
+
+    harness.get_by_label("Check now").click();
+    harness.step();
+    drop(handle.pending_checks.lock().unwrap().pop_front());
+    harness.run_steps(3);
+    assert_eq!(handle.reads.load(Ordering::SeqCst), 1);
+    assert!(harness
+        .query_by_label_contains("Check now ended without an answer")
+        .is_some());
+}
+
+#[test]
 fn offline_or_failed_empty_list_does_not_claim_no_open_prs() {
     let offline_empty = MyPrs {
         cover: Some(offline_cover()),

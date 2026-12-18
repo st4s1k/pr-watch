@@ -1,6 +1,7 @@
 use crate::myprs::null_default;
 use crate::prw::{Prw, Told};
 use crate::reading::Reading as PollReading;
+use crate::reviews::Reviews;
 use serde::Deserialize;
 use std::sync::mpsc::Receiver;
 
@@ -257,6 +258,29 @@ impl DidView {
                 }
             }
         }
+    }
+
+    pub fn open_key(
+        prw: &dyn Prw,
+        repo: &str,
+        number: prw_types::PrNumber,
+        panel: DidPanel,
+    ) -> Self {
+        let pr = repo.parse().map_or_else(
+            |_| prw_types::PrKey::empty(number),
+            |name| prw_types::PrKey::new(name, number),
+        );
+        Self::open(prw, &pr, panel)
+    }
+
+    pub fn follow_reviews(did: &mut Option<Self>, reviews: Option<&Reviews>, prw: &dyn Prw) {
+        let (Some(view), Some(reviews)) = (did.as_mut(), reviews) else {
+            return;
+        };
+        let fresh = reviews
+            .card_of(&format!("{}#{}", view.repo, view.number))
+            .and_then(|card| card.did.as_ref());
+        view.follow(prw, fresh);
     }
 
     fn took(receiver: &Reading) -> Option<Told> {

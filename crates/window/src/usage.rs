@@ -1,6 +1,7 @@
 use crate::myprs::null_default;
 use crate::prw::Prw;
 use crate::reading::Reading;
+use crate::usagepane::UsageGo;
 use eframe::egui::Color32;
 use prw_ui::usage::{Figure, Swatch};
 use prw_ui::weekchart::WeekPlot;
@@ -600,6 +601,36 @@ impl UsageState {
         self.pending.insert(key, value.clone());
         self.saving
             .push((key, prw.set_setting(key.key().into(), value)));
+    }
+
+    pub fn go(&mut self, go: UsageGo, prw: &dyn Prw) -> bool {
+        match go {
+            UsageGo::Models => return true,
+            UsageGo::Refresh => self.refresh(prw),
+            UsageGo::Save(key, value) => self.save(key, value, prw),
+            UsageGo::Gap(text) => self.gap_draft = text,
+            UsageGo::View(view) => {
+                if view != ChartView::Day {
+                    self.day_start = None;
+                }
+                self.view = view;
+            }
+            UsageGo::Source(id) => {
+                self.source = Some(id);
+                self.day_start = None;
+            }
+            UsageGo::Day(start) => {
+                self.day_start = Some(start);
+                self.view = ChartView::Day;
+            }
+            UsageGo::HoverLine(line) => self.lit_line = line,
+        }
+        false
+    }
+
+    pub fn poll_pane(&mut self, prw: &dyn Prw, shown: bool) {
+        self.opened(prw, shown);
+        self.poll(prw);
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {

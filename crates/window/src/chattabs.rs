@@ -1,8 +1,22 @@
 use crate::chatlook::ChatLook;
+use crate::chatpane::ChatGo;
 use crate::chatstate::{ChatEvent, ChatState, ChatUse};
+use crate::desk::Desk;
+use crate::draftstate::DraftOut;
 use crate::prw::Prw;
+use crate::sessions::Watch;
 use eframe::egui::Context;
 use prw_ui::tabs::TabMark;
+
+pub enum ChatOut {
+    Open(ChatUse),
+    #[cfg(feature = "dev")]
+    DevChat,
+    Terminal(Watch),
+    FocusDraft,
+    CloseDraft,
+    Url(String),
+}
 
 #[derive(Default)]
 pub struct ChatTabs {
@@ -115,5 +129,82 @@ impl ChatTabs {
                 tab.next_wait(now, self.look(at, shown), draft)
             })
             .reduce(f64::min)
+    }
+
+    pub fn go(
+        &mut self,
+        go: ChatGo,
+        prw: &dyn Prw,
+        desk: &dyn Desk,
+        draft_on_screen: bool,
+    ) -> Option<ChatOut> {
+        match go {
+            ChatGo::Open(using) => return Some(ChatOut::Open(using)),
+            ChatGo::Add => return Some(ChatOut::Open(ChatUse::clean())),
+            #[cfg(feature = "dev")]
+            ChatGo::DevChat => return Some(ChatOut::DevChat),
+            ChatGo::Pick(at) => {
+                self.pick(at);
+                return None;
+            }
+            ChatGo::Hide(at) => {
+                self.hide(at);
+                return None;
+            }
+            ChatGo::Terminal(session) => return Some(ChatOut::Terminal(session)),
+            ChatGo::Draft(draft_go) => {
+                let chat = self.current_mut()?;
+                let id = chat.id.clone()?;
+                return match chat.draft.go(draft_go, prw, &id, draft_on_screen)? {
+                    DraftOut::Focus => Some(ChatOut::FocusDraft),
+                    DraftOut::Close => Some(ChatOut::CloseDraft),
+                    DraftOut::Undo(n) => {
+                        chat.undo(prw, n);
+                        None
+                    }
+                };
+            }
+            ChatGo::Clear
+            | ChatGo::Send
+            | ChatGo::Say(_)
+            | ChatGo::Again
+            | ChatGo::Stop
+            | ChatGo::Undo(_)
+            | ChatGo::Card(_, _)
+            | ChatGo::Widget(_, _)
+            | ChatGo::WidgetWrite(_, _, _)
+            | ChatGo::CloseWidget(_)
+            | ChatGo::Round(_, _)
+            | ChatGo::Files
+            | ChatGo::Model(_, _) => {}
+        }
+        let chat = self.current_mut()?;
+        chat.go(prw, desk, Some(go)).map(ChatOut::Url)
+    }
+
+    #[cfg(feature = "dev")]
+    pub fn open_dev_chat(&mut self, prw: &dyn Prw) {
+        if let Some(at) = self.dev_chat_at() {
+            self.pick(at);
+            return;
+        }
+        let checkout = crate::devpanes::DevPanes::tools_dir()
+            .map(|tools| prw_dev::devchat::DevChat::checkout(&tools));
+        self.open(prw, ChatUse::dev_chat(checkout.as_deref()));
+    }
+
+    #[cfg(feature = "dev")]
+    pub fn open_dev_chat_with(&mut self, prw: &dyn Prw, discuss: &prw_dev::discuss::Discuss) {
+        self.open_dev_chat(prw);
+        if let Some(chat) = self.current_mut() {
+            chat.input
+                .attach_context(discuss.chip_name(), &discuss.prefill());
+            if let Some(home) = std::env::var_os("HOME") {
+                if let Some(path) = discuss.picture_path(std::path::Path::new(&home)) {
+                    chat.input.queue_path(&path, true);
+                }
+            }
+            chat.focus = true;
+        }
     }
 }

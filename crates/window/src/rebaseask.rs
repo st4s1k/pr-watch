@@ -1,8 +1,10 @@
 use crate::ask::Ask;
 use crate::minepress::MinePress;
 use crate::myprs::null_default;
+use crate::pending::{Control, Pending};
 use crate::prw::{CardAction, Prw};
 use crate::reading::Reading as PollReading;
+use crate::said::{Press, Said};
 use serde::Deserialize;
 use std::sync::mpsc::Receiver;
 
@@ -167,6 +169,35 @@ impl RebaseState {
                     None
                 }
             },
+        }
+    }
+
+    pub fn follow(
+        &mut self,
+        wanted: &mut Option<Vec<String>>,
+        pending: &mut Pending,
+        asking: &mut Option<Ask>,
+        prw: &dyn Prw,
+        said: &mut Said,
+    ) {
+        if let Some(keys) = wanted.take() {
+            pending.clear_reasons(&Control::Rebase, &keys);
+            self.ask(prw, keys);
+        }
+        if let Some(refused) = self.poll(asking) {
+            let mut msg: Vec<String> = Vec::new();
+            for (key, why) in refused {
+                pending.fail(&[(Control::Rebase, key)], &why);
+                if !why.is_empty() && !msg.contains(&why) {
+                    msg.push(why);
+                }
+            }
+            let result = if msg.is_empty() {
+                Ok(String::new())
+            } else {
+                Err(msg.join("; "))
+            };
+            said.answer(Press::Rebase, result);
         }
     }
 }

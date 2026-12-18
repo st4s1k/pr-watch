@@ -1,4 +1,5 @@
 use crate::merged::{MergedAnswer, MergedList, MergedPr, MergedPress, MergedRow, Sure, Which};
+use crate::mergedview::MergedGo;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use std::collections::{BTreeMap, BTreeSet};
@@ -199,6 +200,16 @@ impl MergedState {
             keys,
             answer,
         });
+    }
+
+    pub fn go(&mut self, go: MergedGo, prw: &dyn Prw) {
+        match go {
+            MergedGo::Remove(key) => self.remove(prw, &key),
+            MergedGo::Clear(which) => self.clear(prw, which),
+            MergedGo::Branch(key) => self.ask_branch(&key),
+            MergedGo::Branches(which) => self.ask_branches(which),
+            MergedGo::Hand(key, step, ticked) => self.tick(prw, &key, step, ticked),
+        }
     }
 
     pub fn poll(

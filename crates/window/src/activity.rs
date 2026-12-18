@@ -319,4 +319,30 @@ impl ActivityState {
         self.reading
             .retry_if_again(|| prw.activity(self.ask.clone()));
     }
+
+    pub fn poll_pane(&mut self, prw: &dyn Prw, shown: bool) {
+        self.opened(prw, shown);
+        self.poll(prw);
+    }
+
+    pub fn go(&mut self, go: ActivityGo, prw: &dyn Prw) -> Option<ActivityOut> {
+        match go {
+            ActivityGo::Read => self.read(prw),
+            ActivityGo::Kind(kind) => self.pick_kind(prw, kind),
+            ActivityGo::Repo(repo) => self.pick_repo(prw, repo),
+            ActivityGo::Page(page) => self.page(prw, page),
+            ActivityGo::Open(url) => return Some(ActivityOut::Open(url)),
+            ActivityGo::Settings => return Some(ActivityOut::Settings),
+            ActivityGo::UndoLearned(rev_id) => self.undo_learned(&rev_id, prw),
+            ActivityGo::PromoteLearned { rev_id, accept } => {
+                self.promote_learned(&rev_id, accept, prw);
+            }
+        }
+        None
+    }
+}
+
+pub enum ActivityOut {
+    Open(String),
+    Settings,
 }

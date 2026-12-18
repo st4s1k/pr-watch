@@ -48,6 +48,7 @@ pub mod desk;
 pub mod detail;
 #[cfg(feature = "dev")]
 pub mod devpanes;
+pub mod dialogs;
 pub mod did;
 pub mod diddialog;
 #[cfg(target_os = "macos")]
@@ -113,6 +114,7 @@ pub mod mergedview;
 pub mod minepress;
 pub mod modalhost;
 pub mod myprs;
+pub mod myprsread;
 pub mod neededcard;
 pub mod notices;
 pub mod offer;

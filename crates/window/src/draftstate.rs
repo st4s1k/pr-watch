@@ -1,4 +1,5 @@
 use crate::draft::{Draft, Said};
+use crate::draftrow::DraftGo;
 use crate::prw::{Prw, Told};
 use crate::query::Query;
 use crate::reading::Reading;
@@ -10,6 +11,12 @@ use std::sync::Arc;
 const READ_EVERY: f64 = 3.0;
 
 type Answer = Receiver<Told>;
+
+pub enum DraftOut {
+    Focus,
+    Close,
+    Undo(i64),
+}
 
 enum Doing {
     Write,
@@ -225,5 +232,33 @@ impl DraftState {
                 }
             },
         }
+    }
+
+    pub fn go(
+        &mut self,
+        go: DraftGo,
+        prw: &dyn Prw,
+        chat_id: &str,
+        on_screen: bool,
+    ) -> Option<DraftOut> {
+        match go {
+            DraftGo::Open => {
+                if !on_screen {
+                    self.note_opened();
+                }
+                return Some(DraftOut::Focus);
+            }
+            DraftGo::Create { anyway } => self.create(prw, chat_id, anyway),
+            DraftGo::Update => self.update(prw, chat_id),
+            DraftGo::Discard => {
+                self.discard(prw, chat_id);
+                return Some(DraftOut::Close);
+            }
+            DraftGo::Unlink(key) => self.unlink(prw, chat_id, &key),
+            DraftGo::Title(typed) => self.retitle(prw, chat_id, &typed),
+            DraftGo::Undo(n) => return Some(DraftOut::Undo(n)),
+            DraftGo::Close => return Some(DraftOut::Close),
+        }
+        None
     }
 }

@@ -1,6 +1,7 @@
-use crate::errors::Severity;
+use crate::errors::{Reveal, Severity};
 use crate::logdays::{Day, LogDays};
 use crate::logrow::LogRow;
+use crate::logspane::LogsGo;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use prw_types::{clock, PrNumber};
@@ -514,6 +515,20 @@ impl LogsState {
             self.follow().next_wait(now)
         } else {
             None
+        }
+    }
+
+    pub fn go(&mut self, go: LogsGo, prw: &dyn Prw) -> Option<Reveal> {
+        match go {
+            LogsGo::Pick(name) => {
+                self.pick(prw, name);
+                None
+            }
+            LogsGo::Older => {
+                self.older(prw);
+                None
+            }
+            LogsGo::ShowFile(name) => Some(Reveal::Log(name)),
         }
     }
 }

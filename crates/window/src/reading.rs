@@ -79,7 +79,11 @@ impl<T> Reading<T> {
     pub fn poll(&mut self, retry: impl FnOnce() -> Receiver<Result<T, String>>) -> Option<&T> {
         let landed = self.poll_once().is_some();
         self.retry_if_again(retry);
-        landed.then(|| self.answer.as_ref()).flatten()
+        if landed {
+            self.answer.as_ref()
+        } else {
+            None
+        }
     }
 
     pub fn take(&mut self) -> Option<Result<T, String>> {

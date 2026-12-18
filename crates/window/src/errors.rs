@@ -325,4 +325,24 @@ impl ErrorsState {
         }
         Some(result)
     }
+
+    pub fn poll_pane(
+        &mut self,
+        prw: &dyn Prw,
+        now: f64,
+        shown: bool,
+    ) -> Option<Result<String, String>> {
+        self.opened(prw, shown);
+        self.poll(prw, now)
+    }
+
+    pub fn go(&mut self, ask: ErrorsAsk, prw: &dyn Prw) -> Option<String> {
+        match ask {
+            ErrorsAsk::SignIn(target) => Some(target),
+            ask => {
+                self.ask(prw, ask);
+                None
+            }
+        }
+    }
 }

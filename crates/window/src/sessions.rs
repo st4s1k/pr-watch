@@ -1,6 +1,8 @@
+use crate::ask::Ask;
 use crate::myprs::FoldPress;
 use crate::prw::{CardAction, Prw};
 use crate::reading::Reading as PollReading;
+use crate::sessionspane::SessionsGo;
 use prw_types::clock;
 use prw_ui::theme::{TermHue, Tone};
 use serde::Deserialize;
@@ -502,4 +504,28 @@ impl SessionsState {
             (one, other) => one.or(other),
         }
     }
+
+    pub fn go(&mut self, go: SessionsGo, prw: &dyn Prw) -> Option<SessionsOut> {
+        match go {
+            SessionsGo::Refresh => {
+                self.refresh(prw);
+                None
+            }
+            SessionsGo::Page(page) => {
+                self.pick_page(prw, page);
+                None
+            }
+            SessionsGo::Open { id, name } => {
+                self.open(prw, id, name);
+                None
+            }
+            SessionsGo::Press(action) => Some(SessionsOut::Press(action)),
+            SessionsGo::Ask(ask) => Some(SessionsOut::Ask(ask)),
+        }
+    }
+}
+
+pub enum SessionsOut {
+    Press(CardAction),
+    Ask(Ask),
 }

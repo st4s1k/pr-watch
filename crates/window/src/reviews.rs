@@ -1,14 +1,19 @@
+use crate::ask::Ask;
 use crate::autoreview::AutoReviewLine;
 use crate::blockedline::BlockedLine;
 use crate::copylink::CopyLink;
 use crate::did::DidPanel;
 use crate::inplace::InPlace;
 use crate::lastread::LastRead;
+use crate::mergedview::MergedGo;
 use crate::myprs::{null_default, Cover, Run};
 use crate::pending::{Listed, Pending};
 use crate::prw::{CardAction, Prw};
 use crate::reading::Reading;
+use crate::reviewask::ReviewAsk;
 use crate::reviewnow::ReviewNow;
+use crate::reviewspane::ReviewsGo;
+use crate::sessions::Watch;
 use eframe::egui::Ui;
 use prw_types::clock;
 use prw_ui::theme::Tone;
@@ -585,4 +590,59 @@ impl ReviewsState {
             self.all_checks.insert(key.to_string());
         }
     }
+
+    pub fn go(&mut self, go: ReviewsGo, prw: &dyn Prw) -> Option<ReviewsOut> {
+        match go {
+            ReviewsGo::Refresh => {
+                self.refresh(prw);
+                None
+            }
+            ReviewsGo::Pick { key } => {
+                self.pick(&key);
+                None
+            }
+            ReviewsGo::OpenDetail { key } => {
+                self.pick(&key);
+                Some(ReviewsOut::OpenDetail)
+            }
+            ReviewsGo::Checks { key } => {
+                self.flip_checks(&key);
+                None
+            }
+            ReviewsGo::CheckNow => Some(ReviewsOut::CheckNow),
+            ReviewsGo::Card(action) => Some(ReviewsOut::Card(action)),
+            ReviewsGo::AskNow(ask) => Some(ReviewsOut::AskNow(ask)),
+            ReviewsGo::Copy(prompt) => Some(ReviewsOut::Copy(prompt)),
+            ReviewsGo::Ask(ask) => Some(ReviewsOut::Ask(ask)),
+            ReviewsGo::Watch(watch) => Some(ReviewsOut::Watch(watch)),
+            ReviewsGo::Stages { key } => Some(ReviewsOut::Stages(key)),
+            ReviewsGo::Did {
+                repo,
+                number,
+                panel,
+            } => Some(ReviewsOut::Did {
+                repo,
+                number,
+                panel,
+            }),
+            ReviewsGo::Merged(go) => Some(ReviewsOut::Merged(go)),
+        }
+    }
+}
+
+pub enum ReviewsOut {
+    CheckNow,
+    OpenDetail,
+    Card(CardAction),
+    AskNow(ReviewAsk),
+    Copy(String),
+    Ask(Ask),
+    Watch(Watch),
+    Stages(String),
+    Did {
+        repo: String,
+        number: prw_types::PrNumber,
+        panel: Box<DidPanel>,
+    },
+    Merged(MergedGo),
 }

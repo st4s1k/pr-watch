@@ -1,19 +1,34 @@
+use crate::asked::Asked;
+use crate::look::Look;
 use crate::mainview::MainView;
+use crate::modalhost::ModalHost;
 use crate::pane::Pane;
 use crate::panelsizes::PanelSizes;
 use crate::slot::Slot;
+use crate::slotpanels::SlotPanels;
 use crate::slotstate::SlotState;
 #[cfg(feature = "dev")]
 use crate::standalone::Standalone;
+use crate::state::State;
 use crate::tool::Tool;
+use crate::tooldrag::ToolDrag;
+#[cfg(feature = "dev")]
+use crate::windowhosts::WindowHosts;
+use eframe::egui::{Rect, Ui};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum DraftState {
     #[default]
     Closed,
     Open,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TabTarget {
+    View(MainView),
+    Pane(Pane),
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -421,5 +436,142 @@ impl FrameLayout {
             self.view = MainView::MyPrs;
         }
         self.version = Self::VERSION;
+    }
+
+    pub fn nth_tab(&mut self, focused: &mut Option<Pane>, n: u8, jira_signed_in: bool) {
+        match self.nth_tab_target(n, jira_signed_in) {
+            Some(TabTarget::View(view)) => {
+                self.set_view_focused(focused, view);
+                self.modal = None;
+            }
+            Some(TabTarget::Pane(pane)) => self.focus_pane_focused(focused, pane),
+            None => {}
+        }
+    }
+
+    pub fn next_tab(&mut self, focused: &mut Option<Pane>, jira_signed_in: bool) {
+        match self.next_tab_target(*focused, jira_signed_in) {
+            TabTarget::View(view) => self.set_view_focused(focused, view),
+            TabTarget::Pane(pane) => self.focus_pane_focused(focused, pane),
+        }
+    }
+
+    pub fn set_view_focused(&mut self, focused: &mut Option<Pane>, view: MainView) {
+        self.set_view(view);
+        if self.view == view {
+            *focused = Some(view.pane());
+        }
+    }
+
+    pub fn toggle_tool_focused(&mut self, focused: &mut Option<Pane>, tool: Tool) {
+        self.toggle_tool(tool);
+        if self.on_screen(tool.pane()) {
+            *focused = Some(tool.pane());
+        } else if *focused == Some(tool.pane()) {
+            *focused = None;
+        }
+    }
+
+    pub fn focus_pane_focused(&mut self, focused: &mut Option<Pane>, pane: Pane) {
+        self.focus_pane(pane);
+        if self.on_screen(pane) {
+            *focused = Some(pane);
+        }
+    }
+
+    pub fn close_pane_focused(&mut self, focused: &mut Option<Pane>, pane: Pane) -> bool {
+        let was_modal = self.modal == Some(pane);
+        self.close_pane(pane);
+        if *focused == Some(pane) {
+            *focused = None;
+        }
+        was_modal
+    }
+
+    pub fn nth_tab_target(&self, n: u8, jira_signed_in: bool) -> Option<TabTarget> {
+        let at = usize::from(n).checked_sub(1)?;
+        let dev_tools = self.dev_tools_on();
+        let views = MainView::shown(jira_signed_in, dev_tools);
+        if let Some(&view) = views.get(at) {
+            return Some(TabTarget::View(view));
+        }
+        let mut rest = at - views.len();
+        for slot in Slot::ALL {
+            for &tool in &self.slot(slot).tools {
+                if dev_tools || !tool.is_dev() {
+                    if rest == 0 {
+                        return Some(TabTarget::Pane(tool.pane()));
+                    }
+                    rest -= 1;
+                }
+            }
+        }
+        None
+    }
+
+    pub fn next_tab_target(&self, focused: Option<Pane>, jira_signed_in: bool) -> TabTarget {
+        let dev_tools = self.dev_tools_on();
+        if let Some(tool) = focused.and_then(Pane::tool) {
+            if let Some(slot) = self.slot_of(tool) {
+                let tools: Vec<Tool> = self
+                    .slot(slot)
+                    .tools
+                    .iter()
+                    .copied()
+                    .filter(|t| dev_tools || !t.is_dev())
+                    .collect();
+                if tools.len() > 1 {
+                    let at = tools.iter().position(|t| *t == tool).unwrap_or(0);
+                    return TabTarget::Pane(tools[(at + 1) % tools.len()].pane());
+                }
+            }
+        }
+        let views = MainView::shown(jira_signed_in, dev_tools);
+        let at = views.iter().position(|v| *v == self.view).unwrap_or(0);
+        TabTarget::View(views[(at + 1) % views.len()])
+    }
+
+    pub fn drop_tool(&mut self, tool_drag: &mut ToolDrag, ui: &Ui) {
+        let area = ui.available_rect_before_wrap();
+        let held = tool_drag.held();
+        let zone = |slot: Slot| {
+            let shown = |other: Slot| {
+                other == slot || (self.open_in(other).is_some() && self.open_in(other) != held)
+            };
+            self.sizes.zone(slot, area, shown)
+        };
+        if let Some((tool, slot, at)) = tool_drag.frame(ui.ctx(), zone) {
+            self.move_tool(tool, slot, at);
+        }
+    }
+
+    pub fn draw_frame(
+        &mut self,
+        ui: &mut Ui,
+        state: &mut State,
+        focused: &mut Option<Pane>,
+        pane_rects: &mut HashMap<Pane, Rect>,
+    ) -> (Asked, Option<Pane>) {
+        state.settings.begin_frame();
+        pane_rects.clear();
+        let mut look = Look {
+            state,
+            focused,
+            pane_rects,
+            asked: Asked::default(),
+            view: self.view,
+        };
+        let seen = SlotPanels {
+            frame: self,
+            look: &mut look,
+        }
+        .draw(ui);
+        let close_modal = self
+            .modal
+            .filter(|&pane| ModalHost::show(ui.ctx(), pane, &mut look));
+        #[cfg(feature = "dev")]
+        WindowHosts::draw(ui.ctx(), &mut self.windows, &mut look);
+        self.sizes = seen;
+        (look.asked, close_modal)
     }
 }

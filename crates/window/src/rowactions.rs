@@ -1,8 +1,12 @@
+use crate::app::App;
 use crate::chatstate::ChatUse;
+use crate::expand::ExpandView;
 use crate::inplace::InPlace;
+use crate::pane::Pane;
 use crate::pending::Pending;
 use crate::prw::{CardAction, TicketPress};
 use crate::sessions::Watch;
+use crate::stages::{StagesView, TICKET};
 use crate::tickets::{MoveAsk, RowButton, TicketRow};
 use eframe::egui::{self, Rect, Response, Role, Sense, Ui, Vec2, WidgetInfo};
 use prw_ui::chatbutton::ChatButton;
@@ -282,5 +286,43 @@ impl RowActions {
             }
         }
         actions
+    }
+}
+
+impl Show {
+    pub fn follow(self, app: &mut App) {
+        match self {
+            Show::Stages(key) => {
+                app.state.expand = None;
+                app.state.stages = Some(StagesView::open(&*app.prw, format!("{TICKET}{key}")));
+            }
+            Show::Pr(key) => {
+                app.state.expand = None;
+                app.state.stages = Some(StagesView::open(&*app.prw, key));
+            }
+            Show::Expand(key) => {
+                app.state.stages = None;
+                app.state.expand = Some(ExpandView::open(&*app.prw, key));
+            }
+            Show::Chat(using) => Self::open_ticket_chat(app, using, None),
+            Show::Ask(using, row) => Self::open_ticket_chat(app, using, Some(row)),
+            Show::Mine(key) => {
+                app.state.selected = Some(key);
+                app.focus_pane(Pane::List);
+                app.focus_pane(Pane::Detail);
+            }
+            Show::Detail => app.focus_pane(Pane::Detail),
+        }
+    }
+
+    fn open_ticket_chat(app: &mut App, using: ChatUse, quote: Option<String>) {
+        if let Some(key) = using.args["key"].as_str() {
+            app.state.tickets.chats.look(key);
+        }
+        app.state.tickets.chats.refresh();
+        app.open_chat(using);
+        if let (Some(row), Some(chat)) = (quote, app.state.chats.current_mut()) {
+            chat.input.quote(&row);
+        }
     }
 }

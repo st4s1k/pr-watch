@@ -1,7 +1,9 @@
 use crate::ask::Ask;
 use crate::myprs::null_default;
+use crate::pending::{Control, Pending};
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::reading::Reading as PollReading;
+use crate::said::{Press, Said};
 use serde::Deserialize;
 use std::sync::mpsc::Receiver;
 
@@ -79,6 +81,37 @@ impl ClaimAskState {
                 *asking = Some(Ask::new(&question.title, &question.sub, "Claim", action));
                 None
             }
+        }
+    }
+
+    pub fn follow(
+        &mut self,
+        wanted: &mut Option<ClaimTarget>,
+        pending: &mut Pending,
+        asking: &mut Option<Ask>,
+        prw: &dyn Prw,
+        said: &mut Said,
+    ) {
+        if let Some(target) = wanted.take() {
+            let keys = [target.key.clone()];
+            pending.clear_reasons(&Control::Ticket("unclaim".into()), &keys);
+            pending.clear_reasons(&Control::Word("ticket-unclaim".into()), &keys);
+            self.ask(prw, target);
+        }
+        if let Some(refused) = self.poll(asking) {
+            pending.fail(
+                &[
+                    (Control::Ticket("unclaim".into()), refused.key.clone()),
+                    (Control::Word("ticket-unclaim".into()), refused.key),
+                ],
+                &refused.why,
+            );
+            let result = if refused.why.is_empty() {
+                Ok(String::new())
+            } else {
+                Err(refused.why)
+            };
+            said.answer(Press::Claim, result);
         }
     }
 }

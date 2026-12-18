@@ -1,11 +1,10 @@
 use prw_window::reading::Reading;
 use std::cell::Cell;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, SyncSender};
 
-fn pending<T>() -> (
-    mpsc::SyncSender<Result<T, String>>,
-    Receiver<Result<T, String>>,
-) {
+type Pending<T> = (SyncSender<Result<T, String>>, Receiver<Result<T, String>>);
+
+fn pending<T>() -> Pending<T> {
     mpsc::sync_channel(1)
 }
 

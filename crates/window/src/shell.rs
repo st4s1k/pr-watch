@@ -1,8 +1,26 @@
+use crate::appmenu::AppMenu;
 use crate::around::Around;
+#[cfg(feature = "dev")]
+use crate::devpanes::DevPanes;
+use crate::framelayout::FrameLayout;
 use crate::heard::Heard;
 use crate::loginitem::{Login, LoginFailed, LoginGo};
+use crate::menuaction::MenuAction;
+use crate::menuicon::Ink;
+use crate::pane::Pane;
+use crate::panelstate::{Outside, PanelGo, PanelState};
+use crate::panelwindow::PanelWindow;
+use crate::presence::Presence;
+use crate::prw::Prw;
 use crate::quit::Quit;
+use crate::settings::Section;
+use crate::tray::{Click, Tray};
+use crate::traymenu::{Choice, TrayMenu};
+use crate::updateline::UpdateState;
+use eframe::egui::{self, Context};
+use std::path::Path;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError};
+use std::time::Duration;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Told {
@@ -146,5 +164,405 @@ impl Shell {
                 );
             }
         }
+    }
+}
+
+pub struct ShellPoll {
+    pub close_ends_app: bool,
+    pub told: Vec<Told>,
+}
+
+#[derive(Default)]
+pub struct TrayEvents {
+    pub chosen: Vec<Choice>,
+    pub clicked: Option<Click>,
+}
+
+pub struct PanelFrame {
+    pub chosen: Vec<Choice>,
+    pub outside: Option<Outside>,
+}
+
+pub enum PanelEffect {
+    CheckNow,
+    Focus(Pane),
+    Setting(Section),
+    OpenUpdate,
+}
+
+#[derive(Default)]
+pub struct ShellHost {
+    tray: Option<Tray>,
+    shell: Option<Shell>,
+    quit_reason: Option<&'static str>,
+    panel_window: PanelWindow,
+}
+
+impl ShellHost {
+    pub fn set_tray(&mut self, tray: Tray) {
+        self.tray = Some(tray);
+    }
+
+    pub fn set_shell(&mut self, shell: Shell) {
+        self.shell = Some(shell);
+    }
+
+    pub fn heard_to(&self) -> Option<SyncSender<Heard>> {
+        self.shell.as_ref().map(Shell::heard_to)
+    }
+
+    pub fn set_quit_reason(&mut self, reason: &'static str) {
+        self.quit_reason = Some(reason);
+    }
+
+    pub fn ensure_quit_reason(&mut self, reason: &'static str) {
+        self.quit_reason.get_or_insert(reason);
+    }
+
+    pub fn take_quit_reason(&mut self) -> &'static str {
+        self.quit_reason.take().unwrap_or("tray menu")
+    }
+
+    pub fn leave_alone(&mut self) {
+        if let Some(shell) = &mut self.shell {
+            shell.leave_alone();
+        }
+    }
+
+    pub fn toggle_login(&mut self) -> bool {
+        let Some(shell) = &mut self.shell else {
+            return false;
+        };
+        shell.toggle_login();
+        shell.failed().is_some()
+    }
+
+    pub fn quit(&mut self, now: f64, reason: &str) -> bool {
+        let Some(shell) = &mut self.shell else {
+            return false;
+        };
+        if shell.is_uninstalled() {
+            return false;
+        }
+        shell.quit(now, reason);
+        if let Some(tray) = &mut self.tray {
+            tray.remove();
+        }
+        true
+    }
+
+    pub fn switch_to(&mut self, bundle: &Path, shown: bool, reason: &str) -> bool {
+        let Some(shell) = &mut self.shell else {
+            return false;
+        };
+        shell.switch_to(bundle, shown, reason);
+        if let Some(tray) = &mut self.tray {
+            tray.remove();
+        }
+        true
+    }
+
+    pub fn poll_swap(&mut self, ctx: &Context, shown: bool, poll_every: Duration) -> bool {
+        let Some(shell) = &mut self.shell else {
+            return false;
+        };
+        if shell.swapped(shown) {
+            return true;
+        }
+        if shell.is_leaving() {
+            ctx.request_repaint_after(poll_every);
+        }
+        false
+    }
+
+    pub fn poll(
+        &mut self,
+        ctx: &Context,
+        now: f64,
+        uninstall_ran: bool,
+        poll_every: Duration,
+    ) -> ShellPoll {
+        let Some(shell) = &mut self.shell else {
+            return ShellPoll {
+                close_ends_app: false,
+                told: Vec::new(),
+            };
+        };
+        let mut close_ends_app = false;
+        if uninstall_ran {
+            shell.uninstalled();
+            close_ends_app = true;
+        }
+        let told = shell.poll(now);
+        if shell.is_stopping() {
+            ctx.request_repaint_after(poll_every);
+        }
+        if let Some(go) = shell.failed().and_then(|failed| failed.show(ctx)) {
+            shell.answered(go);
+        }
+        ShellPoll {
+            close_ends_app,
+            told,
+        }
+    }
+
+    pub fn sync_tray(
+        &mut self,
+        ctx: &Context,
+        now: f64,
+        panel: &PanelState,
+        checking: bool,
+        #[cfg(feature = "dev")] dev_tray: Option<&prw_dev::tray::menu::Shown>,
+    ) -> TrayEvents {
+        let Some(tray) = &mut self.tray else {
+            return TrayEvents::default();
+        };
+        let ink = if ctx.system_theme() == Some(egui::Theme::Dark) {
+            Ink::Light
+        } else {
+            Ink::Dark
+        };
+        tray.show(ctx, panel.shown(ink));
+        let menu = TrayMenu {
+            answer: panel.answer.as_ref(),
+            lost: panel.lost.as_deref(),
+            checking,
+            login_on: self.shell.as_mut().and_then(|shell| shell.login_is_on(now)),
+        };
+        #[cfg(feature = "dev")]
+        let entries = menu.entries_with_dev(dev_tray);
+        #[cfg(not(feature = "dev"))]
+        let entries = menu.entries();
+        tray.set_menu(entries);
+        TrayEvents {
+            chosen: tray.chosen(),
+            clicked: tray.clicked(),
+        }
+    }
+
+    pub fn sync_app_menu(&mut self, frame: &FrameLayout, jira_signed_in: bool, main_shown: bool) {
+        let menu = AppMenu::build(frame, jira_signed_in, main_shown);
+        if let Some(tray) = &mut self.tray {
+            tray.set_app_menu(menu);
+        }
+    }
+
+    pub fn menu_actions(&self) -> Vec<MenuAction> {
+        self.tray
+            .as_ref()
+            .map(Tray::menu_actions)
+            .unwrap_or_default()
+    }
+
+    pub fn on_exit(&mut self) {
+        if let Some(shell) = &mut self.shell {
+            shell.on_exit();
+        }
+    }
+
+    pub fn close_panel(&mut self, panel: &mut PanelState, now: f64) {
+        panel.close();
+        self.panel_window.closed(now);
+    }
+
+    pub fn poll_panel_window(
+        &mut self,
+        ctx: &Context,
+        now: f64,
+        panel: &mut PanelState,
+        checking: bool,
+        prw: &dyn Prw,
+        #[cfg(feature = "dev")] dev_tray: Option<&prw_dev::tray::menu::Shown>,
+    ) -> PanelFrame {
+        let events = self.sync_tray(
+            ctx,
+            now,
+            panel,
+            checking,
+            #[cfg(feature = "dev")]
+            dev_tray,
+        );
+        if let Some(click) = events.clicked {
+            if panel.open {
+                self.close_panel(panel, now);
+            } else if !self.panel_window.just_closed(now) {
+                self.panel_window.place(click, ctx);
+                panel.open();
+            }
+        }
+        let mut outside = None;
+        if panel.open {
+            let shown = self.panel_window.show(ctx, panel, checking);
+            if shown.close {
+                self.close_panel(panel, now);
+            }
+            if let Some(go) = shown.go {
+                outside = panel.go(go, prw);
+            }
+        }
+        PanelFrame {
+            chosen: events.chosen,
+            outside,
+        }
+    }
+
+    pub fn panel_outside(
+        &mut self,
+        outside: Outside,
+        ctx: &Context,
+        now: f64,
+        panel: &mut PanelState,
+        presence: &mut Presence,
+    ) -> Option<PanelEffect> {
+        match outside {
+            Outside::CheckNow => Some(PanelEffect::CheckNow),
+            Outside::Url(url) => {
+                ctx.open_url(egui::OpenUrl::new_tab(url));
+                None
+            }
+            Outside::Pane(pane) => {
+                presence.show(ctx);
+                self.close_panel(panel, now);
+                Some(PanelEffect::Focus(pane))
+            }
+            Outside::Settings(section) => {
+                presence.show(ctx);
+                self.close_panel(panel, now);
+                Some(PanelEffect::Setting(section))
+            }
+            Outside::Update => {
+                presence.show(ctx);
+                self.close_panel(panel, now);
+                Some(PanelEffect::OpenUpdate)
+            }
+            Outside::Quit => {
+                let reason = self.take_quit_reason();
+                if self.quit(now, reason) {
+                    self.finish_leaving(ctx, now, panel, presence);
+                } else {
+                    presence.quit(ctx);
+                }
+                None
+            }
+        }
+    }
+
+    pub fn switch_app(
+        &mut self,
+        bundle: &Path,
+        ctx: &Context,
+        panel: &mut PanelState,
+        presence: &mut Presence,
+    ) {
+        let shown = !presence.is_hidden();
+        if self.switch_to(bundle, shown, "switch to PR Watch Plus") {
+            self.finish_leaving(ctx, ctx.input(|i| i.time), panel, presence);
+        }
+    }
+
+    fn finish_leaving(
+        &mut self,
+        ctx: &Context,
+        now: f64,
+        panel: &mut PanelState,
+        presence: &mut Presence,
+    ) {
+        self.close_panel(panel, now);
+        presence.hide(ctx);
+        ctx.request_repaint();
+    }
+
+    pub fn schedule_panel(
+        ctx: &Context,
+        panel: &PanelState,
+        update: &UpdateState,
+        now: f64,
+        poll_every: Duration,
+    ) {
+        if panel.open || panel.plus_installing() || update.is_installing() {
+            ctx.request_repaint_after(poll_every);
+        } else if let Some(wait) = panel.next_wait(now) {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
+        }
+    }
+
+    pub fn menu_chose(
+        &mut self,
+        choice: Choice,
+        ctx: &Context,
+        prw: &dyn Prw,
+        panel: &mut PanelState,
+        presence: &mut Presence,
+        #[cfg(feature = "dev")] dev_panes: &mut DevPanes,
+    ) -> Option<Outside> {
+        match choice {
+            Choice::OpenWindow => presence.show(ctx),
+            Choice::CheckNow => return Some(Outside::CheckNow),
+            Choice::PowerOn => return panel.go(PanelGo::Power, prw),
+            Choice::Settings | Choice::Uninstall => return Some(Outside::Pane(Pane::Settings)),
+            Choice::Update => return Some(Outside::Update),
+            Choice::ToggleLogin => {
+                if self.toggle_login() {
+                    presence.show(ctx);
+                }
+            }
+            Choice::Quit => {
+                self.ensure_quit_reason("tray menu");
+                let out = panel.go(PanelGo::Quit, prw);
+                if panel.asking.is_some() {
+                    presence.show(ctx);
+                }
+                return out;
+            }
+            #[cfg(feature = "dev")]
+            Choice::DevPauseAll => {
+                dev_panes.tray_choose(ctx, prw_dev::tray::menu::Press::PauseAll);
+            }
+            #[cfg(feature = "dev")]
+            Choice::DevResumeAll => {
+                dev_panes.tray_choose(ctx, prw_dev::tray::menu::Press::ResumeAll);
+            }
+            #[cfg(feature = "dev")]
+            Choice::DevStopNow => {
+                dev_panes.tray_choose(ctx, prw_dev::tray::menu::Press::StopNow);
+                presence.show(ctx);
+            }
+            #[cfg(feature = "dev")]
+            Choice::DevStopAfter => {
+                dev_panes.tray_choose(ctx, prw_dev::tray::menu::Press::StopAfter);
+            }
+            #[cfg(feature = "dev")]
+            Choice::DevStartAll => {
+                dev_panes.tray_choose(ctx, prw_dev::tray::menu::Press::StartAll);
+            }
+        }
+        None
+    }
+
+    pub fn poll_shell(
+        &mut self,
+        ctx: &Context,
+        now: f64,
+        uninstall_ran: bool,
+        poll_every: Duration,
+        presence: &mut Presence,
+    ) -> Vec<String> {
+        let polled = self.poll(ctx, now, uninstall_ran, poll_every);
+        if polled.close_ends_app {
+            presence.close_ends_the_app();
+        }
+        let mut cards = Vec::new();
+        for told in polled.told {
+            match told {
+                Told::Exit => presence.quit(ctx),
+                Told::Heard(Heard::Card(key)) => {
+                    cards.push(key);
+                    presence.show(ctx);
+                }
+                Told::Heard(Heard::Link(url)) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+                Told::Heard(Heard::Show) => presence.show(ctx),
+            }
+        }
+        cards
     }
 }

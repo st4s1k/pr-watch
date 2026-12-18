@@ -234,7 +234,9 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "priority-move" => Priorities::of(&Queue::at(tools))
             .move_row(rest, &Setter::Maintainer)
             .press(),
-        n if control::NAMES.contains(&n) => control::World::press(tools, args, board),
+        n if control::NAMES.contains(&n) => {
+            control::World::press(tools, args, files::Who::of(board))
+        }
         "git-hooks" => crate::githooks::GitHooks::install(tools),
         "park" => crate::ship::park::Park::press(tools, rest),
         "errorwatch" => crate::errors::watch::ErrorWatch::press(tools, rest),
@@ -329,7 +331,7 @@ pub fn main(args: &[String]) -> i32 {
     crate::pictures::chrome::Chrome::export();
     match name.as_str() {
         n if control::NAMES.contains(&n) => {
-            return control::World::main(&tools, args, board).print()
+            return control::World::main(&tools, args, files::Who::of(board)).print()
         }
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args),
         "sonar-check" => return sonarcheck::main(&tools, &args[1..]),

@@ -16,6 +16,7 @@ pub mod keychain;
 pub mod limitwait;
 pub mod masters;
 pub mod opts;
+mod outside;
 pub mod pool;
 mod prompt;
 pub mod quota;

@@ -1,9 +1,10 @@
 use super::brokentests::Broken;
-use super::linuxtest::{awaited_as, log_path, named, resolved, signal_seen, trap_signals, InMux};
+use super::linuxtest::{awaited_as, log_path, named, resolved, InMux};
 use super::systemsrun::{first_error, Step, COPY};
 use crate::control::mux;
 use crate::github::Github;
 use crate::ship::short;
+use crate::signals::Signals;
 use crate::Error;
 use reqwest::Method;
 use serde_json::{json, Value};
@@ -306,7 +307,7 @@ impl WindowsWorld for Real {
     }
 
     fn stopped(&mut self) -> bool {
-        signal_seen() != 0
+        Signals::seen() != 0
     }
 
     fn pause(&mut self, seconds: u64) {
@@ -359,7 +360,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
 }
 
 fn run_here(tools: &Path, folder: &Path, lane: &str, tests: &str, log: PathBuf) -> i32 {
-    trap_signals();
+    Signals::trap();
     let _ = log.parent().map(fs::create_dir_all);
     let mut world = Real {
         folder: folder.to_path_buf(),
@@ -368,7 +369,7 @@ fn run_here(tools: &Path, folder: &Path, lane: &str, tests: &str, log: PathBuf) 
         log,
     };
     let last = windows_test(&mut world, lane, folder, tests);
-    match signal_seen() {
+    match Signals::seen() {
         0 if last == "Windows: green" => 0,
         0 => 1,
         signal => 128 + signal,

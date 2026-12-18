@@ -199,7 +199,11 @@ impl DevPanes {
                 let connected = Self::tools_dir().map(|tools| {
                     let boot_tools = tools.clone();
                     std::thread::spawn(move || {
-                        let _ = prw_dev::control::World::main(&boot_tools, &["boot".into()], false);
+                        let _ = prw_dev::control::World::main(
+                            &boot_tools,
+                            &["boot".into()],
+                            prw_dev::cmds::files::Who::Claude,
+                        );
                     });
                     let board = Board::connect_live(&tools, &bg_ctx);
                     Connected { tools, board }
@@ -219,7 +223,7 @@ impl DevPanes {
                         let _ = prw_dev::control::World::press(
                             &tools,
                             &["revive-watchdog".into()],
-                            false,
+                            prw_dev::cmds::files::Who::Claude,
                         );
                     });
                 }

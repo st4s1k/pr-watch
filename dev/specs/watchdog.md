@@ -87,6 +87,7 @@ queue.log says each step as "watchdog: <lane> <what went wrong>: <what the docto
     watchdog: the bug runner Check unstuck (it ran 4 h): ended the hung parse check (pid 4242)
     watchdog: the runner release v1.80.0 failed: bin/release.sh's tag step fixed; cut again
     watchdog: the tools runner stopped with no word of its own (last: start: x): started it again
+    watchdog: the tools runner ended by SIGTERM from outside: its build session 4242 ended too: started it again
 
 ## The process count
 

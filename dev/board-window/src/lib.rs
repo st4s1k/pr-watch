@@ -116,6 +116,7 @@ mod orders;
 mod sessionrow;
 pub mod sessionview;
 pub mod side;
+pub mod signals;
 pub mod sources;
 pub mod toolsland;
 pub mod topicscard;

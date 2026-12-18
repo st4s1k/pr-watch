@@ -162,7 +162,8 @@ impl Trouble {
             .last()
             .map(|line| format!(" (last: {})", Look::said(line).trim()))
             .unwrap_or_default();
-        let what = format!("stopped with no word of its own{last}");
+        let what = Look::outside(k.lines)
+            .unwrap_or_else(|| format!("stopped with no word of its own{last}"));
         if Doctor::one_more(clock, state, l, &what) {
             l.start(sessions, "");
             state.say(&format!("watchdog: {} {what}: started it again", l.name));

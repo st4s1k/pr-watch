@@ -20,6 +20,8 @@ use std::sync::LazyLock;
 static STOP: LazyLock<&'static Regex> = LazyLock::new(|| {
     lazy_regex::regex!(r"stopping|stopped \(STOP|the queue is empty|no progress on")
 });
+static OUTSIDE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^ended by SIG\w+ from outside"));
 static MAINTAINERS: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"stopped \(STOP|the queue is empty"));
 static RELEASE: LazyLock<&'static Regex> =
@@ -207,6 +209,15 @@ impl<'a> Look<'a> {
             .rev()
             .find(|(_, l)| Look::is_stop(Look::said(l)))?;
         (!MAINTAINERS.is_match(Look::said(line))).then(|| (n, line.clone()))
+    }
+
+    pub fn outside(lines: &[String]) -> Option<String> {
+        let top = lines
+            .iter()
+            .rev()
+            .map(|l| Look::said(l))
+            .find(|words| !words.starts_with(' '))?;
+        OUTSIDE.is_match(top).then(|| top.trim().to_string())
     }
 
     pub fn ended(lines: &[String]) -> bool {

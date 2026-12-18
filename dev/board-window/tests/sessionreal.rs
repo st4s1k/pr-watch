@@ -125,6 +125,10 @@ impl Home {
     }
 
     fn run_with(&self, words: &[&str], more: &[(&str, &str)]) -> Output {
+        self.command(words, more).output().unwrap()
+    }
+
+    fn command(&self, words: &[&str], more: &[(&str, &str)]) -> Command {
         let mut program = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
         program.arg("run").args(words).env(
             "PATH",
@@ -155,7 +159,7 @@ impl Home {
             program.env_remove(name);
         }
         program.envs(more.iter().copied());
-        program.output().unwrap()
+        program
     }
 
     fn out(&self, name: &str) -> String {
@@ -1002,6 +1006,24 @@ fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
         proc_of(8, 1, "zsh", "/w/dev"),
     ];
     assert_eq!(Leftovers(Vec::from(procs)).orphans("/w/work", 1), [5]);
+    let procs = [
+        proc_of(
+            5,
+            1,
+            "agy -p Run prw-dev run ship in /w/work/tools",
+            "/w/work/tools",
+        ),
+        proc_of(6, 1, "/h/bin/prw-dev run loop", "/w/work/tools"),
+        proc_of(
+            7,
+            1,
+            "/h/bin/pr-watch-session pr-watch-tools-runner",
+            "/w/work/tools",
+        ),
+        proc_of(8, 1, "tmux: server", "/w/work/tools"),
+        proc_of(9, 1, "agy -p text", "/w/other/tools"),
+    ];
+    assert_eq!(Leftovers(Vec::from(procs)).orphans("/w/work", 1), [5]);
     assert_eq!(
         [
             Leftovers::ended_line(3, "rust build session"),
@@ -1221,4 +1243,80 @@ fn a_lane_not_set_keeps_the_runners_cache_time_out_of_its_session() {
     let h = home("ttl-unset");
     let env = build_in(&h, &[("CLAUDE_CODE_PROMPT_CACHE_TTL", "1h")]);
     assert!(env.contains("ttl=none"), "{env}");
+}
+
+const SLOW: &str = r#"#!/bin/sh
+sleep 300 &
+echo $! > "$OUT/kid"
+echo $$ > "$OUT/own"
+wait
+"#;
+
+fn gone(pid: i32) -> bool {
+    let ends = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    while std::time::Instant::now() < ends {
+        if unsafe { libc::kill(pid, 0) } != 0 {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    false
+}
+
+fn pid_in(h: &Home, name: &str) -> i32 {
+    let ends = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < ends {
+        if let Ok(pid) = h.out(name).trim().parse() {
+            return pid;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    panic!("{name} never written");
+}
+
+#[test]
+fn a_runner_ended_from_outside_ends_its_session_and_all_below_it_and_says_so() {
+    for (signal, name) in [(libc::SIGTERM, "SIGTERM"), (libc::SIGHUP, "SIGHUP")] {
+        let h = home(&format!("outside-{}", name.to_lowercase()));
+        program(&h.top.join("bin/claude"), SLOW);
+        let (repo, end, started) = (
+            h.repo.display().to_string(),
+            h.top.join("end.json").display().to_string(),
+            h.top.join("started").display().to_string(),
+        );
+        let mut runner = h
+            .command(
+                &[
+                    "session",
+                    "build",
+                    &repo,
+                    &end,
+                    "Do it.",
+                    "--started",
+                    &started,
+                    "--tag",
+                    "tools: ",
+                    "--pauses",
+                    "",
+                ],
+                &[],
+            )
+            .spawn()
+            .unwrap();
+        let (own, kid) = (pid_in(&h, "own"), pid_in(&h, "kid"));
+
+        unsafe { libc::kill(runner.id().cast_signed(), signal) };
+        let code = runner.wait().unwrap().code();
+
+        assert_eq!(code, Some(128 + signal), "{name}");
+        assert!(gone(own), "{name}: the session lives");
+        assert!(gone(kid), "{name}: what the session started lives");
+        let log = h.log();
+        assert!(
+            log.contains(&format!(
+                "tools: ended by {name} from outside: its build session {own} ended too"
+            )),
+            "{log}"
+        );
+    }
 }

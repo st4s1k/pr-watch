@@ -5,11 +5,11 @@ use crate::control::{mux, Tmux};
 use crate::error::{Error, IoAt};
 use crate::program::UTILITY;
 use crate::ship::cargo::Cargo;
+use crate::signals::Signals;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
 pub const IMAGE: &str = "prw-linux-test:6";
@@ -34,27 +34,6 @@ pub fn script() -> String {
     }
     script.push_str("exit $red\n");
     script
-}
-
-static SIGNAL: AtomicI32 = AtomicI32::new(0);
-
-extern "C" fn signalled(signal: libc::c_int) {
-    SIGNAL.store(signal, Ordering::SeqCst);
-}
-
-pub fn trap_signals() {
-    for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
-        unsafe {
-            libc::signal(
-                signal,
-                signalled as extern "C" fn(libc::c_int) as libc::sighandler_t,
-            )
-        };
-    }
-}
-
-pub fn signal_seen() -> i32 {
-    SIGNAL.load(Ordering::SeqCst)
 }
 
 pub fn parse_docker_size_gb(size: &str) -> Option<f64> {
@@ -379,7 +358,7 @@ impl Real {
     }
 
     fn limited(&self, mut cmd: Command, limit: Duration, end: &mut dyn FnMut(&mut Child)) -> Ended {
-        let ended = limited::run(&mut cmd, limit, &|| SIGNAL.load(Ordering::SeqCst) != 0, end);
+        let ended = limited::run(&mut cmd, limit, &|| Signals::seen() != 0, end);
         self.leave_if_stopped();
         ended
     }
@@ -398,7 +377,7 @@ impl Real {
     }
 
     fn leave_if_stopped(&self) {
-        let signal = SIGNAL.load(Ordering::SeqCst);
+        let signal = Signals::seen();
         if signal != 0 {
             self.rm(&self.name);
             std::process::exit(128 + signal);
@@ -589,7 +568,7 @@ pub fn resolved(folder: &str) -> PathBuf {
 
 fn run_here(_tools: &Path, folder: &Path, lane: &str, log: PathBuf) -> i32 {
     let docker = DockerTarget::here().docker;
-    trap_signals();
+    Signals::trap();
     let mut world = Real {
         docker,
         rust: Cargo::rust_root(folder),
@@ -597,7 +576,7 @@ fn run_here(_tools: &Path, folder: &Path, lane: &str, log: PathBuf) -> i32 {
         log,
     };
     let last = linux_test(&mut world, lane, folder);
-    match SIGNAL.load(Ordering::SeqCst) {
+    match Signals::seen() {
         0 if last == "Linux: green" => 0,
         0 => 1,
         signal => 128 + signal,

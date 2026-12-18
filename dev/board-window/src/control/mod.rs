@@ -15,7 +15,7 @@ mod tmux;
 pub(crate) mod worker;
 
 use crate::cmds::devhome::DevHome;
-use crate::cmds::files;
+use crate::cmds::files::{self, Who};
 use crate::cmds::told::Told;
 use crate::error::Error;
 use crate::reader::doctors::LANES;
@@ -68,7 +68,7 @@ pub struct World<'a> {
     pub sleep: &'a dyn Fn(u64),
     pub running: &'a dyn Fn(&str) -> bool,
     pub now: Zoned,
-    pub board: bool,
+    pub by: Who,
 }
 
 impl World<'_> {
@@ -111,7 +111,7 @@ impl World<'_> {
         files::say(self.tools, line);
     }
     pub(crate) fn who(&self) -> &'static str {
-        files::who(self.board)
+        self.by.says()
     }
     pub(crate) fn stamp(&self) -> String {
         self.now.strftime("%Y-%m-%dT%H:%M:%S").to_string()
@@ -196,15 +196,15 @@ impl World<'_> {
             .is_ok_and(|s| s.success())
     }
 
-    fn real<T>(tools: &Path, board: bool, run: impl FnOnce(&World) -> T) -> T {
+    fn real<T>(tools: &Path, by: Who, run: impl FnOnce(&World) -> T) -> T {
         let m = mux(tools);
-        Self::real_on(tools, m.as_ref(), board, run)
+        Self::real_on(tools, m.as_ref(), by, run)
     }
 
     pub(crate) fn real_on<T>(
         tools: &Path,
         tmux: &dyn Tmux,
-        board: bool,
+        by: Who,
         run: impl FnOnce(&World) -> T,
     ) -> T {
         let tools = &tools.components().collect::<std::path::PathBuf>();
@@ -220,26 +220,28 @@ impl World<'_> {
             sleep: &sleep,
             running: &Self::pgrep,
             now: Zoned::now(),
-            board,
+            by,
         })
     }
 
-    pub fn main(tools: &Path, args: &[String], board: bool) -> Told {
+    pub fn main(tools: &Path, args: &[String], by: Who) -> Told {
         if matches!(args.first().map(String::as_str), Some("start" | "boot")) {
             let _ = crate::cmds::queuedir::run(tools, &["ensure".into()]);
             if let Ok(report) = crate::buildsdisk::BuildsDisk::here().attach() {
                 crate::cmds::targetsweep::TargetSweep::note_attach(tools, &report);
             }
         }
-        Self::real(tools, board, |w| w.run(args))
+        Self::real(tools, by, |w| w.run(args))
     }
 
     pub fn ask_restart(tools: &Path, names: &[&str]) {
-        Self::real(tools, false, |w| restart::Restarts { w }.ask_restart(names));
+        Self::real(tools, Who::Claude, |w| {
+            restart::Restarts { w }.ask_restart(names);
+        });
     }
 
-    pub fn press(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
-        Self::main(tools, args, board).press()
+    pub fn press(tools: &Path, args: &[String], by: Who) -> Result<String, Error> {
+        Self::main(tools, args, by).press()
     }
 }
 

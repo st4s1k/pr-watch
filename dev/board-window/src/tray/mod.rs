@@ -44,7 +44,12 @@ pub fn main(args: &[String]) -> i32 {
         }
     }
     if !args.iter().any(|a| a == "--no-boot") {
-        let code = crate::control::World::main(&tools, &["boot".to_string()], false).print();
+        let code = crate::control::World::main(
+            &tools,
+            &["boot".to_string()],
+            crate::cmds::files::Who::Claude,
+        )
+        .print();
         if code != 0 {
             eprintln!("boot ended with {code}");
         }

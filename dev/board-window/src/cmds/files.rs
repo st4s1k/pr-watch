@@ -165,12 +165,33 @@ pub fn update_record(
     })?
 }
 
-pub fn who(board: bool) -> &'static str {
-    if board {
-        "by you, on the board"
-    } else {
-        "by Claude, from the command line"
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Who {
+    Board,
+    Claude,
+    Autoscale,
+}
+
+impl Who {
+    pub fn of(board: bool) -> Who {
+        if board {
+            Who::Board
+        } else {
+            Who::Claude
+        }
     }
+
+    pub fn says(self) -> &'static str {
+        match self {
+            Who::Board => "by you, on the board",
+            Who::Claude => "by Claude, from the command line",
+            Who::Autoscale => "by the watchdog (more workers)",
+        }
+    }
+}
+
+pub fn who(board: bool) -> &'static str {
+    Who::of(board).says()
 }
 
 pub fn say(tools: &Path, line: &str) {

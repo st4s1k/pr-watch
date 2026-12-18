@@ -1621,3 +1621,25 @@ fn a_refused_spawn_backs_off_10_min_and_gives_its_try_back() {
     watchkit::look_once(&mut w);
     assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
 }
+
+#[test]
+fn a_lane_gone_after_its_own_word_of_a_signal_says_so_and_starts_again() {
+    let mut w = Made {
+        log: vec![
+            ago(2, "[tools]   build session: READY x"),
+            ago(
+                1,
+                "[tools] ended by SIGTERM from outside: its build session 321 ended too",
+            ),
+        ],
+        ..world()
+    };
+    w.alive(&[]);
+    w.set(".watchdog-up", "pr-watch-tools-runner\n");
+    watchkit::look_once(&mut w);
+    assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
+    assert_eq!(
+        w.said,
+        ["watchdog: the tools runner ended by SIGTERM from outside: its build session 321 ended too: started it again"]
+    );
+}

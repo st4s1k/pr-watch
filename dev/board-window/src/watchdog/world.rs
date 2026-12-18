@@ -8,6 +8,7 @@ use super::sessions::Sessions;
 use super::sonarnet::{RealSonar, SonarNet};
 use super::state::WatchState;
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files::Who;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::survived::Survived;
 use crate::cmds::targetsweep::TargetSweep;
@@ -107,7 +108,7 @@ impl Real {
     }
 
     fn control<T>(&self, run: impl FnOnce(&crate::control::World) -> T) -> T {
-        World::real_on(&self.tools, self.tmux.as_ref(), false, run)
+        World::real_on(&self.tools, self.tmux.as_ref(), Who::Claude, run)
     }
 }
 

@@ -2,6 +2,7 @@ use crate::queueworld;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
+use prw_dev::cmds::files::Who;
 use prw_dev::cmds::told::Told;
 use prw_dev::control::holds::{Holds, Kind};
 use prw_dev::control::originlock::Origin;
@@ -175,7 +176,7 @@ impl Lab {
     fn calls(&self) -> Vec<String> {
         self.tmux.calls.borrow().clone()
     }
-    fn run_at(&self, now: Zoned, board: bool, words: &[&str]) -> Told {
+    fn run_at(&self, now: Zoned, by: Who, words: &[&str]) -> Told {
         let end = |pid: i32| {
             self.ended.borrow_mut().push(pid);
             self.living.borrow_mut().remove(&pid);
@@ -198,7 +199,7 @@ impl Lab {
             sleep: &sleep,
             running: &running,
             now,
-            board,
+            by,
         };
         w.run(
             &words
@@ -221,7 +222,7 @@ impl Lab {
             .collect()
     }
     fn run(&self, words: &[&str]) -> Told {
-        self.run_at(at(18, 2), false, words)
+        self.run_at(at(18, 2), Who::Claude, words)
     }
     fn session(&self, name: &str, pid: i32, runner: &str) {
         fs::write(
@@ -242,7 +243,7 @@ fn pause_writes_when_ends_each_session_and_resume_takes_it_away() {
     let lab = Lab::new("pause", &[]);
     lab.session("a", 111, "bugs");
     lab.session("b", 222, "tools");
-    let Told { code, out, .. } = lab.run_at(at(18, 2), true, &["pause"]);
+    let Told { code, out, .. } = lab.run_at(at(18, 2), Who::Board, &["pause"]);
     assert_eq!((code, out.as_str()), (0, "paused\n"));
     assert_eq!(
         lab.holds()["paused"]["all"],
@@ -317,7 +318,7 @@ fn a_runners_pause_ends_only_its_own_session() {
 fn a_runners_resume_under_the_top_pause_pauses_the_others_on_their_own() {
     let lab = Lab::new("top", &[]);
     lab.run(&["pause"]);
-    let Told { code, out, .. } = lab.run_at(at(18, 30), false, &["resume", "bugs"]);
+    let Told { code, out, .. } = lab.run_at(at(18, 30), Who::Claude, &["resume", "bugs"]);
     assert_eq!(code, 0);
     assert!(
         out.contains(
@@ -404,7 +405,7 @@ fn a_jobs_pause_writes_its_hold_and_ends_no_session() {
 fn a_jobs_resume_under_the_top_pause_pauses_every_other_runner_and_job() {
     let lab = Lab::new("job-top", &[]);
     lab.run(&["pause"]);
-    let Told { code, out, .. } = lab.run_at(at(18, 30), false, &["resume", "docsweep"]);
+    let Told { code, out, .. } = lab.run_at(at(18, 30), Who::Claude, &["resume", "docsweep"]);
     assert_eq!(code, 0);
     assert!(
         out.starts_with("Docs sweep, release resumed, its next start goes on"),
@@ -697,7 +698,8 @@ fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
     lab.put(".lane-ids", "x\n");
     queued(&lab, "app", "some-title", "Some title");
     queued(&lab, "bugs", "next-one", "Next one");
-    let Told { code, out, .. } = lab.run_at(at(18, 2), true, &["pause-at", "queue", "Some title"]);
+    let Told { code, out, .. } =
+        lab.run_at(at(18, 2), Who::Board, &["pause-at", "queue", "Some title"]);
     assert_eq!(
         (code, out.as_str()),
         (0, "the runner waits before \"Some title\"\n")
@@ -2055,4 +2057,16 @@ fn watchdog_cutover_migrates_from_tmux_without_killing_runners() {
         || started_fallback = true
     ));
     assert!(!started_fallback);
+}
+
+#[test]
+fn a_runner_the_watchdog_starts_for_more_workers_says_the_watchdog_started_it() {
+    let lab = Lab::new("scale", &[]);
+    lab.run_at(at(18, 2), Who::Autoscale, &["start-bugs"]);
+    let log = lab.log();
+    assert!(
+        log.contains("[bugs] started: the bug runner runs, by the watchdog (more workers)"),
+        "{log}"
+    );
+    assert!(!log.contains("by Claude"), "{log}");
 }

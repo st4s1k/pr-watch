@@ -1,7 +1,7 @@
 use super::sessions::Sessions;
 use super::trouble::CUT;
 use crate::cmds::devhome::DevHome;
-use crate::cmds::files::object;
+use crate::cmds::files::{object, Who};
 use crate::cmds::setsetting::SetSetting;
 use crate::control::World as ControlWorld;
 use crate::diskfull::DiskFull;
@@ -430,7 +430,11 @@ impl ScaleWorld for RealAutoScale<'_> {
     }
 
     fn start_lane(&self, lane: LaneInfo) {
-        let _ = ControlWorld::main(&self.tools, &[format!("start-{}", lane.state)], false);
+        let _ = ControlWorld::main(
+            &self.tools,
+            &[format!("start-{}", lane.state)],
+            Who::Autoscale,
+        );
     }
 
     fn say(&self, line: &str) {

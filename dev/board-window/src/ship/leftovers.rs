@@ -53,6 +53,24 @@ impl Leftovers {
             .collect()
     }
 
+    pub fn below(&self, root: i32) -> Vec<i32> {
+        let mut found = vec![root];
+        let mut next = 0;
+        while next < found.len() {
+            let parent = found[next];
+            next += 1;
+            let kids: Vec<i32> = self
+                .0
+                .iter()
+                .filter(|p| p.ppid == parent && p.pid > 1)
+                .map(|p| p.pid)
+                .collect();
+            found.extend(kids);
+        }
+        found.remove(0);
+        found
+    }
+
     pub fn leftover(&self, dir: &str, me: i32) -> Vec<i32> {
         self.inside(dir, me).into_iter().map(|p| p.pid).collect()
     }
@@ -60,9 +78,12 @@ impl Leftovers {
     pub fn orphans(&self, root: &str, me: i32) -> Vec<i32> {
         let under = format!("{}/", root.trim_end_matches('/'));
         let owned = |p: &Proc| {
-            p.command.contains("tmux")
-                || p.command.contains("prw-dev")
-                || p.command.contains("pr-watch-session")
+            let program = p.command.split_whitespace().next().unwrap_or("");
+            let name = Path::new(program)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("");
+            name.starts_with("tmux") || name == "prw-dev" || name == "pr-watch-session"
         };
         self.0
             .iter()

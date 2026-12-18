@@ -52,6 +52,12 @@ pub struct Real {
 }
 
 impl Real {
+    fn hold_notes(&self) {
+        let ship = self.ship.borrow();
+        ship.enter("push of memory notes", "pushes memory notes");
+        ship.hold("push of memory notes", "pushes memory notes");
+    }
+
     fn paths(porcelain: &str) -> Vec<String> {
         porcelain
             .lines()
@@ -747,7 +753,7 @@ impl LandRebase for Real {
         let before = self.out(&repo, &["rev-parse", "HEAD"]);
         if !lock_exists {
             let own = self.own();
-            self.hold_ship();
+            self.hold_notes();
             let why = Notes {
                 q: &self.ship.borrow().q,
                 dirs: &[format!("{own}/memory")],

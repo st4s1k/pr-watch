@@ -63,7 +63,11 @@ impl App {
         self.looked = Some(Instant::now());
         let tools = self.tools.clone();
         std::thread::spawn(move || {
-            let _ = crate::control::World::press(&tools, &["revive-watchdog".into()], false);
+            let _ = crate::control::World::press(
+                &tools,
+                &["revive-watchdog".into()],
+                crate::cmds::files::Who::Claude,
+            );
         });
     }
 
@@ -113,7 +117,9 @@ impl App {
         let (tools, calls) = (self.tools.clone(), press.calls(&self.read));
         std::thread::spawn(move || {
             for call in calls {
-                if let Err(e) = crate::control::World::press(&tools, &call, true) {
+                if let Err(e) =
+                    crate::control::World::press(&tools, &call, crate::cmds::files::Who::Board)
+                {
                     eprintln!("{call:?}: {e}");
                 }
             }
@@ -142,7 +148,7 @@ impl App {
             if let Err(e) = crate::control::World::press(
                 &self.tools,
                 &["stop-all".to_string(), "now".to_string()],
-                true,
+                crate::cmds::files::Who::Board,
             ) {
                 eprintln!("stop-all now: {e}");
             }
@@ -203,7 +209,7 @@ impl ApplicationHandler<Press> for App {
                         if let Err(e) = crate::control::World::press(
                             &tools,
                             &["stop-all".to_string(), "now".to_string()],
-                            true,
+                            crate::cmds::files::Who::Board,
                         ) {
                             eprintln!("stop-all now: {e}");
                         }

@@ -65,6 +65,10 @@ main; what the session left uncommitted is committed on its branch, which stays 
 The watchdog: a tools runner gone with no word of its own (a crash) is started again, at most 3 times in 12 h; one
 that stopped with a reason ("stopping: …", "no progress on … twice", "stopping: the loop failed in prw-dev") gets a
 doctor session, then starts again (2026-10-08, specs/watchdog.md); one stopped after its item is left as it is.
+A runner ended from outside (TERM, HUP or INT) ends its session and every process below it, says "ended by SIGTERM from
+outside: its build session <pid> ended too", and is started again like a crash, with no doctor. A session left by a runner
+killed hard stays a process of the work folder with no parent: the watchdog's next look ends it, unless its program is
+tmux, prw-dev or pr-watch-session (the program, never a word in its arguments: a session's prompt names prw-dev).
 
 ## What stays
 

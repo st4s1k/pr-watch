@@ -8,6 +8,7 @@ use super::ends::Ends;
 use super::flags::Flags;
 use super::keychain::Keychain;
 use super::masters::Masters;
+use super::outside::Outside;
 use super::pool::KeyRest;
 use super::rampeak::RamPeak;
 use super::redact::Redact;
@@ -50,6 +51,7 @@ use crate::ship::leftovers::Leftovers;
 use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
+use crate::signals::Signals;
 use crate::watchdog::pressure;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -268,6 +270,45 @@ impl Real {
             .filter(|out| out.status.success())
             .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
             .unwrap_or_default()
+    }
+
+    fn aim_env(
+        &self,
+        run: &mut Command,
+        label: &str,
+        on_agy: bool,
+        credential: Option<(&'static str, String)>,
+    ) {
+        run.env("CARGO_INCREMENTAL", "0")
+            .env("WHO", &self.ship.lane.who)
+            .env("QUEUE_NO_FOLD", "1")
+            .env("PAGER", "cat")
+            .env("GIT_PAGER", "cat")
+            .env("NEXTEST_PAGER", "cat");
+        self.aim_session_target(run, label);
+        run.env_remove("PR_WATCH_TOOLS")
+            .env_remove("HELD")
+            .env_remove("PRW_SESSION_LOOP");
+        let ttl = (!on_agy)
+            .then(|| {
+                LaneSet::in_file(&self.state().join("sessions.json"), &self.ship.lane.env).cache_ttl
+            })
+            .flatten();
+        match ttl {
+            Some(ttl) => run.env("CLAUDE_CODE_PROMPT_CACHE_TTL", ttl),
+            None => run.env_remove("CLAUDE_CODE_PROMPT_CACHE_TTL"),
+        };
+        if on_agy {
+            run.env("PRW_SCREENGUARD_CLI", Cli::Agy.word())
+                .env_remove("PRW_RUNNER");
+        } else {
+            run.env_remove("PRW_SCREENGUARD_CLI").env("PRW_RUNNER", "1");
+        }
+        if let Some((name, value)) = credential {
+            run.env_remove("ANTHROPIC_API_KEY")
+                .env_remove("ANTHROPIC_AUTH_TOKEN")
+                .env(name, value);
+        }
     }
 
     fn credential(&self, label: &str) -> Option<(&'static str, String)> {
@@ -786,36 +827,8 @@ impl Sessions for Real {
         } else {
             run.stderr(Stdio::piped()).env("GEMINI_API_KEY", &gemini);
         }
-        run.env("CARGO_INCREMENTAL", "0")
-            .env("WHO", &self.ship.lane.who)
-            .env("QUEUE_NO_FOLD", "1")
-            .env("PAGER", "cat")
-            .env("GIT_PAGER", "cat")
-            .env("NEXTEST_PAGER", "cat");
-        self.aim_session_target(&mut run, label);
-        run.env_remove("PR_WATCH_TOOLS")
-            .env_remove("HELD")
-            .env_remove("PRW_SESSION_LOOP");
-        let ttl = (!on_agy)
-            .then(|| {
-                LaneSet::in_file(&self.state().join("sessions.json"), &self.ship.lane.env).cache_ttl
-            })
-            .flatten();
-        match ttl {
-            Some(ttl) => run.env("CLAUDE_CODE_PROMPT_CACHE_TTL", ttl),
-            None => run.env_remove("CLAUDE_CODE_PROMPT_CACHE_TTL"),
-        };
-        if on_agy {
-            run.env("PRW_SCREENGUARD_CLI", Cli::Agy.word())
-                .env_remove("PRW_RUNNER");
-        } else {
-            run.env_remove("PRW_SCREENGUARD_CLI").env("PRW_RUNNER", "1");
-        }
-        if let Some((name, value)) = credential {
-            run.env_remove("ANTHROPIC_API_KEY")
-                .env_remove("ANTHROPIC_AUTH_TOKEN")
-                .env(name, value);
-        }
+        self.aim_env(&mut run, label, on_agy, credential);
+        Signals::trap();
         let started = run.spawn();
         drop(run);
         let mut ram = 0;
@@ -827,7 +840,14 @@ impl Sessions for Real {
                     let (to, key) = (PathBuf::from(&err), gemini.clone());
                     std::thread::spawn(move || Redact::copy(stderr, &to, &key))
                 });
-                let _ = claude.wait();
+                let outside = Outside::wait(&mut claude);
+                if let Some(outside) = outside {
+                    Outside::end(&mut claude);
+                    let _ = live.kill();
+                    let _ = live.wait();
+                    self.say(&outside.line(label, claude.id()));
+                    std::process::exit(outside.code());
+                }
                 ram = peak.map_or(0, RamPeak::finish);
                 if let Some(kept) = kept {
                     let _ = kept.join();
@@ -835,6 +855,7 @@ impl Sessions for Real {
             }
             Err(why) => Self::append(&err, &format!("{bin}: {why}\n")),
         }
+        Signals::release();
         let _ = live.wait();
         let _ = fs::remove_file(&pid);
         let lane = if self.ship.lane.env.is_empty() {

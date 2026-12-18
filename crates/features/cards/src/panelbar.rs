@@ -105,6 +105,7 @@ impl<'a> PanelBar<'a> {
             }
             "auth" => format!("GitHub is not signed in for {list_of}"),
             "down" => format!("GitHub down for {list_of}"),
+            "slow" => format!("GitHub is slow for {list_of}"),
             "rate" => format!(
                 "GitHub's rate limit used up for {list_of} · the checks go on once it resets"
             ),
@@ -114,7 +115,7 @@ impl<'a> PanelBar<'a> {
         if let Some(when) = at(&github["asOf"]) {
             let _ = write!(said, " · cards as of {when}");
         }
-        let amber = matches!(kind, "down" | "offline" | "rate");
+        let amber = matches!(kind, "down" | "offline" | "rate" | "slow");
         json!({
             "text": said, "detail": text(&github["detail"]),
             "tone": if amber { "amber" } else { "red" }, "button": null,

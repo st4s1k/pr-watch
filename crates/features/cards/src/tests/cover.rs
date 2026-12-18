@@ -99,3 +99,40 @@ fn an_older_read_includes_its_day_via_clock_when() {
         format!("checked again at the next check · last read {expected_when} (1 d)")
     );
 }
+
+#[test]
+fn one_slow_repo_of_three_gives_no_cover_and_all_slow_says_github_is_slow() {
+    let as_of = "2026-11-02T11:15:00Z";
+    let at = clock::parse(as_of).unwrap();
+    let one_slow = json!({
+        "loading": false,
+        "repos": [
+            {"name": "orders", "error": null, "slow": true, "asOf": as_of},
+            {"name": "web", "error": null, "slow": false, "asOf": as_of},
+            {"name": "api", "error": null, "slow": false, "asOf": as_of},
+        ],
+        "github": null,
+        "watcher": {"checking": false, "interval": 60},
+    });
+    assert!(Cover::of(&one_slow, now()).is_none());
+
+    let all_slow_first_miss = json!({
+        "loading": false,
+        "repos": [
+            {"name": "orders", "error": null, "slow": true, "asOf": as_of},
+            {"name": "web", "error": null, "slow": true, "asOf": as_of},
+            {"name": "api", "error": null, "slow": true, "asOf": as_of},
+        ],
+        "github": null,
+        "watcher": {"checking": false, "interval": 60},
+    });
+    let cover = Cover::of(&all_slow_first_miss, now()).expect("slow cover");
+    assert_eq!(cover["line"], "GitHub is slow");
+    assert_eq!(
+        cover["sub"],
+        format!(
+            "checked again at the next check · last read {} (4 min)",
+            clock::local_time(at)
+        )
+    );
+}

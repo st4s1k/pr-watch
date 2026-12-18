@@ -7,12 +7,19 @@ pub struct Cover;
 
 impl Cover {
     pub fn of(answer: &Value, now: i64) -> Option<Value> {
-        if truthy(&answer["loading"]) || !Self::read_failed(answer) {
+        let failed = Self::read_failed(answer);
+        if truthy(&answer["loading"]) || (!failed && !Self::all_slow(answer)) {
             return None;
         }
         let github = &answer["github"];
         let watcher = &answer["watcher"];
-        let last = match github["asOf"].as_str().and_then(clock::parse) {
+        let as_of = github["asOf"].as_str().or_else(|| {
+            list(&answer["repos"])
+                .iter()
+                .filter_map(|repo| repo["asOf"].as_str())
+                .min()
+        });
+        let last = match as_of.and_then(clock::parse) {
             Some(at) => format!(
                 "last read {} ({})",
                 clock::when(at, now),
@@ -30,14 +37,19 @@ impl Cover {
         } else {
             hosts.join(", ")
         };
-        let kind = match text(&github["kind"]) {
-            "" => "error",
-            other => other,
+        let kind = if failed {
+            match text(&github["kind"]) {
+                "" => "error",
+                other => other,
+            }
+        } else {
+            "slow"
         };
         let line = match kind {
             "offline" => format!("Can't reach {hosts} · VPN or network?"),
             "auth" => format!("GitHub is not signed in for {hosts}"),
             "down" => format!("{hosts} is down"),
+            "slow" => "GitHub is slow".to_string(),
             "rate" => "GitHub's rate limit used up · goes on once it resets".to_string(),
             "repo" => "Repo not found or no access".to_string(),
             _ => "The check could not read GitHub".to_string(),
@@ -66,6 +78,11 @@ impl Cover {
     fn read_failed(answer: &Value) -> bool {
         let repos = list(&answer["repos"]);
         !repos.is_empty() && repos.iter().all(|repo| truthy(&repo["error"]))
+    }
+
+    fn all_slow(answer: &Value) -> bool {
+        let repos = list(&answer["repos"]);
+        !repos.is_empty() && repos.iter().all(|repo| truthy(&repo["slow"]))
     }
 }
 

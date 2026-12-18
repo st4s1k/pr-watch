@@ -5,8 +5,10 @@ use crate::picture::Picture;
 use prw_core::githost::remotepr::RemotePr;
 use prw_core::githost::{GitHost, Keyed, Note, Outdated, PrBatch};
 use prw_core::log;
+use prw_core::reach::Reach;
 use prw_core::HostError;
 use prw_types::clock;
+use prw_types::clocks::Clock;
 use prw_types::commitsha::CommitSha;
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::settings;
@@ -14,6 +16,7 @@ use prw_types::TicketKey;
 
 use super::ask::Ask;
 use super::behind::Behind;
+use super::hostgate::ProbeGuard;
 use super::node::Node;
 use crate::Error;
 
@@ -93,6 +96,7 @@ pub struct Repo<'a> {
     limit: Duration,
     teams: Option<&'a [String]>,
     ticket_keys: &'a [TicketKey],
+    clock: Option<&'a dyn Clock>,
 }
 
 impl<'a> Repo<'a> {
@@ -103,6 +107,7 @@ impl<'a> Repo<'a> {
             limit,
             teams: Some(&[]),
             ticket_keys: &[],
+            clock: None,
         }
     }
 
@@ -118,7 +123,22 @@ impl<'a> Repo<'a> {
         self
     }
 
+    #[must_use]
+    pub fn with_clock(mut self, clock: Option<&'a dyn Clock>) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    #[cfg(test)]
     pub fn read(&self, known: &[PrNumber]) -> (Timed, Result<Got, Error>) {
+        self.read_probing(known, None)
+    }
+
+    pub(super) fn read_probing(
+        &self,
+        known: &[PrNumber],
+        probe: Option<ProbeGuard<'_>>,
+    ) -> (Timed, Result<Got, Error>) {
         let _part = tracing::info_span!(
             target: "spans",
             "check.part",
@@ -127,18 +147,23 @@ impl<'a> Repo<'a> {
             repo = self.target.name.as_str()
         )
         .entered();
-        let mut ask = Ask::new(self.host, self.target, self.limit);
+        let mut ask = Ask::new(self.host, self.target, self.limit).with_clock(self.clock);
         let mut timed = Timed {
             start: clock::wall_ms(),
             ..Timed::default()
         };
-        let done = self.read_with(known, &mut ask);
+        let done = self.read_with(known, &mut ask, probe);
         timed.end = clock::wall_ms();
         timed.calls = ask.into_calls();
         (timed, done)
     }
 
-    fn read_with(&self, known: &[PrNumber], ask: &mut Ask<'_>) -> Result<Got, Error> {
+    fn fetch_known(
+        &self,
+        deduped: &[PrNumber],
+        ask: &mut Ask<'_>,
+        probe: Option<ProbeGuard<'_>>,
+    ) -> Result<(prw_core::githost::RepoDocument, Vec<PrBatch>), Error> {
         enum Job<'b> {
             Doc(&'b [PrNumber]),
             Batch(&'b [PrNumber]),
@@ -148,12 +173,6 @@ impl<'a> Repo<'a> {
             Batch(PrBatch),
         }
 
-        let mut deduped = Vec::new();
-        for number in known {
-            if !deduped.contains(number) {
-                deduped.push(*number);
-            }
-        }
         let chunks: Vec<&[PrNumber]> = deduped.chunks(PrBatch::SIZE).collect();
         let first_chunk: &[PrNumber] = chunks.first().copied().unwrap_or(&[]);
         let mut jobs = vec![("open PRs".to_string(), Job::Doc(first_chunk))];
@@ -165,16 +184,42 @@ impl<'a> Repo<'a> {
             ));
         }
         let ticket_keys = self.ticket_keys;
-        let initial = ask.timed_bounded_fail_fast(
-            PR_BATCHES_AT_ONCE,
-            &jobs,
-            |host, repo, job, left| match job {
+        let run = |ask: &mut Ask<'_>, slice: &[(String, Job<'_>)], max_at_once| {
+            ask.timed_bounded_fail_fast(max_at_once, slice, |host, repo, job, left| match job {
                 Job::Doc(numbers) => host
                     .repo_document(repo, numbers, ticket_keys, left)
                     .map(JobOut::Doc),
                 Job::Batch(numbers) => host.prs(repo, numbers, left).map(JobOut::Batch),
-            },
-        )?;
+            })
+        };
+        let initial = if let Some(guard) = probe {
+            let mut out = match run(ask, &jobs[..1], 1) {
+                Ok(first) => {
+                    guard.mark_alive();
+                    first
+                }
+                Err(err) => {
+                    if err.reach() == Reach::Offline {
+                        guard.mark_offline(err.to_string());
+                    } else {
+                        guard.mark_alive();
+                    }
+                    return Err(err);
+                }
+            };
+            if ask.expired() {
+                return Err(ask.timed_out());
+            }
+            if jobs.len() > 1 {
+                out.extend(run(ask, &jobs[1..], PR_BATCHES_AT_ONCE)?);
+            }
+            out
+        } else {
+            run(ask, &jobs, PR_BATCHES_AT_ONCE)?
+        };
+        if ask.expired() {
+            return Err(ask.timed_out());
+        }
         let mut doc_out = None;
         let mut batches = Vec::new();
         for item in initial {
@@ -185,6 +230,22 @@ impl<'a> Repo<'a> {
         }
         let doc = doc_out
             .ok_or_else(|| Error::failed(self.target.name.to_string(), "no repo document"))?;
+        Ok((doc, batches))
+    }
+
+    fn fetch_batches(
+        &self,
+        known: &[PrNumber],
+        ask: &mut Ask<'_>,
+        probe: Option<ProbeGuard<'_>>,
+    ) -> Result<(Vec<String>, Vec<PrBatch>), Error> {
+        let mut deduped = Vec::new();
+        for number in known {
+            if !deduped.contains(number) {
+                deduped.push(*number);
+            }
+        }
+        let (doc, mut batches) = self.fetch_known(&deduped, ask, probe)?;
         batches.insert(0, doc.batch);
 
         let mut new_numbers = Vec::new();
@@ -208,11 +269,23 @@ impl<'a> Repo<'a> {
                 &new_jobs,
                 |host, repo, chunk, left| host.prs(repo, chunk, left),
             )?;
+            if ask.expired() {
+                return Err(ask.timed_out());
+            }
             batches.extend(more);
         }
+        Ok((doc.branches, batches))
+    }
 
+    fn read_with(
+        &self,
+        known: &[PrNumber],
+        ask: &mut Ask<'_>,
+        probe: Option<ProbeGuard<'_>>,
+    ) -> Result<Got, Error> {
+        let (branches, batches) = self.fetch_batches(known, ask, probe)?;
         let (mut got, mut ran, mut main_branch) = (Got::default(), Vec::new(), String::new());
-        got.branches = doc.branches;
+        got.branches = branches;
         for batch in batches {
             if main_branch.is_empty() && !batch.main.is_empty() {
                 main_branch.clone_from(&batch.main);
@@ -249,7 +322,13 @@ impl<'a> Repo<'a> {
             .map(|sha| (main_branch.as_str(), sha));
         let mut behind = Behind::of(std::mem::take(&mut got.pictures));
         behind.fill_missing(&ran);
+        if ask.expired() {
+            return Err(ask.timed_out());
+        }
         behind.fill_tips(main_tip, ask);
+        if ask.expired() {
+            return Err(ask.timed_out());
+        }
         got.pictures = behind.into_pictures();
         Ok(got)
     }

@@ -5,7 +5,7 @@ use prw_core::HostError;
 use reqwest::header::{HeaderMap, HeaderValue};
 use serde_json::json;
 
-use super::{Answer, Api};
+use super::{Answer, Api, CONNECT_LIMIT};
 
 const LIMIT: Duration = Duration::from_secs(5);
 
@@ -167,6 +167,27 @@ fn an_unreachable_host_fails_fast_as_offline() {
         said.contains("could not reach ghe.example.com")
             || said.contains("error connecting to ghe.example.com"),
         "{said}"
+    );
+}
+
+#[test]
+fn dead_server_with_connect_limit_and_eight_sec_call_fails_on_try_one_as_offline() {
+    use std::sync::{Arc, Mutex};
+
+    let waits = Arc::new(Mutex::new(Vec::<Duration>::new()));
+    let record_waits = Arc::clone(&waits);
+    let _s = testkit::Sandbox::answering(&json!([]));
+    std::env::set_var("PRW_GITHUB_API", "http://127.0.0.1:1");
+    let result = Api::with_connect_timeout(CONNECT_LIMIT)
+        .expect("the client")
+        .with_sleep(move |dur| record_waits.lock().unwrap().push(dur))
+        .read("github.com", "user", Duration::from_secs(8));
+    let err = result.expect_err("refused");
+    assert_eq!(err.reach(), prw_core::reach::Reach::Offline, "{err:?}");
+    assert!(
+        waits.lock().unwrap().is_empty(),
+        "connect error must not retry: {:?}",
+        *waits.lock().unwrap()
     );
 }
 

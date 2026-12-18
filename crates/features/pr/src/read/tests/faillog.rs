@@ -33,3 +33,27 @@ fn a_read_that_works_ends_the_failing_note_once() {
     assert!(log.worked(&mut conn).unwrap().contains("recovered"));
     assert!(log.worked(&mut conn).is_none());
 }
+
+#[test]
+fn slow_miss_is_silent_on_first_logs_on_second_and_resets_on_worked() {
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let log = Faillog::of("docs");
+    assert!(log.slow(&mut conn, "took over 8 s", NOON).is_none());
+    assert!(keep::Keep::on(&conn)
+        .note_get(KIND, "docs")
+        .unwrap()
+        .is_none());
+    assert!(log.worked(&mut conn).is_none());
+
+    assert!(log.slow(&mut conn, "took over 8 s", NOON + 60).is_none());
+    let (line, still) = log.slow(&mut conn, "took over 8 s", NOON + 120).unwrap();
+    assert!(!still);
+    assert_eq!(line, "took over 8 s");
+    assert!(keep::Keep::on(&conn)
+        .note_get(KIND, "docs")
+        .unwrap()
+        .is_some());
+
+    assert!(log.worked(&mut conn).unwrap().contains("recovered"));
+    assert!(log.slow(&mut conn, "took over 8 s", NOON + 180).is_none());
+}

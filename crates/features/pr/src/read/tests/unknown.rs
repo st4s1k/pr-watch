@@ -298,17 +298,18 @@ fn cached_login_and_teams_skip_github_within_ttl_and_refetch_after() {
         Some("alice")
     );
 
-    let teams_first = Repos::teams_by_host(&conn, &host, std::slice::from_ref(&repo), now);
+    let teams_first = Repos::teams_by_host(&conn, &host, std::slice::from_ref(&repo), now).teams;
     assert_eq!(
         teams_first.get("").and_then(Option::as_deref),
         Some(&["core".to_string()][..])
     );
-    let teams_cached = Repos::teams_by_host(&conn, &host, std::slice::from_ref(&repo), now + 1800);
+    let teams_cached =
+        Repos::teams_by_host(&conn, &host, std::slice::from_ref(&repo), now + 1800).teams;
     assert_eq!(
         teams_cached.get("").and_then(Option::as_deref),
         Some(&["core".to_string()][..])
     );
-    let teams_expired = Repos::teams_by_host(&conn, &host, &[repo], now + 3600);
+    let teams_expired = Repos::teams_by_host(&conn, &host, &[repo], now + 3600).teams;
     assert_eq!(
         teams_expired.get("").and_then(Option::as_deref),
         Some(&["core".to_string()][..])

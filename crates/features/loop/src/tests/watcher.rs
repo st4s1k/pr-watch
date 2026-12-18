@@ -158,6 +158,7 @@ fn report_of(prs: Vec<(Answer, String)>) -> Report {
         unread: Vec::new(),
         seen: HashSet::new(),
         failed: Vec::new(),
+        slow: Vec::new(),
         stuck: Vec::new(),
         worked: Vec::new(),
         prs,

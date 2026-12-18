@@ -3,7 +3,8 @@ use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::{json, Value};
 
-const KINDS: [(&str, &[&str]); 4] = [
+const KINDS: [(&str, &[&str]); 5] = [
+    ("slow", &["took over"]),
     (
         "auth",
         &["401", "bad credentials", "not logged in", "not signed in"],
@@ -36,6 +37,15 @@ impl Failing {
             why: failing.why,
             tried,
         })
+    }
+
+    pub fn is_slow(conn: &Db, repo: &str) -> bool {
+        keep::Keep::on(conn)
+            .note_get(keep::READ_SLOW, repo)
+            .ok()
+            .flatten()
+            .and_then(|text| text.parse::<u32>().ok())
+            .is_some_and(|misses| misses > 0)
     }
 
     fn kind_of(why: &str, network: bool) -> &'static str {

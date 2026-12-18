@@ -63,8 +63,32 @@ impl<'a> Faillog<'a> {
         Some((line, said))
     }
 
+    pub fn slow(&self, conn: &mut Db, why: &str, now: i64) -> Option<(String, bool)> {
+        let prev: u32 = keep::Keep::on(conn)
+            .note_get(keep::READ_SLOW, self.repo)
+            .ok()
+            .flatten()
+            .and_then(|text| text.parse().ok())
+            .unwrap_or(0);
+        let misses = prev.saturating_add(1);
+        keep::Keep::on(conn)
+            .note_put(keep::READ_SLOW, self.repo, &misses.to_string())
+            .or_log("read slow note");
+        if misses < 2 {
+            return None;
+        }
+        self.failed(conn, why, false, now)
+    }
+
+    pub fn clear_slow(&self, conn: &mut Db) {
+        keep::Keep::on(conn)
+            .note_del(keep::READ_SLOW, self.repo)
+            .or_log("read slow note");
+    }
+
     pub fn worked(&self, conn: &mut Db) -> Option<String> {
         let repo = self.repo;
+        self.clear_slow(conn);
         let failing = self.kept(conn)?;
         keep::Keep::on(conn)
             .note_del(KIND, repo)

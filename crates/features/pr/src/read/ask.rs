@@ -5,6 +5,7 @@ use crate::Error;
 use prw_core::githost::GitHost;
 use prw_core::HostError;
 use prw_types::clock;
+use prw_types::clocks::Clock;
 use prw_types::settings::Repo;
 
 pub(super) struct Ask<'a> {
@@ -12,6 +13,7 @@ pub(super) struct Ask<'a> {
     repo: &'a Repo,
     limit: Duration,
     began: Instant,
+    clock: Option<&'a dyn Clock>,
     calls: Vec<Call>,
 }
 
@@ -22,7 +24,34 @@ impl<'a> Ask<'a> {
             repo,
             limit,
             began: clock::begin(),
+            clock: None,
             calls: Vec::new(),
+        }
+    }
+
+    pub fn with_clock(mut self, clock: Option<&'a dyn Clock>) -> Self {
+        if let Some(clock) = clock {
+            self.began = clock.begin();
+            self.clock = Some(clock);
+        }
+        self
+    }
+
+    pub fn elapsed(&self) -> Duration {
+        self.clock.map_or_else(
+            || self.began.elapsed(),
+            |clock| Duration::from_secs_f64(clock.elapsed(self.began).max(0.0)),
+        )
+    }
+
+    pub fn expired(&self) -> bool {
+        self.elapsed() >= self.limit
+    }
+
+    pub fn timed_out(&self) -> Error {
+        Error::TimedOut {
+            repo: self.repo.name.to_string(),
+            limit: limit_text(self.limit),
         }
     }
 
@@ -31,7 +60,7 @@ impl<'a> Ask<'a> {
         name: String,
         read: impl FnOnce(&dyn GitHost, &Repo, Duration) -> Result<T, HostError>,
     ) -> Result<T, Error> {
-        let left = self.limit.saturating_sub(self.began.elapsed());
+        let left = self.limit.saturating_sub(self.elapsed());
         let start = clock::wall_ms();
         let answer = read(self.host, self.repo, left);
         self.calls.push(Call {
@@ -74,7 +103,21 @@ impl<'a> Ask<'a> {
         if items.is_empty() {
             return Vec::new();
         }
-        let (host, repo, limit, began) = (self.host, self.repo, self.limit, self.began);
+        if items.len() == 1 {
+            let (name, item) = &items[0];
+            let left = self.limit.saturating_sub(self.elapsed());
+            let start = clock::wall_ms();
+            let answer = read(self.host, self.repo, item, left);
+            self.calls.push(Call {
+                name: name.clone(),
+                start,
+                end: clock::wall_ms(),
+                tries: 1,
+            });
+            return vec![answer.map_err(|error| self.failed(error))];
+        }
+        let (host, repo, limit, began, clock) =
+            (self.host, self.repo, self.limit, self.began, self.clock);
         let read = &read;
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
         let workers = items.len().min(max_at_once.max(1));
@@ -98,7 +141,11 @@ impl<'a> Ask<'a> {
                                 let Some((name, item)) = items.get(at) else {
                                     break;
                                 };
-                                let left = limit.saturating_sub(began.elapsed());
+                                let elapsed = clock.map_or_else(
+                                    || began.elapsed(),
+                                    |clock| Duration::from_secs_f64(clock.elapsed(began).max(0.0)),
+                                );
+                                let left = limit.saturating_sub(elapsed);
                                 let start = clock::wall_ms();
                                 let answer = read(host, repo, item, left);
                                 let call = Call {
@@ -144,10 +191,7 @@ impl<'a> Ask<'a> {
         let reach = error.reach();
         let network = error.is_network();
         match error {
-            HostError::TimedOut if self.began.elapsed() >= self.limit => Error::TimedOut {
-                repo,
-                limit: limit_text(self.limit),
-            },
+            HostError::TimedOut if self.expired() => self.timed_out(),
             HostError::TimedOut => Error::Failed {
                 repo,
                 why: HostError::TimedOut.to_string(),

@@ -812,6 +812,7 @@ mod pr_state {
         the_door();
         one_check_reads_github();
         a_frozen_repo();
+        connect_limit_is_below_repo_limit();
     }
 
     fn the_door() {
@@ -1311,14 +1312,26 @@ mod pr_state {
         );
         let frozen = frozen.json();
         let failed = frozen["failed"].as_array().unwrap();
-        assert_eq!(failed.len(), 1);
-        assert_eq!(failed[0]["repo"], "auth");
+        assert!(failed.is_empty(), "{frozen}");
+        let slow = frozen["slow"].as_array().unwrap();
+        assert_eq!(slow.len(), 1, "{frozen}");
+        assert_eq!(slow[0]["repo"], "auth");
         assert!(
-            failed[0]["why"]
+            slow[0]["why"]
                 .as_str()
                 .unwrap()
                 .contains("reading auth took over"),
             "{frozen}"
+        );
+    }
+
+    fn connect_limit_is_below_repo_limit() {
+        assert!(
+            prw_adapters::github::CONNECT_LIMIT
+                < std::time::Duration::from_secs(prw_pr::read::LIMIT_SECS),
+            "connect limit {:?} must stay below repo limit {} s",
+            prw_adapters::github::CONNECT_LIMIT,
+            prw_pr::read::LIMIT_SECS
         );
     }
 }

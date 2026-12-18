@@ -25,6 +25,7 @@ use prw_types::ticketkey::TicketKey;
 
 mod account;
 mod api;
+pub use api::CONNECT_LIMIT;
 mod call;
 mod commentlist;
 mod compareanswer;

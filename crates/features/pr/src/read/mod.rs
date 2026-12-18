@@ -1,6 +1,7 @@
 mod ask;
 mod behind;
 mod faillog;
+mod hostgate;
 mod node;
 mod repo;
 
@@ -35,9 +36,10 @@ use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
 use self::faillog::Faillog;
+use self::hostgate::{HostGate, Turn};
 use self::repo::{Got, Repo, Timed};
 
-const LIMIT_SECS: u64 = 240;
+pub const LIMIT_SECS: u64 = 8;
 const REPOS_AT_ONCE: usize = 4;
 const CACHE_TTL: i64 = 3600;
 const TEAMS_NOTE: &str = "github_teams";
@@ -73,6 +75,7 @@ pub struct Repos {
     pub failed: Vec<(String, String)>,
     pub skipped: Vec<(String, String)>,
     unread_failed: Vec<FailedRepo>,
+    pub slow: Vec<(String, String)>,
     stuck: Vec<(String, String)>,
     worked: Vec<String>,
     pub seen: HashSet<String>,
@@ -84,6 +87,11 @@ pub struct Repos {
     main: Vec<Notice>,
 }
 
+struct TeamsByHost {
+    teams: HashMap<String, Option<Vec<String>>>,
+    alive: HashSet<String>,
+    offline: HashMap<String, String>,
+}
 impl Repos {
     pub fn main_shas(&self) -> &HashMap<String, CommitSha> {
         &self.main_shas
@@ -100,11 +108,13 @@ impl Repos {
         host: &dyn GitHost,
         repos: &[settings::Repo],
         now: i64,
-    ) -> HashMap<String, Option<Vec<String>>> {
+    ) -> TeamsByHost {
         let _part =
             tracing::info_span!(target: "spans", "check.part", step = "github", part = "teams")
                 .entered();
         let mut teams = HashMap::new();
+        let mut alive = HashSet::new();
+        let mut offline = HashMap::new();
         for repo in repos {
             if teams.contains_key(&repo.host) {
                 continue;
@@ -116,6 +126,7 @@ impl Repos {
             }
             let slugs = match host.my_teams(repo) {
                 Ok(slugs) => {
+                    alive.insert(repo.host.clone());
                     if let Ok(text) = serde_json::to_string(&CachedTeams {
                         at: now,
                         teams: slugs.clone(),
@@ -127,15 +138,23 @@ impl Repos {
                     Some(slugs)
                 }
                 Err(why) => {
+                    if why.reach() == Reach::Offline {
+                        offline.insert(repo.host.clone(), why.to_string());
+                    }
                     log::action(&format!("{host_key}: team asks not read ({why})"));
                     None
                 }
             };
             teams.insert(repo.host.clone(), slugs);
         }
-        teams
+        TeamsByHost {
+            teams,
+            alive,
+            offline,
+        }
     }
 
+    #[cfg(test)]
     fn read_all(
         conn: &Db,
         github: Option<&dyn GitHost>,
@@ -145,6 +164,20 @@ impl Repos {
         ticket_keys: &[prw_types::TicketKey],
         now: i64,
     ) -> Vec<(Timed, Result<Got, Error>)> {
+        Self::read_all_with_clock(conn, github, repos, known, again, ticket_keys, now, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn read_all_with_clock(
+        conn: &Db,
+        github: Option<&dyn GitHost>,
+        repos: &[settings::Repo],
+        known: &[Vec<prw_types::PrNumber>],
+        again: &[String],
+        ticket_keys: &[prw_types::TicketKey],
+        now: i64,
+        clock: Option<&dyn prw_types::clocks::Clock>,
+    ) -> Vec<(Timed, Result<Got, Error>)> {
         let Some(host) = github else {
             return Vec::new();
         };
@@ -152,7 +185,12 @@ impl Repos {
             return Vec::new();
         }
         let limit = limit();
-        let teams = Self::teams_by_host(conn, host, repos, now);
+        let TeamsByHost {
+            teams,
+            alive,
+            offline,
+        } = Self::teams_by_host(conn, host, repos, now);
+        let gate = HostGate::new(alive, offline);
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
         let workers = repos.len().min(REPOS_AT_ONCE);
         let next = std::sync::atomic::AtomicUsize::new(workers);
@@ -162,17 +200,43 @@ impl Repos {
                     let dispatch = dispatch.clone();
                     let next = &next;
                     let teams = &teams;
+                    let gate = &gate;
                     scope.spawn(move || {
                         tracing::dispatcher::with_default(&dispatch, || {
                             let mut out = Vec::new();
                             let mut at = worker_id;
                             while let Some(repo) = repos.get(at) {
+                                let probe = match gate.enter(&repo.host) {
+                                    Turn::Offline(why) => {
+                                        out.push((
+                                            at,
+                                            Timed::default(),
+                                            Err(Error::Failed {
+                                                repo: repo.name.to_string(),
+                                                why,
+                                                reach: Reach::Offline,
+                                                network: true,
+                                            }),
+                                        ));
+                                        at =
+                                            next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                        continue;
+                                    }
+                                    Turn::Probe(guard) => Some(guard),
+                                    Turn::Go => None,
+                                };
                                 let wanted = [known[at].clone(), numbers_of(again, repo)].concat();
                                 let mine = teams.get(&repo.host).and_then(Option::as_deref);
                                 let (timed, got) = Repo::new(host, repo, limit)
                                     .with_teams(mine)
                                     .with_ticket_keys(ticket_keys)
-                                    .read(&wanted);
+                                    .with_clock(clock)
+                                    .read_probing(&wanted, probe);
+                                if let Err(ref err) = got {
+                                    if err.reach() == Reach::Offline {
+                                        gate.mark_offline(&repo.host, err.to_string());
+                                    }
+                                }
                                 out.push((at, timed, got));
                                 at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                             }
@@ -255,11 +319,22 @@ impl Repos {
         github: Option<&dyn GitHost>,
         ticket_keys: &[prw_types::TicketKey],
     ) -> Result<Repos, Failure> {
+        Self::read_with_clock(ctx, state_dir, repos, github, ticket_keys, None)
+    }
+
+    pub fn read_with_clock(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        repos: &[settings::Repo],
+        github: Option<&dyn GitHost>,
+        ticket_keys: &[prw_types::TicketKey],
+        clock: Option<&dyn prw_types::clocks::Clock>,
+    ) -> Result<Repos, Failure> {
         let open = PullRequest::open_keys(ctx)?;
         let known: Vec<Vec<prw_types::PrNumber>> =
             repos.iter().map(|repo| numbers_of(&open, repo)).collect();
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
-        let reads = Self::read_all(
+        let reads = Self::read_all_with_clock(
             ctx.conn,
             github,
             repos,
@@ -267,6 +342,7 @@ impl Repos {
             &again,
             ticket_keys,
             ctx.now,
+            clock,
         );
         if process::is_halted() {
             return Err(usage("the check was stopped at its limit"));
@@ -311,7 +387,31 @@ impl Repos {
                     self.worked.push(repo.name.to_string());
                 }
             }
+            Err(err @ Error::TimedOut { .. }) => {
+                let why = err.to_string();
+                if let Some((line, still)) =
+                    Faillog::of(repo.name.as_str()).slow(ctx.conn, &why, ctx.now)
+                {
+                    log::action(&line);
+                    if still {
+                        self.stuck.push((repo.name.to_string(), line));
+                    }
+                }
+                self.unread.extend(
+                    known
+                        .iter()
+                        .map(|number| (repo.name.to_string(), *number, why.clone())),
+                );
+                self.unread_failed.push(FailedRepo {
+                    repo: repo.name.to_string(),
+                    why: why.clone(),
+                    network: false,
+                });
+                self.slow.push((repo.name.to_string(), why.clone()));
+                one.skipped = Some(why);
+            }
             Err(error) => {
+                Faillog::of(repo.name.as_str()).clear_slow(ctx.conn);
                 let reach = error.reach();
                 let network = error.is_network();
                 let why = error.to_string();
@@ -444,6 +544,7 @@ impl Repos {
             unread: self.unread,
             seen: self.seen,
             failed: self.failed,
+            slow: self.slow,
             stuck: self.stuck,
             worked: self.worked,
             found: self.found,
@@ -457,3 +558,7 @@ impl Repos {
 #[cfg(test)]
 #[path = "tests/unknown.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/slow.rs"]
+mod slow_tests;

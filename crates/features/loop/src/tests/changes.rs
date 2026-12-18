@@ -85,6 +85,7 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
         )],
         seen: ["orders".to_string()].into(),
         failed: Vec::new(),
+        slow: Vec::new(),
         stuck: Vec::new(),
         worked: Vec::new(),
         prs: Vec::new(),

@@ -92,6 +92,7 @@ pub(crate) fn notes_rx(rx: &impl AsRx, kind: &str) -> Result<Vec<(String, String
 }
 
 pub const READ_FAILING: &str = "read-failing";
+pub const READ_SLOW: &str = "read-slow";
 pub const AUTO_REVIEW: &str = "auto_review";
 pub const READ_TRIED: &str = "read-tried";
 

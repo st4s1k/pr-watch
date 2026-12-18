@@ -22,6 +22,7 @@ pub struct Report {
     pub unread: Vec<(String, prw_types::PrNumber, String)>,
     pub seen: HashSet<String>,
     pub failed: Vec<(String, String)>,
+    pub slow: Vec<(String, String)>,
     pub stuck: Vec<(String, String)>,
     pub worked: Vec<String>,
     pub prs: Vec<(Answer, String)>,
@@ -36,6 +37,7 @@ impl Report {
         json!({
             "repos": self.repos, "calls": self.calls, "names": self.names,
             "failed": self.failed.iter().map(|(repo, why)| json!({"repo": repo, "why": why})).collect::<Vec<_>>(),
+            "slow": self.slow.iter().map(|(repo, why)| json!({"repo": repo, "why": why})).collect::<Vec<_>>(),
             "jira": {"state": self.jira.state, "summary": self.jira.summary,
                 "lines": self.jira.lines.iter().map(|(text, _)| text).collect::<Vec<_>>()},
             "prs": self.prs.iter().map(|(answer, ticket)| {

@@ -356,6 +356,7 @@ impl<'a> Status<'a> {
                 "mainCi": prw_pr::mainred::Main::of(repo.name.as_str()).ci(self.conn),
                 "autoReview": automatic_review(&setup, repo.repo.as_str()),
                 "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
+                "slow": Failing::is_slow(self.conn, repo.name.as_str()),
                 "error": failing.as_ref().map(|one| &one.why), "errorKind": failing.as_ref().map(|one| one.kind),
             }));
         }

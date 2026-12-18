@@ -13,7 +13,7 @@ use prw_core::reach::Reach;
 
 const REASON: usize = 300;
 const PAGES: usize = 100;
-const CONNECT_LIMIT: Duration = Duration::from_secs(10);
+pub const CONNECT_LIMIT: Duration = Duration::from_secs(4);
 const RETRY_WAITS: [Duration; 3] = [
     Duration::from_secs(2),
     Duration::from_secs(4),
@@ -405,7 +405,11 @@ impl Api {
                     return (Ok(answer), tries);
                 }
                 Err(err) => {
-                    let network = matches!(err.why, "connect" | "timeout" | "closed");
+                    if err.why == "connect" {
+                        self.away().insert(Self::named(host).to_string());
+                        return (Err(err), tries);
+                    }
+                    let network = matches!(err.why, "timeout" | "closed");
                     if !(call.retryable && network && !process::is_halted()) {
                         return (Err(err), tries);
                     }

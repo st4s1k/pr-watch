@@ -1667,3 +1667,189 @@ mod sessions {
         );
     }
 }
+
+#[test]
+fn dead_server_pauses_check_with_one_failed_call_per_host() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    drop(listener);
+    let dead_url = format!("http://{addr}");
+
+    let s = Sandbox::new(PRW);
+    s.config(
+        r#"{"me": "me", "check_interval": 60, "repos": [
+            {"repo": "acme/orders", "name": "orders"},
+            {"repo": "acme/api", "name": "api"},
+            {"repo": "acme/web", "name": "web"}
+        ]}"#,
+    );
+    let notified = s.home().join("notified.log");
+    let server = common::server::Server::start(
+        &s,
+        &[
+            ("PRW_NOW", INSIDE),
+            ("PRW_TIME_SCALE", "120"),
+            ("PRW_ZONE_OFFSET_MINUTES", "0"),
+            ("PRW_NOTIFY_LOG", notified.to_str().unwrap()),
+            ("PRW_GITHUB_API", dead_url.as_str()),
+            ("PRW_REPO_LIMIT_SECS", "8"),
+        ],
+    );
+    assert!(
+        wait(|| log(&s, "actions")
+            .iter()
+            .any(|line| line.ends_with("paused: can't reach GitHub"))),
+        "{:?}",
+        log(&s, "actions")
+    );
+    let calls: Vec<Value> = log(&s, "spans")
+        .into_iter()
+        .filter_map(|line| {
+            let start = line.find('{')?;
+            serde_json::from_str::<Value>(&line[start..]).ok()
+        })
+        .filter(|span| {
+            span["span"] == "github.call"
+                && span["ok"] == false
+                && span["what"]
+                    .as_str()
+                    .is_some_and(|what| what == "GET teams" || what.contains("graphql"))
+        })
+        .collect();
+    assert_eq!(
+        calls.len(),
+        1,
+        "expected 1 failed read call for host, got {calls:?}"
+    );
+    let status = act(&server, "status")["status"]["watcher"].clone();
+    assert_eq!(status["paused"]["text"], "paused: can't reach GitHub");
+    server.stop();
+}
+
+#[test]
+fn dead_server_with_cached_teams_pauses_with_one_failed_call_per_host() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    drop(listener);
+    let dead_url = format!("http://{addr}");
+
+    let s = Sandbox::new(PRW);
+    s.config(
+        r#"{"me": "me", "check_interval": 60, "repos": [
+            {"repo": "acme/orders", "name": "orders"},
+            {"repo": "acme/api", "name": "api"},
+            {"repo": "acme/web", "name": "web"}
+        ]}"#,
+    );
+    let now = prw_types::clock::parse(INSIDE).unwrap();
+    let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+    prw_store::keep::Keep::on(&db)
+        .note_put(
+            "github_teams",
+            "github.com",
+            &json!({"at": now, "teams": []}).to_string(),
+        )
+        .unwrap();
+    drop(db);
+
+    let notified = s.home().join("notified.log");
+    let server = common::server::Server::start(
+        &s,
+        &[
+            ("PRW_NOW", INSIDE),
+            ("PRW_TIME_SCALE", "120"),
+            ("PRW_ZONE_OFFSET_MINUTES", "0"),
+            ("PRW_NOTIFY_LOG", notified.to_str().unwrap()),
+            ("PRW_GITHUB_API", dead_url.as_str()),
+            ("PRW_REPO_LIMIT_SECS", "8"),
+        ],
+    );
+    assert!(
+        wait(|| log(&s, "actions")
+            .iter()
+            .any(|line| line.ends_with("paused: can't reach GitHub"))),
+        "{:?}",
+        log(&s, "actions")
+    );
+    let calls: Vec<Value> = log(&s, "spans")
+        .into_iter()
+        .filter_map(|line| {
+            let start = line.find('{')?;
+            serde_json::from_str::<Value>(&line[start..]).ok()
+        })
+        .filter(|span| {
+            span["span"] == "github.call"
+                && span["ok"] == false
+                && span["what"]
+                    .as_str()
+                    .is_some_and(|what| what == "GET teams" || what.contains("graphql"))
+        })
+        .collect();
+    assert_eq!(
+        calls.len(),
+        1,
+        "expected 1 failed read call with cached teams, got {calls:?}"
+    );
+    let status = act(&server, "status")["status"]["watcher"].clone();
+    assert_eq!(status["paused"]["text"], "paused: can't reach GitHub");
+    server.stop();
+}
+
+#[test]
+fn slow_server_keeps_cards_without_pausing_when_repo_sleeps() {
+    let s = Sandbox::new(PRW);
+    s.config(
+        r#"{"me": "me", "check_interval": 60, "repos": [
+            {"repo": "acme/orders", "name": "orders"},
+            {"repo": "acme/api", "name": "api"}
+        ]}"#,
+    );
+    let order_pr = |title: &str| node(167, "me", title, &json!({}));
+    let api_pr = node(209, "me", "API original", &json!({}));
+    let two_world = |order_title: &str, api_sleep_ms: u64| {
+        let mut api_list = open_list("acme/api", &[209]);
+        if api_sleep_ms > 0 {
+            api_list["sleep_ms"] = json!(api_sleep_ms);
+        }
+        json!({"answers": [
+            user("me"),
+            open_list("acme/orders", &[167]),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, order_pr(order_title))]).to_string()),
+            api_list,
+            answer(&["api", "graphql"], &["name=api"], &world_for(&[(209, api_pr.clone())]).to_string()),
+        ]})
+        .to_string()
+    };
+    s.world(&two_world("ORD-5 First", 0));
+    let notified = s.home().join("notified.log");
+    let server = common::server::Server::start(
+        &s,
+        &[
+            ("PRW_NOW", INSIDE),
+            ("PRW_TIME_SCALE", "120"),
+            ("PRW_ZONE_OFFSET_MINUTES", "0"),
+            ("PRW_NOTIFY_LOG", notified.to_str().unwrap()),
+            ("PRW_REPO_LIMIT_SECS", "2"),
+        ],
+    );
+    assert!(wait(|| checks(&s) >= 1), "{:?}", log(&s, "actions"));
+
+    let began = std::time::Instant::now();
+    s.world(&two_world("ORD-5 Updated", 20_000));
+    assert!(wait(|| checks(&s) >= 2), "{:?}", log(&s, "actions"));
+    assert!(began.elapsed().as_secs() < 12, "took {:?}", began.elapsed());
+    let status = act(&server, "status")["status"].clone();
+    assert!(status["watcher"]["paused"].is_null(), "{status}");
+    let mine = status["myPrs"].as_array().unwrap();
+    assert!(
+        mine.iter()
+            .any(|pr| pr["repo"] == "orders" && pr["title"] == "ORD-5 Updated"),
+        "{mine:?}"
+    );
+    assert!(
+        mine.iter()
+            .any(|pr| pr["repo"] == "api" && pr["title"] == "API original"),
+        "{mine:?}"
+    );
+    server.stop();
+}

@@ -814,3 +814,141 @@ fn slow_jira_does_not_block_read_cards_or_act() {
     assert_eq!(report.found[0].key, "orders#7");
     assert_eq!(report.jira.state, "done");
 }
+
+#[cfg(feature = "plus")]
+#[test]
+fn slow_repo_is_excluded_from_first_look_mark() {
+    use prw_core::githost::GitHost;
+    use prw_core::notifier::{MockNotifier, Notifier};
+    use prw_core::programs::{MockPrograms, Programs};
+    use prw_core::releasefeed::ReleaseFeed;
+    use prw_core::sessions::{MockSessions, Sessions};
+    use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+    use prw_pr::read::Repos;
+    use prw_types::clocks::{Clock, Sleeping};
+    use prw_types::settings;
+
+    use crate::parts::BackendParts;
+
+    struct DummyClock;
+    impl Clock for DummyClock {
+        fn now(&self) -> i64 {
+            1_800_000_000
+        }
+        fn begin(&self) -> std::time::Instant {
+            prw_types::clock::begin()
+        }
+        fn elapsed(&self, _since: std::time::Instant) -> f64 {
+            0.0
+        }
+        fn sleep(&self, _secs: f64) -> Sleeping {
+            Box::pin(std::future::ready(()))
+        }
+    }
+
+    struct EmptyParts {
+        sessions: MockSessions,
+        programs: MockPrograms,
+        claude: MockProvider,
+        notifier: MockNotifier,
+        board: MockTicketBoard,
+    }
+
+    impl BackendParts for EmptyParts {
+        fn git(&self) -> Option<&dyn prw_core::git::Git> {
+            None
+        }
+        fn git_or(&self) -> Result<&dyn prw_core::git::Git, &str> {
+            Err("none")
+        }
+        fn host(&self) -> Option<&dyn GitHost> {
+            None
+        }
+        fn host_or(&self) -> Result<&dyn GitHost, &str> {
+            Err("none")
+        }
+        fn feed(&self) -> Option<&dyn ReleaseFeed> {
+            None
+        }
+        fn sessions(&self) -> &dyn Sessions {
+            &self.sessions
+        }
+        fn programs(&self) -> &dyn Programs {
+            &self.programs
+        }
+        fn claude(&self) -> &dyn prw_core::cli::provider::Provider {
+            &self.claude
+        }
+        fn notifier(&self) -> &dyn Notifier {
+            &self.notifier
+        }
+        fn board(&self) -> &dyn TicketBoard {
+            &self.board
+        }
+        fn watcher_clock(&self) -> Arc<dyn Clock> {
+            Arc::new(DummyClock)
+        }
+        fn watcher_notifier(&self) -> Arc<dyn Notifier> {
+            Arc::new(MockNotifier::new())
+        }
+        fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
+            None
+        }
+    }
+
+    let mut sb = CheckerSandbox::new("firstlook-slow");
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    let parts: Arc<dyn BackendParts> = Arc::new(EmptyParts {
+        sessions,
+        programs: MockPrograms::new(),
+        claude: MockProvider::new(),
+        notifier: MockNotifier::new(),
+        board: MockTicketBoard::new(),
+    });
+    let checker = Checker {
+        state_dir: sb.state_dir.clone(),
+        registry: Checker::full_registry(&parts),
+        parts,
+    };
+    let repos = [
+        settings::Repo {
+            repo: "acme/orders".parse().unwrap(),
+            name: "orders".parse().unwrap(),
+            host: String::new(),
+            me: Some("me".parse().unwrap()),
+            folder: String::new(),
+        },
+        settings::Repo {
+            repo: "acme/web".parse().unwrap(),
+            name: "web".parse().unwrap(),
+            host: String::new(),
+            me: Some("me".parse().unwrap()),
+            folder: String::new(),
+        },
+    ];
+    let mut read = Repos::default();
+    read.slow
+        .push(("orders".into(), "reading orders took over 8 s".into()));
+    let settings = prw_core::config::Settings::of(&sb.state_dir);
+    let mut ctx =
+        prw_pr::engine::Ctx::new(&mut sb.conn, &checker.registry, &sb.state_dir, &settings);
+    checker
+        .cards(
+            &mut ctx,
+            &repos,
+            &mut read,
+            &std::collections::HashSet::new(),
+        )
+        .unwrap();
+    let looked = std::fs::read_to_string(sb.state_dir.config().with_file_name("looked-repos.json"))
+        .unwrap_or_default();
+    assert!(
+        !looked.contains("orders"),
+        "slow repo marked looked: {looked}"
+    );
+    assert!(
+        looked.contains("web"),
+        "fast repo not marked looked: {looked}"
+    );
+}

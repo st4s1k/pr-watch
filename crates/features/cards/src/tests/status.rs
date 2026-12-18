@@ -292,8 +292,7 @@ fn teammate_line(findings: u32) -> serde_json::Value {
         .json(now, None, &|_| Vec::new())
         .unwrap();
     let mut shown = out["repos"][0]["prs"][0].clone();
-    shown["background"] = json!({
-        "phase": "done",
+    shown["past"] = json!({
         "reviewed": {"head": "9f8e7d6c5b4a", "steps": [{"state": "done", "actions": 4}]},
     });
     let answer = json!({"watcher": {"interval": 60}});

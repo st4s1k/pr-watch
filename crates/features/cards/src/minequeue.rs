@@ -37,24 +37,16 @@ impl<'a> Queue<'a> {
         }
         let place = queued["place"].as_i64().unwrap_or(0);
         let workers = Workers::of(self.answer, "mine");
-        let said = if self.limited() {
+        if self.limited() {
             self.limit()
         } else if queued["why"] == "hours" {
             self.at_hours()
-        } else if truthy(&queued["folderBusy"]) {
-            let ahead = text(&queued["folderBusy"]).replacen('#', " #", 1);
-            format!("after {ahead} (one at a time in its own folder)")
         } else if truthy(&queued["blockedBy"]) {
             self.blocked()
         } else if place > workers.free().max(1) {
             format!("{}{}", ordinal(place), workers.note())
         } else {
             "starts next".to_string()
-        };
-        if truthy(&queued["front"]) {
-            format!("{said} · you sent it to the front")
-        } else {
-            said
         }
     }
 

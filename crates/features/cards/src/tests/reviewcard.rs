@@ -308,7 +308,7 @@ fn a_queued_pr_says_what_the_background_does_next() {
 #[test]
 fn a_pr_sent_ahead_has_no_note() {
     let mut one = pr("queued");
-    one["queued"] = json!({"asked": true, "front": true, "why": "auto"});
+    one["queued"] = json!({"asked": true, "why": "auto"});
     assert_eq!(
         card(&one, "queued")["notes"],
         "",
@@ -320,8 +320,7 @@ fn a_pr_sent_ahead_has_no_note() {
 fn the_review_line_says_result_head_time_and_numbers() {
     let mut one = pr("author");
     one["reviewDecision"] = json!("APPROVED");
-    one["background"] = json!({
-        "phase": "done", "closesAt": clock::stamp(now() + 1800), "model": "Opus",
+    one["past"] = json!({
         "reviewed": {
             "head": "9f8e7d6c5b4a", "startedAt": clock::stamp(now() - 1800),
             "endedAt": clock::stamp(now() - 1620),
@@ -362,28 +361,9 @@ fn the_review_line_says_result_head_time_and_numbers() {
 }
 
 #[test]
-fn a_pass_with_no_steps_stopped_early() {
-    let mut one = pr("author");
-    one["background"] = json!({"phase": "done", "closesAt": clock::stamp(now() + 1800)});
-    let shown = card(&one, "author");
-    let first = &shown["line"][0];
-    assert_eq!(first["words"], "Stopped early");
-    assert_eq!(first["tone"], "red");
-    assert_eq!(
-        shown["session"][0]["words"],
-        format!(
-            "review ended · open for questions until {}",
-            clock::when(now() + 1800, now())
-        ),
-        "not \"done\": it stopped"
-    );
-}
-
-#[test]
 fn a_pass_with_steps_but_no_numbers_ends_its_line_at_the_time() {
     let mut one = pr("author");
-    one["background"] = json!({
-        "phase": "done", "closesAt": clock::stamp(now() + 1800),
+    one["past"] = json!({
         "reviewed": {
             "head": "9f8e7d6c5b4a", "endedAt": clock::stamp(now() - 1620),
             "steps": [{"state": "skipped", "actions": 0}],
@@ -406,7 +386,7 @@ fn a_pr_with_no_review_and_no_level_note_has_no_line() {
 #[test]
 fn only_these_turns_have_a_review_line() {
     let mut one = pr("author");
-    one["background"] = json!({"phase": "done", "reviewed": {"steps": [{"state": "done"}]}});
+    one["past"] = json!({"reviewed": {"steps": [{"state": "done"}]}});
     assert_eq!(
         ReviewCard::of(&pr("me"), &answer(), "review_requested", IDLE, now())["line"],
         json!([]),
@@ -615,39 +595,6 @@ fn a_lock_seen_only_on_github_keeps_its_closed_review_in_the_meta_line() {
 }
 
 #[test]
-fn a_done_review_is_open_for_questions() {
-    let mut one = pr("me");
-    one["background"] = json!({
-        "phase": "done", "closesAt": clock::stamp(now() + 1800), "model": "Opus",
-        "attach": "tmux attach -t prw-review-212",
-    });
-    let shown = card(&one, "me");
-    let facts = &shown["session"];
-    let until = clock::when(now() + 1800, now());
-    assert_eq!(
-        column(facts, "words"),
-        [
-            format!("review done · open for questions until {until}").as_str(),
-            "Opus"
-        ]
-    );
-    assert_eq!(
-        facts[0]["tip"],
-        "tmux attach -t prw-review-212 in a terminal opens it"
-    );
-    assert_eq!(
-        facts[1]["tip"],
-        "The model it runs with: Settings → Reviews, Model per review"
-    );
-
-    one["background"]["owes"] = json!(true);
-    assert_eq!(
-        card(&one, "me")["session"][0]["words"],
-        "review done · open until it answers your session"
-    );
-}
-
-#[test]
 fn a_closed_session_says_when_it_was_and_why_it_cannot_reopen() {
     let mut one = pr("me");
     one["past"] = json!({
@@ -705,8 +652,7 @@ fn the_card_carries_review_now_the_queued_line_and_move_to_not_reviewed() {
 fn a_finished_pass_with_steps_offers_what_it_did_with_the_result_the_line_says() {
     let mut one = pr("author");
     one["reviewDecision"] = json!("APPROVED");
-    one["background"] = json!({
-        "phase": "done", "closesAt": clock::stamp(now() + 1800),
+    one["past"] = json!({
         "reviewed": {
             "head": "9f8e7d6c5b4a", "startedAt": clock::stamp(now() - 1800), "endedAt": clock::stamp(now() - 1620),
             "steps": [{"name": "Lock", "what": "takes the lock", "state": "done", "actions": 2}],
@@ -725,7 +671,7 @@ fn a_finished_pass_with_steps_offers_what_it_did_with_the_result_the_line_says()
 fn a_pass_with_no_steps_and_a_pr_never_reviewed_offer_no_what_it_did() {
     let mut one = pr("author");
     one["reviewDecision"] = json!("APPROVED");
-    one["background"] = json!({"phase": "done", "reviewed": {"head": "9f8e7d6", "steps": []}});
+    one["past"] = json!({"reviewed": {"head": "9f8e7d6", "steps": []}});
     assert_eq!(card(&one, "author")["did"], Value::Null);
     assert_eq!(card(&pr("author"), "author")["did"], Value::Null);
 }

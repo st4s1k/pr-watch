@@ -38,7 +38,7 @@ impl ReviewRun {
             Self::row("Queue", "done", Self::waited(background)),
         ];
         let progress = &background["progress"];
-        let held = truthy(&background["paused"]) || truthy(&background["pausing"]);
+        let held = truthy(&background["paused"]);
         if truthy(progress) {
             let head: String = text(&pr["head"]).chars().take(7).collect();
             rows.push(Self::row("Get code", "done", head));
@@ -90,9 +90,7 @@ impl ReviewRun {
         let Some(background) = Self::review(pr) else {
             return json!([]);
         };
-        let still = ["pausing", "asking", "ending"]
-            .iter()
-            .any(|key| truthy(&background[*key]));
+        let still = truthy(&background["asking"]) || truthy(&background["ending"]);
         let go = if truthy(&background["paused"]) {
             Some((ButtonWord::ReviewResume, "Resume", RESUME_TIP.to_string()))
         } else if !still {

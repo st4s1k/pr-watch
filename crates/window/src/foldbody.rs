@@ -395,23 +395,6 @@ impl FoldBody {
                 .color(t.muted),
             );
         }
-        let found = &opens["found"];
-        if found.is_object() {
-            if let Some(verdict) = found["verdict"].as_str().filter(|s| !s.is_empty()) {
-                ui.add_space(theme::TIGHT_GAP);
-                ui.label(
-                    RichText::new(verdict)
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text),
-                );
-            }
-            if let Some(details) = found["details"].as_str().filter(|s| !s.is_empty()) {
-                ui.label(RichText::new(details).color(t.muted));
-            }
-            if let Some(at) = found["at"].as_str().filter(|s| !s.is_empty()) {
-                ui.label(RichText::new(format!("Investigated · {at}")).color(t.faint));
-            }
-        }
         pressed
     }
 
@@ -478,18 +461,6 @@ impl FoldBody {
             } else if !text.is_empty() {
                 ui.label(RichText::new(text).color(t.muted));
             }
-        }
-        if let Some(text) = opens["suggested"]["text"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-        {
-            let at = opens["suggested"]["at"].as_str().unwrap_or("");
-            ui.add_space(theme::TIGHT_GAP);
-            ui.label(
-                RichText::new(format!("Suggested resolution · {at} · the choice is yours"))
-                    .color(t.muted),
-            );
-            ui.label(RichText::new(text).color(t.text));
         }
         if let Some(commits) = opens["commits"].as_str().filter(|s| !s.is_empty()) {
             ui.label(RichText::new(commits).color(t.muted));

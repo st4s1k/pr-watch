@@ -32,7 +32,6 @@ impl<'a> CheckBody<'a> {
             "ran": self.ran(check), "told": self.told(check),
             "owner": OwnerLine::of(self.pr.0, self.now).json(id),
             "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
-            "found": self.found(check, name),
         })
     }
 
@@ -93,18 +92,5 @@ impl<'a> CheckBody<'a> {
             return Value::Null;
         }
         json!({"name": text(&session["name"]), "at": said(&session["at"], self.now)})
-    }
-
-    fn found(&self, check: &Value, name: &str) -> Value {
-        let found = &check["found"];
-        if !truthy(found) {
-            return Value::Null;
-        }
-        let head = text(&self.pr["head"]);
-        let part = format!("found {head} {name}");
-        json!({
-            "verdict": text(&found["verdict"]), "details": text(&found["details"]), "at": said(&found["at"], self.now),
-            "part": part,
-        })
     }
 }

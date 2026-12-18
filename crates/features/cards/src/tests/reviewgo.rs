@@ -169,11 +169,9 @@ fn a_press_in_line_says_queued_and_is_off() {
     let mut retry = asked(1);
     retry["queued"]["retried"] = json!(true);
     assert!(
-        !go_of(&retry, &answer(), IDLE).asked(),
-        "a retry waits last unless Go first sent it"
+        go_of(&retry, &answer(), IDLE).asked(),
+        "a retry you sent ahead is queued too"
     );
-    retry["queued"]["front"] = json!(true);
-    assert!(go_of(&retry, &answer(), IDLE).asked());
 
     let mut placed = asked(1);
     placed["queued"]["placed"] = json!(true);
@@ -254,13 +252,6 @@ fn the_queued_line_names_the_pr_before_it_and_the_workers() {
         "Review queued · starts at the first Check now after web #7"
     );
 
-    let mut front = asked(1);
-    front["queued"]["front"] = json!(true);
-    assert_eq!(
-        go_of(&front, &status, IDLE).queued()["words"],
-        "Review queued · you sent it to the front · starts after web #7"
-    );
-
     assert_eq!(
         go_of(&asked(3), &status, IDLE).queued()["words"],
         "Review queued · 3rd · starts after the one before it",
@@ -269,7 +260,7 @@ fn the_queued_line_names_the_pr_before_it_and_the_workers() {
 }
 
 #[test]
-fn the_queued_line_says_a_limit_a_folder_and_a_held_start() {
+fn the_queued_line_says_a_limit_and_a_held_start() {
     let status = answer();
     let reset = clock::stamp(now() + 3600);
     let at = clock::when(clock::parse(&reset).unwrap(), now());
@@ -306,13 +297,6 @@ fn the_queued_line_says_a_limit_a_folder_and_a_held_start() {
         "a limit's start can be carried on in a session of yours, with the words of both"
     );
     assert!(go_of(&plan, &status, IDLE).queued()["held"].is_null());
-
-    let mut folder = asked(1);
-    folder["queued"]["folderBusy"] = json!("web#77");
-    assert_eq!(
-        go_of(&folder, &status, IDLE).queued()["words"],
-        "Review queued · starts after web #77: one review at a time in api's own folder"
-    );
 
     let mut held = status.clone();
     held["background"]["held"] = json!({"api#212": {"why": "its checkout is dirty"}});
@@ -376,16 +360,15 @@ fn the_stamp_joins_what_a_refusal_depends_on() {
     let mut one = in_line(1);
     one["section"] = json!("in_review");
     one["tag"] = json!({"words": "Queued", "tone": "muted"});
-    one["review"] = json!({"text": "next in the background"});
     assert_eq!(
         go_of(&one, &answer(), IDLE).stamp(),
-        "in_review Queued abc1234def5678 Lena asked for a look true next in the background"
+        "in_review Queued abc1234def5678 Lena asked for a look true"
     );
     one["queued"] = Value::Null;
     one["head"] = json!("fff0000");
     assert_eq!(
         go_of(&one, &answer(), IDLE).stamp(),
-        "in_review Queued fff0000 Lena asked for a look false next in the background",
+        "in_review Queued fff0000 Lena asked for a look false",
         "a push, a pass or a new limit changes it"
     );
 }

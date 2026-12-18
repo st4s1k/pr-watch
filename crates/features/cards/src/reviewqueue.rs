@@ -110,7 +110,7 @@ impl<'a> Line<'a> {
 
     fn held(&self) -> bool {
         let background = &self.pr["background"];
-        truthy(&background["paused"]) || truthy(&background["pausing"])
+        truthy(&background["paused"])
     }
 
     fn movable(&self) -> bool {
@@ -492,10 +492,6 @@ impl ReviewQueue<'_> {
         if let Some(short) = line.short() {
             parts.push(short.queued.to_string());
         }
-        if truthy(&queued["folderBusy"]) {
-            let ahead = text(&queued["folderBusy"]).replacen('#', " #", 1);
-            parts.push(format!("after {ahead}: one at a time in its own folder"));
-        }
         let limit = Queue::of(pr, self.answer, self.now).filter(Queue::limited);
         if let Some(limit) = limit {
             parts.push(limit.limit());
@@ -515,18 +511,10 @@ impl ReviewQueue<'_> {
         let held = Queue::of(pr, self.answer, self.now).filter(|_| truthy(&queued["blockedBy"]));
         let holds = held.is_some();
         parts.extend(held.map(|held| held.blocked()));
-        let front = truthy(&queued["front"]);
-        if !truthy(&queued["placed"]) && (front || truthy(&queued["asked"]) && !holds) {
-            parts.push(
-                if front {
-                    "you sent it to the front"
-                } else {
-                    "Review now"
-                }
-                .to_string(),
-            );
+        if !truthy(&queued["placed"]) && truthy(&queued["asked"]) && !holds {
+            parts.push("Review now".to_string());
         }
-        if truthy(&queued["retried"]) && !front {
+        if truthy(&queued["retried"]) {
             parts.push("once more (stopped at its time limit)".to_string());
         }
         if truthy(&queued["waitingSince"]) {

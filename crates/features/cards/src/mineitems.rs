@@ -207,11 +207,7 @@ impl<'a> MineItems<'a> {
             "" => "main",
             named => named,
         };
-        let title = if truthy(&self.pr["unpushed"]) {
-            "Conflict solved, not pushed yet".to_string()
-        } else {
-            format!("Conflicts with {branch}")
-        };
+        let title = format!("Conflicts with {branch}");
         let place = match files {
             [] => String::new(),
             [only] => base(text(only)).to_string(),
@@ -225,12 +221,6 @@ impl<'a> MineItems<'a> {
     }
 
     pub(crate) fn conflict_files(&self) -> &'a [Value] {
-        let (behind, rebase) = (&self.pr.0["behindMain"], &self.pr.0["rebase"]);
-        let main = text(&behind["main"]);
-        let ours = rebase["why"] == "conflicts" && text(&rebase["main"]).starts_with(main);
-        if !main.is_empty() && truthy(rebase) && ours {
-            return list(&rebase["files"]);
-        }
         list(&self.pr.0["conflict"]["files"])
     }
 }
@@ -312,12 +302,6 @@ fn change(handed: &Value) -> Item {
 
 fn check(failed: &Value) -> Item {
     let required = truthy(&failed["required"]);
-    let test = text(&failed["found"]["failingTest"]);
-    let failing = if test.is_empty() {
-        String::new()
-    } else {
-        format!(": {test}")
-    };
     let name = text(&failed["name"]);
     Item {
         reference: "check".to_string(),
@@ -327,7 +311,7 @@ fn check(failed: &Value) -> Item {
             "check",
             format!("check:{name}"),
             if required { "check" } else { "check-soft" },
-            format!("{name} failed{failing}"),
+            format!("{name} failed"),
         )
     }
 }

@@ -39,6 +39,11 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** PR Watch no longer re-reads all its pages after each small change while its window is covered or closed, also when no check runs, for example while a session works. It reads them once, at the latest 30 seconds after the first change, and at once when the window is drawn again. This lowers the processor and battery use of the app.
 
+### A card no longer reads facts that nothing writes
+
+- **Fixed** A review you sent ahead and that was retried now says "Queued" and no longer offers "Go first" again. A comment whose fix is not pushed yet says "fixed, staged" also after the PR's head moved.
+- **Fixed** A card no longer has text for facts PR Watch does not keep any more: the suggested resolution of a conflict, the failing test of a check, "you sent it to the front", "Pausing after its step", the folder wait and the not-pushed rebase.
+
 ### Merge waits until your teammate has read a "not changed" reply of yours
 
 - **Fixed** With "Post every reply" on, Merge no longer goes ahead before the teammate has read your "not changed" reply. The PR waits until they reply, resolve the thread or approve after it, or you mark the comment on the card, and the card says "waits for lena to read your reply". A comment by a bot, or by an account that is gone, holds nothing. Replies posted before this update hold nothing.

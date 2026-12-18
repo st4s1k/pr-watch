@@ -20,8 +20,8 @@ counts as its busy worker, and the queued row says which session it waits for.
 - In each queue, first the passes running now: their step and since when. A private review has no steps: it says
   "starting" only until it has read the PR. Each mark (place, spinner, pause) sits in one column, centered.
 - **Pause**, on a running row: pr-watch presses Esc in that review's session, as you
-  would, and keeps the session and its window; its worker takes the next queued PR at once. Never during the
-  review's own start or end step: it pauses right after it; none while it may wait at a question (answer it first).
+  would, and keeps the session and its window; its worker takes the next queued PR at once. None in the review's own
+  end step, none while it may wait at a question (answer it first).
   The paused row, after the running ones, says *"paused at 19:12 · goes on next, in its own session"* in amber, with
   **Resume** and **Stop**. Once the PR that took its worker has started, it goes on first at the next worker that
   comes free (pr-watch types "continue" into it, its work kept); with nothing queued its worker stays free and it
@@ -49,8 +49,7 @@ counts as its busy worker, and the queued row says which session it waits for.
 - A click on a row shows its PR in **Detail**.
 - With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:
   "Nothing queued".
-- Each pass works in a folder of its own (`jobs/<id>`), where it reads code with `pr-watch read code`. A repo with
-  its own local folder (Repos & rules) takes one pass at a time there; its other PRs wait, other repos go on.
+- Each pass works in a folder of its own (`jobs/<id>`), where it reads code with `pr-watch read code`.
 
 ## The automatic order
 

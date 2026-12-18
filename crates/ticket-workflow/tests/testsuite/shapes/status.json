@@ -58,7 +58,6 @@
  "myPrs[].thread.owners",
  "myPrs[].calls",
  "myPrs[].handed",
- "myPrs[].unpushed",
  "myPrs[].merge",
  "myPrs[].autoFix",
  "myPrs[].fixPush",

@@ -91,10 +91,6 @@ fn a_running_review_is_blue_and_a_paused_one_amber() {
     );
     assert_eq!(s["word"], "Paused · goes on first");
     assert_eq!(s["needs"], false, "a paused review needs nobody");
-    let s = paused(json!({"phase": "reviewing", "pausing": true}));
-    assert_eq!(s["word"], "Pausing after its step");
-    assert_eq!(s["icon"], "pause");
-    assert_eq!(s["when"], "#12 · pausing once its start or end step ends");
 }
 
 #[test]
@@ -168,19 +164,11 @@ fn a_queued_pr_says_where_it_waits() {
         when(week, json!({})),
         "#12 · Waits: week budget · tomorrow 23:30"
     );
-    assert_eq!(
-        when(json!({"place": 1, "folderBusy": "orders#7"}), json!({})),
-        "#12 · after orders #7 (one at a time in its own folder)"
-    );
     let blocked =
         json!({"session": "fix-x-1", "state": "waits_for_answer", "at": "2026-11-02T09:03:00Z"});
     assert_eq!(
         when(json!({"place": 1, "blockedBy": blocked}), json!({})),
         "#12 · Review waits for fix-x-1 to close (waits for your answer, last heard 09:03)"
-    );
-    assert_eq!(
-        when(json!({"place": 1, "front": true}), json!({})),
-        "#12 · starts next · you sent it to the front"
     );
 
     let pushing = |more: Value| {

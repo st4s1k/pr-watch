@@ -317,7 +317,7 @@ impl<'a> Opens<'a> {
         json!({
             "kind": "comment", "id": id, "dom": self.dom("team", &id),
             "marked": truthy(&thread["mark"]) || truthy(&thread["answered"]),
-            "first": replies.first(), "state": self.state(thread),
+            "first": replies.first(), "state": Self::state(thread),
             "owner": OwnerLine::of(self.pr.0, self.now).json(text(&thread["label"])),
             "thread": replies.thread(1), "place": place_of(thread),
             "mark": {"choices": choices(&marks), "label": shown.1, "value": shown.0},
@@ -325,7 +325,7 @@ impl<'a> Opens<'a> {
         })
     }
 
-    fn state(&self, thread: &Value) -> Value {
+    fn state(thread: &Value) -> Value {
         let answered = if truthy(&thread["resolved"]) {
             "resolved".to_string()
         } else if truthy(&thread["unread"]) {
@@ -336,16 +336,14 @@ impl<'a> Opens<'a> {
             String::new()
         };
         json!({"outdated": truthy(&thread["outdated"]), "answered": answered,
-            "said": truthy(&thread["said"]).then(|| self.said_words(&thread["said"]))})
+            "said": truthy(&thread["said"]).then(|| Self::said_words(&thread["said"]))})
     }
 
-    fn staged(&self, word: &Value) -> bool {
-        let moved =
-            truthy(&word["head"]) && truthy(&self.pr["head"]) && word["head"] != self.pr["head"];
-        word["state"] == "fixed" && !truthy(&word["pushed"]) && !moved
+    fn staged(word: &Value) -> bool {
+        word["state"] == "fixed" && !truthy(&word["pushed"])
     }
 
-    fn said_words(&self, word: &Value) -> Value {
+    fn said_words(word: &Value) -> Value {
         let state = text(&word["state"]);
         let what = if state != "fixed" {
             state.to_string()
@@ -356,10 +354,8 @@ impl<'a> Opens<'a> {
                 "fixed, pushed {short}{}",
                 if replied { " · replied" } else { "" }
             )
-        } else if self.staged(word) {
-            "fixed, staged".to_string()
         } else {
-            "fixed".to_string()
+            "fixed, staged".to_string()
         };
         let why = if truthy(&word["why"]) {
             format!(" · {}", text(&word["why"]))
@@ -383,7 +379,7 @@ impl<'a> Opens<'a> {
                 format!("your reply, posted {}", said(&word["posted"], self.now)),
                 Value::Null,
             )
-        } else if self.staged(word) {
+        } else if Self::staged(word) {
             (
                 "reply to post once the fix is pushed".to_string(),
                 Value::Null,

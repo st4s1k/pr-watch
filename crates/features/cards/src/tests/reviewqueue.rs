@@ -163,17 +163,6 @@ fn a_paused_review_you_sent_to_the_front_goes_on_first() {
 }
 
 #[test]
-fn a_review_that_is_pausing_says_so_and_offers_stop_only() {
-    let mut status = answer();
-    let mut one = running(77);
-    one["background"]["pausing"] = json!(true);
-    with_theirs(&mut status, &[one]);
-    let row = row_of(&status, "prs", 0);
-    assert_eq!(why(&row), "pausing once its start or end step ends");
-    assert_eq!(presses(&row), ["Stop"]);
-}
-
-#[test]
 fn a_running_review_says_its_step_and_since_when_and_has_pause_and_stop() {
     let mut status = answer();
     with_theirs(&mut status, &[running(77)]);
@@ -236,17 +225,13 @@ fn a_short_pass_says_what_it_does_and_is_never_paused_or_stopped_as_a_review() {
 }
 
 #[test]
-fn a_queued_row_says_review_now_after_a_press_and_the_front_after_go_first() {
+fn a_queued_row_says_review_now_after_a_press() {
     let mut status = answer();
     with_theirs(
         &mut status,
-        &[
-            waiting(78, &json!({"place": 1, "asked": true})),
-            waiting(79, &json!({"place": 2, "asked": true, "front": true})),
-        ],
+        &[waiting(78, &json!({"place": 1, "asked": true}))],
     );
     assert_eq!(why(&row_of(&status, "prs", 0)), "Review now");
-    assert_eq!(why(&row_of(&status, "prs", 1)), "you sent it to the front");
 }
 
 #[test]
@@ -306,24 +291,14 @@ fn a_row_held_by_the_review_hours_says_when_they_start() {
 }
 
 #[test]
-fn a_row_held_by_a_limit_or_a_folder_says_which() {
+fn a_row_held_by_a_limit_says_so() {
     let mut status = answer();
     let until = stamp(now() + 3600);
     let at = clock::when(now() + 3600, now());
-    with_theirs(
-        &mut status,
-        &[
-            waiting(78, &json!({"planUntil": until})),
-            waiting(79, &json!({"folderBusy": "web#78"})),
-        ],
-    );
+    with_theirs(&mut status, &[waiting(78, &json!({"planUntil": until}))]);
     assert_eq!(
         why(&row_of(&status, "prs", 0)),
         format!("waits: your plan's limit · goes on about {at}")
-    );
-    assert_eq!(
-        why(&row_of(&status, "prs", 1)),
-        "after web #78: one at a time in its own folder"
     );
 }
 

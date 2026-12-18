@@ -356,20 +356,7 @@ impl<'a> Groups<'a> {
 
     fn told_words(&self, tell: &Value) -> String {
         if Self::untold(tell) {
-            let retry = if truthy(&tell["told"]["retryAt"]) {
-                format!(
-                    "PR Watch sends again at {}",
-                    self.when(&tell["told"]["retryAt"])
-                )
-            } else {
-                String::new()
-            };
-            let said = [status(tell), retry];
-            return said
-                .into_iter()
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>()
-                .join(" · ");
+            return status(tell);
         }
         match (truthy(&tell["told"]), text(&tell["state"])) {
             (true, _) => format!("told {}", self.when(&tell["told"]["at"])),

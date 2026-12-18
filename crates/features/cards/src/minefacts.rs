@@ -92,12 +92,7 @@ impl<'a> Facts<'a> {
     }
 
     fn finished(&self) -> Option<&'a Value> {
-        let past = &self.pr.0["past"];
-        let pass = if truthy(&self.pr["background"]) {
-            &self.pr.0["background"]["reviewed"]
-        } else {
-            &past["reviewed"]
-        };
+        let pass = &self.pr.0["past"]["reviewed"];
         (!self.running() && truthy(pass)).then_some(pass)
     }
 
@@ -343,7 +338,7 @@ impl<'a> Facts<'a> {
     fn session(&self, local: bool, head: &str) -> (Vec<Fact>, Vec<Fact>) {
         let (background, past) = (&self.pr["background"], &self.pr["past"]);
         if truthy(background) {
-            return self.open_session(background, local);
+            return (self.open_session(background, local), Vec::new());
         }
         if !truthy(past) || !local {
             return (Vec::new(), Vec::new());
@@ -374,10 +369,8 @@ impl<'a> Facts<'a> {
         (facts, notes)
     }
 
-    fn open_session(&self, background: &Value, local: bool) -> (Vec<Fact>, Vec<Fact>) {
-        let running = self.running();
-        let closes = said(&background["closesAt"], self.now);
-        let tip = match (running, truthy(&background["endsAt"])) {
+    fn open_session(&self, background: &Value, local: bool) -> Vec<Fact> {
+        let tip = match (self.running(), truthy(&background["endsAt"])) {
             (true, true) => format!(
                 "{} in a terminal opens it; stopped at {} if still running",
                 text(&background["attach"]),
@@ -393,7 +386,7 @@ impl<'a> Facts<'a> {
             truthy(&self.answer["bothProviders"]),
             background,
         ));
-        if running && truthy(&background["asking"]) {
+        if truthy(&background["asking"]) {
             let words = if local {
                 format!(
                     "open the terminal to answer (tmux {})",
@@ -403,14 +396,6 @@ impl<'a> Facts<'a> {
                 format!("open it to answer: {}", text(&background["attach"]))
             };
             facts.push(Fact::meta(words, &tip));
-        } else if !running {
-            let owes = truthy(&background["owes"]);
-            let open = if owes {
-                "open until it answers your session".to_string()
-            } else {
-                format!("questions until {closes}")
-            };
-            facts.push(Fact::meta(open, &tip));
         }
         let claim = &self.pr["claim"];
         if truthy(claim) {
@@ -422,12 +407,7 @@ impl<'a> Facts<'a> {
             let id: String = session.chars().take(8).collect();
             facts.push(Fact::meta(format!("by session {id}"), &title));
         }
-        let notes = if running || self.finished().is_some() {
-            Vec::new()
-        } else {
-            vec![Fact::meta("review done", "")]
-        };
-        (facts, notes)
+        facts
     }
 }
 

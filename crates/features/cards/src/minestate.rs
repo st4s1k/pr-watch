@@ -195,17 +195,11 @@ impl MineState {
     }
 
     pub(crate) fn held_word(background: &Value) -> Option<String> {
-        if truthy(&background["pausing"]) {
-            return Some("Pausing after its step".to_string());
-        }
         truthy(&background["paused"])
             .then(|| format!("Paused · goes on {}", Self::goes_on(background)))
     }
 
     pub(crate) fn held_why(background: &Value, now: i64) -> String {
-        if truthy(&background["pausing"]) {
-            return "pausing once its start or end step ends".to_string();
-        }
         let at = said(&background["paused"], now);
         let goes = Self::goes_on(background);
         format!("paused at {at} · goes on {goes}, in its own session")

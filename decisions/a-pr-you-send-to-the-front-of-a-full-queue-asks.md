@@ -32,3 +32,6 @@ to review, should I say 'sorry, my app decided that it is not your turn'", "we c
 options of handling this situation, for example pause or increase worker by 1" and "now that we can do it, I think a
 button somewhere in the queue on the job should be there, for pause". The rule of the working hours, "what you press
 runs now", goes for work already running. Look: ~/.pr-watch-dev/mockups/specs/workers8-accepted.png, columns 3 ("lgtm") and 4 ("I like it").
+Then (2026-12-18, the dev chat added this) the card says neither "you sent it to the front" nor "Pausing after its step". Review now and
+Go first are one press and one order, and the row says "Review now"; a pause lands at the press. Each pass has a folder of its
+own, so no pass waits for another one in a folder.

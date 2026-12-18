@@ -14,7 +14,6 @@ const ACTS: [(&str, &str, &str); 2] = [
         "Its window here: see why it does not answer",
     ),
 ];
-const WHERE_STUCK: &str = "switch the session above";
 
 pub(crate) struct OwnerLine<'a> {
     pr: Entry<'a>,
@@ -117,13 +116,6 @@ impl<'a> OwnerLine<'a> {
         tell["state"] == "started" || truthy(&tell["ours"])
     }
 
-    fn switchable(&self) -> bool {
-        let tell = self.tell();
-        list(&tell["menu"])
-            .iter()
-            .any(|one| truthy(&one["session"]) && one["session"] != tell["session"])
-    }
-
     pub(crate) fn json(&self, id: &str) -> Value {
         let owner = &self.pr["thread"]["owners"][id];
         if id.is_empty() || !truthy(owner) {
@@ -133,11 +125,6 @@ impl<'a> OwnerLine<'a> {
             return Value::Null;
         };
         let act = text(&owner["acts"]);
-        let place = if act == "stuck" && self.switchable() {
-            WHERE_STUCK
-        } else {
-            ""
-        };
         let ids: Vec<&str> = list(&owner["ids"]).iter().map(text).collect();
         let moves = ACTS
             .iter()
@@ -145,6 +132,6 @@ impl<'a> OwnerLine<'a> {
         let acts: Vec<Value> = moves
             .map(|(_, said, title)| json!({"do": "term", "text": said, "title": title, "ids": ids.join(",")}))
             .collect();
-        json!({"pieces": pieces, "tone": tone, "since": owner["since"], "where": place, "acts": acts})
+        json!({"pieces": pieces, "tone": tone, "since": owner["since"], "acts": acts})
     }
 }

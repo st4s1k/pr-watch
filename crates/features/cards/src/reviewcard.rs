@@ -228,21 +228,7 @@ impl<'a> ReviewCard<'a> {
         if truthy(queued) && truthy(&bg["active"]) {
             return self.waiting(queued);
         }
-        let review = &pr["review"];
-        match (
-            truthy(review) && pr["level"] != "none",
-            text(&review["text"]),
-        ) {
-            (true, words) if !words.is_empty() => {
-                let auto = if truthy(&review["auto"]) {
-                    "review: "
-                } else {
-                    ""
-                };
-                format!("{auto}{words}")
-            }
-            _ => String::new(),
-        }
+        String::new()
     }
 
     fn waiting(&self, queued: &Value) -> String {
@@ -283,22 +269,9 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    fn pass(&self) -> Option<&'a Value> {
-        let background = &self.pr["background"];
-        let short = truthy(&background["checks"]) || truthy(&background["conflict"]);
-        (truthy(background) && !short).then_some(background)
-    }
-
     fn result(&self) -> Option<Outcome> {
         let pr = self.pr;
-        let closed = self.pass().filter(|pass| pass["phase"] != "reviewing");
-        if closed.is_some_and(|pass| !truthy(&pass["reviewed"])) {
-            return Some(Outcome {
-                tone: "red",
-                words: "stopped early".to_string(),
-            });
-        }
-        if closed.is_none() && !truthy(&pr["past"]) {
+        if !truthy(&pr["past"]) {
             return None;
         }
         if truthy(&pr["readyAt"]) || truthy(&pr["myOpenThreads"]) {
@@ -330,20 +303,13 @@ impl<'a> ReviewCard<'a> {
             let said = item("Not reviewed yet", "", "");
             return only.map(|only| vec![said, only]).unwrap_or_default();
         };
-        let (background, past) = (&pr["background"], &pr["past"]);
-        let done = if truthy(background) {
-            &background["reviewed"]
-        } else {
-            &past["reviewed"]
-        };
+        let past = &pr["past"];
+        let done = &past["reviewed"];
         let head: String = text(first([&done["head"], &past["head"], &pr["head"]]))
             .chars()
             .take(7)
             .collect();
-        let at = said(
-            first([&done["endedAt"], &background["passEndedAt"], &past["at"]]),
-            self.now,
-        );
+        let at = said(first([&done["endedAt"], &past["at"]]), self.now);
         let words = capital(&result.words);
         let parts = [
             Some(item(words, result.tone, "")),
@@ -388,20 +354,13 @@ impl<'a> ReviewCard<'a> {
         let (pr, now) = (self.pr, self.now);
         let (background, past) = (&pr["background"], &pr["past"]);
         if truthy(background) {
-            let running = background["phase"] == "reviewing";
-            let what = if running && truthy(&background["asking"]) {
+            let what = if truthy(&background["asking"]) {
                 format!(
                     "open the terminal to answer (tmux {})",
                     text(&background["name"])
                 )
-            } else if running {
-                String::new()
             } else {
-                let ended = self
-                    .result()
-                    .is_some_and(|result| result.tone == "red" && by_line);
-                let (end, until) = (if ended { "ended" } else { "done" }, self.until(background));
-                format!("review {end} · open {until}")
+                String::new()
             };
             let model = text(&background["model"]);
             let both = truthy(&self.answer["bothProviders"]);
@@ -436,17 +395,6 @@ impl<'a> ReviewCard<'a> {
         .chain(provider_items(both, past))
         .chain((!why.is_empty()).then(|| item(format!("Nothing to reopen: {why}"), "", NOTHING)))
         .collect()
-    }
-
-    fn until(&self, background: &Value) -> String {
-        if truthy(&background["owes"]) {
-            "until it answers your session".to_string()
-        } else {
-            format!(
-                "for questions until {}",
-                said(&background["closesAt"], self.now)
-            )
-        }
     }
 
     fn tip_of(&self, background: &Value) -> String {
@@ -524,11 +472,7 @@ impl<'a> ReviewCard<'a> {
             };
             json!({"key": key, "running": true, "done": {"steps": from["steps"], "did": from["did"], "title": ""}, "result": null})
         } else {
-            let done = if truthy(&pr["background"]) {
-                &pr["background"]["reviewed"]
-            } else {
-                &pr["past"]["reviewed"]
-            };
+            let done = &pr["past"]["reviewed"];
             let Some(result) = self.result() else {
                 return Value::Null;
             };
@@ -592,7 +536,7 @@ fn provider_items(both: bool, holder: &Value) -> Vec<Value> {
     vec![item(name, "", if why.is_empty() { name } else { why })]
 }
 
-fn first(keys: [&Value; 3]) -> &Value {
+fn first<const N: usize>(keys: [&Value; N]) -> &Value {
     keys.into_iter()
         .find(|key| truthy(key))
         .unwrap_or(&Value::Null)

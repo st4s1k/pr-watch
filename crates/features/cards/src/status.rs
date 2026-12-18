@@ -194,7 +194,7 @@ impl<'a> Shown<'a> {
             "commits": (pic.commits > 0).then_some(pic.commits),
             "review": self.review_part(&card.items.listed()), "current": pic.reviewed(), "edited": false,
             "changedSince": (!card.review.changed_since.is_empty()).then_some(&card.review.changed_since), "startsByItself": by_itself, "ready": Ready::new(card).json(),
-            "thread": {"owners": [], "tell": null}, "calls": card.calls(), "handed": card.items.handed(), "unpushed": null, "staged": pic.staged.fixes,
+            "thread": {"owners": [], "tell": null}, "calls": card.calls(), "handed": card.items.handed(), "staged": pic.staged.fixes,
             "endedFix": card.ended_fixes.iter().map(|fix| json!({
                 "id": fix.id,
                 "endedAt": (fix.ended_at > 0).then(|| clock::stamp(fix.ended_at)),

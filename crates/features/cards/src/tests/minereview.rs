@@ -351,45 +351,33 @@ fn steps(done: usize, skipped: usize, actions: i64) -> Value {
 
 #[test]
 fn the_done_line_counts_time_steps_and_actions_and_names_skipped_steps() {
-    let session = json!({"phase": "done", "closesAt": "2026-11-02T14:41:00Z", "model": "Opus",
-        "reviewed": pass(steps(6, 0, 10), json!({}))});
-    let pr = card(json!({}), json!({"background": session}));
+    let session =
+        json!({"at": "2026-11-02T14:41:00Z", "reviewed": pass(steps(6, 0, 10), json!({}))});
+    let pr = card(json!({}), json!({"past": session}));
     let drawn = row(&pr);
     let line = &drawn["facts"]["mac"];
     assert_eq!(line["mode"], "done");
     assert_eq!(line["words"], "Reviewed in 6 min · 6 steps · 60 actions");
-    assert_eq!(
-        said(line),
-        ["at abc1234: nothing found", "Opus", "questions until 14:41"]
-    );
-    assert_eq!(
-        line["notes"],
-        json!([]),
-        "a done line needs no \"review done\""
-    );
+    assert_eq!(line["notes"], json!([]));
 
-    let skipped =
-        json!({"phase": "done", "reviewed": pass(steps(4, 2, 1), json!({"startedAt": null}))});
-    let line = row(&card(json!({}), json!({"background": skipped})))["facts"]["mac"].clone();
+    let skipped = json!({"reviewed": pass(steps(4, 2, 1), json!({"startedAt": null}))});
+    let line = row(&card(json!({}), json!({"past": skipped})))["facts"]["mac"].clone();
     assert_eq!(
         line["words"], "Reviewed · 4 steps done, 2 skipped · 4 actions",
         "no start, no time; skipped names the title"
     );
 
-    let one = json!({"phase": "done", "reviewed": pass(steps(1, 0, 1), json!({}))});
-    let line = row(&card(json!({}), json!({"background": one})))["facts"]["mac"].clone();
+    let one = json!({"reviewed": pass(steps(1, 0, 1), json!({}))});
+    let line = row(&card(json!({}), json!({"past": one})))["facts"]["mac"].clone();
     assert_eq!(line["words"], "Reviewed in 6 min · 1 steps · 1 action");
 }
 
 #[test]
 fn what_it_did_only_for_a_finished_pass_with_steps_and_a_running_review_has_no_count() {
-    let ran = json!({"phase": "done", "reviewed": pass(steps(2, 0, 1), json!({}))});
-    assert_eq!(
-        row(&card(json!({}), json!({"background": ran})))["did"],
-        true
-    );
-    let none = json!({"phase": "done", "reviewed": pass(json!([]), json!({}))});
-    let bare = row(&card(json!({}), json!({"background": none})));
+    let ran = json!({"reviewed": pass(steps(2, 0, 1), json!({}))});
+    assert_eq!(row(&card(json!({}), json!({"past": ran})))["did"], true);
+    let none = json!({"reviewed": pass(json!([]), json!({}))});
+    let bare = row(&card(json!({}), json!({"past": none})));
     assert_eq!(
         bare["did"], false,
         "a pass with no step has nothing to open"
@@ -404,15 +392,6 @@ fn what_it_did_only_for_a_finished_pass_with_steps_and_a_running_review_has_no_c
         json!([]),
         "a pass is done: no \"review done\" note"
     );
-    let unfinished = json!({"phase": "done"});
-    let waiting = row(&card(json!({}), json!({"background": unfinished})));
-    let facts = waiting["facts"]["mac"]["facts"].as_array().unwrap();
-    let note = &facts.last().unwrap()["pieces"][0]["text"];
-    assert_eq!(
-        note, "review done",
-        "no pass here to show: the note says it"
-    );
-
     let past = json!({"at": "2026-11-02T08:00:00Z", "reviewed": pass(steps(2, 0, 1), json!({}))});
     assert_eq!(
         row(&card(json!({}), json!({"past": past})))["did"],

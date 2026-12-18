@@ -44,3 +44,5 @@ Why one place to switch, storage #195 showed four Send to another session menus 
 maintainer (2026-10-10): "do we need the send to another session dropdown?", then "yes" to dropping it.
 Then (2026-10-12) the session's name shows the dropdowns' drawn ⌄ after it, never a ▾. Every menu has the
 same one (mockups/carets, column A).
+Then (2026-12-18, the dev chat added this) a stuck line no longer says "switch the session above" or "below". The Not ready
+row has had no session list since 2026-11-09, and the window has no switch press.

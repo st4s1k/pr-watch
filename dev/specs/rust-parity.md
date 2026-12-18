@@ -263,7 +263,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 670 | planUntil | different | `usageWait {limit, until, prompt}` is in Rust (existing usage.rs test); `planUntil` (the plan limit met by a pass) is never set: same gap as line 564 | rust-parity-plan-limit-pass |
 | 681 | review.head, fixed, carried, ticket | missing | `the_private_review_object_names_its_head_its_fixed_and_its_ticket`: review holds `findings` and `text` only | rust-parity-page-fields |
 | 684 | thread.owners/tell, owner.nudged | in Rust | owners and tell are filled: existing `the_session_told_...` and the prompt test above. `nudged` is on a stuck owner (see line 574) | - |
-| 686 | myPrs stubs | in Rust (calls, handed, settle, startsByItself); `unpushed`, `solve`, `edited` stay empty, each a question below | `a_handed_change_is_in_the_cards_handed_list`, `a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle`, cards_calls.rs (a comment left to you, each debate line, the top line, Fixing starts nothing). `changedSince` is real (existing `reviews_out_of_date`) | - |
+| 686 | myPrs stubs | in Rust (calls, handed, settle, startsByItself); `solve`, `edited` stay empty, each a question below | `a_handed_change_is_in_the_cards_handed_list`, `a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle`, cards_calls.rs (a comment left to you, each debate line, the top line, Fixing starts nothing). `changedSince` is real (existing `reviews_out_of_date`) | - |
 | 690 | merged[] | in Rust | `merged_list::a_merged_line_says_who_merged_it_and_what_its_branch_allows` and the existing `a_merged_pr_lists_the_pr_built_on_its_branch`: `usedBy` names the PR built on the branch; `newCommits` stays `[]` (see the question below) | - |
 | 694 | waits[].unsure | missing | `a_teammates_thread_keeps_what_your_session_said_of_it`: threads have no `said` record at all (state, posted, unsure, pushed), so the page cannot say "replied" or "unsure". A timed-out post: not run | rust-parity-page-fields |
 | 189 | fixpush | in Rust, the session that holds the PR is told (not the ticket's plan session, which has no PR and whose guard refuses a fix) | `after_a_push_the_ticket_session_is_told_to_settle_the_threads`: after a push the plan session of the ticket heard nothing (log empty); no "reply, resolve the fixed threads" line. PR Watch itself resolves nothing, as before | rust-parity-push-notes (push words) |
@@ -446,7 +446,7 @@ From part 2 (each is also in the text of the item it holds, as `Decision first`,
 - (pushes) The session that edited an installed skill is no longer told when a release clashes with its edit. Keep it that way (line 587)?
 - (pushes) The events watch (a session following events.log) is gone; sessions are told by message. Settled (line 601)?
 - (cards) A card's `edited` (title or description changed since the review) stays false: Rust reads no description text after a review (line 686).
-- (cards) A card's `unpushed` ("Conflict solved, not pushed yet") stays empty: Rust's conflict session pushes at once, with no step between (line 686).
+- (cards) A card's `unpushed` ("Conflict solved, not pushed yet") is gone: Rust's conflict session pushes at once, with no step between (line 686).
 - (cards) A card's `solve` (who a Solve gave the conflict) stays empty: Rust has no Solve press that names a session (line 686).
 - (cards) A debate line says "debating", not "debating · round N", and has no "your mark" line or two positions for a call: Rust keeps no round, no author of a mark and no position (line 686).
 - (cards) A handed change has `by`, `finding` and `closed` ("replaced by h3", "done in <sha>") now (line 686, push words).
@@ -1027,7 +1027,6 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/sh
 - in Rust: pr.level and pr.levelWhy (the rule, the repo or "global" that gave it), test parity_reviews_d.rs.
 
 ### Review queue note (pr.queued; ui/queuerow, ui/minecard, ui/minesay, index.html)
-- missing: queued.folderBusy ("starts after X: one review at a time in its own folder").
 - missing: queued.waitingSince ("waited 12 min, goes first").
 - missing: queued.windowOpen ("waits for the review's window to close").
 - missing: queued.quietUntil and queued.pushes (private review waits for the quiet time after a push).
@@ -1037,7 +1036,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/sh
   private, order, held, holds, why, at, usageWait. (crates/features/reviews/src/view.rs queued())
 
 ### Running review line (pr.background; ui/sessionline, ui/reviewline)
-- missing: background.endsAt ("stopped at HH:MM if still running") and background.passEndedAt (end time on the review line).
+- in Rust: background.endsAt ("stopped at HH:MM if still running"). background.passEndedAt is gone: past.reviewed.endedAt gives the end time on the review line.
 
 ### My PRs cards: the private review (pr.review; ui/mineparts, ui/criteria, ui/findings, ui/mineitems)
 - missing: review is built as {findings, text:""} only (cards/src/status.rs). The page also reads review.reviewedAt,
@@ -1045,9 +1044,9 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/sh
   acs_numbered, noCriteria (the criteria fold). All absent; review.text is always empty.
 - missing (part 2): review.head, review.fixed, review.carried, review.ticket: the keys exist elsewhere in Rust but not on this object.
 - in Rust: behindMain.forked, behind ("lacks N commits"), pr and main (the base's short head), from one compare per PR of yours, test cards_pills.rs. Not kept per head: asked at each check.
-- missing: conflict record `suggestions` and `suggestedAt` (the "Suggested resolution" box under a conflict, ui/rebase).
+- gone: conflict record `suggestions` and `suggestedAt`: an own PR gets no suggestion pass, the conflict session solves it.
 - in Rust: thread.owners/tell are filled by fix/src/thread.rs on_cards; owner.nudged ("nudged at HH:MM" on a Stuck line) is
-  the time of the one reminder (fix/src/nudge.rs, test parity_reviews_c.rs). myPrs[].calls/handed/unpushed/settle/solve/edited/changedSince/startsByItself
+  the time of the one reminder (fix/src/nudge.rs, test parity_reviews_c.rs). myPrs[].calls/handed/settle/solve/edited/changedSince/startsByItself
   are fixed stubs in status.rs (null, [] or false): missing (part 2) whether another layer fills them.
 
 ### Merged lists (ui/merged, ui/mergedlist)

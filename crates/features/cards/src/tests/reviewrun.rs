@@ -127,22 +127,19 @@ fn a_step_never_entered_says_why() {
 
 #[test]
 fn a_paused_review_holds_its_step() {
-    for held in [json!({"paused": QUEUED}), json!({"pausing": true})] {
-        let steps = ReviewRun::steps(&with_background(&held), now());
-        assert_eq!(
-            states(&steps),
-            ["done", "done", "done", "done", "done", "held", "wait", "wait", "wait"]
-        );
-    }
-    for held in [json!({"paused": QUEUED}), json!({"pausing": true})] {
-        let mut pr = with_background(&held);
-        pr["background"].as_object_mut().unwrap().remove("progress");
-        let steps = ReviewRun::steps(&pr, now());
-        assert_eq!(
-            states(&steps),
-            ["done", "done", "held", "wait", "wait", "wait", "wait", "wait", "wait"]
-        );
-    }
+    let held = json!({"paused": QUEUED});
+    let steps = ReviewRun::steps(&with_background(&held), now());
+    assert_eq!(
+        states(&steps),
+        ["done", "done", "done", "done", "done", "held", "wait", "wait", "wait"]
+    );
+    let mut pr = with_background(&held);
+    pr["background"].as_object_mut().unwrap().remove("progress");
+    let steps = ReviewRun::steps(&pr, now());
+    assert_eq!(
+        states(&steps),
+        ["done", "done", "held", "wait", "wait", "wait", "wait", "wait", "wait"]
+    );
 }
 
 #[test]
@@ -173,12 +170,8 @@ fn pause_sits_beside_stop_and_a_paused_review_offers_resume() {
 }
 
 #[test]
-fn no_pause_while_it_asks_or_pauses() {
-    for held in [
-        json!({"asking": true}),
-        json!({"pausing": true}),
-        json!({"ending": true}),
-    ] {
+fn no_pause_while_it_asks_or_ends() {
+    for held in [json!({"asking": true}), json!({"ending": true})] {
         assert_eq!(presses(&with_background(&held), true), ["Stop"]);
     }
 }

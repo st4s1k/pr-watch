@@ -2040,7 +2040,6 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                     "at": "11:15",
                     "rerun": {"state": "running", "started": "11:18"},
                     "ran": {"tone": "red", "text": "PR Watch ran it again at 11:10 · failed again"},
-                    "found": {"verdict": "Timeout in retry test", "details": "assertion failed", "at": "11:16"},
                 }),
                 ..Default::default()
             },
@@ -2136,7 +2135,6 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
     harness.run_steps(2);
 
     for expected in [
-        "Timeout in retry test",
         "Conflicts with main in src/upload.rs.",
         "2 commits: fold them into one",
         "api#220 closed unmerged",

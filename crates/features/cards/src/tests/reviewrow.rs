@@ -257,12 +257,6 @@ fn a_paused_review_says_when_it_goes_on() {
     paused["background"]["resume"] = json!(true);
     let row = ReviewRow::of(&paused, "in_review", now());
     assert_eq!(row["words"], "Paused · goes on first");
-
-    let mut pausing = running(10);
-    pausing["background"]["pausing"] = json!(true);
-    let row = ReviewRow::of(&pausing, "in_review", now());
-    assert_eq!(row["words"], "Pausing after its step");
-    assert_eq!(row["tone"], "paused");
 }
 
 #[test]

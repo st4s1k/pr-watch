@@ -17,3 +17,5 @@ push waits for the build, ≈ <time>". The time is when it was done plus the las
 Why: the maintainer, 2026-10-27, storage #201 (the fix session rebased at 16:40 and held the push for its build, about
 80 min). The card kept "Conflicts with main · You" the whole time, asking him to fix a conflict already fixed. Flow
 watch flagged it at 11 min (limit 3).
+Then (2026-12-18, the dev chat added this) the card no longer says "Conflict solved, not pushed yet" or "rebased <sha> · push
+waits for the build". The conflict session finishes the rebase and pushes in one call, with no wait for a build.

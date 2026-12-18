@@ -190,7 +190,7 @@ impl<'a> MineSteps<'a> {
         let pr = &self.pr;
         let background = &pr["background"];
         let running = background["phase"] == "reviewing";
-        let held = truthy(&background["paused"]) || truthy(&background["pausing"]);
+        let held = truthy(&background["paused"]);
         let (state, fact) = if running && held {
             (State::Wait, "paused".to_string())
         } else if running && truthy(&background["asking"]) {
@@ -353,17 +353,6 @@ impl<'a> MineSteps<'a> {
 
     fn push(&self) -> Step {
         let pr = &self.pr;
-        let unpushed = &pr["unpushed"];
-        if truthy(unpushed) {
-            let ends = if truthy(&unpushed["ends"]) {
-                format!(", ≈ {}", self.when(&unpushed["ends"]))
-            } else {
-                String::new()
-            };
-            let sha: String = text(&unpushed["sha"]).chars().take(7).collect();
-            let fact = format!("rebased {sha} · push waits for the build{ends}");
-            return Step::new("Push", State::Run, fact);
-        }
         if !pr.fixed_locally() {
             let head: String = text(&pr["head"]).chars().take(7).collect();
             let fact = if head.is_empty() {

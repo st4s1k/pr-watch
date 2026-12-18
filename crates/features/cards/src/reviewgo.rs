@@ -40,9 +40,7 @@ impl<'a> ReviewGo<'a> {
     }
 
     pub(crate) fn sent_ahead(queued: &Value) -> bool {
-        truthy(&queued["asked"])
-            && (truthy(&queued["front"]) || !truthy(&queued["retried"]))
-            && !truthy(&queued["placed"])
+        truthy(&queued["asked"]) && !truthy(&queued["placed"])
     }
 
     pub(crate) fn active(&self) -> bool {
@@ -150,18 +148,12 @@ impl<'a> ReviewGo<'a> {
         let place = queued["place"].as_i64().unwrap_or(0);
         let words = if let Some(limit) = limit {
             limit.limit()
-        } else if truthy(&queued["folderBusy"]) {
-            let ahead = Self::spaced(text(&queued["folderBusy"]));
-            format!(
-                "starts after {ahead}: one review at a time in {}'s own folder",
-                text(&pr["repo"])
-            )
         } else if let Some(why) = self.stuck(running.len()) {
             format!("can't start yet: {why}")
         } else {
             let ahead = self.ahead(place, workers.free(), running);
             let note = workers.note();
-            let first = self.place_words(place);
+            let first = Self::place_words(place);
             let manual = self.answer["watcher"]["interval"].as_f64() == Some(0.0);
             if !ahead.is_empty() {
                 let check = if manual {
@@ -179,16 +171,11 @@ impl<'a> ReviewGo<'a> {
         Some(format!("Review queued · {words}"))
     }
 
-    fn place_words(&self, place: i64) -> String {
-        let front = if truthy(&self.pr["queued"]["front"]) {
-            "you sent it to the front · "
-        } else {
-            ""
-        };
+    fn place_words(place: i64) -> String {
         if place > 1 {
-            format!("{front}{} · ", ordinal(place))
+            format!("{} · ", ordinal(place))
         } else {
-            front.to_string()
+            String::new()
         }
     }
 
@@ -274,13 +261,12 @@ impl<'a> ReviewGo<'a> {
     pub(crate) fn stamp(&self) -> String {
         let pr = self.pr;
         format!(
-            "{} {} {} {} {} {}",
+            "{} {} {} {} {}",
             text(&pr["section"]),
             text(&pr["tag"]["words"]),
             text(&pr["head"]),
             text(&pr["reason"]),
             truthy(&pr["queued"]),
-            text(&pr["review"]["text"]),
         )
     }
 }

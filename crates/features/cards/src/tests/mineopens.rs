@@ -327,6 +327,15 @@ fn a_comments_reply_is_posted_only_once_its_fix_is_pushed() {
         words["said"],
         json!({"look": "fixed", "text": "fixed, pushed 4a1b2c3 · it reuses it now"})
     );
+
+    let moved = comment_fold(thread(
+        json!({"said": word(json!({"head": "old0000"})), "outdated": true}),
+    ));
+    assert_eq!(
+        row(&moved, "c1")["opens"]["state"]["said"]["text"],
+        "fixed, staged · it reuses it now",
+        "a word is staged until it is pushed, whatever head it was said at"
+    );
 }
 
 #[test]
@@ -485,13 +494,10 @@ fn a_call_row_whose_only_comment_is_answered_is_not_counted_and_has_no_chevron()
 }
 
 #[test]
-fn a_stuck_owner_offers_its_window_and_where_to_switch_only_for_a_session_it_started() {
+fn a_stuck_owner_offers_its_window_only_for_a_session_it_started() {
     let owner = json!({"kind": "stuck", "who": "API-12-orders", "since": "2026-11-02T09:38:00Z", "acts": "stuck",
         "ids": ["f1", "f2"], "nudged": "2026-11-02T09:48:00Z"});
-    let tell = |state: &str| {
-        json!({"state": state, "session": "s1", "name": "API-12-orders",
-        "menu": [{"session": "s1"}, {"session": "s2", "name": "API-7-orders"}]})
-    };
+    let tell = |state: &str| json!({"state": state, "session": "s1", "name": "API-12-orders",});
     let line = |state: &str| {
         let more = json!({"thread": {"tell": tell(state), "owners": {"f1": owner}}});
         let fold = open_fold(&card(
@@ -503,7 +509,10 @@ fn a_stuck_owner_offers_its_window_and_where_to_switch_only_for_a_session_it_sta
     };
     let started = line("started");
     assert_eq!(started["tone"], "red");
-    assert_eq!(started["where"], "switch the session above");
+    assert!(
+        started.get("where").is_none(),
+        "no session list to switch in"
+    );
     assert_eq!(started["acts"][0]["text"], "Open its window");
     assert_eq!(started["acts"][0]["ids"], "f1,f2");
     assert_eq!(started["pieces"][0]["text"], "Stuck 22 min: ");
@@ -543,12 +552,10 @@ fn red_test(more: Value) -> Value {
 
 #[test]
 fn a_failing_check_opens_to_its_line_rerun_owner_word_and_reading() {
-    let reading = json!({"verdict": "infra: the database container crashed", "details": "- What failed: the tests never ran",
-        "at": "2026-11-02T09:50:00Z"});
     let more = json!({"head": "abc1234", "review": {"head": "old0000", "findings": []},
         "thread": {"threads": {"check:test": [said("API-12", 55, "noted, no change")]}, "waiting": {},
             "owners": {"check:test": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:57:00Z"}}}});
-    let shown = failing_card(red_test(json!({"found": reading})), more);
+    let shown = failing_card(red_test(json!({})), more);
     let fold = open_fold(&shown);
     let opens = &row(&fold, "check:test")["opens"];
     assert_eq!(opens["kind"], "check");
@@ -566,20 +573,11 @@ fn a_failing_check_opens_to_its_line_rerun_owner_word_and_reading() {
         opens["thread"]["newest"][0]["key"],
         "orders#12 check:test 0"
     );
-    let found = &opens["found"];
-    assert_eq!(found["verdict"], "infra: the database container crashed");
-    assert_eq!(found["at"], "09:50");
-    assert_eq!(
-        found["part"], "found abc1234 test",
-        "kept by the PR's head, a check runs on it, not by the review's older one"
-    );
-    assert!(found.get("open").is_none());
 
     let optional = failing_card(red_test(json!({"required": false, "run": null})), json!({}));
     let soft = &open_fold(&optional)["soft"]["rows"][0]["opens"];
     assert_eq!(soft["required"], false);
     assert_eq!(soft["rerun"]["state"], "", "no run to run again, no button");
-    assert!(soft["found"].is_null());
 }
 
 #[test]
@@ -734,44 +732,22 @@ fn behind_of(shown: &Value, answer: &Value, id: &str) -> Value {
 #[test]
 fn the_conflict_and_behind_rows_open_to_the_branch_line() {
     let conflict = json!({"main": "a2f10b0", "conflicts": true});
-    let tried = json!({"why": "conflicts", "main": "a2f10b09", "files": ["src/a.rs", "src/b.rs"]});
     let shown = behind_card(
         "conflict",
         conflict.clone(),
-        json!({"rebase": tried, "conflict": {"files": ["old.rs"]},
+        json!({"conflict": {"files": ["src/a.rs", "src/b.rs"]},
         "staleMain": {"state": "red", "text": "Stale main"}, "url": "https://github.example/12"}),
     );
     let opens = behind_of(&shown, &json!({}), "conflict");
     assert_eq!(opens["kind"], "conflict");
     assert_eq!(opens["what"], "Conflicts with main");
-    assert_eq!(
-        opens["tail"], " in src/a.rs, src/b.rs.",
-        "the rebase's try at this main"
-    );
+    assert_eq!(opens["tail"], " in src/a.rs, src/b.rs.");
     assert_eq!(
         opens["stale"],
         json!({"url": "https://github.example/12", "title": "Stale main"})
     );
     assert_eq!(opens["solve"]["state"], "button");
     assert_eq!(opens["key"], "orders#12");
-
-    let other = json!({"why": "conflicts", "main": "9999999", "files": ["x.rs"]});
-    let shown = behind_card(
-        "conflict",
-        conflict.clone(),
-        json!({"rebase": other, "conflict": {"files": ["old.rs"],
-        "suggestions": "Take main's.", "suggestedAt": "2026-11-02T09:40:00Z"}}),
-    );
-    let opens = behind_of(&shown, &json!({}), "conflict");
-    assert_eq!(
-        opens["tail"], " in old.rs.",
-        "an older main's files are not this main's"
-    );
-    assert_eq!(
-        opens["suggested"],
-        json!({"at": "09:40", "text": "Take main's."})
-    );
-    assert!(opens["stale"].is_null());
 
     let solving = behind_card(
         "conflict",
@@ -864,17 +840,6 @@ fn rebase_now_says_what_it_does_and_when_it_cannot() {
     assert!(
         behind_of(&fork, &json!({}), id)["now"].is_null(),
         "a fork's is not rebased here"
-    );
-
-    let built = behind_card(
-        "behind",
-        json!({"main": "", "pr": 72, "behind": 1}),
-        json!({"follows": 72}),
-    );
-    let now = &behind_of(&built, &json!({}), id)["now"];
-    assert_eq!(
-        now["title"],
-        "Move its own commits onto #72's rebased head and push it, now (asks first): CI reruns, approvals may drop"
     );
 }
 

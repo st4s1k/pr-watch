@@ -140,3 +140,5 @@ the card's centre line, and a 14 px gap follows each story. A card that needs yo
 a failing one a red edge; the rest have none. Was: look A, no coloured edge. Why: the maintainer, 2026-11-24, liked
 C's table most for its structure, but said "let's go with B and see how it goes with link centered"
 (`~/.pr-watch-dev/mockups/my-prs-list-variants/b-two-line-cards.png`). The UX sweep, part 2, built it.
+Then (2026-12-18, the dev chat added this) a failing check no longer shows the failing test's name. No pass investigates a check on
+your own PRs since 2026-10-29: the check session does.

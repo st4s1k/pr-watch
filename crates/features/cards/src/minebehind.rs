@@ -34,11 +34,6 @@ impl<'a> BehindBody<'a> {
         truthy(behind) && (truthy(&behind["main"]) || conflicts) && !truthy(&self.pr["fork"])
     }
 
-    fn able(&self) -> bool {
-        let follows = truthy(&self.pr["behindMain"]) && truthy(&self.pr["follows"]);
-        self.behind_main() || (follows && !truthy(&self.pr["fork"]))
-    }
-
     fn running(&self) -> bool {
         let key = self.key();
         list(&self.answer["autoRebase"]["running"])
@@ -79,7 +74,7 @@ impl<'a> BehindBody<'a> {
         json!({
             "kind": kind, "key": self.key(), "quiet": quiet, "what": what, "stale": self.stale(),
             "tail": self.tail(behind, branch, conflicts), "solve": self.solve(conflicts), "now": self.now_button(),
-            "note": self.note(), "suggested": self.suggested(),
+            "note": self.note(),
             "commits": more.then(|| format!("{commits} commits: fold them into one")),
         })
     }
@@ -131,7 +126,7 @@ impl<'a> BehindBody<'a> {
     }
 
     fn now_button(&self) -> Value {
-        if !self.able() || truthy(&self.pr["ticketClaim"]) {
+        if !self.behind_main() || truthy(&self.pr["ticketClaim"]) {
             return Value::Null;
         }
         if self.running() {
@@ -141,15 +136,8 @@ impl<'a> BehindBody<'a> {
         let title = if busy {
             "Its private review runs now: rebase it once that is done".to_string()
         } else {
-            let first = if self.behind_main() {
-                "Rebase the branch on main".to_string()
-            } else {
-                format!(
-                    "Move its own commits onto #{}'s rebased head",
-                    js_string(&self.pr["follows"])
-                )
-            };
-            format!("{first} and push it, now (asks first): CI reruns, approvals may drop")
+            "Rebase the branch on main and push it, now (asks first): CI reruns, approvals may drop"
+                .to_string()
         };
         json!({"state": "button", "disabled": busy, "title": title})
     }
@@ -179,7 +167,10 @@ impl<'a> BehindBody<'a> {
     }
 
     fn auto_on(&self) -> bool {
-        truthy(&self.answer["autoRebase"]["on"]) && self.able() && !self.running() && self.lifts()
+        truthy(&self.answer["autoRebase"]["on"])
+            && self.behind_main()
+            && !self.running()
+            && self.lifts()
     }
 
     fn comes(&self) -> String {
@@ -197,15 +188,6 @@ impl<'a> BehindBody<'a> {
             "at the next Check now".to_string()
         } else {
             "at the next check".to_string()
-        }
-    }
-
-    fn suggested(&self) -> Value {
-        let conflict = &self.pr["conflict"];
-        if truthy(&conflict["suggestions"]) {
-            json!({"at": said(&conflict["suggestedAt"], self.now), "text": text(&conflict["suggestions"])})
-        } else {
-            Value::Null
         }
     }
 }

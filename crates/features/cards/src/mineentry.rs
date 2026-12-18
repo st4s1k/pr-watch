@@ -39,9 +39,10 @@ impl<'a> Entry<'a> {
 
     pub(crate) fn open_comments(&self) -> Vec<&'a Value> {
         let settled = |thread: &&Value| {
-            ["mark", "resolved", "noted", "answered"]
-                .iter()
-                .any(|key| truthy(&thread[*key]))
+            truthy(&thread["mark"])
+                || truthy(&thread["resolved"])
+                || truthy(&thread["noted"])
+                || truthy(&thread["answered"])
         };
         let threads = list(&self.0["fromReviewers"]["threads"]);
         threads.iter().filter(|thread| !settled(thread)).collect()

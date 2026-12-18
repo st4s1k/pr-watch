@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 
 use super::TicketRoutes;
 use crate::chatroutes::tests as chatroutes;
-use crate::runtime::tests::{Lean, TestParts};
+use crate::runtime::tests::{Jobs, Lean, TestParts};
 
 const KEY: &str = "PRJ-7199";
 const SESSION: &str = "PRJ-7199-plan";
@@ -28,7 +28,7 @@ fn home() -> PathBuf {
 
 async fn read_row(lean: &Lean) {
     lean.runtime
-        .write(|db| {
+        .job(|db| {
             prw_store::claimed::Claims(db)
                 .keep_read(
                     &json!({"rows": [{"key": KEY, "mine": true, "title": "Add the flag",
@@ -43,7 +43,7 @@ async fn read_row(lean: &Lean) {
 async fn plan_session(lean: &Lean, cli: Cli) {
     let reg = Arc::clone(&lean.runtime.registry);
     lean.runtime
-        .write(move |db| {
+        .job(move |db| {
             let sid: prw_types::SessionId = SESSION.parse().unwrap();
             let record = Record {
                 kind: Kind::Plan,
@@ -64,7 +64,7 @@ async fn plan_session(lean: &Lean, cli: Cli) {
 async fn asking(lean: &Lean, text: &'static str, questions: Vec<Value>) {
     let reg = Arc::clone(&lean.runtime.registry);
     lean.runtime
-        .write(move |db| {
+        .job(move |db| {
             Words {
                 session: SESSION,
                 key: KEY,
@@ -122,7 +122,7 @@ async fn a_jira_move_press_does_not_block_writer_while_jira_answers() {
     });
     let lean = Lean::start("tickets-jiramove", parts).await;
     lean.runtime
-        .write(|db| {
+        .job(|db| {
             Keep::on(db)
                 .note_put(
                     "jira-move",
@@ -164,7 +164,7 @@ async fn a_carried_jira_move_press_does_not_block_writer_while_jira_answers() {
     });
     let lean = Lean::start("tickets-carry", parts).await;
     lean.runtime
-        .write(|db| {
+        .job(|db| {
             Keep::on(db)
                 .note_put(
                     "jira-move",
@@ -195,7 +195,7 @@ async fn a_carried_jira_move_press_does_not_block_writer_while_jira_answers() {
 
 async fn claimed_by(lean: &Lean, holder: Holder) {
     lean.runtime
-        .write(move |db| {
+        .job(move |db| {
             let claim = Claim {
                 holder,
                 at: "2026-12-18T10:00:00Z".into(),
@@ -245,7 +245,7 @@ async fn an_unclaim_press_does_not_block_writer_while_the_holder_is_told() {
 
     let held = lean
         .runtime
-        .write(|db| prw_tickets::Claims::held(db, KEY))
+        .job(|db| prw_tickets::Claims::held(db, KEY))
         .await
         .unwrap();
     lean.end().await;
@@ -283,7 +283,7 @@ async fn a_give_press_does_not_block_writer_while_the_session_ends() {
 
     let own = lean
         .runtime
-        .write(|db| prw_tickets::Claims::own_task(db, KEY))
+        .job(|db| prw_tickets::Claims::own_task(db, KEY))
         .await
         .unwrap();
     lean.end().await;
@@ -324,7 +324,7 @@ async fn a_mine_press_does_not_block_writer_while_your_session_opens() {
 
     let held = lean
         .runtime
-        .write(|db| prw_tickets::Claims::held(db, KEY))
+        .job(|db| prw_tickets::Claims::held(db, KEY))
         .await
         .unwrap();
     lean.end().await;
@@ -355,7 +355,7 @@ async fn an_answer_press_does_not_block_writer_while_the_session_is_told() {
 
     let open = lean
         .runtime
-        .write(|db| prw_tickets::question::Question::asked(db, KEY))
+        .job(|db| prw_tickets::question::Question::asked(db, KEY))
         .await
         .unwrap();
     lean.end().await;
@@ -403,7 +403,7 @@ async fn a_choose_press_does_not_block_writer_while_the_window_takes_the_keys() 
     let lean = Lean::start("tickets-choose", parts).await;
     plan_session(&lean, Cli::Agy).await;
     lean.runtime
-        .write(|db| {
+        .job(|db| {
             Keep::on(db)
                 .note_put(
                     prw_sessions::event::ASKING,
@@ -446,7 +446,7 @@ async fn a_stop_press_does_not_block_writer_while_the_session_ends() {
 
     let step = lean
         .runtime
-        .write(|db| Ticket::of(db, KEY).step_word())
+        .job(|db| Ticket::of(db, KEY).step_word())
         .await
         .unwrap();
     lean.end().await;
@@ -474,7 +474,7 @@ async fn a_stop_press_on_a_changed_ticket_answers_409_and_ends_nothing() {
 
     let step = lean
         .runtime
-        .write(|db| Ticket::of(db, KEY).step_word())
+        .job(|db| Ticket::of(db, KEY).step_word())
         .await
         .unwrap();
     lean.end().await;

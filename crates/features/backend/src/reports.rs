@@ -8,12 +8,14 @@ use prw_core::config::Settings;
 use prw_errors::Record;
 use prw_sessions::learned::LearnedRules;
 use prw_store::registry::Registry;
-use prw_store::store::Store;
+use prw_store::store::{Db, SqlResult, Store};
+use prw_store::DbChange;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::error::Read;
+use crate::learnedwrite::{LearnedEdit, LearnedWrite};
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 
@@ -68,11 +70,8 @@ impl Reports {
                 json!({"ok": false, "message": "send {\"ids\": [...]} or {\"all\": true}"}),
             );
         }
-        let all = request["all"] == true;
-        let done = runtime.write_blocking(move |db| {
-            let wanted = if all { None } else { ids.as_deref() };
-            prw_errors::Record::acknowledge(db, wanted, clock::now())
-        });
+        let ids = if request["all"] == true { None } else { ids };
+        let done = runtime.write_blocking(Acknowledged { ids });
         match done {
             Err(why) => Self::failed(why),
             Ok(Err(why)) => Self::failed(why),
@@ -134,10 +133,10 @@ impl Reports {
         if rev_id.is_empty() {
             return (400, json!({"ok": false, "message": "rev_id is required"}));
         }
-        let state_dir = runtime.state_dir.clone();
-        match runtime
-            .write_blocking(move |db| LearnedRules::undo(db, &state_dir, &rev_id, clock::now()))
-        {
+        match runtime.write_blocking(LearnedWrite {
+            state_dir: runtime.state_dir.clone(),
+            edit: LearnedEdit::Undo { rev_id },
+        }) {
             Ok(Ok(_)) => (
                 200,
                 json!({"ok": true, "message": "Undid learned rule change."}),
@@ -153,9 +152,9 @@ impl Reports {
             return (400, json!({"ok": false, "message": "rev_id is required"}));
         }
         let accept = request["accept"] == true;
-        let state_dir = runtime.state_dir.clone();
-        match runtime.write_blocking(move |db| {
-            LearnedRules::resolve_promote(db, &state_dir, &rev_id, accept, clock::now())
+        match runtime.write_blocking(LearnedWrite {
+            state_dir: runtime.state_dir.clone(),
+            edit: LearnedEdit::Promote { rev_id, accept },
         }) {
             Ok(Ok(Some(_))) => (
                 200,
@@ -194,5 +193,17 @@ impl Reports {
                     .map_err(Read::from)
             });
         read.map_or_else(Self::failed, |found| (200, found))
+    }
+}
+
+struct Acknowledged {
+    ids: Option<Vec<String>>,
+}
+
+impl DbChange for Acknowledged {
+    type Answer = SqlResult<usize>;
+
+    fn apply(self, db: &mut Db) -> Self::Answer {
+        Record::acknowledge(db, self.ids.as_deref(), clock::now())
     }
 }

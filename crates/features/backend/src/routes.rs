@@ -16,6 +16,7 @@ use crate::exportpress::ExportPress;
 use crate::fixpress::FixPress;
 use crate::installpress::InstallPress;
 use crate::instructroutes::InstructRoutes;
+use crate::keepwrites::ServePut;
 use crate::keyspress::KeyRoutes;
 use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
@@ -419,8 +420,11 @@ impl Backend {
         for (key, value) in given {
             ui[key] = json!(value);
         }
-        let saved = ui.to_string();
-        match runtime.write_blocking(move |db| keep::Keep::on(db).serve_put("ui", &saved)) {
+        let saved = ServePut {
+            name: "ui",
+            value: ui.to_string(),
+        };
+        match runtime.write_blocking(saved) {
             Ok(Ok(())) => (200, json!({"ok": true, "ui": ui})),
             Ok(Err(why)) => (
                 400,

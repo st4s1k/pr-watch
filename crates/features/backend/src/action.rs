@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use crate::cardbuttons::CardButtons;
 use crate::cards::CardRoutes;
+use crate::keepwrites::{MigrationDismissed, ServePut};
 use crate::logacts::LogActs;
 use crate::reviewpress::ReviewPress;
 use crate::routes::Backend;
@@ -141,22 +142,21 @@ impl Buttons {
     }
 
     fn provider_note_seen(runtime: &AppRuntime) -> (u16, Value) {
-        let note = json!({"seen": ["claude", "agy"], "dismissed": true}).to_string();
+        let note = ServePut {
+            name: "providers_seen",
+            value: json!({"seen": ["claude", "agy"], "dismissed": true}).to_string(),
+        };
         runtime
-            .write_blocking(move |conn| {
-                prw_store::keep::Keep::on(conn)
-                    .serve_put("providers_seen", &note)
-                    .or_log("providers seen");
-            })
+            .write_blocking(note)
+            .map(|kept| kept.or_log("providers seen"))
             .or_log("providers seen");
         (200, json!({"ok": true}))
     }
 
     fn migration_plus_dismiss(runtime: &AppRuntime) -> (u16, Value) {
         runtime
-            .write_blocking(|conn| {
-                prw_updates::Migration::dismiss(conn).or_log("dismiss migration");
-            })
+            .write_blocking(MigrationDismissed)
+            .map(|kept| kept.or_log("dismiss migration"))
             .or_log("dismiss migration");
         (200, json!({"ok": true}))
     }

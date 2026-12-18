@@ -7298,3 +7298,205 @@ mod bundle_ports {
         assert!(found[0].contains("Extra"), "{found:?}");
     }
 }
+
+mod writer_jobs {
+    use super::code_shape::{code, is_ident, sources};
+
+    const BACKEND: &str = "crates/features/backend/src/";
+    const CALLS_OUT: [&str; 12] = [
+        "parts",
+        "BackendParts",
+        "AppRuntime",
+        "sessions()",
+        "board()",
+        "claude()",
+        "programs()",
+        "notifier()",
+        "host()",
+        "host_or()",
+        "git()",
+        "Arc<dyn",
+    ];
+    const WRITES: [&str; 4] = [
+        ".write(",
+        ".write_quiet(",
+        ".write_blocking(",
+        ".write_blocking_quiet(",
+    ];
+    const OPENERS: [&str; 4] = [
+        "store::open(",
+        "Store::open_app(",
+        "Store::open_cli(",
+        "open_for(",
+    ];
+    const OWN_CONNECTIONS: [&str; 4] = ["checker.rs", "livework.rs", "presslane.rs", "writer.rs"];
+    const BRIDGES: [&str; 2] = ["lane.rs", "presslane.rs"];
+
+    fn at_word(text: &str, at: usize, word: &str) -> bool {
+        let bytes = text.as_bytes();
+        let before = at == 0 || !is_ident(bytes[at - 1]);
+        let last = word.as_bytes()[word.len() - 1];
+        let after = !is_ident(last) || bytes.get(at + word.len()).is_none_or(|b| !is_ident(*b));
+        before && after
+    }
+
+    fn named(text: &str, word: &str) -> bool {
+        text.match_indices(word)
+            .any(|(at, _)| at_word(text, at, word))
+    }
+
+    fn calls_out(text: &str) -> Vec<&'static str> {
+        CALLS_OUT
+            .into_iter()
+            .filter(|word| named(text, word))
+            .collect()
+    }
+
+    fn closing(text: &str, open: usize) -> usize {
+        let bytes = text.as_bytes();
+        let (up, down) = (bytes[open], if bytes[open] == b'(' { b')' } else { b'}' });
+        let mut depth = 0usize;
+        for (k, byte) in bytes.iter().enumerate().skip(open) {
+            if *byte == up {
+                depth += 1;
+            } else if *byte == down {
+                depth -= 1;
+                if depth == 0 {
+                    return k;
+                }
+            }
+        }
+        bytes.len()
+    }
+
+    fn ident_after(text: &str, from: usize) -> &str {
+        let bytes = text.as_bytes();
+        let start = (from..bytes.len())
+            .find(|k| !bytes[*k].is_ascii_whitespace())
+            .unwrap_or(bytes.len());
+        let end = (start..bytes.len())
+            .find(|k| !is_ident(bytes[*k]))
+            .unwrap_or(bytes.len());
+        &text[start..end]
+    }
+
+    fn body_of(text: &str, keyword: &str, name: &str) -> Option<String> {
+        text.match_indices(keyword)
+            .filter(|(at, _)| at_word(text, *at, keyword))
+            .find_map(|(at, _)| {
+                let open = at + text[at..].find(['{', ';'])?;
+                let header = &text[at..open];
+                let hit = if keyword == "struct" {
+                    ident_after(text, at + keyword.len()) == name
+                } else {
+                    header.contains("DbChange for")
+                        && ident_after(text, at + header.find("DbChange for")? + 12) == name
+                };
+                (hit && text.as_bytes()[open] == b'{')
+                    .then(|| text[open..=closing(text, open).min(text.len() - 1)].to_string())
+            })
+    }
+
+    fn changes(text: &str) -> Vec<String> {
+        text.match_indices("DbChange for")
+            .map(|(at, _)| ident_after(text, at + 12).to_string())
+            .collect()
+    }
+
+    fn violations(files: &[(String, String, String)]) -> Vec<String> {
+        let mut out = Vec::new();
+        for (_, path, text) in files {
+            let Some(file) = path.strip_prefix(BACKEND) else {
+                continue;
+            };
+            let blanked = code(text);
+            for name in changes(&blanked) {
+                let held = ["struct", "impl"]
+                    .into_iter()
+                    .filter_map(|keyword| body_of(&blanked, keyword, &name))
+                    .collect::<String>();
+                for word in calls_out(&held) {
+                    out.push(format!("{path}: the change {name} names `{word}`"));
+                }
+            }
+            for write in WRITES {
+                for (at, _) in blanked.match_indices(write) {
+                    let open = at + write.len() - 1;
+                    let job = &blanked[open..closing(&blanked, open).min(blanked.len())];
+                    for word in calls_out(job) {
+                        out.push(format!("{path}: a writer job names `{word}`"));
+                    }
+                }
+            }
+            if !BRIDGES.contains(&file) && named(&blanked, "LaneJob") {
+                out.push(format!(
+                    "{path}: hands the writer a closure through `LaneJob`"
+                ));
+            }
+            if !OWN_CONNECTIONS.contains(&file) {
+                for opener in OPENERS {
+                    if blanked.contains(opener) {
+                        out.push(format!("{path}: opens a writing connection by `{opener}`"));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn writer_jobs_are_plain_data_and_call_nothing_outside() {
+        let found = violations(&sources());
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_planted_job_that_calls_out_fails() {
+        let planted = |file: &str, text: &str| {
+            vec![(
+                "prw-backend".to_string(),
+                format!("{BACKEND}{file}"),
+                text.to_string(),
+            )]
+        };
+        let cases = [
+            planted(
+                "seen.rs",
+                "struct Seen { id: String }\nimpl DbChange for Seen { type Answer = (); fn apply(self, db: &mut Db) { rt.parts.board().read(); } }",
+            ),
+            planted(
+                "held.rs",
+                "struct Held { parts: Arc<dyn BackendParts> }\nimpl DbChange for Held { type Answer = (); fn apply(self, db: &mut Db) {} }",
+            ),
+            planted(
+                "press.rs",
+                "fn press(lane: &PressLane) { lane.write(move |ctx| runtime.parts.sessions().end(ctx)); }",
+            ),
+            planted(
+                "door.rs",
+                "fn door(rt: &AppRuntime) { rt.write(LaneJob(|db| keep(db))); }",
+            ),
+            planted(
+                "chips.rs",
+                "fn chips(rt: &AppRuntime) { let conn = store::open(&rt.state_dir.db()); }",
+            ),
+        ];
+        for case in &cases {
+            let found = violations(case);
+            assert!(
+                !found.is_empty() && found.iter().all(|line| line.starts_with(&case[0].1)),
+                "{case:?}: {found:?}"
+            );
+        }
+        let clean = planted(
+            "keep.rs",
+            "struct Keep { keys: KeyMap, now: i64 }\nimpl DbChange for Keep { type Answer = (); fn apply(self, db: &mut Db) { Memory::on(db).keep_keys(&self.keys, self.now) } }\nfn keep(rt: &AppRuntime) { rt.write_blocking(Keep { keys, now }); }",
+        );
+        assert_eq!(violations(&clean), Vec::<String>::new());
+        let bridge = planted(
+            "lane.rs",
+            "fn write(&self, job: F) { self.0.write_blocking_quiet(LaneJob(job)) }",
+        );
+        assert_eq!(violations(&bridge), Vec::<String>::new());
+    }
+}

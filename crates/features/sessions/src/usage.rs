@@ -5,18 +5,40 @@ use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_store::check::Round;
-use prw_store::store::Db;
+use prw_store::store::{self, Db, Store};
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_usage::agy::{RealAgyUsage, SourceId};
+use prw_usage::answer::Answer;
 use prw_usage::hold::Hold;
 use prw_usage::Pass;
+use serde_json::Value;
 
 use crate::record::Record;
 
 pub struct SessionUsage;
 
 impl SessionUsage {
+    pub fn answer_at(
+        state_dir: &StateDir,
+        claude: &dyn Provider,
+        now: i64,
+    ) -> Result<Value, Error> {
+        let mut conn =
+            store::open(&state_dir.db()).or_else(|_| Store::open_read(&state_dir.db()))?;
+        let passes = Self::passes(&conn)?;
+        Ok(Answer::new(
+            &mut conn,
+            state_dir,
+            claude,
+            &RealAgyUsage,
+            now,
+            &passes,
+            &prw_errors::ErrorLog,
+        )
+        .json()?)
+    }
+
     pub fn passes(conn: &Db) -> Result<Vec<Pass>, Failure> {
         let all = Record::all(conn).map_err(prw_types::failure::usage)?;
         Ok(all

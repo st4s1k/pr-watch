@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_sessions::mine::Mine;
-use prw_store::store::{self, Db, Store};
+use prw_sessions::usage::SessionUsage;
+use prw_store::store::Store;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -11,32 +12,9 @@ use crate::parts::BackendParts;
 pub struct UsagePress;
 
 impl UsagePress {
-    fn compute(conn: &mut Db, state_dir: &StateDir, parts: &dyn BackendParts) -> Value {
-        let answer = prw_sessions::usage::SessionUsage::passes(conn)
-            .map_err(|why| why.line)
-            .and_then(|passes| {
-                prw_usage::answer::Answer::new(
-                    conn,
-                    state_dir,
-                    parts.claude(),
-                    &prw_usage::answer::RealAgyUsage,
-                    clock::now(),
-                    &passes,
-                    &prw_errors::ErrorLog,
-                )
-                .json()
-                .map_err(|why| why.line)
-            });
-        match answer {
-            Ok(found) => found,
-            Err(why) => json!({"ok": false, "message": why}),
-        }
-    }
-
     pub fn usage(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
-        let conn = store::open(&state_dir.db()).or_else(|_| Store::open_read(&state_dir.db()));
-        match conn {
-            Ok(mut conn) => (200, Self::compute(&mut conn, state_dir, parts)),
+        match SessionUsage::answer_at(state_dir, parts.claude(), clock::now()) {
+            Ok(found) => (200, found),
             Err(why) => (200, json!({"ok": false, "message": why.to_string()})),
         }
     }

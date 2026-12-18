@@ -122,6 +122,19 @@ impl Chips {
         })
     }
 
+    pub fn prepare_claimed_at(
+        state_dir: &StateDir,
+        chat_id: &str,
+        card: &str,
+        now: i64,
+        provider: &dyn Provider,
+        notifier: &dyn Notifier,
+    ) -> Option<PreparedChips> {
+        let mut conn = store::open(&state_dir.db()).ok()?;
+        let chat = Chat::get(&conn, chat_id)?;
+        Self::prepare_claimed(state_dir, &mut conn, &chat, card, now, provider, notifier)
+    }
+
     pub fn prepare(
         state_dir: &StateDir,
         conn: &mut Db,
@@ -176,17 +189,9 @@ impl Chips {
         notifier: Arc<dyn Notifier>,
     ) {
         std::thread::spawn(move || {
-            let Ok(mut conn) = store::open(&state_dir.db()) else {
-                return;
-            };
-            let Some(chat) = Chat::get(&conn, &chat_id) else {
-                return;
-            };
-            let prepared = Self::prepare_claimed(
-                &state_dir, &mut conn, &chat, &card, now, &*provider, &*notifier,
-            );
-            drop(conn);
-            let Some(prepared) = prepared else {
+            let Some(prepared) =
+                Self::prepare_claimed_at(&state_dir, &chat_id, &card, now, &*provider, &*notifier)
+            else {
                 return;
             };
             let Some(lines) = prepared.ask(&*provider) else {

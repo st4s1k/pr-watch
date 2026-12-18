@@ -1,7 +1,49 @@
+use prw_types::clock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 
 use super::*;
+
+#[test]
+fn wait_enter_acquires_once_holder_drops() {
+    let inflight = InFlight::new();
+    let held = inflight.try_enter("chat:a").unwrap();
+    let freed = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        drop(held);
+    });
+
+    let waited = inflight.wait_enter("chat:a", Duration::from_secs(5));
+
+    freed.join().unwrap();
+    assert!(waited.is_some());
+    assert!(inflight.try_enter("chat:a").is_none());
+}
+
+#[test]
+fn wait_enter_returns_none_after_timeout() {
+    let inflight = InFlight::new();
+    let _held = inflight.try_enter("chat:a").unwrap();
+    let began = clock::begin();
+
+    let waited = inflight.wait_enter("chat:a", Duration::from_millis(50));
+
+    assert!(waited.is_none());
+    assert!(clock::elapsed(began) >= 0.04);
+    assert!(inflight.is_active("chat:a"));
+}
+
+#[test]
+fn wait_enter_does_not_block_other_keys() {
+    let inflight = InFlight::new();
+    let _held = inflight.try_enter("chat:a").unwrap();
+    let began = clock::begin();
+
+    let other = inflight.wait_enter("chat:b", Duration::from_secs(5));
+
+    assert!(other.is_some());
+    assert!(clock::elapsed(began) < 1.0);
+}
 
 #[test]
 fn two_presses_on_one_card_start_one_run() {

@@ -4,11 +4,12 @@ use prw_chat::undo::Undo;
 use prw_core::config::Settings;
 use prw_newticket::api::NewTicketApi;
 use prw_pr::prchange::{PrChange, Reviewers};
-use prw_reviews::{CommentCall, CommentEdit};
+use prw_reviews::{CommentCall, CommentEdit, Undoing};
 use prw_store::caller::Caller;
 use prw_store::changed::Changed;
 use prw_store::chat::Chat;
 use prw_store::store::Db;
+use prw_store::DbChange;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -29,21 +30,23 @@ impl ChatUndo {
             Some((PRESS, _)) => Self::press(runtime, token),
             Some((PR_EDIT, _)) => Self::pr_edit(runtime, token),
             Some((COMMENT, which)) => Self::comment(runtime, which),
-            _ => {
-                let (chat, token) = (chat.clone(), token.to_string());
-                Self::written(runtime, move |conn| {
-                    NewTicketApi::undo(conn, &chat, &token).ok_or(Undo::Gone)
-                })
-            }
+            _ => Self::written(
+                runtime,
+                Undone::Draft {
+                    chat: chat.clone(),
+                    token: token.to_string(),
+                },
+            ),
         }
     }
 
-    fn written<T: Send + 'static>(
-        runtime: &AppRuntime,
-        job: impl FnOnce(&mut Db) -> Result<T, Undo> + Send + 'static,
-    ) -> Result<T, Undo> {
+    fn written(runtime: &AppRuntime, undone: Undone) -> Result<String, Undo> {
+        let write = UndoWrite {
+            state_dir: runtime.state_dir.clone(),
+            undone,
+        };
         runtime
-            .write_blocking(job)
+            .write_blocking(write)
             .map_err(|why| Undo::Refused(why.to_string()))?
     }
 
@@ -118,12 +121,7 @@ impl ChatUndo {
         } else {
             format!("{pr} edited")
         };
-        let dir = state_dir.clone();
-        Self::written(runtime, move |conn| {
-            changes
-                .into_iter()
-                .try_for_each(|changed| Self::shown(&dir, conn, changed))
-        })?;
+        Self::written(runtime, Undone::PrEdit { changes })?;
         outcome.map_err(|why| Undo::Refused(why.line))?;
         Ok(said)
     }
@@ -158,19 +156,59 @@ impl ChatUndo {
         }
         .undo_call(&undoing)
         .map_err(refused)?;
-        let (state_dir, id) = (runtime.state_dir.clone(), id.to_string());
-        let said = Self::written(runtime, move |conn| {
-            let done = CommentEdit::undo_keep(conn, &pr, &id, &undoing).map_err(refused)?;
-            let by = Caller::of(conn);
-            done.show(conn, &state_dir, &by).map_err(refused)
-        })?;
+        let id = id.to_string();
+        let said = Self::written(runtime, Undone::Comment { pr, id, undoing })?;
         Ok(said.trim_end().to_string())
     }
+}
 
-    fn shown(state_dir: &StateDir, conn: &mut Db, changed: Changed) -> Result<(), Undo> {
-        let by = Caller::of(conn);
-        changed
-            .show(conn, state_dir, &by)
-            .map_err(|why| Undo::Refused(why.line))
+enum Undone {
+    Draft {
+        chat: Chat,
+        token: String,
+    },
+    PrEdit {
+        changes: Vec<Changed>,
+    },
+    Comment {
+        pr: PrKey,
+        id: String,
+        undoing: Undoing,
+    },
+}
+
+struct UndoWrite {
+    state_dir: StateDir,
+    undone: Undone,
+}
+
+impl UndoWrite {
+    fn refused(why: Failure) -> Undo {
+        Undo::Refused(why.line)
+    }
+}
+
+impl DbChange for UndoWrite {
+    type Answer = Result<String, Undo>;
+
+    fn apply(self, db: &mut Db) -> Self::Answer {
+        let by = Caller::of(db);
+        match self.undone {
+            Undone::Draft { chat, token } => {
+                NewTicketApi::undo(db, &chat, &token).ok_or(Undo::Gone)
+            }
+            Undone::PrEdit { changes } => {
+                for changed in changes {
+                    changed
+                        .show(db, &self.state_dir, &by)
+                        .map_err(Self::refused)?;
+                }
+                Ok(String::new())
+            }
+            Undone::Comment { pr, id, undoing } => {
+                let done = CommentEdit::undo_keep(db, &pr, &id, &undoing).map_err(Self::refused)?;
+                done.show(db, &self.state_dir, &by).map_err(Self::refused)
+            }
+        }
     }
 }

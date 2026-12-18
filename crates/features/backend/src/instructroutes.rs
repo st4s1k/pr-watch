@@ -1,11 +1,10 @@
 use std::collections::HashMap;
 
-use prw_sessions::learned::LearnedRules;
 use prw_tickets::{Drafts, Instructions};
-use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::learnedwrite::{LearnedEdit, LearnedWrite};
 use crate::runtime::AppRuntime;
 
 type Change = fn(&StateDir, &Value) -> Result<(), prw_tickets::InstructionsError>;
@@ -44,18 +43,18 @@ impl InstructRoutes {
     pub fn edit_learned(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
         let scope = request["scope"].as_str().unwrap_or("").trim().to_string();
         let text = request["text"].as_str().unwrap_or("").to_string();
-        let state_dir = runtime.state_dir.clone();
-        let result = runtime.write_blocking(move |db| {
-            LearnedRules::replace_text(db, &state_dir, &scope, &text, clock::now())
-        });
-        Self::learned_reply(&runtime.state_dir, result.map(|inner| inner.map(|_| ())))
+        Self::learned(runtime, LearnedEdit::Replace { scope, text })
     }
 
     pub fn remove_learned(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
         let scope = request["scope"].as_str().unwrap_or("").trim().to_string();
-        let state_dir = runtime.state_dir.clone();
-        let result = runtime.write_blocking(move |db| {
-            LearnedRules::clear_scope(db, &state_dir, &scope, clock::now())
+        Self::learned(runtime, LearnedEdit::Clear { scope })
+    }
+
+    fn learned(runtime: &AppRuntime, edit: LearnedEdit) -> (u16, Value) {
+        let result = runtime.write_blocking(LearnedWrite {
+            state_dir: runtime.state_dir.clone(),
+            edit,
         });
         Self::learned_reply(&runtime.state_dir, result.map(|inner| inner.map(|_| ())))
     }

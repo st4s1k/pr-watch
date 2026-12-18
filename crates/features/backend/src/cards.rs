@@ -25,6 +25,8 @@ use serde_json::{json, Value};
 
 use crate::error::Read;
 use crate::errorslice::ErrorSlice;
+use crate::historywrites::{HistoryFilled, HistorySaved};
+use crate::keepwrites::ServePut;
 use crate::parts::BackendParts;
 use crate::routes::Backend;
 use crate::runtime::AppRuntime;
@@ -238,24 +240,20 @@ impl CardRoutes {
             }
             Err(_) => (kept, false),
         };
-        let to_save = found.clone();
-        rt.write_blocking(move |w| {
-            if changed {
-                prw_cards::historyfind::HistoryFind::save(w, &to_save)?;
-            }
-            prw_cards::historylink::HistoryLink::sync_local(w, &to_save)
-        })
-        .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
+        let saved = HistorySaved {
+            found: found.clone(),
+            changed,
+        };
+        rt.write_blocking(saved)
+            .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
         if parts.board().signed_in() {
             let missing = prw_cards::historylink::HistoryLink::missing_tickets(&conn)?;
             if !missing.is_empty() {
                 let fills =
                     prw_cards::historylink::HistoryLink::fetch_tickets(parts.board(), &missing);
                 if !fills.is_empty() {
-                    rt.write_blocking(move |w| {
-                        prw_cards::historylink::HistoryLink::apply_fills(w, &fills)
-                    })
-                    .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
+                    rt.write_blocking(HistoryFilled { fills })
+                        .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
                 }
             }
         }
@@ -414,13 +412,13 @@ impl CardRoutes {
 
     pub fn state_on(runtime: &AppRuntime, conn: &Db) -> Result<Value, Read> {
         let save_seen = |value: &str| {
-            let owned = value.to_string();
+            let seen = ServePut {
+                name: "providers_seen",
+                value: value.to_string(),
+            };
             runtime
-                .write_blocking(move |w| {
-                    prw_store::keep::Keep::on(w)
-                        .serve_put("providers_seen", &owned)
-                        .or_log("providers seen");
-                })
+                .write_blocking(seen)
+                .map(|kept| kept.or_log("providers seen"))
                 .or_log("providers seen");
         };
         let mut answer = Self::read_state_parts(

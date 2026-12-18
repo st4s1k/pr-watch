@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Every save is a short, plain change
+
+- **Changed** Nothing changes for you. Each save the app's screens make is now plain data handed to the one database writer, and a check refuses a new save that calls GitHub, Jira or a session.
+
 ### Review queue buttons no longer hold up other saves
 
 - **Fixed** Review now, Auto review, Stop, Close, Pause, Resume, the busy answers, the queue order, Move and the worker count no longer make other saves wait while a review session answers.

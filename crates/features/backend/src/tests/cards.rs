@@ -21,6 +21,7 @@ use serde_json::{json, Value};
 
 use super::CardRoutes;
 use crate::parts::BackendParts;
+use crate::runtime::tests::Jobs;
 use crate::runtime::AppRuntime;
 use crate::slices::Sent;
 
@@ -417,7 +418,7 @@ async fn history_network_fetch_does_not_hold_db_writer_lock() {
 
     let rt_probe = Arc::clone(&runtime);
     let write_res = tokio::task::spawn_blocking(move || {
-        rt_probe.write_blocking(|w| Keep::on(w).serve_put("lock-probe", "free"))
+        rt_probe.job_blocking(|w| Keep::on(w).serve_put("lock-probe", "free"))
     })
     .await
     .unwrap()

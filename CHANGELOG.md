@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The session guard refuses a Maven deploy named by its plugin
+
+- **Fixed** Build sessions can no longer ship through a Maven plugin name such as `maven-deploy-plugin:deploy`, a full `groupId:artifactId:version:deploy` goal, or a Gradle task path such as `:app:publish`.
+
 ### Review and turn Auto review on starts the review and turns the switch on
 
 - **Fixed** The answer "Review and turn Auto review on" now sends one press that does both, so the review is queued as asked by hand and the switch is on. Before, the second press was refused as "already running" and only the switch changed.

@@ -1,5 +1,26 @@
 use crate::error::{Error, IoAt};
 use std::fs;
+use std::ops::Range;
+
+struct Section {
+    title: String,
+    body: String,
+    span: Range<usize>,
+}
+
+impl Section {
+    fn lines_missing_from(&self, base: &Section) -> Vec<&str> {
+        self.body
+            .lines()
+            .skip(1)
+            .filter(|l| !l.is_empty() && !base.body.lines().any(|k| k == *l))
+            .collect()
+    }
+
+    fn holds_all(&self, lines: &[&str]) -> bool {
+        lines.iter().all(|l| self.body.lines().any(|m| m == *l))
+    }
+}
 
 pub struct MergeDriver;
 
@@ -14,11 +35,12 @@ impl MergeDriver {
         Self::line_starts(text).find(|&i| text[i..].starts_with("## Unreleased\n"))
     }
 
-    fn unreleased(text: &str) -> Vec<(String, String)> {
+    fn unreleased(text: &str) -> Vec<Section> {
         let Some(head) = Self::unreleased_head(text) else {
             return Vec::new();
         };
-        let body = &text[head + "## Unreleased\n".len()..];
+        let from = head + "## Unreleased\n".len();
+        let body = &text[from..];
         let end = Self::line_starts(body)
             .find(|&i| body[i..].starts_with("## "))
             .unwrap_or(body.len());
@@ -30,10 +52,11 @@ impl MergeDriver {
         cuts.windows(2)
             .map(|w| {
                 let part = &body[w[0]..w[1]];
-                (
-                    part.lines().next().unwrap_or("").to_string(),
-                    format!("{}\n\n", part.trim_end_matches('\n')),
-                )
+                Section {
+                    title: part.lines().next().unwrap_or("").to_string(),
+                    body: format!("{}\n\n", part.trim_end_matches('\n')),
+                    span: from + w[0]..from + w[1],
+                }
             })
             .collect()
     }
@@ -45,15 +68,42 @@ impl MergeDriver {
             } else {
                 (ours, theirs)
             };
-        let known: Vec<String> = Self::unreleased(base)
-            .into_iter()
-            .map(|(title, _)| title)
-            .collect();
-        let added: String = Self::unreleased(theirs)
-            .into_iter()
-            .filter(|(title, _)| !known.contains(title) && !ours.lines().any(|l| l == title))
-            .map(|(_, body)| body)
-            .collect();
+        let known = Self::unreleased(base);
+        let mine = Self::unreleased(ours);
+        let theirs = Self::unreleased(theirs);
+        let mut added = String::new();
+        let mut replaced: Vec<(&Range<usize>, &str)> = Vec::new();
+        for section in &theirs {
+            let Some(was) = known.iter().find(|k| k.title == section.title) else {
+                if !ours.lines().any(|l| l == section.title) {
+                    added.push_str(&section.body);
+                }
+                continue;
+            };
+            let late = section.lines_missing_from(was);
+            if section.body == was.body {
+                continue;
+            }
+            match mine.iter().find(|m| m.title == section.title) {
+                None if !late.is_empty() => {
+                    added = format!("{added}{}\n\n{}\n\n", section.title, late.join("\n"));
+                }
+                Some(own) if own.body == was.body => replaced.push((&own.span, &section.body)),
+                Some(own) if !own.holds_all(&late) => {
+                    return Err(Error::Refused(format!(
+                        "both sides changed the section {}",
+                        section.title
+                    )))
+                }
+                _ => {}
+            }
+        }
+        let mut ours = ours.to_string();
+        replaced.sort_by_key(|(span, _)| std::cmp::Reverse(span.start));
+        for (span, body) in replaced {
+            ours.replace_range(span.clone(), body);
+        }
+        let ours = ours.as_str();
         if added.is_empty() {
             return Ok(ours.to_string());
         }

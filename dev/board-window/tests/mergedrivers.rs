@@ -52,3 +52,42 @@ fn a_driver_called_without_its_three_files_exits_1_which_git_reads_as_a_conflict
         1
     );
 }
+
+#[test]
+fn changelog_keeps_a_line_theirs_adds_under_a_title_base_has_next_to_a_new_section_of_ours() {
+    let base = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n\n## v1.0.0\n\n- x\n";
+    let ours = "# Changelog\n\n## Unreleased\n\n### Fresh\n\n- new\n\n### Guard\n\n- one\n\n## v1.0.0\n\n- x\n";
+    let theirs = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n- two\n\n## v1.0.0\n\n- x\n";
+    let merged = MergeDriver::changelog_merge(base, ours, theirs).unwrap();
+    assert_eq!(
+        merged,
+        "# Changelog\n\n## Unreleased\n\n### Fresh\n\n- new\n\n### Guard\n\n- one\n- two\n\n## v1.0.0\n\n- x\n"
+    );
+    assert_eq!(
+        MergeDriver::changelog_merge(base, &merged, theirs).unwrap(),
+        merged
+    );
+}
+
+#[test]
+fn changelog_stops_naming_the_section_both_sides_changed_in_different_ways() {
+    let base = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n\n## v1.0.0\n\n- x\n";
+    let ours =
+        "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n- from main\n\n## v1.0.0\n\n- x\n";
+    let theirs =
+        "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n- from item\n\n## v1.0.0\n\n- x\n";
+    let why = MergeDriver::changelog_merge(base, ours, theirs).unwrap_err();
+    assert!(why.to_string().contains("### Guard"), "{why}");
+}
+
+#[test]
+fn changelog_release_keeps_the_lines_main_added_after_the_cut_under_the_same_title() {
+    let base = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n\n### Other\n\n- o\n\n## 2026-01\n\n- x\n";
+    let main = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n- late\n\n### Other\n\n- o\n\n## 2026-01\n\n- x\n";
+    let release = "# Changelog\n\n## 2026-12\n\n- [v1.1.0](changelog/v1.1.0.md) · 2026-12-05 · Guard; Other\n\n## 2026-01\n\n- x\n";
+    let merged = MergeDriver::changelog_merge(base, main, release).unwrap();
+    assert_eq!(
+        merged,
+        "# Changelog\n\n## Unreleased\n\n### Guard\n\n- late\n\n## 2026-12\n\n- [v1.1.0](changelog/v1.1.0.md) · 2026-12-05 · Guard; Other\n\n## 2026-01\n\n- x\n"
+    );
+}

@@ -39,6 +39,22 @@ impl InFlight {
         self.enter_as(key, Holder::Press)
     }
 
+    pub fn wait_enter(&self, key: &str, limit: Duration) -> Option<FlightGuard> {
+        let (mut held, _) = self
+            .active
+            .freed
+            .wait_timeout_while(self.active.held(), limit, |held| held.contains_key(key))
+            .unwrap_or_else(PoisonError::into_inner);
+        if held.contains_key(key) {
+            return None;
+        }
+        held.insert(key.to_string(), Holder::Press);
+        Some(FlightGuard {
+            key: key.to_string(),
+            active: Arc::clone(&self.active),
+        })
+    }
+
     pub fn enter_as(&self, key: &str, holder: Holder) -> Option<FlightGuard> {
         let mut held = self.active.held();
         if held.contains_key(key) {

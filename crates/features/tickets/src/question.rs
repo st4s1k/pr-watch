@@ -6,6 +6,7 @@ use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
 use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
 use prw_pr::engine::TicketQuestions;
+use prw_sessions::lane::Lane;
 use prw_store::chat::Chat;
 use prw_store::door::{self, Machine};
 use prw_store::keep;
@@ -13,6 +14,7 @@ use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::{json, Value};
+use std::sync::Arc;
 
 states!(Question { Asked, Answered });
 
@@ -149,14 +151,8 @@ impl Question {
         Ok(())
     }
 
-    pub fn replied_in(
-        reg: &Registry,
-        conn: &mut Db,
-        run: &TicketRun<'_>,
-        chat: &str,
-        now: i64,
-    ) -> Result<(), Error> {
-        let latest = Chat::messages(conn, chat, 0)
+    fn latest_asked(conn: &Db, chat: &str) -> Option<String> {
+        Chat::messages(conn, chat, 0)
             .iter()
             .filter(|message| message["kind"] == "ask")
             .filter_map(|message| message["fields"]["key"].as_str().map(String::from))
@@ -166,17 +162,24 @@ impl Question {
                     .ok()
                     .flatten()
                     .map(|asked| asked.id)
-            });
-        match latest {
-            Some(key) => {
-                if crate::round::Round::send_marked(conn, run, &key)? {
-                    Self::answered(reg, conn, &key, now)
-                } else {
-                    Ok(())
-                }
-            }
-            None => Ok(()),
+            })
+    }
+
+    pub fn replied_in(
+        reg: &Arc<Registry>,
+        lane: &impl Lane,
+        run: &TicketRun<'_>,
+        chat: &str,
+        now: i64,
+    ) -> Result<(), Error> {
+        let Some(key) = lane.read(|conn| Self::latest_asked(conn, chat))? else {
+            return Ok(());
+        };
+        if !crate::round::Round::send_marked(lane, run, &key)? {
+            return Ok(());
         }
+        let reg = Arc::clone(reg);
+        lane.write(move |conn| Self::answered(&reg, conn, &key, now))?
     }
 
     pub fn advance(

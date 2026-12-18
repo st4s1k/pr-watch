@@ -6,6 +6,7 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::chat::Chat;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -20,13 +21,13 @@ use crate::draft::Draft;
 const NOT_THERE: &str = "That draft is not there.";
 const NO_ASK: &str = "That ask is not there any more.";
 
-pub struct NewTicketApi<'a> {
+pub struct NewTicketApi<'a, L: Lane = Direct<'a>> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
     claude: &'a dyn Provider,
     notifier: &'a dyn Notifier,
-    conn: &'a mut Db,
+    lane: L,
     now: i64,
 }
 
@@ -40,13 +41,100 @@ impl<'a> NewTicketApi<'a> {
         conn: &'a mut Db,
         now: i64,
     ) -> Self {
+        Self::over(
+            Direct::on(conn),
+            state_dir,
+            sessions,
+            programs,
+            claude,
+            notifier,
+            now,
+        )
+    }
+
+    pub fn title(conn: &mut Db, request: &Value, now: i64) -> (u16, Value) {
+        let Some(id) = Self::chat_in(conn, request) else {
+            return Self::missing(NOT_THERE);
+        };
+        let summary = request["summary"].as_str().unwrap_or("").trim();
+        if summary.is_empty() {
+            return (
+                400,
+                json!({"ok": false, "message": "A title cannot be empty."}),
+            );
+        }
+        let changed = Draft::new(conn, &id)
+            .update(|one| Draft::set_fields(one, &[("summary".into(), summary.into())]));
+        match changed {
+            Ok((found, parts)) => {
+                Draft::new(conn, &id).changed_line(&found, &parts, now);
+                (200, json!({"ok": true, "version": found["version"]}))
+            }
+            Err(_) => Self::missing(NOT_THERE),
+        }
+    }
+
+    pub fn unlink(conn: &mut Db, request: &Value) -> (u16, Value) {
+        let Some(id) = Self::chat_in(conn, request) else {
+            return Self::missing(NOT_THERE);
+        };
+        let key = request["key"].as_str().unwrap_or("");
+        if key.parse::<TicketKey>().is_err() {
+            return Self::missing("That link is not there.");
+        }
+        let changed = Draft::new(conn, &id)
+            .update(|one| Draft::set_fields(one, &[("unlink".into(), key.into())]));
+        match changed {
+            Ok((found, parts)) if !parts.is_empty() => {
+                (200, json!({"ok": true, "version": found["version"]}))
+            }
+            _ => Self::missing("That link is not there."),
+        }
+    }
+
+    pub fn undo(conn: &mut Db, chat: &Chat, token: &str) -> Option<String> {
+        Draft::new(conn, &chat.id).undo(token)
+    }
+
+    pub fn discard(conn: &mut Db, request: &Value, now: i64) -> (u16, Value) {
+        let Some(id) = Self::chat_in(conn, request) else {
+            return Self::missing(NOT_THERE);
+        };
+        if Draft::new(conn, &id).discard(now) {
+            (200, json!({"ok": true}))
+        } else {
+            Self::missing(NOT_THERE)
+        }
+    }
+
+    pub fn dismiss(conn: &mut Db, request: &Value) -> (u16, Value) {
+        match request["id"]
+            .as_str()
+            .and_then(|id| prw_tickets::Asks::dismiss(conn, id))
+        {
+            Some(_) => (200, json!({"ok": true})),
+            None => Self::missing(NO_ASK),
+        }
+    }
+}
+
+impl<'a, L: Lane> NewTicketApi<'a, L> {
+    pub fn over(
+        lane: L,
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        claude: &'a dyn Provider,
+        notifier: &'a dyn Notifier,
+        now: i64,
+    ) -> Self {
         Self {
             state_dir,
             sessions,
             programs,
             claude,
             notifier,
-            conn,
+            lane,
             now,
         }
     }
@@ -55,10 +143,17 @@ impl<'a> NewTicketApi<'a> {
         (404, json!({"ok": false, "message": message}))
     }
 
-    fn chat_id(&self, request: &Value) -> Option<String> {
+    fn chat_in(conn: &Db, request: &Value) -> Option<String> {
         let id = request["chat"].as_str()?;
-        Chat::get(self.conn, id)?;
+        Chat::get(conn, id)?;
         Some(id.to_string())
+    }
+
+    fn chat_id(&self, request: &Value) -> Option<String> {
+        self.lane
+            .read(|conn| Self::chat_in(conn, request))
+            .ok()
+            .flatten()
     }
 
     fn lines(found: &Value) -> Vec<String> {
@@ -158,12 +253,16 @@ impl<'a> NewTicketApi<'a> {
     }
 
     pub fn read(&mut self, request: &Value) -> (u16, Value) {
-        let Some(id) = self.chat_id(request) else {
+        self.lane
+            .read(|conn| Self::read_in(conn, request))
+            .unwrap_or_else(|why| (500, json!({"ok": false, "message": why.to_string()})))
+    }
+
+    fn read_in(conn: &Db, request: &Value) -> (u16, Value) {
+        let Some(id) = Self::chat_in(conn, request) else {
             return Self::missing(NOT_THERE);
         };
-        let loaded = Draft::new(self.conn, &id).load();
-        let conn = &*self.conn;
-        match loaded {
+        match Draft::find(conn, &id) {
             Some(found) => {
                 let mut shown = Self::preview(&found);
                 let answers = found["fields"]["answers"].as_str().unwrap_or("");
@@ -217,98 +316,37 @@ impl<'a> NewTicketApi<'a> {
         "undo": one["fields"]["undo"], "undone": one["fields"]["undone"]})
     }
 
-    pub fn title(&mut self, request: &Value) -> (u16, Value) {
-        let Some(id) = self.chat_id(request) else {
-            return Self::missing(NOT_THERE);
-        };
-        let summary = request["summary"].as_str().unwrap_or("").trim();
-        if summary.is_empty() {
-            return (
-                400,
-                json!({"ok": false, "message": "A title cannot be empty."}),
-            );
-        }
-        let changed = Draft::new(self.conn, &id)
-            .update(|one| Draft::set_fields(one, &[("summary".into(), summary.into())]));
-        match changed {
-            Ok((found, parts)) => {
-                Draft::new(self.conn, &id).changed_line(&found, &parts, self.now);
-                (200, json!({"ok": true, "version": found["version"]}))
-            }
-            Err(_) => Self::missing(NOT_THERE),
-        }
-    }
-
     fn seen(request: &Value) -> Option<i64> {
         request["version"].as_i64()
     }
 
+    fn press<'p>(&'p self, id: &'p str, board: &'p dyn TicketBoard) -> Press<'p, L> {
+        Press {
+            state_dir: self.state_dir,
+            sessions: self.sessions,
+            programs: self.programs,
+            claude: self.claude,
+            notifier: self.notifier,
+            lane: &self.lane,
+            chat: id,
+            now: self.now,
+            board,
+        }
+    }
+
     pub fn make(&mut self, request: &Value, board: &dyn TicketBoard) -> (u16, Value) {
         match self.chat_id(request) {
-            Some(id) => Press {
-                state_dir: self.state_dir,
-                sessions: self.sessions,
-                programs: self.programs,
-                claude: self.claude,
-                notifier: self.notifier,
-                conn: self.conn,
-                chat: &id,
-                now: self.now,
-                board,
-            }
-            .create(request["anyway"] == true, Self::seen(request)),
+            Some(id) => self
+                .press(&id, board)
+                .create(request["anyway"] == true, Self::seen(request)),
             None => Self::missing(NOT_THERE),
         }
     }
 
     pub fn change(&mut self, request: &Value, board: &dyn TicketBoard) -> (u16, Value) {
         match self.chat_id(request) {
-            Some(id) => Press {
-                state_dir: self.state_dir,
-                sessions: self.sessions,
-                programs: self.programs,
-                claude: self.claude,
-                notifier: self.notifier,
-                conn: self.conn,
-                chat: &id,
-                now: self.now,
-                board,
-            }
-            .update(Self::seen(request)),
+            Some(id) => self.press(&id, board).update(Self::seen(request)),
             None => Self::missing(NOT_THERE),
-        }
-    }
-
-    pub fn unlink(&mut self, request: &Value) -> (u16, Value) {
-        let Some(id) = self.chat_id(request) else {
-            return Self::missing(NOT_THERE);
-        };
-        let key = request["key"].as_str().unwrap_or("");
-        if key.parse::<TicketKey>().is_err() {
-            return Self::missing("That link is not there.");
-        }
-        let changed = Draft::new(self.conn, &id)
-            .update(|one| Draft::set_fields(one, &[("unlink".into(), key.into())]));
-        match changed {
-            Ok((found, parts)) if !parts.is_empty() => {
-                (200, json!({"ok": true, "version": found["version"]}))
-            }
-            _ => Self::missing("That link is not there."),
-        }
-    }
-
-    pub fn undo(conn: &mut Db, chat: &Chat, token: &str) -> Option<String> {
-        Draft::new(conn, &chat.id).undo(token)
-    }
-
-    pub fn discard(&mut self, request: &Value) -> (u16, Value) {
-        let Some(id) = self.chat_id(request) else {
-            return Self::missing(NOT_THERE);
-        };
-        if Draft::new(self.conn, &id).discard(self.now) {
-            (200, json!({"ok": true}))
-        } else {
-            Self::missing(NOT_THERE)
         }
     }
 
@@ -339,15 +377,15 @@ impl<'a> NewTicketApi<'a> {
     }
 
     pub fn needed(&self) -> (u16, Value) {
-        let asks: Vec<Value> = prw_tickets::Asks::listed(self.conn)
-            .iter()
-            .map(Self::words)
-            .collect();
+        let asks = self
+            .lane
+            .read(prw_tickets::Asks::listed)
+            .unwrap_or_default();
+        let asks: Vec<Value> = asks.iter().map(Self::words).collect();
         (200, json!({"asks": asks}))
     }
 
-    pub fn needed_open(&mut self, request: &Value) -> (u16, Value) {
-        let (state_dir, conn, now) = (self.state_dir, &mut *self.conn, self.now);
+    fn drafted(conn: &mut Db, request: &Value, now: i64) -> Result<Needed, (u16, Value)> {
         let how = request["how"]
             .as_str()
             .filter(|how| ["open", "chat"].contains(how));
@@ -361,15 +399,15 @@ impl<'a> NewTicketApi<'a> {
                 prw_tickets::Asks::LIVE.contains(&ask["state"].as_str().unwrap_or(""))
             }),
         ) else {
-            return Self::missing(NO_ASK);
+            return Err(Self::missing(NO_ASK));
         };
         let id = ask["id"].as_str().unwrap_or("");
         let args = json!({"needed": id});
         let Ok(record) = Chat::open_record(conn, &args, now) else {
-            return (
+            return Err((
                 500,
                 json!({"ok": false, "message": "the chat was not kept"}),
-            );
+            ));
         };
         let story = ask["story"].as_str().unwrap_or("");
         let project = story
@@ -403,31 +441,41 @@ impl<'a> NewTicketApi<'a> {
             one["chat"] = json!(record.id);
             one["how"] = json!(how);
         });
-        let opened = Api::new(
-            state_dir,
+        Ok(Needed {
+            chat: record.id,
+            args,
+            extra,
+        })
+    }
+
+    pub fn needed_open(&mut self, request: &Value) -> (u16, Value) {
+        let (body, now) = (request.clone(), self.now);
+        let drafted = match self.lane.write(move |conn| Self::drafted(conn, &body, now)) {
+            Ok(Ok(drafted)) => drafted,
+            Ok(Err(refused)) => return refused,
+            Err(why) => return (500, json!({"ok": false, "message": why.to_string()})),
+        };
+        let opened = Api::over(
+            &self.lane,
+            self.state_dir,
             self.sessions,
             self.programs,
             self.claude,
             self.notifier,
-            conn,
             now,
         )
-        .open(&json!({"args": args}), &extra);
+        .open(&json!({"args": drafted.args}), &drafted.extra);
         (
             opened.0,
-            json!({"ok": opened.0 == 200, "chat": {"id": record.id}}),
+            json!({"ok": opened.0 == 200, "chat": {"id": drafted.chat}}),
         )
     }
+}
 
-    pub fn dismiss(&mut self, request: &Value) -> (u16, Value) {
-        match request["id"]
-            .as_str()
-            .and_then(|id| prw_tickets::Asks::dismiss(self.conn, id))
-        {
-            Some(_) => (200, json!({"ok": true})),
-            None => Self::missing(NO_ASK),
-        }
-    }
+struct Needed {
+    chat: String,
+    args: Value,
+    extra: String,
 }
 
 #[cfg(test)]

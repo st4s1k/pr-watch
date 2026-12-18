@@ -8,6 +8,7 @@ use prw_core::sessions::Sessions;
 use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_errors::Report;
+use prw_sessions::lane::Lane;
 use prw_store::chat::Chat;
 use prw_store::store::Db;
 use prw_types::clock::LOCK_STUCK;
@@ -23,19 +24,25 @@ use crate::Error;
 
 const NOT_THERE: &str = "That draft is not there any more.";
 
-pub(crate) struct Press<'a> {
+struct Shown {
+    line: String,
+    link: String,
+    said: String,
+}
+
+pub(crate) struct Press<'a, L: Lane> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
-    pub conn: &'a mut Db,
+    pub lane: &'a L,
     pub chat: &'a str,
     pub now: i64,
     pub board: &'a dyn TicketBoard,
 }
 
-impl Press<'_> {
+impl<L: Lane> Press<'_, L> {
     fn answer(status: u16, message: &str, more: &Value) -> (u16, Value) {
         let mut body = json!({"ok": status == 200, "message": message});
         if let (Some(body), Some(more)) = (body.as_object_mut(), more.as_object()) {
@@ -151,9 +158,32 @@ impl Press<'_> {
         fresh && owner.is_some_and(Computer::alive)
     }
 
-    fn take(&mut self) -> Result<Value, (u16, Value)> {
-        let (now, me) = (self.now, std::process::id());
-        let (found, taken) = Draft::new(self.conn, self.chat)
+    fn load(&self) -> Option<Value> {
+        self.lane
+            .read(|conn| Draft::find(conn, self.chat))
+            .ok()
+            .flatten()
+    }
+
+    fn broke(why: &dyn std::fmt::Display) -> (u16, Value) {
+        Self::answer(500, &why.to_string(), &json!({}))
+    }
+
+    fn claim(
+        conn: &mut Db,
+        chat: &str,
+        mode: &str,
+        version: Option<i64>,
+        now: i64,
+    ) -> Result<Value, (u16, Value)> {
+        let found = Draft::find(conn, chat)
+            .filter(|one| one["mode"] == mode)
+            .ok_or_else(|| Self::answer(404, NOT_THERE, &json!({})))?;
+        if let Some(refused) = Self::stale(&found, version) {
+            return Err(refused);
+        }
+        let me = std::process::id();
+        let (found, taken) = Draft::new(conn, chat)
             .update(|one| {
                 let free = !Self::held(&one["pressing"], now);
                 if free {
@@ -161,7 +191,7 @@ impl Press<'_> {
                 }
                 free
             })
-            .map_err(|why| Self::answer(500, &why.to_string(), &json!({})))?;
+            .map_err(|why| Self::broke(&why))?;
         if taken {
             Ok(found)
         } else {
@@ -169,42 +199,58 @@ impl Press<'_> {
         }
     }
 
-    fn release(&mut self) {
-        Draft::new(self.conn, self.chat)
-            .update(|one| one["pressing"] = Value::Null)
-            .or_log("release draft press");
+    fn take(&self, mode: &'static str, version: Option<i64>) -> Result<Value, (u16, Value)> {
+        let (chat, now) = (self.chat.to_string(), self.now);
+        self.lane
+            .write(move |conn| Self::claim(conn, &chat, mode, version, now))
+            .map_err(|why| Self::broke(&why))?
     }
 
-    fn finish(&mut self, line: &str, link: &str, said: &str) -> Option<i64> {
+    fn keep(&self, what: &'static str, change: impl FnOnce(&mut Value) + Send + 'static) {
+        let chat = self.chat.to_string();
+        self.lane
+            .write(move |conn| Draft::new(conn, &chat).update(change))
+            .map_err(|why| why.to_string())
+            .and_then(|done| done.map(|_| ()).map_err(|why| why.to_string()))
+            .or_log(what);
+    }
+
+    fn release(&self) {
+        self.keep("release draft press", |one| one["pressing"] = Value::Null);
+    }
+
+    fn finish_in(conn: &mut Db, chat: &str, shown: &Shown, now: i64) -> Option<i64> {
         let added = Chat::add(
-            self.conn,
-            self.chat,
+            conn,
+            chat,
             "app",
             "status",
-            line,
-            &json!({"link": link, "said": said}),
-            self.now,
+            &shown.line,
+            &json!({"link": shown.link, "said": shown.said}),
+            now,
         );
-        Draft::new(self.conn, self.chat).remove();
+        Draft::new(conn, chat).remove();
         added.ok()
     }
 
-    fn asked_for(&mut self, answers: &str, key: &str, yours: bool) {
+    fn asked_in(conn: &mut Db, answers: &str, key: &str, yours: bool) -> Option<Value> {
         if answers.is_empty() {
-            return;
+            return None;
         }
-        let edited = prw_tickets::Asks::edit(self.conn, answers, &prw_tickets::Asks::LIVE, |one| {
+        prw_tickets::Asks::edit(conn, answers, &prw_tickets::Asks::LIVE, |one| {
             one["state"] = json!("created");
             one["created"] = json!(key);
             one["yours"] = json!(yours);
-        });
-        if let Some(ask) = edited {
-            prw_tickets::told::Told::of(self.state_dir, self.sessions, self.conn).tell(&ask);
-        }
+        })
     }
 
-    fn told_chat(&mut self, key: &str, link: &str, n: i64) {
-        let Some(chat) = Chat::get(self.conn, self.chat) else {
+    fn told_chat(&self, key: &str, link: &str, n: i64) {
+        let Some(chat) = self
+            .lane
+            .read(|conn| Chat::get(conn, self.chat))
+            .ok()
+            .flatten()
+        else {
             return;
         };
         ChatSession::of(
@@ -216,7 +262,7 @@ impl Press<'_> {
             &chat,
         )
         .hear(
-            self.conn,
+            self.lane,
             key,
             n,
             &format!("PR Watch: {key} is created in Jira, {link}. Go on: push and open the PR if that is next. Do not ask for Create again."),
@@ -224,64 +270,118 @@ impl Press<'_> {
         );
     }
 
-    pub fn create(&mut self, anyway: bool, version: Option<i64>) -> (u16, Value) {
-        let Some(found) = Draft::new(self.conn, self.chat)
-            .load()
-            .filter(|one| one["mode"] == "create")
-        else {
+    fn unready(&self, found: &Value, anyway: bool) -> Option<(u16, Value)> {
+        let given = &found["fields"];
+        let text = |name: &str| given[name].as_str().unwrap_or("").to_string();
+        for (name, value) in [("summary", text("summary")), ("project", text("project"))] {
+            if value.is_empty() {
+                return Some(Self::answer(
+                    409,
+                    &format!("The draft has no {name} yet. Ask in the chat."),
+                    &json!({}),
+                ));
+            }
+        }
+        if !text("looks-like").is_empty() && !anyway {
+            let like = text("looks-like");
+            return Some(Self::answer(
+                409,
+                &format!("{like} looks close. Create anyway?"),
+                &json!({"duplicate": like}),
+            ));
+        }
+        self.board
+            .check_login()
+            .err()
+            .map(|fail| self.failed(&fail, "the new ticket"))
+    }
+
+    fn made(found: &Value) -> Option<(TicketKey, bool)> {
+        let key = found["created"]["key"].as_str()?.parse().ok()?;
+        Some((key, found["created"]["yours"] == true))
+    }
+
+    fn make(&self, found: &Value) -> Result<(TicketKey, bool), (u16, Value)> {
+        if let Some(made) = Self::made(found) {
+            return Ok(made);
+        }
+        let (key, yours) = self.send(found)?;
+        let noted = json!({"key": key, "yours": yours, "undone": null});
+        self.keep("created ticket note", move |one| one["created"] = noted);
+        Ok((key, yours))
+    }
+
+    fn linked(&self, found: &Value, key: &TicketKey) -> Vec<String> {
+        if let Some(undone) = found["created"]["undone"].as_array() {
+            return undone
+                .iter()
+                .filter_map(|one| one.as_str().map(String::from))
+                .collect();
+        }
+        let given = found["fields"]["links"].as_array();
+        let undone = Self::links(self.board, key, given.map_or(&[][..], Vec::as_slice));
+        let noted = json!(undone);
+        self.keep("created ticket links note", move |one| {
+            one["created"]["undone"] = noted;
+        });
+        undone
+    }
+
+    pub fn create(&self, anyway: bool, version: Option<i64>) -> (u16, Value) {
+        let Some(found) = self.load().filter(|one| one["mode"] == "create") else {
             return Self::answer(404, NOT_THERE, &json!({}));
         };
         if let Some(refused) = Self::stale(&found, version) {
             return refused;
         }
-        let given = &found["fields"];
-        let text = |name: &str| given[name].as_str().unwrap_or("").to_string();
-        for (name, value) in [("summary", text("summary")), ("project", text("project"))] {
-            if value.is_empty() {
-                return Self::answer(
-                    409,
-                    &format!("The draft has no {name} yet. Ask in the chat."),
-                    &json!({}),
-                );
+        if found["created"].is_null() {
+            if let Some(refused) = self.unready(&found, anyway) {
+                return refused;
             }
         }
-        if !text("looks-like").is_empty() && !anyway {
-            let like = text("looks-like");
-            return Self::answer(
-                409,
-                &format!("{like} looks close. Create anyway?"),
-                &json!({"duplicate": like}),
-            );
-        }
-        if let Err(fail) = self.board.check_login() {
-            return self.failed(&fail, "the new ticket");
-        }
-        let found = match self.take() {
+        let found = match self.take("create", version) {
             Ok(found) => found,
             Err(refused) => return refused,
         };
-        let (key, yours) = match self.send(&found) {
+        let (key, yours) = match self.make(&found) {
             Ok(made) => made,
             Err(refused) => {
-                self.release();
+                if found["created"].is_null() {
+                    self.release();
+                }
                 return refused;
             }
         };
         let link = format!("{}/browse/{key}", self.board.site());
-        let undone = Self::links(
-            self.board,
-            &key,
-            given["links"].as_array().map_or(&[][..], Vec::as_slice),
-        );
-        let answers = found["fields"]["answers"].as_str().unwrap_or("");
-        self.asked_for(answers, key.as_str(), yours);
+        let undone = self.linked(&found, &key);
         let more = if undone.is_empty() {
             String::new()
         } else {
             format!(" · not linked: {}", undone.join("; "))
         };
         let said = format!("{key} created.");
-        if let Some(n) = self.finish(&format!("{key} created · {link}{more}"), &link, &said) {
+        let shown = Shown {
+            line: format!("{key} created · {link}{more}"),
+            link: link.clone(),
+            said: said.clone(),
+        };
+        let answers = found["fields"]["answers"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let (chat, now, noted) = (self.chat.to_string(), self.now, key.to_string());
+        let finished = self.lane.write(move |conn| {
+            let ask = Self::asked_in(conn, &answers, &noted, yours);
+            (ask, Self::finish_in(conn, &chat, &shown, now))
+        });
+        let (ask, n) = match finished {
+            Ok(done) => done,
+            Err(why) => return Self::broke(&why),
+        };
+        if let Some(ask) = ask {
+            prw_tickets::told::Told::over(self.state_dir, self.sessions, self.lane).tell(&ask);
+        }
+        if let Some(n) = n {
             self.told_chat(key.as_str(), &link, n);
         }
         Self::answer(
@@ -359,11 +459,16 @@ impl Press<'_> {
             })
     }
 
-    pub fn update(&mut self, version: Option<i64>) -> (u16, Value) {
-        let Some(found) = Draft::new(self.conn, self.chat)
-            .load()
-            .filter(|one| one["mode"] == "edit")
-        else {
+    fn finished(&self, shown: Shown) -> Option<i64> {
+        let (chat, now) = (self.chat.to_string(), self.now);
+        self.lane
+            .write(move |conn| Self::finish_in(conn, &chat, &shown, now))
+            .ok()
+            .flatten()
+    }
+
+    pub fn update(&self, version: Option<i64>) -> (u16, Value) {
+        let Some(found) = self.load().filter(|one| one["mode"] == "edit") else {
             return Self::answer(404, NOT_THERE, &json!({}));
         };
         if let Some(refused) = Self::stale(&found, version) {
@@ -374,7 +479,7 @@ impl Press<'_> {
         if let Err(fail) = self.board.check_login() {
             return self.failed(&fail, &what);
         }
-        let found = match self.take() {
+        let found = match self.take("edit", version) {
             Ok(found) => found,
             Err(refused) => return refused,
         };
@@ -390,9 +495,7 @@ impl Press<'_> {
                     "updated": now_in_jira.updated,
                     "body": adf::plain(&now_in_jira.description).trim()
                 });
-                Draft::new(self.conn, self.chat)
-                    .update(|one| one["before"] = again)
-                    .or_log("draft before snapshot");
+                self.keep("draft before snapshot", move |one| one["before"] = again);
                 return Ok(Some(Self::answer(
                     409,
                     "Changed in Jira since it was read: check the before and after again.",
@@ -431,7 +534,11 @@ impl Press<'_> {
             Ok(None) => {
                 let link = format!("{}/browse/{key}", self.board.site());
                 let said = format!("{key} updated.");
-                self.finish(&format!("{key} updated · {link}"), &link, &said);
+                self.finished(Shown {
+                    line: format!("{key} updated · {link}"),
+                    link: link.clone(),
+                    said: said.clone(),
+                });
                 Self::answer(200, &said, &json!({"key": key, "link": link}))
             }
             Ok(Some(refused)) => {

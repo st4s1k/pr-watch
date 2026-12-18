@@ -4,6 +4,7 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::{MockSessions, Sessions};
+use prw_sessions::lane::Direct;
 use prw_store::store;
 use prw_types::statedir::StateDir;
 use std::path::PathBuf;
@@ -62,7 +63,13 @@ impl Room {
         let session = ChatSession::of(
             &state_dir, sessions, &programs, &claude, &notifier, &self.chat,
         );
-        Widget::new(&mut self.conn, &self.chat, 300).act(&session, press)
+        Widget::act(
+            &Direct::on(&mut self.conn),
+            &session,
+            &self.chat,
+            300,
+            press,
+        )
     }
 
     fn live(&mut self) {

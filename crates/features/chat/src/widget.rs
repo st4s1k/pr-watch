@@ -1,6 +1,8 @@
 use std::fmt::Write as _;
 
 use prw_action::a2ui::{Fault, Message, Surface, UserAction};
+use prw_core::log::OrLog;
+use prw_sessions::lane::Lane;
 use prw_store::chat::Chat;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -158,7 +160,47 @@ impl<'a> Widget<'a> {
             .is_some_and(|scope| scope.is_empty() || scope.starts_with('@'))
     }
 
-    pub fn act(&mut self, session: &ChatSession, press: Press) -> Result<Vec<Value>, Failure> {
+    pub fn act(
+        lane: &impl Lane,
+        session: &ChatSession,
+        chat: &Chat,
+        now: i64,
+        press: Press,
+    ) -> Result<Vec<Value>, Failure> {
+        let (n, label, name, source) = (
+            press.n,
+            press.label.to_string(),
+            press.name.to_string(),
+            press.source.to_string(),
+        );
+        let (key, context, chat_id) = (press.key.to_string(), press.context, chat.clone());
+        let claimed = lane
+            .write(move |conn| {
+                let press = Press {
+                    n,
+                    label: &label,
+                    name: &name,
+                    source: &source,
+                    key: &key,
+                    context,
+                };
+                Widget::new(conn, &chat_id, now).claim(press)
+            })
+            .map_err(refused)??;
+        let Some((action, acted)) = claimed else {
+            return Ok(Vec::new());
+        };
+        let id = chat.id.clone();
+        session
+            .act(lane, press.label, &action, now)
+            .inspect_err(|_| {
+                lane.write(move |conn| Chat::mark(conn, &id, n, "acted", json!(acted)))
+                    .or_log("widget acted mark");
+            })
+            .map_err(refused)
+    }
+
+    fn claim(&mut self, press: Press) -> Result<Option<(UserAction, Vec<Value>)>, Failure> {
         let check = Check::ours()?;
         let shown = self.surface(press.n)?;
         let fields = &shown["fields"];
@@ -186,7 +228,7 @@ impl<'a> Widget<'a> {
         }
         let acted: Vec<Value> = fields["acted"].as_array().cloned().unwrap_or_default();
         if acted.iter().any(|one| one == press.key) {
-            return Ok(Vec::new());
+            return Ok(None);
         }
         let context = if press.context.is_object() {
             press.context
@@ -201,14 +243,10 @@ impl<'a> Widget<'a> {
             context,
         };
         check.action(&action)?;
-        let (conn, chat, now) = (&mut *self.conn, self.chat, self.now);
         let mut pressed = acted.clone();
         pressed.push(json!(press.key));
-        Chat::mark(conn, &chat.id, press.n, "acted", json!(pressed));
-        session
-            .act(conn, press.label, &action, now)
-            .inspect_err(|_| Chat::mark(conn, &chat.id, press.n, "acted", json!(acted)))
-            .map_err(refused)
+        Chat::mark(self.conn, &self.chat.id, press.n, "acted", json!(pressed));
+        Ok(Some((action, acted)))
     }
 }
 

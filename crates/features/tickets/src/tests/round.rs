@@ -6,10 +6,12 @@ use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
+use prw_sessions::lane::Direct;
 use prw_sessions::record::Record;
 use prw_store::chat::Chat;
 use prw_store::store;
 use prw_types::statedir::StateDir;
+use std::sync::Arc;
 
 use super::*;
 use crate::words::Words;
@@ -27,7 +29,7 @@ fn asked(texts: &[&str]) -> Vec<One> {
         .collect()
 }
 
-fn world(name: &str, with_session: bool) -> (PathBuf, StateDir, Db, Registry) {
+fn world(name: &str, with_session: bool) -> (PathBuf, StateDir, Db, Arc<Registry>) {
     let path = std::env::temp_dir().join(format!("prw-round-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
@@ -64,7 +66,7 @@ fn world(name: &str, with_session: bool) -> (PathBuf, StateDir, Db, Registry) {
     }
     .ask(&reg, &mut conn, &text, &questions, 100)
     .unwrap();
-    (path, dir, conn, reg)
+    (path, dir, conn, Arc::new(reg))
 }
 
 #[test]
@@ -345,7 +347,7 @@ fn a_chat_reply_sends_the_accepted_answers_before_it_clears_the_round() {
     let accept = [json!({"n": 0, "accept": true})];
     Round::press(&reg, &mut conn, &run, KEY, &accept, 120).unwrap();
     let chat = Chat::find_open(&conn, &json!({"key": KEY})).unwrap();
-    Question::replied_in(&reg, &mut conn, &run, &chat.id, 130).unwrap();
+    Question::replied_in(&reg, &Direct::on(&mut conn), &run, &chat.id, 130).unwrap();
     assert_eq!(Question::asked(&conn, KEY), None);
     let settled = card(&conn);
     assert_eq!(settled["open"], false);
@@ -375,7 +377,7 @@ fn a_reply_whose_accepted_answers_cannot_be_sent_keeps_the_round_open() {
     let accept = [json!({"n": 0, "accept": true})];
     Round::press(&reg, &mut conn, &run, KEY, &accept, 120).unwrap();
     let chat = Chat::find_open(&conn, &json!({"key": KEY})).unwrap();
-    assert!(Question::replied_in(&reg, &mut conn, &run, &chat.id, 130).is_err());
+    assert!(Question::replied_in(&reg, &Direct::on(&mut conn), &run, &chat.id, 130).is_err());
     assert!(Question::asked(&conn, KEY).is_some());
     assert_eq!(card(&conn)["open"], true);
     drop(conn);
@@ -447,12 +449,12 @@ fn a_chat_reply_at_a_prompt_keeps_the_round_open_and_sends_the_answers_once_afte
     Round::press(&reg, &mut conn, &run, KEY, &accept, 120).unwrap();
     let chat = Chat::find_open(&conn, &json!({"key": KEY})).unwrap();
 
-    Question::replied_in(&reg, &mut conn, &run, &chat.id, 130).unwrap();
+    Question::replied_in(&reg, &Direct::on(&mut conn), &run, &chat.id, 130).unwrap();
     let held = Question::asked(&conn, KEY);
     conn.write(|tx| tx.exec("UPDATE sessions SET state = 'idle'", []))
         .unwrap();
-    Question::replied_in(&reg, &mut conn, &run, &chat.id, 140).unwrap();
-    Question::replied_in(&reg, &mut conn, &run, &chat.id, 150).unwrap();
+    Question::replied_in(&reg, &Direct::on(&mut conn), &run, &chat.id, 140).unwrap();
+    Question::replied_in(&reg, &Direct::on(&mut conn), &run, &chat.id, 150).unwrap();
 
     assert!(held.is_some(), "the answers are not lost");
     assert_eq!(Question::asked(&conn, KEY), None);

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use prw_core::cli::provider::{MockProvider, Provider};
 use prw_core::git::{Git, MockGit};
-use prw_core::githost::GitHost;
+use prw_core::githost::{GitHost, MockGitHost};
 use prw_core::log::{self, Logs};
 use prw_core::notifier::{MockNotifier, Notifier};
 use prw_core::programs::{MockPrograms, Programs};
@@ -48,18 +48,19 @@ impl Clock for TestClock {
     }
 }
 
-struct TestParts {
+pub(crate) struct TestParts {
     git: MockGit,
-    sessions: MockSessions,
-    programs: MockPrograms,
-    claude: MockProvider,
+    pub(crate) hosted: Option<MockGitHost>,
+    pub(crate) sessions: MockSessions,
+    pub(crate) programs: MockPrograms,
+    pub(crate) claude: MockProvider,
     notifier: MockNotifier,
-    board: MockTicketBoard,
+    pub(crate) board: MockTicketBoard,
     reads: Arc<AtomicUsize>,
 }
 
 impl TestParts {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let mut sessions = MockSessions::new();
         sessions.expect_list().returning(Vec::new);
         let mut board = MockTicketBoard::new();
@@ -67,6 +68,7 @@ impl TestParts {
         board.expect_signed_in().returning(|| false);
         Self {
             git: MockGit::new(),
+            hosted: None,
             sessions,
             programs: MockPrograms::new(),
             claude: MockProvider::new(),
@@ -91,7 +93,10 @@ impl BackendParts for TestParts {
     }
 
     fn host_or(&self) -> Result<&dyn GitHost, &str> {
-        Err("no host")
+        self.hosted
+            .as_ref()
+            .map(|host| host as &dyn GitHost)
+            .ok_or("no host")
     }
 
     fn feed(&self) -> Option<&dyn ReleaseFeed> {
@@ -169,7 +174,7 @@ async fn finish_ask_failure_logs_and_quits() {
 }
 
 struct Idle {
-    runtime: Arc<AppRuntime>,
+    pub(crate) runtime: Arc<AppRuntime>,
     reads: Arc<AtomicUsize>,
     stop: CancellationToken,
     dir: std::path::PathBuf,
@@ -213,7 +218,7 @@ impl Idle {
         self.reads.load(Ordering::SeqCst)
     }
 
-    async fn end(self) {
+    pub(crate) async fn end(self) {
         self.stop.cancel();
         self.runtime.shutdown("test").await;
         let _ = fs::remove_dir_all(&self.dir);
@@ -266,14 +271,14 @@ async fn a_quiet_write_that_changes_a_row_is_read_once() {
     idle.end().await;
 }
 
-struct Lean {
-    runtime: Arc<AppRuntime>,
-    state_dir: StateDir,
+pub(crate) struct Lean {
+    pub(crate) runtime: Arc<AppRuntime>,
+    pub(crate) state_dir: StateDir,
     dir: std::path::PathBuf,
 }
 
 impl Lean {
-    async fn start(name: &str, parts: TestParts) -> Lean {
+    pub(crate) async fn start(name: &str, parts: TestParts) -> Lean {
         let dir = std::env::temp_dir().join(format!("prw-runtime-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
@@ -327,7 +332,7 @@ impl Lean {
             .unwrap()
     }
 
-    async fn end(self) {
+    pub(crate) async fn end(self) {
         self.runtime.shutdown("test").await;
         let _ = fs::remove_dir_all(&self.dir);
     }
@@ -335,25 +340,25 @@ impl Lean {
 
 const SESSION: &str = "orders-167-review";
 
-struct Gate {
+pub(crate) struct Gate {
     entered: mpsc::Receiver<()>,
     go: mpsc::SyncSender<()>,
 }
 
 impl Gate {
-    fn pair() -> (Gate, mpsc::SyncSender<()>, Mutex<mpsc::Receiver<()>>) {
+    pub(crate) fn pair() -> (Gate, mpsc::SyncSender<()>, Mutex<mpsc::Receiver<()>>) {
         let (entered_tx, entered) = mpsc::sync_channel(8);
         let (go, go_rx) = mpsc::sync_channel(8);
         (Gate { entered, go }, entered_tx, Mutex::new(go_rx))
     }
 
-    fn wait_inside(&self) {
+    pub(crate) fn wait_inside(&self) {
         self.entered
             .recv_timeout(Duration::from_secs(10))
             .expect("the host was never asked");
     }
 
-    fn let_go(&self) {
+    pub(crate) fn let_go(&self) {
         let _ = self.go.send(());
     }
 }
@@ -387,7 +392,7 @@ fn asking_host(gone_after: bool) -> (TestParts, Gate) {
     (parts, gate)
 }
 
-async fn a_second_write_comes_back_at_once(runtime: &Arc<AppRuntime>) -> bool {
+pub(crate) async fn a_second_write_comes_back_at_once(runtime: &Arc<AppRuntime>) -> bool {
     let second = tokio::time::timeout(Duration::from_millis(100), runtime.write(|_| 7)).await;
     matches!(second, Ok(Ok(7)))
 }

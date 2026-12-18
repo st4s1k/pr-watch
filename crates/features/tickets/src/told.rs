@@ -1,4 +1,6 @@
+use prw_core::log::OrLog;
 use prw_core::sessions::Sessions;
+use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
 use prw_store::check::Round;
@@ -25,58 +27,73 @@ fn line(ask: &Value) -> String {
     )
 }
 
-pub struct Told<'a> {
+pub struct Told<'a, L: Lane = Direct<'a>> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
-    conn: &'a mut Db,
+    lane: L,
 }
 
 impl<'a> Told<'a> {
     pub fn of(state_dir: &'a StateDir, sessions: &'a dyn Sessions, conn: &'a mut Db) -> Self {
+        Self::over(state_dir, sessions, Direct::on(conn))
+    }
+}
+
+impl<'a, L: Lane> Told<'a, L> {
+    pub fn over(state_dir: &'a StateDir, sessions: &'a dyn Sessions, lane: L) -> Self {
         Self {
             state_dir,
             sessions,
-            conn,
+            lane,
         }
     }
 
     fn session_of(&self, ask: &Value) -> Option<Record> {
-        ask["session"]
-            .as_str()
-            .and_then(|raw| raw.parse().ok())
-            .and_then(|id| Record::get(self.conn, &id).ok().flatten())
-            .filter(|one| one.state != "ended")
-            .or_else(|| {
-                let story: prw_types::TicketKey = ask["story"].as_str()?.parse().ok()?;
-                Record::story_of(self.conn, &story).ok()?
+        self.lane
+            .read(|conn| {
+                ask["session"]
+                    .as_str()
+                    .and_then(|raw| raw.parse().ok())
+                    .and_then(|id| Record::get(conn, &id).ok().flatten())
+                    .filter(|one| one.state != "ended")
+                    .or_else(|| {
+                        let story: prw_types::TicketKey = ask["story"].as_str()?.parse().ok()?;
+                        Record::story_of(conn, &story).ok()?
+                    })
             })
+            .ok()
+            .flatten()
     }
 
-    fn take(&mut self, id: &str) -> bool {
-        self.conn
-            .write(|tx| {
-                let Some(mut found) = tx
-                    .query_opt("SELECT data FROM ticket_asks WHERE id = ?1", [id], |row| {
-                        row.get::<_, String>(0)
-                    })?
-                    .and_then(|data| serde_json::from_str::<Value>(&data).ok())
-                else {
-                    return Ok(false);
-                };
-                if found["state"] != "created" || found["told"] == true {
-                    return Ok(false);
-                }
-                found["told"] = json!(true);
-                tx.exec(
-                    "UPDATE ticket_asks SET data = ?2 WHERE id = ?1",
-                    params![id, found.to_string()],
-                )?;
-                Ok::<_, SqlError>(true)
+    fn take(&self, id: &str) -> bool {
+        let id = id.to_string();
+        self.lane
+            .write(move |conn| {
+                conn.write(|tx| {
+                    let Some(mut found) = tx
+                        .query_opt("SELECT data FROM ticket_asks WHERE id = ?1", [&id], |row| {
+                            row.get::<_, String>(0)
+                        })?
+                        .and_then(|data| serde_json::from_str::<Value>(&data).ok())
+                    else {
+                        return Ok(false);
+                    };
+                    if found["state"] != "created" || found["told"] == true {
+                        return Ok(false);
+                    }
+                    found["told"] = json!(true);
+                    tx.exec(
+                        "UPDATE ticket_asks SET data = ?2 WHERE id = ?1",
+                        params![id, found.to_string()],
+                    )?;
+                    Ok::<_, SqlError>(true)
+                })
+                .unwrap_or(false)
             })
             .unwrap_or(false)
     }
 
-    pub fn tell(&mut self, ask: &Value) {
+    pub fn tell(&self, ask: &Value) {
         let Some(session) = self.session_of(ask) else {
             return;
         };
@@ -90,14 +107,17 @@ impl<'a> Told<'a> {
                 .is_ok_and(|sent| sent == Sent::Typed)
         });
         if !sent {
-            Asks::edit(self.conn, id, &[], |one| one["told"] = json!(false));
+            let id = id.to_string();
+            self.lane
+                .write(move |conn| Asks::edit(conn, &id, &[], |one| one["told"] = json!(false)))
+                .or_log("untold ask");
         }
     }
 }
 
 pub fn sweep(round: &mut Round, sessions: &dyn Sessions) {
-    let mut told = Told::of(round.state_dir, sessions, &mut *round.conn);
-    let all = Asks::all(told.conn);
+    let all = Asks::all(round.conn);
+    let told = Told::of(round.state_dir, sessions, &mut *round.conn);
     for ask in all {
         if ask["state"] == "created"
             && ask["hidden"] != true

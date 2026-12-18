@@ -505,7 +505,7 @@ impl TicketRun<'_> {
         Ok(id.to_string())
     }
 
-    pub fn tell(&self, conn: &mut Db, key: &str, text: &str) -> Result<Heard, Error> {
+    pub fn tell(&self, conn: &Db, key: &str, text: &str) -> Result<Heard, Error> {
         let ticket = Ticket::of(conn, key);
         let session = ticket
             .last_session(conn)

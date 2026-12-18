@@ -1,0 +1,471 @@
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use prw_chat::widget::Widget;
+use prw_core::githost::MockGitHost;
+use prw_core::jira::ticket::Person;
+use prw_core::jira::Fail;
+use prw_core::programs::MockPrograms;
+use prw_core::session::{ClientError, StartError};
+use prw_core::sessions::MockSessions;
+use prw_core::ticketboard::ticketfields::TicketFields;
+use prw_core::ticketboard::MockTicketBoard;
+use prw_core::HostError;
+use prw_core::{PlanError, TurnError};
+use prw_store::chat::Chat;
+use prw_store::store::params;
+use prw_types::ticketkey::TicketKey;
+use serde_json::{json, Value};
+
+use super::ChatRoutes;
+use crate::runtime::tests::{a_second_write_comes_back_at_once, Gate, Lean, TestParts};
+
+type Route = fn(&Arc<crate::runtime::AppRuntime>, &str) -> (u16, Value);
+
+const SESSION: &str = "chat-1";
+const SURFACE: &str = r#"{"version":"1.0","createSurface":{"surfaceId":"draft","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"Column","children":["create"]},{"id":"create","component":"Button","child":"create_label","action":{"event":{"name":"create","context":{"key":"PRJ-1"}}}},{"id":"create_label","component":"Text","text":"Create it"}],"dataModel":{}}}"#;
+
+fn holding() -> (Gate, Arc<dyn Fn() + Send + Sync>) {
+    let (gate, entered, go) = Gate::pair();
+    let first = AtomicBool::new(true);
+    let hold = move || {
+        if first.swap(false, Ordering::SeqCst) {
+            let _ = entered.send(());
+            let _ = go.lock().unwrap().recv();
+        }
+    };
+    (gate, Arc::new(hold))
+}
+
+fn hosts(hold: &Arc<dyn Fn() + Send + Sync>) -> MockSessions {
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    let held = Arc::clone(hold);
+    sessions.expect_info().returning(move |id| {
+        held();
+        Err(ClientError::NotRunning(id.to_string()))
+    });
+    let held = Arc::clone(hold);
+    sessions.expect_end().returning(move |_| {
+        held();
+        Ok(())
+    });
+    let held = Arc::clone(hold);
+    sessions.expect_send().returning(move |_, _| {
+        held();
+        Ok(())
+    });
+    let held = Arc::clone(hold);
+    sessions.expect_start().returning(move |_, _, _, _| {
+        held();
+        Err(StartError::EndedAtOnce("no host".into()))
+    });
+    sessions
+}
+
+fn pruning() -> MockPrograms {
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    programs
+}
+
+fn home() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap())
+}
+
+fn claude_installed() {
+    std::fs::create_dir_all(home().join(".local/bin")).unwrap();
+    std::fs::write(home().join(".local/bin/claude"), "").unwrap();
+    std::fs::create_dir_all(home().join("release/skills")).unwrap();
+    std::env::set_var("PRW_RELEASE_DIR", home().join("release"));
+    std::env::remove_var("CLAUDE_CONFIG_DIR");
+}
+
+async fn chat_in(lean: &Lean, session: &'static str) -> String {
+    lean.runtime
+        .write(move |db| {
+            let chat = Chat::open_record(db, &json!({}), 100).unwrap();
+            if !session.is_empty() {
+                db.write(|tx| {
+                    tx.exec(
+                        "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, now)
+                         VALUES (?1, 'chat', '', '', 'chat', ?1, '', 100, ?2, '', 100, '')",
+                        params![SESSION, session],
+                    )
+                })
+                .unwrap();
+                Chat::set(db, &chat.id, Some(SESSION), "started", "").unwrap();
+            }
+            chat.id
+        })
+        .await
+        .unwrap()
+}
+
+async fn call(
+    lean: &Lean,
+    gate: &Gate,
+    route: impl FnOnce(&Arc<crate::runtime::AppRuntime>) -> (u16, Value) + Send + 'static,
+) -> (bool, (u16, Value)) {
+    let rt = Arc::clone(&lean.runtime);
+    let pressed = tokio::task::spawn_blocking(move || route(&rt));
+    gate.wait_inside();
+    let free = a_second_write_comes_back_at_once(&lean.runtime).await;
+    gate.let_go();
+    (free, pressed.await.unwrap())
+}
+
+async fn draft_in(lean: &Lean, chat: &str, draft: Value) {
+    let (chat, data) = (chat.to_string(), draft.to_string());
+    lean.runtime
+        .write(move |db| {
+            db.write(|tx| {
+                tx.exec(
+                    "INSERT OR REPLACE INTO drafts (chat, data) VALUES (?1, ?2)",
+                    params![chat, data],
+                )
+            })
+        })
+        .await
+        .unwrap()
+        .unwrap();
+}
+
+async fn draft_of(lean: &Lean, chat: &str) -> Option<Value> {
+    let chat = chat.to_string();
+    lean.runtime
+        .write(move |db| {
+            let data: Option<String> = db
+                .rx()
+                .query_opt("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
+                    row.get(0)
+                })
+                .unwrap();
+            data.and_then(|data| serde_json::from_str(&data).ok())
+        })
+        .await
+        .unwrap()
+}
+
+fn fresh(mode: &str, version: i64) -> Value {
+    json!({"version": version, "mode": mode, "key": "PRJ-9", "body": "", "before": null, "plan": null,
+        "history": [], "shown": {},
+        "fields": {"type": "Task", "assignee": "", "sprint": "", "project": "PRJ", "parent": "",
+            "answers": "", "summary": "Add the flag", "labels": [], "priority": "", "like": "",
+            "looks-like": "", "links": []}})
+}
+
+fn waiting_board(hold: &Arc<dyn Fn() + Send + Sync>) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(String::new);
+    let held = Arc::clone(hold);
+    board.expect_check_login().returning(move || {
+        held();
+        Err(Fail::NoLogin("no login".into()))
+    });
+    board
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn chat_and_draft_calls_do_not_block_writer() {
+    let cases: [(&str, Route); 2] = [
+        ("close", |rt, id| ChatRoutes::close(rt, &json!({"id": id}))),
+        ("model", |rt, id| {
+            ChatRoutes::model(rt, &json!({"id": id, "model": "", "effort": "high"}))
+        }),
+    ];
+    for (name, route) in cases {
+        let (gate, hold) = holding();
+        let mut parts = TestParts::new();
+        parts.sessions = hosts(&hold);
+        parts.programs = pruning();
+        let lean = Lean::start(&format!("chat-routes-{name}"), parts).await;
+        claude_installed();
+        let id = chat_in(&lean, "idle").await;
+
+        let (free, answer) = call(&lean, &gate, move |rt| route(rt, &id)).await;
+
+        lean.end().await;
+        assert!(free, "{name}: a write waited behind the host");
+        assert_ne!(answer.0, 500, "{name}: {}", answer.1);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_send_that_starts_the_session_does_not_block_writer() {
+    let (gate, hold) = holding();
+    let mut parts = TestParts::new();
+    parts.sessions = hosts(&hold);
+    parts.programs = pruning();
+    let lean = Lean::start("chat-routes-send", parts).await;
+    claude_installed();
+    let id = chat_in(&lean, "").await;
+
+    let (free, answer) = call(&lean, &gate, move |rt| {
+        ChatRoutes::send(rt, &json!({"id": id, "text": "", "start": true}))
+    })
+    .await;
+
+    lean.end().await;
+    assert!(free, "a write waited behind the host");
+    assert_ne!(answer.0, 500, "{}", answer.1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_widget_press_does_not_block_writer_while_the_session_is_told() {
+    let (gate, hold) = holding();
+    let mut parts = TestParts::new();
+    parts.sessions = hosts(&hold);
+    parts.programs = pruning();
+    let lean = Lean::start("chat-routes-widget", parts).await;
+    claude_installed();
+    let id = chat_in(&lean, "idle").await;
+    let kept = id.clone();
+    let n = lean
+        .runtime
+        .write(move |db| {
+            let chat = Chat::get(db, &kept).unwrap();
+            Widget::new(db, &chat, 200).keep(&[SURFACE]).unwrap();
+            Chat::messages(db, &kept, 0)
+                .iter()
+                .find(|one| one["kind"] == "surface")
+                .and_then(|one| one["n"].as_i64())
+                .unwrap()
+        })
+        .await
+        .unwrap();
+
+    let (free, answer) = call(&lean, &gate, move |rt| {
+        ChatRoutes::widget(
+            rt,
+            &json!({"id": id, "n": n, "label": "Create it", "key": "create",
+                "action": {"name": "create", "sourceComponentId": "create", "context": {"key": "PRJ-1"}}}),
+        )
+    })
+    .await;
+
+    lean.end().await;
+    assert!(free, "a write waited behind the host");
+    assert_ne!(answer.0, 500, "{}", answer.1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_undo_of_a_pr_edit_does_not_block_writer_while_github_answers() {
+    let (gate, hold) = holding();
+    let mut host = MockGitHost::new();
+    host.expect_summary().returning(move |_, _| {
+        hold();
+        Err(HostError::TimedOut)
+    });
+    let mut parts = TestParts::new();
+    parts.hosted = Some(host);
+    let lean = Lean::start("chat-routes-undo", parts).await;
+    std::fs::write(
+        lean.state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+    let id = chat_in(&lean, "").await;
+    let kept = id.clone();
+    let n = lean
+        .runtime
+        .write(move |db| {
+            Chat::add(
+                db,
+                &kept,
+                "session",
+                "changed",
+                "Changed: x",
+                &json!({"undo": "pr-edit orders#167 --base main"}),
+                200,
+            )
+            .unwrap()
+        })
+        .await
+        .unwrap();
+
+    let (free, answer) = call(&lean, &gate, move |rt| {
+        ChatRoutes::undo(rt, &json!({"id": id, "n": n}))
+    })
+    .await;
+
+    lean.end().await;
+    assert!(free, "a write waited behind GitHub");
+    assert_eq!(answer.0, 409, "{}", answer.1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_chips_ask_does_not_hold_writer_while_the_usage_read_runs() {
+    let (gate, hold) = holding();
+    let mut parts = TestParts::new();
+    parts.claude.expect_plan().returning(move || {
+        hold();
+        Err(PlanError::NoNetwork)
+    });
+    parts
+        .claude
+        .expect_turn()
+        .returning(|_| Err(TurnError::Said("no turn".into())));
+    let lean = Lean::start("chat-routes-chips", parts).await;
+    std::fs::write(
+        lean.state_dir.config(),
+        json!({"usage": {"read": true}}).to_string(),
+    )
+    .unwrap();
+
+    let rt = Arc::clone(&lean.runtime);
+    let opened = tokio::task::spawn_blocking(move || ChatRoutes::open(&rt, &json!({"args": {}})));
+    gate.wait_inside();
+    let free = a_second_write_comes_back_at_once(&lean.runtime).await;
+    gate.let_go();
+    let answer = opened.await.unwrap();
+
+    lean.end().await;
+    assert!(free, "a write waited behind the usage read");
+    assert_eq!(answer.0, 200, "{}", answer.1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_draft_create_and_update_do_not_block_writer_while_jira_answers() {
+    for (name, mode) in [("create", "create"), ("update", "edit")] {
+        let (gate, hold) = holding();
+        let mut parts = TestParts::new();
+        parts.board = waiting_board(&hold);
+        let lean = Lean::start(&format!("chat-routes-draft-{name}"), parts).await;
+        let id = chat_in(&lean, "").await;
+        draft_in(&lean, &id, fresh(mode, 3)).await;
+
+        let chat = id.clone();
+        let (free, answer) = call(&lean, &gate, move |rt| {
+            let request = json!({"chat": chat, "version": 3});
+            if mode == "create" {
+                ChatRoutes::create(rt, &request)
+            } else {
+                ChatRoutes::update(rt, &request)
+            }
+        })
+        .await;
+
+        let after = draft_of(&lean, &id).await;
+        lean.end().await;
+        assert!(free, "{name}: a write waited behind Jira");
+        assert_eq!(answer.0, 409, "{name}: {}", answer.1);
+        assert!(after.is_some(), "{name}: the draft is kept");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn stale_draft_version_returns_409_no_write() {
+    let mut parts = TestParts::new();
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(String::new);
+    board.expect_check_login().returning(|| Ok(()));
+    board.expect_create_ticket().never();
+    parts.board = board;
+    let lean = Lean::start("chat-routes-stale", parts).await;
+    let id = chat_in(&lean, "").await;
+    draft_in(&lean, &id, fresh("create", 5)).await;
+    let before = draft_of(&lean, &id).await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let chat = id.clone();
+    let (create, update) = tokio::task::spawn_blocking(move || {
+        let request = json!({"chat": chat, "version": 4});
+        (
+            ChatRoutes::create(&rt, &request),
+            ChatRoutes::update(&rt, &request),
+        )
+    })
+    .await
+    .unwrap();
+
+    let after = draft_of(&lean, &id).await;
+    lean.end().await;
+    assert_eq!(create.0, 409, "{}", create.1);
+    assert_eq!(create.1["changed"], true, "{}", create.1);
+    assert_eq!(update.0, 404, "an update finds no edit draft: {}", update.1);
+    assert_eq!(after, before, "the draft is not touched");
+}
+
+fn creating(created: &Arc<AtomicUsize>, hold: &Arc<dyn Fn() + Send + Sync>) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    let held = Arc::clone(hold);
+    board.expect_site().returning(move || {
+        held();
+        "https://jira.test".to_string()
+    });
+    board.expect_check_login().returning(|| Ok(()));
+    board.expect_me().returning(|| Ok(Person::default()));
+    board.expect_issue_types().returning(|_| {
+        Ok(vec![prw_core::jira::metadata::IssueTypeSpec {
+            id: "10001".into(),
+            name: "Task".into(),
+            subtask: false,
+        }])
+    });
+    board
+        .expect_create_fields()
+        .returning(|_, _| Ok(Vec::new()));
+    let made = Arc::clone(created);
+    board
+        .expect_create_ticket()
+        .returning(move |_: &TicketFields| {
+            made.fetch_add(1, Ordering::SeqCst);
+            Ok("PRJ-77".parse::<TicketKey>().unwrap())
+        });
+    board
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn create_crash_between_jira_and_finish_creates_once() {
+    let created = Arc::new(AtomicUsize::new(0));
+    let (gate, hold) = holding();
+    let mut parts = TestParts::new();
+    parts.board = creating(&created, &hold);
+    let lean = Lean::start("chat-routes-crash", parts).await;
+    let id = chat_in(&lean, "").await;
+    draft_in(&lean, &id, fresh("create", 1)).await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let chat = id.clone();
+    let pressed = tokio::task::spawn_blocking(move || {
+        ChatRoutes::create(&rt, &json!({"chat": chat, "version": 1}))
+    });
+    gate.wait_inside();
+    let mid_way = tokio::time::timeout(Duration::from_secs(5), draft_of(&lean, &id)).await;
+    gate.let_go();
+    let mid_way = mid_way
+        .expect("the writer was held while Jira answered")
+        .unwrap();
+    let first = pressed.await.unwrap();
+
+    let other = lean
+        .runtime
+        .write(|db| {
+            Chat::open_record(db, &json!({"about": "again"}), 100)
+                .unwrap()
+                .id
+        })
+        .await
+        .unwrap();
+    let mut crashed = mid_way.clone();
+    crashed["pressing"] = json!({"pid": 2_147_483_647, "at": 1});
+    draft_in(&lean, &other, crashed).await;
+    let rt = Arc::clone(&lean.runtime);
+    let again = tokio::task::spawn_blocking(move || {
+        ChatRoutes::create(&rt, &json!({"chat": other, "version": 1}))
+    })
+    .await
+    .unwrap();
+
+    lean.end().await;
+    assert_eq!(mid_way["created"]["key"], "PRJ-77", "{mid_way}");
+    assert_eq!(first.0, 200, "{}", first.1);
+    assert_eq!(again.0, 200, "{}", again.1);
+    assert_eq!(again.1["key"], "PRJ-77", "{}", again.1);
+    assert_eq!(created.load(Ordering::SeqCst), 1, "Jira was asked twice");
+}

@@ -67,17 +67,18 @@ impl<'a> Draft<'a> {
         &messages[written.map_or(0, |at| at + 1)..]
     }
 
-    pub fn load(&self) -> Option<Value> {
-        let data: String = self
-            .conn
+    pub fn find(conn: &Db, chat: &str) -> Option<Value> {
+        let data: String = conn
             .rx()
-            .query_opt(
-                "SELECT data FROM drafts WHERE chat = ?1",
-                [self.chat],
-                |row| row.get(0),
-            )
+            .query_opt("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
+                row.get(0)
+            })
             .ok()??;
         serde_json::from_str(&data).ok()
+    }
+
+    pub fn load(&self) -> Option<Value> {
+        Self::find(self.conn, self.chat)
     }
 
     pub fn remove(&mut self) {

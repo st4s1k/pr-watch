@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use prw_action::action::Action;
 use prw_action::wire::Args;
 use prw_chat::undo::Undo;
@@ -16,6 +18,7 @@ use prw_types::statedir::StateDir;
 
 use crate::cardbuttons::CardButtons;
 use crate::parts::BackendParts;
+use crate::runtime::AppRuntime;
 
 const PRESS: &str = "press";
 const PR_EDIT: &str = "pr-edit";
@@ -24,20 +27,27 @@ const COMMENT: &str = "undo-comment";
 pub(crate) struct ChatUndo;
 
 impl ChatUndo {
-    pub(crate) fn run(
-        state_dir: &StateDir,
-        registry: &Registry,
-        parts: &dyn BackendParts,
-        conn: &mut Db,
-        chat: &Chat,
-        token: &str,
-    ) -> Result<String, Undo> {
+    pub(crate) fn run(runtime: &AppRuntime, chat: &Chat, token: &str) -> Result<String, Undo> {
         match token.split_once(' ') {
-            Some((PRESS, _)) => Self::press(state_dir, registry, parts, conn, token),
-            Some((PR_EDIT, _)) => Self::pr_edit(state_dir, parts, conn, token),
-            Some((COMMENT, which)) => Self::comment(state_dir, parts, conn, which),
-            _ => NewTicketApi::undo(conn, chat, token).ok_or(Undo::Gone),
+            Some((PRESS, _)) => Self::press(runtime, token),
+            Some((PR_EDIT, _)) => Self::pr_edit(runtime, token),
+            Some((COMMENT, which)) => Self::comment(runtime, which),
+            _ => {
+                let (chat, token) = (chat.clone(), token.to_string());
+                Self::written(runtime, move |conn| {
+                    NewTicketApi::undo(conn, &chat, &token).ok_or(Undo::Gone)
+                })
+            }
         }
+    }
+
+    fn written<T: Send + 'static>(
+        runtime: &AppRuntime,
+        job: impl FnOnce(&mut Db) -> Result<T, Undo> + Send + 'static,
+    ) -> Result<T, Undo> {
+        runtime
+            .write_blocking(job)
+            .map_err(|why| Undo::Refused(why.to_string()))?
     }
 
     fn args(token: &str) -> Result<Args, Undo> {
@@ -45,11 +55,21 @@ impl ChatUndo {
         Args::parse(&raw).map_err(|_| Undo::Gone)
     }
 
-    fn press(
+    fn press(runtime: &AppRuntime, token: &str) -> Result<String, Undo> {
+        let token = token.to_string();
+        let state_dir = runtime.state_dir.clone();
+        let registry = Arc::clone(&runtime.registry);
+        let parts = Arc::clone(&runtime.parts);
+        Self::written(runtime, move |conn| {
+            Self::press_in(conn, &state_dir, &registry, &*parts, &token)
+        })
+    }
+
+    fn press_in(
+        conn: &mut Db,
         state_dir: &StateDir,
         registry: &Registry,
         parts: &dyn BackendParts,
-        conn: &mut Db,
         token: &str,
     ) -> Result<String, Undo> {
         let args = Self::args(token)?;
@@ -72,12 +92,8 @@ impl ChatUndo {
         }
     }
 
-    fn pr_edit(
-        state_dir: &StateDir,
-        parts: &dyn BackendParts,
-        conn: &mut Db,
-        token: &str,
-    ) -> Result<String, Undo> {
+    fn pr_edit(runtime: &AppRuntime, token: &str) -> Result<String, Undo> {
+        let (state_dir, parts) = (&runtime.state_dir, &*runtime.parts);
         let args = Self::args(token)?;
         let words = args.words();
         let Some(Action::PrEdit(Ok(pr))) = Action::parse(&words, &args) else {
@@ -105,19 +121,17 @@ impl ChatUndo {
         } else {
             format!("{pr} edited")
         };
-        for changed in changes {
-            Self::shown(state_dir, conn, changed)?;
-        }
+        let dir = state_dir.clone();
+        Self::written(runtime, move |conn| {
+            changes
+                .into_iter()
+                .try_for_each(|changed| Self::shown(&dir, conn, changed))
+        })?;
         outcome.map_err(|why| Undo::Refused(why.line))?;
         Ok(said)
     }
 
-    fn comment(
-        state_dir: &StateDir,
-        parts: &dyn BackendParts,
-        conn: &mut Db,
-        which: &str,
-    ) -> Result<String, Undo> {
+    fn comment(runtime: &AppRuntime, which: &str) -> Result<String, Undo> {
         let [key, id, mark] = which.split(' ').collect::<Vec<_>>()[..] else {
             return Err(Undo::Gone);
         };
@@ -125,8 +139,25 @@ impl ChatUndo {
         let mark = mark.parse().map_err(|_| Undo::Gone)?;
         let repo = pr
             .repo_name()
-            .and_then(|name| Settings::of(state_dir).repo(&name))
+            .and_then(|name| Settings::of(&runtime.state_dir).repo(&name))
             .ok_or(Undo::Gone)?;
+        let state_dir = runtime.state_dir.clone();
+        let parts = Arc::clone(&runtime.parts);
+        let id = id.to_string();
+        Self::written(runtime, move |conn| {
+            Self::comment_in(conn, &state_dir, &*parts, &repo, &pr, &id, mark)
+        })
+    }
+
+    fn comment_in(
+        conn: &mut Db,
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        repo: &prw_types::settings::Repo,
+        pr: &PrKey,
+        id: &str,
+        mark: u32,
+    ) -> Result<String, Undo> {
         let reads = parts
             .host_or()
             .map_err(|why| Undo::Refused(why.to_string()))?;
@@ -135,8 +166,8 @@ impl ChatUndo {
             .map_err(|why| Undo::Refused(why.to_string()))?;
         let done = CommentEdit {
             conn,
-            repo: &repo,
-            pr: &pr,
+            repo,
+            pr,
             id,
             reads,
             writes,

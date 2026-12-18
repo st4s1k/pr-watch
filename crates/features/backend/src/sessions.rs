@@ -5,18 +5,19 @@ use std::time::Duration;
 use prw_core::log::{self, OrLog};
 use prw_core::session::ClientError;
 use prw_sessions::end::End;
-use prw_sessions::lane::Lane;
+
 use prw_sessions::page::Page;
 use prw_sessions::pulse::Reach;
 use prw_sessions::record::Record;
 use prw_sessions::view::View;
 use prw_sessions::watch::Watched;
-use prw_store::store::{Db, Store};
+use prw_store::store::Store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
 use crate::error::Read;
+use crate::lane::RuntimeLane;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 
@@ -215,27 +216,5 @@ impl SessionRoutes {
             notifier: parts.notifier(),
         }
         .run(&lane);
-    }
-}
-
-pub(crate) struct RuntimeLane<'a>(pub(crate) &'a AppRuntime);
-
-impl Lane for RuntimeLane<'_> {
-    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, prw_sessions::Error> {
-        let conn = self
-            .0
-            .reader()
-            .map_err(|why| prw_sessions::Error::Stored(why.to_string()))?;
-        Ok(job(&conn))
-    }
-
-    #[track_caller]
-    fn write<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> Result<T, prw_sessions::Error> {
-        self.0
-            .write_blocking_quiet(job)
-            .map_err(|why| prw_sessions::Error::Stored(why.to_string()))
     }
 }

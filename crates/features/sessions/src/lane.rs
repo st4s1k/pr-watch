@@ -14,6 +14,20 @@ pub trait Lane {
     ) -> Result<T, Error>;
 }
 
+impl<L: Lane> Lane for &L {
+    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, Error> {
+        (**self).read(job)
+    }
+
+    #[track_caller]
+    fn write<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, Error> {
+        (**self).write(job)
+    }
+}
+
 pub struct Direct<'a>(RefCell<&'a mut Db>);
 
 impl<'a> Direct<'a> {

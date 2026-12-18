@@ -22,6 +22,7 @@ pub mod inflight;
 mod installpress;
 mod instructroutes;
 mod keyspress;
+mod lane;
 mod livework;
 mod logacts;
 mod mergepress;

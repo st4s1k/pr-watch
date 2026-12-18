@@ -235,7 +235,7 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
     };
 
     run.tell(
-        &mut conn,
+        &conn,
         "PRJ-3004",
         "Your task still has open items: the plan. Continue with them.",
     )

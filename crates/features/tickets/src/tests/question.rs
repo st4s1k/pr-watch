@@ -4,6 +4,7 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
+use prw_sessions::lane::Direct;
 use prw_store::claimed::Claims;
 use prw_store::store;
 use prw_types::statedir::StateDir;
@@ -26,7 +27,7 @@ const SESSION: &str = "PRJ-3001-orders-build";
 struct World {
     path: PathBuf,
     conn: Db,
-    reg: Registry,
+    reg: Arc<Registry>,
 }
 
 impl World {
@@ -37,7 +38,11 @@ impl World {
         let conn = store::open(&StateDir::new(&path).db()).unwrap();
         let mut reg = Registry::default();
         crate::register(&mut reg);
-        let mut world = World { path, conn, reg };
+        let mut world = World {
+            path,
+            conn,
+            reg: Arc::new(reg),
+        };
         world.stepped("plan", "session:S");
         world.stepped("written", "session:S");
         world.stepped("build_it", "you");
@@ -61,7 +66,7 @@ impl World {
             branches: None,
             reads: None,
         };
-        Question::replied_in(&self.reg, &mut self.conn, &run, chat, 200).unwrap();
+        Question::replied_in(&self.reg, &Direct::on(&mut self.conn), &run, chat, 200).unwrap();
     }
 
     fn stepped(&mut self, event: &str, by: &str) {

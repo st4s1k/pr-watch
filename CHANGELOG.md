@@ -22,6 +22,11 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** Post, Approve, Mark ready, Re-run, Reviewers, Send, Stop and Delete branch no longer make every other save wait while GitHub or a session answers.
 
+### Chat and new-ticket buttons no longer hold up other saves
+
+- **Fixed** Pressing Create, Update, Undo, Close, a chat button or a model change no longer makes every other save wait while Jira, GitHub or a session answers.
+- **Fixed** A new-ticket draft keeps the ticket key at once, so a press that is cut off never creates the ticket twice.
+
 ### Checking and ending sessions no longer holds up other saves
 
 - **Fixed** The check of your sessions every 30 seconds and the End button no longer make every other save wait while a session answers.

@@ -13,6 +13,7 @@ use prw_core::session::{ClientError, Kind, Life};
 use prw_core::sessions::Sessions;
 use prw_sessions::end::End;
 use prw_sessions::handover::Handover;
+use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Options, Pass};
 use prw_sessions::record::{Change, Record};
@@ -142,25 +143,36 @@ impl<'a> ChatSession<'a> {
         self.door().to_host(host, line)
     }
 
-    pub fn hear(&self, conn: &mut Db, key: &str, n: i64, line: &str, now: i64) {
-        match self.deliver(conn, line) {
-            Ok(Sent::Typed) => {}
-            Ok(Sent::NotNow(wait)) => {
-                Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(line));
-                Chat::status(conn, &self.chat.id, &Self::waits(wait), now);
+    pub fn hear(&self, lane: &impl Lane, key: &str, n: i64, line: &str, now: i64) {
+        let said = match lane.read(|conn| self.deliver(conn, line)) {
+            Ok(Ok(Sent::Typed)) => return,
+            Ok(Ok(Sent::NotNow(wait))) => Self::waits(wait),
+            Ok(Err(why)) => {
+                format!("Its session did not take the key {key}: {why}. PR Watch sends it again.")
             }
             Err(why) => {
-                Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(line));
-                Chat::status(
-                    conn,
-                    &self.chat.id,
-                    &format!(
-                        "Its session did not take the key {key}: {why}. PR Watch sends it again."
-                    ),
-                    now,
-                );
+                log::action(&format!("chat {}: {why}", self.chat.id));
+                return;
             }
-        }
+        };
+        let (id, line) = (self.chat.id.clone(), line.to_string());
+        lane.write(move |conn| {
+            Chat::mark(conn, &id, n, UNTOLD, json!(line));
+            Chat::status(conn, &id, &said, now);
+        })
+        .or_log("chat untold line");
+    }
+
+    fn say(&self, lane: &impl Lane, line: String, now: i64) {
+        let id = self.chat.id.clone();
+        lane.write(move |conn| Chat::status(conn, &id, &line, now))
+            .or_log("chat status line");
+    }
+
+    fn mark(&self, lane: &impl Lane, n: i64, name: &'static str, value: Value) {
+        let id = self.chat.id.clone();
+        lane.write(move |conn| Chat::mark(conn, &id, n, name, value))
+            .or_log("chat mark");
     }
 
     fn hear_again(&self, conn: &mut Db) {
@@ -201,20 +213,19 @@ impl<'a> ChatSession<'a> {
                 return Ok(());
             }
         } else {
-            self.launch(conn, false, &due.session_line)
-                .inspect_err(|why| {
-                    if first {
-                        self.did_not_start(conn, why, now);
-                    }
-                })?;
+            let launched = self.launch(&Direct::on(conn), false, &due.session_line);
+            launched.inspect_err(|why| {
+                if first {
+                    self.did_not_start(&Direct::on(conn), why, now);
+                }
+            })?;
         }
         Chat::mark(conn, id, due.n, AFTER_PUSH, Value::Null);
         Ok(())
     }
 
-    fn did_not_start(&self, conn: &mut Db, why: &Error, now: i64) {
-        let line = format!("{NOT_STARTED}{why}");
-        Chat::status(conn, &self.chat.id, &line, now);
+    fn did_not_start(&self, lane: &impl Lane, why: &Error, now: i64) {
+        self.say(lane, format!("{NOT_STARTED}{why}"), now);
     }
 
     fn held(messages: &[Value]) -> impl Iterator<Item = i64> + '_ {
@@ -244,49 +255,54 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    pub fn start(&self, conn: &mut Db, now: i64) -> Result<bool, Error> {
-        self.launch(conn, false, "")
-            .inspect_err(|why| self.did_not_start(conn, why, now))
+    pub fn start(&self, lane: &impl Lane, now: i64) -> Result<bool, Error> {
+        self.launch(lane, false, "")
+            .inspect_err(|why| self.did_not_start(lane, why, now))
     }
 
-    fn launch(&self, conn: &mut Db, quiet: bool, then: &str) -> Result<bool, Error> {
+    fn launch(&self, lane: &impl Lane, quiet: bool, then: &str) -> Result<bool, Error> {
         let (state_dir, chat) = (self.state_dir, self.chat);
-        let origin = Origin::of(state_dir, conn, chat);
-        let input = self.first_words(conn, &origin, quiet, then);
-        let own = if chat.model.is_empty() && chat.effort.is_empty() {
-            Self::model(state_dir, conn, chat).1
-        } else {
-            RunsOn {
-                name: chat.model.clone(),
-                effort: chat.effort.clone(),
-            }
-        };
-        Chat::choose(conn, &chat.id, &own.name, &own.effort, false)?;
+        let (origin, input, own, resumed) = lane.read(|conn| {
+            let origin = Origin::of(state_dir, conn, chat);
+            let input = self.first_words(conn, &origin, quiet, then);
+            let own = if chat.model.is_empty() && chat.effort.is_empty() {
+                Self::model(state_dir, conn, chat).1
+            } else {
+                RunsOn {
+                    name: chat.model.clone(),
+                    effort: chat.effort.clone(),
+                }
+            };
+            let resumed = self.own_ended(conn).map(|record| record.id);
+            (origin, input, own, resumed)
+        })?;
+        let (id, name, effort) = (chat.id.clone(), own.name.clone(), own.effort.clone());
+        lane.write(move |conn| Chat::choose(conn, &id, &name, &effort, false))??;
         let job = Job {
             model: Some(own),
             ..Self::job(&origin, &input)
         };
-        let resumed = self.own_ended(conn).map(|record| record.id);
-        match Launcher::of(
+        let started = Launcher::of(
             state_dir,
             self.sessions,
             self.programs,
             self.claude,
             self.notifier,
         )
-        .start_chat(&job, resumed.as_ref(), Self::named(chat))
-        {
-            Ok(started) => {
-                let (Started::Started(id) | Started::Has(id)) = &started;
-                Chat::set(conn, &chat.id, Some(id.as_str()), "started", "")?;
-                let carried: Vec<i64> = Self::held(&Chat::messages(conn, &chat.id, 0)).collect();
-                for n in carried {
-                    Chat::mark(conn, &chat.id, n, HELD, Value::Null);
-                }
-                Ok(matches!(started, Started::Started(_)))
-            }
-            Err(why) => Err(why.into()),
+        .start_chat(&job, resumed.as_ref(), Self::named(chat))?;
+        let (Started::Started(session) | Started::Has(session)) = &started;
+        let (id, session) = (chat.id.clone(), session.to_string());
+        lane.write(move |conn| Self::started(conn, &id, &session))??;
+        Ok(matches!(started, Started::Started(_)))
+    }
+
+    fn started(conn: &mut Db, id: &str, session: &str) -> Result<(), Error> {
+        Chat::set(conn, id, Some(session), "started", "")?;
+        let carried: Vec<i64> = Self::held(&Chat::messages(conn, id, 0)).collect();
+        for n in carried {
+            Chat::mark(conn, id, n, HELD, Value::Null);
         }
+        Ok(())
     }
 
     fn job<'j>(origin: &'j Origin, input: &'j str) -> Job<'j> {
@@ -331,53 +347,68 @@ impl<'a> ChatSession<'a> {
         (pick.cli, Options::chosen(&job, state_dir, &pick))
     }
 
-    pub fn choose(&self, conn: &mut Db, model: &str, effort: &str, now: i64) -> Result<(), Error> {
+    pub fn choose(
+        &self,
+        lane: &impl Lane,
+        model: &str,
+        effort: &str,
+        now: i64,
+    ) -> Result<(), Error> {
         let chat = self.chat;
         if chat.model == model && chat.effort == effort {
             return Ok(());
         }
-        let live = Self::live(conn, chat);
-        Chat::choose(conn, &chat.id, model, effort, live.is_some())?;
+        let live = lane.read(|conn| Self::live(conn, chat))?;
+        let (id, model, effort) = (chat.id.clone(), model.to_string(), effort.to_string());
+        let was_live = live.is_some();
+        lane.write(move |conn| Chat::choose(conn, &id, &model, &effort, was_live))??;
         if live.is_some_and(|record| record.state != "idle") {
-            let chosen = Chat::get(conn, &chat.id).ok_or(Error::Gone)?;
-            let (cli, model) = Self::model(self.state_dir, conn, &chosen);
-            let face = Models::face(self.state_dir, cli, &model);
-            let line = format!("Its session starts again on {face} after this reply.");
-            Chat::status(conn, &chat.id, &line, now);
+            let line = lane.read(|conn| {
+                let chosen = Chat::get(conn, &chat.id).ok_or(Error::Gone)?;
+                let (cli, model) = Self::model(self.state_dir, conn, &chosen);
+                let face = Models::face(self.state_dir, cli, &model);
+                Ok::<_, Error>(format!(
+                    "Its session starts again on {face} after this reply."
+                ))
+            })??;
+            self.say(lane, line, now);
         }
-        self.restart_if_due(conn, now)
+        self.restart_if_due(lane, now)
     }
 
-    fn restart_if_due(&self, conn: &mut Db, now: i64) -> Result<(), Error> {
-        let chat = Chat::get(conn, &self.chat.id).ok_or(Error::Gone)?;
-        let Some(record) =
-            Self::live(conn, &chat).filter(|record| chat.restart && record.state == "idle")
-        else {
+    fn restart_if_due(&self, lane: &impl Lane, now: i64) -> Result<(), Error> {
+        let found = lane.read(|conn| {
+            let chat = Chat::get(conn, &self.chat.id)?;
+            let record = Self::live(conn, &chat);
+            Some((chat, record))
+        })?;
+        let (chat, record) = found.ok_or(Error::Gone)?;
+        let Some(record) = record.filter(|record| chat.restart && record.state == "idle") else {
             return Ok(());
         };
-        Record::set_state(conn, &record.id, Session::Ended)?;
+        let rid = record.id.clone();
+        lane.write(move |conn| Record::set_state(conn, &rid, Session::Ended))??;
         Self::finish(self.state_dir, self.sessions, self.programs, &record);
-        let (cli, model) = Self::model(self.state_dir, conn, &chat);
-        let face = Models::face(self.state_dir, cli, &model);
-        Chat::status(
-            conn,
-            &chat.id,
-            &format!("Its session starts again on {face}."),
-            now,
-        );
         let again = ChatSession {
             chat: &chat,
             ..*self
         };
-        let quiet = Self::held(&Chat::messages(conn, &chat.id, 0))
-            .next()
-            .is_none();
+        let (line, quiet) = lane.read(|conn| {
+            let (cli, model) = Self::model(self.state_dir, conn, &chat);
+            let face = Models::face(self.state_dir, cli, &model);
+            let quiet = Self::held(&Chat::messages(conn, &chat.id, 0))
+                .next()
+                .is_none();
+            (format!("Its session starts again on {face}."), quiet)
+        })?;
+        again.say(lane, line, now);
+        let id = chat.id.clone();
         again
-            .launch(conn, quiet, "")
-            .inspect_err(|why| again.did_not_start(conn, why, now))
+            .launch(lane, quiet, "")
+            .inspect_err(|why| again.did_not_start(lane, why, now))
             .map(|_| ())
             .or_else(|why| {
-                Chat::set(conn, &chat.id, None, "stopped", "")?;
+                lane.write(move |conn| Chat::set(conn, &id, None, "stopped", ""))??;
                 Err(why)
             })
     }
@@ -400,13 +431,16 @@ impl<'a> ChatSession<'a> {
             .filter(|record| record.kind == Kind::Chat && record.state == "ended")
     }
 
+    fn hosted(sessions: &dyn Sessions, record: &Record) -> bool {
+        record
+            .host
+            .as_ref()
+            .is_some_and(|host| sessions.life(host) != Life::Gone)
+    }
+
     pub fn unfinished(&self, conn: &Db) -> Option<Record> {
-        self.own_ended(conn).filter(|record| {
-            record
-                .host
-                .as_ref()
-                .is_some_and(|host| self.sessions.life(host) != Life::Gone)
-        })
+        self.own_ended(conn)
+            .filter(|record| Self::hosted(self.sessions, record))
     }
 
     pub fn finish(
@@ -425,37 +459,40 @@ impl<'a> ChatSession<'a> {
         End::of(state_dir, sessions, programs).finish(&mut conn, record);
     }
 
-    pub fn ensure(&self, conn: &mut Db, now: i64) -> Result<(Record, bool), Error> {
-        if let Some(record) = Self::live(conn, self.chat) {
+    pub fn ensure(&self, lane: &impl Lane, now: i64) -> Result<(Record, bool), Error> {
+        if let Some(record) = lane.read(|conn| Self::live(conn, self.chat))? {
             return Ok((record, false));
         }
-        let made = self.start(conn, now)?;
-        let started = Chat::get(conn, &self.chat.id).ok_or(Error::Gone)?;
-        Ok((Self::live(conn, &started).ok_or(Error::NotStarted)?, made))
+        let made = self.start(lane, now)?;
+        let started = lane.read(|conn| {
+            let chat = Chat::get(conn, &self.chat.id).ok_or(Error::Gone)?;
+            Self::live(conn, &chat).ok_or(Error::NotStarted)
+        })??;
+        Ok((started, made))
     }
 
     pub fn store(
-        &self,
         conn: &mut Db,
+        state_dir: &StateDir,
+        chat: &str,
         text: &str,
         offered: &Offered,
         now: i64,
     ) -> Result<(Vec<Value>, Typing), Error> {
-        let (state_dir, chat) = (self.state_dir, self.chat);
-        crate::chips::Chips::close(conn, &chat.id);
-        let since = Ask::replies_since_you(conn, &chat.id);
+        crate::chips::Chips::close(conn, chat);
+        let since = Ask::replies_since_you(conn, chat);
         let n = Chat::add(
             conn,
-            &chat.id,
+            chat,
             "you",
             "say",
             text,
             &json!({"sent": true, "attachments": []}),
             now,
         )?;
-        let kept = offered.keep(state_dir, &chat.id, n);
+        let kept = offered.keep(state_dir, chat, n);
         if !kept.is_empty() {
-            Chat::mark(conn, &chat.id, n, "attachments", json!(kept));
+            Chat::mark(conn, chat, n, "attachments", json!(kept));
         }
         let told = Offered::told(text, &kept);
         let typed = if since.is_empty() {
@@ -464,24 +501,30 @@ impl<'a> ChatSession<'a> {
             format!("Since your last message: {since}\n{told}")
         };
         let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
-        let stored = Chat::messages(conn, &chat.id, n - 1);
+        let stored = Chat::messages(conn, chat, n - 1);
         Ok((stored, Typing { n, told, typed }))
     }
 
     pub fn prepare_type_after(
         &self,
-        conn: &mut Db,
+        lane: &impl Lane,
         typing: &Typing,
         now: i64,
     ) -> Result<PreparedTyping, Error> {
-        let before = Chat::messages(conn, &self.chat.id, typing.n - 1)
-            .last()
-            .and_then(|one| one["n"].as_i64())
-            .unwrap_or(typing.n);
-        self.prepare_type_stored(conn, typing, before, now)
+        let id = &self.chat.id;
+        let before = lane.read(|conn| {
+            Chat::messages(conn, id, typing.n - 1)
+                .last()
+                .and_then(|one| one["n"].as_i64())
+                .unwrap_or(typing.n)
+        })?;
+        self.prepare_type_stored(lane, typing, before, now)
             .inspect_err(|why| {
-                if !self.said_why(conn, before) {
-                    Self::not_taken(conn, &self.chat.id, why, now);
+                if !lane
+                    .read(|conn| Self::said_why(conn, id, before))
+                    .unwrap_or(false)
+                {
+                    Self::not_taken(lane, id, why, now);
                 }
             })
     }
@@ -499,7 +542,18 @@ impl<'a> ChatSession<'a> {
 
     pub fn finish_type_after(
         &self,
+        lane: &impl Lane,
+        prepared: PreparedTyping,
+        outcome: Result<Sent, ClientError>,
+        now: i64,
+    ) -> Result<(), Error> {
+        let id = self.chat.id.clone();
+        lane.write(move |conn| Self::finished_typing(conn, &id, prepared, outcome, now))?
+    }
+
+    fn finished_typing(
         conn: &mut Db,
+        id: &str,
         prepared: PreparedTyping,
         outcome: Result<Sent, ClientError>,
         now: i64,
@@ -518,14 +572,14 @@ impl<'a> ChatSession<'a> {
                     Ok(())
                 }
                 Ok(Sent::NotNow(wait)) => {
-                    Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(typed));
-                    Chat::status(conn, &self.chat.id, &Self::waits(wait), now);
+                    Chat::mark(conn, id, n, UNTOLD, json!(typed));
+                    Chat::status(conn, id, &Self::waits(wait), now);
                     Ok(())
                 }
                 Err(why) => {
                     let err = Error::from(why);
-                    if !self.said_why(conn, before) {
-                        Self::not_taken(conn, &self.chat.id, &err, now);
+                    if !Self::said_why(conn, id, before) {
+                        Chat::status(conn, id, &format!("{NOT_TAKEN}{err}"), now);
                     }
                     Err(err)
                 }
@@ -534,37 +588,38 @@ impl<'a> ChatSession<'a> {
                 Ask::finish_deliver(conn, pending, outcome, now)
                     .map(|_| ())
                     .inspect_err(|why| {
-                        if !self.said_why(conn, before) {
-                            Self::not_taken(conn, &self.chat.id, why, now);
+                        if !Self::said_why(conn, id, before) {
+                            Chat::status(conn, id, &format!("{NOT_TAKEN}{why}"), now);
                         }
                     })
             }
         }
     }
 
-    pub fn type_after(&self, conn: &mut Db, typing: &Typing, now: i64) -> Result<(), Error> {
-        let prepared = self.prepare_type_after(conn, typing, now)?;
+    pub fn type_after(&self, lane: &impl Lane, typing: &Typing, now: i64) -> Result<(), Error> {
+        let prepared = self.prepare_type_after(lane, typing, now)?;
         let outcome = Self::send_prepared(&self.door(), &prepared);
-        self.finish_type_after(conn, prepared, outcome, now)
+        self.finish_type_after(lane, prepared, outcome, now)
     }
 
     fn prepare_type_stored(
         &self,
-        conn: &mut Db,
+        lane: &impl Lane,
         typing: &Typing,
         before: i64,
         now: i64,
     ) -> Result<PreparedTyping, Error> {
-        let chat = self.chat;
-        if let Some(one) = Ask::waiting(conn, &chat.id) {
-            if let Some(prepared) = one.prepare_answer(conn, chat, &typing.told, now) {
-                return prepared.map(|pending| match pending {
-                    Some(pending) => PreparedTyping::Ask { before, pending },
-                    None => PreparedTyping::Done,
-                });
-            }
+        let (chat, told) = (self.chat.clone(), typing.told.clone());
+        let answered = lane.write(move |conn| {
+            Ask::waiting(conn, &chat.id)?.prepare_answer(conn, &chat, &told, now)
+        })?;
+        if let Some(prepared) = answered {
+            return prepared.map(|pending| match pending {
+                Some(pending) => PreparedTyping::Ask { before, pending },
+                None => PreparedTyping::Done,
+            });
         }
-        Ok(match self.prepare_type_in(conn, typing.n, now)? {
+        Ok(match self.prepare_type_in(lane, typing.n, now)? {
             Some(target) => PreparedTyping::Direct {
                 n: typing.n,
                 before,
@@ -576,35 +631,40 @@ impl<'a> ChatSession<'a> {
         })
     }
 
-    fn said_why(&self, conn: &Db, after: i64) -> bool {
-        Chat::messages(conn, &self.chat.id, after)
+    fn said_why(conn: &Db, id: &str, after: i64) -> bool {
+        Chat::messages(conn, id, after)
             .iter()
             .filter(|one| one["who"] == "app")
             .filter_map(|one| one["text"].as_str())
             .any(|text| text.starts_with(NOT_STARTED) || text.starts_with(NOT_TAKEN))
     }
 
-    pub fn not_taken(conn: &mut Db, id: &str, why: &dyn std::fmt::Display, now: i64) {
-        Chat::status(conn, id, &format!("{NOT_TAKEN}{why}"), now);
+    pub fn not_taken(lane: &impl Lane, id: &str, why: &dyn std::fmt::Display, now: i64) {
+        let (id, line) = (id.to_string(), format!("{NOT_TAKEN}{why}"));
+        lane.write(move |conn| Chat::status(conn, &id, &line, now))
+            .or_log("chat not taken line");
     }
 
     pub fn act(
         &self,
-        conn: &mut Db,
+        lane: &impl Lane,
         label: &str,
         action: &UserAction,
         now: i64,
     ) -> Result<Vec<Value>, Error> {
-        let n = Chat::add(
-            conn,
-            &self.chat.id,
-            "you",
-            "action",
-            label,
-            &json!({"sent": true, "a2ui": action.value()}),
-            now,
-        )?;
-        self.type_in(conn, n, &action.line(), now)
+        let (id, label, shown) = (self.chat.id.clone(), label.to_string(), action.value());
+        let n = lane.write(move |conn| {
+            Chat::add(
+                conn,
+                &id,
+                "you",
+                "action",
+                &label,
+                &json!({"sent": true, "a2ui": shown}),
+                now,
+            )
+        })??;
+        self.type_in(lane, n, &action.line(), now)
     }
 
     fn mark_working(conn: &mut Db, session_id: &SessionId, now: i64) {
@@ -620,22 +680,22 @@ impl<'a> ChatSession<'a> {
 
     fn prepare_type_in(
         &self,
-        conn: &mut Db,
+        lane: &impl Lane,
         n: i64,
         now: i64,
     ) -> Result<Option<DirectTarget>, Error> {
         let chat = self.chat;
-        let (record, in_prompt) = match self.ensure(conn, now) {
+        let (record, in_prompt) = match self.ensure(lane, now) {
             Ok(found) => found,
             Err(why) => {
-                Chat::mark(conn, &chat.id, n, "sent", json!(false));
+                self.mark(lane, n, "sent", json!(false));
                 return Err(why);
             }
         };
         if chat.restart && !in_prompt {
-            Chat::mark(conn, &chat.id, n, HELD, json!(true));
-            self.restart_if_due(conn, now)
-                .inspect_err(|_| Chat::mark(conn, &chat.id, n, "sent", json!(false)))?;
+            self.mark(lane, n, HELD, json!(true));
+            self.restart_if_due(lane, now)
+                .inspect_err(|_| self.mark(lane, n, "sent", json!(false)))?;
         }
         if in_prompt || chat.restart {
             return Ok(None);
@@ -647,31 +707,40 @@ impl<'a> ChatSession<'a> {
         }))
     }
 
-    fn type_in(&self, conn: &mut Db, n: i64, typed: &str, now: i64) -> Result<Vec<Value>, Error> {
-        if let Some(target) = self.prepare_type_in(conn, n, now)? {
+    fn type_in(
+        &self,
+        lane: &impl Lane,
+        n: i64,
+        typed: &str,
+        now: i64,
+    ) -> Result<Vec<Value>, Error> {
+        let id = &self.chat.id;
+        if let Some(target) = self.prepare_type_in(lane, n, now)? {
             match self
                 .door()
                 .to_host(&target.host, typed)
-                .inspect_err(|why| Self::not_taken(conn, &self.chat.id, why, now))?
+                .inspect_err(|why| Self::not_taken(lane, id, why, now))?
             {
-                Sent::Typed => Self::mark_working(conn, &target.session_id, now),
+                Sent::Typed => {
+                    let session_id = target.session_id;
+                    lane.write(move |conn| Self::mark_working(conn, &session_id, now))?;
+                }
                 Sent::NotNow(wait) => {
-                    Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(typed));
-                    Chat::status(conn, &self.chat.id, &Self::waits(wait), now);
+                    self.mark(lane, n, UNTOLD, json!(typed));
+                    self.say(lane, Self::waits(wait), now);
                 }
             }
         }
-        Ok(Chat::messages(conn, &self.chat.id, n - 1))
+        Ok(lane.read(|conn| Chat::messages(conn, id, n - 1))?)
     }
 
-    pub fn end(&self, conn: &mut Db, why: &str, now: i64) -> Result<(), Error> {
-        self.stopped(conn)?;
-        Chat::status(conn, &self.chat.id, &Self::said(why), now);
+    pub fn end(conn: &mut Db, chat: &Chat, why: &str, now: i64) -> Result<(), Error> {
+        Self::stopped(conn, chat)?;
+        Chat::status(conn, &chat.id, &Self::said(why), now);
         Ok(())
     }
 
-    fn stopped(&self, conn: &mut Db) -> Result<(), Error> {
-        let chat = self.chat;
+    fn stopped(conn: &mut Db, chat: &Chat) -> Result<(), Error> {
         if let Some(record) = Self::live(conn, chat) {
             Record::set_state(conn, &record.id, Session::Ended)?;
             prw_sessions::did::Done::clear(conn, record.id.as_str()).or_log("clear session turn");
@@ -730,12 +799,12 @@ impl<'a> ChatSession<'a> {
             .filter(|why| !why.is_empty())
             .unwrap_or_else(|| "its reason is unknown".to_string());
         let Some(n) = Self::open_turn(&Chat::messages(conn, id, 0)) else {
-            return self.end(conn, &why, now);
+            return Self::end(conn, self.chat, &why, now);
         };
         let first = Chat::messages(conn, id, n - 1)
             .first()
             .and_then(|message| message["fields"][CUT].as_str().map(String::from));
-        self.stopped(conn)?;
+        Self::stopped(conn, self.chat)?;
         if let Some(first) = first {
             let line = format!(
                 "Its session ended again: {why}. The first time: {first}. Your next message starts it again."
@@ -747,23 +816,23 @@ impl<'a> ChatSession<'a> {
         let line =
             format!("Its session ended: {why}. PR Watch starts it again for your last message.");
         Chat::status(conn, id, &line, now);
-        self.launch(conn, false, "").map(|_| ()).or_else(|why| {
-            self.did_not_start(conn, &why, now);
+        let launched = self.launch(&Direct::on(conn), false, "");
+        launched.map(|_| ()).or_else(|why| {
+            self.did_not_start(&Direct::on(conn), &why, now);
             Chat::set(conn, id, None, "stopped", "")?;
             Err(why)
         })
     }
 
-    pub fn close(&self, conn: &mut Db, now: i64) -> Result<(), Error> {
-        if self.chat.state == ENDED {
+    pub fn close(conn: &mut Db, chat: &Chat, now: i64) -> Result<(), Error> {
+        if chat.state == ENDED {
             return Ok(());
         }
-        self.end(conn, "closed by you", now)?;
-        Ok(Chat::set(conn, &self.chat.id, None, ENDED, "")?)
+        Self::end(conn, chat, "closed by you", now)?;
+        Ok(Chat::set(conn, &chat.id, None, ENDED, "")?)
     }
 
-    pub fn stop(&self, conn: &mut Db, now: i64) -> Result<(), Error> {
-        let chat = self.chat;
+    pub fn stop(conn: &mut Db, chat: &Chat, now: i64) -> Result<(), Error> {
         let Some(record) = Self::live(conn, chat) else {
             return Ok(());
         };
@@ -806,13 +875,13 @@ impl<'a> ChatSession<'a> {
             let outcome = if found.is_none() {
                 session.cut(conn, now)
             } else if Self::idle_over(chat.last, now) {
-                session.end(conn, IDLE_WHY, now).map(|()| {
+                Self::end(conn, &chat, IDLE_WHY, now).map(|()| {
                     if let Some(record) = session.unfinished(conn) {
                         End::of(state_dir, sessions, programs).finish(conn, &record);
                     }
                 })
             } else {
-                let restarted = session.restart_if_due(conn, now);
+                let restarted = session.restart_if_due(&Direct::on(conn), now);
                 session.hear_again(conn);
                 restarted
             };

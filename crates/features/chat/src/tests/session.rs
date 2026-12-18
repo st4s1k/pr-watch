@@ -4,6 +4,7 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
+use prw_sessions::lane::Direct;
 use prw_store::pushoutcome::PushOutcome;
 use std::sync::{Arc, Mutex};
 
@@ -79,8 +80,8 @@ trait SendNow {
 
 impl SendNow for ChatSession<'_> {
     fn send_now(&self, conn: &mut Db, text: &str, now: i64) -> Result<(), Error> {
-        let (_, typing) = self.store(conn, text, &nothing(), now)?;
-        self.type_after(conn, &typing, now)
+        let (_, typing) = Self::store(conn, self.state_dir, &self.chat.id, text, &nothing(), now)?;
+        self.type_after(&Direct::on(conn), &typing, now)
     }
 }
 
@@ -88,19 +89,16 @@ impl SendNow for ChatSession<'_> {
 fn store_keeps_the_message_and_types_nothing() {
     let mut w = World::new("stored");
     w.live("chat", "idle");
-    let (mut sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    sessions.expect_send().times(0);
     let chat = w.chat.clone();
 
-    ChatSession::of(
+    ChatSession::store(
+        &mut w.conn,
         &w.state_dir,
-        &sessions,
-        &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &chat,
+        &chat.id,
+        "Add the gift flag",
+        &nothing(),
+        NOW,
     )
-    .store(&mut w.conn, "Add the gift flag", &nothing(), NOW)
     .unwrap();
 
     assert_eq!(w.thread()[0]["text"], "Add the gift flag");
@@ -123,11 +121,19 @@ fn type_after_types_the_stored_message() {
         &notifier,
         &chat,
     );
-    let (_, typing) = session
-        .store(&mut w.conn, "Add the gift flag", &nothing(), NOW)
-        .unwrap();
+    let (_, typing) = ChatSession::store(
+        &mut w.conn,
+        &w.state_dir,
+        &chat.id,
+        "Add the gift flag",
+        &nothing(),
+        NOW,
+    )
+    .unwrap();
 
-    session.type_after(&mut w.conn, &typing, NOW).unwrap();
+    session
+        .type_after(&Direct::on(&mut w.conn), &typing, NOW)
+        .unwrap();
 
     assert_eq!(w.record(MINE).state, "working");
 }
@@ -204,7 +210,7 @@ fn a_key_the_session_did_not_take_is_said_in_the_chat_and_sent_once_later() {
         &MockNotifier::new(),
         &chat,
     )
-    .hear(&mut w.conn, "PRJ-9", n, line, NOW);
+    .hear(&Direct::on(&mut w.conn), "PRJ-9", n, line, NOW);
     ChatSession::sweep(
         &w.state_dir,
         &hears(MINE, line, 1),
@@ -246,7 +252,7 @@ fn hear_with_no_live_session_sends_nothing() {
         &MockNotifier::new(),
         &chat,
     )
-    .hear(&mut w.conn, "PRJ-9", 1, "PR Watch: PRJ-9", NOW);
+    .hear(&Direct::on(&mut w.conn), "PRJ-9", 1, "PR Watch: PRJ-9", NOW);
 
     assert_eq!(w.thread(), [] as [Value; 0]);
 }
@@ -505,7 +511,7 @@ fn choose(w: &mut World, sessions: &MockSessions, programs: &MockPrograms, model
         &MockNotifier::new(),
         &chat,
     )
-    .choose(&mut w.conn, model, "high", NOW)
+    .choose(&Direct::on(&mut w.conn), model, "high", NOW)
     .unwrap();
     w.chat = Chat::get(&w.conn, &w.chat.id).unwrap();
 }
@@ -813,7 +819,7 @@ fn a_new_chat_takes_the_chat_row_at_its_first_start_and_keeps_it() {
         &MockNotifier::new(),
         &chat,
     )
-    .start(&mut w.conn, NOW)
+    .start(&Direct::on(&mut w.conn), NOW)
     .unwrap();
 
     let command = started.lock().unwrap()[0].clone();
@@ -1091,20 +1097,15 @@ fn a_chat_attached_to_a_review_session_on_another_cli_uses_that_cli() {
 fn store_closes_open_chips_surface_and_handles_none() {
     let mut w = World::new("store-closes-chips");
     let chat = w.chat.clone();
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let session = ChatSession::of(
+    ChatSession::store(
+        &mut w.conn,
         &w.state_dir,
-        &sessions,
-        &programs,
-        &claude,
-        &notifier,
-        &chat,
-    );
-
-    session
-        .store(&mut w.conn, "No chips yet", &nothing(), NOW)
-        .unwrap();
+        &chat.id,
+        "No chips yet",
+        &nothing(),
+        NOW,
+    )
+    .unwrap();
     assert_eq!(w.thread().len(), 1);
     assert_eq!(w.thread()[0]["text"], "No chips yet");
 
@@ -1132,16 +1133,15 @@ fn store_closes_open_chips_surface_and_handles_none() {
     assert_ne!(w2.thread()[0]["fields"]["closed"], json!(true));
 
     let chat2 = w2.chat.clone();
-    let s2 = ChatSession::of(
+    ChatSession::store(
+        &mut w2.conn,
         &w2.state_dir,
-        &sessions,
-        &programs,
-        &claude,
-        &notifier,
-        &chat2,
-    );
-    s2.store(&mut w2.conn, "First message", &nothing(), NOW + 10)
-        .unwrap();
+        &chat2.id,
+        "First message",
+        &nothing(),
+        NOW + 10,
+    )
+    .unwrap();
     let thread = w2.thread();
     assert_eq!(thread[0]["fields"]["closed"], json!(true));
     assert_eq!(thread[1]["text"], "First message");
@@ -1227,7 +1227,7 @@ fn a_key_for_a_chat_at_a_prompt_is_kept_and_sent_once_after_the_prompt() {
         &MockNotifier::new(),
         &chat,
     )
-    .hear(&mut w.conn, "PRJ-9", n, line, NOW);
+    .hear(&Direct::on(&mut w.conn), "PRJ-9", n, line, NOW);
     session_state(&w, "idle");
     let sessions = hears(MINE, line, 1);
     for at in [NOW + 60, NOW + 120] {

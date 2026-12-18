@@ -100,7 +100,7 @@ fn a_created_ask_is_told_once_to_its_session_with_its_words() {
         .returning(|_, _| Ok(()));
 
     let dir = StateDir::new(&path);
-    let mut told = Told::of(&dir, &sessions, &mut conn);
+    let told = Told::of(&dir, &sessions, &mut conn);
     told.tell(&created);
     told.tell(&created);
 

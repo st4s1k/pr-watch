@@ -1,6 +1,7 @@
 use crate::Error;
 use crate::Heard;
 use prw_core::cli::Cli;
+use prw_sessions::lane::Lane;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -126,29 +127,36 @@ impl Round {
             .map_err(Error::from)
     }
 
+    fn to_send(conn: &Db, key: &str) -> Option<(Vec<Value>, Vec<Value>, String)> {
+        let (questions, marks) = Self::open(conn, key)?;
+        if marks.iter().all(Value::is_null) {
+            return None;
+        }
+        let text = Question::asked(conn, key).unwrap_or_default();
+        Some((questions, marks, text))
+    }
+
     pub(crate) fn send_marked(
-        conn: &mut Db,
+        lane: &impl Lane,
         run: &TicketRun<'_>,
         key: &str,
     ) -> Result<bool, Error> {
-        let Some((questions, marks)) = Self::open(conn, key) else {
+        let Some((questions, marks, text)) = lane.read(|conn| Self::to_send(conn, key))? else {
             return Ok(true);
         };
-        if marks.iter().all(Value::is_null) {
-            return Ok(true);
-        }
-        let text = Question::asked(conn, key).unwrap_or_default();
-        if let Heard::Waits(..) =
-            run.tell(conn, key, &reply_word(key, &composed(&questions, &marks)))?
-        {
+        let word = reply_word(key, &composed(&questions, &marks));
+        if let Heard::Waits(..) = lane.read(|conn| run.tell(conn, key, &word))?? {
             return Ok(false);
         }
         let mut kept = kept_round(&text, &questions, &marks);
         kept["sent"] = json!(true);
-        keep::Keep::on(conn)
-            .note_put(ROUND, key, &kept.to_string())
-            .map(|()| true)
-            .map_err(Error::from)
+        let (key, kept) = (key.to_string(), kept.to_string());
+        lane.write(move |conn| {
+            keep::Keep::on(conn)
+                .note_put(ROUND, &key, &kept)
+                .map(|()| true)
+                .map_err(Error::from)
+        })?
     }
 
     fn kept(conn: &Db, key: &str) -> Option<Kept> {

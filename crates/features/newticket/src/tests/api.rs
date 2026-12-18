@@ -6,7 +6,7 @@ use prw_store::chat::Chat;
 use serde_json::json;
 
 use crate::api::NewTicketApi;
-use crate::world::{creating, made, screen_board, World, BODY, SITE};
+use crate::world::{creating, made, screen_board, World, BODY, NOW, SITE};
 
 fn session_of(w: &mut World) -> prw_types::SessionId {
     let wanted = Record {
@@ -58,10 +58,12 @@ fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
     let before = w.draft().unwrap()["version"].as_i64().unwrap();
     let chat = w.chat.id.clone();
 
-    let empty = w.api().title(&json!({"chat": chat, "summary": "  "}));
-    let typed = w
-        .api()
-        .title(&json!({"chat": chat, "summary": "Add the retry flag, capped"}));
+    let empty = NewTicketApi::title(&mut w.conn, &json!({"chat": chat, "summary": "  "}), NOW);
+    let typed = NewTicketApi::title(
+        &mut w.conn,
+        &json!({"chat": chat, "summary": "Add the retry flag, capped"}),
+        NOW,
+    );
     let after = w.draft().unwrap();
     let changed = w.rows("changed");
     let token = changed.last().unwrap()["fields"]["undo"]
@@ -138,8 +140,8 @@ fn discard_removes_the_draft_and_returns_missing_when_gone() {
     w.titled(&board);
     let chat = w.chat.id.clone();
 
-    let first = w.api().discard(&json!({"chat": chat}));
-    let again = w.api().discard(&json!({"chat": chat}));
+    let first = NewTicketApi::discard(&mut w.conn, &json!({"chat": chat}), NOW);
+    let again = NewTicketApi::discard(&mut w.conn, &json!({"chat": chat}), NOW);
 
     assert_eq!(first.0, 200, "{}", first.1);
     assert_eq!(first.1["ok"], true, "{}", first.1);

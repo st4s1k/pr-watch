@@ -492,4 +492,4 @@ impl AppRuntime {
 
 #[cfg(test)]
 #[path = "tests/runtime.rs"]
-mod tests;
+pub(crate) mod tests;

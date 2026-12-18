@@ -130,14 +130,9 @@ impl Parts<'_> {
             if why.is_empty() {
                 continue;
             }
-            if End::of(
-                self.run.state_dir,
-                self.run.sessions,
-                self.run.programs,
-                self.run.jira,
-            )
-            .close(conn, &session)
-            .is_ok()
+            if End::of(self.run.state_dir, self.run.sessions, self.run.programs)
+                .close(conn, &session)
+                .is_ok()
             {
                 let session_key = session.key.to_string();
                 let mut now = Self::kept(conn, &session_key).unwrap_or_default();
@@ -201,7 +196,6 @@ impl Parts<'_> {
             self.run.programs,
             self.run.claude,
             self.run.notifier,
-            self.run.jira,
         )
         .start(&job)
         {

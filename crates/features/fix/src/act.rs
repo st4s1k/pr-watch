@@ -160,7 +160,7 @@ impl Act<'_> {
     }
 
     fn reap_ended(ctx: &mut Ctx, fixes: Fixes) {
-        End::of(fixes.state_dir, fixes.sessions, fixes.programs, fixes.jira)
+        End::of(fixes.state_dir, fixes.sessions, fixes.programs)
             .reap(ctx.conn)
             .or_log("reap ended sessions");
     }
@@ -527,7 +527,6 @@ impl Act<'_> {
             fixes.programs,
             fixes.claude,
             fixes.notifier,
-            fixes.jira,
         )
         .start(&job)?
         {

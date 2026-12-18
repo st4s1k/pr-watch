@@ -195,7 +195,7 @@ fn reap_answers_trust_question_writes_trust_and_keeps_session_open() {
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
 
     let host = FakeHost::new(&TRUST_SCREEN).with_db(state_dir.db());
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
 
@@ -222,14 +222,14 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
 
     let host = FakeHost::new(&TRUST_SCREEN).with_db(state_dir.db());
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 60));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
     assert_eq!(host.pressed.borrow().len(), 1);
     assert_eq!(*host.restarted.borrow(), 0);
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 120));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
     assert_eq!(host.pressed.borrow().len(), 1);
@@ -243,7 +243,7 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
     );
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 601));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
     assert_eq!(*host.restarted.borrow(), 1);
@@ -267,7 +267,7 @@ fn reap_closes_starting_session_without_trust_question_at_limit() {
 
     let host = FakeHost::new(&["Claude Code v1", "Loading..."]);
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 601));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
 
@@ -303,7 +303,7 @@ fn a_reaped_idle_session_keeps_idle_too_long_as_its_reason() {
         .unwrap();
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100_000));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &FakeHost::new(&[]))
         .unwrap();
 
@@ -345,7 +345,7 @@ fn a_starting_agy_session_whose_transcript_moves_is_not_reaped() {
 
     let host = FakeHost::new(&[]);
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(now));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
 
@@ -395,7 +395,7 @@ fn a_closed_session_is_ended_once_and_its_unnamed_images_are_pruned() {
         .returning(|_| Ok("deleted: sha256:a\nTotal reclaimed space: 1.2GB\n".into()));
 
     let ((), said) = prw_core::log::captured(|| {
-        End::of(&state_dir, &sessions, &programs, None)
+        End::of(&state_dir, &sessions, &programs)
             .close(&mut conn, &session)
             .unwrap();
     });
@@ -419,7 +419,7 @@ fn a_session_start_and_end_write_one_span_each() {
         .expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     let (closed, lines) = prw_core::spans::Spans::caught(&state_dir, || {
-        End::of(&state_dir, &sessions, &quiet_docker(), None).close(&mut conn, &session)
+        End::of(&state_dir, &sessions, &quiet_docker()).close(&mut conn, &session)
     });
     closed.unwrap();
     assert_eq!(lines.len(), 1);
@@ -442,7 +442,7 @@ fn a_prune_that_fails_ends_the_session_all_the_same_and_says_nothing() {
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
 
     let ((), said) = prw_core::log::captured(|| {
-        End::of(&state_dir, &sessions, &quiet_docker(), None)
+        End::of(&state_dir, &sessions, &quiet_docker())
             .close(&mut conn, &session)
             .unwrap();
     });
@@ -483,7 +483,7 @@ fn an_agy_session_whose_window_closed_is_ended() {
         .expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
-    End::of(&state_dir, &sessions, &quiet_docker(), None)
+    End::of(&state_dir, &sessions, &quiet_docker())
         .reap(&mut conn)
         .unwrap();
 
@@ -529,7 +529,7 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
     sessions
         .expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    End::of(&state_dir, &sessions, &quiet_docker(), None)
+    End::of(&state_dir, &sessions, &quiet_docker())
         .close(&mut conn, &closed)
         .unwrap();
     assert!(keep::Keep::on(&conn)
@@ -541,7 +541,7 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
     let host_gone = FakeHost::new(&[]);
     *host_gone.running.borrow_mut() = false;
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &host_gone)
         .unwrap();
     assert!(keep::Keep::on(&conn)
@@ -552,7 +552,7 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
     put_agy(&mut conn, "T-12-plan");
     let host_live = FakeHost::new(&[]);
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100_000));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &host_live)
         .unwrap();
     assert!(keep::Keep::on(&conn)
@@ -579,7 +579,7 @@ fn waiting_agy(conn: &mut Db, cli: prw_core::cli::Cli, began: i64, task: &str) -
 
 fn reap_at(state_dir: &StateDir, conn: &mut Db, host: &FakeHost, now: i64) {
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(now));
-    End::of(state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(conn, host)
         .unwrap();
 }
@@ -704,7 +704,7 @@ fn a_working_session_whose_host_is_slow_to_answer_is_not_ended() {
         id: id.into(),
         why: std::io::Error::new(std::io::ErrorKind::TimedOut, "no answer in 10s"),
     });
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &slow)
         .unwrap();
 
@@ -727,7 +727,7 @@ fn a_session_whose_host_is_still_coming_up_is_not_ended() {
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 45));
     let absent = SilentHost(|id| ClientError::NotRunning(id.into()));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &absent)
         .unwrap();
 
@@ -751,7 +751,7 @@ fn a_starting_session_whose_host_is_gone_past_the_grace_is_ended() {
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
     let absent = SilentHost(|id| ClientError::NotRunning(id.into()));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
         .reap_with(&mut conn, &absent)
         .unwrap();
 
@@ -842,7 +842,7 @@ fn a_session_started_again_while_its_host_goes_keeps_its_folder() {
     host.expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
 
-    End::of(&state_dir, &host, &quiet_docker(), None)
+    End::of(&state_dir, &host, &quiet_docker())
         .close(&mut conn, &session)
         .unwrap();
 
@@ -867,7 +867,7 @@ fn a_normal_end_removes_the_sessions_folder() {
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("hooks.json"), "{}").unwrap();
 
-    End::of(&state_dir, &gone_host(), &quiet_docker(), None)
+    End::of(&state_dir, &gone_host(), &quiet_docker())
         .close(&mut conn, &session)
         .unwrap();
 
@@ -892,7 +892,7 @@ fn a_failed_record_read_in_finish_keeps_the_sessions_folder() {
     .unwrap();
     let session = Record::new(id);
 
-    End::of(&state_dir, &gone_host(), &quiet_docker(), None).finish(&mut conn, &session);
+    End::of(&state_dir, &gone_host(), &quiet_docker()).finish(&mut conn, &session);
 
     assert!(folder.is_dir());
 }
@@ -909,7 +909,7 @@ fn wait_gone_treats_timeout_as_silent_not_gone() {
         })
     });
 
-    let life = End::of(&state_dir, &sessions, &quiet_docker(), None)
+    let life = End::of(&state_dir, &sessions, &quiet_docker())
         .wait_gone(&sid("orders-167-review"), Duration::from_millis(30));
 
     assert_eq!(life, Life::Silent);
@@ -927,7 +927,7 @@ fn overdue_close_logs_when_host_does_not_go() {
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 601));
 
     let ((), said) = prw_core::log::captured(|| {
-        End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+        End::of(&state_dir, &MockSessions::new(), &quiet_docker())
             .reap_with(&mut conn, &host)
             .unwrap();
     });
@@ -998,7 +998,7 @@ fn reap_trust_restart_through_real_host_claims_and_starts_once() {
         .returning(|_, _, _, _| Ok(()));
 
     let docker = quiet_docker();
-    let end = End::of(&state_dir, &sessions, &docker, None);
+    let end = End::of(&state_dir, &sessions, &docker);
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 60));
     end.reap(&mut conn).unwrap();
 
@@ -1029,29 +1029,12 @@ fn seconds_logged_when_the_ticket_moves(conn: &mut Db, state_dir: &StateDir) -> 
 }
 
 #[test]
-fn closing_a_session_calls_jira_not_at_all_and_its_time_is_logged_at_the_tickets_next_move() {
-    let dir = Dir::new("jira-not-asked");
-    let state_dir = StateDir::new(&dir.0);
-    let mut conn = store::open(&state_dir.db()).unwrap();
-    let session = worked_session(&dir, &mut conn, prw_core::cli::Cli::Claude);
-    let silent = prw_core::ticketboard::MockTicketBoard::new();
-    End::of(&state_dir, &gone_host(), &quiet_docker(), Some(&silent))
-        .close(&mut conn, &session)
-        .unwrap();
-
-    assert_eq!(
-        seconds_logged_when_the_ticket_moves(&mut conn, &state_dir),
-        300
-    );
-}
-
-#[test]
 fn time_of_a_session_closed_with_no_board_is_logged_at_the_tickets_next_move() {
     let dir = Dir::new("no-board");
     let state_dir = StateDir::new(&dir.0);
     let mut conn = store::open(&state_dir.db()).unwrap();
     let session = worked_session(&dir, &mut conn, prw_core::cli::Cli::Claude);
-    End::of(&state_dir, &gone_host(), &quiet_docker(), None)
+    End::of(&state_dir, &gone_host(), &quiet_docker())
         .close(&mut conn, &session)
         .unwrap();
 

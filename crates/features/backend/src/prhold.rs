@@ -85,13 +85,7 @@ impl PrHold {
         parts: &dyn BackendParts,
         pr: &PrKey,
     ) -> (bool, String) {
-        let board = parts.board();
-        let end = End::of(
-            state_dir,
-            parts.sessions(),
-            parts.programs(),
-            board.signed_in().then_some(board),
-        );
+        let end = End::of(state_dir, parts.sessions(), parts.programs());
         Self::stop_with(ctx, pr, &end)
     }
 

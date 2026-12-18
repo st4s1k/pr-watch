@@ -130,7 +130,7 @@ impl<'a> Close<'a> {
         if self.blocked(&session, ended).is_some() {
             return Ok(false);
         }
-        End::of(self.state_dir, self.sessions, self.programs, None)
+        End::of(self.state_dir, self.sessions, self.programs)
             .close(ctx.conn, &session)
             .map_err(refused)?;
         let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind.noun);
@@ -206,7 +206,7 @@ impl<'a> Close<'a> {
         {
             return Ok(());
         }
-        End::of(self.state_dir, self.sessions, self.programs, None)
+        End::of(self.state_dir, self.sessions, self.programs)
             .close(ctx.conn, &session)
             .map_err(refused)?;
         log::action(&format!("{key}: {} closed: nothing to answer", session.id));

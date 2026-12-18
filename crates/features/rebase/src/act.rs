@@ -43,7 +43,7 @@ impl Act<'_> {
     pub fn run(&self, round: &mut Round) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
-        prw_sessions::end::End::of(state_dir, self.sessions, self.programs, self.jira)
+        prw_sessions::end::End::of(state_dir, self.sessions, self.programs)
             .reap(ctx.conn)
             .or_log("reap rebase sessions");
         let (Some(git), Some(reads), Some(writes), Some(branches), Some(account)) = (

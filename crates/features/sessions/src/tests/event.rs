@@ -59,7 +59,7 @@ fn agy_start_records_conversation_id_and_sets_working() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "orders-1-review", Kind::Review, "", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-1-review");
+    let event = Event::of(&state_dir, &sessions, &programs, "orders-1-review");
     let out = event
         .apply("start", &json!({"conversationId": "conv-abc"}).to_string())
         .unwrap();
@@ -79,7 +79,7 @@ fn agy_stop_with_fully_idle_false_stays_working() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "orders-2-review", Kind::Review, "", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-2-review");
+    let event = Event::of(&state_dir, &sessions, &programs, "orders-2-review");
     event
         .apply("start", &json!({"conversationId": "conv-2"}).to_string())
         .unwrap();
@@ -106,7 +106,7 @@ fn agy_stop_with_fully_idle_true_sets_idle_and_reads_last_answer() {
     .unwrap();
     insert_agy(&state_dir, "orders-3-review", Kind::Review, "", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-3-review");
+    let event = Event::of(&state_dir, &sessions, &programs, "orders-3-review");
     event
         .apply("start", &json!({"conversationId": "conv-3"}).to_string())
         .unwrap();
@@ -144,7 +144,7 @@ fn agy_stop_with_reply_owed_returns_continue_and_respects_continuation_active() 
     drop(conn);
 
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, None, "chat-1");
+    let event = Event::of(&state_dir, &sessions, &programs, "chat-1");
     let out = event
         .apply(
             "stop",
@@ -181,7 +181,7 @@ fn agy_ask_stores_question_and_tool_or_prompt_clears_it() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "plan-1", Kind::Plan, "T-1", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, None, "plan-1");
+    let event = Event::of(&state_dir, &sessions, &programs, "plan-1");
     let out = event
         .apply(
             "ask",
@@ -224,7 +224,7 @@ fn agy_tool_sets_doing_line_and_records_review_done() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "orders-4-review", Kind::Review, "", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-4-review");
+    let event = Event::of(&state_dir, &sessions, &programs, "orders-4-review");
     let out = event
         .apply(
             "tool",
@@ -274,7 +274,7 @@ fn agy_start_clears_a_stale_asking_note() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "plan-2", Kind::Plan, "T-2", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, None, "plan-2");
+    let event = Event::of(&state_dir, &sessions, &programs, "plan-2");
     event
         .apply(
             "ask",
@@ -366,7 +366,7 @@ fn a_chat_started_with_no_prompt_is_idle_at_its_start_hook() {
 
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
 
-    Event::of(&state_dir, &sessions, &programs, None, "quiet-chat")
+    Event::of(&state_dir, &sessions, &programs, "quiet-chat")
         .apply("start", "{}")
         .unwrap();
 
@@ -391,7 +391,7 @@ fn hook_start_replies_for_both_providers() {
         "T-1",
         "starting",
     );
-    let claude_out = Event::of(&state_dir, &sessions, &programs, None, "c-start")
+    let claude_out = Event::of(&state_dir, &sessions, &programs, "c-start")
         .apply("start", "{}")
         .unwrap();
     assert_eq!(claude_out, "c-start: start\n");
@@ -404,7 +404,7 @@ fn hook_start_replies_for_both_providers() {
         "",
         "starting",
     );
-    let agy_empty = Event::of(&state_dir, &sessions, &programs, None, "a-start-empty")
+    let agy_empty = Event::of(&state_dir, &sessions, &programs, "a-start-empty")
         .apply("start", &json!({"conversationId": "c1"}).to_string())
         .unwrap();
     assert_eq!(agy_empty, "{}\n");
@@ -418,7 +418,7 @@ fn hook_start_replies_for_both_providers() {
         "T-2",
         "starting",
     );
-    let agy_story = Event::of(&state_dir, &sessions, &programs, None, "a-start-story")
+    let agy_story = Event::of(&state_dir, &sessions, &programs, "a-start-story")
         .apply("start", &json!({"conversationId": "c2"}).to_string())
         .unwrap();
     let expected = format!(
@@ -442,13 +442,13 @@ fn hook_ask_replies_for_both_providers() {
         "T-1",
         "starting",
     );
-    let claude_out = Event::of(&state_dir, &sessions, &programs, None, "c-ask")
+    let claude_out = Event::of(&state_dir, &sessions, &programs, "c-ask")
         .apply("ask", "{}")
         .unwrap();
     assert_eq!(claude_out, "c-ask: ask\n");
 
     insert_provider_session(&state_dir, "a-ask", Cli::Agy, Kind::Plan, "T-2", "starting");
-    let agy_out = Event::of(&state_dir, &sessions, &programs, None, "a-ask")
+    let agy_out = Event::of(&state_dir, &sessions, &programs, "a-ask")
         .apply(
             "ask",
             &json!({"toolCall": {"id": "q1", "name": "ask_question", "args": {}}}).to_string(),
@@ -471,7 +471,7 @@ fn hook_stop_replies_for_both_providers() {
         "",
         "working",
     );
-    let claude_out = Event::of(&state_dir, &sessions, &programs, None, "c-stop")
+    let claude_out = Event::of(&state_dir, &sessions, &programs, "c-stop")
         .apply("stop", "{}")
         .unwrap();
     assert_eq!(claude_out, "c-stop: stop\n");
@@ -500,22 +500,21 @@ fn hook_stop_replies_for_both_providers() {
             .unwrap();
         }
     }
-    let claude_owed =
-        Event::of(&state_dir, &sessions, &programs, None, "c-owed").apply("stop", "{}");
+    let claude_owed = Event::of(&state_dir, &sessions, &programs, "c-owed").apply("stop", "{}");
     assert!(matches!(claude_owed, Err(crate::Error::SayInChat(ref id)) if id == "c1"));
 
     insert_provider_session(&state_dir, "a-stop", Cli::Agy, Kind::Review, "", "working");
-    let agy_incomplete = Event::of(&state_dir, &sessions, &programs, None, "a-stop")
+    let agy_incomplete = Event::of(&state_dir, &sessions, &programs, "a-stop")
         .apply("stop", &json!({"fullyIdle": false}).to_string())
         .unwrap();
     assert_eq!(agy_incomplete, "{}\n");
 
-    let agy_idle = Event::of(&state_dir, &sessions, &programs, None, "a-stop")
+    let agy_idle = Event::of(&state_dir, &sessions, &programs, "a-stop")
         .apply("stop", &json!({"fullyIdle": true}).to_string())
         .unwrap();
     assert_eq!(agy_idle, "{}\n");
 
-    let agy_owed = Event::of(&state_dir, &sessions, &programs, None, "a-owed")
+    let agy_owed = Event::of(&state_dir, &sessions, &programs, "a-owed")
         .apply(
             "stop",
             &json!({"fullyIdle": true, "continuationActive": false}).to_string(),
@@ -545,7 +544,7 @@ fn hook_prompt_replies_for_both_providers() {
         "T-1",
         "working",
     );
-    let claude_empty = Event::of(&state_dir, &sessions, &programs, None, "c-prompt-empty")
+    let claude_empty = Event::of(&state_dir, &sessions, &programs, "c-prompt-empty")
         .apply("prompt", "{}")
         .unwrap();
     assert_eq!(claude_empty, "");
@@ -559,7 +558,7 @@ fn hook_prompt_replies_for_both_providers() {
         "T-2",
         "working",
     );
-    let claude_story = Event::of(&state_dir, &sessions, &programs, None, "c-prompt-story")
+    let claude_story = Event::of(&state_dir, &sessions, &programs, "c-prompt-story")
         .apply("prompt", "{}")
         .unwrap();
     assert_eq!(claude_story, "Your story's PRs now:\nPR #2 open");
@@ -572,7 +571,7 @@ fn hook_prompt_replies_for_both_providers() {
         "T-3",
         "working",
     );
-    let agy_out = Event::of(&state_dir, &sessions, &programs, None, "a-prompt")
+    let agy_out = Event::of(&state_dir, &sessions, &programs, "a-prompt")
         .apply("prompt", "{}")
         .unwrap();
     assert_eq!(agy_out, "{}\n");
@@ -601,13 +600,13 @@ fn hook_status_replies_for_both_providers() {
         "working",
     );
     assert_eq!(
-        Event::of(&state_dir, &sessions, &programs, None, "c-status-empty")
+        Event::of(&state_dir, &sessions, &programs, "c-status-empty")
             .apply("status", "{}")
             .unwrap(),
         ""
     );
     assert_eq!(
-        Event::of(&state_dir, &sessions, &programs, None, "a-status-empty")
+        Event::of(&state_dir, &sessions, &programs, "a-status-empty")
             .apply("status", "{}")
             .unwrap(),
         ""
@@ -632,13 +631,13 @@ fn hook_status_replies_for_both_providers() {
         "working",
     );
     assert_eq!(
-        Event::of(&state_dir, &sessions, &programs, None, "c-status-story")
+        Event::of(&state_dir, &sessions, &programs, "c-status-story")
             .apply("status", "{}")
             .unwrap(),
         "PR #3 open\n"
     );
     assert_eq!(
-        Event::of(&state_dir, &sessions, &programs, None, "a-status-story")
+        Event::of(&state_dir, &sessions, &programs, "a-status-story")
             .apply("status", "{}")
             .unwrap(),
         "PR #3 open\n"
@@ -661,13 +660,13 @@ fn hook_ended_replies_for_both_providers() {
         "ended",
     );
     assert_eq!(
-        Event::of(&state_dir, &sessions, &programs, None, "c-ended")
+        Event::of(&state_dir, &sessions, &programs, "c-ended")
             .apply("stop", "{}")
             .unwrap(),
         "c-ended has ended\n"
     );
     assert_eq!(
-        Event::of(&state_dir, &sessions, &programs, None, "c-ended")
+        Event::of(&state_dir, &sessions, &programs, "c-ended")
             .apply("prompt", "{}")
             .unwrap(),
         "Your story's PRs now:\nPR #4 open"
@@ -675,19 +674,19 @@ fn hook_ended_replies_for_both_providers() {
 
     insert_provider_session(&state_dir, "a-ended", Cli::Agy, Kind::Plan, "T-1", "ended");
     assert_eq!(
-        Event::of(&state_dir, &sessions, &programs, None, "a-ended")
+        Event::of(&state_dir, &sessions, &programs, "a-ended")
             .apply("ask", "{}")
             .unwrap(),
         "{\"decision\":\"allow\"}\n"
     );
     assert_eq!(
-        Event::of(&state_dir, &sessions, &programs, None, "a-ended")
+        Event::of(&state_dir, &sessions, &programs, "a-ended")
             .apply("stop", "{}")
             .unwrap(),
         "{}\n"
     );
     assert_eq!(
-        Event::of(&state_dir, &sessions, &programs, None, "a-ended")
+        Event::of(&state_dir, &sessions, &programs, "a-ended")
             .apply("prompt", "{}")
             .unwrap(),
         "{}\n"
@@ -708,7 +707,7 @@ fn tool_hook_without_args_sets_doing_line_and_clears_asking() {
         "T-1",
         "working",
     );
-    let claude = Event::of(&state_dir, &sessions, &programs, None, "c-no-args");
+    let claude = Event::of(&state_dir, &sessions, &programs, "c-no-args");
     claude.apply("ask", "{}").unwrap();
     {
         let conn = store::open(&state_dir.db()).unwrap();
@@ -749,7 +748,7 @@ fn tool_hook_without_args_sets_doing_line_and_clears_asking() {
         "T-2",
         "working",
     );
-    let agy = Event::of(&state_dir, &sessions, &programs, None, "a-no-args");
+    let agy = Event::of(&state_dir, &sessions, &programs, "a-no-args");
     agy.apply(
         "ask",
         &json!({"toolCall": {"id": "q-1", "name": "ask_question"}}).to_string(),
@@ -811,7 +810,7 @@ fn session_start_with_compact_source_adds_line_to_chat() {
         chat.id
     };
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-1-chat");
+    let event = Event::of(&state_dir, &sessions, &programs, "orders-1-chat");
     event
         .apply("start", &json!({"source": "compact"}).to_string())
         .unwrap();
@@ -848,11 +847,11 @@ fn session_start_with_other_source_or_other_session_adds_nothing() {
         chat.id
     };
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let chat_event = Event::of(&state_dir, &sessions, &programs, None, "orders-2-chat");
+    let chat_event = Event::of(&state_dir, &sessions, &programs, "orders-2-chat");
     chat_event
         .apply("start", &json!({"source": "startup"}).to_string())
         .unwrap();
-    let review_event = Event::of(&state_dir, &sessions, &programs, None, "orders-2-review");
+    let review_event = Event::of(&state_dir, &sessions, &programs, "orders-2-review");
     review_event
         .apply("start", &json!({"source": "compact"}).to_string())
         .unwrap();
@@ -874,7 +873,7 @@ fn chat_tool_events_record_done_entries_with_category_target_and_failure() {
         Record::claim(&mut conn, &rec, false).unwrap();
     }
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-9-chat");
+    let event = Event::of(&state_dir, &sessions, &programs, "orders-9-chat");
     event.apply("prompt", "{}").unwrap();
     event
         .apply(
@@ -1012,7 +1011,7 @@ fn review_of(state_dir: &StateDir) -> Record {
 
 fn says(state_dir: &StateDir, word: &str, payload: &Value) -> Value {
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let out = Event::of(state_dir, &sessions, &programs, None, "orders-1-review")
+    let out = Event::of(state_dir, &sessions, &programs, "orders-1-review")
         .apply(word, &payload.to_string())
         .unwrap();
     serde_json::from_str(&out).unwrap()
@@ -1169,7 +1168,7 @@ fn end_event_without_done_restarts_session_once_and_marks_restarted() {
         .returning(|_, _, _, _| Ok(()));
     let programs = MockPrograms::new();
 
-    Event::of(&state_dir, &sessions, &programs, None, "orders-11-review")
+    Event::of(&state_dir, &sessions, &programs, "orders-11-review")
         .apply("end", "{}")
         .unwrap();
 

@@ -10,7 +10,6 @@ use prw_core::git::Git;
 use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
@@ -33,7 +32,6 @@ pub struct Act<'a> {
     pub account: Option<&'a dyn GitHost>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub jira: Option<&'a dyn TicketBoard>,
 }
 
 impl Act<'_> {
@@ -88,7 +86,7 @@ impl Act<'_> {
         state_dir: &StateDir,
         git: &dyn Git,
     ) -> Result<(), Failure> {
-        let hears = SessionsHear::of(state_dir, self.sessions, self.programs, self.jira, git);
+        let hears = SessionsHear::of(state_dir, self.sessions, self.programs, git);
         let settle = SettleWord { hears: &hears };
         for key in PullRequest::free_keys(ctx)? {
             settle.resend(ctx.conn, &key);
@@ -143,7 +141,6 @@ impl Act<'_> {
                 self.branches?,
                 self.sessions,
                 self.programs,
-                self.jira,
             )
             .with_account(self.account),
         )
@@ -175,7 +172,7 @@ impl Act<'_> {
         git: &dyn Git,
         post: Post,
     ) -> Result<(), Failure> {
-        let hears = SessionsHear::of(state_dir, self.sessions, self.programs, self.jira, git);
+        let hears = SessionsHear::of(state_dir, self.sessions, self.programs, git);
         let settle = SettleWord { hears: &hears };
         let due = keep::Replies::on(ctx.conn).keys_due()?;
         Self::on_each(ctx, state_dir, repos, due, |ctx, repo, key| {

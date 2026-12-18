@@ -135,15 +135,9 @@ impl SessionRoutes {
             if Page::job_open(conn, &record) {
                 return Err((409u16, "Its job is still open: use Stop instead.".into()));
             }
-            let board = parts.board();
-            End::of(
-                &state_dir,
-                parts.sessions(),
-                parts.programs(),
-                board.signed_in().then_some(board),
-            )
-            .close(conn, &record)
-            .map_err(|why| (500u16, why.to_string()))
+            End::of(&state_dir, parts.sessions(), parts.programs())
+                .close(conn, &record)
+                .map_err(|why| (500u16, why.to_string()))
         });
         match outcome {
             Ok(Ok(())) => (200, json!({"ok": true})),
@@ -203,8 +197,7 @@ impl SessionRoutes {
                     let parts = &*target.parts;
                     let board = parts.board();
                     let board_opt = board.signed_in().then_some(board);
-                    let reaped =
-                        End::of(state_dir, parts.sessions(), parts.programs(), board_opt).reap(db);
+                    let reaped = End::of(state_dir, parts.sessions(), parts.programs()).reap(db);
                     Pulse::new(
                         db,
                         state_dir,

@@ -69,12 +69,10 @@ impl UsagePress {
             Ok(folder) => folder,
             Err(why) => return refuse(409, why.to_string()),
         };
-        let board = parts.board();
         match Mine::of(
             state_dir,
             parts.sessions(),
             parts.programs(),
-            board.signed_in().then_some(board),
             &folder,
             &prompt,
         )

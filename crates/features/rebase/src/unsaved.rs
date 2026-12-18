@@ -2,7 +2,6 @@ use prw_core::git::{said, Files, Git};
 use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use std::path::PathBuf;
 
 use prw_core::log::{self, OrLog};
@@ -56,7 +55,6 @@ impl Worktree<'_> {
         holder: &prw_types::SessionId,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        jira: Option<&dyn TicketBoard>,
     ) -> Result<bool, Error> {
         let owner = self.owner_kind(ctx);
         let Some(held) = Record::get(ctx.conn, holder)?.filter(|one| {
@@ -67,8 +65,7 @@ impl Worktree<'_> {
         if !Stopped::at(&self.folder(), self.git).holds_no_work_of_its_own() {
             return Ok(false);
         }
-        prw_sessions::end::End::of(self.state_dir, sessions, programs, jira)
-            .close(ctx.conn, &held)?;
+        prw_sessions::end::End::of(self.state_dir, sessions, programs).close(ctx.conn, &held)?;
         log::action(&format!(
             "{}: {holder} closed: the state's session takes the PR",
             self.pr
@@ -81,7 +78,6 @@ impl Worktree<'_> {
         ctx: &mut Ctx,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        jira: Option<&dyn TicketBoard>,
     ) -> Result<String, Error> {
         let Some(holder) = Checkout::session_in(ctx, &self.folder()) else {
             return Ok("nothing holds its folder".into());
@@ -91,7 +87,7 @@ impl Worktree<'_> {
                 "your own session holds its folder: it stays".into(),
             ));
         }
-        if self.made_way(ctx, &holder.id, sessions, programs, jira)? {
+        if self.made_way(ctx, &holder.id, sessions, programs)? {
             return Ok(format!("closed {}", holder.id));
         }
         Ok(format!(

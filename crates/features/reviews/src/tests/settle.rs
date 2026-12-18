@@ -137,7 +137,6 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
         &prw_core::programs::MockPrograms::new(),
         &prw_core::cli::provider::MockProvider::new(),
         &prw_core::notifier::MockNotifier::new(),
-        None,
     )
     .unwrap();
 
@@ -175,7 +174,6 @@ fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
         &prw_core::programs::MockPrograms::new(),
         &prw_core::cli::provider::MockProvider::new(),
         &prw_core::notifier::MockNotifier::new(),
-        None,
     )
     .unwrap();
 

@@ -8,7 +8,6 @@ use prw_core::git::{said, Git};
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::{Answer, Ctx, StagedUnread};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::PrItem;
@@ -93,11 +92,10 @@ impl<'a> Stage<'a> {
         branches: &'a dyn GitHost,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn TicketBoard>,
     ) -> Stage<'a> {
         Stage {
             git,
-            push: Push::of(git, writes, reads, branches, sessions, programs, jira),
+            push: Push::of(git, writes, reads, branches, sessions, programs),
         }
     }
 

@@ -97,7 +97,6 @@ impl Act {
                     parts.programs,
                     parts.claude,
                     parts.notifier,
-                    parts.board,
                 )
             })
             .map(|()| {
@@ -206,13 +205,12 @@ impl Act {
         programs: &dyn Programs,
         claude: &dyn Provider,
         notifier: &dyn Notifier,
-        board: Option<&dyn TicketBoard>,
     ) -> Result<(), Failure> {
-        End::of(state_dir, sessions, programs, board)
+        End::of(state_dir, sessions, programs)
             .reap(ctx.conn)
             .or_log("reap review sessions");
         let hung = Hung::of(state_dir, sessions, programs);
-        let launcher = Launcher::of(state_dir, sessions, programs, claude, notifier, board);
+        let launcher = Launcher::of(state_dir, sessions, programs, claude, notifier);
         PlanLimit::run(ctx, state_dir, &Screen::of(sessions), &hung, &launcher)?;
         hung.run(ctx)?;
         for state in ["running", "paused"] {

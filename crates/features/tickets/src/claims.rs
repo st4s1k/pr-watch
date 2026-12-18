@@ -191,7 +191,7 @@ impl Claims<'_> {
                 ticket.advance(conn, reg, StepEvent::Claimed, &why, BY, now)
             {
                 for session in ticket.sessions(conn) {
-                    prw_sessions::end::End::of(state_dir, sessions, programs, self.run.jira)
+                    prw_sessions::end::End::of(state_dir, sessions, programs)
                         .close(conn, &session)
                         .or_log("close ticket session");
                 }
@@ -215,13 +215,7 @@ impl Claims<'_> {
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
                 autofix::FixOwner::clear_taken(ctx.conn, &pr.key())?;
-                pr.leave_fixing(
-                    &mut ctx,
-                    sessions,
-                    programs,
-                    self.run.jira,
-                    &claimed_why(key),
-                );
+                pr.leave_fixing(&mut ctx, sessions, programs, &claimed_why(key));
             }
         }
         Ok(format!(

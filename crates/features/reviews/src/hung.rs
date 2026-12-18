@@ -99,7 +99,7 @@ impl<'a> Hung<'a> {
             .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
             .filter(|session| session.state != "ended");
         if let Some(session) = session {
-            End::of(self.state_dir, self.sessions, self.programs, None)
+            End::of(self.state_dir, self.sessions, self.programs)
                 .close(ctx.conn, &session)
                 .map_err(usage)?;
             for held in Claim::of_session(ctx.conn, session.id.as_str())? {

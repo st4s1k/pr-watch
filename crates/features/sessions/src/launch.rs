@@ -16,7 +16,6 @@ use prw_core::programs::Programs;
 use prw_core::session::env::DockerEnv;
 use prw_core::session::{env, start, Life};
 use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_store::fable::Fable;
 use prw_store::store;
 use prw_types::prkey::PrKey;
@@ -57,7 +56,6 @@ pub struct Launcher<'a> {
     programs: &'a dyn Programs,
     claude: Option<&'a dyn Provider>,
     notifier: Option<&'a dyn Notifier>,
-    jira: Option<&'a dyn TicketBoard>,
     git: Option<&'a dyn Git>,
 }
 
@@ -68,7 +66,6 @@ impl<'a> Launcher<'a> {
         programs: &'a dyn Programs,
         claude: &'a dyn Provider,
         notifier: &'a dyn Notifier,
-        jira: Option<&'a dyn TicketBoard>,
     ) -> Self {
         Self {
             state_dir,
@@ -76,7 +73,6 @@ impl<'a> Launcher<'a> {
             programs,
             claude: Some(claude),
             notifier: Some(notifier),
-            jira,
             git: None,
         }
     }
@@ -91,7 +87,6 @@ impl<'a> Launcher<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn TicketBoard>,
         id: &SessionId,
         input: &str,
     ) -> Result<(), Error> {
@@ -101,7 +96,6 @@ impl<'a> Launcher<'a> {
             programs,
             claude: None,
             notifier: None,
-            jira,
             git: None,
         }
         .resume_with(id, input)
@@ -120,7 +114,7 @@ impl<'a> Launcher<'a> {
     }
 
     pub(crate) fn end(&self) -> End<'a> {
-        End::of(self.state_dir, self.sessions, self.programs, self.jira)
+        End::of(self.state_dir, self.sessions, self.programs)
     }
 
     pub fn start(&self, job: &Job) -> Result<Started, Error> {

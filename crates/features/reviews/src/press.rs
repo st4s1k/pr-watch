@@ -636,7 +636,7 @@ impl<'a> Press<'a> {
             .filter(|session| session.kind == Kind::Review);
         match session {
             Some(session) => {
-                match End::of(state_dir, self.start.sessions, self.start.programs, None)
+                match End::of(state_dir, self.start.sessions, self.start.programs)
                     .close(ctx.conn, &session)
                 {
                     Ok(()) => Said::new(true, format!("{toast}: its session is closed")),

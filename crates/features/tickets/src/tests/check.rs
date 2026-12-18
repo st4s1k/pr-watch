@@ -510,9 +510,8 @@ fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
         prw_core::cli::provider::MockProvider::new(),
         prw_core::notifier::MockNotifier::new(),
     );
-    let launcher = prw_sessions::launch::Launcher::of(
-        &state_dir, &sessions, &programs, &claude, &notifier, None,
-    );
+    let launcher =
+        prw_sessions::launch::Launcher::of(&state_dir, &sessions, &programs, &claude, &notifier);
     let lines = Check::handover_limited(&mut conn, &launcher, 1_000_000);
 
     match prev_home {

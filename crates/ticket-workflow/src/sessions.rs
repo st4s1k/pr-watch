@@ -141,14 +141,12 @@ impl SessionsWords<'_> {
         };
         let state_dir = self.app.state_dir();
         let adapters = self.app.adapters();
-        let board = adapters.board();
         let started = Launcher::of(
             state_dir,
             adapters.sessions(),
             adapters.programs(),
             adapters.claude(),
             adapters.notifier(),
-            board.signed_in().then_some(board),
         )
         .start(&job)
         .map_err(usage)?;
@@ -169,15 +167,9 @@ impl SessionsWords<'_> {
     pub fn tell(&self, pr: &str, text: &str) -> Reply {
         let (state_dir, mut conn) = (self.app.state_dir(), self.app.open()?);
         let adapters = self.app.adapters();
-        let board = adapters.board();
-        End::of(
-            state_dir,
-            adapters.sessions(),
-            adapters.programs(),
-            board.signed_in().then_some(board),
-        )
-        .reap(&mut conn)
-        .map_err(usage)?;
+        End::of(state_dir, adapters.sessions(), adapters.programs())
+            .reap(&mut conn)
+            .map_err(usage)?;
         let session = Record::of_pr(&conn, pr)
             .map_err(usage)?
             .ok_or_else(|| refused(format!("no session holds {pr}")))?;
@@ -203,9 +195,7 @@ impl SessionsWords<'_> {
             .map_err(usage)?
             .ok_or_else(|| refused(format!("no session {id} is kept")))?;
         let adapters = self.app.adapters();
-        let board = adapters.board();
-        let jira = board.signed_in().then_some(board);
-        let end = End::of(state_dir, adapters.sessions(), adapters.programs(), jira);
+        let end = End::of(state_dir, adapters.sessions(), adapters.programs());
         let went = end.close(&mut conn, &session).and_then(|()| {
             if let Some(ref host) = session.host {
                 if end.wait_gone(host, std::time::Duration::from_secs(30)) != Life::Gone {
@@ -216,7 +206,6 @@ impl SessionsWords<'_> {
                 state_dir,
                 adapters.sessions(),
                 adapters.programs(),
-                jira,
                 &sid,
                 text,
             )

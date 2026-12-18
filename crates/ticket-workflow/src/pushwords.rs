@@ -66,7 +66,6 @@ impl PushWords<'_> {
         let writes = adapters.host_or().map_err(usage)?;
         let reads = adapters.host_or().map_err(usage)?;
         let branches = adapters.host_or().map_err(usage)?;
-        let board = adapters.board();
         let private_review_on = PrAuto::of(ctx.conn, state_dir, &pr.to_string(), "", true).on;
         let staged = Stage::of(
             git,
@@ -75,7 +74,6 @@ impl PushWords<'_> {
             branches,
             adapters.sessions(),
             adapters.programs(),
-            board.signed_in().then_some(board),
         )
         .with_account(adapters.host())
         .run(

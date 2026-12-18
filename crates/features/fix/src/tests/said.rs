@@ -143,7 +143,7 @@ fn pushed(world: &mut World, wanted: &Pushed) {
         (MockGitHost::new(), MockGitHost::new(), MockGitHost::new());
     reads.expect_state().times(1).return_const(PrState::Open);
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs, None);
+    let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs);
     let job = world.job();
     let state_dir = world.state_dir.clone();
     let (outcome, _) = push

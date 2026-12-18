@@ -66,7 +66,6 @@ pub trait BackendParts: Send + Sync {
             account: self.host(),
             sessions: self.sessions(),
             programs: self.programs(),
-            jira: self.jira(),
         }
     }
 

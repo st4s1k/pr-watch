@@ -27,7 +27,7 @@ fn run(world: &mut World, git: &MockGit, writes: &MockGitHost, reads: &MockGitHo
     let state_dir = world.state_dir.clone();
     let (sessions, programs, branches) =
         (MockSessions::new(), MockPrograms::new(), MockGitHost::new());
-    Push::of(git, writes, reads, &branches, &sessions, &programs, None)
+    Push::of(git, writes, reads, &branches, &sessions, &programs)
         .run(&mut world.ctx(NOW), &state_dir, KEY, &job)
         .unwrap();
 }

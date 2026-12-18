@@ -136,7 +136,6 @@ impl<'a> ConflictJob<'a> {
             self.rebases.programs,
             self.rebases.claude,
             self.rebases.notifier,
-            self.rebases.jira,
         );
         let mut started = launcher.start(&job)?;
         let of_conflict = |ctx: &Ctx, id: &prw_types::SessionId| {
@@ -145,13 +144,7 @@ impl<'a> ConflictJob<'a> {
         };
         if let Started::Has(holder) = &started {
             if !of_conflict(ctx, holder)
-                && tree.made_way(
-                    ctx,
-                    holder,
-                    self.rebases.sessions,
-                    self.rebases.programs,
-                    self.rebases.jira,
-                )?
+                && tree.made_way(ctx, holder, self.rebases.sessions, self.rebases.programs)?
             {
                 started = launcher.start(&job)?;
             }

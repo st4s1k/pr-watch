@@ -36,7 +36,6 @@ fn detached_restart_calls_prw_sessions_restart_with_exact_args() {
             &dir,
             &sessions,
             &programs,
-            None,
             &"PRJ-1-billing-plan".parse().unwrap(),
             "Moved to billing.",
         )
@@ -113,7 +112,6 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
             &dir,
             &sessions,
             &programs,
-            None,
             &"PRJ-1-billing-plan".parse().unwrap(),
             "Moved to billing.",
         )

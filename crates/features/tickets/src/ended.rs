@@ -81,7 +81,7 @@ impl Ended<'_> {
         now: i64,
     ) -> Vec<String> {
         let state_dir = self.state_dir;
-        End::of(state_dir, run.sessions, run.programs, run.jira)
+        End::of(state_dir, run.sessions, run.programs)
             .reap(conn)
             .or_log("reap ended sessions");
         let auto = Auto { state_dir };

@@ -8,7 +8,6 @@ use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_store::{keep, store};
 use prw_types::statedir::StateDir;
 use prw_types::{clock, SessionId};
@@ -32,7 +31,6 @@ pub struct Event<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    jira: Option<&'a dyn TicketBoard>,
     id: &'a str,
 }
 
@@ -41,14 +39,12 @@ impl<'a> Event<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        board: Option<&'a dyn TicketBoard>,
         id: &'a str,
     ) -> Self {
         Self {
             state_dir,
             sessions,
             programs,
-            jira: board,
             id,
         }
     }
@@ -407,7 +403,7 @@ impl<'a> Event<'a> {
             Done::keep(conn, id, session.kind, hook, at)?;
         }
         if word == "stop" && session.done_since(conn)? {
-            End::of(state_dir, self.sessions, self.programs, self.jira).close(conn, session)?;
+            End::of(state_dir, self.sessions, self.programs).close(conn, session)?;
         }
         Ok(provider
             .hook_reply(&HookReply::Ok { id, word })
@@ -437,7 +433,6 @@ impl<'a> Event<'a> {
             self.state_dir,
             self.sessions,
             self.programs,
-            self.jira,
             &session.id,
             "",
         )

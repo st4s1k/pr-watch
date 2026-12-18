@@ -121,7 +121,7 @@ impl<'a> Pulse<'a> {
     }
 
     fn end(&self) -> End<'a> {
-        End::of(self.state_dir, self.sessions, self.programs, self.jira)
+        End::of(self.state_dir, self.sessions, self.programs)
     }
 
     fn told(conn: &Db, session: &Record) -> Option<Told> {
@@ -496,7 +496,6 @@ impl<'a> Pulse<'a> {
             self.state_dir,
             self.sessions,
             self.programs,
-            self.jira,
             &session.id,
             &hear,
         ) {

@@ -29,7 +29,6 @@ impl Restart {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        jira: Option<&dyn TicketBoard>,
         id: &prw_types::SessionId,
         text: &str,
     ) -> Result<(), Error> {
@@ -38,9 +37,8 @@ impl Restart {
                 let mut conn = prw_store::store::open(&state_dir.db())?;
                 let session = Record::get(&conn, id)?
                     .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
-                End::of(state_dir, sessions, programs, jira).close(&mut conn, &session)?;
-                Launcher::resume_only(state_dir, sessions, programs, jira, id, text)
-                    .map_err(Error::from)
+                End::of(state_dir, sessions, programs).close(&mut conn, &session)?;
+                Launcher::resume_only(state_dir, sessions, programs, id, text).map_err(Error::from)
             }
             Restart::Detached => programs
                 .prw(
@@ -97,7 +95,6 @@ impl RepoMove<'_> {
             state_dir,
             self.sessions,
             self.programs,
-            self.jira,
             &id,
             &format!("{line} Your folder is now {folder}: go on there."),
         )?;

@@ -177,7 +177,6 @@ impl Check<'_> {
             programs,
             claude,
             notifier,
-            jira,
             branches,
             ..
         } = *run;
@@ -242,7 +241,6 @@ impl Check<'_> {
                 state_dir,
                 sessions,
                 programs,
-                jira,
                 now,
             }
             .run(reg, conn),

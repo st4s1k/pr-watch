@@ -273,7 +273,6 @@ impl<'a> ChatSession<'a> {
             self.programs,
             self.claude,
             self.notifier,
-            None,
         )
         .start_chat(&job, resumed.as_ref(), Self::named(chat))
         {
@@ -436,7 +435,7 @@ impl<'a> ChatSession<'a> {
                 return;
             }
         };
-        End::of(state_dir, sessions, programs, None).finish(&mut conn, record);
+        End::of(state_dir, sessions, programs).finish(&mut conn, record);
     }
 
     pub fn ensure(&self, conn: &mut Db, now: i64) -> Result<(Record, bool), Error> {
@@ -822,7 +821,7 @@ impl<'a> ChatSession<'a> {
             } else if Self::idle_over(chat.last, now) {
                 session.end(conn, IDLE_WHY, now).map(|()| {
                     if let Some(record) = session.unfinished(conn) {
-                        End::of(state_dir, sessions, programs, None).finish(conn, &record);
+                        End::of(state_dir, sessions, programs).finish(conn, &record);
                     }
                 })
             } else {

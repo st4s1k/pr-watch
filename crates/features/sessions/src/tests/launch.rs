@@ -39,7 +39,6 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
             &MockPrograms::new(),
             &MockProvider::new(),
             &MockNotifier::new(),
-            None,
         )
         .read_folders(kind, false);
         for skill in prw_guard::spec(kind).skills {
@@ -61,7 +60,6 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
         &MockPrograms::new(),
         &MockProvider::new(),
         &MockNotifier::new(),
-        None,
     )
     .read_folders(Kind::Fix, false);
     for extra in [
@@ -81,7 +79,6 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
         &MockPrograms::new(),
         &MockProvider::new(),
         &MockNotifier::new(),
-        None,
     )
     .read_folders(Kind::Build, true)
     .into_iter()
@@ -96,8 +93,7 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
         &MockSessions::new(),
         &MockPrograms::new(),
         &MockProvider::new(),
-        &MockNotifier::new(),
-        None,
+        &MockNotifier::new()
     )
     .read_folders(Kind::Review, false)
     .iter()
@@ -114,7 +110,6 @@ fn a_session_reads_the_plugin_folder_of_the_session_only_skills_it_lists() {
         &MockPrograms::new(),
         &MockProvider::new(),
         &MockNotifier::new(),
-        None,
     )
     .read_folders(Kind::Review, false);
     for skill in prw_guard::spec(Kind::Review).skills {
@@ -141,7 +136,6 @@ fn a_chat_session_gets_the_plugin_folder_and_starts_without_the_widget_skill() {
         &MockPrograms::new(),
         &MockProvider::new(),
         &MockNotifier::new(),
-        None,
     )
     .session_skills(Kind::Chat);
 
@@ -196,7 +190,6 @@ fn a_session_s_environment_names_its_kind() {
         &MockPrograms::new(),
         &MockProvider::new(),
         &MockNotifier::new(),
-        None,
     )
     .environment(
         Path::new("/bin/prw"),
@@ -215,7 +208,7 @@ fn session_environment_sets_git_credential_helper_via_git_config_env() {
     let programs = MockPrograms::new();
     let provider = MockProvider::new();
     let notifier = MockNotifier::new();
-    let launcher = Launcher::of(&state, &sessions, &programs, &provider, &notifier, None);
+    let launcher = Launcher::of(&state, &sessions, &programs, &provider, &notifier);
     for (prw, expected_value) in [
         ("/bin/prw", "!'/bin/prw' git-credential"),
         (
@@ -254,7 +247,7 @@ fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_sessio
         MockProvider::new(),
         MockNotifier::new(),
     );
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
     let missing = launcher.first_skill_loads(Kind::Fix, &session);
     assert!(matches!(missing, Err(Error::SkillMissing(name)) if name == "prw:prw-pr-fix"));
     let skill = world.state.session_skills().join("skills/prw-pr-fix");
@@ -278,7 +271,7 @@ fn a_session_that_cannot_start_writes_its_start_span_with_the_result() {
     let blocked = dir.join("not-a-dir");
     std::fs::write(&blocked, "").unwrap();
     let state = StateDir::new(blocked.join("state"));
-    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
     let job = job_of(Kind::Chat, "", "");
     let (started, lines) = prw_core::spans::Spans::caught(&StateDir::new(&dir), || {
         launcher.start_chat(&job, None, "")
@@ -314,7 +307,6 @@ fn settings_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Value {
         &MockPrograms::new(),
         &MockProvider::new(),
         &MockNotifier::new(),
-        None,
     )
     .settings_json(
         Path::new("/bin/prw"),
@@ -403,7 +395,6 @@ fn chat_launch_keeps_the_event_hooks_and_the_mark() {
         &MockPrograms::new(),
         &MockProvider::new(),
         &MockNotifier::new(),
-        None,
     )
     .environment(
         Path::new("/bin/prw"),
@@ -516,7 +507,7 @@ fn a_session_links_a_missing_session_only_skill_from_release_and_starts() {
     let programs = MockPrograms::new();
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
     let work_dir = world.dir.join("work");
     let job = Job {
         kind: Kind::Local,
@@ -546,7 +537,7 @@ fn a_session_whose_release_lacks_its_session_only_skill_still_returns_skill_miss
     let programs = MockPrograms::new();
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
     let work_dir = world.dir.join("work");
     let job = Job {
         kind: Kind::Local,
@@ -584,7 +575,7 @@ fn an_agy_session_links_a_missing_session_only_skill_from_release_and_starts() {
         .returning(|_, _, _, _| Ok(()));
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
     let work_dir = world.dir.join("work");
     let job = Job {
         kind: Kind::Local,
@@ -619,7 +610,7 @@ fn with_claude_code_picked_a_launch_is_todays_command() {
     let state = StateDir::new("/no/such/state");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
     let job = job_of(Kind::Review, "", "201");
     let pick = claude_pick();
     let session = Record {
@@ -667,7 +658,7 @@ fn agy_launch_uses_trusted_workspaces() {
     let state = StateDir::new(dir.to_str().unwrap());
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
     let mut job = job_of(Kind::Review, "", "201");
     job.folder = Some(dir.clone());
     let pick = Pick {
@@ -709,7 +700,7 @@ fn orchestrator_row_passes_orchestrator_settings_without_effort() {
     let state = StateDir::new("/no/such/state");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
     let job = job_of(Kind::Build, "SHOP-1", "");
     let pick = Pick {
         cli: Cli::Agy,
@@ -753,7 +744,7 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
     let state = StateDir::new("/no/such/state");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
 
     let claude_settings = Settings::from(json!({"sessions": {"cli": "claude"}}));
     let job = job_of(Kind::Review, "", "201");
@@ -852,7 +843,7 @@ fn start_resolves_provider_from_signed_in_state_and_records_signed_out_rule_reas
         .returning(|_, _, _, _| Ok(()));
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
 
     let work_dir = world.dir.join("work");
     let job = Job {
@@ -958,7 +949,7 @@ fn continue_from_returns_existing_live_session_without_relaunching_or_removing()
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
 
     let returned = launcher
         .continue_from(&mut conn, &prior, Cli::Agy, "go on")
@@ -1051,7 +1042,7 @@ fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
         });
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
 
     let Started::Started(id) = launcher.start(&job).unwrap() else {
         panic!("expected started");
@@ -1163,7 +1154,7 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
         });
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
 
     let work_dir = world.dir.join("work");
     std::fs::create_dir_all(&work_dir).unwrap();
@@ -1278,7 +1269,7 @@ fn ended_session_in_worktree(name: &str) -> (SessionWorld, SessionId) {
         .returning(|_, _, _, _| Ok(()));
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
     let Started::Started(id) = launcher.start(&job).unwrap() else {
         panic!("expected started");
     };
@@ -1307,7 +1298,7 @@ fn resume_with_gives_up_a_stopped_rebase_before_starting() {
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
     launcher.resume_with(&id, "continue").unwrap();
 }
 
@@ -1331,7 +1322,7 @@ fn resume_with_gives_up_a_stopped_merge_before_starting() {
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
     launcher.resume_with(&id, "continue").unwrap();
 }
 
@@ -1349,7 +1340,7 @@ fn resume_with_refuses_a_dirty_worktree_with_no_live_session() {
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
     let err = launcher.resume_with(&id, "continue").unwrap_err();
     assert!(
         matches!(err, Error::Checkouts(prw_store::CheckoutsError::Unsaved(_))),
@@ -1376,7 +1367,7 @@ fn resume_with_resumes_a_clean_worktree() {
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
     launcher.resume_with(&id, "continue").unwrap();
 }
 
@@ -1399,7 +1390,6 @@ fn a_fix_session_reads_the_clone_of_each_watched_repo_that_exists_and_no_checkou
             &MockPrograms::new(),
             &MockProvider::new(),
             &MockNotifier::new(),
-            None,
         )
         .read_folders(kind, false)
     };
@@ -1434,7 +1424,7 @@ fn a_fix_session_reads_its_story_work_folder_only_and_never_tickets_dir() {
         MockProvider::new(),
         MockNotifier::new(),
     );
-    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
     let mut job = job_of(Kind::Fix, "API-8139", "310");
     job.folder = Some(checkout.clone());
     let options = Options::of(&job, &state, "fix-ops-310", &claude_pick());
@@ -1510,7 +1500,7 @@ fn a_plan_job_gets_its_steps_page() {
         MockProvider::new(),
         MockNotifier::new(),
     );
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
     launcher.start(&plan_job(&world)).unwrap();
     let command = flag.lock().unwrap().clone();
     let at = command
@@ -1540,7 +1530,7 @@ fn a_gone_piece_starts_no_session() {
         MockProvider::new(),
         MockNotifier::new(),
     );
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
     let err = launcher.start(&plan_job(&world)).unwrap_err();
     assert_eq!(
         err.to_string(),
@@ -1580,7 +1570,7 @@ fn a_missing_review_piece_starts_no_review_session() {
         MockProvider::new(),
         MockNotifier::new(),
     );
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
     let err = launcher
         .start(&job_of(Kind::Review, "", "201"))
         .unwrap_err();
@@ -1608,7 +1598,7 @@ fn resume_with_fails_still_running_on_timeout_and_leaves_record_ended() {
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
 
     let err = launcher.resume_with(&id, "continue").unwrap_err();
 
@@ -1630,7 +1620,7 @@ fn resume_with_on_a_working_record_returns_runs_already_and_touches_nothing() {
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
 
     let err = launcher.resume_with(&id, "continue").unwrap_err();
 

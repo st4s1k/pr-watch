@@ -63,7 +63,6 @@ fn stage(world: &mut World, git: &MockGit) -> Result<Staged, Failure> {
             post,
             sessions: &sessions,
             programs: &programs,
-            jira: None,
         },
     };
     let state_dir = world.state_dir.clone();

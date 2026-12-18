@@ -94,7 +94,6 @@ fn run(
         },
         sessions: &sessions,
         programs: &programs,
-        jira: None,
     };
     push.run(&mut world.ctx(NOW), &state_dir, KEY, &job)
 }
@@ -284,7 +283,6 @@ fn held(world: &mut World, git: &MockGit) -> Option<String> {
         post,
         sessions: &sessions,
         programs: &programs,
-        jira: None,
     };
     push.held(&mut world.ctx(NOW), &state_dir, KEY).unwrap()
 }

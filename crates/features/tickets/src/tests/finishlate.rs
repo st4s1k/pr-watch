@@ -134,7 +134,6 @@ fn finishing(minutes: i64, name: &str, session: bool) -> door::Kept {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
-        jira: None,
         now: BEGAN + minutes * 60,
     }
     .run(&reg, &mut conn);
@@ -168,7 +167,6 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_ends_and_the_step_i
         state_dir: &dir,
         sessions: &early_sessions,
         programs: &programs,
-        jira: None,
         now: BEGAN + 119 * 60,
     }
     .run(&reg, &mut conn);
@@ -200,7 +198,6 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_ends_and_the_step_i
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
-        jira: None,
         now: BEGAN + 121 * 60,
     }
     .run(&reg, &mut conn);
@@ -235,7 +232,6 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_ends_and_the_step_i
         state_dir: &dir,
         sessions: &next_sessions,
         programs: &programs,
-        jira: None,
         now: BEGAN + 122 * 60,
     }
     .run(&reg, &mut conn);
@@ -255,7 +251,6 @@ fn a_ticket_at_finishing_with_no_plan_or_build_session_is_over_at_the_next_check
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
-        jira: None,
         now: BEGAN + 60,
     }
     .run(&reg, &mut conn);
@@ -271,7 +266,6 @@ fn a_ticket_at_finishing_with_no_plan_or_build_session_is_over_at_the_next_check
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
-        jira: None,
         now: BEGAN + 125 * 60,
     }
     .run(&reg, &mut conn);

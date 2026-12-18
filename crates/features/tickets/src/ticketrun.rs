@@ -73,7 +73,6 @@ impl TicketRun<'_> {
             self.programs,
             self.claude,
             self.notifier,
-            self.jira,
         )
     }
 
@@ -243,23 +242,9 @@ impl TicketRun<'_> {
                     &session.key.to_string(),
                     text,
                 );
-                session.go_on(
-                    state_dir,
-                    self.sessions,
-                    self.programs,
-                    self.jira,
-                    git,
-                    &text,
-                )
+                session.go_on(state_dir, self.sessions, self.programs, git, &text)
             } else {
-                session.go_on(
-                    state_dir,
-                    self.sessions,
-                    self.programs,
-                    self.jira,
-                    git,
-                    text,
-                )
+                session.go_on(state_dir, self.sessions, self.programs, git, text)
             };
             match said {
                 Ok(()) | Err(prw_sessions::Error::RunsAlready(_)) => Ok(()),
@@ -285,7 +270,7 @@ impl TicketRun<'_> {
             .sessions(conn)
             .iter()
             .filter_map(|session| {
-                End::of(self.state_dir, self.sessions, self.programs, self.jira)
+                End::of(self.state_dir, self.sessions, self.programs)
                     .close(conn, session)
                     .ok()
                     .map(|()| session.id.to_string())
@@ -388,7 +373,6 @@ impl TicketRun<'_> {
                     self.state_dir,
                     self.sessions,
                     self.programs,
-                    self.jira,
                     self.git.ok_or(&GitError::NoGit),
                     session.go_on_words(),
                 ) {
@@ -469,17 +453,10 @@ impl TicketRun<'_> {
         let input = self.build_input(conn, key, &session);
         let input = input.as_str();
         for live in ticket.sessions(conn) {
-            End::of(state_dir, self.sessions, self.programs, self.jira).close(conn, &live)?;
+            End::of(state_dir, self.sessions, self.programs).close(conn, &live)?;
         }
         if session.kind == Kind::Build {
-            Launcher::resume_only(
-                state_dir,
-                self.sessions,
-                self.programs,
-                self.jira,
-                &session.id,
-                input,
-            )?;
+            Launcher::resume_only(state_dir, self.sessions, self.programs, &session.id, input)?;
             return Ok(format!("{key}: building, session {} goes on", session.id));
         }
         let id = self.build_from(&session, input)?;
@@ -579,7 +556,6 @@ impl TicketRun<'_> {
                 self.state_dir,
                 self.sessions,
                 self.programs,
-                self.jira,
                 self.git.ok_or(&GitError::NoGit),
                 text,
             )?;

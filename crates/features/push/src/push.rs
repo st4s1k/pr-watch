@@ -19,7 +19,6 @@ use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{ItemRow, PrItem};
@@ -38,7 +37,6 @@ pub struct Push<'a> {
     pub(crate) post: Post<'a>,
     pub(crate) sessions: &'a dyn Sessions,
     pub(crate) programs: &'a dyn Programs,
-    pub(crate) jira: Option<&'a dyn TicketBoard>,
 }
 
 pub const REBASED_FROM: &str = "rebased-from";
@@ -79,7 +77,6 @@ impl<'a> Push<'a> {
         branches: &'a dyn GitHost,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn TicketBoard>,
     ) -> Push<'a> {
         Push {
             git,
@@ -87,7 +84,6 @@ impl<'a> Push<'a> {
             post: Post::of(writes, reads),
             sessions,
             programs,
-            jira,
         }
     }
 
@@ -227,13 +223,7 @@ impl<'a> Push<'a> {
                         job,
                     );
                     SettleWord {
-                        hears: &SessionsHear::of(
-                            state_dir,
-                            self.sessions,
-                            self.programs,
-                            self.jira,
-                            self.git,
-                        ),
+                        hears: &SessionsHear::of(state_dir, self.sessions, self.programs, self.git),
                     }
                     .after_push(ctx.conn, key, head.as_str(), &ids);
                 }

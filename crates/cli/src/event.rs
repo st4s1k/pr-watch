@@ -13,12 +13,10 @@ pub struct EventWord<'a> {
 
 impl EventWord<'_> {
     pub fn run(&self, id: &str, word: &str) -> Reply {
-        let board = self.adapters.board();
         Event::of(
             self.state_dir,
             self.adapters.sessions(),
             self.adapters.programs(),
-            board.signed_in().then_some(board),
             id,
         )
         .apply(word, &Self::hook_input())

@@ -38,7 +38,6 @@ impl<'a> Fixes<'a> {
             self.branches,
             self.sessions,
             self.programs,
-            self.jira,
         )
         .with_account(self.account)
     }

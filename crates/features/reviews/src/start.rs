@@ -546,7 +546,7 @@ impl<'a> Start<'a> {
         else {
             return Ok(PreLock::None);
         };
-        prw_sessions::end::End::of(self.state_dir, self.sessions, self.programs, None)
+        prw_sessions::end::End::of(self.state_dir, self.sessions, self.programs)
             .reap(ctx.conn)
             .map_err(refused)?;
         for older in Record::holding(
@@ -651,7 +651,6 @@ impl<'a> Start<'a> {
             self.programs,
             self.link,
             self.notifier,
-            None,
         );
         let go = || {
             if resuming {

@@ -296,7 +296,6 @@ impl<'a> Checks<'a> {
             parts.programs,
             parts.claude,
             parts.notifier,
-            parts.jira,
         )
         .start(&job)?
         {

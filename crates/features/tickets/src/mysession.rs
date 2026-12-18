@@ -118,7 +118,6 @@ impl MySession<'_> {
             state_dir,
             self.run.sessions,
             self.run.programs,
-            self.run.jira,
             &folder,
             &prompt,
         )

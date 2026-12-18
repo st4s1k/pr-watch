@@ -134,7 +134,6 @@ impl DraftReady {
                 fixes.state_dir,
                 fixes.sessions,
                 fixes.programs,
-                fixes.jira,
                 &session.id,
                 &text,
             ) {

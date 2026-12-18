@@ -132,7 +132,6 @@ impl Flow<'_> {
             state_dir,
             sessions,
             programs,
-            jira,
             git,
             branches,
             ..
@@ -154,7 +153,6 @@ impl Flow<'_> {
                 state_dir,
                 sessions,
                 programs,
-                jira,
                 now,
             }
             .run(conn, &rows),

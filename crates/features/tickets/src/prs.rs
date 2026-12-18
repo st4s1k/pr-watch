@@ -6,7 +6,6 @@ use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use std::collections::{HashMap, HashSet};
 
 use prw_core::session::Kind;
@@ -147,7 +146,6 @@ impl Pr {
         ctx: &mut Ctx,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        jira: Option<&dyn TicketBoard>,
         why: &str,
     ) {
         let named = self.key();
@@ -161,7 +159,7 @@ impl Pr {
             .or_log("move pr to your call");
         for session in Record::live(ctx.conn).unwrap_or_default() {
             if session.pr == named && session.kind == Kind::Fix {
-                prw_sessions::end::End::of(ctx.state_dir, sessions, programs, jira)
+                prw_sessions::end::End::of(ctx.state_dir, sessions, programs)
                     .close(ctx.conn, &session)
                     .or_log("close fix session");
             }

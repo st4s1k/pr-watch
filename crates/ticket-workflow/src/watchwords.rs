@@ -185,7 +185,6 @@ impl WatchWords<'_> {
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(usage)?;
         let branches = adapters.host_or().map_err(usage)?;
-        let board = adapters.board();
         let mut ctx = self.app.ctx(&mut self.conn);
         let said = Worktree {
             state_dir: self.state_dir,
@@ -193,12 +192,7 @@ impl WatchWords<'_> {
             git,
             branches,
         }
-        .unblock(
-            &mut ctx,
-            adapters.sessions(),
-            adapters.programs(),
-            board.signed_in().then_some(board),
-        )
+        .unblock(&mut ctx, adapters.sessions(), adapters.programs())
         .map_err(usage)?;
         Ok(format!("{key}: {said}\n"))
     }

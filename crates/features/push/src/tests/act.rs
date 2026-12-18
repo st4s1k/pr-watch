@@ -26,7 +26,7 @@ fn the_check_leaves_a_push_another_runner_holds() {
     );
     let state_dir = world.state_dir.clone();
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs, None);
+    let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs);
 
     Act::pushes(&mut world.ctx(NOW), &state_dir, &push).unwrap();
 
@@ -109,7 +109,6 @@ fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
         account: None,
         sessions: &sessions,
         programs: &programs,
-        jira: None,
     };
     let post = Post::of(&writes, &reads);
     act.replies(&mut world.ctx(NOW), &state_dir, &repos, &git, post)
@@ -134,7 +133,6 @@ fn a_held_word_to_a_session_stays_kept_while_a_job_of_its_pr_runs() {
         account: None,
         sessions: &sessions,
         programs: &programs,
-        jira: None,
     };
 
     act.held_words(&mut world.ctx(NOW), &state_dir, &git)
@@ -160,7 +158,7 @@ fn a_check_hands_a_due_push_to_its_job_and_leaves_a_pr_whose_job_runs() {
         let (writes, reads, branches) =
             (MockGitHost::new(), MockGitHost::new(), MockGitHost::new());
         let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-        let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs, None);
+        let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs);
 
         Act::pushes(&mut world.ctx(NOW), &state_dir, &push).unwrap();
 

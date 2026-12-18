@@ -8,7 +8,6 @@ use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
 use prw_store::pass::Pass;
 use prw_store::store::{params, AsRx, Db, Row, SqlError, SqlResult, SqlType};
@@ -185,7 +184,6 @@ impl Record {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        jira: Option<&dyn TicketBoard>,
         git: Result<&dyn Git, &GitError>,
         text: &str,
     ) -> Result<(), Error> {
@@ -201,7 +199,7 @@ impl Record {
                 ));
             }
         }
-        Launcher::resume_only(state_dir, sessions, programs, jira, &self.id, text)
+        Launcher::resume_only(state_dir, sessions, programs, &self.id, text)
     }
 
     fn repo_of_ticket_folder<'a>(folder: &'a str, key: &str) -> &'a str {

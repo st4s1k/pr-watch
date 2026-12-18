@@ -250,7 +250,6 @@ fn settled_and_staged(world: &mut World, mocks: &Mocks) {
         &mocks.branches,
         &mocks.sessions,
         &mocks.programs,
-        None,
     )
     .run(&mut world.ctx(NOW), &state_dir, &pr, None, None, false)
     .unwrap();

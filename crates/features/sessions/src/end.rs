@@ -8,7 +8,6 @@ use prw_core::programs::Programs;
 use prw_core::session::start::READY;
 use prw_core::session::{env, ClientError, Life};
 use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -84,14 +83,7 @@ impl Host for RealHost<'_> {
     }
 
     fn restart(&self, id: &SessionId) -> Result<(), Error> {
-        Launcher::resume_only(
-            self.0.state_dir,
-            self.0.sessions,
-            self.0.programs,
-            self.0.jira,
-            id,
-            "",
-        )
+        Launcher::resume_only(self.0.state_dir, self.0.sessions, self.0.programs, id, "")
     }
 }
 
@@ -99,7 +91,6 @@ pub struct End<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    jira: Option<&'a dyn TicketBoard>,
 }
 
 impl<'a> End<'a> {
@@ -107,13 +98,11 @@ impl<'a> End<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn TicketBoard>,
     ) -> Self {
         Self {
             state_dir,
             sessions,
             programs,
-            jira,
         }
     }
 

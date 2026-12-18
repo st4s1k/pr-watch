@@ -60,7 +60,6 @@ fn check(world: &mut World, git: &MockGit, writes: &MockGitHost, sessions: &Mock
         account: None,
         sessions,
         programs: &programs,
-        jira: None,
     }
     .run(&mut round);
 }

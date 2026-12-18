@@ -1,7 +1,6 @@
 use prw_core::git::Git;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_sessions::sender::{Sender, Sent};
 use std::collections::BTreeMap;
 
@@ -32,7 +31,6 @@ pub struct SessionsHear<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    jira: Option<&'a dyn TicketBoard>,
     git: &'a dyn Git,
 }
 
@@ -41,14 +39,12 @@ impl<'a> SessionsHear<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn TicketBoard>,
         git: &'a dyn Git,
     ) -> SessionsHear<'a> {
         SessionsHear {
             state_dir,
             sessions,
             programs,
-            jira,
             git,
         }
     }
@@ -66,7 +62,6 @@ impl Hears for SessionsHear<'_> {
             self.state_dir,
             self.sessions,
             self.programs,
-            self.jira,
             Ok(self.git),
             text,
         )?)

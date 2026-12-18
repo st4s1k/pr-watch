@@ -241,7 +241,7 @@ fn stop_closes_only_the_session_of_the_state_it_left() {
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
-    let end = End::of(&dir, &sessions, &programs, None);
+    let end = End::of(&dir, &sessions, &programs);
     let mut ctx = Ctx {
         conn: &mut conn,
         state_dir: &dir,
@@ -361,7 +361,7 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
-    let end = End::of(&dir, &sessions, &programs, None);
+    let end = End::of(&dir, &sessions, &programs);
     let mut ctx = Ctx {
         conn: &mut conn,
         state_dir: &dir,
@@ -494,7 +494,7 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
-    let end = End::of(&dir, &sessions, &programs, None);
+    let end = End::of(&dir, &sessions, &programs);
     let mut ctx = Ctx {
         conn: &mut conn,
         state_dir: &dir,
@@ -619,7 +619,7 @@ fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
-    let end = End::of(&dir, &sessions, &programs, None);
+    let end = End::of(&dir, &sessions, &programs);
     let mut ctx = Ctx {
         conn: &mut conn,
         state_dir: &dir,

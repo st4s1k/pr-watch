@@ -37,14 +37,7 @@ fn your_session_with_no_conversation_kept_starts_anew_not_with_resume() {
         Ok(())
     });
     let programs = MockPrograms::new();
-    let mine = Mine::of(
-        &state,
-        &sessions,
-        &programs,
-        None,
-        &folder,
-        "let's work on PRJ-1",
-    );
+    let mine = Mine::of(&state, &sessions, &programs, &folder, "let's work on PRJ-1");
 
     let id = mine.open_ticket("PRJ-1", "orders").unwrap();
     let mut conn = store::open(&state.db()).unwrap();
@@ -92,14 +85,7 @@ fn your_session_with_a_kept_conversation_resumes_it() {
         Ok(())
     });
     let programs = MockPrograms::new();
-    let mine = Mine::of(
-        &state,
-        &sessions,
-        &programs,
-        None,
-        &folder,
-        "let's work on PRJ-2",
-    );
+    let mine = Mine::of(&state, &sessions, &programs, &folder, "let's work on PRJ-2");
 
     let id = mine.open_ticket("PRJ-2", "orders").unwrap();
     let mut conn = store::open(&state.db()).unwrap();

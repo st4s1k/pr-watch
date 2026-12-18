@@ -208,7 +208,7 @@ fn kept(conn: &Db) -> Record {
 
 fn prompt_hook(dir: &StateDir) -> String {
     let (sessions, programs) = (MockSessions::new(), prw_core::programs::MockPrograms::new());
-    crate::event::Event::of(dir, &sessions, &programs, None, "fix-orders-167")
+    crate::event::Event::of(dir, &sessions, &programs, "fix-orders-167")
         .apply("prompt", r#"{"conversationId": "conv-1"}"#)
         .unwrap()
 }

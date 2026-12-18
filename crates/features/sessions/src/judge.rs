@@ -168,7 +168,6 @@ impl Judge<'_> {
             self.programs,
             self.claude,
             self.notifier,
-            self.jira,
         )
         .start(&job)?
         {
@@ -215,8 +214,7 @@ impl Judge<'_> {
         let session = self.live(id)?;
         if session.restarted {
             self.moved(&session, "stuck again after a restart: Your call", now);
-            End::of(self.state_dir, self.sessions, self.programs, self.jira)
-                .close(self.conn, &session)?;
+            End::of(self.state_dir, self.sessions, self.programs).close(self.conn, &session)?;
             return Ok(Resumed::YourCall);
         }
         let again = Change {
@@ -226,13 +224,11 @@ impl Judge<'_> {
         };
         Record::change(self.conn, &session.id, &again, now)?;
         self.moved(&session, "closed and started again", now);
-        End::of(self.state_dir, self.sessions, self.programs, self.jira)
-            .close(self.conn, &session)?;
+        End::of(self.state_dir, self.sessions, self.programs).close(self.conn, &session)?;
         Launcher::resume_only(
             self.state_dir,
             self.sessions,
             self.programs,
-            self.jira,
             &session.id,
             session.go_on_words(),
         )?;
@@ -242,8 +238,7 @@ impl Judge<'_> {
     pub fn close(&mut self, id: &str, why: &str, now: i64) -> Result<Record, Error> {
         let session = self.live(id)?;
         self.moved(&session, &format!("closed: {why}"), now);
-        End::of(self.state_dir, self.sessions, self.programs, self.jira)
-            .close(self.conn, &session)?;
+        End::of(self.state_dir, self.sessions, self.programs).close(self.conn, &session)?;
         Ok(session)
     }
 

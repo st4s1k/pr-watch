@@ -3,18 +3,15 @@ pub struct Redact<'a>(pub &'a str);
 impl Redact<'_> {
     pub const BLANK: &str = "<secret>";
 
-    const TOKENS: [(&str, usize); 10] = [
-        ("ghp_", 16),
-        ("gho_", 16),
-        ("ghu_", 16),
-        ("ghs_", 16),
-        ("ghr_", 16),
-        ("github_pat_", 20),
-        ("xox", 10),
-        ("ATATT", 16),
-        ("sk-ant-", 16),
-        ("AIza", 20),
-    ];
+    const TOKENS: &str =
+        "ghp_:16 gho_:16 ghu_:16 ghs_:16 ghr_:16 github_pat_:20 xox:10 ATATT:16 sk-ant-:16 AIza:20";
+
+    fn tokens() -> impl Iterator<Item = (&'static str, usize)> {
+        Self::TOKENS.split(' ').filter_map(|entry| {
+            let (prefix, least) = entry.split_once(':')?;
+            Some((prefix, least.parse().ok()?))
+        })
+    }
 
     const SECRET_KEYS: [&str; 6] = [
         "password", "passwd", "secret", "token", "api_key", "api-key",
@@ -102,7 +99,7 @@ impl Redact<'_> {
     }
 
     fn blank_tokens(word: &mut String) {
-        for (start, least) in Self::TOKENS {
+        for (start, least) in Self::tokens() {
             let mut from = 0;
             while let Some(rel) = word[from..].find(start) {
                 let at = from + rel;

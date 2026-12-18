@@ -101,3 +101,33 @@ fn a_token_after_a_token_start_that_is_too_short_is_still_blanked() {
         "ghp_**<secret>"
     );
 }
+
+#[test]
+fn the_token_table_keeps_its_ten_prefixes_and_lengths() {
+    let table: Vec<(&str, usize)> = Redact::tokens().collect();
+    assert_eq!(
+        table,
+        [
+            ("ghp_", 16),
+            ("gho_", 16),
+            ("ghu_", 16),
+            ("ghs_", 16),
+            ("ghr_", 16),
+            ("github_pat_", 20),
+            ("xox", 10),
+            ("ATATT", 16),
+            ("sk-ant-", 16),
+            ("AIza", 20),
+        ]
+    );
+}
+
+#[test]
+fn every_prefix_in_the_table_is_followed_by_a_char_no_token_holds() {
+    for entry in Redact::TOKENS.split(' ') {
+        let (prefix, _) = entry.split_once(':').unwrap();
+        let after = Redact::TOKENS.find(entry).unwrap() + prefix.len();
+        let next = Redact::TOKENS[after..].chars().next().unwrap();
+        assert!(!Redact::token_char(next), "{prefix} is followed by {next}");
+    }
+}

@@ -18,20 +18,20 @@ use prw_window::status::{
 use prw_window::tickets::Tickets;
 
 fn errors_state(state: &mut State, open: usize, worst: Option<&str>) {
-    state.errors.answer = Some(ErrorsAnswer {
+    state.errors.set_answer(Some(ErrorsAnswer {
         summary: Summary {
             open,
             worst: worst.map(String::from),
         },
         errors: Vec::new(),
-    });
+    }));
 }
 
 fn sessions_state(state: &mut State, rogue: usize) {
-    state.sessions.answer = Some(SessionsAnswer {
+    state.sessions.set_answer(Some(SessionsAnswer {
         rogue,
         ..SessionsAnswer::default()
-    });
+    }));
 }
 
 fn jira_state(state: &mut State, last_read: &str) {
@@ -159,7 +159,7 @@ fn info_guard_refusals_do_not_inflate_status_but_stay_visible_in_errors() {
     )
     .expect("valid errors answer");
     let mut state = State::new();
-    state.errors.answer = Some(answer.clone());
+    state.errors.set_answer(Some(answer.clone()));
     assert_eq!(problems(&state), []);
     assert_eq!(count_and_tone(&problems(&state), None), (0, Tone::Plain));
     assert_eq!(StatusButton::button_label(0), "Status");
@@ -409,7 +409,11 @@ fn top_bar_standard_after_pictures() {
         harness.state_mut().state.jira_signed_in = true;
         harness.state_mut().state.read_at = Some(1000.0);
         harness.state_mut().state.panel.answer = Some(panel.clone());
-        harness.state_mut().state.errors.answer = Some(errors.clone());
+        harness
+            .state_mut()
+            .state
+            .errors
+            .set_answer(Some(errors.clone()));
         sessions_state(&mut harness.state_mut().state, 0);
         jira_state(&mut harness.state_mut().state, "Jira did not answer 02:00");
         let look = prw_window::appearance::Appearance {

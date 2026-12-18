@@ -1,6 +1,7 @@
 use crate::chattext::{ChatText, ChatView};
 use crate::myprs::null_default;
 use crate::prw::Prw;
+use crate::reading::Reading;
 use eframe::egui::{
     self, text::LayoutJob, Context, Frame, Id, Margin, Modal, RichText, Role, ScrollArea, Sense,
     Ui, WidgetInfo,
@@ -10,7 +11,7 @@ use prw_ui::icons::Icon;
 use prw_ui::theme::{self, semibold};
 use serde::Deserialize;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -164,26 +165,15 @@ impl UpdateState {
 
     pub fn poll(&mut self, prw: &dyn Prw) {
         if let Some(receiver) = &self.reading {
-            match receiver.try_recv() {
-                Ok(result) => {
-                    self.reading = None;
-                    if let Ok(answer) = result {
-                        self.answer = Some(answer);
-                    }
+            if let Some(outcome) = Reading::<Result<UpdateLine, String>>::recv_raw(receiver) {
+                self.reading = None;
+                if let Some(Ok(answer)) = outcome {
+                    self.answer = Some(answer);
                 }
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => self.reading = None,
             }
         }
         if let Install::Running(receiver) = &self.install {
-            let done = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => {
-                    Some(Err("The update ended without an answer".into()))
-                }
-            };
-            if let Some(result) = done {
+            if let Some(result) = Reading::recv(receiver, "The update") {
                 self.install = Install::Done(match result {
                     Ok(done) => {
                         if let Some(app) = done.installed_app {

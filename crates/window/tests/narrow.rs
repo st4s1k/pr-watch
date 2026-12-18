@@ -28,7 +28,7 @@ fn my_prs_state() -> State {
     let data = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
     state.selected = data.band.cards.first().map(|c| c.key.clone());
     state.my_prs = Some(data);
-    state.merged.answer = Some(merged_world());
+    state.merged.set_answer(Some(merged_world()));
     state
 }
 
@@ -51,7 +51,7 @@ impl ReviewsFixture {
             });
         }
         let mut reviews = ReviewsState::default();
-        reviews.answer = Some(world);
+        reviews.set_answer(Some(world));
         if let Some(key) = picked {
             reviews.pick(key);
         }
@@ -208,8 +208,7 @@ fn a_merged_row_starts_where_a_my_prs_row_does() {
     let state = my_prs_state();
     let merged_title = state
         .merged
-        .answer
-        .as_ref()
+        .answer()
         .unwrap()
         .list(Which::Mine)
         .unwrap()
@@ -764,7 +763,7 @@ fn slow_my_prs_state() -> State {
 
 fn slow_reviews_fixture() -> ReviewsFixture {
     let mut fixture = ReviewsFixture::new(Some("api#212"), false);
-    if let Some(answer) = fixture.reviews.answer.as_mut() {
+    if let Some(answer) = fixture.reviews.answer_mut() {
         let row = &mut answer.band.bands[0].rows[0];
         row.repo = "payments-api".into();
         row.checks = prw_window::reviews::Checks::Red;
@@ -919,7 +918,7 @@ fn slow_repo_age_shows_on_narrow_and_wide_rows_and_hovers_and_clears() {
     assert!(detail_harness.query_by_label("read 12 min ago").is_some());
 
     let mut rev_empty = slow_reviews_fixture();
-    if let Some(answer) = rev_empty.reviews.answer.as_mut() {
+    if let Some(answer) = rev_empty.reviews.answer_mut() {
         let row = &mut answer.band.bands[0].rows[0];
         row.author.clear();
         row.author_name.clear();
@@ -1020,7 +1019,7 @@ fn slow_repo_age_pictures() {
 #[test]
 fn review_detail_with_long_author_and_tag_keeps_age_inside_pane() {
     let mut fixture = slow_reviews_fixture();
-    if let Some(answer) = fixture.reviews.answer.as_mut() {
+    if let Some(answer) = fixture.reviews.answer_mut() {
         let row = &mut answer.band.bands[0].rows[0];
         row.card = None;
         row.author_name = "Alexander Bartholomew-Montgomery".into();
@@ -1172,7 +1171,7 @@ fn tight_narrow_and_wide_my_prs_rows_keep_age_and_link_inside_buttons() {
 #[test]
 fn narrow_review_row_with_long_repo_keeps_link_and_age_inside_row() {
     let mut fixture = slow_reviews_fixture();
-    if let Some(answer) = fixture.reviews.answer.as_mut() {
+    if let Some(answer) = fixture.reviews.answer_mut() {
         let row = &mut answer.band.bands[0].rows[0];
         row.repo = "ledger-reporting-checkout-frontend".into();
         row.number = prw_types::PrNumber::new(182);

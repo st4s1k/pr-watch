@@ -97,7 +97,7 @@ fn my_prs_state() -> State {
     }
     state.selected = data.band.cards.first().map(|c| c.key.clone());
     state.my_prs = Some(data);
-    state.merged.answer = Some(merged_world());
+    state.merged.set_answer(Some(merged_world()));
     state
 }
 
@@ -146,7 +146,7 @@ fn reviews_pane_has_no_collisions_across_width_matrix() {
     fix_clock();
     for width in WIDTHS {
         let mut reviews = ReviewsState::default();
-        reviews.answer = Some(cards_world());
+        reviews.set_answer(Some(cards_world()));
         let folds = Folds::default();
         let merged = MergedState::default();
         let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
@@ -341,7 +341,7 @@ fn errors_pane_has_no_collisions_across_width_matrix() {
     let answer = ErrorsAnswer::parse(ERRORS_WORLD).expect("valid errors fixture");
     for width in WIDTHS {
         let mut state = ErrorsState::default();
-        state.answer = Some(answer.clone());
+        state.set_answer(Some(answer.clone()));
         state.health.answer = Some(Health {
             at: "2026-11-23T14:41:00Z".into(),
             when: "14:41".into(),

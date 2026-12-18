@@ -1,9 +1,10 @@
 use crate::busyask::BusyQuestion;
 use crate::prw::{CardAction, Told};
 use crate::raise::Raise;
+use crate::reading::Reading;
 use crate::reviewnow::Pressed;
 use std::collections::BTreeMap;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Control {
@@ -112,20 +113,14 @@ pub trait Flight {
 
 impl<T: Into<Heard>> Flight for Receiver<Result<T, String>> {
     fn land(&self) -> Option<Result<Heard, String>> {
-        match self.try_recv() {
-            Ok(result) => Some(result.map(Into::into)),
-            Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => {
-                Some(Err("Card action ended without an answer".to_string()))
-            }
-        }
+        Reading::recv(self, "Card action").map(|result| result.map(Into::into))
     }
 }
 
 impl Flight for Receiver<Told> {
     fn land(&self) -> Option<Result<Heard, String>> {
-        match self.try_recv() {
-            Ok(told) => Some(match Raise::of(&told) {
+        Reading::<Told>::recv_raw(self).map(|outcome| match outcome {
+            Some(told) => match Raise::of(&told) {
                 Some(ask) => Ok(Heard::Raise(Box::new(ask))),
                 None if told.body["ask"].is_object() => {
                     let ask = &told.body["ask"];
@@ -137,12 +132,9 @@ impl Flight for Receiver<Told> {
                 }
                 None if told.ok => Ok(Heard::Words(told.message())),
                 None => Err(told.message()),
-            }),
-            Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => {
-                Some(Err("The press ended without an answer".to_string()))
-            }
-        }
+            },
+            None => Err("The press ended without an answer".to_string()),
+        })
     }
 }
 

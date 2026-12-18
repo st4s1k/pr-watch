@@ -271,7 +271,7 @@ impl Bars<'_> {
         if !self.app.frame.dev_tools_on() || max_width <= 0.0 {
             return;
         }
-        let read_on = self.app.state.usage.answer.as_ref().is_none_or(|a| a.read);
+        let read_on = self.app.state.usage.answer().is_none_or(|a| a.read);
         let Some(line) = self.app.state.dev_panes.claude_usage_line(read_on) else {
             return;
         };
@@ -1095,7 +1095,7 @@ impl Bars<'_> {
     pub fn tool_label_and_badge(&self, tool: Tool) -> (Cow<'static, str>, Option<(String, Tone)>) {
         let plain = Cow::Borrowed(tool.pane().title());
         match tool {
-            Tool::Sessions => match &self.app.state.sessions.answer {
+            Tool::Sessions => match self.app.state.sessions.answer() {
                 Some(answer) if answer.rogue > 0 => (
                     Cow::Owned(answer.count_name()),
                     Some((answer.rogue.to_string(), Tone::Red)),
@@ -1164,7 +1164,7 @@ impl Bars<'_> {
                         if plan.show_dev {
                             self.dev_source(ui);
                         }
-                        let answer = self.app.state.queue.answer.as_ref();
+                        let answer = self.app.state.queue.answer();
                         let bars = answer
                             .into_iter()
                             .flat_map(|a| {
@@ -1244,7 +1244,7 @@ impl Bars<'_> {
             }
         };
         let mut queues_shown = 0;
-        if let Some(answer) = self.app.state.queue.answer.as_ref() {
+        if let Some(answer) = self.app.state.queue.answer() {
             for queue in answer
                 .queues
                 .iter()

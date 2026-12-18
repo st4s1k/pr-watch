@@ -1,9 +1,10 @@
 use crate::adfmark::AdfMark;
 use crate::chattext::{Block, ChatText};
 use crate::prw::Prw;
+use crate::reading::Reading as PollReading;
 use serde::Deserialize;
 use serde_json::Value;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
@@ -94,12 +95,8 @@ impl ExpandView {
         let Some(receiver) = &self.reading else {
             return;
         };
-        let result = match receiver.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => {
-                Err("Reading the comments ended without an answer".into())
-            }
+        let Some(result) = PollReading::recv(receiver, "Reading the comments") else {
+            return;
         };
         self.reading = None;
         self.comments = Some(result.map(|mut all| {

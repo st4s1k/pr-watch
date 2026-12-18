@@ -1,11 +1,12 @@
 use crate::prw::Prw;
+use crate::reading::Reading;
 use crate::settings::Settings;
 use eframe::egui::{RichText, TextEdit, Ui};
 use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::collections::BTreeMap;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TokenResult {
@@ -39,12 +40,8 @@ impl GithubTokens {
         let mut landed = false;
         let hosts: Vec<String> = self.saving.keys().cloned().collect();
         for host in hosts {
-            let answer = match self.saving[&host].try_recv() {
-                Ok(answer) => answer,
-                Err(TryRecvError::Empty) => continue,
-                Err(TryRecvError::Disconnected) => {
-                    Err("Saving the token ended without an answer".into())
-                }
+            let Some(answer) = Reading::recv(&self.saving[&host], "Saving the token") else {
+                continue;
             };
             self.saving.remove(&host);
             match answer {

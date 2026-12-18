@@ -1,9 +1,10 @@
 use crate::draft::{Draft, Said};
 use crate::prw::{Prw, Told};
 use crate::query::Query;
+use crate::reading::Reading;
 use serde_json::{json, Value};
 use std::collections::HashSet;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 const READ_EVERY: f64 = 3.0;
@@ -119,24 +120,16 @@ impl DraftState {
 
     pub fn poll(&mut self, prw: &dyn Prw, chat: Option<&str>, now: f64, shown: bool) {
         if let Some(receiver) = &self.reading {
-            let told = match receiver.try_recv() {
-                Ok(told) => Some(told),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Told::failed("")),
-            };
-            if let Some(told) = told {
+            if let Some(outcome) = Reading::<Told>::recv_raw(receiver) {
+                let told = outcome.unwrap_or_else(|| Told::failed(""));
                 self.reading = None;
                 self.next = now + READ_EVERY;
                 self.took(&told);
             }
         }
         if let Some((_, receiver)) = &self.pressing {
-            let told = match receiver.try_recv() {
-                Ok(told) => Some(told),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Told::failed("Jira did not answer")),
-            };
-            if let Some(told) = told {
+            if let Some(outcome) = Reading::<Told>::recv_raw(receiver) {
+                let told = outcome.unwrap_or_else(|| Told::failed("Jira did not answer"));
                 if let Some((doing, _)) = self.pressing.take() {
                     self.answered(&doing, &told);
                 }

@@ -124,13 +124,13 @@ fn line_is_absent_when_source_is_not_claude_subscription_or_read_is_off() {
         .set_board(Board::new(board_with_subscription(&usage, true)));
     let mut off = usage_world();
     off.read = false;
-    harness.state_mut().state.usage.answer = Some(off);
+    harness.state_mut().state.usage.set_answer(Some(off));
     harness.run_steps(4);
     assert!(harness.query_by_label_contains("week 64 %").is_none());
 
     let mut on = usage_world();
     on.read = true;
-    harness.state_mut().state.usage.answer = Some(on);
+    harness.state_mut().state.usage.set_answer(Some(on));
     harness.run_steps(4);
     assert!(harness.query_by_label_contains("week 64 %").is_some());
 }
@@ -138,7 +138,7 @@ fn line_is_absent_when_source_is_not_claude_subscription_or_read_is_off() {
 #[test]
 fn narrow_bar_keeps_error_words_whole_shrinks_line_and_press_opens_usage() {
     let mut harness = open_window("usage-line-narrow.json", vec2(600.0, 720.0));
-    harness.state_mut().state.queue.answer = None;
+    harness.state_mut().state.queue.set_answer(None);
     let usage = sample_usage(64.0, 64.0);
     harness
         .state_mut()

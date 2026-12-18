@@ -1,4 +1,5 @@
 use crate::prw::Prw;
+use crate::reading::Reading;
 use crate::settings::{SettingsAsk, SettingsState};
 use eframe::egui::{self, vec2, Context, RichText, Sense, Ui};
 use num_traits::ToPrimitive;
@@ -6,7 +7,7 @@ use prw_ui::controls::{self, Barred};
 use prw_ui::theme;
 use prw_ui::themes::{Mode, Scheme};
 use serde_json::{json, Value};
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Appearance {
@@ -90,33 +91,26 @@ impl AppearanceState {
 
     pub fn poll(&mut self) {
         if let Some(rx) = self.reading.take() {
-            match rx.try_recv() {
-                Ok(Ok(look)) => {
+            match Reading::recv(&rx, "Reading the look") {
+                Some(Ok(look)) => {
                     if self.keeping.is_none() {
                         self.look = look;
                     }
                     self.loaded = true;
                     self.read_failed = None;
                 }
-                Ok(Err(why)) => self.read_failed = Some(why),
-                Err(TryRecvError::Empty) => self.reading = Some(rx),
-                Err(TryRecvError::Disconnected) => {
-                    self.read_failed = Some("Reading the look ended without an answer".into());
-                }
+                Some(Err(why)) => self.read_failed = Some(why),
+                None => self.reading = Some(rx),
             }
         }
         if let Some((before, rx)) = self.keeping.take() {
-            match rx.try_recv() {
-                Ok(Ok(_)) => {}
-                Ok(Err(why)) => {
+            match Reading::recv(&rx, "Keeping the look") {
+                Some(Ok(_)) => {}
+                Some(Err(why)) => {
                     self.look = before;
                     self.refusal = Some(why);
                 }
-                Err(TryRecvError::Empty) => self.keeping = Some((before, rx)),
-                Err(TryRecvError::Disconnected) => {
-                    self.look = before;
-                    self.refusal = Some("Keeping the look ended without an answer".into());
-                }
+                None => self.keeping = Some((before, rx)),
             }
         }
     }

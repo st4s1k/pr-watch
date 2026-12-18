@@ -1,10 +1,10 @@
 use crate::myprs::{null_default, FoldPress};
 use crate::prw::Prw;
 use crate::raise::Raise;
+use crate::reading::Reading;
 use crate::reviews::Held;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
-use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -175,27 +175,34 @@ impl QueueAnswer {
     }
 }
 
-type Reading = Receiver<Result<QueueAnswer, String>>;
-
 #[derive(Default)]
 pub struct QueueState {
-    pub answer: Option<QueueAnswer>,
-    pub failed: Option<String>,
     pub raising: Option<Raise>,
-    reading: Option<Reading>,
-    again: bool,
+    reading: Reading<QueueAnswer>,
     was_shown: bool,
 }
 
 impl QueueState {
+    pub fn answer(&self) -> Option<&QueueAnswer> {
+        self.reading.answer()
+    }
+
+    pub fn failed(&self) -> Option<&str> {
+        self.reading.failed()
+    }
+
+    pub fn set_answer(&mut self, answer: Option<QueueAnswer>) {
+        self.reading.set_answer(answer);
+    }
+
     pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
+        self.reading.is_reading()
     }
 
     fn ask(&mut self, prw: &dyn Prw) {
-        if self.reading.is_none() {
-            self.again = false;
-            self.reading = Some(prw.queue());
+        if !self.reading.is_reading() {
+            self.reading
+                .replace_as("Reading the Review queue", prw.queue());
         }
     }
 
@@ -211,40 +218,17 @@ impl QueueState {
     }
 
     pub fn refresh(&mut self, prw: &dyn Prw) {
-        self.again = true;
+        self.reading.mark_again();
         self.ask(prw);
     }
 
     pub fn read_after_press(&mut self, prw: &dyn Prw) {
-        self.reading = None;
+        self.reading.cancel();
         self.refresh(prw);
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) -> bool {
-        let mut landed = false;
-        if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Err(
-                    "Reading the Review queue ended without an answer".into(),
-                )),
-            };
-            if let Some(result) = result {
-                self.reading = None;
-                match result {
-                    Ok(answer) => {
-                        landed = true;
-                        self.failed = None;
-                        self.answer = Some(answer);
-                    }
-                    Err(why) => self.failed = Some(why),
-                }
-            }
-        }
-        if self.again {
-            self.ask(prw);
-        }
-        landed && self.reading.is_none()
+        let landed = self.reading.poll(|| prw.queue()).is_some();
+        landed && !self.reading.is_reading()
     }
 }

@@ -2,8 +2,9 @@ use crate::ask::Ask;
 use crate::minepress::MinePress;
 use crate::myprs::null_default;
 use crate::prw::{CardAction, Prw};
+use crate::reading::Reading as PollReading;
 use serde::Deserialize;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
@@ -138,11 +139,8 @@ impl RebaseState {
 
     pub fn poll(&mut self, asking: &mut Option<Ask>) -> Option<Vec<(String, String)>> {
         let (_, receiver) = self.reading.as_ref()?;
-        let result = match receiver.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return None,
-            Err(TryRecvError::Disconnected) => Err("Not rebased: no answer".into()),
-        };
+        let outcome = PollReading::<Result<RebaseFacts, String>>::recv_raw(receiver)?;
+        let result = outcome.unwrap_or_else(|| Err("Not rebased: no answer".into()));
         let (asked, _) = self.reading.take()?;
         match result {
             Err(why) => Some(asked.into_iter().map(|key| (key, why.clone())).collect()),

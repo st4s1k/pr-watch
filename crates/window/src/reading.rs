@@ -84,7 +84,7 @@ impl<T> Reading<T> {
 
     pub fn take(&mut self) -> Option<Result<T, String>> {
         let receiver = self.receiver.as_ref()?;
-        let result = Self::recv(receiver, self.what)?;
+        let result = Reading::recv(receiver, self.what)?;
         self.receiver = None;
         Some(result)
     }
@@ -92,17 +92,6 @@ impl<T> Reading<T> {
     pub fn retry_if_again(&mut self, start: impl FnOnce() -> Receiver<Result<T, String>>) {
         if self.receiver.is_none() && std::mem::take(&mut self.again) {
             self.receiver = Some(start());
-        }
-    }
-
-    pub fn recv<U>(
-        receiver: &Receiver<Result<U, String>>,
-        what: &str,
-    ) -> Option<Result<U, String>> {
-        match receiver.try_recv() {
-            Ok(result) => Some(result),
-            Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => Some(Err(format!("{what} ended without an answer"))),
         }
     }
 
@@ -140,5 +129,18 @@ impl<T> Reading<T> {
 
     pub fn has_again(&self) -> bool {
         self.again
+    }
+}
+
+impl Reading<()> {
+    pub fn recv<U>(
+        receiver: &Receiver<Result<U, String>>,
+        what: &str,
+    ) -> Option<Result<U, String>> {
+        match receiver.try_recv() {
+            Ok(result) => Some(result),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => Some(Err(format!("{what} ended without an answer"))),
+        }
     }
 }

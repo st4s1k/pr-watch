@@ -137,7 +137,7 @@ pub fn problems(state: &State) -> Vec<Problem> {
             pane: Pane::Errors,
         });
     }
-    let stuck = state.sessions.answer.as_ref().map_or(0, |a| a.rogue);
+    let stuck = state.sessions.answer().map_or(0, |a| a.rogue);
     if stuck > 0 {
         out.push(Problem {
             name: "Sessions",
@@ -191,7 +191,7 @@ pub fn summary(state: &State, dev: Option<(usize, Tone)>) -> (usize, Tone) {
             worst = tone;
         }
     }
-    let stuck = state.sessions.answer.as_ref().map_or(0, |a| a.rogue);
+    let stuck = state.sessions.answer().map_or(0, |a| a.rogue);
     if stuck > 0 {
         count += stuck;
         if tone_rank(Tone::Red) > tone_rank(worst) {

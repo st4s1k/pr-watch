@@ -1,12 +1,13 @@
 use crate::claudetool::{ClaudeState, Editor};
 use crate::prw::Prw;
+use crate::reading::Reading;
 use crate::repostool::ReposState;
 use crate::settings::Section;
 use crate::statuses::StatusesState;
 use crate::undo::UndoState;
 use crate::uninstall::UninstallState;
 use serde_json::{json, Value};
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAsk {
@@ -122,12 +123,7 @@ impl Tools {
             self.reread(prw);
         }
         if let Some(receiver) = &self.adding {
-            let result = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Err("Add ended without an answer".into())),
-            };
-            if let Some(result) = result {
+            if let Some(result) = Reading::recv(receiver, "Add") {
                 self.adding = None;
                 match result {
                     Ok(_) => {

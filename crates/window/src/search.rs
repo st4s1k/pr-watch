@@ -2,6 +2,7 @@ use crate::keys::{Act, KeyTable};
 use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
 use crate::prw::Prw;
+use crate::reading;
 use crate::settings::{Section, Settings};
 use crate::tickets::{TicketLine, Tickets, TicketsRead};
 use eframe::egui::{
@@ -9,7 +10,7 @@ use eframe::egui::{
     Ui, Vec2, WidgetInfo,
 };
 use prw_ui::{theme, widgets};
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FoundKind {
@@ -340,16 +341,14 @@ impl Search {
         let Reading::Waiting(answer) = &self.tickets else {
             return;
         };
-        match answer.try_recv() {
-            Ok(Ok(tickets)) => {
-                self.lines = tickets.lines();
-                self.findable = None;
-                self.tickets = Reading::Done;
-            }
-            Ok(Err(why)) => self.tickets = Reading::Failed(why),
-            Err(TryRecvError::Empty) => {}
-            Err(TryRecvError::Disconnected) => {
-                self.tickets = Reading::Failed("the read ended without an answer".into());
+        if let Some(result) = reading::Reading::recv(answer, "the read") {
+            match result {
+                Ok(tickets) => {
+                    self.lines = tickets.lines();
+                    self.findable = None;
+                    self.tickets = Reading::Done;
+                }
+                Err(why) => self.tickets = Reading::Failed(why),
             }
         }
     }

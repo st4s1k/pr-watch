@@ -1,10 +1,11 @@
 use crate::myprs::null_default;
 use crate::prw::{Prw, Told};
 use crate::query::Query;
+use crate::reading::Reading;
 use crate::rowactions::RowAction;
 use serde::Deserialize;
 use std::collections::BTreeMap;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 const AGAIN: f64 = 30.0;
 
@@ -67,12 +68,8 @@ impl TicketChats {
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool, asked: &str) {
         if let Some(receiver) = &self.reading {
-            let told = match receiver.try_recv() {
-                Ok(told) => Some(told),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Told::failed("")),
-            };
-            if let Some(told) = told {
+            if let Some(outcome) = Reading::<Told>::recv_raw(receiver) {
+                let told = outcome.unwrap_or_else(|| Told::failed(""));
                 self.reading = None;
                 self.took(&told);
             }

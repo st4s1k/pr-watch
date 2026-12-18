@@ -1,6 +1,7 @@
 use crate::around::Around;
+use crate::reading::Reading;
 use std::path::Path;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 const LONGEST: f64 = 120.0;
 
@@ -60,7 +61,7 @@ impl Quit {
     }
 
     fn ended(done: &Receiver<String>) -> bool {
-        !matches!(done.try_recv(), Err(TryRecvError::Empty))
+        Reading::<String>::recv_raw(done).is_some()
     }
 
     pub fn is_stopping(&self) -> bool {

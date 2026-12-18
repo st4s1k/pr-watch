@@ -7074,3 +7074,76 @@ mod standing_owner {
         assert_eq!(found.len(), 3, "{found:?}");
     }
 }
+
+mod window_reading_owner {
+    use super::code_shape::{code, is_ident, keyed_sources};
+
+    const ALLOWED: [&str; 5] = [
+        "crates/window/src/reading.rs",
+        "crates/window/src/tray.rs",
+        "crates/window/src/shell.rs",
+        "crates/window/src/presence.rs",
+        "crates/window/src/devpanes.rs",
+    ];
+
+    fn has_token(text: &str, token: &str) -> bool {
+        let mut rest = text;
+        let bytes = token.as_bytes();
+        while let Some(pos) = rest.find(token) {
+            let before_ok = pos == 0 || !is_ident(rest.as_bytes()[pos - 1]);
+            let after_idx = pos + bytes.len();
+            let after_ok = after_idx >= rest.len() || !is_ident(rest.as_bytes()[after_idx]);
+            if before_ok && after_ok {
+                return true;
+            }
+            rest = &rest[pos + 1..];
+        }
+        false
+    }
+
+    fn violations(files: &[(String, String, String)]) -> Vec<String> {
+        let mut out = Vec::new();
+        for (_, path, text) in files {
+            if ALLOWED.contains(&path.as_str()) {
+                continue;
+            }
+            let blanked = code(text);
+            if has_token(&blanked, "try_recv") {
+                out.push(format!(
+                    "{path} calls try_recv outside Reading<T> or named event streams"
+                ));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn window_only_uses_try_recv_in_reading_and_event_streams() {
+        let found = violations(&keyed_sources("window"));
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_planted_window_try_recv_outside_reading_fails() {
+        let files = vec![
+            (
+                "window".to_string(),
+                "crates/window/src/planted.rs".to_string(),
+                "fn poll(rx: Receiver<()>) { let _ = rx.try_recv(); }".to_string(),
+            ),
+            (
+                "window".to_string(),
+                "crates/window/src/reading.rs".to_string(),
+                "fn recv(rx: Receiver<()>) { let _ = rx.try_recv(); }".to_string(),
+            ),
+            (
+                "window".to_string(),
+                "crates/window/src/shell.rs".to_string(),
+                "fn poll(rx: Receiver<()>) { let _ = rx.try_recv(); }".to_string(),
+            ),
+        ];
+        let found = violations(&files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("planted.rs"), "{found:?}");
+    }
+}

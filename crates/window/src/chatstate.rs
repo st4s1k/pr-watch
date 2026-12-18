@@ -9,12 +9,13 @@ use crate::draftstate::DraftState;
 use crate::picturedialog::PictureDialog;
 use crate::prw::{Prw, ReadFileError, Told};
 use crate::query::Query;
+use crate::reading::Reading;
 use prw_ui::surface::Held;
 use prw_ui::tabs::TabMark;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 const READ_EVERY: f64 = 3.0;
@@ -649,11 +650,10 @@ impl ChatState {
         let Some(receiver) = &self.picking else {
             return;
         };
-        let paths = match receiver.try_recv() {
-            Ok(paths) => paths,
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Vec::new(),
+        let Some(outcome) = Reading::<Vec<PathBuf>>::recv_raw(receiver) else {
+            return;
         };
+        let paths = outcome.unwrap_or_default();
         self.picking = None;
         for path in paths {
             self.input.queue_path(&path, false);
@@ -672,21 +672,21 @@ impl ChatState {
         }
         let mut waiting = Vec::new();
         for (name, once, rx) in std::mem::take(&mut self.reading_files) {
-            match rx.try_recv() {
-                Ok(Ok(bytes)) => {
+            match Reading::<Result<Vec<u8>, ReadFileError>>::recv_raw(&rx) {
+                Some(Some(Ok(bytes))) => {
                     if once {
                         self.input.attach_file_once(&name, &bytes);
                     } else {
                         self.input.attach_file(&name, &bytes);
                     }
                 }
-                Ok(Err(why)) => {
+                Some(Some(Err(why))) => {
                     if !once {
                         self.input.why = format!("{name} could not be read: {why}.");
                     }
                 }
-                Err(TryRecvError::Empty) => waiting.push((name, once, rx)),
-                Err(TryRecvError::Disconnected) => {}
+                None => waiting.push((name, once, rx)),
+                Some(None) => {}
             }
         }
         self.reading_files = waiting;
@@ -706,14 +706,9 @@ impl ChatState {
         self.flags.viewed = look == ChatLook::Viewed;
         let mut event = None;
         if let Some(receiver) = &self.reading {
-            let told = match receiver.try_recv() {
-                Ok(told) => Some(told),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => {
-                    Some(Told::failed("Reading the chat ended without an answer"))
-                }
-            };
-            if let Some(told) = told {
+            if let Some(outcome) = Reading::<Told>::recv_raw(receiver) {
+                let told = outcome
+                    .unwrap_or_else(|| Told::failed("Reading the chat ended without an answer"));
                 self.reading = None;
                 self.next = now + self.every;
                 match Some(&told)
@@ -730,10 +725,10 @@ impl ChatState {
             }
         }
         for pressing in std::mem::take(&mut self.pressing) {
-            match pressing.answer.try_recv() {
-                Ok(told) => event = self.answered(prw, pressing.doing, &told).or(event),
-                Err(TryRecvError::Empty) => self.pressing.push(pressing),
-                Err(TryRecvError::Disconnected) => {
+            match Reading::<Told>::recv_raw(&pressing.answer) {
+                Some(Some(told)) => event = self.answered(prw, pressing.doing, &told).or(event),
+                None => self.pressing.push(pressing),
+                Some(None) => {
                     let told = Told::failed("prw did not answer");
                     event = self.answered(prw, pressing.doing, &told).or(event);
                 }

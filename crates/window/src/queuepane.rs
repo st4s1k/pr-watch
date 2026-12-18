@@ -45,7 +45,7 @@ impl QueuePane<'_> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-        if let Some(why) = &self.state.failed {
+        if let Some(why) = self.state.failed() {
             PaneHead::line(ui, &format!("Review queue did not answer: {why}"), t.amber);
         }
         let order = InPlace::at(self.pending, Control::Queue(ORDER.into()), ORDER);
@@ -64,8 +64,8 @@ impl QueuePane<'_> {
 
     fn body(&self, ui: &mut Ui, go: &mut Option<QueueGo>) {
         let t = theme::tokens(ui.ctx());
-        let Some(answer) = &self.state.answer else {
-            if self.state.failed.is_none() {
+        let Some(answer) = self.state.answer() else {
+            if self.state.failed().is_none() {
                 PaneHead::line(ui, "Reading the Review queue…", t.muted);
             }
             return;

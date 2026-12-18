@@ -1,5 +1,6 @@
 use crate::keys::{Act, KeyTable, Shortcut};
 use crate::prw::Prw;
+use crate::reading::Reading;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
 use eframe::egui::{
     accesskit::Role, vec2, Align, Context, Event, Key, KeyboardShortcut, Layout, Modifiers,
@@ -10,7 +11,7 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::collections::BTreeMap;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 const NEEDS: &str = "A key needs Cmd, Ctrl or Alt.";
 
@@ -62,27 +63,21 @@ impl KeysState {
 
     pub fn poll(&mut self) {
         if let Some(rx) = self.reading.take() {
-            match rx.try_recv() {
-                Ok(Ok(kept)) => {
+            match Reading::recv(&rx, "Reading the keys") {
+                Some(Ok(kept)) => {
                     self.table = KeyTable::from_kept(&kept);
                     self.loaded = true;
                     self.read_failed = None;
                 }
-                Ok(Err(why)) => self.read_failed = Some(why),
-                Err(TryRecvError::Empty) => self.reading = Some(rx),
-                Err(TryRecvError::Disconnected) => {
-                    self.read_failed = Some("Reading the keys ended without an answer".into());
-                }
+                Some(Err(why)) => self.read_failed = Some(why),
+                None => self.reading = Some(rx),
             }
         }
         if let Some((next, rx)) = self.keeping.take() {
-            match rx.try_recv() {
-                Ok(Ok(_)) => self.table = next,
-                Ok(Err(why)) => self.refusal = Some(why),
-                Err(TryRecvError::Empty) => self.keeping = Some((next, rx)),
-                Err(TryRecvError::Disconnected) => {
-                    self.refusal = Some("Keeping the keys ended without an answer".into());
-                }
+            match Reading::recv(&rx, "Keeping the keys") {
+                Some(Ok(_)) => self.table = next,
+                Some(Err(why)) => self.refusal = Some(why),
+                None => self.keeping = Some((next, rx)),
             }
         }
     }

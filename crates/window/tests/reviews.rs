@@ -223,7 +223,7 @@ fn the_pane_reads_once_as_it_shows_and_every_10_s_after() {
     state.poll(&prw, 1.0, true);
     assert_eq!(reads(&seen), 1, "on screen: a read at once");
     state.poll(&prw, 2.0, true);
-    assert_eq!(state.answer.as_ref().map(Reviews::count), Some(13));
+    assert_eq!(state.answer().map(Reviews::count), Some(13));
     state.poll(&prw, 2.0 + REVIEWS_EVERY - 1.0, true);
     assert_eq!(reads(&seen), 1, "not due again yet");
     state.poll(&prw, 2.0 + REVIEWS_EVERY, true);
@@ -252,7 +252,7 @@ fn a_refresh_while_a_read_runs_reads_once_that_one_is_in() {
 }
 
 fn band_open(state: &ReviewsState, name: &str) -> bool {
-    let answer = state.answer.as_ref().expect("an answer is in");
+    let answer = state.answer().expect("an answer is in");
     let band = answer.band.bands.iter().find(|b| b.name == name).unwrap();
     !band.folded || state.take_shown_band(name)
 }
@@ -366,7 +366,7 @@ fn a_failed_read_keeps_the_rows_and_says_why() {
         .query_by_label("PR reviews did not answer: prw serve is gone")
         .is_some());
     assert_eq!(
-        harness.state().state.reviews.failed.as_deref(),
+        harness.state().state.reviews.failed(),
         Some("prw serve is gone")
     );
 }
@@ -1414,7 +1414,7 @@ fn a_review_picked_out_of_view_is_scrolled_in() {
     });
     harness.run_steps(8);
     let row = {
-        let answer = harness.state().state.reviews.answer.as_ref();
+        let answer = harness.state().state.reviews.answer();
         answer.expect("an answer is in").band.bands[1].rows[50].clone()
     };
     assert!(

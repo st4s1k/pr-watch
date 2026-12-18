@@ -1,9 +1,10 @@
 use crate::myprs::null_default;
 use crate::prw::Prw;
+use crate::reading::Reading as PollReading;
 use prw_core::cli::models::Models;
 use serde::Deserialize;
 use std::collections::BTreeMap;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -185,14 +186,7 @@ impl FieldsState {
 
     pub fn poll(&mut self, prw: &dyn Prw) {
         if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => {
-                    Some(Err("Reading settings ended without an answer".into()))
-                }
-            };
-            if let Some(result) = result {
+            if let Some(result) = PollReading::recv(receiver, "Reading settings") {
                 self.reading = None;
                 match result {
                     Ok(answer) => {

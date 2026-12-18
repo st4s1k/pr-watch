@@ -54,10 +54,10 @@ impl SessionsPane<'_> {
 
     fn head(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
-        if let Some(answer) = &self.state.answer {
+        if let Some(answer) = self.state.answer() {
             Self::count(ui, answer);
         }
-        if let Some(why) = &self.state.failed {
+        if let Some(why) = self.state.failed() {
             let words = format!("Sessions did not answer: {why}");
             ui.label(RichText::new(words).color(t.amber));
         }
@@ -82,8 +82,8 @@ impl SessionsPane<'_> {
 
     fn body(&mut self, ui: &mut Ui, go: &mut Option<SessionsGo>) {
         let t = theme::tokens(ui.ctx());
-        let Some(answer) = &self.state.answer else {
-            if self.state.failed.is_none() {
+        let Some(answer) = self.state.answer() else {
+            if self.state.failed().is_none() {
                 ui.label(RichText::new("Reading Sessions…").color(t.muted));
             }
             return;

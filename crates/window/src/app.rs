@@ -42,6 +42,7 @@ use crate::prw::{CardAction, Prw};
 use crate::queue::QueueOpens;
 use crate::queuepane::QueueGo;
 use crate::raisedialog::RaiseDialog;
+use crate::reading::Reading;
 use crate::recentpane::RecentGo;
 use crate::refusal::Refusal;
 use crate::reviewask::ReviewAsk;
@@ -76,7 +77,7 @@ use crate::windowhosts::WindowHosts;
 use eframe::egui::{self, Context, Rect, Ui};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 const REFRESH_EVERY: f64 = 10.0;
@@ -93,10 +94,9 @@ pub struct App {
     double_shift: DoubleShift,
     layout: Layout,
     prw: Box<dyn Prw>,
-    checking: Option<Receiver<Result<String, String>>>,
-    reading: Option<Receiver<Result<MyPrs, String>>>,
+    checking: Reading<String>,
+    reading: Reading<MyPrs>,
     changes: Option<Receiver<()>>,
-    reread: bool,
     tray: Option<Tray>,
     desk: Box<dyn Desk>,
     panel_window: PanelWindow,
@@ -130,10 +130,9 @@ impl App {
             double_shift: DoubleShift::default(),
             layout,
             prw,
-            checking: None,
-            reading: None,
+            checking: Reading::new("Check now"),
+            reading: Reading::new("Reading My PRs"),
             changes,
-            reread: false,
             tray: None,
             desk: Box::new(NoDesk),
             panel_window: PanelWindow::default(),
@@ -387,7 +386,7 @@ impl App {
     }
 
     pub fn is_checking(&self) -> bool {
-        self.checking.is_some()
+        self.checking.is_reading()
     }
 
     fn check_now(&mut self) {
@@ -395,40 +394,31 @@ impl App {
             return;
         }
         self.said.wait(Press::Check, "Checking…");
-        self.checking = Some(self.prw.check_now());
+        self.checking.replace(self.prw.check_now());
     }
 
     fn poll_check(&mut self) {
-        let Some(answer) = &self.checking else {
+        let Some(result) = self.checking.take() else {
             return;
         };
-        match answer.try_recv() {
-            Ok(result) => {
-                self.said.answer(Press::Check, result);
-                self.checking = None;
-                self.read_my_prs_fresh();
-                if self.on_screen(Pane::Reviews) {
-                    self.state.reviews.refresh(&*self.prw);
-                }
-            }
-            Err(TryRecvError::Empty) => {}
-            Err(TryRecvError::Disconnected) => {
-                self.said
-                    .failed(Press::Check, "Check now ended without an answer".into());
-                self.checking = None;
+        self.said.answer(Press::Check, result.clone());
+        if result.is_ok() {
+            self.read_my_prs_fresh();
+            if self.on_screen(Pane::Reviews) {
+                self.state.reviews.refresh(&*self.prw);
             }
         }
     }
 
     pub fn read_my_prs(&mut self) {
-        if self.reading.is_some() {
+        if self.reading.is_reading() {
             return;
         }
         self.ask_my_prs();
     }
 
     fn ask_my_prs(&mut self) {
-        self.reading = Some(self.prw.my_prs());
+        self.reading.replace(self.prw.my_prs());
         if self.on_screen(Pane::Welcome) || self.state.welcome.awaits_first_answer() {
             self.state.welcome.read(&*self.prw);
         }
@@ -446,43 +436,35 @@ impl App {
     }
 
     fn read_my_prs_fresh(&mut self) {
-        if self.reading.is_some() {
-            self.reread = true;
+        if self.reading.is_reading() {
+            self.reading.mark_again();
             return;
         }
-        self.reread = false;
         self.ask_my_prs();
     }
 
     fn poll_read(&mut self, ctx: &Context) {
         let now = ctx.input(|i| i.time);
-        if let Some(answer) = &self.reading {
-            let landed = match answer.try_recv() {
-                Ok(Ok(data)) => {
+        if self.reading.is_reading() {
+            let Some(result) = self.reading.take() else {
+                return;
+            };
+            self.state.read_at = Some(now);
+            let landed = match result {
+                Ok(data) => {
                     let signed_in = cfg!(feature = "plus") && data.jira_signed_in;
                     self.state.my_prs = Some(data);
                     self.state.read_failed = None;
-                    self.state.read_at = Some(now);
-                    self.reading = None;
                     self.set_jira_signed_in(signed_in);
                     self.state.settings.keys.read_unloaded(&*self.prw);
                     true
                 }
-                Ok(Err(why)) => {
+                Err(why) => {
                     self.state.read_failed = Some(why);
-                    self.state.read_at = Some(now);
-                    self.reading = None;
-                    false
-                }
-                Err(TryRecvError::Empty) => return,
-                Err(TryRecvError::Disconnected) => {
-                    self.state.read_failed = Some("Reading My PRs ended without an answer".into());
-                    self.state.read_at = Some(now);
-                    self.reading = None;
                     false
                 }
             };
-            if std::mem::take(&mut self.reread) {
+            if self.reading.has_again() {
                 self.ask_my_prs();
             } else if landed {
                 self.state.pending.listed(Listed::MyPrs);
@@ -569,23 +551,10 @@ impl App {
     }
 
     fn poll_changes(&mut self) {
-        let mut changed = false;
-        let mut disconnected = false;
-        if let Some(changes) = &self.changes {
-            loop {
-                match changes.try_recv() {
-                    Ok(()) => changed = true,
-                    Err(TryRecvError::Empty) => break,
-                    Err(TryRecvError::Disconnected) => {
-                        disconnected = true;
-                        break;
-                    }
-                }
-            }
-        }
-        if disconnected {
-            self.changes = None;
-        }
+        let changed = self
+            .changes
+            .as_ref()
+            .is_some_and(|changes| changes.try_iter().count() > 0);
         if changed {
             if self.on_screen(Pane::Reviews) {
                 self.state.reviews.refresh(&*self.prw);
@@ -624,7 +593,7 @@ impl App {
             let menu = TrayMenu {
                 answer: self.state.panel.answer.as_ref(),
                 lost: self.state.panel.lost.as_deref(),
-                checking: self.checking.is_some(),
+                checking: self.checking.is_reading(),
                 login_on: self.shell.as_mut().and_then(|shell| shell.login_is_on(now)),
             };
             #[cfg(feature = "dev")]
@@ -1239,7 +1208,7 @@ impl App {
         let my_prs_wait = self
             .state
             .read_at
-            .filter(|_| self.reading.is_none())
+            .filter(|_| !self.reading.is_reading())
             .map(|at| (REFRESH_EVERY - (now - at)).max(0.0));
         let waits = [
             self.state.panel.next_wait(now),

@@ -1,10 +1,10 @@
 use crate::prw::Prw;
+use crate::reading::Reading;
 use crate::settings::Section;
 use crate::tokenrow::{GithubTokens, TokenRow};
 use eframe::egui::{Frame, OpenUrl, RichText, ScrollArea, Ui};
 use prw_ui::{theme, widgets};
 use serde::Deserialize;
-use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
@@ -70,13 +70,24 @@ pub enum Shown {
     Keep,
 }
 
-#[derive(Default)]
 pub struct WelcomeState {
     pub answer: Option<Welcome>,
     pub failed: Option<String>,
-    reading: Option<Receiver<Result<Welcome, String>>>,
+    reading: Reading<Welcome>,
     answered_once: bool,
     had_rows: bool,
+}
+
+impl Default for WelcomeState {
+    fn default() -> Self {
+        WelcomeState {
+            answer: None,
+            failed: None,
+            reading: Reading::new("Reading Welcome"),
+            answered_once: false,
+            had_rows: false,
+        }
+    }
 }
 
 impl WelcomeState {
@@ -85,8 +96,8 @@ impl WelcomeState {
     }
 
     pub fn read(&mut self, prw: &dyn Prw) {
-        if self.reading.is_none() {
-            self.reading = Some(prw.welcome());
+        if !self.reading.is_reading() {
+            self.reading.replace(prw.welcome());
         }
     }
 
@@ -101,17 +112,9 @@ impl WelcomeState {
     }
 
     pub fn poll(&mut self) -> Shown {
-        let Some(receiver) = &self.reading else {
+        let Some(result) = self.reading.take() else {
             return Shown::Keep;
         };
-        let result = match receiver.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return Shown::Keep,
-            Err(TryRecvError::Disconnected) => {
-                Err("Reading Welcome ended without an answer".into())
-            }
-        };
-        self.reading = None;
         let answer = match result {
             Ok(answer) => answer,
             Err(why) => {

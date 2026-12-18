@@ -2,11 +2,12 @@ use crate::menuicon::{IconLook, Ink};
 use crate::pane::Pane;
 use crate::panel::{PanelAnswer, PanelPress};
 use crate::prw::Prw;
+use crate::reading::Reading;
 use crate::settings::Section;
 use crate::tray::TrayShown;
 use crate::updateline::InstallDone;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 const OPEN_EVERY: f64 = 2.0;
 const SHUT_EVERY: f64 = 10.0;
@@ -207,14 +208,7 @@ impl PanelState {
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
         if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => {
-                    Some(Err("Reading the panel ended without an answer".into()))
-                }
-            };
-            if let Some(result) = result {
+            if let Some(result) = Reading::recv(receiver, "Reading the panel") {
                 self.reading = None;
                 match result {
                     Ok(answer) => {
@@ -227,27 +221,21 @@ impl PanelState {
             }
         }
         let pressed = self.pressing.len();
-        self.pressing
-            .retain_mut(|receiver| match receiver.try_recv() {
-                Ok(Ok(_)) | Err(TryRecvError::Disconnected) => false,
-                Ok(Err(why)) => {
+        self.pressing.retain_mut(|receiver| {
+            match Reading::<Result<String, String>>::recv_raw(receiver) {
+                Some(Some(Ok(_)) | None) => false,
+                Some(Some(Err(why))) => {
                     self.failed = Some(why);
                     false
                 }
-                Err(TryRecvError::Empty) => true,
-            });
+                None => true,
+            }
+        });
         if pressed > self.pressing.len() {
             self.next = 0.0;
         }
         if let PlusInstall::Running(receiver) = &self.plus_install {
-            let done = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Err(
-                    "Installing PR Watch Plus ended without an answer".into(),
-                )),
-            };
-            if let Some(result) = done {
+            if let Some(result) = Reading::recv(receiver, "Installing PR Watch Plus") {
                 match result {
                     Ok(done) => {
                         self.plus_install = PlusInstall::Idle;

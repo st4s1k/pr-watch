@@ -129,7 +129,7 @@ fn the_pane_reads_with_each_round_and_every_5_s_while_shown() {
     state.read_round(&prw);
     assert_eq!(pages(&seen), [1], "a round while one runs asks nothing");
     state.poll(&prw, 0.0, false);
-    assert_eq!(state.answer.as_ref().map(|a| a.rows.len()), Some(5));
+    assert_eq!(state.answer().map(|a| a.rows.len()), Some(5));
     state.poll(&prw, 100.0, false);
     assert_eq!(pages(&seen), [1], "not on screen: no read of its own");
     state.poll(&prw, 100.0, true);
@@ -179,7 +179,7 @@ fn a_failed_read_keeps_the_rows_and_says_why() {
         .query_by_label("Sessions did not answer: prw serve is gone")
         .is_some());
     assert_eq!(
-        harness.state().state.sessions.failed.as_deref(),
+        harness.state().state.sessions.failed(),
         Some("prw serve is gone")
     );
 }

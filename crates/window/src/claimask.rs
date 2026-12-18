@@ -1,8 +1,9 @@
 use crate::ask::Ask;
 use crate::myprs::null_default;
 use crate::prw::{CardAction, Prw, TicketPress};
+use crate::reading::Reading as PollReading;
 use serde::Deserialize;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
@@ -61,11 +62,8 @@ impl ClaimAskState {
 
     pub fn poll(&mut self, asking: &mut Option<Ask>) -> Option<ClaimRefused> {
         let reading = self.reading.as_ref()?;
-        let result = match reading.receiver.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return None,
-            Err(TryRecvError::Disconnected) => Err("Claim did not answer".into()),
-        };
+        let outcome = PollReading::<Result<ClaimQuestion, String>>::recv_raw(&reading.receiver)?;
+        let result = outcome.unwrap_or_else(|| Err("Claim did not answer".into()));
         let target = self.reading.take()?.target;
         match result {
             Err(why) => Some(ClaimRefused {

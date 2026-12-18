@@ -753,7 +753,7 @@ fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
                     layout,
                     Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
                 );
-                app.state.welcome.answer = Some(rows);
+                app.state.welcome.set_answer(Some(rows));
                 app.focus_pane(Pane::Welcome);
                 app
             });

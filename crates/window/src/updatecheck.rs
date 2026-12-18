@@ -1,8 +1,9 @@
 use crate::prw::Prw;
+use crate::reading::Reading;
 use eframe::egui::{RichText, Ui};
 use prw_ui::theme;
 use prw_ui::widgets;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Default)]
 pub struct UpdateCheck {
@@ -22,13 +23,10 @@ impl UpdateCheck {
         let Some(receiver) = &self.running else {
             return;
         };
-        match receiver.try_recv() {
-            Ok(answer) => self.said = Some(answer),
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => {
-                self.said = Some(Err("Looking for updates ended without an answer".into()));
-            }
-        }
+        let Some(answer) = Reading::recv(receiver, "Looking for updates") else {
+            return;
+        };
+        self.said = Some(answer);
         self.running = None;
     }
 

@@ -1,7 +1,8 @@
 use crate::prw::Told;
+use crate::reading::Reading;
 use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 pub struct Feed<T> {
@@ -48,14 +49,9 @@ impl<T: DeserializeOwned> Feed<T> {
     pub fn poll(&mut self, read: impl FnOnce() -> Receiver<Told>) -> bool {
         let mut landed = false;
         if let Some(receiver) = &self.reading {
-            let told = match receiver.try_recv() {
-                Ok(told) => Some(told),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => {
-                    Some(Told::failed("Reading ended without an answer"))
-                }
-            };
-            if let Some(told) = told {
+            if let Some(outcome) = Reading::<Told>::recv_raw(receiver) {
+                let told =
+                    outcome.unwrap_or_else(|| Told::failed("Reading ended without an answer"));
                 self.reading = None;
                 landed = self.take(&told);
             }
@@ -127,12 +123,10 @@ impl Presses {
         let mut done = Vec::new();
         let mut flying = Vec::with_capacity(self.flying.len());
         for (key, receiver) in std::mem::take(&mut self.flying) {
-            match receiver.try_recv() {
-                Ok(told) => done.push((key, told)),
-                Err(TryRecvError::Empty) => flying.push((key, receiver)),
-                Err(TryRecvError::Disconnected) => {
-                    done.push((key, Told::failed("The press ended without an answer")));
-                }
+            match Reading::<Told>::recv_raw(&receiver) {
+                Some(Some(told)) => done.push((key, told)),
+                None => flying.push((key, receiver)),
+                Some(None) => done.push((key, Told::failed("The press ended without an answer"))),
             }
         }
         self.flying = flying;

@@ -1,11 +1,12 @@
 use crate::myprs::null_default;
 use crate::prw::Prw;
+use crate::reading::Reading;
 use crate::updateline::{Note, UpdateDialog};
 use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, Ui};
 use prw_ui::theme::{self, semibold};
 use prw_ui::widgets;
 use serde::Deserialize;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
@@ -43,13 +44,10 @@ impl WhatsNewState {
         let Some(receiver) = &self.reading else {
             return;
         };
-        match receiver.try_recv() {
-            Ok(answer) => self.answer = Some(answer),
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => {
-                self.answer = Some(Err("Reading What's new ended without an answer".into()));
-            }
-        }
+        let Some(answer) = Reading::recv(receiver, "Reading What's new") else {
+            return;
+        };
+        self.answer = Some(answer);
         self.reading = None;
     }
 }

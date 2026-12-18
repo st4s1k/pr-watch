@@ -1,5 +1,6 @@
 use crate::longlist::LongList;
 use crate::prw::Prw;
+use crate::reading;
 use eframe::egui::{
     self, Align, Id, IdSalt, Label, Layout, Modal, Pos2, Rect, RichText, Sense, TextEdit, Ui,
     UiBuilder, Vec2, WidgetInfo,
@@ -11,7 +12,7 @@ use prw_ui::spin::Spin;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::{theme, widgets};
 use serde::Deserialize;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
@@ -199,24 +200,18 @@ impl AddRepo {
             self.reading = Reading::Waiting(prw.seen_repos());
         }
         if let Reading::Waiting(answer) = &self.reading {
-            match answer.try_recv() {
-                Ok(Ok(list)) => {
-                    self.list = list;
-                    self.reading = Reading::Done;
-                }
-                Ok(Err(why)) => self.reading = Reading::Failed(why),
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => {
-                    self.reading = Reading::Failed("the read ended without an answer".into());
+            if let Some(result) = reading::Reading::recv(answer, "the read") {
+                match result {
+                    Ok(list) => {
+                        self.list = list;
+                        self.reading = Reading::Done;
+                    }
+                    Err(why) => self.reading = Reading::Failed(why),
                 }
             }
         }
         let (_, answer) = self.adding.as_ref()?;
-        let reply = match answer.try_recv() {
-            Ok(reply) => reply,
-            Err(TryRecvError::Empty) => return None,
-            Err(TryRecvError::Disconnected) => Err("Add repo ended without an answer".into()),
-        };
+        let reply = reading::Reading::recv(answer, "Add repo")?;
         self.adding = None;
         match reply {
             Ok(words) => Some(words),

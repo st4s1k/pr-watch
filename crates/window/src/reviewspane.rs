@@ -59,17 +59,17 @@ impl ReviewsPane<'_> {
         let mut go = None;
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
         let head = PaneHead {
-            title: Self::title(t, self.state.answer.as_ref()),
+            title: Self::title(t, self.state.answer()),
             refresh: "Refresh PR reviews",
             reading: self.state.is_reading(),
         };
         if head.show(ui) {
             go = Some(ReviewsGo::Refresh);
         }
-        if let Some(why) = &self.state.failed {
+        if let Some(why) = self.state.failed() {
             PaneHead::line(ui, &format!("PR reviews did not answer: {why}"), t.amber);
         }
-        let cover = self.state.answer.as_ref().and_then(|a| a.cover.as_ref());
+        let cover = self.state.answer().and_then(|a| a.cover.as_ref());
         if let Some(cover) = cover {
             if List::cover_bar(ui, &cover.line, &cover.sub, cover.retry, cover.spin) {
                 go = Some(ReviewsGo::CheckNow);
@@ -99,8 +99,8 @@ impl ReviewsPane<'_> {
 
     fn body(&mut self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
         let t = theme::tokens(ui.ctx());
-        let Some(answer) = &self.state.answer else {
-            if self.state.failed.is_none() {
+        let Some(answer) = self.state.answer() else {
+            if self.state.failed().is_none() {
                 PaneHead::line(ui, "Reading PR reviews…", t.muted);
             }
             return;
@@ -119,7 +119,7 @@ impl ReviewsPane<'_> {
                 *go = Some(press);
             }
         }
-        let theirs = self.merged.answer.as_ref().and_then(|a| a.list(Which::Prs));
+        let theirs = self.merged.answer().and_then(|a| a.list(Which::Prs));
         if let Some(list) = theirs {
             let mut view = MergedView {
                 which: Which::Prs,

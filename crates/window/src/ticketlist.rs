@@ -9,6 +9,7 @@ use crate::panehead::PaneHead;
 use crate::pending::Pending;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::questionsband::{QuestionAction, QuestionsBand};
+use crate::reading::Reading as PollReading;
 use crate::rowactions::{Does, RowAction, RowActions, Show};
 use crate::sessions::Watch;
 use crate::startask::StartAsk;
@@ -23,7 +24,7 @@ use eframe::egui::{self, text::LayoutJob, Frame, IdSalt, Margin, Rect, RichText,
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, FoldNote};
 use std::collections::BTreeMap;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 const TICKETS_EVERY: f64 = 60.0;
 
@@ -123,12 +124,8 @@ impl TicketsState {
         let Some((_, receiver)) = &self.reading else {
             return false;
         };
-        let result = match receiver.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return false,
-            Err(TryRecvError::Disconnected) => {
-                Err("Reading My tickets ended without an answer".into())
-            }
+        let Some(result) = PollReading::recv(receiver, "Reading My tickets") else {
+            return false;
         };
         self.reading = None;
         self.read_at = Some(now);

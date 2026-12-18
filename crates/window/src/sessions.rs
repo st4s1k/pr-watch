@@ -1,9 +1,10 @@
 use crate::myprs::FoldPress;
 use crate::prw::{CardAction, Prw};
+use crate::reading::Reading as PollReading;
 use prw_types::clock;
 use prw_ui::theme::{TermHue, Tone};
 use serde::Deserialize;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 pub const SESSIONS_EVERY: f64 = 5.0;
 
@@ -223,8 +224,6 @@ impl ScreenSize {
     }
 }
 
-type Reading<T> = Receiver<Result<T, String>>;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Input {
     Off,
@@ -245,13 +244,13 @@ pub struct ScreenView {
     pub dropped: usize,
     waiting: bool,
     keys: String,
-    typing: Option<Reading<String>>,
-    reading: Option<Reading<Screen>>,
+    typing: Option<Receiver<Result<String, String>>>,
+    reading: Option<Receiver<Result<Screen, String>>>,
     next: f64,
     fit: Option<ScreenSize>,
     sized: Option<ScreenSize>,
     was: Option<ScreenSize>,
-    sizing: Option<Reading<ScreenSize>>,
+    sizing: Option<Receiver<Result<ScreenSize, String>>>,
 }
 
 impl ScreenView {
@@ -323,16 +322,16 @@ impl ScreenView {
 
     fn typed(&mut self, prw: &dyn Prw, now: f64) {
         if let Some(receiver) = &self.typing {
-            match receiver.try_recv() {
-                Err(TryRecvError::Empty) => return,
-                Ok(Ok(_)) => {
+            let Some(outcome) = PollReading::<()>::recv_raw(receiver) else {
+                return;
+            };
+            match outcome {
+                Some(Ok(_)) => {
                     self.unsent = None;
                     self.next = now;
                 }
-                Ok(Err(why)) => self.unsent = Some(why),
-                Err(TryRecvError::Disconnected) => {
-                    self.unsent = Some("The keys got no answer".into());
-                }
+                Some(Err(why)) => self.unsent = Some(why),
+                None => self.unsent = Some("The keys got no answer".into()),
             }
             self.typing = None;
         }
@@ -348,13 +347,15 @@ impl ScreenView {
 
     fn size(&mut self, prw: &dyn Prw, now: f64) {
         if let Some(receiver) = &self.sizing {
-            match receiver.try_recv() {
-                Err(TryRecvError::Empty) => return,
-                Ok(Ok(was)) => {
+            let Some(outcome) = PollReading::<ScreenSize>::recv_raw(receiver) else {
+                return;
+            };
+            match outcome {
+                Some(Ok(was)) => {
                     self.was.get_or_insert(was);
                     self.own_size = false;
                 }
-                Ok(Err(_)) | Err(TryRecvError::Disconnected) => self.own_size = true,
+                Some(Err(_)) | None => self.own_size = true,
             }
             self.next = now;
             self.sizing = None;
@@ -372,12 +373,8 @@ impl ScreenView {
 
     fn read(&mut self, prw: &dyn Prw, now: f64) {
         if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => result,
-                Err(TryRecvError::Empty) => return,
-                Err(TryRecvError::Disconnected) => {
-                    Err("Reading the screen ended without an answer".into())
-                }
+            let Some(result) = PollReading::recv(receiver, "Reading the screen") else {
+                return;
             };
             self.reading = None;
             self.next = now + SCREEN_EVERY;
@@ -408,38 +405,44 @@ impl ScreenView {
 }
 
 pub struct SessionsState {
-    pub answer: Option<SessionsAnswer>,
-    pub failed: Option<String>,
     pub page: usize,
     pub screen: Option<ScreenView>,
-    reading: Option<Reading<SessionsAnswer>>,
-    again: bool,
+    reading: PollReading<SessionsAnswer>,
     next: f64,
 }
 
 impl Default for SessionsState {
     fn default() -> Self {
         SessionsState {
-            answer: None,
-            failed: None,
             page: 1,
             screen: None,
-            reading: None,
-            again: false,
+            reading: PollReading::default(),
             next: 0.0,
         }
     }
 }
 
 impl SessionsState {
+    pub fn answer(&self) -> Option<&SessionsAnswer> {
+        self.reading.answer()
+    }
+
+    pub fn failed(&self) -> Option<&str> {
+        self.reading.failed()
+    }
+
+    pub fn set_answer(&mut self, answer: Option<SessionsAnswer>) {
+        self.reading.set_answer(answer);
+    }
+
     pub fn is_listing(&self) -> bool {
-        self.reading.is_some()
+        self.reading.is_reading()
     }
 
     fn ask(&mut self, prw: &dyn Prw) {
-        if self.reading.is_none() {
-            self.again = false;
-            self.reading = Some(prw.sessions(self.page));
+        if !self.reading.is_reading() {
+            self.reading
+                .replace_as("Reading Sessions", prw.sessions(self.page));
         }
     }
 
@@ -448,7 +451,7 @@ impl SessionsState {
     }
 
     pub fn refresh(&mut self, prw: &dyn Prw) {
-        self.again = true;
+        self.reading.mark_again();
         self.ask(prw);
     }
 
@@ -469,42 +472,30 @@ impl SessionsState {
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool) -> bool {
-        let mut landed = false;
-        if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => {
-                    Some(Err("Reading Sessions ended without an answer".into()))
-                }
-            };
-            if let Some(result) = result {
-                self.reading = None;
-                self.next = now + SESSIONS_EVERY;
-                match result {
-                    Ok(answer) => {
-                        landed = true;
-                        self.failed = None;
-                        if !self.again {
-                            self.page = answer.page.max(1);
-                        }
-                        self.answer = Some(answer);
-                    }
-                    Err(why) => self.failed = Some(why),
-                }
+        let was_reading = self.reading.is_reading();
+        let again = self.reading.has_again();
+        let landed = if let Some(answer) = self.reading.poll_once() {
+            if !again {
+                self.page = answer.page.max(1);
             }
+            true
+        } else {
+            false
+        };
+        if was_reading && !self.reading.is_reading() {
+            self.next = now + SESSIONS_EVERY;
         }
-        if self.again || (shown && now >= self.next) {
+        if self.reading.has_again() || (!self.reading.is_reading() && shown && now >= self.next) {
             self.ask(prw);
         }
         if let Some(view) = &mut self.screen {
             view.poll(prw, now);
         }
-        landed && self.reading.is_none()
+        landed && !self.reading.is_reading()
     }
 
     pub fn next_wait(&self, now: f64, shown: bool) -> Option<f64> {
-        let pane = (shown && self.reading.is_none()).then(|| (self.next - now).max(0.0));
+        let pane = (shown && !self.reading.is_reading()).then(|| (self.next - now).max(0.0));
         let screen = self.screen.as_ref().and_then(|view| view.next_wait(now));
         match (pane, screen) {
             (Some(pane), Some(screen)) => Some(pane.min(screen)),

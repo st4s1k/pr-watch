@@ -1,10 +1,11 @@
 use crate::prw::Prw;
+use crate::reading::Reading as PollReading;
 use eframe::egui::Vec2;
 use num_traits::ToPrimitive;
 use prw_ui::theme;
 use serde::Deserialize;
 use std::collections::HashSet;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 pub const TICKET: &str = "ticket:";
 
@@ -295,10 +296,8 @@ impl StagesView {
         let Some(receiver) = &self.reading else {
             return;
         };
-        let result = match receiver.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("Reading Stages ended without an answer".into()),
+        let Some(result) = PollReading::recv(receiver, "Reading Stages") else {
+            return;
         };
         self.reading = None;
         match result {

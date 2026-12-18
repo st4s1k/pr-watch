@@ -7,6 +7,7 @@ use crate::jirasettings::{JiraSection, JiraState};
 use crate::keysettings::{KeysSection, KeysState};
 use crate::longlist::LongList;
 use crate::prw::Prw;
+use crate::reading::Reading;
 use crate::tokenrow::{GithubTokens, TokenRow};
 use crate::tools::{ToolAsk, Tools};
 use crate::undodialog::UndoDialog;
@@ -20,7 +21,7 @@ use prw_ui::theme;
 use prw_ui::widgets;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 pub const SIGN_IN_EVERY: f64 = 1.0;
 
@@ -367,26 +368,23 @@ impl SettingsState {
         let mut reread = false;
         let mut saving = Vec::with_capacity(self.saving.len());
         for (key, rx) in std::mem::take(&mut self.saving) {
-            match rx.try_recv() {
-                Ok(Ok(_)) => {
+            let Some(result) = Reading::recv(&rx, "Saving") else {
+                saving.push((key, rx));
+                continue;
+            };
+            match result {
+                Ok(_) => {
                     if let Some(value) = self.drafts.remove(&key) {
                         self.set_saved_value(&key, value);
                     }
                     self.clear_field_error(&key);
                     reread = true;
                 }
-                Ok(Err(why)) => {
+                Err(why) => {
                     if self.fields.is_chosen(&key) {
                         self.drafts.remove(&key);
                     }
                     self.refusals.insert(key, why);
-                    self.after_save.sign_in = None;
-                    self.after_save.check = false;
-                }
-                Err(TryRecvError::Empty) => saving.push((key, rx)),
-                Err(TryRecvError::Disconnected) => {
-                    self.refusals
-                        .insert(key, "Saving ended without an answer".into());
                     self.after_save.sign_in = None;
                     self.after_save.check = false;
                 }
@@ -434,22 +432,17 @@ impl SettingsState {
         }
 
         if let Some(rx) = &self.checking_access {
-            match rx.try_recv() {
-                Ok(Ok(access)) => {
-                    self.access = Some(access);
-                    self.access_failed = None;
-                    self.checking_access = None;
+            if let Some(result) = Reading::recv(rx, "Checking GitHub access") {
+                match result {
+                    Ok(access) => {
+                        self.access = Some(access);
+                        self.access_failed = None;
+                    }
+                    Err(why) => {
+                        self.access_failed = Some(why);
+                    }
                 }
-                Ok(Err(why)) => {
-                    self.access_failed = Some(why);
-                    self.checking_access = None;
-                }
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => {
-                    self.access_failed =
-                        Some("Checking GitHub access ended without an answer".into());
-                    self.checking_access = None;
-                }
+                self.checking_access = None;
             }
         }
 
@@ -479,24 +472,19 @@ impl SettingsState {
 
         let mut landed = false;
         if let Some(rx) = &self.reading {
-            match rx.try_recv() {
-                Ok(Ok(accounts)) => {
+            let Some(result) = Reading::recv(rx, "Reading settings") else {
+                return false;
+            };
+            self.read_at = Some(now);
+            self.reading = None;
+            match result {
+                Ok(accounts) => {
                     self.accounts = Some(accounts);
                     self.read_failed = None;
-                    self.read_at = Some(now);
-                    self.reading = None;
                     landed = true;
                 }
-                Ok(Err(why)) => {
+                Err(why) => {
                     self.read_failed = Some(why);
-                    self.read_at = Some(now);
-                    self.reading = None;
-                }
-                Err(TryRecvError::Empty) => return false,
-                Err(TryRecvError::Disconnected) => {
-                    self.read_failed = Some("Reading settings ended without an answer".into());
-                    self.read_at = Some(now);
-                    self.reading = None;
                 }
             }
             if std::mem::take(&mut self.reread) {
@@ -562,20 +550,20 @@ impl SettingsState {
         let mut reread = false;
         let mut kept = BTreeMap::new();
         for (target, rx) in std::mem::take(pending) {
-            match rx.try_recv() {
-                Ok(Ok(_)) => {
+            match Reading::<Result<String, String>>::recv_raw(&rx) {
+                Some(Some(Ok(_))) => {
                     if let Some(codes) = clear_codes.as_deref_mut() {
                         codes.remove(&target);
                     }
                     reread = true;
                 }
-                Ok(Err(why)) => {
+                Some(Some(Err(why))) => {
                     failed.insert(target, why);
                 }
-                Err(TryRecvError::Empty) => {
+                None => {
                     kept.insert(target, rx);
                 }
-                Err(TryRecvError::Disconnected) => {
+                Some(None) => {
                     failed.insert(target, disconnected.into());
                 }
             }

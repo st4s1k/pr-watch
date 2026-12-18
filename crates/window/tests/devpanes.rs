@@ -2557,9 +2557,10 @@ fn dev_tools_off_status_matches_standard_and_has_no_devboard_rows() {
         .state
         .dev_panes
         .set_board(seeded_badge_board());
-    harness.state_mut().state.errors.answer =
-        Some(prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap());
-    harness.state_mut().state.sessions.answer = None;
+    harness.state_mut().state.errors.set_answer(Some(
+        prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap(),
+    ));
+    harness.state_mut().state.sessions.set_answer(None);
     harness.state_mut().frame.set_dev_tools(false);
     harness.run_steps(4);
 
@@ -2590,9 +2591,10 @@ fn dev_tools_on_status_sums_app_and_board_counts_and_shows_both_groups() {
     let (board_count, _) = prw_dev::summary(&board);
     assert!(board_count > 0);
     harness.state_mut().state.dev_panes.set_board(board);
-    harness.state_mut().state.errors.answer =
-        Some(prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap());
-    harness.state_mut().state.sessions.answer = None;
+    harness.state_mut().state.errors.set_answer(Some(
+        prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap(),
+    ));
+    harness.state_mut().state.sessions.set_answer(None);
     harness.state_mut().state.jira_signed_in = true;
     harness.state_mut().state.read_at = Some(1000.0);
     harness.state_mut().state.tickets.answer = Some(prw_window::tickets::Tickets {
@@ -2630,9 +2632,10 @@ fn dev_tools_on_without_board_read_shows_only_pr_watch_rows() {
         .state
         .dev_panes
         .set_board(Board::new(serde_json::Value::Null));
-    harness.state_mut().state.errors.answer =
-        Some(prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap());
-    harness.state_mut().state.sessions.answer = None;
+    harness.state_mut().state.errors.set_answer(Some(
+        prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap(),
+    ));
+    harness.state_mut().state.sessions.set_answer(None);
     harness.run_steps(4);
 
     harness.get_by_label("Status 2").click();
@@ -2668,8 +2671,8 @@ fn top_bar_dev_after_pictures() {
             let (board_count, _) = prw_dev::summary(&board);
             h.state_mut().state.dev_panes.set_board(board);
             h.state_mut().state.panel.answer = Some(panel.clone());
-            h.state_mut().state.errors.answer = Some(errors.clone());
-            h.state_mut().state.sessions.answer = None;
+            h.state_mut().state.errors.set_answer(Some(errors.clone()));
+            h.state_mut().state.sessions.set_answer(None);
             h.state_mut().state.jira_signed_in = true;
             h.state_mut().state.read_at = Some(1000.0);
             h.state_mut().state.tickets.answer = Some(prw_window::tickets::Tickets {

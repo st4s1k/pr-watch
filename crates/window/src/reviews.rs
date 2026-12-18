@@ -7,6 +7,7 @@ use crate::lastread::LastRead;
 use crate::myprs::{null_default, Cover, Run};
 use crate::pending::{Listed, Pending};
 use crate::prw::{CardAction, Prw};
+use crate::reading::Reading;
 use crate::reviewnow::ReviewNow;
 use eframe::egui::Ui;
 use prw_types::clock;
@@ -15,7 +16,6 @@ use prw_ui::widgets::{self, Mark};
 use serde::Deserialize;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
-use std::sync::mpsc::{Receiver, TryRecvError};
 
 pub const REVIEWS_EVERY: f64 = 10.0;
 
@@ -447,13 +447,9 @@ impl Reviews {
     }
 }
 
-type Reading = Receiver<Result<Reviews, String>>;
-
 #[derive(Default)]
 pub struct ReviewsState {
-    pub answer: Option<Reviews>,
-    pub failed: Option<String>,
-    reading: Option<Reading>,
+    reading: Reading<Reviews>,
     picked: Option<String>,
     all_checks: HashSet<String>,
     shown_bands: RefCell<HashSet<String>>,
@@ -461,70 +457,74 @@ pub struct ReviewsState {
     reading_after_link: bool,
     scroll_to: Cell<Option<String>>,
     pub now: ReviewNow,
-    again: bool,
     next: f64,
 }
 
 impl ReviewsState {
+    pub fn answer(&self) -> Option<&Reviews> {
+        self.reading.answer()
+    }
+
+    pub fn answer_mut(&mut self) -> Option<&mut Reviews> {
+        self.reading.answer_mut()
+    }
+
+    pub fn failed(&self) -> Option<&str> {
+        self.reading.failed()
+    }
+
+    pub fn set_answer(&mut self, answer: Option<Reviews>) {
+        self.reading.set_answer(answer);
+    }
+
     pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
+        self.reading.is_reading()
     }
 
     fn ask(&mut self, prw: &dyn Prw) {
-        if self.reading.is_none() {
-            self.again = false;
+        if !self.reading.is_reading() {
             self.reading_after_link = self.reveal.is_some();
-            self.reading = Some(prw.reviews());
+            self.reading.replace_as("Reading PR reviews", prw.reviews());
         }
     }
 
     pub fn refresh(&mut self, prw: &dyn Prw) {
-        self.again = true;
+        self.reading.mark_again();
         self.ask(prw);
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool) -> bool {
-        let mut landed = false;
-        if let Some(receiver) = &self.reading {
-            let result = match receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => {
-                    Some(Err("Reading PR reviews ended without an answer".into()))
-                }
-            };
-            if let Some(result) = result {
-                self.reading = None;
-                self.next = now + REVIEWS_EVERY;
-                match result {
-                    Ok(answer) => {
-                        landed = true;
-                        self.failed = None;
-                        self.now.settle(&answer);
-                        self.answer = Some(answer);
-                        if self.reading_after_link {
-                            self.reveal_wanted();
-                        }
-                    }
-                    Err(why) => self.failed = Some(why),
-                }
-            }
+        let was_reading = self.reading.is_reading();
+        let landed = if let Some(answer) = self.reading.poll_once() {
+            self.now.settle(answer);
+            true
+        } else {
+            false
+        };
+        if landed && self.reading_after_link {
+            self.reveal_wanted();
         }
-        if self.again || (shown && now >= self.next) {
+        if was_reading && !self.reading.is_reading() {
+            self.next = now + REVIEWS_EVERY;
+        }
+        if self.reading.has_again() || (!self.reading.is_reading() && shown && now >= self.next) {
             self.ask(prw);
         }
-        landed && self.reading.is_none()
+        landed && !self.reading.is_reading()
     }
 
     pub fn next_wait(&self, now: f64, shown: bool) -> Option<f64> {
-        shown.then(|| match self.reading {
-            Some(_) => REVIEWS_EVERY,
-            None => (self.next - now).max(0.0),
+        shown.then(|| {
+            if self.reading.is_reading() {
+                REVIEWS_EVERY
+            } else {
+                (self.next - now).max(0.0)
+            }
         })
     }
 
     pub fn read_after_press(&mut self, prw: &dyn Prw) {
-        self.reading = None;
+        self.reading.cancel();
         self.refresh(prw);
     }
 
@@ -537,21 +537,21 @@ impl ReviewsState {
     }
 
     pub fn picked_row(&self) -> Option<&ReviewRow> {
-        self.answer.as_ref()?.row_of(self.picked()?)
+        self.answer()?.row_of(self.picked()?)
     }
 
     pub fn show(&mut self, key: &str) {
         self.pick(key);
         self.reveal = Some(key.to_string());
         self.scroll_to.set(None);
-        self.again = true;
+        self.reading.mark_again();
     }
 
     fn reveal_wanted(&mut self) {
         let Some(key) = self.reveal.take() else {
             return;
         };
-        let band = self.answer.as_ref().and_then(|answer| {
+        let band = self.answer().and_then(|answer| {
             let mut bands = answer.band.bands.iter();
             bands.find(|b| b.rows.iter().any(|r| r.key == key))
         });

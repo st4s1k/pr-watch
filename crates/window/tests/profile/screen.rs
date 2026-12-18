@@ -153,7 +153,9 @@ impl Screen {
             Screen::pane("Welcome", &[("WelcomePane::row", ROWS)], plain, |app| {
                 only(app, Pane::Welcome);
                 let rows = Long::world(WELCOME_WORLD, &[("/rows", ROWS)]);
-                app.state.welcome.answer = Some(Welcome::parse(rows).expect("a welcome world"));
+                app.state
+                    .welcome
+                    .set_answer(Some(Welcome::parse(rows).expect("a welcome world")));
             }),
             Screen::pane("Search popup", &[("Search::row", ROWS)], my_prs, |app| {
                 let mut search = Search::new(Scope::All);

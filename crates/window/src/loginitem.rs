@@ -1,10 +1,11 @@
+use crate::reading::Reading;
 use crate::systemerror::SystemError;
 use crate::wake::Wake;
 use eframe::egui::{Context, Id, Modal, RichText};
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,13 +109,11 @@ impl Login {
 
     pub fn seen_on(&mut self, now: f64) -> Option<bool> {
         if let Some(receiver) = &self.looking {
-            match receiver.try_recv() {
-                Ok(on) => {
+            if let Some(outcome) = Reading::<bool>::recv_raw(receiver) {
+                if let Some(on) = outcome {
                     self.on = Some(on);
-                    self.looking = None;
                 }
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => self.looking = None,
+                self.looking = None;
             }
         }
         if self.looking.is_none() && self.looked.is_none_or(|at| now - at >= LOOK_EVERY) {

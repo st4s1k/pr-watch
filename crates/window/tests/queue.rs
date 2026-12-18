@@ -422,7 +422,7 @@ fn the_state_reads_one_at_a_time_and_a_press_lets_the_read_in_flight_go() {
         "a press reads at once: the one in flight left before `prw` answered it"
     );
     state.poll(&prw);
-    assert!(state.answer.is_some() && state.failed.is_none());
+    assert!(state.answer().is_some() && state.failed().is_none());
 }
 
 fn posts(seen: &Arc<Mutex<Seen>>) -> Vec<(String, serde_json::Value)> {

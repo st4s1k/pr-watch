@@ -1,7 +1,8 @@
 use crate::myprs::null_default;
 use crate::prw::{Prw, Told};
+use crate::reading::Reading as PollReading;
 use serde::Deserialize;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
@@ -259,12 +260,8 @@ impl DidView {
     }
 
     fn took(receiver: &Reading) -> Option<Told> {
-        match receiver.try_recv() {
-            Ok(told) => Some(told),
-            Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => {
-                Some(Told::failed("Reading the run ended without an answer"))
-            }
-        }
+        PollReading::<Told>::recv_raw(receiver).map(|outcome| {
+            outcome.unwrap_or_else(|| Told::failed("Reading the run ended without an answer"))
+        })
     }
 }

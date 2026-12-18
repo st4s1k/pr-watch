@@ -1,12 +1,13 @@
 use crate::accounts::{Accounts, JiraAccount};
 use crate::prw::Prw;
+use crate::reading::Reading;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
 use eframe::egui::{RichText, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JiraResult {
@@ -55,49 +56,33 @@ impl JiraState {
     pub fn poll(&mut self, accounts: Option<&mut Accounts>) -> bool {
         let mut reread = false;
         if let Some(rx) = &self.testing {
-            match rx.try_recv() {
-                Ok(Ok(message)) => {
-                    self.result = Some(JiraResult::Ok(message));
-                    self.testing = None;
-                }
-                Ok(Err(why)) => {
-                    self.result = Some(JiraResult::Err(why));
-                    self.testing = None;
-                }
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => {
-                    self.result = Some(JiraResult::Err(
-                        "Testing Jira ended without an answer".into(),
-                    ));
-                    self.testing = None;
-                }
+            if let Some(result) = Reading::recv(rx, "Testing Jira") {
+                self.result = Some(match result {
+                    Ok(message) => JiraResult::Ok(message),
+                    Err(why) => JiraResult::Err(why),
+                });
+                self.testing = None;
             }
         }
         if let Some((saved_email, rx)) = &self.saving {
-            match rx.try_recv() {
-                Ok(Ok(message)) => {
-                    self.result = Some(JiraResult::Ok(message));
-                    self.token.clear();
-                    self.email_draft = None;
-                    if let Some(acc) = accounts {
-                        acc.jira.email.clone_from(saved_email);
-                        acc.jira.token_saved = true;
-                        acc.jira.signed_in = !acc.jira.site.is_empty();
+            if let Some(result) = Reading::recv(rx, "Saving Jira login") {
+                match result {
+                    Ok(message) => {
+                        self.result = Some(JiraResult::Ok(message));
+                        self.token.clear();
+                        self.email_draft = None;
+                        if let Some(acc) = accounts {
+                            acc.jira.email.clone_from(saved_email);
+                            acc.jira.token_saved = true;
+                            acc.jira.signed_in = !acc.jira.site.is_empty();
+                        }
+                        reread = true;
                     }
-                    self.saving = None;
-                    reread = true;
+                    Err(why) => {
+                        self.result = Some(JiraResult::Err(why));
+                    }
                 }
-                Ok(Err(why)) => {
-                    self.result = Some(JiraResult::Err(why));
-                    self.saving = None;
-                }
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => {
-                    self.result = Some(JiraResult::Err(
-                        "Saving Jira login ended without an answer".into(),
-                    ));
-                    self.saving = None;
-                }
+                self.saving = None;
             }
         }
         reread

@@ -125,6 +125,37 @@ fn the_worktrees_name_the_branch_each_holds() {
 }
 
 #[test]
+fn a_deleted_worktree_folder_is_omitted_from_worktrees() {
+    let repos = Repos::new();
+    let work = repos.work();
+    let side = repos.s.root().join("side");
+    let gone = repos.s.root().join("gone");
+    repos.run(
+        &work,
+        &["worktree", "add", "--quiet", "-b", "side", "../side"],
+    );
+    repos.run(
+        &work,
+        &["worktree", "add", "--quiet", "-b", "gone", "../gone"],
+    );
+    std::fs::remove_dir_all(&gone).expect("remove gone worktree");
+    let real = |place: &Path| std::fs::canonicalize(place).expect("a worktree");
+    let found: Vec<(PathBuf, Option<String>)> = repos
+        .git
+        .worktrees(&work)
+        .into_iter()
+        .map(|(place, held)| (std::fs::canonicalize(&place).unwrap_or(place), held))
+        .collect();
+    assert_eq!(found.len(), 2, "{found:?}");
+    for expected in [
+        (real(&work), Some("refs/heads/main".to_string())),
+        (real(&side), Some("refs/heads/side".to_string())),
+    ] {
+        assert!(found.contains(&expected), "{expected:?} in {found:?}");
+    }
+}
+
+#[test]
 fn the_staged_and_unsaved_files_are_listed_apart() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());

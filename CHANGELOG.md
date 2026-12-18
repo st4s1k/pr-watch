@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A checkout folder you deleted no longer holds the push
+
+- **Fixed** Removing a worktree folder by hand no longer blocks PR Watch from pushing its branch. PR Watch now skips
+  worktrees that git marks as `prunable` without changing your repository.
+
 ### A long message no longer freezes a session
 
 - **Fixed** Sending a long message to a busy session no longer freezes it.

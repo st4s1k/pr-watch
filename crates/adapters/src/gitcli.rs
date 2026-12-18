@@ -541,14 +541,23 @@ impl Git for GitCli {
             .ask(dir, &["worktree", "list", "--porcelain"])
             .unwrap_or_default();
         let mut found: Vec<(PathBuf, Option<String>)> = Vec::new();
+        let mut current: Option<(PathBuf, Option<String>)> = None;
         for line in listing.lines() {
             if let Some(place) = line.strip_prefix("worktree ") {
-                found.push((place.into(), None));
-            } else if let (Some(reference), Some(last)) =
-                (line.strip_prefix("branch "), found.last_mut())
+                if let Some(entry) = current.take() {
+                    found.push(entry);
+                }
+                current = Some((place.into(), None));
+            } else if let (Some(reference), Some((_, branch))) =
+                (line.strip_prefix("branch "), current.as_mut())
             {
-                last.1 = Some(reference.to_string());
+                *branch = Some(reference.to_string());
+            } else if line == "prunable" || line.starts_with("prunable ") {
+                current = None;
             }
+        }
+        if let Some(entry) = current {
+            found.push(entry);
         }
         found
     }

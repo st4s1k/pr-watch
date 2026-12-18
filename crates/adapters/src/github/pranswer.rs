@@ -1,6 +1,8 @@
 use prw_core::githost::remotepr::{Branch, RemotePr};
 use prw_core::githost::{Keyed, PrBatch, RepoDocument};
 use prw_core::HostError;
+
+use super::mainruns::MainRunsAnswer;
 use prw_types::prkey::PrNumber;
 use serde::de::Error as _;
 use serde::Deserialize;
@@ -60,6 +62,12 @@ struct OpenData {
     repository: OpenRepo,
 }
 
+pub(super) struct DocumentRead {
+    pub doc: RepoDocument,
+    pub next: Option<String>,
+    pub runs: Result<MainRunsAnswer, HostError>,
+}
+
 pub(super) struct PrAnswer {
     batch: Batch,
 }
@@ -98,7 +106,7 @@ impl PrAnswer {
         numbers: &[PrNumber],
         ticket_keys: usize,
         read_names: impl Fn(&Value) -> Vec<String>,
-    ) -> Result<(RepoDocument, Option<String>), serde_json::Error> {
+    ) -> Result<DocumentRead, serde_json::Error> {
         let page: OpenNodes = match self.batch.pulls.remove("pullRequests") {
             Some(value) => serde_json::from_value(value)?,
             None => return Err(serde_json::Error::custom("no pullRequests key")),
@@ -110,15 +118,18 @@ impl PrAnswer {
             .collect();
         branches.sort();
         branches.dedup();
+        let runs = MainRunsAnswer::first(self.batch.pulls.remove("mainRuns"));
         let batch = self.batch(numbers);
-        Ok((
-            RepoDocument {
+        Ok(DocumentRead {
+            doc: RepoDocument {
                 open,
                 batch,
                 branches,
+                ..RepoDocument::default()
             },
             next,
-        ))
+            runs,
+        })
     }
 
     pub fn batch(self, numbers: &[PrNumber]) -> PrBatch {

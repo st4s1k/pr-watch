@@ -19,7 +19,7 @@ use crate::picture::Picture;
 use crate::readers::Readers;
 use crate::request::PullRequest;
 use crate::Error;
-use prw_core::githost::GitHost;
+use prw_core::githost::{GitHost, MainRuns};
 use prw_core::log::{self, OrLog};
 use prw_core::notify::Notice;
 use prw_core::process;
@@ -82,6 +82,7 @@ pub struct Repos {
     pub names: Vec<(prw_types::GitLogin, String)>,
     unread: Vec<(String, prw_types::PrNumber, String)>,
     pub main_shas: HashMap<String, CommitSha>,
+    main_runs: HashMap<String, MainRuns>,
     pub branches: HashMap<String, Vec<String>>,
     pub branch_keys: Vec<prw_types::TicketKey>,
     main: Vec<Notice>,
@@ -474,6 +475,7 @@ impl Repos {
         if let Some(sha) = got.main_sha {
             self.main_shas.insert(repo.to_string(), sha);
         }
+        self.main_runs.insert(repo.to_string(), got.main_runs);
         self.branches.insert(repo.to_string(), got.branches);
         for (number, why) in got.cut {
             log::action(&format!(
@@ -483,7 +485,7 @@ impl Repos {
         }
     }
 
-    pub fn finish(&mut self, ctx: &mut Ctx, repos: &[settings::Repo], reads: Option<&dyn GitHost>) {
+    pub fn finish(&mut self, ctx: &mut Ctx, repos: &[settings::Repo]) {
         self.before = self
             .found
             .iter()
@@ -506,9 +508,8 @@ impl Repos {
         let mut round = ctx.round(repos, &unread, &mut self.found);
         round.main_shas = &self.main_shas;
         round.run(Place::Read);
-        self.main = reads
-            .map(|reads| crate::mainred::check(reads, ctx.conn, repos, &self.main_shas, ctx.now))
-            .unwrap_or_default();
+        self.main =
+            crate::mainred::Reads::of(&self.main_runs, &unread).check(ctx.conn, repos, ctx.now);
         let mut round = ctx.round(repos, &unread, &mut self.found);
         round.main_shas = &self.main_shas;
         round.run(Place::Base);

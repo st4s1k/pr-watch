@@ -1,7 +1,10 @@
+use std::collections::HashMap;
 use std::path::Path;
 
-use prw_core::githost::CheckRun;
+use prw_core::githost::{CheckRun, MainRuns};
+use prw_store::check::FailedRepo;
 use prw_store::store;
+use prw_types::clock;
 
 use super::*;
 
@@ -98,130 +101,109 @@ fn main_going_red_and_green_again_is_told_once_each() {
     }
 }
 
-fn runs_of(runs: Vec<CheckRun>) -> prw_core::githost::MockGitHost {
-    let mut reads = prw_core::githost::MockGitHost::new();
-    reads
-        .expect_branch_tips()
-        .returning(|_, _, _| Ok(Vec::new()));
-    reads
-        .expect_check_runs()
-        .withf(|repo, commit| repo.repo.as_str() == "acme/orders" && commit == BRANCH)
-        .returning(move |_, _| Ok(runs.clone()));
-    reads
+fn check(
+    conn: &mut Db,
+    repos: &[Repo],
+    runs: &HashMap<String, MainRuns>,
+    unread: &[FailedRepo],
+    now: i64,
+) -> Vec<Notice> {
+    Reads::of(runs, unread).check(conn, repos, now)
+}
+
+fn read_of(runs: Vec<CheckRun>) -> HashMap<String, MainRuns> {
+    HashMap::from([("orders".to_string(), MainRuns(Ok(runs)))])
+}
+
+fn unread(why: &str) -> Vec<FailedRepo> {
+    vec![FailedRepo {
+        repo: "orders".into(),
+        why: why.into(),
+        network: false,
+    }]
 }
 
 #[test]
-fn a_check_reads_each_main_and_tells_it_going_red_once() {
+fn a_run_again_on_the_same_commit_turns_main_green_and_tells_it_once() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let now = clock::parse(AT).unwrap();
-    let green = runs_of(vec![run("build (ubuntu-latest)", "success", RED_AT)]);
-    let red = runs_of(vec![run("build (ubuntu-latest)", "failure", RED_AT)]);
-    let shas = HashMap::new();
-    assert_eq!(check(&green, &mut conn, &[repo()], &shas, now), []);
+    let red = read_of(vec![run("build", "failure", RED_AT)]);
+    let green = read_of(vec![run("build", "success", "2026-11-02T09:55:00Z")]);
+    let before = read_of(vec![run("build", "success", "2026-11-02T09:00:00Z")]);
+    assert_eq!(check(&mut conn, &[repo()], &before, &[], now), []);
+    assert_eq!(check(&mut conn, &[repo()], &red, &[], now).len(), 1);
+    assert_eq!(Main::of("orders").red(&conn), Some(true));
     assert_eq!(
-        check(&red, &mut conn, &[repo()], &shas, now),
+        check(&mut conn, &[repo()], &green, &[], now),
+        [told(
+            "orders: main is green again",
+            "red for 38 min",
+            "https://github.com/acme/orders/commits/main",
+        )]
+    );
+    assert_eq!(Main::of("orders").red(&conn), Some(false));
+    assert_eq!(check(&mut conn, &[repo()], &green, &[], now), []);
+}
+
+#[test]
+fn a_later_red_run_on_a_green_commit_turns_main_red_and_tells_it_once() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let now = clock::parse(AT).unwrap();
+    let green = read_of(vec![run("build", "success", RED_AT)]);
+    let red = read_of(vec![
+        run("build", "success", RED_AT),
+        run("nightly", "failure", "2026-11-02T09:40:00Z"),
+    ]);
+    assert_eq!(check(&mut conn, &[repo()], &green, &[], now), []);
+    assert_eq!(
+        check(&mut conn, &[repo()], &red, &[], now),
         [told(
             "orders: main went red",
-            "build (ubuntu-latest) failed on main at 09:22",
+            "nightly failed on main at 09:40",
             DETAILS,
         )]
     );
-    assert_eq!(check(&red, &mut conn, &[repo()], &shas, now), []);
     assert_eq!(Main::of("orders").red(&conn), Some(true));
+    assert_eq!(check(&mut conn, &[repo()], &red, &[], now), []);
 }
 
 #[test]
-fn unchanged_main_sha_skips_check_runs_unless_running() {
+fn a_repo_not_read_keeps_its_last_state_with_the_error_and_tells_nothing() {
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let now = clock::parse(AT).unwrap();
-    let sha: CommitSha = "abc1234def5678".parse().unwrap();
-    let mut shas = HashMap::new();
-    shas.insert("orders".to_string(), sha);
-
-    let green = runs_of(vec![run("build", "success", RED_AT)]);
-    assert_eq!(check(&green, &mut conn, &[repo()], &shas, now), []);
-
-    let idle = prw_core::githost::MockGitHost::new();
-    assert_eq!(check(&idle, &mut conn, &[repo()], &shas, now + 60), []);
+    let green = read_of(vec![run("build", "success", RED_AT)]);
+    assert_eq!(check(&mut conn, &[repo()], &green, &[], now), []);
+    let later = now + 60;
+    assert_eq!(
+        check(
+            &mut conn,
+            &[repo()],
+            &HashMap::new(),
+            &unread("GitHub did not answer in time"),
+            later
+        ),
+        []
+    );
     let kept = Main::of("orders").ci(&conn).unwrap();
     assert_eq!(kept["state"], "green");
-    assert_eq!(kept["readAt"], clock::stamp(now + 60));
-
-    let mut running_run = run("build", "", "");
-    running_run.status = "in_progress".into();
-    let running = runs_of(vec![running_run]);
-    let mut changed_shas = HashMap::new();
-    changed_shas.insert("orders".to_string(), "def5678abc1234".parse().unwrap());
-    assert_eq!(
-        check(&running, &mut conn, &[repo()], &changed_shas, now + 120),
-        []
-    );
-    assert_eq!(Main::of("orders").ci(&conn).unwrap()["state"], "running");
-
-    let mut recheck = prw_core::githost::MockGitHost::new();
-    recheck
-        .expect_check_runs()
-        .times(1)
-        .returning(|_, _| Ok(vec![run("build", "success", RED_AT)]));
-    assert_eq!(check(&recheck, &mut conn, &[repo()], &shas, now + 180), []);
-    assert_eq!(Main::of("orders").ci(&conn).unwrap()["state"], "green");
+    assert_eq!(kept["error"], "GitHub did not answer in time");
+    assert_eq!(kept["readAt"], clock::stamp(now));
 }
 
 #[test]
-fn branch_tips_error_skips_check_runs_and_uses_ten_second_limit() {
+fn runs_that_could_not_be_read_keep_the_last_state_with_the_error() {
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let now = clock::parse(AT).unwrap();
-    let shas = HashMap::new();
-
-    let green = runs_of(vec![run("build", "success", RED_AT)]);
-    assert_eq!(check(&green, &mut conn, &[repo()], &shas, now), []);
-
-    let mut slow = prw_core::githost::MockGitHost::new();
-    slow.expect_branch_tips()
-        .times(1)
-        .withf(|_, branches, limit| branches == [BRANCH] && *limit <= Duration::from_secs(10))
-        .returning(|_, _, _| Err(prw_core::HostError::TimedOut));
-    slow.expect_check_runs().times(0);
-
-    assert_eq!(check(&slow, &mut conn, &[repo()], &shas, now + 60), []);
+    let green = read_of(vec![run("build", "success", RED_AT)]);
+    assert_eq!(check(&mut conn, &[repo()], &green, &[], now), []);
+    let cut = HashMap::from([(
+        "orders".to_string(),
+        MainRuns(Err(prw_core::HostError::Said("HTTP 502".into()))),
+    )]);
+    assert_eq!(check(&mut conn, &[repo()], &cut, &[], now + 60), []);
     let kept = Main::of("orders").ci(&conn).unwrap();
     assert_eq!(kept["state"], "green");
-    assert!(kept["error"].as_str().is_some(), "{kept}");
-}
-
-#[test]
-fn absent_main_sha_calls_branch_tips_while_present_skips_it() {
-    let mut conn = store::open(Path::new(":memory:")).unwrap();
-    let now = clock::parse(AT).unwrap();
-    let sha: CommitSha = "abc1234def5678".parse().unwrap();
-
-    let green = runs_of(vec![run("build", "success", RED_AT)]);
-    assert_eq!(
-        check(&green, &mut conn, &[repo()], &HashMap::new(), now),
-        []
-    );
-
-    let mut present = prw_core::githost::MockGitHost::new();
-    present.expect_branch_tips().times(0);
-    present.expect_check_runs().times(0);
-    let mut shas = HashMap::new();
-    shas.insert("orders".to_string(), sha);
-    assert_eq!(check(&present, &mut conn, &[repo()], &shas, now + 60), []);
-
-    let mut absent = prw_core::githost::MockGitHost::new();
-    absent
-        .expect_branch_tips()
-        .times(1)
-        .returning(|_, names, _| {
-            Ok(vec![prw_core::githost::Keyed {
-                key: names[0].clone(),
-                result: Ok(Some("abc1234def5678".parse().unwrap())),
-            }])
-        });
-    absent.expect_check_runs().times(0);
-    assert_eq!(
-        check(&absent, &mut conn, &[repo()], &HashMap::new(), now + 120),
-        []
-    );
+    assert_eq!(kept["error"], "HTTP 502");
 }

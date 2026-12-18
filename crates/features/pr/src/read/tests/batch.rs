@@ -112,6 +112,7 @@ mod read {
                 open: vec![PrNumber::new(7)],
                 batch: PrBatch::default(),
                 branches: Vec::new(),
+                ..Default::default()
             })
         });
         host.expect_prs()
@@ -149,6 +150,7 @@ mod read {
                     open: vec![PrNumber::new(7)],
                     batch: batch(&[node(8)]),
                     branches: Vec::new(),
+                    ..Default::default()
                 })
             });
         host.expect_prs()
@@ -264,6 +266,7 @@ mod read {
                     prs: Vec::new(),
                 },
                 branches: Vec::new(),
+                ..Default::default()
             })
         });
         host.expect_prs().returning(|_, _, _| {
@@ -335,6 +338,7 @@ mod big {
                 open: (1..=12).map(PrNumber::new).collect(),
                 batch: PrBatch::default(),
                 branches: Vec::new(),
+                ..Default::default()
             })
         });
         host.expect_prs()
@@ -890,6 +894,7 @@ mod big {
                     open: (1..=27).map(PrNumber::new).collect(),
                     batch: all(numbers),
                     branches: Vec::new(),
+                    ..Default::default()
                 })
             }),
             prs: Box::new(move |_, numbers| {
@@ -926,6 +931,7 @@ mod big {
                     open: (1..=40).map(PrNumber::new).collect(),
                     batch: all(numbers),
                     branches: Vec::new(),
+                    ..Default::default()
                 })
             }),
             prs: Box::new(move |_, numbers| {
@@ -954,6 +960,7 @@ mod big {
                     open: vec![PrNumber::new(1)],
                     batch: PrBatch::default(),
                     branches: Vec::new(),
+                    ..Default::default()
                 })
             });
         empty_host

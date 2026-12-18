@@ -3,7 +3,7 @@ use std::time::Duration;
 use crate::check::Call;
 use crate::picture::Picture;
 use prw_core::githost::remotepr::RemotePr;
-use prw_core::githost::{GitHost, Keyed, Note, Outdated, PrBatch};
+use prw_core::githost::{GitHost, Keyed, MainRuns, Note, Outdated, PrBatch};
 use prw_core::log;
 use prw_core::reach::Reach;
 use prw_core::HostError;
@@ -36,6 +36,7 @@ pub struct Got {
     pub cut: Vec<(PrNumber, String)>,
     pub main_sha: Option<CommitSha>,
     pub branches: Vec<String>,
+    pub main_runs: MainRuns,
 }
 
 impl Got {
@@ -238,7 +239,7 @@ impl<'a> Repo<'a> {
         known: &[PrNumber],
         ask: &mut Ask<'_>,
         probe: Option<ProbeGuard<'_>>,
-    ) -> Result<(Vec<String>, Vec<PrBatch>), Error> {
+    ) -> Result<(Vec<String>, MainRuns, Vec<PrBatch>), Error> {
         let mut deduped = Vec::new();
         for number in known {
             if !deduped.contains(number) {
@@ -274,7 +275,7 @@ impl<'a> Repo<'a> {
             }
             batches.extend(more);
         }
-        Ok((doc.branches, batches))
+        Ok((doc.branches, doc.main_runs, batches))
     }
 
     fn read_with(
@@ -283,9 +284,10 @@ impl<'a> Repo<'a> {
         ask: &mut Ask<'_>,
         probe: Option<ProbeGuard<'_>>,
     ) -> Result<Got, Error> {
-        let (branches, batches) = self.fetch_batches(known, ask, probe)?;
+        let (branches, main_runs, batches) = self.fetch_batches(known, ask, probe)?;
         let (mut got, mut ran, mut main_branch) = (Got::default(), Vec::new(), String::new());
         got.branches = branches;
+        got.main_runs = main_runs;
         for batch in batches {
             if main_branch.is_empty() && !batch.main.is_empty() {
                 main_branch.clone_from(&batch.main);

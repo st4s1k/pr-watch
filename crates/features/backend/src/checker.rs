@@ -360,8 +360,7 @@ impl Checker {
         read: &mut Repos,
         ran_at_read: &HashSet<String>,
     ) -> Result<(usize, Vec<Answer>), Failure> {
-        let reads = (!repos.is_empty()).then(|| self.parts.host()).flatten();
-        read.finish(ctx, repos, reads);
+        read.finish(ctx, repos);
         let names = keep::Keep::on(ctx.conn).put_names(&read.names, ctx.now)?;
         let answers = Pictures::of(&read.found).apply_beside(ctx, ran_at_read)?;
         let unread = read.unread_repos();

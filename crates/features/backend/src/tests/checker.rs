@@ -353,6 +353,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
                 prs: Vec::new(),
             },
             branches: vec!["feat/PRJ-1".into()],
+            ..Default::default()
         }
     }
 
@@ -728,6 +729,7 @@ fn slow_jira_does_not_block_read_cards_or_act() {
                 prs: Vec::new(),
             },
             branches: Vec::new(),
+            ..Default::default()
         })
     });
     host.expect_prs().returning(|_, _, _| {

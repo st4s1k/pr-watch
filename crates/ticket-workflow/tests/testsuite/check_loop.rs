@@ -817,7 +817,7 @@ mod mainred {
     }
 
     fn main_is(s: &Sandbox, runs: Vec<Value>) {
-        let read = common::ghworld::commit_checks("main", &Value::Array(runs));
+        let read = common::ghworld::main_runs(&Value::Array(runs));
         open_prs_with(s, &[], vec![read]);
     }
 
@@ -882,6 +882,28 @@ mod mainred {
             red["failing"],
             json!([{"name": "build (ubuntu-latest)", "url": DETAILS, "at": RED_AT}])
         );
+        server.stop();
+    }
+
+    #[test]
+    fn a_quiet_check_asks_github_for_no_check_runs_and_no_branch_tip() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        main_is(&s, vec![run("build", "success", RED_AT)]);
+        let server = serve(&s, &[]);
+        check(&server);
+        check(&server);
+        let seen = s.github_seen();
+        assert!(
+            seen.iter().all(|line| !line.contains("check-runs")),
+            "{seen:?}"
+        );
+        assert!(
+            seen.iter()
+                .all(|line| !line.contains("b0: ref(qualifiedName")),
+            "{seen:?}"
+        );
+        assert_eq!(dot(&server)["state"], "green");
         server.stop();
     }
 }

@@ -224,17 +224,35 @@ pub fn merged_by_me(nodes: &Value) -> Value {
 pub fn base_tip(sha: &str) -> Value {
     answer(
         &["api", "graphql"],
-        &["ref(qualifiedName"],
+        &["b0: ref(qualifiedName"],
         &json!({"data": {"repository": {"b0": {"target": {"oid": sha}}}}}).to_string(),
     )
 }
 
 pub fn main_checks(conclusion: &str) -> Value {
-    commit_checks(
-        "main",
+    main_runs(
         &json!([{"name": "build", "status": "completed", "conclusion": conclusion, "url": null,
             "sha": "abc1234", "started": null, "completed": "2026-11-02T09:00:00Z"}]),
     )
+}
+
+pub fn main_runs(runs: &Value) -> Value {
+    let nodes: Vec<Value> = runs
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|one| {
+            let upper = |key: &str| one[key].as_str().map(str::to_uppercase);
+            json!({"__typename": "CheckRun", "name": one["name"], "detailsUrl": one["url"],
+                "startedAt": one["started"], "completedAt": one["completed"],
+                "status": upper("status"), "conclusion": upper("conclusion"),
+                "checkSuite": {"app": {"slug": "github-actions"}, "workflowRun": {"workflow": {"name": "ci"}}}})
+        })
+        .collect();
+    let oid = runs[0]["sha"].as_str().unwrap_or_default();
+    json!({"call": "POST graphql", "has": ["mainRuns: ref("],
+        "body": {"data": {"repository": {"mainRuns": {"target": {"oid": oid, "statusCheckRollup": {"contexts": {
+            "pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": nodes}}}}}}}})
 }
 
 pub fn commit_checks(commit: &str, runs: &Value) -> Value {

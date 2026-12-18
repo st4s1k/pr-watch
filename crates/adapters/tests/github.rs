@@ -1443,7 +1443,7 @@ mod github_owner_reviews {
             "nodes": [{"number": 7}]
         }}}});
         let s = testkit::Sandbox::answering(&json!([
-            {"call": "POST graphql", "has": ["ref(qualifiedName"], "body": tip},
+            {"call": "POST graphql", "has": ["b0: ref(qualifiedName"], "body": tip},
             {"call": "POST graphql", "has": ["pullRequests(states: [OPEN]"], "body": open_page},
             {"call": "POST graphql", "body": prs(&[("pr7", pr(7))])},
             {"call": "GET repos/acme/orders/compare/t1...h1?per_page=1", "body": {"behind_by": 3, "merge_base_commit": {"sha": "abcdef1234"}}}

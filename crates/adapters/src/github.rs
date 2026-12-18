@@ -7,9 +7,9 @@ use crate::keychain::Keychain;
 use prw_core::githost::remotepr::Talk;
 use prw_core::githost::{
     CheckRun, CommitAuthor, Compared, Detail, Edit, EndedPr, Facts, GitHost, HostComment,
-    HostReview, Inline, Keyed, LineComment, MergeMethod, MergedReview, OpenPr, Posted, PrBatch,
-    PrState, RepoDocument, ReviewEvent, RunFilter, RunJob, SignInRefused, Standing, Summary,
-    Thread, ThreadTalk, Unread, VisibleRepo, WorkflowRun, Wrote,
+    HostReview, Inline, Keyed, LineComment, MainRuns, MergeMethod, MergedReview, OpenPr, Posted,
+    PrBatch, PrState, RepoDocument, ReviewEvent, RunFilter, RunJob, SignInRefused, Standing,
+    Summary, Thread, ThreadTalk, Unread, VisibleRepo, WorkflowRun, Wrote,
 };
 use prw_core::hosterror::says_gone;
 use prw_core::process::Failed;
@@ -32,6 +32,7 @@ mod compareanswer;
 mod endedpage;
 mod fields;
 mod linelist;
+mod mainruns;
 mod openlist;
 mod postedanswer;
 mod pr;
@@ -56,9 +57,10 @@ use call::Call;
 use compareanswer::CompareAnswer;
 use endedpage::EndedPage;
 use linelist::LineList;
+use mainruns::MainRunsAnswer;
 use openlist::OpenList;
 use pr::GithubPr;
-use pranswer::PrAnswer;
+use pranswer::{DocumentRead, PrAnswer};
 use prlist::{PrList, MINE};
 use prquery::PrQuery;
 use releaselist::ReleaseList;
@@ -206,6 +208,25 @@ impl GithubApi {
             after = Some(cursor);
         }
         Ok(all)
+    }
+
+    fn main_runs_from(
+        &self,
+        repo: &Repo,
+        mut runs: MainRunsAnswer,
+        limit: Duration,
+    ) -> Result<Vec<CheckRun>, Error> {
+        for _ in 0..100 {
+            let Some(cursor) = runs.next() else {
+                return Ok(runs.runs());
+            };
+            let mut extra = Map::new();
+            extra.insert("after".into(), cursor.into());
+            let out = self.graphql_within(repo, &PrQuery::runs_page(runs.oid()), extra, limit)?;
+            let page = MainRunsAnswer::page(&out).map_err(|why| Self::garbled(repo, why))?;
+            runs.add(page);
+        }
+        Err(Error::Said("main has more checks than are read".into()))
     }
 
     fn listed(&self, repo: &Repo, list: &PrList) -> Result<Vec<Value>, Error> {
@@ -410,9 +431,14 @@ impl GitHost for GithubApi {
         let variables = PrQuery::document_variables(ticket_keys);
         let out = self.graphql_within(repo, &query, variables, limit)?;
         let read = PrAnswer::read(&out).map_err(|why| Self::garbled(repo, why))?;
-        let (mut doc, next) = read
+        let DocumentRead {
+            mut doc,
+            next,
+            runs,
+        } = read
             .document(numbers, ticket_keys.len(), names)
             .map_err(|why| Self::garbled(repo, why))?;
+        doc.main_runs = MainRuns(runs.and_then(|first| self.main_runs_from(repo, first, limit)));
         if let Some(cursor) = next {
             doc.open
                 .extend(self.open_numbers_from(repo, Some(cursor), limit)?);

@@ -1,10 +1,13 @@
 use std::fmt::Write as _;
 
+use prw_types::commitsha::CommitSha;
 use prw_types::ticketkey::TicketKey;
 use prw_types::PrNumber;
 use serde_json::{Map, Value};
 
 const AUTHOR: &str = "author { login __typename ... on User { name } }";
+const RUN_NODES: &str = "nodes { __typename ... on CheckRun { name detailsUrl startedAt completedAt status conclusion checkSuite { app { slug } workflowRun { workflow { name } } } } }";
+const RUN_PAGE_INFO: &str = "pageInfo { hasNextPage endCursor }";
 const OPEN_PAGE: &str = "query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) { pullRequests(states: [OPEN], first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { number } } } }";
 
 pub(super) struct PrQuery<'a> {
@@ -32,7 +35,13 @@ impl<'a> PrQuery<'a> {
         }
         let parts: String = numbers.iter().map(|number| Self::part(*number)).collect();
         format!(
-            "query($owner: String!, $name: String!{declared}) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name target {{ oid }} }} pullRequests(states: [OPEN], first: 100) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ number }} }} {parts}{branch_fields}}} }}"
+            "query($owner: String!, $name: String!{declared}) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name target {{ oid }} }} mainRuns: ref(qualifiedName: \"refs/heads/main\") {{ target {{ oid ... on Commit {{ statusCheckRollup {{ contexts(first: 100) {{ {RUN_PAGE_INFO} {RUN_NODES} }} }} }} }} }} pullRequests(states: [OPEN], first: 100) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ number }} }} {parts}{branch_fields}}} }}"
+        )
+    }
+
+    pub fn runs_page(oid: &CommitSha) -> String {
+        format!(
+            "query($owner: String!, $name: String!, $after: String) {{ repository(owner: $owner, name: $name) {{ object(oid: \"{oid}\") {{ ... on Commit {{ statusCheckRollup {{ contexts(first: 100, after: $after) {{ {RUN_PAGE_INFO} {RUN_NODES} }} }} }} }} }} }}"
         )
     }
 

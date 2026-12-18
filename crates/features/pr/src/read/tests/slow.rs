@@ -165,6 +165,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
             open: vec![PrNumber::new(n)],
             batch: batch_of(&[pr_node(n, title, false)]),
             branches: vec![format!("feat/{}", repo.name)],
+            ..Default::default()
         })
     });
     host1
@@ -190,7 +191,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
             Some(&clock1),
         )
         .unwrap();
-        read1.finish(&mut ctx, &repos, Some(&host1));
+        read1.finish(&mut ctx, &repos);
         Pictures::of(&read1.found)
             .apply_beside(&mut ctx, &HashSet::new())
             .unwrap();
@@ -214,6 +215,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
                     open: vec![PrNumber::new(2)],
                     batch: batch_of(&[pr_node(2, "Fast updated", false)]),
                     branches: vec!["feat/fast-2".into()],
+                    ..Default::default()
                 });
             }
             let waited = left.min(Duration::from_secs(20));
@@ -242,7 +244,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
             Some(clock2.as_ref()),
         )
         .unwrap();
-        read.finish(&mut ctx, &repos, Some(&host2));
+        read.finish(&mut ctx, &repos);
         Pictures::of(&read.found)
             .apply_beside(&mut ctx, &HashSet::new())
             .unwrap();
@@ -294,6 +296,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             open: vec![PrNumber::new(1)],
             batch: batch_of(&[pr_node(1, "Round 1", false)]),
             branches: Vec::new(),
+            ..Default::default()
         })
     });
     host1
@@ -319,7 +322,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             Some(&clock1),
         )
         .unwrap();
-        read1.finish(&mut ctx, &repos, Some(&host1));
+        read1.finish(&mut ctx, &repos);
         Pictures::of(&read1.found)
             .apply_beside(&mut ctx, &HashSet::new())
             .unwrap();
@@ -344,6 +347,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
                 open: vec![PrNumber::new(1)],
                 batch: batch_of(&[pr_node(1, "Late stale write", true)]),
                 branches: vec!["feat/late".into()],
+                ..Default::default()
             })
         });
 
@@ -367,7 +371,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
         .unwrap();
         assert_eq!(read2.slow.len(), 1);
         assert_eq!(read2.found.len(), 0);
-        read2.finish(&mut ctx, &repos, Some(&late_host));
+        read2.finish(&mut ctx, &repos);
         Pictures::of(&read2.found)
             .apply_beside(&mut ctx, &HashSet::new())
             .unwrap();
@@ -388,6 +392,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             open: Vec::new(),
             batch: batch_of(&[pr_node(1, "Closed now", true)]),
             branches: Vec::new(),
+            ..Default::default()
         })
     });
     let clock3 = TestClock::new(1_800_000_120);
@@ -409,7 +414,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             Some(&clock3),
         )
         .unwrap();
-        read3.finish(&mut ctx, &repos, Some(&host3));
+        read3.finish(&mut ctx, &repos);
         Pictures::of(&read3.found)
             .apply_beside(&mut ctx, &HashSet::new())
             .unwrap();
@@ -487,12 +492,14 @@ fn slow_repo_is_excluded_from_branches_even_on_late_answer() {
                 open: Vec::new(),
                 batch: PrBatch::default(),
                 branches: vec!["feat/slow-late".into()],
+                ..Default::default()
             });
         }
         Ok(RepoDocument {
             open: Vec::new(),
             batch: PrBatch::default(),
             branches: vec!["feat/fast".into()],
+            ..Default::default()
         })
     });
 

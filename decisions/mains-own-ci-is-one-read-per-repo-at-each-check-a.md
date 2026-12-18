@@ -21,3 +21,9 @@ showed it and kept only main's build state (2026-10-09: "drop, seems useless, we
 activity log, and stuff except the main build status"). That page, its log of what moved and its visits went with it.
 A green or blue dot opens its commit's checks. The maintainer, 2026-10-12, on a blue dot: "I wanna be able to click on
 it and see the checks running".
+
+Then (2026-12-18, the dev chat added this from the topic github-calls-of-a-quiet-check): the runs of main come in the repo's one
+query at each check, from the ref `main`, and nothing is kept by commit. A kept answer for an unchanged commit hid every
+later run on it: a job run again, a nightly run, a second workflow. The newest attempt of each job counts, by its app,
+workflow and name. A repo or part not read keeps the last state with its error, as before. The separate
+read of main's tip is gone.

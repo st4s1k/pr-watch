@@ -1,6 +1,7 @@
 use prw_core::githost::CheckRun;
 use prw_core::githost::GitHost;
 use prw_core::HostError;
+use prw_store::check::FailedRepo;
 use prw_types::clock;
 use prw_types::settings::Repo;
 use serde_json::{json, Value};
@@ -120,11 +121,23 @@ impl<'a> Ci<'a> {
     }
 
     pub fn read(&self, reads: &dyn GitHost, repo: &Repo, commit: &str) -> Value {
-        match reads.check_runs(repo, commit) {
-            Ok(runs) => self.of(&runs),
+        self.settle(&reads.check_runs(repo, commit))
+    }
+
+    pub fn settle(&self, got: &Result<Vec<CheckRun>, HostError>) -> Value {
+        match got {
+            Ok(runs) => self.of(runs),
             Err(HostError::Garbled { .. }) => self.failed("GitHub's answer was no list of checks"),
             Err(why) => self.failed(&said(&why.to_string())),
         }
+    }
+
+    pub fn unread(&self, unread: &[FailedRepo], repo: &Repo) -> Value {
+        let why = unread
+            .iter()
+            .find(|one| one.repo == repo.name.as_str())
+            .map_or("GitHub was not read", |one| one.why.as_str());
+        self.failed(&said(why))
     }
 }
 

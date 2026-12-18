@@ -188,6 +188,7 @@ impl Parts {
                     prs: prs.collect(),
                 },
                 branches: Vec::new(),
+                ..Default::default()
             })
         });
         host.expect_comment_once().returning(move |_, _, _| {

@@ -41,7 +41,9 @@ fn looks(head: &'static str) -> Mocks {
 
 fn press(world: &mut World, mocks: &Mocks, keys: &[&str], ask: bool) -> (bool, Value) {
     let state_dir = world.state_dir.clone();
-    Pressed::all(&mut world.ctx(NOW), mocks.rebases(&state_dir), keys, ask)
+    let mut ctx = world.ctx(NOW);
+    let lane = prw_pr::lane::DirectCtx::on(&mut ctx);
+    Pressed::all(&lane, mocks.rebases(&state_dir), keys, ask)
 }
 
 fn message(body: &Value) -> &str {

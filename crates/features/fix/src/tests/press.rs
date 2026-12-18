@@ -93,7 +93,9 @@ fn held_checkout() -> Mocks {
 fn pressed_row(world: &mut World, mocks: &Mocks, how: Tell) -> Said {
     let state_dir = world.state_dir.clone();
     let fixes = mocks.fixes(&state_dir);
-    Press::told_row(&mut world.ctx(NOW), fixes, KEY, "orders #167", how)
+    let mut ctx = world.ctx(NOW);
+    let lane = prw_pr::lane::DirectCtx::on(&mut ctx);
+    Press::told_row_in(&lane, fixes, KEY, "orders #167", how)
 }
 
 #[test]

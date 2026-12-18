@@ -17,6 +17,7 @@ pub mod item;
 pub mod items;
 pub mod job;
 pub mod jobs;
+pub mod lane;
 pub mod lastpass;
 pub mod late;
 pub mod lockline;

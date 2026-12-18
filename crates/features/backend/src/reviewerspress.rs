@@ -28,21 +28,6 @@ pub(crate) struct Applied {
 }
 
 impl ReviewersPress<'_> {
-    pub(crate) fn run(
-        &self,
-        ctx: &mut Ctx,
-        pr: &PrKey,
-        add: &[&str],
-        remove: &[&str],
-    ) -> (bool, String) {
-        let planned = match self.plan(ctx, pr, add, remove) {
-            Ok(planned) => planned,
-            Err(said) => return said,
-        };
-        let applied = self.apply(pr, &planned);
-        Self::keep(ctx, &planned, applied)
-    }
-
     pub(crate) fn plan(
         &self,
         ctx: &Ctx,

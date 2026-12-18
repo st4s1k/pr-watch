@@ -1,23 +1,20 @@
-use std::sync::Arc;
-
 use prw_action::action::Action;
 use prw_action::wire::Args;
 use prw_chat::undo::Undo;
 use prw_core::config::Settings;
 use prw_newticket::api::NewTicketApi;
-use prw_pr::engine::Ctx;
 use prw_pr::prchange::{PrChange, Reviewers};
-use prw_reviews::CommentEdit;
+use prw_reviews::{CommentCall, CommentEdit};
 use prw_store::caller::Caller;
 use prw_store::changed::Changed;
 use prw_store::chat::Chat;
-use prw_store::registry::Registry;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
-use crate::cardbuttons::CardButtons;
-use crate::parts::BackendParts;
+use crate::cardbuttons::{CardButtons, Pressing};
+use crate::presslane::PressLane;
 use crate::runtime::AppRuntime;
 
 const PRESS: &str = "press";
@@ -56,22 +53,6 @@ impl ChatUndo {
     }
 
     fn press(runtime: &AppRuntime, token: &str) -> Result<String, Undo> {
-        let token = token.to_string();
-        let state_dir = runtime.state_dir.clone();
-        let registry = Arc::clone(&runtime.registry);
-        let parts = Arc::clone(&runtime.parts);
-        Self::written(runtime, move |conn| {
-            Self::press_in(conn, &state_dir, &registry, &*parts, &token)
-        })
-    }
-
-    fn press_in(
-        conn: &mut Db,
-        state_dir: &StateDir,
-        registry: &Registry,
-        parts: &dyn BackendParts,
-        token: &str,
-    ) -> Result<String, Undo> {
         let args = Self::args(token)?;
         let words = args.words();
         let Some(Action::Button(Ok(button))) = Action::parse(&words, &args) else {
@@ -80,8 +61,24 @@ impl ChatUndo {
         if button.undo().is_none() {
             return Err(Undo::Gone);
         }
-        let mut ctx = Ctx::new(conn, registry, state_dir, &Settings::of(state_dir));
-        let Some((ok, body)) = CardButtons::run(&mut ctx, state_dir, parts, button) else {
+        let key = CardButtons::flight_key(&button);
+        let _guard = match key {
+            Some(key) => Some(
+                runtime
+                    .inflight
+                    .try_enter(&key)
+                    .ok_or_else(|| Undo::Refused(format!("{key}: already running")))?,
+            ),
+            None => None,
+        };
+        let pressing = Pressing {
+            state_dir: &runtime.state_dir,
+            parts: &*runtime.parts,
+            reg: &runtime.registry,
+        };
+        let pressed = CardButtons::run_in(&PressLane::on(runtime), &pressing, button)
+            .map_err(|why| Undo::Refused(why.line))?;
+        let Some((ok, body)) = pressed else {
             return Err(Undo::Gone);
         };
         let message = body["message"].as_str().unwrap_or_default().to_string();
@@ -141,44 +138,36 @@ impl ChatUndo {
             .repo_name()
             .and_then(|name| Settings::of(&runtime.state_dir).repo(&name))
             .ok_or(Undo::Gone)?;
-        let state_dir = runtime.state_dir.clone();
-        let parts = Arc::clone(&runtime.parts);
-        let id = id.to_string();
-        Self::written(runtime, move |conn| {
-            Self::comment_in(conn, &state_dir, &*parts, &repo, &pr, &id, mark)
-        })
-    }
-
-    fn comment_in(
-        conn: &mut Db,
-        state_dir: &StateDir,
-        parts: &dyn BackendParts,
-        repo: &prw_types::settings::Repo,
-        pr: &PrKey,
-        id: &str,
-        mark: u32,
-    ) -> Result<String, Undo> {
+        let parts = &*runtime.parts;
         let reads = parts
             .host_or()
             .map_err(|why| Undo::Refused(why.to_string()))?;
         let writes = parts
             .host_or()
             .map_err(|why| Undo::Refused(why.to_string()))?;
-        let done = CommentEdit {
-            conn,
-            repo,
-            pr,
+        let refused = |why: Failure| Undo::Refused(why.line);
+        let conn = runtime
+            .reader()
+            .map_err(|why| Undo::Refused(why.to_string()))?;
+        let undoing = CommentEdit::undo_plan(&conn, &pr, id, mark)
+            .map_err(refused)?
+            .ok_or(Undo::Gone)?;
+        drop(conn);
+        CommentCall {
+            repo: &repo,
+            pr: &pr,
             id,
             reads,
             writes,
         }
-        .undo(mark)
-        .map_err(|why| Undo::Refused(why.line))?
-        .ok_or(Undo::Gone)?;
-        let by = Caller::of(conn);
-        let said = done
-            .show(conn, state_dir, &by)
-            .map_err(|why| Undo::Refused(why.line))?;
+        .undo_call(&undoing)
+        .map_err(refused)?;
+        let (state_dir, id) = (runtime.state_dir.clone(), id.to_string());
+        let said = Self::written(runtime, move |conn| {
+            let done = CommentEdit::undo_keep(conn, &pr, &id, &undoing).map_err(refused)?;
+            let by = Caller::of(conn);
+            done.show(conn, &state_dir, &by).map_err(refused)
+        })?;
         Ok(said.trim_end().to_string())
     }
 

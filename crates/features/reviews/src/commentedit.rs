@@ -22,6 +22,20 @@ pub struct CommentEdit<'a> {
     pub writes: &'a dyn GitHost,
 }
 
+pub struct CommentCall<'a> {
+    pub repo: &'a Repo,
+    pub pr: &'a PrKey,
+    pub id: &'a str,
+    pub reads: &'a dyn GitHost,
+    pub writes: &'a dyn GitHost,
+}
+
+pub struct Undoing {
+    mark: u32,
+    at: usize,
+    edits: Vec<Before>,
+}
+
 struct Found {
     review: bool,
     author: String,
@@ -51,7 +65,7 @@ impl CommentDone {
     }
 }
 
-impl CommentEdit<'_> {
+impl CommentCall<'_> {
     fn found(&self) -> Result<Found, Failure> {
         let number = self.pr.number();
         let unread = |why: HostError| refused(format!("no answer about {}: {why}", self.pr));
@@ -89,6 +103,34 @@ impl CommentEdit<'_> {
         }
     }
 
+    pub fn undo_call(&self, undoing: &Undoing) -> Result<(), Failure> {
+        let before = &undoing.edits[undoing.at];
+        let now = self.found()?.body;
+        let ours = undoing.edits.iter().rposition(|edit| edit.wrote == now);
+        if ours.is_none() && now == before.body {
+            return Ok(());
+        }
+        if ours != Some(undoing.at) {
+            return Err(refused(format!(
+                "{} on {} changed since the edit: nothing written",
+                self.id, self.pr
+            )));
+        }
+        CommentEdit::landed(self.write(before.review, &before.body))
+    }
+}
+
+impl CommentEdit<'_> {
+    fn call(&self) -> CommentCall<'_> {
+        CommentCall {
+            repo: self.repo,
+            pr: self.pr,
+            id: self.id,
+            reads: self.reads,
+            writes: self.writes,
+        }
+    }
+
     fn landed(wrote: Wrote) -> Result<(), Failure> {
         wrote
             .landed()
@@ -96,32 +138,38 @@ impl CommentEdit<'_> {
             .map_err(|why| refused(why.to_string()))
     }
 
-    fn overwritten(&self) -> Result<String, Failure> {
-        let running = Lock::get(self.conn, &self.pr.to_string())?;
-        Ok(if running.is_some_and(|lock| lock.id == self.id) {
+    fn overwritten(conn: &Db, pr: &PrKey, id: &str) -> Result<String, Failure> {
+        let running = Lock::get(conn, &pr.to_string())?;
+        Ok(if running.is_some_and(|lock| lock.id == id) {
             format!(
-                "A review pass runs on {}: it rewrites this lock within a minute, over your edit.\n",
-                self.pr
+                "A review pass runs on {pr}: it rewrites this lock within a minute, over your edit.\n"
             )
         } else {
             String::new()
         })
     }
 
-    fn done(&self, what: &str, mark: Option<u32>) -> Result<CommentDone, Failure> {
+    fn done(
+        conn: &Db,
+        pr: &PrKey,
+        id: &str,
+        what: &str,
+        mark: Option<u32>,
+    ) -> Result<CommentDone, Failure> {
         let changed = Changed {
-            text: format!("PR Watch's comment {} on {} {what}", self.id, self.pr),
-            undo: mark.map(|mark| format!("undo-comment {} {} {mark}", self.pr, self.id)),
+            text: format!("PR Watch's comment {id} on {pr} {what}"),
+            undo: mark.map(|mark| format!("undo-comment {pr} {id} {mark}")),
         };
         Ok(CommentDone {
-            said: format!("{}\n{}", changed.text, self.overwritten()?),
+            said: format!("{}\n{}", changed.text, Self::overwritten(conn, pr, id)?),
             changed: Some(changed),
-            offered: mark.map(|mark| (self.pr.clone(), self.id.to_string(), mark)),
+            offered: mark.map(|mark| (pr.clone(), id.to_string(), mark)),
         })
     }
 
     pub fn edit(self, body: &str) -> Result<CommentDone, Failure> {
-        let found = self.found()?;
+        let call = self.call();
+        let found = call.found()?;
         let ours = self
             .repo
             .me
@@ -151,7 +199,7 @@ impl CommentEdit<'_> {
             return Ok(match unshown {
                 Some(mark) => CommentDone {
                     said,
-                    ..self.done("edited", Some(mark))?
+                    ..Self::done(self.conn, self.pr, self.id, "edited", Some(mark))?
                 },
                 None => CommentDone {
                     said,
@@ -171,34 +219,46 @@ impl CommentEdit<'_> {
             shown: false,
         });
         note.keep(self.conn, &kept)?;
-        let wrote = self.write(found.review, body);
+        let wrote = call.write(found.review, body);
         if matches!(wrote, Wrote::Refused(_) | Wrote::Unreached(_)) {
             note.keep(self.conn, &earlier)?;
         }
         Self::landed(wrote)?;
-        self.done("edited", Some(mark))
+        Self::done(self.conn, self.pr, self.id, "edited", Some(mark))
     }
 
     pub fn undo(self, mark: u32) -> Result<Option<CommentDone>, Failure> {
-        let note = CommentBefore {
-            pr: self.pr,
-            id: self.id,
-        };
-        let mut kept = note.get(self.conn)?;
-        let Some(at) = kept.edits.iter().position(|edit| edit.mark == mark) else {
+        let Some(undoing) = Self::undo_plan(self.conn, self.pr, self.id, mark)? else {
             return Ok(None);
         };
-        let now = self.found()?.body;
-        if kept.edits.iter().rposition(|edit| edit.wrote == now) != Some(at) {
-            return Err(refused(format!(
-                "{} on {} changed since the edit: nothing written",
-                self.id, self.pr
-            )));
-        }
-        let before = kept.edits.remove(at);
-        Self::landed(self.write(before.review, &before.body))?;
-        note.keep(self.conn, &kept)?;
-        self.done("written back", None).map(Some)
+        self.call().undo_call(&undoing)?;
+        Self::undo_keep(self.conn, self.pr, self.id, &undoing).map(Some)
+    }
+
+    pub fn undo_plan(
+        conn: &Db,
+        pr: &PrKey,
+        id: &str,
+        mark: u32,
+    ) -> Result<Option<Undoing>, Failure> {
+        let edits = CommentBefore { pr, id }.get(conn)?.edits;
+        Ok(edits
+            .iter()
+            .position(|edit| edit.mark == mark)
+            .map(|at| Undoing { mark, at, edits }))
+    }
+
+    pub fn undo_keep(
+        conn: &Db,
+        pr: &PrKey,
+        id: &str,
+        undoing: &Undoing,
+    ) -> Result<CommentDone, Failure> {
+        let note = CommentBefore { pr, id };
+        let mut kept = note.get(conn)?;
+        kept.edits.retain(|edit| edit.mark != undoing.mark);
+        note.keep(conn, &kept)?;
+        Self::done(conn, pr, id, "written back", None)
     }
 }
 

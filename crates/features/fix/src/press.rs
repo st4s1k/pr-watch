@@ -4,6 +4,7 @@ use prw_core::filelock::FileLock;
 use prw_core::sessions::Sessions;
 use prw_sessions::sender::{Sender, Sent};
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -12,6 +13,7 @@ use prw_core::githost::{Why, Wrote};
 use prw_core::log::OrLog;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
@@ -48,6 +50,14 @@ pub enum Dispatched {
     Held(String),
     Typed,
     Failed(String),
+}
+
+struct Telling {
+    session: String,
+    name: String,
+    key: String,
+    toast: String,
+    stop: bool,
 }
 
 pub struct Readying {
@@ -296,8 +306,8 @@ impl Press {
         }
     }
 
-    fn unsaved_press(
-        ctx: &mut Ctx,
+    fn unsaved_press_in(
+        lane: &impl CtxLane,
         fixes: Fixes,
         key: &str,
         toast: &str,
@@ -308,16 +318,22 @@ impl Press {
             return (false, format!("{toast}: which PR?"));
         };
         let state_dir = fixes.state_dir;
-        if let Err(why) = fixes.checkout().press(ctx, &pr_key, how) {
-            return (false, format!("{toast}: {}", why.line));
-        }
-        let held = Owner::of(
-            key,
-            picture.ticket.as_ref(),
-            &picture.branch,
-            Some(fixes.git),
-        )
-        .held(ctx.conn, state_dir);
+        let held = lane.read(|ctx| {
+            fixes.checkout().press(ctx, &pr_key, how)?;
+            Ok::<_, Failure>(
+                Owner::of(
+                    key,
+                    picture.ticket.as_ref(),
+                    &picture.branch,
+                    Some(fixes.git),
+                )
+                .held(ctx.conn, state_dir),
+            )
+        });
+        let held = match held {
+            Ok(Ok(held)) => held,
+            Ok(Err(why)) | Err(why) => return (false, format!("{toast}: {}", why.line)),
+        };
         let (checkout::Press::Keep, None) = (how, &held) else {
             let done = match how {
                 checkout::Press::Keep => format!("{toast}: changes kept"),
@@ -327,19 +343,38 @@ impl Press {
                     )
                 }
             };
-            return Self::moved_on(ctx, fixes, key, picture, done, held.as_deref());
+            return Self::moved_on_in(lane, fixes, key, picture, done, held.as_deref());
         };
-        let Ok(open) = Open::read(ctx, key, picture) else {
+        let Ok(Ok(open)) = lane.read(|ctx| Open::read(ctx, key, picture)) else {
             return (false, format!("{toast}: its items are not readable"));
         };
-        match Act::start(ctx, fixes, key, picture, &open) {
+        match Act::start_in(lane, fixes, key, picture, &open) {
             Ok(said) => (true, format!("{toast}: changes kept, {said}")),
             Err(why) => (false, format!("{toast}: changes kept, {why}")),
         }
     }
 
-    fn moved_on(
-        ctx: &mut Ctx,
+    fn sent_on(ctx: &mut Ctx, key: &str) -> Option<Result<bool, Failure>> {
+        let pr = PullRequest::load(ctx, key)
+            .ok()
+            .filter(PullRequest::is_your_call)?;
+        let rebase = match pr.kept().why.as_str() {
+            why if !why.contains(UNSAVED) => return None,
+            why if why.starts_with(FIX_STOPPED) => false,
+            why if why.starts_with(REBASE_STOPPED) => true,
+            _ => return None,
+        };
+        let why = "Unsaved changes thrown away";
+        let sent = if rebase {
+            pr.fall_behind(ctx, Who::You, why)
+        } else {
+            pr.fix_again(ctx, Who::You, why)
+        };
+        Some(sent.map(|_| rebase))
+    }
+
+    fn moved_on_in(
+        lane: &impl CtxLane,
         fixes: Fixes,
         key: &str,
         picture: &Picture,
@@ -350,27 +385,14 @@ impl Press {
             Some(line) => format!("{done}; {line}"),
             None => done,
         };
-        let Some(pr) = PullRequest::load(ctx, key)
-            .ok()
-            .filter(PullRequest::is_your_call)
-        else {
-            return (true, clean);
+        let own = key.to_string();
+        let rebase = match lane.write(move |ctx| Self::sent_on(ctx, &own)) {
+            Ok(None) => return (true, clean),
+            Ok(Some(Ok(rebase))) => rebase,
+            Ok(Some(Err(why))) | Err(why) => {
+                return (false, format!("{clean}, but not sent on: {}", why.line))
+            }
         };
-        let rebase = match pr.kept().why.as_str() {
-            why if !why.contains(UNSAVED) => return (true, clean),
-            why if why.starts_with(FIX_STOPPED) => false,
-            why if why.starts_with(REBASE_STOPPED) => true,
-            _ => return (true, clean),
-        };
-        let why = "Unsaved changes thrown away";
-        let sent = if rebase {
-            pr.fall_behind(ctx, Who::You, why)
-        } else {
-            pr.fix_again(ctx, Who::You, why)
-        };
-        if let Err(why) = sent {
-            return (false, format!("{clean}, but not sent on: {}", why.line));
-        }
         if rebase {
             return (
                 true,
@@ -385,44 +407,62 @@ impl Press {
                 ),
             );
         }
-        let Ok(open) = Open::read(ctx, key, picture) else {
+        let Ok(Ok(open)) = lane.read(|ctx| Open::read(ctx, key, picture)) else {
             return (false, format!("{clean}; its items are not readable"));
         };
-        match Act::start(ctx, fixes, key, picture, &open) {
+        match Act::start_in(lane, fixes, key, picture, &open) {
             Ok(said) => (true, format!("{clean}; {said}")),
             Err(why) => (false, format!("{clean}; {why}")),
         }
     }
 
-    pub fn tell_row(
-        ctx: &mut Ctx,
+    fn pr_in(
+        lane: &impl CtxLane,
+        state_dir: &StateDir,
+        pr: &PrKey,
+    ) -> Result<(String, String), Said> {
+        match lane.read(|ctx| Self::pr_of(ctx, state_dir, pr)) {
+            Ok(Ok(found)) => Ok(found),
+            Ok(Err(why)) => Err((false, why.to_string())),
+            Err(why) => Err((false, why.line)),
+        }
+    }
+
+    pub fn tell_row_in(
+        lane: &impl CtxLane,
         state_dir: &StateDir,
         fixes: Result<Fixes<'_>, &str>,
         pr: &PrKey,
         how: Tell,
     ) -> Said {
-        let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
+        let (key, toast) = match Self::pr_in(lane, state_dir, pr) {
             Ok(found) => found,
-            Err(why) => return (false, why.to_string()),
+            Err(said) => return said,
         };
-        let fixes = match fixes {
-            Ok(fixes) => fixes,
-            Err(why) => return (false, format!("{toast}: {why}")),
-        };
-        Self::told_row(ctx, fixes, &key, &toast, how)
+        match fixes {
+            Ok(fixes) => Self::told_row_in(lane, fixes, &key, &toast, how),
+            Err(why) => (false, format!("{toast}: {why}")),
+        }
     }
 
-    fn told_row(ctx: &mut Ctx, fixes: Fixes, key: &str, toast: &str, how: Tell) -> Said {
-        let Ok(picture) = ctx.picture(key) else {
+    fn told_row_in(lane: &impl CtxLane, fixes: Fixes, key: &str, toast: &str, how: Tell) -> Said {
+        let Ok(Ok(picture)) = lane.read(|ctx| ctx.picture(key)) else {
             return (false, format!("{toast}: its picture is not readable"));
         };
         let told = match how {
             Tell::Keep => {
-                return Self::unsaved_press(ctx, fixes, key, toast, &picture, checkout::Press::Keep)
+                return Self::unsaved_press_in(
+                    lane,
+                    fixes,
+                    key,
+                    toast,
+                    &picture,
+                    checkout::Press::Keep,
+                )
             }
             Tell::Throw => {
-                return Self::unsaved_press(
-                    ctx,
+                return Self::unsaved_press_in(
+                    lane,
                     fixes,
                     key,
                     toast,
@@ -432,7 +472,7 @@ impl Press {
             }
             Tell::Session(told) => told,
         };
-        let Ok(open) = Open::read(ctx, key, &picture) else {
+        let Ok(Ok(open)) = lane.read(|ctx| Open::read(ctx, key, &picture)) else {
             return (false, format!("{toast}: its items are not readable"));
         };
         let (session, name, stop) = match told {
@@ -441,7 +481,7 @@ impl Press {
                 return (false, format!("{toast}: nothing open for a fix session"))
             }
             Ok(Told::Start) => {
-                return match Act::start(ctx, fixes, key, &picture, &open) {
+                return match Act::start_in(lane, fixes, key, &picture, &open) {
                     Ok(said) => (true, format!("{toast}: {said}")),
                     Err(why) => (false, format!("{toast}: {why}")),
                 }
@@ -452,15 +492,34 @@ impl Press {
         if session.is_empty() {
             return (false, format!("{toast}: which session?"));
         }
-        let telling = tell::Tell::of(session, key);
-        if !telling.is_yours_to_change(ctx.conn) {
+        let name = if name.is_empty() { session } else { name };
+        let telling = Telling {
+            session: session.to_string(),
+            name: name.to_string(),
+            key: key.to_string(),
+            toast: toast.to_string(),
+            stop,
+        };
+        lane.write(move |ctx| Self::tell_kept(telling, ctx.conn))
+            .unwrap_or_else(|why| (false, format!("{toast}: not kept: {}", why.line)))
+    }
+
+    fn tell_kept(telling: Telling, conn: &mut Db) -> Said {
+        let Telling {
+            session,
+            name,
+            key,
+            toast,
+            stop,
+        } = telling;
+        let telling = tell::Tell::of(&session, &key);
+        if !telling.is_yours_to_change(conn) {
             return (false, format!("{toast}: {session} does not hold this PR"));
         }
-        let name = if name.is_empty() { session } else { name };
         let done = if stop {
-            telling.stop(ctx.conn)
+            telling.stop(conn)
         } else {
-            telling.again(ctx.conn)
+            telling.again(conn)
         };
         match done {
             Ok(()) if stop => (
@@ -519,37 +578,35 @@ impl Press {
         Self::said(Comments::post_settle(ctx, pr, id, posting, delivered))
     }
 
-    pub fn push(
-        ctx: &mut Ctx,
+    pub fn push_in(
+        lane: &impl CtxLane,
         state_dir: &StateDir,
         fixes: Result<Fixes<'_>, &str>,
         pr: &PrKey,
     ) -> Said {
-        let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
+        let (key, toast) = match Self::pr_in(lane, state_dir, pr) {
             Ok(found) => found,
-            Err(why) => return (false, why.to_string()),
+            Err(said) => return said,
         };
         let _turn = match FileLock::wait(&state_dir.push_lock()) {
             Ok(turn) => turn,
             Err(why) => return (false, format!("{toast}: {why}")),
         };
-        if keep::Keep::on(ctx.conn)
-            .staged(&key)
-            .ok()
-            .flatten()
-            .is_none()
-        {
-            return (false, format!("{toast}: nothing staged to push"));
-        }
-        let pulled = match PullRequest::load(ctx, &key) {
-            Ok(pulled) => pulled,
-            Err(why) => return (false, format!("{toast}: {}", why.line)),
+        let pulled = lane.read(|ctx| {
+            let staged = keep::Keep::on(ctx.conn).staged(&key).ok().flatten();
+            staged.map(|_| PullRequest::load(ctx, &key))
+        });
+        let pulled = match pulled {
+            Ok(None) => return (false, format!("{toast}: nothing staged to push")),
+            Ok(Some(Ok(pulled))) => pulled,
+            Ok(Some(Err(why))) | Err(why) => return (false, format!("{toast}: {}", why.line)),
         };
         let fixes = match fixes {
             Ok(fixes) => fixes,
             Err(why) => return (false, format!("{toast}: {why}")),
         };
-        Self::pushed(ctx, fixes, &key, &toast, &pulled)
+        lane.beside(|ctx| Self::pushed(ctx, fixes, &key, &toast, &pulled))
+            .unwrap_or_else(|why| (false, format!("{toast}: {}", why.line)))
     }
 
     fn pushed(ctx: &mut Ctx, fixes: Fixes, key: &str, toast: &str, pulled: &PullRequest) -> Said {

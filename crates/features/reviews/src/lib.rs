@@ -64,7 +64,7 @@ pub use act::{Act, RunParts};
 pub use approve::{Approve, Asked};
 pub use checkspass::ChecksPass;
 pub use closes::Close;
-pub use commentedit::{CommentDone, CommentEdit};
+pub use commentedit::{CommentCall, CommentDone, CommentEdit, Undoing};
 pub use conflictpass::ConflictPass;
 pub use endpass::{Ask, EndPass};
 pub use error::Error;

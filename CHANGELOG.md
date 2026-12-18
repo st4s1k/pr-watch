@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Rebase, push, check again and resume buttons no longer hold up other saves
+
+- **Fixed** Rebase now, Solve conflict, Check again, Resume, the fix session buttons and Push no longer make other saves wait while git or GitHub works.
+- **Fixed** Undo of a comment edit no longer makes other saves wait while GitHub answers.
+
 ### One failed answer from Jira no longer wipes a ticket's sprint
 
 - **Fixed** A brief Jira failure no longer wipes sprints or story points from My tickets. The app keeps the last list

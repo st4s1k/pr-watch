@@ -4,6 +4,8 @@ use prw_core::git::Git;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_pr::engine::{Ctx, CONFLICT_UNMERGED};
+use prw_pr::lane::{CtxLane, DirectCtx};
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
@@ -14,6 +16,7 @@ use prw_store::checkouts::Checkouts;
 use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
@@ -26,6 +29,11 @@ use crate::Error;
 
 pub struct ConflictJob<'a> {
     pub rebases: Rebases<'a>,
+}
+
+struct Looked {
+    job: String,
+    picture: Picture,
 }
 
 impl<'a> ConflictJob<'a> {
@@ -69,57 +77,90 @@ impl<'a> ConflictJob<'a> {
     }
 
     pub fn start(&self, ctx: &mut Ctx, key: &str) -> Result<String, Error> {
+        self.start_in(&DirectCtx::on(ctx), key)
+    }
+
+    fn looked(&self, ctx: &Ctx, key: &str) -> Result<Result<Looked, String>, Error> {
+        let job = Self::job_of(ctx, key)?;
+        let picture = ctx.picture(key)?;
+        let git = self.rebases.git;
+        if let Some(claim) = Owner::of(key, picture.ticket.as_ref(), &picture.branch, Some(git))
+            .held(ctx.conn, self.rebases.state_dir)
+        {
+            return Err(Error::Held(claim));
+        }
+        if let Some(session) = Self::live(ctx, key)? {
+            return Ok(Err(format!("{} holds it already", session.id)));
+        }
+        Ok(Ok(Looked { job, picture }))
+    }
+
+    fn fresh(
+        &self,
+        ctx: &mut Ctx,
+        looked: &Looked,
+        repo: &Repo,
+        pr: &PrKey,
+    ) -> Result<Result<(PathBuf, String), String>, Error> {
         let Rebases {
             state_dir,
             git,
             branches,
             ..
         } = self.rebases;
-        let job = Self::job_of(ctx, key)?;
-        let picture = ctx.picture(key)?;
-        if let Some(claim) = Owner::of(key, picture.ticket.as_ref(), &picture.branch, Some(git))
-            .held(ctx.conn, state_dir)
-        {
-            return Err(Error::Held(claim));
+        let (key, picture) = (looked.picture.key.as_str(), &looked.picture);
+        let folder = self.rebases.worktree(pr).ensure(ctx, repo, picture)?;
+        let rebase = Rebase {
+            rebases: self.rebases,
+            repo,
+            pr,
+            folder: &folder,
+            picture,
+        };
+        let built_on = Rebase::base_of(ctx, picture)?;
+        let target = rebase.target(ctx, None, built_on.as_ref().map(|(k, _)| k.as_str()))?;
+        Checkouts::new(state_dir, git, branches).clone_fetch(repo, &[target.base.as_str()])?;
+        let upstream = format!("refs/remotes/origin/{}", target.base);
+        Start::keep_now(ctx, git, &folder, key, picture.head_str(), &upstream)?;
+        if Attempt::start(git, &folder, &upstream, target.since.as_deref())? == Attempt::Clean {
+            let ran = rebase.ended(ctx, "conflict", &looked.job, None);
+            return Ok(Err(match ran? {
+                Ran::Done(_, said) => format!("git replayed the resolution: {said}"),
+                Ran::Waits(why) | Ran::Skipped(why) => why,
+            }));
         }
-        if let Some(session) = Self::live(ctx, key)? {
-            return Ok(format!("{} holds it already", session.id));
-        }
+        Ok(Ok((folder, target.base)))
+    }
+
+    pub fn start_in(&self, lane: &impl CtxLane, key: &str) -> Result<String, Error> {
+        let Rebases { state_dir, git, .. } = self.rebases;
+        let looked = match lane.read(|ctx| self.looked(ctx, key))?? {
+            Ok(looked) => looked,
+            Err(said) => return Ok(said),
+        };
+        let picture = &looked.picture;
         let (repo, pr) = Rebase::repo_of(state_dir, key, Some(self.rebases.account))?;
-        let mut folder = state_dir.pr_worktree(&pr);
-        let base = if git.rebasing(&folder) {
-            Start::read(ctx, key)
+        let folder = state_dir.pr_worktree(&pr);
+        let (folder, base) = if git.rebasing(&folder) {
+            let from = lane.read(|ctx| Start::read(ctx, key))?;
+            let base = from
                 .and_then(|from| from.base().map(String::from))
-                .unwrap_or_else(|| picture.base.clone())
+                .unwrap_or_else(|| picture.base.clone());
+            (folder, base)
         } else {
-            folder = self.rebases.worktree(&pr).ensure(ctx, &repo, &picture)?;
-            let rebase = Rebase {
-                rebases: self.rebases,
-                repo: &repo,
-                pr: &pr,
-                folder: &folder,
-                picture: &picture,
-            };
-            let built_on = Rebase::base_of(ctx, &picture)?;
-            let target = rebase.target(ctx, None, built_on.as_ref().map(|(k, _)| k.as_str()))?;
-            Checkouts::new(state_dir, git, branches).clone_fetch(&repo, &[target.base.as_str()])?;
-            let upstream = format!("refs/remotes/origin/{}", target.base);
-            Start::keep_now(ctx, git, &folder, key, picture.head_str(), &upstream)?;
-            if Attempt::start(git, &folder, &upstream, target.since.as_deref())? == Attempt::Clean {
-                let ran = rebase.ended(ctx, "conflict", &job, None);
-                return match ran? {
-                    Ran::Done(_, said) => Ok(format!("git replayed the resolution: {said}")),
-                    Ran::Waits(why) | Ran::Skipped(why) => Ok(why),
-                };
+            match lane.beside(|ctx| self.fresh(ctx, &looked, &repo, &pr))?? {
+                Ok(found) => found,
+                Err(said) => return Ok(said),
             }
-            target.base
         };
         let files = Stopped::at(&folder, git).unmerged()?;
-        keep::Keep::on(ctx.conn).note_put(
-            CONFLICT_UNMERGED,
-            key,
-            &json!({"head": picture.head_str(), "files": files}).to_string(),
-        )?;
+        let (own, unmerged) = (
+            key.to_string(),
+            json!({"head": picture.head_str(), "files": files}).to_string(),
+        );
+        lane.write(move |ctx| {
+            keep::Keep::on(ctx.conn).note_put(CONFLICT_UNMERGED, &own, &unmerged)
+        })??;
         let number_text = pr.number().to_string();
         let text = Self::brief(&pr, &base, &files);
         let job = Job {
@@ -145,20 +186,23 @@ impl<'a> ConflictJob<'a> {
             self.rebases.notifier,
         );
         let mut started = launcher.start(&job)?;
-        let of_conflict = |ctx: &Ctx, id: &prw_types::SessionId| {
-            let found = Record::get(ctx.conn, id).ok().flatten();
-            found.is_some_and(|session| session.kind == Kind::Conflict)
+        let of_conflict = |id: &prw_types::SessionId| {
+            let found = lane.read(|ctx| Record::get(ctx.conn, id).ok().flatten());
+            found
+                .ok()
+                .flatten()
+                .is_some_and(|session| session.kind == Kind::Conflict)
         };
         if let Started::Has(holder) = &started {
-            if !of_conflict(ctx, holder)
-                && tree.made_way(ctx, holder, self.rebases.sessions, self.rebases.programs)?
+            if !of_conflict(holder)
+                && tree.made_way_in(lane, holder, self.rebases.sessions, self.rebases.programs)?
             {
                 started = launcher.start(&job)?;
             }
         }
         match started {
             Started::Started(id) => Ok(format!("the conflict session {id} started")),
-            Started::Has(id) if of_conflict(ctx, &id) => Ok(format!("{id} holds it already")),
+            Started::Has(id) if of_conflict(&id) => Ok(format!("{id} holds it already")),
             Started::Has(id) => Err(Error::HeldBy {
                 id: id.to_string(),
                 key: key.into(),
@@ -166,13 +210,18 @@ impl<'a> ConflictJob<'a> {
         }
     }
 
-    pub fn press(ctx: &mut Ctx, rebases: Result<Rebases<'_>, &str>, pr: &PrKey) -> (bool, String) {
+    pub fn press_in(
+        lane: &impl CtxLane,
+        rebases: Result<Rebases<'_>, &str>,
+        pr: &PrKey,
+    ) -> (bool, String) {
         let (key, toast) = (pr.to_string(), pr.shown());
-        if !ctx.picture(&key).is_ok_and(|picture| picture.mine) {
+        let mine = lane.read(|ctx| ctx.picture(&key).is_ok_and(|picture| picture.mine));
+        if !mine.unwrap_or(false) {
             return (false, format!("{toast} is not one of your open PRs"));
         }
         match rebases {
-            Ok(rebases) => match ConflictJob::of(rebases).start(ctx, &key) {
+            Ok(rebases) => match ConflictJob::of(rebases).start_in(lane, &key) {
                 Ok(said) => (true, format!("{toast}: {said}")),
                 Err(why) => (false, format!("{toast}: {why}")),
             },

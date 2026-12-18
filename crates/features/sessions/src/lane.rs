@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 
+use prw_pr::lane::CtxLane;
 use prw_store::store::Db;
 
 use crate::Error;
@@ -25,6 +26,26 @@ impl<L: Lane> Lane for &L {
         job: impl FnOnce(&mut Db) -> T + Send + 'static,
     ) -> Result<T, Error> {
         (**self).write(job)
+    }
+}
+
+pub struct OfCtx<'l, L: CtxLane>(pub &'l L);
+
+impl<L: CtxLane> Lane for OfCtx<'_, L> {
+    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, Error> {
+        self.0
+            .read(|ctx| job(ctx.conn))
+            .map_err(|why| Error::Stored(why.line))
+    }
+
+    #[track_caller]
+    fn write<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, Error> {
+        self.0
+            .write(move |ctx| job(ctx.conn))
+            .map_err(|why| Error::Stored(why.line))
     }
 }
 

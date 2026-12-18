@@ -37,22 +37,22 @@ impl FakeStarters {
 }
 
 impl PrStarters for FakeStarters {
-    fn fix(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, Hold> {
+    fn fix(&self, _key: &str) -> Result<String, Hold> {
         self.calls.borrow_mut().push("fix");
         self.reply.clone()
     }
 
-    fn conflicts(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, Hold> {
+    fn conflicts(&self, _key: &str) -> Result<String, Hold> {
         self.calls.borrow_mut().push("conflicts");
         self.reply.clone()
     }
 
-    fn checks(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, Hold> {
+    fn checks(&self, _key: &str) -> Result<String, Hold> {
         self.calls.borrow_mut().push("checks");
         self.reply.clone()
     }
 
-    fn rework(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, Hold> {
+    fn rework(&self, _key: &str) -> Result<String, Hold> {
         self.calls.borrow_mut().push("rework");
         self.reply.clone()
     }
@@ -131,7 +131,7 @@ fn resume_calls_the_left_states_start_once() {
             },
         };
         let starters = FakeStarters::ok("started");
-        let (ok, msg) = PrHold::resume_with(&mut ctx, KEY, &starters);
+        let (ok, msg) = PrHold::resume_with(&prw_pr::lane::DirectCtx::on(&mut ctx), KEY, &starters);
         assert!(ok, "{left:?}: {msg}");
         assert_eq!(*starters.calls.borrow(), vec![want]);
         let card = PullRequest::read(&ctx, KEY).unwrap().unwrap();
@@ -161,7 +161,7 @@ fn a_failed_start_leaves_it_stopped_and_says_why() {
         },
     };
     let starters = FakeStarters::err("the branch is gone");
-    let (ok, msg) = PrHold::resume_with(&mut ctx, KEY, &starters);
+    let (ok, msg) = PrHold::resume_with(&prw_pr::lane::DirectCtx::on(&mut ctx), KEY, &starters);
     assert!(!ok);
     assert_eq!(msg, "the branch is gone");
     assert_eq!(*starters.calls.borrow(), vec!["fix"]);
@@ -257,7 +257,7 @@ fn stop_closes_only_the_session_of_the_state_it_left() {
         },
     };
     let pr: PrKey = KEY.parse().unwrap();
-    let (ok, msg) = PrHold::stop_with(&mut ctx, &pr, &end);
+    let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
     assert!(ok, "{msg}");
     assert_eq!(
         Record::get(&conn, &"fix-1".parse().unwrap())
@@ -377,7 +377,7 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
         },
     };
     let pr: PrKey = KEY.parse().unwrap();
-    let (ok, msg) = PrHold::stop_with(&mut ctx, &pr, &end);
+    let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
     assert!(ok, "{msg}");
     assert_eq!(
         Record::get(&conn, &"build-orders".parse().unwrap())
@@ -510,7 +510,7 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
         },
     };
     let pr: PrKey = KEY.parse().unwrap();
-    let (ok, msg) = PrHold::stop_with(&mut ctx, &pr, &end);
+    let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
     assert!(ok, "{msg}");
     let card = PullRequest::read(&ctx, KEY).unwrap().unwrap();
     assert!(card.is_stopped());
@@ -635,7 +635,7 @@ fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
         },
     };
     let pr: PrKey = KEY.parse().unwrap();
-    let (ok, msg) = PrHold::stop_with(&mut ctx, &pr, &end);
+    let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
     assert!(ok, "{msg}");
     let card = PullRequest::read(&ctx, KEY).unwrap().unwrap();
     assert!(card.is_stopped());

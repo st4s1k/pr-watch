@@ -68,7 +68,10 @@ fn press(name: &str, reads: &MockGitHost, writes: &MockGitHost, add: &[&str], re
         reads,
         writes,
     };
-    let (ok, message) = pressed.run(&mut ctx, &"orders#167".parse().unwrap(), add, remove);
+    let pr = "orders#167".parse().unwrap();
+    let planned = pressed.plan(&ctx, &pr, add, remove).unwrap();
+    let applied = pressed.apply(&pr, &planned);
+    let (ok, message) = ReviewersPress::keep(&mut ctx, &planned, applied);
     assert!(ok, "{message}");
     std::fs::remove_dir_all(&path).unwrap();
 }

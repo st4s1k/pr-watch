@@ -265,10 +265,6 @@ impl TicketRun<'_> {
         Ok(work)
     }
 
-    pub(crate) fn fresh_plan(&self, conn: &mut Db, key: &str) -> Result<String, Error> {
-        self.fresh_plan_in(&Direct::on(conn), key)
-    }
-
     pub(crate) fn fresh_plan_in(&self, lane: &impl Lane, key: &str) -> Result<String, Error> {
         let state_dir = self.state_dir;
         let row = lane
@@ -448,38 +444,57 @@ impl TicketRun<'_> {
         Ok(Record::of_ticket(conn, ticket).ok().flatten())
     }
 
-    pub fn resume_rework(&self, ctx: &mut Ctx, key: &str) -> Result<String, Error> {
-        let ticket = keep::Keep::on(ctx.conn)
+    fn rework_read(
+        &self,
+        conn: &Db,
+        key: &str,
+    ) -> Result<(Option<prw_types::TicketKey>, Option<Record>, bool), Error> {
+        let ticket = keep::Keep::on(conn)
             .picture(PR, key)
             .ok()
             .flatten()
             .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
             .and_then(|picture| picture.ticket);
-        let session = Self::rework_session(ctx.conn, key, ticket.as_ref())?;
+        let session = Self::rework_session(conn, key, ticket.as_ref())?;
         let was_stopped = ticket
             .as_ref()
-            .is_some_and(|t| Ticket::of(ctx.conn, t.as_str()).step() == Some(Step::Stopped));
+            .is_some_and(|t| Ticket::of(conn, t.as_str()).step() == Some(Step::Stopped));
         if let (true, Some(t)) = (was_stopped, ticket.as_ref()) {
-            if let Some(line) = Claims::held(ctx.conn, t.as_str()) {
+            if let Some(line) = Claims::held(conn, t.as_str()) {
                 return Err(Error::Refused(line));
             }
-            if let Some(line) = Ticket::of(ctx.conn, t.as_str()).found(
+            if let Some(line) = Ticket::of(conn, t.as_str()).found(
                 self.state_dir,
-                ctx.conn,
-                &TicketPrs::read(ctx.conn),
+                conn,
+                &TicketPrs::read(conn),
                 self.branches,
                 false,
             )? {
                 return Err(Error::Refused(line));
             }
-            Ticket::of(ctx.conn, t.as_str()).move_as(
-                ctx.conn,
-                ctx.reg,
-                StepEvent::ChangeAsked,
-                Who::You,
-                None,
-                ctx.now,
-            )?;
+        }
+        Ok((ticket, session, was_stopped))
+    }
+
+    pub fn resume_rework_in(
+        &self,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
+        key: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        let (ticket, session, was_stopped) = lane.read(|conn| self.rework_read(conn, key))??;
+        let moves = |event: StepEvent| {
+            let (own, shared) = (ticket.as_ref().map(ToString::to_string), Arc::clone(reg));
+            lane.write(move |conn| match own {
+                Some(own) => Ticket::of(conn, &own)
+                    .move_as(conn, &shared, event, Who::You, None, now)
+                    .map(drop),
+                None => Ok(()),
+            })
+        };
+        if was_stopped {
+            moves(StepEvent::ChangeAsked)??;
         }
         let outcome = if let Some(session) = session {
             if session.state == "ended" {
@@ -499,14 +514,14 @@ impl TicketRun<'_> {
                 Ok(format!("{key}: session {} goes on", session.id))
             }
         } else if let Some(t) = ticket.as_ref() {
-            self.fresh_plan(ctx.conn, t.as_str())
+            self.fresh_plan_in(lane, t.as_str())
         } else {
             Err(Error::Refused(format!("{key}: no build session to resume")))
         };
-        if let (true, true, Some(t)) = (was_stopped, outcome.is_err(), ticket.as_ref()) {
-            Ticket::of(ctx.conn, t.as_str())
-                .move_as(ctx.conn, ctx.reg, StepEvent::Stop, Who::You, None, ctx.now)
-                .or_log("stop ticket");
+        if was_stopped && outcome.is_err() {
+            if let Ok(stopped) = moves(StepEvent::Stop) {
+                stopped.or_log("stop ticket");
+            }
         }
         outcome
     }

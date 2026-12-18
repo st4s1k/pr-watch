@@ -895,21 +895,9 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
     .unwrap();
     assert_eq!(Ticket::of(&conn, "PRJ-2124").step(), Some(Step::Stopped));
 
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        reg: &reg,
-        state_dir: &dir,
-        now: T0 + 20,
-        auto_work: AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-    };
-    run.resume_rework(&mut ctx, "orders#904").unwrap();
+    let reg = Arc::new(reg);
+    run.resume_rework_in(&Direct::on(&mut conn), &reg, "orders#904", T0 + 20)
+        .unwrap();
     assert_eq!(Ticket::of(&conn, "PRJ-2124").step(), Some(Step::Build));
 
     drop(conn);
@@ -1036,21 +1024,10 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
         reads: None,
     };
 
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        reg: &reg,
-        state_dir: &dir,
-        now: T0 + 20,
-        auto_work: AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-    };
-    let err = run.resume_rework(&mut ctx, "orders#905").unwrap_err();
+    let reg = Arc::new(reg);
+    let err = run
+        .resume_rework_in(&Direct::on(&mut conn), &reg, "orders#905", T0 + 20)
+        .unwrap_err();
     assert!(err.to_string().contains("boom"), "{err}");
     assert_eq!(Ticket::of(&conn, "PRJ-2125").step(), Some(Step::Stopped));
 

@@ -1,6 +1,7 @@
 use prw_core::git;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
@@ -18,6 +19,12 @@ use crate::Error;
 
 const MOST: usize = 20;
 
+enum Outcome {
+    Found(Value),
+    Said(String),
+    Refused(String),
+}
+
 pub struct Pressed<'a> {
     rebases: Rebases<'a>,
     pub key: &'a str,
@@ -29,8 +36,8 @@ impl Pressed<'_> {
         (false, json!({"ok": false, "message": message}))
     }
 
-    pub fn press(
-        ctx: &mut Ctx,
+    pub fn press_in(
+        lane: &impl CtxLane,
         rebases: Result<Rebases<'_>, &str>,
         keys: &[&str],
         ask: bool,
@@ -39,12 +46,38 @@ impl Pressed<'_> {
             return Self::no_press("which PR?");
         }
         match rebases {
-            Ok(rebases) => Self::all(ctx, rebases, keys, ask),
+            Ok(rebases) => Self::all(lane, rebases, keys, ask),
             Err(why) => Self::no_press(why),
         }
     }
 
-    fn all(ctx: &mut Ctx, rebases: Rebases, keys: &[&str], ask: bool) -> (bool, Value) {
+    fn one(&self, lane: &impl CtxLane, ask: bool) -> Outcome {
+        let nice = self.nice;
+        let lost = |why: Failure| Outcome::Refused(format!("{nice}: {}", why.line));
+        let under = match lane.beside(|ctx| self.under(ctx)) {
+            Ok(under) => under,
+            Err(why) => return lost(why),
+        };
+        match lane.read(|ctx| self.refusal(ctx, &under)) {
+            Ok(None) => {}
+            Ok(Some(why)) => return Outcome::Refused(format!("{nice}: {why}")),
+            Err(why) => return lost(why),
+        }
+        if ask {
+            return match lane.read(|ctx| self.facts(ctx)) {
+                Ok(Ok(fact)) => Outcome::Found(fact),
+                Ok(Err(why)) => Outcome::Refused(format!("{nice}: {why}")),
+                Err(why) => lost(why),
+            };
+        }
+        match lane.beside(|ctx| self.rebased(ctx, under.ok().flatten())) {
+            Ok(Ok(line)) => Outcome::Said(line),
+            Ok(Err(line)) => Outcome::Refused(line.to_string()),
+            Err(why) => lost(why),
+        }
+    }
+
+    fn all(lane: &impl CtxLane, rebases: Rebases, keys: &[&str], ask: bool) -> (bool, Value) {
         let (mut found, mut refused, mut said) = (Vec::new(), Vec::new(), Vec::new());
         for key in keys.iter().take(MOST) {
             let nice = PrKey::shown_of(key);
@@ -53,17 +86,10 @@ impl Pressed<'_> {
                 key,
                 nice: &nice,
             };
-            let under = pressed.under(ctx);
-            match pressed.refusal(ctx, &under) {
-                Some(why) => refused.push(format!("{nice}: {why}")),
-                None if ask => match pressed.facts(ctx) {
-                    Ok(fact) => found.push(fact),
-                    Err(why) => refused.push(format!("{nice}: {why}")),
-                },
-                None => match pressed.rebased(ctx, under.ok().flatten()) {
-                    Ok(line) => said.push(line),
-                    Err(line) => refused.push(line.to_string()),
-                },
+            match pressed.one(lane, ask) {
+                Outcome::Found(fact) => found.push(fact),
+                Outcome::Said(line) => said.push(line),
+                Outcome::Refused(line) => refused.push(line),
             }
         }
         let ok = if ask {

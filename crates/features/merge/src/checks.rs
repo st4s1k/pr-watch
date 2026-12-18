@@ -11,6 +11,7 @@ use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::HostError;
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
+use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
 use prw_pr::request::PullRequest;
@@ -449,23 +450,45 @@ impl CheckSession<'_> {
         }))
     }
 
-    pub fn again(&self, ctx: &mut Ctx, parts: &CheckParts) -> (bool, String) {
-        let key = self.key;
-        let toast = key
-            .parse::<PrKey>()
-            .map_or(key.to_string(), |pr| pr.shown());
+    pub fn begin_in(
+        &self,
+        lane: &impl CtxLane,
+        parts: &CheckParts,
+    ) -> Result<Option<Result<String, String>>, Failure> {
+        lane.read(|ctx| self.begin(ctx, parts))?
+    }
+
+    fn tried_again(ctx: &mut Ctx, key: &str) -> Result<bool, Failure> {
         if !ctx
             .picture(key)
             .is_ok_and(|picture| picture.check_flags.called)
         {
-            return (
-                false,
-                format!("{toast}: no check session's call waits for you"),
-            );
+            return Ok(false);
         }
-        let moved = PullRequest::load(ctx, key)
-            .and_then(|pr| pr.check_again(ctx, Who::You, "Try the fix again"))
-            .and_then(|_| self.begin(ctx, parts));
+        let pr = PullRequest::load(ctx, key)?;
+        pr.check_again(ctx, Who::You, "Try the fix again")?;
+        Ok(true)
+    }
+
+    pub fn again_in(&self, lane: &impl CtxLane, parts: &CheckParts) -> (bool, String) {
+        let key = self.key;
+        let toast = key
+            .parse::<PrKey>()
+            .map_or(key.to_string(), |pr| pr.shown());
+        let own = key.to_string();
+        let moved = lane
+            .write(move |ctx| Self::tried_again(ctx, &own))
+            .and_then(|moved| moved);
+        let moved = match moved {
+            Ok(false) => {
+                return (
+                    false,
+                    format!("{toast}: no check session's call waits for you"),
+                )
+            }
+            Ok(true) => self.begin_in(lane, parts),
+            Err(why) => Err(why),
+        };
         match moved {
             Ok(Some(Ok(_))) => (true, format!("{toast}: the check session tries again")),
             Ok(Some(Err(why))) => (

@@ -8,12 +8,14 @@ use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_core::GitError;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::checkout::Checkout;
 use prw_push::stopped::Stopped;
 use prw_push::yourcall::YourCall;
+use prw_sessions::lane::OfCtx;
 use prw_sessions::{owner::Owner, record::Record};
 use prw_store::checkouts::{Checkouts, Leftovers, REBASE_STOPPED};
 use prw_store::CheckoutsError;
@@ -56,16 +58,33 @@ impl Worktree<'_> {
         sessions: &dyn Sessions,
         programs: &dyn Programs,
     ) -> Result<bool, Error> {
-        let owner = self.owner_kind(ctx);
-        let Some(held) = Record::get(ctx.conn, holder)?.filter(|one| {
-            matches!(one.kind, Kind::Fix | Kind::Conflict | Kind::Check) && Some(one.kind) != owner
-        }) else {
+        self.made_way_in(&DirectCtx::on(ctx), holder, sessions, programs)
+    }
+
+    pub fn made_way_in(
+        &self,
+        lane: &impl CtxLane,
+        holder: &prw_types::SessionId,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+    ) -> Result<bool, Error> {
+        let held = lane.read(|ctx| {
+            let owner = self.owner_kind(ctx);
+            Record::get(ctx.conn, holder).map(|found| {
+                found.filter(|one| {
+                    matches!(one.kind, Kind::Fix | Kind::Conflict | Kind::Check)
+                        && Some(one.kind) != owner
+                })
+            })
+        })??;
+        let Some(held) = held else {
             return Ok(false);
         };
         if !Stopped::at(&self.folder(), self.git).holds_no_work_of_its_own() {
             return Ok(false);
         }
-        prw_sessions::end::End::of(self.state_dir, sessions, programs).close(ctx.conn, &held)?;
+        prw_sessions::end::End::of(self.state_dir, sessions, programs)
+            .close_in(&OfCtx(lane), &held)?;
         log::action(&format!(
             "{}: {holder} closed: the state's session takes the PR",
             self.pr

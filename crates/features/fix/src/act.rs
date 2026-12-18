@@ -13,6 +13,7 @@ use prw_pr::call::{ENDED_FIXES, WAITS_FOR_CALL};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{PrItem, SAID};
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
@@ -496,16 +497,29 @@ impl Act<'_> {
         picture: &Picture,
         open: &Open,
     ) -> Result<String, Error> {
+        Self::start_in(&DirectCtx::on(ctx), fixes, key, picture, open)
+    }
+
+    pub fn start_in(
+        lane: &impl CtxLane,
+        fixes: Fixes,
+        key: &str,
+        picture: &Picture,
+        open: &Open,
+    ) -> Result<String, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
-        let folder = fixes.checkout().run(ctx, &pr_key)?;
-        let text = open.first_prompt(
-            ctx,
-            key,
-            picture,
-            Some(&folder.display().to_string()),
-            Some(fixes.git),
-        );
+        let (folder, text) = lane.read(|ctx| {
+            let folder = fixes.checkout().run(ctx, &pr_key)?;
+            let text = open.first_prompt(
+                ctx,
+                key,
+                picture,
+                Some(&folder.display().to_string()),
+                Some(fixes.git),
+            );
+            Ok::<_, Failure>((folder, text))
+        })??;
         let number = number.to_string();
         let job = Job {
             kind: Kind::Fix,
@@ -521,31 +535,34 @@ impl Act<'_> {
             pass: Pass::Full,
             model: None,
         };
-        let said = match Launcher::of(
+        let started = Launcher::of(
             fixes.state_dir,
             fixes.sessions,
             fixes.programs,
             fixes.claude,
             fixes.notifier,
         )
-        .start(&job)?
-        {
-            Started::Started(id) => {
-                Tell::of(id.as_str(), key).heard(ctx.conn, &open.heard(), ctx.now)?;
-                format!("the fix session {id} started")
-            }
-            Started::Has(id) => format!("{id} holds it already"),
-        };
-        FixSession(key).takes(
-            ctx,
-            &[
-                Pr::ChecksRunning,
-                Pr::WaitsForApproval,
-                Pr::ReadyToMerge,
-                Pr::YourCall,
-            ],
-        )?;
-        Ok(said)
+        .start(&job)?;
+        let (own, heard) = (key.to_string(), open.heard());
+        lane.write(move |ctx| {
+            let said = match started {
+                Started::Started(id) => {
+                    Tell::of(id.as_str(), &own).heard(ctx.conn, &heard, ctx.now)?;
+                    format!("the fix session {id} started")
+                }
+                Started::Has(id) => format!("{id} holds it already"),
+            };
+            FixSession(&own).takes(
+                ctx,
+                &[
+                    Pr::ChecksRunning,
+                    Pr::WaitsForApproval,
+                    Pr::ReadyToMerge,
+                    Pr::YourCall,
+                ],
+            )?;
+            Ok(said)
+        })?
     }
 
     fn merged(ctx: &mut Ctx, state_dir: &StateDir, sessions: &dyn Sessions) -> Result<(), Failure> {

@@ -16,7 +16,7 @@ use prw_sessions::end::End;
 use prw_settings::switches::Switch;
 use prw_store::caller::Caller;
 use prw_store::registry::Registry;
-use prw_types::failure::{usage, Failure};
+use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -71,12 +71,12 @@ enum Call<'a> {
         how: Tell<'a>,
     },
     Push(PrKey),
+    Review(ReviewButton<'a>),
 }
 
 enum Split<'a> {
     Save(Save),
     Call(Call<'a>),
-    Whole(Button<'a>),
 }
 
 impl Save {
@@ -97,8 +97,8 @@ impl Save {
 }
 
 impl<'a> Split<'a> {
-    fn of(button: Button<'a>) -> Split<'a> {
-        match button {
+    fn of(button: Button<'a>) -> Option<Split<'a>> {
+        let split = match button {
             Button::MergeAgain(pr) => Split::Save(Save::MergeAgain(pr)),
             Button::Fix(FixButton::AutoFix { pr, on }) => Split::Save(Save::AutoFix { pr, on }),
             Button::Fix(FixButton::AutoPush { pr, on }) => Split::Save(Save::AutoPush { pr, on }),
@@ -116,7 +116,20 @@ impl<'a> Split<'a> {
             Button::PrResume(pr) => Split::Call(Call::Resume(pr)),
             Button::Fix(FixButton::Tell { pr, how }) => Split::Call(Call::Tell { pr, how }),
             Button::Fix(FixButton::Push(pr)) => Split::Call(Call::Push(pr)),
-            button @ (Button::Loop(_)
+            Button::Review(
+                button @ (ReviewButton::Now { .. }
+                | ReviewButton::AutoReview { .. }
+                | ReviewButton::MarkFinding { .. }
+                | ReviewButton::Stop(_)
+                | ReviewButton::Close(_)
+                | ReviewButton::Pause(_)
+                | ReviewButton::Resume { .. }
+                | ReviewButton::Busy { .. }
+                | ReviewButton::Order { .. }
+                | ReviewButton::Move { .. }
+                | ReviewButton::AtOnce { .. }),
+            ) => Split::Call(Call::Review(button)),
+            Button::Loop(_)
             | Button::Quit
             | Button::RevealLog(_)
             | Button::RevealLogs
@@ -127,21 +140,9 @@ impl<'a> Split<'a> {
             | Button::MigrationPlusDismiss
             | Button::EndRogue(_)
             | Button::SessionEnd(_)
-            | Button::Review(
-                ReviewButton::Now { .. }
-                | ReviewButton::AutoReview { .. }
-                | ReviewButton::MarkFinding { .. }
-                | ReviewButton::Stop(_)
-                | ReviewButton::Close(_)
-                | ReviewButton::Pause(_)
-                | ReviewButton::Resume { .. }
-                | ReviewButton::Busy { .. }
-                | ReviewButton::Order { .. }
-                | ReviewButton::Move { .. }
-                | ReviewButton::AtOnce { .. },
-            )
-            | Button::Settings(_)) => Split::Whole(button),
-        }
+            | Button::Settings(_) => return None,
+        };
+        Some(split)
     }
 }
 
@@ -152,22 +153,17 @@ impl CardButtons {
         parts: &dyn BackendParts,
         button: Button,
     ) -> Option<(bool, Value)> {
-        match Split::of(button) {
-            Split::Whole(Button::Review(button)) => {
-                Some(Self::review(ctx, state_dir, parts, button))
-            }
-            Split::Whole(_) => None,
-            split => {
-                let reg = Arc::new(ctx.reg.clone());
-                let pressing = Pressing {
-                    state_dir,
-                    parts,
-                    reg: &reg,
-                };
-                Self::split_in(&DirectCtx::on(ctx), &pressing, split)
-                    .unwrap_or_else(|why| Some((false, json!({"ok": false, "message": why.line}))))
-            }
-        }
+        let split = Split::of(button)?;
+        let reg = Arc::new(ctx.reg.clone());
+        let pressing = Pressing {
+            state_dir,
+            parts,
+            reg: &reg,
+        };
+        Some(
+            Self::split_in(&DirectCtx::on(ctx), &pressing, split)
+                .unwrap_or_else(|why| Self::refused(&why)),
+        )
     }
 
     pub(crate) fn run_in(
@@ -175,22 +171,24 @@ impl CardButtons {
         pressing: &Pressing,
         button: Button,
     ) -> Result<Option<(bool, Value)>, Failure> {
-        match Split::of(button) {
-            Split::Whole(_) => Ok(None),
-            split => Self::split_in(lane, pressing, split),
-        }
+        Split::of(button)
+            .map(|split| Self::split_in(lane, pressing, split))
+            .transpose()
     }
 
     fn split_in(
         lane: &impl CtxLane,
         pressing: &Pressing,
         split: Split,
-    ) -> Result<Option<(bool, Value)>, Failure> {
+    ) -> Result<(bool, Value), Failure> {
         match split {
-            Split::Save(save) => Self::saves(lane, pressing.state_dir, save).map(Some),
-            Split::Call(call) => Ok(Some(Self::called(lane, pressing, call))),
-            Split::Whole(_) => Ok(None),
+            Split::Save(save) => Self::saves(lane, pressing.state_dir, save),
+            Split::Call(call) => Ok(Self::called(lane, pressing, call)),
         }
+    }
+
+    fn refused(why: &Failure) -> (bool, Value) {
+        (false, json!({"ok": false, "message": why.line}))
     }
 
     fn switch_line(button: &Button) -> Option<String> {
@@ -275,32 +273,15 @@ impl CardButtons {
             }
             None => None,
         };
-        let lane = PressLane::on(runtime);
         let pressing = Pressing {
             state_dir: &runtime.state_dir,
             parts: &*runtime.parts,
             reg: &runtime.registry,
         };
-        match parsed.map(Split::of) {
-            Some(Split::Whole(_)) | None => Self::whole(&lane, request),
-            Some(split) => Self::split_in(&lane, &pressing, split),
-        }
-    }
-
-    fn whole(lane: &PressLane, request: &Value) -> Result<Option<(bool, Value)>, Failure> {
-        let runtime = lane.runtime;
-        let state_dir = runtime.state_dir.clone();
-        let registry = Arc::clone(&runtime.registry);
-        let parts = Arc::clone(&runtime.parts);
-        let body = request.clone();
-        runtime
-            .write_blocking(move |conn| {
-                Button::parse(&body).and_then(|button| {
-                    let mut ctx = Ctx::new(conn, &registry, &state_dir, &Settings::of(&state_dir));
-                    Self::run(&mut ctx, &state_dir, &*parts, button)
-                })
-            })
-            .map_err(usage)
+        let Some(button) = parsed else {
+            return Ok(None);
+        };
+        Self::run_in(&PressLane::on(runtime), &pressing, button)
     }
 
     fn saves(
@@ -374,6 +355,11 @@ impl CardButtons {
                 FixPress::tell_row_in(lane, state_dir, parts.fixes(state_dir, jira), &pr, how)
             }
             Call::Push(pr) => FixPress::push_in(lane, state_dir, parts.fixes(state_dir, jira), &pr),
+            Call::Review(button) => {
+                return lane
+                    .beside(|ctx| Self::review(ctx, state_dir, parts, button))
+                    .unwrap_or_else(|why| Self::refused(&why));
+            }
         };
         (ok, json!({"ok": ok, "message": message}))
     }

@@ -779,3 +779,6 @@ fn review_now_with_auto_flies_under_the_key_of_its_pr() {
     let button = prw_action::action::Button::parse(&request).unwrap();
     assert_eq!(CardButtons::flight_key(&button).as_deref(), Some(KEY));
 }
+
+#[path = "reviewpresses.rs"]
+mod reviewpresses;

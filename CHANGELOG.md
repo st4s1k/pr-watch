@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Review queue buttons no longer hold up other saves
+
+- **Fixed** Review now, Auto review, Stop, Close, Pause, Resume, the busy answers, the queue order, Move and the worker count no longer make other saves wait while a review session answers.
+- **Fixed** Marking a finding no longer makes other saves wait while its review session is closed.
+
 ### The menu-bar panel opens at once, also after a break
 
 - **Fixed** A click on the menu-bar icon now shows the panel at once, the first time and every time after, also when the Mac was away. Before, each click made a new panel window and the main window stood still for 0.2 to 1.4 s. The panel window is now made once, hidden, shortly after the app starts, and only hidden when it closes.

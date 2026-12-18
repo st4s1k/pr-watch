@@ -88,3 +88,66 @@ fn host_kills_pgid_and_writes_meta_json() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[cfg(unix)]
+mod label {
+    use super::*;
+    use crate::session::launchd::tests::{folder, Fake};
+    use prw_types::statedir::StateDir;
+
+    fn run_with(name: &str, handoff: Option<&str>) -> (Vec<String>, String) {
+        let root = folder(name);
+        std::fs::create_dir_all(&root).unwrap();
+        let out = root.join("label.txt");
+        std::env::set_var(launchd::LABEL, "local.test.inherited");
+        match handoff {
+            Some(body) => {
+                let file = root.join("job.env");
+                std::fs::write(&file, body).unwrap();
+                std::env::set_var(launchd::ENV_FILE, &file);
+            }
+            None => std::env::remove_var(launchd::ENV_FILE),
+        }
+        let state = StateDir::new(root.clone());
+        let cmd = vec![
+            "/bin/sh".to_string(),
+            "-c".to_string(),
+            format!(
+                "printf %s \"${{PRW_LAUNCHD_LABEL-none}}\" > '{}'",
+                out.display()
+            ),
+        ];
+        let start = HostStart {
+            id: Some("label-test"),
+            job: "dev",
+            ticket: "",
+            pr: "",
+            command: &cmd,
+        };
+        let fake = Fake::new(&root, vec![]);
+        Host::new(&state).with_launchctl(&fake).run(&start);
+        let seen = std::fs::read_to_string(&out).unwrap_or_default();
+        let events = fake.seen();
+        let _ = std::fs::remove_dir_all(root);
+        (events, seen)
+    }
+
+    #[test]
+    fn a_host_that_launchd_did_not_start_leaves_no_job_whatever_label_it_inherited() {
+        let (events, seen) = run_with("lbl-in", None);
+
+        assert_eq!(events, Vec::<String>::new());
+        assert_eq!(seen, "none");
+    }
+
+    #[test]
+    fn a_host_that_launchd_started_leaves_its_own_job_and_hands_its_command_no_label() {
+        let (events, seen) = run_with(
+            "lbl-own",
+            Some(r#"[["PRW_LAUNCHD_LABEL","local.test.stale"]]"#),
+        );
+
+        assert_eq!(events, ["bootout local.test.inherited"]);
+        assert_eq!(seen, "none");
+    }
+}

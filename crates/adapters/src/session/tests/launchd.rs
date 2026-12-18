@@ -246,24 +246,36 @@ fn the_host_reads_its_environment_file_once_and_leaves_launchd_by_its_label() {
     let file = dir.join("job.env");
     std::fs::write(&file, r#"[["A","1"],["GH_TOKEN","made-up"]]"#).unwrap();
 
-    let carried = Handoff::take(Some(file.clone().into_os_string()));
+    let label = Some("local.test.seven".into());
+
+    let handoff = Handoff::take(Some(file.clone().into_os_string()), label.clone());
 
     assert_eq!(
-        carried,
+        handoff.carried,
         [
             ("A".to_string(), "1".to_string()),
             ("GH_TOKEN".to_string(), "made-up".to_string())
         ]
     );
     assert!(!file.exists());
-    assert_eq!(Handoff::take(Some(file.into_os_string())), []);
-    assert_eq!(Handoff::take(None), []);
-
     let fake = Fake::new(&dir, vec![]);
-    Handoff::leave(None, &fake);
-    assert_eq!(fake.seen(), Vec::<String>::new());
-    Handoff::leave(Some("local.test.seven".into()), &fake);
+    handoff.leave(&fake);
     assert_eq!(fake.seen(), ["bootout local.test.seven"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_label_with_no_environment_file_behind_it_is_not_the_hosts_own_and_is_never_booted_out() {
+    let dir = folder("inherited");
+    let missing = dir.join("gone.env").into_os_string();
+    let label = Some("local.pr-watch-host.live.pr-watch-bugs".into());
+    let fake = Fake::new(&dir, vec![]);
+
+    Handoff::take(Some(missing), label.clone()).leave(&fake);
+    Handoff::take(None, label).leave(&fake);
+    Handoff::take(None, None).leave(&fake);
+
+    assert_eq!(fake.seen(), Vec::<String>::new());
     let _ = std::fs::remove_dir_all(dir);
 }
 

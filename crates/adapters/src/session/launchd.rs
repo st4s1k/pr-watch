@@ -321,23 +321,31 @@ impl<'a> Launchd<'a> {
     }
 }
 
-pub struct Handoff;
+#[derive(Debug, Default)]
+pub struct Handoff {
+    pub carried: Vec<(String, String)>,
+    label: Option<String>,
+}
 
 impl Handoff {
-    pub fn take(path: Option<std::ffi::OsString>) -> Vec<(String, String)> {
+    pub fn take(path: Option<std::ffi::OsString>, label: Option<std::ffi::OsString>) -> Self {
         let Some(path) = path.map(PathBuf::from) else {
-            return Vec::new();
+            return Self::default();
         };
         let text = std::fs::read_to_string(&path);
         let _ = std::fs::remove_file(&path);
-        text.ok()
-            .and_then(|text| serde_json::from_str::<Vec<(String, String)>>(&text).ok())
-            .unwrap_or_default()
+        let Ok(text) = text else {
+            return Self::default();
+        };
+        Self {
+            carried: serde_json::from_str(&text).unwrap_or_default(),
+            label: label.and_then(|label| label.into_string().ok()),
+        }
     }
 
-    pub fn leave(label: Option<std::ffi::OsString>, ctl: &dyn Launchctl) {
-        if let Some(label) = label.and_then(|label| label.into_string().ok()) {
-            ctl.bootout(&label);
+    pub fn leave(&self, ctl: &dyn Launchctl) {
+        if let Some(label) = &self.label {
+            ctl.bootout(label);
         }
     }
 }

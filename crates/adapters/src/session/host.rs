@@ -11,7 +11,7 @@ use tokio::sync::mpsc::{channel, Sender};
 use super::endpoint::{Duplex, Endpoint, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
 use super::hoststart::HostStart;
-use super::launchd::{self, Handoff, RealLaunchctl};
+use super::launchd::{self, Handoff, Launchctl, RealLaunchctl};
 use super::HostError;
 use prw_core::log;
 use prw_core::log::Logs;
@@ -79,11 +79,22 @@ impl Terminal {
 
 pub struct Host<'a> {
     state: &'a StateDir,
+    launchctl: &'a dyn Launchctl,
 }
 
 impl<'a> Host<'a> {
     pub fn new(state: &'a StateDir) -> Self {
-        Self { state }
+        Self {
+            state,
+            launchctl: &RealLaunchctl,
+        }
+    }
+
+    #[cfg(all(test, unix))]
+    #[must_use]
+    pub(crate) fn with_launchctl(mut self, launchctl: &'a dyn Launchctl) -> Self {
+        self.launchctl = launchctl;
+        self
     }
 
     pub fn run(&self, start: &HostStart) -> ExitCode {
@@ -115,10 +126,15 @@ impl<'a> Host<'a> {
                 return ExitCode::from(2);
             }
         };
-        let carried = Handoff::take(std::env::var_os(launchd::ENV_FILE));
-        match runtime.block_on(self.serve(meta, &carried)) {
+        let handoff = Handoff::take(
+            std::env::var_os(launchd::ENV_FILE),
+            std::env::var_os(launchd::LABEL),
+        );
+        std::env::remove_var(launchd::ENV_FILE);
+        std::env::remove_var(launchd::LABEL);
+        match runtime.block_on(self.serve(meta, &handoff.carried)) {
             Ok(code) => {
-                Handoff::leave(std::env::var_os(launchd::LABEL), &RealLaunchctl);
+                handoff.leave(self.launchctl);
                 ExitCode::from(code)
             }
             Err(HostError::ResourceBusy(why)) => {
@@ -141,6 +157,8 @@ impl<'a> Host<'a> {
         for key in env::MARKS {
             command.env_remove(key);
         }
+        command.env_remove(launchd::ENV_FILE);
+        command.env_remove(launchd::LABEL);
         if let Ok(folder) = std::env::current_dir() {
             command.cwd(folder);
         }

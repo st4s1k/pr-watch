@@ -46,7 +46,6 @@ pub(crate) const WRITE_ROWS: &[Row] = &[
     Row {
         program: "cp",
         sub: &[],
-        permission: "cp",
         options: CP_OPTS,
         operands: Operands::CopyPaths,
         short_mode: ShortMode::Clusters,
@@ -57,7 +56,6 @@ pub(crate) const WRITE_ROWS: &[Row] = &[
     Row {
         program: "mkdir",
         sub: &[],
-        permission: "mkdir",
         options: MKDIR_OPTS,
         operands: Operands::WritePaths,
         short_mode: ShortMode::Clusters,
@@ -68,7 +66,6 @@ pub(crate) const WRITE_ROWS: &[Row] = &[
     Row {
         program: "touch",
         sub: &[],
-        permission: "touch",
         options: TOUCH_OPTS,
         operands: Operands::WritePaths,
         short_mode: ShortMode::Clusters,
@@ -79,7 +76,6 @@ pub(crate) const WRITE_ROWS: &[Row] = &[
     Row {
         program: "tee",
         sub: &[],
-        permission: "tee",
         options: TEE_OPTS,
         operands: Operands::OptionalWritePaths,
         short_mode: ShortMode::Clusters,

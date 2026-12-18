@@ -23,6 +23,7 @@ use crate::{kinds, limits, Error};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pass {
+    Allowed,
     Plain,
     Heavy,
     Lent,
@@ -104,6 +105,7 @@ impl Hook<'_> {
         }));
         let mapped = match outcome {
             Ok(Ok((pass, cwd))) => Ok(Ok(match pass {
+                Pass::Allowed => GuardVerdict::Allow,
                 Pass::Heavy => {
                     if let Some(state_dir) = state_dir {
                         Macwait::new(state_dir).hold(&cwd);
@@ -194,3 +196,7 @@ pub fn mac_waits(state_dir: &StateDir, args: &Args) -> Reply {
         out
     }))
 }
+
+#[cfg(test)]
+#[path = "tests/pass.rs"]
+mod tests;

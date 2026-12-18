@@ -1,0 +1,167 @@
+use prw_core::cli::Cli;
+use prw_core::lent::Lent;
+use serde_json::{json, Value};
+
+use crate::pass::{Hook, Pass};
+use crate::world::{
+    agy_tool, claude_tool, limits, mcp_call, no_cache, nowhere, raw_hook, untracked, world,
+};
+
+fn decision(reply_stdout: Option<&str>) -> Value {
+    let text = reply_stdout.expect("stdout json");
+    serde_json::from_str(text).unwrap_or_else(|e| panic!("bad json {text}: {e}"))
+}
+
+#[test]
+fn claude_guard_emits_allow_for_shell_read_and_write_and_silent_for_other_tools() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let build = limits("build", &folder, &[]);
+    let fix = limits("fix", &folder, &[]);
+
+    Lent::new(&s.state_dir)
+        .set(
+            "PRJ-1",
+            std::path::Path::new(&folder),
+            &[vec![
+                "git".into(),
+                "rebase".into(),
+                "--onto".into(),
+                "1111111".into(),
+                "2222222".into(),
+            ]],
+        )
+        .unwrap();
+
+    for (lim, call, expected_reason) in [
+        (
+            review.as_str(),
+            claude_tool("Bash", "ls", &folder, ""),
+            "passed PR Watch's guard",
+        ),
+        (
+            build.as_str(),
+            claude_tool("Bash", "cargo test", &folder, ""),
+            "passed PR Watch's guard",
+        ),
+        (
+            fix.as_str(),
+            claude_tool("Bash", "git rebase --onto 1111111 2222222", &folder, ""),
+            "lent by a handed change",
+        ),
+        (
+            review.as_str(),
+            claude_tool("Read", &format!("{folder}/a.txt"), &folder, ""),
+            "passed PR Watch's guard",
+        ),
+        (
+            build.as_str(),
+            claude_tool("Write", &format!("{folder}/a.txt"), &folder, ""),
+            "passed PR Watch's guard",
+        ),
+    ] {
+        let mut body = std::io::Cursor::new(call.to_string().into_bytes());
+        let reply = raw_hook(Cli::Claude, &s, lim, &mut body);
+        assert_eq!(reply.code, 0, "{call}: {:?}", reply.stderr);
+        assert!(reply.stderr.is_none(), "{call}: {:?}", reply.stderr);
+        let parsed = decision(reply.stdout.as_deref());
+        assert_eq!(
+            parsed["hookSpecificOutput"]["hookEventName"], "PreToolUse",
+            "{parsed}"
+        );
+        assert_eq!(
+            parsed["hookSpecificOutput"]["permissionDecision"], "allow",
+            "{parsed}"
+        );
+        assert_eq!(
+            parsed["hookSpecificOutput"]["permissionDecisionReason"], expected_reason,
+            "{parsed}"
+        );
+    }
+
+    let chat = limits("chat", &folder, &[]);
+    for (lim, call) in [
+        (
+            review.as_str(),
+            claude_tool("PowerShell", "Get-ChildItem", &folder, ""),
+        ),
+        (
+            review.as_str(),
+            claude_tool("WebSearch", "rust docs", &folder, ""),
+        ),
+        (
+            review.as_str(),
+            mcp_call(Cli::Claude, "slack", "read_channel", &folder, ""),
+        ),
+        (
+            chat.as_str(),
+            claude_tool("Bash", "gh pr merge 1", &folder, ""),
+        ),
+    ] {
+        let mut body = std::io::Cursor::new(call.to_string().into_bytes());
+        let reply = raw_hook(Cli::Claude, &s, lim, &mut body);
+        assert_eq!(reply.code, 0, "{call}: {:?}", reply.stderr);
+        assert!(reply.stdout.is_none(), "{call}: {:?}", reply.stdout);
+        assert!(reply.stderr.is_none(), "{call}: {:?}", reply.stderr);
+    }
+
+    let plain_call = json!({"tool_name": "Task", "tool_input": {}, "cwd": folder});
+    let mut plain_body = std::io::Cursor::new(plain_call.to_string().into_bytes());
+    let plain_reply = Hook {
+        cli: Cli::Claude,
+        limits: &review,
+        in_cache: no_cache,
+        locate: nowhere,
+        tracked: untracked,
+        errors: &prw_errors::ErrorLog,
+    }
+    .run_with_judge(&mut plain_body, Some(&s.state_dir), |_, _, _| {
+        Ok(Pass::Plain)
+    });
+    assert_eq!(plain_reply.code, 0);
+    assert!(plain_reply.stdout.is_none(), "{:?}", plain_reply.stdout);
+
+    for bad in [
+        claude_tool("Bash", "yq x", &folder, ""),
+        claude_tool("Read", "~/.ssh/id_rsa", &folder, ""),
+        claude_tool("Write", "/etc/hosts", &folder, ""),
+        claude_tool("Bash", r"'C:\evil\ls'", &folder, ""),
+        claude_tool("Bash", r"'C:\evil\git.exe' status", &folder, ""),
+    ] {
+        let mut body = std::io::Cursor::new(bad.to_string().into_bytes());
+        let reply = raw_hook(Cli::Claude, &s, &review, &mut body);
+        assert_eq!(reply.code, 2, "{bad}");
+        assert!(reply.stdout.is_none(), "{bad}: {:?}", reply.stdout);
+        assert!(reply.stderr.is_some(), "{bad}");
+    }
+
+    for agy_ok in [
+        agy_tool("run_command", "ls", &folder, ""),
+        agy_tool("read_file", &format!("{folder}/a.txt"), &folder, ""),
+        agy_tool("ask_question", "{}", &folder, ""),
+        agy_tool("manage_task", "{}", &folder, ""),
+        agy_tool("grep_search", "{}", &folder, ""),
+    ] {
+        let mut body = std::io::Cursor::new(agy_ok.to_string().into_bytes());
+        let reply = raw_hook(Cli::Agy, &s, &review, &mut body);
+        assert_eq!(reply.code, 0, "{agy_ok}");
+        assert_eq!(
+            decision(reply.stdout.as_deref()),
+            json!({"decision": "allow"})
+        );
+    }
+
+    for agy_bad in [
+        mcp_call(Cli::Agy, "slack", "send", &folder, ""),
+        agy_tool("OtherTool", "{}", &folder, ""),
+    ] {
+        let mut body = std::io::Cursor::new(agy_bad.to_string().into_bytes());
+        let reply = raw_hook(Cli::Agy, &s, &review, &mut body);
+        assert_eq!(reply.code, 0, "{agy_bad}");
+        assert_eq!(
+            decision(reply.stdout.as_deref())["decision"],
+            "deny",
+            "{agy_bad}"
+        );
+    }
+}

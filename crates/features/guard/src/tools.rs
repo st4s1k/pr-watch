@@ -81,8 +81,8 @@ impl<'a> ToolCall<'a> {
                 }
                 .check()
             }
-            Call::Read(path) => self.read(path).map(|()| Pass::Plain),
-            Call::Write(path) => self.write(path).map(|()| Pass::Plain),
+            Call::Read(path) => self.read(path).map(|()| Pass::Allowed),
+            Call::Write(path) => self.write(path).map(|()| Pass::Allowed),
             Call::Server(name) => self.server(name).map(|()| Pass::Plain),
             Call::Asks | Call::Task => Ok(Pass::Plain),
             Call::Helper => {

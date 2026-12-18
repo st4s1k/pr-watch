@@ -1627,3 +1627,55 @@ fn resume_with_on_a_working_record_returns_runs_already_and_touches_nothing() {
     assert!(matches!(err, Error::RunsAlready(_)), "{err}");
     assert_eq!(Record::get(&conn, &id).unwrap().unwrap().state, "working");
 }
+
+#[test]
+fn guarded_kinds_keep_read_write_skills_and_web_without_bash_rules() {
+    for kind in [
+        Kind::Review,
+        Kind::Plan,
+        Kind::Build,
+        Kind::Fix,
+        Kind::Conflict,
+        Kind::Check,
+        Kind::Local,
+        Kind::Watch,
+    ] {
+        let allowed = Launcher::allowed(kind);
+        assert!(
+            allowed
+                .iter()
+                .all(|rule| rule != "Bash" && !rule.starts_with("Bash(")),
+            "{kind:?}: {allowed:?}"
+        );
+        for tool in ["Read", "Write", "Edit", "Glob", "Grep"] {
+            assert!(
+                allowed.iter().any(|rule| rule == tool),
+                "{kind:?} missing {tool}: {allowed:?}"
+            );
+        }
+        let settings = settings_of(kind, "PRJ-1", "12");
+        let rules: Vec<String> = settings["permissions"]["allow"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|rule| rule.as_str().unwrap().to_string())
+            .collect();
+        assert!(
+            rules
+                .iter()
+                .all(|rule| rule != "Bash" && !rule.starts_with("Bash(")),
+            "{kind:?} settings: {rules:?}"
+        );
+    }
+    let review = Launcher::allowed(Kind::Review);
+    for expected in [
+        "Skill(prw-pr-review)",
+        "WebFetch(domain:swagger.io)",
+        "WebFetch(domain:spec.openapis.org)",
+    ] {
+        assert!(
+            review.iter().any(|rule| rule == expected),
+            "review missing {expected}: {review:?}"
+        );
+    }
+}

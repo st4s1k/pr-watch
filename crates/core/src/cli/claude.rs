@@ -48,6 +48,7 @@ const LIMIT: Duration = Duration::from_secs(20);
 const MISSING: &str = "claude is not installed";
 const LOGGED_OUT: &str = "claude is not logged in";
 const ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"lent by a handed change"}}"#;
+const GUARD_ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"passed PR Watch's guard"}}"#;
 
 const DEFAULTS: [(&str, ModelDefault); 8] = [
     (
@@ -405,9 +406,14 @@ impl CliProvider for Claude {
 
     fn guard_reply(&self, outcome: Result<Result<GuardVerdict, String>, ()>) -> GuardReply {
         match outcome {
-            Ok(Ok(GuardVerdict::Heavy(_) | GuardVerdict::Plain)) => GuardReply {
+            Ok(Ok(GuardVerdict::Plain)) => GuardReply {
                 code: 0,
                 stdout: None,
+                stderr: None,
+            },
+            Ok(Ok(GuardVerdict::Allow | GuardVerdict::Heavy(_))) => GuardReply {
+                code: 0,
+                stdout: Some(GUARD_ALLOWED.into()),
                 stderr: None,
             },
             Ok(Ok(GuardVerdict::Lent)) => GuardReply {

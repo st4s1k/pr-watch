@@ -1868,19 +1868,17 @@ fn each_kind_hooks_permissions_and_first_prompt_name_its_binary() {
 
         let kw = prw_guard::KindWords(kind);
         let perms = kw.permissions();
-        assert!(
-            perms
-                .iter()
-                .any(|rule| rule.starts_with(&format!("Bash({bin} "))),
-            "{kind:?}: missing {bin} in permissions: {perms:?}"
-        );
         for rule in &perms {
             assert!(
-                !rule.starts_with("Bash(prw ")
-                    && !rule.starts_with("Bash(prw:")
-                    && !rule.starts_with(&format!("Bash({other} "))
-                    && !rule.starts_with(&format!("Bash({other}:")),
-                "{kind:?}: wrong permission {rule}"
+                rule != "Bash" && !rule.starts_with("Bash("),
+                "{kind:?}: unexpected bash permission {rule}"
+            );
+        }
+        for skill in prw_guard::spec(kind).skills {
+            let name = prw_guard::KindWords::skill_name(skill, prw_core::cli::Cli::Claude);
+            assert!(
+                perms.iter().any(|rule| rule == &format!("Skill({name})")),
+                "{kind:?}: missing Skill({name}) in permissions: {perms:?}"
             );
         }
 

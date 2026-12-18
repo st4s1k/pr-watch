@@ -50,7 +50,6 @@ const fn write_row(program: &'static str, options: &'static [Opt]) -> Row {
     Row {
         program,
         sub: &[],
-        permission: program,
         options,
         operands: Operands::OptionalTexts,
         short_mode: ShortMode::Clusters,

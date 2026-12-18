@@ -125,29 +125,22 @@ fn the_word_block_lists_exactly_the_kinds_table() {
                 "{kind}: {rule}"
             );
         }
-        for name in &names {
-            let rule = format!("Bash({name}");
-            assert!(
-                table["permissions"].to_string().contains(&rule),
-                "{kind}: {rule}"
-            );
-        }
-    }
-    for kind in KINDS {
-        let rules = words(kind)["permissions"].to_string();
+        let perms = table["permissions"].as_array().unwrap();
         assert!(
-            rules.contains("Bash(pgrep:*)")
-                && rules.contains("Bash(ps:*)")
-                && rules.contains("Bash(bash -n:*)")
-                && rules.contains("Bash(kubectl kustomize:*)")
-                && rules.contains("Bash(javap:*)")
-                && rules.contains("Bash(date:*)"),
-            "{kind}"
+            perms
+                .iter()
+                .filter_map(Value::as_str)
+                .all(|rule| rule != "Bash" && !rule.starts_with("Bash(")),
+            "{kind}: {perms:?}"
         );
+        let _ = names;
     }
-    assert!(words("build")["permissions"]
-        .to_string()
-        .contains("Bash(git update-index:*)"));
+    let review_perms = words("review")["permissions"].to_string();
+    assert!(
+        review_perms.contains("WebFetch(domain:swagger.io)")
+            && review_perms.contains("WebFetch(domain:spec.openapis.org)"),
+        "{review_perms}"
+    );
     let fix = words("fix")["block"].to_string();
     let review = words("review")["block"].to_string();
     assert!(fix.contains("ticket-workflow fixes-staged") && !review.contains("fixes-staged"));
@@ -160,17 +153,23 @@ fn the_word_block_lists_exactly_the_kinds_table() {
 }
 
 #[test]
-fn a_review_session_permissions_include_git_range_diff() {
-    let permissions: Vec<String> = words("review")["permissions"]
-        .as_array()
-        .expect("permissions")
-        .iter()
-        .filter_map(|v| v.as_str().map(String::from))
-        .collect();
-    assert!(
-        permissions.contains(&"Bash(git range-diff:*)".to_string()),
-        "{permissions:?}"
-    );
+fn guarded_kinds_drop_bash_rules_and_keep_skills_and_web() {
+    for kind in [
+        "review", "fix", "conflict", "check", "plan", "build", "local", "watch",
+    ] {
+        let permissions: Vec<String> = words(kind)["permissions"]
+            .as_array()
+            .expect("permissions")
+            .iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect();
+        assert!(
+            permissions
+                .iter()
+                .all(|rule| rule != "Bash" && !rule.starts_with("Bash(")),
+            "{kind}: {permissions:?}"
+        );
+    }
 }
 
 #[test]

@@ -9,6 +9,18 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Session guard judges what a command does
+
+- **Changed** Background sessions now chain allowed reads, write inside their own folders, and delete files in scratchpads or `target/` folders.
+- **Changed** All guarded sessions check each program's options by effect, including `which`, `cut`, `file`, `shellcheck`, `git grep`, and `docker ps`.
+  Antigravity MCP tool calls now stop as refused.
+- **Changed** Claude Code no longer checks shell, read, or write calls again once they pass PR Watch's guard.
+  Guarded settings drop all `Bash` permission rules.
+- **Fixed** Refused session commands now log as info with a weekly summary in **Errors**.
+  Only internal guard failures log as warnings.
+
 ## 2026-12
 
 - [v1.447.1](changelog/v1.447.1.md) · 2026-12-18 · A check edits a story's comment only when its text changes; A search with many stars ends at once, and the sign-in text shows every letter whole; A check asks GitHub for a quarter of the points, so a day's work stays under its hourly limit

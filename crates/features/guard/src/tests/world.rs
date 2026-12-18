@@ -34,11 +34,11 @@ impl Drop for World {
     }
 }
 
-fn no_cache(_: &str, _: &str, _: &Path) -> Option<&'static str> {
+pub(crate) fn no_cache(_: &str, _: &str, _: &Path) -> Option<&'static str> {
     None
 }
 
-fn nowhere(_: &Path) -> Option<Place> {
+pub(crate) fn nowhere(_: &Path) -> Option<Place> {
     None
 }
 
@@ -57,7 +57,7 @@ fn placed(path: &Path) -> Option<Place> {
     }
 }
 
-fn untracked(_: &Path) -> bool {
+pub(crate) fn untracked(_: &Path) -> bool {
     false
 }
 

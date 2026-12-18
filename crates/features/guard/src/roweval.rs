@@ -108,7 +108,6 @@ pub(crate) enum Operands {
 pub(crate) struct Row {
     pub program: &'static str,
     pub sub: &'static [&'static str],
-    pub permission: &'static str,
     pub options: &'static [Opt],
     pub operands: Operands,
     pub short_mode: ShortMode,

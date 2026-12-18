@@ -375,9 +375,12 @@ impl CliProvider for Agy {
 
     fn guard_reply(&self, outcome: Result<Result<GuardVerdict, String>, ()>) -> GuardReply {
         let stdout = match outcome {
-            Ok(Ok(GuardVerdict::Heavy(_) | GuardVerdict::Lent | GuardVerdict::Plain)) => {
-                json!({"decision": "allow"}).to_string()
-            }
+            Ok(Ok(
+                GuardVerdict::Allow
+                | GuardVerdict::Heavy(_)
+                | GuardVerdict::Lent
+                | GuardVerdict::Plain,
+            )) => json!({"decision": "allow"}).to_string(),
             Ok(Ok(GuardVerdict::Deny(line))) => {
                 json!({"decision": "deny", "reason": line}).to_string()
             }

@@ -371,7 +371,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "ls",
         sub: &[],
-        permission: "ls",
         options: LS_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::Clusters,
@@ -382,7 +381,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "stat",
         sub: &[],
-        permission: "stat",
         options: STAT_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::Clusters,
@@ -393,7 +391,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "cat",
         sub: &[],
-        permission: "cat",
         options: CAT_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::Clusters,
@@ -404,7 +401,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "head",
         sub: &[],
-        permission: "head",
         options: HEAD_TAIL_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::ClustersAndDigits,
@@ -415,7 +411,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "tail",
         sub: &[],
-        permission: "tail",
         options: HEAD_TAIL_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::ClustersAndDigits,
@@ -426,7 +421,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "wc",
         sub: &[],
-        permission: "wc",
         options: WC_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::Clusters,
@@ -437,7 +431,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "grep",
         sub: &[],
-        permission: "grep",
         options: GREP_OPTS,
         operands: Operands::PatternThenReadPaths,
         short_mode: ShortMode::Clusters,
@@ -448,7 +441,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "rg",
         sub: &[],
-        permission: "rg",
         options: RG_OPTS,
         operands: Operands::PatternThenReadPaths,
         short_mode: ShortMode::Clusters,
@@ -459,7 +451,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "diff",
         sub: &[],
-        permission: "diff",
         options: DIFF_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::Clusters,
@@ -471,7 +462,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "sed",
         sub: &[],
-        permission: "sed",
         options: SED_OPTS,
         operands: Operands::SedScriptThenPaths,
         short_mode: ShortMode::Clusters,
@@ -484,7 +474,6 @@ pub(crate) const READ_ROWS: &[Row] = &[
 const FIND_ROW: Row = Row {
     program: "find",
     sub: &[],
-    permission: "find",
     options: FIND_OPTS,
     operands: Operands::FindExpr,
     short_mode: ShortMode::Plain,
@@ -510,17 +499,6 @@ impl Rows {
         for row in Self::all() {
             if seen.insert(row.program) {
                 out.push(row.program);
-            }
-        }
-        out
-    }
-
-    pub(crate) fn permission_commands() -> Vec<&'static str> {
-        let mut seen = BTreeSet::new();
-        let mut out = Vec::new();
-        for row in Self::all() {
-            if seen.insert(row.permission) {
-                out.push(row.permission);
             }
         }
         out

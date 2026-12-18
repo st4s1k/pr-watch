@@ -631,11 +631,20 @@ mod passes {
         let rules = allowed(&w);
         for rule in [
             "Skill(prw-pr-review)",
-            "Bash(pr-watch read pr:*)",
-            "Bash(git diff:*)",
+            "Read",
+            "Write",
+            "Edit",
+            "Glob",
+            "Grep",
         ] {
             assert!(rules.contains(&rule.to_string()), "{rule}: {rules:?}");
         }
+        assert!(
+            rules
+                .iter()
+                .all(|rule| rule != "Bash" && !rule.starts_with("Bash(")),
+            "{rules:?}"
+        );
     }
 
     #[test]

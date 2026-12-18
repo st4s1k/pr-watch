@@ -2787,10 +2787,27 @@ mod jobs {
         assert!(hook.contains(at), "its folder is in the limits: {hook}");
         assert_eq!(settings["attribution"]["commit"], "");
         assert_eq!(settings["attribution"]["pr"], "");
-        let allowed = settings["permissions"]["allow"].to_string();
+        let allowed: Vec<&str> = settings["permissions"]["allow"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        for expected in [
+            "Skill(prw:prw-pr-fix)",
+            "Read",
+            "Write",
+            "Edit",
+            "Glob",
+            "Grep",
+        ] {
+            assert!(allowed.contains(&expected), "{expected}: {allowed:?}");
+        }
         assert!(
-            allowed.contains("Bash(ticket-workflow fixes-staged:*)"),
-            "{allowed}"
+            allowed
+                .iter()
+                .all(|rule| *rule != "Bash" && !rule.starts_with("Bash(")),
+            "{allowed:?}"
         );
         assert_eq!(
             Path::new(launched["cwd"].as_str().unwrap())

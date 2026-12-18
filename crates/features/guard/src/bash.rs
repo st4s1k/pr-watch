@@ -59,7 +59,7 @@ impl BashCall<'_> {
     }
 
     pub(crate) fn check(&self) -> Result<Pass, Error> {
-        let mut combined = Pass::Plain;
+        let mut combined = Pass::Allowed;
         let mut worst: Option<(u8, String, Error)> = None;
         for part in self.parts {
             match self.check_part(part) {
@@ -138,7 +138,7 @@ impl BashCall<'_> {
             )));
         }
         let scripts = Scripts(call);
-        if program.contains('/') && !builds::own_script(program) {
+        if program.contains(['/', '\\']) && !builds::own_script(program) {
             if let Some(form) = scripts.form_for(program) {
                 return Err(Error::NoGap(format!(
                     "name the program, not a path: run it as {form}"

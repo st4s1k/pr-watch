@@ -904,9 +904,6 @@ impl<'a> Launcher<'a> {
     fn allowed(kind: Kind) -> Vec<String> {
         let mut allow = prw_guard::KindWords(kind).permissions();
         allow.extend(["Read", "Write", "Edit", "Glob", "Grep"].map(String::from));
-        if prw_guard::spec(kind).builds {
-            allow.push("Bash".into());
-        }
         allow
     }
 }

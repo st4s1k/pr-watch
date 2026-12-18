@@ -1023,3 +1023,76 @@ fn claude_allows_mcp_and_agy_does_not() {
     assert!(Cli::Claude.provider().info().guard_allows_mcp());
     assert!(!Cli::Agy.provider().info().guard_allows_mcp());
 }
+
+#[test]
+fn guard_reply_emits_allow_for_allowed_heavy_and_lent_and_silent_for_plain() {
+    use crate::cli::guardverdict::GuardVerdict;
+
+    let claude = Cli::Claude.provider();
+    for verdict in [GuardVerdict::Allow, GuardVerdict::Heavy("/tmp".into())] {
+        let reply = claude.guard_reply(Ok(Ok(verdict)));
+        assert_eq!(reply.code, 0);
+        assert!(reply.stderr.is_none());
+        let parsed: Value = serde_json::from_str(reply.stdout.as_deref().unwrap()).unwrap();
+        assert_eq!(parsed["hookSpecificOutput"]["permissionDecision"], "allow");
+        assert_eq!(
+            parsed["hookSpecificOutput"]["permissionDecisionReason"],
+            "passed PR Watch's guard"
+        );
+    }
+
+    let lent = claude.guard_reply(Ok(Ok(GuardVerdict::Lent)));
+    assert_eq!(lent.code, 0);
+    let lent_json: Value = serde_json::from_str(lent.stdout.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        lent_json["hookSpecificOutput"]["permissionDecision"],
+        "allow"
+    );
+    assert_eq!(
+        lent_json["hookSpecificOutput"]["permissionDecisionReason"],
+        "lent by a handed change"
+    );
+
+    let plain = claude.guard_reply(Ok(Ok(GuardVerdict::Plain)));
+    assert_eq!(plain.code, 0);
+    assert!(plain.stdout.is_none());
+    assert!(plain.stderr.is_none());
+
+    for denied in [
+        Ok(Ok(GuardVerdict::Deny("no".into()))),
+        Ok(Err("bad".into())),
+        Err(()),
+    ] {
+        let reply = claude.guard_reply(denied);
+        assert_eq!(reply.code, 2);
+        assert!(reply.stdout.is_none());
+        assert!(reply.stderr.is_some());
+    }
+
+    let agy = Cli::Agy.provider();
+    for verdict in [
+        GuardVerdict::Allow,
+        GuardVerdict::Heavy("/tmp".into()),
+        GuardVerdict::Lent,
+        GuardVerdict::Plain,
+    ] {
+        let reply = agy.guard_reply(Ok(Ok(verdict)));
+        assert_eq!(reply.code, 0);
+        assert_eq!(
+            serde_json::from_str::<Value>(reply.stdout.as_deref().unwrap()).unwrap(),
+            json!({"decision": "allow"})
+        );
+    }
+    for denied in [
+        Ok(Ok(GuardVerdict::Deny("no".into()))),
+        Ok(Err("bad".into())),
+        Err(()),
+    ] {
+        let reply = agy.guard_reply(denied);
+        assert_eq!(reply.code, 0);
+        assert_eq!(
+            serde_json::from_str::<Value>(reply.stdout.as_deref().unwrap()).unwrap()["decision"],
+            "deny"
+        );
+    }
+}

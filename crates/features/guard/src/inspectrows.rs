@@ -254,7 +254,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "pwd",
         sub: &[],
-        permission: "pwd",
         options: &[],
         operands: Operands::None,
         short_mode: ShortMode::Plain,
@@ -265,7 +264,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "pgrep",
         sub: &[],
-        permission: "pgrep",
         options: PGREP_OPTS,
         operands: Operands::SinglePattern,
         short_mode: ShortMode::Clusters,
@@ -276,7 +274,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "ps",
         sub: &[],
-        permission: "ps",
         options: PS_OPTS,
         operands: Operands::None,
         short_mode: ShortMode::Clusters,
@@ -287,7 +284,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "bash",
         sub: &[],
-        permission: "bash -n",
         options: BASH_OPTS,
         operands: Operands::SingleReadPath,
         short_mode: ShortMode::Plain,
@@ -298,7 +294,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "kustomize",
         sub: &["build"],
-        permission: "kustomize build",
         options: KUSTOMIZE_OPTS,
         operands: Operands::OptionalReadDir,
         short_mode: ShortMode::Plain,
@@ -309,7 +304,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "kubectl",
         sub: &["kustomize"],
-        permission: "kubectl kustomize",
         options: KUSTOMIZE_OPTS,
         operands: Operands::OptionalReadDir,
         short_mode: ShortMode::Plain,
@@ -320,7 +314,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "kubectl",
         sub: &["config", "current-context"],
-        permission: "kubectl config current-context",
         options: &[],
         operands: Operands::None,
         short_mode: ShortMode::Plain,
@@ -331,7 +324,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "javap",
         sub: &[],
-        permission: "javap",
         options: JAVAP_OPTS,
         operands: Operands::ClassNames,
         short_mode: ShortMode::Clusters,
@@ -342,7 +334,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "date",
         sub: &[],
-        permission: "date",
         options: DATE_OPTS,
         operands: Operands::SingleDateFormat,
         short_mode: ShortMode::Clusters,
@@ -353,7 +344,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "docker",
         sub: &["image", "inspect"],
-        permission: "docker",
         options: DOCKER_FORMAT_OPTS,
         operands: Operands::NonEmptyTexts,
         short_mode: ShortMode::Clusters,
@@ -364,7 +354,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "docker",
         sub: &["inspect"],
-        permission: "docker",
         options: DOCKER_FORMAT_OPTS,
         operands: Operands::NonEmptyTexts,
         short_mode: ShortMode::Clusters,
@@ -375,7 +364,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "docker",
         sub: &["ps"],
-        permission: "docker",
         options: DOCKER_LIST_OPTS,
         operands: Operands::OptionalTexts,
         short_mode: ShortMode::Clusters,
@@ -386,7 +374,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "docker",
         sub: &["images"],
-        permission: "docker",
         options: DOCKER_LIST_OPTS,
         operands: Operands::OptionalTexts,
         short_mode: ShortMode::Clusters,
@@ -397,7 +384,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "docker",
         sub: &["info"],
-        permission: "docker",
         options: DOCKER_FORMAT_OPTS,
         operands: Operands::None,
         short_mode: ShortMode::Clusters,
@@ -408,7 +394,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "docker",
         sub: &["version"],
-        permission: "docker",
         options: DOCKER_FORMAT_OPTS,
         operands: Operands::None,
         short_mode: ShortMode::Clusters,
@@ -419,7 +404,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "which",
         sub: &[],
-        permission: "which",
         options: WHICH_OPTS,
         operands: Operands::NonEmptyTexts,
         short_mode: ShortMode::Clusters,
@@ -430,7 +414,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "cut",
         sub: &[],
-        permission: "cut",
         options: CUT_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::Clusters,
@@ -441,7 +424,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "file",
         sub: &[],
-        permission: "file",
         options: FILE_OPTS,
         operands: Operands::ReadPathsOneRequired,
         short_mode: ShortMode::Clusters,
@@ -452,7 +434,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "shellcheck",
         sub: &[],
-        permission: "shellcheck",
         options: SHELLCHECK_OPTS,
         operands: Operands::ReadPathsOneRequired,
         short_mode: ShortMode::Clusters,
@@ -463,7 +444,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "sort",
         sub: &[],
-        permission: "sort",
         options: SORT_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::Clusters,
@@ -474,7 +454,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "tree",
         sub: &[],
-        permission: "tree",
         options: TREE_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::Plain,
@@ -485,7 +464,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "echo",
         sub: &[],
-        permission: "echo",
         options: ECHO_OPTS,
         operands: Operands::OptionalTexts,
         short_mode: ShortMode::Clusters,
@@ -496,7 +474,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "printf",
         sub: &[],
-        permission: "printf",
         options: &[],
         operands: Operands::NonEmptyTexts,
         short_mode: ShortMode::Plain,
@@ -507,7 +484,6 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "true",
         sub: &[],
-        permission: "true",
         options: &[],
         operands: Operands::OptionalTexts,
         short_mode: ShortMode::Plain,

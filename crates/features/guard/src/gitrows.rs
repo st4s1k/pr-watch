@@ -554,7 +554,6 @@ const fn git_row(
     Row {
         program,
         sub,
-        permission: program,
         options,
         operands,
         short_mode: if short_digits {

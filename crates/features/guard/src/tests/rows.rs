@@ -9,7 +9,6 @@ use crate::world::{
     agy_hook, bash, check_for, limits, limits_full, mcp_call, refusal_record, refusal_records,
     refused, week_records, world,
 };
-use crate::{gitrows, KindWords};
 
 #[test]
 fn a_session_may_list_processes_with_pgrep_f_l_a_only() {
@@ -546,16 +545,6 @@ fn part_4_structure_ratchets_hold() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     assert!(!src.join("reads.rs").exists(), "reads.rs must stay gone");
     assert!(!src.join("search.rs").exists(), "search.rs must stay gone");
-
-    let perms = KindWords(prw_core::session::Kind::Review).permissions();
-    for cmd in Rows::permission_commands() {
-        let rule = format!("Bash({cmd}:*)");
-        assert!(perms.contains(&rule), "missing {rule}");
-    }
-    for sub in gitrows::READ_SUBS {
-        let rule = format!("Bash(git {sub}:*)");
-        assert!(perms.contains(&rule), "missing {rule}");
-    }
 
     let (s, folder) = world();
     let out = bash(

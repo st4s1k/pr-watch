@@ -9,9 +9,7 @@ use prw_action::wire::{json, Args};
 use prw_core::session::Kind;
 use prw_types::failure::{usage, Reply};
 
-use crate::gitrows::READ_SUBS;
 use crate::kinds::{self, spec};
-use crate::rows::Rows;
 use crate::Frame;
 
 const ENDING: &str =
@@ -36,30 +34,12 @@ impl KindWords {
 
     pub fn permissions(&self) -> Vec<String> {
         let spec = spec(self.0);
-        let binary = self.0.binary();
         let mut rules: Vec<String> = spec
-            .words
+            .skills
             .iter()
-            .flat_map(|word| word.commands(binary))
-            .map(|command| format!("Bash({command}:*)"))
+            .flat_map(|skill| Self::names(skill))
+            .map(|name| format!("Skill({name})"))
             .collect();
-        rules.extend(
-            Rows::permission_commands()
-                .into_iter()
-                .map(|cmd| format!("Bash({cmd}:*)")),
-        );
-        rules.extend(READ_SUBS.iter().map(|sub| format!("Bash(git {sub}:*)")));
-        rules.extend(
-            spec.git_writes
-                .iter()
-                .map(|sub| format!("Bash(git {sub}:*)")),
-        );
-        rules.extend(
-            spec.skills
-                .iter()
-                .flat_map(|skill| Self::names(skill))
-                .map(|name| format!("Skill({name})")),
-        );
         rules.extend(
             spec.web
                 .iter()

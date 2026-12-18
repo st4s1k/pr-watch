@@ -396,3 +396,23 @@ fn a_failing_check_keeps_the_row_over_a_running_one() {
 fn an_unnamed_running_check_is_waited_for_by_count() {
     assert_eq!(mine_state(&row_of(&[""], 0))["word"], "Waits for 1 check");
 }
+
+fn review_of(pic: Picture) -> serde_json::Value {
+    let card = card(Pr::InReview, "", pic);
+    Shown::new(&card, "github.com", "acme/orders").mine(&[], false, false)["review"].clone()
+}
+
+#[test]
+fn a_private_review_of_a_pr_with_no_ticket_says_so() {
+    let reviewed = Picture {
+        private_head: Some("abc1234".parse().unwrap()),
+        mine: true,
+        ..Picture::default()
+    };
+    assert_eq!(review_of(reviewed.clone())["noTicket"], true);
+    let with_ticket = Picture {
+        ticket: Some("API-12".parse().unwrap()),
+        ..reviewed
+    };
+    assert_eq!(review_of(with_ticket)["noTicket"], false);
+}

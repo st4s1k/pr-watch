@@ -181,6 +181,7 @@ impl<'a> Shown<'a> {
             "findings": findings, "summary": card.review.summary, "head": head, "fixed": card.items.fixed(), "carried": card.push.carried(pic.head_str()),
             "reviewedAt": (!card.review.reviewed_at.is_empty()).then_some(&card.review.reviewed_at),
             "ticket": pic.ticket.as_ref().map(prw_types::TicketKey::as_str),
+            "noTicket": pic.ticket.is_none(),
         });
         card.review.criteria_into(&mut shown);
         shown

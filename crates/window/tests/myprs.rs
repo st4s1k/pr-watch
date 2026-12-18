@@ -4137,3 +4137,42 @@ fn detail_opens_review_fold_by_default_when_review_rows_exist() {
         "Review starts collapsed when review.rows is empty"
     );
 }
+
+#[test]
+fn an_opened_finding_draws_its_fallback_under_its_fix_with_what_it_leaves_open() {
+    let with_fallback = |fallback: &str| {
+        open_row(
+            "finding",
+            serde_json::json!({
+                "kind": "finding",
+                "problem": "The upload loop retries forever on 504.",
+                "place": {"text": "src/upload.rs:42", "url": ""},
+                "fix": {"words": "The fix", "text": "Stop after five tries.", "fallback": fallback,
+                    "stays": "the empty cap is still accepted", "key": "k", "part": "p"},
+            }),
+        )
+    };
+    let draw = |fallback: &str| {
+        let (prw, _, _) = FakePrw::with(
+            vec![],
+            Ok(world_with(card_with_rows(vec![with_fallback(fallback)]))),
+        );
+        let mut harness = harness("finding-fallback.json", prw);
+        harness.get_by_label("Retry upload on timeout").click();
+        harness.run_steps(3);
+        harness
+    };
+    let drawn = draw("Log it and go on.");
+    assert!(drawn.query_by_label("Stop after five tries.").is_some());
+    assert!(
+        drawn
+            .query_by_label(
+                "fallback, which leaves open the empty cap is still accepted: Log it and go on."
+            )
+            .is_some(),
+        "the fallback stands under the fix"
+    );
+    assert!(draw("")
+        .query_by_label_contains("fallback, which leaves open")
+        .is_none());
+}

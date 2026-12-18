@@ -205,7 +205,7 @@ impl Items {
                 let said = |name: &str| item.detail[name].clone();
                 json!({
                     "id": item.id, "title": said("title"), "file": said("file"), "line": said("line"), "where": said("where"),
-                    "problem": said("problem"), "fix": said("fix"), "severity": said("severity"), "ac": said("ac"), "existing": said("existing"),
+                    "problem": said("problem"), "fix": said("fix"), "fallback": said("fallback"), "stays": said("stays"), "severity": said("severity"), "ac": said("ac"), "existing": said("existing"),
                     "state": item.state, "mark": mark_of(&item.state), "why": item.said,
                 })
             })

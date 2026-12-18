@@ -188,6 +188,13 @@ impl FoldBody {
             ui.add_space(theme::TIGHT_GAP);
             ui.label(RichText::new(fix).color(t.muted));
         }
+        if let Some(fallback) = opens["fix"]["fallback"].as_str().filter(|s| !s.is_empty()) {
+            let stays = opens["fix"]["stays"].as_str().unwrap_or("");
+            ui.label(
+                RichText::new(format!("fallback, which leaves open {stays}: {fallback}"))
+                    .color(t.muted),
+            );
+        }
         pressed
     }
 

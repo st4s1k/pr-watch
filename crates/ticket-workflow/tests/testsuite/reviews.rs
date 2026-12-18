@@ -765,6 +765,24 @@ mod private {
     }
 
     #[test]
+    fn a_finding_with_a_fallback_shows_it_beside_its_fix_with_what_it_leaves_open() {
+        let (w, remote) = world();
+        let (_, file) = begin(&w, T1);
+        let found = json!([finding(
+            "The cap is not checked",
+            &json!({"fix": "Refuse it", "fallback": "Log it", "stays": "the empty cap is still accepted"})
+        )]);
+        let end = finish(&w, &file, &remote.head, &json!({"findings": found}));
+        assert_eq!(end.code, 0, "{}", end.err);
+        let review = card(&w, T2)["review"].clone();
+        assert_eq!(review["findings"][0]["fallback"], "Log it", "{review}");
+        assert_eq!(
+            review["findings"][0]["stays"], "the empty cap is still accepted",
+            "{review}"
+        );
+    }
+
+    #[test]
     fn a_title_of_twelve_words_is_kept_whole_and_findings_get_the_next_ids() {
         let (w, remote) = world();
         let (start, file) = begin(&w, T1);

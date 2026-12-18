@@ -175,3 +175,8 @@ fn leaving_to_releases_lock_and_launches_target_bundle() {
         "{dashboard}"
     );
 }
+
+#[test]
+fn a_test_run_never_has_the_real_home_as_its_home() {
+    testkit::RealHome::refuse_as_home();
+}

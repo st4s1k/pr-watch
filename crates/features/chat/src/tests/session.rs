@@ -1314,3 +1314,8 @@ fn a_sweep_leaves_a_chat_alone_while_its_guard_is_held_elsewhere() {
     assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
     assert_eq!(w.record(MINE).state, "idle");
 }
+
+#[test]
+fn a_test_run_never_has_the_real_home_as_its_home() {
+    testkit::RealHome::refuse_as_home();
+}

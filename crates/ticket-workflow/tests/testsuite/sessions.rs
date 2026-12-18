@@ -3399,3 +3399,8 @@ mod session_host_reaped {
         );
     }
 }
+
+#[test]
+fn a_test_run_never_has_the_real_home_as_its_home() {
+    testkit::RealHome::refuse_as_home();
+}

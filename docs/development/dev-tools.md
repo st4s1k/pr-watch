@@ -774,6 +774,11 @@ Test leftovers: a killed test process leaves its `prw-sandbox-<pid>-<n>` folder 
 Each nextest run sweeps them at its start (`.config/nextest.toml`, the testkit's `sweep-leftovers`). `prw-dev run
 test-sweep <folder>` sweeps when a session, a cargo check or a tests job run ends. A folder goes, after its session hosts
 are killed, when the pid in its name is dead. It stays when the check cannot tell.
+Test home (dev chat, 2026-12-18): every nextest run gives all its tests a home of their own, `prw-run-home-<pid>` in the target
+folder, not the temp folder (the guard rules read it as an own folder) (HOME and USERPROFILE; the setup script `home`, the testkit's `suite-home`), so no test writes this Mac's real
+`~/.claude.json` or other files under the real home. `CARGO_HOME` and `RUSTUP_HOME` keep the real toolchain, and the home
+holds a `.gitconfig` with a test author. The next run sweeps the homes of dead runs. A guard test in each package that starts
+sessions (`testkit::RealHome`, the real home read from the passwd entry) fails a run, plain `cargo test` too, whose HOME is the real one.
 When a session ends, every process in its folder ends, shell loops too, with a parent or not. The watchdog also ends, each
 pass, any process with no parent under the work folders (never tmux or `prw-dev`) and says so in queue.log.
 

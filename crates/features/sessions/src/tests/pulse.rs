@@ -24,6 +24,11 @@ impl Drop for World {
     }
 }
 
+#[test]
+fn a_test_run_never_has_the_real_home_as_its_home() {
+    testkit::RealHome::refuse_as_home();
+}
+
 fn world(name: &str) -> World {
     let dir = StateDir::new(
         std::env::temp_dir().join(format!("prw-pulse-{}-{name}", std::process::id())),

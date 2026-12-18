@@ -82,3 +82,8 @@ test = false
 name = "sweep-leftovers"
 path = "src/bin/sweep-leftovers.rs"
 test = false
+
+[[bin]]
+name = "suite-home"
+path = "src/bin/suite-home.rs"
+test = false

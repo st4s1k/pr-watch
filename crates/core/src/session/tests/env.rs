@@ -203,3 +203,31 @@ fn trust_waits_for_a_file_another_program_is_still_writing() {
     );
     let _ = fs::remove_dir_all(&home);
 }
+
+#[test]
+fn trust_in_a_test_run_leaves_the_real_claude_json_and_its_lock_alone() {
+    testkit::RealHome::refuse_as_home();
+    let real = testkit::RealHome::path().unwrap();
+    let file = real.join(".claude.json");
+    let lock = real.join(".claude.json.prw.lock");
+    let lock_before = lock.exists();
+    let name = format!("prw-real-home-guard-{}", std::process::id());
+    let folder = std::env::temp_dir().join(&name);
+    fs::create_dir_all(&folder).unwrap();
+
+    trust(&folder).unwrap();
+
+    let after = fs::read_to_string(&file).unwrap_or_default();
+    assert!(
+        !after.contains(&name),
+        "the real {} gained {name}",
+        file.display()
+    );
+    assert_eq!(
+        lock.exists(),
+        lock_before,
+        "the real lock {}",
+        lock.display()
+    );
+    let _ = fs::remove_dir_all(&folder);
+}

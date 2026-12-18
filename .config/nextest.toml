@@ -51,6 +51,17 @@ command = "cargo run --quiet -p testkit --bin warm-fakes"
 filter = '(package(ticket-workflow) & kind(test)) | (package(prw-core) & kind(test)) | (package(pr-watch) & kind(test)) | package(prw-app) | package(prw-adapters)'
 setup = ['fakes', 'sweep', 'warm']
 
+# Every test of a run gets a home of its own, never the real one (2026-12-18: tests wrote their temp folders into the
+# real ~/.claude.json). It comes last, so the scripts above build and run under the real home; CARGO_HOME and
+# RUSTUP_HOME keep pointing at the real toolchain. The RealHome guard tests fail a run that lacks it. The sweep runs
+# here too, so a run of any package removes the homes of dead runs.
+[scripts.setup.home]
+command = "cargo run --quiet -p testkit --bin suite-home"
+
+[[profile.default.scripts]]
+filter = 'all()'
+setup = ['sweep', 'home']
+
 # A test that hangs on Windows ends after 60 s, not 180, so a run with hangs still ends inside the 45 minutes of
 # rust.yml and prints its summary (2026-12-17: 26 hangs of 180 s each cut the run). It comes after the overrides of the
 # long tests above: nextest takes the first match per setting, so those keep their own limit.

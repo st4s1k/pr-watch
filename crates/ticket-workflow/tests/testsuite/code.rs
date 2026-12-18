@@ -3362,6 +3362,15 @@ mod run_leftovers {
     }
 
     #[test]
+    fn a_run_home_of_a_dead_run_is_swept_and_a_live_one_stays() {
+        let s = Sandbox::new(PRW);
+        let (temp, dead, live) = temp_with(&s, |pid| format!("{}{pid}", testkit::RunHome::PREFIX));
+        let swept = sweep(&temp, processes);
+        assert_eq!(swept, vec![dead.clone()], "only the dead run's home");
+        assert!(live.exists(), "the live run's home stays");
+    }
+
+    #[test]
     fn an_owner_check_that_fails_keeps_the_folder() {
         let s = Sandbox::new(PRW);
         let (temp, dead, live) = temp_with(&s, |pid| format!("prw-sandbox-{pid}-0"));

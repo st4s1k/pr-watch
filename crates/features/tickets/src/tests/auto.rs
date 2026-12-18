@@ -650,3 +650,8 @@ fn build_by_itself_leaves_a_plan_of_only_you_steps_at_ready() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn a_test_run_never_has_the_real_home_as_its_home() {
+    testkit::RealHome::refuse_as_home();
+}

@@ -1,3 +1,4 @@
+use crate::runhome::RunHome;
 use crate::sandbox::kill_group;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -84,7 +85,9 @@ fn owner(name: &str) -> Option<u32> {
             count.parse::<u32>().ok()?;
             pid
         }
-        None => name.strip_prefix("prw-alone-")?,
+        None => name
+            .strip_prefix("prw-alone-")
+            .or_else(|| name.strip_prefix(RunHome::PREFIX))?,
     };
     pid.parse().ok()
 }

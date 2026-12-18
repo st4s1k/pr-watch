@@ -5025,6 +5025,7 @@ dependencies = [
  "prw-store",
  "prw-types",
  "serde_json",
+ "testkit",
  "thiserror 2.0.21",
 ]
 

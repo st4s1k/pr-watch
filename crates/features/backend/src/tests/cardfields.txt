@@ -1,0 +1,72 @@
+ask_notes.rs none
+asks.rs none
+card.rs none
+cover.rs answer
+deployread.rs none
+deploys.rs other
+did.rs none
+filenames.rs none
+github.rs none
+handsteps.rs none
+historyfind.rs none
+historygroups.rs other
+historylink.rs other
+holdconditions.rs other
+items.rs none
+lib.rs none
+map.rs none
+merge_notes.rs none
+merged.rs none
+mergedlists.rs answer
+mergedrow.rs merged self
+mergeline.rs none
+mineband.rs answer
+minebehind.rs own answer
+minecheck.rs own
+minecriteria.rs none
+mineentry.rs own self
+minefacts.rs own answer
+minefold.rs own
+minego.rs own teammate answer
+minegroups.rs none
+minehanded.rs own
+mineitems.rs own
+mineopens.rs own
+mineownerline.rs own
+mineowners.rs own
+minequeue.rs own teammate answer
+minereplies.rs own
+minereview.rs own
+minerow.rs own answer
+minesettled.rs none
+minestate.rs own answer
+minesteps.rs own
+minetell.rs own
+minewait.rs own
+panel.rs answer own teammate
+panelbar.rs answer
+place.rs none
+prlinks.rs none
+push_notes.rs none
+queueorder.rs teammate
+ready.rs none
+recent.rs none
+review_map.rs none
+review_notes.rs none
+reviewband.rs teammate answer
+reviewcard.rs teammate answer
+reviewed.rs none
+reviewers.rs none
+reviewgo.rs teammate answer
+reviewlinks.rs none
+reviewqueue.rs teammate answer
+reviewrow.rs teammate
+reviewrun.rs teammate
+section.rs none
+stagelit.rs none
+stages.rs other
+status.rs none
+tag.rs none
+team.rs none
+timeline.rs none
+watched.rs answer

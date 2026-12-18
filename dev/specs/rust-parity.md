@@ -1039,10 +1039,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/sh
 - in Rust: background.endsAt ("stopped at HH:MM if still running"). background.passEndedAt is gone: past.reviewed.endedAt gives the end time on the review line.
 
 ### My PRs cards: the private review (pr.review; ui/mineparts, ui/criteria, ui/findings, ui/mineitems)
-- missing: review is built as {findings, text:""} only (cards/src/status.rs). The page also reads review.reviewedAt,
-  previousHead, recheck ("recheck since abc1234: 2 fixed, 1 new"), noTicket (" · no ticket"), acs, acs_from, acs_key,
-  acs_numbered, noCriteria (the criteria fold). All absent; review.text is always empty.
-- missing (part 2): review.head, review.fixed, review.carried, review.ticket: the keys exist elsewhere in Rust but not on this object.
+- in Rust (2026-12-18, the dev chat added this): review carries reviewedAt, head, fixed, carried, ticket, noTicket, acs and its criteria keys. previousHead and recheck ("recheck since abc1234: 2 fixed, 1 new") come from the keep note `review-pass`, written by the end of each private code pass (`PrivateReview::end`); `fixed` counts only what that pass closed, and a finding it found has since "new". Each finding and criterion has a `link` at the head reviewed, and `fallback` and `stays` come with `fix`.
 - in Rust: behindMain.forked, behind ("lacks N commits"), pr and main (the base's short head), from one compare per PR of yours, test cards_pills.rs. Not kept per head: asked at each check.
 - gone: conflict record `suggestions` and `suggestedAt`: an own PR gets no suggestion pass, the conflict session solves it.
 - in Rust: thread.owners/tell are filled by fix/src/thread.rs on_cards; owner.nudged ("nudged at HH:MM" on a Stuck line) is

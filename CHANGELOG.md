@@ -44,6 +44,13 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** A review you sent ahead and that was retried now says "Queued" and no longer offers "Go first" again. A comment whose fix is not pushed yet says "fixed, staged" also after the PR's head moved.
 - **Fixed** A card no longer has text for facts PR Watch does not keep any more: the suggested resolution of a conflict, the failing test of a check, "you sent it to the front", "Pausing after its step", the folder wait and the not-pushed rebase.
 
+### A card shows the facts it was meant to show
+
+- **Fixed** A review that waits at a question now shows "Asks you" and no Pause, and its hover says how to open its session. A running review shows the model and effort it started with.
+- **Fixed** A recheck of your PR says "recheck since abc1234: 2 fixed, 1 new", a PR with no ticket says "no ticket", and a decision the architecture has not caught up with shows as a heads-up.
+- **Fixed** A conflicting PR lists the files that conflict, and a PR from a fork offers no rebase. A comment you answered last has no draft and no Post.
+- **Fixed** A finding and a criterion open their line at the head that was reviewed. A finding's fallback shows under its fix with what it leaves open. A config.json that does not parse shows its red bar again.
+
 ### Merge waits until your teammate has read a "not changed" reply of yours
 
 - **Fixed** With "Post every reply" on, Merge no longer goes ahead before the teammate has read your "not changed" reply. The PR waits until they reply, resolve the thread or approve after it, or you mark the comment on the card, and the card says "waits for lena to read your reply". A comment by a bot, or by an account that is gone, holds nothing. Replies posted before this update hold nothing.

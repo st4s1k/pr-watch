@@ -4787,6 +4787,7 @@ dependencies = [
  "prw-types",
  "prw-updates",
  "prw-usage",
+ "regex",
  "serde_json",
  "testkit",
  "thiserror 2.0.21",
@@ -4810,6 +4811,7 @@ dependencies = [
  "prw-store",
  "prw-tickets",
  "prw-types",
+ "regex",
  "serde_json",
  "testkit",
 ]

@@ -3,6 +3,9 @@ mod action;
 mod acts;
 mod asked;
 pub mod cardbuttons;
+#[cfg(test)]
+#[path = "tests/cardfields.rs"]
+mod cardfields;
 mod cards;
 pub mod cardsources;
 mod chatroutes;

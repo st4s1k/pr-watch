@@ -25,6 +25,7 @@ prw-reviews.workspace = true
 prw-sessions.workspace = true
 prw-tickets.workspace = true
 proptest.workspace = true
+regex.workspace = true
 testkit = { path = "../../testkit" }
 
 [lib]

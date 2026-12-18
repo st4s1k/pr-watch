@@ -125,11 +125,11 @@ impl<'a> Claimer<'a> {
     pub fn on_cards(conn: &Db, answer: &mut Value) {
         let sessions = OnceCell::new();
         for pr in answer["myPrs"].as_array_mut().into_iter().flatten() {
-            if let Some(ticket) = pr["ticket"].as_str().filter(|t| !t.is_empty()) {
-                if let Some(claim) = Self::card_in(conn, ticket, &sessions) {
-                    pr["ticketClaim"] = claim;
-                }
-            }
+            let claim = pr["ticket"]
+                .as_str()
+                .filter(|ticket| !ticket.is_empty())
+                .and_then(|ticket| Self::card_in(conn, ticket, &sessions));
+            pr["ticketClaim"] = claim.unwrap_or(Value::Null);
         }
     }
 

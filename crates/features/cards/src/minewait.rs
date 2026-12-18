@@ -54,9 +54,9 @@ impl WaitBody {
         shown
     }
 
-    fn seen(pr: &Value, now: i64) -> Value {
-        let mut shown = pr.clone();
-        let at = pr["readAt"].as_str().and_then(clock::parse);
+    fn seen(row: &Value, now: i64) -> Value {
+        let mut shown = row.clone();
+        let at = row["readAt"].as_str().and_then(clock::parse);
         if let Some(at) = at.filter(|at| now - at > STALE) {
             shown["seen"] = json!(format!("seen {} ago", clock::span(now - at)));
         }

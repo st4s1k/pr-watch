@@ -52,6 +52,9 @@ mod place;
 pub mod prlinks;
 mod push_notes;
 mod queueorder;
+#[cfg(test)]
+#[path = "tests/readfields.rs"]
+mod readfields;
 mod ready;
 pub mod recent;
 mod review_map;

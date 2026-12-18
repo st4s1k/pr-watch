@@ -11,39 +11,6 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
-### A rebase checks the folder and base branch first
-
-- **Fixed** A rebase now moves a PR with leftover files at its own head to Your call at once. Keep and Set aside appear in the card menu.
-- **Fixed** Auto-rebase now keeps a PR's base branch when that branch still exists on the remote after its PR merged.
-- **Fixed** A PR in Your call for leftover files now moves back to Fixing or Behind main once the files are gone.
-
-### A network drop is told once, where the answer comes in
-- **Changed** Nothing changes for you in normal use. Each adapter now sets the network status
-  once instead of six readers parsing error text.
-- **Fixed** A GitHub 404 answer whose body says "timed out" is no longer treated as offline.
-
-### A session's command takes your GitHub name from what PR Watch kept
-
-- **Fixed** Each command a session ran asked GitHub who you are first, about 1 second each. It now takes the name PR Watch kept from its last check, and asks GitHub only when that is over an hour old or a write must be checked.
-
-### A first PR that GitHub opened is found again when its answer was lost
-
-- **Fixed** When GitHub opened a ticket's first PR but PR Watch never heard the answer, saying the word again failed with "already exists". PR Watch now finds that PR, takes it and moves the ticket on.
-- **Fixed** Such a PR stays PR Watch's own draft, so it is marked ready once its review has nothing left. This holds when a check read it first, too.
-
-### A session reads a PR's code from its copy on this Mac
-
-- **Fixed** A review session fetched from GitHub before each file it read, about 3 seconds each, and 8 reads at once waited in a line. A session now reads the head it works on straight from its copy, and other reads fetch at most once in 30 seconds.
-
-### While the window is out of sight, the pages are read once in 30 seconds, not after every change
-
-- **Fixed** PR Watch no longer re-reads all its pages after each small change while its window is covered or closed, also when no check runs, for example while a session works. It reads them once, at the latest 30 seconds after the first change, and at once when the window is drawn again. This lowers the processor and battery use of the app.
-
-### A card no longer reads facts that nothing writes
-
-- **Fixed** A review you sent ahead and that was retried now says "Queued" and no longer offers "Go first" again. A comment whose fix is not pushed yet says "fixed, staged" also after the PR's head moved.
-- **Fixed** A card no longer has text for facts PR Watch does not keep any more: the suggested resolution of a conflict, the failing test of a check, "you sent it to the front", "Pausing after its step", the folder wait and the not-pushed rebase.
-
 ### A card shows the facts it was meant to show
 
 - **Fixed** A review that waits at a question now shows "Asks you" and no Pause, and its hover says how to open its session. A running review shows the model and effort it started with.
@@ -51,53 +18,9 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** A conflicting PR lists the files that conflict, and a PR from a fork offers no rebase. A comment you answered last has no draft and no Post.
 - **Fixed** A finding and a criterion open their line at the head that was reviewed. A finding's fallback shows under its fix with what it leaves open. A config.json that does not parse shows its red bar again.
 
-### Merge waits until your teammate has read a "not changed" reply of yours
-
-- **Fixed** With "Post every reply" on, Merge no longer goes ahead before the teammate has read your "not changed" reply. The PR waits until they reply, resolve the thread or approve after it, or you mark the comment on the card, and the card says "waits for lena to read your reply". A comment by a bot, or by an account that is gone, holds nothing. Replies posted before this update hold nothing.
-
-### A text that is only an inline code piece sits level with the words beside it
-
-- **Fixed** A cell, title or line that holds nothing but an inline code piece now keeps the height of a line of words, so it no longer sits a little higher than the text next to it.
-
-### A ticket's first PR keeps every commit made in its folder
-
-- **Fixed** A commit made by hand in a ticket's folder is no longer lost when PR Watch opens the first PR. Before, the PR came out empty or without that commit, and nobody was told. The PR now has the commit, and the staged change as a second commit.
-- **Fixed** When the commit does not fit on the newer base, PR Watch now says so with git's words, pushes nothing and leaves the folder as it was. A commit the base already has is left out.
-- **Fixed** A fix PR of a reopened ticket no longer brings back the commit that was already delivered.
-
-### My PRs show the check that still runs
-
-- **Fixed** A PR of yours that is reviewed and has no open point, but whose required check still runs, now shows blue "Waits for <check>" in My PRs. Before, it showed green "Clean" until the check ended.
-
-### While the window is out of sight, a check reads the pages once at its end
-
-- **Fixed** PR Watch no longer re-reads all its pages after each of the five or six small changes a check makes while its window is covered or closed. It reads them once, at the latest 30 seconds after the first change. This lowers the processor and battery use of the app during checks.
-
-### The hours of a session reach Jira also when Jira was away at its end
-
-- **Fixed** The time of a session that ended while Jira was away, or while you were signed out, is now logged on its subtask at the next check that reaches Jira, once. Time is kept for 30 days.
-- **Fixed** The error "its time in Jira failed" now closes by itself once the time is in. After 30 days it says to log the time by hand.
-- **Changed** Closing a session no longer waits for Jira.
-
-### A session's end and its start each leave a clean record
-
-- **Fixed** A slow session host or one still starting now keeps its card and socket, so Stop still reaches it and no second session starts.
-- **Fixed** A restarted session now clears the last run's status line, so it hears new findings and receives nudges again.
-- **Fixed** Opening your own session now starts a fresh conversation when Claude kept none, instead of closing at once.
-- **Fixed** A session restarted while its previous run logs time in Jira now keeps its folder and leaves Starting.
-- **Fixed** Plan and Build sessions now start on a ticket even while a Watch session looks at it.
-- **Fixed** A failed session start now stops its host, and two resumes at once leave one working agent on the card.
-
-### Pages and checks load once what they used to load again for each ticket
-
-- **Fixed** Each page and each check read the list of all sessions again for each ticket and each button, which cost much processor time with many tickets. They now ask only for the sessions they need. Pages open faster and the app uses less processor time.
-
-### The one-minute session check no longer opens every conversation folder
-
-- **Fixed** On a Mac with many Claude conversations, a button press that writes could wait a minute or two, because each minute PR Watch opened every conversation folder to find its sessions' logs. It now looks only where a session's log is, opens the other folders at most once per session in ten minutes, and does not touch them when no session is running. It also deletes the wait marks of programs that have ended.
-
 ## 2026-12
 
+- [v1.444.1](changelog/v1.444.1.md) · 2026-12-18 · A rebase checks the folder and base branch first; A network drop is told once, where the answer comes in; A session's command takes your GitHub name from what PR Watch kept; A first PR that GitHub opened is found again when its answer was lost; A session reads a PR's code from its copy on this Mac; While the window is out of sight, the pages are read once in 30 seconds, not after every change; A card no longer reads facts that nothing writes; Merge waits until your teammate has read a "not changed" reply of yours; A text that is only an inline code piece sits level with the words beside it; A ticket's first PR keeps every commit made in its folder; My PRs show the check that still runs; While the window is out of sight, a check reads the pages once at its end; The hours of a session reach Jira also when Jira was away at its end; A session's end and its start each leave a clean record; Pages and checks load once what they used to load again for each ticket; The one-minute session check no longer opens every conversation folder
 - [v1.444.0](changelog/v1.444.0.md) · 2026-12-17 · PR Watch says a week before that Claude's sign-in ends; A teammate's PR with open review findings no longer shows "Reviewed"; The 30-second session timer reads the pages only when it changed something; The chat's quote bar and bold text with code are drawn right; An Antigravity session never works without its hooks and its guard; A check ends while a rebase, a push or a session start still runs; My tickets and the PR cards find a story's sub-tasks in one pass; The review queue no longer sends its whole order with every card; A message to a session waits while the session asks you something; Inline code is a light box with a thin edge; A PR merges only when one list of conditions holds, and its card shows the same list; A comment or finding that is not really fixed is open work again, and its session is told; Hung commands now stop on time and failed saves are logged
 - [v1.443.0](changelog/v1.443.0.md) · 2026-12-17 · PR Watch shows one icon in the Dock, also after an update and after a closed chat; An answer to a teammate waits only for its own comment, and its thread is resolved after the answer is posted; Bounded internal channels, single note owners, and shallower crates; Each check round writes down its CPU and memory; A step is noted as done only after it was done; My tickets and each check stay fast with many pull requests; A review session's words work only on the pull request it was started for; Claude's settings file keeps its private rights; Accented and non-Latin letters in outside text no longer stop PR Watch; Faster check rounds with full timing; The support bundle hides names that are private to you; Tokens of more kinds are blanked in logs and Errors; The Dev app's memory no longer grows while its window is hidden; Removed unused chart, diagram, route and mockup code; The session guard refuses writes under .git, the rg hostname option and Maven deploy goals; A session's file arguments to PR Watch's own words stay in the folders it may use; The session guard refuses writes to agent settings and hook files; The session guard checks every file a read command names; Fewer ticket reads and no idle page refreshes
 - [v1.442.1](changelog/v1.442.1.md) · 2026-12-17 · Published builds carry no folder names of the computer that built them; Show already-there review findings in Detail; Include My tickets on the left rail in the README dashboard screenshot; Fixed Windows Clippy unused imports in session host tests; Preserve markdown formatting when copying chat text; Keep dev_panes frame ticks from freeing old board readings; Updated development and dashboard docs for PR Watch Plus

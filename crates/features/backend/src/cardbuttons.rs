@@ -128,7 +128,7 @@ impl<'a> Split<'a> {
             | Button::EndRogue(_)
             | Button::SessionEnd(_)
             | Button::Review(
-                ReviewButton::Now(_)
+                ReviewButton::Now { .. }
                 | ReviewButton::AutoReview { .. }
                 | ReviewButton::MarkFinding { .. }
                 | ReviewButton::Stop(_)
@@ -221,7 +221,7 @@ impl CardButtons {
                 | FixButton::MarkReady(pr) => pr.to_string(),
             },
             Button::Review(button) => match button {
-                ReviewButton::Now(pr)
+                ReviewButton::Now { pr, .. }
                 | ReviewButton::AutoReview { pr, .. }
                 | ReviewButton::QuietMove(pr)
                 | ReviewButton::MarkFinding { pr, .. }
@@ -258,16 +258,21 @@ impl CardButtons {
     ) -> Result<Option<(bool, Value)>, Failure> {
         let parsed = Button::parse(request);
         let key = parsed.as_ref().and_then(Self::flight_key);
-        let _guard = match key.as_deref() {
-            Some(key) => match runtime.inflight.try_enter(key) {
-                Some(guard) => Some(guard),
-                None => {
-                    return Ok(Some((
-                        false,
-                        json!({"ok": false, "message": format!("{key}: already running")}),
-                    )));
-                }
-            },
+        let entered = key
+            .as_deref()
+            .map(|key| runtime.inflight.try_enter(key).ok_or(key));
+        let _guard = match entered {
+            Some(Ok(guard)) => Some(guard),
+            Some(Err(key)) => {
+                Logs::new(&runtime.state_dir).line(
+                    log::ACTIONS,
+                    &format!("{key}: press refused, already running"),
+                );
+                return Ok(Some((
+                    false,
+                    json!({"ok": false, "message": format!("{key}: already running")}),
+                )));
+            }
             None => None,
         };
         let lane = PressLane::on(runtime);
@@ -504,7 +509,7 @@ impl CardButtons {
             press = press.with_github(reads, writes, branches, parts.git());
         }
         let said = match button {
-            ReviewButton::Now(pr) => press.now(ctx, &pr),
+            ReviewButton::Now { pr, auto } => press.now_with(ctx, &pr, auto),
             ReviewButton::AutoReview { pr, on } => press.auto(ctx, &pr, on),
             ReviewButton::QuietMove(pr) => ReviewPress::quiet(ctx, state_dir, &pr),
             ReviewButton::MarkFinding { pr, id, mark, why } => {

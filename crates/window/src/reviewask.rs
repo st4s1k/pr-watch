@@ -27,7 +27,6 @@ enum Answer {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReviewAsk {
-    key: String,
     repo: String,
     number: prw_types::PrNumber,
     title: String,
@@ -36,15 +35,8 @@ pub struct ReviewAsk {
 }
 
 impl ReviewAsk {
-    pub fn new(
-        key: &str,
-        repo: &str,
-        number: prw_types::PrNumber,
-        title: &str,
-        go: CardAction,
-    ) -> Self {
+    pub fn new(repo: &str, number: prw_types::PrNumber, title: &str, go: CardAction) -> Self {
         ReviewAsk {
-            key: key.into(),
             repo: repo.into(),
             number,
             title: title.into(),
@@ -72,15 +64,7 @@ impl ReviewAsk {
         match answer {
             Answer::Waiting | Answer::Cancel => Vec::new(),
             Answer::Once => vec![ask.go],
-            Answer::TurnOn => vec![
-                CardAction::PrAutoReview {
-                    key: ask.key,
-                    repo: ask.repo,
-                    number: ask.number,
-                    on: true,
-                },
-                ask.go,
-            ],
+            Answer::TurnOn => vec![ask.go.with_auto_review()],
         }
     }
 

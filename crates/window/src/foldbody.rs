@@ -444,6 +444,7 @@ impl FoldBody {
                             repo: card.repo.clone(),
                             number: card.number,
                             word: "conflict-solve".into(),
+                            auto: false,
                         };
                         let place = InPlace::of(outs.pending, &go);
                         if !place.draw(ui) && Self::button(ui, "Solve", "Solve", tip).clicked() {

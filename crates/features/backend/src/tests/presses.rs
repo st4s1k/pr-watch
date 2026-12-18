@@ -742,3 +742,40 @@ async fn card_calls_do_not_block_writer_push_lock() {
     lean.end().await;
     assert!(free, "the writer waited on the push lock: {answer:?}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_review_press_refused_for_its_key_writes_one_actions_log_line() {
+    let lean = Lean::start("refused-line", Parts::with(MockGitHost::new())).await;
+    let state_dir = lean.runtime.state_dir.clone();
+    let _first = lean.runtime.inflight.try_enter(KEY).unwrap();
+    let rt = Arc::clone(&lean.runtime);
+    let second = tokio::task::spawn_blocking(move || {
+        card(
+            &rt,
+            &json!({"action": "review-now", "repo": "orders", "pr": 167}),
+        )
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        second,
+        (
+            0,
+            json!({"ok": false, "message": "orders#167: already running"})
+        )
+    );
+    let logged = fs::read_to_string(state_dir.log(prw_core::log::ACTIONS)).unwrap_or_default();
+    let lines: Vec<&str> = logged
+        .lines()
+        .filter(|line| line.ends_with("orders#167: press refused, already running"))
+        .collect();
+    assert_eq!(lines.len(), 1, "{logged}");
+    lean.end().await;
+}
+
+#[test]
+fn review_now_with_auto_flies_under_the_key_of_its_pr() {
+    let request = json!({"action": "review-now", "repo": "orders", "pr": 167, "auto": true});
+    let button = prw_action::action::Button::parse(&request).unwrap();
+    assert_eq!(CardButtons::flight_key(&button).as_deref(), Some(KEY));
+}

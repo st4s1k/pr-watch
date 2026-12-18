@@ -64,7 +64,10 @@ fn bare(word: ButtonWord) -> Button<'static> {
             add: vec![],
             remove: vec![],
         },
-        ButtonWord::ReviewNow | ButtonWord::ReviewMine => Button::Review(ReviewButton::Now(none())),
+        ButtonWord::ReviewNow | ButtonWord::ReviewMine => Button::Review(ReviewButton::Now {
+            pr: none(),
+            auto: false,
+        }),
         ButtonWord::PrAutoReview => Button::Review(ReviewButton::AutoReview {
             pr: none(),
             on: false,
@@ -271,10 +274,42 @@ fn a_press_of_the_fix_card_carries_its_pr_and_its_own_fields() {
 }
 
 #[test]
+fn review_now_carries_auto_only_when_the_press_says_so() {
+    let on = on_orders(json!({"action": "review-now", "auto": true}));
+    assert_eq!(
+        Button::parse(&on),
+        Some(review(ReviewButton::Now {
+            pr: orders(),
+            auto: true
+        }))
+    );
+    let off = on_orders(json!({"action": "review-now", "auto": false}));
+    assert_eq!(
+        Button::parse(&off),
+        Some(review(ReviewButton::Now {
+            pr: orders(),
+            auto: false
+        }))
+    );
+}
+
+#[test]
 fn a_press_of_the_review_queue_carries_its_pr_and_its_own_fields() {
     for (word, button) in [
-        ("review-now", ReviewButton::Now(orders())),
-        ("review-mine", ReviewButton::Now(orders())),
+        (
+            "review-now",
+            ReviewButton::Now {
+                pr: orders(),
+                auto: false,
+            },
+        ),
+        (
+            "review-mine",
+            ReviewButton::Now {
+                pr: orders(),
+                auto: false,
+            },
+        ),
         ("quiet-move", ReviewButton::QuietMove(orders())),
         (
             "pr-auto-review",

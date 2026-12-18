@@ -59,6 +59,10 @@ fn pressed_now(seen: &Arc<Mutex<Seen>>) -> Vec<(String, prw_types::PrNumber)> {
     seen.lock().unwrap().review_now.clone()
 }
 
+fn pressed_auto(seen: &Arc<Mutex<Seen>>) -> Vec<bool> {
+    seen.lock().unwrap().review_now_auto.clone()
+}
+
 fn presses(seen: &Arc<Mutex<Seen>>) -> Vec<CardAction> {
     seen.lock().unwrap().presses.clone()
 }
@@ -540,6 +544,7 @@ fn move_to_not_reviewed_sends_quiet_move() {
             repo: "api".into(),
             number: prw_types::PrNumber::new(212),
             word: "quiet-move".into(),
+            auto: false,
         }]
     );
     assert!(
@@ -606,17 +611,19 @@ fn review_once_sends_review_now_only() {
     let mut harness = asked_window("reviewask-once.json", prw);
     answered(&mut harness, "Review once");
     assert_eq!(pressed_now(&seen), on_212());
+    assert_eq!(pressed_auto(&seen), [false]);
     assert_eq!(presses(&seen), []);
     assert!(harness.query_by_label("Review once").is_none());
 }
 
 #[test]
-fn review_and_turn_on_sends_the_switch_and_review_now() {
+fn review_and_turn_on_sends_one_review_now_and_no_switch_press() {
     let (prw, seen) = Watching::new();
     let mut harness = asked_window("reviewask-on.json", prw);
     answered(&mut harness, "Review and turn Auto review on");
-    assert_eq!(presses(&seen), [switch_press()]);
+    assert_eq!(presses(&seen), []);
     assert_eq!(pressed_now(&seen), on_212());
+    assert_eq!(pressed_auto(&seen), [true]);
 }
 
 #[test]
@@ -698,19 +705,12 @@ fn my_prs_review_now_asks_the_same() {
     let number = prw_types::PrNumber::new(221);
     assert_eq!(
         harness.state().1,
-        [
-            CardAction::PrAutoReview {
-                key: "api#221".into(),
-                repo: "api".into(),
-                number,
-                on: true,
-            },
-            CardAction::Press {
-                key: "api#221".into(),
-                repo: "api".into(),
-                number,
-                word: "review-mine".into(),
-            },
-        ]
+        [CardAction::Press {
+            key: "api#221".into(),
+            repo: "api".into(),
+            number,
+            word: "review-mine".into(),
+            auto: true,
+        },]
     );
 }

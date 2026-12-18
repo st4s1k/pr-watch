@@ -173,6 +173,7 @@ pub struct Seen {
     pub holding_reviews: bool,
     pub held_reviews: Vec<Sender<Answer<Reviews>>>,
     pub review_now: Vec<(String, prw_types::PrNumber)>,
+    pub review_now_auto: Vec<bool>,
     pub held_now: Vec<Sender<Answer<Pressed>>>,
     pub update_reads: usize,
     pub updates: usize,
@@ -707,9 +708,10 @@ impl Prw for Watching {
         Self::answered(Ok("Checked".to_string()))
     }
 
-    fn review_now(&self, pr: prw_types::PrKey) -> Receiver<Answer<Pressed>> {
+    fn review_now(&self, pr: prw_types::PrKey, auto: bool) -> Receiver<Answer<Pressed>> {
         let mut seen = self.seen.lock().unwrap();
         seen.review_now.push((pr.repo().to_string(), pr.number()));
+        seen.review_now_auto.push(auto);
         if self.holds.now {
             let (send, receive) = mpsc::channel();
             seen.held_now.push(send);

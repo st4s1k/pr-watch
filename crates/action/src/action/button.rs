@@ -111,7 +111,10 @@ pub enum Told<'a> {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ReviewButton<'a> {
-    Now(PrKey),
+    Now {
+        pr: PrKey,
+        auto: bool,
+    },
     AutoReview {
         pr: PrKey,
         on: bool,
@@ -152,6 +155,10 @@ pub enum ReviewButton<'a> {
 }
 
 impl<'a> ReviewButton<'a> {
+    fn now(pr: PrKey, auto: bool) -> Self {
+        ReviewButton::Now { pr, auto }
+    }
+
     fn queue_order(request: &'a Value) -> Self {
         if let Some(key) = request["key"].as_str() {
             return ReviewButton::Move {
@@ -284,7 +291,7 @@ impl<'a> Button<'a> {
                 remove: texts(request, "remove").collect(),
             },
             ButtonWord::ReviewNow | ButtonWord::ReviewMine => {
-                Button::Review(ReviewButton::Now(pr()))
+                Button::Review(ReviewButton::now(pr(), yes(request, "auto")))
             }
             ButtonWord::PrAutoReview => Button::Review(ReviewButton::AutoReview {
                 pr: pr(),

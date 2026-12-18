@@ -500,9 +500,10 @@ fn asking_shot(picture: &str, press: impl FnOnce(&mut Harness<'static, App>)) {
                 key: "api#212".into(),
                 repo: "api".into(),
                 number,
+                auto: false,
             };
             let title = "Cancel an order once its refund clears";
-            app.state.review_ask = Some(ReviewAsk::new("api#212", "api", number, title, go));
+            app.state.review_ask = Some(ReviewAsk::new("api", number, title, go));
         },
         press,
     );

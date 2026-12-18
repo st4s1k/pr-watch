@@ -44,6 +44,43 @@ fn start_a_fix_session_posts_the_pages_thread_tell_start() {
 }
 
 #[test]
+fn a_mine_review_press_posts_auto_only_when_it_is_set() {
+    let press = |auto| CardAction::Press {
+        key: "orders#12".into(),
+        repo: "orders".into(),
+        number: prw_types::PrNumber::new(12),
+        word: "review-mine".into(),
+        auto,
+    };
+    assert_eq!(
+        BackendPrw::request(press(false)).1,
+        json!({"action": "review-mine", "repo": "orders", "pr": 12})
+    );
+    assert_eq!(
+        BackendPrw::request(press(true)).1,
+        json!({"action": "review-mine", "repo": "orders", "pr": 12, "auto": true})
+    );
+}
+
+#[test]
+fn review_now_posts_auto_only_when_it_is_set() {
+    let now = |auto| CardAction::ReviewNow {
+        key: "orders#12".into(),
+        repo: "orders".into(),
+        number: prw_types::PrNumber::new(12),
+        auto,
+    };
+    assert_eq!(
+        BackendPrw::request(now(false)).1,
+        json!({"action": "review-now", "repo": "orders", "pr": 12})
+    );
+    assert_eq!(
+        BackendPrw::request(now(true)).1,
+        json!({"action": "review-now", "repo": "orders", "pr": 12, "auto": true})
+    );
+}
+
+#[test]
 fn a_press_of_a_my_prs_card_posts_the_pages_own_request() {
     let press = |press| CardAction::Mine {
         key: "orders#167".into(),

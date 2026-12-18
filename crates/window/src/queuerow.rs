@@ -56,6 +56,7 @@ impl QueueRowView<'_> {
             repo: self.row.repo.clone(),
             number: self.row.number,
             word: press.word.clone(),
+            auto: false,
         };
         let place = InPlace::listed(self.pending, &action, Listed::Queue);
         let said = place

@@ -29,6 +29,7 @@ impl OwnerOffer {
                     repo: card.repo.clone(),
                     number: card.number,
                     word: press.word.clone(),
+                    auto: false,
                 },
             });
         }

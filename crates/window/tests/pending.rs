@@ -314,6 +314,7 @@ fn a_review_press_holds_in_each_list_until_that_list_is_read() {
         repo: "web".into(),
         number: prw_types::PrNumber::new(77),
         word: "review-pause".into(),
+        auto: false,
     };
     let send = press(&mut pending, pause).expect("sent");
     send.send(Ok(String::new())).unwrap();
@@ -338,6 +339,7 @@ fn review_now() -> CardAction {
         key: "api#212".into(),
         repo: "api".into(),
         number: prw_types::PrNumber::new(212),
+        auto: false,
     }
 }
 

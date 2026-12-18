@@ -58,6 +58,7 @@ pub enum CardAction {
         repo: String,
         number: PrNumber,
         word: String,
+        auto: bool,
     },
     Start {
         key: String,
@@ -91,6 +92,7 @@ pub enum CardAction {
         key: String,
         repo: String,
         number: PrNumber,
+        auto: bool,
     },
     ReviewResume {
         key: String,
@@ -210,6 +212,14 @@ impl TicketPress {
 }
 
 impl CardAction {
+    #[must_use]
+    pub fn with_auto_review(mut self) -> CardAction {
+        if let CardAction::ReviewNow { auto, .. } | CardAction::Press { auto, .. } = &mut self {
+            *auto = true;
+        }
+        self
+    }
+
     pub fn keys(&self) -> Vec<(Control, String)> {
         let word = |word: &str, target: &String| (Control::Word(word.to_string()), target.clone());
         let in_each_list = |word: &str, target: &String| {
@@ -288,11 +298,13 @@ impl CardAction {
 
     pub fn send(self, prw: &dyn Prw) -> Box<dyn Flight> {
         match self {
-            CardAction::ReviewNow { repo, number, .. } => {
+            CardAction::ReviewNow {
+                repo, number, auto, ..
+            } => {
                 let pr = repo
                     .parse()
                     .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number));
-                Box::new(prw.review_now(pr))
+                Box::new(prw.review_now(pr, auto))
             }
             CardAction::Queue { press } => {
                 let (path, body) = press.wire();
@@ -406,7 +418,7 @@ pub trait Prw {
         never()
     }
 
-    fn review_now(&self, _pr: PrKey) -> Receiver<Result<Pressed, String>> {
+    fn review_now(&self, _pr: PrKey, _auto: bool) -> Receiver<Result<Pressed, String>> {
         never()
     }
 

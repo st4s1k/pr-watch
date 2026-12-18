@@ -87,6 +87,7 @@ impl Running {
                 repo: on.repo.to_string(),
                 number: on.number,
                 word: press.word.clone(),
+                auto: false,
             };
             let place = InPlace::listed(on.pending, &action, on.list);
             let pressed = !place.draw(ui) && {

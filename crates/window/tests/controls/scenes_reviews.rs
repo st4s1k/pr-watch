@@ -48,7 +48,7 @@ impl ReviewScenes {
                 || Worlds::switched_reviews(false),
             )
             .after(&[FIRST_DETAIL, Target::label("Review now")])
-            .sends("POST /api/action pr-auto-review"),
+            .sends("POST /api/action review-now"),
             Scene::of("Detail › Go first", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_GO_WORLD)
             })

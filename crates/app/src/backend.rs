@@ -51,6 +51,19 @@ impl BackendPrw {
         Self { runtime, wake }
     }
 
+    fn word_press(
+        word: &str,
+        repo: &str,
+        number: prw_types::PrNumber,
+        auto: bool,
+    ) -> (&'static str, Value) {
+        let mut body = json!({"action": word, "repo": repo, "pr": number});
+        if auto {
+            body["auto"] = json!(true);
+        }
+        ("/api/action", body)
+    }
+
     pub(crate) fn request(action: CardAction) -> (&'static str, Value) {
         match action {
             CardAction::AutoFix {
@@ -66,11 +79,12 @@ impl BackendPrw {
                 json!({"action": "thread-autopush", "repo": repo, "pr": number, "on": on}),
             ),
             CardAction::Press {
-                repo, number, word, ..
-            } => (
-                "/api/action",
-                json!({"action": word, "repo": repo, "pr": number}),
-            ),
+                repo,
+                number,
+                word,
+                auto,
+                ..
+            } => Self::word_press(&word, &repo, number, auto),
             CardAction::Start { repo, number, .. } => (
                 "/api/action",
                 json!({"action": "thread-tell", "repo": repo, "pr": number, "do": "start"}),
@@ -92,10 +106,9 @@ impl BackendPrw {
                 json!({"action": "review-busy", "repo": repo, "pr": number, "how": how, "always": always}),
             ),
             CardAction::HeldMine { key } => ("/api/usage/mine", json!({"key": key})),
-            CardAction::ReviewNow { repo, number, .. } => (
-                "/api/action",
-                json!({"action": "review-now", "repo": repo, "pr": number}),
-            ),
+            CardAction::ReviewNow {
+                repo, number, auto, ..
+            } => Self::word_press("review-now", &repo, number, auto),
             CardAction::ReviewResume {
                 repo,
                 number,
@@ -525,11 +538,12 @@ impl Prw for BackendPrw {
         self.post(path, body)
     }
 
-    fn review_now(&self, pr: prw_types::PrKey) -> Receiver<Result<Pressed, String>> {
+    fn review_now(&self, pr: prw_types::PrKey, auto: bool) -> Receiver<Result<Pressed, String>> {
         let (path, body) = Self::request(CardAction::ReviewNow {
             key: String::new(),
             repo: pr.repo().to_string(),
             number: pr.number(),
+            auto,
         });
         self.on_thread(move |rt| {
             let (status, raw) = Backend::post(rt, path, &body);

@@ -452,7 +452,7 @@ impl Prw for Fixed {
         receive
     }
 
-    fn review_now(&self, _pr: prw_types::PrKey) -> Receiver<Result<Pressed, String>> {
+    fn review_now(&self, _pr: prw_types::PrKey, _auto: bool) -> Receiver<Result<Pressed, String>> {
         self.log("POST /api/action review-now");
         let (send, receive) = mpsc::channel();
         if self.hold_presses.load(Ordering::SeqCst) {

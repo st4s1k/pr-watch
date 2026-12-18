@@ -58,6 +58,7 @@ fn press(word: &str, number: u64) -> CardAction {
         repo: "web".into(),
         number: prw_types::PrNumber::new(number),
         word: word.into(),
+        auto: false,
     }
 }
 

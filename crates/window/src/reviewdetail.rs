@@ -354,6 +354,7 @@ impl ReviewDetail<'_> {
                     repo: row.repo.clone(),
                     number: row.number,
                     word: quiet.does.clone(),
+                    auto: false,
                 };
                 let place = InPlace::listed(self.pending, &action, Listed::Reviews);
                 let pressed = !place.draw(ui)
@@ -431,7 +432,6 @@ impl ReviewDetail<'_> {
         {
             *go = Some(if press.asks {
                 ReviewsGo::AskNow(ReviewAsk::new(
-                    &self.row.key,
                     &self.row.repo,
                     self.row.number,
                     &self.row.title,
@@ -448,6 +448,7 @@ impl ReviewDetail<'_> {
             key: self.row.key.clone(),
             repo: self.row.repo.clone(),
             number: self.row.number,
+            auto: false,
         }
     }
 

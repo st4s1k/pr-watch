@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Review and turn Auto review on starts the review and turns the switch on
+
+- **Fixed** The answer "Review and turn Auto review on" now sends one press that does both, so the review is queued as asked by hand and the switch is on. Before, the second press was refused as "already running" and only the switch changed.
+- **Fixed** A press refused as "already running" now leaves a line in the actions log.
+
 ### Keep brings back only this PR's own files
 
 - **Fixed** Pressing Keep on a clean folder no longer brings back another PR's set-aside files. It now leaves the folder alone and tells you there is nothing left to keep.

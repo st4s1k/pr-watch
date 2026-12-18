@@ -181,6 +181,16 @@ impl<'a> Press<'a> {
         Said::new(true, format!("{}: {words}", at.toast))
     }
 
+    pub fn now_with(&self, ctx: &mut Ctx, pr: &PrKey, auto: bool) -> Said {
+        if auto {
+            let said = self.auto(ctx, pr, true);
+            if !said.ok {
+                return said;
+            }
+        }
+        self.now(ctx, pr)
+    }
+
     pub fn now(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
         let state_dir = self.start.state_dir;
         let on = match Self::target(ctx, state_dir, pr) {

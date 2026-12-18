@@ -48,12 +48,7 @@ impl<'a> QueueWord<'a> {
             press = press.with_github(host, host, host, p.git);
         }
         match said? {
-            ReviewQueue::Now { pr, auto } => {
-                if auto {
-                    Self::line(press.auto(ctx, &pr, true))?;
-                }
-                Self::line(press.now(ctx, &pr))
-            }
+            ReviewQueue::Now { pr, auto } => Self::line(press.now_with(ctx, &pr, auto)),
             ReviewQueue::Stop(pr) => Self::line(press.stop(ctx, &pr)),
             ReviewQueue::Reset => Self::line(press.order(ctx, &[], true, None)),
             ReviewQueue::Listed => {

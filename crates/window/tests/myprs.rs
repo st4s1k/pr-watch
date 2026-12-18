@@ -1186,6 +1186,7 @@ fn push_and_mark_ready_are_the_owner_cells_blue_words_and_said_once() {
                 repo: "api".into(),
                 number: prw_types::PrNumber::new(221),
                 word: "pr-push".into(),
+                auto: false,
             }],
             "the press goes back to prw with the word prw gave it"
         );
@@ -2444,6 +2445,7 @@ fn press_of(word: &str) -> CardAction {
         repo: "api".into(),
         number: prw_types::PrNumber::new(230),
         word: word.into(),
+        auto: false,
     }
 }
 

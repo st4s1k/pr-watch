@@ -280,6 +280,7 @@ impl CardBar {
             repo: card.repo.clone(),
             number: card.number,
             word: go.word.clone(),
+            auto: false,
         };
         let place = InPlace::of(outs.pending, &action);
         let pressed = if place.draw(ui) {
@@ -297,7 +298,7 @@ impl CardBar {
         };
         place.reason(ui);
         if pressed && go.asks {
-            let ask = ReviewAsk::new(&card.key, &card.repo, card.number, &card.title, action);
+            let ask = ReviewAsk::new(&card.repo, card.number, &card.title, action);
             *outs.review_ask = Some(ask);
             return None;
         }
@@ -311,6 +312,7 @@ impl CardBar {
             repo: card.repo.clone(),
             number: card.number,
             word: "pr-resume".into(),
+            auto: false,
         };
         let place = InPlace::of(pending, &action);
         let tip = format!("Resumes from {} and starts its session again", stopped.left);

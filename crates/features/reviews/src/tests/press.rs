@@ -3,6 +3,7 @@ use crate::sessionworld::{World, KEY, NOW};
 use mockall::predicate::eq;
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
+use prw_settings::prauto::PrAuto;
 
 const ID: &str = "orders-301-review";
 
@@ -18,6 +19,7 @@ fn pressed(w: &mut World, word: &str) -> Said {
             "stop" => press.stop(ctx, &pr),
             "close" => press.close(ctx, &pr),
             "now" => press.now(ctx, &pr),
+            "now-auto" => press.now_with(ctx, &pr, true),
             "auto-off" => press.auto(ctx, &pr, false),
             way => press.busy(ctx, &pr, way, true),
         }
@@ -274,6 +276,38 @@ fn a_pr_held_by_its_fix_session_waits_and_asks_nothing_while_a_worker_is_free() 
         "orders #301: queued, waits for orders-301-fix to close"
     );
     assert_eq!(state(&mut w).as_deref(), Some("queued"));
+}
+
+#[test]
+fn now_with_auto_turns_the_switch_on_and_asks_for_the_review_by_hand() {
+    let mut w = World::new("now-auto");
+    w.watched();
+    w.opened();
+    Settings::put(
+        &w.state_dir(),
+        &["auto_review", "at_once", "prs"],
+        serde_json::json!(4),
+    )
+    .unwrap();
+    w.live("orders-301-fix", Kind::Fix, "working", NOW - 30);
+    w.sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({ "attached": false })));
+    w.ctx(|state_dir, _, _, ctx| {
+        let off = PrAutoSet {
+            key: KEY,
+            author: "",
+            mine: false,
+        };
+        off.set(ctx, state_dir, false).unwrap();
+    });
+    let said = pressed(&mut w, "now-auto");
+    assert!(said.ok, "{}", said.message);
+    w.ctx(|state_dir, _, _, ctx| {
+        assert!(PrAuto::of(ctx.conn, state_dir, KEY, "", false).on);
+        let entry = Entry::get(ctx.conn, KEY).unwrap().unwrap();
+        assert!(entry.asked.is_some());
+    });
 }
 
 fn setup_stopped(w: &mut World) {

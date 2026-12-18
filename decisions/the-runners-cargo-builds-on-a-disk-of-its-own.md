@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# The runners' cargo builds on a disk of its own, whose fsevents log is off
+# Lanes and hand builds build on one APFS volume of their own, whose fsevents log is off
 
 The runners' cargo runs put their target folders on the builds disk: a sparse APFS image,
 `~/.pr-watch-dev/prw-builds.sparseimage`, mounted without sudo at `~/.pr-watch-dev/prw-builds`, with
@@ -51,3 +51,18 @@ Then (2026-12-17, the dev chat added it). The net deleted every idle target of e
 Then (2026-12-17, the dev chat added it). A ship that waits for the cloud kept its folder through its own cwd and command line and through the hand hold, so at 14:15 about 80 GB of hand targets could not go though nothing built in them. Under 30 GB free on the main disk the net now counts a `prw-dev run ship` and the shells above it as no use of the folder, and takes it oldest first up to the goal. Its `dev/board-window/target/release` stays so a red ship starts again, and a cargo, rustc or test program in the folder still keeps it.
 
 Then (2026-12-18). An empty target folder starts warm as an APFS clone of the newest idle target on the same volume. The seed must match the current rustc, and `cp -c -R -p` keeps its modification times. The builds disk seeds before `target-sweep stamp`, in `BuildsDisk::aim`, and when a runner agent session starts. Hand builds seed in `prw-dev run plan` from another hand worktree or the main checkout. Each clone writes to a temp name beside the target, drops `sweep.timestamp`, and renames when whole. When `target-sweep` deletes a target, it reports no more GB freed than the disk's free space rose.
+
+Then (2026-12-18, later). The builds disk becomes a real APFS volume, `prw-work`, in place of the sparse image. It sits in the Mac's
+own container, with an upper limit (quota) of 150 GB. The maintainer made it with
+`diskutil apfs addVolume disk3 APFS prw-work -quota 150g`; macOS mounts it at `/Volumes/prw-work` by itself, with no
+attach step. Lanes and hand builds both build there, each in its work folder's own `target`, so a warm clone always
+stays inside one volume. The compact, its waste count, its wait and the stuck-image steps go with the image.
+
+Why: an image gives no space back while it is mounted. From 12-14 to 12-17 builds waited 525 minutes for its compact,
+and two compacts gave back nothing. Writes of many small files were 3 to 4 times slower than on a volume. Hand builds
+stayed on the main disk and took it down to 12 GB free on 12-17.
+
+Trade-off: one more disk shows in Finder, and FileVault does not cover it. It holds only pr-watch's own build files, and
+this repo is public.
+
+Was: The runners' cargo builds on a disk of its own, whose fsevents log is off.

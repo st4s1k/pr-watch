@@ -96,5 +96,5 @@ fn a_pr_with_more_threads_than_asked_is_named_and_not_read_as_whole() {
     assert!(why.contains("20 of 25 nodes"), "{why}");
     let short = long_answer(7, 7).to_string();
     let answer = PrAnswer::read(&short).expect("the answer");
-    assert!(answer.long_threads(&numbers).is_empty());
+    assert_eq!(answer.long_threads(&numbers), Vec::<PrNumber>::new());
 }

@@ -1,8 +1,10 @@
-use std::io::{Read, Write};
+use std::io::Read;
 use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 #[derive(Clone, Debug)]
 pub struct Seen {
@@ -30,6 +32,14 @@ pub struct FakeJira {
 
 impl FakeJira {
     pub fn start(routes: &[(&str, &str)]) -> FakeJira {
+        Self::serve(None, routes)
+    }
+
+    pub fn start_in(folder: PathBuf, routes: &[(&str, &str)]) -> FakeJira {
+        Self::serve(Some(folder), routes)
+    }
+
+    fn serve(folder: Option<PathBuf>, routes: &[(&str, &str)]) -> FakeJira {
         let listener =
             TcpListener::bind("127.0.0.1:0").unwrap_or_else(|why| panic!("a free port: {why}"));
         let url = format!(
@@ -38,10 +48,13 @@ impl FakeJira {
                 .local_addr()
                 .unwrap_or_else(|why| panic!("an address: {why}"))
         );
-        let routes: Vec<(String, String)> = routes
-            .iter()
-            .map(|(key, body)| (key.to_string(), body.to_string()))
-            .collect();
+        let routes: Arc<Vec<(String, String)>> = Arc::new(
+            routes
+                .iter()
+                .map(|(key, body)| (key.to_string(), body.to_string()))
+                .collect(),
+        );
+        let folder = Arc::new(folder);
         let seen = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
         let server = {
@@ -51,7 +64,9 @@ impl FakeJira {
                     if stop.load(Ordering::SeqCst) {
                         break;
                     }
-                    answer(stream, &routes, &seen);
+                    let (routes, folder, seen) =
+                        (Arc::clone(&routes), Arc::clone(&folder), Arc::clone(&seen));
+                    thread::spawn(move || answer(stream, &routes, folder.as_deref(), &seen));
                 }
             })
         };
@@ -145,7 +160,65 @@ fn route_of(routes: &[(String, String)], request: &Seen) -> String {
     }
 }
 
-fn answer(mut stream: TcpStream, routes: &[(String, String)], seen: &Mutex<Vec<Seen>>) {
+struct Plan<'a> {
+    drop_conn: bool,
+    sleep_ms: Option<u64>,
+    until: Option<&'a str>,
+    cut_after_bytes: Option<usize>,
+    rest: &'a str,
+}
+
+impl<'a> Plan<'a> {
+    fn parse(spec: &'a str) -> Self {
+        let mut plan = Self {
+            drop_conn: false,
+            sleep_ms: None,
+            until: None,
+            cut_after_bytes: None,
+            rest: spec,
+        };
+        loop {
+            if plan.rest == "drop" {
+                plan.drop_conn = true;
+                plan.rest = "";
+                break;
+            }
+            if let Some(after) = plan.rest.strip_prefix("sleep ") {
+                let (token, tail) = after.split_once(' ').unwrap_or((after, ""));
+                if let Ok(ms) = token.parse::<u64>() {
+                    plan.sleep_ms = Some(ms);
+                    plan.rest = tail.trim_start();
+                    continue;
+                }
+            }
+            if let Some(after) = plan.rest.strip_prefix("until ") {
+                let (token, tail) = after.split_once(' ').unwrap_or((after, ""));
+                if !token.is_empty() {
+                    plan.until = Some(token);
+                    plan.rest = tail.trim_start();
+                    continue;
+                }
+            }
+            if let Some(after) = plan.rest.strip_prefix("cut ") {
+                let (token, tail) = after.split_once(' ').unwrap_or((after, ""));
+                if let Ok(bytes) = token.parse::<usize>() {
+                    plan.cut_after_bytes = Some(bytes);
+                    plan.rest = tail.trim_start();
+                    continue;
+                }
+            }
+            break;
+        }
+        plan
+    }
+}
+
+fn answer(
+    mut stream: TcpStream,
+    routes: &[(String, String)],
+    folder: Option<&Path>,
+    seen: &Mutex<Vec<Seen>>,
+) {
     let Some(request) = read_request(&mut stream) else {
         return;
     };
@@ -162,21 +235,53 @@ fn answer(mut stream: TcpStream, routes: &[(String, String)], seen: &Mutex<Vec<S
         .iter()
         .filter(|one| route_of(routes, one) == key)
         .count();
-    let (status, body) = match listed.get(earlier.min(listed.len().saturating_sub(1))) {
-        Some(body) if body.is_empty() => ("204 No Content".to_string(), ""),
-        Some(body) => with_status(body),
-        None => (
-            "404 Not Found".to_string(),
-            r#"{"errorMessages":["no such route"]}"#,
-        ),
-    };
+    let spec = listed
+        .get(earlier.min(listed.len().saturating_sub(1)))
+        .map(|body| body.as_str());
     log.push(request);
     drop(log);
-    let reply = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
+    let Some(spec) = spec else {
+        crate::http::write_reply(
+            &mut stream,
+            "404 Not Found",
+            "application/json",
+            &[],
+            br#"{"errorMessages":["no such route"]}"#,
+            None,
+        );
+        return;
+    };
+    let plan = Plan::parse(spec);
+    if let Some(name) = plan.until {
+        let path = Path::new(name);
+        let mark = if path.is_absolute() {
+            path.to_path_buf()
+        } else if let Some(dir) = folder {
+            dir.join(path)
+        } else {
+            path.to_path_buf()
+        };
+        crate::http::wait_until(&mark);
+    }
+    if let Some(ms) = plan.sleep_ms {
+        thread::sleep(Duration::from_millis(ms));
+    }
+    if plan.drop_conn {
+        return;
+    }
+    let (status, body) = if plan.rest.is_empty() {
+        ("204 No Content".to_string(), "")
+    } else {
+        with_status(plan.rest)
+    };
+    crate::http::write_reply(
+        &mut stream,
+        &status,
+        "application/json",
+        &[],
+        body.as_bytes(),
+        plan.cut_after_bytes,
     );
-    let _ = stream.write_all(reply.as_bytes());
 }
 
 impl Drop for FakeJira {

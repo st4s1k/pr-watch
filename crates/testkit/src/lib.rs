@@ -1,4 +1,5 @@
 mod github;
+mod http;
 mod jira;
 mod line_log;
 mod sandbox;

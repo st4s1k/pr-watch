@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -6,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -188,12 +187,14 @@ fn body_json(entry: &Value) -> Option<Value> {
 }
 
 fn is_error_entry(entry: &Value) -> bool {
-    entry["drop"] == true || entry["status"].as_u64().unwrap_or(200) >= 400
+    entry["drop"] == true
+        || entry["cut_after_bytes"].is_u64()
+        || entry["status"].as_u64().unwrap_or(200) >= 400
 }
 
 fn copy_error(target: &mut Value, err: &Value) {
     if let Some(obj) = target.as_object_mut() {
-        for field in ["drop", "status", "body"] {
+        for field in ["drop", "cut_after_bytes", "status", "body"] {
             if let Some(val) = err.get(field) {
                 obj.insert(field.to_string(), val.clone());
             } else {
@@ -312,18 +313,21 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
             request.method,
             request.path.trim_start_matches('/')
         );
-        reply(&mut stream, 404, "application/json", &[], body.as_bytes());
+        crate::http::write_reply(
+            &mut stream,
+            "404 Answer",
+            "application/json",
+            &[],
+            body.as_bytes(),
+            None,
+        );
         return;
     };
     if entry["drop"] == true {
         return;
     }
     if let Some(name) = entry["until"].as_str() {
-        let mark = world.with_file_name(name);
-        let give_up = Instant::now() + Duration::from_secs(120);
-        while !mark.exists() && Instant::now() < give_up {
-            thread::sleep(Duration::from_millis(20));
-        }
+        crate::http::wait_until(&world.with_file_name(name));
     }
     if let Some(ms) = entry["sleep_ms"].as_u64() {
         thread::sleep(Duration::from_millis(ms));
@@ -352,26 +356,15 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
         .as_u64()
         .and_then(|code| u16::try_from(code).ok())
         .unwrap_or(200);
-    reply(&mut stream, status, content_type, &headers, &body);
-}
-
-fn reply(
-    stream: &mut TcpStream,
-    status: u16,
-    content_type: &str,
-    headers: &[(String, String)],
-    body: &[u8],
-) {
-    let extra = headers
-        .iter()
-        .fold(String::new(), |mut lines, (name, value)| {
-            let _ = write!(lines, "{name}: {value}\r\n");
-            lines
-        });
-    let head = format!(
-        "HTTP/1.1 {status} Answer\r\nContent-Type: {content_type}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n",
-        body.len()
+    let cut = entry["cut_after_bytes"]
+        .as_u64()
+        .and_then(|bytes| usize::try_from(bytes).ok());
+    crate::http::write_reply(
+        &mut stream,
+        &format!("{status} Answer"),
+        content_type,
+        &headers,
+        &body,
+        cut,
     );
-    let _ = stream.write_all(head.as_bytes());
-    let _ = stream.write_all(body);
 }

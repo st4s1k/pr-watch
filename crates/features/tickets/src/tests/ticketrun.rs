@@ -8,6 +8,7 @@ use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_sessions::lane::Direct;
 use prw_store::door::Call;
 use prw_store::keep;
 use prw_store::store;
@@ -341,7 +342,13 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
         reads: None,
     };
     let said = run
-        .resume(&reg, &mut conn, "PRJ-88", &Value::Null, T0 + 10)
+        .resume_in(
+            &Arc::new(reg.clone()),
+            &Direct::on(&mut conn),
+            "PRJ-88",
+            &Value::Null,
+            T0 + 10,
+        )
         .unwrap();
     assert!(
         said.contains("resumed, session PRJ-88-orders-plan goes on"),
@@ -406,7 +413,13 @@ fn resume_on_a_stopped_ticket_with_an_open_pr_refuses_and_starts_no_session() {
     };
 
     let err = run
-        .resume(&reg, &mut conn, "PRJ-2121", &Value::Null, T0 + 10)
+        .resume_in(
+            &Arc::new(reg.clone()),
+            &Direct::on(&mut conn),
+            "PRJ-2121",
+            &Value::Null,
+            T0 + 10,
+        )
         .unwrap_err();
     assert!(
         err.to_string().contains("on it by hand: orders #138"),
@@ -521,7 +534,13 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
     };
 
     let said = run
-        .resume(&reg, &mut conn, "PRJ-2121", &Value::Null, T0 + 10)
+        .resume_in(
+            &Arc::new(reg.clone()),
+            &Direct::on(&mut conn),
+            "PRJ-2121",
+            &Value::Null,
+            T0 + 10,
+        )
         .unwrap();
     assert!(said.contains("PRJ-2121-orders-plan"), "{said}");
     assert_eq!(Ticket::of(&conn, "PRJ-2121").kept_state(), Some("read"));
@@ -611,8 +630,14 @@ fn resume_on_a_stopped_ticket_with_no_session_starts_fresh_plan() {
         reads: None,
     };
 
-    run.resume(&reg, &mut conn, "PRJ-2122", &Value::Null, T0 + 10)
-        .unwrap();
+    run.resume_in(
+        &Arc::new(reg.clone()),
+        &Direct::on(&mut conn),
+        "PRJ-2122",
+        &Value::Null,
+        T0 + 10,
+    )
+    .unwrap();
     assert_eq!(Ticket::of(&conn, "PRJ-2122").kept_state(), Some("read"));
 
     drop(conn);
@@ -686,8 +711,14 @@ fn a_ticket_stop_moves_its_reworking_pr_to_stopped() {
         reads: None,
     };
 
-    run.stop(&reg, &mut conn, "PRJ-2123", &Value::Null, T0 + 10)
-        .unwrap();
+    run.stop_in(
+        &Arc::new(reg.clone()),
+        &Direct::on(&mut conn),
+        "PRJ-2123",
+        &Value::Null,
+        T0 + 10,
+    )
+    .unwrap();
     let ctx = Ctx {
         conn: &mut conn,
         reg: &reg,
@@ -854,8 +885,14 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
         reads: None,
     };
 
-    run.stop(&reg, &mut conn, "PRJ-2124", &Value::Null, T0 + 10)
-        .unwrap();
+    run.stop_in(
+        &Arc::new(reg.clone()),
+        &Direct::on(&mut conn),
+        "PRJ-2124",
+        &Value::Null,
+        T0 + 10,
+    )
+    .unwrap();
     assert_eq!(Ticket::of(&conn, "PRJ-2124").step(), Some(Step::Stopped));
 
     let mut ctx = Ctx {
@@ -1242,7 +1279,13 @@ fn resume_while_session_runs_already_succeeds_and_keeps_ticket_out_of_stopped() 
         reads: None,
     };
     let said = run
-        .resume(&reg, &mut conn, "PRJ-89", &Value::Null, T0 + 10)
+        .resume_in(
+            &Arc::new(reg.clone()),
+            &Direct::on(&mut conn),
+            "PRJ-89",
+            &Value::Null,
+            T0 + 10,
+        )
         .unwrap();
     assert!(
         said.contains("resumed, session PRJ-89-orders-plan goes on"),

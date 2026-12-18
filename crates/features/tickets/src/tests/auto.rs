@@ -577,7 +577,14 @@ mod plan_by_itself {
         for key in ["PRJ-30", "PRJ-31", "PRJ-32"] {
             assert_eq!(Ticket::of(&conn, key).kept_state(), None, "{key}");
             let err = run
-                .start(&reg, &mut conn, key, &Value::Null, now + 10)
+                .start_by(
+                    &reg,
+                    &mut conn,
+                    key,
+                    &Value::Null,
+                    prw_core::table::Who::You,
+                    now + 10,
+                )
                 .unwrap_err();
             assert!(
                 err.to_string()

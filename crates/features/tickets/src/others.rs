@@ -2,6 +2,7 @@ use crate::read::Read;
 use crate::Error;
 use crate::Heard;
 use prw_core::log::OrLog;
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::store::Db;
 use prw_store::story::{Decision, Story};
 use prw_types::clock;
@@ -236,11 +237,13 @@ impl Others<'_> {
         link: &str,
         now: i64,
     ) -> Result<String, Error> {
-        let key = self.key;
-        let (text, link) = Self::maybe_linked(text, link)?;
-        let mut all = Question::all(conn, key);
+        self.answer_in(&Direct::on(conn), run, id, text, link, now)
+    }
+
+    fn answering(conn: &Db, key: &str, id: &str) -> Result<Answering, Error> {
+        let all = Question::all(conn, key);
         let one = all
-            .iter_mut()
+            .iter()
             .find(|one| one["id"] == id)
             .ok_or_else(|| Error::NoQuestion {
                 key: key.to_string(),
@@ -250,12 +253,33 @@ impl Others<'_> {
         let done = read::all(&Read::kept(conn))
             .iter()
             .any(|row| row["key"] == key && read::done(row));
-        let wake =
-            Self::has_live_session(conn, key) || (blocks && !done && Self::has_session(conn, key));
-        let settles = one["decision"].as_str().map(String::from);
-        one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
+        Ok(Answering {
+            wake: Self::has_live_session(conn, key)
+                || (blocks && !done && Self::has_session(conn, key)),
+            settles: one["decision"].as_str().map(String::from),
+            title: one["parts"]["title"].as_str().unwrap_or(id).to_string(),
+            role: one["for"].as_str().unwrap_or("others").to_string(),
+        })
+    }
+
+    pub fn answer_in(
+        &self,
+        lane: &impl Lane,
+        run: &TicketRun<'_>,
+        id: &str,
+        text: &str,
+        link: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        let key = self.key;
+        let (text, link) = Self::maybe_linked(text, link)?;
+        let Answering {
+            wake,
+            settles,
+            title,
+            role,
+        } = lane.read(|conn| Self::answering(conn, key, id))??;
         let reply = if wake {
-            let title = one["parts"]["title"].as_str().unwrap_or(id).to_string();
             let said =
                 Answer { key, text: &text }.carried(run.state_dir, &format!("answer-{id}.md"))?;
             let place = if link.is_empty() {
@@ -264,34 +288,81 @@ impl Others<'_> {
                 format!("\nWhere it was decided: {link}")
             };
             let told = format!(
-                "Your user answered question {id} for the {} ({title}): {said}{place}\nRead it, then \
-                 say what you read with `ticket-workflow decided {key} {id} \"<what you read>\"`.",
-                one["for"].as_str().unwrap_or("others")
+                "Your user answered question {id} for the {role} ({title}): {said}{place}\nRead it, then \
+                 say what you read with `ticket-workflow decided {key} {id} \"<what you read>\"`."
             );
-            let sent = run
-                .tell(conn, key, &told)
+            let sent = lane
+                .read(|conn| run.tell(conn, key, &told))?
                 .and_then(Heard::typed)
                 .map_err(|why| {
                     Error::Refused(format!("No session of PR Watch's took your answer: {why}"))
                 })?;
             format!("Sent to {sent}")
         } else {
-            one["decided"] = json!(text);
             format!("{key}/{id}: decided")
         };
+        let given = Given {
+            key: key.to_string(),
+            id: id.to_string(),
+            text,
+            link,
+            settles,
+            wake,
+        };
+        lane.write(move |conn| Self::keep_answer(conn, &given, now))??;
+        Ok(reply)
+    }
+
+    fn keep_answer(conn: &mut Db, given: &Given, now: i64) -> Result<(), Error> {
+        let Given {
+            key,
+            id,
+            text,
+            link,
+            settles,
+            wake,
+        } = given;
+        let mut all = Question::all(conn, key);
+        let one = all
+            .iter_mut()
+            .find(|one| one["id"] == id.as_str())
+            .ok_or_else(|| Error::NoQuestion {
+                key: key.clone(),
+                id: id.clone(),
+            })?;
+        one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
+        if !wake {
+            one["decided"] = json!(text);
+        }
         Question::keep_all(conn, key, &all)?;
         let from = format!("{key}/{id}");
         let ticket: prw_types::TicketKey =
-            key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
+            key.parse().map_err(|_| Error::NoJiraKey(key.clone()))?;
         let said = Decision {
-            text: &text,
-            link: &link,
+            text,
+            link,
             question: Some(&from),
             settles: settles.as_deref(),
         };
         Story::of(conn, &ticket).decide(conn, &said, now)?;
-        Ok(reply)
+        Ok(())
     }
+}
+
+struct Answering {
+    wake: bool,
+    settles: Option<String>,
+    title: String,
+    role: String,
+}
+
+struct Given {
+    key: String,
+    id: String,
+    text: String,
+    link: String,
+    settles: Option<String>,
+    wake: bool,
 }
 
 #[cfg(test)]

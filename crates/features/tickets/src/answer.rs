@@ -2,11 +2,13 @@ use crate::Error;
 use crate::Heard;
 use crate::InstructionsError;
 use prw_core::config::Settings;
+use prw_sessions::lane::Lane;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;
+use std::sync::Arc;
 
 use crate::question::Question;
 use crate::repomove::{RepoMove, Restart};
@@ -15,6 +17,12 @@ use crate::ticketrun::TicketRun;
 
 const YES: [&str; 4] = ["yes", "y", "ok", "yes please"];
 const FILE: &str = "answer.md";
+
+struct Planned {
+    question: String,
+    asks_move: bool,
+    moved: Option<String>,
+}
 
 pub struct Answer<'a> {
     pub key: &'a str,
@@ -46,16 +54,13 @@ impl Answer<'_> {
             .find(|name| name.to_lowercase() == reply)
     }
 
-    pub fn send(
-        &self,
-        reg: &Registry,
-        conn: &mut Db,
-        run: &TicketRun<'_>,
+    fn planned(
+        conn: &Db,
+        state_dir: &StateDir,
+        key: &str,
+        text: &str,
         version: &Value,
-        now: i64,
-    ) -> Result<String, Error> {
-        let Self { key, text } = *self;
-        let state_dir = run.state_dir;
+    ) -> Result<Planned, Error> {
         Ticket::of(conn, key).pinned(version)?;
         if text.trim().is_empty() {
             return Err(Error::Refused("Write your answer".into()));
@@ -66,6 +71,28 @@ impl Answer<'_> {
         let moved = target
             .as_deref()
             .and_then(|target| Self::picked(state_dir, text, target));
+        Ok(Planned {
+            question,
+            asks_move: target.is_some(),
+            moved,
+        })
+    }
+
+    pub fn send_in(
+        &self,
+        reg: &Arc<Registry>,
+        lane: &impl Lane,
+        run: &TicketRun<'_>,
+        version: &Value,
+        now: i64,
+    ) -> Result<String, Error> {
+        let Self { key, text } = *self;
+        let state_dir = run.state_dir;
+        let Planned {
+            question,
+            asks_move,
+            moved,
+        } = lane.read(|conn| Self::planned(conn, state_dir, key, text, version))??;
         if let Some(name) = moved {
             let line = RepoMove {
                 state_dir,
@@ -75,8 +102,8 @@ impl Answer<'_> {
                 git: run.git,
                 branches: run.branches,
             }
-            .run(conn, key, &name, &Restart::Now)?;
-            Question::answered(reg, conn, key, now)?;
+            .run_in(lane, key, &name, &Restart::Now)?;
+            Self::close_in(reg, lane, key, &question, now)?;
             return Ok(line);
         }
         let trimmed = Answer {
@@ -86,16 +113,28 @@ impl Answer<'_> {
         let id = trimmed
             .carried(state_dir, FILE)
             .and_then(|said| {
-                let told = if target.is_some() {
+                let told = if asks_move {
                     format!("Your user asks, and has not decided: {said}\nAnswer them with `ticket-workflow ask {key} --again \"<reply>\"`, then stop.")
                 } else {
                     format!("Your user answers: {said}")
                 };
-                run.tell(conn, key, &told).and_then(Heard::typed)
+                lane.read(|conn| run.tell(conn, key, &told))?
+                    .and_then(Heard::typed)
             })
             .map_err(|why| Error::Refused(format!("Its session did not get your answer: {why}")))?;
-        Question::answered(reg, conn, key, now)?;
+        Self::close_in(reg, lane, key, &question, now)?;
         Ok(format!("Sent to {id}"))
+    }
+
+    fn close_in(
+        reg: &Arc<Registry>,
+        lane: &impl Lane,
+        key: &str,
+        question: &str,
+        now: i64,
+    ) -> Result<(), Error> {
+        let (reg, key, question) = (Arc::clone(reg), key.to_string(), question.to_string());
+        lane.write(move |conn| Question::answered_asked(&reg, conn, &key, &question, now))?
     }
 
     pub fn carried(&self, state_dir: &StateDir, file: &str) -> Result<String, Error> {

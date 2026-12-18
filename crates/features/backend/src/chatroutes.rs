@@ -528,4 +528,4 @@ impl ChatRoutes {
 
 #[cfg(test)]
 #[path = "tests/chatroutes.rs"]
-mod tests;
+pub(crate) mod tests;

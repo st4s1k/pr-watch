@@ -645,7 +645,14 @@ mod own_and_give_back {
             reads: None,
         };
         let refused = run
-            .start(&reg, &mut conn, "PRJ-2121", &Value::Null, T0 + 180)
+            .start_by(
+                &reg,
+                &mut conn,
+                "PRJ-2121",
+                &Value::Null,
+                prw_core::table::Who::You,
+                T0 + 180,
+            )
             .unwrap_err();
         assert!(refused.to_string().contains("not yours"), "{refused}");
 

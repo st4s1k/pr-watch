@@ -10,6 +10,7 @@ use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::lane::RuntimeLane;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 
@@ -59,11 +60,9 @@ impl TicketRoutes {
             let check = prw_tickets::Check { run: &run, now };
             if let Some(fetched) = check.fetch_now(&kept, runtime.parts.board()) {
                 let state_dir = runtime.state_dir.clone();
-                let parts = Arc::clone(&runtime.parts);
                 runtime
                     .write_blocking(move |conn| {
-                        let run = Self::reading(&*parts, &state_dir);
-                        prw_tickets::Check { run: &run, now }.apply_fetched(conn, fetched);
+                        prw_tickets::Check::apply_fetched_at(&state_dir, now, conn, fetched);
                     })
                     .or_log("apply fetched tickets");
             }
@@ -86,16 +85,12 @@ impl TicketRoutes {
     }
 
     pub fn moves(runtime: &AppRuntime, fresh: bool) -> (u16, Value) {
-        let state_dir = runtime.state_dir.clone();
-        let parts = Arc::clone(&runtime.parts);
-        match runtime.write_blocking(move |conn| {
-            let board = parts.board();
-            prw_tickets::Statuses {
-                state_dir: &state_dir,
-                board: board.signed_in().then_some(board),
-            }
-            .shown(conn, fresh)
-        }) {
+        let board = runtime.parts.board();
+        let statuses = prw_tickets::Statuses {
+            state_dir: &runtime.state_dir,
+            board: board.signed_in().then_some(board),
+        };
+        match statuses.shown_in(&RuntimeLane(runtime), fresh) {
             Ok(found) => (200, found),
             Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
         }
@@ -169,22 +164,40 @@ impl TicketRoutes {
                 }
             }
         };
-        let state_dir = runtime.state_dir.clone();
-        let parts = Arc::clone(&runtime.parts);
-        let registry: Arc<Registry> = Arc::clone(&runtime.registry);
         let version = request["version"].clone();
-        let body = request.clone();
-        let outcome = match runtime.write_blocking(move |conn| {
-            let button = TicketButton::parse(word, &body);
+        let whole = runtime
+            .reader()
+            .is_ok_and(|conn| prw_tickets::Press::whole(&conn, &button));
+        let outcome = if whole {
+            let state_dir = runtime.state_dir.clone();
+            let parts = Arc::clone(&runtime.parts);
+            let registry: Arc<Registry> = Arc::clone(&runtime.registry);
+            let body = request.clone();
+            match runtime.write_blocking(move |conn| {
+                let button = TicketButton::parse(word, &body);
+                prw_tickets::Press {
+                    run: &parts.ticket_run(&state_dir, None),
+                    reg: &registry,
+                    now: clock::now(),
+                }
+                .run_whole(conn, parts.board(), &button)
+            }) {
+                Ok(outcome) => outcome,
+                Err(why) => return (500, json!({"ok": false, "message": why.to_string()})),
+            }
+        } else {
+            let run = runtime.parts.ticket_run(&runtime.state_dir, None);
             prw_tickets::Press {
-                run: &parts.ticket_run(&state_dir, None),
-                reg: &registry,
+                run: &run,
+                reg: &runtime.registry,
                 now: clock::now(),
             }
-            .run(conn, parts.board(), button, &version)
-        }) {
-            Ok(outcome) => outcome,
-            Err(why) => return (500, json!({"ok": false, "message": why.to_string()})),
+            .run_in(
+                &RuntimeLane(runtime),
+                runtime.parts.board(),
+                button,
+                &version,
+            )
         };
         let (_, answer) = Self::tab(&runtime.state_dir, &*runtime.parts);
         let mut said = json!({"ok": outcome.is_ok(), "answer": answer});
@@ -205,3 +218,7 @@ impl TicketRoutes {
         (code, said)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/tickets.rs"]
+mod tests;

@@ -1,4 +1,5 @@
 use prw_core::table::Who;
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::registry::Registry;
 use prw_store::store::{AsRx, Db};
 use prw_types::statedir::StateDir;
@@ -89,37 +90,47 @@ impl Reopen<'_> {
     }
 
     pub fn start(&self, conn: &mut Db, run: &TicketRun<'_>) -> Result<String, Error> {
+        self.start_in(&Direct::on(conn), run)
+    }
+
+    pub fn start_in(&self, lane: &impl Lane, run: &TicketRun<'_>) -> Result<String, Error> {
         let (state_dir, key) = (self.state_dir, self.key);
-        self.free(conn)?;
-        let ticket = Ticket::of(conn, key);
-        if !ticket.sessions(conn).is_empty() {
-            return Ok(format!("{key}: a session works on it"));
-        }
-        let data = Read::kept(conn);
-        let row = read::all(&data)
-            .into_iter()
-            .find(|row| row["key"] == key)
-            .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
-        let kept = Work::of(conn, key);
-        let branch = kept.as_ref().map(|work| work.branch.clone());
-        let mut work = match kept.filter(|work| !work.repo.is_empty()) {
-            Some(work) => work,
-            None => Work {
-                branch: branch.unwrap_or_default(),
-                ..Work::prepare(state_dir, conn, run.git, run.branches, run.reads, row)?
-            },
+        let planned = lane.read(|conn| {
+            self.free(conn)?;
+            if !Ticket::of(conn, key).sessions(conn).is_empty() {
+                return Ok::<_, Error>(Err(format!("{key}: a session works on it")));
+            }
+            let data = Read::kept(conn);
+            let row = read::all(&data)
+                .into_iter()
+                .find(|row| row["key"] == key)
+                .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
+            let kept = Work::of(conn, key);
+            let branch = kept.as_ref().map(|work| work.branch.clone());
+            let mut work = match kept.filter(|work| !work.repo.is_empty()) {
+                Some(work) => work,
+                None => Work {
+                    branch: branch.unwrap_or_default(),
+                    ..Work::prepare(state_dir, conn, run.git, run.branches, run.reads, row)?
+                },
+            };
+            if work.branch.is_empty() {
+                work.branch = Self::next_fix(key);
+            }
+            if work.folder.is_empty() {
+                work.folder = Work::checkout(state_dir, run.git, run.branches, &work.repo, key)?
+                    .unwrap_or_default();
+            }
+            Ok(Ok((work, row.clone())))
+        })??;
+        let (work, row) = match planned {
+            Ok(planned) => planned,
+            Err(line) => return Ok(line),
         };
-        if work.branch.is_empty() {
-            work.branch = Self::next_fix(key);
-        }
-        if work.folder.is_empty() {
-            work.folder = Work::checkout(state_dir, run.git, run.branches, &work.repo, key)?
-                .unwrap_or_default();
-        }
-        work.keep(conn, key)?;
+        let (own, kept) = (key.to_string(), work.clone());
+        lane.write(move |conn| kept.keep(conn, &own))??;
         let launcher = run.launcher();
-        let said = work.launch_plan(&launcher, state_dir, conn, row, true)?;
-        Ok(said)
+        Ok(lane.read(|conn| work.launch_plan(&launcher, state_dir, conn, &row, true))??)
     }
 
     pub fn asked(

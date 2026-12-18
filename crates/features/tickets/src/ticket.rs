@@ -7,6 +7,7 @@ use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::table::{Owner, Who};
 use prw_pr::reread::Found;
+use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::record::Record;
 use prw_store::door::{self, Advance, Kept, Machine, Moved, Refused};
 use prw_store::registry::Registry;
@@ -415,7 +416,17 @@ impl Ticket {
         key: &str,
         text: &str,
     ) -> String {
-        match OnBase::start_line(state_dir, conn, git, key) {
+        Self::with_base_line_in(state_dir, &Direct::on(conn), git, key, text)
+    }
+
+    pub(crate) fn with_base_line_in(
+        state_dir: &StateDir,
+        lane: &impl Lane,
+        git: Option<&dyn Git>,
+        key: &str,
+        text: &str,
+    ) -> String {
+        match OnBase::start_line_in(state_dir, lane, git, key) {
             Some(line) => format!("{text}\n{line}"),
             None => text.to_string(),
         }

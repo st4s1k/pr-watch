@@ -4,6 +4,7 @@ use prw_core::cli::log::SessionLog;
 use prw_core::git::{self, Files, Git};
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
+use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::now::Transcript;
 use prw_sessions::record::Record;
 use prw_store::keep;
@@ -92,11 +93,25 @@ impl OnBase {
         base: &str,
         carry: bool,
     ) -> OnBase {
+        Self::put_in(work, &Direct::on(conn), git, key, base, carry)
+    }
+
+    pub fn put_in(
+        work: &Work,
+        lane: &impl Lane,
+        git: Option<&dyn Git>,
+        key: &str,
+        base: &str,
+        carry: bool,
+    ) -> OnBase {
         if work.folder.is_empty() {
             return OnBase::Stayed;
         }
         let target = format!("origin/{base}");
-        let said = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten();
+        let said = lane
+            .read(|conn| keep::Keep::on(conn).note_get(NOTE, key).ok().flatten())
+            .ok()
+            .flatten();
         let tried = Try {
             folder: Path::new(&work.folder),
             git,
@@ -111,9 +126,13 @@ impl OnBase {
                 if carry && said.as_deref() == Some(&mark) {
                     return OnBase::Stayed;
                 }
-                keep::Keep::on(conn)
-                    .note_put(NOTE, key, &mark)
-                    .or_log("on-base mark");
+                let own = key.to_string();
+                lane.write(move |conn| {
+                    keep::Keep::on(conn)
+                        .note_put(NOTE, &own, &mark)
+                        .or_log("on-base mark");
+                })
+                .or_log("on-base mark");
                 OnBase::NotMoved {
                     base: base.into(),
                     why,
@@ -132,15 +151,15 @@ impl OnBase {
         answer
     }
 
-    pub fn start_line(
+    pub fn start_line_in(
         state_dir: &StateDir,
-        conn: &mut Db,
+        lane: &impl Lane,
         git: Option<&dyn Git>,
         key: &str,
     ) -> Option<String> {
         let base = FirstPr::base_named(state_dir, key)?;
-        let here = Work::of(conn, key)?;
-        Some(OnBase::put(&here, conn, git, key, &base, false))
+        let here = lane.read(|conn| Work::of(conn, key)).ok().flatten()?;
+        Some(OnBase::put_in(&here, lane, git, key, &base, false))
             .filter(|answer| matches!(answer, OnBase::NotMoved { .. }))
             .and_then(|answer| answer.line())
     }

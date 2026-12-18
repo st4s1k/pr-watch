@@ -77,8 +77,16 @@ impl Check<'_> {
     }
 
     fn failed_read_after(&self, conn: &mut Db, fail: &Fail, seconds: f64) -> JiraStep {
-        let Self { run, now } = *self;
-        let state_dir = run.state_dir;
+        Self::failed_read_at(self.run.state_dir, self.now, conn, fail, seconds)
+    }
+
+    fn failed_read_at(
+        state_dir: &StateDir,
+        now: i64,
+        conn: &mut Db,
+        fail: &Fail,
+        seconds: f64,
+    ) -> JiraStep {
         let mut data = Read::kept(conn);
         data["failedAt"] = Value::String(clock::stamp(now));
         data["refused"] = Value::Bool(matches!(fail, Fail::Refused(_)));
@@ -342,16 +350,20 @@ impl Check<'_> {
     }
 
     pub fn apply_fetched(&self, conn: &mut Db, fetched: Fetched) {
+        Self::apply_fetched_at(self.run.state_dir, self.now, conn, fetched);
+    }
+
+    pub fn apply_fetched_at(state_dir: &StateDir, now: i64, conn: &mut Db, fetched: Fetched) {
         if let Some(put) = fetched.statuses {
             Testing::keep(conn, &put);
         }
         match fetched.result {
             Ok(data) => {
                 Read::keep(conn, &data);
-                Others::close_done(self.run.state_dir, conn, &data);
+                Others::close_done(state_dir, conn, &data);
             }
             Err(fail) => {
-                self.failed_read(conn, &fail, fetched.began);
+                Self::failed_read_at(state_dir, now, conn, &fail, clock::elapsed(fetched.began));
             }
         }
     }

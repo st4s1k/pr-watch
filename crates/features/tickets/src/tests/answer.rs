@@ -1,11 +1,14 @@
 use std::path::PathBuf;
 
+use std::sync::Arc;
+
 use mockall::predicate::{eq, function};
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
+use prw_sessions::lane::Direct;
 use prw_sessions::record::Record;
 use prw_store::store;
 
@@ -15,7 +18,7 @@ use crate::words::Words;
 const KEY: &str = "PRJ-7199";
 const SESSION: &str = "PRJ-7199-plan";
 
-fn world(name: &str) -> (PathBuf, StateDir, Db, Registry) {
+fn world(name: &str) -> (PathBuf, StateDir, Db, Arc<Registry>) {
     let path = std::env::temp_dir().join(format!("prw-answer-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
@@ -37,7 +40,7 @@ fn world(name: &str) -> (PathBuf, StateDir, Db, Registry) {
     }
     .ask(&reg, &mut conn, "Which flag?", &[], 100)
     .unwrap();
-    (path, dir, conn, reg)
+    (path, dir, conn, Arc::new(reg))
 }
 
 #[test]
@@ -78,7 +81,7 @@ fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidde
         key: KEY,
         text: "the nullable one",
     }
-    .send(&reg, &mut conn, &run, &Value::Null, 200)
+    .send_in(&reg, &Direct::on(&mut conn), &run, &Value::Null, 200)
     .unwrap_err()
     .to_string();
 
@@ -130,7 +133,7 @@ fn an_answer_reaches_the_session_once_and_closes_the_question() {
         key: KEY,
         text: "the nullable one",
     }
-    .send(&reg, &mut conn, &run, &Value::Null, 200)
+    .send_in(&reg, &Direct::on(&mut conn), &run, &Value::Null, 200)
     .unwrap();
 
     assert_eq!(said, format!("Sent to {SESSION}"));
@@ -175,7 +178,7 @@ fn an_answer_at_a_prompt_leaves_the_question_open_and_is_sent_after_the_prompt()
     };
 
     let refused = answer
-        .send(&reg, &mut conn, &run, &Value::Null, 200)
+        .send_in(&reg, &Direct::on(&mut conn), &run, &Value::Null, 200)
         .unwrap_err()
         .to_string();
     assert!(refused.contains("waits for your approval"), "{refused}");
@@ -183,7 +186,7 @@ fn an_answer_at_a_prompt_leaves_the_question_open_and_is_sent_after_the_prompt()
     conn.write(|tx| tx.exec("UPDATE sessions SET state = 'idle'", []))
         .unwrap();
     answer
-        .send(&reg, &mut conn, &run, &Value::Null, 300)
+        .send_in(&reg, &Direct::on(&mut conn), &run, &Value::Null, 300)
         .unwrap();
 
     assert_eq!(Question::asked(&conn, KEY), None);

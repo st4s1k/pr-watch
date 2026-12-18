@@ -9,6 +9,7 @@ use prw_core::state::table_of;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::MERGED_NOTE;
+use prw_sessions::lane::Direct;
 use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
@@ -265,7 +266,9 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
         branches: None,
         reads: None,
     };
-    let resumed = ended.resume(&mut env.conn, &run_resume, KEY).unwrap();
+    let resumed = ended
+        .resume_in(&Direct::on(&mut env.conn), &run_resume, KEY)
+        .unwrap();
     assert!(resumed.contains("resumed"), "{resumed}");
     ended.follow(&env.reg, &mut env.conn, &run_resume, &data, T0 + 960);
     assert!(ended
@@ -466,7 +469,9 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
         branches: None,
         reads: None,
     };
-    ended.resume(&mut env.conn, &run_third, KEY).unwrap();
+    ended
+        .resume_in(&Direct::on(&mut env.conn), &run_third, KEY)
+        .unwrap();
     ended.follow(&env.reg, &mut env.conn, &run_third, &data, T0 + 960);
     assert!(ended
         .line(&env.conn, &TicketPrs::read(&env.conn), KEY)

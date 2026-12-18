@@ -7,6 +7,7 @@ use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::{json, Value};
+use std::sync::Arc;
 
 use crate::mirror::Mirror;
 use crate::others::Others;
@@ -265,6 +266,52 @@ impl Round {
         )?;
         run.tell(conn, key, &told).and_then(Heard::typed)?;
         Question::answered(reg, conn, key, now)?;
+        Ok(String::new())
+    }
+
+    pub fn press_in(
+        reg: &Arc<Registry>,
+        lane: &impl Lane,
+        run: &TicketRun<'_>,
+        key: &str,
+        asked: &[Value],
+        now: i64,
+    ) -> Result<String, Error> {
+        let (questions, kept, text, cli) = lane.read(|conn| {
+            let (questions, kept) = Self::open(conn, key)
+                .ok_or_else(|| Error::Refused("It asks you nothing now".into()))?;
+            Ok::<_, Error>((
+                questions,
+                kept,
+                Question::asked(conn, key).unwrap_or_default(),
+                Ticket::of(conn, key).tell_cli(conn),
+            ))
+        })??;
+        let marks = marked(&questions, &kept, asked)?;
+        let all_marked = !marks.iter().any(Value::is_null);
+        let told = answer_word(key, &composed(&questions, &marks), cli);
+        let (note, own, asked_text) = (
+            kept_round(&text, &questions, &marks).to_string(),
+            key.to_string(),
+            text.clone(),
+        );
+        lane.write(move |conn| {
+            if Question::asked(conn, &own).unwrap_or_default() != asked_text {
+                return Err(Error::Stale);
+            }
+            keep::Keep::on(conn).note_put(ROUND, &own, &note)?;
+            if !all_marked {
+                Self::mirror(conn, &own, now);
+            }
+            Ok(())
+        })??;
+        if !all_marked {
+            return Ok(String::new());
+        }
+        lane.read(|conn| run.tell(conn, key, &told))?
+            .and_then(Heard::typed)?;
+        let (reg, own) = (Arc::clone(reg), key.to_string());
+        lane.write(move |conn| Question::answered_asked(&reg, conn, &own, &text, now))??;
         Ok(String::new())
     }
 }

@@ -5,6 +5,7 @@ use prw_core::programs::Programs;
 use prw_core::session::Tool;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
+use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::launch::Launcher;
 use prw_sessions::{
     end::End,
@@ -73,23 +74,39 @@ impl RepoMove<'_> {
         name: &str,
         how: &Restart,
     ) -> Result<String, Error> {
+        self.run_in(&Direct::on(conn), key, name, how)
+    }
+
+    pub fn run_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        name: &str,
+        how: &Restart,
+    ) -> Result<String, Error> {
         let state_dir = self.state_dir;
-        Words { session: "", key }.move_check(state_dir, conn, name)?;
-        let session = Ticket::of(conn, key)
-            .last_session(conn)
-            .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
+        let session = lane.read(|conn| {
+            Words { session: "", key }.move_check(state_dir, conn, name)?;
+            Ticket::of(conn, key)
+                .last_session(conn)
+                .ok_or_else(|| Error::NoSessionWorks(key.to_string()))
+        })??;
         let folder =
             Work::checkout(state_dir, self.git, self.branches, name, key)?.unwrap_or_default();
-        let id = Self::renamed(conn, &session, name)?;
-        Work {
-            repo: name.into(),
-            folder: folder.clone(),
-            branch: Work::of(conn, key)
-                .map(|old| old.branch)
-                .unwrap_or_default(),
-        }
-        .keep(conn, key)?;
-        Record::retarget(conn, &id, session.kind, &folder)?;
+        let (own, repo, kept) = (key.to_string(), name.to_string(), folder.clone());
+        let id = lane.write(move |conn| {
+            let id = Self::renamed(conn, &session, &repo)?;
+            Work {
+                repo,
+                folder: kept.clone(),
+                branch: Work::of(conn, &own)
+                    .map(|old| old.branch)
+                    .unwrap_or_default(),
+            }
+            .keep(conn, &own)?;
+            Record::retarget(conn, &id, session.kind, &kept)?;
+            Ok::<_, Error>(id)
+        })??;
         let line = Words::moved_line(name);
         how.run(
             state_dir,

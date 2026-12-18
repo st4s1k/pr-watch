@@ -6,8 +6,10 @@ use prw_core::cli::logentry::LogEntry;
 use prw_core::cli::Cli;
 use prw_core::log;
 use prw_core::sessions::Sessions;
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::SessionId;
 use serde_json::{json, Value};
 
 use crate::ticket::Ticket;
@@ -147,6 +149,10 @@ impl Dialog {
         key: &str,
         asked: &Value,
     ) -> Result<String, Error> {
+        Self::choose_in(sessions, &Direct::on(conn), key, asked)
+    }
+
+    fn picked(conn: &Db, key: &str, asked: &Value) -> Result<(Value, usize, SessionId), Error> {
         let opened = Self::of(conn, key).ok_or_else(|| {
             Error::Refused(format!(
                 "PR Watch's session is not asking in {key}'s window"
@@ -168,18 +174,31 @@ impl Dialog {
             .and_then(|place| usize::try_from(place).ok())
             .filter(|place| *place < choices)
             .ok_or_else(|| Error::Refused("No such choice".into()))?;
+        let session = Ticket::of(conn, key)
+            .last_session(conn)
+            .ok_or_else(|| Error::Refused("no session".into()))?;
+        Ok((opened, choice, session.id))
+    }
+
+    pub fn choose_in(
+        sessions: &dyn Sessions,
+        lane: &impl Lane,
+        key: &str,
+        asked: &Value,
+    ) -> Result<String, Error> {
+        let (opened, choice, session) = lane.read(|conn| Self::picked(conn, key, asked))??;
         let (at, of) = (
             opened["n"].as_u64().unwrap_or(0),
             opened["of"].as_u64().unwrap_or(1),
         );
-        let session = Ticket::of(conn, key)
-            .last_session(conn)
-            .ok_or_else(|| Error::Refused("no session".into()))?;
         sessions
-            .press(&session.id, &Self::keys_of(choice, of > 1 && at + 1 == of))
+            .press(&session, &Self::keys_of(choice, of > 1 && at + 1 == of))
             .map_err(|why| Error::Refused(format!("Its window did not take the keys: {why}")))?;
-        let id = opened["id"].as_str().unwrap_or("");
-        keep::Keep::on(conn).note_put(NOTE, key, &format!("{id}\t{}", at + 1))?;
+        let id = opened["id"].as_str().unwrap_or("").to_string();
+        let kept = format!("{id}\t{}", at + 1);
+        let note = key.to_string();
+        lane.write(move |conn| keep::Keep::on(conn).note_put(NOTE, &note, &kept))?
+            .map_err(Error::from)?;
         let label = opened["choices"][choice].as_str().unwrap_or("");
         log::action(&format!(
             "{key}: your choice on My tickets went to PR Watch's session's window: {label}"

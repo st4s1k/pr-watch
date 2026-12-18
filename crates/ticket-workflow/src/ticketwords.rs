@@ -283,14 +283,19 @@ impl TicketWords<'_> {
         let key = button.key();
         let mut conn = self.app.open()?;
         let adapters = self.app.adapters();
+        let registry = std::sync::Arc::new(self.app.registry().clone());
         let press = Press {
             run: &self.ticket_run(None),
-            reg: self.app.registry(),
+            reg: &registry,
             now: clock::now(),
         };
-        let line = press
-            .run(&mut conn, adapters.board(), button, &Value::Null)
-            .map_err(refused)?;
+        let done = if Press::whole(&conn, &button) {
+            press.run_whole(&mut conn, adapters.board(), &button)
+        } else {
+            let lane = prw_sessions::lane::Direct::on(&mut conn);
+            press.run_in(&lane, adapters.board(), button, &Value::Null)
+        };
+        let line = done.map_err(refused)?;
         let pressed = Caller::of(&conn).pressed(&self.args.words());
         Logs::new(self.app.state_dir()).line(log::ACTIONS, &pressed);
         let line = if line.is_empty() {

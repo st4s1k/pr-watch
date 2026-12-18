@@ -1,5 +1,7 @@
 use super::*;
+use prw_sessions::lane::Direct;
 use prw_types::statedir::StateDir;
+use std::sync::Arc;
 
 #[test]
 fn a_subtask_says_its_place_before_and_after_the_press() {
@@ -39,7 +41,7 @@ mod build_it {
         path: std::path::PathBuf,
         dir: StateDir,
         conn: Db,
-        reg: Registry,
+        reg: Arc<Registry>,
     }
 
     impl Ready {
@@ -71,7 +73,7 @@ mod build_it {
                 path,
                 dir,
                 conn,
-                reg,
+                reg: Arc::new(reg),
             }
         }
 
@@ -105,7 +107,7 @@ mod build_it {
                 reg: &self.reg,
                 now: 2,
             }
-            .build_it(&mut self.conn, key, &Value::Null)
+            .build_it_in(&Direct::on(&mut self.conn), key, &Value::Null)
             .map_err(|why| why.to_string())
         }
     }
@@ -232,6 +234,7 @@ fn stop_on_the_story_ends_the_chain() {
     };
     Record::claim(&mut conn, &live, false).unwrap();
     Ticket::of(&conn, "PRJ-13").wait(&mut conn, &reg, 1);
+    let reg = Arc::new(reg);
 
     let mut sessions = MockSessions::new();
     let sid: prw_types::SessionId = "PRJ-12-orders-plan".parse().unwrap();
@@ -266,7 +269,7 @@ fn stop_on_the_story_ends_the_chain() {
         reg: &reg,
         now: 2,
     }
-    .stop(&mut conn, "PRJ-11", &Value::Null)
+    .stop_in(&Direct::on(&mut conn), "PRJ-11", &Value::Null)
     .unwrap();
 
     assert_eq!(said, "PRJ-11: stopped, 2 subtask(s)");
@@ -306,7 +309,7 @@ mod start_tests {
     use super::*;
     use crate::flow::TABLE;
 
-    fn setup(name: &str, rows: &Value) -> (PathBuf, StateDir, Db, Registry) {
+    fn setup(name: &str, rows: &Value) -> (PathBuf, StateDir, Db, Arc<Registry>) {
         let path =
             std::env::temp_dir().join(format!("prw-story-start-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
@@ -333,7 +336,7 @@ mod start_tests {
         let mut reg = Registry::default();
         crate::register(&mut reg);
         Read::keep(&mut conn, rows);
-        (path, dir, conn, reg)
+        (path, dir, conn, Arc::new(reg))
     }
 
     #[test]
@@ -405,7 +408,7 @@ mod start_tests {
         };
 
         let said = press
-            .start(&mut conn, "PRJ-11", &Value::Null, None)
+            .start_in(&Direct::on(&mut conn), "PRJ-11", &Value::Null, None)
             .unwrap();
         assert!(said.contains("PRJ-12"), "{said}");
         assert_eq!(
@@ -445,7 +448,9 @@ mod start_tests {
         assert_eq!(lines["PRJ-11"]["button"], Value::Null);
         assert_eq!(lines["PRJ-13"]["turn"]["place"], json!("next"));
 
-        press.stop(&mut conn, "PRJ-11", &Value::Null).unwrap();
+        press
+            .stop_in(&Direct::on(&mut conn), "PRJ-11", &Value::Null)
+            .unwrap();
         let steps = Ticket::with_steps(&conn, &refs);
         let mut after: HashMap<String, Value> = ["PRJ-11", "PRJ-12", "PRJ-13"]
             .into_iter()
@@ -525,7 +530,7 @@ mod start_tests {
         };
 
         press
-            .start(&mut conn, "PRJ-21", &Value::Null, Some(false))
+            .start_in(&Direct::on(&mut conn), "PRJ-21", &Value::Null, Some(false))
             .unwrap();
         assert_eq!(
             door::Kept::read(&conn, TABLE, "PRJ-21")
@@ -570,7 +575,7 @@ mod start_tests {
         };
 
         let err = press
-            .start(&mut conn, "PRJ-11", &Value::Null, None)
+            .start_in(&Direct::on(&mut conn), "PRJ-11", &Value::Null, None)
             .unwrap_err();
         assert_eq!(err.to_string(), "PRJ-11: no subtask of yours is open");
 

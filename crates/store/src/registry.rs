@@ -11,7 +11,7 @@ pub struct Rule {
     pub check: fn(&Rx<'_>, &str) -> Option<String>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Registry {
     tables: Vec<TableDef>,
     steps: Vec<(Place, Step)>,

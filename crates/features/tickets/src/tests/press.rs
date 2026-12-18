@@ -4,14 +4,16 @@ use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_sessions::lane::Direct;
 use prw_store::store;
 use prw_types::statedir::StateDir;
+use std::sync::Arc;
 
 #[test]
 fn each_press_calls_its_own_owner() {
     let dir = StateDir::new(std::env::temp_dir().join(format!("prw-press-{}", std::process::id())));
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
-    let reg = Registry::default();
+    let reg = Arc::new(Registry::default());
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
     let claude = MockProvider::new();
@@ -34,9 +36,13 @@ fn each_press_calls_its_own_owner() {
     let mut board = MockTicketBoard::new();
     board.expect_signed_in().returning(|| false);
     let mut said = |button| {
-        press
-            .run(&mut conn, &board, button, &Value::Null)
-            .map_err(|why| why.to_string())
+        let whole = Press::whole(&conn, &button);
+        let done = if whole {
+            press.run_whole(&mut conn, &board, &button)
+        } else {
+            press.run_in(&Direct::on(&mut conn), &board, button, &Value::Null)
+        };
+        done.map_err(|why| why.to_string())
     };
     let key = "PRJ-1";
 

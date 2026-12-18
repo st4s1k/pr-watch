@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::claimed::projects;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -19,6 +20,23 @@ pub struct Statuses<'a> {
     pub board: Option<&'a dyn TicketBoard>,
 }
 
+pub(crate) enum Plan {
+    Kept(Value),
+    Fetch(Fetch),
+}
+
+pub(crate) struct Fetch {
+    site: String,
+    projects: Vec<String>,
+    was: Value,
+    same: bool,
+}
+
+pub(crate) struct Found {
+    value: Value,
+    put: bool,
+}
+
 impl Statuses<'_> {
     fn kept(conn: &Db) -> Value {
         keep::Keep::on(conn)
@@ -29,7 +47,7 @@ impl Statuses<'_> {
             .unwrap_or_else(|| json!({}))
     }
 
-    fn statuses(&self, conn: &mut Db, fresh: bool, now: i64) -> Value {
+    pub(crate) fn plan(&self, conn: &Db, fresh: bool, now: i64) -> Plan {
         let state_dir = self.state_dir;
         let site = Settings::of(state_dir)
             .setting("jira_site")
@@ -45,15 +63,30 @@ impl Statuses<'_> {
             && was["ids"].is_object()
             && was["cats"].is_object();
         if same && !fresh && young {
-            return was;
+            return Plan::Kept(was);
         }
         let nothing = json!({"names": [], "projects": projects, "at": 0});
-        let Some(board) = self.board else {
-            return if same { was } else { nothing };
-        };
-        if projects.is_empty() {
-            return nothing;
+        if self.board.is_none() {
+            return Plan::Kept(if same { was } else { nothing });
         }
+        if projects.is_empty() {
+            return Plan::Kept(nothing);
+        }
+        Plan::Fetch(Fetch {
+            site,
+            projects,
+            was,
+            same,
+        })
+    }
+
+    pub(crate) fn fetch(board: &dyn TicketBoard, plan: Fetch, now: i64) -> Found {
+        let Fetch {
+            site,
+            projects,
+            was,
+            same,
+        } = plan;
         let mut names: Vec<String> = Vec::new();
         let mut ids = serde_json::Map::new();
         let mut cats = serde_json::Map::new();
@@ -76,23 +109,65 @@ impl Statuses<'_> {
                     }
                 }
                 Err(fail) => {
-                    let mut left = if same { was } else { nothing };
+                    let mut left = if same {
+                        was
+                    } else {
+                        json!({"names": [], "projects": projects, "at": 0})
+                    };
                     left["failed"] = json!(fail.to_string());
-                    return left;
+                    return Found {
+                        value: left,
+                        put: false,
+                    };
                 }
             }
         }
-        let found = json!({"at": now, "site": site, "projects": projects, "names": names, "ids": ids, "cats": cats});
+        Found {
+            value: json!({"at": now, "site": site, "projects": projects, "names": names, "ids": ids, "cats": cats}),
+            put: true,
+        }
+    }
+
+    pub(crate) fn save(conn: &Db, found: &Value) {
         keep::Keep::on(conn)
             .serve_put(KEY, &found.to_string())
             .or_log("ticket statuses");
-        found
     }
 
-    pub(crate) fn names_by_id(&self, conn: &mut Db, now: i64) -> serde_json::Map<String, Value> {
-        self.statuses(conn, false, now)["ids"]
-            .as_object()
-            .cloned()
+    pub(crate) fn statuses_in(
+        &self,
+        lane: &impl Lane,
+        fresh: bool,
+        now: i64,
+    ) -> Result<Value, prw_sessions::Error> {
+        let fetch = match lane.read(|conn| self.plan(conn, fresh, now))? {
+            Plan::Kept(value) => return Ok(value),
+            Plan::Fetch(fetch) => fetch,
+        };
+        let Some(board) = self.board else {
+            return Ok(fetch.was);
+        };
+        let found = Self::fetch(board, fetch, now);
+        if found.put {
+            let put = found.value.clone();
+            lane.write(move |conn| Self::save(conn, &put))
+                .or_log("ticket statuses");
+        }
+        Ok(found.value)
+    }
+
+    pub(crate) fn names_by_id_in(
+        &self,
+        lane: &impl Lane,
+        now: i64,
+    ) -> serde_json::Map<String, Value> {
+        Self::ids_of(self.statuses_in(lane, false, now))
+    }
+
+    fn ids_of(found: Result<Value, prw_sessions::Error>) -> serde_json::Map<String, Value> {
+        found
+            .ok()
+            .and_then(|found| found["ids"].as_object().cloned())
             .unwrap_or_default()
     }
 
@@ -131,7 +206,16 @@ impl Statuses<'_> {
     }
 
     pub fn shown(&self, conn: &mut Db, fresh: bool) -> Value {
-        let found = self.statuses(conn, fresh, clock::now());
+        self.shown_in(&Direct::on(conn), fresh)
+            .unwrap_or_else(|why| json!({"ok": false, "message": why.to_string()}))
+    }
+
+    pub fn shown_in(&self, lane: &impl Lane, fresh: bool) -> Result<Value, prw_sessions::Error> {
+        let found = self.statuses_in(lane, fresh, clock::now())?;
+        lane.read(|conn| self.format(conn, &found))
+    }
+
+    fn format(&self, conn: &Db, found: &Value) -> Value {
         let rows: serde_json::Map<String, Value> = Moves {
             state_dir: self.state_dir,
         }

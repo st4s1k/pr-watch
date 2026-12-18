@@ -28,7 +28,7 @@ type Route = fn(&Arc<crate::runtime::AppRuntime>, &str) -> (u16, Value);
 const SESSION: &str = "chat-1";
 const SURFACE: &str = r#"{"version":"1.0","createSurface":{"surfaceId":"draft","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"Column","children":["create"]},{"id":"create","component":"Button","child":"create_label","action":{"event":{"name":"create","context":{"key":"PRJ-1"}}}},{"id":"create_label","component":"Text","text":"Create it"}],"dataModel":{}}}"#;
 
-fn holding() -> (Gate, Arc<dyn Fn() + Send + Sync>) {
+pub(crate) fn holding() -> (Gate, Arc<dyn Fn() + Send + Sync>) {
     let (gate, entered, go) = Gate::pair();
     let first = AtomicBool::new(true);
     let hold = move || {
@@ -40,7 +40,7 @@ fn holding() -> (Gate, Arc<dyn Fn() + Send + Sync>) {
     (gate, Arc::new(hold))
 }
 
-fn hosts(hold: &Arc<dyn Fn() + Send + Sync>) -> MockSessions {
+pub(crate) fn hosts(hold: &Arc<dyn Fn() + Send + Sync>) -> MockSessions {
     let mut sessions = MockSessions::new();
     sessions.expect_list().returning(Vec::new);
     let held = Arc::clone(hold);
@@ -59,6 +59,11 @@ fn hosts(hold: &Arc<dyn Fn() + Send + Sync>) -> MockSessions {
         Ok(())
     });
     let held = Arc::clone(hold);
+    sessions.expect_press().returning(move |_, _| {
+        held();
+        Ok(())
+    });
+    let held = Arc::clone(hold);
     sessions.expect_start().returning(move |_, _, _, _| {
         held();
         Err(StartError::EndedAtOnce("no host".into()))
@@ -66,7 +71,7 @@ fn hosts(hold: &Arc<dyn Fn() + Send + Sync>) -> MockSessions {
     sessions
 }
 
-fn pruning() -> MockPrograms {
+pub(crate) fn pruning() -> MockPrograms {
     let mut programs = MockPrograms::new();
     programs
         .expect_docker_prune()
@@ -78,7 +83,7 @@ fn home() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap())
 }
 
-fn claude_installed() {
+pub(crate) fn claude_installed() {
     std::fs::create_dir_all(home().join(".local/bin")).unwrap();
     std::fs::write(home().join(".local/bin/claude"), "").unwrap();
     std::fs::create_dir_all(home().join("release/skills")).unwrap();
@@ -107,7 +112,7 @@ async fn chat_in(lean: &Lean, session: &'static str) -> String {
         .unwrap()
 }
 
-async fn call(
+pub(crate) async fn call(
     lean: &Lean,
     gate: &Gate,
     route: impl FnOnce(&Arc<crate::runtime::AppRuntime>) -> (u16, Value) + Send + 'static,

@@ -1,5 +1,6 @@
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -44,9 +45,9 @@ impl Columns {
             .unwrap_or_else(|| json!({}))
     }
 
-    fn read(
+    fn read_in(
         state_dir: &StateDir,
-        conn: &mut Db,
+        lane: &impl Lane,
         board: &dyn TicketBoard,
         sprint: i64,
         now: i64,
@@ -56,7 +57,7 @@ impl Columns {
             state_dir,
             board: Some(board),
         }
-        .names_by_id(conn, now);
+        .names_by_id_in(lane, now);
         let columns: Self = raw
             .into_iter()
             .map(|column| {
@@ -79,19 +80,38 @@ impl Columns {
         sprint: i64,
         now: i64,
     ) -> Option<Self> {
-        let mut all = Self::kept(conn);
+        Self::of_sprint_in(state_dir, &Direct::on(conn), board, sprint, now)
+    }
+
+    pub(crate) fn of_sprint_in(
+        state_dir: &StateDir,
+        lane: &impl Lane,
+        board: &dyn TicketBoard,
+        sprint: i64,
+        now: i64,
+    ) -> Option<Self> {
         let slot = sprint.to_string();
-        let young = all[&slot]["at"]
-            .as_i64()
-            .is_some_and(|at| now - at < clock::DAY);
-        if young {
-            return Self::kept_of(conn, &slot);
+        let kept = lane
+            .read(|conn| {
+                Self::kept(conn)[&slot]["at"]
+                    .as_i64()
+                    .is_some_and(|at| now - at < clock::DAY)
+                    .then(|| Self::kept_of(conn, &slot))
+            })
+            .ok()?;
+        if let Some(kept) = kept {
+            return kept;
         }
-        let columns = Self::read(state_dir, conn, board, sprint, now)?;
-        all[&slot] = json!({"at": now, "columns": columns.0});
-        keep::Keep::on(conn)
-            .serve_put(KEY, &all.to_string())
-            .or_log("sprint columns");
+        let columns = Self::read_in(state_dir, lane, board, sprint, now)?;
+        let put = json!({"at": now, "columns": columns.0});
+        lane.write(move |conn| {
+            let mut all = Self::kept(conn);
+            all[&slot] = put;
+            keep::Keep::on(conn)
+                .serve_put(KEY, &all.to_string())
+                .or_log("sprint columns");
+        })
+        .or_log("sprint columns");
         Some(columns)
     }
 
@@ -130,12 +150,23 @@ impl Columns {
         key: &str,
         now: i64,
     ) -> Option<Self> {
+        Self::for_key_in(state_dir, &Direct::on(conn), board, read, key, now)
+    }
+
+    pub(crate) fn for_key_in(
+        state_dir: &StateDir,
+        lane: &impl Lane,
+        board: &dyn TicketBoard,
+        read: &Value,
+        key: &str,
+        now: i64,
+    ) -> Option<Self> {
         let rows = read::all(read);
         let row = rows.iter().find(|one| one["key"] == key)?;
         let sprint = row["sprint"]["id"]
             .as_i64()
             .or_else(|| target(row, &rows)["sprint"]["id"].as_i64())?;
-        Self::of_sprint(state_dir, conn, board, sprint, now)
+        Self::of_sprint_in(state_dir, lane, board, sprint, now)
     }
 
     fn place(&self, status: &str) -> Option<usize> {

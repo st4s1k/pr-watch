@@ -1,5 +1,6 @@
 use prw_core::log::OrLog;
 use prw_sessions::end::End;
+use prw_sessions::lane::Lane;
 use prw_sessions::record::Record;
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -60,15 +61,25 @@ impl Ended<'_> {
         })
     }
 
-    pub fn resume(&self, conn: &mut Db, run: &TicketRun<'_>, key: &str) -> Result<String, Error> {
-        let session = self
-            .of(conn, &TicketPrs::read(conn), key)
-            .ok_or_else(|| Error::Refused(format!("{key} has no ended session to resume")))?;
-        if let Some(line) = Ticket::of(conn, key).on_it(self.state_dir, conn, run.branches)? {
-            return Err(Error::Refused(line));
-        }
-        Record::set_restarted(conn, &session.id, false)?;
-        let id = run.pick_up(conn, key, &session)?;
+    pub fn resume_in(
+        &self,
+        lane: &impl Lane,
+        run: &TicketRun<'_>,
+        key: &str,
+    ) -> Result<String, Error> {
+        let session = lane.read(|conn| {
+            let session = self
+                .of(conn, &TicketPrs::read(conn), key)
+                .ok_or_else(|| Error::Refused(format!("{key} has no ended session to resume")))?;
+            if let Some(line) = Ticket::of(conn, key).on_it(self.state_dir, conn, run.branches)? {
+                return Err(Error::Refused(line));
+            }
+            Ok::<_, Error>(session)
+        })??;
+        let id = session.id.clone();
+        lane.write(move |conn| Record::set_restarted(conn, &id, false))?
+            .map_err(Error::from)?;
+        let id = run.pick_up_in(lane, key, &session)?;
         Ok(format!("{key}: resumed, session {id} goes on"))
     }
 

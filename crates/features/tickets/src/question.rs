@@ -138,6 +138,19 @@ impl Question {
         Self::close(reg, conn, key, Who::You, now)
     }
 
+    pub fn answered_asked(
+        reg: &Registry,
+        conn: &mut Db,
+        key: &str,
+        asked: &str,
+        now: i64,
+    ) -> Result<(), Error> {
+        if Self::asked(conn, key).as_deref() != Some(asked) {
+            return Err(Error::Stale);
+        }
+        Self::answered(reg, conn, key, now)
+    }
+
     pub(crate) fn close(
         reg: &Registry,
         conn: &mut Db,

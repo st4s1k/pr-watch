@@ -1,9 +1,11 @@
 use crate::read::Read;
 use crate::Error;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use prw_core::state::State;
 use prw_core::table::Who;
+use prw_sessions::lane::Lane;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use serde_json::{json, Value};
@@ -42,60 +44,94 @@ fn step_of<'a>(steps: &'a HashMap<String, Ticket>, key: &str) -> Option<&'a str>
 
 pub struct StoryStart<'a> {
     pub run: &'a TicketRun<'a>,
-    pub reg: &'a Registry,
+    pub reg: &'a Arc<Registry>,
     pub now: i64,
 }
 
 impl StoryStart<'_> {
-    pub fn start(
+    pub fn start_in(
         &self,
-        conn: &mut Db,
+        lane: &impl Lane,
         key: &str,
         version: &Value,
         full: Option<bool>,
     ) -> Result<String, Error> {
         let Self { run, reg, now } = *self;
-        let state_dir = run.state_dir;
-        let auto = AutoFix { state_dir };
-        let data = Read::kept(conn);
-        let rows = read::all(&data);
-        let children = Children::of(&rows);
-        if children.under(key).is_empty() {
-            let said = run.start(reg, conn, key, version, now)?;
-            auto.start_choice(conn, key, full)?;
+        let first = lane.read(|conn| {
+            let data = Read::kept(conn);
+            let rows = read::all(&data);
+            let children = Children::of(&rows);
+            if children.under(key).is_empty() {
+                return Ok::<_, Error>(None);
+            }
+            let needs = Needs::of(conn, &rows);
+            let steps = Ticket::with_steps(conn, &rows);
+            let open: Vec<String> = open(&steps, &live(&children, &needs, key))
+                .into_iter()
+                .map(String::from)
+                .collect();
+            let waiting: Vec<String> = open
+                .iter()
+                .skip(1)
+                .filter(|one| !steps.contains_key(one.as_str()))
+                .cloned()
+                .collect();
+            if open.is_empty() {
+                return Err(Error::Refused(format!(
+                    "{key}: no subtask of yours is open"
+                )));
+            }
+            Ok(Some((open[0].clone(), waiting)))
+        })??;
+        let Some((first, waiting)) = first else {
+            let said = run.start_by_in(reg, lane, key, version, Who::You, now)?;
+            self.chosen(lane, key, full)?;
             return Ok(said);
-        }
-        let needs = Needs::of(conn, &rows);
-        let steps = Ticket::with_steps(conn, &rows);
-        let open = open(&steps, &live(&children, &needs, key));
-        let Some(first) = open.first() else {
-            return Err(Error::Refused(format!(
-                "{key}: no subtask of yours is open"
-            )));
         };
-        let said = run.start_by(reg, conn, first, &Value::Null, Who::You, now)?;
-        auto.start_choice(conn, first, full)?;
-        for later in open.iter().skip(1).filter(|one| !steps.contains_key(**one)) {
-            Ticket::of(conn, later).wait(conn, reg, now);
+        let said = run.start_by_in(reg, lane, &first, &Value::Null, Who::You, now)?;
+        self.chosen(lane, &first, full)?;
+        if !waiting.is_empty() {
+            let shared = Arc::clone(reg);
+            lane.write(move |conn| {
+                for later in &waiting {
+                    Ticket::of(conn, later).wait(conn, &shared, now);
+                }
+            })?;
         }
         Ok(said)
     }
 
-    pub fn stop(&self, conn: &mut Db, key: &str, version: &Value) -> Result<String, Error> {
+    fn chosen(&self, lane: &impl Lane, key: &str, full: Option<bool>) -> Result<(), Error> {
+        let (state_dir, own) = (self.run.state_dir.clone(), key.to_string());
+        lane.write(move |conn| {
+            AutoFix {
+                state_dir: &state_dir,
+            }
+            .start_choice(conn, &own, full)
+        })?
+    }
+
+    pub fn stop_in(&self, lane: &impl Lane, key: &str, version: &Value) -> Result<String, Error> {
         let Self { run, reg, now } = *self;
-        let data = Read::kept(conn);
-        let rows = read::all(&data);
-        let turns = Needs::of(conn, &rows).turns(&Children::of(&rows), key);
+        let turns: Vec<String> = lane.read(|conn| {
+            let data = Read::kept(conn);
+            let rows = read::all(&data);
+            Needs::of(conn, &rows)
+                .turns(&Children::of(&rows), key)
+                .into_iter()
+                .map(String::from)
+                .collect()
+        })?;
         if turns.is_empty() {
-            return run.stop(reg, conn, key, version, now);
+            return run.stop_in(reg, lane, key, version, now);
         }
         let mut stopped = 0;
         for sub in turns {
-            let ticket = Ticket::of(conn, sub);
+            let ticket = lane.read(|conn| Ticket::of(conn, &sub))?;
             if RUNNING.contains(&ticket.id()) {
-                run.stop(reg, conn, sub, &Value::Null, now)?;
+                run.stop_in(reg, lane, &sub, &Value::Null, now)?;
             } else if ticket.id() == "waits" {
-                ticket.forget(conn)?;
+                lane.write(move |conn| ticket.forget(conn))??;
             } else {
                 continue;
             }
@@ -107,18 +143,36 @@ impl StoryStart<'_> {
         Ok(format!("{key}: stopped, {stopped} subtask(s)"))
     }
 
-    pub fn build_it(&self, conn: &mut Db, key: &str, version: &Value) -> Result<String, Error> {
-        let Self { reg, now, .. } = *self;
-        let ticket = Ticket::of(conn, key);
-        if !ticket.takes(reg, event::StepEvent::BuildIt, Who::You) {
-            let at = ticket.step().map_or("not started", |step| step.def().word);
-            return Err(Error::Refused(format!(
-                "{key} is {at}: Build it takes a plan that is ready"
-            )));
-        }
-        Steps::builds(self.run.state_dir, conn, key)?;
-        ticket.press(conn, reg, event::StepEvent::BuildIt, version, now)?;
-        self.run.build_session(conn, key)
+    pub fn build_it_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        version: &Value,
+    ) -> Result<String, Error> {
+        let Self { run, reg, now } = *self;
+        let pinned = lane.read(|conn| {
+            let ticket = Ticket::of(conn, key);
+            if !ticket.takes(reg, event::StepEvent::BuildIt, Who::You) {
+                let at = ticket.step().map_or("not started", |step| step.def().word);
+                return Err(Error::Refused(format!(
+                    "{key} is {at}: Build it takes a plan that is ready"
+                )));
+            }
+            Steps::builds(run.state_dir, conn, key)?;
+            ticket.pinned(version)
+        })??;
+        let (own, shared) = (key.to_string(), Arc::clone(reg));
+        lane.write(move |conn| {
+            Ticket::of(conn, &own).move_as(
+                conn,
+                &shared,
+                event::StepEvent::BuildIt,
+                Who::You,
+                pinned,
+                now,
+            )
+        })??;
+        run.build_session_in(lane, key)
     }
 
     pub(crate) fn shown(

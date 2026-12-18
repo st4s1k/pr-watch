@@ -38,6 +38,10 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** A check starts reading its first four repos together again, so it ends about 3 seconds sooner. The last release made it read the first repo alone.
 
+### Ticket buttons and the Jira moves list no longer hold up other saves
+
+- **Fixed** Ticket buttons and the Jira moves list no longer make every other save wait while Jira, git or a session answers.
+
 ### Buttons on a PR card no longer hold up other saves while GitHub answers
 
 - **Fixed** Post, Approve, Mark ready, Re-run, Reviewers, Send, Stop and Delete branch no longer make every other save wait while GitHub or a session answers.

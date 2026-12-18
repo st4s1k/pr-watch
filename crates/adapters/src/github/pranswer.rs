@@ -3,6 +3,7 @@ use prw_core::githost::{Keyed, PrBatch, RepoDocument};
 use prw_core::HostError;
 
 use super::mainruns::MainRunsAnswer;
+use super::prquery::THREADS_FIRST;
 use prw_types::prkey::PrNumber;
 use serde::de::Error as _;
 use serde::Deserialize;
@@ -130,6 +131,20 @@ impl PrAnswer {
             next,
             runs,
         })
+    }
+
+    pub fn long_threads(&self, numbers: &[PrNumber]) -> Vec<PrNumber> {
+        numbers
+            .iter()
+            .copied()
+            .filter(|number| {
+                self.batch
+                    .pulls
+                    .get(&format!("pr{number}"))
+                    .and_then(|node| node["reviewThreads"]["totalCount"].as_u64())
+                    .is_some_and(|total| total > THREADS_FIRST)
+            })
+            .collect()
     }
 
     pub fn batch(self, numbers: &[PrNumber]) -> PrBatch {

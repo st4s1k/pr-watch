@@ -8,15 +8,29 @@ use serde_json::{Map, Value};
 const AUTHOR: &str = "author { login __typename ... on User { name } }";
 const RUN_NODES: &str = "nodes { __typename ... on CheckRun { name detailsUrl startedAt completedAt status conclusion checkSuite { app { slug } workflowRun { workflow { name } } } } }";
 const RUN_PAGE_INFO: &str = "pageInfo { hasNextPage endCursor }";
+pub(super) const THREADS_FIRST: u64 = 20;
+const THREADS_ALL: u64 = 100;
 const OPEN_PAGE: &str = "query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) { pullRequests(states: [OPEN], first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { number } } } }";
 
 pub(super) struct PrQuery<'a> {
     numbers: &'a [PrNumber],
+    threads: u64,
 }
 
 impl<'a> PrQuery<'a> {
     pub fn of(numbers: &'a [PrNumber]) -> PrQuery<'a> {
-        PrQuery { numbers }
+        PrQuery {
+            numbers,
+            threads: THREADS_FIRST,
+        }
+    }
+
+    pub fn asking(self, threads: u64) -> PrQuery<'a> {
+        PrQuery { threads, ..self }
+    }
+
+    pub fn reread(self) -> PrQuery<'a> {
+        self.asking(THREADS_ALL)
     }
 
     pub fn open_numbers() -> &'static str {
@@ -33,7 +47,10 @@ impl<'a> PrQuery<'a> {
                 "k{at}: refs(refPrefix: \"refs/heads/\", query: $k{at}, first: 100) {{ nodes {{ name }} }} "
             );
         }
-        let parts: String = numbers.iter().map(|number| Self::part(*number)).collect();
+        let parts: String = numbers
+            .iter()
+            .map(|number| Self::part(*number, THREADS_FIRST))
+            .collect();
         format!(
             "query($owner: String!, $name: String!{declared}) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name target {{ oid }} }} mainRuns: ref(qualifiedName: \"refs/heads/main\") {{ target {{ oid ... on Commit {{ statusCheckRollup {{ contexts(first: 100) {{ {RUN_PAGE_INFO} {RUN_NODES} }} }} }} }} }} pullRequests(states: [OPEN], first: 100) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ number }} }} {parts}{branch_fields}}} }}"
         )
@@ -64,12 +81,12 @@ impl<'a> PrQuery<'a> {
         let parts: String = self
             .numbers
             .iter()
-            .map(|number| Self::part(*number))
+            .map(|number| Self::part(*number, self.threads))
             .collect();
         format!("query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name target {{ oid }} }} {parts}}} }}")
     }
 
-    fn part(number: PrNumber) -> String {
+    fn part(number: PrNumber, threads: u64) -> String {
         let conversation = Self::talk_fields();
         format!(
             "pr{number}: pullRequest(number: {number}) {{ number title body createdAt updatedAt headRefName baseRefName headRefOid isDraft merged mergedAt mergeCommit {{ oid }} \
@@ -80,7 +97,7 @@ impl<'a> PrQuery<'a> {
              ... on ReviewRequestedEvent {{ createdAt requestedReviewer {{ __typename ... on User {{ login }} ... on Team {{ slug }} }} }} \
              ... on ReviewRequestRemovedEvent {{ createdAt requestedReviewer {{ __typename ... on User {{ login }} ... on Team {{ slug }} }} }} }} }} \
              {conversation} \
-             reviewThreads(first: 100) {{ totalCount nodes {{ id isResolved isOutdated path line resolvedBy {{ login }} comments(first: 1) {{ totalCount nodes {{ \
+             reviewThreads(first: {threads}) {{ totalCount nodes {{ id isResolved isOutdated path line resolvedBy {{ login }} comments(first: 1) {{ totalCount nodes {{ \
              {AUTHOR} authorAssociation body url createdAt databaseId pullRequestReview {{ id }} }} }} \
              last: comments(last: 3) {{ totalCount nodes {{ databaseId {AUTHOR} authorAssociation body url createdAt }} }} }} }} \
              commits(last: 1) {{ totalCount nodes {{ commit {{ statusCheckRollup {{ contexts(first: 100) {{ totalCount nodes {{ __typename \

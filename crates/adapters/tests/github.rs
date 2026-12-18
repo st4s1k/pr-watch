@@ -1954,4 +1954,151 @@ mod github_owner_reviews {
         assert_eq!(doc.branches, ["feat/PRJ-1"]);
         assert_eq!(s_doc.github_seen().len(), 1);
     }
+
+    fn threaded(number: u64, total: u64, nodes: usize) -> Value {
+        let mut node = pr(number);
+        let first = node["reviewThreads"]["nodes"][0].clone();
+        node["reviewThreads"]["totalCount"] = json!(total);
+        node["reviewThreads"]["nodes"] = json!(vec![first; nodes]);
+        node
+    }
+
+    fn thread_count(batch: &prw_core::githost::PrBatch, number: u64) -> usize {
+        let one = batch
+            .prs
+            .iter()
+            .find(|one| one.key == PrNumber::new(number))
+            .expect("the PR");
+        one.result
+            .as_ref()
+            .expect("read")
+            .as_ref()
+            .expect("a PR")
+            .review_threads
+            .nodes
+            .len()
+    }
+
+    fn graphql_calls(s: &testkit::Sandbox) -> Vec<String> {
+        s.github_seen()
+            .into_iter()
+            .filter(|line| line.starts_with("POST graphql"))
+            .collect()
+    }
+
+    #[test]
+    fn a_pr_over_twenty_threads_is_read_again_with_a_hundred_and_one_under_is_not() {
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "has": ["reviewThreads(first: 100)"],
+             "body": prs(&[("pr7", threaded(7, 25, 25))])},
+            {"call": "POST graphql", "has": ["reviewThreads(first: 20)"],
+             "body": prs(&[("pr7", threaded(7, 25, 20)), ("pr8", threaded(8, 7, 7))])},
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let numbers = [PrNumber::new(7), PrNumber::new(8)];
+        let batch = host
+            .prs(&repo(), &numbers, Duration::from_secs(30))
+            .expect("the batch");
+        assert_eq!(thread_count(&batch, 7), 25);
+        assert_eq!(thread_count(&batch, 8), 7);
+        let seen = graphql_calls(&s);
+        assert_eq!(seen.len(), 2, "{seen:?}");
+        assert!(
+            seen[1].contains("pr7:") && !seen[1].contains("pr8:"),
+            "{}",
+            seen[1]
+        );
+
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "body": prs(&[("pr8", threaded(8, 7, 7))])},
+        ]));
+        let batch = host
+            .prs(&repo(), &[PrNumber::new(8)], Duration::from_secs(30))
+            .expect("the batch");
+        assert_eq!(thread_count(&batch, 8), 7);
+        assert_eq!(graphql_calls(&s).len(), 1);
+    }
+
+    #[test]
+    fn three_prs_over_twenty_threads_of_ten_share_one_more_call() {
+        let long = |number| threaded(number, 25, 20);
+        let full = |number| threaded(number, 25, 25);
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "has": ["reviewThreads(first: 100)"],
+             "body": prs(&[("pr1", full(1)), ("pr2", full(2)), ("pr3", full(3))])},
+            {"call": "POST graphql", "has": ["reviewThreads(first: 20)"],
+             "body": prs(&[("pr1", long(1)), ("pr2", long(2)), ("pr3", long(3))])},
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let numbers: Vec<PrNumber> = (1..=3).map(PrNumber::new).collect();
+        let batch = host
+            .prs(&repo(), &numbers, Duration::from_secs(30))
+            .expect("the batch");
+        assert!((1..=3).all(|number| thread_count(&batch, number) == 25));
+        assert_eq!(graphql_calls(&s).len(), 2);
+    }
+
+    #[test]
+    fn the_repo_document_reads_a_long_pr_again_and_keeps_the_rest_of_its_answer() {
+        let mut doc_repo = serde_json::Map::new();
+        doc_repo.insert(
+            "defaultBranchRef".into(),
+            json!({"name": "main", "target": {"oid": "bbbb111122223333444455556666777788889999"}}),
+        );
+        doc_repo.insert(
+            "pullRequests".into(),
+            json!({
+                "pageInfo": {"hasNextPage": false, "endCursor": null},
+                "nodes": [{"number": 7}, {"number": 8}]
+            }),
+        );
+        doc_repo.insert("pr7".into(), threaded(7, 25, 20));
+        doc_repo.insert("k0".into(), json!({"nodes": [{"name": "feat/PRJ-1"}]}));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "has": ["reviewThreads(first: 100)"],
+             "body": prs(&[("pr7", threaded(7, 25, 25))])},
+            {"call": "POST graphql", "has": ["pullRequests(states: [OPEN]"],
+             "body": {"data": {"repository": doc_repo}}},
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let key: prw_types::TicketKey = "PRJ-1".parse().unwrap();
+        let doc = host
+            .repo_document(
+                &repo(),
+                &[PrNumber::new(7)],
+                &[key],
+                Duration::from_secs(30),
+            )
+            .expect("repo document");
+        assert_eq!(thread_count(&doc.batch, 7), 25);
+        assert_eq!(doc.open, [PrNumber::new(7), PrNumber::new(8)]);
+        assert_eq!(doc.branches, ["feat/PRJ-1"]);
+        assert_eq!(graphql_calls(&s).len(), 2);
+    }
+
+    #[test]
+    fn a_failed_read_again_fails_the_call_and_never_gives_a_cut_pr() {
+        for failure in [
+            json!({"status": 403, "body": {"message": "API rate limit exceeded"}}),
+            json!({"drop": true}),
+        ] {
+            let mut again = json!({"call": "POST graphql", "has": ["reviewThreads(first: 100)"]});
+            again
+                .as_object_mut()
+                .expect("an entry")
+                .extend(failure.as_object().expect("a failure").clone());
+            let _s = testkit::Sandbox::answering(&json!([
+                again,
+                {"call": "POST graphql", "has": ["reviewThreads(first: 20)"],
+                 "body": prs(&[("pr7", threaded(7, 25, 20))])},
+            ]));
+            let github = GithubApi::new();
+            let host: &dyn prw_core::githost::GitHost = &github;
+            let out = host.prs(&repo(), &[PrNumber::new(7)], Duration::from_secs(30));
+            assert!(out.is_err(), "{failure}");
+        }
+    }
 }

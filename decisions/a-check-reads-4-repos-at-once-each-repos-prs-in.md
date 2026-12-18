@@ -23,3 +23,9 @@ repos one after another in 81 s with about 110 calls; "why not make each repo a 
 a new
 spoiler under it", "show inline and the open spoiler view, to analyze each segment" and "yes" to the full-panel
 picture.
+
+Then (2026-12-18): the Rust query has the review threads in it, 20 asked per PR. A PR with more is read again in the
+same check with 100, one query for all such PRs of the repo; a failed second read fails the repo's read as a failed
+batch does. A test counts the points of the query text by GitHub's formula (10 PRs at most 6; 100 threads cost 21,
+20 cost 5). Why: at 100 a day's checks passed the 5,000 points an hour. The dev chat added this; it is the topic
+github-calls-of-a-quiet-check.

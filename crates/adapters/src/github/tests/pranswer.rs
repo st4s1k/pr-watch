@@ -71,3 +71,30 @@ fn a_batch_with_no_default_branch_key_is_an_error() {
         .remove("defaultBranchRef");
     assert!(PrAnswer::read(&cut.to_string()).is_err());
 }
+
+fn long_answer(total: u64, nodes: usize) -> Value {
+    let mut node = Whole::pr();
+    node["number"] = json!(7);
+    let first = node["reviewThreads"]["nodes"][0].clone();
+    node["reviewThreads"]["totalCount"] = json!(total);
+    node["reviewThreads"]["nodes"] = json!(vec![first; nodes]);
+    json!({"data": {"repository": {"defaultBranchRef": {"name": "main"}, "pr7": node}}})
+}
+
+#[test]
+fn a_pr_with_more_threads_than_asked_is_named_and_not_read_as_whole() {
+    let numbers = [PrNumber::new(7)];
+    let text = long_answer(25, 20).to_string();
+    let answer = PrAnswer::read(&text).expect("the answer");
+    assert_eq!(answer.long_threads(&numbers), numbers.to_vec());
+    let batch = answer.batch(&numbers);
+    let why = batch.prs[0]
+        .result
+        .as_ref()
+        .expect_err("a cut read")
+        .to_string();
+    assert!(why.contains("20 of 25 nodes"), "{why}");
+    let short = long_answer(7, 7).to_string();
+    let answer = PrAnswer::read(&short).expect("the answer");
+    assert!(answer.long_threads(&numbers).is_empty());
+}

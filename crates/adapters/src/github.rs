@@ -210,6 +210,29 @@ impl GithubApi {
         Ok(all)
     }
 
+    fn read_long_threads(
+        &self,
+        repo: &Repo,
+        long: &[PrNumber],
+        batch: &mut PrBatch,
+        limit: Duration,
+    ) -> Result<(), Error> {
+        if long.is_empty() {
+            return Ok(());
+        }
+        let query = PrQuery::of(long).reread().text();
+        let out = self.graphql_within(repo, &query, Map::new(), limit)?;
+        let again = PrAnswer::read(&out)
+            .map_err(|why| Self::garbled(repo, why))?
+            .batch(long);
+        for one in again.prs {
+            if let Some(at) = batch.prs.iter_mut().find(|old| old.key == one.key) {
+                *at = one;
+            }
+        }
+        Ok(())
+    }
+
     fn main_runs_from(
         &self,
         repo: &Repo,
@@ -431,6 +454,7 @@ impl GitHost for GithubApi {
         let variables = PrQuery::document_variables(ticket_keys);
         let out = self.graphql_within(repo, &query, variables, limit)?;
         let read = PrAnswer::read(&out).map_err(|why| Self::garbled(repo, why))?;
+        let long = read.long_threads(numbers);
         let DocumentRead {
             mut doc,
             next,
@@ -438,6 +462,7 @@ impl GitHost for GithubApi {
         } = read
             .document(numbers, ticket_keys.len(), names)
             .map_err(|why| Self::garbled(repo, why))?;
+        self.read_long_threads(repo, &long, &mut doc.batch, limit)?;
         doc.main_runs = MainRuns(runs.and_then(|first| self.main_runs_from(repo, first, limit)));
         if let Some(cursor) = next {
             doc.open
@@ -451,7 +476,9 @@ impl GitHost for GithubApi {
         for chunk in numbers.chunks(PrBatch::SIZE) {
             let out = self.graphql_within(repo, &PrQuery::of(chunk).text(), Map::new(), limit)?;
             let read = PrAnswer::read(&out).map_err(|why| Self::garbled(repo, why))?;
-            let batch = read.batch(chunk);
+            let long = read.long_threads(chunk);
+            let mut batch = read.batch(chunk);
+            self.read_long_threads(repo, &long, &mut batch, limit)?;
             if all.main.is_empty() && !batch.main.is_empty() {
                 all.main = batch.main;
             }

@@ -63,3 +63,84 @@ fn a_page_of_runs_asks_the_commit_by_its_id_and_reads_from_a_cursor() {
     );
     assert_eq!(depths(&query).last(), Some(&0), "{query}");
 }
+
+fn arguments_ask(args: &str) -> Option<u64> {
+    ["first: ", "last: "].iter().find_map(|word| {
+        let at = args.find(word)?;
+        let digits: String = args[at + word.len()..]
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
+        digits.parse().ok()
+    })
+}
+
+fn points(query: &str) -> u64 {
+    let mut requests: u64 = 1;
+    let mut stack: Vec<u64> = vec![1];
+    let mut args = String::new();
+    let mut pending: Option<u64> = None;
+    let mut in_args = false;
+    for c in query.chars() {
+        let here = *stack.last().expect("a level");
+        match c {
+            '(' => {
+                in_args = true;
+                args.clear();
+            }
+            ')' => {
+                in_args = false;
+                pending = arguments_ask(&args);
+                if pending.is_some() {
+                    requests += here;
+                }
+            }
+            '{' => {
+                stack.push(here * pending.take().unwrap_or(1));
+            }
+            '}' => {
+                stack.pop();
+            }
+            other if in_args => args.push(other),
+            _ => {}
+        }
+    }
+    ((requests + 50) / 100).max(1)
+}
+
+fn numbers(count: u64) -> Vec<prw_types::PrNumber> {
+    (1..=count).map(prw_types::PrNumber::new).collect()
+}
+
+#[test]
+fn the_counter_gives_the_points_github_measured() {
+    let ten = numbers(10);
+    assert_eq!(points(&PrQuery::of(&ten).asking(100).text()), 21);
+    assert_eq!(points(&PrQuery::of(&ten).asking(20).text()), 5);
+    assert_eq!(points(&PrQuery::of(&ten).asking(10).text()), 3);
+    let one = numbers(1);
+    assert_eq!(points(&PrQuery::of(&one).asking(100).text()), 2);
+    assert_eq!(points(&PrQuery::of(&one).asking(20).text()), 1);
+}
+
+#[test]
+fn ten_prs_cost_at_most_six_points_in_a_batch_and_in_the_document() {
+    let ten = numbers(10);
+    assert!(points(&PrQuery::of(&ten).text()) <= 6);
+    let keys: Vec<prw_types::ticketkey::TicketKey> = (1..=13)
+        .map(|at| format!("PRJ-{at}").parse().unwrap())
+        .collect();
+    assert!(points(&PrQuery::document(&ten, &keys)) <= 6);
+}
+
+#[test]
+fn a_batch_asks_twenty_threads_and_the_read_again_asks_a_hundred() {
+    let one = numbers(1);
+    assert!(PrQuery::of(&one)
+        .text()
+        .contains("reviewThreads(first: 20)"));
+    assert!(PrQuery::of(&one)
+        .asking(100)
+        .text()
+        .contains("reviewThreads(first: 100)"));
+}

@@ -215,6 +215,15 @@ fn plugin_types(copy: &Path) {
     }
 }
 
+fn scan_npx(node: &Path) -> Result<PathBuf, Error> {
+    let dir = node.parent().unwrap_or(Path::new(""));
+    let npx = dir.join("npx");
+    if !npx.is_file() {
+        return Err(Error::Failed(format!("no npx in {}", dir.display())));
+    }
+    Ok(npx)
+}
+
 fn scan(
     copy: &Path,
     log: &Path,
@@ -223,13 +232,14 @@ fn scan(
     token: &str,
     guard: &mut Cleanup,
 ) -> Result<Option<bool>, Error> {
+    let npx = scan_npx(node)?;
     let out = File::create(log).at(log.display().to_string())?;
     let path = format!(
         "{}:{}",
         node.parent().unwrap_or(Path::new("")).display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let mut child: Child = Command::new("npx")
+    let mut child: Child = Command::new(&npx)
         .args([
             "--yes",
             "@sonar/scan@5.0.2",

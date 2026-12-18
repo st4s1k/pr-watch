@@ -51,7 +51,10 @@ impl Node {
             .into_iter()
             .chain(fixed)
             .chain(Self::nvm_nodes().into_iter().map(PathBuf::from));
-        found.filter(|p| p.is_file()).find(|p| Self::runs_ts(p))
+        found
+            .filter(|p| p.is_file())
+            .find(|p| Self::runs_ts(p))
+            .map(|p| std::fs::canonicalize(&p).unwrap_or(p))
     }
 }
 

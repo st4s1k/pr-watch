@@ -421,7 +421,7 @@ impl SonarWorld for Real {
             unsafe { libc::kill(child.id().cast_signed(), libc::SIGTERM) };
         });
         let note = ended.log.contains(STARTED).then(|| STARTED.to_string());
-        let said = Some(scan_error(&ended.log)).filter(|said| !said.is_empty());
+        let said = scan_said(&ended.log);
         match ended.status {
             _ if ended.timed_out => Scan {
                 failed: Some("the scan took more than 30 min".to_string()),
@@ -561,3 +561,17 @@ impl VendorWorld for Real {
         }
     }
 }
+
+fn scan_said(log: &str) -> Option<String> {
+    let body: String = log
+        .lines()
+        .filter(|line| line.trim() != STARTED)
+        .collect::<Vec<_>>()
+        .join("\n");
+    let said = scan_error(&body);
+    (!said.is_empty()).then_some(said)
+}
+
+#[cfg(test)]
+#[path = "tests/world.rs"]
+mod tests;

@@ -241,7 +241,7 @@ fn answer(
     log.push(request);
     drop(log);
     let Some(spec) = spec else {
-        crate::http::write_reply(
+        crate::http::HttpReply::write(
             &mut stream,
             "404 Not Found",
             "application/json",
@@ -261,7 +261,7 @@ fn answer(
         } else {
             path.to_path_buf()
         };
-        crate::http::wait_until(&mark);
+        crate::http::HttpReply::wait_until(&mark);
     }
     if let Some(ms) = plan.sleep_ms {
         thread::sleep(Duration::from_millis(ms));
@@ -274,7 +274,7 @@ fn answer(
     } else {
         with_status(plan.rest)
     };
-    crate::http::write_reply(
+    crate::http::HttpReply::write(
         &mut stream,
         &status,
         "application/json",

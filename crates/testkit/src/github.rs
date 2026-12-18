@@ -313,7 +313,7 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
             request.method,
             request.path.trim_start_matches('/')
         );
-        crate::http::write_reply(
+        crate::http::HttpReply::write(
             &mut stream,
             "404 Answer",
             "application/json",
@@ -327,7 +327,7 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
         return;
     }
     if let Some(name) = entry["until"].as_str() {
-        crate::http::wait_until(&world.with_file_name(name));
+        crate::http::HttpReply::wait_until(&world.with_file_name(name));
     }
     if let Some(ms) = entry["sleep_ms"].as_u64() {
         thread::sleep(Duration::from_millis(ms));
@@ -359,7 +359,7 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
     let cut = entry["cut_after_bytes"]
         .as_u64()
         .and_then(|bytes| usize::try_from(bytes).ok());
-    crate::http::write_reply(
+    crate::http::HttpReply::write(
         &mut stream,
         &format!("{status} Answer"),
         content_type,

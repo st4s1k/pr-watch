@@ -323,6 +323,99 @@ mod pushes {
             assert!(!resolved, "prw itself resolves no thread");
         }
 
+        #[test]
+        fn a_network_cut_in_the_middle_of_a_push_never_pushes_or_comments_twice() {
+            let (w, remote) = staged_world();
+            assert_eq!(
+                w.s.prw(&["reply", "orders", "167", "t-1", "Fixed: renamed it."])
+                    .code,
+                0
+            );
+            stage(&w.s, "fix.txt", "the fix\n");
+            let pr_open = node(
+                167,
+                "me",
+                TITLE,
+                &json!({"headRefOid": remote.head, "headRefName": BRANCH}),
+            );
+            w.s.world(
+                &json!({"answers": [
+                    common::ghworld::user("me"),
+                    common::ghworld::thread_quiet(),
+                    json!({
+                        "call": "POST graphql",
+                        "has": ["addPullRequestReviewThreadReply"],
+                        "body": {"data": {"addPullRequestReviewThreadReply": {"comment": {"id": "c-1"}}}},
+                        "cut_after_bytes": 12
+                    }),
+                    common::ghworld::open_list("acme/orders", &[167]),
+                    answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr_open)]).to_string()),
+                ]})
+                .to_string(),
+            );
+
+            let run = w.s.prw(&["fixes-staged", "orders", "167", "--json"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+            assert_eq!(run.json()["outcome"], "pushed");
+            let pushed = remote.branch_head(&w.s);
+            assert_ne!(pushed, remote.head);
+            assert_eq!(remote.over_main(&w.s), (1, TITLE.to_string()));
+            let reply_calls = || {
+                w.s.github_seen()
+                    .into_iter()
+                    .filter(|call| call.contains("addPullRequestReviewThreadReply"))
+                    .collect::<Vec<_>>()
+            };
+            let first_posts = reply_calls();
+            assert_eq!(first_posts.len(), 1, "{first_posts:?}");
+            let sent_json: Value = serde_json::from_str(
+                first_posts[0]
+                    .strip_prefix("POST graphql ")
+                    .expect("graphql body"),
+            )
+            .unwrap();
+            let sent_body = sent_json["variables"]["body"]
+                .as_str()
+                .expect("reply body")
+                .to_string();
+
+            let pr_after = node(
+                167,
+                "me",
+                TITLE,
+                &json!({"headRefOid": pushed, "headRefName": BRANCH}),
+            );
+            let thread_with_reply = answer(
+                &["api", "graphql"],
+                &["node(id: $thread)"],
+                &json!({"data": {"node": {"isResolved": false, "comments": {"nodes": [
+                    {"createdAt": "2020-01-01T00:00:00Z", "author": {"login": "ann"}, "body": "rename it"},
+                    {"createdAt": T1, "author": {"login": "me"}, "body": sent_body}
+                ]}}}})
+                .to_string(),
+            );
+            w.s.world(
+                &json!({"answers": [
+                    common::ghworld::user("me"),
+                    thread_with_reply,
+                    json!({
+                        "call": "POST graphql",
+                        "has": ["addPullRequestReviewThreadReply"],
+                        "body": {"data": {"addPullRequestReviewThreadReply": {"comment": {"id": "c-2"}}}}
+                    }),
+                    common::ghworld::open_list("acme/orders", &[167]),
+                    answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr_after)]).to_string()),
+                ]})
+                .to_string(),
+            );
+
+            let check = w.s.prw(&["check", "--once"]);
+            assert_eq!(check.code, 0, "{}", check.err);
+            assert_eq!(remote.branch_head(&w.s), pushed, "no second push");
+            assert_eq!(remote.over_main(&w.s), (1, TITLE.to_string()));
+            assert_eq!(reply_calls().len(), 1, "no second comment");
+        }
+
         fn staged_for_the_review(file: &str, text: &str) -> (World, Remote, PathBuf) {
             staged_before(file, text, |_| {})
         }

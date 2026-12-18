@@ -96,6 +96,7 @@ impl Mocks {
             });
         self.signed_in("me");
         self.checked_out("0000111");
+        self.git.expect_files().returning(|_, _| Ok(Vec::new()));
         self.reads.expect_state().return_const(PrState::Open);
         self.reads.expect_commits().returning(|_, _| {
             Ok(vec![prw_core::githost::CommitAuthor {

@@ -43,6 +43,7 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
         .expect_head()
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks.checked_out("0000111");
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks.reads.expect_commits().returning(|_, _| {
         Ok(vec![prw_core::githost::CommitAuthor {
             login: "me".parse().ok(),
@@ -125,6 +126,7 @@ fn a_rebase_succeeds_without_me_in_config() {
         .expect_head()
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks.checked_out("0000111");
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks.reads.expect_commits().returning(|_, _| {
         Ok(vec![prw_core::githost::CommitAuthor {
             login: "me".parse().ok(),

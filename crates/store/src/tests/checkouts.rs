@@ -536,11 +536,37 @@ fn the_leftovers_are_the_changed_files_off_the_head() {
     let head = "aaaa111".parse().unwrap();
     let old = "bbbb222".parse().unwrap();
     assert_eq!(
-        checkouts.leftovers(&Home::pr(), Some(&head)),
+        checkouts.leftovers(&Home::pr(), Some(&head), Leftovers::OffHead),
         ["b.txt", "notes.txt"]
     );
     assert_eq!(
-        checkouts.leftovers(&Home::pr(), Some(&old)),
+        checkouts.leftovers(&Home::pr(), Some(&old), Leftovers::OffHead),
         Vec::<String>::new()
     );
+    assert_eq!(
+        checkouts.leftovers(&Home::pr(), Some(&old), Leftovers::AnyHead),
+        ["b.txt", "notes.txt"]
+    );
+}
+
+#[test]
+fn ensure_at_the_own_head_keeps_staged_files() {
+    let home = Home::new("ensure-own-head");
+    home.cloned();
+    let place = home.worktree();
+    let mut git = MockGit::new();
+    git.expect_fetch().returning(|_, _| Ok(()));
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_head()
+        .returning(|_| Ok("aaaa111".parse().unwrap()));
+    git.expect_resolve()
+        .returning(|_, _| "aaaa111".parse().ok());
+    git.expect_files().never();
+    let branches = MockGitHost::new();
+    let head = "aaaa111".parse().unwrap();
+    let found = home
+        .checkouts(&git, &branches)
+        .ensure(&Home::repo(), &Home::pr(), "topic", Some(&head), false)
+        .unwrap();
+    assert_eq!(found, place);
 }

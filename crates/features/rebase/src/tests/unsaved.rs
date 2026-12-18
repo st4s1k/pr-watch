@@ -27,7 +27,8 @@ fn leftovers_off_the_head_block_a_rebase_with_no_session_there() {
         branches: &branches,
     };
     assert!(tree.blocks(&world.ctx(NOW), "cccc333"));
-    assert!(!tree.blocks(&world.ctx(NOW), "0000111"));
+    assert!(tree.blocks(&world.ctx(NOW), "0000111"));
     world.session(&place.to_string_lossy());
     assert!(!tree.blocks(&world.ctx(NOW), "cccc333"));
+    assert!(!tree.blocks(&world.ctx(NOW), "0000111"));
 }

@@ -26,6 +26,7 @@ fn under_a_merged_pr(found: Option<(u64, &'static str)>) -> Mocks {
         .git
         .expect_head()
         .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks
         .branches
         .expect_merged_under()
@@ -66,6 +67,7 @@ fn looked<T>(world: &mut World, mocks: &Mocks, look: impl FnOnce(&mut Ctx, &Reba
 fn a_pr_on_the_branch_of_a_merged_pr_of_yours_gets_main_as_its_base() {
     let mut world = stacked("retargeted", Pr::BehindMain);
     let mut mocks = under_a_merged_pr(Some((166, "aaaa166")));
+    mocks.git.expect_remote_head().returning(|_, _| Ok(None));
     base_set_to_main(&mut mocks);
     let found = looked(&mut world, &mocks, Under::stranded)
         .unwrap()
@@ -82,6 +84,8 @@ fn find_sets_main_as_the_base_of_a_pr_in_conflicts_under_a_merged_pr() {
     let mut world = stacked("find-conflicts", Pr::ConflictsWithMain);
     world.worktree();
     let mut mocks = under_a_merged_pr(Some((166, "aaaa166")));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
+    mocks.git.expect_remote_head().returning(|_, _| Ok(None));
     base_set_to_main(&mut mocks);
     let state_dir = world.state_dir.clone();
     let found = Under::find(&mut world.ctx(NOW), mocks.rebases(&state_dir), KEY).unwrap();
@@ -95,6 +99,7 @@ fn find_sets_main_as_the_base_of_a_pr_in_conflicts_under_a_merged_pr() {
 fn a_base_with_no_merged_pr_of_yours_is_never_changed() {
     let mut world = stacked("untouched", Pr::BehindMain);
     let mut mocks = under_a_merged_pr(None);
+    mocks.git.expect_remote_head().returning(|_, _| Ok(None));
     mocks.writes.expect_set_base().never();
     let found = looked(&mut world, &mocks, Under::stranded).unwrap();
     assert!(found.is_none());
@@ -141,6 +146,7 @@ fn a_failed_list_of_merged_prs_is_named() {
         .git
         .expect_head()
         .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks
         .branches
         .expect_merged_into()
@@ -154,4 +160,46 @@ fn a_failed_list_of_merged_prs_is_named() {
         "{}",
         why.line
     );
+}
+
+#[test]
+fn a_base_branch_that_lives_on_after_its_pr_merged_is_kept() {
+    let mut world = stacked("lives-on", Pr::BehindMain);
+    let mut mocks = under_a_merged_pr(Some((166, "aaaa166")));
+    mocks
+        .git
+        .expect_remote_head()
+        .withf(|_, branch| branch == PARENT)
+        .returning(|_, _| Ok("aaaa166".parse().ok()));
+    mocks
+        .writes
+        .expect_set_base()
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let found = looked(&mut world, &mocks, Under::stranded).unwrap();
+    assert_eq!(world.pictured(KEY).base, PARENT);
+    assert!(found.is_none());
+}
+
+#[test]
+fn a_failed_remote_head_keeps_the_base_until_the_next_check_answers() {
+    let mut world = stacked("remote-head-err", Pr::BehindMain);
+    let mut first = under_a_merged_pr(Some((166, "aaaa166")));
+    first
+        .git
+        .expect_remote_head()
+        .withf(|_, branch| branch == PARENT)
+        .returning(|_, _| Err(prw_core::git::Failed::Said("network".into())));
+    first.writes.expect_set_base().never();
+    let why = looked(&mut world, &first, Under::stranded).err().unwrap();
+    assert!(why.line.contains("no answer about"), "{}", why.line);
+    assert_eq!(world.pictured(KEY).base, PARENT);
+
+    let mut second = under_a_merged_pr(Some((166, "aaaa166")));
+    second.git.expect_remote_head().returning(|_, _| Ok(None));
+    base_set_to_main(&mut second);
+    let found = looked(&mut world, &second, Under::stranded)
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.number, prw_types::PrNumber::new(166));
+    assert_eq!(world.pictured(KEY).base, "main");
 }

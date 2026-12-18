@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A rebase checks the folder and base branch first
+
+- **Fixed** A rebase now moves a PR with leftover files at its own head to Your call at once. Keep and Set aside appear in the card menu.
+- **Fixed** Auto-rebase now keeps a PR's base branch when that branch still exists on the remote after its PR merged.
+- **Fixed** A PR in Your call for leftover files now moves back to Fixing or Behind main once the files are gone.
+
 ### A network drop is told once, where the answer comes in
 - **Changed** Nothing changes for you in normal use. Each adapter now sets the network status
   once instead of six readers parsing error text.

@@ -50,6 +50,12 @@ pub fn require_clean(git: &dyn Git, place: &Path, live: bool) -> Result<(), Chec
     Ok(())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Leftovers {
+    OffHead,
+    AnyHead,
+}
+
 #[derive(Clone, Copy)]
 pub struct Checkouts<'a> {
     state: &'a StateDir,
@@ -205,14 +211,28 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    pub fn leftovers(&self, pr: &PrKey, head: Option<&CommitSha>) -> Vec<String> {
+    pub fn leftovers_checked(
+        &self,
+        pr: &PrKey,
+        head: Option<&CommitSha>,
+        scope: Leftovers,
+    ) -> Result<Vec<String>, Failed> {
         let place = self.state.pr_worktree(pr);
-        if !place.join(".git").exists()
-            || head.is_some_and(|head| self.git.head(&place).is_ok_and(|at| at == *head))
-        {
-            return Vec::new();
+        if !place.join(".git").exists() {
+            return Ok(Vec::new());
         }
-        self.git.files(&place, Files::Changed).unwrap_or_default()
+        if scope == Leftovers::OffHead {
+            if let Some(head) = head {
+                if self.git.head(&place)? == *head {
+                    return Ok(Vec::new());
+                }
+            }
+        }
+        self.git.files(&place, Files::Changed)
+    }
+
+    pub fn leftovers(&self, pr: &PrKey, head: Option<&CommitSha>, scope: Leftovers) -> Vec<String> {
+        self.leftovers_checked(pr, head, scope).unwrap_or_default()
     }
 
     fn held(

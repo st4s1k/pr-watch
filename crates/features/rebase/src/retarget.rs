@@ -43,6 +43,17 @@ impl Under {
         if picture.base.is_empty() || picture.base == default {
             return Ok(None);
         }
+        let remote = git.remote_head(folder, &picture.base).map_err(|why| {
+            refused(format!(
+                "{}: no answer about {}: {}",
+                picture.key,
+                picture.base,
+                prw_core::git::said(why)
+            ))
+        })?;
+        if remote.is_some() {
+            return Ok(None);
+        }
         let found = branches
             .merged_under(repo, &picture.base, &default)
             .map_err(|why| {

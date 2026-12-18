@@ -76,6 +76,14 @@ fn a_your_call_for_real_leftover_files_is_left_alone_by_the_check() {
     let mut mocks = Mocks::default();
     mocks.git.expect_rebasing().returning(|_| false);
     mocks.git.expect_rebase_abort().never();
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
+    mocks
+        .git
+        .expect_files()
+        .returning(|_, _| Ok(vec!["src/a.rs".into()]));
 
     sent_on(&mut world, &mocks);
 
@@ -146,4 +154,102 @@ fn a_your_call_that_only_a_stopped_rebase_caused_is_left_at_the_next_check_with_
 
     assert_eq!(world.state(), Pr::Fixing);
     assert_eq!(world.sessions().len(), 1);
+}
+
+#[test]
+fn a_your_call_for_fix_leftovers_moves_to_fixing_once_the_folder_is_clean() {
+    let mut world = in_your_call("fix-clean");
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
+    mocks
+        .git
+        .expect_resolve()
+        .returning(|_, _| "aaaa111".parse().ok());
+    mocks.git.expect_detach().returning(|_, _| Ok(()));
+
+    sent_on(&mut world, &mocks);
+    sent_on(&mut world, &mocks);
+
+    assert_eq!(world.state(), Pr::Fixing);
+    let events = world.events_of(prw_pr::engine::PR, KEY);
+    assert_eq!(events.iter().filter(|e| *e == "fix_again").count(), 1);
+}
+
+#[test]
+fn a_your_call_for_rebase_leftovers_moves_to_behind_main_once_the_folder_is_clean() {
+    let mut world = World::holding("rebase-clean", Pr::BehindMain, picture());
+    world.enter(
+        Pr::YourCall,
+        &format!("{REBASE_STOPPED}: {UNSAVED} in the folder"),
+    );
+    let pr: PrKey = KEY.parse().unwrap();
+    let place = world.state_dir.pr_worktree(&pr);
+    std::fs::create_dir_all(place.join(".git")).unwrap();
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks.git.expect_fetch().never();
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
+
+    sent_on(&mut world, &mocks);
+
+    assert_eq!(world.state(), Pr::BehindMain);
+}
+
+#[test]
+fn a_your_call_for_leftovers_moves_on_after_your_own_push_to_a_new_head() {
+    let mut world = in_your_call("own-push");
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("aaaa111".parse().unwrap()));
+    mocks
+        .git
+        .expect_resolve()
+        .returning(|_, _| "aaaa111".parse().ok());
+
+    sent_on(&mut world, &mocks);
+
+    assert_eq!(world.state(), Pr::Fixing);
+}
+
+#[test]
+fn a_git_error_or_live_session_keeps_the_leftover_call() {
+    let mut err_world = in_your_call("git-err");
+    let mut err_mocks = Mocks::default();
+    err_mocks.git.expect_rebasing().returning(|_| false);
+    err_mocks
+        .git
+        .expect_head()
+        .returning(|_| Err(prw_core::git::Failed::Said("broken".into())));
+    sent_on(&mut err_world, &err_mocks);
+    assert_eq!(err_world.state(), Pr::YourCall);
+
+    let mut live_world = in_your_call("live-session");
+    let pr: PrKey = KEY.parse().unwrap();
+    let place = live_world.state_dir.pr_worktree(&pr);
+    let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
+    let session = prw_sessions::record::Record {
+        kind: prw_core::session::Kind::Fix,
+        pr: KEY.into(),
+        host: Some(sid.clone()),
+        folder: place.to_string_lossy().into_owned(),
+        ..prw_sessions::record::Record::new(sid)
+    };
+    prw_sessions::record::Record::claim(&mut live_world.conn, &session, false).unwrap();
+    let mut live_mocks = Mocks::default();
+    live_mocks.git.expect_rebasing().returning(|_| false);
+    live_mocks.git.expect_files().never();
+    sent_on(&mut live_world, &live_mocks);
+    assert_eq!(live_world.state(), Pr::YourCall);
 }

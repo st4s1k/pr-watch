@@ -255,7 +255,7 @@ impl State for Pr {
                     &[
                         link(PrEvent::FixAgain, Pr::Fixing, YOU_OR_APP),
                         link(PrEvent::ReviewAgain, Pr::InReview, YOU),
-                        link(PrEvent::RebaseAgain, Pr::BehindMain, YOU),
+                        link(PrEvent::RebaseAgain, Pr::BehindMain, YOU_OR_APP),
                         link(PrEvent::CheckAgain, Pr::CheckFailing, YOU),
                     ]
                 }
@@ -363,8 +363,12 @@ impl State for Pr {
             for fact in Fact::ALL {
                 let to = from.target(fact);
                 let wanted = from.answer(fact).moves() || Job::of(from).is_some();
-                let allowed =
-                    to != from && !def(to).end && (from, to) != (Pr::MergeRefused, Pr::Merging);
+                let allowed = to != from
+                    && !def(to).end
+                    && !matches!(
+                        (from, to),
+                        (Pr::MergeRefused, Pr::Merging) | (Pr::YourCall, Pr::BehindMain)
+                    );
                 if wanted && allowed && !tos.contains(&to) {
                     tos.push(to);
                 }

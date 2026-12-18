@@ -1,4 +1,4 @@
-use prw_core::git::Git;
+use prw_core::git::{said, Files, Git};
 use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
+use prw_core::GitError;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
@@ -15,7 +16,8 @@ use prw_push::checkout::Checkout;
 use prw_push::stopped::Stopped;
 use prw_push::yourcall::YourCall;
 use prw_sessions::{owner::Owner, record::Record};
-use prw_store::checkouts::{Checkouts, REBASE_STOPPED};
+use prw_store::checkouts::{Checkouts, Leftovers, REBASE_STOPPED};
+use prw_store::CheckoutsError;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -157,13 +159,26 @@ impl Worktree<'_> {
     fn has_leftovers(&self, head: &str) -> bool {
         let checkouts = Checkouts::new(self.state_dir, self.git, self.branches);
         !checkouts
-            .leftovers(self.pr, head.parse().ok().as_ref())
+            .leftovers(self.pr, head.parse().ok().as_ref(), Leftovers::AnyHead)
             .is_empty()
     }
 
     pub fn ensure(&self, ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<PathBuf, Error> {
         let found = Checkout::of(self.state_dir, self.git, self.branches)
             .ensure(ctx, repo, self.pr, picture)
+            .and_then(|place| {
+                if !picture.staged.fixes && Checkout::session_in(ctx, &place).is_none() {
+                    let dirty = self.git.files(&place, Files::Changed).map_err(|why| {
+                        prw_push::Error::Checkouts(GitError::Git(said(why)).into())
+                    })?;
+                    if !dirty.is_empty() {
+                        return Err(prw_push::Error::Unsaved(
+                            CheckoutsError::Unsaved(place).to_string(),
+                        ));
+                    }
+                }
+                Ok(place)
+            })
             .map_err(Error::Push);
         let Err(err @ Error::Push(prw_push::Error::Unsaved(_))) = &found else {
             return found;

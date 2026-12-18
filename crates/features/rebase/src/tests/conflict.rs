@@ -132,6 +132,7 @@ fn a_conflict_git_replays_clean_ends_with_no_session() {
         .git
         .expect_head()
         .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks
         .branches
         .expect_merged_into()

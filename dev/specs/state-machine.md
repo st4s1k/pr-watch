@@ -178,7 +178,8 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
 - A rebase stopped in the PR's folder is never leftover files (2026-11-11). The PR's checkout gives it up before any
   session starts there, unless a live session works in the folder. A PR in Your call because fix starts met one goes
   back to Fixing at the next check, with no press (Your call, `fix_again`, app). Its fix job is new, so its count of
-  starts begins again. Real leftover files stay in Your call for Keep or Set aside.
+  starts begins again. Real leftover files stay in Your call for Keep or Set aside, and leave at the next check once the
+  files are gone (fix blocked to Fixing, `fix_again`, app; rebase blocked to Behind main, `rebase_again`, app).
 - Try the fix again (2026-11-15): on the call row of a check session, you move the PR from Your call to Check failing
   (`check_again`, you), and the ended check session is taken up again in its own conversation. A Your call made only by
   the check session's call leaves once no required check is red or running at the head, to where the picture says (app).

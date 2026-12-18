@@ -6,9 +6,10 @@ use prw_core::githost::GitHost;
 use prw_core::session::Kind;
 use prw_pr::engine::Beats;
 use prw_pr::items::PrItem;
+use prw_pr::pr::Pr;
 use prw_sessions::owner::{Looked, Owner};
 use prw_sessions::record::Record;
-use prw_store::checkouts::Checkouts;
+use prw_store::checkouts::{Checkouts, Leftovers, REBASE_STOPPED, UNSAVED};
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock::stamp;
@@ -201,7 +202,17 @@ impl Lines {
         if live.iter().any(|one| Path::new(&one.folder) == place) {
             return Vec::new();
         }
-        checkouts.leftovers(&pr_key, head.parse().ok().as_ref())
+        let staged = card["staged"].as_bool().unwrap_or(false);
+        let why = card["why"].as_str().unwrap_or_default();
+        let rebase_call = card["state"].as_str() == Some(Pr::YourCall.id())
+            && why.starts_with(REBASE_STOPPED)
+            && why.contains(UNSAVED);
+        let scope = if rebase_call && !staged {
+            Leftovers::AnyHead
+        } else {
+            Leftovers::OffHead
+        };
+        checkouts.leftovers(&pr_key, head.parse().ok().as_ref(), scope)
     }
 
     fn check_words(conn: &Db, key: &str, who: &str) -> Value {
@@ -304,7 +315,7 @@ impl Lines {
             .as_ref()
             .map_or("your session", |one| one.id.as_str());
         let threads = Self::check_words(conn, &key, who);
-        if told.is_none() && work.is_empty() {
+        if told.is_none() && work.is_empty() && leftovers.is_empty() {
             return Ok(json!({"owners": owners, "tell": null, "threads": threads}));
         }
         let tell = json!({

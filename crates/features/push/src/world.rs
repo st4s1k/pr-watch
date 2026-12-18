@@ -72,7 +72,14 @@ impl WorldOf<'_> {
                 .then(|| self.git.head(&folder).ok())
                 .flatten()
                 .map(|sha| sha.to_string()),
-            unsaved: self.checkouts.leftovers(self.pr, head.as_ref()).len(),
+            unsaved: self
+                .checkouts
+                .leftovers(
+                    self.pr,
+                    head.as_ref(),
+                    prw_store::checkouts::Leftovers::OffHead,
+                )
+                .len(),
         }
     }
 }

@@ -207,3 +207,54 @@ fn a_check_leaves_the_folder_of_a_live_conflict_session_alone() {
         "the solved commits left the folder while their push still ran"
     );
 }
+
+#[test]
+fn staged_files_at_the_prs_own_head_ask_you_at_once() {
+    let mut world = behind("staged-at-head", Pr::BehindMain);
+    auto_rebasing(&world);
+    let mut mocks = pushes_nothing();
+    mocks.signed_in("me");
+    mocks.checked_out("0000111");
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks
+        .git
+        .expect_files()
+        .returning(|_, _| Ok(vec!["src/a.rs".into()]));
+    mocks.git.expect_rebasing_from().returning(|_| None);
+    mocks.git.expect_merging().returning(|_| false);
+    mocks.reads.expect_commits().returning(|_, _| Ok(vec![]));
+    mocks.git.expect_rebase_onto().returning(|_, _, _| {
+        Err(prw_core::git::Failed::Said(
+            "error: cannot rebase: Your index contains uncommitted changes.".into(),
+        ))
+    });
+    acted(&mut world, &mocks, NOW);
+    acted(&mut world, &mocks, NOW + 120);
+    assert_eq!(world.state(KEY), Pr::YourCall);
+}
+
+#[test]
+fn staged_files_at_the_prs_own_head_never_call_rebase_onto_and_stay_your_call() {
+    let mut world = behind("staged-at-head-no-loop", Pr::BehindMain);
+    auto_rebasing(&world);
+    let mut mocks = pushes_nothing();
+    mocks.signed_in("me");
+    mocks.checked_out("0000111");
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks
+        .git
+        .expect_files()
+        .returning(|_, _| Ok(vec!["src/a.rs".into()]));
+    mocks.git.expect_rebasing_from().returning(|_| None);
+    mocks.git.expect_rebase_onto().never();
+    acted(&mut world, &mocks, NOW);
+    assert_eq!(world.state(KEY), Pr::YourCall);
+    acted(&mut world, &mocks, NOW + 120);
+    assert_eq!(world.state(KEY), Pr::YourCall);
+}

@@ -34,6 +34,7 @@ fn looks(head: &'static str) -> Mocks {
         .git
         .expect_head()
         .returning(move |_| Ok(head.parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks.git.expect_count().returning(|_, _, _| Ok(1));
     mocks
 }
@@ -71,6 +72,7 @@ fn the_word_with_ask_says_what_a_rebase_would_do() {
         .git
         .expect_head()
         .returning(|_| Ok("1234567890".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks
         .git
         .expect_resolve()
@@ -271,6 +273,33 @@ fn rebase_now_on_real_leftover_files_refuses_at_its_question_and_its_press_and_m
 }
 
 #[test]
+fn rebase_now_on_leftover_files_at_the_own_head_refuses_at_its_question_and_its_press() {
+    let mut world = behind("leftovers-own-head", Pr::BehindMain, true);
+    let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_default_branch()
+        .returning(|_| "main".into());
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks
+        .git
+        .expect_files()
+        .withf(|_, which| *which == Files::Changed)
+        .returning(|_, _| Ok(vec!["src/a.rs".into()]));
+    mocks.git.expect_push_leased().never();
+    for ask in [true, false] {
+        let (ok, got) = press(&mut world, &mocks, &[KEY], ask);
+        assert!(!ok, "{got}");
+        assert_eq!(message(&got), LEFTOVERS);
+    }
+    assert_eq!(world.state(KEY), Pr::BehindMain);
+}
+
+#[test]
 fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsaved_changes() {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
@@ -333,6 +362,11 @@ fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsave
     mocks
         .git
         .expect_files()
+        .withf(|_, which| *which == Files::Changed)
+        .returning(|_, _| Ok(Vec::new()));
+    mocks
+        .git
+        .expect_files()
         .withf(|_, which| *which == Files::Unmerged)
         .returning(|_, _| Ok(vec!["b.txt".into()]));
     mocks
@@ -368,6 +402,7 @@ fn a_press_refused_in_conflicts_with_main_names_who_holds_the_pr() {
         .git
         .expect_head()
         .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks.git.expect_resolve().returning(|_, name| match name {
         UPSTREAM => "aaaa111".parse().ok(),
         _ => "0000111".parse().ok(),

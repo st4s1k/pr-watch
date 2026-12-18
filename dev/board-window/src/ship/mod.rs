@@ -84,10 +84,14 @@ pub fn wait_for_room(clock: &dyn Clock, release: &dyn ShipRelease, sha: &str) {
         "  {} waits, {full}: checked again when there is room",
         short(sha)
     ));
+    crate::standing::update_current(|s, now| {
+        s.set_wait(crate::standing::WaitWhy::DiskFull, None, now);
+    });
     DiskFull::wait(|seconds| {
         clock.sleep(seconds);
         release.disk_free()
     });
+    crate::standing::update_current(|s, now| s.clear_wait(now));
 }
 
 pub fn short(sha: &str) -> String {

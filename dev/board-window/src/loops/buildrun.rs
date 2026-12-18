@@ -18,6 +18,7 @@ use crate::reader::items::same_title;
 use crate::reader::parts::Parts;
 use crate::session::End;
 use crate::ship::{short, Replayed};
+use crate::standing::{Stage, Stop, WaitWhy};
 
 pub const NET_WAIT: u64 = 300;
 pub const LONGEST_NET_WAIT: u64 = 3600;
@@ -159,6 +160,7 @@ impl<'a> Run<'a> {
         if self.parks < MOST_PARKS {
             return true;
         }
+        self.pass.standing_stop(Stop::Error);
         self.pass.say("stopping: two items parked in a row");
         false
     }
@@ -167,6 +169,7 @@ impl<'a> Run<'a> {
         if !self.shipping {
             return true;
         }
+        self.pass.standing_stage(Stage::Idle, "");
         let shipped = self.ship.shipped();
         self.shipping = false;
         self.batch.parts_left = false;
@@ -205,6 +208,7 @@ impl<'a> Run<'a> {
                 } else {
                     "the item being tested failed"
                 };
+                self.pass.standing_stop(Stop::Error);
                 self.pass.say(&format!("stopping: {why}"));
                 return false;
             }
@@ -336,6 +340,7 @@ impl<'a> Run<'a> {
         if let Some(count) = self.sessions.over() {
             return Err(if self.finish(false) {
                 self.sessions.leave();
+                self.pass.standing_stop(Stop::Done);
                 self.pass.say(&format!(
                     "stopped: the lane's workers went down to {count}; this one ends"
                 ));
@@ -392,7 +397,9 @@ impl<'a> Run<'a> {
             if queued > 0 {
                 let queue = self.queue;
                 return Err(self.wait(|pass| {
+                    pass.standing_wait(Some(WaitWhy::Hold), None);
                     Nap::stop(pass, IDLE_WAIT, &mut |_| queue.first_lifted().is_some());
+                    pass.standing_wait(None, None);
                 }));
             }
         }
@@ -528,6 +535,7 @@ impl<'a> Run<'a> {
             pick.title,
             short(&parked)
         ));
+        self.pass.standing_stage(Stage::Build, &pick.title);
         self.queue.turn(&pick.title);
         if !self.ship_ready(&moved, &pick.title, &pick.text, lifted) {
             return Some(STOPPING);
@@ -564,6 +572,7 @@ impl<'a> Run<'a> {
             if self.held {
                 return Next::Again;
             }
+            self.pass.standing_stop(Stop::NoProgress);
             self.pass.say(&format!(
                 "no progress on \"{}\" twice: stopping",
                 pick.title
@@ -633,6 +642,7 @@ impl<'a> Run<'a> {
                 ""
             }
         ));
+        self.pass.standing_stage(Stage::Build, &pick.title);
         self.queue.turn(&pick.title);
         let Some(end) = PlanBuild::run(&mut OneItem {
             pass: self.pass,
@@ -645,8 +655,10 @@ impl<'a> Run<'a> {
             base: &from,
             batch: &batch,
         }) else {
+            self.pass.standing_stage(Stage::Idle, "");
             return Next::Again;
         };
+        self.pass.standing_stage(Stage::Idle, "");
         self.ship.sweep("used");
         self.ended(&end, &pick, from, &batch, lifted.is_some())
     }
@@ -780,6 +792,7 @@ impl<'a> Run<'a> {
             }
         } else {
             if self.finish(false) {
+                self.pass.standing_stop(Stop::Error);
                 self.pass.say("stopping: the build session did not finish");
             }
             self.keep_item.clear();
@@ -884,6 +897,16 @@ impl<'a> Run<'a> {
         self.start = from;
         self.built.again();
         if !end.stopped {
+            let why = if end.limited {
+                WaitWhy::Room
+            } else if end.cutoff.credit {
+                WaitWhy::CreditUsedUp
+            } else if end.cutoff.login {
+                WaitWhy::Login
+            } else {
+                WaitWhy::Network
+            };
+            self.pass.standing_wait(Some(why), None);
             Nap::of(
                 self.pass,
                 if end.limited {
@@ -894,6 +917,7 @@ impl<'a> Run<'a> {
                     self.net_wait
                 },
             );
+            self.pass.standing_wait(None, None);
             if !end.limited && !end.cutoff.login {
                 self.net_wait = (self.net_wait * 2).min(LONGEST_NET_WAIT);
             }

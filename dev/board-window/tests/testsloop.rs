@@ -1772,3 +1772,42 @@ fn a_finished_windows_test_run_of_the_same_commit_is_not_taken_for_the_release_s
         "{suite:?}"
     );
 }
+
+#[test]
+fn release_suite_restores_release_stage_and_tests_job_restores_idle() {
+    use prw_dev::standing::{self, Stage, Standing};
+
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("suite-stage-{}", std::process::id()));
+    let _ = fs::create_dir_all(&dir);
+    let release_path = dir.join("standing-queue-ship.json");
+    Standing::new("queue", "queue", Stage::Release, standing::now_seconds())
+        .write(&release_path)
+        .unwrap();
+    {
+        let _scope = standing::scope(release_path.clone(), true);
+        let mut w = made();
+        w.actions_suite_result = Some(ActionsSuite::Passed {
+            tests: 10,
+            log: String::new(),
+        });
+        let _ = TestsJob::try_actions_suite(&mut w, "abc1234def");
+        assert_eq!(Standing::read(&release_path).unwrap().stage, Stage::Release);
+    }
+
+    let job_path = dir.join("standing-tests.json");
+    Standing::new("tests", "tests", Stage::Idle, standing::now_seconds())
+        .write(&job_path)
+        .unwrap();
+    {
+        let _scope = standing::scope(job_path.clone(), true);
+        let mut w = made();
+        w.actions_suite_result = Some(ActionsSuite::Passed {
+            tests: 10,
+            log: String::new(),
+        });
+        let _ = TestsJob::try_actions_suite(&mut w, "abc1234def");
+        assert_eq!(Standing::read(&job_path).unwrap().stage, Stage::Idle);
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

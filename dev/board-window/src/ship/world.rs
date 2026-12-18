@@ -150,7 +150,9 @@ impl Real {
             crate::queue::pictures::Waits::end_file(&DevHome::of(&self.q.tools).join("state"), id);
         let repo = self.q.branch.repo.display().to_string();
         let end_path = end.display().to_string();
-        self.own_part(&["session", "mockup", &repo, &end_path, brief])
+        let mut cmd = self.own_part(&["session", "mockup", &repo, &end_path, brief]);
+        cmd.env_remove(crate::standing::ENV_FILE);
+        cmd
     }
 
     pub fn draw_again(&self, id: &str, brief: &str) -> bool {
@@ -177,6 +179,13 @@ impl Real {
     pub(crate) fn say_disk_waits(&self) {
         let (tools, tag, loud) = (self.q.tools.clone(), self.lane.tag.clone(), self.loud);
         crate::buildsdisk::BuildsDisk::say_waits_through(move |line| {
+            if line.contains(crate::buildsdisk::COMPACT_WAIT) {
+                crate::standing::update_current(|s, now| {
+                    s.set_wait(crate::standing::WaitWhy::BuildsCompact, None, now);
+                });
+            } else if line.contains(crate::ship::hold::TURN) {
+                crate::standing::update_current(|s, now| s.clear_wait(now));
+            }
             Self::line_out(&tools, &tag, line, loud);
         });
     }

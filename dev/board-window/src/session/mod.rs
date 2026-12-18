@@ -49,6 +49,7 @@ use crate::reader::quota::Quota;
 use crate::reader::settings::{Source, JOBS, JOB_SETTINGS};
 use crate::reader::sources::{Pool, Step};
 use crate::reader::when::When;
+use crate::standing::{self, WaitWhy};
 use agy::Agy;
 use chain::{Chain, ChainSources};
 use clock::Clock;
@@ -123,6 +124,7 @@ struct QuotaPick {
     why: String,
     gated: Gated,
     sub_passed_for_week: bool,
+    last_wait: Option<(sourcepick::WaitWhy, Option<i64>)>,
 }
 
 impl QuotaPick {
@@ -134,6 +136,7 @@ impl QuotaPick {
             why: String::new(),
             gated: Gated::No,
             sub_passed_for_week: false,
+            last_wait: None,
         }
     }
 
@@ -141,6 +144,7 @@ impl QuotaPick {
         self.why.clear();
         self.gated = Gated::No;
         self.sub_passed_for_week = false;
+        self.last_wait = None;
     }
 }
 
@@ -636,6 +640,7 @@ impl<'a> Session<'a> {
                     .unwrap_or(chain.steps.len()),
             };
             if at < chain.steps.len() {
+                standing::update_current(|s, now| s.clear_wait(now));
                 if chain.quota.sub_passed_for_week && chain.steps.get(at) == Some(&Step::Api) {
                     self.state
                         .say("  the Claude week is full: the session goes on to the API credit");
@@ -723,6 +728,14 @@ impl<'a> Session<'a> {
             }
             chain.told = Some(SessionSpan::room_wait(label));
         }
+        let (wait_why, wait_until) = if job_week_only {
+            (WaitWhy::WeekFull, None)
+        } else if let Some((why, until)) = chain.quota.last_wait {
+            (WaitWhy::from_source_pick(why), until)
+        } else {
+            (WaitWhy::Room, None)
+        };
+        standing::update_current(|s, now| s.set_wait(wait_why, wait_until, now));
         self.clock.sleep(ROOM_LOOK);
         if chain.walk.waits(chain.masters) {
             chain.masters = self.sources.masters();
@@ -1165,11 +1178,17 @@ impl<'a> Session<'a> {
             quota.gated = Gated::Other;
         }
         match decision.pick {
-            Pick::Picked { step, .. } => steps
-                .iter()
-                .enumerate()
-                .position(|(i, s)| !tried.get(i).copied().unwrap_or(false) && *s == step),
-            Pick::Waits { .. } => None,
+            Pick::Picked { step, .. } => {
+                quota.last_wait = None;
+                steps
+                    .iter()
+                    .enumerate()
+                    .position(|(i, s)| !tried.get(i).copied().unwrap_or(false) && *s == step)
+            }
+            Pick::Waits { why, until, .. } => {
+                quota.last_wait = Some((why, until));
+                None
+            }
         }
     }
 

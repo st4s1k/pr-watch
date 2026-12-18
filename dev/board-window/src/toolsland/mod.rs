@@ -196,11 +196,18 @@ impl ToolsLand<'_> {
                     } else {
                         "  the API credit ran out in the short session: again in 30 min".to_string()
                     });
+                    let why = if end.limited {
+                        crate::standing::WaitWhy::Room
+                    } else {
+                        crate::standing::WaitWhy::CreditUsedUp
+                    };
+                    crate::standing::update_current(|s, now| s.set_wait(why, None, now));
                     self.clock.sleep(if end.limited {
                         end.limit_wait.seconds
                     } else {
                         CUT_WAIT
                     });
+                    crate::standing::update_current(|s, now| s.clear_wait(now));
                 }
                 settled = true;
             }
@@ -244,10 +251,14 @@ impl ToolsLand<'_> {
         let note = format!("{full}: checked again when there is room");
         self.run.say(&format!("  {note}"));
         self.run.flight(&["check", "--note", &note]);
+        crate::standing::update_current(|s, now| {
+            s.set_wait(crate::standing::WaitWhy::DiskFull, None, now);
+        });
         DiskFull::wait(|seconds| {
             self.clock.sleep(seconds);
             self.run.disk_free()
         });
+        crate::standing::update_current(|s, now| s.clear_wait(now));
     }
 
     fn check_failed(&self, log: &str) -> Result<(), CheckFailed> {
@@ -274,7 +285,11 @@ impl ToolsLand<'_> {
                     wait / 60
                 ));
             }
+            crate::standing::update_current(|s, now| {
+                s.set_wait(crate::standing::WaitWhy::PushRetry, None, now);
+            });
             crate::pausespan::PauseSpan::of("push").in_scope(|| self.clock.sleep(wait));
+            crate::standing::update_current(|s, now| s.clear_wait(now));
             tries += 1;
         };
         self.run.let_go_ship();
@@ -441,12 +456,25 @@ impl ToolsLand<'_> {
         } else {
             "  the fix session was cut off (the network): the check again in 30 min".to_string()
         });
-        if !end.cutoff.login {
+        if end.cutoff.login {
+            crate::standing::update_current(|s, now| {
+                s.set_wait(crate::standing::WaitWhy::Login, None, now);
+            });
+        } else {
+            let why = if end.limited {
+                crate::standing::WaitWhy::Room
+            } else if end.cutoff.credit {
+                crate::standing::WaitWhy::CreditUsedUp
+            } else {
+                crate::standing::WaitWhy::Network
+            };
+            crate::standing::update_current(|s, now| s.set_wait(why, None, now));
             self.clock.sleep(if end.limited {
                 end.limit_wait.seconds
             } else {
                 CUT_WAIT
             });
+            crate::standing::update_current(crate::standing::Standing::clear_wait);
         }
     }
 

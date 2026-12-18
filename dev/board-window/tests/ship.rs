@@ -2817,3 +2817,36 @@ fn gone_item_at_push_still_writes_item_changed_and_holds() {
     );
     assert_eq!(w.flights, vec![]);
 }
+
+#[test]
+fn push_cargo_sets_cargo_check_kind_and_restores_push_stage() {
+    use prw_dev::ship::cicheck::CiOutcome;
+    use prw_dev::standing::{self, CheckKind, Stage, Standing};
+
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("push-stage-{}", std::process::id()));
+    let _ = fs::create_dir_all(&dir);
+    let path = dir.join("standing-queue-ship.json");
+    Standing::new("queue", "queue", Stage::Check, standing::now_seconds())
+        .write(&path)
+        .unwrap();
+    let _scope = standing::scope(path.clone(), true);
+
+    let mut w = kit();
+    w.changed = vec![RUST_FILE.into()];
+    w.ancestors = vec![false, true];
+    w.replays = vec!["moved012".into()];
+    w.ci_checks = vec![CiOutcome::Unavailable("off".into())];
+    assert_eq!(
+        shipkit::push_land(&mut w, "", SHA, None).ok(),
+        Some("moved012".into())
+    );
+    assert_eq!(
+        w.standing_log,
+        [
+            ("cargo", Stage::Check, Some(CheckKind::Cargo)),
+            ("push", Stage::Push, None),
+        ]
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

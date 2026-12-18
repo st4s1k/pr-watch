@@ -384,6 +384,9 @@ impl<'a> Shipping<'a> {
     }
 
     fn checked(&self, lane: &Lane, sha: &str, cloud: bool) -> Result<Option<Wrong>, Shipped> {
+        crate::standing::update_current(|s, now| {
+            s.set_check(crate::standing::CheckKind::Parse, now);
+        });
         let check = Checked::of(self.w, self.release, sha);
         if !check.timed_out.is_empty() {
             self.release.say(&format!(
@@ -419,6 +422,9 @@ impl<'a> Shipping<'a> {
                         return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
                     }
                     CiOutcome::Unavailable(_) => {
+                        crate::standing::update_current(|s, now| {
+                            s.set_check(crate::standing::CheckKind::Cargo, now);
+                        });
                         let (bad, log) = Cargo::check(self.w, self.clock, self.release, sha)
                             .ok_or(Shipped::Stopping)?;
                         if !bad.is_empty() {
@@ -477,6 +483,9 @@ impl<'a> Shipping<'a> {
         item: (&str, &str, Option<&str>),
     ) -> (SessionEnd, bool) {
         let (sha, title, seen) = item;
+        crate::standing::update_current(|s, now| {
+            s.set_stage(crate::standing::Stage::Fix, title, now);
+        });
         let prompt = wrong.fix_prompt(&On::shown(&lane.fix), &On::shown(&lane.dev), None);
         self.w.fix_tree(sha);
         let end = self.w.fix_session(&prompt, retry, sha, title, seen);
@@ -684,10 +693,21 @@ impl<'a> Shipping<'a> {
             "  the fix session was cut off (the API credit): the check again in 30 min".to_string()
         });
         if !end.auth.login {
+            let why = if end.limited {
+                crate::standing::WaitWhy::Room
+            } else {
+                crate::standing::WaitWhy::CreditUsedUp
+            };
+            crate::standing::update_current(|s, now| s.set_wait(why, None, now));
             self.clock.sleep(if end.limited {
                 end.limit_seconds
             } else {
                 CUT_WAIT
+            });
+            crate::standing::update_current(|s, now| s.clear_wait(now));
+        } else {
+            crate::standing::update_current(|s, now| {
+                s.set_wait(crate::standing::WaitWhy::Login, None, now);
             });
         }
     }
@@ -811,6 +831,24 @@ impl Shipping<'_> {
         }
         real.say_disk_waits();
         let lane = real.lane.clone();
+        let _ship_standing = (!lane.is_hand()).then(|| {
+            let worker =
+                crate::standing::Standing::worker_for(Lane::state_of(&lane.env), lane.worker);
+            let path = crate::cmds::devhome::DevHome::of(tools)
+                .join("state")
+                .join(crate::standing::Standing::ship_file(&worker));
+            let mut s = crate::standing::Standing::new(
+                Lane::state_of(&lane.env),
+                &worker,
+                crate::standing::Stage::Check,
+                crate::standing::now_seconds(),
+            );
+            s.item = word(2).to_string();
+            let _ = s.write(&path);
+            let guard = crate::standing::scope(path.clone(), true);
+            crate::standing::set_process_env(&path);
+            guard
+        });
         let how = Shipping::new(&real, &real, &real, &real, &real, &real).ship_with_train(
             &TrainReal::of(&real),
             &lane,

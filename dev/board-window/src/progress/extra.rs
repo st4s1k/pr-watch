@@ -1,6 +1,5 @@
 use super::look::Look;
 use crate::cmds::devhome::DevHome;
-use crate::control::worker::tools_flight;
 use crate::loops::passworld::NEW_CODE;
 use crate::reader::lanes::{self, stamp_at, NotApplied};
 use crate::reader::releases::{self, Release};
@@ -89,7 +88,7 @@ impl Extra {
             waiting,
             watchdog_since,
             watchdog_restarting: watchdog_restarting(log, at.zoned.timestamp()),
-            tools_record: tools::record(kept, &DevHome::of(tools).join("state"), &tools_flight(1)),
+            tools_record: tools::record_for(kept, &DevHome::of(tools).join("state"), 1),
             bad,
         }
     }

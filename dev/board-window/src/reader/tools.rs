@@ -13,7 +13,9 @@ use super::shipping::StageState;
 use super::stages::{self, Stage, StageName};
 use super::{text, Kept};
 use crate::cmds::devhome::DevHome;
+use crate::control::worker::{standing_tools, tools_flight};
 use crate::error::IoAt;
+use crate::standing::{Stage as StandingStage, Standing, SCHEMA_VERSION};
 use crate::whole::Whole;
 use crate::Error;
 use jiff::tz::TimeZone;
@@ -173,9 +175,115 @@ fn parse(said: &str) -> Result<Option<Record>, Error> {
     }))
 }
 
+fn parse_standing(v: &Value, file: &str) -> Result<Option<Record>, Error> {
+    let Some(version) = v.get("version").and_then(Value::as_u64) else {
+        return Ok(None);
+    };
+    if version == 0 || version > u64::from(SCHEMA_VERSION) {
+        return Ok(None);
+    }
+    let s: Standing = serde_json::from_value(v.clone())
+        .map_err(|e| Error::Unread(format!("{file} is not standing: {e}")))?;
+    if s.item.is_empty() || s.stage == StandingStage::Idle || s.stop.is_some() {
+        return Ok(None);
+    }
+    let stage = match s.stage {
+        StandingStage::Plan | StandingStage::Build | StandingStage::Review => StageName::Build,
+        StandingStage::Check | StandingStage::Tests | StandingStage::Fix => StageName::Check,
+        StandingStage::Merge | StandingStage::Push | StandingStage::Rebase => StageName::Merge,
+        StandingStage::Live | StandingStage::Release => StageName::Live,
+        _ => return Ok(None),
+    };
+    let meta = s.tools.unwrap_or_default();
+    let by = match meta.by.as_str() {
+        "" | "runner" => By::Runner,
+        "hand" => By::Hand,
+        other => {
+            return Err(Error::Unread(format!(
+                "{file}: by \"{other}\" is neither runner nor hand"
+            )))
+        }
+    };
+    if by == By::Runner
+        && matches!(stage, StageName::Build | StageName::Check)
+        && s.pid > 0
+        && !crate::cmds::files::alive(s.pid)
+    {
+        return Ok(None);
+    }
+    let size = (!meta.size.is_empty())
+        .then(|| {
+            serde_json::from_value(Value::String(meta.size.clone())).map_err(|_| {
+                Error::Unread(format!(
+                    "{file}: size \"{}\" is not S, M, L or XL",
+                    meta.size
+                ))
+            })
+        })
+        .transpose()?;
+    let kind = (!meta.kind.is_empty())
+        .then(|| {
+            serde_json::from_value(Value::String(meta.kind.clone()))
+                .map_err(|_| Error::Unread(format!("{file}: kind \"{}\" is not a kind", meta.kind)))
+        })
+        .transpose()?;
+    let since = (s.since > 0)
+        .then(|| Timestamp::from_second(s.since).ok())
+        .flatten();
+    let mut at = BTreeMap::new();
+    for (k, raw) in meta.at_stages {
+        let t = iso(&raw)
+            .ok_or_else(|| Error::Unread(format!("{file}: at {k} {raw} is not a time")))?;
+        at.insert(k, t);
+    }
+    let failed = meta
+        .failed
+        .map(|f| {
+            let t = iso(&f.at).ok_or_else(|| {
+                Error::Unread(format!("{file}: failed.at {} is not a time", f.at))
+            })?;
+            Ok::<_, Error>(Failed {
+                what: f.what,
+                at: t,
+            })
+        })
+        .transpose()?;
+    Ok(Some(Record {
+        item: dots_off(&s.item),
+        size,
+        kind,
+        by,
+        stage,
+        since,
+        note: meta.note,
+        at,
+        held: meta.held,
+        failed,
+        branch: meta.branch,
+    }))
+}
+
 pub fn record(kept: &mut Kept, state: &Path, file: &str) -> Result<Option<Record>, Error> {
-    kept.read(&state.join(file))
-        .map_or(Ok(None), |said| parse(&said))
+    let Some(said) = kept.read(&state.join(file)) else {
+        return Ok(None);
+    };
+    let v: Value = serde_json::from_str(&said)
+        .map_err(|e| Error::Unread(format!("{FILE} is not JSON: {e}")))?;
+    if !v.is_object() {
+        return Err(Error::Unread(format!("{FILE} is not a record")));
+    }
+    if v.get("version").is_some() {
+        return parse_standing(&v, file);
+    }
+    parse(&said)
+}
+
+pub fn record_for(kept: &mut Kept, state: &Path, n: u32) -> Result<Option<Record>, Error> {
+    let file = standing_tools(n);
+    if kept.read(&state.join(&file)).is_some() {
+        return record(kept, state, &file);
+    }
+    record(kept, state, &tools_flight(n))
 }
 
 fn minutes(

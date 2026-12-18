@@ -23,6 +23,14 @@ pub(crate) fn tools_flight(n: u32) -> String {
     }
 }
 
+pub(crate) fn standing_tools(n: u32) -> String {
+    if n < 2 {
+        "standing-tools.json".to_string()
+    } else {
+        format!("standing-tools{n}.json")
+    }
+}
+
 static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -15,10 +15,11 @@ use crate::session::{
     world::Real as SessionWorld,
 };
 use crate::ship::lane::Lane;
+use crate::standing::{self, Stage, Standing, Stop, WaitWhy};
 use jiff::Zoned;
 use regex::Regex;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
 
@@ -28,6 +29,7 @@ pub struct Pass {
     start_sha: String,
     last_stamp: String,
     effective_code: String,
+    standing_path: Option<PathBuf>,
 }
 
 impl Pass {
@@ -52,6 +54,7 @@ impl Pass {
             start_sha: Self::head_sha(tools),
             last_stamp: stamp.clone(),
             effective_code: stamp,
+            standing_path: None,
         }
     }
 
@@ -247,6 +250,57 @@ impl Pass {
         let tmux = self.waits.ship.lane.tmux();
         crate::control::World::ask_restart(&self.waits.ship.q.tools, &[&tmux]);
     }
+
+    pub fn standing_init(&mut self) {
+        let worker = Standing::worker_for(self.name(), self.waits.ship.lane.worker);
+        let path = self.state().join(Standing::worker_file(&worker));
+        let mut s = Standing::new(self.name(), &worker, Stage::Idle, standing::now_seconds());
+        if self.name() == "tools" {
+            if let Some(prev) = Standing::read(&path).filter(|p| p.stage == Stage::Live) {
+                s.item = prev.item;
+                s.stage = Stage::Live;
+                s.since = prev.since;
+                s.tools = prev.tools;
+            }
+        }
+        let _ = s.write(&path);
+        standing::set_process_env(&path);
+        self.standing_path = Some(path);
+    }
+
+    fn update_standing(&mut self, f: impl FnOnce(&mut Standing, i64)) {
+        let Some(path) = self.standing_path.clone() else {
+            return;
+        };
+        let now = standing::now_seconds();
+        let mut s = Standing::read(&path).unwrap_or_else(|| {
+            let worker = Standing::worker_for(self.name(), self.waits.ship.lane.worker);
+            Standing::new(self.name(), &worker, Stage::Idle, now)
+        });
+        f(&mut s, now);
+        let _ = s.write(&path);
+    }
+
+    pub fn standing_stage(&mut self, stage: Stage, item: &str) {
+        let is_tools = self.name() == "tools";
+        self.update_standing(|s, now| {
+            if is_tools && s.stage == Stage::Live && stage == Stage::Idle {
+                return;
+            }
+            s.set_stage(stage, item, now);
+        });
+    }
+
+    pub fn standing_wait(&mut self, why: Option<WaitWhy>, until: Option<i64>) {
+        self.update_standing(|s, now| match why {
+            Some(why) => s.set_wait(why, until, now),
+            None => s.clear_wait(now),
+        });
+    }
+
+    pub fn standing_stop(&mut self, stop: Stop) {
+        self.update_standing(|s, now| s.set_stop(stop, now));
+    }
 }
 
 pub trait HasPass {
@@ -313,6 +367,18 @@ impl<T: HasPass> PassWorld for T {
     }
     fn code_diff(&mut self) -> Option<Vec<String>> {
         self.pass().code_diff()
+    }
+    fn standing_init(&mut self) {
+        self.pass().standing_init();
+    }
+    fn standing_stage(&mut self, stage: Stage, item: &str) {
+        self.pass().standing_stage(stage, item);
+    }
+    fn standing_wait(&mut self, why: Option<WaitWhy>, until: Option<i64>) {
+        self.pass().standing_wait(why, until);
+    }
+    fn standing_stop(&mut self, stop: Stop) {
+        self.pass().standing_stop(stop);
     }
 }
 

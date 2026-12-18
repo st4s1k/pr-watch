@@ -8,7 +8,7 @@ use super::{
     systems, testsjob, tools, transcripts, usage, waiting, watchdog, Kept,
 };
 use crate::cmds::devhome::DevHome;
-use crate::control::worker::{tools_flight, LaneWorker};
+use crate::control::worker::LaneWorker;
 use crate::error::IoAt;
 use crate::ship::macwait::MacWait;
 use crate::ship::prw::Prw;
@@ -250,7 +250,7 @@ impl Moment {
             usual: &usual,
             watchdog: &dog.running,
         };
-        let record = tools::record(kept, &state, &tools_flight(1));
+        let record = tools::record_for(kept, &state, 1);
         let mut flights = flight::read(kept, &with, now);
         let own = apart
             .iter()
@@ -276,7 +276,7 @@ impl Moment {
             .into_iter()
             .filter(|w| w.row.0 == "tools")
         {
-            let record = tools::record(kept, &state, &tools_flight(worker.n));
+            let record = tools::record_for(kept, &state, worker.n);
             let own = apart
                 .iter()
                 .find(|(key, _)| *key == worker.key())

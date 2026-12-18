@@ -1,4 +1,5 @@
 use super::nap::Nap;
+use crate::standing::{Stage, Stop, WaitWhy};
 use jiff::Zoned;
 
 pub const GATE_WAIT: u64 = 1800;
@@ -18,6 +19,7 @@ pub enum LoopEnd {
 
 impl LoopEnd {
     pub fn stopped(w: &mut dyn PassWorld, words: &str) -> LoopEnd {
+        w.standing_stop(Stop::ByYou);
         w.say(words);
         w.unstop();
         LoopEnd::Stopped
@@ -49,6 +51,10 @@ pub trait PassWorld {
     fn code_diff(&mut self) -> Option<Vec<String>> {
         None
     }
+    fn standing_init(&mut self) {}
+    fn standing_stage(&mut self, _stage: Stage, _item: &str) {}
+    fn standing_wait(&mut self, _why: Option<WaitWhy>, _until: Option<i64>) {}
+    fn standing_stop(&mut self, _stop: Stop) {}
 }
 
 #[derive(Default)]
@@ -70,7 +76,9 @@ impl LockGate {
     }
 
     pub fn wait(&self, w: &mut dyn PassWorld) {
+        w.standing_wait(Some(WaitWhy::Lock), None);
         Nap::stop(w, LOCK_WAIT, &mut |_| false);
+        w.standing_wait(None, None);
     }
 }
 

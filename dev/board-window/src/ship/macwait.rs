@@ -117,8 +117,18 @@ impl MacWait {
     }
 
     pub fn hold_while(clock: &dyn Clock, release: &dyn ShipRelease, h: &mut Hold) {
+        let mut waited = false;
         while Self::holds(release, h, "  ") {
+            if !waited {
+                crate::standing::update_current(|s, now| {
+                    s.set_wait(crate::standing::WaitWhy::Hold, None, now);
+                });
+                waited = true;
+            }
             clock.sleep(POLL);
+        }
+        if waited {
+            crate::standing::update_current(|s, now| s.clear_wait(now));
         }
     }
 }

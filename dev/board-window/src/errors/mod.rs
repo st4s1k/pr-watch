@@ -10,6 +10,7 @@ use crate::loops::cmd::UntilStop;
 use crate::loops::pass::Pass;
 use crate::loops::passworld::NEW_CODE;
 use crate::program::PROGRAM;
+use crate::standing::{self, Stage, Standing, Stop, WaitWhy};
 use serde_json::Value;
 use std::path::Path;
 use world::Real;
@@ -39,6 +40,13 @@ pub struct ErrorsLoop;
 
 impl ErrorsLoop {
     pub fn main(tools: &Path) -> i32 {
+        let standing_path = DevHome::of(tools)
+            .join("state")
+            .join(Standing::worker_file("errors"));
+        let _ = Standing::new("errors", "errors", Stage::Idle, standing::now_seconds())
+            .write(&standing_path);
+        let _guard = standing::scope(standing_path.clone(), false);
+        standing::set_process_env(&standing_path);
         let rest = |w: &mut Real| {
             w.nap(NAP);
             w.stopped()
@@ -102,10 +110,16 @@ impl ErrorsLoop {
 
     pub fn look(w: &mut dyn ErrorsWorld) -> bool {
         if w.stopped() {
+            standing::update_current(|s, now| s.set_stop(Stop::ByYou, now));
             w.say("stopped by you");
             return false;
         }
-        if w.paused() || w.red().is_some() {
+        if w.paused() {
+            standing::update_current(|s, now| s.set_wait(WaitWhy::Paused, None, now));
+            return true;
+        }
+        if w.red().is_some() {
+            standing::update_current(|s, now| s.set_wait(WaitWhy::Network, None, now));
             return true;
         }
         let check_now = w.check_requested();
@@ -115,11 +129,14 @@ impl ErrorsLoop {
         }
         let (ids, said) = Self::batch_of(&found);
         if ids.is_empty() {
+            standing::update_current(|s, now| s.set_stage(Stage::Idle, "", now));
             return true;
         }
         w.say(&format!("{} new: {said}", ids.len()));
+        standing::update_current(|s, now| s.set_stage(Stage::Triage, &said, now));
         let task = Self::triage_prompt(&w.tools(), &w.repo(), &py_json(&Value::Array(found)));
         let result = w.session(&task, "triage");
+        standing::update_current(|s, now| s.set_stage(Stage::Idle, "", now));
         if result.starts_with("READY") {
             let settled = w.settle(&ids);
             w.say(&settled);
@@ -142,6 +159,7 @@ impl ErrorsLoop {
         while Self::look(w) {
             w.nap(NAP);
             if !w.stopped() && w.code() != code {
+                standing::update_current(|s, now| s.set_stop(Stop::Restart, now));
                 w.say(NEW_CODE);
                 return w.restart_me();
             }

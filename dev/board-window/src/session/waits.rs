@@ -3,6 +3,7 @@ use super::config::SessionConfig;
 use super::state::SessionState;
 use crate::control::stop::StopAll;
 use crate::ship::macwait::{Hold, POLL};
+use crate::standing::{self, WaitWhy};
 
 pub const LOOK: u64 = 30;
 pub const PROBE_EVERY: i64 = 300;
@@ -100,14 +101,17 @@ impl Waits {
         loop {
             if over() {
                 state.waiting("");
+                standing::update_current(|s, now| s.clear_wait(now));
                 return false;
             }
             if !item.is_empty() && state.item_parked(item) {
                 state.waiting("");
+                standing::update_current(|s, now| s.clear_wait(now));
                 return false;
             }
             if state.came(file) && (!said.is_empty() || !h.said.is_empty() || !wait_only) {
                 state.waiting("");
+                standing::update_current(|s, now| s.clear_wait(now));
                 return false;
             }
             let why = Self::why_not(clock, state, config, held);
@@ -124,10 +128,12 @@ impl Waits {
                             .strip_prefix("holds: ")
                             .unwrap_or(&h.said),
                     );
+                    standing::update_current(|s, now| s.set_wait(WaitWhy::Hold, None, now));
                     clock.sleep(POLL);
                     continue;
                 }
                 state.waiting("");
+                standing::update_current(|s, now| s.clear_wait(now));
                 return true;
             }
             if why != said {
@@ -138,6 +144,9 @@ impl Waits {
                     &why
                 });
             }
+            standing::update_current(|s, now| {
+                s.set_wait(WaitWhy::from_wait_text(&why), None, now);
+            });
             pause.get_or_insert_with(|| crate::pausespan::PauseSpan::of(&why).entered());
             said = why;
             clock.sleep(LOOK);

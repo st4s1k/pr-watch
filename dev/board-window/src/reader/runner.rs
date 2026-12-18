@@ -11,7 +11,7 @@ use super::stages::StageName;
 use super::tools;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
-use crate::control::worker::{tools_flight, LaneWorker};
+use crate::control::worker::LaneWorker;
 use crate::ship::macwait::MacWait;
 use crate::Error;
 use jiff::Timestamp;
@@ -165,7 +165,7 @@ fn alive(w: &World, i: usize) -> bool {
 }
 
 fn tools_builds(kept: &mut Kept, state: &Path) -> bool {
-    let Ok(Some(r)) = tools::record(kept, state, &tools_flight(1)) else {
+    let Ok(Some(r)) = tools::record_for(kept, state, 1) else {
         return false;
     };
     r.by == By::Runner

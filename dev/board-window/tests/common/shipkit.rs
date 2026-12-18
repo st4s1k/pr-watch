@@ -102,6 +102,11 @@ pub struct Kit {
     pub cloud_checked: Vec<String>,
     pub ci_checks: Vec<CiOutcome>,
     pub ci_calls: Vec<String>,
+    pub standing_log: Vec<(
+        &'static str,
+        prw_dev::standing::Stage,
+        Option<prw_dev::standing::CheckKind>,
+    )>,
 }
 
 pub fn ended(result: &str, model: &str) -> SessionEnd {
@@ -195,6 +200,7 @@ pub fn kit() -> Kit {
         cloud_checked: vec![],
         ci_checks: vec![],
         ci_calls: vec![],
+        standing_log: vec![],
     }
 }
 
@@ -530,7 +536,13 @@ impl Git for Roles {
             .clone()
     }
     fn push(&self, sha: &str) -> bool {
+        let cur = prw_dev::standing::current_path()
+            .and_then(|p| prw_dev::standing::Standing::read(&p))
+            .map(|s| (s.stage, s.check_kind));
         let mut w = self.borrow_mut();
+        if let Some((stage, kind)) = cur {
+            w.standing_log.push(("push", stage, kind));
+        }
         w.step(format!("push {sha}"));
         if w.pushes.is_empty() {
             true
@@ -775,11 +787,17 @@ impl ShipRelease for Roles {
         room
     }
     fn full_cargo(&self, sha: &str, checks: &Checks) -> Option<(Vec<String>, String)> {
+        let cur = prw_dev::standing::current_path()
+            .and_then(|p| prw_dev::standing::Standing::read(&p))
+            .map(|s| (s.stage, s.check_kind));
         let crates: String = checks.crates.iter().fold(String::new(), |mut out, c| {
             let _ = write!(out, " {c}");
             out
         });
         let mut w = self.borrow_mut();
+        if let Some((stage, kind)) = cur {
+            w.standing_log.push(("cargo", stage, kind));
+        }
         w.step(format!("cargo full{crates} {sha}"));
         Some((
             if w.cargos.is_empty() {

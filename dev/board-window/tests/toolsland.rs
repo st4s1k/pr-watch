@@ -36,6 +36,7 @@ struct Kit {
     items: Vec<String>,
     retries: Vec<bool>,
     slept: Vec<u64>,
+    sleep_waits: Vec<Option<prw_dev::standing::WaitWhy>>,
     part: String,
     queue: QueueState,
     text: String,
@@ -74,6 +75,7 @@ fn kit() -> Kit {
         items: vec![],
         retries: vec![],
         slept: vec![],
+        sleep_waits: vec![],
         part: String::new(),
         queue: QueueState {
             parked: false,
@@ -190,7 +192,12 @@ fn rebase_settled(w: &mut Kit) -> Option<Vec<String>> {
 
 impl Clock for Roles {
     fn sleep(&self, seconds: u64) {
-        self.borrow_mut().slept.push(seconds);
+        let wait = prw_dev::standing::current_path()
+            .and_then(|p| prw_dev::standing::Standing::read(&p))
+            .and_then(|s| s.waits.map(|w| w.why));
+        let mut w = self.borrow_mut();
+        w.slept.push(seconds);
+        w.sleep_waits.push(wait);
     }
 }
 
@@ -1470,4 +1477,36 @@ fn land_wraps_work_in_a_ship_span_for_tools_lane() {
         ship.fields.get("result").and_then(|v| v.as_str()),
         Some("parked")
     );
+}
+
+#[test]
+fn toolsland_wait_out_sets_and_clears_wait() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("toolsland-wait-{}", std::process::id()));
+    let _ = fs::create_dir_all(&dir);
+    let path = dir.join("standing-tools.json");
+    let initial = prw_dev::standing::Standing::new(
+        "tools",
+        "tools",
+        prw_dev::standing::Stage::Check,
+        prw_dev::standing::now_seconds(),
+    );
+    initial.write(&path).unwrap();
+    let _scope = prw_dev::standing::scope(path.clone(), true);
+
+    let mut w = kit();
+    w.checks = vec![false, true];
+    let mut cut = ended("", "sonnet");
+    cut.limited = true;
+    cut.limit_wait.seconds = 900;
+    cut.limit_wait.again = "again in 15 min".into();
+    w.sessions = vec![cut, ended("READY sha0 fixed", "sonnet")];
+    land(&mut w, ITEM, BRANCH);
+
+    assert_eq!(w.sleep_waits, [Some(prw_dev::standing::WaitWhy::Room)]);
+    assert_eq!(
+        prw_dev::standing::Standing::read(&path).unwrap().waits,
+        None
+    );
+    let _ = fs::remove_dir_all(&dir);
 }

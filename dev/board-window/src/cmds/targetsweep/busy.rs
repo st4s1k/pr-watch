@@ -211,6 +211,11 @@ impl Busy {
     }
 
     fn flight_is_done(path: &Path) -> bool {
+        if let Some(s) = crate::standing::Standing::read(path) {
+            return s.item.is_empty()
+                || s.stage == crate::standing::Stage::Idle
+                || s.stop.is_some();
+        }
         let Ok(text) = fs::read_to_string(path) else {
             return false;
         };
@@ -227,7 +232,7 @@ impl Busy {
             .flatten()
             .any(|entry| {
                 entry.file_name().to_str().is_some_and(|name| {
-                    name.starts_with("tools-flight")
+                    (name.starts_with("standing-tools") || name.starts_with("tools-flight"))
                         && Path::new(name)
                             .extension()
                             .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))

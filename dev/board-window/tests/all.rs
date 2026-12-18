@@ -182,6 +182,7 @@ mod sourcescard;
 mod splitchangelog;
 mod splitdecisions;
 mod stageviews;
+mod standing;
 mod states;
 mod status;
 mod steplinks;

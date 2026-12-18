@@ -133,6 +133,7 @@ impl LockWorld<'_> {
                         Self::put(lock, "pid", pid);
                         if !StopAll::stops_now(&(self.stopped)()) {
                             if !told.is_empty() {
+                                crate::standing::update_current(|s, now| s.clear_wait(now));
                                 (self.say)(&format!(
                                     "  {}{TURN}{}",
                                     Self::waiter(step.who),
@@ -171,6 +172,12 @@ impl LockWorld<'_> {
                     Self::theirs(&Self::read(&locks[0], "for"), &holder),
                     step.next
                 ));
+                let why = if locks[0].to_string_lossy().contains("prw-test") {
+                    crate::standing::WaitWhy::CargoSlot
+                } else {
+                    crate::standing::WaitWhy::Lock
+                };
+                crate::standing::update_current(|s, now| s.set_wait(why, None, now));
                 told = holder;
             }
             (self.sleep)(LOOK);

@@ -295,6 +295,28 @@ pub struct Usual {
     pub fix: f64,
     pub push: f64,
     pub release: f64,
+    pub plan: f64,
+    pub review: f64,
+    pub suite: f64,
+    pub triage: f64,
+}
+
+impl Default for Usual {
+    fn default() -> Self {
+        Self {
+            build: 30.0,
+            check: 1.0,
+            cargo: 25.0,
+            tests: 5.0,
+            fix: 20.0,
+            push: 1.0,
+            release: 5.0,
+            plan: 10.0,
+            review: 10.0,
+            suite: 45.0,
+            triage: 10.0,
+        }
+    }
 }
 
 pub fn usuals(lines: &[String], all: &[String]) -> Usual {
@@ -310,6 +332,13 @@ pub fn usuals(lines: &[String], all: &[String]) -> Usual {
         fix: session_minutes(lines, "fix", 20.0),
         push,
         release,
+        plan: session_minutes(lines, "plan", 10.0),
+        review: session_minutes(lines, "review", 10.0),
+        suite: crate::reader::jobs::suite_minutes(all)
+            .filter(|m| *m != 0)
+            .and_then(|m| m.to_f64())
+            .unwrap_or(45.0),
+        triage: session_minutes(lines, "triage", 10.0),
     }
 }
 

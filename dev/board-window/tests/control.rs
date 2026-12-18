@@ -764,7 +764,7 @@ fn status_never_says_running_for_a_held_runner() {
 }
 
 #[test]
-fn resume_adds_the_held_seconds_to_the_tools_flight() {
+fn resume_does_not_write_tools_standing_externally() {
     let flight = json!({"item": "x", "stage": "build", "held": {"build": 60}}).to_string();
     let held = |lab: &Lab| -> Value {
         serde_json::from_str::<Value>(&fs::read_to_string(lab.state("tools-flight.json")).unwrap())
@@ -778,31 +778,7 @@ fn resume_adds_the_held_seconds_to_the_tools_flight() {
         r#"{"paused": {"tools": "2026-10-07T17:32:00"}}"#,
     );
     own.run(&["resume", "tools"]);
-    assert_eq!(held(&own), json!({"build": 1860}));
-    let both = Lab::new("held-both", &[]);
-    both.put("tools-flight.json", &flight);
-    both.put(
-        "holds.json",
-        r#"{"paused": {"all": "2026-10-07T17:32:00", "tools": "2026-10-07T17:40:00"}}"#,
-    );
-    both.run(&["resume", "tools"]);
-    assert_eq!(
-        held(&both),
-        json!({"build": 1860}),
-        "the time from the earlier Pause"
-    );
-    let other = Lab::new("held-other", &[]);
-    other.put("tools-flight.json", &flight);
-    other.put(
-        "holds.json",
-        r#"{"paused": {"all": "2026-10-07T17:32:00"}}"#,
-    );
-    other.run(&["resume", "bugs"]);
-    assert_eq!(
-        held(&other),
-        json!({"build": 60}),
-        "tools is paused on its own now: none added"
-    );
+    assert_eq!(held(&own), json!({"build": 60}));
 }
 
 #[test]
@@ -1529,7 +1505,7 @@ fn the_end_keeps_each_work_folder_and_clears_the_tools_flight() {
         "{}",
         lab.log()
     );
-    assert!(!lab.state("tools-flight.json").exists());
+    assert!(lab.state("tools-flight.json").exists());
     let merged = Lab::new("keeps-live", &[]);
     merged.put("STOPPED", "x now\n");
     merged.put(

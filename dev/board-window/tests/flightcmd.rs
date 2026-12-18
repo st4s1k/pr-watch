@@ -19,7 +19,7 @@ fn world(name: &str) -> (PathBuf, PathBuf) {
         )
         .unwrap();
     }
-    let file = tools.join("state/tools-flight.json");
+    let file = tools.join("state/standing-tools.json");
     (tools, file)
 }
 
@@ -41,7 +41,11 @@ fn an_item_named_by_its_start_takes_title_size_and_kind() {
     assert_eq!(run(&tools, &file, &["build", "--item", "A small"]), 0);
     let r = record(&file).unwrap();
     assert_eq!(
-        (r["item"].as_str(), r["size"].as_str(), r["kind"].as_str()),
+        (
+            r["item"].as_str(),
+            r["tools"]["size"].as_str(),
+            r["tools"]["kind"].as_str()
+        ),
         (Some("A small one."), Some("S"), Some("polish"))
     );
     assert_eq!(
@@ -52,11 +56,11 @@ fn an_item_named_by_its_start_takes_title_size_and_kind() {
         ),
         0
     );
-    assert_eq!(record(&file).unwrap()["size"], "M");
+    assert_eq!(record(&file).unwrap()["tools"]["size"], "M");
     assert_eq!(run(&tools, &file, &["build", "--item", "Not there"]), 0);
     let r = record(&file).unwrap();
     assert_eq!(
-        (r["item"].as_str(), r["size"].as_str()),
+        (r["item"].as_str(), r["tools"]["size"].as_str()),
         (Some("Not there"), Some(""))
     );
     let found = toolsflight::find_item(
@@ -101,8 +105,8 @@ fn each_stage_keeps_when_it_began_and_no_temp_file_stays() {
         (
             &first["item"],
             &first["stage"],
-            &first["branch"],
-            &first["by"]
+            &first["tools"]["branch"],
+            &first["tools"]["by"]
         ),
         (
             &json!("Something new"),
@@ -111,35 +115,34 @@ fn each_stage_keeps_when_it_began_and_no_temp_file_stays() {
             &json!("runner")
         )
     );
-    let since = first["since"].as_str().unwrap();
-    assert!(
-        since.len() == 25
-            && since.as_bytes()[10] == b'T'
-            && (since.as_bytes()[19] == b'+' || since.as_bytes()[19] == b'-'),
-        "{since}"
-    );
+    assert!(first["since"].as_i64().is_some_and(|s| s > 0));
     run(&tools, &file, &["check", "--note", "tests"]);
     run(&tools, &file, &["check", "--note", "the type check"]);
     let second = record(&file).unwrap();
-    let mut stages: Vec<&String> = second["at"].as_object().unwrap().keys().collect();
+    let mut stages: Vec<&String> = second["tools"]["at_stages"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .collect();
     stages.sort();
     assert_eq!(stages, ["build", "check"]);
-    assert_eq!(second["at"]["build"], first["since"]);
     assert_eq!(
-        (&second["since"], &second["note"], &second["branch"]),
-        (
-            &second["at"]["check"],
-            &json!("the type check"),
-            &json!("b1")
-        )
+        (&second["tools"]["note"], &second["tools"]["branch"]),
+        (&json!("the type check"), &json!("b1"))
     );
     let names: Vec<_> = fs::read_dir(file.parent().unwrap())
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())
         .collect();
-    assert_eq!(names, ["tools-flight.json"]);
+    assert_eq!(names, ["standing-tools.json"]);
     run(&tools, &file, &["build", "--item", "Another one"]);
-    assert_eq!(record(&file).unwrap()["at"].as_object().unwrap().len(), 1);
+    assert_eq!(
+        record(&file).unwrap()["tools"]["at_stages"]
+            .as_object()
+            .unwrap()
+            .len(),
+        1
+    );
     assert_eq!(run(&tools, &file, &["nope"]), 1);
 }
 
@@ -227,9 +230,9 @@ fn by_is_kept_if_moves_only_from_the_named_stage_clear_ends_it() {
         &["build", "--item", "By hand", "--by", "hand"],
     );
     run(&tools, &file, &["check"]);
-    assert_eq!(record(&file).unwrap()["by"], "hand");
+    assert_eq!(record(&file).unwrap()["tools"]["by"], "hand");
     run(&tools, &file, &["build", "--item", "The runner's"]);
-    assert_eq!(record(&file).unwrap()["by"], "runner");
+    assert_eq!(record(&file).unwrap()["tools"]["by"], "runner");
     assert_eq!(run(&tools, &file, &["done", "--if", "live"]), 0);
     assert_eq!(record(&file).unwrap()["stage"], "build");
     run(&tools, &file, &["live"]);
@@ -246,11 +249,15 @@ fn by_is_kept_if_moves_only_from_the_named_stage_clear_ends_it() {
     );
     let r = record(&file).unwrap();
     assert_eq!(
-        (&r["stage"], &r["note"]),
-        (&json!("done"), &json!("the runners restarted on it"))
+        (&r["stage"], &r["tools"]["note"]),
+        (&json!("idle"), &json!("the runners restarted on it"))
     );
     assert_eq!(run(&tools, &file, &["clear"]), 0);
-    assert!(record(&file).is_none());
+    let cleared = record(&file).expect("clear keeps standing file as idle");
+    assert_eq!(
+        (&cleared["stage"], &cleared["item"], &cleared["tools"]),
+        (&json!("idle"), &json!(""), &serde_json::Value::Null)
+    );
     assert_eq!(run(&tools, &file, &["clear"]), 0);
 }
 
@@ -258,7 +265,7 @@ fn by_is_kept_if_moves_only_from_the_named_stage_clear_ends_it() {
 fn a_link_and_a_failed_check_stay_only_for_the_call_that_names_them() {
     let (tools, file) = world("link");
     run(&tools, &file, &["build", "--item", "On Antigravity"]);
-    assert_eq!(record(&file).unwrap()["link"], "");
+    assert_eq!(record(&file).unwrap()["tools"]["link"], "");
     run(
         &tools,
         &file,
@@ -272,7 +279,7 @@ fn a_link_and_a_failed_check_stay_only_for_the_call_that_names_them() {
     );
     let r = record(&file).unwrap();
     assert_eq!(
-        (&r["note"], &r["link"]),
+        (&r["tools"]["note"], &r["tools"]["link"]),
         (
             &json!("building on Antigravity"),
             &json!("https://claude.ai/code/session_01abc")
@@ -284,13 +291,16 @@ fn a_link_and_a_failed_check_stay_only_for_the_call_that_names_them() {
         &["check", "--note", "a fix session", "--failed", "tests"],
     );
     let r = record(&file).unwrap();
-    assert_eq!(r["link"], "");
-    assert_eq!(r["failed"]["what"], "tests");
-    assert!(r["failed"]["at"].as_str().unwrap().starts_with("20"));
+    assert_eq!(r["tools"]["link"], "");
+    assert_eq!(r["tools"]["failed"]["what"], "tests");
+    assert!(r["tools"]["failed"]["at"]
+        .as_str()
+        .unwrap()
+        .starts_with("20"));
     run(
         &tools,
         &file,
         &["check", "--note", "the runner's own check"],
     );
-    assert!(record(&file).unwrap().get("failed").is_none());
+    assert!(record(&file).unwrap()["tools"].get("failed").is_none());
 }

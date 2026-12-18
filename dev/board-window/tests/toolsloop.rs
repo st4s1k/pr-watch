@@ -48,6 +48,7 @@ enum Parked {
 #[derive(Default)]
 struct Kit {
     steps: Vec<String>,
+    stops: Vec<prw_dev::standing::Stop>,
     said: Vec<String>,
     turned: Vec<String>,
     grooms: Vec<Vec<String>>,
@@ -247,6 +248,9 @@ impl PassWorld for Kit {
     }
     fn restart_me(&mut self) {
         self.restarts += 1;
+    }
+    fn standing_stop(&mut self, stop: prw_dev::standing::Stop) {
+        self.stops.push(stop);
     }
 }
 
@@ -1190,6 +1194,7 @@ fn a_worker_over_the_count_leaves_and_ends() {
     assert!(w.left);
     assert!(w.says("stopped: the lane's workers went down to 1; this one ends"));
     assert_eq!(w.tasks, Vec::<String>::new());
+    assert_eq!(w.stops, vec![prw_dev::standing::Stop::Done]);
 }
 
 #[test]

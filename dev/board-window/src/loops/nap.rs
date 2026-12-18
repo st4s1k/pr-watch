@@ -3,6 +3,7 @@ use super::pick::Pick;
 use crate::control::pause::REACHED;
 use crate::control::restart::RESTART_WHY;
 use crate::session::waits::LOOK;
+use crate::standing::{Stage, Stop, WaitWhy};
 
 pub struct Nap;
 
@@ -35,6 +36,7 @@ impl Nap {
             w.say(words);
         }
         w.set_idle(true);
+        w.standing_stage(Stage::Idle, "");
         Self::stop(w, IDLE_WAIT, &mut |_| false);
         Self::new_code(w, code)
     }
@@ -43,10 +45,14 @@ impl Nap {
         let mut said = false;
         while w.restart_held() {
             if !said {
+                w.standing_wait(Some(WaitWhy::Hold), None);
                 w.say(&format!("waits: {RESTART_WHY}"));
                 said = true;
             }
             w.sleep(LOOK);
+        }
+        if said {
+            w.standing_wait(None, None);
         }
     }
 
@@ -89,6 +95,7 @@ impl Nap {
                 return false;
             }
         }
+        w.standing_stop(Stop::Restart);
         w.say(NEW_CODE);
         w.restart_me();
         true
@@ -102,6 +109,7 @@ impl Nap {
         if !at.is_empty() && at == id {
             if w.wait_now() != why {
                 w.waiting(&why);
+                w.standing_wait(Some(WaitWhy::Paused), None);
                 w.say(&format!("waits: {why}"));
             }
             w.sleep(LOOK);
@@ -109,6 +117,7 @@ impl Nap {
         }
         if w.wait_now().starts_with(REACHED) {
             w.waiting("");
+            w.standing_wait(None, None);
         }
         false
     }

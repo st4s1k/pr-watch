@@ -3,11 +3,13 @@ use super::originlock::Origin;
 use super::runners::HEALTH;
 use super::worker::LaneWorker;
 use super::{mux, World};
+use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::cmds::optimizer;
 use crate::loops::pass::Pass;
 use crate::loops::passworld::NEW_CODE;
 use crate::program::Program;
+use crate::standing::{self, Stage, Standing, Stop};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -54,11 +56,21 @@ impl HealthLoop<'_> {
     }
 
     fn run(&self) -> i32 {
+        let standing_path = DevHome::of(self.tools)
+            .join("state")
+            .join(Standing::worker_file("health"));
+        let _ = Standing::new("health", "health", Stage::Idle, standing::now_seconds())
+            .write(&standing_path);
+        let _guard = standing::scope(standing_path.clone(), false);
+        standing::set_process_env(&standing_path);
         let code = Pass::own_code();
         loop {
+            standing::update_current(|s, now| s.set_stage(Stage::HealthCheck, "", now));
             self.pass();
+            standing::update_current(|s, now| s.set_stage(Stage::Idle, "", now));
             std::thread::sleep(EVERY);
             if Pass::own_code() != code {
+                standing::update_current(|s, now| s.set_stop(Stop::Restart, now));
                 files::say(self.tools, &format!("health: {NEW_CODE}"));
                 World::ask_restart(self.tools, &[HEALTH]);
                 return 0;

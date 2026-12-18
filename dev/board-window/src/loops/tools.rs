@@ -9,6 +9,7 @@ use crate::cmds::devhome::DevHome;
 use crate::queue::text::slug_of;
 use crate::session::End;
 use crate::ship::short;
+use crate::standing::{Stage, Stop, WaitWhy};
 
 pub const AGAIN_WAIT: u64 = 1800;
 
@@ -262,6 +263,7 @@ pub struct ToolsLoop;
 
 impl ToolsLoop {
     pub fn run(w: &mut dyn ToolsWorld) -> LoopEnd {
+        w.standing_init();
         let mut built = Tries::default();
         let mut lock = LockGate::default();
         let mut heard = String::new();
@@ -275,6 +277,7 @@ impl ToolsLoop {
             }
             if let Some(count) = w.over() {
                 w.leave();
+                w.standing_stop(Stop::Done);
                 w.say(&format!(
                     "stopped: the lane's workers went down to {count}; this one ends"
                 ));
@@ -314,6 +317,7 @@ impl ToolsLoop {
             };
             w.set_idle(false);
             if lifted.is_none() && built.stuck(&pick.text) {
+                w.standing_stop(Stop::NoProgress);
                 w.say(&format!(
                     "no progress on \"{}\" twice: stopping",
                     pick.title
@@ -392,6 +396,7 @@ impl ToolsLoop {
             return Built::Built;
         }
         if !w.fresh_tree(&branch) {
+            w.standing_stop(Stop::Error);
             w.say(&no_tree);
             return Built::Stopping;
         }
@@ -405,6 +410,7 @@ impl ToolsLoop {
             pick,
             branch: &branch,
         }) else {
+            w.standing_stop(Stop::Error);
             w.say(&no_tree);
             return Built::Stopping;
         };
@@ -420,6 +426,7 @@ impl ToolsLoop {
         } else if end.stopped {
             w.drop_tree(&branch);
             w.flight(&["clear"]);
+            w.standing_stage(Stage::Idle, "");
             return Built::Again;
         } else if end.cut_off() {
             w.say(&if end.limited {
@@ -434,6 +441,14 @@ impl ToolsLoop {
             });
             w.drop_tree(&branch);
             w.flight(&["clear"]);
+            let why = if end.limited {
+                WaitWhy::Room
+            } else if end.cutoff.login {
+                WaitWhy::Login
+            } else {
+                WaitWhy::Network
+            };
+            w.standing_wait(Some(why), None);
             Nap::of(
                 w,
                 if end.limited {
@@ -444,6 +459,8 @@ impl ToolsLoop {
                     AGAIN_WAIT
                 },
             );
+            w.standing_wait(None, None);
+            w.standing_stage(Stage::Idle, "");
             return Built::Again;
         } else {
             w.park_item(

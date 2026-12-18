@@ -195,16 +195,28 @@ impl MergeTrain {
         let mut waiting: Option<tracing::span::EnteredSpan> = None;
         loop {
             if let Some(result) = w.read_result(&car.id) {
+                if waited {
+                    crate::standing::update_current(|s, now| s.clear_wait(now));
+                }
                 return result;
             }
             if w.stopped() {
+                if waited {
+                    crate::standing::update_current(|s, now| s.clear_wait(now));
+                }
                 return TrainResult::Stopping;
             }
             if let Some(failed) = Self::red_alone(w, car) {
+                if waited {
+                    crate::standing::update_current(|s, now| s.clear_wait(now));
+                }
                 return failed;
             }
             if w.try_lead() {
                 drop(waiting.take());
+                if waited {
+                    crate::standing::update_current(|s, now| s.clear_wait(now));
+                }
                 let _guard = LeadGuard(w);
                 if let Some(result) = Self::lead_until(w, car) {
                     return result;
@@ -216,6 +228,9 @@ impl MergeTrain {
             } else {
                 if !waited {
                     w.say(&format!("  {} waits for the merge train", short(&car.sha)));
+                    crate::standing::update_current(|s, now| {
+                        s.set_wait(crate::standing::WaitWhy::MergeTrain, None, now);
+                    });
                     waited = true;
                 }
                 if waiting.is_none() {

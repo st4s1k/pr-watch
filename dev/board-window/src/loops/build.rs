@@ -44,6 +44,7 @@ impl<'a> BuildLoop<'a> {
     }
 
     pub fn run(self, first: &str) -> LoopEnd {
+        self.pass.standing_init();
         let code = self.pass.code();
         let (mut lock, mut bugs) = (LockGate::default(), BugsLook::default());
         Nap::start_wait(self.pass);

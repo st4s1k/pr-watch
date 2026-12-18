@@ -146,9 +146,14 @@ impl CiCheck {
         stop: &dyn Fn() -> bool,
     ) -> Result<CiOutcome, RunCancelled> {
         let line = format!("  {} pushes to Linux CI ({branch})", short(sha));
+        crate::standing::update_current(|s, now| {
+            s.set_check(crate::standing::CheckKind::LinuxCi, now);
+        });
         let mut run = match CiRun::start(w, sha, branch, &line) {
             Ok(run) => run,
-            Err(why) => return Ok(CiOutcome::Unavailable(why.to_string())),
+            Err(why) => {
+                return Ok(CiOutcome::Unavailable(why.to_string()));
+            }
         };
         loop {
             if let Some(outcome) = run.look(w) {

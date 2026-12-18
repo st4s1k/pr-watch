@@ -17,6 +17,7 @@ use crate::loops::cmd::UntilStop;
 use crate::ship::macwait::{Hold, MacWait, POLL};
 use crate::ship::short;
 use crate::ship::suite::Suite;
+use crate::standing::{self, Stage, Standing, Stop, WaitWhy};
 use crate::Error;
 use actions::{ActionsRun, ActionsSuite};
 use bugs::{BugWorld, Failed};
@@ -87,6 +88,13 @@ pub struct TestsJob;
 
 impl TestsJob {
     pub fn main(tools: &Path) -> i32 {
+        let standing_path = crate::cmds::devhome::DevHome::of(tools)
+            .join("state")
+            .join(Standing::worker_file("tests"));
+        let _ = Standing::new("tests", "tests", Stage::Idle, standing::now_seconds())
+            .write(&standing_path);
+        let _guard = standing::scope(standing_path.clone(), false);
+        standing::set_process_env(&standing_path);
         let rest = |w: &mut Real| {
             w.nap(NAP);
             w.stopped()
@@ -107,6 +115,7 @@ impl TestsJob {
                 return;
             }
             if w.code() != code {
+                standing::update_current(|s, now| s.set_stop(Stop::Restart, now));
                 w.say(NEW_CODE);
                 return w.again();
             }
@@ -120,23 +129,29 @@ impl TestsJob {
 
     pub fn look(w: &mut dyn TestsWorld, hold: &mut Hold) -> Look {
         if w.stopped() {
+            standing::update_current(|s, now| s.set_stop(Stop::ByYou, now));
             w.tests_job(Step::Off, "", "");
             w.say("tests: stopped by you");
             return Look::Stopped;
         }
         if w.paused() {
+            standing::update_current(|s, now| s.set_wait(WaitWhy::Paused, None, now));
             return Look::Nap;
         }
         Self::read_actions(w);
         let tag = w.newest_tag();
         if tag.is_empty() || tag == w.scanned_tag() {
+            standing::update_current(|s, now| s.set_stage(Stage::Idle, "", now));
             return Look::Nap;
         }
         if w.holds(hold) {
+            standing::update_current(|s, now| s.set_wait(WaitWhy::Hold, None, now));
             return Look::Hold;
         }
         w.scanned(&tag);
+        standing::update_current(|s, now| s.set_stage(Stage::Suite, &tag, now));
         Self::scan(w, &tag);
+        standing::update_current(|s, now| s.set_stage(Stage::Idle, "", now));
         Look::Nap
     }
 
@@ -172,6 +187,23 @@ impl TestsJob {
         Self::try_actions_suite(w, sha).unwrap_or_else(|| Self::local_release_suite(w, sha))
     }
 
+    fn enter_suite(tag: &str) -> Option<Stage> {
+        let prev = standing::current_path()
+            .and_then(|p| Standing::read(&p))
+            .map(|s| s.stage);
+        standing::update_current(|s, now| s.set_stage(Stage::Suite, tag, now));
+        prev
+    }
+
+    fn leave_suite(prev: Option<Stage>) {
+        let next = if prev == Some(Stage::Release) {
+            Stage::Release
+        } else {
+            Stage::Idle
+        };
+        standing::update_current(|s, now| s.set_stage(next, "", now));
+    }
+
     pub fn try_actions_suite(w: &mut dyn TestsWorld, sha: &str) -> Option<Suite> {
         if !w.has_actions() {
             return None;
@@ -182,7 +214,10 @@ impl TestsJob {
             "tests {tag}: the full suite, for the release (GitHub Actions)"
         ));
         w.tests_job(Step::Running, &tag, "nightly");
-        match w.actions_suite(sha) {
+        let prev = Self::enter_suite(&tag);
+        let suite = w.actions_suite(sha);
+        Self::leave_suite(prev);
+        match suite {
             ActionsSuite::Passed { tests, .. } => {
                 w.say(&format!(
                     "  suite {build}: ALL CHECKS PASSED (Ran {tests} tests)"
@@ -221,7 +256,9 @@ impl TestsJob {
         }
         w.say(&format!("tests {tag}: the full suite, for the release"));
         w.tests_job(Step::Running, &tag, "nightly");
+        let prev = Self::enter_suite(&tag);
         let ran = SuiteEnd::run(w, sha);
+        Self::leave_suite(prev);
         match ran.end {
             End::Passed => {
                 w.say(&format!("tests {tag}: passed"));

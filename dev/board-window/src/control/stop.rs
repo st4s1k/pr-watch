@@ -4,7 +4,7 @@ use super::runners::{
     WATCHDOG,
 };
 use super::start::STOPPED;
-use super::worker::{tools_flight, LaneWorker, BUILD_LANES};
+use super::worker::{LaneWorker, BUILD_LANES};
 use super::{lines, refused, World};
 use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 use crate::cmds::files;
@@ -304,16 +304,6 @@ impl StopAll<'_> {
             self.keep(&w.ends.work(&name), &name, STOPPED_BY_YOU);
         }
         self.tests_off(&Self::stamp_of(&w.ends.now()));
-        for n in 1..=LaneWorker::workers_of(&w.read("sessions.json"), "tools") {
-            let file = tools_flight(n);
-            let flight = w.read(&file);
-            if flight.contains("\"by\": \"runner\"")
-                && (flight.contains("\"stage\": \"build\"")
-                    || flight.contains("\"stage\": \"check\""))
-            {
-                w.remove(&file);
-            }
-        }
         self.append(STOPPED, &format!("ended {}", Self::stamp_of(&w.ends.now())));
         self.say(
             "everything ended (stopped by you); Start (prw-dev run start) starts it all again",

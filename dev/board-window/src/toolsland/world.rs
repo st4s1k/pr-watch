@@ -9,7 +9,7 @@ use super::run::LandRun;
 use super::taken::Taken;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
-use crate::control::worker::tools_flight;
+use crate::control::worker::standing_tools;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
 use crate::queue::ran::Ran;
@@ -483,7 +483,7 @@ impl LandRun for Real {
             let ship = self.ship.borrow();
             (
                 ship.q.tools.clone(),
-                ship.state(&tools_flight(ship.lane.worker))
+                ship.state(&standing_tools(ship.lane.worker))
                     .display()
                     .to_string(),
             )

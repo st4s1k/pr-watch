@@ -1420,3 +1420,100 @@ fn the_saving_run_wakes_for_every_manifest() {
     let saver = workflow("kept-builds.yml");
     assert!(saver.contains("      - \"**/Cargo.toml\"\n"), "{saver}");
 }
+
+#[test]
+fn ci_check_sets_linux_ci_check_without_wait_so_stuck_is_detected() {
+    use jiff::{Timestamp, ToSpan};
+    use prw_dev::reader::hang::Usual;
+    use prw_dev::standing::{self, CheckKind, Stage, Standing, Verdict};
+
+    struct RecordingCi {
+        inner: FakeCi,
+        path: PathBuf,
+        seen: RefCell<Vec<Standing>>,
+    }
+
+    impl CiWorld for RecordingCi {
+        fn tree_of(&self, sha: &str) -> Option<String> {
+            self.inner.tree_of(sha)
+        }
+        fn push_ref(&self, sha: &str, branch: &str) -> Result<(), Error> {
+            self.inner.push_ref(sha, branch)
+        }
+        fn list_runs(&self, sha: &str, branch: &str) -> Option<Vec<String>> {
+            self.inner.list_runs(sha, branch)
+        }
+        fn run_status(&self, run_id: &str) -> CiRunStatus {
+            self.inner.run_status(run_id)
+        }
+        fn cancel(&self, run_id: &str) {
+            self.inner.cancel(run_id);
+        }
+        fn record_checked(&self, sha: &str, tree: &str) -> bool {
+            self.inner.record_checked(sha, tree)
+        }
+        fn sleep(&self, seconds: u64) {
+            self.inner.sleep(seconds);
+            if let Some(s) = Standing::read(&self.path) {
+                self.seen.borrow_mut().push(s);
+            }
+        }
+        fn now(&self) -> u64 {
+            self.inner.now()
+        }
+        fn stopped(&self) -> bool {
+            self.inner.stopped()
+        }
+        fn say(&self, line: &str) {
+            self.inner.say(line);
+        }
+        fn train_in_flight(&self) -> bool {
+            self.inner.train_in_flight()
+        }
+    }
+
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("cicheck-standing-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("standing-queue-ship.json");
+    Standing::new("queue", "queue", Stage::Push, standing::now_seconds())
+        .write(&path)
+        .unwrap();
+    let _guard = standing::scope(path.clone(), false);
+
+    let inner = FakeCi::new(Some("tree1"));
+    *inner.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["10".into()])];
+    *inner.statuses.borrow_mut() = vec![CiRunStatus::Running, CiRunStatus::Green];
+    let w = RecordingCi {
+        inner,
+        path: path.clone(),
+        seen: RefCell::new(vec![]),
+    };
+
+    assert_eq!(
+        CiCheck::run(&w, "0123456789ab"),
+        CiOutcome::Green {
+            tree: "tree1".into()
+        }
+    );
+    let during = w
+        .seen
+        .borrow()
+        .first()
+        .cloned()
+        .expect("standing captured while polling Linux CI");
+    assert_eq!(during.stage, Stage::Check);
+    assert_eq!(during.check_kind, Some(CheckKind::LinuxCi));
+    assert_eq!(during.waits, None);
+    let usual = Usual::default();
+    let t0 = Timestamp::from_second(during.since).unwrap();
+    assert_eq!(
+        during.judge(&usual, &[], None, true, t0 + 40.minutes()),
+        Verdict::Runs
+    );
+    assert!(matches!(
+        during.judge(&usual, &[], None, true, t0 + 180.minutes()),
+        Verdict::Stuck { usual, .. } if (usual - 15.0).abs() < 0.01
+    ));
+}

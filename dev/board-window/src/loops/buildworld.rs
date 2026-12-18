@@ -116,6 +116,18 @@ impl PassWorld for PassRef<'_> {
     fn code_diff(&mut self) -> Option<Vec<String>> {
         self.0.borrow_mut().code_diff()
     }
+    fn standing_init(&mut self) {
+        self.0.borrow_mut().standing_init();
+    }
+    fn standing_stage(&mut self, stage: crate::standing::Stage, item: &str) {
+        self.0.borrow_mut().standing_stage(stage, item);
+    }
+    fn standing_wait(&mut self, why: Option<crate::standing::WaitWhy>, until: Option<i64>) {
+        self.0.borrow_mut().standing_wait(why, until);
+    }
+    fn standing_stop(&mut self, stop: crate::standing::Stop) {
+        self.0.borrow_mut().standing_stop(stop);
+    }
 }
 
 impl Real {

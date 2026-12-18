@@ -1,7 +1,8 @@
 use crate::cmds::files::{object, update_record};
-use crate::control::worker::tools_flight;
+use crate::control::worker::{standing_tools, tools_flight};
 use crate::reader::items::same_title;
 use crate::ship::flight::Flight;
+use crate::standing::{Stage, Standing};
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -27,6 +28,11 @@ impl Worker {
     }
 
     fn tools_flight_item(path: &Path) -> Option<String> {
+        if let Some(s) = Standing::read(path) {
+            let item = s.item.trim();
+            return (!item.is_empty() && s.stage != Stage::Idle && s.stop.is_none())
+                .then(|| item.to_string());
+        }
         let record = object(path);
         let item = record
             .get("item")
@@ -42,10 +48,13 @@ impl Worker {
     }
 
     fn tools_flight_worker(name: &str) -> Option<u32> {
-        if name == "tools-flight.json" {
+        if name == "standing-tools.json" || name == "tools-flight.json" {
             return Some(1);
         }
-        let digits = name.strip_prefix("tools-flight-")?.strip_suffix(".json")?;
+        let digits = name
+            .strip_prefix("standing-tools")
+            .and_then(|s| s.strip_suffix(".json"))
+            .or_else(|| name.strip_prefix("tools-flight-")?.strip_suffix(".json"))?;
         digits
             .parse::<u32>()
             .ok()
@@ -73,7 +82,9 @@ impl Worker {
             return false;
         };
         if lane == "tools" {
-            return Self::tools_flight_item(&state.join(tools_flight(n))).is_some();
+            return Self::tools_flight_item(&state.join(standing_tools(n)))
+                .or_else(|| Self::tools_flight_item(&state.join(tools_flight(n))))
+                .is_some();
         }
         let titles = Self::shipping_titles(state, lane);
         list.as_array().is_some_and(|items| {

@@ -54,6 +54,9 @@ impl Rebase {
                 "  {} clashes with main ({clash}): a short session settles it",
                 short(sha)
             ));
+            crate::standing::update_current(|s, now| {
+                s.set_stage(crate::standing::Stage::Rebase, "", now);
+            });
             let task = Self::prompt(sha, onto, from, &w.fix_name());
             let end = w.session(&task, "rebase");
             let moved = if end.result.starts_with("READY") {
@@ -69,13 +72,20 @@ impl Rebase {
                 return String::new();
             }
             if end.cutoff.login {
+                crate::standing::update_current(|s, now| {
+                    s.set_wait(crate::standing::WaitWhy::Login, None, now);
+                });
                 w.say("  the login failed: the rebase again once it works");
             } else {
+                crate::standing::update_current(|s, now| {
+                    s.set_wait(crate::standing::WaitWhy::Network, None, now);
+                });
                 w.say(&format!(
                     "  the network or the API is down: the rebase again in {} min",
                     wait / 60
                 ));
                 w.sleep(wait);
+                crate::standing::update_current(|s, now| s.clear_wait(now));
             }
             w.fetch();
             wait = (wait * 2).min(LONGEST_WAIT);

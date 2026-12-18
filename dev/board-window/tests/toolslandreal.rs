@@ -166,7 +166,7 @@ impl Made {
     }
 
     fn flight(&self) -> Value {
-        fs::read_to_string(self.state("tools-flight.json"))
+        fs::read_to_string(self.state("standing-tools.json"))
             .map_or(Value::Null, |text| serde_json::from_str(&text).unwrap())
     }
 
@@ -213,11 +213,11 @@ fn lands_for_real() {
     assert_eq!(
         (
             flight["stage"].as_str(),
-            flight["note"].as_str(),
+            flight["tools"]["note"].as_str(),
             flight["item"].as_str()
         ),
         (
-            Some("done"),
+            Some("idle"),
             Some("the board reloads by itself"),
             Some(ITEM)
         )
@@ -270,7 +270,12 @@ fn parks_for_real() {
         "the branch is kept for a look"
     );
     assert!(!m.tree.exists());
-    assert_eq!(m.flight(), Value::Null, "nothing in flight");
+    let f = m.flight();
+    assert_eq!(
+        (&f["stage"], &f["item"], &f["tools"]),
+        (&json!("idle"), &json!(""), &Value::Null),
+        "nothing in flight"
+    );
     assert!(log(&m.w.q).contains(&format!(
         "[tools]   parked \"{ITEM}\": the build session says: not now (its branch: {BRANCH})"
     )));
@@ -678,7 +683,11 @@ fn fix_session_passes_item_and_stopped_does_not_park_again() {
         "the maintainer parked it",
         "not parked a second time"
     );
-    assert_eq!(m.flight(), Value::Null);
+    let f = m.flight();
+    assert_eq!(
+        (&f["stage"], &f["item"], &f["tools"]),
+        (&json!("idle"), &json!(""), &Value::Null)
+    );
     assert!(!m.tree.exists());
 }
 

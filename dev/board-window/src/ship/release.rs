@@ -167,6 +167,9 @@ impl ReleaseCut {
                 return release.say(&format!("  a release already runs since {since}"));
             }
         };
+        crate::standing::update_current(|s, now| {
+            s.set_stage(crate::standing::Stage::Release, "", now);
+        });
         MacWait::hold_while(clock, release, &mut Hold::default());
         git.fetch();
         let mut head = git.main_head();
@@ -226,6 +229,9 @@ impl ReleaseCut {
         next: &str,
         kind: &str,
     ) {
+        crate::standing::update_current(|s, now| {
+            s.set_stage(crate::standing::Stage::Release, "", now);
+        });
         let mut seen_head = passed.to_string();
         let mut cut_at = passed.to_string();
         let mut behind = false;

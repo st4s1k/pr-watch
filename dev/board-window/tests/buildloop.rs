@@ -56,6 +56,8 @@ struct QueueFlags {
 struct Kit {
     lane: String,
     steps: Vec<String>,
+    standings: Vec<String>,
+    stops: Vec<prw_dev::standing::Stop>,
     said: Vec<String>,
     tasks: Vec<String>,
     asks: Vec<(String, Ask)>,
@@ -299,6 +301,15 @@ impl PassWorld for PassKit<'_> {
         .into()
     }
     fn restart_me(&mut self) {}
+    fn standing_stage(&mut self, stage: prw_dev::standing::Stage, item: &str) {
+        self.0
+            .borrow_mut()
+            .standings
+            .push(format!("standing {stage:?} {item}").trim_end().to_string());
+    }
+    fn standing_stop(&mut self, stop: prw_dev::standing::Stop) {
+        self.0.borrow_mut().stops.push(stop);
+    }
 }
 
 impl Git for Roles {
@@ -789,6 +800,7 @@ fn a_worker_over_the_count_ends_after_its_item() {
         "stopped: the lane's workers went down to 1; this one ends"
     );
     assert!(!w.says("start: Second."));
+    assert_eq!(w.stops, vec![prw_dev::standing::Stop::Done]);
 }
 
 #[test]
@@ -3281,4 +3293,26 @@ fn unparked_item_whose_rebase_waits_for_source_keeps_its_parked_build() {
     assert!(!w.has("drop parked First item."), "{:?}", w.steps);
     assert!(w.tasks.is_empty(), "{:?}", w.tasks);
     assert!(w.has("ship moved0123"), "{:?}", w.steps);
+}
+
+#[test]
+fn finish_and_plan_build_reset_worker_standing_to_idle() {
+    let mut w = kit(
+        "",
+        &["First item.", "Second item.", ""],
+        vec![
+            ended("READY sha0 First item.", "sonnet"),
+            ended("READY sha1 Second item.", "sonnet"),
+        ],
+    );
+    w.flying = Some("shipped".into());
+    w.on_shipped = Some(|w| {
+        assert_eq!(
+            w.standings.last().map(String::as_str),
+            Some("standing Idle"),
+            "finish must reset standing to Idle before blocking on ship.shipped(): {:?}",
+            w.standings
+        );
+    });
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
 }

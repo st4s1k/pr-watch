@@ -133,6 +133,9 @@ impl Push {
         sha: &str,
         checks: &Checks,
     ) -> Result<(Vec<String>, String), Option<Broke>> {
+        crate::standing::update_current(|s, now| {
+            s.set_check(crate::standing::CheckKind::Cargo, now);
+        });
         loop {
             let Some((bad, log)) = release.full_cargo(sha, checks) else {
                 release.say(&format!(
@@ -180,10 +183,15 @@ impl Push {
                 Replayed::On(moved) => moved,
                 Replayed::WaitsForSource => {
                     release.say("  the rebase session waits for a source, the ship lock is free");
+                    crate::standing::update_current(|s, now| {
+                        s.set_wait(crate::standing::WaitWhy::Room, None, now);
+                    });
                     if !release.wait_for_source() {
+                        crate::standing::update_current(|s, now| s.clear_wait(now));
                         release.say("  stopped while it waited for a source: nothing pushed");
                         return Err(None);
                     }
+                    crate::standing::update_current(|s, now| s.clear_wait(now));
                     release.say("  a source has room, the ship lock is taken again");
                     git.fetch();
                     first = true;
@@ -220,7 +228,11 @@ impl Push {
                 wait / 60
             ));
         }
+        crate::standing::update_current(|s, now| {
+            s.set_wait(crate::standing::WaitWhy::PushRetry, None, now);
+        });
         crate::pausespan::PauseSpan::of("push").in_scope(|| clock.sleep(wait));
+        crate::standing::update_current(|s, now| s.clear_wait(now));
         git.fetch();
     }
 
@@ -291,6 +303,9 @@ impl Push {
         who: &Who,
         sha: &str,
     ) -> Landing {
+        crate::standing::update_current(|s, now| {
+            s.set_stage(crate::standing::Stage::Push, "", now);
+        });
         let Who {
             lane,
             noted,
@@ -309,6 +324,9 @@ impl Push {
                 }
             }
             sha = Self::over_main(clock, git, release, &sha, &mut replays)?;
+            crate::standing::update_current(|s, now| {
+                s.set_stage(crate::standing::Stage::Push, "", now);
+            });
             let build = short(&sha);
             let held = Held::take(
                 release,

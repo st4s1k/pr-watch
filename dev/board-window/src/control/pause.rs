@@ -1,24 +1,20 @@
 use super::holds::{Holds, Kind, ALL};
 use super::runners::{LoopSessions, MARK, TESTS};
-use super::worker::{tools_flight, LaneWorker};
 use super::{id_of, lane_named, lines, refused, tag_of, World};
 use crate::cmds::devhome::DevHome;
-use crate::cmds::files::{pretty, put_beside, update_record};
+use crate::cmds::files::update_record;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::told::Told;
 use crate::queue::priority::Priorities;
 use crate::queue::Queue;
-use crate::reader::holds::{iso, JOB_PAUSES};
+use crate::reader::holds::JOB_PAUSES;
 use crate::reader::settings::{JOBS, TIMERS};
-use crate::whole::Whole;
-use num_traits::ToPrimitive;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::path::PathBuf;
 
 pub(crate) const RUNNER_PAUSES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
 const PAUSE_LANES: [&str; 6] = ["queue", "bugs", "testfix", "tools", "refactor", "tests"];
 pub(crate) const REACHED: &str = "reached your Pause here";
-const TOOLS_HOLDS: [&str; 2] = [ALL, "tools"];
 
 pub(crate) struct Pauses<'a> {
     pub(crate) w: &'a World<'a>,
@@ -158,72 +154,12 @@ impl Pauses<'_> {
         lines(&["the tests job paused".into()])
     }
 
-    fn held_start(&self) -> Option<jiff::Timestamp> {
-        let paused = Holds::read(&self.w.dir()).paused;
-        TOOLS_HOLDS
-            .iter()
-            .filter_map(|n| iso(&paused.get(*n)?.at))
-            .min()
-    }
-
-    fn add_held(&self, start: Option<jiff::Timestamp>) {
-        let w = self.w;
-        let paused = Holds::read(&w.dir()).paused;
-        let Some(start) = start.filter(|_| TOOLS_HOLDS.iter().all(|n| !paused.contains_key(*n)))
-        else {
-            return;
-        };
-        for n in 1..=LaneWorker::workers_of(&w.read("sessions.json"), "tools") {
-            self.add_held_to(start, &tools_flight(n));
-        }
-    }
-
-    fn add_held_to(&self, start: jiff::Timestamp, file: &str) {
-        let w = self.w;
-        let path = w.state(file);
-        let Ok(Value::Object(mut record)) = serde_json::from_str(&w.read(file)) else {
-            return;
-        };
-        let Some(stage) = record
-            .get("stage")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-            .map(String::from)
-        else {
-            return;
-        };
-        let mut held: Map<String, Value> = record
-            .get("held")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        let before = held.get(&stage).and_then(Value::as_f64).unwrap_or(0.0);
-        let seconds = ((w.now.timestamp().as_millisecond() - start.as_millisecond())
-            .to_f64()
-            .unwrap_or_default()
-            / 1000.0)
-            .round()
-            .max(0.0);
-        let total = before + seconds;
-        held.insert(
-            stage,
-            if total.fract() == 0.0 {
-                json!(Whole::of(total))
-            } else {
-                json!(total)
-            },
-        );
-        record.insert("held".into(), Value::Object(held));
-        let _ = put_beside(&path, &(pretty(&Value::Object(record)) + "\n"));
-    }
-
     pub(crate) fn resume(&self, lane: &str) -> Told {
         let w = self.w;
         if let Some(no) = Self::unknown(lane) {
             return no;
         }
         let state = w.dir();
-        let since = self.held_start();
         let top_why = Holds::read(&state).paused.get(ALL).map(|p| p.why.clone());
         let under_top = !lane.is_empty() && lane != "tests" && top_why.is_some();
         if let Some(why) = top_why.filter(|_| under_top) {
@@ -246,9 +182,6 @@ impl Pauses<'_> {
         {
             self.clear_here(lane);
             Holds::set_wait(&state, &id_of(lane), "");
-        }
-        if lane.is_empty() || lane == "tools" {
-            self.add_held(since);
         }
         if lane != "tests" {
             self.end_for_restart(lane);

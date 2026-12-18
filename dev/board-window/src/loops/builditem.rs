@@ -64,7 +64,12 @@ impl Plans for OneItem<'_> {
             + &BatchItem::plan_note(self.batch)
     }
 
-    fn stage(&mut self, _note: &str) {}
+    fn stage(&mut self, note: &str) {
+        self.pass.standing_stage(
+            crate::standing::Stage::from_plan_note(note),
+            &self.pick.title,
+        );
+    }
 
     fn pick(&self) -> Pick {
         let text = if self.batch.len() > 1 {

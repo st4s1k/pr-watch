@@ -78,6 +78,7 @@ impl GateWait {
             span.record("room", room.as_str());
         }
         let (seconds, at) = Self::sleep(&room, &now);
+        let until = Self::room_end(&room, &now).map(|z| z.timestamp().as_second());
         let again = if at.is_empty() {
             "in 30 min".to_string()
         } else {
@@ -88,6 +89,7 @@ impl GateWait {
         );
         w.say(&why);
         w.waiting(&why);
+        w.standing_wait(Some(crate::standing::WaitWhy::Gate), until);
         let was = w.gate_file();
         let mut reads = was.clone();
         let mut looks = seconds.div_ceil(LOOK);
@@ -97,6 +99,7 @@ impl GateWait {
             looks -= 1;
         }
         w.waiting("");
+        w.standing_wait(None, None);
         let (result, said) = if w.came() {
             ("came", Some(STOP_WAIT))
         } else if reads != was {

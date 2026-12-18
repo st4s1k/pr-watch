@@ -59,7 +59,7 @@ impl PushNote<'_> {
         }
         let body = Footer::Short.add(&format!("{MARKER}\n{text}"));
         let repo = self.post.signed(ctx, repo);
-        let (event, why, sent) = Post::heard(self.post.writes.comment_once(&repo, number, &body));
+        let (event, why, sent) = Post::heard(self.post.host.comment_once(&repo, number, &body));
         Self::moved(ctx, key, event, &why)?;
         if !matches!(sent, Sent::Posted) {
             log::action(&format!(

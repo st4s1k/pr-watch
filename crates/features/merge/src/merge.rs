@@ -18,13 +18,12 @@ enum Turn {
 }
 
 pub struct Merge<'a> {
-    writes: &'a dyn GitHost,
-    account: &'a dyn GitHost,
+    host: &'a dyn GitHost,
 }
 
 impl<'a> Merge<'a> {
-    pub(crate) fn of(writes: &'a dyn GitHost, account: &'a dyn GitHost) -> Merge<'a> {
-        Merge { writes, account }
+    pub(crate) fn of(host: &'a dyn GitHost) -> Merge<'a> {
+        Merge { host }
     }
 
     pub fn run(&self, ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
@@ -80,12 +79,12 @@ impl<'a> Merge<'a> {
         let settings = Settings::of(ctx.state_dir);
         let repo = pr_key
             .repo_name()
-            .and_then(|repo| settings.repo_with_login(&repo, Some(self.account)))
+            .and_then(|repo| settings.repo_with_login(&repo, Some(self.host)))
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let login = prw_errors::Login {
             state_dir: ctx.state_dir,
             repo: &repo,
-            account: self.account,
+            account: self.host,
         };
         if !login.confirmed() {
             return Ok(Turn::Waits);
@@ -100,11 +99,11 @@ impl<'a> Merge<'a> {
             log::action(&format!("{key}: not merged: empty head SHA"));
             return Ok(Turn::Refused);
         };
-        match self.writes.merge(&repo, number, method, head) {
+        match self.host.merge(&repo, number, method, head) {
             Wrote::Done(_) | Wrote::Already => {
                 Refusal::forget(ctx.conn, key)?;
                 log::action(&format!("{key}: merged #{number} · {}", method.word()));
-                if let Err(why) = self.writes.fold_notes_after_merge(&repo, number) {
+                if let Err(why) = self.host.fold_notes_after_merge(&repo, number) {
                     log::action(&format!("{key}: old notes not hidden: {why}"));
                 }
                 PullRequest::done(ctx, key, "merged", job)?;

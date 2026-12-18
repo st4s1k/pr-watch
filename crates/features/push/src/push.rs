@@ -7,17 +7,14 @@ use crate::carry::Carry;
 use crate::lease::Sent;
 use crate::local::Local;
 use crate::note::PushNote;
-use crate::post::Post;
+use crate::parts::PushParts;
 use crate::reword::Reword;
-use crate::settleword::{SessionsHear, SettleWord};
+use crate::settleword::SettleWord;
 use crate::target::Target;
 use crate::yourcall::YourCall;
 use crate::Error;
-use prw_core::git::{said, Git};
-use prw_core::githost::GitHost;
+use prw_core::git::said;
 use prw_core::log;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::item::ItemEvent;
@@ -25,18 +22,13 @@ use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::request::PullRequest;
 use prw_pr::treeread::TreeRead;
-use prw_store::checkouts::Checkouts;
 use prw_store::keep::{self, SayEvent, SayMove};
 use prw_store::pushoutcome::PushOutcome;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
 
 pub struct Push<'a> {
-    pub(crate) git: &'a dyn Git,
-    pub(crate) branches: &'a dyn GitHost,
-    pub(crate) post: Post<'a>,
-    pub(crate) sessions: &'a dyn Sessions,
-    pub(crate) programs: &'a dyn Programs,
+    pub(crate) parts: PushParts<'a>,
 }
 
 pub const REBASED_FROM: &str = "rebased-from";
@@ -70,27 +62,8 @@ pub const HOLD: &str = "pushhold";
 pub const LOST: &str = "pushlost";
 
 impl<'a> Push<'a> {
-    pub fn of(
-        git: &'a dyn Git,
-        writes: &'a dyn GitHost,
-        reads: &'a dyn GitHost,
-        branches: &'a dyn GitHost,
-        sessions: &'a dyn Sessions,
-        programs: &'a dyn Programs,
-    ) -> Push<'a> {
-        Push {
-            git,
-            branches,
-            post: Post::of(writes, reads),
-            sessions,
-            programs,
-        }
-    }
-
-    #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
-        self.post = self.post.with_account(account);
-        self
+    pub fn of(parts: PushParts<'a>) -> Push<'a> {
+        Push { parts }
     }
 
     pub fn held(
@@ -106,7 +79,7 @@ impl<'a> Push<'a> {
         };
         let repo = pr_key
             .repo_name()
-            .and_then(|repo| Settings::of(state_dir).repo_with_login(&repo, self.post.account))
+            .and_then(|repo| Settings::of(state_dir).repo_with_login(&repo, self.parts.account()))
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let branch = ctx.picture(key)?.branch;
         let staged_head = staged
@@ -118,7 +91,7 @@ impl<'a> Push<'a> {
             .as_ref()
             .map_or("", prw_types::CommitSha::as_str);
         let why = Local::problem(
-            self.git,
+            self.parts.git,
             &repo,
             Path::new(&staged.folder),
             &branch,
@@ -142,7 +115,7 @@ impl<'a> Push<'a> {
         let name = pr_key.repo();
         let repo = pr_key
             .repo_name()
-            .and_then(|repo| Settings::of(state_dir).repo_with_login(&repo, self.post.account))
+            .and_then(|repo| Settings::of(state_dir).repo_with_login(&repo, self.parts.account()))
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let outcome = match keep::Keep::on(ctx.conn).staged(key)? {
             Some(staged) => {
@@ -153,8 +126,8 @@ impl<'a> Push<'a> {
                         "{key} has no branch kept: nothing to push to"
                     )));
                 }
-                Target::still_open(self.post.reads, &repo, &pr_key)?;
-                let git = self.git;
+                Target::still_open(self.parts.host, &repo, &pr_key)?;
+                let git = self.parts.git;
                 let staged_read = staged
                     .read
                     .as_ref()
@@ -223,7 +196,7 @@ impl<'a> Push<'a> {
                         job,
                     );
                     SettleWord {
-                        hears: &SessionsHear::of(state_dir, self.sessions, self.programs, self.git),
+                        hears: &self.parts.hears(state_dir),
                     }
                     .after_push(ctx.conn, key, head.as_str(), &ids);
                 }
@@ -241,7 +214,7 @@ impl<'a> Push<'a> {
                     because: words,
                     moves: false,
                 }
-                .send(ctx, self.git, self.branches)?
+                .send(ctx, self.parts.git, self.parts.host)?
             }
             Outcome::Pushed | Outcome::LeaseLost => {
                 PullRequest::done_because(ctx, key, outcome.word(), job, outcome.reason())?
@@ -287,18 +260,19 @@ impl<'a> Push<'a> {
         message: Option<String>,
     ) -> Result<Outcome, Error> {
         let folder = Path::new(&staged.folder);
+        let git = self.parts.git;
         let broken = |why| Error::Git(said(why));
         let reworded = match &message {
-            Some(text) => self.git.message(folder, "HEAD").map_err(broken)? != *text,
+            Some(text) => git.message(folder, "HEAD").map_err(broken)? != *text,
             None => false,
         };
-        if self.git.staged(folder).map_err(broken)? || reworded {
-            self.git.amend(folder, message).map_err(broken)?;
+        if git.staged(folder).map_err(broken)? || reworded {
+            git.amend(folder, message).map_err(broken)?;
         }
         let Some(read) = &staged.read else {
             return Err(Error::Refused("staged read head is missing".into()));
         };
-        Ok(match Sent::send(self.git, folder, branch, read)? {
+        Ok(match Sent::send(git, folder, branch, read)? {
             Sent::Pushed => Outcome::Pushed,
             Sent::Lost => Outcome::LeaseLost,
             Sent::Refused(words) => Outcome::Refused(words),
@@ -319,7 +293,7 @@ impl<'a> Push<'a> {
             Outcome::Refused(_) => return Ok(()),
         };
         if *outcome == Outcome::Pushed {
-            Checkouts::new(ctx.state_dir, self.git, self.branches).pushed(repo);
+            self.parts.checkouts(ctx.state_dir).pushed(repo);
         }
         for row in ItemRow::list(ctx, key)?
             .iter()
@@ -355,8 +329,9 @@ impl<'a> Push<'a> {
         keep::Keep::on(ctx.conn).note_del(HOLD, key)?;
         if *outcome == Outcome::Pushed {
             Reword(key).forget(ctx)?;
-            PushNote { post: self.post }.post_kept(ctx, repo, key);
-            self.post.due(ctx, repo, key);
+            let post = self.parts.post();
+            PushNote { post }.post_kept(ctx, repo, key);
+            post.due(ctx, repo, key);
         }
         Ok(())
     }

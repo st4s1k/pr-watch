@@ -51,16 +51,14 @@ fn after_three_checks(name: &str, bob: bool) -> Option<Say> {
     world.reply(KEY, "c-ann", "Renamed.");
     let id = world.written(KEY)[0].id;
     world.move_reply(id, SayEvent::Due);
-    let mut reads = MockGitHost::new();
-    reads.expect_talk().returning(move |_, _| Ok(talk(bob)));
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_comment()
+    let mut host = MockGitHost::new();
+    host.expect_talk().returning(move |_, _| Ok(talk(bob)));
+    host.expect_comment()
         .returning(|_, _, _| Wrote::Done(String::new()));
     let repo = world.repo();
 
     for later in [0, 3600, 48 * 3600] {
-        Post::of(&writes, &reads).due(&mut world.ctx(NOW + later), &repo, KEY);
+        Post::of(&host).due(&mut world.ctx(NOW + later), &repo, KEY);
     }
 
     keep::Replies::on(&world.conn).state(id).unwrap()

@@ -75,7 +75,7 @@ impl<L: CtxLane> PrStarters for LiveStarters<'_, L> {
     }
 
     fn checks(&self, key: &str) -> Result<String, Hold> {
-        match (CheckSession { key }).begin_in(self.lane, &self.parts.checks()) {
+        match (CheckSession { key }).begin_in(self.lane, self.parts.merge().as_ref()) {
             Ok(Some(Ok(message))) => Ok(message),
             Ok(Some(Err(why))) => Err(Hold::Failed(why)),
             Ok(None) => Ok(format!("{key}: check session already running")),

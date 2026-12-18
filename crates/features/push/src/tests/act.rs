@@ -2,13 +2,10 @@ use std::sync::Arc;
 
 use prw_core::filelock::FileLock;
 use prw_core::git::MockGit;
-use prw_core::githost::MockGitHost;
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
 use prw_pr::pr::Pr;
 use prw_store::prjob::MockJobSpawning;
 
-use crate::pushworld::{no_local_branch, picture, World, KEY, NOW};
+use crate::pushworld::{no_local_branch, picture, quiet_thread, Mocks, World, KEY, NOW};
 
 use super::*;
 
@@ -18,15 +15,9 @@ fn the_check_leaves_a_push_another_runner_holds() {
     world.pr(KEY, Pr::Pushing, picture("aaaa111"));
     world.staged(KEY, "aaaa111", "aaaa111");
     let _held = FileLock::wait(&world.state_dir.push_lock()).unwrap();
-    let (git, writes, reads, branches) = (
-        MockGit::new(),
-        MockGitHost::new(),
-        MockGitHost::new(),
-        MockGitHost::new(),
-    );
     let state_dir = world.state_dir.clone();
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs);
+    let mocks = Mocks::default();
+    let push = mocks.parts().push();
 
     Act::pushes(&mut world.ctx(NOW), &state_dir, &push).unwrap();
 
@@ -80,10 +71,8 @@ fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
             .unwrap();
     }
 
-    let reads = crate::pushworld::quiet_thread();
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_reply()
+    let mut host = quiet_thread();
+    host.expect_reply()
         .withf(|repo, number, thread, _| {
             repo.repo.as_str() == "acme/widgets"
                 && *number == prw_types::PrNumber::new(7)
@@ -91,8 +80,7 @@ fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
         })
         .times(1)
         .returning(|_, _, _, _| prw_core::githost::Wrote::Done(String::new()));
-    writes
-        .expect_comment_once()
+    host.expect_comment_once()
         .withf(|repo, number, _| {
             repo.repo.as_str() == "acme/widgets" && *number == prw_types::PrNumber::new(7)
         })
@@ -100,19 +88,13 @@ fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
         .returning(|_, _, _| prw_core::githost::Wrote::Done(String::new()));
 
     let state_dir = world.state_dir.clone();
-    let (git, sessions, programs) = (MockGit::new(), MockSessions::new(), MockPrograms::new());
-    let act = Act {
-        git: Some(&git),
-        reads: Some(&reads),
-        writes: Some(&writes),
-        branches: None,
-        account: None,
-        sessions: &sessions,
-        programs: &programs,
+    let mocks = Mocks {
+        host,
+        ..Mocks::default()
     };
-    let post = Post::of(&writes, &reads);
-    act.replies(&mut world.ctx(NOW), &state_dir, &repos, &git, post)
-        .unwrap();
+    let parts = mocks.parts();
+    let post = parts.post();
+    Act::replies(parts, &mut world.ctx(NOW), &state_dir, &repos, post).unwrap();
     Act::notes(&mut world.ctx(NOW), &state_dir, &repos, post).unwrap();
 }
 
@@ -124,19 +106,9 @@ fn a_held_word_to_a_session_stays_kept_while_a_job_of_its_pr_runs() {
     world.keep_note("settle-held", KEY, "aaaa111\n");
     world.reg.run_jobs_on(Arc::new(MockJobSpawning::runs(KEY)));
     let state_dir = world.state_dir.clone();
-    let (git, sessions, programs) = (MockGit::new(), MockSessions::new(), MockPrograms::new());
-    let act = Act {
-        git: Some(&git),
-        reads: None,
-        writes: None,
-        branches: None,
-        account: None,
-        sessions: &sessions,
-        programs: &programs,
-    };
+    let mocks = Mocks::default();
 
-    act.held_words(&mut world.ctx(NOW), &state_dir, &git)
-        .unwrap();
+    Act::held_words(mocks.parts(), &mut world.ctx(NOW), &state_dir).unwrap();
 
     assert_eq!(world.note("settle-held", KEY).as_deref(), Some("aaaa111\n"));
 }
@@ -155,10 +127,11 @@ fn a_check_hands_a_due_push_to_its_job_and_leaves_a_pr_whose_job_runs() {
         no_local_branch(&mut git);
         git.expect_push_leased().never();
         let state_dir = world.state_dir.clone();
-        let (writes, reads, branches) =
-            (MockGitHost::new(), MockGitHost::new(), MockGitHost::new());
-        let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-        let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs);
+        let mocks = Mocks {
+            git,
+            ..Mocks::default()
+        };
+        let push = mocks.parts().push();
 
         Act::pushes(&mut world.ctx(NOW), &state_dir, &push).unwrap();
 

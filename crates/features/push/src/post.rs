@@ -41,24 +41,26 @@ pub const TAKEN: &str = "posted already, or another run posts it now";
 
 #[derive(Clone, Copy)]
 pub struct Post<'a> {
-    pub(crate) writes: &'a dyn GitHost,
-    pub(crate) reads: &'a dyn GitHost,
-    pub(crate) account: Option<&'a dyn GitHost>,
+    pub(crate) host: &'a dyn GitHost,
+    pub(crate) resolve_login: bool,
 }
 
 impl<'a> Post<'a> {
-    pub fn of(writes: &'a dyn GitHost, reads: &'a dyn GitHost) -> Post<'a> {
+    pub fn of(host: &'a dyn GitHost) -> Post<'a> {
         Post {
-            writes,
-            reads,
-            account: None,
+            host,
+            resolve_login: false,
         }
     }
 
     #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
-        self.account = account;
+    pub fn with_resolve_login(mut self, resolve_login: bool) -> Self {
+        self.resolve_login = resolve_login;
         self
+    }
+
+    pub(crate) fn account(&self) -> Option<&'a dyn GitHost> {
+        self.resolve_login.then_some(self.host)
     }
 
     pub(crate) fn signed(&self, ctx: &Ctx, repo: &Repo) -> Repo {
@@ -66,7 +68,7 @@ impl<'a> Post<'a> {
     }
 
     pub fn resolved(&self, repo: &Repo) -> Repo {
-        Settings::resolve_login(repo.clone(), self.account)
+        Settings::resolve_login(repo.clone(), self.account())
     }
 
     fn noted(ctx: &Ctx, mut repo: Repo) -> Repo {
@@ -143,7 +145,7 @@ impl<'a> Post<'a> {
 
     pub fn deliver(&self, claimed: &Claimed, reply: &Reply) -> Result<Delivery, Error> {
         let (repo, number, thread) = (&claimed.repo, claimed.number, claimed.thread.as_ref());
-        let (event, why, sent) = match reread::refusal(self.reads, repo, number, reply, thread)? {
+        let (event, why, sent) = match reread::refusal(self.host, repo, number, reply, thread)? {
             Some(Refusal::Drop(why)) => (SayEvent::Refused, why.clone(), Sent::Dropped(why)),
             Some(Refusal::Hold(why)) => (SayEvent::Held, why.clone(), Sent::Held(why)),
             Some(Refusal::There) => {
@@ -226,10 +228,10 @@ impl<'a> Post<'a> {
         match thread.filter(|thread| !thread.kind.is_empty()) {
             Some(say) => {
                 let quoting = Comment::quoting(say, &Footer::Short.add(&reply.body));
-                self.writes.comment(repo, number, &marked(&quoting))
+                self.host.comment(repo, number, &marked(&quoting))
             }
             None => self
-                .writes
+                .host
                 .reply(repo, number, &reply.thread, &marked(&reply.body)),
         }
     }

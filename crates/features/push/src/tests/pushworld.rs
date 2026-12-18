@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use prw_core::config::Settings;
 use prw_core::git::MockGit;
 use prw_core::githost::{MockGitHost, PrState, ThreadTalk};
+use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
+use prw_core::sessions::MockSessions;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
@@ -19,6 +21,8 @@ use prw_store::store::{self, Db};
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use serde_json::json;
+
+use crate::parts::PushParts;
 
 pub(crate) const KEY: &str = "orders#167";
 pub(crate) const BRANCH: &str = "ORD-5-the-thing";
@@ -51,6 +55,26 @@ pub(crate) fn quiet_thread() -> MockGitHost {
         .expect_thread_talk()
         .returning(|_, _| Ok(Some(ThreadTalk::default())));
     reads
+}
+
+#[derive(Default)]
+pub(crate) struct Mocks {
+    pub git: MockGit,
+    pub host: MockGitHost,
+    pub sessions: MockSessions,
+    pub programs: MockPrograms,
+}
+
+impl Mocks {
+    pub fn parts(&self) -> PushParts<'_> {
+        PushParts {
+            git: &self.git,
+            host: &self.host,
+            sessions: &self.sessions,
+            programs: &self.programs,
+            resolve_login: false,
+        }
+    }
 }
 
 pub(crate) struct World {

@@ -1,7 +1,13 @@
 use std::any::Any;
 use std::path::PathBuf;
 
+use prw_core::cli::provider::MockProvider;
+use prw_core::git::MockGit;
+use prw_core::githost::MockGitHost;
+use prw_core::notifier::MockNotifier;
+use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
+use prw_core::sessions::MockSessions;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
@@ -16,7 +22,33 @@ use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
+use crate::parts::MergeParts;
+
 const SEEN: i64 = 1_000_000;
+
+#[derive(Default)]
+pub(crate) struct Mocks {
+    pub host: MockGitHost,
+    pub git: MockGit,
+    pub sessions: MockSessions,
+    pub programs: MockPrograms,
+    pub claude: MockProvider,
+    pub notifier: MockNotifier,
+}
+
+impl Mocks {
+    pub fn merge(&self) -> MergeParts<'_> {
+        MergeParts {
+            host: &self.host,
+            git: Some(&self.git),
+            sessions: &self.sessions,
+            programs: &self.programs,
+            claude: &self.claude,
+            notifier: &self.notifier,
+            jira: None,
+        }
+    }
+}
 
 pub(crate) struct World {
     folder: PathBuf,

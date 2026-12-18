@@ -5,10 +5,12 @@ pub mod checks;
 mod error;
 pub mod hand;
 pub mod merge;
+pub mod parts;
 pub mod waits;
 
 pub use act::Act;
 pub use error::Error;
+pub use parts::MergeParts;
 
 #[cfg(test)]
 #[path = "tests/world.rs"]

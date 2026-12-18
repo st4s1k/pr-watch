@@ -2,10 +2,10 @@ use prw_action::action::{Button, Parsed};
 use prw_action::wire::{self, Args};
 use prw_fix::press::Press as FixPress;
 use prw_push::checkout::{Checkout, Press};
-use prw_push::fixes::Stage;
 use prw_push::note::PushNote;
 use prw_push::predit::{self, Ask};
 use prw_push::reply::ReplyDraft;
+use prw_push::PushParts;
 use prw_reviews::CommentEdit;
 use prw_settings::prauto::PrAuto;
 use prw_store::caller::Caller;
@@ -63,19 +63,16 @@ impl PushWords<'_> {
         let pr = pr?;
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(usage)?;
-        let writes = adapters.host_or().map_err(usage)?;
-        let reads = adapters.host_or().map_err(usage)?;
-        let branches = adapters.host_or().map_err(usage)?;
+        let host = adapters.host_or().map_err(usage)?;
         let private_review_on = PrAuto::of(ctx.conn, state_dir, &pr.to_string(), "", true).on;
-        let staged = Stage::of(
+        let staged = PushParts {
             git,
-            writes,
-            reads,
-            branches,
-            adapters.sessions(),
-            adapters.programs(),
-        )
-        .with_account(adapters.host())
+            host,
+            sessions: adapters.sessions(),
+            programs: adapters.programs(),
+            resolve_login: true,
+        }
+        .stage()
         .run(
             &mut ctx,
             state_dir,
@@ -134,11 +131,9 @@ impl PushWords<'_> {
             state_dir: self.app.state_dir(),
             pr: &pr,
             caller: &caller,
-            branches: adapters.host_or().map_err(usage)?,
-            writes: adapters.host_or().map_err(usage)?,
-            reads: adapters.host_or().map_err(usage)?,
+            host: adapters.host_or().map_err(usage)?,
             git: adapters.git(),
-            account: adapters.host(),
+            resolve_login: true,
         }
         .run(&edit, &reviewers)?;
         for changed in done.changes {

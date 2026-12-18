@@ -9,7 +9,8 @@ use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_fix::Fixes;
-use prw_merge::checks::CheckParts;
+use prw_merge::MergeParts;
+use prw_push::PushParts;
 use prw_rebase::Rebases;
 use prw_reviews::RunParts;
 use prw_store::registry::Registry;
@@ -59,13 +60,13 @@ pub trait BackendParts: Send + Sync {
 
     fn pushes(&self) -> prw_push::Act<'_> {
         prw_push::Act {
-            git: self.git(),
-            reads: self.host(),
-            writes: self.host(),
-            branches: self.host(),
-            account: self.host(),
-            sessions: self.sessions(),
-            programs: self.programs(),
+            parts: self.git().zip(self.host()).map(|(git, host)| PushParts {
+                git,
+                host,
+                sessions: self.sessions(),
+                programs: self.programs(),
+                resolve_login: true,
+            }),
         }
     }
 
@@ -85,16 +86,16 @@ pub trait BackendParts: Send + Sync {
         }
     }
 
-    fn checks(&self) -> CheckParts<'_> {
-        CheckParts {
+    fn merge(&self) -> Option<MergeParts<'_>> {
+        self.host().map(|host| MergeParts {
+            host,
             git: self.git(),
-            branches: self.host(),
             sessions: self.sessions(),
             programs: self.programs(),
             claude: self.claude(),
             notifier: self.notifier(),
             jira: self.jira(),
-        }
+        })
     }
 
     fn rebases<'a>(

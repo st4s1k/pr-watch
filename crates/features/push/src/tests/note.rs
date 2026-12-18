@@ -15,14 +15,9 @@ fn noted(name: &str) -> World {
     world
 }
 
-fn tried(world: &mut World, writes: &MockGitHost, times: usize) {
-    let reads = MockGitHost::new();
+fn tried(world: &mut World, host: &MockGitHost, times: usize) {
     let note = PushNote {
-        post: Post {
-            writes,
-            reads: &reads,
-            account: None,
-        },
+        post: Post::of(host),
     };
     let repo = world.repo();
     for _ in 0..times {

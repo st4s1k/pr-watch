@@ -1,14 +1,8 @@
-use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
-use prw_core::git::Git;
 use prw_core::githost::{GitHost, Wrote};
 use prw_core::log;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
 use prw_core::session::Kind;
-use prw_core::sessions::Sessions;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_core::HostError;
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
 use prw_pr::lane::CtxLane;
@@ -31,17 +25,8 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
+use crate::parts::MergeParts;
 use crate::Error;
-
-pub struct CheckParts<'a> {
-    pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
-}
 
 pub struct Rerunning {
     key: String,
@@ -53,13 +38,12 @@ pub struct Rerunning {
 }
 
 pub struct Checks<'a> {
-    reads: &'a dyn GitHost,
-    writes: &'a dyn GitHost,
+    host: &'a dyn GitHost,
 }
 
 impl<'a> Checks<'a> {
-    pub fn of(reads: &'a dyn GitHost, writes: &'a dyn GitHost) -> Checks<'a> {
-        Checks { reads, writes }
+    pub fn of(host: &'a dyn GitHost) -> Checks<'a> {
+        Checks { host }
     }
 
     fn repo_of(state_dir: &StateDir, key: &str) -> Option<Repo> {
@@ -109,7 +93,7 @@ impl<'a> Checks<'a> {
     }
 
     fn base_red(&self, repo: &Repo, base: &str, name: &str) -> Option<bool> {
-        match self.reads.failed_checks(repo, base) {
+        match self.host.failed_checks(repo, base) {
             Ok(failed) => Some(failed > 0),
             Err(why) => {
                 log::action(&format!("{name}: its checks were not read: {why}"));
@@ -131,7 +115,7 @@ impl<'a> Checks<'a> {
             let Some(head) = &picture.head else {
                 continue;
             };
-            let runs = match self.reads.failed_runs(&repo, head) {
+            let runs = match self.host.failed_runs(&repo, head) {
                 Ok(runs) => runs,
                 Err(why) => {
                     log::action(&format!("{key}: its failed runs were not listed: {why}"));
@@ -141,7 +125,7 @@ impl<'a> Checks<'a> {
             let mut refused: Vec<(String, String)> = Vec::new();
             let mut missed: Vec<String> = Vec::new();
             for id in &runs {
-                match self.writes.rerun_failed(&repo, id) {
+                match self.host.rerun_failed(&repo, id) {
                     Wrote::Done(_) | Wrote::Already => {
                         log::action(&format!("{key}: run {id} runs again"));
                     }
@@ -188,10 +172,9 @@ impl<'a> Checks<'a> {
         ctx: &mut Ctx,
         pr: &PrKey,
         check: &str,
-        reads: Option<&dyn GitHost>,
-        writes: Result<&dyn GitHost, &str>,
+        host: Result<&dyn GitHost, &str>,
     ) -> (bool, String) {
-        match Self::hosted(pr, check, reads, writes) {
+        match Self::hosted(pr, check, host) {
             Ok(checks) => checks.rerun_one(ctx, pr, check),
             Err(said) => said,
         }
@@ -200,19 +183,11 @@ impl<'a> Checks<'a> {
     pub fn hosted<'h>(
         pr: &PrKey,
         check: &str,
-        reads: Option<&'h dyn GitHost>,
-        writes: Result<&'h dyn GitHost, &str>,
+        host: Result<&'h dyn GitHost, &str>,
     ) -> Result<Checks<'h>, (bool, String)> {
-        match (reads, writes) {
-            (Some(reads), Ok(writes)) => Ok(Checks::of(reads, writes)),
-            (_, Err(why)) => Err((false, format!("{}: {check} not re-run: {why}", pr.shown()))),
-            (None, Ok(_)) => Err((
-                false,
-                format!(
-                    "{}: {check} not re-run: GitHub is not available",
-                    pr.shown()
-                ),
-            )),
+        match host {
+            Ok(host) => Ok(Checks::of(host)),
+            Err(why) => Err((false, format!("{}: {check} not re-run: {why}", pr.shown()))),
         }
     }
 
@@ -269,7 +244,7 @@ impl<'a> Checks<'a> {
     }
 
     pub fn rerun_call(&self, plan: &Rerunning) -> Result<(), HostError> {
-        let landed = self.writes.rerun_failed(&plan.repo, &plan.run).landed();
+        let landed = self.host.rerun_failed(&plan.repo, &plan.run).landed();
         landed.map(|_| ())
     }
 
@@ -315,9 +290,9 @@ impl<'a> Checks<'a> {
         )
     }
 
-    pub fn sessions(ctx: &mut Ctx, parts: &CheckParts) -> Result<(), Failure> {
+    pub fn sessions(ctx: &mut Ctx, parts: &MergeParts) -> Result<(), Failure> {
         for key in PullRequest::free_keys(ctx)? {
-            CheckSession { key: &key }.start(ctx, parts)?;
+            CheckSession { key: &key }.start(ctx, Some(parts))?;
         }
         Ok(())
     }
@@ -326,15 +301,13 @@ impl<'a> Checks<'a> {
         ctx: &mut Ctx,
         key: &str,
         picture: &Picture,
-        parts: &CheckParts,
+        parts: Option<&MergeParts>,
     ) -> Result<String, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
+        let parts = parts.ok_or_else(|| usage("GitHub is not configured"))?;
         let git = parts.git.ok_or_else(|| usage("git is not installed"))?;
-        let branches = parts
-            .branches
-            .ok_or_else(|| usage("GitHub is not configured"))?;
-        let folder = Checkout::of(ctx.state_dir, git, branches).run(ctx, &pr_key)?;
+        let folder = Checkout::of(ctx.state_dir, git, parts.host).run(ctx, &pr_key)?;
         let (number, text) = (number.to_string(), Self::brief(&pr_key));
         let job = Job {
             kind: Kind::Check,
@@ -386,7 +359,7 @@ pub struct CheckSession<'a> {
 }
 
 impl CheckSession<'_> {
-    fn start(&self, ctx: &mut Ctx, parts: &CheckParts) -> Result<(), Failure> {
+    fn start(&self, ctx: &mut Ctx, parts: Option<&MergeParts>) -> Result<(), Failure> {
         let key = self.key;
         if !ctx.reg.hands_over() {
             return self.one(ctx, parts);
@@ -408,20 +381,20 @@ impl CheckSession<'_> {
         Ok(())
     }
 
-    pub fn one(&self, ctx: &mut Ctx, parts: &CheckParts) -> Result<(), Failure> {
+    pub fn one(&self, ctx: &mut Ctx, parts: Option<&MergeParts>) -> Result<(), Failure> {
         if let Some(said) = self.begin(ctx, parts)? {
             log::action(&format!("{}: {}", self.key, said.unwrap_or_else(|why| why)));
         }
         Ok(())
     }
 
-    fn claim(&self, ctx: &Ctx, parts: &CheckParts) -> Result<Option<String>, Failure> {
+    fn claim(&self, ctx: &Ctx, parts: Option<&MergeParts>) -> Result<Option<String>, Failure> {
         let picture = ctx.picture(self.key)?;
         let owner = Owner::of(
             self.key,
             picture.ticket.as_ref(),
             &picture.branch,
-            parts.git,
+            parts.and_then(|parts| parts.git),
         );
         Ok(owner
             .held(ctx.conn, ctx.state_dir)
@@ -431,7 +404,7 @@ impl CheckSession<'_> {
     pub fn begin(
         &self,
         ctx: &mut Ctx,
-        parts: &CheckParts,
+        parts: Option<&MergeParts>,
     ) -> Result<Option<Result<String, String>>, Failure> {
         let key = self.key;
         let Some(kept) = PullRequest::read(ctx, key)?
@@ -453,7 +426,7 @@ impl CheckSession<'_> {
     pub fn begin_in(
         &self,
         lane: &impl CtxLane,
-        parts: &CheckParts,
+        parts: Option<&MergeParts>,
     ) -> Result<Option<Result<String, String>>, Failure> {
         lane.read(|ctx| self.begin(ctx, parts))?
     }
@@ -470,7 +443,7 @@ impl CheckSession<'_> {
         Ok(true)
     }
 
-    pub fn again_in(&self, lane: &impl CtxLane, parts: &CheckParts) -> (bool, String) {
+    pub fn again_in(&self, lane: &impl CtxLane, parts: Option<&MergeParts>) -> (bool, String) {
         let key = self.key;
         let toast = key
             .parse::<PrKey>()

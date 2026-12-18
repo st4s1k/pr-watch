@@ -104,7 +104,7 @@ impl Checker {
             });
             let a = Arc::clone(parts);
             registry.add_step(Place::Base, move |round| {
-                prw_merge::Act::base(round, a.host(), a.host());
+                prw_merge::Act::base(round, a.host());
             });
             let a = Arc::clone(parts);
             registry.add_step(Place::Cards, move |round| {
@@ -170,20 +170,7 @@ impl Checker {
         {
             let a = Arc::clone(parts);
             registry.add_step(Place::Merge, move |round| {
-                let board = a.board();
-                prw_merge::Act {
-                    reads: a.host(),
-                    writes: a.host(),
-                    branches: a.host(),
-                    account: a.host(),
-                    git: a.git(),
-                    sessions: a.sessions(),
-                    programs: a.programs(),
-                    claude: a.claude(),
-                    notifier: a.notifier(),
-                    jira: board.signed_in().then_some(board),
-                }
-                .run(round);
+                prw_merge::Act { parts: a.merge() }.run(round);
             });
             let a = Arc::clone(parts);
             registry.add_step(Place::After, move |round| {

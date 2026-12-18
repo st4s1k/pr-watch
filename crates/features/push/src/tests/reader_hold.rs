@@ -1,4 +1,3 @@
-use prw_core::githost::{MockGitHost, Wrote};
 use prw_pr::picture::{Picture, Say, Thread};
 use prw_pr::pr::Pr;
 use prw_pr::readers::Readers;
@@ -28,22 +27,16 @@ fn ann_asked() -> Picture {
     }
 }
 
-fn writes() -> MockGitHost {
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_reply()
-        .returning(|_, _, _, _| Wrote::Done(String::new()));
-    writes
-}
-
 fn post(world: &mut World, word: &str, text: &str) -> i64 {
     world.keep_note("said", &format!("{KEY}/t-1"), word);
     world.reply(KEY, "t-1", text);
     let id = world.written(KEY)[0].id;
     world.move_reply(id, SayEvent::Due);
-    let (writes, reads) = (writes(), quiet_thread());
+    let mut host = quiet_thread();
+    host.expect_reply()
+        .returning(|_, _, _, _| prw_core::githost::Wrote::Done(String::new()));
     let (repo, reply) = (world.repo(), world.due(KEY).remove(0));
-    let sent = Post::of(&writes, &reads).one(&mut world.ctx(NOW), &repo, KEY, &reply);
+    let sent = Post::of(&host).one(&mut world.ctx(NOW), &repo, KEY, &reply);
     assert!(matches!(sent, Sent::Posted));
     id
 }

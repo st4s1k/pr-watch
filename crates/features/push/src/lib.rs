@@ -9,6 +9,7 @@ pub mod linemap;
 pub mod local;
 pub mod nopush;
 pub mod note;
+pub mod parts;
 pub mod post;
 pub mod predit;
 pub mod push;
@@ -26,6 +27,7 @@ pub mod yourcall;
 
 pub use act::Act;
 pub use error::Error;
+pub use parts::PushParts;
 
 #[cfg(test)]
 #[path = "tests/hunt_killed.rs"]

@@ -360,7 +360,7 @@ impl CardButtons {
             Call::CheckAgain(pr) => CheckSession {
                 key: &pr.to_string(),
             }
-            .again_in(lane, &parts.checks()),
+            .again_in(lane, parts.merge().as_ref()),
             Call::Resume(pr) => {
                 let starters = LiveStarters {
                     lane,
@@ -417,7 +417,7 @@ impl CardButtons {
         pr: &PrKey,
         check: &str,
     ) -> (bool, String) {
-        let checks = match Checks::hosted(pr, check, parts.host(), parts.host_or()) {
+        let checks = match Checks::hosted(pr, check, parts.host_or()) {
             Ok(checks) => checks,
             Err(said) => return said,
         };

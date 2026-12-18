@@ -1,8 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use prw_core::git::MockGit;
-use prw_core::githost::{MockGitHost, Why, Wrote};
-use prw_core::programs::MockPrograms;
+use prw_core::githost::{MockGitHost, ThreadTalk, Why, Wrote};
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
 use prw_pr::items;
@@ -12,21 +11,26 @@ use prw_store::check::{AutoBranch, AutoWork, Round};
 use prw_store::keep::{self, Say, SayEvent};
 
 use crate::act::Act;
-use crate::pushworld::{no_local_branch, picture, quiet_thread, World, KEY, NOW};
+use crate::parts::PushParts;
+use crate::pushworld::{no_local_branch, picture, Mocks, World, KEY, NOW};
 
 fn github(answers: bool) -> MockGitHost {
-    let mut writes = MockGitHost::new();
-    writes.expect_reply().returning(move |_, _, _, _| {
+    let mut host = MockGitHost::new();
+    host.expect_state()
+        .return_const(prw_core::githost::PrState::Open);
+    host.expect_thread_talk()
+        .returning(|_, _| Ok(Some(ThreadTalk::default())));
+    host.expect_reply().returning(move |_, _, _, _| {
         if answers {
             Wrote::Done(String::new())
         } else {
             Wrote::Unreached(Why("GitHub is away".into()))
         }
     });
-    writes
+    host
 }
 
-fn check(world: &mut World, git: &MockGit, writes: &MockGitHost, sessions: &MockSessions) {
+fn check(world: &mut World, git: &MockGit, host: &MockGitHost, sessions: &MockSessions) {
     let mut registry = prw_store::registry::Registry::default();
     prw_pr::register(&mut registry);
     let state_dir = world.state_dir.clone();
@@ -51,15 +55,15 @@ fn check(world: &mut World, git: &MockGit, writes: &MockGitHost, sessions: &Mock
         jira_me: None,
         found: &mut found,
     };
-    let (reads, branches, programs) = (quiet_thread(), MockGitHost::new(), MockPrograms::new());
+    let mocks = Mocks::default();
     Act {
-        git: Some(git),
-        reads: Some(&reads),
-        writes: Some(writes),
-        branches: Some(&branches),
-        account: None,
-        sessions,
-        programs: &programs,
+        parts: Some(PushParts {
+            git,
+            host,
+            sessions,
+            programs: &mocks.programs,
+            resolve_login: false,
+        }),
     }
     .run(&mut round);
 }

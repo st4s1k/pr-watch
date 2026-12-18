@@ -25,8 +25,7 @@ const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENT
 pub(crate) struct Ask<'a> {
     repo: &'a Repo,
     picture: &'a Picture,
-    writes: &'a dyn GitHost,
-    reads: &'a dyn GitHost,
+    host: &'a dyn GitHost,
 }
 
 fn person(login: &str, me: Option<&prw_types::GitLogin>) -> bool {
@@ -57,14 +56,9 @@ fn last_reviews<'a>(reviews: &'a [Review], me: Option<&prw_types::GitLogin>) -> 
 }
 
 impl Ask<'_> {
-    pub(crate) fn run(
-        ctx: &mut Ctx,
-        writes: &dyn GitHost,
-        reads: &dyn GitHost,
-        account: Option<&dyn GitHost>,
-    ) -> Result<(), Failure> {
+    pub(crate) fn run(ctx: &mut Ctx, host: &dyn GitHost) -> Result<(), Failure> {
         let settings = Settings::of(ctx.state_dir);
-        let watched = settings.watched_with_logins(account);
+        let watched = settings.watched_with_logins(Some(host));
         let (first_on, again_on) = (
             settings.ask_reviewers(),
             settings.ask_again() && settings.working_at(ctx.now),
@@ -87,8 +81,7 @@ impl Ask<'_> {
             let ask = Ask {
                 repo: &repo,
                 picture: &picture,
-                writes,
-                reads,
+                host,
             };
             if first_on {
                 ask.first(ctx, &settings)?;
@@ -126,7 +119,7 @@ impl Ask<'_> {
         };
         let logins = [parsed];
         match self
-            .writes
+            .host
             .request_reviewers(self.repo, self.number(), &logins)
         {
             Wrote::Done(_) | Wrote::Already => Ok(true),
@@ -138,7 +131,7 @@ impl Ask<'_> {
     fn reviewers(&self, since: &str) -> Result<Vec<String>, Error> {
         let repo = self.repo;
         let mut logins: Vec<String> = self
-            .reads
+            .host
             .merged_reviews(repo, since)?
             .into_iter()
             .flat_map(|pr| {

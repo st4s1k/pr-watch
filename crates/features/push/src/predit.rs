@@ -43,11 +43,9 @@ pub struct Ask<'a, 'c> {
     pub state_dir: &'a StateDir,
     pub pr: &'a PrKey,
     pub caller: &'a Caller,
-    pub branches: &'a dyn GitHost,
-    pub writes: &'a dyn GitHost,
-    pub reads: &'a dyn GitHost,
+    pub host: &'a dyn GitHost,
     pub git: Option<&'a dyn Git>,
-    pub account: Option<&'a dyn GitHost>,
+    pub resolve_login: bool,
 }
 
 pub struct Done {
@@ -215,11 +213,15 @@ impl Ask<'_, '_> {
             .ok_or_else(|| refused(format!("{key}: no session of yours holds it")))
     }
 
+    fn account(&self) -> Option<&dyn GitHost> {
+        self.resolve_login.then_some(self.host)
+    }
+
     fn refuse_merged_under(&self, repo: &Repo, base: &str) -> Result<(), Failure> {
         let key = self.pr.to_string();
         let picture = self.ctx.picture(&key)?;
         let found = self
-            .branches
+            .host
             .merged_under(repo, &picture.base, &picture.main)
             .map_err(|why| refused(format!("no answer about {}: {why}", picture.base)))?;
         match found {
@@ -246,7 +248,7 @@ impl Ask<'_, '_> {
         let repo = self
             .pr
             .repo_name()
-            .and_then(|name| Settings::of(self.state_dir).repo_with_login(&name, self.account))
+            .and_then(|name| Settings::of(self.state_dir).repo_with_login(&name, self.account()))
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
         if let Some(base) = edit.base.as_deref() {
             if let Some(why) = asker.no_base() {
@@ -305,7 +307,7 @@ impl Ask<'_, '_> {
             return Ok(None);
         }
         let key = self.pr.to_string();
-        self.writes
+        self.host
             .edit(repo, self.pr.number(), edit)
             .landed()
             .map_err(|e| refused(e.to_string()))?;
@@ -328,7 +330,7 @@ impl Ask<'_, '_> {
             .body_file
             .as_deref()
             .and_then(|file| std::fs::read_to_string(file).ok())
-            .zip(self.reads.summary(repo, self.pr.number()).ok())
+            .zip(self.host.summary(repo, self.pr.number()).ok())
             .and_then(|(file, shown)| first_difference(&file, &shown.body));
         Ok(Some(match differs {
             Some(line) => format!(
@@ -349,8 +351,8 @@ impl Ask<'_, '_> {
         let (made, outcome) = PrChange {
             repo,
             pr: self.pr,
-            reads: self.reads,
-            writes: self.writes,
+            reads: self.host,
+            writes: self.host,
         }
         .apply(base, reviewers);
         if !made.is_empty() {

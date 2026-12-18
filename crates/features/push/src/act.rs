@@ -1,15 +1,11 @@
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
-use prw_core::githost::GitHost;
 use prw_store::checkouts::Checkouts;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use std::path::Path;
 
-use prw_core::git::Git;
 use prw_core::log;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
@@ -19,43 +15,33 @@ use prw_store::prjob::PrWork;
 use prw_types::failure::{usage, Failure};
 
 use crate::note::PushNote;
+use crate::parts::PushParts;
 use crate::post::Post;
 use crate::push::Push;
 use crate::reply::ReplyDraft;
-use crate::settleword::{SessionsHear, SettleWord};
+use crate::settleword::SettleWord;
 
 pub struct Act<'a> {
-    pub git: Option<&'a dyn Git>,
-    pub reads: Option<&'a dyn GitHost>,
-    pub writes: Option<&'a dyn GitHost>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub account: Option<&'a dyn GitHost>,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
+    pub parts: Option<PushParts<'a>>,
 }
 
 impl Act<'_> {
     pub fn run(&self, round: &mut Round) {
-        let (Some(git), Some(reads), Some(writes), Some(branches), Some(push)) = (
-            self.git,
-            self.reads,
-            self.writes,
-            self.branches,
-            self.push(),
-        ) else {
+        let Some(parts) = self.parts else {
             return;
         };
-        let post = Post::of(writes, reads).with_account(self.account);
+        let push = parts.push();
+        let post = parts.post();
         let (state_dir, repos) = (round.state_dir, round.repos);
-        let checkouts = Checkouts::new(state_dir, git, branches);
+        let checkouts = parts.checkouts(state_dir);
         let ctx = &mut Ctx::of(round);
         if let Err(why) = PullRequest::sweep_unsent(ctx)
             .and_then(|()| Self::pushes(ctx, state_dir, &push))
             .and_then(|()| Self::stuck(ctx, state_dir))
-            .and_then(|()| self.held_words(ctx, state_dir, git))
+            .and_then(|()| Self::held_words(parts, ctx, state_dir))
             .and_then(|()| Self::notes(ctx, state_dir, repos, post))
             .and_then(|()| ReplyDraft::not_changed_due(ctx, state_dir))
-            .and_then(|()| self.replies(ctx, state_dir, repos, git, post))
+            .and_then(|()| Self::replies(parts, ctx, state_dir, repos, post))
         {
             log::action(&format!("push: {}", why.line));
         }
@@ -81,12 +67,11 @@ impl Act<'_> {
     }
 
     fn held_words(
-        &self,
+        parts: PushParts<'_>,
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        git: &dyn Git,
     ) -> Result<(), Failure> {
-        let hears = SessionsHear::of(state_dir, self.sessions, self.programs, git);
+        let hears = parts.hears(state_dir);
         let settle = SettleWord { hears: &hears };
         for key in PullRequest::free_keys(ctx)? {
             settle.resend(ctx.conn, &key);
@@ -123,27 +108,13 @@ impl Act<'_> {
     }
 
     pub fn one(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        let Some(push) = self.push() else {
+        let Some(parts) = self.parts else {
             return Ok(());
         };
         let state_dir = ctx.state_dir;
         let _turn =
             FileLock::wait(&state_dir.push_lock()).map_err(|why| usage(format!("push: {why}")))?;
-        Self::send(ctx, state_dir, &push, key)
-    }
-
-    fn push(&self) -> Option<Push<'_>> {
-        Some(
-            Push::of(
-                self.git?,
-                self.writes?,
-                self.reads?,
-                self.branches?,
-                self.sessions,
-                self.programs,
-            )
-            .with_account(self.account),
-        )
+        Self::send(ctx, state_dir, &parts.push(), key)
     }
 
     fn stuck(ctx: &Ctx, state_dir: &StateDir) -> Result<(), Failure> {
@@ -165,14 +136,13 @@ impl Act<'_> {
     }
 
     fn replies(
-        &self,
+        parts: PushParts<'_>,
         ctx: &mut Ctx,
         state_dir: &StateDir,
         repos: &[prw_types::settings::Repo],
-        git: &dyn Git,
         post: Post,
     ) -> Result<(), Failure> {
-        let hears = SessionsHear::of(state_dir, self.sessions, self.programs, git);
+        let hears = parts.hears(state_dir);
         let settle = SettleWord { hears: &hears };
         let due = keep::Replies::on(ctx.conn).keys_due()?;
         Self::on_each(ctx, state_dir, repos, due, |ctx, repo, key| {

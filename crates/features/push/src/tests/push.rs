@@ -2,8 +2,6 @@ use std::path::PathBuf;
 
 use prw_core::git::{Failed, MockGit};
 use prw_core::githost::{MockGitHost, PrState, ThreadTalk, Wrote};
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
 use prw_pr::engine::{PrivateHead, PUSH_NOTE};
 use prw_pr::item::ItemEvent;
 use prw_pr::pr::Pr;
@@ -12,7 +10,10 @@ use prw_store::pushoutcome::PushOutcome;
 use prw_types::footer::Footer;
 
 use crate::note::MARKER;
-use crate::pushworld::{no_local_branch, picture, quiet_thread, still, World, BRANCH, KEY, NOW};
+use crate::post::Post;
+use crate::pushworld::{
+    no_local_branch, picture, quiet_thread, still, Mocks, World, BRANCH, KEY, NOW,
+};
 use crate::reword::Reword;
 
 use super::*;
@@ -74,32 +75,22 @@ fn lost() -> MockGit {
     git
 }
 
-fn run(
-    world: &mut World,
-    git: &MockGit,
-    writes: &MockGitHost,
-    reads: &MockGitHost,
-) -> Result<(Outcome, Answer), Failure> {
+fn run(world: &mut World, git: MockGit, host: MockGitHost) -> Result<(Outcome, Answer), Failure> {
     let job = world.job(KEY);
     let state_dir = world.state_dir.clone();
-    let (sessions, programs, branches) =
-        (MockSessions::new(), MockPrograms::new(), MockGitHost::new());
-    let push = Push {
+    let mocks = Mocks {
         git,
-        branches: &branches,
-        post: Post {
-            writes,
-            reads,
-            account: None,
-        },
-        sessions: &sessions,
-        programs: &programs,
+        host,
+        ..Mocks::default()
     };
-    push.run(&mut world.ctx(NOW), &state_dir, KEY, &job)
+    mocks
+        .parts()
+        .push()
+        .run(&mut world.ctx(NOW), &state_dir, KEY, &job)
 }
 
-fn quietly(world: &mut World, git: &MockGit) -> Result<(Outcome, Answer), Failure> {
-    run(world, git, &MockGitHost::new(), &still(PrState::Open))
+fn quietly(world: &mut World, git: MockGit) -> Result<(Outcome, Answer), Failure> {
+    run(world, git, still(PrState::Open))
 }
 
 #[test]
@@ -113,17 +104,15 @@ fn a_pr_merged_or_closed_by_hand_meanwhile_is_not_pushed_to() {
         git.expect_staged().returning(|_| Ok(true));
         git.expect_amend().never();
         git.expect_push_leased().never();
-        let said = run(&mut world, &git, &MockGitHost::new(), &still(state));
+        let said = run(&mut world, git, still(state));
         let why = said.err().map(|why| why.line).unwrap_or_default();
         assert!(why.contains("nothing is pushed"), "{why}");
         assert_eq!(world.state(KEY), Pr::Pushing, "the check reads its end");
     }
 }
 
-fn posting_the_note() -> MockGitHost {
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_comment_once()
+fn expect_note(host: &mut MockGitHost) {
+    host.expect_comment_once()
         .withf(|_, number, body| {
             let footer = Footer::Short.text();
             *number == prw_types::PrNumber::new(167)
@@ -133,7 +122,6 @@ fn posting_the_note() -> MockGitHost {
         })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
-    writes
 }
 
 fn read_by_the_review(world: &mut World) {
@@ -153,7 +141,7 @@ fn a_refused_push_is_your_call_with_the_whole_line_and_keeps_the_staged_row() {
         remote: error: refusing to update a workflow without `workflow` scope";
     let mut world = pushing("refused");
     world.reply(KEY, "t-1", "Fixed.");
-    let (outcome, _) = quietly(&mut world, &failing(REFUSAL, Ok("aaaa111"))).unwrap();
+    let (outcome, _) = quietly(&mut world, failing(REFUSAL, Ok("aaaa111"))).unwrap();
     assert_eq!(outcome, Outcome::Refused(REFUSAL.into()));
     assert_eq!(world.state(KEY), Pr::YourCall);
     let why = world.why(KEY);
@@ -164,10 +152,10 @@ fn a_refused_push_is_your_call_with_the_whole_line_and_keeps_the_staged_row() {
 #[test]
 fn a_push_git_could_not_reach_stays_pushing_and_the_next_run_pushes() {
     let mut world = pushing("unreached");
-    assert!(quietly(&mut world, &failing(OFFLINE, Err(OFFLINE))).is_err());
+    assert!(quietly(&mut world, failing(OFFLINE, Err(OFFLINE))).is_err());
     assert_eq!(world.state(KEY), Pr::Pushing);
     let git = lands(world.worktree());
-    quietly(&mut world, &git).unwrap();
+    quietly(&mut world, git).unwrap();
     assert_eq!(world.state(KEY), Pr::InReview);
 }
 
@@ -175,7 +163,7 @@ fn a_push_git_could_not_reach_stays_pushing_and_the_next_run_pushes() {
 fn a_staged_fix_is_amended_and_pushed_with_a_lease_on_the_head_it_read() {
     let mut world = pushing("leased");
     let git = lands(world.worktree());
-    let (outcome, _) = quietly(&mut world, &git).unwrap();
+    let (outcome, _) = quietly(&mut world, git).unwrap();
     assert_eq!(outcome, Outcome::Pushed);
     assert_eq!(world.state(KEY), Pr::InReview);
     assert_eq!(world.note(LOST, KEY), None);
@@ -186,7 +174,7 @@ fn a_lost_lease_unstages_the_fixes_and_posts_nothing() {
     let mut world = pushing("lost");
     world.item(KEY, "f1", &STAGED);
     world.reply(KEY, "t-1", "Fixed.");
-    let (outcome, _) = quietly(&mut world, &lost()).unwrap();
+    let (outcome, _) = quietly(&mut world, lost()).unwrap();
     assert_eq!(outcome, Outcome::LeaseLost);
     assert_eq!(world.item_state(KEY, "f1"), "open");
     assert!(world.written(KEY).is_empty());
@@ -199,15 +187,13 @@ fn a_lost_lease_unstages_the_fixes_and_posts_nothing() {
 fn a_push_that_lands_posts_the_note_once_with_the_mark_of_pr_watch_first() {
     let mut world = pushing("noted");
     PushNote::keep_for(&mut world.ctx(NOW), KEY, NOTE).unwrap();
-    let (writes, reads) = (posting_the_note(), quiet_thread());
+    let mut host = quiet_thread();
+    expect_note(&mut host);
     let git = lands(world.worktree());
-    run(&mut world, &git, &writes, &reads).unwrap();
+    run(&mut world, git, host).unwrap();
+    let empty = MockGitHost::new();
     let note = PushNote {
-        post: Post {
-            writes: &writes,
-            reads: &reads,
-            account: None,
-        },
+        post: Post::of(&empty),
     };
     let repo = world.repo();
     note.post_kept(&mut world.ctx(NOW), &repo, KEY);
@@ -218,13 +204,14 @@ fn a_push_that_lands_posts_the_note_once_with_the_mark_of_pr_watch_first() {
 fn a_lost_lease_posts_nothing_and_keeps_the_note_for_the_push_that_does_land() {
     let mut world = pushing("note-kept");
     PushNote::keep_for(&mut world.ctx(NOW), KEY, NOTE).unwrap();
-    quietly(&mut world, &lost()).unwrap();
+    quietly(&mut world, lost()).unwrap();
     assert_eq!(world.note(PUSH_NOTE, KEY).as_deref(), Some(NOTE));
     world.enter(KEY, Pr::Pushing);
     world.staged(KEY, "aaaa111", "aaaa111");
     let git = lands(world.worktree());
-    let reads = still(PrState::Open);
-    run(&mut world, &git, &posting_the_note(), &reads).unwrap();
+    let mut host = still(PrState::Open);
+    expect_note(&mut host);
+    run(&mut world, git, host).unwrap();
     assert_eq!(world.note(PUSH_NOTE, KEY), None);
 }
 
@@ -234,7 +221,7 @@ fn a_lost_lease_marks_nothing_and_drops_the_note() {
     world.item(KEY, "f1", &STAGED);
     read_by_the_review(&mut world);
     assert!(world.note("read-tree", KEY).is_some());
-    quietly(&mut world, &lost()).unwrap();
+    quietly(&mut world, lost()).unwrap();
     assert_eq!(world.note("read-tree", KEY), None);
     assert_eq!(PrivateHead::get(&world.conn, KEY).unwrap(), None);
     assert_eq!(world.item_state(KEY, "f1"), "open");
@@ -245,12 +232,12 @@ fn a_push_that_failed_keeps_the_note_and_the_next_try_marks_the_head() {
     let mut world = pushing("tree-kept");
     world.item(KEY, "f1", &STAGED);
     read_by_the_review(&mut world);
-    assert!(quietly(&mut world, &failing(OFFLINE, Err(OFFLINE))).is_err());
+    assert!(quietly(&mut world, failing(OFFLINE, Err(OFFLINE))).is_err());
     assert!(world.note("read-tree", KEY).is_some());
     assert_eq!(world.item_state(KEY, "f1"), "staged");
     let mut git = lands(world.worktree());
     git.expect_tree_of().returning(|_, _| Ok("tree".into()));
-    quietly(&mut world, &git).unwrap();
+    quietly(&mut world, git).unwrap();
     assert_eq!(world.item_state(KEY, "f1"), "done");
     assert_eq!(
         PrivateHead::get(&world.conn, KEY).unwrap().as_deref(),
@@ -268,32 +255,26 @@ fn checkout(clean: bool) -> MockGit {
     git
 }
 
-fn held(world: &mut World, git: &MockGit) -> Option<String> {
-    let (writes, reads, branches) = (MockGitHost::new(), MockGitHost::new(), MockGitHost::new());
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let post = Post {
-        writes: &writes,
-        reads: &reads,
-        account: None,
+fn held(world: &mut World, git: MockGit) -> Option<String> {
+    let mocks = Mocks {
+        git,
+        ..Mocks::default()
     };
     let state_dir = world.state_dir.clone();
-    let push = Push {
-        git,
-        branches: &branches,
-        post,
-        sessions: &sessions,
-        programs: &programs,
-    };
-    push.held(&mut world.ctx(NOW), &state_dir, KEY).unwrap()
+    mocks
+        .parts()
+        .push()
+        .held(&mut world.ctx(NOW), &state_dir, KEY)
+        .unwrap()
 }
 
 #[test]
 fn a_held_push_keeps_why_until_your_checkout_is_clear() {
     let mut world = pushing("held");
     let why = format!("your checkout of {BRANCH} has uncommitted changes");
-    assert_eq!(held(&mut world, &checkout(false)), Some(why.clone()));
+    assert_eq!(held(&mut world, checkout(false)), Some(why.clone()));
     assert_eq!(world.note(HOLD, KEY), Some(why));
-    assert_eq!(held(&mut world, &checkout(true)), None);
+    assert_eq!(held(&mut world, checkout(true)), None);
     assert_eq!(world.note(HOLD, KEY), None);
 }
 
@@ -332,7 +313,7 @@ fn a_staged_message_alone_is_amended_with_it_and_pushed_with_the_lease() {
         })
         .times(1)
         .returning(|_, _, _| Ok(()));
-    let (outcome, _) = quietly(&mut world, &git).unwrap();
+    let (outcome, _) = quietly(&mut world, git).unwrap();
     assert_eq!(outcome, Outcome::Pushed);
     assert_eq!(world.state(KEY), Pr::InReview);
     assert_eq!(Reword(KEY).kept(&world.ctx(NOW)).unwrap(), None);
@@ -350,7 +331,7 @@ fn a_lost_lease_keeps_the_staged_message() {
         .returning(|_, _| Ok("cccc333".parse().ok()));
     git.expect_head()
         .returning(|_| Ok("bbbb222".parse().unwrap()));
-    let (outcome, _) = quietly(&mut world, &git).unwrap();
+    let (outcome, _) = quietly(&mut world, git).unwrap();
     assert_eq!(outcome, Outcome::LeaseLost);
     assert_eq!(
         Reword(KEY).kept(&world.ctx(NOW)).unwrap().as_deref(),
@@ -368,7 +349,7 @@ fn a_message_the_head_already_has_is_not_amended_again() {
         .withf(move |at, _, read| at == folder && read.as_str() == "aaaa111")
         .times(1)
         .returning(|_, _, _| Ok(()));
-    let (outcome, _) = quietly(&mut world, &git).unwrap();
+    let (outcome, _) = quietly(&mut world, git).unwrap();
     assert_eq!(outcome, Outcome::Pushed);
 }
 
@@ -386,14 +367,12 @@ fn a_push_retried_after_a_crash_keeps_its_replies_and_makes_them_due() {
     git.expect_head()
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     no_local_branch(&mut git);
-    let reads = quiet_thread();
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_reply()
+    let mut host = quiet_thread();
+    host.expect_reply()
         .withf(|_, _, thread, body| thread == "th-1" && body.contains("Done."))
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));
-    let (outcome, _) = run(&mut world, &git, &writes, &reads).unwrap();
+    let (outcome, _) = run(&mut world, git, host).unwrap();
     assert_eq!(outcome, Outcome::Pushed);
     assert_eq!(world.state(KEY), Pr::InReview);
     assert!(world.written(KEY).is_empty());
@@ -416,7 +395,7 @@ fn a_git_error_when_checking_staged_does_not_amend_or_push() {
 fn a_refused_push_keeps_its_outcome_with_the_why() {
     const REFUSAL: &str = "remote: error: refusing to update a workflow";
     let mut world = pushing("outcome-refused");
-    quietly(&mut world, &failing(REFUSAL, Ok("aaaa111"))).unwrap();
+    quietly(&mut world, failing(REFUSAL, Ok("aaaa111"))).unwrap();
     let kept = PushOutcome::of(world.ctx(NOW).conn, KEY);
     let expected = PushOutcome {
         at: NOW,
@@ -431,7 +410,7 @@ fn a_refused_push_keeps_its_outcome_with_the_why() {
 fn a_push_that_lands_keeps_its_outcome_with_the_head() {
     let mut world = pushing("outcome-lands");
     let git = lands(world.worktree());
-    quietly(&mut world, &git).unwrap();
+    quietly(&mut world, git).unwrap();
     let kept = PushOutcome::of(world.ctx(NOW).conn, KEY);
     let expected = PushOutcome {
         at: NOW,
@@ -471,7 +450,7 @@ fn a_push_whose_outcome_is_not_kept_still_ends() {
 
     let mut world = pushing("outcome-unwritten");
     let git = lands(world.worktree());
-    quietly(&mut world, &git).unwrap();
+    quietly(&mut world, git).unwrap();
     assert_eq!(world.state(KEY), Pr::InReview);
 }
 
@@ -482,8 +461,8 @@ fn a_reply_whose_marker_is_on_github_is_posted_not_sent_again() {
     world.reply(KEY, "t-1", "Done.");
     let id = world.written(KEY)[0].id;
     world.move_reply(id, SayEvent::Due);
-    let mut reads = MockGitHost::new();
-    reads.expect_thread_talk().returning(move |_, _| {
+    let mut host = MockGitHost::new();
+    host.expect_thread_talk().returning(move |_, _| {
         let body = format!("{}\nDone.", Say::marker(id));
         Ok(Some(ThreadTalk {
             resolved: false,
@@ -491,11 +470,10 @@ fn a_reply_whose_marker_is_on_github_is_posted_not_sent_again() {
             bodies: vec![body],
         }))
     });
-    let mut writes = MockGitHost::new();
-    writes.expect_reply().never();
+    host.expect_reply().never();
     let repo = world.repo();
 
-    let posted = Post::of(&writes, &reads).due(&mut world.ctx(NOW), &repo, KEY);
+    let posted = Post::of(&host).due(&mut world.ctx(NOW), &repo, KEY);
 
     assert_eq!(posted, 1);
     let state = keep::Replies::on(&world.conn).state(id).unwrap();
@@ -513,16 +491,14 @@ fn a_stored_path_reply_is_not_sent_and_a_normal_row_beside_it_is_sent() {
     let normal_id = written[1].id;
     world.move_reply(path_id, SayEvent::Due);
     world.move_reply(normal_id, SayEvent::Due);
-    let reads = quiet_thread();
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_reply()
+    let mut host = quiet_thread();
+    host.expect_reply()
         .withf(|_, _, thread, body| thread == "t-2" && body.contains("Moved the enum."))
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));
     let repo = world.repo();
 
-    let posted = Post::of(&writes, &reads).due(&mut world.ctx(NOW), &repo, KEY);
+    let posted = Post::of(&host).due(&mut world.ctx(NOW), &repo, KEY);
 
     assert_eq!(posted, 1);
     let path_state = keep::Replies::on(&world.conn).state(path_id).unwrap();
@@ -554,7 +530,7 @@ fn a_push_that_lands_marks_the_clone_so_the_next_reads_fetch() {
     let mut world = pushing("marks-the-clone");
     cloned(&world);
     let git = lands(world.worktree());
-    quietly(&mut world, &git).unwrap();
+    quietly(&mut world, git).unwrap();
     assert!(marked(&world));
 }
 
@@ -562,14 +538,54 @@ fn a_push_that_lands_marks_the_clone_so_the_next_reads_fetch() {
 fn a_lost_lease_and_a_refused_push_leave_the_clone_unmarked() {
     let mut world = pushing("lost-no-mark");
     cloned(&world);
-    quietly(&mut world, &lost()).unwrap();
+    quietly(&mut world, lost()).unwrap();
     assert!(!marked(&world));
     let mut world = pushing("refused-no-mark");
     cloned(&world);
-    quietly(
-        &mut world,
-        &failing("remote: error: refused", Ok("aaaa111")),
-    )
-    .unwrap();
+    quietly(&mut world, failing("remote: error: refused", Ok("aaaa111"))).unwrap();
     assert!(!marked(&world));
+}
+
+#[test]
+fn login_resolution_follows_account_presence() {
+    for (name, host_name, resolve_login) in [
+        ("push-no-acc", "push-no-acc.example.test", false),
+        ("push-with-acc", "push-with-acc.example.test", true),
+    ] {
+        let mut world = pushing(name);
+        let cfg = serde_json::json!({
+            "notifications": false,
+            "repos": [{
+                "repo": "acme/orders",
+                "name": "orders",
+                "host": host_name,
+                "folder": world.folder
+            }]
+        });
+        std::fs::write(world.state_dir.config(), cfg.to_string()).unwrap();
+        let mut mocks = Mocks {
+            git: checkout(true),
+            ..Mocks::default()
+        };
+        if resolve_login {
+            mocks
+                .host
+                .expect_login()
+                .withf(move |h| h == host_name)
+                .times(1)
+                .returning(|_| Ok("me".parse().unwrap()));
+        } else {
+            mocks.host.expect_login().never();
+        }
+        let mut parts = mocks.parts();
+        parts.resolve_login = resolve_login;
+        let state_dir = world.state_dir.clone();
+        assert_eq!(
+            parts
+                .push()
+                .held(&mut world.ctx(NOW), &state_dir, KEY)
+                .unwrap(),
+            None
+        );
+    }
 }

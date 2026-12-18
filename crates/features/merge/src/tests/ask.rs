@@ -49,9 +49,8 @@ fn pushed(head: &str) -> Picture {
     }
 }
 
-fn reviewed_merged_prs() -> MockGitHost {
-    let mut reads = MockGitHost::new();
-    reads.expect_merged_reviews().returning(|_, _| {
+fn with_merged_prs(host: &mut MockGitHost) {
+    host.expect_merged_reviews().returning(|_, _| {
         Ok(vec![MergedReview {
             author: "carl".parse().ok(),
             reviewers: ["bob", "ann", "ci[bot]", "me", "carl"]
@@ -59,12 +58,16 @@ fn reviewed_merged_prs() -> MockGitHost {
                 .to_vec(),
         }])
     });
-    reads
 }
 
-fn asks(writes: &mut MockGitHost, number: u64, login: &'static str) {
-    writes
-        .expect_request_reviewers()
+fn reviewed_merged_prs() -> MockGitHost {
+    let mut host = MockGitHost::new();
+    with_merged_prs(&mut host);
+    host
+}
+
+fn asks(host: &mut MockGitHost, number: u64, login: &'static str) {
+    host.expect_request_reviewers()
         .withf(move |_, asked, logins| {
             *asked == prw_types::PrNumber::new(number) && logins == [login.parse().unwrap()]
         })
@@ -72,12 +75,9 @@ fn asks(writes: &mut MockGitHost, number: u64, login: &'static str) {
         .returning(|_, _, _| Wrote::Done(String::new()));
 }
 
-fn run(world: &mut World, writes: &MockGitHost, reads: &MockGitHost) {
-    let mut account = MockGitHost::new();
-    account
-        .expect_login()
-        .returning(|_| Ok("me".parse().unwrap()));
-    Ask::run(&mut world.ctx(NOW), writes, reads, Some(&account)).unwrap();
+fn run(world: &mut World, host: &mut MockGitHost) {
+    host.expect_login().returning(|_| Ok("me".parse().unwrap()));
+    Ask::run(&mut world.ctx(NOW), host).unwrap();
 }
 
 #[test]
@@ -91,10 +91,10 @@ fn a_new_pr_with_nobody_asked_asks_one_reviewer_once() {
         ..on_ticket("a000169", "ORD-6")
     };
     world.pr("orders#169", Pr::InReview, requested);
-    let (mut writes, reads) = (MockGitHost::new(), reviewed_merged_prs());
-    asks(&mut writes, 167, "ann");
-    run(&mut world, &writes, &reads);
-    run(&mut world, &writes, &reads);
+    let mut host = reviewed_merged_prs();
+    asks(&mut host, 167, "ann");
+    run(&mut world, &mut host);
+    run(&mut world, &mut host);
 }
 
 #[test]
@@ -103,31 +103,31 @@ fn the_next_pr_asks_the_next_reviewer_in_turn() {
     world.ticket_session("ORD-5");
     world.ticket_session("ORD-6");
     world.pr("orders#167", Pr::InReview, on_ticket("a000167", "ORD-5"));
-    let (mut writes, reads) = (MockGitHost::new(), reviewed_merged_prs());
-    asks(&mut writes, 167, "ann");
-    run(&mut world, &writes, &reads);
+    let mut host = reviewed_merged_prs();
+    asks(&mut host, 167, "ann");
+    run(&mut world, &mut host);
     world.pr("orders#168", Pr::InReview, on_ticket("a000168", "ORD-6"));
-    asks(&mut writes, 168, "bob");
-    run(&mut world, &writes, &reads);
+    asks(&mut host, 168, "bob");
+    run(&mut world, &mut host);
 }
 
 #[test]
 fn after_a_push_a_teammate_whose_comments_are_answered_is_asked_once() {
     let mut world = World::new("ask-again");
     world.pr("orders#167", Pr::InReview, pushed("aaaa001"));
-    let (mut writes, reads) = (MockGitHost::new(), MockGitHost::new());
+    let mut host = MockGitHost::new();
     for login in ["ann", "cat"] {
-        asks(&mut writes, 167, login);
+        asks(&mut host, 167, login);
     }
-    run(&mut world, &writes, &reads);
-    run(&mut world, &writes, &reads);
-    writes.checkpoint();
+    run(&mut world, &mut host);
+    run(&mut world, &mut host);
+    host.checkpoint();
     world.picture("orders#167", pushed("bbbb002"));
     for login in ["ann", "cat", "dan"] {
-        asks(&mut writes, 167, login);
+        asks(&mut host, 167, login);
     }
-    run(&mut world, &writes, &reads);
-    run(&mut world, &writes, &reads);
+    run(&mut world, &mut host);
+    run(&mut world, &mut host);
 }
 
 #[test]
@@ -144,21 +144,18 @@ fn asks_reviewer_excluding_gh_login_without_me_in_config() {
     .unwrap();
     world.ticket_session("ORD-5");
     world.pr("orders#167", Pr::InReview, on_ticket("a000167", "ORD-5"));
-    let mut reads = MockGitHost::new();
-    reads.expect_merged_reviews().returning(|_, _| {
+    let mut host = MockGitHost::new();
+    host.expect_merged_reviews().returning(|_, _| {
         Ok(vec![MergedReview {
             author: Some("carl".parse().unwrap()),
             reviewers: ["me", "ann"].map(|s| s.parse().unwrap()).to_vec(),
         }])
     });
-    let mut account = MockGitHost::new();
-    account
-        .expect_login()
+    host.expect_login()
         .withf(|host| host == "github.com")
         .returning(|_| Ok("me".parse().unwrap()));
-    let mut writes = MockGitHost::new();
-    asks(&mut writes, 167, "ann");
-    Ask::run(&mut world.ctx(NOW), &writes, &reads, Some(&account)).unwrap();
+    asks(&mut host, 167, "ann");
+    Ask::run(&mut world.ctx(NOW), &host).unwrap();
 }
 
 #[test]
@@ -178,15 +175,14 @@ fn a_group_asked_halfway_is_asked_in_full_at_the_next_check() {
     .unwrap();
     world.ticket_session("ORD-5");
     world.pr("orders#167", Pr::InReview, on_ticket("a000167", "ORD-5"));
-    let mut writes = MockGitHost::new();
-    asks(&mut writes, 167, "ann");
-    writes
-        .expect_request_reviewers()
+    let mut host = MockGitHost::new();
+    asks(&mut host, 167, "ann");
+    host.expect_request_reviewers()
         .withf(|_, _, logins| logins == ["bob".parse().unwrap()])
         .times(1)
         .returning(|_, _, _| Wrote::Unreached(prw_core::githost::Why("no network".into())));
-    run(&mut world, &writes, &MockGitHost::new());
-    writes.checkpoint();
+    run(&mut world, &mut host);
+    host.checkpoint();
 
     let ann_asked = Picture {
         requested: vec!["ann".into()],
@@ -195,15 +191,14 @@ fn a_group_asked_halfway_is_asked_in_full_at_the_next_check() {
     world.picture("orders#167", ann_asked);
     let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let seen = std::sync::Arc::clone(&asked);
-    writes
-        .expect_request_reviewers()
+    host.expect_request_reviewers()
         .returning(move |_, _, logins| {
             seen.lock()
                 .unwrap()
                 .extend(logins.iter().map(ToString::to_string));
             Wrote::Done(String::new())
         });
-    run(&mut world, &writes, &MockGitHost::new());
+    run(&mut world, &mut host);
     assert!(
         asked.lock().unwrap().contains(&"bob".to_string()),
         "bob is never asked"
@@ -248,10 +243,10 @@ fn reviewers_are_asked_unless_a_person_other_than_me_already_reviewed() {
     world.pr("orders#12", Pr::InReview, by_me);
     world.pr("orders#13", Pr::InReview, by_bot);
 
-    let (mut writes, reads) = (MockGitHost::new(), reviewed_merged_prs());
-    asks(&mut writes, 12, "ann");
-    asks(&mut writes, 13, "bob");
-    run(&mut world, &writes, &reads);
+    let mut host = reviewed_merged_prs();
+    asks(&mut host, 12, "ann");
+    asks(&mut host, 13, "bob");
+    run(&mut world, &mut host);
 }
 
 #[test]
@@ -262,9 +257,8 @@ fn the_reviewer_lookup_gets_a_since_date_of_now_minus_days() {
 
     let expected = &clock::stamp(NOW - DAYS * clock::DAY)[..10];
     assert_eq!(expected, "2024-09-04");
-    let mut reads = MockGitHost::new();
-    reads
-        .expect_merged_reviews()
+    let mut host = MockGitHost::new();
+    host.expect_merged_reviews()
         .withf(|_, since| since == "2024-09-04")
         .times(1)
         .returning(|_, _| {
@@ -273,7 +267,6 @@ fn the_reviewer_lookup_gets_a_since_date_of_now_minus_days() {
                 reviewers: vec!["alice".parse().unwrap()],
             }])
         });
-    let mut writes = MockGitHost::new();
-    asks(&mut writes, 21, "alice");
-    run(&mut world, &writes, &reads);
+    asks(&mut host, 21, "alice");
+    run(&mut world, &mut host);
 }

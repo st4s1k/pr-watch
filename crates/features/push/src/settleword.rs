@@ -1,6 +1,3 @@
-use prw_core::git::Git;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_sessions::sender::{Sender, Sent};
 use std::collections::BTreeMap;
 
@@ -16,6 +13,7 @@ use prw_types::statedir::StateDir;
 
 use crate::error::Error;
 use crate::nopush::NoPush;
+use crate::parts::PushParts;
 
 const SETTLE: &str = "resolve the threads that are fixed with `ticket-workflow resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
 
@@ -28,31 +26,13 @@ pub trait Hears {
 }
 
 pub struct SessionsHear<'a> {
-    state_dir: &'a StateDir,
-    sessions: &'a dyn Sessions,
-    programs: &'a dyn Programs,
-    git: &'a dyn Git,
-}
-
-impl<'a> SessionsHear<'a> {
-    pub fn of(
-        state_dir: &'a StateDir,
-        sessions: &'a dyn Sessions,
-        programs: &'a dyn Programs,
-        git: &'a dyn Git,
-    ) -> SessionsHear<'a> {
-        SessionsHear {
-            state_dir,
-            sessions,
-            programs,
-            git,
-        }
-    }
+    pub(crate) state_dir: &'a StateDir,
+    pub(crate) parts: PushParts<'a>,
 }
 
 impl Hears for SessionsHear<'_> {
     fn tell(&self, session: &Record, text: &str) -> Result<Sent, Error> {
-        Sender::new(self.state_dir, self.sessions)
+        Sender::new(self.state_dir, self.parts.sessions)
             .send(session, text)
             .map_err(Error::from)
     }
@@ -60,9 +40,9 @@ impl Hears for SessionsHear<'_> {
     fn reopen(&self, session: &Record, text: &str) -> Result<(), Error> {
         Ok(session.go_on(
             self.state_dir,
-            self.sessions,
-            self.programs,
-            Ok(self.git),
+            self.parts.sessions,
+            self.parts.programs,
+            Ok(self.parts.git),
             text,
         )?)
     }

@@ -1,12 +1,9 @@
 use prw_core::filelock::FileLock;
-use prw_core::githost::GitHost;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_pr::engine::{Answer, Ctx, StagedUnread};
 use prw_pr::item::ItemEvent;
@@ -23,6 +20,7 @@ use prw_types::failure::{refused, usage, Failure};
 use crate::fixsession::FixSession;
 use crate::nopush::NoPush;
 use crate::note::PushNote;
+use crate::parts::PushParts;
 use crate::push::{Push, REBASED_FROM};
 use crate::reword::Reword;
 use prw_pr::items::ItemRow;
@@ -80,29 +78,12 @@ impl Staged {
 }
 
 pub struct Stage<'a> {
-    git: &'a dyn Git,
-    push: Push<'a>,
+    pub(crate) parts: PushParts<'a>,
 }
 
 impl<'a> Stage<'a> {
-    pub fn of(
-        git: &'a dyn Git,
-        writes: &'a dyn GitHost,
-        reads: &'a dyn GitHost,
-        branches: &'a dyn GitHost,
-        sessions: &'a dyn Sessions,
-        programs: &'a dyn Programs,
-    ) -> Stage<'a> {
-        Stage {
-            git,
-            push: Push::of(git, writes, reads, branches, sessions, programs),
-        }
-    }
-
-    #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
-        self.push = self.push.with_account(account);
-        self
+    pub fn of(parts: PushParts<'a>) -> Stage<'a> {
+        Stage { parts }
     }
 
     pub fn run(
@@ -138,21 +119,17 @@ impl<'a> Stage<'a> {
         )?;
         let kept = PullRequest::load(ctx, &key)?.into_kept();
         let job = kept.job.clone();
+        let git = self.parts.git;
         let ends = Ends {
             state_dir,
             key: &key,
             job: &job,
-            git: self.git,
+            git,
         };
         let Some(word) = ends.word(ctx) else {
             let held = ctx.picture(&key).ok().and_then(|picture| {
-                Owner::of(
-                    &key,
-                    picture.ticket.as_ref(),
-                    &picture.branch,
-                    Some(self.git),
-                )
-                .nothing_to(ctx.conn, state_dir, "stage")
+                Owner::of(&key, picture.ticket.as_ref(), &picture.branch, Some(git))
+                    .nothing_to(ctx.conn, state_dir, "stage")
             });
             return Err(refused(held.unwrap_or_else(|| {
                 format!("no fix job runs on {key}: it is {}", ctx.word(&kept.state))
@@ -160,14 +137,14 @@ impl<'a> Stage<'a> {
         };
         let folder: PathBuf = folder.map_or_else(|| state_dir.pr_worktree(pr), PathBuf::from);
         Self::in_worktree(&folder)?;
-        let local = self.git.head(&folder).map_err(|why| usage(said(why)))?;
-        let staged = self.git.staged(&folder).map_err(|why| refused(said(why)))?
+        let local = git.head(&folder).map_err(|why| usage(said(why)))?;
+        let staged = git.staged(&folder).map_err(|why| refused(said(why)))?
             || Reword(&key).kept(ctx)?.is_some();
         let origin = ctx.picture(&key)?;
         let moved = origin.head.as_ref().is_some_and(|head| *head != local);
         let rebased = moved
             && Branch {
-                git: self.git,
+                git,
                 folder: &folder,
                 picture: &origin,
                 local: local.as_str(),
@@ -175,8 +152,8 @@ impl<'a> Stage<'a> {
             .rebased(ctx);
         if !staged && !rebased {
             let no_push = NoPush {
-                git: self.git,
-                post: self.push.post,
+                git,
+                post: self.parts.post(),
             };
             return no_push.run(ctx, state_dir, &key, &job, &folder);
         }
@@ -208,13 +185,14 @@ impl<'a> Stage<'a> {
         let Some(start) = answer.start.clone().filter(|start| start.kind == "push") else {
             return Ok(Staged::new(answer, "staged"));
         };
-        if let Some(why) = self.push.held(ctx, state_dir, &key)? {
+        let push = self.parts.push();
+        if let Some(why) = push.held(ctx, state_dir, &key)? {
             return Ok(Staged {
                 held: Some(why),
                 ..Staged::new(answer, "held")
             });
         }
-        let (outcome, answer) = self.push.run(ctx, state_dir, &key, &start.job)?;
+        let (outcome, answer) = push.run(ctx, state_dir, &key, &start.job)?;
         Ok(Staged::new(answer, outcome.word()))
     }
 

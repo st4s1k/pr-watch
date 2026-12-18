@@ -117,7 +117,7 @@ impl NoPush<'_> {
         keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &unchanged, ctx.now)?;
         let repo = pr_key
             .repo_name()
-            .and_then(|name| Settings::of(state_dir).repo_with_login(&name, self.post.account))
+            .and_then(|name| Settings::of(state_dir).repo_with_login(&name, self.post.account()))
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
         self.post.due(ctx, &repo, key);
         let answer = PullRequest::done(ctx, key, "nothing_to_fix", job)?;

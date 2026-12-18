@@ -66,11 +66,7 @@ impl FixWords<'_> {
             Fix::Unclaim(pr) => Claim::give_back(&mut ctx, &pr),
             Fix::NetFailed { pr, step, error } => Report::net_failed(&mut ctx, &pr, step, error),
             Fix::PostReplies(pr) => {
-                let post = Post::of(
-                    adapters.host_or().map_err(usage)?,
-                    adapters.host_or().map_err(usage)?,
-                )
-                .with_account(adapters.host());
+                let post = Post::of(adapters.host_or().map_err(usage)?).with_resolve_login(true);
                 Report::post_replies(&mut ctx, state_dir, &pr, post)
             }
             Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),

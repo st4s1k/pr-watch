@@ -1,11 +1,6 @@
 use std::sync::Arc;
 
-use prw_core::cli::provider::MockProvider;
-use prw_core::githost::MockGitHost;
-use prw_core::githost::Wrote;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
+use prw_core::githost::{MockGitHost, Wrote};
 use prw_pr::engine::MAIN_RED;
 use prw_pr::picture::{Checks as Required, FailedCheck, Picture};
 use prw_pr::pr::Pr;
@@ -14,7 +9,7 @@ use prw_store::keep;
 use prw_store::prjob::MockJobSpawning;
 use prw_types::clock;
 
-use crate::world::World;
+use crate::world::{Mocks, World};
 
 use super::*;
 
@@ -39,22 +34,16 @@ fn red(url: &str) -> Picture {
     }
 }
 
-fn failed_run() -> MockGitHost {
-    let mut reads = MockGitHost::new();
-    reads
-        .expect_failed_runs()
+fn expect_failed_run(host: &mut MockGitHost) {
+    host.expect_failed_runs()
         .returning(|_, _| Ok(vec!["555".to_string()]));
-    reads
 }
 
-fn reruns_once() -> MockGitHost {
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_rerun_failed()
+fn expect_reruns_once(host: &mut MockGitHost) {
+    host.expect_rerun_failed()
         .withf(|_, run| run == "555")
         .times(1)
         .returning(|_, _| Wrote::Done(String::new()));
-    writes
 }
 
 fn kept(world: &World) -> Vec<(String, Rerun)> {
@@ -65,11 +54,10 @@ fn kept(world: &World) -> Vec<(String, Rerun)> {
 fn a_red_check_runs_its_failed_runs_again_once() {
     let mut world = World::new("rerun");
     world.pr(KEY, Pr::InReview, red(RUN));
-    let (reads, writes) = (failed_run(), reruns_once());
-    let checks = Checks {
-        reads: &reads,
-        writes: &writes,
-    };
+    let mut host = MockGitHost::new();
+    expect_failed_run(&mut host);
+    expect_reruns_once(&mut host);
+    let checks = Checks::of(&host);
     checks.rerun(&mut world.ctx(NOW)).unwrap();
     checks.rerun(&mut world.ctx(NOW)).unwrap();
     let rows = kept(&world);
@@ -83,11 +71,10 @@ fn a_red_check_runs_its_failed_runs_again_once() {
 fn a_check_without_an_actions_run_keeps_no_rerun() {
     let mut world = World::new("outside-ci");
     world.pr(KEY, Pr::InReview, red("https://ci.example.com/build/9"));
-    let (reads, writes) = (failed_run(), reruns_once());
-    let checks = Checks {
-        reads: &reads,
-        writes: &writes,
-    };
+    let mut host = MockGitHost::new();
+    expect_failed_run(&mut host);
+    expect_reruns_once(&mut host);
+    let checks = Checks::of(&host);
     checks.rerun(&mut world.ctx(NOW)).unwrap();
     assert_eq!(kept(&world), []);
 }
@@ -96,11 +83,9 @@ fn a_check_without_an_actions_run_keeps_no_rerun() {
 fn a_pressed_rerun_reruns_its_run_and_keeps_by_you() {
     let mut world = World::new("pressed");
     world.pr(KEY, Pr::InReview, red(RUN));
-    let (reads, writes) = (MockGitHost::new(), reruns_once());
-    let checks = Checks {
-        reads: &reads,
-        writes: &writes,
-    };
+    let mut host = MockGitHost::new();
+    expect_reruns_once(&mut host);
+    let checks = Checks::of(&host);
     let (ok, said) = checks.rerun_one(&mut world.ctx(NOW), &KEY.parse().unwrap(), "test");
     assert!(ok, "{said}");
     let rows = kept(&world);
@@ -111,28 +96,11 @@ fn a_pressed_rerun_reruns_its_run_and_keeps_by_you() {
     assert!(tried.ok);
 }
 
-fn parts<'a>(
-    sessions: &'a MockSessions,
-    programs: &'a MockPrograms,
-    claude: &'a MockProvider,
-    notifier: &'a MockNotifier,
-) -> CheckParts<'a> {
-    CheckParts {
-        git: None,
-        branches: None,
-        sessions,
-        programs,
-        claude,
-        notifier,
-        jira: None,
-    }
-}
-
 #[test]
 fn a_check_hands_a_check_session_to_its_job_and_leaves_a_pr_whose_job_runs() {
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let parts = parts(&sessions, &programs, &claude, &notifier);
+    let mocks = Mocks::default();
+    let mut parts = mocks.merge();
+    parts.git = None;
     for (name, jobs) in [
         ("handed", MockJobSpawning::starts_once(KEY, PrWork::Check)),
         ("runs", MockJobSpawning::runs(KEY)),
@@ -152,9 +120,9 @@ fn a_check_hands_a_check_session_to_its_job_and_leaves_a_pr_whose_job_runs() {
 
 #[test]
 fn a_check_starts_no_job_for_a_pr_its_check_session_holds() {
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let parts = parts(&sessions, &programs, &claude, &notifier);
+    let mocks = Mocks::default();
+    let mut parts = mocks.merge();
+    parts.git = None;
     let mut world = World::new("held");
     world.pr(KEY, Pr::CheckFailing, red(RUN));
     let sid: prw_types::SessionId = "check167".parse().unwrap();
@@ -194,17 +162,13 @@ fn a_red_base_is_kept_and_a_green_one_cleared() {
         base: "release/1.0".into(),
         ..red(RUN)
     }];
-    let (mut reads, writes) = (MockGitHost::new(), MockGitHost::new());
+    let mut host = MockGitHost::new();
     for (failed, kept) in [(2, Some("1".to_string())), (0, None)] {
-        reads.checkpoint();
-        reads
-            .expect_failed_checks()
+        host.checkpoint();
+        host.expect_failed_checks()
             .withf(|_, base| base == "release/1.0")
             .returning(move |_, _| Ok(failed));
-        let checks = Checks {
-            reads: &reads,
-            writes: &writes,
-        };
+        let checks = Checks::of(&host);
         checks.main(&mut world.round(&mut found));
         let note = keep::Keep::on(&world.conn).note_get(MAIN_RED, "orders:release/1.0");
         assert_eq!(note.unwrap(), kept, "{failed} failed on the base");
@@ -215,20 +179,18 @@ fn a_red_base_is_kept_and_a_green_one_cleared() {
 fn a_rerun_github_did_not_answer_is_asked_again_at_the_next_check() {
     let mut world = World::new("rerun-unanswered");
     world.pr(KEY, Pr::InReview, red(RUN));
-    let (reads, mut writes) = (failed_run(), MockGitHost::new());
+    let mut host = MockGitHost::new();
+    expect_failed_run(&mut host);
     let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let seen = std::sync::Arc::clone(&asked);
-    writes.expect_rerun_failed().returning(move |_, _| {
+    host.expect_rerun_failed().returning(move |_, _| {
         if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
             Wrote::Unreached(prw_core::githost::Why("no network".into()))
         } else {
             Wrote::Done(String::new())
         }
     });
-    let checks = Checks {
-        reads: &reads,
-        writes: &writes,
-    };
+    let checks = Checks::of(&host);
     checks.rerun(&mut world.ctx(NOW)).unwrap();
     checks.rerun(&mut world.ctx(NOW)).unwrap();
     assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 2);
@@ -275,17 +237,13 @@ fn failed_runs_are_re_run_only_on_my_open_non_draft_prs() {
     put("orders#104", not_mine);
     put("orders#105", mine_open);
 
-    let mut reads = MockGitHost::new();
-    reads
-        .expect_failed_runs()
+    let mut host = MockGitHost::new();
+    host.expect_failed_runs()
         .withf(|_, head| head.as_str() == "a000105")
         .times(1)
         .returning(|_, _| Ok(vec!["555".to_string()]));
-    let writes = reruns_once();
-    let checks = Checks {
-        reads: &reads,
-        writes: &writes,
-    };
+    expect_reruns_once(&mut host);
+    let checks = Checks::of(&host);
     checks.rerun(&mut world.ctx(NOW)).unwrap();
 }
 
@@ -311,11 +269,8 @@ fn the_rerun_button_refuses_a_pr_that_is_not_mine_or_not_red() {
     green.checks.failing = 0;
     world.pr(green_key, Pr::InReview, green);
 
-    let (reads, writes) = (MockGitHost::new(), MockGitHost::new());
-    let checks = Checks {
-        reads: &reads,
-        writes: &writes,
-    };
+    let host = MockGitHost::new();
+    let checks = Checks::of(&host);
     for key in [colleague, green_key] {
         let pr: prw_types::prkey::PrKey = key.parse().unwrap();
         let (ok, said) = checks.rerun_one(&mut world.ctx(NOW), &pr, "test");

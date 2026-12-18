@@ -1,10 +1,10 @@
-use prw_core::git::{Failed, MockGit};
+use prw_core::git::Failed;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::Wrote;
 use prw_pr::item::ItemEvent;
 use prw_pr::pr::Pr;
 
-use crate::pushworld::{picture, quiet_thread, World, KEY, NOW};
+use crate::pushworld::{picture, Mocks, World, KEY, NOW};
 
 use super::*;
 
@@ -44,17 +44,13 @@ fn replying(times: usize) -> MockGitHost {
     writes
 }
 
-fn run(world: &mut World, writes: &MockGitHost, reads: &MockGitHost) -> Result<Staged, Failure> {
-    let mut git = MockGit::new();
-    git.expect_clean().returning(|_| false);
-    git.expect_head().returning(|_| Err(Failed::TimedOut));
+fn run(world: &mut World, host: &MockGitHost) -> Result<Staged, Failure> {
+    let mut mocks = Mocks::default();
+    mocks.git.expect_clean().returning(|_| false);
+    mocks.git.expect_head().returning(|_| Err(Failed::TimedOut));
     let no_push = NoPush {
-        git: &git,
-        post: Post {
-            writes,
-            reads,
-            account: None,
-        },
+        git: &mocks.git,
+        post: Post::of(host),
     };
     let state_dir = world.state_dir.clone();
     let folder = world.folder.join("checkouts");
@@ -66,14 +62,12 @@ fn run(world: &mut World, writes: &MockGitHost, reads: &MockGitHost) -> Result<S
 fn a_fix_outside_the_repo_with_nothing_staged_keeps_posting_its_replies_once() {
     let mut world = fixing("outside");
     fixed_outside_the_repo(&mut world);
-    let (writes, reads) = (replying(1), quiet_thread());
-    assert_eq!(run(&mut world, &writes, &reads).unwrap().outcome, NO_PUSH);
+    let mut host = replying(1);
+    host.expect_thread_talk()
+        .returning(|_, _| Ok(Some(prw_core::githost::ThreadTalk::default())));
+    assert_eq!(run(&mut world, &host).unwrap().outcome, NO_PUSH);
     assert_eq!(world.item_state(KEY, "f1"), "done");
-    let post = Post {
-        writes: &writes,
-        reads: &reads,
-        account: None,
-    };
+    let post = Post::of(&host);
     let repo = world.repo();
     assert_eq!(post.due(&mut world.ctx(NOW), &repo, KEY), 0);
 }
@@ -83,7 +77,7 @@ fn a_fix_in_the_repo_with_nothing_staged_is_still_refused() {
     let mut world = fixing("in-repo");
     fixed_outside_the_repo(&mut world);
     fixed(&mut world, "f2", "a.txt");
-    let why = run(&mut world, &MockGitHost::new(), &MockGitHost::new());
+    let why = run(&mut world, &MockGitHost::new());
     let why = why.err().unwrap().line;
     assert!(why.contains("nothing is staged"), "{why}");
     assert_eq!(world.item_state(KEY, "f1"), "fixed_locally");
@@ -94,7 +88,7 @@ fn a_fix_in_the_repo_with_nothing_staged_is_still_refused() {
 fn a_reply_that_speaks_of_a_change_with_nothing_staged_in_the_worktree_is_refused() {
     let mut world = fixing("speaks");
     world.reply(KEY, "t-1", "Fair point, added.");
-    let why = run(&mut world, &MockGitHost::new(), &MockGitHost::new());
+    let why = run(&mut world, &MockGitHost::new());
     let why = why.err().unwrap().line;
     assert!(why.contains("speaks of a change"), "{why}");
     assert!(why.contains("checkouts"), "{why}");
@@ -107,7 +101,10 @@ fn a_not_changed_reply_with_nothing_staged_is_posted_and_pushes_nothing() {
     let word = format!("{}: the test needs it", Thread::UNCHANGED);
     world.keep_note(items::SAID, &format!("{KEY}/t-1"), &word);
     world.reply(KEY, "t-1", "Left as it is.");
-    let staged = run(&mut world, &replying(1), &quiet_thread()).unwrap();
+    let mut host = replying(1);
+    host.expect_thread_talk()
+        .returning(|_, _| Ok(Some(prw_core::githost::ThreadTalk::default())));
+    let staged = run(&mut world, &host).unwrap();
     assert_eq!(staged.outcome, NO_PUSH);
     assert!(world.written(KEY).is_empty());
 }

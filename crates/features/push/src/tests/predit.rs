@@ -20,25 +20,17 @@ fn asked(name: &str, kind: Kind, base: &str) -> World {
     world
 }
 
-fn run(
-    world: &mut World,
-    edit: &Edit,
-    branches: &MockGitHost,
-    writes: &MockGitHost,
-    reads: &MockGitHost,
-) -> Result<String, Failure> {
+fn run(world: &mut World, edit: &Edit, host: &MockGitHost) -> Result<String, Failure> {
     let caller = Caller::Session("asker".into());
     let nobody = Reviewers::default();
-    run_as(world, &caller, (edit, &nobody), branches, writes, reads)?.said
+    run_as(world, &caller, (edit, &nobody), host)?.said
 }
 
 fn run_as(
     world: &mut World,
     caller: &Caller,
     (edit, reviewers): (&Edit, &Reviewers),
-    branches: &MockGitHost,
-    writes: &MockGitHost,
-    reads: &MockGitHost,
+    host: &MockGitHost,
 ) -> Result<Done, Failure> {
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
@@ -47,11 +39,9 @@ fn run_as(
         state_dir: &state_dir,
         pr: &pr,
         caller,
-        branches,
-        writes,
-        reads,
+        host,
         git: None,
-        account: None,
+        resolve_login: false,
     }
     .run(edit, reviewers)
 }
@@ -62,17 +52,20 @@ fn chat(world: &mut World) -> Caller {
     ))
 }
 
-fn requested(base: &str, logins: &[&str]) -> MockGitHost {
+fn with_summary(host: &mut MockGitHost, base: &str, logins: &[&str]) {
     let view = Summary {
         base: base.into(),
         requested: logins.iter().map(ToString::to_string).collect(),
         ..Summary::default()
     };
-    let mut reads = MockGitHost::new();
-    reads
-        .expect_summary()
+    host.expect_summary()
         .returning(move |_, _| Ok(view.clone()));
-    reads
+}
+
+fn requested(base: &str, logins: &[&str]) -> MockGitHost {
+    let mut host = MockGitHost::new();
+    with_summary(&mut host, base, logins);
+    host
 }
 
 fn names(logins: &[&str]) -> Vec<String> {
@@ -84,9 +77,8 @@ fn a_chat_sets_the_base_at_once_with_its_undo() {
     let mut world = World::new("chat-base");
     world.pr(KEY, Pr::Fixing, picture("head"));
     let caller = chat(&mut world);
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_set_base()
+    let mut host = requested("main", &[]);
+    host.expect_set_base()
         .withf(|_, _, base| base == "release")
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
@@ -94,15 +86,7 @@ fn a_chat_sets_the_base_at_once_with_its_undo() {
         base: Some("release".into()),
         ..Edit::default()
     };
-    let done = run_as(
-        &mut world,
-        &caller,
-        (&edit, &Reviewers::default()),
-        &MockGitHost::new(),
-        &writes,
-        &requested("main", &[]),
-    )
-    .unwrap();
+    let done = run_as(&mut world, &caller, (&edit, &Reviewers::default()), &host).unwrap();
     assert_eq!(
         done.changes,
         [Changed {
@@ -117,12 +101,10 @@ fn a_chats_edit_leaves_its_activity_line_to_the_change_alone() {
     let mut world = World::new("chat-one-line");
     world.pr(KEY, Pr::Fixing, picture("head"));
     let caller = chat(&mut world);
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_edit()
+    let mut host = requested("main", &[]);
+    host.expect_edit()
         .returning(|_, _, _| Wrote::Done(String::new()));
-    writes
-        .expect_request_reviewers()
+    host.expect_request_reviewers()
         .returning(|_, _, _| Wrote::Done(String::new()));
     let edit = Edit {
         title: Some("New title".into()),
@@ -132,16 +114,7 @@ fn a_chats_edit_leaves_its_activity_line_to_the_change_alone() {
         add: names(&["alice"]),
         remove: Vec::new(),
     };
-    let (done, lines) = log::captured(|| {
-        run_as(
-            &mut world,
-            &caller,
-            (&edit, &reviewers),
-            &MockGitHost::new(),
-            &writes,
-            &requested("main", &[]),
-        )
-    });
+    let (done, lines) = log::captured(|| run_as(&mut world, &caller, (&edit, &reviewers), &host));
     assert_eq!(done.unwrap().changes.len(), 2);
     assert!(lines.is_empty(), "{lines:?}");
 }
@@ -151,14 +124,12 @@ fn a_chat_changes_only_the_reviewers_that_change() {
     let mut world = World::new("chat-reviewers");
     world.pr(KEY, Pr::Fixing, picture("head"));
     let caller = chat(&mut world);
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_request_reviewers()
+    let mut host = requested("main", &["bob", "carl"]);
+    host.expect_request_reviewers()
         .withf(|_, _, logins| logins == ["alice".parse().unwrap()])
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
-    writes
-        .expect_remove_reviewers()
+    host.expect_remove_reviewers()
         .withf(|_, _, logins| logins == ["bob".parse().unwrap()])
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
@@ -166,15 +137,7 @@ fn a_chat_changes_only_the_reviewers_that_change() {
         add: names(&["alice", "carl"]),
         remove: names(&["bob", "dave"]),
     };
-    let done = run_as(
-        &mut world,
-        &caller,
-        (&Edit::default(), &reviewers),
-        &MockGitHost::new(),
-        &writes,
-        &requested("main", &["bob", "carl"]),
-    )
-    .unwrap();
+    let done = run_as(&mut world, &caller, (&Edit::default(), &reviewers), &host).unwrap();
     assert_eq!(
         done.changes,
         [Changed {
@@ -199,8 +162,6 @@ fn a_base_the_pr_has_already_writes_nothing() {
         &mut world,
         &caller,
         (&edit, &Reviewers::default()),
-        &MockGitHost::new(),
-        &MockGitHost::new(),
         &requested("main", &[]),
     )
     .unwrap();
@@ -219,8 +180,6 @@ fn a_work_session_changes_no_reviewer() {
         &Caller::Session("asker".into()),
         (&Edit::default(), &reviewers),
         &MockGitHost::new(),
-        &MockGitHost::new(),
-        &MockGitHost::new(),
     );
     assert!(why.is_err_and(|why| why.line.contains("never changes reviewers")));
 }
@@ -228,9 +187,8 @@ fn a_work_session_changes_no_reviewer() {
 #[test]
 fn a_base_under_a_merged_pr_is_refused_and_nothing_is_edited() {
     let mut world = asked("under-merged", Kind::Build, "feature/under");
-    let mut branches = MockGitHost::new();
-    branches
-        .expect_merged_under()
+    let mut host = MockGitHost::new();
+    host.expect_merged_under()
         .withf(|_, branch, default| branch == "feature/under" && default == "main")
         .returning(|_, _, _| {
             Ok(Some((
@@ -242,8 +200,7 @@ fn a_base_under_a_merged_pr_is_refused_and_nothing_is_edited() {
         base: Some("main".into()),
         ..Edit::default()
     };
-    let (writes, reads) = (MockGitHost::new(), MockGitHost::new());
-    let why = run(&mut world, &edit, &branches, &writes, &reads);
+    let why = run(&mut world, &edit, &host);
     let why = why.unwrap_err().line;
     assert!(why.starts_with("#12 merged"), "{why}");
 }
@@ -258,22 +215,20 @@ fn an_edit_is_sent_once_and_the_edited_note_kept() {
         body_file: Some(body.to_string_lossy().into_owned()),
         base: None,
     };
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_edit()
+    let mut host = MockGitHost::new();
+    host.expect_edit()
         .withf(|_, number, edit| {
             *number == prw_types::PrNumber::new(167) && edit.title.as_deref() == Some("New title")
         })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
-    let mut reads = MockGitHost::new();
-    reads.expect_summary().returning(|_, _| {
+    host.expect_summary().returning(|_, _| {
         Ok(Summary {
             body: "New words".into(),
             ..Summary::default()
         })
     });
-    let said = run(&mut world, &edit, &MockGitHost::new(), &writes, &reads);
+    let said = run(&mut world, &edit, &host);
     assert_eq!(said.unwrap(), format!("{KEY} edited\n"));
     assert!(Edited(KEY).is_kept(&world.conn));
 }
@@ -309,11 +264,9 @@ fn session_pr_allows_own_pr_and_refuses_other_or_unknown_session() {
 #[test]
 fn a_session_edit_with_a_base_changes_the_base_on_github() {
     let mut world = asked("session-base", Kind::Build, "main");
-    let mut branches = MockGitHost::new();
-    branches.expect_merged_under().returning(|_, _, _| Ok(None));
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_edit()
+    let mut host = requested("main", &[]);
+    host.expect_merged_under().returning(|_, _, _| Ok(None));
+    host.expect_edit()
         .withf(|_, number, edit| {
             *number == prw_types::PrNumber::new(167) && edit.base.as_deref() == Some("other")
         })
@@ -323,30 +276,22 @@ fn a_session_edit_with_a_base_changes_the_base_on_github() {
         base: Some("other".into()),
         ..Edit::default()
     };
-    let said = run(
-        &mut world,
-        &edit,
-        &branches,
-        &writes,
-        &requested("main", &[]),
-    )
-    .unwrap();
+    let said = run(&mut world, &edit, &host).unwrap();
     assert_eq!(said, format!("{KEY} edited\n"));
 
     let mut chat_world = World::new("chat-title-and-base");
     chat_world.pr(KEY, Pr::Fixing, picture("head"));
     let caller = chat(&mut chat_world);
-    let mut chat_writes = MockGitHost::new();
-    chat_writes
-        .expect_edit()
+    let mut host = MockGitHost::new();
+    host.expect_edit()
         .withf(|_, _, edit| edit.title.as_deref() == Some("New") && edit.base.is_none())
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
-    chat_writes
-        .expect_set_base()
+    host.expect_set_base()
         .withf(|_, _, base| base == "other")
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
+    with_summary(&mut host, "main", &[]);
     let both = Edit {
         title: Some("New".into()),
         base: Some("other".into()),
@@ -356,10 +301,60 @@ fn a_session_edit_with_a_base_changes_the_base_on_github() {
         &mut chat_world,
         &caller,
         (&both, &Reviewers::default()),
-        &MockGitHost::new(),
-        &chat_writes,
-        &requested("main", &[]),
+        &host,
     )
     .unwrap();
     assert_eq!(done.changes.len(), 2);
+}
+
+#[test]
+fn login_resolution_follows_account_presence() {
+    for (name, host_name, resolve_login) in [
+        ("predit-no-acc", "predit-no-acc.example.test", false),
+        ("predit-with-acc", "predit-with-acc.example.test", true),
+    ] {
+        let mut world = asked(name, Kind::Build, "main");
+        let cfg = serde_json::json!({
+            "notifications": false,
+            "repos": [{
+                "repo": "acme/orders",
+                "name": "orders",
+                "host": host_name,
+                "folder": world.folder
+            }]
+        });
+        std::fs::write(world.state_dir.config(), cfg.to_string()).unwrap();
+        let mut host = MockGitHost::new();
+        host.expect_edit()
+            .times(1)
+            .returning(|_, _, _| Wrote::Done(String::new()));
+        with_summary(&mut host, "main", &[]);
+        if resolve_login {
+            host.expect_login()
+                .withf(move |h| h == host_name)
+                .times(1)
+                .returning(|_| Ok("me".parse().unwrap()));
+        } else {
+            host.expect_login().never();
+        }
+        let state_dir = world.state_dir.clone();
+        let pr: PrKey = KEY.parse().unwrap();
+        let edit = Edit {
+            title: Some("New".into()),
+            ..Edit::default()
+        };
+        let caller = Caller::Session("asker".into());
+        let done = Ask {
+            ctx: &mut world.ctx(NOW),
+            state_dir: &state_dir,
+            pr: &pr,
+            caller: &caller,
+            host: &host,
+            git: None,
+            resolve_login,
+        }
+        .run(&edit, &Reviewers::default())
+        .unwrap();
+        assert!(done.said.is_ok());
+    }
 }

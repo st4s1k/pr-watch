@@ -8,6 +8,7 @@ use prw_core::ticketboard::TicketBoard;
 use prw_push::checkout::Checkout;
 use prw_push::post::Post;
 use prw_push::push::Push;
+use prw_push::PushParts;
 use prw_types::statedir::StateDir;
 
 #[derive(Clone, Copy)]
@@ -27,19 +28,18 @@ pub struct Fixes<'a> {
 
 impl<'a> Fixes<'a> {
     pub fn post(&self) -> Post<'a> {
-        Post::of(self.writes, self.reads).with_account(self.account)
+        Post::of(self.writes).with_resolve_login(self.account.is_some())
     }
 
     pub(crate) fn push(&self) -> Push<'a> {
-        Push::of(
-            self.git,
-            self.writes,
-            self.reads,
-            self.branches,
-            self.sessions,
-            self.programs,
-        )
-        .with_account(self.account)
+        PushParts {
+            git: self.git,
+            host: self.writes,
+            sessions: self.sessions,
+            programs: self.programs,
+            resolve_login: self.account.is_some(),
+        }
+        .push()
     }
 
     pub(crate) fn checkout(&self) -> Checkout<'a> {

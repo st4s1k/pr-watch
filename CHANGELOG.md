@@ -9,23 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A check edits a story's comment only when its text changes
-
-- **Fixed** A check no longer sends a story's status comment to Jira again when its text is the same, so a check makes 18 fewer Jira calls and no watcher can get a mail for an edit that changed nothing.
-- **Fixed** A by-hand step is added to the story's comment once per text: the next checks skip it until the text changes.
-
-### A search with many stars ends at once, and the sign-in text shows every letter whole
-- **Fixed** A search with an `--include` pattern that has many `*` now finishes at once instead of hanging.
-- **Fixed** Sign-in output from the CLI now keeps multi-byte letters whole when a read splits them across two chunks.
-
-### A check asks GitHub for a quarter of the points, so a day's work stays under its hourly limit
-
-- **Fixed** A check asks GitHub for fewer points so a busy team stays under the hourly limit: 10 PRs cost 5 points, not 21. A PR with more than 20 review threads is read again with 100 in the same check, so no thread is lost.
-
 ## 2026-12
 
+- [v1.447.1](changelog/v1.447.1.md) · 2026-12-18 · A check edits a story's comment only when its text changes; A search with many stars ends at once, and the sign-in text shows every letter whole; A check asks GitHub for a quarter of the points, so a day's work stays under its hourly limit
 - [v1.447.0](changelog/v1.447.0.md) · 2026-12-18 · A check reads Jira in as few calls as before 1.446.0; A review reads any repo it needs, not only the ones in Settings; The dot of main follows its checks that are run again or start later; A PR whose Auto review you switched on is reviewed even when its repo's rule says none; A settings file that cannot be read is never written over
 - [v1.446.0](changelog/v1.446.0.md) · 2026-12-18 · Start in my session, Claim, step owners and carried Jira moves no longer hold up other saves; Rebase, push, check again and resume buttons no longer hold up other saves; One failed answer from Jira no longer wipes a ticket's sprint; The window draws a ready snapshot; A card that waits for you says why PR Watch stopped; A chat no longer gets a second session when a message and the chat check meet; Your last finished subtask goes to `Ready to Test` while a teammate's subtask is open; A checkout folder you deleted no longer holds the push; A long message no longer freezes a session; A check reads its repos at once again; Ticket buttons and the Jira moves list no longer hold up other saves; Buttons on a PR card no longer hold up other saves while GitHub answers; Chat and new-ticket buttons no longer hold up other saves
 - [v1.445.0](changelog/v1.445.0.md) · 2026-12-18 · Slow repos keep their cards and show their age; Checking and ending sessions no longer holds up other saves; A card shows the facts it was meant to show

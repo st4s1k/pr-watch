@@ -11,7 +11,7 @@ use super::*;
 fn a_branch_with_someone_elses_commits_is_not_rebased() {
     let world = World::new("foreign");
     let mut mocks = Mocks::default();
-    mocks.reads.expect_commits().returning(|_, _| {
+    mocks.host.expect_commits().returning(|_, _| {
         Ok(vec![
             prw_core::githost::CommitAuthor {
                 login: "me".parse().ok(),

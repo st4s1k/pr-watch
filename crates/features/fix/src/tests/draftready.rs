@@ -36,7 +36,7 @@ fn run(world: &mut World, mocks: &Mocks) {
 fn mocks_with_ready(times: usize) -> Mocks {
     let mut mocks = Mocks::default();
     mocks
-        .writes
+        .host
         .expect_ready()
         .times(times)
         .returning(|_, _| Wrote::Done(String::new()));
@@ -97,7 +97,7 @@ fn a_refused_ready_keeps_the_mark_and_is_tried_again() {
     let mut world = world("refused", Pr::WaitsForApproval, true, picture());
     let mut mocks = Mocks::default();
     let mut tries = 0;
-    mocks.writes.expect_ready().times(2).returning(move |_, _| {
+    mocks.host.expect_ready().times(2).returning(move |_, _| {
         tries += 1;
         if tries == 1 {
             Wrote::Refused(Why("not allowed".into()))

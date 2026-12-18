@@ -29,19 +29,7 @@ impl AppAdapters {
         &'a self,
         jira: Option<&'a dyn TicketBoard>,
     ) -> Result<prw_rebase::Rebases<'a>, &'a str> {
-        Ok(prw_rebase::Rebases {
-            state_dir: self.state_dir(),
-            git: self.git_or()?,
-            reads: self.host_or()?,
-            writes: self.host_or()?,
-            branches: self.host_or()?,
-            account: self.host_or()?,
-            sessions: self.sessions(),
-            programs: self.programs(),
-            claude: self.claude(),
-            notifier: self.notifier(),
-            jira,
-        })
+        BackendParts::rebases(self, self.state_dir(), jira)
     }
 }
 

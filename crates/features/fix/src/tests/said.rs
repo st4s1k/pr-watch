@@ -139,11 +139,16 @@ fn pushed(world: &mut World, wanted: &Pushed) {
         .returning(|_, _| Ok("cccc333".parse().ok()));
     git.expect_head()
         .returning(|_| Ok("bbbb222".parse().unwrap()));
-    let (writes, mut reads, branches) =
-        (MockGitHost::new(), MockGitHost::new(), MockGitHost::new());
-    reads.expect_state().times(1).return_const(PrState::Open);
+    let mut host = MockGitHost::new();
+    host.expect_state().times(1).return_const(PrState::Open);
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let push = Push::of(&git, &writes, &reads, &branches, &sessions, &programs);
+    let push = Push::of(prw_push::PushParts {
+        git: &git,
+        host: &host,
+        sessions: &sessions,
+        programs: &programs,
+        resolve_login: false,
+    });
     let job = world.job();
     let state_dir = world.state_dir.clone();
     let (outcome, _) = push

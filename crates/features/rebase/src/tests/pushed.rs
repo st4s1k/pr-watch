@@ -22,7 +22,7 @@ fn comment_after_a_rebase_on_main(name: &str, wanted: fn(&str) -> bool) {
         .expect_range_diff()
         .returning(|_, _, _, _, _| Err(Failed::Said("no pairs".into())));
     mocks
-        .writes
+        .host
         .expect_comment_once()
         .withf(move |_, number, body| *number == prw_types::PrNumber::new(167) && wanted(body))
         .times(1)

@@ -129,35 +129,15 @@ impl Checker {
             });
             let a = Arc::clone(parts);
             registry.add_step(Place::Rebase, move |round| {
-                let board = a.board();
-                prw_rebase::Act {
-                    git: a.git(),
-                    reads: a.host(),
-                    writes: a.host(),
-                    branches: a.host(),
-                    account: a.host(),
-                    sessions: a.sessions(),
-                    programs: a.programs(),
-                    claude: a.claude(),
-                    notifier: a.notifier(),
-                    jira: board.signed_in().then_some(board),
-                }
-                .run(round);
+                let dir = round.state_dir;
+                let rebases = a.rebases(dir, a.jira()).ok();
+                prw_rebase::Act::run(round, rebases, a.sessions(), a.programs());
             });
             let a = Arc::clone(parts);
             registry.add_step(Place::Fix, move |round| {
-                let board = a.board();
+                let dir = round.state_dir;
                 prw_fix::Act {
-                    git: a.git(),
-                    reads: a.host(),
-                    writes: a.host(),
-                    branches: a.host(),
-                    account: a.host(),
-                    sessions: a.sessions(),
-                    programs: a.programs(),
-                    claude: a.claude(),
-                    notifier: a.notifier(),
-                    jira: board.signed_in().then_some(board),
+                    parts: a.fixes(dir, a.jira()).ok(),
                 }
                 .run(round);
             });
@@ -230,22 +210,10 @@ impl Checker {
             });
             let a = Arc::clone(parts);
             registry.add_step(Place::After, move |round| {
-                let (Some(git), Some(branches), Some(reads)) = (a.git(), a.host(), a.host()) else {
-                    return;
-                };
-                let board = a.board();
-                prw_rebase::Reread {
-                    state_dir: round.state_dir,
-                    git,
-                    branches,
-                    reads,
-                    sessions: a.sessions(),
-                    programs: a.programs(),
-                    claude: a.claude(),
-                    notifier: a.notifier(),
-                    jira: board.signed_in().then_some(board),
+                let dir = round.state_dir;
+                if let Ok(parts) = a.rebases(dir, a.jira()) {
+                    prw_rebase::Reread { parts }.run(round);
                 }
-                .run(round);
             });
         }
     }

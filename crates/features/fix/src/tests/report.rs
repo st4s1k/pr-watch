@@ -36,13 +36,13 @@ fn not_changed(world: &mut World, mocks: &Mocks) -> String {
 fn posted_replies(world: &mut World, mocks: &Mocks, now: i64) -> String {
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
-    let post = Post::of(&mocks.writes, &mocks.reads);
+    let post = Post::of(&mocks.host);
     Report::post_replies(&mut world.ctx(now), &state_dir, &pr, post).unwrap()
 }
 
 fn posting_nothing() -> Mocks {
     let mut mocks = Mocks::default();
-    mocks.writes.expect_reply().never();
+    mocks.host.expect_reply().never();
     mocks
 }
 
@@ -61,11 +61,11 @@ fn post_replies_says_a_reply_is_posted_already_and_not_zero_of_zero() {
     replies.move_written(ctx.reg, KEY, &due, NOW).unwrap();
     let mut mocks = Mocks::default();
     mocks
-        .reads
+        .host
         .expect_thread_talk()
         .returning(|_, _| Ok(Some(ThreadTalk::default())));
     mocks
-        .writes
+        .host
         .expect_reply()
         .withf(|_, number, thread, body| {
             *number == prw_types::PrNumber::new(167)

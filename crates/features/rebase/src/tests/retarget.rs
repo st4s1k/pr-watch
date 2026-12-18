@@ -28,7 +28,7 @@ fn under_a_merged_pr(found: Option<(u64, &'static str)>) -> Mocks {
         .returning(|_| Ok("0000111".parse().unwrap()));
     mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks
-        .branches
+        .host
         .expect_merged_under()
         .withf(|_, branch, default| branch == PARENT && default == "main")
         .returning(move |_, _, _| {
@@ -40,7 +40,7 @@ fn under_a_merged_pr(found: Option<(u64, &'static str)>) -> Mocks {
 
 fn base_set_to_main(mocks: &mut Mocks) {
     mocks
-        .writes
+        .host
         .expect_set_base()
         .withf(|_, number, base| *number == prw_types::PrNumber::new(167) && base == "main")
         .times(1)
@@ -100,7 +100,7 @@ fn a_base_with_no_merged_pr_of_yours_is_never_changed() {
     let mut world = stacked("untouched", Pr::BehindMain);
     let mut mocks = under_a_merged_pr(None);
     mocks.git.expect_remote_head().returning(|_, _| Ok(None));
-    mocks.writes.expect_set_base().never();
+    mocks.host.expect_set_base().never();
     let found = looked(&mut world, &mocks, Under::stranded).unwrap();
     assert!(found.is_none());
     assert_eq!(world.pictured(KEY).base, PARENT);
@@ -111,7 +111,7 @@ fn a_squash_merged_parent_is_found_in_the_history() {
     let mut world = World::behind("squashed");
     let mut mocks = Mocks::default();
     mocks.checked_out("0000111");
-    mocks.branches.expect_merged_into().returning(|_, _| {
+    mocks.host.expect_merged_into().returning(|_, _| {
         Ok(vec![
             (prw_types::PrNumber::new(167), "1111167".parse().unwrap()),
             (prw_types::PrNumber::new(165), "1111165".parse().unwrap()),
@@ -148,7 +148,7 @@ fn a_failed_list_of_merged_prs_is_named() {
         .returning(|_| Ok("0000111".parse().unwrap()));
     mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks
-        .branches
+        .host
         .expect_merged_into()
         .returning(|_, _| Err(HostError::NotJson));
     let state_dir = world.state_dir.clone();
@@ -172,7 +172,7 @@ fn a_base_branch_that_lives_on_after_its_pr_merged_is_kept() {
         .withf(|_, branch| branch == PARENT)
         .returning(|_, _| Ok("aaaa166".parse().ok()));
     mocks
-        .writes
+        .host
         .expect_set_base()
         .returning(|_, _, _| Wrote::Done(String::new()));
     let found = looked(&mut world, &mocks, Under::stranded).unwrap();
@@ -189,7 +189,7 @@ fn a_failed_remote_head_keeps_the_base_until_the_next_check_answers() {
         .expect_remote_head()
         .withf(|_, branch| branch == PARENT)
         .returning(|_, _| Err(prw_core::git::Failed::Said("network".into())));
-    first.writes.expect_set_base().never();
+    first.host.expect_set_base().never();
     let why = looked(&mut world, &first, Under::stranded).err().unwrap();
     assert!(why.line.contains("no answer about"), "{}", why.line);
     assert_eq!(world.pictured(KEY).base, PARENT);

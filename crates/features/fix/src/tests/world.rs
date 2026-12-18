@@ -54,9 +54,7 @@ pub(crate) fn commented() -> Picture {
 #[derive(Default)]
 pub(crate) struct Mocks {
     pub git: MockGit,
-    pub reads: MockGitHost,
-    pub writes: MockGitHost,
-    pub branches: MockGitHost,
+    pub host: MockGitHost,
     pub sessions: MockSessions,
     pub programs: MockPrograms,
     pub claude: MockProvider,
@@ -68,10 +66,8 @@ impl Mocks {
         Fixes {
             state_dir,
             git: &self.git,
-            reads: &self.reads,
-            writes: &self.writes,
-            branches: &self.branches,
-            account: None,
+            host: &self.host,
+            resolve_login: false,
             sessions: &self.sessions,
             programs: &self.programs,
             claude: &self.claude,

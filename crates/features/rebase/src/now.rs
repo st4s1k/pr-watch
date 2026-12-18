@@ -5,7 +5,7 @@ use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
-use prw_store::checkouts::{self, Checkouts};
+use prw_store::checkouts;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
@@ -273,16 +273,13 @@ impl Pressed<'_> {
     }
 
     fn facts(&self, ctx: &Ctx) -> Result<Value, Error> {
-        let Rebases {
-            state_dir,
-            git,
-            branches,
-            ..
-        } = self.rebases;
+        let (state_dir, git) = (self.rebases.state_dir, self.rebases.git);
         let key = self.key;
         let picture = ctx.picture(key)?;
-        let (repo, _) = Rebase::repo_of(state_dir, key, Some(self.rebases.account))?;
-        let clone = Checkouts::new(state_dir, git, branches)
+        let (repo, _) = Rebase::repo_of(state_dir, key, Some(self.rebases.host))?;
+        let clone = self
+            .rebases
+            .checkouts()
             .clone_fetch(&repo, &[&picture.base, &picture.branch])?;
         let base = format!("refs/remotes/origin/{}", picture.base);
         let main = git

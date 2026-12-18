@@ -39,7 +39,7 @@ impl Skip {
         {
             return Ok(Some(Skip::new("local", text)));
         }
-        let people = rebases.reads.commits(repo, pr.number())?;
+        let people = rebases.host.commits(repo, pr.number())?;
         let others = foreign(&people, repo.me.as_ref());
         Ok((!others.is_empty()).then(|| {
             let names: Vec<&str> = others.iter().take(3).map(String::as_str).collect();

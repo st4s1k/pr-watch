@@ -15,10 +15,8 @@ use prw_types::statedir::StateDir;
 pub struct Fixes<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
-    pub reads: &'a dyn GitHost,
-    pub writes: &'a dyn GitHost,
-    pub branches: &'a dyn GitHost,
-    pub account: Option<&'a dyn GitHost>,
+    pub host: &'a dyn GitHost,
+    pub resolve_login: bool,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
@@ -27,22 +25,25 @@ pub struct Fixes<'a> {
 }
 
 impl<'a> Fixes<'a> {
+    pub(crate) fn push_parts(&self) -> PushParts<'a> {
+        PushParts {
+            git: self.git,
+            host: self.host,
+            sessions: self.sessions,
+            programs: self.programs,
+            resolve_login: self.resolve_login,
+        }
+    }
+
     pub fn post(&self) -> Post<'a> {
-        Post::of(self.writes).with_resolve_login(self.account.is_some())
+        self.push_parts().post()
     }
 
     pub(crate) fn push(&self) -> Push<'a> {
-        PushParts {
-            git: self.git,
-            host: self.writes,
-            sessions: self.sessions,
-            programs: self.programs,
-            resolve_login: self.account.is_some(),
-        }
-        .push()
+        self.push_parts().push()
     }
 
     pub(crate) fn checkout(&self) -> Checkout<'a> {
-        Checkout::of(self.state_dir, self.git, self.branches)
+        Checkout::of(self.state_dir, self.git, self.host)
     }
 }

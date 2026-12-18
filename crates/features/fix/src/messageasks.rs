@@ -1,10 +1,8 @@
 use std::cell::OnceCell;
 
 use prw_core::config::Settings;
-use prw_core::git::{said, Git};
-use prw_core::githost::GitHost;
+use prw_core::git::said;
 use prw_core::log;
-use prw_core::sessions::Sessions;
 use prw_pr::engine::Ctx;
 use prw_pr::items::SAID;
 use prw_pr::picture::{Picture, Thread};
@@ -13,9 +11,9 @@ use prw_store::checkouts::Checkouts;
 use prw_store::keep;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
-use prw_types::statedir::StateDir;
 
 use crate::ask::Ask;
+use crate::fixes::Fixes;
 use crate::hand::Hand;
 
 pub(crate) const ASK_SEEN: &str = "messageaskseen";
@@ -24,10 +22,7 @@ pub(crate) const ASK_DONE: &str = "messageaskdone";
 const MOST: usize = 400;
 
 pub struct MessageAsks<'a> {
-    pub state_dir: &'a StateDir,
-    pub git: &'a dyn Git,
-    pub branches: &'a dyn GitHost,
-    pub sessions: &'a dyn Sessions,
+    pub parts: &'a Fixes<'a>,
 }
 
 impl MessageAsks<'_> {
@@ -103,15 +98,16 @@ impl MessageAsks<'_> {
         let pr: PrKey = key.parse()?;
         let repo = pr
             .repo_name()
-            .and_then(|name| Settings::of(self.state_dir).repo(&name))
+            .and_then(|name| Settings::of(self.parts.state_dir).repo(&name))
             .ok_or_else(|| refused(format!("{} is not a watched repo", pr.repo())))?;
         let Some(head) = &picture.head else {
             return Err(refused("no head is kept"));
         };
-        let clone = Checkouts::new(self.state_dir, self.git, self.branches)
+        let clone = Checkouts::new(self.parts.state_dir, self.parts.git, self.parts.host)
             .clone_fetch_pr(&repo, pr.number())
             .map_err(|why| refused(why.to_string()))?;
-        self.git
+        self.parts
+            .git
             .message(&clone, head.as_str())
             .map_err(|why| refused(said(why)))
     }
@@ -132,8 +128,8 @@ impl MessageAsks<'_> {
         );
         let by = "PR Watch";
         Hand {
-            state_dir: self.state_dir,
-            sessions: self.sessions,
+            state_dir: self.parts.state_dir,
+            sessions: self.parts.sessions,
         }
         .change(ctx, &pr, &what, Some(&thread.url), None, by)
         .map(drop)

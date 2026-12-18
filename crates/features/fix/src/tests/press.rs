@@ -36,7 +36,7 @@ fn mark_ready_marks_the_pr_ready_once_and_clears_the_draft() {
     let mut world = draft("ready");
     let mut mocks = Mocks::default();
     mocks
-        .writes
+        .host
         .expect_ready()
         .withf(|repo, number| {
             repo.repo.as_str() == "acme/orders" && *number == prw_types::PrNumber::new(167)
@@ -57,7 +57,7 @@ fn a_refused_mark_ready_keeps_the_draft_and_says_why() {
     let mut world = draft("refused");
     let mut mocks = Mocks::default();
     mocks
-        .writes
+        .host
         .expect_ready()
         .times(1)
         .returning(|_, _| Wrote::Refused(Why("you may not".into())));
@@ -267,14 +267,13 @@ fn settled_and_staged(world: &mut World, mocks: &Mocks) {
     settled_fixed(world, mocks);
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
-    Stage::of(
-        &mocks.git,
-        &mocks.writes,
-        &mocks.reads,
-        &mocks.branches,
-        &mocks.sessions,
-        &mocks.programs,
-    )
+    Stage::of(prw_push::PushParts {
+        git: &mocks.git,
+        host: &mocks.host,
+        sessions: &mocks.sessions,
+        programs: &mocks.programs,
+        resolve_login: false,
+    })
     .run(&mut world.ctx(NOW), &state_dir, &pr, None, None, false)
     .unwrap();
 }
@@ -388,4 +387,52 @@ fn a_held_send_stays_kept_while_a_job_of_its_pr_runs() {
     Press::resend(&mut world.ctx(NOW), &state_dir, &sessions).unwrap();
 
     assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
+}
+
+#[test]
+fn login_resolution_follows_account_presence() {
+    for (name, host_name, resolve_login) in [
+        ("fix-no-acc", "fix-no-acc.example.test", false),
+        ("fix-with-acc", "fix-with-acc.example.test", true),
+    ] {
+        let mut world = World::holding(name, Pr::InReview, crate::world::commented());
+        let cfg = serde_json::json!({
+            "notifications": false,
+            "repos": [{
+                "repo": "acme/orders",
+                "name": "orders",
+                "host": host_name
+            }]
+        });
+        std::fs::write(world.state_dir.config(), cfg.to_string()).unwrap();
+        prw_store::keep::Replies::on(&world.conn)
+            .put(&world.reg, KEY, "t-1", "Fixed.", NOW)
+            .unwrap();
+        let mut mocks = Mocks::default();
+        mocks
+            .host
+            .expect_thread_talk()
+            .returning(|_, _| Ok(Some(prw_core::githost::ThreadTalk::default())));
+        mocks
+            .host
+            .expect_reply()
+            .times(1)
+            .returning(|_, _, _, _| Wrote::Done(String::new()));
+        if resolve_login {
+            mocks
+                .host
+                .expect_login()
+                .withf(move |h| h == host_name)
+                .times(1)
+                .returning(|_| Ok("me".parse().unwrap()));
+        } else {
+            mocks.host.expect_login().never();
+        }
+        let state_dir = world.state_dir.clone();
+        let mut fixes = mocks.fixes(&state_dir);
+        fixes.resolve_login = resolve_login;
+        let pr: PrKey = KEY.parse().unwrap();
+        let (ok, line) = Press::post(&mut world.ctx(NOW), &state_dir, Ok(fixes), &pr, "t-1");
+        assert!(ok, "{line}");
+    }
 }

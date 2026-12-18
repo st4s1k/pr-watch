@@ -1,15 +1,8 @@
 use std::fmt::Write as _;
 
-use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::call::REREAD_WHY;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::Pictures;
@@ -20,24 +13,16 @@ use prw_push::world::WorldOf;
 use prw_push::yourcall::YourCall;
 use prw_sessions::judge::{Judge, KeyLook};
 use prw_store::check::Round;
-use prw_store::checkouts::Checkouts;
 use prw_store::door;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
-use prw_types::statedir::StateDir;
+
+use crate::rebases::Rebases;
 
 const OLD_PARK: &str = " minutes: parked";
 
 pub struct Reread<'a> {
-    pub state_dir: &'a StateDir,
-    pub git: &'a dyn Git,
-    pub branches: &'a dyn GitHost,
-    pub reads: &'a dyn GitHost,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
+    pub parts: Rebases<'a>,
 }
 
 impl Reread<'_> {
@@ -62,7 +47,7 @@ impl Reread<'_> {
     }
 
     fn each(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        let state_dir = self.state_dir;
+        let state_dir = self.parts.state_dir;
         if let Some(kept) = door::Kept::read(ctx.conn, PR, key)? {
             if kept.parked && kept.why.ends_with(OLD_PARK) {
                 door::ParkedLine {
@@ -93,8 +78,8 @@ impl Reread<'_> {
         let pr_key: PrKey = key.parse()?;
         let world = WorldOf {
             pr: &pr_key,
-            git: self.git,
-            checkouts: Checkouts::new(state_dir, self.git, self.branches),
+            git: self.parts.git,
+            checkouts: self.parts.checkouts(),
         }
         .read(ctx, def.owner.session(), kept.since);
         let found = world.reread(&pr, ctx)?;
@@ -135,12 +120,12 @@ impl Reread<'_> {
             found,
         };
         let started = Judge {
-            state_dir: self.state_dir,
-            sessions: self.sessions,
-            programs: self.programs,
-            claude: self.claude,
-            notifier: self.notifier,
-            jira: self.jira,
+            state_dir: self.parts.state_dir,
+            sessions: self.parts.sessions,
+            programs: self.parts.programs,
+            claude: self.parts.claude,
+            notifier: self.parts.notifier,
+            jira: self.parts.jira,
             conn: &mut *ctx.conn,
         }
         .wake_key(&look, ctx.now);
@@ -155,7 +140,7 @@ impl Reread<'_> {
                     because: &because,
                     moves: true,
                 }
-                .send(ctx, self.git, self.branches);
+                .send(ctx, self.parts.git, self.parts.host);
                 let said = match sent {
                     Ok(_) => format!(", Your call: {because}"),
                     Err(why) => format!(", not sent to Your call: {}", why.line),

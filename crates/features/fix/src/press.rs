@@ -671,7 +671,7 @@ impl Press {
     }
 
     pub fn ready_call(fixes: &Fixes, plan: &Readying) -> Result<(), Why> {
-        match fixes.writes.ready(&plan.repo, plan.pr.number()) {
+        match fixes.host.ready(&plan.repo, plan.pr.number()) {
             Wrote::Done(_) | Wrote::Already => Ok(()),
             Wrote::Refused(why) | Wrote::Unreached(why) | Wrote::Unsure(why) => Err(why),
         }

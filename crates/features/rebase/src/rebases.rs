@@ -9,9 +9,11 @@ use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
+use prw_sessions::launch::Launcher;
 use prw_store::checkouts::Checkouts;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use crate::attempt::Attempt;
@@ -29,10 +31,7 @@ use crate::unsaved::Worktree;
 pub struct Rebases<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
-    pub reads: &'a dyn GitHost,
-    pub writes: &'a dyn GitHost,
-    pub branches: &'a dyn GitHost,
-    pub account: &'a dyn GitHost,
+    pub host: &'a dyn GitHost,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
@@ -41,6 +40,31 @@ pub struct Rebases<'a> {
 }
 
 impl<'a> Rebases<'a> {
+    pub(crate) fn checkouts(&self) -> Checkouts<'a> {
+        Checkouts::new(self.state_dir, self.git, self.host)
+    }
+
+    pub(crate) fn launcher(&self) -> Launcher<'a> {
+        Launcher::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+        )
+    }
+
+    pub(crate) fn login<'r>(&self, repo: &'r Repo) -> prw_errors::Login<'r>
+    where
+        'a: 'r,
+    {
+        prw_errors::Login {
+            state_dir: self.state_dir,
+            repo,
+            account: self.host,
+        }
+    }
+
     pub(crate) fn worktree<'p>(&self, pr: &'p PrKey) -> Worktree<'p>
     where
         'a: 'p,
@@ -49,7 +73,7 @@ impl<'a> Rebases<'a> {
             state_dir: self.state_dir,
             pr,
             git: self.git,
-            branches: self.branches,
+            branches: self.host,
         }
     }
 
@@ -108,7 +132,7 @@ impl<'a> Rebases<'a> {
         if let Some(why) = Self::waits_on(ctx, &picture, built_on.as_ref(), by)? {
             return Ok(Ran::Waits(why));
         }
-        let (repo, pr) = Rebase::repo_of(self.state_dir, key, Some(self.account))?;
+        let (repo, pr) = Rebase::repo_of(self.state_dir, key, Some(self.host))?;
         let folder = self
             .worktree(&pr)
             .ensure(ctx, &repo, &picture)
@@ -125,7 +149,7 @@ impl<'a> Rebases<'a> {
         }
         let target = rebase.target(ctx, under, built_on.as_ref().map(|(k, _)| k.as_str()))?;
         let base = target.base.as_str();
-        Checkouts::new(self.state_dir, self.git, self.branches)
+        self.checkouts()
             .clone_fetch(&repo, &[base])
             .map_err(usage)?;
         let upstream = format!("refs/remotes/origin/{base}");

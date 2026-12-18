@@ -1,13 +1,8 @@
-use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::log::{self, OrLog};
-use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::{Looked, Owner};
@@ -26,49 +21,24 @@ use crate::retarget::Under;
 use crate::told::Told;
 use crate::Error;
 
-pub struct Act<'a> {
-    pub git: Option<&'a dyn Git>,
-    pub reads: Option<&'a dyn GitHost>,
-    pub writes: Option<&'a dyn GitHost>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub account: Option<&'a dyn GitHost>,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
-}
+pub struct Act;
 
-impl Act<'_> {
-    pub fn run(&self, round: &mut Round) {
+impl Act {
+    pub fn run(
+        round: &mut Round,
+        parts: Option<Rebases<'_>>,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+    ) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
-        prw_sessions::end::End::of(state_dir, self.sessions, self.programs)
+        prw_sessions::end::End::of(state_dir, sessions, programs)
             .reap(ctx.conn)
             .or_log("reap rebase sessions");
-        let (Some(git), Some(reads), Some(writes), Some(branches), Some(account)) = (
-            self.git,
-            self.reads,
-            self.writes,
-            self.branches,
-            self.account,
-        ) else {
+        let Some(rebases) = parts else {
             return;
         };
-        let rebases = Rebases {
-            state_dir,
-            git,
-            reads,
-            writes,
-            branches,
-            account,
-            sessions: self.sessions,
-            programs: self.programs,
-            claude: self.claude,
-            notifier: self.notifier,
-            jira: self.jira,
-        };
-        Last::resend(ctx, state_dir, self.sessions);
+        Last::resend(ctx, state_dir, rebases.sessions);
         if let Err(why) = Self::each(ctx, rebases) {
             log::action(&format!("rebase: {}", why.line));
         }
@@ -108,7 +78,7 @@ impl Act<'_> {
         let picture = ctx.picture(key)?;
         let held = prw_sessions::record::Record::of_pr(ctx.conn, key)
             .map_err(prw_types::failure::usage)?;
-        let (_, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.account))?;
+        let (_, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.host))?;
         if !picture.mine
             || held.is_some()
             || !Last::due(ctx, &picture)

@@ -46,10 +46,7 @@ pub(crate) fn picture(head: &str) -> Picture {
 #[derive(Default)]
 pub(crate) struct Mocks {
     pub git: MockGit,
-    pub reads: MockGitHost,
-    pub writes: MockGitHost,
-    pub branches: MockGitHost,
-    pub account: MockGitHost,
+    pub host: MockGitHost,
     pub sessions: MockSessions,
     pub programs: MockPrograms,
     pub claude: MockProvider,
@@ -61,10 +58,7 @@ impl Mocks {
         Rebases {
             state_dir,
             git: &self.git,
-            reads: &self.reads,
-            writes: &self.writes,
-            branches: &self.branches,
-            account: &self.account,
+            host: &self.host,
             sessions: &self.sessions,
             programs: &self.programs,
             claude: &self.claude,
@@ -74,7 +68,7 @@ impl Mocks {
     }
 
     pub fn signed_in(&mut self, login: &'static str) {
-        self.account
+        self.host
             .expect_login()
             .returning(move |_| Ok(login.parse().unwrap()));
     }
@@ -97,8 +91,8 @@ impl Mocks {
         self.signed_in("me");
         self.checked_out("0000111");
         self.git.expect_files().returning(|_, _| Ok(Vec::new()));
-        self.reads.expect_state().return_const(PrState::Open);
-        self.reads.expect_commits().returning(|_, _| {
+        self.host.expect_state().return_const(PrState::Open);
+        self.host.expect_commits().returning(|_, _| {
             Ok(vec![prw_core::githost::CommitAuthor {
                 login: "me".parse().ok(),
                 email: "me@example.test".into(),
@@ -118,18 +112,18 @@ impl Mocks {
             .withf(|_, branch, read| branch == BRANCH && read.as_str() == "0000111")
             .times(1)
             .returning(|_, _, _| Ok(()));
-        self.writes
+        self.host
             .expect_comment_once()
             .withf(move |_, number, body| {
                 *number == prw_types::PrNumber::new(167) && body.contains(said)
             })
             .times(1)
             .returning(|_, _, _| Wrote::Done(String::new()));
-        self.writes.expect_set_base().never();
+        self.host.expect_set_base().never();
     }
 
     pub fn squash_merged(&mut self) {
-        self.branches.expect_merged_into().returning(|_, _| {
+        self.host.expect_merged_into().returning(|_, _| {
             Ok(vec![(
                 prw_types::PrNumber::new(166),
                 "aaaa166".parse().unwrap(),

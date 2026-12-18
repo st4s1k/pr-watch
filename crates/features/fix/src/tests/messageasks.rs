@@ -62,12 +62,8 @@ fn never_read() -> Mocks {
 
 fn checked(world: &mut World, mocks: &Mocks) {
     let state_dir = world.state_dir.clone();
-    let asks = MessageAsks {
-        state_dir: &state_dir,
-        git: &mocks.git,
-        branches: &mocks.branches,
-        sessions: &mocks.sessions,
-    };
+    let fixes = mocks.fixes(&state_dir);
+    let asks = MessageAsks { parts: &fixes };
     asks.run(&mut world.ctx(NOW)).unwrap();
 }
 

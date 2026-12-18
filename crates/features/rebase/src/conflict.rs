@@ -9,10 +9,9 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
-use prw_sessions::launch::{Launcher, Started};
+use prw_sessions::launch::Started;
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::{owner::Owner, record::Record, SessionKey};
-use prw_store::checkouts::Checkouts;
 use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
@@ -102,12 +101,7 @@ impl<'a> ConflictJob<'a> {
         repo: &Repo,
         pr: &PrKey,
     ) -> Result<Result<(PathBuf, String), String>, Error> {
-        let Rebases {
-            state_dir,
-            git,
-            branches,
-            ..
-        } = self.rebases;
+        let git = self.rebases.git;
         let (key, picture) = (looked.picture.key.as_str(), &looked.picture);
         let folder = self.rebases.worktree(pr).ensure(ctx, repo, picture)?;
         let rebase = Rebase {
@@ -119,7 +113,9 @@ impl<'a> ConflictJob<'a> {
         };
         let built_on = Rebase::base_of(ctx, picture)?;
         let target = rebase.target(ctx, None, built_on.as_ref().map(|(k, _)| k.as_str()))?;
-        Checkouts::new(state_dir, git, branches).clone_fetch(repo, &[target.base.as_str()])?;
+        self.rebases
+            .checkouts()
+            .clone_fetch(repo, &[target.base.as_str()])?;
         let upstream = format!("refs/remotes/origin/{}", target.base);
         Start::keep_now(ctx, git, &folder, key, picture.head_str(), &upstream)?;
         if Attempt::start(git, &folder, &upstream, target.since.as_deref())? == Attempt::Clean {
@@ -133,13 +129,13 @@ impl<'a> ConflictJob<'a> {
     }
 
     pub fn start_in(&self, lane: &impl CtxLane, key: &str) -> Result<String, Error> {
-        let Rebases { state_dir, git, .. } = self.rebases;
+        let (state_dir, git) = (self.rebases.state_dir, self.rebases.git);
         let looked = match lane.read(|ctx| self.looked(ctx, key))?? {
             Ok(looked) => looked,
             Err(said) => return Ok(said),
         };
         let picture = &looked.picture;
-        let (repo, pr) = Rebase::repo_of(state_dir, key, Some(self.rebases.account))?;
+        let (repo, pr) = Rebase::repo_of(state_dir, key, Some(self.rebases.host))?;
         let folder = state_dir.pr_worktree(&pr);
         let (folder, base) = if git.rebasing(&folder) {
             let from = lane.read(|ctx| Start::read(ctx, key))?;
@@ -178,13 +174,7 @@ impl<'a> ConflictJob<'a> {
             model: None,
         };
         let tree = self.rebases.worktree(&pr);
-        let launcher = Launcher::of(
-            state_dir,
-            self.rebases.sessions,
-            self.rebases.programs,
-            self.rebases.claude,
-            self.rebases.notifier,
-        );
+        let launcher = self.rebases.launcher();
         let mut started = launcher.start(&job)?;
         let of_conflict = |id: &prw_types::SessionId| {
             let found = lane.read(|ctx| Record::get(ctx.conn, id).ok().flatten());
@@ -235,17 +225,12 @@ impl<'a> ConflictJob<'a> {
         pr: &PrKey,
         folder: Option<&str>,
     ) -> Result<String, Failure> {
-        let Rebases {
-            state_dir,
-            git,
-            branches,
-            ..
-        } = self.rebases;
+        let (state_dir, git) = (self.rebases.state_dir, self.rebases.git);
         let key = pr.to_string();
         let _turn = Turn::take(state_dir, &key, By::Press)?;
         let job = Self::job_of(ctx, &key)?;
         let folder = Self::place(state_dir, &key, folder)?;
-        let (repo, _) = Rebase::repo_of(state_dir, &key, Some(self.rebases.account))?;
+        let (repo, _) = Rebase::repo_of(state_dir, &key, Some(self.rebases.host))?;
         if !git.rebasing(&folder) {
             return Err(refused(format!(
                 "no rebase is stopped in {}: nothing to continue",
@@ -261,7 +246,8 @@ impl<'a> ConflictJob<'a> {
             ));
         }
         if let Some(base) = Start::read(ctx, &key).and_then(|from| from.base().map(String::from)) {
-            Checkouts::new(state_dir, git, branches)
+            self.rebases
+                .checkouts()
                 .clone_fetch(&repo, &[&base])
                 .map_err(usage)?;
         }

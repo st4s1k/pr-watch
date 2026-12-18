@@ -1,5 +1,4 @@
 use prw_core::git::Git;
-use prw_store::checkouts::Checkouts;
 use prw_store::keep;
 use prw_types::prkey::PrKey;
 use std::path::Path;
@@ -31,14 +30,7 @@ impl Under {
             picture,
             ..
         } = *rebase;
-        let Rebases {
-            state_dir,
-            git,
-            writes,
-            branches,
-            account,
-            ..
-        } = rebases;
+        let (state_dir, git) = (rebases.state_dir, rebases.git);
         let default = git.default_branch(folder);
         if picture.base.is_empty() || picture.base == default {
             return Ok(None);
@@ -54,7 +46,8 @@ impl Under {
         if remote.is_some() {
             return Ok(None);
         }
-        let found = branches
+        let found = rebases
+            .host
             .merged_under(repo, &picture.base, &default)
             .map_err(|why| {
                 refused(format!(
@@ -67,18 +60,13 @@ impl Under {
         };
         let pr_key: PrKey = picture.key.parse()?;
         let own = pr_key.number();
-        let login = prw_errors::Login {
-            state_dir,
-            repo,
-            account,
-        };
-        if !login.confirmed() {
+        if !rebases.login(repo).confirmed() {
             return Err(refused(format!(
                 "{}: #{number} merged, but GitHub token does not post as you: its base stays {}",
                 picture.key, picture.base
             )));
         }
-        if let Err(why) = writes.set_base(repo, own, &default).landed() {
+        if let Err(why) = rebases.host.set_base(repo, own, &default).landed() {
             let text = format!(
                 "#{number} merged, but its base stays {}: {why}",
                 picture.base
@@ -153,7 +141,7 @@ impl Under {
         key: &str,
         look: impl FnOnce(&mut Ctx, &Rebase, bool) -> Result<Option<Under>, Failure>,
     ) -> Result<Option<Under>, Failure> {
-        let (repo, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.account))?;
+        let (repo, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.host))?;
         let picture = ctx.picture(key)?;
         let folder = rebases
             .worktree(&pr_key)
@@ -178,12 +166,7 @@ impl Under {
             picture,
             ..
         } = *rebase;
-        let Rebases {
-            state_dir,
-            git,
-            branches,
-            ..
-        } = rebases;
+        let git = rebases.git;
         let default = git.default_branch(folder);
         let no_answer = |why: String| {
             refused(format!(
@@ -191,10 +174,12 @@ impl Under {
                 picture.key
             ))
         };
-        let merged = branches
+        let merged = rebases
+            .host
             .merged_into(repo, &default)
             .map_err(|why| no_answer(why.to_string()))?;
-        Checkouts::new(state_dir, git, branches)
+        rebases
+            .checkouts()
             .clone_fetch(repo, &[&default])
             .map_err(|why| no_answer(why.to_string()))?;
         let main = format!("refs/remotes/origin/{default}");

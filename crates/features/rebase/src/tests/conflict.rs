@@ -125,7 +125,7 @@ fn a_solved_conflict_holds_the_rebase_turn_while_it_goes_on() {
 fn a_conflict_git_replays_clean_ends_with_no_session() {
     let mut world = solving("replayed");
     let mut mocks = Mocks::default();
-    mocks.reads.expect_state().return_const(PrState::Open);
+    mocks.host.expect_state().return_const(PrState::Open);
     mocks.signed_in("me");
     mocks.checked_out("0000111");
     mocks
@@ -134,7 +134,7 @@ fn a_conflict_git_replays_clean_ends_with_no_session() {
         .returning(|_| Ok("0000111".parse().unwrap()));
     mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks
-        .branches
+        .host
         .expect_merged_into()
         .returning(|_, _| Ok(Vec::new()));
     mocks

@@ -28,7 +28,7 @@ fn sent_on(world: &mut World, mocks: &Mocks) {
     let blocked = Blocked {
         state_dir: &state_dir,
         git: &mocks.git,
-        branches: &mocks.branches,
+        branches: &mocks.host,
     };
     blocked.send_on(&mut world.ctx(NOW)).unwrap();
 }

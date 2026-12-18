@@ -31,7 +31,7 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     world.pr(KEY, Pr::BehindMain, conflicted);
     let place = world.worktree();
     let mut mocks = Mocks::default();
-    mocks.reads.expect_state().return_const(PrState::Open);
+    mocks.host.expect_state().return_const(PrState::Open);
     mocks.signed_in("me");
     mocks
         .git
@@ -44,13 +44,13 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks.checked_out("0000111");
     mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
-    mocks.reads.expect_commits().returning(|_, _| {
+    mocks.host.expect_commits().returning(|_, _| {
         Ok(vec![prw_core::githost::CommitAuthor {
             login: "me".parse().ok(),
             email: "me@example.test".into(),
         }])
     });
-    mocks.branches.expect_merged_into().returning(|_, _| {
+    mocks.host.expect_merged_into().returning(|_, _| {
         Ok(vec![(
             prw_types::PrNumber::new(166),
             "aaaa166".parse().unwrap(),
@@ -82,7 +82,7 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
         .times(1)
         .returning(|_, _, _| Ok(()));
     mocks
-        .writes
+        .host
         .expect_comment_once()
         .withf(|_, number, body| {
             *number == prw_types::PrNumber::new(167)
@@ -90,7 +90,7 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
         })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
-    mocks.writes.expect_set_base().never();
+    mocks.host.expect_set_base().never();
     let state_dir = world.state_dir.clone();
     let ran = mocks
         .rebases(&state_dir)
@@ -114,7 +114,7 @@ fn a_rebase_succeeds_without_me_in_config() {
     .unwrap();
     let place = world.worktree();
     let mut mocks = Mocks::default();
-    mocks.reads.expect_state().return_const(PrState::Open);
+    mocks.host.expect_state().return_const(PrState::Open);
     mocks.signed_in("me");
     mocks
         .git
@@ -127,7 +127,7 @@ fn a_rebase_succeeds_without_me_in_config() {
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks.checked_out("0000111");
     mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
-    mocks.reads.expect_commits().returning(|_, _| {
+    mocks.host.expect_commits().returning(|_, _| {
         Ok(vec![prw_core::githost::CommitAuthor {
             login: "me".parse().ok(),
             email: "me@example.test".into(),
@@ -153,7 +153,7 @@ fn a_rebase_succeeds_without_me_in_config() {
         .times(1)
         .returning(|_, _, _| Ok(()));
     mocks
-        .writes
+        .host
         .expect_comment_once()
         .returning(|_, _, _| Wrote::Done(String::new()));
     let state_dir = world.state_dir.clone();

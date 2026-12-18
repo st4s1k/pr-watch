@@ -10,7 +10,6 @@ use prw_types::prkey::PrKey;
 
 use crate::note::Why;
 use crate::rebase::Rebase;
-use crate::rebases::Rebases;
 use crate::result::Rebased;
 
 pub struct Pushed<'a> {
@@ -34,12 +33,7 @@ impl Pushed<'_> {
             picture,
             ..
         } = *rebase;
-        let Rebases {
-            state_dir,
-            git,
-            writes,
-            ..
-        } = rebases;
+        let (state_dir, git) = (rebases.state_dir, rebases.git);
         let key = picture.key.as_str();
         let sha = |name: &str| {
             git.resolve(folder, name)
@@ -92,7 +86,8 @@ impl Pushed<'_> {
         let body = Why::text(&words, &patches, &check);
         let pr_key: PrKey = key.parse()?;
         let number = pr_key.number();
-        let posted = writes
+        let posted = rebases
+            .host
             .comment_once(repo, number, &Footer::Short.add(&body))
             .landed();
         if let Err(failed) = posted {

@@ -1,14 +1,8 @@
-use prw_core::cli::provider::Provider;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::log::{self, OrLog};
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::call::{ENDED_FIXES, WAITS_FOR_CALL};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::item::ItemEvent;
@@ -55,40 +49,15 @@ const FAILS: u32 = 3;
 const FAILED: &str = "fixfails";
 
 pub struct Act<'a> {
-    pub git: Option<&'a dyn Git>,
-    pub reads: Option<&'a dyn GitHost>,
-    pub writes: Option<&'a dyn GitHost>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub account: Option<&'a dyn GitHost>,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
+    pub parts: Option<Fixes<'a>>,
 }
 
 impl Act<'_> {
     pub fn run(&self, round: &mut Round) {
-        let state_dir = round.state_dir;
-        let ctx = &mut Ctx::of(round);
-        let (Some(git), Some(reads), Some(writes), Some(branches)) =
-            (self.git, self.reads, self.writes, self.branches)
-        else {
+        let Some(fixes) = self.parts else {
             return;
         };
-        let fixes = Fixes {
-            state_dir,
-            git,
-            reads,
-            writes,
-            branches,
-            account: self.account,
-            sessions: self.sessions,
-            programs: self.programs,
-            claude: self.claude,
-            notifier: self.notifier,
-            jira: self.jira,
-        };
+        let ctx = &mut Ctx::of(round);
         if let Err(why) = Self::each(ctx, fixes) {
             log::action(&format!("fix: {}", why.line));
         }
@@ -98,14 +67,9 @@ impl Act<'_> {
         let blocked = unblocked::Blocked {
             state_dir: fixes.state_dir,
             git: fixes.git,
-            branches: fixes.branches,
+            branches: fixes.host,
         };
-        let asks = MessageAsks {
-            state_dir: fixes.state_dir,
-            git: fixes.git,
-            branches: fixes.branches,
-            sessions: fixes.sessions,
-        };
+        let asks = MessageAsks { parts: &fixes };
         blocked
             .send_on(ctx)
             .and_then(|()| asks.run(ctx))
@@ -339,7 +303,7 @@ impl Act<'_> {
                 because: &because,
                 moves: true,
             }
-            .send(ctx, fixes.git, fixes.branches)?;
+            .send(ctx, fixes.git, fixes.host)?;
             return Ok(());
         }
         match Self::start(ctx, fixes, key, picture, open) {
@@ -383,7 +347,7 @@ impl Act<'_> {
             because: &because,
             moves: true,
         }
-        .send(ctx, fixes.git, fixes.branches)?;
+        .send(ctx, fixes.git, fixes.host)?;
         Ok(())
     }
 
@@ -435,7 +399,7 @@ impl Act<'_> {
                 because,
                 moves: true,
             }
-            .send(ctx, fixes.git, fixes.branches)?;
+            .send(ctx, fixes.git, fixes.host)?;
             return Ok(false);
         }
         Self::void_unpushed(ctx, key, kept, picture, held)

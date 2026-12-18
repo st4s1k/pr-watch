@@ -10,7 +10,6 @@ use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::lease::Leased;
 use prw_push::local::Local;
-use prw_store::checkouts::Checkouts;
 use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
@@ -126,7 +125,7 @@ impl Rebase<'_> {
             return self.skipped(ctx, &skip).map(Some);
         }
         let target = prw_push::target::Target {
-            reads: rebases.reads,
+            reads: rebases.host,
             repo: self.repo,
             number: self.pr.number(),
         };
@@ -152,13 +151,7 @@ impl Rebase<'_> {
             picture,
             ..
         } = *self;
-        let Rebases {
-            state_dir,
-            git,
-            account,
-            branches,
-            ..
-        } = rebases;
+        let git = rebases.git;
         let key = picture.key.as_str();
         let Some(from) = Start::read(ctx, key) else {
             let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
@@ -179,12 +172,7 @@ impl Rebase<'_> {
             let why = "the base moved while the conflict was solved; the next check rebases again";
             return Self::parked(ctx, key, job, "base moved", why);
         }
-        let login = prw_errors::Login {
-            state_dir,
-            repo,
-            account,
-        };
-        if !login.confirmed() {
+        if !rebases.login(repo).confirmed() {
             return Ok(Ran::Waits(
                 "GitHub token does not post as you: nothing is pushed".into(),
             ));
@@ -209,7 +197,7 @@ impl Rebase<'_> {
             (Leased::Lost, _) => ("lease_lost", "conflict lease lost"),
         };
         if pushed == Leased::Pushed {
-            Checkouts::new(state_dir, git, branches).pushed(repo);
+            rebases.checkouts().pushed(repo);
             if let Ok(head) = git.head(folder) {
                 Picture::moved(ctx, key, &head, true)?;
                 if Local::follow(git, repo, &picture.branch, &from.head, &head) {
@@ -227,7 +215,7 @@ impl Rebase<'_> {
             let meanwhile = "pushed meanwhile: the branch moved on GitHub, nothing was overwritten";
             Last::skipped(
                 ctx,
-                state_dir,
+                rebases.state_dir,
                 rebases.sessions,
                 picture,
                 &Skip::new("lease", meanwhile.into()),

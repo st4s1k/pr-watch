@@ -206,7 +206,7 @@ fn rebase_now_asking_about_a_pr_on_a_merged_branch_writes_no_base() {
     world.worktree();
     let mut mocks = looks("0000111");
     mocks.signed_in("me");
-    mocks.writes.expect_set_base().never();
+    mocks.host.expect_set_base().never();
     let (ok, got) = press(&mut world, &mocks, &[KEY], true);
     assert!(!ok, "{got}");
     assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
@@ -234,7 +234,7 @@ fn a_failed_list_of_merged_prs_is_named_not_called_not_behind_main() {
     let mut mocks = looks("0000111");
     mocks.signed_in("me");
     mocks
-        .branches
+        .host
         .expect_merged_into()
         .returning(|_, _| Err(HostError::NotJson));
     let (ok, got) = press(&mut world, &mocks, &[KEY], true);
@@ -339,7 +339,7 @@ fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsave
         _ => "0000111".parse().ok(),
     });
     mocks.signed_in("me");
-    mocks.reads.expect_commits().returning(|_, _| {
+    mocks.host.expect_commits().returning(|_, _| {
         Ok(vec![prw_core::githost::CommitAuthor {
             login: "me".parse().ok(),
             email: "me@example.test".into(),
@@ -410,7 +410,7 @@ fn a_press_refused_in_conflicts_with_main_names_who_holds_the_pr() {
         _ => "0000111".parse().ok(),
     });
     mocks
-        .branches
+        .host
         .expect_merged_into()
         .returning(|_, _| Ok(Vec::new()));
     mocks.sessions.expect_list().returning(Vec::new);

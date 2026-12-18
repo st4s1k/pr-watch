@@ -54,7 +54,7 @@ fn the_third_failed_fix_start_puts_the_pr_in_your_call_with_the_reason() {
     let job = world.job();
     let mut mocks = Mocks::default();
     mocks
-        .branches
+        .host
         .expect_clone_repo()
         .times(3)
         .returning(|_, _| Err(Failed::Said("could not clone".into())));

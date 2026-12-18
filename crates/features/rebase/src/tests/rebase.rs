@@ -53,7 +53,7 @@ fn solving(name: &str) -> World {
 
 fn rebased() -> Mocks {
     let mut mocks = signed_in();
-    mocks.reads.expect_state().return_const(PrState::Open);
+    mocks.host.expect_state().return_const(PrState::Open);
     mocks
 }
 
@@ -136,7 +136,7 @@ fn a_pr_merged_or_closed_by_hand_meanwhile_is_not_pushed_to() {
         let mut world = World::behind(name);
         world.started();
         let mut mocks = signed_in();
-        mocks.reads.expect_state().return_const(state);
+        mocks.host.expect_state().return_const(state);
         pushes_nothing(&mut mocks);
         let ran = ended(&mut world, &mocks, "rebase");
         assert!(matches!(ran, Ran::Waits(why) if why.contains("nothing is pushed")));
@@ -212,7 +212,7 @@ fn a_rebase_that_replays_nothing_pushes_nothing_and_says_nothing() {
     world.keep_note("rebase-start", KEY, &format!("bbbb222 aaaa111 {UPSTREAM}"));
     let mut mocks = rebased();
     pushes_nothing(&mut mocks);
-    mocks.writes.expect_comment_once().never();
+    mocks.host.expect_comment_once().never();
     let ran = ended(&mut world, &mocks, "rebase");
     assert!(matches!(ran, Ran::Done(_, "already on its base")));
     assert_eq!(world.state(KEY), Pr::InReview);
@@ -249,7 +249,7 @@ fn a_clean_checkout_of_yours_follows_the_pushed_head() {
     std::fs::create_dir_all(yours.join(".git")).unwrap();
     world.watches(&json!({"repo": "acme/orders", "name": "orders", "folder": yours}));
     let mut mocks = Mocks::default();
-    mocks.reads.expect_state().return_const(PrState::Open);
+    mocks.host.expect_state().return_const(PrState::Open);
     mocks.signed_in("me");
     mocks
         .git

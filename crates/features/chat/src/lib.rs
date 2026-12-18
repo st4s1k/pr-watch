@@ -5,6 +5,7 @@ pub mod ask;
 pub mod attach;
 pub mod card;
 pub mod card_words;
+pub mod chatsweep;
 pub mod check;
 pub mod chips;
 mod context;

@@ -1293,3 +1293,24 @@ fn a_message_to_a_chat_that_has_not_got_its_task_yet_says_so_and_goes_once_after
         );
     }
 }
+
+#[test]
+fn a_sweep_leaves_a_chat_alone_while_its_guard_is_held_elsewhere() {
+    let mut w = World::new("sweep-held");
+    w.live("chat", "idle");
+    let programs = MockPrograms::new();
+    let sessions = MockSessions::new();
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+
+    crate::chatsweep::Sweep {
+        state_dir: &w.state_dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+    }
+    .run(&Direct::on(&mut w.conn), w.chat.last + IDLE, |_| None::<()>);
+
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
+    assert_eq!(w.record(MINE).state, "idle");
+}

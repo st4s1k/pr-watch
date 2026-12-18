@@ -1,4 +1,5 @@
 use super::*;
+use prw_sessions::lane::Direct;
 
 #[test]
 fn a_told_session_has_ten_minutes_to_answer() {
@@ -69,15 +70,17 @@ mod tell {
         w.conn
             .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [STORY]))
             .unwrap();
-        Ask::deliver_queued(
+        Ask::deliver_queued_in(
             &Sender::new(&w.state_dir, &hears(STORY, "Check the flag", 1)),
-            &mut w.conn,
+            &Direct::on(&mut w.conn),
             NOW + 60,
+            |_| Some(()),
         );
-        Ask::deliver_queued(
+        Ask::deliver_queued_in(
             &Sender::new(&w.state_dir, &MockSessions::new()),
-            &mut w.conn,
+            &Direct::on(&mut w.conn),
             NOW + 120,
+            |_| Some(()),
         );
 
         assert_eq!(state_of(&w, STORY), "sent");
@@ -227,8 +230,18 @@ mod at_a_prompt {
             .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [STORY]))
             .unwrap();
         let hears = crate::world::hears(STORY, "Check the flag", 1);
-        Ask::deliver_queued(&Sender::new(&w.state_dir, &hears), &mut w.conn, NOW + 60);
-        Ask::deliver_queued(&Sender::new(&w.state_dir, &silent), &mut w.conn, NOW + 120);
+        Ask::deliver_queued_in(
+            &Sender::new(&w.state_dir, &hears),
+            &Direct::on(&mut w.conn),
+            NOW + 60,
+            |_| Some(()),
+        );
+        Ask::deliver_queued_in(
+            &Sender::new(&w.state_dir, &silent),
+            &Direct::on(&mut w.conn),
+            NOW + 120,
+            |_| Some(()),
+        );
 
         assert_eq!(state_of(&w), "sent");
     }

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat no longer gets a second session when a message and the chat check meet
+
+- **Fixed** A message sent to a chat and the regular chat check no longer start two sessions for one chat, or end a session that just started.
+- **Fixed** The chat check no longer makes every other save wait while it ends or restarts a chat session.
+
 ### Your last finished subtask goes to `Ready to Test` while a teammate's subtask is open
 
 - **Changed** Your last finished subtask now goes to the Story done status when a teammate's subtask is still open.

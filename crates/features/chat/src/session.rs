@@ -28,9 +28,10 @@ use prw_types::statedir::StateDir;
 use prw_types::SessionId;
 use serde_json::{json, Value};
 
-use crate::after_push::{AfterPush, Due, AFTER_PUSH};
+use crate::after_push::{Due, AFTER_PUSH};
 use crate::ask::{Ask, PendingAskSend};
 use crate::attach::Offered;
+use crate::chatsweep::Sweep;
 use crate::context::Context;
 use crate::origin::Origin;
 
@@ -175,52 +176,62 @@ impl<'a> ChatSession<'a> {
             .or_log("chat mark");
     }
 
-    fn hear_again(&self, conn: &mut Db) {
+    pub(crate) fn hear_again_in(&self, lane: &impl Lane) {
         let id = &self.chat.id;
-        if Self::live(conn, self.chat).is_none() {
-            return;
-        }
-        for message in Chat::messages(conn, id, 0) {
-            let (Some(n), Some(line)) = (message["n"].as_i64(), message["fields"][UNTOLD].as_str())
-            else {
-                continue;
-            };
-            match self.deliver(conn, line) {
-                Ok(Sent::Typed) => Chat::mark(conn, id, n, UNTOLD, Value::Null),
-                Ok(Sent::NotNow(_)) => {}
+        let untold = lane.read(|conn| {
+            if Self::live(conn, self.chat).is_none() {
+                return Vec::new();
+            }
+            Chat::messages(conn, id, 0)
+                .iter()
+                .filter_map(|message| {
+                    let line = message["fields"][UNTOLD].as_str()?;
+                    Some((message["n"].as_i64()?, line.to_string()))
+                })
+                .collect()
+        });
+        for (n, line) in untold.unwrap_or_default() {
+            match lane.read(|conn| self.deliver(conn, &line)) {
+                Ok(Ok(Sent::Typed)) => self.mark(lane, n, UNTOLD, Value::Null),
+                Ok(Ok(Sent::NotNow(_))) => {}
+                Ok(Err(why)) => log::action(&format!("chat {id}: {why}")),
                 Err(why) => log::action(&format!("chat {id}: {why}")),
             }
         }
     }
 
-    fn wake(&self, conn: &mut Db, due: &Due, now: i64) -> Result<(), Error> {
-        let id = &self.chat.id;
-        if let Some(said) = &due.unsaid {
-            Chat::status(conn, id, &due.thread_line, now);
-            Chat::mark(conn, id, due.n, AFTER_PUSH, said.clone());
+    pub(crate) fn wake_in(&self, lane: &impl Lane, due: &Due, now: i64) -> Result<(), Error> {
+        if let Some(said) = due.unsaid.clone() {
+            let (line, n, id) = (due.thread_line.clone(), due.n, self.chat.id.clone());
+            lane.write(move |conn| {
+                Chat::status(conn, &id, &line, now);
+                Chat::mark(conn, &id, n, AFTER_PUSH, said);
+            })?;
         }
         let first = due.unsaid.is_some();
-        if Self::live(conn, self.chat).is_some() {
-            let sent = self.deliver(conn, &due.session_line).inspect_err(|why| {
-                if first {
-                    let line = format!(
-                        "Its session did not take the step: {why}. PR Watch sends it again."
-                    );
-                    Chat::status(conn, id, &line, now);
-                }
-            })?;
+        if lane.read(|conn| Self::live(conn, self.chat))?.is_some() {
+            let sent = lane
+                .read(|conn| self.deliver(conn, &due.session_line))?
+                .inspect_err(|why| {
+                    if first {
+                        let line = format!(
+                            "Its session did not take the step: {why}. PR Watch sends it again."
+                        );
+                        self.say(lane, line, now);
+                    }
+                })?;
             if sent != Sent::Typed {
                 return Ok(());
             }
         } else {
-            let launched = self.launch(&Direct::on(conn), false, &due.session_line);
+            let launched = self.launch(lane, false, &due.session_line);
             launched.inspect_err(|why| {
                 if first {
-                    self.did_not_start(&Direct::on(conn), why, now);
+                    self.did_not_start(lane, why, now);
                 }
             })?;
         }
-        Chat::mark(conn, id, due.n, AFTER_PUSH, Value::Null);
+        self.mark(lane, due.n, AFTER_PUSH, Value::Null);
         Ok(())
     }
 
@@ -376,7 +387,7 @@ impl<'a> ChatSession<'a> {
         self.restart_if_due(lane, now)
     }
 
-    fn restart_if_due(&self, lane: &impl Lane, now: i64) -> Result<(), Error> {
+    pub(crate) fn restart_if_due(&self, lane: &impl Lane, now: i64) -> Result<(), Error> {
         let found = lane.read(|conn| {
             let chat = Chat::get(conn, &self.chat.id)?;
             let record = Self::live(conn, &chat);
@@ -386,9 +397,19 @@ impl<'a> ChatSession<'a> {
         let Some(record) = record.filter(|record| chat.restart && record.state == "idle") else {
             return Ok(());
         };
-        let rid = record.id.clone();
-        lane.write(move |conn| Record::set_state(conn, &rid, Session::Ended))??;
-        Self::finish(self.state_dir, self.sessions, self.programs, &record);
+        let (rid, began) = (record.id.clone(), record.began);
+        let ended = lane.write(move |conn| {
+            let idle = Record::get(conn, &rid)?
+                .is_some_and(|kept| kept.began == began && kept.state == "idle");
+            if idle {
+                Record::set_state(conn, &rid, Session::Ended)?;
+            }
+            Ok::<_, prw_sessions::Error>(idle)
+        })??;
+        if !ended {
+            return Ok(());
+        }
+        self.finish_in(lane, &record)?;
         let again = ChatSession {
             chat: &chat,
             ..*self
@@ -457,6 +478,13 @@ impl<'a> ChatSession<'a> {
             }
         };
         End::of(state_dir, sessions, programs).finish(&mut conn, record);
+    }
+
+    fn finish_in(&self, lane: &impl Lane, record: &Record) -> Result<(), Error> {
+        let end = End::of(self.state_dir, self.sessions, self.programs);
+        end.finish_host(record);
+        lane.read(|conn| end.clean_up(conn, &record.id))?;
+        Ok(())
     }
 
     pub fn ensure(&self, lane: &impl Lane, now: i64) -> Result<(Record, bool), Error> {
@@ -791,37 +819,90 @@ impl<'a> ChatSession<'a> {
         marked["n"].as_i64()
     }
 
-    fn cut(&self, conn: &mut Db, now: i64) -> Result<(), Error> {
-        let id = &self.chat.id;
-        let why = self
-            .own_ended(conn)
-            .map(|record| record.ended_why)
-            .filter(|why| !why.is_empty())
-            .unwrap_or_else(|| "its reason is unknown".to_string());
-        let Some(n) = Self::open_turn(&Chat::messages(conn, id, 0)) else {
-            return Self::end(conn, self.chat, &why, now);
+    fn pinned(conn: &Db, chat: &Chat) -> bool {
+        Chat::get(conn, &chat.id).is_some_and(|kept| {
+            kept.state == "started" && kept.session == chat.session && kept.last == chat.last
+        })
+    }
+
+    pub(crate) fn cut_in(&self, lane: &impl Lane, now: i64) -> Result<(), Error> {
+        let (why, turn) = lane.read(|conn| {
+            let id = &self.chat.id;
+            let why = self
+                .own_ended(conn)
+                .map(|record| record.ended_why)
+                .filter(|why| !why.is_empty())
+                .unwrap_or_else(|| "its reason is unknown".to_string());
+            let turn = Self::open_turn(&Chat::messages(conn, id, 0)).map(|n| {
+                let first = Chat::messages(conn, id, n - 1)
+                    .first()
+                    .and_then(|message| message["fields"][CUT].as_str().map(String::from));
+                (n, first)
+            });
+            (why, turn)
+        })?;
+        let chat = self.chat.clone();
+        let again = lane.write(move |conn| Self::cut_write(conn, &chat, &why, turn, now))??;
+        if !again {
+            return Ok(());
+        }
+        let launched = self.launch(lane, false, "");
+        launched.map(|_| ()).or_else(|why| {
+            self.did_not_start(lane, &why, now);
+            let id = self.chat.id.clone();
+            lane.write(move |conn| Chat::set(conn, &id, None, "stopped", ""))??;
+            Err(why)
+        })
+    }
+
+    fn cut_write(
+        conn: &mut Db,
+        chat: &Chat,
+        why: &str,
+        turn: Option<(i64, Option<String>)>,
+        now: i64,
+    ) -> Result<bool, Error> {
+        if !Self::pinned(conn, chat) {
+            return Ok(false);
+        }
+        let id = &chat.id;
+        let Some((n, first)) = turn else {
+            Self::end(conn, chat, why, now)?;
+            return Ok(false);
         };
-        let first = Chat::messages(conn, id, n - 1)
-            .first()
-            .and_then(|message| message["fields"][CUT].as_str().map(String::from));
-        Self::stopped(conn, self.chat)?;
+        Self::stopped(conn, chat)?;
         if let Some(first) = first {
             let line = format!(
                 "Its session ended again: {why}. The first time: {first}. Your next message starts it again."
             );
             Chat::status(conn, id, &line, now);
-            return Ok(());
+            return Ok(false);
         }
         Chat::mark(conn, id, n, CUT, json!(why));
         let line =
             format!("Its session ended: {why}. PR Watch starts it again for your last message.");
         Chat::status(conn, id, &line, now);
-        let launched = self.launch(&Direct::on(conn), false, "");
-        launched.map(|_| ()).or_else(|why| {
-            self.did_not_start(&Direct::on(conn), &why, now);
-            Chat::set(conn, id, None, "stopped", "")?;
-            Err(why)
-        })
+        Ok(true)
+    }
+
+    pub(crate) fn idle_in(&self, lane: &impl Lane, now: i64) -> Result<(), Error> {
+        let chat = self.chat.clone();
+        let ended = lane.write(move |conn| {
+            if !Self::pinned(conn, &chat) {
+                return Ok(false);
+            }
+            Self::end(conn, &chat, IDLE_WHY, now).map(|()| true)
+        })??;
+        if !ended {
+            return Ok(());
+        }
+        let unfinished = lane
+            .read(|conn| self.own_ended(conn))?
+            .filter(|record| Self::hosted(self.sessions, record));
+        match unfinished {
+            Some(record) => self.finish_in(lane, &record),
+            None => Ok(()),
+        }
     }
 
     pub fn close(conn: &mut Db, chat: &Chat, now: i64) -> Result<(), Error> {
@@ -857,55 +938,14 @@ impl<'a> ChatSession<'a> {
         conn: &mut Db,
         now: i64,
     ) {
-        for chat in Chat::all(conn) {
-            if chat.state != "started" {
-                continue;
-            }
-            let session = ChatSession::of(state_dir, sessions, programs, claude, notifier, &chat);
-            let found = match Self::found(conn, &chat) {
-                Ok(found) => found.filter(|record| record.state != "ended"),
-                Err(why) => {
-                    log::action(&format!(
-                        "chat {}: its session was not read: {why}",
-                        chat.id
-                    ));
-                    continue;
-                }
-            };
-            let outcome = if found.is_none() {
-                session.cut(conn, now)
-            } else if Self::idle_over(chat.last, now) {
-                Self::end(conn, &chat, IDLE_WHY, now).map(|()| {
-                    if let Some(record) = session.unfinished(conn) {
-                        End::of(state_dir, sessions, programs).finish(conn, &record);
-                    }
-                })
-            } else {
-                let restarted = session.restart_if_due(&Direct::on(conn), now);
-                session.hear_again(conn);
-                restarted
-            };
-            if let Err(why) = outcome {
-                log::action(&format!("chat {}: {why}", chat.id));
-            }
+        Sweep {
+            state_dir,
+            sessions,
+            programs,
+            claude,
+            notifier,
         }
-        for open in Chat::all(conn) {
-            if open.state == ENDED {
-                continue;
-            }
-            for due in AfterPush::due(conn, &open) {
-                let Some(chat) = Chat::get(conn, &open.id) else {
-                    break;
-                };
-                let session =
-                    ChatSession::of(state_dir, sessions, programs, claude, notifier, &chat);
-                if let Err(why) = session.wake(conn, &due, now) {
-                    log::action(&format!("chat {}: {why}", chat.id));
-                }
-            }
-        }
-        Ask::deliver_queued(&Sender::new(state_dir, sessions), conn, now);
-        Ask::late(conn, now);
+        .run(&Direct::on(conn), now, |_| Some(()));
     }
 }
 

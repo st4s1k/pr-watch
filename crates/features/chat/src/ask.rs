@@ -1,6 +1,7 @@
 use crate::Error;
 use prw_core::log::OrLog;
 use prw_core::session::{ClientError, Kind};
+use prw_sessions::lane::Lane;
 use prw_sessions::record::{Change, Record};
 use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::wait::Wait;
@@ -265,22 +266,6 @@ impl Ask {
         Ok(Delivery::Sent)
     }
 
-    fn deliver(
-        &mut self,
-        door: &Sender<'_>,
-        conn: &mut Db,
-        session: &Record,
-        now: i64,
-    ) -> Result<Delivery, Error> {
-        match self.prepare_deliver(conn, session, now)? {
-            Deliver::Done(delivery) => Ok(delivery),
-            Deliver::Send(pending) => {
-                let outcome = door.to_host(&pending.host, &pending.text);
-                Self::finish_deliver(conn, *pending, outcome, now)
-            }
-        }
-    }
-
     fn prepare_tell(
         conn: &mut Db,
         chat: &Chat,
@@ -360,25 +345,69 @@ impl Ask {
         Ok(format!("{line}; it cannot answer here"))
     }
 
-    pub fn deliver_queued(door: &Sender<'_>, conn: &mut Db, now: i64) {
-        for mut ask in Self::in_state(conn, "queued") {
-            let Some(session) = ask
-                .session
-                .parse()
-                .ok()
-                .and_then(|id| Record::get(conn, &id).ok().flatten())
-                .filter(|one| one.state != "ended")
-            else {
-                ask.close(conn).or_log("close chat ask");
+    pub fn deliver_queued_in<G>(
+        door: &Sender<'_>,
+        lane: &impl Lane,
+        now: i64,
+        try_chat: impl Fn(&str) -> Option<G>,
+    ) {
+        let queued = match lane.read(|conn| Self::in_state(conn, "queued")) {
+            Ok(queued) => queued,
+            Err(why) => {
+                prw_core::log::action(&format!("chat asks: the queue was not read: {why}"));
+                return;
+            }
+        };
+        for ask in queued {
+            let Some(_flight) = try_chat(&ask.chat) else {
                 continue;
             };
-            if let Err(why) = ask.deliver(door, conn, &session, now) {
+            if let Err(why) = Self::deliver_in(door, lane, &ask, now) {
                 prw_core::log::action(&format!(
                     "chat {}: {} was not told: {why}",
                     ask.chat, ask.session
                 ));
             }
         }
+    }
+
+    fn deliver_in(door: &Sender<'_>, lane: &impl Lane, ask: &Ask, now: i64) -> Result<(), Error> {
+        let (chat, session, n) = (ask.chat.clone(), ask.session.clone(), ask.n);
+        let step =
+            lane.write(move |conn| Self::prepare_queued(conn, &chat, &session, n, now))??;
+        let Some(pending) = step else {
+            return Ok(());
+        };
+        let outcome = door.to_host(&pending.host, &pending.text);
+        lane.write(move |conn| Self::finish_deliver(conn, *pending, outcome, now))??;
+        Ok(())
+    }
+
+    fn prepare_queued(
+        conn: &mut Db,
+        chat: &str,
+        session: &str,
+        n: i64,
+        now: i64,
+    ) -> Result<Option<Box<PendingAskSend>>, Error> {
+        let Some(mut ask) =
+            Self::open(conn, chat, session).filter(|one| one.n == n && one.state == "queued")
+        else {
+            return Ok(None);
+        };
+        let Some(record) = session
+            .parse()
+            .ok()
+            .and_then(|id| Record::get(conn, &id).ok().flatten())
+            .filter(|one| one.state != "ended")
+        else {
+            ask.close(conn).or_log("close chat ask");
+            return Ok(None);
+        };
+        Ok(match ask.prepare_deliver(conn, &record, now)? {
+            Deliver::Done(_) => None,
+            Deliver::Send(pending) => Some(pending),
+        })
     }
 
     pub fn unanswered(sent: i64, now: i64) -> bool {

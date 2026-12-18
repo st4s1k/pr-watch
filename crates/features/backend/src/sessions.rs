@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use prw_chat::chatsweep::Sweep;
 use prw_core::log::{self, OrLog};
 use prw_core::session::ClientError;
 use prw_sessions::end::End;
@@ -12,6 +13,7 @@ use prw_sessions::record::Record;
 use prw_sessions::view::View;
 use prw_sessions::watch::Watched;
 use prw_store::store::Store;
+use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
@@ -217,5 +219,16 @@ impl SessionRoutes {
             notifier: parts.notifier(),
         }
         .run(&lane);
+        let _span = tracing::info_span!(target: "spans", "tick.chats").entered();
+        Sweep {
+            state_dir: &runtime.state_dir,
+            sessions: parts.sessions(),
+            programs: parts.programs(),
+            claude: parts.claude(),
+            notifier: parts.notifier(),
+        }
+        .run(&lane, clock::now(), |id| {
+            runtime.inflight.try_enter(&format!("chat:{id}"))
+        });
     }
 }

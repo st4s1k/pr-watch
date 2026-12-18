@@ -74,7 +74,12 @@ impl Checker {
     }
 
     pub fn full_registry(parts: &Arc<dyn BackendParts>) -> Arc<Registry> {
-        Arc::new(Self::check_registry(parts))
+        let mut registry = Self::check_registry(parts);
+        let a = Arc::clone(parts);
+        registry.add_step(Place::After, move |round| {
+            prw_chat::sweep(round, a.sessions(), a.programs(), a.claude(), a.notifier());
+        });
+        Arc::new(registry)
     }
 
     pub(crate) fn registry_with(
@@ -185,10 +190,6 @@ impl Checker {
                 prw_tickets::told::sweep(round, a.sessions());
             });
         }
-        let a = Arc::clone(parts);
-        registry.add_step(Place::After, move |round| {
-            prw_chat::sweep(round, a.sessions(), a.programs(), a.claude(), a.notifier());
-        });
         let a = Arc::clone(parts);
         registry.add_step(Place::After, move |round| {
             prw_errors::look_old_state(round, a.programs());

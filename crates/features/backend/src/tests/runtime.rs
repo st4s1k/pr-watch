@@ -19,6 +19,7 @@ use prw_sessions::record::Record;
 use prw_sessions::Session;
 use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, AskRow};
+use prw_store::chat::Chat;
 use prw_types::clocks::{Clock, Sleeping};
 use prw_types::statedir::StateDir;
 use serde_json::json;
@@ -502,7 +503,7 @@ async fn a_tick_writes_one_span_for_each_of_its_steps() {
         .iter()
         .filter_map(|line| line["span"].as_str())
         .collect();
-    for step in ["tick.reap", "tick.look", "tick.acts"] {
+    for step in ["tick.reap", "tick.look", "tick.acts", "tick.chats"] {
         assert_eq!(
             names.iter().filter(|name| **name == step).count(),
             1,
@@ -574,4 +575,169 @@ async fn ending_a_session_whose_host_went_before_the_write_ends_it_once() {
     lean.end().await;
     assert_eq!(first.0, 200);
     assert_eq!(second.0, 404);
+}
+
+struct ChatHosts {
+    sessions: MockSessions,
+    ended: Arc<Mutex<Vec<String>>>,
+}
+
+fn chat_hosts(hold: Arc<dyn Fn() + Send + Sync>) -> ChatHosts {
+    let ended = Arc::new(Mutex::new(Vec::new()));
+    let gone = Arc::new(Mutex::new(Vec::<String>::new()));
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    let seen = Arc::clone(&gone);
+    sessions.expect_info().returning(move |id| {
+        if seen.lock().unwrap().contains(&id.to_string()) {
+            Err(ClientError::NotRunning(id.to_string()))
+        } else {
+            Ok(json!({"attached": false}))
+        }
+    });
+    let (kept, left) = (Arc::clone(&ended), Arc::clone(&gone));
+    sessions.expect_end().returning(move |id| {
+        kept.lock().unwrap().push(id.to_string());
+        hold();
+        left.lock().unwrap().push(id.to_string());
+        Ok(())
+    });
+    ChatHosts { sessions, ended }
+}
+
+fn holding_once() -> (Gate, Arc<dyn Fn() + Send + Sync>) {
+    let (gate, entered, go) = Gate::pair();
+    let first = std::sync::atomic::AtomicBool::new(true);
+    let hold = move || {
+        if first.swap(false, Ordering::SeqCst) {
+            let _ = entered.send(());
+            let _ = go.lock().unwrap().recv();
+        }
+    };
+    (gate, Arc::new(hold))
+}
+
+async fn idle_chat(lean: &Lean, session: &'static str) -> String {
+    lean.runtime
+        .write(move |db| {
+            let chat = Chat::open_record(db, &json!({"about": session}), 100).unwrap();
+            let now = prw_types::clock::now();
+            db.write(|tx| {
+                tx.exec(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, now)
+                     VALUES (?1, 'chat', '', '', 'chat', ?1, '', ?2, 'idle', '', ?2, '')",
+                    prw_store::store::params![session, now],
+                )
+            })
+            .unwrap();
+            Chat::set(db, &chat.id, Some(session), "started", "").unwrap();
+            chat.id
+        })
+        .await
+        .unwrap()
+}
+
+async fn chat_state(lean: &Lean, id: &str) -> String {
+    let id = id.to_string();
+    lean.runtime
+        .write(move |db| Chat::get(db, &id).unwrap().state)
+        .await
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn chat_sweep_skips_chat_held_by_inflight() {
+    let hold: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
+    let hosts = chat_hosts(hold);
+    let mut parts = TestParts::new();
+    parts.sessions = hosts.sessions;
+    parts.programs = quiet_docker();
+    let lean = Lean::start("chat-sweep-held", parts).await;
+    let id = idle_chat(&lean, "chat-a").await;
+
+    let flight = lean
+        .runtime
+        .inflight
+        .try_enter(&format!("chat:{id}"))
+        .unwrap();
+    let rt = Arc::clone(&lean.runtime);
+    tokio::task::spawn_blocking(move || SessionRoutes::tick_once(&rt))
+        .await
+        .unwrap();
+    let held = (
+        chat_state(&lean, &id).await,
+        hosts.ended.lock().unwrap().len(),
+    );
+    drop(flight);
+    let rt = Arc::clone(&lean.runtime);
+    tokio::task::spawn_blocking(move || SessionRoutes::tick_once(&rt))
+        .await
+        .unwrap();
+    let freed = (
+        chat_state(&lean, &id).await,
+        hosts.ended.lock().unwrap().len(),
+    );
+
+    lean.end().await;
+    assert_eq!(held, ("started".to_string(), 0), "a held chat was swept");
+    assert_eq!(
+        freed,
+        ("stopped".to_string(), 1),
+        "a free chat was not swept"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn chat_sweep_idle_end_and_restart_do_not_block_writer() {
+    let (gate, hold) = holding_once();
+    let hosts = chat_hosts(hold);
+    let mut parts = TestParts::new();
+    parts.sessions = hosts.sessions;
+    parts.programs = quiet_docker();
+    let lean = Lean::start("chat-sweep-barrier", parts).await;
+    let id = idle_chat(&lean, "chat-a").await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let tick = tokio::task::spawn_blocking(move || SessionRoutes::tick_once(&rt));
+    gate.wait_inside();
+    let free = a_second_write_comes_back_at_once(&lean.runtime).await;
+    gate.let_go();
+    tick.await.unwrap();
+
+    let after = chat_state(&lean, &id).await;
+    lean.end().await;
+    assert!(free, "a write waited behind the chat sweep");
+    assert_eq!(after, "stopped");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn chat_sweep_stale_chat_skipped() {
+    let (gate, hold) = holding_once();
+    let hosts = chat_hosts(hold);
+    let mut parts = TestParts::new();
+    parts.sessions = hosts.sessions;
+    parts.programs = quiet_docker();
+    let lean = Lean::start("chat-sweep-stale", parts).await;
+    let first = idle_chat(&lean, "chat-a").await;
+    let second = idle_chat(&lean, "chat-b").await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let tick = tokio::task::spawn_blocking(move || SessionRoutes::tick_once(&rt));
+    gate.wait_inside();
+    let swept = hosts.ended.lock().unwrap()[0].clone();
+    let other = if swept == "chat-a" { second } else { first };
+    let closed = other.clone();
+    lean.runtime
+        .write(move |db| Chat::set(db, &closed, None, "ended", ""))
+        .await
+        .unwrap()
+        .unwrap();
+    gate.let_go();
+    tick.await.unwrap();
+
+    let after = chat_state(&lean, &other).await;
+    let ended = hosts.ended.lock().unwrap().len();
+    lean.end().await;
+    assert_eq!(after, "ended");
+    assert_eq!(ended, 1, "a chat closed meanwhile was swept");
 }

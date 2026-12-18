@@ -21,6 +21,7 @@ use serde_json::{json, Value};
 
 use super::ChatRoutes;
 use crate::runtime::tests::{a_second_write_comes_back_at_once, Gate, Lean, TestParts};
+use crate::sessions::SessionRoutes;
 
 type Route = fn(&Arc<crate::runtime::AppRuntime>, &str) -> (u16, Value);
 
@@ -468,4 +469,64 @@ async fn create_crash_between_jira_and_finish_creates_once() {
     assert_eq!(again.0, 200, "{}", again.1);
     assert_eq!(again.1["key"], "PRJ-77", "{}", again.1);
     assert_eq!(created.load(Ordering::SeqCst), 1, "Jira was asked twice");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_chat_restart_in_the_tick_does_not_block_writer_while_its_host_ends() {
+    let (gate, hold) = holding();
+    let gone = Arc::new(AtomicBool::new(false));
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    let seen = Arc::clone(&gone);
+    sessions.expect_info().returning(move |id| {
+        if seen.load(Ordering::SeqCst) {
+            Err(ClientError::NotRunning(id.to_string()))
+        } else {
+            Ok(json!({"attached": false}))
+        }
+    });
+    let flag = Arc::clone(&gone);
+    sessions.expect_end().returning(move |_| {
+        hold();
+        flag.store(true, Ordering::SeqCst);
+        Ok(())
+    });
+    sessions
+        .expect_start()
+        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("no host".into())));
+    let mut parts = TestParts::new();
+    parts.sessions = sessions;
+    parts.programs = pruning();
+    let lean = Lean::start("chat-sweep-restart", parts).await;
+    claude_installed();
+    let id = chat_in(&lean, "idle").await;
+    let kept = id.clone();
+    lean.runtime
+        .write(move |db| {
+            db.write(|tx| {
+                tx.exec(
+                    "UPDATE chats SET last = ?2, restart = 1 WHERE id = ?1",
+                    params![kept, prw_types::clock::now()],
+                )
+            })
+        })
+        .await
+        .unwrap()
+        .unwrap();
+
+    let rt = Arc::clone(&lean.runtime);
+    let tick = tokio::task::spawn_blocking(move || SessionRoutes::tick_once(&rt));
+    gate.wait_inside();
+    let free = a_second_write_comes_back_at_once(&lean.runtime).await;
+    gate.let_go();
+    tick.await.unwrap();
+
+    let after = lean
+        .runtime
+        .write(move |db| Chat::get(db, &id).unwrap().state)
+        .await
+        .unwrap();
+    lean.end().await;
+    assert!(free, "a write waited behind the chat restart");
+    assert_eq!(after, "stopped");
 }

@@ -1,5 +1,6 @@
 use prw_action::action::{Fix, Parsed, Word};
 use prw_action::wire::Args;
+use prw_backend::BackendParts;
 use prw_cli::waiting::WaitingWord;
 use prw_fix::claim::Claim;
 use prw_fix::comments::Comments;
@@ -12,7 +13,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_push::post::Post;
 use prw_push::reword::Reword;
-use prw_reviews::SessionWords;
+use prw_reviews::ReviewParts;
 use prw_sessions::record::Record;
 use prw_types::failure::{refused, usage, Reply};
 use prw_types::prkey::PrKey;
@@ -70,31 +71,27 @@ impl FixWords<'_> {
                 Report::post_replies(&mut ctx, state_dir, &pr, post)
             }
             Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),
-            Fix::Threads(pr) => SessionWords::new(
-                state_dir,
-                adapters.host_or().map_err(refused)?,
-                adapters.host_or().map_err(refused)?,
-                adapters.host_or().map_err(refused)?,
-                None,
-                adapters.programs(),
-                &pass_close,
-            )
-            .threads(
-                &mut ctx,
-                &self.app.watched(pr.repo())?,
-                &pr,
-                &std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default(),
-            ),
-            Fix::Resolve { repo, thread } => {
-                let said = SessionWords::new(
-                    state_dir,
-                    adapters.host_or().map_err(refused)?,
-                    adapters.host_or().map_err(refused)?,
-                    adapters.host_or().map_err(refused)?,
-                    None,
-                    adapters.programs(),
-                    &pass_close,
+            Fix::Threads(pr) => {
+                let host = adapters.host_or().map_err(refused)?;
+                ReviewParts {
+                    git: None,
+                    ..adapters.reviews(state_dir)
+                }
+                .session_words(host, &pass_close)
+                .threads(
+                    &mut ctx,
+                    &self.app.watched(pr.repo())?,
+                    &pr,
+                    &std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default(),
                 )
+            }
+            Fix::Resolve { repo, thread } => {
+                let host = adapters.host_or().map_err(refused)?;
+                let said = ReviewParts {
+                    git: None,
+                    ..adapters.reviews(state_dir)
+                }
+                .session_words(host, &pass_close)
                 .resolve(&self.app.watched(repo)?, thread)?;
                 Picture::thread_resolved(&mut ctx, thread)?;
                 Ok(said)

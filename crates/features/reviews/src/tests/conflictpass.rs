@@ -55,10 +55,10 @@ fn start_on(w: &mut World, git: &MockGit, branches: &MockGitHost) -> Result<Stri
 
 fn end(w: &mut World, none: bool) -> Result<String, Failure> {
     let pr: PrKey = KEY.parse().unwrap();
-    let writes = MockGitHost::new();
+    let host = MockGitHost::new();
     w.ctx(|state_dir, sessions, programs, ctx| {
         let close = Close::of(state_dir, sessions, programs);
-        let post = ShortPost::of(state_dir, None, Some(&writes), &close);
+        let post = ShortPost::of(state_dir, Some(&host), &close);
         ConflictPass::end(ctx, &post, &orders(), &pr, "s1", none)
     })
 }

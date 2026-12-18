@@ -7147,3 +7147,154 @@ mod window_reading_owner {
         assert!(found[0].contains("planted.rs"), "{found:?}");
     }
 }
+
+mod bundle_ports {
+    use super::code_shape::{code, is_ident, sources};
+
+    const TARGETS: [(&str, &str); 5] = [
+        ("push", "PushParts"),
+        ("merge", "MergeParts"),
+        ("fix", "Fixes"),
+        ("rebase", "Rebases"),
+        ("reviews", "ReviewParts"),
+    ];
+
+    const PORTS: [&str; 7] = [
+        "Git",
+        "GitHost",
+        "Sessions",
+        "Programs",
+        "Provider",
+        "Notifier",
+        "TicketBoard",
+    ];
+
+    fn allowed_bundle(path: &str) -> Option<&'static str> {
+        TARGETS.iter().find_map(|(crate_name, bundle)| {
+            let prefix = format!("crates/features/{crate_name}/src/");
+            path.starts_with(&prefix).then_some(*bundle)
+        })
+    }
+
+    fn count_ports(body: &str) -> usize {
+        let bytes = body.as_bytes();
+        let mut count = 0;
+        let mut i = 0;
+        while i < bytes.len() {
+            if body[i..].starts_with("dyn")
+                && (i == 0 || !is_ident(bytes[i - 1]))
+                && bytes.get(i + 3).is_some_and(u8::is_ascii_whitespace)
+            {
+                let mut j = i + 3;
+                while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+                let start = j;
+                while j < bytes.len() && (is_ident(bytes[j]) || bytes[j] == b':') {
+                    j += 1;
+                }
+                if body[start..j]
+                    .rsplit("::")
+                    .next()
+                    .is_some_and(|name| PORTS.contains(&name))
+                {
+                    count += 1;
+                }
+                i = j;
+                continue;
+            }
+            i += 1;
+        }
+        count
+    }
+
+    fn struct_bodies(blanked: &str) -> Vec<(String, String)> {
+        let bytes = blanked.as_bytes();
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < bytes.len() {
+            if blanked[i..].starts_with("struct")
+                && (i == 0 || !is_ident(bytes[i - 1]))
+                && bytes.get(i + 6).is_some_and(u8::is_ascii_whitespace)
+            {
+                let mut j = i + 6;
+                while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+                let name_start = j;
+                while j < bytes.len() && is_ident(bytes[j]) {
+                    j += 1;
+                }
+                let name = blanked[name_start..j].to_string();
+                let mut k = j;
+                while k < bytes.len() && bytes[k] != b'{' && bytes[k] != b';' {
+                    k += 1;
+                }
+                if k < bytes.len() && bytes[k] == b'{' {
+                    let body_start = k + 1;
+                    let mut depth = 1usize;
+                    k += 1;
+                    while k < bytes.len() && depth > 0 {
+                        match bytes[k] {
+                            b'{' => depth += 1,
+                            b'}' => depth -= 1,
+                            _ => {}
+                        }
+                        k += 1;
+                    }
+                    if depth == 0 && !name.is_empty() {
+                        out.push((name, blanked[body_start..k - 1].to_string()));
+                    }
+                    i = k;
+                    continue;
+                }
+            }
+            i += 1;
+        }
+        out
+    }
+
+    fn violations(files: &[(String, String, String)]) -> Vec<String> {
+        let mut out = Vec::new();
+        for (_, path, text) in files {
+            let Some(bundle) = allowed_bundle(path) else {
+                continue;
+            };
+            let blanked = code(text);
+            for (name, body) in struct_bodies(&blanked) {
+                let ports = count_ports(&body);
+                if ports >= 3 && name != bundle {
+                    out.push(format!(
+                        "{path} struct {name} holds {ports} port fields; only {bundle} may hold 3+"
+                    ));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn only_the_named_bundle_holds_three_or_more_ports() {
+        let found = violations(&sources());
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_planted_struct_with_three_ports_fails() {
+        let files = vec![
+            (
+                "prw-push".to_string(),
+                "crates/features/push/src/parts.rs".to_string(),
+                "pub struct PushParts<'a> { pub git: &'a dyn Git, pub host: &'a dyn GitHost, pub sessions: &'a dyn Sessions }".to_string(),
+            ),
+            (
+                "prw-reviews".to_string(),
+                "crates/features/reviews/src/planted.rs".to_string(),
+                "pub struct Extra<'a> { a: &'a dyn Git, b: &'a dyn GitHost, c: &'a dyn Sessions }".to_string(),
+            ),
+        ];
+        let found = violations(&files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("Extra"), "{found:?}");
+    }
+}

@@ -212,10 +212,9 @@ fn a_short_pass_is_not_tried_again() {
 
 #[test]
 fn a_pr_stopped_twice_waits() {
-    use crate::act::{Act, RunParts};
-    use prw_core::cli::provider::MockProvider;
+    use crate::act::Act;
+    use crate::sessionworld::Mocks;
     use prw_core::config::Settings;
-    use prw_core::notifier::MockNotifier;
     use prw_store::check::{AutoBranch, AutoWork, Round};
 
     let mut w = World::new("stopped-twice-waits");
@@ -262,8 +261,7 @@ fn a_pr_stopped_twice_waits() {
             .unwrap();
     });
 
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
+    let mocks = Mocks::default();
     w.sessions
         .expect_start()
         .times(1)
@@ -289,18 +287,9 @@ fn a_pr_stopped_twice_waits() {
             jira_me: None,
             found: &mut found,
         };
-        let parts = RunParts {
-            reads: None,
-            writes: None,
-            branches: None,
-            git: None,
-            account: None,
-            board: None,
-            sessions: &w.sessions,
-            programs: &w.programs,
-            claude: &claude,
-            notifier: &notifier,
+        let parts = crate::parts::ReviewParts {
             include_mine: true,
+            ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
         };
         Act::run(&mut round, &parts);
     };

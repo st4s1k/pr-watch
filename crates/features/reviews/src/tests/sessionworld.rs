@@ -1,4 +1,7 @@
+use prw_core::cli::provider::MockProvider;
 use prw_core::config::Settings;
+use prw_core::githost::MockGitHost;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::session::Kind;
@@ -17,7 +20,37 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
+use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
+
+#[derive(Default)]
+pub(crate) struct Mocks {
+    pub(crate) claude: MockProvider,
+    pub(crate) notifier: MockNotifier,
+    pub(crate) host: MockGitHost,
+}
+
+impl Mocks {
+    pub(crate) fn reviews<'a>(
+        &'a self,
+        state_dir: &'a StateDir,
+        sessions: &'a MockSessions,
+        programs: &'a MockPrograms,
+    ) -> ReviewParts<'a> {
+        ReviewParts {
+            state_dir,
+            host: None,
+            git: None,
+            board: None,
+            sessions,
+            programs,
+            claude: &self.claude,
+            notifier: &self.notifier,
+            resolve_login: false,
+            include_mine: false,
+        }
+    }
+}
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 

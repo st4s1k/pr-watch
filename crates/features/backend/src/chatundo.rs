@@ -139,10 +139,7 @@ impl ChatUndo {
             .and_then(|name| Settings::of(&runtime.state_dir).repo(&name))
             .ok_or(Undo::Gone)?;
         let parts = &*runtime.parts;
-        let reads = parts
-            .host_or()
-            .map_err(|why| Undo::Refused(why.to_string()))?;
-        let writes = parts
+        let host = parts
             .host_or()
             .map_err(|why| Undo::Refused(why.to_string()))?;
         let refused = |why: Failure| Undo::Refused(why.line);
@@ -157,8 +154,7 @@ impl ChatUndo {
             repo: &repo,
             pr: &pr,
             id,
-            reads,
-            writes,
+            host,
         }
         .undo_call(&undoing)
         .map_err(refused)?;

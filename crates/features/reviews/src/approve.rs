@@ -17,23 +17,27 @@ pub struct Asked {
 
 pub struct Approve<'a> {
     state_dir: &'a StateDir,
-    writes: Result<&'a dyn GitHost, &'a str>,
-    account: Option<&'a dyn GitHost>,
+    host: Result<&'a dyn GitHost, &'a str>,
+    resolve_login: bool,
 }
 
 impl<'a> Approve<'a> {
-    pub fn of(state_dir: &'a StateDir, writes: Result<&'a dyn GitHost, &'a str>) -> Self {
+    pub fn of(state_dir: &'a StateDir, host: Result<&'a dyn GitHost, &'a str>) -> Self {
         Self {
             state_dir,
-            writes,
-            account: None,
+            host,
+            resolve_login: false,
         }
     }
 
     #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
-        self.account = account;
+    pub fn with_resolve_login(mut self, resolve_login: bool) -> Self {
+        self.resolve_login = resolve_login;
         self
+    }
+
+    fn account(&self) -> Option<&'a dyn GitHost> {
+        self.resolve_login.then(|| self.host.ok()).flatten()
     }
 
     pub fn press(&self, ctx: &mut Ctx, request: &Value) -> (u16, Value) {
@@ -56,7 +60,7 @@ impl<'a> Approve<'a> {
         let Some(repo) = name
             .parse()
             .ok()
-            .and_then(|name| Settings::of(self.state_dir).repo_with_login(&name, self.account))
+            .and_then(|name| Settings::of(self.state_dir).repo_with_login(&name, self.account()))
             .filter(|_| number.get() > 0)
         else {
             return Err(Self::said(
@@ -78,8 +82,8 @@ impl<'a> Approve<'a> {
     }
 
     pub fn land(&self, asked: &Asked) -> Option<(u16, Value)> {
-        let refused = match (self.writes, asked.head.parse()) {
-            (Ok(writes), Ok(head)) => writes
+        let refused = match (self.host, asked.head.parse()) {
+            (Ok(host), Ok(head)) => host
                 .approve(&asked.repo, asked.number, &head)
                 .landed()
                 .err()

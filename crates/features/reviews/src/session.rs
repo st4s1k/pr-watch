@@ -1,10 +1,8 @@
 use prw_core::claude;
 use prw_core::config::Settings;
-use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::githost::{Facts, Inline, Thread};
 use prw_core::log::{self, OrLog};
-use prw_core::programs::Programs;
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_settings::prauto::PrAuto;
@@ -27,6 +25,7 @@ use crate::lockbody::StopCause;
 use crate::lockpost::LockPost;
 use crate::lockqa::Plan;
 use crate::newslines::NewsLines;
+use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::posting::Posting;
@@ -48,57 +47,22 @@ pub struct Beat<'a> {
 }
 
 pub struct SessionWords<'a> {
-    state_dir: &'a StateDir,
-    reads: &'a dyn GitHost,
-    writes: &'a dyn GitHost,
-    branches: &'a dyn GitHost,
-    git: Option<&'a dyn Git>,
-    programs: &'a dyn Programs,
-    close: &'a Close<'a>,
-    account: Option<&'a dyn GitHost>,
+    pub(crate) parts: ReviewParts<'a>,
+    pub(crate) host: &'a dyn GitHost,
+    pub(crate) close: &'a Close<'a>,
 }
 
 impl<'a> SessionWords<'a> {
-    pub fn new(
-        state_dir: &'a StateDir,
-        reads: &'a dyn GitHost,
-        writes: &'a dyn GitHost,
-        branches: &'a dyn GitHost,
-        git: Option<&'a dyn Git>,
-        programs: &'a dyn Programs,
-        close: &'a Close<'a>,
-    ) -> Self {
-        Self {
-            state_dir,
-            reads,
-            writes,
-            branches,
-            git,
-            programs,
-            close,
-            account: None,
-        }
-    }
-
-    #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
-        self.account = account;
-        self
+    pub fn of(parts: ReviewParts<'a>, host: &'a dyn GitHost, close: &'a Close<'a>) -> Self {
+        Self { parts, host, close }
     }
 
     fn locks(&self) -> LockPost<'_> {
-        LockPost::new(self.state_dir, self.reads, self.writes)
+        LockPost::new(self.parts.state_dir, self.host)
     }
 
     fn end(&self) -> EndPass<'_> {
-        EndPass::new(
-            self.state_dir,
-            self.reads,
-            self.writes,
-            self.programs,
-            self.close,
-        )
-        .with_account(self.account)
+        self.parts.end_pass(self.host, self.close)
     }
 
     fn host(result: Result<String, prw_core::HostError>) -> Said {
@@ -135,7 +99,7 @@ impl<'a> SessionWords<'a> {
     fn reviewable(&self, conn: &Db, repo: &Repo, pr: &PrKey, full: bool) -> Result<Facts, Failure> {
         let key = pr.to_string();
         let facts = self
-            .reads
+            .host
             .facts(repo, pr.number())
             .map_err(|e| refused(e.to_string()))?;
         if !facts.open {
@@ -152,7 +116,8 @@ impl<'a> SessionWords<'a> {
         }
         if !full
             && (PrAuto::switched_off(conn, &key)
-                || Level::of_pr(conn, self.state_dir, &key, facts.author.as_str()).level == "none")
+                || Level::of_pr(conn, self.parts.state_dir, &key, facts.author.as_str()).level
+                    == "none")
         {
             return Err(refused(format!(
                 "{key} is not reviewed: only Review now reviews it"
@@ -198,7 +163,7 @@ impl<'a> SessionWords<'a> {
         let retry = Entry::get(ctx.conn, &key)?.is_some_and(|e| e.retry);
         let picture = ctx.picture(&key).ok();
         let out_of_date = Act::out_of_date(ctx, &key, picture.as_ref());
-        let level = Level::of_pr(ctx.conn, self.state_dir, &key, facts.author.as_str());
+        let level = Level::of_pr(ctx.conn, self.parts.state_dir, &key, facts.author.as_str());
         let existing = match Claim::held(ctx.conn, &key, ctx.now)? {
             Some(claim) if claim.session == session && claim.head == facts.head.as_str() => {
                 Lock::get(ctx.conn, &key)?.filter(|lock| {
@@ -244,7 +209,7 @@ impl<'a> SessionWords<'a> {
                     return Err(refused(format!("{key}: the lock did not go up: {line}")));
                 }
             };
-            if let Err(why) = self.writes.fold_old_reviews(repo, pr.number(), &lock.id) {
+            if let Err(why) = self.host.fold_old_reviews(repo, pr.number(), &lock.id) {
                 prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
             }
             Runs::begin(ctx, &key, session, 1).or_log("begin review run");
@@ -257,9 +222,10 @@ impl<'a> SessionWords<'a> {
         });
         let rebase = match ReviewPass::of(&key).ended_head(ctx)? {
             Some(old) if !full && old != facts.head.as_str() => self
+                .parts
                 .git
                 .and_then(|git| {
-                    RebaseLine::of(self.state_dir, git, self.branches).line(
+                    RebaseLine::of(self.parts.state_dir, git, self.host).line(
                         repo,
                         pr.number(),
                         &facts,
@@ -369,14 +335,14 @@ impl<'a> SessionWords<'a> {
     }
 
     fn gh_threads(&self, repo: &Repo, pr: &PrKey) -> Result<Vec<Thread>, Failure> {
-        self.reads
+        self.host
             .threads(repo, pr.number())
             .map_err(|e| refused(e.to_string()))
     }
 
     pub fn resolve(&self, repo: &Repo, thread: &str) -> Said {
         Self::host(
-            self.writes
+            self.host
                 .resolve(repo, thread)
                 .landed()
                 .map(|_| format!("{thread}: resolved\n")),
@@ -385,7 +351,7 @@ impl<'a> SessionWords<'a> {
 
     pub fn resolve_own(&self, repo: &Repo, thread: &str) -> Said {
         let began = self
-            .reads
+            .host
             .thread_starter(repo, thread)
             .map_err(|e| refused(e.to_string()))?;
         match began {
@@ -406,7 +372,7 @@ impl<'a> SessionWords<'a> {
             return Err(usage(format!("{file} is empty: a reply needs words")));
         }
         Self::host(
-            self.writes
+            self.host
                 .reply(repo, pr.number(), thread, text.trim())
                 .landed()
                 .map(|_| format!("{thread}: replied\n")),
@@ -415,7 +381,7 @@ impl<'a> SessionWords<'a> {
 
     pub fn hide(&self, repo: &Repo, pr: &PrKey, review: &str) -> Said {
         Self::host(
-            self.writes
+            self.host
                 .hide_review(repo, pr.number(), review)
                 .landed()
                 .map(|_| format!("review {review}: folded away\n")),
@@ -443,11 +409,7 @@ impl<'a> SessionWords<'a> {
             .head
             .parse()
             .map_err(|why: prw_types::commitsha::BadCommitSha| refused(why.to_string()))?;
-        let id = Posting {
-            writes: self.writes,
-            reads: self.reads,
-        }
-        .send(repo, pr, &head, body, &inline)?;
+        let id = Posting { host: self.host }.send(repo, pr, &head, body, &inline)?;
         let findings = if inline.is_empty() && !body.trim().is_empty() {
             1
         } else {
@@ -481,12 +443,12 @@ impl<'a> SessionWords<'a> {
             ));
         }
         let author = self
-            .reads
+            .host
             .comment_author(repo, comment)
             .map_err(|e| refused(e.to_string()))?;
         match author {
             Some(author) if repo.me.as_ref().is_some_and(|me| author == *me) => Self::host(
-                self.writes
+                self.host
                     .edit_inline(repo, comment, &body)
                     .landed()
                     .map(|_| format!("comment {comment}: edited\n")),
@@ -602,7 +564,7 @@ impl<'a> SessionWords<'a> {
     }
 
     pub fn sweep(&self, ctx: &mut Ctx) -> usize {
-        let state_dir = self.state_dir;
+        let state_dir = self.parts.state_dir;
         let mut off = 0;
         let settings = Settings::of(state_dir);
         let running = ctx.reg.running();
@@ -612,7 +574,7 @@ impl<'a> SessionWords<'a> {
             }
             let Some((repo, pr)) = key.parse::<PrKey>().ok().and_then(|pr| {
                 Some((
-                    settings.repo_with_login(&pr.repo_name()?, self.account)?,
+                    settings.repo_with_login(&pr.repo_name()?, self.parts.account())?,
                     pr,
                 ))
             }) else {

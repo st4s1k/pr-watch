@@ -432,7 +432,12 @@ fn login_resolution_follows_account_presence() {
         let mut fixes = mocks.fixes(&state_dir);
         fixes.resolve_login = resolve_login;
         let pr: PrKey = KEY.parse().unwrap();
-        let (ok, line) = Press::post(&mut world.ctx(NOW), &state_dir, Ok(fixes), &pr, "t-1");
+        let post = fixes.post();
+        let watched = Press::post_open(&world.ctx(NOW), &state_dir, &pr).unwrap();
+        let repo = post.resolved(&watched);
+        let posting = Press::post_claim(&mut world.ctx(NOW), &state_dir, repo, &pr, "t-1").unwrap();
+        let delivered = post.deliver(&posting.claimed, &posting.reply);
+        let (ok, line) = Press::post_settle(&mut world.ctx(NOW), &pr, "t-1", &posting, delivered);
         assert!(ok, "{line}");
     }
 }

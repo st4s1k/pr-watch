@@ -6,10 +6,12 @@ use prw_core::sessions::MockSessions;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
+use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::*;
+use crate::sessionworld::Mocks;
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 
@@ -20,9 +22,7 @@ struct World {
     dir: PathBuf,
     conn: Db,
     reg: Registry,
-    reads: MockGitHost,
-    writes: MockGitHost,
-    branches: MockGitHost,
+    host: MockGitHost,
     programs: MockPrograms,
     sessions: MockSessions,
 }
@@ -43,9 +43,7 @@ impl World {
             dir,
             conn,
             reg,
-            reads: MockGitHost::new(),
-            writes: MockGitHost::new(),
-            branches: MockGitHost::new(),
+            host: MockGitHost::new(),
             programs: MockPrograms::new(),
             sessions: Self::sessions(),
         }
@@ -79,7 +77,7 @@ impl World {
 
     fn facts(&mut self, author: &str) {
         let author = author.to_string();
-        self.reads.expect_facts().returning(move |_, _| {
+        self.host.expect_facts().returning(move |_, _| {
             Ok(Facts {
                 open: true,
                 head: "a000301".parse().unwrap(),
@@ -100,16 +98,13 @@ impl World {
 
     fn run<T>(&mut self, act: impl FnOnce(&SessionWords, &mut Ctx) -> T) -> T {
         let state_dir = StateDir::new(&self.dir);
+        let mocks = Mocks::default();
         let close = Close::of(&state_dir, &self.sessions, &self.programs);
-        let words = SessionWords::new(
-            &state_dir,
-            &self.reads,
-            &self.writes,
-            &self.branches,
-            None,
-            &self.programs,
-            &close,
-        );
+        let parts = ReviewParts {
+            host: Some(&self.host),
+            ..mocks.reviews(&state_dir, &self.sessions, &self.programs)
+        };
+        let words = parts.session_words(&self.host, &close);
         let mut ctx = Ctx {
             conn: &mut self.conn,
             state_dir: &state_dir,
@@ -188,7 +183,7 @@ fn pass_head_is_the_claims_head_only_for_its_own_session() {
 #[test]
 fn threads_print_each_reply_under_its_thread() {
     let mut w = World::new();
-    w.reads.expect_threads().returning(|_, _| {
+    w.host.expect_threads().returning(|_, _| {
         Ok(vec![thread(
             "t-1",
             &[("me", "Rename it."), ("vic", "Done."), ("lena", "Not yet.")],
@@ -206,7 +201,7 @@ fn threads_print_each_reply_under_its_thread() {
 #[test]
 fn resolve_refuses_a_thread_another_reviewer_began() {
     let mut w = World::new();
-    w.reads
+    w.host
         .expect_thread_starter()
         .returning(|_, _| Ok(Some("vic".parse().unwrap())));
     let said = w.run(|words, _| words.resolve_own(&repo(), "t-3"));
@@ -216,10 +211,10 @@ fn resolve_refuses_a_thread_another_reviewer_began() {
 #[test]
 fn resolve_closes_a_thread_you_began_once() {
     let mut w = World::new();
-    w.reads
+    w.host
         .expect_thread_starter()
         .returning(|_, _| Ok(Some("me".parse().unwrap())));
-    w.writes
+    w.host
         .expect_resolve()
         .withf(|_, thread| thread == "t-3")
         .times(1)
@@ -233,7 +228,7 @@ fn reply_posts_the_file_into_the_thread_once() {
     let mut w = World::new();
     let file = std::env::temp_dir().join(format!("prw-reply-{}.md", std::process::id()));
     std::fs::write(&file, "Fixed in the next push.\n").unwrap();
-    w.writes
+    w.host
         .expect_reply()
         .withf(|_, number, thread, body| {
             *number == prw_types::PrNumber::new(301)
@@ -257,7 +252,7 @@ fn reply_refuses_a_file_that_is_not_there() {
 #[test]
 fn hide_folds_the_review_away_once() {
     let mut w = World::new();
-    w.writes
+    w.host
         .expect_hide_review()
         .withf(|_, number, id| *number == prw_types::PrNumber::new(301) && id == "77")
         .times(1)
@@ -270,10 +265,10 @@ fn hide_folds_the_review_away_once() {
 fn edit_changes_the_sessions_own_inline_comment_once_with_its_text() {
     let mut w = World::new().claimed();
     let file = w.file("note.md", "Rename this, and its test.");
-    w.reads
+    w.host
         .expect_comment_author()
         .returning(|_, _| Ok(Some("me".parse().unwrap())));
-    w.writes
+    w.host
         .expect_edit_inline()
         .withf(|_, id, body| id == "17375" && body == "Rename this, and its test.")
         .times(1)
@@ -286,7 +281,7 @@ fn edit_changes_the_sessions_own_inline_comment_once_with_its_text() {
 fn edit_refuses_a_comment_another_account_wrote() {
     let mut w = World::new().claimed();
     let file = w.file("note.md", "Rename this.");
-    w.reads
+    w.host
         .expect_comment_author()
         .returning(|_, _| Ok(Some("vic".parse().unwrap())));
     let said = w.run(|words, ctx| words.edit(ctx, &repo(), &pr(), "s1", "17376", &file));
@@ -324,7 +319,7 @@ fn a_post_sends_one_comment_review_with_each_finding_at_the_claims_head() {
             {"path": "src/a.rs", "line": 4, "body": "Rename this."},
             {"path": "src/b.rs", "line": 9, "body": "Drop this.", "existing": true}]}"#,
     );
-    w.writes
+    w.host
         .expect_review()
         .withf(|_, number, event, head, body, inline| {
             let said: Vec<(&str, u64, &str)> = inline
@@ -353,10 +348,10 @@ fn a_post_sends_one_comment_review_with_each_finding_at_the_claims_head() {
 #[test]
 fn a_heartbeat_moves_the_lock_to_its_step_and_edits_it_once() {
     let mut w = World::new().claimed().locked("9001");
-    w.reads
+    w.host
         .expect_standing()
         .returning(|_, _, _| Ok(Standing::Active));
-    w.writes
+    w.host
         .expect_edit_review()
         .withf(|_, _, id, body| id == "9001" && body.contains("step 4 of 6"))
         .times(1)
@@ -379,12 +374,12 @@ fn a_heartbeat_moves_the_lock_to_its_step_and_edits_it_once() {
 #[test]
 fn a_release_takes_the_lock_off_once_and_frees_the_claim() {
     let mut w = World::new().claimed().locked("9001");
-    w.reads.expect_review_off().returning(|_, _, _| false);
-    w.writes
+    w.host.expect_review_off().returning(|_, _, _| false);
+    w.host
         .expect_edit_review()
         .times(1)
         .returning(|_, _, _, _| Wrote::Done("9001".into()));
-    w.writes
+    w.host
         .expect_dismiss()
         .withf(|_, _, id, _| id == "9001")
         .times(1)
@@ -404,15 +399,16 @@ fn the_retry_after_a_release_does_not_wait_for_the_session_that_released() {
     w.running("s1");
     w.live("s1", prw_core::session::Kind::Review, "working", NOW - 5);
     w.gone_on_end();
-    let (reads, writes) = (MockGitHost::new(), MockGitHost::new());
-    let branches = MockGitHost::new();
+    let mocks = Mocks::default();
     w.ctx(|state_dir, sessions, programs, ctx| {
         let claim = Claim::new("s1", "abc1230", "ann", NOW);
         Claim::take(ctx.conn, KEY, &claim, false).unwrap();
         let close = Close::of(state_dir, sessions, programs);
-        let words = SessionWords::new(
-            state_dir, &reads, &writes, &branches, None, programs, &close,
-        );
+        let words = ReviewParts {
+            host: Some(&mocks.host),
+            ..mocks.reviews(state_dir, sessions, programs)
+        }
+        .session_words(&mocks.host, &close);
         words.release(ctx, &repo(), &pr(), "s1").unwrap();
         let state = crate::pass::ReviewPass::of(KEY).state(ctx).unwrap();
         assert_eq!(state.as_deref(), Some("queued"));
@@ -423,8 +419,8 @@ fn the_retry_after_a_release_does_not_wait_for_the_session_that_released() {
 #[test]
 fn a_release_github_refuses_still_frees_the_claim_and_says_why() {
     let mut w = World::new().claimed().locked("9001");
-    w.reads.expect_review_off().returning(|_, _, _| false);
-    w.writes
+    w.host.expect_review_off().returning(|_, _, _| false);
+    w.host
         .expect_edit_review()
         .times(1)
         .returning(|_, _, _, _| Wrote::Refused(Why("HTTP 422".into())));
@@ -441,12 +437,12 @@ fn a_sweep_takes_off_a_lock_whose_claim_is_gone_once() {
         r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
     )
     .unwrap();
-    w.reads.expect_review_off().returning(|_, _, _| false);
-    w.writes
+    w.host.expect_review_off().returning(|_, _, _| false);
+    w.host
         .expect_edit_review()
         .times(1)
         .returning(|_, _, _, _| Wrote::Done("9001".into()));
-    w.writes
+    w.host
         .expect_dismiss()
         .withf(|_, _, id, _| id == "9001")
         .times(1)
@@ -459,7 +455,7 @@ fn a_sweep_takes_off_a_lock_whose_claim_is_gone_once() {
 fn start_pass_is_idempotent_for_the_same_session_and_head() {
     let mut w = World::new();
     w.facts("ann");
-    w.writes
+    w.host
         .expect_review()
         .withf(|_, number, event, head, body, inline| {
             *number == prw_types::PrNumber::new(301)
@@ -470,7 +466,7 @@ fn start_pass_is_idempotent_for_the_same_session_and_head() {
         })
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("9001".into()));
-    w.writes
+    w.host
         .expect_fold_old_reviews()
         .times(1)
         .returning(|_, _, _| Ok(()));
@@ -498,7 +494,7 @@ fn start_pass_is_idempotent_for_the_same_session_and_head() {
 #[test]
 fn threads_keep_each_shown_comment_for_the_pass_that_holds_the_pr() {
     let mut w = World::new().claimed();
-    w.reads.expect_threads().returning(|_, _| {
+    w.host.expect_threads().returning(|_, _| {
         Ok(vec![Thread {
             urls: vec![
                 "https://x/pull/301#discussion_r7".into(),
@@ -554,11 +550,11 @@ fn start_pass_claims_same_head_when_entry_is_retry() {
     }
     .put(&mut w.conn, KEY)
     .unwrap();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("9001".into()));
-    w.writes
+    w.host
         .expect_fold_old_reviews()
         .times(1)
         .returning(|_, _, _| Ok(()));
@@ -578,11 +574,11 @@ fn start_pass_claims_same_head_when_out_of_date() {
     keep::Keep::on(&w.conn)
         .note_put(crate::textpass::CHANGED, KEY, "title or description edited")
         .unwrap();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("9001".into()));
-    w.writes
+    w.host
         .expect_fold_old_reviews()
         .times(1)
         .returning(|_, _, _| Ok(()));

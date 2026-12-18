@@ -33,7 +33,7 @@ impl JobWork for LiveWork {
                 prw_fix::Act::one(ctx, fixes, key)
             }
             PrWork::Review { resuming } => {
-                prw_reviews::Act::one(ctx, &parts.reviews(), key, resuming)
+                prw_reviews::Act::one(ctx, &parts.reviews(dir), key, resuming)
             }
             PrWork::Check => (CheckSession { key }).one(ctx, parts.merge().as_ref()),
         }

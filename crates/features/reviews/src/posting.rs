@@ -6,8 +6,7 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 
 pub(crate) struct Posting<'a> {
-    pub(crate) writes: &'a dyn GitHost,
-    pub(crate) reads: &'a dyn GitHost,
+    pub(crate) host: &'a dyn GitHost,
 }
 
 impl Posting<'_> {
@@ -20,7 +19,7 @@ impl Posting<'_> {
         inline: &[Inline],
     ) -> Result<String, Failure> {
         let wrote = self
-            .writes
+            .host
             .review(repo, pr.number(), ReviewEvent::Comment, head, body, inline);
         if matches!(wrote, Wrote::Refused(_)) {
             if let Some(moved) = self.moved(repo, pr, head) {
@@ -31,7 +30,7 @@ impl Posting<'_> {
     }
 
     fn moved(&self, repo: &Repo, pr: &PrKey, head: &CommitSha) -> Option<String> {
-        let new = self.reads.facts(repo, pr.number()).ok()?.head;
+        let new = self.host.facts(repo, pr.number()).ok()?.head;
         if new.as_str().starts_with(head.as_str()) || !self.dropped(repo, pr, head, &new) {
             return None;
         }
@@ -46,7 +45,7 @@ impl Posting<'_> {
     }
 
     fn dropped(&self, repo: &Repo, pr: &PrKey, old: &CommitSha, new: &CommitSha) -> bool {
-        let status = self.reads.compare(repo, pr.number(), old, new);
+        let status = self.host.compare(repo, pr.number(), old, new);
         matches!(status.as_deref(), Ok("diverged" | "behind"))
     }
 }

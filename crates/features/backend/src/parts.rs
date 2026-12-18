@@ -12,7 +12,7 @@ use prw_fix::Fixes;
 use prw_merge::MergeParts;
 use prw_push::PushParts;
 use prw_rebase::Rebases;
-use prw_reviews::RunParts;
+use prw_reviews::ReviewParts;
 use prw_store::registry::Registry;
 use prw_tickets::TicketRun;
 use prw_types::clocks::Clock;
@@ -70,18 +70,17 @@ pub trait BackendParts: Send + Sync {
         }
     }
 
-    fn reviews(&self) -> RunParts<'_> {
-        RunParts {
-            reads: self.host(),
-            writes: self.host(),
-            branches: self.host(),
+    fn reviews<'a>(&'a self, state_dir: &'a StateDir) -> ReviewParts<'a> {
+        ReviewParts {
+            state_dir,
+            host: self.host(),
             git: self.git(),
-            account: self.host(),
             board: self.jira(),
             sessions: self.sessions(),
             programs: self.programs(),
             claude: self.claude(),
             notifier: self.notifier(),
+            resolve_login: true,
             include_mine: cfg!(feature = "plus"),
         }
     }
@@ -124,7 +123,7 @@ pub trait BackendParts: Send + Sync {
             state_dir,
             git: self.git_or()?,
             host: self.host_or()?,
-            resolve_login: true,
+            resolve_login: self.host().is_some(),
             sessions: self.sessions(),
             programs: self.programs(),
             claude: self.claude(),

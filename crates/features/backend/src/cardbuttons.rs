@@ -495,19 +495,7 @@ impl CardButtons {
         parts: &dyn BackendParts,
         button: ReviewButton,
     ) -> (bool, Value) {
-        let mut press = ReviewPress::of(
-            state_dir,
-            parts.sessions(),
-            parts.programs(),
-            parts.claude(),
-            parts.notifier(),
-        )
-        .with_account(parts.host());
-        if let (Some(reads), Some(writes), Some(branches)) =
-            (parts.host(), parts.host(), parts.host())
-        {
-            press = press.with_github(reads, writes, branches, parts.git());
-        }
+        let press = parts.reviews(state_dir).press();
         let said = match button {
             ReviewButton::Now { pr, auto } => press.now_with(ctx, &pr, auto),
             ReviewButton::AutoReview { pr, on } => press.auto(ctx, &pr, on),

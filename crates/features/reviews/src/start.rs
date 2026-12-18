@@ -1,23 +1,16 @@
-use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_errors::Report;
 use prw_store::{door, keep};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
-use prw_types::statedir::StateDir;
 
 use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PASS};
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
-use prw_sessions::launch::{Launcher, Started};
+use prw_sessions::launch::Started;
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
@@ -30,6 +23,7 @@ use crate::act::Act;
 use crate::closes::Close;
 use crate::holds::Hold;
 use crate::mine::PrivateReview;
+use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
@@ -53,22 +47,8 @@ const GO_ON: &str = "continue";
 const FAULT_KIND: &str = "pass start fault";
 const FAULT_WAIT: i64 = 600;
 
-#[derive(Clone, Copy)]
-pub(crate) struct Github<'a> {
-    pub(crate) reads: &'a dyn GitHost,
-    pub(crate) writes: &'a dyn GitHost,
-    pub(crate) branches: &'a dyn GitHost,
-    pub(crate) git: Option<&'a dyn Git>,
-}
-
 pub struct Start<'a> {
-    pub(crate) state_dir: &'a StateDir,
-    pub(crate) sessions: &'a dyn Sessions,
-    pub(crate) programs: &'a dyn Programs,
-    pub(crate) link: &'a dyn Provider,
-    pub(crate) notifier: &'a dyn Notifier,
-    pub(crate) github: Option<Github<'a>>,
-    pub(crate) account: Option<&'a dyn GitHost>,
+    pub(crate) parts: ReviewParts<'a>,
 }
 
 #[derive(Clone, Copy)]
@@ -123,8 +103,9 @@ struct RoundHolds {
 impl RoundHolds {
     fn of(start: &Start<'_>, ctx: &mut Ctx, rules: &Rules) -> Result<Self, Failure> {
         let now = ctx.now;
-        let settings = Settings::of(start.state_dir);
-        let pick = prw_core::cli::pick::Pick::for_state(start.state_dir, &settings, Kind::Review);
+        let state_dir = start.parts.state_dir;
+        let settings = Settings::of(state_dir);
+        let pick = prw_core::cli::pick::Pick::for_state(state_dir, &settings, Kind::Review);
         let cli = pick.cli;
         let model = if pick.model.is_empty() {
             settings.model_of(cli, "full").0
@@ -135,15 +116,15 @@ impl RoundHolds {
         let plan_reset = PlanLimit::until(ctx.conn, cli, now)?;
         let local_usage = cli.provider().info().has_local_usage_hold();
         let agy_reset = if plan_reset.is_none() && !local_usage {
-            prw_sessions::handover::Handover::agy_out_until(start.state_dir, &model, now)
+            prw_sessions::handover::Handover::agy_out_until(state_dir, &model, now)
         } else {
             None
         };
         let source = prw_usage::agy::SourceId::of_model(cli, &model);
         let usage_held = prw_usage::hold::Hold::new(
-            start.state_dir,
-            start.link,
-            start.notifier,
+            state_dir,
+            start.parts.claude,
+            start.parts.notifier,
             &prw_errors::ErrorLog,
         )
         .with_agy(&prw_usage::answer::RealAgyUsage)
@@ -181,7 +162,7 @@ impl RoundHolds {
             return Ok(false);
         }
         let other = cli.other();
-        if prw_core::cli::providers::Providers::new(start.state_dir)
+        if prw_core::cli::providers::Providers::new(start.parts.state_dir)
             .login_state_for(other)
             .is_some()
         {
@@ -193,9 +174,9 @@ impl RoundHolds {
         let other_model = settings.model_of(other, "full").0;
         let other_source = prw_usage::agy::SourceId::of_model(other, &other_model);
         if prw_usage::hold::Hold::new(
-            start.state_dir,
-            start.link,
-            start.notifier,
+            start.parts.state_dir,
+            start.parts.claude,
+            start.parts.notifier,
             &prw_errors::ErrorLog,
         )
         .with_agy(&prw_usage::answer::RealAgyUsage)
@@ -206,7 +187,7 @@ impl RoundHolds {
         }
         if !other.provider().info().has_local_usage_hold()
             && prw_sessions::handover::Handover::agy_out_until(
-                start.state_dir,
+                start.parts.state_dir,
                 &other_model,
                 ctx.now,
             )
@@ -267,49 +248,12 @@ struct InputWords<'a> {
 }
 
 impl<'a> Start<'a> {
-    pub fn of(
-        state_dir: &'a StateDir,
-        sessions: &'a dyn Sessions,
-        programs: &'a dyn Programs,
-        link: &'a dyn Provider,
-        notifier: &'a dyn Notifier,
-    ) -> Self {
-        Self {
-            state_dir,
-            sessions,
-            programs,
-            link,
-            notifier,
-            github: None,
-            account: None,
-        }
-    }
-
-    #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
-        self.account = account;
-        self
-    }
-
-    #[must_use]
-    pub fn with_github(
-        mut self,
-        reads: &'a dyn GitHost,
-        writes: &'a dyn GitHost,
-        branches: &'a dyn GitHost,
-        git: Option<&'a dyn Git>,
-    ) -> Self {
-        self.github = Some(Github {
-            reads,
-            writes,
-            branches,
-            git,
-        });
-        self
+    pub fn of(parts: ReviewParts<'a>) -> Self {
+        Self { parts }
     }
 
     pub fn close(&self) -> Close<'a> {
-        Close::of(self.state_dir, self.sessions, self.programs)
+        self.parts.close()
     }
 
     pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
@@ -428,7 +372,7 @@ impl<'a> Start<'a> {
     }
 
     fn begin_as(&self, ctx: &mut Ctx, key: &str, resuming: bool) -> Result<Option<String>, Error> {
-        let state_dir = self.state_dir;
+        let state_dir = self.parts.state_dir;
         let pr_key = key.parse::<PrKey>()?;
         let repo = pr_key.repo();
         let number = pr_key.number().to_string();
@@ -536,19 +480,22 @@ impl<'a> Start<'a> {
         resuming: bool,
         by_hand: bool,
     ) -> Result<PreLock, Error> {
-        let Some(github) = self.github else {
+        let Some(host) = self.parts.host else {
             return Ok(PreLock::None);
         };
         let repo = pr_key.repo();
-        let Some(repo_cfg) = pr_key
-            .repo_name()
-            .and_then(|name| Settings::of(self.state_dir).repo_with_login(&name, self.account))
-        else {
+        let Some(repo_cfg) = pr_key.repo_name().and_then(|name| {
+            Settings::of(self.parts.state_dir).repo_with_login(&name, self.parts.account())
+        }) else {
             return Ok(PreLock::None);
         };
-        prw_sessions::end::End::of(self.state_dir, self.sessions, self.programs)
-            .reap(ctx.conn)
-            .map_err(refused)?;
+        prw_sessions::end::End::of(
+            self.parts.state_dir,
+            self.parts.sessions,
+            self.parts.programs,
+        )
+        .reap(ctx.conn)
+        .map_err(refused)?;
         for older in Record::holding(
             ctx.conn,
             key,
@@ -581,17 +528,13 @@ impl<'a> Start<'a> {
         let session_id =
             Record::next_id(ctx.conn, &base_id, key, Kind::Review, resuming).map_err(refused)?;
         let close = self.close();
-        let words = SessionWords::new(
-            self.state_dir,
-            github.reads,
-            github.writes,
-            github.branches,
-            github.git,
-            self.programs,
-            &close,
-        )
-        .with_account(self.account);
-        let info = words.start_pass(ctx, &repo_cfg, pr_key, &session_id, by_hand)?;
+        let info = self.parts.session_words(host, &close).start_pass(
+            ctx,
+            &repo_cfg,
+            pr_key,
+            &session_id,
+            by_hand,
+        )?;
         Ok(PreLock::Locked {
             repo: repo_cfg,
             session_id,
@@ -645,13 +588,7 @@ impl<'a> Start<'a> {
         job: &Job<'_>,
         resuming: bool,
     ) -> Result<Started, Error> {
-        let launcher = Launcher::of(
-            self.state_dir,
-            self.sessions,
-            self.programs,
-            self.link,
-            self.notifier,
-        );
+        let launcher = self.parts.launcher();
         let go = || {
             if resuming {
                 launcher.start_resuming(job)
@@ -700,20 +637,13 @@ impl<'a> Start<'a> {
     }
 
     fn cancel_pre_lock(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) {
-        let Some(github) = self.github else {
+        let Some(host) = self.parts.host else {
             return;
         };
         let close = self.close();
-        SessionWords::new(
-            self.state_dir,
-            github.reads,
-            github.writes,
-            github.branches,
-            github.git,
-            self.programs,
-            &close,
-        )
-        .cancel_start(ctx, repo, pr, session);
+        self.parts
+            .session_words(host, &close)
+            .cancel_start(ctx, repo, pr, session);
     }
 
     pub fn resume(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
@@ -739,7 +669,7 @@ impl<'a> Start<'a> {
         let Some(host) = Self::host_of(ctx, key) else {
             return;
         };
-        match Sender::new(self.state_dir, self.sessions).to_host(&host, GO_ON) {
+        match Sender::new(self.parts.state_dir, self.parts.sessions).to_host(&host, GO_ON) {
             Ok(Sent::NotNow(_)) => keep::Keep::on(ctx.conn)
                 .note_put(CONTINUE_HELD, key, GO_ON)
                 .or_log("held continue note"),
@@ -752,7 +682,8 @@ impl<'a> Start<'a> {
             .note_del(CONTINUE_HELD, key)
             .or_log("held continue note");
         if let Some(host) = Self::host_of(ctx, key) {
-            self.sessions
+            self.parts
+                .sessions
                 .press(&host, b"\x1b")
                 .or_log("escape review session");
         }
@@ -772,7 +703,7 @@ impl<'a> Start<'a> {
                     .or_log("held continue note");
                 continue;
             };
-            let sent = Sender::new(self.state_dir, self.sessions).to_host(&host, GO_ON);
+            let sent = Sender::new(self.parts.state_dir, self.parts.sessions).to_host(&host, GO_ON);
             if matches!(sent, Ok(Sent::Typed)) {
                 keep::Keep::on(ctx.conn)
                     .note_del(CONTINUE_HELD, &key)
@@ -783,7 +714,7 @@ impl<'a> Start<'a> {
 
     pub fn next(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         self.send_held(ctx);
-        let rules = Rules::read(self.state_dir);
+        let rules = Rules::read(self.parts.state_dir);
         let round_holds = self.round_holds_if_due(ctx, &rules)?;
         let span = tracing::info_span!(target: "spans", "queue.step", ok = tracing::field::Empty)
             .entered();
@@ -818,7 +749,7 @@ impl<'a> Start<'a> {
         &self,
         ctx: &mut Ctx,
     ) -> Result<(std::collections::HashMap<&'static str, usize>, Vec<Due>), Failure> {
-        let rules = Rules::read(self.state_dir);
+        let rules = Rules::read(self.parts.state_dir);
         let round_holds = self.round_holds_if_due(ctx, &rules)?;
         self.plan_with(ctx, &rules, round_holds)
     }
@@ -844,7 +775,7 @@ impl<'a> Start<'a> {
                 .count();
             free.insert(
                 queue,
-                Rules::at_once(self.state_dir, queue).saturating_sub(busy),
+                Rules::at_once(self.parts.state_dir, queue).saturating_sub(busy),
             );
         }
         for key in ReviewPass::free_in(ctx, "paused")? {
@@ -955,7 +886,7 @@ impl<'a> Start<'a> {
             &format!("{key}: the review has not started for 10 minutes"),
         );
         error.detail = Some(why.to_string());
-        error.send(self.state_dir);
+        error.send(self.parts.state_dir);
         keep::Keep::on(ctx.conn)
             .note_put(FAULT_KIND, key, &since.to_string())
             .or_log("review fault note");

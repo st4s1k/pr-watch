@@ -1,13 +1,11 @@
 use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
-use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::log::{self, OrLog};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, StagedUnread};
 use prw_pr::request::PullRequest;
@@ -29,6 +27,7 @@ use crate::lockbody::StopCause;
 use crate::netcut::NetCut;
 use crate::newslines::NewsLines;
 use crate::oldguard::OldGuard;
+use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
@@ -36,7 +35,6 @@ use crate::refschange::RefsChange;
 use crate::reported::Reported;
 use crate::rules::Rules;
 use crate::screen::Screen;
-use crate::session::SessionWords;
 use crate::short::Kind;
 use crate::shortclear::Clear;
 use crate::start;
@@ -48,27 +46,13 @@ use crate::view::View;
 
 pub const NOT_STARTED: &str = "notstarted";
 
-pub struct RunParts<'a> {
-    pub reads: Option<&'a dyn GitHost>,
-    pub writes: Option<&'a dyn GitHost>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub git: Option<&'a dyn Git>,
-    pub account: Option<&'a dyn GitHost>,
-    pub board: Option<&'a dyn TicketBoard>,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub include_mine: bool,
-}
-
 pub struct Act;
 
 const LACKING_SOURCE: &str = "background reviews";
 
 impl Act {
-    pub fn run(round: &mut Round, parts: &RunParts<'_>) {
-        let (state_dir, offline) = (round.state_dir, round.offline());
+    pub fn run(round: &mut Round, parts: &ReviewParts<'_>) {
+        let (state_dir, offline) = (parts.state_dir, round.offline());
         let jira_me = round.jira_me;
         let known_tips: std::collections::HashMap<String, String> = round
             .repos
@@ -83,8 +67,8 @@ impl Act {
             })
             .collect();
         let ctx = &mut Ctx::of(round);
-        let start = Self::start_with(state_dir, parts);
-        let close = start.close();
+        let start = parts.start();
+        let close = parts.close();
         Self::lacking(state_dir);
         Reported::of(state_dir, parts.sessions).sweep(ctx.conn);
         let done = close
@@ -100,19 +84,12 @@ impl Act {
                 )
             })
             .map(|()| {
-                if let (Some(reads), Some(writes), Some(branches)) =
-                    (parts.reads, parts.writes, parts.branches)
-                {
-                    SessionWords::new(
-                        state_dir,
-                        reads,
-                        writes,
-                        branches,
-                        None,
-                        parts.programs,
-                        &close,
-                    )
-                    .with_account(parts.account)
+                if let Some(host) = parts.host {
+                    ReviewParts {
+                        git: None,
+                        ..*parts
+                    }
+                    .session_words(host, &close)
                     .sweep(ctx);
                 }
             })
@@ -121,7 +98,7 @@ impl Act {
                 RefsChange::watch_with(ctx, state_dir, parts.git, parts.board, &known_tips)
             })
             .and_then(|()| TextPass::watch(ctx))
-            .and_then(|()| Clear::of(parts.writes).run(ctx, state_dir))
+            .and_then(|()| Clear::of(parts.host).run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))
             .and_then(|()| Self::discover(ctx, state_dir, &close, parts.include_mine))
             .and_then(|()| start.next(ctx))
@@ -138,26 +115,9 @@ impl Act {
         }
     }
 
-    fn start_with<'a>(state_dir: &'a StateDir, parts: &RunParts<'a>) -> Start<'a> {
-        let start = Start::of(
-            state_dir,
-            parts.sessions,
-            parts.programs,
-            parts.claude,
-            parts.notifier,
-        )
-        .with_account(parts.account);
-        match (parts.reads, parts.writes, parts.branches) {
-            (Some(reads), Some(writes), Some(branches)) => {
-                start.with_github(reads, writes, branches, parts.git)
-            }
-            _ => start,
-        }
-    }
-
     pub fn one(
         ctx: &mut Ctx,
-        parts: &RunParts<'_>,
+        parts: &ReviewParts<'_>,
         key: &str,
         resuming: bool,
     ) -> Result<(), Failure> {
@@ -165,18 +125,18 @@ impl Act {
             return Ok(());
         }
         let state_dir = ctx.state_dir;
-        let start = Self::start_with(state_dir, parts);
+        let start = ReviewParts {
+            state_dir,
+            ..*parts
+        }
+        .start();
         start.start_one(ctx, key, resuming);
         View::write(ctx, state_dir, &start.close())
     }
 
-    pub fn sweep_old_guard(
-        round: &mut Round,
-        reads: Option<&dyn GitHost>,
-        writes: Option<&dyn GitHost>,
-    ) {
-        if let (Some(reads), Some(writes)) = (reads, writes) {
-            OldGuard::of(reads, writes).sweep(round);
+    pub fn sweep_old_guard(round: &mut Round, host: Option<&dyn GitHost>) {
+        if let Some(host) = host {
+            OldGuard::of(host).sweep(round);
         }
     }
 

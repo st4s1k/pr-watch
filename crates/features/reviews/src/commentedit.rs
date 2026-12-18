@@ -18,16 +18,14 @@ pub struct CommentEdit<'a> {
     pub repo: &'a Repo,
     pub pr: &'a PrKey,
     pub id: &'a str,
-    pub reads: &'a dyn GitHost,
-    pub writes: &'a dyn GitHost,
+    pub host: &'a dyn GitHost,
 }
 
 pub struct CommentCall<'a> {
     pub repo: &'a Repo,
     pub pr: &'a PrKey,
     pub id: &'a str,
-    pub reads: &'a dyn GitHost,
-    pub writes: &'a dyn GitHost,
+    pub host: &'a dyn GitHost,
 }
 
 pub struct Undoing {
@@ -74,14 +72,14 @@ impl CommentCall<'_> {
             author: by.unwrap_or_default(),
             body,
         };
-        let comments = self.reads.conversation(self.repo, number).map_err(unread)?;
+        let comments = self.host.conversation(self.repo, number).map_err(unread)?;
         if let Some(one) = comments
             .into_iter()
             .find(|one| one.id.to_string() == self.id)
         {
             return Ok(found(false, one.by, one.body));
         }
-        let reviews = self.reads.reviews(self.repo, number).map_err(unread)?;
+        let reviews = self.host.reviews(self.repo, number).map_err(unread)?;
         reviews
             .into_iter()
             .find(|one| one.id.to_string() == self.id)
@@ -96,10 +94,10 @@ impl CommentCall<'_> {
 
     fn write(&self, review: bool, body: &str) -> Wrote {
         if review {
-            self.writes
+            self.host
                 .edit_review(self.repo, self.pr.number(), self.id, body)
         } else {
-            self.writes.edit_comment(self.repo, self.id, body)
+            self.host.edit_comment(self.repo, self.id, body)
         }
     }
 
@@ -126,8 +124,7 @@ impl CommentEdit<'_> {
             repo: self.repo,
             pr: self.pr,
             id: self.id,
-            reads: self.reads,
-            writes: self.writes,
+            host: self.host,
         }
     }
 

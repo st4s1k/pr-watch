@@ -72,7 +72,8 @@ impl MergePress {
     fn approve(lane: &PressLane, request: &Value) -> (u16, Value) {
         let runtime = lane.runtime;
         let parts = &*runtime.parts;
-        let approve = Approve::of(&runtime.state_dir, parts.host_or()).with_account(parts.host());
+        let approve = Approve::of(&runtime.state_dir, parts.host_or())
+            .with_resolve_login(parts.host().is_some());
         let asked = match lane.read(|ctx| approve.ask(ctx, request)) {
             Ok(Ok(asked)) => asked,
             Ok(Err(answer)) => return answer,

@@ -1,8 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
-use prw_core::programs::Programs;
 use prw_types::prkey::PrKey;
-use prw_types::statedir::StateDir;
 use std::process::Child;
 use std::time::Duration;
 
@@ -23,6 +21,7 @@ use crate::lock::{Lock, Off};
 use crate::lockbody::StopCause;
 use crate::lockpost::LockPost;
 use crate::lockqa::Plan;
+use crate::parts::ReviewParts;
 use crate::pass::{Ending, ReviewPass, CARRIED};
 use crate::stops::Stops;
 use crate::view::View;
@@ -40,36 +39,14 @@ pub struct Ask<'a> {
 }
 
 pub struct EndPass<'a> {
-    state_dir: &'a StateDir,
-    reads: &'a dyn GitHost,
-    writes: &'a dyn GitHost,
-    programs: &'a dyn Programs,
-    close: &'a Close<'a>,
-    account: Option<&'a dyn GitHost>,
+    pub(crate) parts: ReviewParts<'a>,
+    pub(crate) host: &'a dyn GitHost,
+    pub(crate) close: &'a Close<'a>,
 }
 
 impl<'a> EndPass<'a> {
-    pub fn new(
-        state_dir: &'a StateDir,
-        reads: &'a dyn GitHost,
-        writes: &'a dyn GitHost,
-        programs: &'a dyn Programs,
-        close: &'a Close<'a>,
-    ) -> Self {
-        Self {
-            state_dir,
-            reads,
-            writes,
-            programs,
-            close,
-            account: None,
-        }
-    }
-
-    #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
-        self.account = account;
-        self
+    pub fn of(parts: ReviewParts<'a>, host: &'a dyn GitHost, close: &'a Close<'a>) -> Self {
+        Self { parts, host, close }
     }
 
     fn answer_within() -> Duration {
@@ -103,6 +80,7 @@ impl<'a> EndPass<'a> {
         )));
         }
         if !ask.no_mark {
+            let state_dir = self.parts.state_dir;
             let plan = Plan::load(ctx.conn, &key)?;
             if plan.questions.is_empty() && plan.limits.is_empty() {
                 return Err(refused(
@@ -110,7 +88,7 @@ impl<'a> EndPass<'a> {
                 ));
             }
             if let Some(why) =
-                Level::of_pr(ctx.conn, self.state_dir, &key, &claim.author).refuses(ask.verdict)
+                Level::of_pr(ctx.conn, state_dir, &key, &claim.author).refuses(ask.verdict)
             {
                 return Err(refused(why));
             }
@@ -194,7 +172,7 @@ impl<'a> EndPass<'a> {
     }
 
     fn only_existing(&self, pr: &PrKey, repo: &Repo) -> bool {
-        self.reads.threads(repo, pr.number()).is_ok_and(|threads| {
+        self.host.threads(repo, pr.number()).is_ok_and(|threads| {
             Thread::only_existing(
                 &threads,
                 repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
@@ -209,9 +187,10 @@ impl<'a> EndPass<'a> {
             pr.repo().to_string(),
             pr.number().to_string(),
             "--state-dir".to_string(),
-            self.state_dir.to_string_lossy().into_owned(),
+            self.parts.state_dir.to_string_lossy().into_owned(),
         ];
-        self.programs
+        self.parts
+            .programs
             .prw(Tool::PrWatch, &args)
             .map_err(|why| usage(format!("the posting cannot start: {why}")))
     }
@@ -261,11 +240,11 @@ impl<'a> EndPass<'a> {
                     .or_log("fail receipt");
             }
         }
-        View::write(ctx, self.state_dir, self.close)
+        View::write(ctx, self.parts.state_dir, self.close)
     }
 
     pub fn resume(&self, ctx: &mut Ctx) {
-        let settings = Settings::of(self.state_dir);
+        let settings = Settings::of(self.parts.state_dir);
         for key in ReviewPass::free_in(ctx, "ending").unwrap_or_default() {
             let stuck = ReviewPass::of(&key)
                 .ending(ctx)
@@ -279,7 +258,7 @@ impl<'a> EndPass<'a> {
                 stuck,
                 pr_key
                     .repo_name()
-                    .and_then(|name| settings.repo_with_login(&name, self.account)),
+                    .and_then(|name| settings.repo_with_login(&name, self.parts.account())),
             ) {
                 self.finish(ctx, &repo, &pr_key)
                     .or_log("finish abandoned review");
@@ -297,8 +276,8 @@ impl<'a> EndPass<'a> {
         ending: &mut Ending,
     ) -> Result<Option<StopCause>, Error> {
         let key = pr.to_string();
-        let facts = self.reads.facts(repo, pr.number())?;
-        let level = Level::of_pr(ctx.conn, self.state_dir, &key, &claim.author);
+        let facts = self.host.facts(repo, pr.number())?;
+        let level = Level::of_pr(ctx.conn, self.parts.state_dir, &key, &claim.author);
         let early = ask.no_mark.then(|| {
             if facts.head.as_str() == claim.head {
                 StopCause::Unknown
@@ -319,7 +298,7 @@ impl<'a> EndPass<'a> {
                             .flatten(),
                     )
                 };
-                LockPost::new(self.state_dir, self.reads, self.writes)
+                LockPost::new(self.parts.state_dir, self.host)
                     .take_off(&held, ctx.conn, repo, pr, ctx.now, off)?;
             }
             ending.receipt(ctx, &key, PassEvent::LockOff, "lock off")?;
@@ -365,13 +344,13 @@ impl<'a> EndPass<'a> {
     }
 
     fn off_default_base(&self, repo: &Repo, pr: &PrKey) -> bool {
-        self.reads
+        self.host
             .facts(repo, pr.number())
             .is_ok_and(|facts| !facts.to_default())
     }
 
     fn threads_or_none(&self, repo: &Repo, pr: &PrKey) -> Vec<Thread> {
-        self.reads.threads(repo, pr.number()).unwrap_or_default()
+        self.host.threads(repo, pr.number()).unwrap_or_default()
     }
 
     fn holds_approval(note: Option<&str>, threads: &[Thread]) -> bool {
@@ -405,13 +384,13 @@ impl<'a> EndPass<'a> {
     ) -> Result<bool, Error> {
         let head = &facts.head;
         let key = &pr.to_string();
-        let level = Level::of_pr(ctx.conn, self.state_dir, key, &claim.author);
+        let level = Level::of_pr(ctx.conn, self.parts.state_dir, key, &claim.author);
         let (event, body) = match ask.verdict.as_str() {
             "comment" => (
                 ReviewEvent::Comment,
                 Self::note_body(
                     head.as_str(),
-                    &self.reads.threads(repo, pr.number())?,
+                    &self.host.threads(repo, pr.number())?,
                     repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
                     ask.note.as_deref().unwrap_or(""),
                 ),
@@ -425,15 +404,14 @@ impl<'a> EndPass<'a> {
         };
         let old = Triage::get(ctx.conn, key)?;
         let wrote = match event {
-            ReviewEvent::Approve => self.writes.approve(repo, pr.number(), head),
+            ReviewEvent::Approve => self.host.approve(repo, pr.number(), head),
             ReviewEvent::RequestChanges | ReviewEvent::Comment => {
-                self.writes
-                    .review(repo, pr.number(), event, head, &body, &[])
+                self.host.review(repo, pr.number(), event, head, &body, &[])
             }
         };
         let id = Self::found_if_unsure(wrote, || {
             let first = body.lines().next().unwrap_or_default();
-            let reviews = self.reads.reviews(repo, pr.number()).ok()?;
+            let reviews = self.host.reviews(repo, pr.number()).ok()?;
             let me = repo.me.as_ref().map_or("", prw_types::GitLogin::as_str);
             Self::newest(
                 reviews
@@ -451,14 +429,14 @@ impl<'a> EndPass<'a> {
         if carried {
             let triage = Triage { id, review: true };
             triage.put(ctx.conn, key)?;
-            triage.replace(old, repo, pr, self.writes);
+            triage.replace(old, repo, pr, self.host);
         }
         let clean = carried
             && !level.comments_only()
             && !Self::holds_approval(ask.note.as_deref(), &self.threads_or_none(repo, pr));
         let restored = clean && Claim::dropped(ctx.conn, key)?.as_deref() == Some(head.as_str());
         if restored {
-            self.writes.approve(repo, pr.number(), head).landed()?;
+            self.host.approve(repo, pr.number(), head).landed()?;
         }
         let offer = (clean && !restored).then_some(head.as_str());
         if clean || event == ReviewEvent::Approve {
@@ -571,13 +549,13 @@ impl<'a> EndPass<'a> {
         let old = Triage::get(ctx.conn, key)?;
         let body = Self::note_body(
             head,
-            &self.reads.threads(repo, pr.number())?,
+            &self.host.threads(repo, pr.number())?,
             repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
             text,
         );
-        let id = Self::found_if_unsure(self.writes.note(repo, pr.number(), &body), || {
+        let id = Self::found_if_unsure(self.host.note(repo, pr.number(), &body), || {
             let first = body.lines().next().unwrap_or_default();
-            let notes = self.reads.conversation(repo, pr.number()).ok()?;
+            let notes = self.host.conversation(repo, pr.number()).ok()?;
             let me = repo.me.as_ref().map_or("", prw_types::GitLogin::as_str);
             Self::newest(
                 notes
@@ -588,7 +566,7 @@ impl<'a> EndPass<'a> {
         })?;
         let triage = Triage { id, review: false };
         triage.put(ctx.conn, key)?;
-        triage.replace(old, repo, pr, self.writes);
+        triage.replace(old, repo, pr, self.host);
         Ok(())
     }
 }

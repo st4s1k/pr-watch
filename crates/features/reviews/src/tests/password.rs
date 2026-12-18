@@ -1,3 +1,5 @@
+use crate::parts::ReviewParts;
+use crate::sessionworld::Mocks;
 use prw_action::action::{Pass, PassMove};
 use prw_action::wire::Args;
 use prw_core::config::Settings;
@@ -92,13 +94,18 @@ impl World {
         let state_dir = StateDir::new(&self.dir);
         let raw: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
         let args = Args::parse(&raw).unwrap();
-        let parts = PassParts {
+        let mocks = Mocks::default();
+        let parts = ReviewParts {
             state_dir: &state_dir,
+            host: Some(&self.host),
+            git: None,
+            board: Some(&self.board),
             sessions: &self.sessions,
             programs: &self.programs,
-            host: Ok(&self.host),
-            git: Err("no git"),
-            board: &self.board,
+            claude: &mocks.claude,
+            notifier: &mocks.notifier,
+            resolve_login: true,
+            include_mine: false,
         };
         let mut ctx = Ctx {
             conn: &mut self.conn,
@@ -114,7 +121,7 @@ impl World {
                 rebase: false,
             },
         };
-        PassWord::of(parts, &args).run(&mut ctx, Ok(said))
+        PassWord::of(parts, None, Some("no git"), &args).run(&mut ctx, Ok(said))
     }
 }
 

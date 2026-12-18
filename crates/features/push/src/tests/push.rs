@@ -386,7 +386,7 @@ fn a_git_error_when_checking_staged_does_not_amend_or_push() {
         .returning(|_| Err(Failed::Said("index locked".into())));
     git.expect_amend().never();
     git.expect_push_leased().never();
-    let said = quietly(&mut world, &git);
+    let said = quietly(&mut world, git);
     let why = said.err().map(|why| why.line).unwrap_or_default();
     assert!(why.contains("index locked"), "{why}");
 }

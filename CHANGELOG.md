@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Push, rebase, merge, fix, and reviews pass one bundle of tools
+
+- **Changed** Nothing changes for you. Five workflow steps now pass their shared tools as one bundle instead of separate fields.
+
 ### Compact menu bar popover with three quick switches and a power footer
 
 - **Changed** The menu bar popover puts the status dot and age on line 1 beside the interval pill and `Check now`. Outside working hours, the pill shows the moon icon and `until HH:MM`. Longer status messages wrap in full on a line below.

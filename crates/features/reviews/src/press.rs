@@ -1,12 +1,6 @@
-use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
 use prw_core::session::Kind;
-use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -26,6 +20,7 @@ use crate::holds::Hold;
 use crate::hung::Hung;
 use crate::lockbody::StopCause;
 use crate::mine::PrivateReview;
+use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::prautoset::PrAutoSet;
 use crate::queue::Entry;
@@ -77,34 +72,10 @@ pub struct Press<'a> {
 }
 
 impl<'a> Press<'a> {
-    pub fn of(
-        state_dir: &'a StateDir,
-        sessions: &'a dyn Sessions,
-        programs: &'a dyn Programs,
-        link: &'a dyn Provider,
-        notifier: &'a dyn Notifier,
-    ) -> Self {
+    pub fn of(parts: ReviewParts<'a>) -> Self {
         Self {
-            start: Start::of(state_dir, sessions, programs, link, notifier),
+            start: Start::of(parts),
         }
-    }
-
-    #[must_use]
-    pub fn with_github(
-        mut self,
-        reads: &'a dyn GitHost,
-        writes: &'a dyn GitHost,
-        branches: &'a dyn GitHost,
-        git: Option<&'a dyn Git>,
-    ) -> Self {
-        self.start = self.start.with_github(reads, writes, branches, git);
-        self
-    }
-
-    #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
-        self.start = self.start.with_account(account);
-        self
     }
 
     pub fn quiet(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
@@ -157,7 +128,7 @@ impl<'a> Press<'a> {
     }
 
     pub fn auto(&self, ctx: &mut Ctx, pr: &PrKey, on: bool) -> Said {
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let at = match Self::target(ctx, state_dir, pr) {
             Ok(at) => at,
             Err(said) => return said,
@@ -192,7 +163,7 @@ impl<'a> Press<'a> {
     }
 
     pub fn now(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let on = match Self::target(ctx, state_dir, pr) {
             Ok(on) => on,
             Err(said) => return said,
@@ -269,7 +240,7 @@ impl<'a> Press<'a> {
     }
 
     fn front(&self, ctx: &mut Ctx, key: &str, toast: &str) -> Said {
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let close = self.start.close();
         let at = |ctx: &Ctx| {
             ReviewPass::of(key)
@@ -337,7 +308,7 @@ impl<'a> Press<'a> {
     }
 
     fn busy_answer(&self, ctx: &mut Ctx, key: &str, how: &str) -> Result<String, Error> {
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let queue = Start::queue_of(ctx, key);
         match how {
             "pause" => {
@@ -415,7 +386,7 @@ impl<'a> Press<'a> {
     }
 
     pub fn pause(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let on = match Self::target(ctx, state_dir, pr) {
             Ok(on) => on,
             Err(said) => return said,
@@ -439,7 +410,7 @@ impl<'a> Press<'a> {
     }
 
     pub fn resume(&self, ctx: &mut Ctx, pr: &PrKey, force: bool) -> Said {
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let close = self.start.close();
         let on = match Self::target(ctx, state_dir, pr) {
             Ok(on) => on,
@@ -573,7 +544,7 @@ impl<'a> Press<'a> {
     }
 
     pub fn stop(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let (key, toast) = match Self::named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
@@ -600,11 +571,13 @@ impl<'a> Press<'a> {
             "queued" => ReviewPass::of(&key)
                 .advance(ctx, PassEvent::Drop, Who::App)
                 .and_then(|_| ReviewPass::of(&key).stopped_on(ctx)),
-            "running" | "paused" | "ending" => {
-                Hung::of(state_dir, self.start.sessions, self.start.programs)
-                    .end_running(ctx, &key, PassEvent::Stop, Who::You, StopCause::StopPressed)
-                    .map(|_| ())
-            }
+            "running" | "paused" | "ending" => Hung::of(
+                state_dir,
+                self.start.parts.sessions,
+                self.start.parts.programs,
+            )
+            .end_running(ctx, &key, PassEvent::Stop, Who::You, StopCause::StopPressed)
+            .map(|_| ()),
             _ => return Self::failed(&toast, "no review to stop"),
         };
         let cleaned = ended
@@ -634,7 +607,7 @@ impl<'a> Press<'a> {
     }
 
     pub fn close(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let (key, toast) = match Self::named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
@@ -651,8 +624,12 @@ impl<'a> Press<'a> {
             .filter(|session| session.kind == Kind::Review);
         match session {
             Some(session) => {
-                match End::of(state_dir, self.start.sessions, self.start.programs)
-                    .close(ctx.conn, &session)
+                match End::of(
+                    state_dir,
+                    self.start.parts.sessions,
+                    self.start.parts.programs,
+                )
+                .close(ctx.conn, &session)
                 {
                     Ok(()) => Said::new(true, format!("{toast}: its session is closed")),
                     Err(why) => Self::failed(&toast, why),
@@ -663,7 +640,7 @@ impl<'a> Press<'a> {
     }
 
     pub fn busy(&self, ctx: &mut Ctx, pr: &PrKey, how: &str, always: bool) -> Said {
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let on = match Self::target(ctx, state_dir, pr) {
             Ok(on) => on,
             Err(said) => return said,
@@ -706,7 +683,7 @@ impl<'a> Press<'a> {
                 entry.put(ctx.conn, key).or_log("review queue order");
             }
         }
-        View::write(ctx, self.start.state_dir, &self.start.close()).or_log("review view");
+        View::write(ctx, self.start.parts.state_dir, &self.start.close()).or_log("review view");
         if reset {
             return Said::new(true, "Queue back to the automatic order");
         }
@@ -731,7 +708,11 @@ impl<'a> Press<'a> {
             .into_iter()
             .filter(|(key, _)| queued.contains(key))
             .collect();
-        Entry::in_order(entries, ctx.now, Rules::read(self.start.state_dir).max_wait)
+        Entry::in_order(
+            entries,
+            ctx.now,
+            Rules::read(self.start.parts.state_dir).max_wait,
+        )
     }
 
     fn set_at_once(state_dir: &StateDir, queue: &str, n: u64) -> Result<(), Error> {
@@ -752,7 +733,7 @@ impl<'a> Press<'a> {
         let Some(n) = n.filter(|n| (1..=rules::MOST).contains(n)) else {
             return Said::no(format!("workers are 1 to {}", rules::MOST));
         };
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let now = Rules::at_once(state_dir, queue) as u64;
         if n > now && !ack {
             let title = format!("Add another {worker} worker?");
@@ -784,12 +765,12 @@ impl<'a> Press<'a> {
         let close = self.start.close();
         self.start
             .next(ctx)
-            .and_then(|()| View::write(ctx, self.start.state_dir, &close))
+            .and_then(|()| View::write(ctx, self.start.parts.state_dir, &close))
             .or_log("next review pass");
     }
 
     fn question(&self, ctx: &Ctx, key: &str) -> Result<Value, Failure> {
-        let state_dir = self.start.state_dir;
+        let state_dir = self.start.parts.state_dir;
         let queue = Start::queue_of(ctx, key);
         let n = Rules::at_once(state_dir, queue);
         let pr_key: PrKey = key.parse()?;

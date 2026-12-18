@@ -18,13 +18,12 @@ const GONE: &str = "the Stale-main guard left pr-watch";
 const SOURCE: &str = "guard";
 
 pub(crate) struct OldGuard<'a> {
-    reads: &'a dyn GitHost,
-    writes: &'a dyn GitHost,
+    host: &'a dyn GitHost,
 }
 
 impl<'a> OldGuard<'a> {
-    pub(crate) fn of(reads: &'a dyn GitHost, writes: &'a dyn GitHost) -> Self {
-        Self { reads, writes }
+    pub(crate) fn of(host: &'a dyn GitHost) -> Self {
+        Self { host }
     }
 
     fn file(state_dir: &StateDir) -> std::path::PathBuf {
@@ -180,12 +179,12 @@ impl<'a> OldGuard<'a> {
     fn tidy(&self, repo: &Repo, number: prw_types::PrNumber) -> Result<bool, Error> {
         let at = format!("{} PR {number}", repo.name);
         let (released, waits) = Self::holds(
-            &self.reads.reviews(repo, number)?,
+            &self.host.reviews(repo, number)?,
             repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
         );
         if !released.is_empty() {
             for id in &released {
-                self.writes
+                self.host
                     .dismiss(repo, number, &id.to_string(), &format!("released: {GONE}"))
                     .landed()?;
             }
@@ -195,13 +194,13 @@ impl<'a> OldGuard<'a> {
                 ids.join(", ")
             ));
         }
-        let found = self.reads.posted(repo, number)?;
+        let found = self.host.posted(repo, number)?;
         let folds = Self::stale(
             &found,
             repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
         );
         for (id, _) in &folds {
-            self.writes.minimize(repo, id).landed()?;
+            self.host.minimize(repo, id).landed()?;
         }
         if !folds.is_empty() {
             let kinds: Vec<&str> = folds.iter().map(|(_, kind)| *kind).collect();

@@ -53,15 +53,14 @@ fn picture(number: u64, mine: bool) -> Picture {
     }
 }
 
-fn listed(reads: &mut MockGitHost, number: u64, reviews: Vec<HostReview>) {
-    reads
-        .expect_reviews()
+fn listed(host: &mut MockGitHost, number: u64, reviews: Vec<HostReview>) {
+    host.expect_reviews()
         .withf(move |_, asked| *asked == prw_types::PrNumber::new(number))
         .returning(move |_, _| Ok(reviews.clone()));
 }
 
-fn nodes(reads: &mut MockGitHost, reviews: Vec<Post>) {
-    reads.expect_posted().returning(move |_, _| {
+fn nodes(host: &mut MockGitHost, reviews: Vec<Post>) {
+    host.expect_posted().returning(move |_, _| {
         Ok(Posted {
             reviews: reviews.clone(),
             comments: Vec::new(),
@@ -69,9 +68,8 @@ fn nodes(reads: &mut MockGitHost, reviews: Vec<Post>) {
     });
 }
 
-fn dismissed(writes: &mut MockGitHost, number: u64, id: &'static str) {
-    writes
-        .expect_dismiss()
+fn dismissed(host: &mut MockGitHost, number: u64, id: &'static str) {
+    host.expect_dismiss()
         .withf(move |_, asked, review, message| {
             *asked == prw_types::PrNumber::new(number)
                 && review == id
@@ -109,16 +107,15 @@ fn sweep(world: &mut World, guard: &OldGuard, found: &mut Vec<Picture>) {
 #[test]
 fn the_first_check_releases_a_standing_hold_folds_it_away_and_does_it_once() {
     let mut world = World::new("old-guard-once");
-    let (mut reads, mut writes) = (MockGitHost::new(), MockGitHost::new());
-    listed(&mut reads, 80, vec![rest(8002, "me", 1, STALE)]);
-    nodes(&mut reads, vec![node(8002, "DISMISSED", STALE)]);
-    dismissed(&mut writes, 80, "8002");
-    writes
-        .expect_minimize()
+    let mut host = MockGitHost::new();
+    listed(&mut host, 80, vec![rest(8002, "me", 1, STALE)]);
+    nodes(&mut host, vec![node(8002, "DISMISSED", STALE)]);
+    dismissed(&mut host, 80, "8002");
+    host.expect_minimize()
         .withf(|_, id| id == "PRR_8002")
         .times(1)
         .returning(|_, _| Wrote::Done(String::new()));
-    let guard = OldGuard::of(&reads, &writes);
+    let guard = OldGuard::of(&host);
     let mut found = vec![picture(80, true)];
     let ((), said) = log::captured(|| sweep(&mut world, &guard, &mut found));
     assert!(
@@ -137,22 +134,22 @@ fn the_first_check_releases_a_standing_hold_folds_it_away_and_does_it_once() {
 #[test]
 fn it_dismisses_only_the_guards_own_standing_hold() {
     let mut world = World::new("old-guard-own");
-    let (mut reads, mut writes) = (MockGitHost::new(), MockGitHost::new());
-    listed(&mut reads, 80, vec![rest(8001, "me", 1, STALE)]);
+    let mut host = MockGitHost::new();
+    listed(&mut host, 80, vec![rest(8001, "me", 1, STALE)]);
     listed(
-        &mut reads,
+        &mut host,
         83,
         vec![rest(8301, "me", 1, FINDING), rest(8302, "me", 2, STALE)],
     );
     listed(
-        &mut reads,
+        &mut host,
         84,
         vec![rest(8401, "me", 1, STALE), rest(8402, "me", 2, LOCK)],
     );
-    listed(&mut reads, 85, vec![rest(8501, "me", 1, FINDING)]);
-    nodes(&mut reads, Vec::new());
-    dismissed(&mut writes, 80, "8001");
-    let guard = OldGuard::of(&reads, &writes);
+    listed(&mut host, 85, vec![rest(8501, "me", 1, FINDING)]);
+    nodes(&mut host, Vec::new());
+    dismissed(&mut host, 80, "8001");
+    let guard = OldGuard::of(&host);
     let mut found = vec![
         picture(80, true),
         picture(82, false),

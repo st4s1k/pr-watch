@@ -9,6 +9,7 @@ use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_store::store::Db;
+use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -154,8 +155,7 @@ struct World {
     dir: PathBuf,
     conn: Db,
     reg: Registry,
-    reads: MockGitHost,
-    writes: MockGitHost,
+    host: MockGitHost,
     programs: MockPrograms,
     sessions: MockSessions,
 }
@@ -176,8 +176,7 @@ impl World {
             dir,
             conn,
             reg,
-            reads: MockGitHost::new(),
-            writes: MockGitHost::new(),
+            host: MockGitHost::new(),
             programs: MockPrograms::new(),
             sessions: Self::sessions(),
         };
@@ -233,7 +232,7 @@ impl World {
 
     fn facts(&mut self, head: &str, base: &str) {
         let (head, base) = (head.to_string(), base.to_string());
-        self.reads.expect_facts().returning(move |_, _| {
+        self.host.expect_facts().returning(move |_, _| {
             Ok(Facts {
                 open: true,
                 head: head.parse().unwrap(),
@@ -254,17 +253,17 @@ impl World {
     }
 
     fn no_threads(&mut self) {
-        self.reads.expect_threads().returning(|_, _| Ok(vec![]));
+        self.host.expect_threads().returning(|_, _| Ok(vec![]));
     }
 
     fn lock_comes_off(&mut self) {
-        self.reads.expect_review_off().returning(|_, _, _| false);
-        self.writes
+        self.host.expect_review_off().returning(|_, _, _| false);
+        self.host
             .expect_edit_review()
             .withf(|_, _, id, _| id == "9001")
             .times(1)
             .returning(|_, _, _, _| Wrote::Done("9001".into()));
-        self.writes
+        self.host
             .expect_dismiss()
             .withf(|_, _, id, _| id == "9001")
             .times(1)
@@ -281,14 +280,13 @@ impl World {
 
     fn run<T>(&mut self, act: impl FnOnce(&EndPass, &mut Ctx) -> T) -> T {
         let state_dir = StateDir::new(&self.dir);
+        let mocks = crate::sessionworld::Mocks::default();
         let close = Close::of(&state_dir, &self.sessions, &self.programs);
-        let end = EndPass::new(
-            &state_dir,
-            &self.reads,
-            &self.writes,
-            &self.programs,
-            &close,
-        );
+        let parts = ReviewParts {
+            host: Some(&self.host),
+            ..mocks.reviews(&state_dir, &self.sessions, &self.programs)
+        };
+        let end = parts.end_pass(&self.host, &close);
         let mut ctx = Ctx {
             conn: &mut self.conn,
             state_dir: &state_dir,
@@ -379,7 +377,7 @@ fn an_approval_off_the_default_branch_is_refused_and_nothing_starts() {
 fn a_request_when_every_open_finding_is_already_there_is_refused() {
     let mut w = World::new();
     w.full();
-    w.reads.expect_threads().returning(|_, _| {
+    w.host.expect_threads().returning(|_, _| {
         Ok(vec![Thread {
             comments: vec![("me".into(), format!("{}Drop this.", Thread::EXISTING))],
             ..thread("a", false)
@@ -420,7 +418,7 @@ fn a_comment_end_posts_one_verdict_takes_the_lock_off_and_marks_the_head() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
-    w.writes
+    w.host
         .expect_review()
         .withf(|_, number, event, head, body, inline| {
             *number == prw_types::PrNumber::new(301)
@@ -460,11 +458,11 @@ fn a_comment_review_that_timed_out_but_landed_is_found_and_not_posted_twice() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Unsure(Why("timed out".into())));
-    w.reads.expect_reviews().returning(|_, _| {
+    w.host.expect_reviews().returning(|_, _| {
         Ok(vec![HostReview {
             id: 5503,
             by: Some("me".into()),
@@ -495,11 +493,11 @@ fn a_triage_from_an_earlier_pass_is_folded_once_when_the_next_one_lands() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
-    w.writes
+    w.host
         .expect_hide_review()
         .withf(|_, number, id| *number == prw_types::PrNumber::new(301) && id == "4400")
         .times(1)
@@ -521,11 +519,11 @@ fn a_deleted_old_triage_note_does_not_fail_the_end() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
-    w.writes
+    w.host
         .expect_delete_comment()
         .withf(|_, id| id == "7001")
         .times(1)
@@ -546,22 +544,26 @@ fn resume_finishes_stuck_end_pass_without_me_in_config() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
-    w.writes
+    w.host
         .expect_review()
         .withf(|repo, _, _, _, _, _| {
             repo.me.as_ref().map(prw_types::GitLogin::as_str) == Some("me")
         })
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
-    let mut account = MockGitHost::new();
-    account
+    w.host
         .expect_login()
         .withf(|host| host == "github.com")
         .returning(|_| Ok("me".parse().unwrap()));
     let state_dir = StateDir::new(&w.dir);
+    let mocks = crate::sessionworld::Mocks::default();
     let close = Close::of(&state_dir, &w.sessions, &w.programs);
-    let end = EndPass::new(&state_dir, &w.reads, &w.writes, &w.programs, &close)
-        .with_account(Some(&account));
+    let parts = ReviewParts {
+        host: Some(&w.host),
+        resolve_login: true,
+        ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
+    };
+    let end = parts.end_pass(&w.host, &close);
     let mut ctx = Ctx {
         conn: &mut w.conn,
         state_dir: &state_dir,
@@ -588,7 +590,7 @@ fn a_clean_full_pass_off_the_default_base_offers() {
     w.facts("a000301", "release");
     w.no_threads();
     w.lock_comes_off();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
@@ -645,11 +647,11 @@ fn a_clean_rereview_on_the_same_head_restores_the_dropped_approval() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
-    w.writes
+    w.host
         .expect_approve()
         .withf(|_, number, head| {
             *number == prw_types::PrNumber::new(301) && head.as_str() == "a000301"
@@ -691,7 +693,7 @@ fn a_rereview_with_findings_holding_approval_keeps_the_dropped_approval() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
@@ -717,7 +719,7 @@ fn a_clean_rereview_on_a_moved_head_does_not_restore_the_dropped_approval() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
@@ -727,4 +729,60 @@ fn a_clean_rereview_on_a_moved_head_does_not_restore_the_dropped_approval() {
         Claim::offered(&w.conn, KEY).unwrap(),
         Some("a000301".into())
     );
+}
+
+#[test]
+fn login_resolution_follows_account_presence() {
+    for (host_name, resolve_login) in [
+        ("rv-end-no-acc.example.test", false),
+        ("rv-end-with-acc.example.test", true),
+    ] {
+        let mut w = World::new();
+        std::fs::write(
+            StateDir::new(&w.dir).config(),
+            format!(r#"{{"repos": [{{"repo": "acme/orders", "name": "orders", "host": "{host_name}"}}]}}"#),
+        )
+        .unwrap();
+        w.asked();
+        w.facts("a000301", "main");
+        w.no_threads();
+        w.lock_comes_off();
+        w.host
+            .expect_review()
+            .times(1)
+            .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+        if resolve_login {
+            w.host
+                .expect_login()
+                .withf(move |h| h == host_name)
+                .times(1)
+                .returning(|_| Ok("me".parse().unwrap()));
+        } else {
+            w.host.expect_login().never();
+        }
+        let state_dir = StateDir::new(&w.dir);
+        let mocks = crate::sessionworld::Mocks::default();
+        let close = Close::of(&state_dir, &w.sessions, &w.programs);
+        let parts = ReviewParts {
+            host: Some(&w.host),
+            resolve_login,
+            ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
+        };
+        let end = parts.end_pass(&w.host, &close);
+        let mut ctx = Ctx {
+            conn: &mut w.conn,
+            state_dir: &state_dir,
+            reg: &w.reg,
+            now: NOW + ABANDONED + 10,
+            auto_work: prw_store::check::AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: prw_store::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+        };
+        end.resume(&mut ctx);
+    }
 }

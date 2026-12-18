@@ -18,34 +18,31 @@ use crate::view::View;
 
 pub struct ShortPost<'a> {
     pub(crate) state_dir: &'a StateDir,
-    account: Option<&'a dyn GitHost>,
-    writes: Option<&'a dyn GitHost>,
-    close: &'a Close<'a>,
+    pub(crate) host: Option<&'a dyn GitHost>,
+    pub(crate) close: &'a Close<'a>,
 }
 
 impl<'a> ShortPost<'a> {
     pub fn of(
         state_dir: &'a StateDir,
-        account: Option<&'a dyn GitHost>,
-        writes: Option<&'a dyn GitHost>,
+        host: Option<&'a dyn GitHost>,
         close: &'a Close<'a>,
     ) -> Self {
         Self {
             state_dir,
-            account,
-            writes,
+            host,
             close,
         }
     }
 
     fn posts_as_you(&self, repo: &Repo) -> Option<&'a dyn GitHost> {
-        let account = self.account?;
+        let host = self.host?;
         let login = prw_errors::Login {
             state_dir: self.state_dir,
             repo,
-            account,
+            account: host,
         };
-        self.writes.filter(|_| login.confirmed())
+        login.confirmed().then_some(host)
     }
 
     pub(crate) fn replace(

@@ -186,8 +186,7 @@ impl PushWords<'_> {
             repo: &repo,
             pr: &pr,
             id,
-            reads: adapters.host_or().map_err(usage)?,
-            writes: adapters.host_or().map_err(usage)?,
+            host: adapters.host_or().map_err(usage)?,
         }
         .edit(&body)?;
         done.show(&mut conn, self.app.state_dir(), &caller)

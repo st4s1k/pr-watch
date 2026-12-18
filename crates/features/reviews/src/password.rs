@@ -4,10 +4,7 @@ use prw_core::cli::pick::Pick;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
-use prw_core::programs::Programs;
 use prw_core::session::Kind;
-use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
 use prw_pr::forreview::ForReview;
 use prw_sessions::record::Record;
@@ -15,35 +12,49 @@ use prw_store::signedin::SignedIn;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
-use prw_types::statedir::StateDir;
 
 use crate::checkspass::ChecksPass;
 use crate::closes::Close;
 use crate::conflictpass::ConflictPass;
 use crate::endpass::{Ask, EndPass};
 use crate::lockqa::Plan;
-use crate::mine::PrivateReview;
+use crate::parts::ReviewParts;
 use crate::session::{Beat, SessionWords};
 use crate::settle::Settle;
 use crate::shortpost::ShortPost;
 
-pub struct PassParts<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub host: Result<&'a dyn GitHost, &'a str>,
-    pub git: Result<&'a dyn Git, &'a str>,
-    pub board: &'a dyn TicketBoard,
-}
-
 pub struct PassWord<'a> {
-    parts: PassParts<'a>,
+    parts: ReviewParts<'a>,
+    host_err: Option<&'a str>,
+    git_err: Option<&'a str>,
     args: &'a Args,
 }
 
 impl<'a> PassWord<'a> {
-    pub fn of(parts: PassParts<'a>, args: &'a Args) -> Self {
-        Self { parts, args }
+    pub fn of(
+        parts: ReviewParts<'a>,
+        host_err: Option<&'a str>,
+        git_err: Option<&'a str>,
+        args: &'a Args,
+    ) -> Self {
+        Self {
+            parts,
+            host_err,
+            git_err,
+            args,
+        }
+    }
+
+    fn host(&self) -> Result<&'a dyn GitHost, Failure> {
+        self.parts
+            .host
+            .ok_or_else(|| refused(self.host_err.unwrap_or("GitHub is not configured")))
+    }
+
+    fn git(&self) -> Result<&'a dyn Git, Failure> {
+        self.parts
+            .git
+            .ok_or_else(|| refused(self.git_err.unwrap_or("git is not installed")))
     }
 
     pub(crate) fn watched(&self, ctx: &Ctx, name: &str) -> Result<Repo, Failure> {
@@ -52,7 +63,7 @@ impl<'a> PassWord<'a> {
             .map(|repo| {
                 SignedIn {
                     conn: Some(&*ctx.conn),
-                    account: self.parts.host.ok(),
+                    account: self.parts.account(),
                 }
                 .named(repo, ctx.now)
             })
@@ -60,31 +71,21 @@ impl<'a> PassWord<'a> {
     }
 
     fn words<'g>(&'g self, close: &'g Close<'g>) -> Result<SessionWords<'g>, Failure> {
-        self.reading(None, close)
-    }
-
-    fn reading<'g>(
-        &'g self,
-        git: Option<&'g dyn Git>,
-        close: &'g Close<'g>,
-    ) -> Result<SessionWords<'g>, Failure> {
-        let p = &self.parts;
-        let host = p.host.map_err(refused)?;
-        Ok(
-            SessionWords::new(p.state_dir, host, host, host, git, p.programs, close)
-                .with_account(p.host.ok()),
-        )
+        let host = self.host()?;
+        Ok(ReviewParts {
+            git: None,
+            ..self.parts
+        }
+        .session_words(host, close))
     }
 
     fn end<'g>(&'g self, close: &'g Close<'g>) -> Result<EndPass<'g>, Failure> {
-        let p = &self.parts;
-        let host = p.host.map_err(refused)?;
-        Ok(EndPass::new(p.state_dir, host, host, p.programs, close).with_account(p.host.ok()))
+        let host = self.host()?;
+        Ok(self.parts.end_pass(host, close))
     }
 
     fn short_post<'g>(&'g self, close: &'g Close<'g>) -> ShortPost<'g> {
-        let p = &self.parts;
-        ShortPost::of(p.state_dir, p.host.ok(), p.host.ok(), close)
+        self.parts.short_post(close)
     }
 
     fn session_record(
@@ -186,8 +187,14 @@ impl<'a> PassWord<'a> {
                 args.has("--full"),
             ),
             PassMove::StartPass => {
-                self.reading(p.git.ok(), close)?
-                    .start_pass(ctx, repo, pr, id, args.has("--full"))
+                let host = self.host()?;
+                self.parts.session_words(host, close).start_pass(
+                    ctx,
+                    repo,
+                    pr,
+                    id,
+                    args.has("--full"),
+                )
             }
             PassMove::Heartbeat => self.words(close)?.heartbeat(
                 ctx,
@@ -219,8 +226,8 @@ impl<'a> PassWord<'a> {
                 self.private(ctx, pr, id, &step, close)
             }
             PassMove::ConflictStart => {
-                let git = p.git.map_err(refused)?;
-                let branches = p.host.map_err(refused)?;
+                let git = self.git()?;
+                let branches = self.host()?;
                 ConflictPass::of(p.state_dir, git, branches).start(ctx, repo, pr, id)
             }
             PassMove::ConflictEnd => {
@@ -248,13 +255,7 @@ impl<'a> PassWord<'a> {
         close: &Close,
     ) -> Reply {
         let p = &self.parts;
-        let review = PrivateReview::of(
-            p.state_dir,
-            p.host.ok(),
-            p.git.ok(),
-            p.board.signed_in().then_some(p.board),
-            close,
-        );
+        let review = p.private(close);
         let key = pr.to_string();
         if matches!(step, PassMove::SelfStart) {
             return review.start(ctx, &key, id, |conn, ticket, repo| {

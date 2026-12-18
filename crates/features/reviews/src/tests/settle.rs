@@ -187,11 +187,8 @@ fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
 #[test]
 fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     use crate::sessionworld::{World as ReviewWorld, KEY, NOW};
-    use prw_core::cli::provider::MockProvider;
     use prw_core::config::Settings;
-    use prw_core::githost::MockGitHost;
     use prw_core::githost::{Facts, ReviewEvent, Wrote};
-    use prw_core::notifier::MockNotifier;
     use prw_pr::picture::Picture;
     use prw_store::check::{AutoBranch, AutoWork, Round};
     use std::sync::{Arc, Mutex};
@@ -250,9 +247,9 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         .returning(|_, _, _, _| Ok(()));
 
     let events = Arc::new(Mutex::new(Vec::<&'static str>::new()));
-    let mut reads = MockGitHost::new();
-    reads.expect_review_off().returning(|_, _, _| false);
-    reads.expect_facts().returning(|_, _| {
+    let mut mocks = crate::sessionworld::Mocks::default();
+    mocks.host.expect_review_off().returning(|_, _, _| false);
+    mocks.host.expect_facts().returning(|_, _| {
         Ok(Facts {
             open: true,
             head: "0000301".parse().unwrap(),
@@ -262,9 +259,9 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         })
     });
 
-    let mut writes = MockGitHost::new();
     let ev_edit = Arc::clone(&events);
-    writes
+    mocks
+        .host
         .expect_edit_review()
         .withf(|_, _, id, body| {
             id == "old-lock"
@@ -276,7 +273,8 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
             Wrote::Done(id.to_string())
         });
     let ev_dismiss = Arc::clone(&events);
-    writes
+    mocks
+        .host
         .expect_dismiss()
         .withf(|_, _, id, _| id == "old-lock")
         .times(1)
@@ -285,7 +283,8 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
             Wrote::Done(id.to_string())
         });
     let ev_new = Arc::clone(&events);
-    writes
+    mocks
+        .host
         .expect_review()
         .withf(|_, _, event, head, _, _| {
             *event == ReviewEvent::RequestChanges && head.as_str() == "0000301"
@@ -295,14 +294,12 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
             ev_new.lock().unwrap().push("put_new");
             Wrote::Done("new-lock".into())
         });
-    writes
+    mocks
+        .host
         .expect_fold_old_reviews()
         .times(1)
         .returning(|_, _, _| Ok(()));
 
-    let branches = MockGitHost::new();
-    let link = MockProvider::new();
-    let notifier = MockNotifier::new();
     let mut found: () = ();
     let mut round = Round {
         state_dir: &state_dir,
@@ -323,18 +320,10 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         jira_me: None,
         found: &mut found,
     };
-    let parts = RunParts {
-        reads: Some(&reads),
-        writes: Some(&writes),
-        branches: Some(&branches),
-        git: None,
-        account: None,
-        board: None,
-        sessions: &w.sessions,
-        programs: &w.programs,
-        claude: &link,
-        notifier: &notifier,
+    let parts = crate::parts::ReviewParts {
+        host: Some(&mocks.host),
         include_mine: true,
+        ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
     };
     Act::run(&mut round, &parts);
 

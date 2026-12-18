@@ -1,4 +1,5 @@
 use prw_action::action::{Parsed, Watch, WatchMove};
+use prw_backend::BackendParts;
 use prw_core::log;
 use prw_core::session::Kind;
 use prw_core::ticketboard::TicketBoard;
@@ -8,7 +9,6 @@ use prw_pr::pr::Pr;
 use prw_pr::reread::Reread;
 use prw_push::yourcall::YourCall;
 use prw_rebase::Worktree;
-use prw_reviews::Press;
 use prw_sessions::judge::{Judge, Resumed};
 use prw_sessions::record::Record;
 use prw_store::pass::Pass;
@@ -228,20 +228,7 @@ impl WatchWords<'_> {
         }
         let mut ctx = self.app.ctx(&mut self.conn);
         let adapters = self.app.adapters();
-        let mut press = Press::of(
-            self.state_dir,
-            adapters.sessions(),
-            adapters.programs(),
-            adapters.claude(),
-            adapters.notifier(),
-        )
-        .with_account(adapters.host());
-        if let (Some(reads), Some(writes), Some(branches)) =
-            (adapters.host(), adapters.host(), adapters.host())
-        {
-            press = press.with_github(reads, writes, branches, adapters.git());
-        }
-        let said = press.now(&mut ctx, &pr);
+        let said = adapters.reviews(self.state_dir).press().now(&mut ctx, &pr);
         if said.ok {
             return Ok(format!("{key}: {}\n", said.message));
         }

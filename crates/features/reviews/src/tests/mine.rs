@@ -1,7 +1,8 @@
 use super::*;
-use crate::sessionworld::World;
-use prw_core::git::MockGit;
-use prw_core::githost::MockGitHost;
+use crate::parts::ReviewParts;
+use crate::sessionworld::{Mocks, World};
+use prw_core::git::{Git, MockGit};
+use prw_core::githost::{GitHost, MockGitHost};
 
 fn repo() -> Repo {
     Repo {
@@ -23,20 +24,20 @@ fn at(head: &str) -> Picture {
 
 fn with_review<T>(
     name: &str,
-    reads: Option<&MockGitHost>,
+    host: Option<&MockGitHost>,
     git: Option<&MockGit>,
     act: impl FnOnce(&PrivateReview) -> T,
 ) -> T {
     let mut world = World::new(name);
+    let mocks = Mocks::default();
     world.ctx(|state_dir, sessions, programs, _| {
         let close = Close::of(state_dir, sessions, programs);
-        let review = PrivateReview::of(
-            state_dir,
-            reads.map(|reads| reads as &dyn GitHost),
-            git.map(|git| git as &dyn Git),
-            None,
-            &close,
-        );
+        let parts = ReviewParts {
+            host: host.map(|host| host as &dyn GitHost),
+            git: git.map(|git| git as &dyn Git),
+            ..mocks.reviews(state_dir, sessions, programs)
+        };
+        let review = parts.private(&close);
         act(&review)
     })
 }

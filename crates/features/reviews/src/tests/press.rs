@@ -1,17 +1,15 @@
 use super::*;
-use crate::sessionworld::{World, KEY, NOW};
+use crate::sessionworld::{Mocks, World, KEY, NOW};
 use mockall::predicate::eq;
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
 use prw_settings::prauto::PrAuto;
 
 const ID: &str = "orders-301-review";
 
 fn pressed(w: &mut World, word: &str) -> Said {
-    let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+    let mocks = Mocks::default();
     let pr: PrKey = KEY.parse().unwrap();
     w.ctx(|state_dir, sessions, programs, ctx| {
-        let press = Press::of(state_dir, sessions, programs, &link, &notifier);
+        let press = mocks.reviews(state_dir, sessions, programs).press();
         match word {
             "pause" => press.pause(ctx, &pr),
             "resume" => press.resume(ctx, &pr, false),
@@ -519,9 +517,11 @@ fn resume_when_no_worker_is_free_resumes_the_same_conversation_once_a_worker_fre
         })
         .times(1)
         .returning(|_, _, _, _| Ok(()));
-    let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+    let mocks = Mocks::default();
     w.ctx(|state_dir, sessions, programs, ctx| {
-        Start::of(state_dir, sessions, programs, &link, &notifier)
+        mocks
+            .reviews(state_dir, sessions, programs)
+            .start()
             .next(ctx)
             .unwrap();
     });
@@ -601,9 +601,11 @@ fn resume_when_queued_and_head_moves_starts_a_fresh_pass() {
         .withf(|_, _, _, command| !command.iter().any(|arg| arg == "--resume"))
         .times(1)
         .returning(|_, _, _, _| Ok(()));
-    let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+    let mocks = Mocks::default();
     w.ctx(|state_dir, sessions, programs, ctx| {
-        Start::of(state_dir, sessions, programs, &link, &notifier)
+        mocks
+            .reviews(state_dir, sessions, programs)
+            .start()
             .next(ctx)
             .unwrap();
     });
@@ -776,8 +778,8 @@ fn resume_at_a_prompt_keeps_continue_and_says_it_once_after_the_prompt() {
         .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [ID]))
         .unwrap();
     w.ctx(|state_dir, sessions, programs, ctx| {
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
-        let start = Start::of(state_dir, sessions, programs, &link, &notifier);
+        let mocks = Mocks::default();
+        let start = mocks.reviews(state_dir, sessions, programs).start();
         start.send_held(ctx);
         start.send_held(ctx);
     });

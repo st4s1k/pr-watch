@@ -113,7 +113,7 @@ impl Checker {
         }
         let a = Arc::clone(parts);
         registry.add_step(Place::Cards, move |round| {
-            prw_reviews::Act::sweep_old_guard(round, a.host(), a.host());
+            prw_reviews::Act::sweep_old_guard(round, a.host());
         });
         registry.add_step(Place::Cards, prw_reviews::Reread::run);
         let a = Arc::clone(parts);
@@ -144,7 +144,8 @@ impl Checker {
         }
         let a = Arc::clone(parts);
         registry.add_step(Place::Reviews, move |round| {
-            prw_reviews::Act::run(round, &a.reviews());
+            let dir = round.state_dir;
+            prw_reviews::Act::run(round, &a.reviews(dir));
         });
         #[cfg(feature = "plus")]
         {

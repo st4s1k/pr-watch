@@ -1,7 +1,7 @@
 use prw_action::action::{Parsed, Pass, ReviewQueue};
 use prw_action::wire::Args;
 use prw_pr::engine::Ctx;
-use prw_reviews::{PassParts, PassWord, QueueParts, QueueWord};
+use prw_reviews::{PassWord, QueueWord, ReviewParts};
 use prw_types::failure::Reply;
 use prw_types::statedir::StateDir;
 
@@ -14,31 +14,33 @@ pub struct ReviewWords<'a> {
 }
 
 impl ReviewWords<'_> {
-    pub fn queue(&self, ctx: &mut Ctx<'_>, said: Parsed<ReviewQueue>) -> Reply {
+    fn parts(&self) -> ReviewParts<'_> {
         let adapters = self.adapters;
-        QueueWord::of(QueueParts {
+        let board = adapters.board();
+        ReviewParts {
             state_dir: self.state_dir,
+            host: adapters.host(),
+            git: adapters.git(),
+            board: board.signed_in().then_some(board),
             sessions: adapters.sessions(),
             programs: adapters.programs(),
             claude: adapters.claude(),
             notifier: adapters.notifier(),
-            host: adapters.host(),
-            git: adapters.git(),
-        })
-        .run(ctx, said)
+            resolve_login: true,
+            include_mine: false,
+        }
+    }
+
+    pub fn queue(&self, ctx: &mut Ctx<'_>, said: Parsed<ReviewQueue>) -> Reply {
+        QueueWord::of(self.parts()).run(ctx, said)
     }
 
     pub fn pass(&self, ctx: &mut Ctx<'_>, said: Parsed<Pass>) -> Reply {
         let adapters = self.adapters;
         PassWord::of(
-            PassParts {
-                state_dir: self.state_dir,
-                sessions: adapters.sessions(),
-                programs: adapters.programs(),
-                host: adapters.host_or(),
-                git: adapters.git_or(),
-                board: adapters.board(),
-            },
+            self.parts(),
+            adapters.host_or().err(),
+            adapters.git_or().err(),
             self.args,
         )
         .run(ctx, said)

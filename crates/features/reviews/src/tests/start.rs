@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::statedir::StateDir;
 
 #[test]
 fn a_review_is_told_its_folder_is_no_checkout_and_which_repo_to_name() {
@@ -139,11 +140,10 @@ fn a_text_read_before_the_pr_has_a_head_reads_back() {
 
 mod parts {
     use super::*;
+    use crate::parts::ReviewParts;
     use crate::queue::Waiting;
-    use crate::sessionworld::{World, KEY, NOW};
+    use crate::sessionworld::{Mocks, World, KEY, NOW};
     use mockall::predicate::eq;
-    use prw_core::cli::provider::MockProvider;
-    use prw_core::notifier::MockNotifier;
     use prw_core::PlanError;
     use prw_pr::picture::Picture;
     use prw_store::prjob::MockJobSpawning;
@@ -166,10 +166,13 @@ mod parts {
     #[test]
     fn a_queue_step_writes_one_span() {
         let mut w = World::new("step-span");
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let mocks = Mocks::default();
         w.ctx(|state_dir, sessions, programs, ctx| {
             let (stepped, lines) = prw_core::spans::Spans::caught(state_dir, || {
-                Start::of(state_dir, sessions, programs, &link, &notifier).next(ctx)
+                mocks
+                    .reviews(state_dir, sessions, programs)
+                    .start()
+                    .next(ctx)
             });
             stepped.unwrap();
             assert_eq!(lines.len(), 1);
@@ -194,9 +197,11 @@ mod parts {
             .with(eq(sid), eq("continue"))
             .times(1)
             .returning(|_, _| Ok(()));
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let mocks = Mocks::default();
         w.ctx(|state_dir, sessions, programs, ctx| {
-            Start::of(state_dir, sessions, programs, &link, &notifier)
+            mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
                 .next(ctx)
                 .unwrap();
             assert_eq!(
@@ -218,9 +223,9 @@ mod parts {
             .with(eq(sid), eq("continue"))
             .times(1)
             .returning(|_, _| Ok(()));
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let mocks = Mocks::default();
         w.ctx(|state_dir, sessions, programs, ctx| {
-            let start = Start::of(state_dir, sessions, programs, &link, &notifier);
+            let start = mocks.reviews(state_dir, sessions, programs).start();
             start.go_on(ctx, KEY);
             start.go_on(ctx, "orders#999");
         });
@@ -229,10 +234,12 @@ mod parts {
     #[test]
     fn a_pass_inside_its_quiet_time_is_held_and_the_plan_is_not_read() {
         let mut w = World::new("quiet");
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let mocks = Mocks::default();
         let holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
-            Start::of(state_dir, sessions, programs, &link, &notifier)
+            mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
                 .holds_for(ctx, &rules, &quiet_entry())
                 .unwrap()
         });
@@ -250,12 +257,16 @@ mod parts {
             serde_json::json!(true),
         )
         .unwrap();
-        let mut link = MockProvider::new();
-        link.expect_plan().returning(|| Err(PlanError::NoNetwork));
-        let notifier = MockNotifier::new();
+        let mut mocks = Mocks::default();
+        mocks
+            .claude
+            .expect_plan()
+            .returning(|| Err(PlanError::NoNetwork));
         let holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
-            Start::of(state_dir, sessions, programs, &link, &notifier)
+            mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
                 .holds_for(ctx, &rules, &Entry::default())
                 .unwrap()
         });
@@ -287,9 +298,11 @@ mod parts {
         }
         .put(&mut w.conn, KEY)
         .unwrap();
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let mocks = Mocks::default();
         let began = w.ctx(|state_dir, sessions, programs, ctx| {
-            let began = Start::of(state_dir, sessions, programs, &link, &notifier)
+            let began = mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
                 .begin(ctx, KEY)
                 .unwrap();
             assert_ne!(
@@ -338,9 +351,11 @@ mod parts {
         .put(&mut w.conn, KEY)
         .unwrap();
         switched(&w, false);
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let mocks = Mocks::default();
         let began = w.ctx(|state_dir, sessions, programs, ctx| {
-            Start::of(state_dir, sessions, programs, &link, &notifier)
+            mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
                 .begin(ctx, KEY)
                 .unwrap()
         });
@@ -360,10 +375,13 @@ mod parts {
         .put(&mut w.conn, KEY)
         .unwrap();
         switched(&w, false);
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let mocks = Mocks::default();
         let (lines, left) = w.ctx(|state_dir, sessions, programs, ctx| {
             let (stepped, lines) = prw_core::spans::Spans::caught(state_dir, || {
-                Start::of(state_dir, sessions, programs, &link, &notifier).next(ctx)
+                mocks
+                    .reviews(state_dir, sessions, programs)
+                    .start()
+                    .next(ctx)
             });
             stepped.unwrap();
             (lines, Entry::get(ctx.conn, KEY).unwrap())
@@ -395,9 +413,11 @@ mod parts {
             ("runs", MockJobSpawning::runs(KEY)),
         ] {
             let mut w = lined_up(name, jobs);
-            let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+            let mocks = Mocks::default();
             let state = w.ctx(|state_dir, sessions, programs, ctx| {
-                Start::of(state_dir, sessions, programs, &link, &notifier)
+                mocks
+                    .reviews(state_dir, sessions, programs)
+                    .start()
                     .next(ctx)
                     .unwrap();
                 ReviewPass::of(KEY).state(ctx).unwrap()
@@ -410,9 +430,9 @@ mod parts {
     #[test]
     fn a_review_whose_job_still_starts_it_takes_a_worker() {
         let mut w = lined_up("takes-worker", MockJobSpawning::runs(KEY));
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let mocks = Mocks::default();
         let (free, all) = w.ctx(|state_dir, sessions, programs, ctx| {
-            let start = Start::of(state_dir, sessions, programs, &link, &notifier);
+            let start = mocks.reviews(state_dir, sessions, programs).start();
             (start.plan(ctx).unwrap().0, Rules::at_once(state_dir, PRS))
         });
         assert_eq!(free[PRS], all - 1);
@@ -446,10 +466,12 @@ mod parts {
             .note_put("plan-until", "agy", &(NOW + 3600).to_string())
             .unwrap();
 
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let mocks = Mocks::default();
         let holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
-            Start::of(state_dir, sessions, programs, &link, &notifier)
+            mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
                 .holds_for(ctx, &rules, &Entry::default())
                 .unwrap()
         });
@@ -508,10 +530,12 @@ mod parts {
             serde_json::json!(false),
         )
         .unwrap();
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let mocks = Mocks::default();
         let agy_holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
-            Start::of(state_dir, sessions, programs, &link, &notifier)
+            mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
                 .holds_for(ctx, &rules, &Entry::default())
                 .unwrap()
         });
@@ -533,7 +557,9 @@ mod parts {
             .unwrap();
         let claude_holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
-            Start::of(state_dir, sessions, programs, &link, &notifier)
+            mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
                 .holds_for(ctx, &rules, &Entry::default())
                 .unwrap()
         });
@@ -602,8 +628,8 @@ mod parts {
         .unwrap();
     }
 
-    fn fake_facts(reads: &mut prw_core::githost::MockGitHost) {
-        reads.expect_facts().returning(|_, _| {
+    fn fake_facts(host: &mut prw_core::githost::MockGitHost) {
+        host.expect_facts().returning(|_, _| {
             Ok(prw_core::githost::Facts {
                 open: true,
                 head: "a000301".parse().unwrap(),
@@ -622,11 +648,11 @@ mod parts {
         setup_launch(&mut w, false);
         let events = Arc::new(Mutex::new(Vec::<&'static str>::new()));
 
-        let mut reads = prw_core::githost::MockGitHost::new();
-        fake_facts(&mut reads);
-        let mut writes = prw_core::githost::MockGitHost::new();
+        let mut mocks = Mocks::default();
+        fake_facts(&mut mocks.host);
         let ev_lock = Arc::clone(&events);
-        writes
+        mocks
+            .host
             .expect_review()
             .withf(|_, number, event, head, body, inline| {
                 *number == prw_types::PrNumber::new(301)
@@ -640,11 +666,11 @@ mod parts {
                 ev_lock.lock().unwrap().push("lock");
                 prw_core::githost::Wrote::Done("9001".into())
             });
-        writes
+        mocks
+            .host
             .expect_fold_old_reviews()
             .times(1)
             .returning(|_, _, _| Ok(()));
-        let branches = prw_core::githost::MockGitHost::new();
 
         let ev_start = Arc::clone(&events);
         w.sessions
@@ -656,13 +682,15 @@ mod parts {
             });
         w.gone_on_end();
 
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let id = w
             .ctx(|state_dir, sessions, programs, ctx| {
-                Start::of(state_dir, sessions, programs, &link, &notifier)
-                    .with_github(&reads, &writes, &branches, None)
-                    .begin(ctx, KEY)
-                    .unwrap()
+                ReviewParts {
+                    host: Some(&mocks.host),
+                    ..mocks.reviews(state_dir, sessions, programs)
+                }
+                .start()
+                .begin(ctx, KEY)
+                .unwrap()
             })
             .unwrap();
 
@@ -692,28 +720,30 @@ mod parts {
         let mut w = World::new("pre-lock-rollback");
         setup_launch(&mut w, false);
 
-        let mut reads = prw_core::githost::MockGitHost::new();
-        fake_facts(&mut reads);
-        reads.expect_review_off().returning(|_, _, _| false);
-        let mut writes = prw_core::githost::MockGitHost::new();
-        writes
+        let mut mocks = Mocks::default();
+        fake_facts(&mut mocks.host);
+        mocks.host.expect_review_off().returning(|_, _, _| false);
+        mocks
+            .host
             .expect_review()
             .times(1)
             .returning(|_, _, _, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
-        writes
+        mocks
+            .host
             .expect_fold_old_reviews()
             .times(1)
             .returning(|_, _, _| Ok(()));
-        writes
+        mocks
+            .host
             .expect_edit_review()
             .times(1)
             .returning(|_, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
-        writes
+        mocks
+            .host
             .expect_dismiss()
             .withf(|_, _, id, _| id == "9001")
             .times(1)
             .returning(|_, _, _, _| prw_core::githost::Wrote::Done(String::new()));
-        let branches = prw_core::githost::MockGitHost::new();
 
         w.sessions
             .expect_start()
@@ -721,11 +751,13 @@ mod parts {
             .returning(|_, _, _, _| Err(prw_core::session::StartError::EndedAtOnce("boom".into())));
         w.gone_on_end();
 
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let result = w.ctx(|state_dir, sessions, programs, ctx| {
-            Start::of(state_dir, sessions, programs, &link, &notifier)
-                .with_github(&reads, &writes, &branches, None)
-                .begin(ctx, KEY)
+            ReviewParts {
+                host: Some(&mocks.host),
+                ..mocks.reviews(state_dir, sessions, programs)
+            }
+            .start()
+            .begin(ctx, KEY)
         });
 
         assert!(result.is_err());
@@ -755,18 +787,18 @@ mod parts {
         .unwrap();
         std::fs::remove_file(&rules).unwrap();
 
-        let mut reads = prw_core::githost::MockGitHost::new();
-        fake_facts(&mut reads);
-        let writes = prw_core::githost::MockGitHost::new();
-        let branches = prw_core::githost::MockGitHost::new();
+        let mut mocks = Mocks::default();
+        fake_facts(&mut mocks.host);
         w.sessions.expect_start().times(0);
 
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let said = w
             .ctx(|state_dir, sessions, programs, ctx| {
-                Start::of(state_dir, sessions, programs, &link, &notifier)
-                    .with_github(&reads, &writes, &branches, None)
-                    .begin(ctx, KEY)
+                ReviewParts {
+                    host: Some(&mocks.host),
+                    ..mocks.reviews(state_dir, sessions, programs)
+                }
+                .start()
+                .begin(ctx, KEY)
             })
             .unwrap_err()
             .to_string();
@@ -785,21 +817,21 @@ mod parts {
     fn begin_skips_pre_lock_for_private_and_short_passes() {
         let mut w_mine = World::new("pre-lock-skip-mine");
         setup_launch(&mut w_mine, true);
-        let reads_mine = prw_core::githost::MockGitHost::new();
-        let writes_mine = prw_core::githost::MockGitHost::new();
-        let branches_mine = prw_core::githost::MockGitHost::new();
+        let mocks_mine = Mocks::default();
         w_mine
             .sessions
             .expect_start()
             .times(1)
             .returning(|_, _, _, _| Ok(()));
         w_mine.gone_on_end();
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let started_mine = w_mine.ctx(|state_dir, sessions, programs, ctx| {
-            Start::of(state_dir, sessions, programs, &link, &notifier)
-                .with_github(&reads_mine, &writes_mine, &branches_mine, None)
-                .begin(ctx, KEY)
-                .unwrap()
+            ReviewParts {
+                host: Some(&mocks_mine.host),
+                ..mocks_mine.reviews(state_dir, sessions, programs)
+            }
+            .start()
+            .begin(ctx, KEY)
+            .unwrap()
         });
         assert!(started_mine.is_some());
 
@@ -808,9 +840,7 @@ mod parts {
         prw_store::keep::Keep::on(&w_short.conn)
             .note_put("pass-short", KEY, "conflict\ta000301")
             .unwrap();
-        let reads_short = prw_core::githost::MockGitHost::new();
-        let writes_short = prw_core::githost::MockGitHost::new();
-        let branches_short = prw_core::githost::MockGitHost::new();
+        let mocks_short = Mocks::default();
         w_short
             .sessions
             .expect_start()
@@ -818,10 +848,13 @@ mod parts {
             .returning(|_, _, _, _| Ok(()));
         w_short.gone_on_end();
         let started_short = w_short.ctx(|state_dir, sessions, programs, ctx| {
-            Start::of(state_dir, sessions, programs, &link, &notifier)
-                .with_github(&reads_short, &writes_short, &branches_short, None)
-                .begin(ctx, KEY)
-                .unwrap()
+            ReviewParts {
+                host: Some(&mocks_short.host),
+                ..mocks_short.reviews(state_dir, sessions, programs)
+            }
+            .start()
+            .begin(ctx, KEY)
+            .unwrap()
         });
         assert!(started_short.is_some());
     }
@@ -833,30 +866,32 @@ mod parts {
         w.live(ID, Kind::Review, "working", NOW - 60);
         w.gone_on_end();
 
-        let mut reads = prw_core::githost::MockGitHost::new();
-        fake_facts(&mut reads);
-        let mut writes = prw_core::githost::MockGitHost::new();
-        writes
+        let mut mocks = Mocks::default();
+        fake_facts(&mut mocks.host);
+        mocks
+            .host
             .expect_review()
             .times(1)
             .returning(|_, _, _, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
-        writes
+        mocks
+            .host
             .expect_fold_old_reviews()
             .times(1)
             .returning(|_, _, _| Ok(()));
-        let branches = prw_core::githost::MockGitHost::new();
 
         w.sessions
             .expect_start()
             .times(1)
             .returning(|_, _, _, _| Ok(()));
 
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let id = w.ctx(|state_dir, sessions, programs, ctx| {
-            Start::of(state_dir, sessions, programs, &link, &notifier)
-                .with_github(&reads, &writes, &branches, None)
-                .begin_resuming(ctx, KEY)
-                .unwrap()
+            ReviewParts {
+                host: Some(&mocks.host),
+                ..mocks.reviews(state_dir, sessions, programs)
+            }
+            .start()
+            .begin_resuming(ctx, KEY)
+            .unwrap()
         });
 
         assert_eq!(id.as_deref(), Some(ID));
@@ -874,10 +909,10 @@ mod parts {
         setup_launch(&mut w, false);
         let db_path = w.state_dir().db();
 
-        let mut reads = prw_core::githost::MockGitHost::new();
-        fake_facts(&mut reads);
-        let mut writes = prw_core::githost::MockGitHost::new();
-        writes
+        let mut mocks = Mocks::default();
+        fake_facts(&mut mocks.host);
+        mocks
+            .host
             .expect_review()
             .times(1)
             .returning(move |_, _, _, _, _, _| {
@@ -896,11 +931,11 @@ mod parts {
                 Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
                 prw_core::githost::Wrote::Done("9001".into())
             });
-        writes
+        mocks
+            .host
             .expect_fold_old_reviews()
             .times(1)
             .returning(|_, _, _| Ok(()));
-        let branches = prw_core::githost::MockGitHost::new();
 
         w.sessions
             .expect_start()
@@ -908,13 +943,15 @@ mod parts {
             .returning(|_, _, _, _| Ok(()));
         w.gone_on_end();
 
-        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let id = w
             .ctx(|state_dir, sessions, programs, ctx| {
-                Start::of(state_dir, sessions, programs, &link, &notifier)
-                    .with_github(&reads, &writes, &branches, None)
-                    .begin(ctx, KEY)
-                    .unwrap()
+                ReviewParts {
+                    host: Some(&mocks.host),
+                    ..mocks.reviews(state_dir, sessions, programs)
+                }
+                .start()
+                .begin(ctx, KEY)
+                .unwrap()
             })
             .unwrap();
 
@@ -969,13 +1006,16 @@ mod parts {
                 .unwrap();
             });
         }
-        let mut link = MockProvider::new();
-        link.expect_plan()
+        let mut mocks = Mocks::default();
+        mocks
+            .claude
+            .expect_plan()
             .times(1)
             .returning(|| Err(PlanError::NoNetwork));
-        let notifier = MockNotifier::new();
         let (_, due) = w.ctx(|state_dir, sessions, programs, ctx| {
-            Start::of(state_dir, sessions, programs, &link, &notifier)
+            mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
                 .plan(ctx)
                 .unwrap()
         });
@@ -1001,8 +1041,8 @@ mod parts {
         .put(&mut w.conn, KEY)
         .unwrap();
         switched(&w, false);
-        let mut link = MockProvider::new();
-        link.expect_plan().times(1).returning(|| {
+        let mut mocks = Mocks::default();
+        mocks.claude.expect_plan().times(1).returning(|| {
             assert_ne!(
                 tracing::Span::current()
                     .metadata()
@@ -1011,10 +1051,12 @@ mod parts {
             );
             Err(PlanError::NoNetwork)
         });
-        let notifier = MockNotifier::new();
         let lines = w.ctx(|state_dir, sessions, programs, ctx| {
             let (stepped, lines) = prw_core::spans::Spans::caught(state_dir, || {
-                Start::of(state_dir, sessions, programs, &link, &notifier).next(ctx)
+                mocks
+                    .reviews(state_dir, sessions, programs)
+                    .start()
+                    .next(ctx)
             });
             stepped.unwrap();
             lines
@@ -1073,10 +1115,9 @@ mod parts {
         )
         .unwrap();
 
-        let link = MockProvider::new();
-        let notifier = MockNotifier::new();
+        let mocks = Mocks::default();
         let ready = w.ctx(|sd, sessions, programs, ctx| {
-            let start = Start::of(sd, sessions, programs, &link, &notifier);
+            let start = mocks.reviews(sd, sessions, programs).start();
             RoundHolds::other_ready(
                 &start,
                 ctx,
@@ -1102,5 +1143,60 @@ mod parts {
             Held::waiting_for(&w.conn, SourceId::AgyClaude, "review", NOW),
             None
         );
+    }
+
+    #[test]
+    fn login_resolution_follows_account_presence() {
+        for (name, host_name, resolve_login) in [
+            ("start-no-acc", "rv-start-no-acc.example.test", false),
+            ("start-with-acc", "rv-start-with-acc.example.test", true),
+        ] {
+            let mut w = World::new(name);
+            setup_launch(&mut w, false);
+            let cfg = serde_json::json!({
+                "notifications": false,
+                "repos": [{"repo": "acme/orders", "name": "orders", "host": host_name}]
+            });
+            std::fs::write(w.state_dir().config(), cfg.to_string()).unwrap();
+
+            let mut mocks = Mocks::default();
+            fake_facts(&mut mocks.host);
+            mocks
+                .host
+                .expect_review()
+                .times(1)
+                .returning(|_, _, _, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
+            mocks
+                .host
+                .expect_fold_old_reviews()
+                .times(1)
+                .returning(|_, _, _| Ok(()));
+            if resolve_login {
+                mocks
+                    .host
+                    .expect_login()
+                    .withf(move |h| h == host_name)
+                    .times(1)
+                    .returning(|_| Ok("me".parse().unwrap()));
+            } else {
+                mocks.host.expect_login().never();
+            }
+            w.sessions
+                .expect_start()
+                .times(1)
+                .returning(|_, _, _, _| Ok(()));
+            w.gone_on_end();
+            let id = w.ctx(|state_dir, sessions, programs, ctx| {
+                ReviewParts {
+                    host: Some(&mocks.host),
+                    resolve_login,
+                    ..mocks.reviews(state_dir, sessions, programs)
+                }
+                .start()
+                .begin(ctx, KEY)
+                .unwrap()
+            });
+            assert!(id.is_some());
+        }
     }
 }

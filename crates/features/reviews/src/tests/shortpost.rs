@@ -35,21 +35,11 @@ fn earlier(world: &World, key: &str, left: &str) {
         .unwrap();
 }
 
-fn replace(
-    world: &mut World,
-    key: &str,
-    account: Option<&MockGitHost>,
-    writes: &MockGitHost,
-) -> Result<String, Failure> {
+fn replace(world: &mut World, key: &str, host: Option<&MockGitHost>) -> Result<String, Failure> {
     let pr: PrKey = KEY.parse().unwrap();
     world.ctx(|state_dir, sessions, programs, ctx| {
         let close = Close::of(state_dir, sessions, programs);
-        let post = ShortPost::of(
-            state_dir,
-            account.map(|account| account as &dyn GitHost),
-            Some(writes),
-            &close,
-        );
+        let post = ShortPost::of(state_dir, host.map(|host| host as &dyn GitHost), &close);
         post.replace(kind(key), ctx, &repo(), &pr, BODY)
     })
 }
@@ -57,18 +47,16 @@ fn replace(
 fn replaces_the_one_before(key: &str, noun: &str) {
     let mut world = World::new(&format!("replace-{key}"));
     earlier(&world, key, r#"{"id":"7001","run":1}"#);
-    let mut writes = MockGitHost::new();
-    writes
-        .expect_note()
+    let mut host = logged_in("me");
+    host.expect_note()
         .withf(|_, number, body| *number == prw_types::PrNumber::new(301) && body == BODY)
         .times(1)
         .returning(|_, _, _| Wrote::Done("7002".into()));
-    writes
-        .expect_delete_comment()
+    host.expect_delete_comment()
         .withf(|_, id| id == "7001")
         .times(1)
         .returning(|_, _| Wrote::Done(String::new()));
-    let said = replace(&mut world, key, Some(&logged_in("me")), &writes).unwrap();
+    let said = replace(&mut world, key, Some(&host)).unwrap();
     assert_eq!(
         said,
         format!("{KEY}: the {noun} posted as one PR comment (7002), the earlier one deleted\n")
@@ -84,11 +72,11 @@ type End = fn(&mut Ctx, &ShortPost, &Repo, &PrKey, &str, bool) -> Result<String,
 
 fn a_stopped_pass_posts_nothing(key: &str, end: End, noun: &str) {
     let mut world = World::new(&format!("stopped-{key}"));
-    let writes = MockGitHost::new();
+    let host = MockGitHost::new();
     let pr: PrKey = KEY.parse().unwrap();
     let refused = world.ctx(|state_dir, sessions, programs, ctx| {
         let close = Close::of(state_dir, sessions, programs);
-        let post = ShortPost::of(state_dir, None, Some(&writes), &close);
+        let post = ShortPost::of(state_dir, Some(&host), &close);
         end(ctx, &post, &repo(), &pr, "a-session", true).unwrap_err()
     });
     assert!(
@@ -123,22 +111,15 @@ fn a_comment_of_this_run_is_already_posted_and_nothing_goes_to_github() {
         "conflict",
         &format!(r#"{{"id":"7001","run":{run}}}"#),
     );
-    let said = replace(
-        &mut world,
-        "conflict",
-        Some(&logged_in("me")),
-        &MockGitHost::new(),
-    )
-    .unwrap();
+    let said = replace(&mut world, "conflict", Some(&logged_in("me"))).unwrap();
     assert!(said.contains("is already posted (7001)"), "{said}");
 }
 
 #[test]
 fn gh_that_does_not_post_as_you_posts_nothing() {
     let mut world = World::new("replace-other-login");
-    let writes = MockGitHost::new();
     for account in [None, Some(logged_in("someone"))] {
-        let refused = replace(&mut world, "conflict", account.as_ref(), &writes).unwrap_err();
+        let refused = replace(&mut world, "conflict", account.as_ref()).unwrap_err();
         assert_eq!(
             refused.line,
             "not posted: GitHub token does not post as you on this host"

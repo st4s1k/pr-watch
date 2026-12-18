@@ -11,21 +11,12 @@ use crate::Error;
 
 pub(crate) struct LockPost<'a> {
     state_dir: &'a StateDir,
-    reads: &'a dyn GitHost,
-    writes: &'a dyn GitHost,
+    host: &'a dyn GitHost,
 }
 
 impl<'a> LockPost<'a> {
-    pub(crate) fn new(
-        state_dir: &'a StateDir,
-        reads: &'a dyn GitHost,
-        writes: &'a dyn GitHost,
-    ) -> Self {
-        Self {
-            state_dir,
-            reads,
-            writes,
-        }
+    pub(crate) fn new(state_dir: &'a StateDir, host: &'a dyn GitHost) -> Self {
+        Self { state_dir, host }
     }
 
     pub(crate) fn put_up(
@@ -48,7 +39,7 @@ impl<'a> LockPost<'a> {
         };
         let body = lock.running(conn, key, now, self.state_dir)?;
         lock.put(conn, key)?;
-        let wrote = self.writes.review(
+        let wrote = self.host.review(
             repo,
             pr.number(),
             ReviewEvent::RequestChanges,
@@ -71,7 +62,7 @@ impl<'a> LockPost<'a> {
         repo: &Repo,
         pr: &PrKey,
     ) -> Result<bool, Error> {
-        let reviews = self.reads.reviews(repo, pr.number())?;
+        let reviews = self.host.reviews(repo, pr.number())?;
         let found = reviews
             .iter()
             .filter(|one| {
@@ -94,7 +85,7 @@ impl<'a> LockPost<'a> {
 
     fn dismissed_by_hand(&self, lock: &Lock, repo: &Repo, pr: &PrKey) -> bool {
         matches!(
-            self.reads.standing(repo, pr.number(), &lock.id),
+            self.host.standing(repo, pr.number(), &lock.id),
             Ok(Standing::Dismissed | Standing::Gone)
         )
     }
@@ -110,7 +101,7 @@ impl<'a> LockPost<'a> {
         let key = &pr.to_string();
         if !lock.id.is_empty() && !self.dismissed_by_hand(lock, repo, pr) {
             let body = lock.running(conn, key, now, self.state_dir)?;
-            self.writes
+            self.host
                 .edit_review(repo, pr.number(), &lock.id, &body)
                 .landed()?;
         }
@@ -141,15 +132,15 @@ impl<'a> LockPost<'a> {
         } else {
             lock
         };
-        if self.reads.review_off(repo, pr.number(), &lock.id) {
+        if self.host.review_off(repo, pr.number(), &lock.id) {
             prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
             return Ok(Lock::del(conn, key)?);
         }
         let body = lock.finished(conn, key, now, self.state_dir, off)?;
-        self.writes
+        self.host
             .edit_review(repo, pr.number(), &lock.id, &body)
             .landed()?;
-        self.writes
+        self.host
             .dismiss(repo, pr.number(), &lock.id, OFF)
             .landed()?;
         Ok(Lock::del(conn, key)?)

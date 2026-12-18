@@ -1,34 +1,18 @@
 use std::fmt::Write as _;
 
 use prw_action::action::{Parsed, ReviewQueue};
-use prw_core::cli::provider::Provider;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_pr::engine::Ctx;
 use prw_types::failure::{refused, Reply};
-use prw_types::statedir::StateDir;
 
-use crate::press::{Press, Said};
-
-pub struct QueueParts<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub host: Option<&'a dyn GitHost>,
-    pub git: Option<&'a dyn Git>,
-}
+use crate::parts::ReviewParts;
+use crate::press::Said;
 
 pub struct QueueWord<'a> {
-    parts: QueueParts<'a>,
+    parts: ReviewParts<'a>,
 }
 
 impl<'a> QueueWord<'a> {
-    pub fn of(parts: QueueParts<'a>) -> Self {
+    pub fn of(parts: ReviewParts<'a>) -> Self {
         Self { parts }
     }
 
@@ -41,12 +25,7 @@ impl<'a> QueueWord<'a> {
     }
 
     pub fn run(&self, ctx: &mut Ctx, said: Parsed<ReviewQueue>) -> Reply {
-        let p = &self.parts;
-        let mut press = Press::of(p.state_dir, p.sessions, p.programs, p.claude, p.notifier)
-            .with_account(p.host);
-        if let Some(host) = p.host {
-            press = press.with_github(host, host, host, p.git);
-        }
+        let press = self.parts.press();
         match said? {
             ReviewQueue::Now { pr, auto } => Self::line(press.now_with(ctx, &pr, auto)),
             ReviewQueue::Stop(pr) => Self::line(press.stop(ctx, &pr)),

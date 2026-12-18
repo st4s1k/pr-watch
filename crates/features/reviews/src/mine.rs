@@ -1,16 +1,14 @@
 use prw_core::config::Settings;
-use prw_core::githost::GitHost;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::{said, Git};
+use prw_core::git::said;
 use prw_core::log::OrLog;
 use prw_core::session::Kind;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
 use prw_pr::engine::{Ctx, PrivateHead};
 use prw_pr::event::PrEvent;
@@ -30,6 +28,7 @@ use serde::Deserialize;
 use crate::closes::Close;
 use crate::criteria::Criteria;
 use crate::findings::{Found, Read};
+use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::refschange::RefsChange;
 use crate::runs::Runs;
@@ -45,6 +44,14 @@ const DECIDED_LINE: &str = "decisions: changed since the last review ({say}): th
 
 const PAIRED: &str = "--creation-factor=100";
 const READ_AT_MOST: usize = 20_000;
+
+struct Staged<'a> {
+    key: &'a str,
+    session: &'a str,
+    rows: &'a [ItemRow],
+    head: &'a str,
+    short: bool,
+}
 
 #[derive(Deserialize)]
 struct Written {
@@ -66,28 +73,13 @@ struct Written {
 }
 
 pub struct PrivateReview<'a> {
-    state_dir: &'a StateDir,
-    reads: Option<&'a dyn GitHost>,
-    git: Option<&'a dyn Git>,
-    board: Option<&'a dyn TicketBoard>,
-    close: &'a Close<'a>,
+    pub(crate) parts: ReviewParts<'a>,
+    pub(crate) close: &'a Close<'a>,
 }
 
 impl<'a> PrivateReview<'a> {
-    pub fn of(
-        state_dir: &'a StateDir,
-        reads: Option<&'a dyn GitHost>,
-        git: Option<&'a dyn Git>,
-        board: Option<&'a dyn TicketBoard>,
-        close: &'a Close<'a>,
-    ) -> Self {
-        Self {
-            state_dir,
-            reads,
-            git,
-            board,
-            close,
-        }
+    pub fn of(parts: ReviewParts<'a>, close: &'a Close<'a>) -> Self {
+        Self { parts, close }
     }
 
     pub fn first_words(pr: &PrKey, gh_repo: &str) -> String {
@@ -186,7 +178,8 @@ impl<'a> PrivateReview<'a> {
         let at = Path::new(place);
         let text = if at.is_dir() {
             let against = base.filter(|head| !head.is_empty()).unwrap_or("HEAD");
-            self.git
+            self.parts
+                .git
                 .ok_or(GitError::NoGit)
                 .and_then(|git| {
                     git.diff_working(at, against)
@@ -217,6 +210,43 @@ impl<'a> PrivateReview<'a> {
             .map_err(|why| refused(format!("{} cannot be written: {why}", file.display())))
     }
 
+    fn append_staged(
+        &self,
+        ctx: &mut Ctx,
+        ask: &Staged<'_>,
+        said: &mut String,
+    ) -> Result<(), Failure> {
+        let places = Self::places(ctx, ask.key, ask.rows)?;
+        if places.is_empty() {
+            said.push_str("staged work: none\n");
+        }
+        Self::hand_reads(self.parts.state_dir, ask.session, &places)?;
+        let staged = keep::Keep::on(ctx.conn).staged(ask.key)?;
+        let mut whole = !ask.short
+            && places.len() == 1
+            && staged.as_ref().is_some_and(|staged| {
+                places.first().map(String::as_str) == Some(staged.folder.as_str())
+            });
+        for place in places {
+            let base = staged
+                .as_ref()
+                .filter(|staged| staged.folder == place)
+                .map(|staged| {
+                    staged
+                        .head
+                        .as_ref()
+                        .map_or("", prw_types::CommitSha::as_str)
+                });
+            let (change, cut) = self.change_in(&place, base);
+            whole &= !cut;
+            let _ = writeln!(said, "staged work in {place}:\n{change}");
+        }
+        match self.parts.git {
+            Some(git) => TreeRead::begin(ctx, git, ask.key, ask.head, whole),
+            None => TreeRead::forget(ctx, ask.key),
+        }
+    }
+
     pub fn start(
         &self,
         ctx: &mut Ctx,
@@ -224,7 +254,7 @@ impl<'a> PrivateReview<'a> {
         session: &str,
         ticket_lines: impl FnOnce(&Db, &str, &str) -> Vec<String>,
     ) -> Result<String, Failure> {
-        let state_dir = self.state_dir;
+        let state_dir = self.parts.state_dir;
         Self::review_job(ctx, key, session)?;
         Runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
         Close::pass_began(ctx, key)?;
@@ -236,7 +266,7 @@ impl<'a> PrivateReview<'a> {
         let refs_due = RefsChange::begin(
             ctx,
             state_dir,
-            self.git,
+            self.parts.git,
             key,
             session,
             picture.head_str(),
@@ -249,7 +279,7 @@ impl<'a> PrivateReview<'a> {
             .as_ref()
             .map_or("", prw_types::TicketKey::as_str);
         if !short {
-            TicketPrint::of(self.board).take(ctx, key, ticket)?;
+            TicketPrint::of(self.parts.board).take(ctx, key, ticket)?;
         }
         let rows = ItemRow::list(ctx, key)?;
         let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
@@ -319,35 +349,17 @@ impl<'a> PrivateReview<'a> {
         if let Some((false, ref line)) = refs_due {
             let _ = writeln!(said, "{line}");
         }
-        let places = Self::places(ctx, key, &rows)?;
-        if places.is_empty() {
-            said.push_str("staged work: none\n");
-        }
-        Self::hand_reads(state_dir, session, &places)?;
-        let staged = keep::Keep::on(ctx.conn).staged(key)?;
-        let mut whole = !short
-            && places.len() == 1
-            && staged.as_ref().is_some_and(|staged| {
-                places.first().map(String::as_str) == Some(staged.folder.as_str())
-            });
-        for place in places {
-            let base = staged
-                .as_ref()
-                .filter(|staged| staged.folder == place)
-                .map(|staged| {
-                    staged
-                        .head
-                        .as_ref()
-                        .map_or("", prw_types::CommitSha::as_str)
-                });
-            let (change, cut) = self.change_in(&place, base);
-            whole &= !cut;
-            let _ = writeln!(said, "staged work in {place}:\n{change}");
-        }
-        match self.git {
-            Some(git) => TreeRead::begin(ctx, git, key, picture.head_str(), whole)?,
-            None => TreeRead::forget(ctx, key)?,
-        }
+        self.append_staged(
+            ctx,
+            &Staged {
+                key,
+                session,
+                rows: &rows,
+                head: picture.head_str(),
+                short,
+            },
+            &mut said,
+        )?;
         Ok(said)
     }
 
@@ -364,7 +376,7 @@ impl<'a> PrivateReview<'a> {
             (&[serde_json::Value], i64),
         ) -> Result<Vec<String>, E>,
     ) -> Result<String, Failure> {
-        let state_dir = self.state_dir;
+        let state_dir = self.parts.state_dir;
         let job = Self::review_job(ctx, key, session)?;
         let file = file.map_or_else(|| Self::file_of(state_dir, session), PathBuf::from);
         let text = std::fs::read_to_string(&file)
@@ -535,10 +547,10 @@ impl<'a> PrivateReview<'a> {
         }
         let pass = format!("pass: a recheck since {}", Self::short_sha(since));
         let ahead = self
-            .reads
-            .and_then(|reads| {
-                reads
-                    .compare(repo, pr.number(), &since.parse().ok()?, &head.parse().ok()?)
+            .parts
+            .host
+            .and_then(|host| {
+                host.compare(repo, pr.number(), &since.parse().ok()?, &head.parse().ok()?)
                     .ok()
             })
             .is_some_and(|status| status == "ahead" || status == "identical");

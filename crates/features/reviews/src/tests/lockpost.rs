@@ -14,8 +14,7 @@ const NOW: i64 = 1_000_000;
 struct World {
     dir: PathBuf,
     conn: Db,
-    reads: MockGitHost,
-    writes: MockGitHost,
+    host: MockGitHost,
 }
 
 impl World {
@@ -30,8 +29,7 @@ impl World {
         Self {
             dir,
             conn,
-            reads: MockGitHost::new(),
-            writes: MockGitHost::new(),
+            host: MockGitHost::new(),
         }
     }
 
@@ -56,7 +54,7 @@ impl World {
 
     fn run<T>(&mut self, act: impl FnOnce(&LockPost, &mut Db) -> T) -> T {
         let state_dir = StateDir::new(&self.dir);
-        let post = LockPost::new(&state_dir, &self.reads, &self.writes);
+        let post = LockPost::new(&state_dir, &self.host);
         act(&post, &mut self.conn)
     }
 }
@@ -84,7 +82,7 @@ fn pr() -> PrKey {
 #[test]
 fn a_lock_goes_up_as_one_change_request_at_the_head_and_keeps_its_id() {
     let mut w = World::new();
-    w.writes
+    w.host
         .expect_review()
         .withf(|_, number, event, head, body, inline| {
             *number == prw_types::PrNumber::new(301)
@@ -106,7 +104,7 @@ fn a_lock_goes_up_as_one_change_request_at_the_head_and_keeps_its_id() {
 #[test]
 fn a_lock_github_refuses_keeps_no_row() {
     let mut w = World::new();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Refused(Why("HTTP 422".into())));
@@ -119,7 +117,7 @@ fn a_lock_github_refuses_keeps_no_row() {
 #[test]
 fn a_lock_post_github_may_have_taken_keeps_its_row_to_look_for_later() {
     let mut w = World::new();
-    w.writes
+    w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Unsure(Why("timed out".into())));
@@ -135,15 +133,15 @@ fn a_lock_post_github_may_have_taken_keeps_its_row_to_look_for_later() {
 #[test]
 fn a_lock_that_is_active_is_edited_to_its_end_and_dismissed_once() {
     let mut w = World::new().with_lock("9001");
-    w.reads.expect_review_off().returning(|_, _, _| false);
-    w.writes
+    w.host.expect_review_off().returning(|_, _, _| false);
+    w.host
         .expect_edit_review()
         .withf(|_, number, id, body| {
             *number == prw_types::PrNumber::new(301) && id == "9001" && !body.is_empty()
         })
         .times(1)
         .returning(|_, _, _, _| Wrote::Done("9001".into()));
-    w.writes
+    w.host
         .expect_dismiss()
         .withf(|_, number, id, message| {
             *number == prw_types::PrNumber::new(301) && id == "9001" && message == OFF
@@ -168,7 +166,7 @@ fn a_lock_that_is_active_is_edited_to_its_end_and_dismissed_once() {
 #[test]
 fn a_lock_already_off_is_dropped_and_nothing_is_written() {
     let mut w = World::new().with_lock("9001");
-    w.reads.expect_review_off().returning(|_, _, _| true);
+    w.host.expect_review_off().returning(|_, _, _| true);
     let lock = w.lock().unwrap();
     w.run(|post, conn| post.take_off(&lock, conn, &repo(), &pr(), NOW, Off::Reviewed(None)))
         .unwrap();
@@ -178,7 +176,7 @@ fn a_lock_already_off_is_dropped_and_nothing_is_written() {
 #[test]
 fn a_lock_with_no_id_and_no_review_of_it_on_the_pr_is_dropped_and_nothing_is_dismissed() {
     let mut w = World::new().with_lock("");
-    w.reads.expect_reviews().returning(|_, _| Ok(vec![]));
+    w.host.expect_reviews().returning(|_, _| Ok(vec![]));
     let lock = w.lock().unwrap();
     w.run(|post, conn| {
         post.take_off(
@@ -197,7 +195,7 @@ fn a_lock_with_no_id_and_no_review_of_it_on_the_pr_is_dropped_and_nothing_is_dis
 #[test]
 fn a_lock_post_that_timed_out_but_landed_is_found_and_taken_off() {
     let mut w = World::new().with_lock("");
-    w.reads.expect_reviews().returning(|_, _| {
+    w.host.expect_reviews().returning(|_, _| {
         let lock = |id: u64, login: &str| HostReview {
             id,
             by: Some(login.into()),
@@ -208,13 +206,13 @@ fn a_lock_post_that_timed_out_but_landed_is_found_and_taken_off() {
         };
         Ok(vec![lock(9001, "me"), lock(9003, "me"), lock(9004, "vic")])
     });
-    w.reads.expect_review_off().returning(|_, _, _| false);
-    w.writes
+    w.host.expect_review_off().returning(|_, _, _| false);
+    w.host
         .expect_edit_review()
         .withf(|_, _, id, _| id == "9003")
         .times(1)
         .returning(|_, _, _, _| Wrote::Done("9003".into()));
-    w.writes
+    w.host
         .expect_dismiss()
         .withf(|_, _, id, message| id == "9003" && message == OFF)
         .times(1)
@@ -237,10 +235,10 @@ fn a_lock_post_that_timed_out_but_landed_is_found_and_taken_off() {
 #[test]
 fn a_refresh_edits_the_lock_once_and_keeps_its_time() {
     let mut w = World::new().with_lock("9001");
-    w.reads
+    w.host
         .expect_standing()
         .returning(|_, _, _| Ok(Standing::Active));
-    w.writes
+    w.host
         .expect_edit_review()
         .withf(|_, number, id, body| {
             *number == prw_types::PrNumber::new(301) && id == "9001" && body.contains("step 3 of 6")
@@ -256,7 +254,7 @@ fn a_refresh_edits_the_lock_once_and_keeps_its_time() {
 #[test]
 fn a_lock_dismissed_by_hand_is_not_edited_on_a_refresh() {
     let mut w = World::new().with_lock("9001");
-    w.reads
+    w.host
         .expect_standing()
         .returning(|_, _, _| Ok(Standing::Dismissed));
     let mut lock = w.lock().unwrap();

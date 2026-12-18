@@ -9,31 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A check reads Jira in as few calls as before 1.446.0
-
-- **Fixed** A check no longer reads the status comment of each ticket that Jira already shows done. Since 1.446.0 every old ticket with a merged PR asked for it at each check, so Read Jira took about 20 s in place of 5 s. Each Jira call in the speed log now names its call and, for a search, its page.
-
-### A review reads any repo it needs, not only the ones in Settings
-
-- **Added** A review can read a repo that is not in Settings: `pr-watch read code <repo>[@<commit>] ...` takes a bare name (under the owner of your repos) or owner/repo, and a commit for a library pinned at one. The repo is cloned on first need into PR Watch's own folder, never yours, and dropped when nothing has read it for as many days as logs are kept. The review lock lists it as a repo read, with its commit linked. Reference repos work as before.
-
-### The dot of main follows its checks that are run again or start later
-
-- **Fixed** Main's red or green dot, its "main went red" and "main is green again" notices, and the stop of a PR's check session while main is red now follow the newest run of each check on main. A failed job run again that passes turns main green at the next check, and a later red run on a green commit turns it red. Before, the answer was kept until main got a new commit.
-
-### A PR whose Auto review you switched on is reviewed even when its repo's rule says none
-
-- **Fixed** A PR with Auto review switched on in its card no longer sits in Queued when its repo's rule says no review. It is reviewed at the level the next rule gives, and a PR switched off is never started by itself.
-
-### A settings file that cannot be read is never written over
-
-- **Fixed** A saved setting that meets a config.json it cannot read now says it was not saved and leaves the file as it is. At start the app takes the settings from config.json.bak when config.json is broken.
-- **Fixed** Starting a session no longer rewrites Claude Code's own ~/.claude.json when it cannot be read at that moment; it tries again for a second, then leaves the file alone. Two starts at once keep both trust marks.
-
 ## 2026-12
 
+- [v1.447.0](changelog/v1.447.0.md) · 2026-12-18 · A check reads Jira in as few calls as before 1.446.0; A review reads any repo it needs, not only the ones in Settings; The dot of main follows its checks that are run again or start later; A PR whose Auto review you switched on is reviewed even when its repo's rule says none; A settings file that cannot be read is never written over
 - [v1.446.0](changelog/v1.446.0.md) · 2026-12-18 · Start in my session, Claim, step owners and carried Jira moves no longer hold up other saves; Rebase, push, check again and resume buttons no longer hold up other saves; One failed answer from Jira no longer wipes a ticket's sprint; The window draws a ready snapshot; A card that waits for you says why PR Watch stopped; A chat no longer gets a second session when a message and the chat check meet; Your last finished subtask goes to `Ready to Test` while a teammate's subtask is open; A checkout folder you deleted no longer holds the push; A long message no longer freezes a session; A check reads its repos at once again; Ticket buttons and the Jira moves list no longer hold up other saves; Buttons on a PR card no longer hold up other saves while GitHub answers; Chat and new-ticket buttons no longer hold up other saves
 - [v1.445.0](changelog/v1.445.0.md) · 2026-12-18 · Slow repos keep their cards and show their age; Checking and ending sessions no longer holds up other saves; A card shows the facts it was meant to show
 - [v1.444.1](changelog/v1.444.1.md) · 2026-12-18 · A rebase checks the folder and base branch first; A network drop is told once, where the answer comes in; A session's command takes your GitHub name from what PR Watch kept; A first PR that GitHub opened is found again when its answer was lost; A session reads a PR's code from its copy on this Mac; While the window is out of sight, the pages are read once in 30 seconds, not after every change; A card no longer reads facts that nothing writes; Merge waits until your teammate has read a "not changed" reply of yours; A text that is only an inline code piece sits level with the words beside it; A ticket's first PR keeps every commit made in its folder; My PRs show the check that still runs; While the window is out of sight, a check reads the pages once at its end; The hours of a session reach Jira also when Jira was away at its end; A session's end and its start each leave a clean record; Pages and checks load once what they used to load again for each ticket; The one-minute session check no longer opens every conversation folder

@@ -316,7 +316,7 @@ impl<'a> Opens<'a> {
             .unwrap_or(&COMMENT_MARKS[0]);
         json!({
             "kind": "comment", "id": id, "dom": self.dom("team", &id),
-            "marked": truthy(&thread["mark"]) || truthy(&thread["answered"]),
+            "marked": truthy(&thread["mark"]),
             "first": replies.first(), "state": Self::state(thread),
             "owner": OwnerLine::of(self.pr.0, self.now).json(text(&thread["label"])),
             "thread": replies.thread(1), "place": place_of(thread),
@@ -371,7 +371,7 @@ impl<'a> Opens<'a> {
 
     fn draft(&self, thread: &Value, id: &str) -> Value {
         let word = &thread["said"];
-        if !truthy(&word["reply"]) || truthy(&thread["replied"]) || truthy(&thread["resolved"]) {
+        if !truthy(&word["reply"]) || truthy(&thread["resolved"]) {
             return Value::Null;
         }
         let (head, post) = if truthy(&word["posted"]) {

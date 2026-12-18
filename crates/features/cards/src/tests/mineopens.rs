@@ -311,10 +311,14 @@ fn a_comments_reply_is_posted_only_once_its_fix_is_pushed() {
     assert_eq!(posted["head"], "your reply, posted 09:40");
     assert_eq!(posted["post"], json!(null));
 
-    assert_eq!(
-        draft(thread(json!({"said": word(json!({})), "replied": true}))),
-        json!(null),
-        "you replied"
+    let answered = comment_fold(thread(json!({"said": word(json!({})), "answered": true})));
+    assert!(
+        answered["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|one| one["id"] != "c1"),
+        "you replied last: the comment is answered, no row, no draft, no Post"
     );
     assert_eq!(draft(thread(json!({}))), json!(null), "nothing drafted");
 

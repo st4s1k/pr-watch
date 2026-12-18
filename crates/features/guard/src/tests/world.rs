@@ -61,6 +61,8 @@ pub(crate) fn untracked(_: &Path) -> bool {
     false
 }
 
+pub(crate) fn no_wait(_: &StateDir, _: &str) {}
+
 fn tracked_only(path: &Path) -> bool {
     path.file_name()
         .is_some_and(|name| name.to_str().is_some_and(|n| n.starts_with("tracked.")))
@@ -176,6 +178,7 @@ pub(crate) fn raw_hook(
         in_cache: no_cache,
         locate: nowhere,
         tracked: untracked,
+        wait: no_wait,
         errors: &prw_errors::ErrorLog,
     }
     .run(reader, Some(&s.state_dir))
@@ -193,6 +196,7 @@ pub(crate) fn raw_hook_panicking(
         in_cache: no_cache,
         locate: nowhere,
         tracked: untracked,
+        wait: no_wait,
         errors: &prw_errors::ErrorLog,
     }
     .run_with_judge(reader, Some(&s.state_dir), |_, _, _| {

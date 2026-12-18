@@ -35,6 +35,7 @@ pub(crate) struct Hook<'a> {
     pub(crate) in_cache: limits::CacheUsage,
     pub(crate) locate: limits::Locate,
     pub(crate) tracked: limits::Tracked,
+    pub(crate) wait: fn(&StateDir, &str),
     pub(crate) errors: &'a dyn ErrorReporter,
 }
 
@@ -108,7 +109,7 @@ impl Hook<'_> {
                 Pass::Allowed => GuardVerdict::Allow,
                 Pass::Heavy => {
                     if let Some(state_dir) = state_dir {
-                        Macwait::new(state_dir).hold(&cwd);
+                        (self.wait)(state_dir, &cwd);
                     }
                     GuardVerdict::Heavy(cwd)
                 }
@@ -162,6 +163,7 @@ pub fn hook_for(
         in_cache,
         locate,
         tracked,
+        wait: |state_dir, cwd| Macwait::new(state_dir).hold(cwd),
         errors,
     }
     .run(&mut stdin, state_dir.as_ref());

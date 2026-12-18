@@ -1,11 +1,48 @@
 use prw_core::cli::Cli;
 use prw_core::lent::Lent;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::pass::{Hook, Pass};
 use crate::world::{
-    agy_tool, claude_tool, limits, mcp_call, no_cache, nowhere, raw_hook, untracked, world,
+    agy_tool, claude_tool, limits, mcp_call, no_cache, no_wait, nowhere, raw_hook, untracked,
+    world, World,
 };
+
+fn marked(state_dir: &StateDir, cwd: &str) {
+    std::fs::write(state_dir.join("waited"), cwd).unwrap();
+}
+
+fn waited_for(s: &World, limits: &str, call: &Value) -> Option<String> {
+    let mut body = std::io::Cursor::new(call.to_string().into_bytes());
+    let _ = std::fs::remove_file(s.state_dir.join("waited"));
+    Hook {
+        cli: Cli::Claude,
+        limits,
+        in_cache: no_cache,
+        locate: nowhere,
+        tracked: untracked,
+        wait: marked,
+        errors: &prw_errors::ErrorLog,
+    }
+    .run(&mut body, Some(&s.state_dir));
+    std::fs::read_to_string(s.state_dir.join("waited")).ok()
+}
+
+#[test]
+fn a_heavy_call_waits_for_the_mac_through_the_hooks_own_wait_and_a_light_one_does_not() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+
+    assert_eq!(
+        waited_for(&s, &build, &claude_tool("Bash", "cargo test", &folder, "")),
+        Some(folder.clone())
+    );
+    assert_eq!(
+        waited_for(&s, &build, &claude_tool("Bash", "ls", &folder, "")),
+        None
+    );
+}
 
 fn decision(reply_stdout: Option<&str>) -> Value {
     let text = reply_stdout.expect("stdout json");
@@ -113,6 +150,7 @@ fn claude_guard_emits_allow_for_shell_read_and_write_and_silent_for_other_tools(
         in_cache: no_cache,
         locate: nowhere,
         tracked: untracked,
+        wait: no_wait,
         errors: &prw_errors::ErrorLog,
     }
     .run_with_judge(&mut plain_body, Some(&s.state_dir), |_, _, _| {

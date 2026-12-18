@@ -218,7 +218,8 @@ fn glob(path: &str, pattern: &str) -> Option<String> {
     let home = std::env::var("HOME").unwrap_or_default();
     let wide = (!home.is_empty() && path == format!("{home}/Workspace"))
         || path.ends_with("/pr-watch-work")
-        || path.ends_with("/pr-watch-work.noindex");
+        || path.ends_with("/pr-watch-work.noindex")
+        || path == "/Volumes/prw-work";
     (wide && pattern.contains("**")).then(wide_glob_message)
 }
 

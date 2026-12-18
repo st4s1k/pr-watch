@@ -14,14 +14,10 @@ impl TestSweep {
         let [folder] = args else {
             return Err(Error::Usage(ARGS.into()));
         };
-        let twin = crate::buildsdisk::BuildsDisk::here().target_for(Path::new(folder));
-        let mut built = [twin, Some(Path::new(folder).join("target"))]
-            .into_iter()
-            .flatten()
-            .map(|target| target.join("debug/sweep-leftovers"));
-        let Some(sweep) = built.find(|sweep| sweep.is_file()) else {
+        let sweep = Path::new(folder).join("target/debug/sweep-leftovers");
+        if !sweep.is_file() {
             return Ok(String::new());
-        };
+        }
         let said = Command::new(sweep)
             .output()
             .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())

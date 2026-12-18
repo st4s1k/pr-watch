@@ -11,7 +11,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const FOLDERS: [&str; 14] = [
+pub(super) const FOLDERS: [&str; 14] = [
     "dev",
     "bugs",
     "testfix",
@@ -35,7 +35,7 @@ impl Folders {
         let real = PathBuf::from(format!("{}.noindex", s.work.display()));
         if s.work.is_symlink() {
             let target = fs::read_link(&s.work).unwrap_or_default();
-            if target != real {
+            if target != real && target != crate::buildsdisk::BuildsDisk::here().work_root() {
                 s.say(format!(
                     "pr-watch-work: a link elsewhere ({}): left as it is",
                     target.display()

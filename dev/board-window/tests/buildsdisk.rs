@@ -21,26 +21,24 @@ fn tree(at: PathBuf) -> PathBuf {
 }
 
 #[test]
-fn each_crate_of_a_work_folder_builds_in_its_twin_on_the_builds_disk() {
-    let dir = temp("twin");
-    let disk = BuildsDisk::of(&dir.join("home"));
-    let mount = dir.join("home/.pr-watch-dev/prw-builds");
+fn each_crate_of_a_work_folder_builds_in_its_own_target() {
+    let dir = temp("plain");
+    let disk = BuildsDisk::of(&dir.join("home")).with_volume(dir.join("volume"));
     let dev = tree(dir.join("work/dev"));
-    assert_eq!(disk.mount(), mount.as_path());
-    assert_eq!(disk.target_for(&dev), Some(mount.join("dev/target")));
+    assert_eq!(disk.mount(), dir.join("volume").as_path());
+    assert_eq!(BuildsDisk::target_for(&dev), Some(dev.join("target")));
     assert_eq!(
-        disk.target_for(&dev.join("dev/board-window")),
-        Some(mount.join("dev/dev/board-window/target"))
+        BuildsDisk::target_for(&dev.join("dev/board-window")),
+        Some(dev.join("dev/board-window/target"))
     );
     assert_eq!(
-        disk.target_for(&dev.join("dev/../dev/board-window")),
-        Some(mount.join("dev/dev/board-window/target")),
+        BuildsDisk::target_for(&dev.join("dev/../dev/board-window")),
+        Some(dev.join("dev/board-window/target")),
         "a path with .. names the same crate"
     );
-    assert_eq!(disk.twin(&dev), mount.join("dev"));
     fs::create_dir_all(dir.join("loose")).unwrap();
     assert_eq!(
-        disk.target_for(&dir.join("loose")),
+        BuildsDisk::target_for(&dir.join("loose")),
         None,
         "no git folder above it: it builds where it did"
     );
@@ -76,9 +74,9 @@ fn the_crate_is_the_manifests_folder_else_the_commands_folder() {
 }
 
 #[test]
-fn a_disk_not_mounted_leaves_cargo_where_it_built() {
-    let dir = temp("unmounted");
-    let disk = BuildsDisk::of(&dir.join("home"));
+fn cargo_from_a_work_folder_gets_no_target_dir() {
+    let dir = temp("no-target-dir");
+    let disk = BuildsDisk::of(&dir.join("home")).with_volume(dir.join("volume"));
     let dev = tree(dir.join("work/dev"));
     assert!(!disk.mounted());
     let mut cargo = Command::new("cargo");
@@ -205,7 +203,7 @@ impl Drop for Attached {
 fn the_used_space_of_a_disk_larger_than_the_main_disks_free_room_is_its_own() {
     let dir = temp("real-readings");
     let home = dir.join("home");
-    let disk = BuildsDisk::of(&home);
+    let disk = BuildsDisk::of(&home).with_volume(dir.join("volume"));
     let image = home.join(".pr-watch-dev/prw-builds.sparseimage");
     fs::create_dir_all(image.parent().unwrap()).unwrap();
     let made = Command::new("/usr/bin/hdiutil")
@@ -216,20 +214,20 @@ fn the_used_space_of_a_disk_larger_than_the_main_disks_free_room_is_its_own() {
         .unwrap();
     assert!(made.status.success(), "{made:?}");
     disk.attach().unwrap();
-    fs::write(disk.mount().join(".metadata_never_index"), "").unwrap();
-    let attached = Attached(disk.mount().to_path_buf());
-    let mount = disk.mount().to_path_buf();
-    let big = disk.mount().join("big");
+    fs::write(disk.image_mount().join(".metadata_never_index"), "").unwrap();
+    let attached = Attached(disk.image_mount().to_path_buf());
+    let mount = disk.image_mount().to_path_buf();
+    let big = disk.image_mount().join("big");
     fs::write(&big, vec![1u8; 300_000_000]).unwrap();
     fs::File::open(&big).unwrap().sync_all().unwrap();
     fs::remove_file(&big).unwrap();
-    assert!(disk.mounted());
+    assert!(disk.image_mounted());
     let image_gb = disk.image_gb();
     assert!(
         image_gb > 0.3,
         "the image keeps what was deleted: {image_gb}"
     );
-    let used = prw_dev::diskfull::DiskFull::used_gb(disk.mount());
+    let used = prw_dev::diskfull::DiskFull::used_gb(disk.image_mount());
     assert!(used > 0.0, "the volume reports its own used space: {used}");
     let waste = disk.waste_gb();
     assert!(
@@ -239,9 +237,10 @@ fn the_used_space_of_a_disk_larger_than_the_main_disks_free_room_is_its_own() {
     let tools = dir.join("clone/dev");
     fs::create_dir_all(tools.join("state")).unwrap();
     TargetSweep::net_at(&Real { disk }, &tools, &[dir.join("work")]);
+    let said = fs::read_to_string(tools.join("state/queue.log")).unwrap_or_default();
     assert!(
-        !tools.join("state/queue.log").exists(),
-        "0.3 GB of waste leaves no line on {}",
+        !said.contains("compact"),
+        "0.3 GB of waste leaves no compact line on {}: {said}",
         mount.display()
     );
     drop(attached);
@@ -249,27 +248,17 @@ fn the_used_space_of_a_disk_larger_than_the_main_disks_free_room_is_its_own() {
 }
 
 #[test]
-fn each_work_folder_builds_in_its_own_twin_tools_workers_too() {
+fn each_work_folder_builds_in_its_own_target_tools_workers_too() {
     let dir = temp("own");
-    let disk = BuildsDisk::of(&dir.join("home"));
-    let mount = dir.join("home/.pr-watch-dev/prw-builds");
     let mut targets = Vec::new();
     for name in ["tools", "tools-2", "tools-11"] {
         let root = tree(dir.join("work").join(name));
-        let target = disk.target_for(&root.join("dev/board-window"));
-        assert_eq!(
-            target,
-            Some(mount.join(name).join("dev/board-window/target")),
-            "{name}"
-        );
+        let target = BuildsDisk::target_for(&root.join("dev/board-window"));
+        assert_eq!(target, Some(root.join("dev/board-window/target")), "{name}");
         targets.push(target);
     }
     targets.dedup();
     assert_eq!(targets.len(), 3);
-    for name in ["app", "toolsy", "tools-x"] {
-        let root = tree(dir.join("work").join(name));
-        assert_eq!(disk.twin(&root), mount.join(name), "{name}");
-    }
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -356,7 +345,7 @@ fn recreate_detaches_with_force_removes_image_and_rebuilds() {
     assert!(report.compact_err.is_none());
     assert!(report.given_back_gb() > 0.015, "{}", report.given_back_gb());
     assert!(disk.image_gb() < 0.001, "{}", disk.image_gb());
-    assert!(disk.mount().join(".fseventsd/no_log").is_file());
+    assert!(disk.image_mount().join(".fseventsd/no_log").is_file());
     let calls = fs::read_to_string(&log).unwrap();
     assert!(calls.contains("detach -force "), "{calls}");
     assert!(calls.contains("create -type SPARSE "), "{calls}");
@@ -367,35 +356,33 @@ fn recreate_detaches_with_force_removes_image_and_rebuilds() {
 #[test]
 fn session_target_maps_worktrees_and_lane_folders_for_runner_sessions() {
     let dir = temp("session-target");
-    let disk = BuildsDisk::of(&dir.join("home"));
-    let mount = dir.join("home/.pr-watch-dev/prw-builds");
     let work = dir.join("work");
     let clone = dir.join("clone");
     let tools2_dev = tree(work.join("tools-2")).join("dev");
     fs::create_dir_all(&clone).unwrap();
 
     assert_eq!(
-        disk.session_target("build", &tools2_dev, &work, "tools", "tools", true),
-        Some(mount.join("tools-2/target"))
+        BuildsDisk::session_target("build", &tools2_dev, &work, "tools", "tools", true),
+        Some(work.join("tools-2/target"))
     );
     assert_eq!(
-        disk.session_target("build", &clone, &work, "dev", "fix", true),
-        Some(mount.join("dev/target"))
+        BuildsDisk::session_target("build", &clone, &work, "dev", "fix", true),
+        Some(work.join("dev/target"))
     );
     assert_eq!(
-        disk.session_target("fix", &clone, &work, "bugs", "bugfix", true),
-        Some(mount.join("bugfix/target"))
+        BuildsDisk::session_target("fix", &clone, &work, "bugs", "bugfix", true),
+        Some(work.join("bugfix/target"))
     );
     assert_eq!(
-        disk.session_target("doctor", &tools2_dev, &work, "tools", "tools", true),
+        BuildsDisk::session_target("doctor", &tools2_dev, &work, "tools", "tools", true),
         None
     );
     assert_eq!(
-        disk.session_target("groom", &clone, &work, "dev", "fix", true),
+        BuildsDisk::session_target("groom", &clone, &work, "dev", "fix", true),
         None
     );
     assert_eq!(
-        disk.session_target("build", &clone, &work, "dev", "fix", false),
+        BuildsDisk::session_target("build", &clone, &work, "dev", "fix", false),
         None
     );
     let _ = fs::remove_dir_all(&dir);
@@ -407,6 +394,7 @@ struct FakeSeed {
     fail_clone: bool,
     clones: Cell<u32>,
     said: RefCell<Vec<String>>,
+    main_disk: Vec<PathBuf>,
 }
 
 impl FakeSeed {
@@ -417,6 +405,7 @@ impl FakeSeed {
             fail_clone: false,
             clones: Cell::new(0),
             said: RefCell::new(vec![]),
+            main_disk: vec![],
         }
     }
 }
@@ -448,6 +437,11 @@ impl SeedWorld for FakeSeed {
 
     fn say(&self, line: &str) {
         self.said.borrow_mut().push(line.to_string());
+    }
+
+    fn same_volume(&self, a: &Path, b: &Path) -> bool {
+        let main = |path: &Path| self.main_disk.iter().any(|m| path.starts_with(m));
+        main(a) == main(b)
     }
 }
 
@@ -582,5 +576,32 @@ fn warm_seed_cleans_up_on_midway_clone_failure() {
     assert!(!dest.exists());
     assert!(!leftover.exists());
     assert!(world.said.borrow().is_empty());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_main_disk_target_never_seeds_a_target_on_the_volume() {
+    let dir = temp("warm-volume");
+    let clone = dir.join("clone");
+    let work = dir.join("volume/work");
+    warm_target(
+        &clone.join("target"),
+        "rustc 1.99.1",
+        SystemTime::now() - Duration::from_secs(10),
+    );
+    fs::create_dir_all(clone.join("dev")).unwrap();
+    let fresh = tree(work.join("tools"));
+    let candidates = WarmSeed::hand_candidates(&fresh, &clone.join("dev"), Path::new("target"));
+    let mut world = FakeSeed::new("rustc 1.99.1");
+    world.main_disk.push(clone.clone());
+
+    assert!(!WarmSeed::seed(
+        &world,
+        &fresh.join("target"),
+        "tools",
+        &candidates
+    ));
+    assert_eq!(world.clones.get(), 0);
+    assert!(!fresh.join("target").exists());
     let _ = fs::remove_dir_all(&dir);
 }

@@ -1,6 +1,6 @@
 pub(crate) mod agent;
 pub mod board;
-mod builds;
+pub(crate) mod builds;
 pub mod compilers;
 pub mod exclude;
 mod folders;
@@ -25,7 +25,7 @@ use std::process::{Command, Stdio};
 
 const PARTS: [(&str, &str); 13] = [
     ("work", "the work folders, together in pr-watch-work.noindex beside the clone (Spotlight skips a name ending in .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a worktree of this clone at origin/main; and ~/.pr-watch-dev/queue, the worktree of the branch queue"),
-    ("builds", "the builds disk: ~/.pr-watch-dev/prw-builds.sparseimage, a sparse APFS image made and attached without sudo at ~/.pr-watch-dev/prw-builds, its fsevents log off; the runners' cargo builds put their target folders there"),
+    ("builds", "the builds volume prw-work at /Volumes/prw-work (an APFS volume made once by hand): its fsevents log and Spotlight off, the work root pr-watch-work.noindex on it with its compiler config and the lane folders made anew, pr-watch-work a link to it once no runner builds in the old main-disk folder, that folder emptied into it as its builds end, then a link too; the old builds image detached when idle, its file kept"),
     ("state", "the local files (state, sessions, topics, queue, mockups, usage, shots) moved once from dev/ to ~/.pr-watch-dev, while the runners are stopped; ~/.pr-watch-dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json) where it has none; a Mac whose runner never ran also gets STOPPED, its runner waits for Start on the dev board"),
     ("agent", "the LaunchAgent local.pr-watch-runner: at login prw-dev run boot, which starts the runners unless you stopped them; this shell's PATH, so it finds node, tmux, claude and agy"),
     ("board", "the dev board: node 22.18 or newer, TypeScript's tsc, one link for each skill folder of dev/skills/ and for each agent file of dev/agents/ (the dev chat's agent types), and the board's window built (board-window/, cargo)"),

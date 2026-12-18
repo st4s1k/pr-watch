@@ -248,6 +248,29 @@ impl Busy {
         hand || Self::lane_holds(state, folder)
     }
 
+    pub fn runner_in_flight(state: &Path) -> bool {
+        let locked = [".ship.lock", ".train.lock"]
+            .iter()
+            .any(|lock| state.join(lock).exists());
+        locked
+            || fs::read_dir(state)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .any(|entry| {
+                    let standing = entry.file_name().to_str().is_some_and(|name| {
+                        name.starts_with("standing-")
+                            && Path::new(name)
+                                .extension()
+                                .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+                    });
+                    standing
+                        && crate::standing::Standing::read(&entry.path())
+                            .is_some_and(|s| files::alive(s.pid))
+                        && !Self::flight_is_done(&entry.path())
+                })
+    }
+
     pub fn lane_holds(state: &Path, folder: &Path) -> bool {
         let Some(name) = folder.file_name().and_then(|n| n.to_str()) else {
             return false;

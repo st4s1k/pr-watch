@@ -12,8 +12,11 @@ use std::time::Duration;
 
 const NAME: &str = "prw-builds";
 const SIZE: &str = "60g";
-const NO_LOG: &str = ".fseventsd/no_log";
-const NO_INDEX: &str = ".metadata_never_index";
+const VOLUME: &str = "/Volumes/prw-work";
+const VOLUME_ENV: &str = "PR_WATCH_BUILDS_VOLUME";
+pub const WORK_ROOT: &str = "pr-watch-work.noindex";
+pub const NO_LOG: &str = ".fseventsd/no_log";
+pub const NO_INDEX: &str = ".metadata_never_index";
 const HDIUTIL: &str = "/usr/bin/hdiutil";
 pub const WASTE_GB: f64 = 20.0;
 pub const COMPACT_WANT: &str = "builds-compact.want";
@@ -22,7 +25,7 @@ pub const COMPACTED_MARK: &str = "builds-compacted.at";
 const WANT_LOOK: Duration = Duration::from_secs(10);
 pub const COMPACT_WAIT: &str = "waits for the builds disk compact";
 pub const NOT_MOUNTED: &str =
-    "builds disk not mounted: cargo builds on the main disk (prw-dev run setup builds)";
+    "builds volume prw-work not mounted: cargo builds on the main disk (prw-dev run setup builds)";
 
 type Say = Box<dyn Fn(&str) + Send + Sync>;
 
@@ -30,6 +33,7 @@ static SAY: OnceLock<Say> = OnceLock::new();
 
 pub struct BuildsDisk {
     image: PathBuf,
+    image_mount: PathBuf,
     mount: PathBuf,
     hdiutil: PathBuf,
 }
@@ -52,9 +56,13 @@ impl CompactReport {
 impl BuildsDisk {
     pub fn of(home: &Path) -> BuildsDisk {
         let dev = home.join(".pr-watch-dev");
+        let mount = std::env::var_os(VOLUME_ENV)
+            .filter(|v| !v.is_empty())
+            .map_or_else(|| PathBuf::from(VOLUME), PathBuf::from);
         BuildsDisk {
             image: dev.join(format!("{NAME}.sparseimage")),
-            mount: dev.join(NAME),
+            image_mount: dev.join(NAME),
+            mount,
             hdiutil: PathBuf::from(HDIUTIL),
         }
     }
@@ -63,6 +71,24 @@ impl BuildsDisk {
     pub fn with_hdiutil(mut self, path: impl Into<PathBuf>) -> Self {
         self.hdiutil = path.into();
         self
+    }
+
+    #[must_use]
+    pub fn with_volume(mut self, path: impl Into<PathBuf>) -> Self {
+        self.mount = path.into();
+        self
+    }
+
+    pub fn image_mount(&self) -> &Path {
+        &self.image_mount
+    }
+
+    pub fn image_mounted(&self) -> bool {
+        Self::mounted_at(&self.image_mount)
+    }
+
+    pub fn work_root(&self) -> PathBuf {
+        self.mount.join(WORK_ROOT)
     }
 
     pub fn here() -> BuildsDisk {
@@ -107,9 +133,13 @@ impl BuildsDisk {
     }
 
     pub fn mounted(&self) -> bool {
+        Self::mounted_at(&self.mount)
+    }
+
+    fn mounted_at(mount: &Path) -> bool {
         let device = |path: &Path| fs::metadata(path).map(|m| m.dev()).ok();
-        let above = self.mount.parent().and_then(device);
-        device(&self.mount).is_some_and(|own| above.is_some_and(|up| up != own))
+        let above = mount.parent().and_then(device);
+        device(mount).is_some_and(|own| above.is_some_and(|up| up != own))
     }
 
     pub fn want(&self) -> PathBuf {
@@ -131,10 +161,10 @@ impl BuildsDisk {
     }
 
     pub fn waste_gb(&self) -> f64 {
-        if !self.mounted() {
+        if !self.image_mounted() {
             return 0.0;
         }
-        (self.image_gb() - DiskFull::used_gb(&self.mount)).max(0.0)
+        (self.image_gb() - DiskFull::used_gb(&self.image_mount)).max(0.0)
     }
 
     pub fn free_gb(&self) -> Option<f64> {
@@ -158,16 +188,11 @@ impl BuildsDisk {
         say(&format!("  {TURN}runs its cargo"));
     }
 
-    pub fn twin(&self, folder: &Path) -> PathBuf {
-        self.mount.join(folder.file_name().unwrap_or_default())
-    }
-
     pub fn uses_session_target(label: &str) -> bool {
         matches!(label, "build" | "fix" | "check" | "plan" | "review")
     }
 
     pub fn session_target(
-        &self,
         label: &str,
         dir: &Path,
         work: &Path,
@@ -185,12 +210,12 @@ impl BuildsDisk {
             .ancestors()
             .find(|a| a.parent().is_some_and(|p| p == work))
         {
-            return Some(self.twin(tree).join("target"));
+            return Some(tree.join("target"));
         }
         if lane_runner {
             let name = if label == "fix" { fix } else { dev };
             if !name.is_empty() {
-                return Some(self.twin(&work.join(name)).join("target"));
+                return Some(work.join(name).join("target"));
             }
         }
         None
@@ -215,36 +240,29 @@ impl BuildsDisk {
         }
     }
 
-    pub fn target_for(&self, root: &Path) -> Option<PathBuf> {
+    pub fn target_for(root: &Path) -> Option<PathBuf> {
         let root = fs::canonicalize(root).ok()?;
-        let top = root
-            .ancestors()
-            .find(|folder| folder.join(".git").exists())?;
-        Some(
-            self.twin(top)
-                .join(root.strip_prefix(top).ok()?)
-                .join("target"),
-        )
+        root.ancestors()
+            .any(|folder| folder.join(".git").exists())
+            .then(|| root.join("target"))
     }
 
-    pub fn seed_builds_target(
-        &self,
-        target: &Path,
-        work: Option<&Path>,
-        say: &dyn Fn(&str),
-    ) -> bool {
-        let Ok(rest) = target.strip_prefix(&self.mount) else {
+    pub fn seed_target(target: &Path, say: &dyn Fn(&str)) -> bool {
+        let Some(top) = target
+            .ancestors()
+            .skip(1)
+            .find(|folder| folder.join(".git").exists())
+        else {
             return false;
         };
-        let mut parts = rest.components();
-        let Some(folder) = parts.next().and_then(|c| c.as_os_str().to_str()) else {
+        let (Some(work), Some(folder), Ok(rel)) = (
+            top.parent(),
+            top.file_name().and_then(|n| n.to_str()),
+            target.strip_prefix(top),
+        ) else {
             return false;
         };
-        let rel = parts.as_path();
-        if rel.as_os_str().is_empty() {
-            return false;
-        }
-        let candidates = WarmSeed::candidates_in(&self.mount, rel, folder, work);
+        let candidates = WarmSeed::candidates_in(work, rel, folder, None);
         WarmSeed::seed(
             &RealSeed::with_say(say),
             target,
@@ -261,20 +279,17 @@ impl BuildsDisk {
             }
         };
         self.ready(&program, &say, || std::thread::sleep(WANT_LOOK));
-        if !self.mounted() {
-            return;
+        if let Some(target) = Self::root_of(cmd).and_then(|root| Self::target_for(&root)) {
+            Self::seed_target(&target, &say);
         }
-        if let Some(root) = Self::root_of(cmd) {
-            if let Some(target) = self.target_for(&root) {
-                let work = fs::canonicalize(&root).ok().and_then(|r| {
-                    r.ancestors()
-                        .find(|folder| folder.join(".git").exists())
-                        .and_then(|top| top.parent().map(Path::to_path_buf))
-                });
-                self.seed_builds_target(&target, work.as_deref(), &say);
-                cmd.env("CARGO_TARGET_DIR", target);
-            }
+    }
+
+    pub fn let_go(&self) -> Result<bool, Error> {
+        if !self.image_mounted() {
+            return Ok(false);
         }
+        self.hdiutil(&["detach".as_ref(), self.image_mount.as_os_str()])?;
+        Ok(true)
     }
 
     fn hdiutil(&self, args: &[&OsStr]) -> Result<(), Error> {
@@ -302,13 +317,13 @@ impl BuildsDisk {
             after_gb: self.image_gb(),
             ..CompactReport::default()
         };
-        if self.mounted() {
+        if self.image_mounted() {
             return Ok(report);
         }
         if !self.image.is_file() {
             return Err(Error::Refused(format!("no {}", self.image.display())));
         }
-        fs::create_dir_all(&self.mount).at(self.mount.display().to_string())?;
+        fs::create_dir_all(&self.image_mount).at(self.image_mount.display().to_string())?;
         report.compact_err = self
             .hdiutil(&["compact".as_ref(), self.image.as_os_str()])
             .err()
@@ -319,18 +334,22 @@ impl BuildsDisk {
             "-nobrowse".as_ref(),
             "-noautoopen".as_ref(),
             "-mountpoint".as_ref(),
-            self.mount.as_os_str(),
+            self.image_mount.as_os_str(),
             self.image.as_os_str(),
         ])?;
         Ok(report)
     }
 
     fn detach(&self) -> Result<bool, Error> {
-        let plain = ["detach".as_ref(), self.mount.as_os_str()];
+        let plain = ["detach".as_ref(), self.image_mount.as_os_str()];
         match self.hdiutil(&plain) {
             Ok(()) => Ok(false),
             Err(e) if e.to_string().contains("Resource busy") => self
-                .hdiutil(&["detach".as_ref(), "-force".as_ref(), self.mount.as_os_str()])
+                .hdiutil(&[
+                    "detach".as_ref(),
+                    "-force".as_ref(),
+                    self.image_mount.as_os_str(),
+                ])
                 .map(|()| true),
             Err(e) => Err(e),
         }
@@ -375,18 +394,19 @@ impl BuildsDisk {
             self.hdiutil(&[made.as_slice(), &[self.image.as_os_str()]].concat())?;
             did.push(format!("made {}", self.image.display()));
         }
-        if !self.mounted() {
+        if !self.image_mounted() {
             self.attach()?;
-            did.push(format!("attached at {}", self.mount.display()));
+            did.push(format!("attached at {}", self.image_mount.display()));
         }
-        if !self.mount.join(NO_LOG).is_file() {
+        let mount = &self.image_mount;
+        if !mount.join(NO_LOG).is_file() {
             let put = |rel: &str| {
-                fs::create_dir_all(self.mount.join(rel).parent().unwrap_or(&self.mount))
-                    .and_then(|()| fs::write(self.mount.join(rel), ""))
+                fs::create_dir_all(mount.join(rel).parent().unwrap_or(mount))
+                    .and_then(|()| fs::write(mount.join(rel), ""))
             };
             put(NO_LOG)
                 .and_then(|()| put(NO_INDEX))
-                .at(self.mount.display().to_string())?;
+                .at(mount.display().to_string())?;
             self.detach()?;
             self.attach()?;
             did.push("its fsevents log off".to_string());

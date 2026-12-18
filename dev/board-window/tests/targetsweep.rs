@@ -41,12 +41,6 @@ fn log(tools: &Path) -> Vec<String> {
         .collect()
 }
 
-enum Attach {
-    Missing,
-    Ok,
-    Err(&'static str),
-}
-
 #[derive(PartialEq, Eq)]
 enum Containers {
     Idle,
@@ -86,9 +80,6 @@ struct Fake {
     recreate_err: Option<&'static str>,
     rebuilt: std::cell::Cell<u32>,
     want_at_recreate: std::cell::Cell<bool>,
-    image_path: PathBuf,
-    attach: Attach,
-    attached: std::cell::Cell<u32>,
     builds_free: Option<f64>,
     starts_later: Option<PathBuf>,
     cwd_reads: std::cell::Cell<u32>,
@@ -102,21 +93,8 @@ impl World for Fake {
     fn builds_disk(&self) -> PathBuf {
         self.builds.clone()
     }
-    fn builds_image(&self) -> PathBuf {
-        self.image_path.clone()
-    }
-    fn builds_image_exists(&self) -> bool {
-        !matches!(self.attach, Attach::Missing)
-    }
     fn builds_mounted(&self) -> bool {
         self.builds.is_dir()
-    }
-    fn attach_builds(&self) -> Result<CompactReport, Error> {
-        self.attached.set(self.attached.get() + 1);
-        if let Attach::Err(why) = self.attach {
-            return Err(Error::Failed(why.into()));
-        }
-        Ok(CompactReport::default())
     }
     fn compact_builds(&self) -> Result<CompactReport, Error> {
         self.compacted.set(self.compacted.get() + 1);
@@ -217,9 +195,6 @@ fn idle(hours: u64) -> Fake {
         recreate_err: None,
         rebuilt: std::cell::Cell::default(),
         want_at_recreate: std::cell::Cell::default(),
-        image_path: PathBuf::from("/var/empty/prw-builds.sparseimage"),
-        attach: Attach::Missing,
-        attached: std::cell::Cell::default(),
         builds_free: Some(50.0),
         starts_later: None,
         cwd_reads: std::cell::Cell::default(),
@@ -1010,87 +985,41 @@ fn the_state_of_2026_12_01_compacts_at_once() {
 }
 
 #[test]
-fn a_disk_not_mounted_with_190_gb_says_so_once_an_hour() {
-    let dir = temp("waste-unmounted");
+fn the_old_main_disk_folder_is_a_sweep_place_while_it_drains() {
+    let dir = temp("draining");
+    let tools = dir.join("clone/dev");
+    let root = dir.join("volume/pr-watch-work.noindex");
+    let old = dir.join("pr-watch-work.noindex");
+    let work = dir.join("pr-watch-work");
+    fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&old).unwrap();
+    std::os::unix::fs::symlink(&old, &work).unwrap();
+    assert!(
+        !TargetSweep::places(&tools).contains(&old),
+        "the link still names it: it is the work folder itself"
+    );
+    fs::remove_file(&work).unwrap();
+    std::os::unix::fs::symlink(&root, &work).unwrap();
+    let places = TargetSweep::places(&tools);
+    assert!(places.contains(&old), "{places:?}");
+    assert_eq!(places.first(), Some(&work));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_detached_image_stays_detached_and_the_net_says_nothing_of_it() {
+    let dir = temp("image-detached");
     let tools = dir.join("clone/dev");
     let w = Fake {
         builds: PathBuf::from("/var/empty/no-builds-disk"),
         image: std::cell::Cell::new(199.0),
-        attach: Attach::Ok,
         ..idle(0)
     };
     TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
     TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    let said = log(&tools);
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(
-        said[0].contains("builds disk: attached again, it was detached (image 199 GB)"),
-        "{said:?}"
-    );
     assert_eq!(w.compacted.get(), 0);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_detached_disk_with_an_image_attaches_again() {
-    let dir = temp("attach-again");
-    let tools = dir.join("clone/dev");
-    let w = Fake {
-        builds: PathBuf::from("/var/empty/no-builds-disk"),
-        image: std::cell::Cell::new(116.0),
-        attach: Attach::Ok,
-        ..idle(0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.attached.get(), 1);
     let said = log(&tools);
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(
-        said[0].contains("builds disk: attached again, it was detached (image 116 GB)"),
-        "{said:?}"
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_detached_disk_whose_attach_fails_logs_the_error() {
-    let dir = temp("attach-failed");
-    let tools = dir.join("clone/dev");
-    let w = Fake {
-        builds: PathBuf::from("/var/empty/no-builds-disk"),
-        image: std::cell::Cell::new(116.0),
-        attach: Attach::Err("hdiutil attach: resource busy"),
-        ..idle(0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.attached.get(), 1);
-    let said = log(&tools);
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(
-        said[0].contains("builds disk: not attached: hdiutil attach: resource busy"),
-        "{said:?}"
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_detached_disk_with_no_image_does_not_attach() {
-    let dir = temp("attach-no-image");
-    let tools = dir.join("clone/dev");
-    let w = Fake {
-        builds: PathBuf::from("/var/empty/no-builds-disk"),
-        attach: Attach::Missing,
-        ..idle(0)
-    };
-    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    assert_eq!(w.attached.get(), 0);
-    let said = log(&tools);
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(
-        said[0]
-            .contains("builds disk: not attached: no image at /var/empty/prw-builds.sparseimage"),
-        "{said:?}"
-    );
+    assert!(said.is_empty(), "{said:?}");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1402,29 +1331,6 @@ fn no_gain_and_compact_error_leave_compacted_mark_untouched() {
     };
     TargetSweep::net_at(&w2, &tools, &[dir.join("work")]);
     assert!(tools.join("state").join(COMPACTED_MARK).exists());
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn attach_compact_error_writes_compact_failed_and_logs_not_compacted() {
-    let dir = temp("attach-err");
-    let tools = dir.join("clone/dev");
-    put(&tools.join("state").join(COMPACTED_MARK), "");
-    let report = CompactReport {
-        compact_err: Some("hdiutil compact: broken".into()),
-        ..CompactReport::default()
-    };
-    TargetSweep::note_attach(&tools, &report);
-    assert!(
-        log(&tools)
-            .iter()
-            .any(|l| l.contains("builds disk: not compacted: hdiutil compact: broken")),
-        "{:?}",
-        log(&tools)
-    );
-    assert!(tools.join("state").join(COMPACTED_MARK).exists());
-    let row = failed_row("compact-failed", &tools.join("state")).unwrap();
-    assert!(row.what.contains("broken"), "{}", row.what);
     let _ = fs::remove_dir_all(&dir);
 }
 

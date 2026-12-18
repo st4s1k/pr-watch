@@ -1,4 +1,5 @@
 use crate::buildsdisk::{BuildsDisk, CompactReport};
+use crate::cmds::devsetup::builds::{BuildsPart, RealBuilds};
 use crate::diskfull::DiskFull;
 use crate::error::IoAt;
 use crate::reader::procs::{self, Proc};
@@ -13,10 +14,7 @@ pub trait World {
     fn free_gb(&self, at: &Path) -> f64;
     fn now(&self) -> SystemTime;
     fn builds_disk(&self) -> PathBuf;
-    fn builds_image(&self) -> PathBuf;
-    fn builds_image_exists(&self) -> bool;
     fn builds_mounted(&self) -> bool;
-    fn attach_builds(&self) -> Result<CompactReport, Error>;
     fn builds_waste_gb(&self) -> f64;
     fn builds_image_gb(&self) -> f64;
     fn builds_want(&self) -> PathBuf;
@@ -24,6 +22,9 @@ pub trait World {
     fn builds_free_gb(&self) -> Option<f64>;
     fn compact_builds(&self) -> Result<CompactReport, Error>;
     fn recreate_builds(&self) -> Result<CompactReport, Error>;
+    fn move_builds(&self, _tools: &Path) -> Vec<String> {
+        vec![]
+    }
     fn linux_target_gb(&self) -> Option<f64> {
         None
     }
@@ -52,20 +53,8 @@ impl World for Real {
         self.disk.mount().to_path_buf()
     }
 
-    fn builds_image(&self) -> PathBuf {
-        self.disk.image().to_path_buf()
-    }
-
-    fn builds_image_exists(&self) -> bool {
-        self.disk.image().is_file()
-    }
-
     fn builds_mounted(&self) -> bool {
-        self.disk.mounted()
-    }
-
-    fn attach_builds(&self) -> Result<CompactReport, Error> {
-        self.disk.attach()
+        self.disk.image_mounted()
     }
 
     fn builds_waste_gb(&self) -> f64 {
@@ -81,7 +70,7 @@ impl World for Real {
     }
 
     fn builds_used_gb(&self) -> f64 {
-        DiskFull::used_gb(self.disk.mount())
+        DiskFull::used_gb(self.disk.image_mount())
     }
 
     fn builds_free_gb(&self) -> Option<f64> {
@@ -126,6 +115,13 @@ impl World for Real {
 
     fn now(&self) -> SystemTime {
         SystemTime::now()
+    }
+
+    fn move_builds(&self, tools: &Path) -> Vec<String> {
+        let repo = tools.parent().unwrap_or(tools);
+        let work = crate::reader::sessions::work_of(tools);
+        let w = RealBuilds::of(tools, repo, &self.disk);
+        BuildsPart { w: &w, work: &work }.moves().did
     }
 
     fn linux_target_gb(&self) -> Option<f64> {

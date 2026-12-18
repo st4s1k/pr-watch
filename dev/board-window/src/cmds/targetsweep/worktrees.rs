@@ -133,9 +133,6 @@ impl Worktrees {
         now: SystemTime,
         seen: &mut Option<Busy>,
     ) -> Vec<String> {
-        let Some(work) = places.first() else {
-            return vec![];
-        };
         let Some(clone) = tools.parent() else {
             return vec![];
         };
@@ -144,7 +141,10 @@ impl Worktrees {
         }
         let state = DevHome::of(tools).join("state");
         let mut pruned = vec![];
-        for folder in Disk::folders(work) {
+        let works = places
+            .iter()
+            .filter(|place| !place.ends_with(".claude/worktrees"));
+        for folder in works.flat_map(|work| Disk::folders(work)) {
             let Some(name) = folder.file_name().and_then(|n| n.to_str()) else {
                 continue;
             };

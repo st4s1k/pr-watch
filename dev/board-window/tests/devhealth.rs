@@ -626,13 +626,13 @@ fn the_health_check_red_over_30_min_and_the_log_cleanup() {
 }
 
 #[test]
-fn a_builds_disk_not_mounted_is_one_line() {
+fn a_builds_volume_not_mounted_is_one_line() {
     assert_eq!(lines(Facts::builds_disk, &world()), none());
     let off = Facts {
         builds_mounted: false,
         ..world()
     };
-    assert_eq!(lines(Facts::builds_disk, &off), ["builds disk not mounted: cargo builds on the main disk (prw-dev run setup builds) · dev session"]);
+    assert_eq!(lines(Facts::builds_disk, &off), ["builds volume prw-work not mounted: cargo builds on the main disk (prw-dev run setup builds) · dev session"]);
     assert_eq!(off.problems().len(), 1);
 }
 

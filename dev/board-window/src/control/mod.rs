@@ -227,9 +227,6 @@ impl World<'_> {
     pub fn main(tools: &Path, args: &[String], by: Who) -> Told {
         if matches!(args.first().map(String::as_str), Some("start" | "boot")) {
             let _ = crate::cmds::queuedir::run(tools, &["ensure".into()]);
-            if let Ok(report) = crate::buildsdisk::BuildsDisk::here().attach() {
-                crate::cmds::targetsweep::TargetSweep::note_attach(tools, &report);
-            }
         }
         Self::real(tools, by, |w| w.run(args))
     }

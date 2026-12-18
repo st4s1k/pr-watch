@@ -8,7 +8,7 @@ effort: high
 You build one small change to pr-watch, as brief says.
 
 - Read BUILDING.md "Rules for building" first. Work in own git worktree, never main checkout.
-- hand-build worktree under `../pr-watch-work.noindex/<item>`, never beside repo: Spotlight skips its build folder.
+- hand-build worktree under `../pr-watch-work/<item>`, never beside repo: it links to the builds volume, Spotlight + fsevents skip its build folder.
 - brief names a queued item. none → queue one first (`prw-dev run queue-add`).
 - Run `prw-dev run plan <id> <your worktree>` in background, wait. Build exactly the plan it prints. S item has none.
 - Brief gone from your context (a long build gets it shortened) → never hand back for it, it lies in files: `~/.pr-watch-dev/state/hand-builds.json` names your worktree's item, `~/.pr-watch-dev/queue/items/<id>.md` = the spec, its `Topic:` file = what was decided + who said yes, worktree's `git log` + `git status` = how far you are. Go on from there. why: 2026-12-17 2 builders handed back within 10 min, one of them 1 ship away from main.

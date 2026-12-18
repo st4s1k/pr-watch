@@ -30,6 +30,9 @@ pub trait SeedWorld {
     fn rustc(&self) -> Option<String>;
     fn clone_dir(&self, from: &Path, to: &Path) -> bool;
     fn say(&self, line: &str);
+    fn same_volume(&self, a: &Path, b: &Path) -> bool {
+        WarmSeed::same_volume(a, b)
+    }
 }
 
 pub struct RealSeed<'a> {
@@ -196,7 +199,7 @@ impl WarmSeed {
         })
     }
 
-    fn same_volume(a: &Path, b: &Path) -> bool {
+    pub fn same_volume(a: &Path, b: &Path) -> bool {
         fs::metadata(a)
             .ok()
             .zip(fs::metadata(b).ok())
@@ -227,7 +230,7 @@ impl WarmSeed {
         target_label: &str,
         candidates: &[SeedCandidate],
     ) -> bool {
-        if Disk::has_fingerprints(target) {
+        if Disk::has_fingerprints(target) || !candidates.iter().any(|c| c.target.is_dir()) {
             return false;
         }
         let Some(parent) = target.parent() else {
@@ -265,7 +268,7 @@ impl WarmSeed {
             .filter(|c| {
                 fs::canonicalize(&c.target).unwrap_or_else(|_| c.target.clone()) != target_canon
             })
-            .filter(|c| Self::same_volume(parent, &c.target))
+            .filter(|c| w.same_volume(parent, &c.target))
             .filter(|c| Disk::has_fingerprints(&c.target))
             .filter(|c| Self::rustc_of(&c.target).as_deref() == Some(rustc.as_str()))
             .map(|candidate| Ranked {

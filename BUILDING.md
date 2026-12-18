@@ -17,7 +17,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - Start a new session every 2 or 3 queue items (a long session rereads a big context at every reply); before ending
   one, the topic file in `~/.pr-watch-dev/topics/` says exactly where things are.
 - Build in a worktree on a branch, directly in a Claude session opened here (`claude` in the clone), never from a session in a service repo. No build workflow from one.
-- A hand build's worktree goes under `../pr-watch-work.noindex/<item>`, never beside the repo, so Spotlight skips its build folder.
+- A hand build's worktree goes under `../pr-watch-work/<item>`, never beside the repo: that folder links to the builds volume, where Spotlight and the fsevents log skip its build folder.
 - Items that touch different files may build side by side, each in its own folder `../pr-watch-<item>` on a branch
   named after it. A running build agent is never messaged directly: that starts a second copy
   editing the same files. A new yes reaches it only through `queuedir join`, built in its check.

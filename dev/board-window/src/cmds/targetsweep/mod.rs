@@ -16,8 +16,9 @@ use crate::buildsdisk::{CompactReport, COMPACTED_MARK, WASTE_GB};
 use crate::cmds::files::say;
 use crate::error::IoAt;
 use crate::loops::cmd::LoopCmd;
+use crate::loops::handplan::HandItem;
 use crate::ship::cargo::Cargo;
-use crate::warmseed::{RealSeed, WarmSeed};
+use crate::warmseed::RealSeed;
 use crate::Error;
 use num_traits::ToPrimitive;
 use std::fs;
@@ -103,10 +104,13 @@ impl TargetSweep {
 
     pub fn places(tools: &Path) -> Vec<PathBuf> {
         let clone = tools.parent().unwrap_or(tools);
-        vec![
-            crate::reader::sessions::work_of(tools),
-            clone.join(".claude/worktrees"),
-        ]
+        let work = crate::reader::sessions::work_of(tools);
+        let old = PathBuf::from(format!("{}.noindex", work.display()));
+        let draining = fs::symlink_metadata(&old).is_ok_and(|m| m.is_dir())
+            && fs::canonicalize(&old).ok() != fs::canonicalize(&work).ok();
+        let mut all = vec![work, clone.join(".claude/worktrees")];
+        all.extend(draining.then_some(old));
+        all
     }
 
     fn twin(tools: &Path, folder: &Path, disk: &Path) -> Option<PathBuf> {
@@ -198,7 +202,7 @@ impl TargetSweep {
         let Some(program) = Self::sweeper(cargo) else {
             return Ok(String::new());
         };
-        Self::seed_before_stamp(tools, folder, disk);
+        Self::seed_before_stamp(tools, folder);
         for (_, target) in Self::roots(tools, folder, disk) {
             for f in &Disk::fingerprints(&target) {
                 Disk::unread(f);
@@ -210,37 +214,9 @@ impl TargetSweep {
         Ok(String::new())
     }
 
-    fn seed_before_stamp(tools: &Path, folder: &Path, disk: &Path) {
-        if !disk.is_dir() {
-            return;
-        }
-        let Some(twin) = Self::twin(tools, folder, disk) else {
-            return;
-        };
-        let Some(folder_name) = twin.file_name().and_then(|n| n.to_str()) else {
-            return;
-        };
-        let work = folder.parent();
+    fn seed_before_stamp(tools: &Path, folder: &Path) {
         let say_line = |line: &str| say(tools, line);
-        let seed_world = RealSeed::with_say(&say_line);
-        for inside in ["", "dev/board-window"] {
-            if !folder.join(inside).join("Cargo.toml").is_file() {
-                continue;
-            }
-            let rel = if inside.is_empty() {
-                PathBuf::from("target")
-            } else {
-                Path::new(inside).join("target")
-            };
-            let target = twin.join(&rel);
-            let candidates = WarmSeed::candidates_in(disk, &rel, folder_name, work);
-            WarmSeed::seed(
-                &seed_world,
-                &target,
-                &WarmSeed::label_of(folder_name, &rel),
-                &candidates,
-            );
-        }
+        HandItem::seed_folder(tools, folder, &RealSeed::with_say(&say_line));
     }
 
     pub fn used(tools: &Path, cargo: &Path, disk: &Path, folder: &Path) -> Result<String, Error> {
@@ -423,21 +399,7 @@ impl TargetSweep {
         let wanted = want.exists();
         if !w.builds_mounted() {
             let _ = fs::remove_file(&want);
-            let line = if w.builds_image_exists() {
-                match w.attach_builds() {
-                    Ok(_) => format!(
-                        "builds disk: attached again, it was detached (image {:.0} GB)",
-                        w.builds_image_gb()
-                    ),
-                    Err(e) => format!("builds disk: not attached: {e}"),
-                }
-            } else {
-                format!(
-                    "builds disk: not attached: no image at {}",
-                    w.builds_image().display()
-                )
-            };
-            return Self::skipped(w, tools, line);
+            return None;
         }
         let state = DevHome::of(tools).join("state");
         let mark = state.join("builds-compact.at");
@@ -511,16 +473,6 @@ impl TargetSweep {
         } else {
             ""
         }
-    }
-
-    pub fn note_attach(tools: &Path, report: &CompactReport) {
-        let Some(err) = &report.compact_err else {
-            return;
-        };
-        let state = DevHome::of(tools).join("state");
-        let _ = fs::create_dir_all(&state);
-        let _ = fs::write(state.join(COMPACT_FAILED), err);
-        say(tools, &format!("builds disk: not compacted: {err}"));
     }
 
     fn compacted_ok(state: &Path) {
@@ -726,7 +678,15 @@ impl TargetSweep {
         let room = Room::read(w, places);
         let state = DevHome::of(tools).join("state");
         let mark = state.join("target-sweep.at");
-        let mut said: Vec<String> = Self::compact(w, tools, room.main).into_iter().collect();
+        let mut said: Vec<String> = w
+            .move_builds(tools)
+            .into_iter()
+            .map(|line| format!("builds: {line}"))
+            .collect();
+        for line in &said {
+            say(tools, line);
+        }
+        said.extend(Self::compact(w, tools, room.main));
         if Self::within_the_hour(&mark, now) && room.main >= LOW_GB && !room.builds_low() {
             return said.join("\n");
         }

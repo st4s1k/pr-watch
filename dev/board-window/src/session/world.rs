@@ -34,6 +34,7 @@ use crate::control::{
     worker::LaneWorker,
 };
 use crate::loops::gate::GateAsk;
+use crate::loops::handplan::HandItem;
 use crate::loops::lanequeue::LaneQueue;
 use crate::memory::Memory;
 use crate::progress::lines::Lines;
@@ -52,6 +53,7 @@ use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
 use crate::signals::Signals;
+use crate::warmseed::RealSeed;
 use crate::watchdog::pressure;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -230,19 +232,17 @@ impl Real {
         }
     }
 
-    fn aim_session_target(&self, run: &mut Command, label: &str) {
+    fn seed_session_folder(&self, label: &str) {
         let disk = BuildsDisk::here();
-        if !disk.mounted() {
-            return;
-        }
-        let Some(target) = disk.session_target(
+        let Some(folder) = BuildsDisk::session_target(
             label,
             &self.dir,
             &self.ship.work,
             &self.ship.lane.dev,
             &self.ship.lane.fix,
             !self.pauses.is_empty(),
-        ) else {
+        )
+        .and_then(|target| target.parent().map(Path::to_path_buf)) else {
             return;
         };
         let tools = self.tools().to_path_buf();
@@ -256,8 +256,7 @@ impl Real {
             &say_line,
             || std::thread::sleep(Duration::from_secs(10)),
         );
-        disk.seed_builds_target(&target, Some(&self.ship.work), &say_line);
-        run.env("CARGO_TARGET_DIR", target);
+        HandItem::seed_folder(&tools, &folder, &RealSeed::with_say(&say_line));
     }
 
     fn from_ant() -> String {
@@ -285,7 +284,7 @@ impl Real {
             .env("PAGER", "cat")
             .env("GIT_PAGER", "cat")
             .env("NEXTEST_PAGER", "cat");
-        self.aim_session_target(run, label);
+        self.seed_session_folder(label);
         run.env_remove("PR_WATCH_TOOLS")
             .env_remove("HELD")
             .env_remove("PRW_SESSION_LOOP");

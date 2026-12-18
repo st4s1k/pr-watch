@@ -70,6 +70,14 @@ fn a_wide_glob_over_the_workspace_is_refused() {
 }
 
 #[test]
+fn a_wide_glob_over_the_builds_volume_is_refused() {
+    let wide = json!({"tool_name": "Glob", "tool_input": {"path": "/Volumes/prw-work/", "pattern": "**/*.log"}});
+    assert!(Guard::refusal(&wide).is_some());
+    let narrow = json!({"tool_name": "Glob", "tool_input": {"path": "/Volumes/prw-work/pr-watch-work.noindex/dev/src", "pattern": "**/*.rs"}});
+    assert!(Guard::refusal(&narrow).is_none());
+}
+
+#[test]
 fn an_edit_of_a_queue_file_is_refused() {
     let edit = |p: &str| json!({"tool_name": "Edit", "tool_input": {"file_path": p}});
     let said = Guard::refusal(&edit("/x/pr-watch/dev/queue/tools/a.json")).unwrap();

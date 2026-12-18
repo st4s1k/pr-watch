@@ -329,3 +329,81 @@ async fn a_press_before_a_check_began_is_answered_by_that_check() {
     assert!(!watcher.due(), "a second check for one press");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+struct Tries {
+    count: Arc<AtomicU64>,
+    fails: Arc<AtomicU64>,
+}
+
+impl Tries {
+    fn on(watcher: &mut Arc<Watcher>, fails: u64, panics: bool) -> Tries {
+        let tries = Tries {
+            count: Arc::default(),
+            fails: Arc::new(AtomicU64::new(fails)),
+        };
+        let (count, left) = (Arc::clone(&tries.count), Arc::clone(&tries.fails));
+        Arc::get_mut(watcher).unwrap().daily_work = Arc::new(move |_, _, _| {
+            count.fetch_add(1, Ordering::SeqCst);
+            assert!(!panics, "the cleanup broke");
+            if left.load(Ordering::SeqCst) == 0 {
+                return Ok(());
+            }
+            left.fetch_sub(1, Ordering::SeqCst);
+            Err(refused("the store is locked"))
+        });
+        tries
+    }
+
+    fn count(&self) -> u64 {
+        self.count.load(Ordering::SeqCst)
+    }
+}
+
+fn told(dir: &Path) -> usize {
+    std::fs::read_to_string(StateDir::new(dir).log(prw_core::log::ACTIONS))
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| line.contains("daily run"))
+        .count()
+}
+
+#[tokio::test]
+async fn a_failed_daily_cleanup_is_tried_again_at_each_tick_and_told_once_a_day() {
+    let dir = manual("daily-again");
+    prw_core::log::Logs::new(&StateDir::new(&dir)).init();
+    let clock = Arc::new(Stepped::at(OUTSIDE));
+    let mut watcher = watcher(&dir, Arc::new(NoCheck), Arc::<Stepped>::clone(&clock));
+    let tries = Tries::on(&mut watcher, 2, false);
+    let today = clock::day(clock.now());
+
+    watcher.daily().await;
+    watcher.daily().await;
+    assert_eq!(tries.count(), 2, "not tried again at the next tick");
+    assert_ne!(watcher.mark().daily, today);
+    watcher.daily().await;
+    assert_eq!(watcher.mark().daily, today);
+    watcher.daily().await;
+    assert_eq!(tries.count(), 3);
+    assert_eq!(told(&dir), 1, "told at each try");
+
+    tries.fails.store(1, Ordering::SeqCst);
+    clock.sleep(86_400.0).await;
+    watcher.daily().await;
+    assert_eq!(tries.count(), 4);
+    assert_eq!(told(&dir), 2, "not told again the next day");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_daily_cleanup_that_panics_is_tried_once_that_day() {
+    let dir = manual("daily-panic");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let mut watcher = watcher(&dir, Arc::new(NoCheck), clock);
+    let tries = Tries::on(&mut watcher, 0, true);
+
+    watcher.daily().await;
+    watcher.daily().await;
+
+    assert_eq!(tries.count(), 1);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

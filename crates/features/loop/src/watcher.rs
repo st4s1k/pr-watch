@@ -14,6 +14,7 @@ use prw_store::power::Power;
 use prw_store::registry::Registry;
 use prw_store::{keep, store};
 use prw_types::clocks::Clock;
+use prw_types::failure::{refused, Failure};
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
 use serde_json::{json, Value};
@@ -43,10 +44,12 @@ struct Mark {
     last: Option<(i64, String, bool)>,
     paused: Option<Pause>,
     daily: String,
+    told: String,
     reviewing: Reviewing,
 }
 
 pub type HostLookup = Arc<dyn Fn() -> Option<Arc<dyn GitHost>> + Send + Sync>;
+type DailyWork = Arc<dyn Fn(&StateDir, &Registry, &str) -> Result<(), Failure> + Send + Sync>;
 #[cfg(test)]
 type Begun = Box<dyn Fn(&Watcher) + Send + Sync>;
 
@@ -57,6 +60,7 @@ pub struct Watcher {
     clock: Arc<dyn Clock>,
     notifier: Arc<dyn Notifier>,
     account: HostLookup,
+    daily_work: DailyWork,
     gauge: Arc<Gauge>,
     off: AtomicBool,
     wake: Notify,
@@ -97,6 +101,7 @@ impl Watcher {
             clock,
             notifier,
             account,
+            daily_work: Arc::new(Self::cleanup),
             gauge: Arc::new(Gauge::own()),
             wake: Notify::new(),
             mark: Mutex::new(Mark::default()),
@@ -251,35 +256,31 @@ impl Watcher {
 
     async fn daily(&self) {
         let today = clock::day(self.clock.now());
-        if std::mem::replace(&mut self.mark().daily, today.clone()) == today {
+        if self.mark().daily == today {
             return;
         }
         let (state_dir, registry) = (self.state_dir.clone(), Arc::clone(&self.registry));
-        tokio::task::spawn_blocking(move || -> Result<(), String> {
-            let conn = store::open(&state_dir.db()).map_err(|why| why.to_string())?;
-            if keep::Keep::on(&conn)
-                .serve_get(DAILY)
-                .map_err(|why| why.to_string())?
-                .as_deref()
-                == Some(today.as_str())
-            {
-                return Ok(());
-            }
-            Daily::new(&state_dir)
-                .run(&registry)
-                .map_err(|why| why.to_string())?;
-            prw_errors::Occurrence::forget_old(
-                &state_dir,
-                Settings::of(&state_dir).keep_logs_days(),
-            );
-            keep::Keep::on(&conn)
-                .serve_put(DAILY, &today)
-                .map_err(|why| why.to_string())
-        })
-        .await
-        .map_err(|why| why.to_string())
-        .and_then(|inner| inner)
-        .or_log("daily run");
+        let (work, day) = (Arc::clone(&self.daily_work), today.clone());
+        match tokio::task::spawn_blocking(move || work(&state_dir, &registry, &day)).await {
+            Ok(Err(why)) => self.told_once(&today, why),
+            Ok(Ok(())) | Err(_) => self.mark().daily = today,
+        }
+    }
+
+    fn told_once(&self, today: &str, why: Failure) {
+        if std::mem::replace(&mut self.mark().told, today.to_string()) != today {
+            Err::<(), _>(why).or_log("daily run");
+        }
+    }
+
+    fn cleanup(state_dir: &StateDir, registry: &Registry, today: &str) -> Result<(), Failure> {
+        let conn = store::open(&state_dir.db()).map_err(|why| refused(why.to_string()))?;
+        if keep::Keep::on(&conn).serve_get(DAILY)?.as_deref() == Some(today) {
+            return Ok(());
+        }
+        Daily::new(state_dir).run(registry)?;
+        prw_errors::Occurrence::forget_old(state_dir, Settings::of(state_dir).keep_logs_days());
+        keep::Keep::on(&conn).serve_put(DAILY, today)
     }
 
     fn press(&self) -> u64 {

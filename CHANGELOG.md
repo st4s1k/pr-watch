@@ -13,7 +13,11 @@ no line, or a file whose first heading differs from its line.
 
 ### Check now always starts a check
 
-- **Fixed** Check now pressed just as a check began is no longer lost. A check that begins after the press now always follows, also in Manual, where the press waited and then said "Check still running" with no check to come.
+- **Fixed** Check now pressed just as a check began is no longer lost. A check that begins after the press now always follows. Before, in Manual, such a press waited and then said "Check still running", and no check came.
+
+### A failed daily cleanup is tried again
+
+- **Fixed** A daily cleanup that fails, for example while the database is locked, is now tried again a few seconds later until it works. Before, it waited until the next day or a restart. The actions log names the failure once a day.
 
 ### A staged fix names who pushes it
 

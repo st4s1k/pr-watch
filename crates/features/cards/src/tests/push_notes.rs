@@ -12,6 +12,7 @@ fn notes(lost: &str, rebase: Value) -> PushNotes {
         hold: String::new(),
         lost: lost.into(),
         rebase,
+        conflict: Value::Null,
         carried: Value::Null,
     }
 }
@@ -48,4 +49,27 @@ fn a_rebase_skipped_at_an_older_head_is_not_on_the_card() {
     let kept =
         json!({"state": "skipped", "head": "0123456789", "text": "the check failed (make test)"});
     assert_eq!(notes("", kept).rebase_part(HEAD), Value::Null);
+}
+
+#[test]
+fn the_files_a_conflict_session_kept_show_only_while_the_head_is_the_one_it_read() {
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    assert_eq!(
+        PushNotes::of(&conn, "o#1").unwrap().conflict_part(HEAD),
+        Value::Null
+    );
+    prw_store::keep::Keep::on(&conn)
+        .note_put(
+            prw_pr::engine::CONFLICT_FILES,
+            "o#1",
+            &json!({"head": HEAD, "files": ["a.rs", "b.rs"]}).to_string(),
+        )
+        .unwrap();
+    let kept = PushNotes::of(&conn, "o#1").unwrap();
+    assert_eq!(kept.conflict_part(HEAD), json!({"files": ["a.rs", "b.rs"]}));
+    assert_eq!(
+        kept.conflict_part("fedcba9876"),
+        Value::Null,
+        "a push moved the head: the old files are not this conflict's"
+    );
 }

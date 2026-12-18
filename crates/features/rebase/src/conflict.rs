@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use prw_core::git::Git;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, CONFLICT_FILES};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
@@ -11,9 +11,11 @@ use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::{owner::Owner, record::Record, SessionKey};
 use prw_store::checkouts::Checkouts;
+use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
+use serde_json::json;
 
 use crate::attempt::Attempt;
 use crate::rebase::{By, Ran, Rebase};
@@ -113,6 +115,11 @@ impl<'a> ConflictJob<'a> {
             target.base
         };
         let files = Stopped::at(&folder, git).unmerged()?;
+        keep::Keep::on(ctx.conn).note_put(
+            CONFLICT_FILES,
+            key,
+            &json!({"head": picture.head_str(), "files": files}).to_string(),
+        )?;
         let number_text = pr.number().to_string();
         let text = Self::brief(&pr, &base, &files);
         let job = Job {

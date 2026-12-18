@@ -1,4 +1,4 @@
-use prw_pr::engine::CARRIED;
+use prw_pr::engine::{CARRIED, CONFLICT_FILES};
 use prw_pr::pr::Pr;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -11,6 +11,7 @@ pub struct PushNotes {
     pub hold: String,
     pub lost: String,
     pub rebase: Value,
+    conflict: Value,
     carried: Value,
 }
 
@@ -34,11 +35,23 @@ impl PushNotes {
                 .note_get("rebase-result", key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
+            conflict: keep::Keep::on(conn)
+                .note_get(CONFLICT_FILES, key)?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default(),
             carried: keep::Keep::on(conn)
                 .note_get(CARRIED, key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
         })
+    }
+
+    pub fn conflict_part(&self, head: &str) -> Value {
+        if self.conflict["head"] == head && self.conflict["files"].is_array() {
+            json!({"files": self.conflict["files"]})
+        } else {
+            Value::Null
+        }
     }
 
     pub fn line(&self, state: Pr, head: &str) -> Value {

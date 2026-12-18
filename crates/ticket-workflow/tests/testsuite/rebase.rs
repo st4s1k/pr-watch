@@ -337,6 +337,19 @@ pub(crate) mod pr_rebase {
     }
 
     #[test]
+    fn a_conflict_session_keeps_the_files_that_conflict_and_the_card_lists_them() {
+        let w = World::new(ON);
+        conflicting(&w);
+        check(&w.s);
+        check(&w.s);
+        let server = Server::start(&w.s, &[]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        assert_eq!(status["myPrs"][0]["conflict"], json!({"files": ["b.txt"]}));
+        assert_eq!(status["myPrs"][0]["fork"], false);
+        server.stop();
+    }
+
+    #[test]
     fn a_conflict_call_says_on_the_card_that_the_conflict_session_could_not_settle_it() {
         let w = World::new(ON);
         conflicting(&w);

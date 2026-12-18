@@ -44,6 +44,7 @@ pub const STAGED_UNREAD: &str = "staged-unread";
 pub const REBASED_SAME: &str = "rebased-same";
 pub const ASKED: &str = "asked";
 pub const CARRIED: &str = "review-carried";
+pub const CONFLICT_FILES: &str = "conflict-files";
 pub const REVIEW_MOVES: &str = "review-moves";
 pub const REVIEW_END: &str = "review-end";
 pub const PASS_SESSION: &str = "pass-session";

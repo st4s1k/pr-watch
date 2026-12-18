@@ -290,16 +290,35 @@ impl Grep<'_> {
 }
 
 fn glob_matches(glob: &str, name: &str) -> bool {
-    fn go(glob: &[char], name: &[char]) -> bool {
-        match glob.split_first() {
-            None => name.is_empty(),
-            Some(('*', rest)) => (0..=name.len()).any(|skip| go(rest, &name[skip..])),
-            Some(('?', rest)) => !name.is_empty() && go(rest, &name[1..]),
-            Some((one, rest)) => name.first() == Some(one) && go(rest, &name[1..]),
+    let glob: Vec<char> = glob.chars().collect();
+    let name: Vec<char> = name.chars().collect();
+    let mut g = 0;
+    let mut n = 0;
+    let mut star: Option<(usize, usize)> = None;
+
+    while n < name.len() {
+        if g < glob.len() && glob[g] == '*' {
+            g += 1;
+            star = Some((g, n));
+        } else if g < glob.len() && (glob[g] == '?' || glob[g] == name[n]) {
+            g += 1;
+            n += 1;
+        } else if let Some((after_star, matched_from)) = star {
+            let next = matched_from + 1;
+            star = Some((after_star, next));
+            g = after_star;
+            n = next;
+        } else {
+            return false;
         }
     }
-    go(
-        &glob.chars().collect::<Vec<_>>(),
-        &name.chars().collect::<Vec<_>>(),
-    )
+
+    while g < glob.len() && glob[g] == '*' {
+        g += 1;
+    }
+    g == glob.len()
 }
+
+#[cfg(test)]
+#[path = "tests/search.rs"]
+mod tests;

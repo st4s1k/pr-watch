@@ -252,6 +252,47 @@ fn read_pty(
     })
 }
 
+fn decode_utf8_chunk(carry: &mut Vec<u8>, bytes: &[u8]) -> String {
+    carry.extend_from_slice(bytes);
+    let mut out = String::new();
+    let mut offset = 0;
+    while offset < carry.len() {
+        match std::str::from_utf8(&carry[offset..]) {
+            Ok(valid) => {
+                out.push_str(valid);
+                offset = carry.len();
+            }
+            Err(err) => {
+                let good = err.valid_up_to();
+                if good > 0 {
+                    if let Ok(prefix) = std::str::from_utf8(&carry[offset..offset + good]) {
+                        out.push_str(prefix);
+                    }
+                    offset += good;
+                }
+                match err.error_len() {
+                    Some(bad) => {
+                        out.push('\u{FFFD}');
+                        offset += bad;
+                    }
+                    None => break,
+                }
+            }
+        }
+    }
+    carry.drain(..offset);
+    out
+}
+
+fn flush_utf8_carry(carry: &mut Vec<u8>) -> &'static str {
+    if carry.is_empty() {
+        ""
+    } else {
+        carry.clear();
+        "\u{FFFD}"
+    }
+}
+
 fn read_stream(
     target: Target,
     mut from: impl Read + Send + 'static,
@@ -260,11 +301,12 @@ fn read_stream(
     thread::spawn(move || {
         let mut buf = [0u8; 2048];
         let mut pending = String::new();
+        let mut carry = Vec::new();
         loop {
             match from.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
-                    let chunk = String::from_utf8_lossy(&buf[..n]);
+                    let chunk = decode_utf8_chunk(&mut carry, &buf[..n]);
                     pending.push_str(&strip_ansi(&chunk));
                     while let Some(pos) = pending.find(['\n', '\r']) {
                         let line = pending[..pos].trim_end().to_string();
@@ -282,6 +324,7 @@ fn read_stream(
                 }
             }
         }
+        pending.push_str(flush_utf8_carry(&mut carry));
         let rest = pending.trim();
         if !rest.is_empty() {
             let mut now = held(&inner);

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A search with many stars ends at once, and the sign-in text shows every letter whole
+- **Fixed** A search with an `--include` pattern that has many `*` now finishes at once instead of hanging.
+- **Fixed** Sign-in output from the CLI now keeps multi-byte letters whole when a read splits them across two chunks.
+
 ### A check reads Jira in as few calls as before 1.446.0
 
 - **Fixed** A check no longer reads the status comment of each ticket that Jira already shows done. Since 1.446.0 every old ticket with a merged PR asked for it at each check, so Read Jira took about 20 s in place of 5 s. Each Jira call in the speed log now names its call and, for a search, its page.

@@ -52,6 +52,45 @@ fn target_parse_takes_claude_and_agy_and_no_gh() {
     assert_eq!(Target::parse(""), None);
 }
 
+#[test]
+fn decode_utf8_chunk_keeps_split_letters_whole() {
+    let mut carry = Vec::new();
+    let mut out = super::decode_utf8_chunk(&mut carry, &[0xC3]);
+    out.push_str(&super::decode_utf8_chunk(&mut carry, &[0xA9]));
+    out.push_str(super::flush_utf8_carry(&mut carry));
+    assert_eq!(out, "é");
+
+    let four = "😀".as_bytes();
+    assert_eq!(four.len(), 4);
+
+    let mut carry = Vec::new();
+    let mut out = super::decode_utf8_chunk(&mut carry, &four[..1]);
+    out.push_str(&super::decode_utf8_chunk(&mut carry, &four[1..]));
+    out.push_str(super::flush_utf8_carry(&mut carry));
+    assert_eq!(out, "😀");
+
+    let mut carry = Vec::new();
+    let mut out = super::decode_utf8_chunk(&mut carry, &four[..3]);
+    out.push_str(&super::decode_utf8_chunk(&mut carry, &four[3..]));
+    out.push_str(super::flush_utf8_carry(&mut carry));
+    assert_eq!(out, "😀");
+
+    let mut carry = Vec::new();
+    let mut out = super::decode_utf8_chunk(&mut carry, &[0xFF, b'o', b'k']);
+    out.push_str(super::flush_utf8_carry(&mut carry));
+    assert_eq!(out, "\u{FFFD}ok");
+
+    let mut carry = Vec::new();
+    let mut out = super::decode_utf8_chunk(&mut carry, &[b'a', 0xC3]);
+    out.push_str(super::flush_utf8_carry(&mut carry));
+    assert_eq!(out, "a\u{FFFD}");
+
+    let mut carry = Vec::new();
+    let mut out = super::decode_utf8_chunk(&mut carry, b"hello world");
+    out.push_str(super::flush_utf8_carry(&mut carry));
+    assert_eq!(out, "hello world");
+}
+
 #[cfg(unix)]
 #[test]
 #[allow(clippy::disallowed_methods)]

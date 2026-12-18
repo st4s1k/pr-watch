@@ -125,6 +125,31 @@ impl View {
         note
     }
 
+    fn session_into(ctx: &Ctx, state_dir: &StateDir, session: Option<&str>, phase: &mut Value) {
+        let Some(id) = session else {
+            return;
+        };
+        phase["attach"] = json!(format!("ticket-workflow attach {id}"));
+        let record = id.parse().ok().and_then(|id| {
+            prw_sessions::record::Record::get(ctx.conn, &id)
+                .ok()
+                .flatten()
+        });
+        let Some(record) = record else {
+            return;
+        };
+        phase["cli"] = json!(record.cli.word());
+        phase["cliName"] = json!(record.cli.name());
+        phase["cliWhy"] = json!(record.cli_why);
+        phase["continuedFrom"] = json!(record
+            .continued_from
+            .as_ref()
+            .map_or("", prw_types::SessionId::as_str));
+        if let Some(model) = ModelNote::of(ctx.conn, record.id.as_str()) {
+            phase["model"] = json!(Models::face(state_dir, record.cli, &model));
+        }
+    }
+
     pub(crate) fn write(ctx: &mut Ctx, state_dir: &StateDir, close: &Close) -> Result<(), Failure> {
         let waiting = ReviewPass::keys_in(ctx, "queued")?;
         let entries: Vec<_> = Entry::all(ctx.conn)?
@@ -188,29 +213,7 @@ impl View {
                     "startedAt": since, "since": since, "byHand": review.by_hand(ctx)?,
                     "goesOnNext": review.goes_on_next(ctx)?, "held": held, "holds": all,
                 });
-                if let Some(id) = session_name.as_deref() {
-                    phase["attach"] = json!(format!("ticket-workflow attach {id}"));
-                }
-                if let Some(record) = session_name
-                    .as_deref()
-                    .and_then(|id| id.parse().ok())
-                    .and_then(|id| {
-                        prw_sessions::record::Record::get(ctx.conn, &id)
-                            .ok()
-                            .flatten()
-                    })
-                {
-                    phase["cli"] = json!(record.cli.word());
-                    if let Some(model) = ModelNote::of(ctx.conn, record.id.as_str()) {
-                        phase["model"] = json!(Models::face(state_dir, record.cli, &model));
-                    }
-                    phase["cliName"] = json!(record.cli.name());
-                    phase["cliWhy"] = json!(record.cli_why);
-                    phase["continuedFrom"] = json!(record
-                        .continued_from
-                        .as_ref()
-                        .map_or("", prw_types::SessionId::as_str));
-                }
+                Self::session_into(ctx, state_dir, session_name.as_deref(), &mut phase);
                 if let Some((kind, _)) = Kind::of(ctx.conn, &key) {
                     phase[kind.key] = json!(true);
                 }

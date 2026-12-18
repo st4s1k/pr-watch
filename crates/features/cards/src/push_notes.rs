@@ -1,4 +1,4 @@
-use prw_pr::engine::{CARRIED, CONFLICT_FILES};
+use prw_pr::engine::{CARRIED, CONFLICT_UNMERGED};
 use prw_pr::pr::Pr;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -36,7 +36,7 @@ impl PushNotes {
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
             conflict: keep::Keep::on(conn)
-                .note_get(CONFLICT_FILES, key)?
+                .note_get(CONFLICT_UNMERGED, key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
             carried: keep::Keep::on(conn)

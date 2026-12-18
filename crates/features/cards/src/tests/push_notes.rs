@@ -60,7 +60,7 @@ fn the_files_a_conflict_session_kept_show_only_while_the_head_is_the_one_it_read
     );
     prw_store::keep::Keep::on(&conn)
         .note_put(
-            prw_pr::engine::CONFLICT_FILES,
+            prw_pr::engine::CONFLICT_UNMERGED,
             "o#1",
             &json!({"head": HEAD, "files": ["a.rs", "b.rs"]}).to_string(),
         )

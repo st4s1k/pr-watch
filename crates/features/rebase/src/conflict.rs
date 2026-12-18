@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use prw_core::git::Git;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
-use prw_pr::engine::{Ctx, CONFLICT_FILES};
+use prw_pr::engine::{Ctx, CONFLICT_UNMERGED};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
@@ -116,7 +116,7 @@ impl<'a> ConflictJob<'a> {
         };
         let files = Stopped::at(&folder, git).unmerged()?;
         keep::Keep::on(ctx.conn).note_put(
-            CONFLICT_FILES,
+            CONFLICT_UNMERGED,
             key,
             &json!({"head": picture.head_str(), "files": files}).to_string(),
         )?;

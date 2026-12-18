@@ -12,6 +12,8 @@ pub const POLL_SECS: u64 = 15;
 pub const FIND_POLL_SECS: u64 = 10;
 pub const PUSH_WAIT_SECS: u64 = 5;
 pub const PUSH_TRIES: u32 = 3;
+pub const RUNNER_TRIES: u32 = 3;
+pub const RUNNER_WAIT_SECS: u64 = 120;
 pub const UNAVAILABLE_FILE: &str = "ci-unavailable.json";
 pub const UNAVAILABLE_LIMIT: u32 = 2;
 
@@ -37,6 +39,7 @@ pub enum CiRunStatus {
     Running,
     Green,
     Red { bad: Vec<String>, log: String },
+    Runner { why: String, log: String },
     Other(String),
 }
 
@@ -46,6 +49,7 @@ pub trait CiWorld {
     fn list_runs(&self, sha: &str, branch: &str) -> Option<Vec<String>>;
     fn run_status(&self, run_id: &str) -> CiRunStatus;
     fn cancel(&self, run_id: &str);
+    fn rerun(&self, run_id: &str) -> bool;
     fn record_checked(&self, sha: &str, tree: &str) -> bool;
     fn sleep(&self, seconds: u64);
     fn now(&self) -> u64;

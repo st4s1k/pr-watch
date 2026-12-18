@@ -4,7 +4,8 @@ use prw_dev::errors::runner::RunnerErrors;
 use prw_dev::ship::cargo::{Cargo, GUARD_TESTS, RULES_TESTS};
 use prw_dev::ship::cicheck::{
     CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, RunCancelled, FIND_POLL_SECS,
-    FIND_SECS, OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, SHIP_BRANCH, TRAIN_BRANCH,
+    FIND_SECS, OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, RUNNER_TRIES, RUNNER_WAIT_SECS,
+    SHIP_BRANCH, TRAIN_BRANCH,
 };
 use prw_dev::ship::ciworld::RealCi;
 use prw_dev::ship::world::Real;
@@ -29,6 +30,7 @@ struct FakeCi {
     slept: RefCell<Vec<u64>>,
     unavailable: RefCell<Option<CiUnavailable>>,
     cancelled: RefCell<Vec<String>>,
+    reruns: RefCell<Vec<String>>,
 }
 
 impl FakeCi {
@@ -47,6 +49,7 @@ impl FakeCi {
             slept: RefCell::new(vec![]),
             unavailable: RefCell::new(None),
             cancelled: RefCell::new(vec![]),
+            reruns: RefCell::new(vec![]),
         }
     }
 }
@@ -70,6 +73,10 @@ impl CiWorld for FakeCi {
     }
     fn cancel(&self, run_id: &str) {
         self.cancelled.borrow_mut().push(run_id.to_string());
+    }
+    fn rerun(&self, run_id: &str) -> bool {
+        self.reruns.borrow_mut().push(run_id.to_string());
+        true
     }
     fn list_runs(&self, _sha: &str, _branch: &str) -> Option<Vec<String>> {
         let mut runs = self.runs.borrow_mut();
@@ -1449,6 +1456,9 @@ fn ci_check_sets_linux_ci_check_without_wait_so_stuck_is_detected() {
         fn cancel(&self, run_id: &str) {
             self.inner.cancel(run_id);
         }
+        fn rerun(&self, run_id: &str) -> bool {
+            self.inner.rerun(run_id)
+        }
         fn record_checked(&self, sha: &str, tree: &str) -> bool {
             self.inner.record_checked(sha, tree)
         }
@@ -1516,4 +1526,112 @@ fn ci_check_sets_linux_ci_check_without_wait_so_stuck_is_detected() {
         during.judge(&usual, &[], None, true, t0 + 180.minutes()),
         Verdict::Stuck { usual, .. } if (usual - 15.0).abs() < 0.01
     ));
+}
+
+fn setup_failure(step: &str, log: &str) -> CiRunStatus {
+    let jobs = serde_json::json!([
+        {"id": 1, "name": "board 2", "status": "completed", "conclusion": "failure",
+         "steps": [
+            {"name": "Set up job", "conclusion": "success"},
+            {"name": step, "conclusion": "failure"},
+            {"name": "Board nextest", "conclusion": "skipped"},
+         ]},
+    ]);
+    let at = "2026-12-18T20:06:30.9554987Z ";
+    let text = log
+        .lines()
+        .map(|l| format!("{at}{l}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    FakeApi::start("setup", &[jobs_page("42", &jobs), log_page("1", &text)]).status("42")
+}
+
+#[test]
+fn a_run_that_failed_reaching_github_before_any_test_is_a_runner_failure() {
+    let shapes = [
+        (
+            "Rust",
+            "curl: (7) Failed to connect to github.com port 443 after 39 ms: Could not connect to server\ntar: Error is not recoverable: exiting now\n##[error]Process completed with exit code 2.",
+        ),
+        (
+            "Run actions/checkout@v4",
+            "##[error]fatal: unable to access 'https://github.com/acme/widgets/': Failed to connect to github.com port 443 after 38 ms",
+        ),
+        (
+            "Run actions/checkout@v4",
+            "##[error]error: RPC failed; curl 56 GnuTLS recv error (-110): The TLS connection was non-properly terminated.\n##[error]fatal: protocol error: bad pack header",
+        ),
+        ("Rust", "error: no such command: `nextest`"),
+    ];
+    for (step, log) in shapes {
+        let CiRunStatus::Runner { why, .. } = setup_failure(step, log) else {
+            panic!("not a runner failure: {step}: {log}");
+        };
+        assert!(why.contains(step), "{why}");
+    }
+}
+
+#[test]
+fn a_failure_in_a_build_or_test_step_or_without_a_network_text_is_red() {
+    for (step, log) in [
+        (
+            "Board nextest",
+            "curl: (7) Failed to connect to github.com port 443",
+        ),
+        (
+            "Board build",
+            "error[E0425]: cannot find value `x` in this scope",
+        ),
+        ("Rust", "error: could not compile `acme-widgets`"),
+        (
+            "Run actions/checkout@v4",
+            "##[error]fatal: reference is not a tree",
+        ),
+    ] {
+        assert!(
+            matches!(setup_failure(step, log), CiRunStatus::Red { .. }),
+            "{step}: {log}"
+        );
+    }
+}
+
+#[test]
+fn a_runner_failure_runs_the_same_check_again_after_a_wait() {
+    let w = FakeCi::new(Some("tree1"));
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
+    *w.statuses.borrow_mut() = vec![
+        CiRunStatus::Runner {
+            why: "step Rust: Failed to connect to github.com".into(),
+            log: "/t/ci.log".into(),
+        },
+        CiRunStatus::Green,
+    ];
+    assert!(matches!(
+        CiCheck::run(&w, "aaa1111"),
+        CiOutcome::Green { .. }
+    ));
+    assert_eq!(*w.reruns.borrow(), ["20"]);
+    let said = w.said.borrow();
+    let lines: Vec<_> = said
+        .iter()
+        .filter(|l| l.contains("could not reach GitHub"))
+        .collect();
+    assert_eq!(lines.len(), 1, "{said:?}");
+    assert_eq!(w.recorded.borrow().len(), 1);
+}
+
+#[test]
+fn a_runner_failure_on_every_try_goes_back_red_naming_the_runner_reason() {
+    let w = FakeCi::new(Some("tree1"));
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
+    *w.statuses.borrow_mut() = vec![CiRunStatus::Runner {
+        why: "step Rust: Failed to connect".into(),
+        log: "/t/ci.log".into(),
+    }];
+    let CiOutcome::Red { bad, .. } = CiCheck::run(&w, "bbb2222") else {
+        panic!("not red");
+    };
+    assert_eq!(bad, ["runner failure, step Rust: Failed to connect"]);
+    assert_eq!(w.reruns.borrow().len(), RUNNER_TRIES as usize);
+    assert!(w.now.get() >= 1_000 + u64::from(RUNNER_TRIES) * RUNNER_WAIT_SECS);
 }

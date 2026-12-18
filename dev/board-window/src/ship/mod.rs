@@ -31,6 +31,7 @@ pub mod queue;
 pub mod queueby;
 pub mod rebase;
 pub mod release;
+mod runnerfail;
 mod savedchecks;
 pub mod sessionend;
 pub mod shipped;

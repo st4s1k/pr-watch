@@ -1,7 +1,8 @@
 use super::cicheck::{
     CiOutcome, CiRunStatus, CiWorld, FIND_POLL_SECS, FIND_SECS, POLL_SECS, PUSH_TRIES,
-    PUSH_WAIT_SECS, WAIT_SECS,
+    PUSH_WAIT_SECS, RUNNER_TRIES, RUNNER_WAIT_SECS, WAIT_SECS,
 };
+use super::short;
 use crate::error::Error;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -11,6 +12,8 @@ pub struct CiRun {
     tree: String,
     old: Vec<String>,
     tries: u32,
+    reruns: u32,
+    rerun_at: Option<u64>,
     id: Option<String>,
     until: u64,
     due: u64,
@@ -33,6 +36,8 @@ impl CiRun {
             tree,
             old,
             tries: PUSH_TRIES,
+            reruns: 0,
+            rerun_at: None,
             id: None,
             until: 0,
             due: 0,
@@ -95,13 +100,53 @@ impl CiRun {
         let Some(id) = self.find(w) else {
             return self.late(w, "linux-check run did not start");
         };
+        if let Some(at) = self.rerun_at {
+            return self.again(w, &id, at);
+        }
         match w.run_status(&id) {
             CiRunStatus::Green => Some(CiOutcome::Green {
                 tree: self.tree.clone(),
             }),
             CiRunStatus::Red { bad, log } => Some(CiOutcome::Red { bad, log }),
+            CiRunStatus::Runner { why, log } => self.runner_failed(w, &why, log),
             CiRunStatus::Other(why) => Some(CiOutcome::Unavailable(why)),
             CiRunStatus::Running => self.late(w, "linux-check timed out"),
+        }
+    }
+
+    fn runner_failed(&mut self, w: &dyn CiWorld, why: &str, log: String) -> Option<CiOutcome> {
+        if self.reruns >= RUNNER_TRIES {
+            return Some(Self::runner_red(why, log));
+        }
+        self.reruns += 1;
+        w.say(&format!(
+            "  {} runner could not reach GitHub ({why}), the check runs again ({}/{RUNNER_TRIES})",
+            short(&self.sha),
+            self.reruns
+        ));
+        self.rerun_at = Some(w.now().saturating_add(RUNNER_WAIT_SECS));
+        None
+    }
+
+    fn again(&mut self, w: &dyn CiWorld, id: &str, at: u64) -> Option<CiOutcome> {
+        if w.now() < at {
+            return None;
+        }
+        self.rerun_at = None;
+        if w.rerun(id) {
+            self.until = w.now().saturating_add(WAIT_SECS);
+            return None;
+        }
+        Some(Self::runner_red(
+            "GitHub did not start the run again",
+            String::new(),
+        ))
+    }
+
+    fn runner_red(why: &str, log: String) -> CiOutcome {
+        CiOutcome::Red {
+            bad: vec![format!("runner failure, {why}")],
+            log,
         }
     }
 

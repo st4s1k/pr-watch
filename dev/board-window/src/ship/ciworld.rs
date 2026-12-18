@@ -2,6 +2,7 @@ use super::cargo::Cargo;
 use super::cicheck::{CiCheck, CiRunStatus, CiUnavailable, CiWorld, UNAVAILABLE_FILE, WORKFLOW};
 use super::cloudcheck::CloudCheck;
 use super::release::ShipRelease;
+use super::runnerfail::RunnerFailure;
 use super::short;
 use super::trainworld::TrainReal;
 use super::world::Real;
@@ -83,9 +84,9 @@ impl<'a> RealCi<'a> {
             .into_owned()
     }
 
-    fn first_error(job: &Value, text: &str) -> String {
+    fn steps_of(job: &Value) -> Vec<Step> {
         let word = |step: &Value, key: &str| step[key].as_str().unwrap_or("").to_string();
-        let steps: Vec<Step> = job["steps"]
+        job["steps"]
             .as_array()
             .map(|all| {
                 all.iter()
@@ -95,8 +96,7 @@ impl<'a> RealCi<'a> {
                     })
                     .collect()
             })
-            .unwrap_or_default();
-        systemsrun::first_error(&steps, text)
+            .unwrap_or_default()
     }
 
     fn why_refused(said: &str) -> String {
@@ -108,14 +108,16 @@ impl<'a> RealCi<'a> {
             .to_string()
     }
 
-    fn failed_details(&self, failed: &[&Value]) -> (Vec<String>, String) {
-        let (mut bad, mut joined) = (vec![], String::new());
+    fn failed_status(&self, failed: &[&Value]) -> CiRunStatus {
+        let (mut bad, mut joined, mut runner) = (vec![], String::new(), vec![]);
         for job in failed {
             let text = self.job_log(job);
             let name = job["name"].as_str().unwrap_or("");
             let _ = writeln!(joined, "== {name} ==\n{text}");
+            let steps = Self::steps_of(job);
+            runner.push(RunnerFailure::why(&steps, &text));
             let mut found = Cargo::failed_tests(&text);
-            let first = Self::first_error(job, &text);
+            let first = systemsrun::first_error(&steps, &text);
             if !first.is_empty() && (found.is_empty() || !first.ends_with(TESTS_FAILED)) {
                 found.push(first);
             }
@@ -130,7 +132,16 @@ impl<'a> RealCi<'a> {
         }
         let _ = self.log.parent().map(fs::create_dir_all);
         let _ = fs::write(&self.log, &joined);
-        (bad, self.log.display().to_string())
+        if let Some(why) = runner.into_iter().collect::<Option<Vec<String>>>() {
+            return CiRunStatus::Runner {
+                why: why.join("; "),
+                log: self.log.display().to_string(),
+            };
+        }
+        CiRunStatus::Red {
+            bad,
+            log: self.log.display().to_string(),
+        }
     }
 }
 
@@ -203,8 +214,7 @@ impl CiWorld for RealCi<'_> {
             .filter(|j| j["conclusion"] == "failure")
             .collect();
         if !failed.is_empty() {
-            let (bad, log) = self.failed_details(&failed);
-            return CiRunStatus::Red { bad, log };
+            return self.failed_status(&failed);
         }
         if jobs.iter().any(|j| j["conclusion"] == "success")
             && jobs
@@ -215,6 +225,18 @@ impl CiWorld for RealCi<'_> {
         } else {
             CiRunStatus::Other("linux-check did not succeed".to_string())
         }
+    }
+
+    fn rerun(&self, run_id: &str) -> bool {
+        self.github
+            .write(
+                HOST,
+                Method::POST,
+                &format!("repos/{COPY}/actions/runs/{run_id}/rerun-failed-jobs"),
+                None,
+                Duration::from_secs(API_WAIT_SECS),
+            )
+            .is_ok()
     }
 
     fn cancel(&self, run_id: &str) {

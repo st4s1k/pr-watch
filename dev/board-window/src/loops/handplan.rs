@@ -7,6 +7,7 @@ use super::prompts::On;
 use super::starts::LaneStart;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
+use crate::queue::joined::Joined;
 use crate::queue::text::slug_of;
 use crate::queue::Queue;
 use crate::reader::doctors::LANES;
@@ -177,6 +178,7 @@ impl HandItem<'_> {
         let (code, told) = if building {
             (1, self.failed("a runner is building it now"))
         } else {
+            Joined::drop(&state, &self.pick.title);
             self.w.seed();
             self.planned(wrong)
         };

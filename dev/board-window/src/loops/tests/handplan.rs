@@ -1,6 +1,7 @@
 use super::*;
 use crate::loops::handholds::HandHolds;
 use crate::loops::planfit::PlanFit;
+use crate::queue::joined::Joined;
 use std::path::PathBuf;
 
 #[derive(Default)]
@@ -235,4 +236,48 @@ fn hand_plan_seeds_a_fresh_worktree_also_without_a_plan() {
         .join("target/debug/.fingerprint/dep-1/lib-dep")
         .is_file());
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_hand_plan_drops_the_join_note_of_its_item() {
+    let world = World::new("note");
+    let state = world.tools.join("state");
+    Joined::add(&state, "One thing", "the item's whole new text").unwrap();
+    let (fake, code, told) = world.answer("L", "the item's whole new text", "");
+    assert_eq!((fake.labels.len(), code), (1, 0), "{told}");
+    assert_eq!(Joined::of(&state, "One thing"), None);
+    assert!(
+        fake.tasks[0].contains("the item's whole new text"),
+        "{}",
+        fake.tasks[0]
+    );
+}
+
+#[test]
+fn an_item_a_runner_is_building_keeps_its_join_note() {
+    let world = World::new("notebusy");
+    let state = world.tools.join("state");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(
+        state.join("queue.log"),
+        "2026-11-30 10:00 [tools] start: One thing\n",
+    )
+    .unwrap();
+    Joined::add(&state, "One thing", "a part").unwrap();
+    let (_, code, _) = world.answer("M", "", "");
+    assert_eq!(code, 1);
+    assert_eq!(Joined::of(&state, "One thing").as_deref(), Some("a part"));
+}
+
+#[test]
+fn a_part_that_joins_after_the_plan_reaches_the_ship() {
+    let world = World::new("notelate");
+    let state = world.tools.join("state");
+    Joined::add(&state, "One thing", "old").unwrap();
+    world.answer("S", "", "");
+    Joined::add(&state, "One thing", "new part").unwrap();
+    assert_eq!(
+        Joined::close(&state, "One thing").as_deref(),
+        Some("new part")
+    );
 }

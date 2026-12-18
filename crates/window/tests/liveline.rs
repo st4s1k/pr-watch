@@ -229,7 +229,7 @@ fn a_card_fact_waits_until_its_text_changes() {
     let wait = |ago: i64| aged_step(ago).shown_fact(now).1;
     assert_eq!(wait(30), Some(Duration::from_secs(1)));
     assert_eq!(wait(310), Some(Duration::from_secs(20)));
-    assert_eq!(wait(3 * 3600), Some(Duration::from_secs(1800)));
+    assert_eq!(wait(3 * 3600), Some(Duration::from_mins(30)));
     assert_eq!(wait(3569), Some(Duration::from_secs(1)));
     let none = CardStep {
         since: String::new(),
@@ -244,7 +244,7 @@ fn a_doing_age_waits_until_its_text_changes() {
     let now = clock::now();
     let wait = |ago: i64| aged_step(ago).shown_doing_age(now).1;
     assert_eq!(wait(30), Some(Duration::from_secs(1)));
-    assert_eq!(wait(3 * 3600), Some(Duration::from_secs(1800)));
+    assert_eq!(wait(3 * 3600), Some(Duration::from_mins(30)));
     let none = CardStep {
         doing_since: String::new(),
         ..aged_step(30)

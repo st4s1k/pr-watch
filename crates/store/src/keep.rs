@@ -315,6 +315,19 @@ impl<'a, C: AsRx> Keep<'a, C> {
             .map_err(broken)
     }
 
+    pub fn session_asks(&self, id: &str) -> Result<bool, Failure> {
+        let waits: bool = self
+            .db
+            .as_rx()
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1 AND state = 'waits_for_approval')",
+                [id],
+                |row| row.get(0),
+            )
+            .map_err(broken)?;
+        Ok(waits || self.note_get("asking", id)?.is_some())
+    }
+
     pub fn session_began(
         &self,
         kind: &str,

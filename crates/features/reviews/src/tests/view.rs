@@ -94,3 +94,24 @@ fn a_running_pass_says_when_it_was_queued_and_began() {
     );
     drop(std::fs::remove_dir_all(&dir));
 }
+
+#[test]
+fn a_running_pass_says_how_to_open_its_session() {
+    let dir = std::env::temp_dir().join(format!("prw-rv-view-attach-{}", std::process::id()));
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    crate::register(&mut reg);
+    send(&mut conn, &reg, "queue", "app", BEGAN);
+    send(&mut conn, &reg, "start", "app", BEGAN);
+    assert!(background(&mut conn, &reg, &dir)["attach"].is_null());
+    keep::Keep::on(&conn)
+        .note_put(prw_pr::engine::PASS_SESSION, PR_KEY, "orders-171-review")
+        .unwrap();
+    let running = background(&mut conn, &reg, &dir);
+    assert_eq!(
+        running["attach"], "ticket-workflow attach orders-171-review",
+        "{running}"
+    );
+    drop(std::fs::remove_dir_all(&dir));
+}

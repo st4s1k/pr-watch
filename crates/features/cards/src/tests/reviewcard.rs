@@ -510,7 +510,7 @@ fn a_running_review_that_may_ask_says_where_to_answer() {
     assert_eq!(shown["run"]["meta"][0]["words"], "12 actions",);
     assert_eq!(
         shown["run"]["meta"][1]["words"],
-        "open the terminal to answer (tmux prw-review-212)"
+        "open the terminal to answer"
     );
 }
 

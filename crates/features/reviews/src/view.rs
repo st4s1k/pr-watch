@@ -186,6 +186,9 @@ impl View {
                     "startedAt": since, "since": since, "byHand": review.by_hand(ctx)?,
                     "goesOnNext": review.goes_on_next(ctx)?, "held": held, "holds": all,
                 });
+                if let Some(id) = session_name.as_deref() {
+                    phase["attach"] = json!(format!("ticket-workflow attach {id}"));
+                }
                 if let Some(record) = session_name
                     .as_deref()
                     .and_then(|id| id.parse().ok())

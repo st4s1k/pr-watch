@@ -355,10 +355,7 @@ impl<'a> ReviewCard<'a> {
         let (background, past) = (&pr["background"], &pr["past"]);
         if truthy(background) {
             let what = if truthy(&background["asking"]) {
-                format!(
-                    "open the terminal to answer (tmux {})",
-                    text(&background["name"])
-                )
+                "open the terminal to answer".to_string()
             } else {
                 String::new()
             };

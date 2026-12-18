@@ -399,8 +399,8 @@ fn what_it_did_only_for_a_finished_pass_with_steps_and_a_running_review_has_no_c
         "a closed session's pass too"
     );
 
-    let running = json!({"phase": "reviewing", "asking": true, "name": "orders-12", "attach": "tmux attach -t orders-12",
-        "model": "Opus", "reviewed": pass(steps(2, 0, 1), json!({}))});
+    let running = json!({"phase": "reviewing", "asking": true, "name": "orders-12", "attach": "ticket-workflow attach orders-12",
+        "model": "Opus"});
     let drawn = row(&card(
         json!({"findings": [finding("f1", json!({}))]}),
         json!({"background": running}),
@@ -415,10 +415,10 @@ fn what_it_did_only_for_a_finished_pass_with_steps_and_a_running_review_has_no_c
         "may be waiting for your answer · reviewed at abc1234: 1 finding"
     );
     assert_eq!(words[1], "Opus");
-    assert_eq!(words[2], "open the terminal to answer (tmux orders-12)");
+    assert_eq!(words[2], "open the terminal to answer");
     assert_eq!(
         said(&drawn["facts"]["phone"])[2],
-        "open it to answer: tmux attach -t orders-12"
+        "open it to answer: ticket-workflow attach orders-12"
     );
 }
 

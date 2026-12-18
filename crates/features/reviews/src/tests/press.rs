@@ -748,3 +748,15 @@ fn resume_at_a_prompt_keeps_continue_and_says_it_once_after_the_prompt() {
         start.send_held(ctx);
     });
 }
+
+#[test]
+fn pause_is_refused_while_the_review_asks_a_question_and_presses_no_key() {
+    let mut w = World::new("pause-asks");
+    w.watched();
+    w.running(ID);
+    w.live(ID, Kind::Review, "waits_for_approval", NOW - 60);
+    w.sessions.expect_press().times(0);
+    let said = pressed(&mut w, "pause");
+    refused(&said, "it waits at a question: answer it first");
+    assert_eq!(state(&mut w).as_deref(), Some("running"));
+}

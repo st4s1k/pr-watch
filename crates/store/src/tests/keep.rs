@@ -187,3 +187,22 @@ fn note_append_orders_same_prefix_entries_without_overwriting() {
         .unwrap();
     assert_eq!(keep.notes_under("session-did", "s1/").unwrap().len(), 1);
 }
+
+#[test]
+fn a_session_asks_while_it_waits_for_approval_or_holds_a_question() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let keep = Keep::on(&conn);
+    session(&conn, "review", "", "o#1", 1);
+    assert!(!keep.session_asks("review--o#1-1").unwrap());
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'waits_for_approval' WHERE id = 'review--o#1-1'",
+            store::params![],
+        )
+    })
+    .unwrap();
+    assert!(keep.session_asks("review--o#1-1").unwrap());
+    assert!(!keep.session_asks("review--o#2-1").unwrap());
+    keep.note_put("asking", "s9", "{}").unwrap();
+    assert!(keep.session_asks("s9").unwrap());
+}

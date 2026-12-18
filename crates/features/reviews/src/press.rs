@@ -413,6 +413,11 @@ impl<'a> Press<'a> {
         if ReviewPass::of(&on.key).state(ctx).ok().flatten().as_deref() != Some("running") {
             return Self::failed(&on.toast, "no review runs to pause");
         }
+        if let Some(id) = ReviewPass::of(&on.key).session(ctx).ok().flatten() {
+            if keep::Keep::on(ctx.conn).session_asks(&id).unwrap_or(false) {
+                return Self::failed(&on.toast, "it waits at a question: answer it first");
+            }
+        }
         if let Err(why) = self.pause_it(ctx, &on.key, None) {
             return Self::failed(&on.toast, why.line);
         }

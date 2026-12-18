@@ -388,10 +388,7 @@ impl<'a> Facts<'a> {
         ));
         if truthy(&background["asking"]) {
             let words = if local {
-                format!(
-                    "open the terminal to answer (tmux {})",
-                    text(&background["name"])
-                )
+                "open the terminal to answer".to_string()
             } else {
                 format!("open it to answer: {}", text(&background["attach"]))
             };

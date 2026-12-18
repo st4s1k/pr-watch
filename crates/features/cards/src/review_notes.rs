@@ -68,11 +68,13 @@ impl ReviewNotes {
                 .collect()
         };
         stops.reverse();
+        let mut note: Value = keep::Keep::on(conn)
+            .note_get(REVIEW, key)?
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        Self::asking_into(conn, &mut note)?;
         Ok(Self {
-            note: keep::Keep::on(conn)
-                .note_get(REVIEW, key)?
-                .and_then(|text| serde_json::from_str(&text).ok())
-                .unwrap_or_default(),
+            note,
             changed_since: [TICKET_CHANGED, REFS_CHANGED, TEXT_CHANGED]
                 .into_iter()
                 .filter_map(|kind| keep::Keep::on(conn).note_get(kind, key).ok().flatten())
@@ -116,6 +118,21 @@ impl ReviewNotes {
                 .note_get(SUMMARY, key)?
                 .unwrap_or_default(),
         })
+    }
+
+    fn asking_into(conn: &Db, note: &mut Value) -> Result<(), Failure> {
+        let background = &note["background"];
+        if background["phase"] != "reviewing" || !background["paused"].is_null() {
+            return Ok(());
+        }
+        let asks = match background["session"].as_str() {
+            Some(id) => keep::Keep::on(conn).session_asks(id)?,
+            None => false,
+        };
+        if asks {
+            note["background"]["asking"] = Value::Bool(true);
+        }
+        Ok(())
     }
 
     pub fn ended_after(&self, read_at: i64) -> bool {

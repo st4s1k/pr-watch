@@ -14,6 +14,8 @@ use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
 use prw_pr::engine::{Ctx, PrivateHead};
 use prw_pr::event::PrEvent;
+use prw_pr::forreview::ForReview;
+use prw_pr::headsup::HeadsUp;
 use prw_pr::items::{self, ItemRow, FIXED_AT, SUMMARY};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
@@ -401,7 +403,15 @@ impl<'a> PrivateReview<'a> {
             )?,
             Read::References | Read::Text => None,
         };
-        Found::keep_all(ctx, key, &job, &found, read)?;
+        let mut pass = Found::keep_all(ctx, key, &job, &found, read)?;
+        if read == Read::Code {
+            let picture = ctx.picture(key)?;
+            let decided = Decided::at(ctx.conn, key);
+            let since = Self::since(&picture, decided.as_deref());
+            pass.recheck = Self::rechecks(since, &head, decided.is_some());
+            pass.previous = since.to_string();
+            pass.keep(ctx.conn, key)?;
+        }
         Self::note_tree(ctx, key, &found, read)?;
         if let Some(table) = &table {
             Criteria::keep_table(ctx, key, table)?;
@@ -416,6 +426,10 @@ impl<'a> PrivateReview<'a> {
         Ok(_) => {}
         Err(why) => prw_core::log::action(&format!("{key}: no question for the architect: {why}")),
     }
+        if read == Read::Code {
+            let lines = ForReview { ticket }.heads_up(ctx.conn, &written.decisions);
+            HeadsUp(lines).keep(ctx.conn, key)?;
+        }
         PrivateHead::set(ctx.conn, key, &head)?;
         ReviewPass::of(key).settle(ctx, session, &head)?;
         if read == Read::Code || keep::Keep::on(ctx.conn).note_get(SUMMARY, key)?.is_none() {

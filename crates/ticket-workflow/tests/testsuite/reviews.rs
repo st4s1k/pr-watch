@@ -680,7 +680,7 @@ mod private {
 
     use common::gitworld::TITLE;
     use common::privateworld::*;
-    use serde_json::json;
+    use serde_json::{json, Value};
 
     #[test]
     fn a_private_review_of_your_own_draft_pauses_and_resumes() {
@@ -826,6 +826,63 @@ mod private {
         let end = finish(&w, &file, &remote.head, &json!({"findings": found}));
         assert_eq!(end.code, 1, "refused with why: {} {}", end.out, end.err);
         assert!(end.err.contains("narrows"), "{}", end.err);
+    }
+
+    #[test]
+    fn a_recheck_card_counts_what_the_last_pass_closed_and_found_and_a_first_pass_says_nothing() {
+        let (w, remote) = world();
+        let (_, file) = begin(&w, T1);
+        let first = json!([
+            finding("The cap is not checked", &json!({})),
+            finding("The label is stale", &json!({"line": 3}))
+        ]);
+        assert_eq!(
+            finish(&w, &file, &remote.head, &json!({"findings": first})).code,
+            0
+        );
+        let once = card(&w, T2)["review"].clone();
+        let server = serve(&w, T2);
+        let marked = server
+            .api(
+                "POST",
+                "/api/action",
+                &json!({"action": "mark-finding", "repo": "orders", "pr": 167, "id": "orders-167-f1", "mark": "done"}),
+            )
+            .json();
+        server.stop();
+        assert_eq!(marked["ok"], true, "{marked}");
+        assert_eq!(once["previousHead"], Value::Null, "{once}");
+        assert_eq!(once["recheck"], Value::Null, "{once}");
+        session_ends(&w);
+        let pushed = remote.teammate_pushes(&w.s);
+        github(&w, &pushed, TITLE);
+        check(&w, T2);
+        let (_, again) = begin(&w, T3);
+        let second = json!([finding("The retry has no end", &json!({"line": 2}))]);
+        assert_eq!(
+            finish(&w, &again, &pushed, &json!({"findings": second})).code,
+            0
+        );
+        let review = card(&w, T3)["review"].clone();
+        assert_eq!(review["previousHead"], remote.head, "{review}");
+        assert_eq!(review["recheck"], true, "{review}");
+        let ids = |name: &str| -> Vec<String> {
+            review[name]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|one| one["id"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert_eq!(ids("fixed"), ["orders-167-f2"], "{review}");
+        let fresh: Vec<&Value> = review["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|one| one["since"] == "new")
+            .collect();
+        assert_eq!(fresh.len(), 1, "{review}");
+        assert_eq!(fresh[0]["id"], "orders-167-f3", "{review}");
     }
 
     #[test]
@@ -4719,6 +4776,25 @@ mod reviews_private_ticket_reads {
             "{third}"
         );
         assert_eq!(card(&server)["changedSince"], Value::Null);
+        server.stop();
+    }
+
+    #[test]
+    fn a_doc_lag_verdict_is_a_heads_up_on_the_ready_card_until_the_next_pass_says_agree() {
+        let (w, server) = world();
+        decide(&w, FLAG);
+        let lag =
+            json!([{"id": "d1", "verdict": "doc lag", "says": "The doc still shows the flag."}]);
+        round(&w, &server, &lag);
+        let lagging = card(&server)["ready"].clone();
+        assert_eq!(
+            lagging["headsUp"],
+            json!(["architecture not yet updated for Ship the thing behind a flag"]),
+            "{lagging}"
+        );
+        round(&w, &server, &json!([{"id": "d1", "verdict": "agree"}]));
+        let agreed = card(&server)["ready"].clone();
+        assert_eq!(agreed["headsUp"], json!([]), "{agreed}");
         server.stop();
     }
 

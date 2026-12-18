@@ -4,6 +4,7 @@ use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{mark_of, ItemRow, PrItem, DETAIL};
+use prw_pr::lastpass::LastPass;
 use prw_pr::request::PullRequest;
 use prw_store::keep;
 use prw_types::failure::{refused, Failure};
@@ -153,7 +154,7 @@ impl Found {
         job: &str,
         found: &[Found],
         read: Read,
-    ) -> Result<(), Failure> {
+    ) -> Result<LastPass, Failure> {
         for (at, one) in found.iter().enumerate() {
             one.check(at)?;
         }
@@ -167,6 +168,7 @@ impl Found {
             .filter(|row| row.kind == "finding")
             .collect();
         let (mut named, mut count) = (Vec::new(), rows.len());
+        let mut pass = LastPass::default();
         for one in found {
             let earlier = rows.iter().find(|row| row.item == one.earlier);
             let id = match earlier {
@@ -186,6 +188,7 @@ impl Found {
                         by,
                         &owner,
                     )?;
+                    pass.new.push(id.clone());
                     id
                 }
             };
@@ -194,7 +197,7 @@ impl Found {
             named.push(id);
         }
         if read == Read::References {
-            return Ok(());
+            return Ok(pass);
         }
         let waits = ctx.picture(key)?.staged.fixes || Self::worked_on(ctx, key)?;
         for row in rows.iter().filter(|row| !named.contains(&row.item)) {
@@ -208,8 +211,9 @@ impl Found {
                 _ => continue,
             };
             PrItem::of(key, &row.item).advance(ctx, event, by, &owner)?;
+            pass.fixed.push(row.item.clone());
         }
-        Ok(())
+        Ok(pass)
     }
 
     fn worked_on(ctx: &Ctx, key: &str) -> Result<bool, Failure> {

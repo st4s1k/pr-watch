@@ -169,6 +169,22 @@ impl ForReview<'_> {
         said
     }
 
+    pub fn heads_up(&self, conn: &Db, verdicts: &[Value]) -> Vec<String> {
+        let Ok(ticket) = self.ticket.parse::<TicketKey>() else {
+            return Vec::new();
+        };
+        let kept = Story::of(conn, &ticket).standing(conn);
+        verdicts
+            .iter()
+            .filter(|one| one["verdict"] == "doc lag")
+            .filter_map(|verdict| kept.iter().find(|one| one["id"] == verdict["id"]))
+            .map(|decision| {
+                let said = Story::first(decision["text"].as_str().unwrap_or(""), SHORT);
+                format!("architecture not yet updated for {said}")
+            })
+            .collect()
+    }
+
     fn parts(verdict: &Value, decision: &Value, pr: &PrKey) -> Value {
         let says = Story::first(verdict["says"].as_str().unwrap_or(""), 20);
         let agreed = Story::first(decision["text"].as_str().unwrap_or(""), 20);

@@ -1,5 +1,7 @@
 use prw_pr::engine::{PASS, PASS_ENDED, PASS_ENDED_AT};
+use prw_pr::headsup::HeadsUp;
 use prw_pr::items::{CRITERIA, SUMMARY};
+use prw_pr::lastpass::LastPass;
 use prw_store::door;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -36,6 +38,8 @@ pub struct ReviewNotes {
     pub pass_state: Option<(String, i64)>,
     pub criteria: Value,
     pub summary: String,
+    pub last_pass: Option<LastPass>,
+    pub heads_up: Vec<String>,
 }
 
 impl ReviewNotes {
@@ -117,6 +121,8 @@ impl ReviewNotes {
             summary: keep::Keep::on(conn)
                 .note_get(SUMMARY, key)?
                 .unwrap_or_default(),
+            last_pass: LastPass::of(conn, key)?,
+            heads_up: HeadsUp::of(conn, key)?,
         })
     }
 

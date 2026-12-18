@@ -179,6 +179,23 @@ impl<'a> Shown<'a> {
             return Value::Null;
         }
         let reviewed = head.map(ToString::to_string).unwrap_or_default();
+        let last = card.review.last_pass.as_ref();
+        let is_new = |row: &Value| {
+            last.is_some_and(|pass| pass.new.iter().any(|id| row["id"] == id.as_str()))
+        };
+        let closed = |row: &Value| {
+            last.is_none_or(|pass| pass.fixed.iter().any(|id| row["id"] == id.as_str()))
+        };
+        let findings: Vec<Value> = findings
+            .iter()
+            .cloned()
+            .map(|mut row| {
+                if is_new(&row) {
+                    row["since"] = json!("new");
+                }
+                row
+            })
+            .collect();
         let links = ReviewLinks::of(self.host, self.repo, &reviewed);
         let linked = |rows: Vec<Value>| -> Vec<Value> {
             rows.into_iter()
@@ -189,11 +206,15 @@ impl<'a> Shown<'a> {
                 .collect()
         };
         let mut shown = json!({
-            "findings": linked(findings.to_vec()), "summary": card.review.summary, "head": head, "fixed": linked(card.items.fixed()), "carried": card.push.carried(pic.head_str()),
+            "findings": linked(findings), "summary": card.review.summary, "head": head, "fixed": linked(card.items.fixed().into_iter().filter(closed).collect()), "carried": card.push.carried(pic.head_str()),
             "reviewedAt": (!card.review.reviewed_at.is_empty()).then_some(&card.review.reviewed_at),
             "ticket": pic.ticket.as_ref().map(prw_types::TicketKey::as_str),
             "noTicket": pic.ticket.is_none(),
         });
+        if let Some(pass) = last.filter(|pass| !pass.previous.is_empty()) {
+            shown["previousHead"] = json!(pass.previous);
+            shown["recheck"] = json!(pass.recheck);
+        }
         card.review.criteria_into(&mut shown);
         shown["acs"]
             .as_array_mut()

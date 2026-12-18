@@ -425,7 +425,12 @@ impl<'a> Ready<'a> {
             line["say"] = said["say"].clone();
             line["asked"] = said["asked"].clone();
         }
-        json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line})
+        let heads = if self.card.pic.reviewed() {
+            self.card.review.heads_up.clone()
+        } else {
+            Vec::new()
+        };
+        json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line, "headsUp": heads})
     }
 }
 

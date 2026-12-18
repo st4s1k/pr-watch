@@ -61,6 +61,7 @@ mod reviewcard;
 mod reviewed;
 mod reviewers;
 mod reviewgo;
+mod reviewlinks;
 pub mod reviewqueue;
 mod reviewrow;
 mod reviewrun;

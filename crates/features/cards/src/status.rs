@@ -26,6 +26,7 @@ use crate::place::Place;
 use crate::ready::Ready;
 use crate::recent::Recent;
 use crate::reviewers::ReviewersRow;
+use crate::reviewlinks::ReviewLinks;
 use crate::tag::Tag;
 use crate::team::Team;
 
@@ -177,13 +178,28 @@ impl<'a> Shown<'a> {
         if head.is_none() && card.review.reviewed_at.is_empty() && findings.is_empty() {
             return Value::Null;
         }
+        let reviewed = head.map(ToString::to_string).unwrap_or_default();
+        let links = ReviewLinks::of(self.host, self.repo, &reviewed);
+        let linked = |rows: Vec<Value>| -> Vec<Value> {
+            rows.into_iter()
+                .map(|mut row| {
+                    links.add(&mut row);
+                    row
+                })
+                .collect()
+        };
         let mut shown = json!({
-            "findings": findings, "summary": card.review.summary, "head": head, "fixed": card.items.fixed(), "carried": card.push.carried(pic.head_str()),
+            "findings": linked(findings.to_vec()), "summary": card.review.summary, "head": head, "fixed": linked(card.items.fixed()), "carried": card.push.carried(pic.head_str()),
             "reviewedAt": (!card.review.reviewed_at.is_empty()).then_some(&card.review.reviewed_at),
             "ticket": pic.ticket.as_ref().map(prw_types::TicketKey::as_str),
             "noTicket": pic.ticket.is_none(),
         });
         card.review.criteria_into(&mut shown);
+        shown["acs"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+            .for_each(|row| links.add(row));
         shown
     }
 

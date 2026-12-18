@@ -736,6 +736,35 @@ mod private {
     }
 
     #[test]
+    fn a_finding_and_a_criterion_link_to_their_line_at_the_head_reviewed() {
+        let (w, remote) = world();
+        let (_, file) = begin(&w, T1);
+        let acs = json!([
+        {"ac": "1", "says": "A cap is refused", "verdict": "met", "file": "b.txt", "line": 1},
+        {"ac": "2", "says": "The empty cap too", "verdict": "partly", "file": "b.txt", "line": 2}]);
+        let found = json!([finding(
+            "AC 2 not met: the empty cap is accepted",
+            &json!({"ac": "2", "line": 7})
+        )]);
+        let end = finish(
+            &w,
+            &file,
+            &remote.head,
+            &json!({"acs": acs, "findings": found}),
+        );
+        assert_eq!(end.code, 0, "{}", end.err);
+        let review = card(&w, T2)["review"].clone();
+        let at = |file: &str, line: u32| {
+            format!(
+                "https://github.com/acme/orders/blob/{}/{file}#L{line}",
+                remote.head
+            )
+        };
+        assert_eq!(review["findings"][0]["link"], at("b.txt", 7), "{review}");
+        assert_eq!(review["acs"][1]["link"], at("b.txt", 2), "{review}");
+    }
+
+    #[test]
     fn a_title_of_twelve_words_is_kept_whole_and_findings_get_the_next_ids() {
         let (w, remote) = world();
         let (start, file) = begin(&w, T1);

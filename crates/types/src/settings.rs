@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use crate::gitlogin::GitLogin;
 use crate::prkey::PrNumber;
 use crate::reponame::RepoName;
@@ -81,6 +83,23 @@ impl Repo {
         } else {
             &self.host
         }
+    }
+
+    pub fn blob_url(&self, head: &str, file: &str, line: Option<u32>) -> String {
+        let mut path = String::new();
+        for byte in file.bytes() {
+            if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
+                path.push(char::from(byte));
+            } else {
+                let _ = write!(path, "%{byte:02X}");
+            }
+        }
+        let at = line.map(|line| format!("#L{line}")).unwrap_or_default();
+        format!(
+            "https://{}/{}/blob/{head}/{path}{at}",
+            self.host_or_default(),
+            self.repo
+        )
     }
 
     pub fn pr_url(&self, number: PrNumber) -> String {

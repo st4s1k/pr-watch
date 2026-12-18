@@ -23,7 +23,6 @@ use crate::ownstop::OwnStop;
 use crate::record::{Change, Record};
 use crate::story::StoryLine;
 use crate::tail::Call;
-use crate::worked::Worked;
 use crate::{end::End, unanswered, Session};
 
 const LINE: usize = 160;
@@ -421,7 +420,6 @@ impl<'a> Event<'a> {
             ..Change::default()
         };
         if session.done_since(conn)? || session.restarted {
-            Worked::of(self.state_dir).log(conn, self.jira, session);
             Images::of(self.state_dir, self.programs).prune();
             let over = Change {
                 state: Some(Session::Ended),

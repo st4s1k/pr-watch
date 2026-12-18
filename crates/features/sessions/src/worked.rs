@@ -252,13 +252,6 @@ impl<'a> Worked<'a> {
         left
     }
 
-    pub fn log(&self, conn: &mut Db, board: Option<&dyn TicketBoard>, session: &Record) {
-        let keys = Self::tickets_of(conn, session);
-        if let (Some(board), false) = (board, keys.is_empty()) {
-            let _ = self.log_with(conn, board, session, &keys, None, None);
-        }
-    }
-
     pub fn log_live(&self, conn: &mut Db, board: &dyn TicketBoard, key: &str) {
         for session in Record::live(conn).unwrap_or_default() {
             let keys = Self::tickets_of(conn, &session);

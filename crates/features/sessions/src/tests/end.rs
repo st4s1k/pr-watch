@@ -1,5 +1,6 @@
 use super::*;
 use crate::trust::Trust;
+use crate::worked::Worked;
 use prw_store::store;
 use serde_json::json;
 use std::cell::RefCell;
@@ -820,7 +821,7 @@ fn subtask(key: &prw_types::ticketkey::TicketKey) -> prw_core::jira::ticket::Tic
 }
 
 #[test]
-fn a_session_started_again_while_its_end_asks_jira_keeps_its_folder() {
+fn a_session_started_again_while_its_host_goes_keeps_its_folder() {
     let dir = Dir::new("again");
     let state_dir = StateDir::new(&dir.0);
     let mut conn = store::open(&state_dir.db()).unwrap();
@@ -829,20 +830,19 @@ fn a_session_started_again_while_its_end_asks_jira_keeps_its_folder() {
         .root()
         .join("hooks.json");
     let (again, again_hooks, again_state) = (session.clone(), hooks.clone(), StateDir::new(&dir.0));
-    let mut board = prw_core::ticketboard::MockTicketBoard::new();
-    board.expect_read_ticket().returning(move |key, _| {
+    let mut host = MockSessions::new();
+    host.expect_end().returning(move |_| {
         let mut other = store::open(&again_state.db()).unwrap();
         let claimed = Record::claim(&mut other, &again, true).unwrap();
         assert_eq!(claimed, crate::record::Claim::Resumed(again.id.clone()));
         std::fs::create_dir_all(again_hooks.parent().unwrap()).unwrap();
         std::fs::write(&again_hooks, "{}").unwrap();
-        Ok(subtask(key))
+        Ok(())
     });
-    board
-        .expect_log_work()
-        .returning(|_, _| Ok(prw_core::jira::Wrote::Posted("5".into())));
+    host.expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
 
-    End::of(&state_dir, &gone_host(), &quiet_docker(), Some(&board))
+    End::of(&state_dir, &host, &quiet_docker(), None)
         .close(&mut conn, &session)
         .unwrap();
 
@@ -1029,19 +1029,13 @@ fn seconds_logged_when_the_ticket_moves(conn: &mut Db, state_dir: &StateDir) -> 
 }
 
 #[test]
-fn time_jira_did_not_take_at_the_end_is_logged_at_the_tickets_next_move() {
-    let dir = Dir::new("jira-down");
+fn closing_a_session_calls_jira_not_at_all_and_its_time_is_logged_at_the_tickets_next_move() {
+    let dir = Dir::new("jira-not-asked");
     let state_dir = StateDir::new(&dir.0);
     let mut conn = store::open(&state_dir.db()).unwrap();
     let session = worked_session(&dir, &mut conn, prw_core::cli::Cli::Claude);
-    let mut down = prw_core::ticketboard::MockTicketBoard::new();
-    down.expect_read_ticket().times(1).returning(|_, _| {
-        Err(prw_core::jira::Fail::Failed {
-            status: None,
-            line: "could not connect".into(),
-        })
-    });
-    End::of(&state_dir, &gone_host(), &quiet_docker(), Some(&down))
+    let silent = prw_core::ticketboard::MockTicketBoard::new();
+    End::of(&state_dir, &gone_host(), &quiet_docker(), Some(&silent))
         .close(&mut conn, &session)
         .unwrap();
 

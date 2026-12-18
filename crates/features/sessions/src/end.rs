@@ -21,7 +21,6 @@ use crate::record::Record;
 use crate::sender::{Sender, OPENED};
 use crate::sessionfolder::SessionFolder;
 use crate::trust::Trust;
-use crate::worked::Worked;
 use crate::Session;
 
 const START_GRACE_MARGIN: i64 = 30;
@@ -134,7 +133,6 @@ impl<'a> End<'a> {
             }
         }
         SessionFolder::remove_if_ended(self.state_dir, conn, &session.id);
-        Worked::of(self.state_dir).log(conn, self.jira, session);
         Images::of(self.state_dir, self.programs).prune();
     }
 
@@ -280,7 +278,6 @@ impl<'a> End<'a> {
                         session.pr, session.id
                     ));
                 }
-                Worked::of(self.state_dir).log(conn, self.jira, &session);
                 Images::of(self.state_dir, self.programs).prune();
                 crate::event::Event::clear_asking(conn, &session.id);
                 Record::end_as(conn, &session.id, "its window closed")?;
@@ -314,7 +311,6 @@ impl<'a> End<'a> {
                         log::action(&format!("{}: its host did not go", session.id));
                     }
                 }
-                Worked::of(self.state_dir).log(conn, self.jira, &session);
                 Images::of(self.state_dir, self.programs).prune();
             } else if let Some(up) = up {
                 Self::open_again(conn, &session, host, up, now);

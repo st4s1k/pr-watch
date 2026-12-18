@@ -174,6 +174,7 @@ mod jira_time {
         assert_eq!(id, build_id());
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         ends(&w, &id);
+        check(&w, "2026-11-04T11:00:00Z");
         assert_eq!(
             logged(&jira),
             [(
@@ -212,6 +213,8 @@ mod jira_time {
         for id in &parts {
             ends(&w, id);
         }
+        github(&w, &[]);
+        check(&w, "2026-11-04T11:00:00Z");
         let times: Vec<(String, i64)> = logged(&jira)
             .into_iter()
             .map(|(key, seconds, _)| (key, seconds))
@@ -237,6 +240,7 @@ mod jira_time {
         let id = start(&w, "b", "build", "PRJ-2", None);
         log_at(&w, &id, &["10:00"]);
         ends(&w, &id);
+        check(&w, "2026-11-04T11:00:00Z");
         w.sheet();
         assert_eq!(logged(&jira), []);
     }
@@ -256,6 +260,7 @@ mod jira_time {
         let id = start(&w, "b", "build", "PRJ-2", None);
         log_at(&w, &id, &["10:00", "10:05"]);
         ends(&w, &id);
+        check(&w, "2026-11-04T11:00:00Z");
         assert!(logged(&jira).is_empty(), "no parent: a story");
     }
 
@@ -325,6 +330,7 @@ mod jira_time {
 
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40", "10:46"]);
         ends(&w, &id);
+        check(&w, "2026-11-04T11:00:00Z");
         assert_eq!(
             logged(&jira),
             [
@@ -382,6 +388,7 @@ mod jira_time {
         }
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         ends(&w, &id);
+        check(&w, "2026-11-04T11:00:00Z");
         let started = "2026-11-04T10:00:00.000+0000".to_string();
         assert_eq!(
             logged(&jira),
@@ -407,6 +414,7 @@ mod jira_time {
         let id = start(&w, "f", "fix", "PRJ-1843", Some("167"));
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         ends(&w, &id);
+        check(&w, "2026-11-04T11:00:00Z");
         assert_eq!(
             logged(&jira)
                 .iter()
@@ -433,6 +441,7 @@ mod jira_time {
         );
         assert_eq!(logged(&jira).len(), 1, "one attempt at the check");
         ends(&w, &id);
+        check(&w, "2026-11-04T11:00:00Z");
         assert_eq!(logged(&jira).len(), 2, "the failed post and the retry");
         assert_eq!(logged(&jira).last().unwrap().1, 900);
     }
@@ -456,6 +465,7 @@ mod jira_time {
         let id = start(&w, "b", "build", "PRJ-2", None);
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         ends(&w, &id);
+        check(&w, "2026-11-04T11:00:00Z");
         assert!(
             logged(&jira).is_empty(),
             "the time is there: nothing posted"
@@ -492,6 +502,7 @@ mod jira_time {
         let id = start(&w, "b", "build", "PRJ-2", None);
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         ends(&w, &id);
+        check(&w, "2026-11-04T11:00:00Z");
         assert_eq!(logged(&jira).len(), 1);
     }
 }

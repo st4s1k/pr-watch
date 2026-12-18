@@ -612,10 +612,12 @@ impl List<'_> {
                 .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.hover));
         }
 
-        if let (Some(stand_rect), Some(tip)) = (
-            drawn.stand_rect,
-            card.tip.as_deref().filter(|tip| !tip.is_empty()),
-        ) {
+        let stand_tip = card
+            .tip
+            .as_deref()
+            .filter(|tip| !tip.is_empty())
+            .or_else(|| (drawn.stand_cut && !words.is_empty()).then_some(words));
+        if let (Some(stand_rect), Some(tip)) = (drawn.stand_rect, stand_tip) {
             let stand = ui.interact(
                 stand_rect,
                 ui.scope_id().with(("stand-tip", &card.key)),

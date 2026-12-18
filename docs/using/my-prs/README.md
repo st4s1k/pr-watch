@@ -22,7 +22,7 @@ PRs group under the first Jira ticket key found in their branch or title. Groups
 
 ## A card
 
-Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for test** with a still blue dot. Open a card in **Detail** to see its four steps and open **Not ready** items first; **Reviewers**, **Plan**, **Review**, and **Automation** start folded.
+Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for test** with a still blue dot. Open a card in **Detail** to see its four steps and open **Not ready** items first; **Reviewers**, **Plan**, **Review**, and **Automation** start folded. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
 
 | Mark and color | Meaning |
 |---|---|

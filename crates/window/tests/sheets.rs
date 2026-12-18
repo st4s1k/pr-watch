@@ -453,4 +453,42 @@ mod style_sheets {
             );
         }
     }
+
+    #[test]
+    fn slow_repo_row_age_holds_contrast_in_every_theme() {
+        for scheme in Scheme::ALL {
+            for (state, bg_pick) in [
+                ("Plain", "bg"),
+                ("Hovered", "hover"),
+                ("Selected", "selected"),
+            ] {
+                let failures = guard::failures_in(
+                    scheme,
+                    "row-states",
+                    state,
+                    painted::Draw(Box::new(move |ui| {
+                        let t = prw_ui::theme::tokens(ui.ctx());
+                        let bg = match bg_pick {
+                            "hover" => t.hover,
+                            "selected" => t.selected,
+                            _ => t.bg,
+                        };
+                        let (rect, _) = ui.allocate_exact_size(
+                            eframe::egui::vec2(280.0, prw_ui::theme::ROW),
+                            eframe::egui::Sense::hover(),
+                        );
+                        ui.painter().rect_filled(rect, 0.0, bg);
+                        ui.painter().text(
+                            eframe::egui::Pos2::new(rect.left() + 8.0, rect.center().y),
+                            eframe::egui::Align2::LEFT_CENTER,
+                            "read 12 min ago",
+                            prw_ui::theme::regular(prw_ui::theme::BODY),
+                            t.muted,
+                        );
+                    })),
+                );
+                assert!(failures.is_empty(), "{}", failures.join("\n"));
+            }
+        }
+    }
 }

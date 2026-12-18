@@ -96,11 +96,22 @@ struct Shown<'a> {
     card: &'a Card,
     host: &'a str,
     repo: &'a str,
+    last_read: Option<i64>,
 }
 
 impl<'a> Shown<'a> {
     fn new(card: &'a Card, host: &'a str, repo: &'a str) -> Self {
-        Self { card, host, repo }
+        Self {
+            card,
+            host,
+            repo,
+            last_read: None,
+        }
+    }
+
+    fn with_last_read(mut self, at: Option<i64>) -> Self {
+        self.last_read = at;
+        self
     }
 
     fn steps(
@@ -158,7 +169,7 @@ impl<'a> Shown<'a> {
             "state": card.state.id(), "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
             "createdAt": (!pic.created_at.is_empty()).then_some(&pic.created_at),
             "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,
-            "stale": false, "queued": card.review.note["queued"], "background": card.review.note["background"], "notStarted": card.review.note["notStarted"],
+            "stale": false, "lastRead": self.last_read.map(clock::stamp), "queued": card.review.note["queued"], "background": card.review.note["background"], "notStarted": card.review.note["notStarted"],
             "claim": null, "past": null, "live": [], "changesUrl": (!pic.changes_url.is_empty()).then_some(&pic.changes_url),
             "staleMain": pic.stale_main,
             "stopped": card.stopped_left.map(|left| json!({"left": left.id(), "leftWord": def(left).word})),
@@ -305,6 +316,23 @@ impl<'a> Status<'a> {
             reg,
         }
     }
+    fn resolve_host_login(&self, host: &str, now: i64, account: Option<&dyn GitHost>) -> String {
+        if let Some(cached) = prw_core::login::LoginCache::get(host, now) {
+            return cached.to_string();
+        }
+        let notes = LoginNote::on(self.conn);
+        if let Some(kept) = notes.name(host) {
+            if let Some((at, _)) = notes.fresh(host, now) {
+                prw_core::login::LoginCache::put(host, kept.clone(), at);
+            }
+            return kept.to_string();
+        }
+        account
+            .and_then(|a| prw_core::login::LoginCache::resolve(host, a, now).ok())
+            .map(|login| login.to_string())
+            .unwrap_or_default()
+    }
+
     pub fn json(
         &self,
         now: i64,
@@ -333,23 +361,26 @@ impl<'a> Status<'a> {
                 .collect();
             let host = host_of(&repo.host);
             let read_at = own.iter().map(|card| card.read_at).max();
+            let failing = Failing::of(self.conn, repo.name.as_str());
+            let last_read = Failing::last_good_read(self.conn, repo.name.as_str(), read_at);
             for card in own.iter().filter(|card| card.pic.mine) {
                 let steps = Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref())?;
                 mine_cards.push((
                     (card.pic.updated_at.clone(), card.since),
-                    Shown::new(card, host, repo.repo.as_str()).mine(
-                        &steps,
-                        auto_merge,
-                        card.private_review_coming(),
-                    ),
+                    Shown::new(card, host, repo.repo.as_str())
+                        .with_last_read(last_read)
+                        .mine(&steps, auto_merge, card.private_review_coming()),
                 ));
             }
             let prs: Vec<Value> = own
                 .iter()
                 .filter(|card| !card.pic.mine)
-                .map(|card| Shown::new(card, host, repo.repo.as_str()).theirs())
+                .map(|card| {
+                    Shown::new(card, host, repo.repo.as_str())
+                        .with_last_read(last_read)
+                        .theirs()
+                })
                 .collect();
-            let failing = Failing::of(self.conn, repo.name.as_str());
             tried = tried.max(failing.as_ref().map(|one| one.tried));
             repos.push(json!({
                 "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_pr::mainred::BRANCH, "prs": prs, "stale": false,
@@ -373,24 +404,7 @@ impl<'a> Status<'a> {
                     logins
                         .borrow_mut()
                         .entry(host.to_string())
-                        .or_insert_with(|| {
-                            if let Some(cached) = prw_core::login::LoginCache::get(host, now) {
-                                return cached.to_string();
-                            }
-                            let notes = LoginNote::on(self.conn);
-                            if let Some(kept) = notes.name(host) {
-                                if let Some((at, _)) = notes.fresh(host, now) {
-                                    prw_core::login::LoginCache::put(host, kept.clone(), at);
-                                }
-                                return kept.to_string();
-                            }
-                            account
-                                .and_then(|a| {
-                                    prw_core::login::LoginCache::resolve(host, a, now).ok()
-                                })
-                                .map(|login| login.to_string())
-                                .unwrap_or_default()
-                        })
+                        .or_insert_with(|| self.resolve_host_login(host, now, account))
                         .clone()
                 },
                 ToString::to_string,

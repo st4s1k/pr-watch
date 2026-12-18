@@ -447,3 +447,131 @@ fn a_config_that_does_not_parse_is_in_the_state_until_it_is_fixed() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it() {
+    let dir = std::env::temp_dir().join(format!("prw-cards-lastread-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    std::fs::write(
+        state_dir.config(),
+        json!({"repos": [
+            {"repo": "acme/slow", "name": "slow"},
+            {"repo": "acme/good", "name": "good"}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+
+    let t_read = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let t_now = t_read + 720;
+    for (key, mine) in [("slow#1", true), ("slow#2", false), ("good#3", true)] {
+        let pic = Picture {
+            key: key.into(),
+            mine,
+            ..Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(PR, key, t_read, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+        let mut ctx = Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now: t_read,
+            auto_work: prw_store::check::AutoWork::default(),
+            auto_branch: prw_store::check::AutoBranch::default(),
+        };
+        PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+        let pr = PullRequest::load(&ctx, key).unwrap();
+        pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+    }
+
+    keep::Keep::on(&conn)
+        .note_put(keep::READ_SLOW, "slow", "1")
+        .unwrap();
+    let out = Status::of(&state_dir, &conn, &reg)
+        .json(t_now, None, &|_| Vec::new())
+        .unwrap();
+    let slow_mine = out["myPrs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["repo"] == "slow")
+        .unwrap();
+    let good_mine = out["myPrs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["repo"] == "good")
+        .unwrap();
+    let slow_theirs = &out["repos"][0]["prs"][0];
+    assert_eq!(slow_mine["lastRead"], clock::stamp(t_read));
+    assert_eq!(slow_theirs["lastRead"], clock::stamp(t_read));
+    assert!(good_mine["lastRead"].is_null());
+
+    keep::Keep::on(&conn)
+        .note_put(keep::READ_WELL, "slow", &t_read.to_string())
+        .unwrap();
+    let opened_at = t_read + 600;
+    Picture::opened(
+        &mut conn,
+        "slow#9",
+        &"PRJ-9".parse().unwrap(),
+        opened_at,
+        true,
+    )
+    .unwrap();
+    let out2 = Status::of(&state_dir, &conn, &reg)
+        .json(t_now, None, &|_| Vec::new())
+        .unwrap();
+    let slow_mine2 = out2["myPrs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["repo"] == "slow")
+        .unwrap();
+    assert_eq!(slow_mine2["lastRead"], clock::stamp(t_read));
+
+    keep::Keep::on(&conn)
+        .note_del(keep::READ_SLOW, "slow")
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_put(
+            keep::READ_FAILING,
+            "slow",
+            &format!("{t_now}|{t_now}|HTTP 502"),
+        )
+        .unwrap();
+    let out_fail = Status::of(&state_dir, &conn, &reg)
+        .json(t_now, None, &|_| Vec::new())
+        .unwrap();
+    let slow_fail = out_fail["myPrs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["repo"] == "slow")
+        .unwrap();
+    assert_eq!(slow_fail["lastRead"], clock::stamp(t_read));
+
+    keep::Keep::on(&conn)
+        .note_del(keep::READ_FAILING, "slow")
+        .unwrap();
+    let out_good = Status::of(&state_dir, &conn, &reg)
+        .json(t_now, None, &|_| Vec::new())
+        .unwrap();
+    let slow_good = out_good["myPrs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["repo"] == "slow")
+        .unwrap();
+    assert!(slow_good["lastRead"].is_null());
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}

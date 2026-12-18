@@ -7,9 +7,11 @@ use prw_core::githost::remotepr::RemotePr;
 use prw_core::githost::{Keyed, MockGitHost, PrBatch, RepoDocument};
 use prw_core::reach::Reach;
 use prw_core::HostError;
+use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
+use prw_types::clock;
 use prw_types::clocks::{Clock, Sleeping};
 use prw_types::settings;
 use prw_types::statedir::StateDir;
@@ -28,6 +30,7 @@ use prw_core::table::Who;
 
 struct TestClock {
     now: i64,
+    base: Instant,
     threads: Mutex<Vec<(Instant, std::thread::ThreadId, u64)>>,
 }
 
@@ -35,6 +38,7 @@ impl TestClock {
     fn new(now: i64) -> Self {
         Self {
             now,
+            base: clock::begin(),
             threads: Mutex::new(Vec::new()),
         }
     }
@@ -65,10 +69,8 @@ impl Clock for TestClock {
 
     fn begin(&self) -> Instant {
         let mut guard = self.threads.lock().unwrap();
-        let mut t = Instant::now();
-        while guard.iter().any(|(prev, _, _)| *prev == t) {
-            t = Instant::now();
-        }
+        let offset = u64::try_from(guard.len()).unwrap_or(0);
+        let t = self.base + Duration::from_nanos(offset);
         guard.push((t, std::thread::current().id(), 0));
         t
     }
@@ -78,7 +80,7 @@ impl Clock for TestClock {
         guard
             .iter()
             .find(|(inst, _, _)| *inst == since)
-            .map_or(0.0, |(_, _, ms)| *ms as f64 / 1000.0)
+            .map_or(0.0, |(_, _, ms)| Duration::from_millis(*ms).as_secs_f64())
     }
 
     fn sleep(&self, _secs: f64) -> Sleeping {
@@ -165,8 +167,8 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_000,
-            auto_work: Default::default(),
-            auto_branch: Default::default(),
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
         };
         let mut read1 = Repos::read_with_clock(
             &mut ctx,
@@ -204,7 +206,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
                 });
             }
             let waited = left.min(Duration::from_secs(20));
-            clock2_a.set_current_ms(waited.as_millis() as u64);
+            clock2_a.set_current_ms(u64::try_from(waited.as_millis()).unwrap_or(u64::MAX));
             Err(HostError::TimedOut)
         });
     host2
@@ -217,8 +219,8 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_060,
-            auto_work: Default::default(),
-            auto_branch: Default::default(),
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
         };
         let mut read = Repos::read_with_clock(
             &mut ctx,
@@ -294,8 +296,8 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_000,
-            auto_work: Default::default(),
-            auto_branch: Default::default(),
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
         };
         let mut read1 = Repos::read_with_clock(
             &mut ctx,
@@ -340,8 +342,8 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_060,
-            auto_work: Default::default(),
-            auto_branch: Default::default(),
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
         };
         let mut read2 = Repos::read_with_clock(
             &mut ctx,
@@ -353,7 +355,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
         )
         .unwrap();
         assert_eq!(read2.slow.len(), 1);
-        assert!(read2.found.is_empty());
+        assert_eq!(read2.found.len(), 0);
         read2.finish(&mut ctx, &repos, Some(&late_host));
         Pictures::of(&read2.found)
             .apply_beside(&mut ctx, &HashSet::new())
@@ -384,8 +386,8 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_120,
-            auto_work: Default::default(),
-            auto_branch: Default::default(),
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
         };
         let mut read3 = Repos::read_with_clock(
             &mut ctx,
@@ -443,8 +445,8 @@ fn three_repos_on_dead_host_make_one_failed_call_for_the_host() {
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_000,
-            auto_work: Default::default(),
-            auto_branch: Default::default(),
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
         };
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap()
     };
@@ -452,7 +454,62 @@ fn three_repos_on_dead_host_make_one_failed_call_for_the_host() {
     assert_eq!(team_calls.load(Ordering::SeqCst), 1);
     assert_eq!(doc_calls.load(Ordering::SeqCst), 0);
     assert_eq!(read.skipped.len(), 3);
-    assert!(read.slow.is_empty());
+    assert_eq!(read.slow, Vec::new());
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn slow_repo_is_excluded_from_branches_even_on_late_answer() {
+    let (dir, state_dir, mut conn, reg) = sandbox("branches");
+    let repos = [repo("slow", "acme/slow"), repo("fast", "acme/fast")];
+
+    let clock = Arc::new(TestClock::new(1_800_000_000));
+    let clock_a = Arc::clone(&clock);
+    let mut host = MockGitHost::new();
+    host.expect_my_teams().returning(|_| Ok(Vec::new()));
+    host.expect_repo_document().returning(move |repo, _, _, _| {
+        if repo.name.as_str() == "slow" {
+            clock_a.set_current_ms(20_000);
+            return Ok(RepoDocument {
+                open: Vec::new(),
+                batch: PrBatch::default(),
+                branches: vec!["feat/slow-late".into()],
+            });
+        }
+        Ok(RepoDocument {
+            open: Vec::new(),
+            batch: PrBatch::default(),
+            branches: vec!["feat/fast".into()],
+        })
+    });
+
+    let read = {
+        let mut ctx = Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now: 1_800_000_000,
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
+        };
+        Repos::read_with_clock(
+            &mut ctx,
+            &state_dir,
+            &repos,
+            Some(&host),
+            &[],
+            Some(clock.as_ref()),
+        )
+        .unwrap()
+    };
+
+    assert!(!read.branches.contains_key("slow"), "{:?}", read.branches);
+    assert_eq!(
+        read.branches.get("fast").map(Vec::as_slice),
+        Some(&["feat/fast".to_string()][..])
+    );
 
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
@@ -480,8 +537,8 @@ fn cached_teams_and_many_known_prs_on_dead_host_make_one_failed_call() {
             state_dir: &state_dir,
             reg: &reg,
             now,
-            auto_work: Default::default(),
-            auto_branch: Default::default(),
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
         };
         for number in 1..=60 {
             let key = format!("a#{number}");
@@ -526,8 +583,8 @@ fn cached_teams_and_many_known_prs_on_dead_host_make_one_failed_call() {
             state_dir: &state_dir,
             reg: &reg,
             now,
-            auto_work: Default::default(),
-            auto_branch: Default::default(),
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
         };
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap()
     };

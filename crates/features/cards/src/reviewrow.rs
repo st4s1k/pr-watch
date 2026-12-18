@@ -38,6 +38,7 @@ impl<'a> ReviewRow<'a> {
             "repo": pr["repo"], "number": pr["number"], "title": pr["title"], "url": pr["url"],
             "author": pr["author"], "authorName": pr["authorName"], "lines": pr["lines"],
             "mark": self.mark(), "words": words, "tone": tone, "at": at, "old": old,
+            "lastRead": crate::github::last_read_json(&pr["lastRead"], self.now),
             "checks": self.checks(),
             "pass": self.pr["pass"],
             "tag": self.pr["tag"],

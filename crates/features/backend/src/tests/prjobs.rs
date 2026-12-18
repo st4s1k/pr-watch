@@ -5,7 +5,9 @@ use std::sync::{Mutex, PoisonError};
 use prw_core::cli::provider::{MockProvider, Provider};
 use prw_core::git::{Failed, Git, MockGit};
 use prw_core::githost::remotepr::RemotePr;
-use prw_core::githost::{GitHost, Keyed, MockGitHost, PrBatch, PrState, RepoDocument, Wrote};
+use prw_core::githost::{
+    Compared, GitHost, Keyed, MockGitHost, PrBatch, PrState, RepoDocument, Wrote,
+};
 use prw_core::jira::Fail;
 use prw_core::notifier::{MockNotifier, Notifier};
 use prw_core::programs::{MockPrograms, Programs};
@@ -165,6 +167,12 @@ impl Parts {
         host.expect_my_teams().returning(|_| Ok(Vec::new()));
         host.expect_check_runs().returning(|_, _| Ok(Vec::new()));
         host.expect_branches().returning(|_, _| Ok(Vec::new()));
+        host.expect_behind().returning(|_, _, _, _| {
+            Ok(Compared {
+                behind: 0,
+                base: READ.parse().unwrap(),
+            })
+        });
         host.expect_clone_repo()
             .returning(|_, _| Err(Failed::Said("no clone here".into())));
         host.expect_state().return_const(PrState::Open);

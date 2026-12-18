@@ -3,6 +3,7 @@ use crate::blockedline::BlockedLine;
 use crate::copylink::CopyLink;
 use crate::did::DidPanel;
 use crate::inplace::InPlace;
+use crate::lastread::LastRead;
 use crate::myprs::{null_default, Cover, Run};
 use crate::pending::{Listed, Pending};
 use crate::prw::{CardAction, Prw};
@@ -344,6 +345,8 @@ pub struct ReviewRow {
     pub at: Option<String>,
     #[serde(deserialize_with = "null_default")]
     pub old: bool,
+    #[serde(rename = "lastRead")]
+    pub last_read: Option<LastRead>,
     #[serde(deserialize_with = "null_default")]
     pub checks: Checks,
     pub pass: Option<PassState>,

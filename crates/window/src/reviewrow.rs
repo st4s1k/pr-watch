@@ -1,3 +1,4 @@
+use crate::lastread::{fit_review_row, ReviewRowWidths};
 use crate::reviews::{Checks, ReviewRow, Said};
 use crate::rowactions::detail_button;
 use eframe::egui::{
@@ -168,24 +169,83 @@ impl ReviewRowView<'_> {
     fn details(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
+        let body = theme::regular(theme::BODY);
+        let Some(lr) = row.last_read.as_ref().filter(|lr| lr.active()) else {
+            let mut line = Line::of(ui, left, right, cy);
+            line.put(format!("{} ", row.repo), body.clone(), t.muted);
+            line.link(format!("#{} \u{2197}", row.number), &row.url, &row.key);
+            if let Some(by) = row.by() {
+                let tip = (!row.author.is_empty()).then_some(row.author.as_str());
+                line.dot_hover(by, body.clone(), t.muted, tip);
+            }
+            if let Some(age) = row.age(self.now) {
+                let colour = if row.old { t.amber } else { t.muted };
+                line.dot_put(age, body, colour);
+            }
+            if let Some(badge) = Self::blocker(row) {
+                line.pill(badge, Tone::Red, &row.key);
+            }
+            return;
+        };
+
+        let measure = |text: &str| -> f32 {
+            ui.painter()
+                .layout_no_wrap(text.to_string(), body.clone(), Color32::TRANSPARENT)
+                .size()
+                .x
+        };
+        let repo_words = format!("{} ", row.repo);
+        let link_words = format!("#{} \u{2197}", row.number);
+        let row_room = (right - left).max(0.0);
+        let link_w = measure(&link_words);
+        let dot_w = measure(" · ");
+        let long_w = measure(&lr.long());
+        let short_w = measure(&lr.short());
+        let blocker = Self::blocker(row);
+        let blocker_w = blocker.map_or(0.0, |b| theme::SMALL_GAP + parts::pill_width(ui.ctx(), b));
+        let repo_cap = (row_room - link_w - dot_w - short_w).max(0.0);
+        let repo_w = measure(&repo_words).min(repo_cap);
+        let fit = fit_review_row(&ReviewRowWidths {
+            room: row_room,
+            dot: dot_w,
+            base: repo_w + link_w,
+            author: row.by().map(measure),
+            own_age: row.age(self.now).as_deref().map(measure),
+            long_age: long_w,
+            short_age: short_w,
+            blocker: blocker_w,
+        });
+
         let mut line = Line::of(ui, left, right, cy);
-        line.put(
-            format!("{} ", row.repo),
-            theme::regular(theme::BODY),
-            t.muted,
-        );
-        line.link(format!("#{} \u{2197}", row.number), &row.url, &row.key);
-        if let Some(by) = row.by() {
-            let tip = (!row.author.is_empty()).then_some(row.author.as_str());
-            line.dot_hover(by, theme::regular(theme::BODY), t.muted, tip);
+        line.put_repo(&row.repo, body.clone(), t.muted, repo_cap);
+        line.link(link_words, &row.url, &row.key);
+        if fit.show_author {
+            if let Some(by) = row.by() {
+                let tip = (!row.author.is_empty()).then_some(row.author.as_str());
+                line.dot_hover(by, body.clone(), t.muted, tip);
+            }
         }
-        if let Some(age) = row.age(self.now) {
-            let colour = if row.old { t.amber } else { t.muted };
-            line.dot_put(age, theme::regular(theme::BODY), colour);
+        if fit.show_own_age {
+            if let Some(age) = row.age(self.now) {
+                let colour = if row.old { t.amber } else { t.muted };
+                line.dot_put(age, body.clone(), colour);
+            }
         }
-        if let Some(badge) = Self::blocker(row) {
+        let age_words = lr.text(fit.form);
+        let rect = line.dot_put_rect(&age_words, body, t.muted);
+        if let Some(badge) = blocker {
             line.pill(badge, Tone::Red, &row.key);
         }
+        lr.paint_hover(
+            ui,
+            &crate::lastread::HoverTarget {
+                rect,
+                words: &age_words,
+                repo: &row.repo,
+                kind: "review-last-read",
+                key: &row.key,
+            },
+        );
     }
 }
 
@@ -230,6 +290,35 @@ impl<'a> Line<'a> {
         self.set(galley, colour);
     }
 
+    fn put_repo(&mut self, repo: &str, font: FontId, colour: Color32, cap: f32) {
+        let cap = cap.min((self.right - self.x).max(0.0));
+        let with_space = format!("{repo} ");
+        let full = self
+            .ui
+            .painter()
+            .layout_no_wrap(with_space.clone(), font.clone(), colour);
+        if full.size().x <= cap + theme::KIT_STROKE {
+            self.set(full, colour);
+            return;
+        }
+        let raw_w = self
+            .ui
+            .painter()
+            .layout_no_wrap(repo.to_string(), font.clone(), colour)
+            .size()
+            .x;
+        let space_w = (full.size().x - raw_w).max(0.0);
+        let word_cap = (cap - space_w).max(0.0);
+        if word_cap <= 0.0 {
+            return;
+        }
+        let galley = widgets::truncated(self.ui, repo, font, colour, word_cap);
+        if galley.size().x + space_w <= cap + theme::KIT_STROKE {
+            self.set(galley, colour);
+            self.x += space_w;
+        }
+    }
+
     fn dot_put(&mut self, words: impl Into<String>, font: FontId, colour: Color32) {
         let galley = self.ui.painter().layout_no_wrap(words.into(), font, colour);
         if self.x + self.dot.size().x + galley.size().x > self.right {
@@ -237,6 +326,20 @@ impl<'a> Line<'a> {
         }
         self.dot();
         self.set(galley, colour);
+    }
+
+    fn dot_put_rect(&mut self, words: &str, font: FontId, colour: Color32) -> Rect {
+        let dot_w = self.dot.size().x;
+        let room = (self.right - self.x - dot_w).max(0.0);
+        if self.x + dot_w <= self.right {
+            self.dot();
+        }
+        let galley = widgets::truncated(self.ui, words, font, colour, room);
+        let size = galley.size();
+        let mut rect = Rect::from_min_size(Pos2::new(self.x, self.cy - size.y / 2.0), size);
+        rect.max.x = rect.max.x.min(self.right);
+        self.set(galley, colour);
+        rect
     }
 
     fn dot(&mut self) {

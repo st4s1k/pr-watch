@@ -321,3 +321,16 @@ fn a_row_carries_its_pass_state_and_timestamp() {
         json!({"state": "ended", "since": 1_700_000_000})
     );
 }
+
+#[test]
+fn last_read_reaches_review_row_and_grows_with_now() {
+    let mut one = plain("in_review");
+    let at = now() - 12 * 60;
+    one["lastRead"] = json!(clock::stamp(at));
+    let row = ReviewRow::of(&one, "in_review", now());
+    assert_eq!(row["lastRead"]["age"], "12 min");
+    assert_eq!(row["lastRead"]["when"], clock::when(at, now()));
+
+    let later = ReviewRow::of(&one, "in_review", at + 3600);
+    assert_eq!(later["lastRead"]["age"], "1 h");
+}

@@ -65,6 +65,7 @@ mod holdconditions;
 mod icon;
 mod iconbar;
 mod keys;
+mod lastread;
 #[cfg(feature = "plus")]
 mod liveline;
 mod logdays;

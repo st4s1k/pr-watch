@@ -32,3 +32,7 @@ cards, with their age shown, and is read again at the next check. Why: 39 of the
 made slow had a session start or end in them, and one slow repo held up every other. The maintainer said "ok" to both on
 2026-12-17 ([rounds-1], [rounds-2]). The downside: a check can read a PR while its job still runs, and on a slow day some
 cards are a few minutes old.
+
+Then (2026-12-17, topic slow-repo-1): kept cards show `read 12 min ago` in muted grey at the end of the grey line on both
+lists and in Detail, with a hover showing the repo and last good read time. On narrow rows (`320 px`) the PR's own age,
+author, draft, lines and ticket key leave before the age shortens to `12 min old`, and the repo link stays.

@@ -202,9 +202,25 @@ impl Detail<'_> {
             },
         );
         let byline = card.meta();
-        if !byline.is_empty() {
+        let last_read = card.last_read.as_ref().filter(|lr| lr.active());
+        if !byline.is_empty() || last_read.is_some() {
             ui.add_space(theme::TIGHT_GAP);
-            ui.add(selectable(RichText::new(byline).color(t.muted)));
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+                if !byline.is_empty() {
+                    ui.add(selectable(RichText::new(&byline).color(t.muted)));
+                }
+                if let Some(lr) = last_read {
+                    if !byline.is_empty() {
+                        ui.add(selectable(RichText::new(" · ").color(t.muted)));
+                    }
+                    let words = lr.long();
+                    let resp = ui.add(
+                        egui::Label::new(RichText::new(&words).color(t.muted)).selectable(true),
+                    );
+                    widgets::tooltip(resp, &lr.tip(&card.repo));
+                }
+            });
         }
         ui.add_space(theme::TIGHT_GAP);
         Sides::new().shrink_left().truncate().show(

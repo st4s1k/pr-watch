@@ -86,6 +86,7 @@ pub mod jirasettings;
 pub mod keptframe;
 pub mod keys;
 pub mod keysettings;
+pub mod lastread;
 pub mod layout;
 pub mod list;
 pub mod liveline;

@@ -684,6 +684,7 @@ fn round_pauses_only_on_network_flag_not_error_words() {
                 unread: Vec::new(),
                 seen: HashSet::new(),
                 failed: vec![("orders".into(), self.why.into())],
+                slow: Vec::new(),
                 stuck: Vec::new(),
                 worked: Vec::new(),
                 prs: Vec::new(),

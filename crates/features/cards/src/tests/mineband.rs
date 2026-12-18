@@ -192,3 +192,18 @@ fn a_stopped_pr_shows_where_it_left_even_with_ready_and_wait_mark() {
     );
     assert!(band["cards"][0]["fact"]["ready"].is_null());
 }
+
+#[test]
+fn last_read_reaches_mine_card_and_grows_with_now() {
+    let now = prw_types::clock::parse("2026-11-23T12:00:00Z").unwrap();
+    let at = now - 12 * 60;
+    let mut one = answer();
+    one["myPrs"][0]["lastRead"] = json!(prw_types::clock::stamp(at));
+    let card = &MineBand::window(&one, now)["cards"][0];
+    assert_eq!(card["lastRead"]["age"], "12 min");
+    assert_eq!(card["lastRead"]["when"], prw_types::clock::when(at, now));
+    assert!(MineBand::window(&one, now)["cards"][1]["lastRead"].is_null());
+
+    let later = &MineBand::window(&one, at + 3600)["cards"][0];
+    assert_eq!(later["lastRead"]["age"], "1 h");
+}

@@ -742,3 +742,464 @@ fn detail_switches_align_vertically_in_narrow_panel() {
         "Auto-push {push:?} overlaps or does not sit above Auto review {review:?}"
     );
 }
+
+fn slow_my_prs_state() -> State {
+    let mut state = my_prs_state();
+    if let Some(data) = state.my_prs.as_mut() {
+        let card = data
+            .band
+            .cards
+            .iter_mut()
+            .find(|c| c.key == "api#214")
+            .expect("api#214 in my-prs fixture");
+        card.ticket = Some("PAYMENTS-12345".into());
+        card.last_read = Some(prw_window::lastread::LastRead {
+            age: "12 min".into(),
+            when: "14:34".into(),
+        });
+        state.selected = Some(card.key.clone());
+    }
+    state
+}
+
+fn slow_reviews_fixture() -> ReviewsFixture {
+    let mut fixture = ReviewsFixture::new(Some("api#212"), false);
+    if let Some(answer) = fixture.reviews.answer.as_mut() {
+        let row = &mut answer.band.bands[0].rows[0];
+        row.repo = "payments-api".into();
+        row.checks = prw_window::reviews::Checks::Red;
+        row.last_read = Some(prw_window::lastread::LastRead {
+            age: "12 min".into(),
+            when: "14:34".into(),
+        });
+    }
+    fixture
+}
+
+#[test]
+fn slow_repo_age_shows_on_narrow_and_wide_rows_and_hovers_and_clears() {
+    for (width, expected_age) in [(400.0_f32, "12 min old"), (640.0_f32, "read 12 min ago")] {
+        let mut state = slow_my_prs_state();
+        if width < 560.0 {
+            if let Some(data) = state.my_prs.as_mut() {
+                let card = data
+                    .band
+                    .cards
+                    .iter_mut()
+                    .find(|c| c.key == "api#214")
+                    .unwrap();
+                card.word = "Reviewing · Waiting for required checks".into();
+            }
+        }
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(width, 600.0))
+                .build_ui_state(
+                    |ui, state: &mut State| {
+                        List { state }.ui(ui);
+                    },
+                    state,
+                );
+        harness.run();
+
+        let row = harness.get_by_label("Split the ledger writer").rect();
+        let link = harness.get_by_label("api #214 \u{2197}").rect();
+        let age_node = harness.get_by_label(expected_age);
+        let age = age_node.rect();
+        assert!(
+            row.contains_rect(age)
+                || (age.left() >= row.left() - 0.5
+                    && age.right() <= row.right() + 0.5
+                    && age.top() >= row.top() - 0.5
+                    && age.bottom() <= row.bottom() + 0.5),
+            "{width}: age {age:?} outside row {row:?}"
+        );
+        assert!(
+            !link.intersects(age),
+            "{width}: link {link:?} overlaps age {age:?}"
+        );
+        if width < 560.0 {
+            let texts = painted_text_rects(&harness.output().shapes);
+            assert!(
+                texts.iter().any(|(t, _)| t.starts_with("Review")),
+                "{width}: expected cut Reviewing state word in {texts:?}"
+            );
+        }
+
+        age_node.hover();
+        harness.run_steps(4);
+        assert!(
+            harness
+                .query_by_label(
+                    "api was last read at 14:34. PR Watch reads it again at the next check."
+                )
+                .is_some(),
+            "{width}: hover tooltip missing on my-prs row"
+        );
+
+        let cards = &mut harness.state_mut().my_prs.as_mut().unwrap().band.cards;
+        cards
+            .iter_mut()
+            .find(|c| c.key == "api#214")
+            .unwrap()
+            .last_read = None;
+        harness.run_steps(2);
+        assert!(
+            harness.query_by_label(expected_age).is_none(),
+            "{width}: age stayed after good read"
+        );
+        assert!(
+            harness.query_by_label("read 12 min ago").is_none()
+                && harness.query_by_label("12 min old").is_none()
+        );
+    }
+
+    for (width, expected_age) in [(320.0_f32, "12 min old"), (640.0_f32, "read 12 min ago")] {
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(width, 600.0))
+                .build_ui_state(
+                    |ui, f: &mut ReviewsFixture| {
+                        f.pane(ui);
+                    },
+                    slow_reviews_fixture(),
+                );
+        harness.run();
+
+        let detail_left = harness
+            .get_by_label("Open Detail for api#212")
+            .rect()
+            .left();
+        let link = harness.get_by_label("#212 \u{2197}").rect();
+        let age_node = harness.get_by_label(expected_age);
+        let age = age_node.rect();
+        assert!(!link.intersects(age), "{width}: review link overlaps age");
+        assert!(
+            age.right() <= detail_left + 0.5,
+            "{width}: review age {age:?} overflows past detail {detail_left}"
+        );
+        age_node.hover();
+        harness.run_steps(4);
+        assert!(
+            harness
+                .query_by_label(
+                    "payments-api was last read at 14:34. PR Watch reads it again at the next check."
+                )
+                .is_some(),
+            "{width}: hover tooltip missing on review row"
+        );
+    }
+
+    let mut my_empty = slow_my_prs_state();
+    if let Some(data) = my_empty.my_prs.as_mut() {
+        let card = data
+            .band
+            .cards
+            .iter_mut()
+            .find(|c| c.key == "api#214")
+            .unwrap();
+        card.lines = None;
+        card.age = None;
+        card.repo.clear();
+    }
+    let mut detail_harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(360.0, 600.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Detail {
+                        state,
+                        view: MainView::MyPrs,
+                    }
+                    .ui(ui);
+                },
+                my_empty,
+            );
+    detail_harness.run();
+    assert!(detail_harness.query_by_label("read 12 min ago").is_some());
+
+    let mut rev_empty = slow_reviews_fixture();
+    if let Some(answer) = rev_empty.reviews.answer.as_mut() {
+        let row = &mut answer.band.bands[0].rows[0];
+        row.author.clear();
+        row.author_name.clear();
+        row.lines = None;
+    }
+    let mut rev_detail_harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(360.0, 600.0))
+            .build_ui_state(
+                |ui, f: &mut ReviewsFixture| {
+                    f.detail(ui);
+                },
+                rev_empty,
+            );
+    rev_detail_harness.run();
+    let age_detail = rev_detail_harness.get_by_label("read 12 min ago");
+    age_detail.hover();
+    rev_detail_harness.run_steps(4);
+    assert!(rev_detail_harness
+        .query_by_label(
+            "payments-api was last read at 14:34. PR Watch reads it again at the next check."
+        )
+        .is_some());
+}
+
+#[test]
+fn slow_repo_age_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let folder = Path::new(&folder);
+    for (dark, suffix) in [(true, "dark"), (false, "light")] {
+        for width in [320.0_f32, 640.0] {
+            save_picture(
+                folder,
+                &format!("slow-my-prs-{width:.0}-{suffix}.png"),
+                egui::vec2(width, 400.0),
+                dark,
+                slow_my_prs_state(),
+                |ui, state| {
+                    List { state }.ui(ui);
+                },
+            );
+            save_picture(
+                folder,
+                &format!("slow-reviews-{width:.0}-{suffix}.png"),
+                egui::vec2(width, 400.0),
+                dark,
+                slow_reviews_fixture(),
+                |ui, f| {
+                    f.pane(ui);
+                },
+            );
+        }
+        save_picture(
+            folder,
+            &format!("slow-my-detail-{suffix}.png"),
+            egui::vec2(480.0, 400.0),
+            dark,
+            slow_my_prs_state(),
+            |ui, state| {
+                Detail {
+                    state,
+                    view: MainView::MyPrs,
+                }
+                .ui(ui);
+            },
+        );
+        save_picture(
+            folder,
+            &format!("slow-reviews-detail-{suffix}.png"),
+            egui::vec2(480.0, 400.0),
+            dark,
+            slow_reviews_fixture(),
+            |ui, f| {
+                f.detail(ui);
+            },
+        );
+    }
+
+    let palette = Scheme::default_for(true).palette;
+    let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
+        .with_size(egui::vec2(640.0, 400.0))
+        .with_render_cursor(false)
+        .build_ui_state(
+            |ui, state: &mut State| {
+                List { state }.ui(ui);
+            },
+            slow_my_prs_state(),
+        );
+    harness.run_steps(4);
+    harness.get_by_label("read 12 min ago").hover();
+    harness.run_steps(4);
+    let image = harness.render().expect("draw hover picture");
+    image.save(folder.join("slow-hover-dark.png")).unwrap();
+}
+
+#[test]
+fn review_detail_with_long_author_and_tag_keeps_age_inside_pane() {
+    let mut fixture = slow_reviews_fixture();
+    if let Some(answer) = fixture.reviews.answer.as_mut() {
+        let row = &mut answer.band.bands[0].rows[0];
+        row.card = None;
+        row.author_name = "Alexander Bartholomew-Montgomery".into();
+        row.lines = Some(1620);
+        row.tag = Some(prw_window::reviews::Said {
+            words: "Needs check".into(),
+            ..Default::default()
+        });
+    }
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(280.0, 600.0))
+            .build_ui_state(
+                |ui, f: &mut ReviewsFixture| {
+                    f.detail(ui);
+                },
+                fixture,
+            );
+    harness.run();
+    let age = harness.get_by_label("read 12 min ago").rect();
+    let tag = harness.get_by_label("Needs check").rect();
+    assert!(
+        age.right() <= 280.0,
+        "review detail age {age:?} escaped 280 px pane"
+    );
+    assert!(
+        age.right() <= tag.left() + 1.0,
+        "review detail age {age:?} overlaps tag {tag:?}"
+    );
+}
+
+#[test]
+fn narrow_cut_state_word_with_empty_tip_shows_full_word_on_hover() {
+    let mut state = slow_my_prs_state();
+    if let Some(data) = state.my_prs.as_mut() {
+        let card = data
+            .band
+            .cards
+            .iter_mut()
+            .find(|c| c.key == "api#214")
+            .unwrap();
+        card.word = "Reviewing · Waiting for required checks".into();
+        card.tip = None;
+    }
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(400.0, 600.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
+    harness.run();
+    let stand = harness.get_by_label("Reviewing · Waiting for required checks");
+    stand.hover();
+    harness.run_steps(4);
+    let matches = harness
+        .query_all_by_label("Reviewing · Waiting for required checks")
+        .count();
+    assert!(
+        matches >= 2,
+        "expected hover tooltip repeating full state word, got {matches} labels"
+    );
+}
+
+#[test]
+fn tight_narrow_and_wide_my_prs_rows_keep_age_and_link_inside_buttons() {
+    let mut narrow_state = slow_my_prs_state();
+    if let Some(data) = narrow_state.my_prs.as_mut() {
+        let card = data
+            .band
+            .cards
+            .iter_mut()
+            .find(|c| c.key == "api#214")
+            .unwrap();
+        card.calls = 2;
+        card.word = "Reviewing · Waiting for required checks".into();
+    }
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(320.0, 600.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                narrow_state,
+            );
+    harness.run();
+    let detail_left = harness
+        .get_by_label("Open Detail for api#214")
+        .rect()
+        .left();
+    let link = harness.get_by_label("api #214 \u{2197}").rect();
+    let age = harness.get_by_label("12 min old").rect();
+    assert!(
+        link.right() <= age.left() + 1.0,
+        "narrow link {link:?} overlaps age {age:?}"
+    );
+    assert!(
+        age.right() <= detail_left + 0.5,
+        "narrow age {age:?} overflows past detail {detail_left}"
+    );
+
+    let mut wide_state = slow_my_prs_state();
+    if let Some(data) = wide_state.my_prs.as_mut() {
+        let card = data
+            .band
+            .cards
+            .iter_mut()
+            .find(|c| c.key == "api#214")
+            .unwrap();
+        card.calls = 2;
+        card.word = "Reviewing · Waiting for required checks".into();
+        card.icon = None;
+    }
+    let mut wide_harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(580.0, 600.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                wide_state,
+            );
+    wide_harness.run();
+    let detail_left = wide_harness
+        .get_by_label("Open Detail for api#214")
+        .rect()
+        .left();
+    let age = wide_harness
+        .query_by_label("12 min old")
+        .or_else(|| wide_harness.query_by_label("read 12 min ago"))
+        .expect("age label on tight wide row")
+        .rect();
+    let stand = wide_harness
+        .get_by_label("Reviewing · Waiting for required checks")
+        .rect();
+    assert!(
+        age.right() <= stand.left() + 1.0,
+        "wide age {age:?} overlaps state word {stand:?}"
+    );
+    assert!(
+        age.right() <= detail_left + 0.5,
+        "wide age {age:?} overflows past detail {detail_left}"
+    );
+}
+
+#[test]
+fn narrow_review_row_with_long_repo_keeps_link_and_age_inside_row() {
+    let mut fixture = slow_reviews_fixture();
+    if let Some(answer) = fixture.reviews.answer.as_mut() {
+        let row = &mut answer.band.bands[0].rows[0];
+        row.repo = "ledger-reporting-checkout-frontend".into();
+        row.number = prw_types::PrNumber::new(182);
+        row.url = "https://github.com/acme/ledger/pull/182".into();
+    }
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(320.0, 600.0))
+            .build_ui_state(
+                |ui, f: &mut ReviewsFixture| {
+                    f.pane(ui);
+                },
+                fixture,
+            );
+    harness.run();
+    let detail_left = harness
+        .get_by_label("Open Detail for api#212")
+        .rect()
+        .left();
+    let link = harness.get_by_label("#182 \u{2197}").rect();
+    let age = harness.get_by_label("12 min old").rect();
+    assert!(
+        link.right() <= age.left() + 1.0,
+        "review link {link:?} overlaps age {age:?}"
+    );
+    assert!(
+        age.right() <= detail_left + 0.5,
+        "review age {age:?} overflows past detail {detail_left}"
+    );
+}

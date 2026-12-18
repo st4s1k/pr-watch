@@ -2,6 +2,7 @@ use crate::autoreview::AutoReviewLine;
 use crate::blockedline::BlockedLine;
 use crate::did::DidPanel;
 use crate::handsteps::HandSteps;
+use crate::lastread::LastRead;
 use crate::mainci::MainCi;
 use crate::reviewersrow::Reviewers;
 use crate::reviewfold::{ReviewFacts, ReviewFixed, ReviewSettled};
@@ -583,6 +584,8 @@ pub struct Card {
     pub age: Option<String>,
     #[serde(deserialize_with = "null_default")]
     pub old: bool,
+    #[serde(rename = "lastRead")]
+    pub last_read: Option<LastRead>,
     pub fact: Option<Fact>,
     #[serde(deserialize_with = "null_default")]
     pub steps: Vec<CardStep>,
@@ -754,17 +757,29 @@ impl Card {
         words.trim_start().to_string()
     }
 
-    pub fn second_line(&self, in_group: bool) -> String {
-        let mut line = String::with_capacity(META_ROOM);
+    pub fn second_parts(&self, in_group: bool) -> Vec<String> {
+        let mut parts = Vec::with_capacity(5);
         if !in_group {
             let ticket = self.ticket.as_deref().filter(|key| !key.is_empty());
-            line.push_str(ticket.unwrap_or("no subtask"));
+            parts.push(ticket.unwrap_or("no subtask").to_string());
         }
-        self.push_meta(&mut line);
+        if let Some(lines) = self.lines {
+            parts.push(format!("{lines} lines"));
+        }
+        if self.draft {
+            parts.push("draft".to_string());
+        }
+        if let Some(age) = self.age.as_deref().filter(|age| !age.is_empty()) {
+            parts.push(age.to_string());
+        }
         if let Some(claim) = self.ticket_claim.as_ref().filter(|c| !c.closed.is_empty()) {
-            Self::push_part(&mut line, &claim.closed);
+            parts.push(claim.closed.clone());
         }
-        line
+        parts
+    }
+
+    pub fn second_line(&self, in_group: bool) -> String {
+        self.second_parts(in_group).join(" · ")
     }
 
     fn push_meta(&self, line: &mut String) {

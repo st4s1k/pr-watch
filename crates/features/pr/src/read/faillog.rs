@@ -86,8 +86,11 @@ impl<'a> Faillog<'a> {
             .or_log("read slow note");
     }
 
-    pub fn worked(&self, conn: &mut Db) -> Option<String> {
+    pub fn worked(&self, conn: &mut Db, now: i64) -> Option<String> {
         let repo = self.repo;
+        keep::Keep::on(conn)
+            .note_put(keep::READ_WELL, repo, &now.to_string())
+            .or_log("read well note");
         self.clear_slow(conn);
         let failing = self.kept(conn)?;
         keep::Keep::on(conn)

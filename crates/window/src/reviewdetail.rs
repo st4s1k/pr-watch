@@ -73,28 +73,69 @@ impl ReviewDetail<'_> {
         }
         let by = row.by().map(|by| format!("by {by}"));
         let pieces: Vec<String> = [by, row.size()].into_iter().flatten().collect();
+        let last_read = row.last_read.as_ref().filter(|lr| lr.active());
         let tag = self
             .card
             .is_none()
             .then(|| ReviewRowView::tag(row))
             .flatten();
-        if pieces.is_empty() && tag.is_none() {
+        if pieces.is_empty() && last_read.is_none() && tag.is_none() {
             return;
         }
         ui.add_space(theme::TIGHT_GAP);
-        Sides::new().shrink_left().truncate().show(
-            ui,
-            |ui| {
+        let right_w = tag.map_or(0.0, |tag| {
+            parts::pill_width(ui.ctx(), &tag.words) + theme::WIDE_GAP
+        });
+        let left_room = (ui.available_width() - right_w).max(0.0);
+        let draw_left = |ui: &mut Ui| {
+            let Some(lr) = last_read else {
                 if !pieces.is_empty() {
                     ui.add(selectable(RichText::new(pieces.join(" · ")).color(t.muted)));
                 }
-            },
-            |ui| {
-                if let Some(tag) = tag {
-                    ReviewRowView::tag_pill(ui, tag);
+                return;
+            };
+            let words = lr.long();
+            let font = theme::regular(theme::BODY);
+            let age_w = parts::text_width(ui.ctx(), &words, font.clone());
+            let dot_w = parts::text_width(ui.ctx(), " · ", font.clone());
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+                let pieces_room = left_room - age_w - dot_w;
+                if !pieces.is_empty() && pieces_room > 0.0 {
+                    let joined = pieces.join(" · ");
+                    let shown = if parts::text_width(ui.ctx(), &joined, font.clone()) > pieces_room
+                    {
+                        let galley =
+                            widgets::truncated(ui, joined, font.clone(), t.muted, pieces_room);
+                        galley
+                            .rows
+                            .first()
+                            .map(|row| row.text())
+                            .unwrap_or_default()
+                    } else {
+                        joined
+                    };
+                    if !shown.is_empty()
+                        && parts::text_width(ui.ctx(), &shown, font.clone()) <= pieces_room + 1.0
+                    {
+                        ui.add(
+                            egui::Label::new(RichText::new(format!("{shown} · ")).color(t.muted))
+                                .selectable(true),
+                        );
+                    }
                 }
-            },
-        );
+                let resp =
+                    ui.add(egui::Label::new(RichText::new(&words).color(t.muted)).selectable(true));
+                widgets::tooltip(resp, &lr.tip(&row.repo));
+            });
+        };
+        if let Some(tag) = tag {
+            Sides::new().shrink_left().show(ui, draw_left, |ui| {
+                ReviewRowView::tag_pill(ui, tag);
+            });
+        } else {
+            draw_left(ui);
+        }
     }
 
     fn body(&mut self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {

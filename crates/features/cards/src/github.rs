@@ -48,6 +48,24 @@ impl Failing {
             .is_some_and(|misses| misses > 0)
     }
 
+    pub fn last_good_read(conn: &Db, repo: &str, fallback: Option<i64>) -> Option<i64> {
+        let notes = keep::Keep::on(conn);
+        let failing = notes
+            .note_get(keep::READ_FAILING, repo)
+            .ok()
+            .flatten()
+            .is_some();
+        if !Self::is_slow(conn, repo) && !failing {
+            return None;
+        }
+        notes
+            .note_get(keep::READ_WELL, repo)
+            .ok()
+            .flatten()
+            .and_then(|text| text.parse().ok())
+            .or(fallback)
+    }
+
     fn kind_of(why: &str, network: bool) -> &'static str {
         if network {
             return "offline";
@@ -89,6 +107,16 @@ pub fn block(repos: &[Value], tried: Option<i64>) -> Value {
     json!({
         "repos": broken.iter().map(|repo| &repo["name"]).collect::<Vec<_>>(), "kind": kind, "hosts": hosts,
         "asOf": as_of, "triedAt": tried.map(clock::stamp),
+    })
+}
+
+pub(crate) fn last_read_json(last_read: &Value, now: i64) -> Value {
+    let Some(at) = last_read.as_str().and_then(clock::parse) else {
+        return Value::Null;
+    };
+    json!({
+        "age": clock::span((now - at).max(0)),
+        "when": clock::when(at, now),
     })
 }
 

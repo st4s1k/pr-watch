@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Slow repos keep their cards and show their age
+
+- **Changed** Each repo check now stops after 8 seconds and keeps its last cards when GitHub is slow.
+  Kept cards show how old they are at the end of the grey line and on hover.
+  You see an error only after two slow misses in a row.
+- **Fixed** A server that refuses connections still fails within 4 seconds and pauses the check at once instead of looking slow.
+
 ### Checking and ending sessions no longer holds up other saves
 
 - **Fixed** The check of your sessions every 30 seconds and the End button no longer make every other save wait while a session answers.

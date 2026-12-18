@@ -92,6 +92,17 @@ struct TeamsByHost {
     alive: HashSet<String>,
     offline: HashMap<String, String>,
 }
+
+struct ReadBatch<'a> {
+    conn: &'a Db,
+    github: Option<&'a dyn GitHost>,
+    repos: &'a [settings::Repo],
+    known: &'a [Vec<prw_types::PrNumber>],
+    again: &'a [String],
+    ticket_keys: &'a [prw_types::TicketKey],
+    now: i64,
+    clock: Option<&'a dyn prw_types::clocks::Clock>,
+}
 impl Repos {
     pub fn main_shas(&self) -> &HashMap<String, CommitSha> {
         &self.main_shas
@@ -164,20 +175,29 @@ impl Repos {
         ticket_keys: &[prw_types::TicketKey],
         now: i64,
     ) -> Vec<(Timed, Result<Got, Error>)> {
-        Self::read_all_with_clock(conn, github, repos, known, again, ticket_keys, now, None)
+        Self::read_all_with_clock(&ReadBatch {
+            conn,
+            github,
+            repos,
+            known,
+            again,
+            ticket_keys,
+            now,
+            clock: None,
+        })
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn read_all_with_clock(
-        conn: &Db,
-        github: Option<&dyn GitHost>,
-        repos: &[settings::Repo],
-        known: &[Vec<prw_types::PrNumber>],
-        again: &[String],
-        ticket_keys: &[prw_types::TicketKey],
-        now: i64,
-        clock: Option<&dyn prw_types::clocks::Clock>,
-    ) -> Vec<(Timed, Result<Got, Error>)> {
+    fn read_all_with_clock(batch: &ReadBatch<'_>) -> Vec<(Timed, Result<Got, Error>)> {
+        let &ReadBatch {
+            conn,
+            github,
+            repos,
+            known,
+            again,
+            ticket_keys,
+            now,
+            clock,
+        } = batch;
         let Some(host) = github else {
             return Vec::new();
         };
@@ -334,16 +354,16 @@ impl Repos {
         let known: Vec<Vec<prw_types::PrNumber>> =
             repos.iter().map(|repo| numbers_of(&open, repo)).collect();
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
-        let reads = Self::read_all_with_clock(
-            ctx.conn,
+        let reads = Self::read_all_with_clock(&ReadBatch {
+            conn: ctx.conn,
             github,
             repos,
-            &known,
-            &again,
+            known: &known,
+            again: &again,
             ticket_keys,
-            ctx.now,
+            now: ctx.now,
             clock,
-        );
+        });
         if process::is_halted() {
             return Err(usage("the check was stopped at its limit"));
         }
@@ -382,7 +402,7 @@ impl Repos {
             Ok(got) => {
                 one.prs = got.pictures.len();
                 self.take(repo.name.as_str(), got);
-                if let Some(line) = Faillog::of(repo.name.as_str()).worked(ctx.conn) {
+                if let Some(line) = Faillog::of(repo.name.as_str()).worked(ctx.conn, ctx.now) {
                     log::action(&line);
                     self.worked.push(repo.name.to_string());
                 }
@@ -494,7 +514,17 @@ impl Repos {
     }
 
     pub fn unread_repos(&self) -> Vec<FailedRepo> {
-        self.unread_failed.clone()
+        let mut out = self.unread_failed.clone();
+        for (repo, why) in &self.slow {
+            if !out.iter().any(|one| one.repo == *repo) {
+                out.push(FailedRepo {
+                    repo: repo.clone(),
+                    why: why.clone(),
+                    network: false,
+                });
+            }
+        }
+        out
     }
 
     fn keep_unread(&mut self, now: i64) {

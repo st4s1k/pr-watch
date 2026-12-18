@@ -31,7 +31,7 @@ fn failing_kind_uses_stored_network_flag_across_failure_table() {
             "own_limit",
             "reading orders took over 4 min: stopped, tried again at the next check",
             false,
-            "error",
+            "slow",
         ),
         ("stopped", &format!("GitHub {STOPPED}"), false, "error"),
         ("http404_timed_out", "timed out (HTTP 404)", false, "repo"),

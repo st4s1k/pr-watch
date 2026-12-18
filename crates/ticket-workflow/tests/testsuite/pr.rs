@@ -1336,6 +1336,83 @@ mod pr_state {
     }
 }
 
+#[test]
+fn last_read_status_json_parses() {
+    use crate::common::PRW;
+    use prw_cards::mineband::MineBand;
+    use prw_cards::reviewband::ReviewBand;
+    use prw_cards::Status;
+    use prw_core::table::Who;
+    use prw_pr::engine::{Ctx, PR};
+    use prw_pr::event::PrEvent;
+    use prw_pr::picture::Picture;
+    use prw_pr::pr::Pr;
+    use prw_pr::request::PullRequest;
+    use prw_store::check::{AutoBranch, AutoWork};
+    use prw_store::keep;
+    use prw_store::registry::Registry;
+    use prw_store::store;
+    use prw_types::clock;
+    use prw_types::statedir::StateDir;
+    use testkit::Sandbox;
+
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#);
+    let state_dir = StateDir::new(s.state());
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+
+    let t_read = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let now = t_read + 720;
+    for (key, mine) in [("api#214", true), ("api#220", false)] {
+        let pic = Picture {
+            key: key.into(),
+            mine,
+            ..Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(PR, key, t_read, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+        let mut ctx = Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now: t_read,
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
+        };
+        PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+        let pr = PullRequest::load(&ctx, key).unwrap();
+        pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+    }
+    keep::Keep::on(&conn)
+        .note_put(keep::READ_SLOW, "api", "1")
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_put(keep::READ_WELL, "api", &t_read.to_string())
+        .unwrap();
+
+    let status = Status::of(&state_dir, &conn, &reg)
+        .json(now, None, &|_| Vec::new())
+        .unwrap();
+    let mine = MineBand::window(&status, now);
+    let reviews = ReviewBand::window(&status, now);
+
+    let card: prw_window::myprs::Card = serde_json::from_value(mine["cards"][0].clone()).unwrap();
+    let row_val = reviews["bands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|band| band["rows"].as_array().into_iter().flatten())
+        .find(|row| row["key"] == "api#220")
+        .expect("api#220 in review bands")
+        .clone();
+    let row: prw_window::reviews::ReviewRow = serde_json::from_value(row_val).unwrap();
+    assert_eq!(card.last_read.as_ref().unwrap().age, "12 min");
+    assert_eq!(row.last_read.as_ref().unwrap().age, "12 min");
+}
+
 mod pr_type {
     use std::fs;
     use std::path::{Path, PathBuf};

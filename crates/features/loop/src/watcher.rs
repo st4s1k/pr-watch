@@ -37,6 +37,7 @@ const UNWIND: Duration = Duration::from_secs(10);
 #[derive(Default)]
 struct Mark {
     begun: u64,
+    asked: bool,
     running: bool,
     last_end: Option<Instant>,
     last: Option<(i64, String, bool)>,
@@ -46,6 +47,8 @@ struct Mark {
 }
 
 pub type HostLookup = Arc<dyn Fn() -> Option<Arc<dyn GitHost>> + Send + Sync>;
+#[cfg(test)]
+type Begun = Box<dyn Fn(&Watcher) + Send + Sync>;
 
 pub struct Watcher {
     state_dir: StateDir,
@@ -56,10 +59,11 @@ pub struct Watcher {
     account: HostLookup,
     gauge: Arc<Gauge>,
     off: AtomicBool,
-    asked: AtomicBool,
     wake: Notify,
     mark: Mutex<Mark>,
     ended: watch::Sender<u64>,
+    #[cfg(test)]
+    on_begun: Option<Begun>,
 }
 
 fn limit() -> Duration {
@@ -94,10 +98,11 @@ impl Watcher {
             notifier,
             account,
             gauge: Arc::new(Gauge::own()),
-            asked: AtomicBool::new(false),
             wake: Notify::new(),
             mark: Mutex::new(Mark::default()),
             ended: watch::channel(0).0,
+            #[cfg(test)]
+            on_begun: None,
         })
     }
 
@@ -150,7 +155,7 @@ impl Watcher {
                 "Automatic review on for {}: checking now",
                 names.join(", ")
             ));
-            self.asked.store(true, Ordering::SeqCst);
+            self.mark().asked = true;
         }
     }
 
@@ -164,7 +169,7 @@ impl Watcher {
         schedule::due(
             timing.mode(minutes),
             since,
-            self.asked.load(Ordering::SeqCst),
+            mark.asked,
             mark.paused.is_some(),
         )
     }
@@ -179,12 +184,16 @@ impl Watcher {
         let probe_github = {
             let mut mark = self.mark();
             mark.begun += 1;
+            mark.asked = false;
             mark.running = true;
             mark.paused
                 .as_ref()
                 .is_some_and(|pause| pause.place == crate::net::Place::GitHub)
         };
-        self.asked.store(false, Ordering::SeqCst);
+        #[cfg(test)]
+        if let Some(hook) = &self.on_begun {
+            hook(self);
+        }
         let (state_dir, checker) = (self.state_dir.clone(), Arc::clone(&self.checker));
         let (clock, notifier) = (Arc::clone(&self.clock), Arc::clone(&self.notifier));
         let account = Arc::clone(&self.account);
@@ -213,9 +222,9 @@ impl Watcher {
             }
         };
         let now = self.clock.now();
-        let again = outcome.again;
         {
             let mut mark = self.mark();
+            mark.asked |= outcome.again;
             match (outcome.paused, mark.paused.take()) {
                 (Some(place), None) => {
                     log::action(&format!("no network: waiting for {}", place.name()));
@@ -236,9 +245,6 @@ impl Watcher {
             mark.running = false;
             mark.last_end = Some(self.clock.begin());
             mark.last = Some((now, outcome.said, outcome.ok));
-        }
-        if again {
-            self.asked.store(true, Ordering::SeqCst);
         }
         self.ended.send_modify(|ended| *ended += 1);
     }
@@ -276,13 +282,18 @@ impl Watcher {
         .or_log("daily run");
     }
 
+    fn press(&self) -> u64 {
+        let mut mark = self.mark();
+        mark.asked = true;
+        mark.begun + 1
+    }
+
     pub async fn check_now(&self) -> Value {
         if self.off.load(Ordering::SeqCst) {
             return Self::answer(false, "shut down: Power on first");
         }
         let mut ended = self.ended.subscribe();
-        let target = self.mark().begun + 1;
-        self.asked.store(true, Ordering::SeqCst);
+        let target = self.press();
         self.wake.notify_one();
         match tokio::time::timeout(answer_within(), ended.wait_for(|count| *count >= target)).await
         {
@@ -303,7 +314,7 @@ impl Watcher {
             LoopButton::Run => self.check_now().await,
             LoopButton::Shutdown => {
                 self.off.store(true, Ordering::SeqCst);
-                self.asked.store(false, Ordering::SeqCst);
+                self.mark().asked = false;
                 Self::kept(Power::of(&self.state_dir).set(false), "shut down")
             }
             LoopButton::Reopen if self.off.load(Ordering::SeqCst) => {
@@ -318,7 +329,7 @@ impl Watcher {
         self.off.store(false, Ordering::SeqCst);
         let (timing, minutes) = self.timing();
         if schedule::starts_on_power_on(timing.mode(minutes)) {
-            self.asked.store(true, Ordering::SeqCst);
+            self.mark().asked = true;
         }
         self.wake.notify_one();
         Self::kept(Power::of(&self.state_dir).set(true), "powered on")
@@ -340,7 +351,7 @@ impl Watcher {
         let mark = self.mark();
         let facts = Facts {
             off: self.off.load(Ordering::SeqCst),
-            asked: self.asked.load(Ordering::SeqCst),
+            asked: mark.asked,
             checking: mark.running,
             paused: mark
                 .paused

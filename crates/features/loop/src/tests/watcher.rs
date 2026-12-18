@@ -283,3 +283,49 @@ async fn a_first_sighting_makes_the_next_check_due_at_once() {
 async fn a_check_with_no_first_sighting_waits_the_interval() {
     assert!(!due_after_a_check("no-sighting", false).await);
 }
+
+fn manual(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("prw-watcher-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("config.json"), r#"{"check_interval": 0}"#).unwrap();
+    dir
+}
+
+#[tokio::test]
+async fn a_press_right_after_a_check_began_gets_a_check_that_began_after_it() {
+    let dir = manual("press-after-begun");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let mut watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+    let target = Arc::new(AtomicU64::new(0));
+    let pressed = Arc::clone(&target);
+    Arc::get_mut(&mut watcher).unwrap().on_begun = Some(Box::new(move |watcher: &Watcher| {
+        if pressed.load(Ordering::SeqCst) == 0 {
+            pressed.store(watcher.press(), Ordering::SeqCst);
+        }
+    }));
+
+    watcher.check().await;
+    assert!(watcher.due(), "the press is lost");
+    watcher.check().await;
+
+    assert_eq!(target.load(Ordering::SeqCst), 2);
+    assert_eq!(*watcher.ended.borrow(), 2);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_press_before_a_check_began_is_answered_by_that_check() {
+    let dir = manual("press-before-begun");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+
+    let target = watcher.press();
+    assert!(watcher.due());
+    watcher.check().await;
+
+    assert_eq!(target, 1);
+    assert_eq!(*watcher.ended.borrow(), 1);
+    assert!(!watcher.due(), "a second check for one press");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Check now always starts a check
+
+- **Fixed** Check now pressed just as a check began is no longer lost. A check that begins after the press now always follows, also in Manual, where the press waited and then said "Check still running" with no check to come.
+
 ### A staged fix names who pushes it
 
 - **Fixed** A card with staged fixes now says who pushes them, from both Auto-push switches: PR Watch when both are on, you (with a Push button) otherwise. Before, a PR whose own switch was on stayed stuck with no button once the global switch went off.

@@ -1,4 +1,5 @@
-use prw_pr::picture::{AskEvent, Checks, Picture, Review};
+use prw_pr::call::{ENDED_FIXES, READ_FOUND, REREAD_WHY, WAITS_FOR_CALL};
+use prw_pr::picture::{AskEvent, Checks, Picture, Review, Thread};
 use prw_pr::pr::Pr;
 use prw_store::checkouts::{FIX_STOPPED, LEFTOVERS_ACT, REBASE_STOPPED, UNSAVED};
 use serde_json::Value;
@@ -233,4 +234,121 @@ fn a_marked_draft_in_your_call_keeps_the_mark_ready_press() {
 fn a_draft_you_opened_keeps_the_mark_ready_press_at_work() {
     let card = card(Pr::Draft, "", draft(false));
     assert_eq!(points(&card, 4).len(), 1);
+}
+
+const OLD_URL: &str = "https://github.example/c-old";
+const NEW_URL: &str = "https://github.example/c-new";
+
+fn thread(by: &str, url: &str, closed: bool) -> Thread {
+    Thread {
+        id: url.into(),
+        by: by.into(),
+        url: url.into(),
+        closed,
+        ..Thread::default()
+    }
+}
+
+fn two_threads() -> Picture {
+    Picture {
+        threads: vec![
+            thread("lena", OLD_URL, true),
+            thread("lena", NEW_URL, false),
+        ],
+        teammate_comments: 1,
+        ..Picture::default()
+    }
+}
+
+fn call_of(why: &str, pic: Picture) -> Value {
+    let card = card(Pr::YourCall, why, pic);
+    let call = points(&card, 7);
+    assert_eq!(call.len(), 1, "{call:?}");
+    call[0].clone()
+}
+
+fn written(job: &str, outcome: &str) -> String {
+    format!("{job}-orders#167-3 done: {outcome}")
+}
+
+fn rows() -> Vec<(String, &'static str)> {
+    vec![
+        (
+            format!("{FIX_STOPPED} 3 times: the start was refused"),
+            "The fix session did not start 3 times: the start was refused",
+        ),
+        (
+            WAITS_FOR_CALL.to_string(),
+            "The open work waits for your call",
+        ),
+        (
+            format!("remote: protected branch update refused{READ_FOUND}1 comment open"),
+            "Remote: protected branch update refused",
+        ),
+        (
+            format!("{REREAD_WHY}no fix session lives{READ_FOUND}1 comment open"),
+            "Read again at its limit: no fix session lives",
+        ),
+        (
+            "the watch looked at it 4 times".to_string(),
+            "The watch looked at it 4 times",
+        ),
+        (
+            "the session needs a choice from you".to_string(),
+            "The session needs a choice from you",
+        ),
+        ("waits for the network".to_string(), "Waits for the network"),
+        (
+            "its session ended and the change you asked for is not staged".to_string(),
+            "Its session ended and the change you asked for is not staged",
+        ),
+        (
+            written("fix", "your_call"),
+            "The fix session handed it to you: your_call",
+        ),
+    ]
+}
+
+#[test]
+fn a_your_call_card_says_why_it_waits_and_links_the_open_comment() {
+    for (why, said) in rows() {
+        let call = call_of(&why, two_threads());
+        assert_eq!(call["say"], said, "{why}");
+        assert_eq!(call["link"]["url"], NEW_URL, "{why}");
+        let text = call["link"]["text"].as_str().unwrap();
+        assert!(!text.contains("more"), "{why}: {text}");
+        let card = card(Pr::YourCall, &why, two_threads());
+        let comments = points(&card, 2);
+        assert_eq!(comments[0]["n"], 1, "{why}: {comments:?}");
+    }
+}
+
+#[test]
+fn a_your_call_card_without_comments_still_says_why() {
+    for (why, said) in rows() {
+        let call = call_of(&why, Picture::default());
+        assert_eq!(call["say"], said, "{why}");
+    }
+    let bare = call_of("", Picture::default());
+    assert_eq!(bare["say"], "Waits for your call · you");
+}
+
+#[test]
+fn ended_fix_sessions_keep_their_count_and_no_comment_count() {
+    let mut card = card(Pr::YourCall, &format!("2 {ENDED_FIXES}"), two_threads());
+    card.fix_starts = Some(2);
+    let call = points(&card, 7);
+    assert_eq!(call[0]["say"], "2 fix sessions ended", "{call:?}");
+}
+
+#[test]
+fn a_call_made_by_a_session_or_leftover_files_keeps_its_own_text() {
+    let leftovers = format!("{REBASE_STOPPED}: {UNSAVED}: /work/orders-167. Keep or Throw away");
+    let call = call_of(&leftovers, two_threads());
+    assert_eq!(call["say"], "Leftover files block the rebase");
+    let check = call_of(&written("check", "your_call"), two_threads());
+    assert_eq!(
+        check["say"],
+        "The check session handed it to you: your_call"
+    );
 }

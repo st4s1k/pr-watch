@@ -149,11 +149,8 @@ impl<'a> MineFold<'a> {
         for point in list(&self.pr["ready"]["line"]["items"]) {
             let kind = text(&point["kind"]);
             let number = point["point"].as_i64().unwrap_or(0);
-            if yours && kind == "comments" {
-                continue;
-            }
             let made = if yours && kind == "calls" {
-                vec![self.call_row(point)]
+                vec![Self::call_row(point)]
             } else {
                 self.points_rows(kind, point, &own)
             };
@@ -189,7 +186,7 @@ impl<'a> MineFold<'a> {
         };
         match named || !found.is_empty() {
             true => found,
-            false if kind == "calls" => vec![self.call_row(point)],
+            false if kind == "calls" => vec![Self::call_row(point)],
             false => vec![self.ready_row(point)],
         }
     }
@@ -265,34 +262,11 @@ impl<'a> MineFold<'a> {
         }
     }
 
-    fn call_row(&self, point: &Value) -> Line {
+    fn call_row(point: &Value) -> Line {
         let say = text(&point["say"]);
         let ends = format!(" · {}", text(&point["owner"]));
         let bare = say.strip_suffix(ends.as_str()).unwrap_or(say);
-        let comments = crate::ready::tally(self.pr.open_comments().len());
-        let sessions = crate::ready::tally(list(&self.pr["endedFix"]).len());
-        let ended_word = || format!("{} ended", crate::ready::plural(sessions, "fix session"));
-        let title = if comments > 0 && (sessions > 0 || bare.contains("ended")) {
-            let ended = if sessions > 0 {
-                ended_word()
-            } else {
-                bare.split(',').next().unwrap_or(bare).to_string()
-            };
-            format!(
-                "{ended}, {} still open",
-                crate::ready::plural(comments, "comment")
-            )
-        } else if comments == 0
-            && (bare.contains("comment still open") || bare.contains("comments still open"))
-        {
-            if sessions > 0 {
-                ended_word()
-            } else {
-                "Waits for your call".to_string()
-            }
-        } else {
-            bare.to_string()
-        };
+        let title = bare.to_string();
         let number = point["point"].as_i64().unwrap_or(0);
         let named = usize::try_from(number - 1)
             .ok()

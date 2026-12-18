@@ -10,9 +10,14 @@ use crate::outcome::Outcome;
 
 const CALL: &str = "call";
 
+pub const READ_FOUND: &str = "; the read found: ";
 pub const REREAD_WHY: &str = "read again at its limit: ";
 pub const ENDED_FIXES: &str = "fix sessions ended with work waiting";
 pub const WAITS_FOR_CALL: &str = "the open work waits for your call";
+
+pub fn reason(why: &str) -> &str {
+    why.split(READ_FOUND).next().unwrap_or(why).trim()
+}
 
 pub fn for_open_work(why: &str) -> bool {
     let unsaved = why.contains("unsaved file") || why.contains(checkouts::UNSAVED);
@@ -55,3 +60,7 @@ impl Call {
         }))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/call.rs"]
+mod tests;

@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use prw_store::checkouts;
 use prw_types::clock;
 
+use prw_pr::call;
 use prw_pr::jobs::Job;
 use prw_pr::pr::Pr;
 
@@ -35,6 +36,7 @@ fn counted(mut item: Value, rows: u32) -> Value {
 const MERGE_AGAIN: &str = "Try the merge again";
 const MARK_READY: &str = "Mark it ready on GitHub";
 const PUSH: &str = "Push";
+const CALL_CHARS: usize = 300;
 const BARE_CALL: &str = "Waits for your call · you";
 
 fn press(word: &str, words: &str, tip: &str) -> Value {
@@ -315,32 +317,51 @@ impl<'a> Ready<'a> {
         if let Some(item) = self.session_call_point() {
             return item;
         }
-        let comments = if self.card.pic.threads.is_empty() {
-            self.card.pic.teammate_comments
-        } else {
-            let open = self.card.pic.threads.iter().filter(|thread| thread.open());
-            tally(open.count())
-        };
-        if self.card.state != Pr::YourCall || comments == 0 {
+        let reason = call::reason(&self.card.why);
+        if self.card.state != Pr::YourCall || reason.is_empty() {
             return plain(7, "calls", BARE_CALL, "you");
         }
-        let count = (!self.card.ended_fixes.is_empty())
-            .then_some(tally(self.card.ended_fixes.len()))
-            .or(self.card.fix_starts);
-        let ended = match count {
-            Some(count) => format!("{} ended", plural(count, "fix session")),
-            None => "Fix sessions ended".to_string(),
-        };
-        let mut item = plain(
-            7,
-            "calls",
-            &format!("{ended}, {} still open", plural(comments, "comment")),
-            "you",
-        );
+        let mut item = plain(7, "calls", &Self::call_say(self.card, reason), "you");
+        if reason != self.card.why {
+            item["words"] = json!(self.card.why);
+        }
         if let Some(link) = self.open_comment() {
             item["link"] = link;
         }
         item
+    }
+
+    fn call_say(card: &Card, reason: &str) -> String {
+        if reason.contains(call::ENDED_FIXES) {
+            let count = (!card.ended_fixes.is_empty())
+                .then_some(tally(card.ended_fixes.len()))
+                .or(card.fix_starts);
+            return match count {
+                Some(count) => format!("{} ended", plural(count, "fix session")),
+                None => "Fix sessions ended".to_string(),
+            };
+        }
+        let written = reason.split_once(" done: ").and_then(|(id, outcome)| {
+            let job = Job::of_id(id)?;
+            Some(format!(
+                "The {} session handed it to you: {outcome}",
+                job.kind()
+            ))
+        });
+        written.unwrap_or_else(|| {
+            let line: String = reason
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .chars()
+                .take(CALL_CHARS)
+                .collect();
+            let mut letters = line.chars();
+            letters
+                .next()
+                .map(|first| first.to_uppercase().chain(letters).collect())
+                .unwrap_or_default()
+        })
     }
 
     fn session_call_point(&self) -> Option<Value> {
@@ -391,13 +412,21 @@ impl<'a> Ready<'a> {
             .pic
             .threads
             .iter()
+            .filter(|thread| thread.open())
             .find(|thread| !thread.url.is_empty())?;
         let who = if first.name.is_empty() {
             &first.by
         } else {
             &first.name
         };
-        let more = self.card.pic.threads.len().saturating_sub(1);
+        let more = self
+            .card
+            .pic
+            .threads
+            .iter()
+            .filter(|thread| thread.open())
+            .count()
+            .saturating_sub(1);
         let text = match more {
             0 => format!("{who}'s comment"),
             n => format!("{who}'s comment and {n} more"),

@@ -392,7 +392,7 @@ fn the_call_row_opens_to_each_open_comment() {
 }
 
 #[test]
-fn an_ended_call_row_lists_a_your_call_comment_and_matches_the_titles_count() {
+fn an_ended_call_row_lists_a_your_call_comment_and_its_text_has_no_count() {
     let call = thread(json!({
         "id": "PRRT_1",
         "label": "c1",
@@ -405,12 +405,7 @@ fn an_ended_call_row_lists_a_your_call_comment_and_matches_the_titles_count() {
         "url": "https://github.com/acme/api/pull/191#discussion_r2",
         "comments": [{"by": "sam", "at": "2026-11-02T09:32:00Z", "text": "Rename it."}],
     }));
-    let items = json!([point(
-        7,
-        "calls",
-        "1 fix session ended, 1 comment still open · you",
-        "you"
-    )]);
+    let items = json!([point(7, "calls", "1 fix session ended · you", "you")]);
 
     let one_comment = open_fold(&card(
         json!([]),
@@ -449,14 +444,7 @@ fn an_ended_call_row_lists_a_your_call_comment_and_matches_the_titles_count() {
         }),
     ));
     let ended = row(&two_comments, "ended");
-    assert!(
-        ended["title"]
-            .as_str()
-            .unwrap_or("")
-            .contains("1 fix session ended, 2 comments still open"),
-        "{}",
-        ended["title"]
-    );
+    assert_eq!(ended["title"], "1 fix session ended");
     let parts = ended["opens"]["parts"].as_array().unwrap();
     assert_eq!(parts.len(), 3);
     assert_eq!(parts[0]["kind"], "session");
@@ -469,12 +457,7 @@ fn an_ended_call_row_lists_a_your_call_comment_and_matches_the_titles_count() {
 #[test]
 fn a_call_row_whose_only_comment_is_answered_is_not_counted_and_has_no_chevron() {
     let answered = thread(json!({"id": "PRRT_3", "answered": true}));
-    let items = json!([point(
-        7,
-        "calls",
-        "Fix sessions ended, 1 comment still open · you",
-        "you"
-    )]);
+    let items = json!([point(7, "calls", "Fix sessions ended · you", "you")]);
     let fold = open_fold(&card(
         json!([]),
         items,
@@ -485,14 +468,7 @@ fn a_call_row_whose_only_comment_is_answered_is_not_counted_and_has_no_chevron()
         }),
     ));
     let ended = row(&fold, "ended");
-    assert!(
-        !ended["title"]
-            .as_str()
-            .unwrap_or("")
-            .contains("1 comment still open"),
-        "{}",
-        ended["title"]
-    );
+    assert_eq!(ended["title"], "Fix sessions ended");
     assert_eq!(ended["body"], false);
     assert!(ended["opens"].is_null());
 }

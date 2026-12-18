@@ -2169,7 +2169,7 @@ fn call_row(start: bool, holds: &str) -> FoldRow {
         id: "ended".into(),
         kind: "ended".into(),
         mark: RowMark::Act,
-        title: "Fix sessions ended, 1 comment still open".into(),
+        title: "Fix sessions ended".into(),
         part: "row ended".into(),
         call: true,
         owner: FoldOwner {

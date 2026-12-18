@@ -131,13 +131,13 @@ fn a_finding_told_to_a_session_names_it_and_a_finding_nobody_has_is_yours() {
 }
 
 #[test]
-fn a_call_with_comments_open_is_one_row_of_yours() {
+fn a_call_with_comments_open_has_its_own_row_beside_the_comments_row() {
     let threads = json!([{"id": "PRRT_1", "label": "c1", "by": "lena", "path": "src/a.rs", "line": 8,
         "said": {"state": "your call"}, "comments": [{"by": "lena", "text": "Why not reuse it?"}]}]);
     let mut call = point(
         7,
         "calls",
-        "Fix sessions ended, 1 comment still open · you",
+        "Remote: protected branch update refused · you",
         "you",
     );
     call["link"] = json!({"text": "lena's comment", "url": "https://github.example/c1"});
@@ -145,8 +145,9 @@ fn a_call_with_comments_open_is_one_row_of_yours() {
     let more = json!({"state": "your_call", "fromReviewers": {"threads": threads},
         "thread": {"tell": {"state": "none"}}});
     let drawn = fold(&card(json!([]), items, more));
-    assert_eq!(ids(&drawn), ["ended"]);
-    let row = &drawn["rows"][0];
+    assert_eq!(ids(&drawn), ["comments-1 comment · you", "ended"]);
+    let row = &drawn["rows"][1];
+    assert_eq!(row["title"], "Remote: protected branch update refused");
     assert_eq!(
         (&row["kind"], &row["call"]),
         (&json!("ended"), &json!(true))
@@ -163,12 +164,7 @@ fn a_call_with_comments_open_is_one_row_of_yours() {
 
 #[test]
 fn a_new_call_is_a_new_part_so_what_you_kept_for_an_old_one_is_forgotten() {
-    let call = point(
-        7,
-        "calls",
-        "Fix sessions ended, 1 comment still open · you",
-        "you",
-    );
+    let call = point(7, "calls", "Fix sessions ended · you", "you");
     let part = |thread: &str| {
         let threads =
             json!([{"id": thread, "label": "c1", "by": "lena", "comments": [{"text": "Why?"}]}]);

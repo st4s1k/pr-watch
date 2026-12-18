@@ -956,6 +956,8 @@ mod cards_ready {
             "your_call",
             "--by",
             "app",
+            "--why",
+            prw_pr::call::ENDED_FIXES,
         ]);
         assert_eq!(moved.code, 0, "{}", moved.err);
         if let Some(count) = starts {
@@ -998,22 +1000,13 @@ mod cards_ready {
     fn a_card_in_your_call_with_comments_open_says_the_call_once_with_the_fix_sessions_ended() {
         let card = your_call_card(Some(2));
         assert_eq!(card["state"], "your_call");
-        assert_eq!(
-            call_says(&card),
-            "2 fix sessions ended, 2 comments still open"
-        );
+        assert_eq!(call_says(&card), "2 fix sessions ended");
     }
 
     #[test]
     fn the_call_row_says_one_fix_session_and_never_a_number_it_cannot_know() {
-        assert_eq!(
-            call_says(&your_call_card(Some(1))),
-            "1 fix session ended, 2 comments still open"
-        );
-        assert_eq!(
-            call_says(&your_call_card(None)),
-            "Fix sessions ended, 2 comments still open"
-        );
+        assert_eq!(call_says(&your_call_card(Some(1))), "1 fix session ended");
+        assert_eq!(call_says(&your_call_card(None)), "Fix sessions ended");
     }
 
     #[test]

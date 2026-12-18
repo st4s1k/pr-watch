@@ -477,7 +477,7 @@ fn long_rows_state() -> State {
     let path = format!("src/{}fees/uploads.rs:42", "payments/voided/".repeat(5));
     assert_eq!(path.len(), 102);
     let ended: prw_window::myprs::FoldRow = serde_json::from_value(serde_json::json!({
-        "id": "ended", "kind": "ended", "mark": "act", "title": "1 fix session ended, 1 comment still open",
+        "id": "ended", "kind": "ended", "mark": "act", "title": "1 fix session ended",
         "body": true, "call": true, "part": "row ended",
         "owner": {"kind": "call", "name": "you", "said": "you"},
         "opens": {"kind": "ended", "parts": [

@@ -2,6 +2,7 @@ use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::table::{TableDef, Who};
+use prw_pr::call::READ_FOUND;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::event::PrEvent;
 use prw_pr::fact::{Fact, CALLED_FOR};
@@ -76,7 +77,7 @@ impl YourCall<'_> {
         let words = &found.words;
         let (answer, then) = match self.target(found.to) {
             Some(Pr::YourCall) => {
-                let because = format!("{}; the read found: {words}", self.because);
+                let because = format!("{}{READ_FOUND}{words}", self.because);
                 let answer = if self.job.is_empty() {
                     Self::refused_unless_a_row(ctx, &pr)?;
                     let mut moved = pr.enter(ctx, Pr::YourCall, Who::App, &because)?;

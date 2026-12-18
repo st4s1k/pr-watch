@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A card that waits for you says why PR Watch stopped
+
+- **Fixed** A Your call card shows why PR Watch stopped, such as a refused push, a failed fix start or a lost rework, beside the open comments. Its comment link names only an open comment.
+
 ### A chat no longer gets a second session when a message and the chat check meet
 
 - **Fixed** A message sent to a chat and the regular chat check no longer start two sessions for one chat, or end a session that just started.

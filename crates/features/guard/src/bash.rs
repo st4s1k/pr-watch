@@ -126,9 +126,17 @@ impl BashCall<'_> {
             _ if reads::is_read(name) => reading(name, args).check().map(|()| Pass::Plain),
             _ if limits.spec.builds => build
                 .check()
-                .map_err(|why| why.unwrap_or_else(|| Error::Refused(self.not_yours(name))))
+                .map_err(|why| {
+                    why.unwrap_or_else(|| Error::UnknownProgram {
+                        program: name.to_string(),
+                        message: self.not_yours(name),
+                    })
+                })
                 .map(|()| Pass::Heavy),
-            _ => Err(Error::Refused(self.not_yours(name))),
+            _ => Err(Error::UnknownProgram {
+                program: name.to_string(),
+                message: self.not_yours(name),
+            }),
         }
     }
 }

@@ -1,15 +1,17 @@
 use prw_core::errorreport::{ErrorNote, ErrorReporter, ErrorSeverity};
+use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
+use crate::error::{Fault, Reason};
+use crate::week::WeekCount;
 use crate::Error;
 
 const SOURCE: &str = "background sessions";
 const STEP_MAX: usize = 200;
 const WENT_ON: &str = "The session went on without it, or found another way.";
-const GAP_HINT: &str =
-    "If it needs this step, the list of what this kind of session may run lacks it: Copy details \
-    and send it to whoever keeps your pr-watch.";
+const UNPROVED_HINT: &str =
+    "The guard could not prove this step; the week's count shows how often.";
 const KEPT_OFF_HINT: &str = "This step is kept off on purpose, so nothing is to add.";
 const QUOTES_HINT: &str =
     "This step is allowed, only its quotes were refused, so nothing is to add.";
@@ -27,18 +29,14 @@ pub(crate) struct Refused<'a> {
 }
 
 impl Refused<'_> {
-    fn no_gap(&self) -> Option<&'static str> {
-        match self.line {
-            Error::KeptOff(_) | Error::DeniedOption(_) | Error::ChatOnly(_) => Some(KEPT_OFF_HINT),
-            Error::NoGap(_) => Some(USE_INSTEAD_HINT),
-            Error::Expands => Some(QUOTES_HINT),
-            Error::WrongForm(_) => Some(WRONG_FORM_HINT),
-            Error::Shell(_) => Some(SHELL_HINT),
-            Error::Refused(_)
-            | Error::Stdin(_)
-            | Error::Call(_)
-            | Error::Limits(_)
-            | Error::NoKind { .. } => None,
+    fn hint_for(reason: Reason) -> &'static str {
+        match reason {
+            Reason::KeptOff => KEPT_OFF_HINT,
+            Reason::UseInstead => USE_INSTEAD_HINT,
+            Reason::Quotes => QUOTES_HINT,
+            Reason::WrongForm => WRONG_FORM_HINT,
+            Reason::Shell => SHELL_HINT,
+            Reason::Unproved | Reason::UnknownProgram | Reason::UnknownOption => UNPROVED_HINT,
         }
     }
 
@@ -58,23 +56,54 @@ impl Refused<'_> {
             .collect()
     }
 
-    pub(crate) fn told(&self, errors: &dyn ErrorReporter) {
-        let Some(state_dir) = self.state_dir else {
+    pub(crate) fn broke(
+        state_dir: Option<&StateDir>,
+        errors: &dyn ErrorReporter,
+        kind: Option<&str>,
+        what: &str,
+    ) {
+        let Some(state_dir) = state_dir else {
             return;
-        };
-        let line = self.line;
-        let (severity, hint) = match self.no_gap() {
-            Some(why) => (
-                ErrorSeverity::Info,
-                format!("{why} The session heard: {line}."),
-            ),
-            None => (ErrorSeverity::Warning, GAP_HINT.to_string()),
         };
         errors.report(
             state_dir,
             ErrorNote {
                 source: SOURCE.into(),
-                severity,
+                severity: ErrorSeverity::Warning,
+                message: format!("PR Watch's guard broke: {what}"),
+                detail: kind.map(|name| format!("kind: {name}")),
+                fix_hint: None,
+                use_caller: true,
+                quiet: false,
+                key: None,
+            },
+        );
+    }
+
+    pub(crate) fn told(&self, errors: &dyn ErrorReporter) {
+        let Some(state_dir) = self.state_dir else {
+            return;
+        };
+        let reason = match self.line.fault() {
+            Fault::Refusal(reason) => reason,
+            Fault::Broke => {
+                Self::broke(
+                    self.state_dir,
+                    errors,
+                    Some(self.kind),
+                    &self.line.to_string(),
+                );
+                return;
+            }
+        };
+        let line = self.line;
+        let why = Self::hint_for(reason);
+        let hint = format!("{why} The session heard: {line}.");
+        errors.report(
+            state_dir,
+            ErrorNote {
+                source: SOURCE.into(),
+                severity: ErrorSeverity::Info,
                 message: format!(
                     "A {} session: a step was refused: {}",
                     self.kind,
@@ -83,8 +112,11 @@ impl Refused<'_> {
                 detail: Some(line.to_string()),
                 fix_hint: Some(format!("{WENT_ON} {hint}")),
                 use_caller: true,
+                quiet: false,
+                key: None,
             },
         );
+        WeekCount::on(state_dir).record(errors, clock::now(), reason, line.missing().as_deref());
     }
 }
 

@@ -104,3 +104,14 @@ fn last_workday_skips_weekends_across_every_weekday() {
 fn a_stamp_of_24_bytes_with_a_letter_of_two_bytes_across_the_19th_is_refused() {
     assert_eq!(parse_ms("2026-12-17T10:20:3\u{e9}.12Z"), None);
 }
+
+#[test]
+fn week_monday_returns_local_monday_for_every_weekday_and_offset() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    assert_eq!(week_monday(at("2026-12-14T00:00:00Z")), "2026-12-14");
+    assert_eq!(week_monday(at("2026-12-18T15:00:00Z")), "2026-12-14");
+    assert_eq!(week_monday(at("2026-12-20T23:59:59Z")), "2026-12-14");
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "120");
+    assert_eq!(week_monday(at("2026-12-20T22:30:00Z")), "2026-12-21");
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}

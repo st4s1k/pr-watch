@@ -241,6 +241,13 @@ fn weekday_index(day: i64) -> usize {
     usize::try_from((day + 3).rem_euclid(7)).unwrap_or_default()
 }
 
+pub fn week_monday(secs: i64) -> String {
+    let day = (secs + local_offset(secs)).div_euclid(DAY);
+    let monday = day - i64::try_from(weekday_index(day)).unwrap_or(0);
+    let Civil { year, month, day } = Civil::of_days(monday);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
 pub fn parse_rfc3339(text: &str) -> Option<i64> {
     chrono::DateTime::parse_from_rfc3339(text)
         .ok()

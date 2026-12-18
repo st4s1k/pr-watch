@@ -1,9 +1,11 @@
+use std::any::Any;
 use std::fmt::Write as _;
 use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
 
 use prw_action::wire::{json, Args};
+use prw_core::cli::guardreply::GuardReply;
 use prw_core::cli::guardverdict::GuardVerdict;
 use prw_core::cli::Cli;
 use prw_core::errorreport::ErrorReporter;
@@ -14,15 +16,117 @@ use prw_types::failure::Reply;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::error::Fault;
 use crate::refused::Refused;
 use crate::tools::ToolCall;
-use crate::{limits, Error};
+use crate::{kinds, limits, Error};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pass {
     Plain,
     Heavy,
     Lent,
+}
+
+pub(crate) struct Hook<'a> {
+    pub(crate) cli: Cli,
+    pub(crate) limits: &'a str,
+    pub(crate) in_cache: limits::CacheUsage,
+    pub(crate) locate: limits::Locate,
+    pub(crate) tracked: limits::Tracked,
+    pub(crate) errors: &'a dyn ErrorReporter,
+}
+
+impl Hook<'_> {
+    fn known_kind(&self) -> Option<&'static str> {
+        serde_json::from_str::<Value>(self.limits)
+            .ok()
+            .and_then(|value| value["kind"].as_str().and_then(kinds::parse))
+            .map(Kind::word)
+    }
+
+    fn panic_text(payload: &(dyn Any + Send)) -> String {
+        if let Some(msg) = payload.downcast_ref::<&str>() {
+            (*msg).to_string()
+        } else if let Some(msg) = payload.downcast_ref::<String>() {
+            msg.clone()
+        } else {
+            "panic".to_string()
+        }
+    }
+
+    pub(crate) fn run(&self, reader: &mut dyn Read, state_dir: Option<&StateDir>) -> GuardReply {
+        self.run_with_judge(reader, state_dir, |call, parsed, dir| {
+            ToolCall::of(call, parsed, dir).check()
+        })
+    }
+
+    pub(crate) fn run_with_judge<F>(
+        &self,
+        reader: &mut dyn Read,
+        state_dir: Option<&StateDir>,
+        judge: F,
+    ) -> GuardReply
+    where
+        F: FnOnce(&Value, &limits::Limits, Option<&StateDir>) -> Result<Pass, Error>,
+    {
+        let kind = self.known_kind();
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut input = String::new();
+            reader
+                .read_to_string(&mut input)
+                .map_err(Error::from)
+                .and_then(|_| serde_json::from_str::<Value>(&input).map_err(Error::Call))
+                .and_then(|call| {
+                    if of_an_old_chat(self.limits) {
+                        return Ok((Pass::Plain, String::new()));
+                    }
+                    let parsed = limits::Limits::parse(
+                        self.cli,
+                        self.limits,
+                        self.in_cache,
+                        self.locate,
+                        self.tracked,
+                    )?;
+                    let pass = judge(&call, &parsed, state_dir).inspect_err(|line| {
+                        if let Fault::Refusal(_) = line.fault() {
+                            Refused {
+                                kind: parsed.kind.word(),
+                                call: &call,
+                                line,
+                                state_dir,
+                            }
+                            .told(self.errors);
+                        }
+                    })?;
+                    Ok((pass, call["cwd"].as_str().unwrap_or_default().to_string()))
+                })
+        }));
+        let mapped = match outcome {
+            Ok(Ok((pass, cwd))) => Ok(Ok(match pass {
+                Pass::Heavy => {
+                    if let Some(state_dir) = state_dir {
+                        Macwait::new(state_dir).hold(&cwd);
+                    }
+                    GuardVerdict::Heavy(cwd)
+                }
+                Pass::Lent => GuardVerdict::Lent,
+                Pass::Plain => GuardVerdict::Plain,
+            })),
+            Ok(Err(why)) => {
+                if why.fault() == Fault::Broke {
+                    Refused::broke(state_dir, self.errors, kind, &why.to_string());
+                }
+                Ok(Err(why.to_string()))
+            }
+            Err(payload) => {
+                let what = Self::panic_text(&*payload);
+                Refused::broke(state_dir, self.errors, kind, &format!("panic: {what}"));
+                Err(())
+            }
+        };
+        self.cli.provider().guard_reply(mapped)
+    }
 }
 
 fn of_an_old_chat(limits: &str) -> bool {
@@ -49,46 +153,16 @@ pub fn hook_for(
     errors: &dyn ErrorReporter,
 ) -> ExitCode {
     let state_dir = StateDir::find(None).ok();
-    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut input = String::new();
-        std::io::stdin()
-            .read_to_string(&mut input)
-            .map_err(Error::from)
-            .and_then(|_| serde_json::from_str::<Value>(&input).map_err(Error::Call))
-            .and_then(|call| {
-                if of_an_old_chat(limits) {
-                    return Ok((Pass::Plain, String::new()));
-                }
-                let limits = limits::Limits::parse(cli, limits, in_cache, locate, tracked)?;
-                let state_dir = state_dir.as_ref();
-                let heavy = ToolCall::of(&call, &limits, state_dir)
-                    .check()
-                    .inspect_err(|line| {
-                        Refused {
-                            kind: limits.kind.word(),
-                            call: &call,
-                            line,
-                            state_dir,
-                        }
-                        .told(errors);
-                    })?;
-                Ok((heavy, call["cwd"].as_str().unwrap_or_default().to_string()))
-            })
-    }));
-    let mapped = outcome.map_err(|_| ()).map(|res| {
-        res.map(|(pass, cwd)| match pass {
-            Pass::Heavy => {
-                if let Some(state_dir) = &state_dir {
-                    Macwait::new(state_dir).hold(&cwd);
-                }
-                GuardVerdict::Heavy(cwd)
-            }
-            Pass::Lent => GuardVerdict::Lent,
-            Pass::Plain => GuardVerdict::Plain,
-        })
-        .map_err(|why| why.to_string())
-    });
-    let reply = cli.provider().guard_reply(mapped);
+    let mut stdin = std::io::stdin();
+    let reply = Hook {
+        cli,
+        limits,
+        in_cache,
+        locate,
+        tracked,
+        errors,
+    }
+    .run(&mut stdin, state_dir.as_ref());
     if let Some(line) = reply.stdout {
         println!("{line}");
     }

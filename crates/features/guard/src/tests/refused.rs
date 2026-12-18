@@ -4,10 +4,14 @@ use prw_core::cli::Cli;
 use prw_types::ConversationId;
 use serde_json::json;
 
+use crate::error::{Fault, Reason};
+use crate::refused::Refused;
+use crate::week::WeekCount;
 use crate::world::{
-    agy_hook, bash, bash_placed, hook, limits, nothing_to_add, refusal_record, refusal_records,
-    refused, world,
+    agy_hook, bash, bash_placed, hook, limits, nothing_to_add, raw_hook, raw_hook_panicking,
+    records, refusal_record, refusal_records, refused, week_records, world,
 };
+use crate::Error;
 
 #[test]
 fn a_refused_git_grep_is_info_with_nothing_to_add_and_a_step_the_list_lacks_a_warning() {
@@ -24,9 +28,9 @@ fn a_refused_git_grep_is_info_with_nothing_to_add_and_a_step_the_list_lacks_a_wa
     let stash = bash(&s, &conflict, &folder, "git stash");
     assert!(refused(&stash), "{}", stash.err);
     let gap = refusal_record(&s, "git stash");
-    assert_eq!(gap["severity"], "warning", "{gap}");
+    assert_eq!(gap["severity"], "info", "{gap}");
     let hint = gap["fixHint"].as_str().unwrap_or_default();
-    assert!(hint.contains("lacks it"), "{hint}");
+    assert!(hint.contains("week's count"), "{hint}");
 }
 
 #[test]
@@ -132,11 +136,11 @@ fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() 
     let jq = bash(&s, &review, &folder, "jq x");
     assert!(refused(&jq), "{}", jq.err);
     let gap = refusal_record(&s, "jq x");
-    assert_eq!(gap["severity"], "warning", "{gap}");
+    assert_eq!(gap["severity"], "info", "{gap}");
     assert!(gap["fixHint"]
         .as_str()
         .unwrap_or_default()
-        .contains("lacks it"));
+        .contains("week's count"));
 }
 
 #[test]
@@ -270,7 +274,7 @@ fn a_refused_ticket_start_names_the_tickets_chat_and_is_info() {
         nope.err
     );
     let gap = refusal_record(&s, "ticket-workflow nope");
-    assert_eq!(gap["severity"], "warning", "{gap}");
+    assert_eq!(gap["severity"], "info", "{gap}");
 }
 
 #[test]
@@ -400,7 +404,7 @@ fn on_agy_a_refused_search_web_call_logs_as_info() {
     let unknown = agy_hook(&s, &review, &call("nope_tool"));
     assert!(refused(&unknown), "{}", unknown.err);
     let gap = refusal_record(&s, "nope_tool");
-    assert_eq!(gap["severity"], "warning", "{gap}");
+    assert_eq!(gap["severity"], "info", "{gap}");
 }
 
 #[test]
@@ -1019,4 +1023,250 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
     );
     assert!(refused(&out2), "{}", out2.err);
     nothing_to_add(&s2, "pr-watch jira fetch PRJ-1");
+}
+
+#[test]
+fn which_helm_in_review_is_info_on_claude_and_agy() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let claude = hook(
+        &s,
+        &review,
+        &json!({"tool_name": "Bash", "tool_input": {"command": "which helm"}, "cwd": folder}),
+    );
+    assert!(refused(&claude), "{}", claude.err);
+    let agy = agy_hook(
+        &s,
+        &review,
+        &json!({"cwd": folder, "conversationId": "c1", "toolCall": {"name": "run_command", "args": {"CommandLine": "which helm"}}}),
+    );
+    assert!(refused(&agy), "{}", agy.err);
+    let record = refusal_record(&s, "which helm");
+    assert_eq!(record["severity"], "info", "{record}");
+    assert!(
+        !record["fixHint"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("lacks it"),
+        "{record}"
+    );
+}
+
+#[test]
+fn every_tool_check_error_variant_logs_as_info_on_claude_and_agy() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let build = limits("build", &folder, &[]);
+    let cases = [
+        ("cat /etc/passwd", "cat /etc/passwd"),
+        ("yq .", "yq ."),
+        ("pr-watch nope", "pr-watch nope"),
+        ("cd sub", "cd sub"),
+        ("git diff --output=/etc/x", "git diff --output=/etc/x"),
+        ("pr-watch read foo", "pr-watch read foo"),
+        (r#"grep "a $X" a.txt"#, "grep"),
+        ("ls | wc", "ls | wc"),
+    ];
+    for (command, step) in cases {
+        let out = hook(
+            &s,
+            &review,
+            &json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder}),
+        );
+        assert!(refused(&out), "claude {command}: {}", out.err);
+        let rec = refusal_record(&s, step);
+        assert_eq!(rec["severity"], "info", "claude {command}: {rec}");
+    }
+    let chat_only = hook(
+        &s,
+        &build,
+        &json!({"tool_name": "Bash", "tool_input": {"command": "ticket-workflow ticket-start PRJ-1"}, "cwd": folder}),
+    );
+    assert!(refused(&chat_only));
+    assert_eq!(
+        refusal_record(&s, "ticket-workflow ticket-start")["severity"],
+        "info"
+    );
+
+    for command in ["yq .", "cat /etc/passwd", "cd sub"] {
+        let out = agy_hook(
+            &s,
+            &review,
+            &json!({"cwd": folder, "conversationId": "c1", "toolCall": {"name": "run_command", "args": {"CommandLine": command}}}),
+        );
+        assert!(refused(&out), "agy {command}: {}", out.err);
+    }
+    let agy_other = agy_hook(
+        &s,
+        &review,
+        &json!({"cwd": folder, "conversationId": "c1", "toolCall": {"name": "odd_tool", "args": {}}}),
+    );
+    assert!(refused(&agy_other));
+    assert_eq!(refusal_record(&s, "odd_tool")["severity"], "info");
+}
+
+#[test]
+fn broken_guard_records_a_warning_and_refuses_without_leaking_step_text() {
+    struct FailingReader;
+    impl std::io::Read for FailingReader {
+        fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("pipe snapped"))
+        }
+    }
+
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let mut bad_reader = FailingReader;
+    let stdin_err = raw_hook(Cli::Claude, &s, &review, &mut bad_reader);
+    assert_eq!(stdin_err.code, 2);
+
+    let mut bad_call = std::io::Cursor::new("{SECRET_STEP_TEXT");
+    let call_err = raw_hook(Cli::Claude, &s, &review, &mut bad_call);
+    assert_eq!(call_err.code, 2);
+
+    let mut ok_call = std::io::Cursor::new(
+        json!({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder}).to_string(),
+    );
+    let bad_limits = raw_hook(Cli::Claude, &s, "{", &mut ok_call);
+    assert_eq!(bad_limits.code, 2);
+
+    let unknown_kind_limits = json!({"kind": "odd", "folders": [folder]}).to_string();
+    let mut ok_call_2 = std::io::Cursor::new(
+        json!({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder}).to_string(),
+    );
+    let kind_err = raw_hook(Cli::Agy, &s, &unknown_kind_limits, &mut ok_call_2);
+    assert_eq!(kind_err.code, 0);
+    assert!(kind_err
+        .stdout
+        .as_deref()
+        .is_some_and(|out| out.contains("\"deny\"")));
+
+    let mut ok_call_3 = std::io::Cursor::new(
+        json!({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder}).to_string(),
+    );
+    let panicked = raw_hook_panicking(Cli::Claude, &s, &review, &mut ok_call_3);
+    assert_eq!(panicked.code, 2);
+
+    let all = records(&s);
+    assert_eq!(all.len(), 5, "{all:?}");
+    for rec in &all {
+        assert_eq!(rec["severity"], "warning", "{rec}");
+        assert_eq!(rec["source"], "background sessions", "{rec}");
+        let msg = rec["message"].as_str().unwrap_or_default();
+        assert!(msg.starts_with("PR Watch's guard broke: "), "{rec}");
+        assert!(!msg.contains("SECRET_STEP_TEXT"), "{rec}");
+        assert!(
+            !rec["detail"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("SECRET_STEP_TEXT"),
+            "{rec}"
+        );
+    }
+    assert!(all.iter().any(|r| {
+        r["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("panic: judge blew up"))
+            && r["detail"].as_str() == Some("kind: review")
+    }));
+}
+
+#[test]
+fn error_fault_exhaustive_and_from_str_is_info() {
+    let (s, folder) = world();
+    let line = Error::from("custom refusal");
+    assert_eq!(line.fault(), Fault::Refusal(Reason::Unproved));
+    let call = json!({"tool_name": "Bash", "tool_input": {"command": "custom cmd"}, "cwd": folder});
+    Refused {
+        kind: "review",
+        call: &call,
+        line: &line,
+        state_dir: Some(&s.state_dir),
+    }
+    .told(&prw_errors::ErrorLog);
+    let rec = refusal_record(&s, "custom cmd");
+    assert_eq!(rec["severity"], "info", "{rec}");
+}
+
+#[test]
+fn week_record_tracks_counts_separates_mondays_and_survives_concurrency() {
+    let (s, _) = world();
+    let wed = prw_types::clock::parse("2026-12-16T12:00:00Z").unwrap();
+    let next_mon = prw_types::clock::parse("2026-12-21T12:00:00Z").unwrap();
+    let w = WeekCount::on(&s.state_dir);
+    w.record(
+        &prw_errors::ErrorLog,
+        wed,
+        Reason::UnknownProgram,
+        Some("yq"),
+    );
+    w.record(
+        &prw_errors::ErrorLog,
+        wed,
+        Reason::UnknownProgram,
+        Some("yq"),
+    );
+    w.record(&prw_errors::ErrorLog, wed, Reason::KeptOff, None);
+
+    let weeks = week_records(&s);
+    assert_eq!(weeks.len(), 1, "{weeks:?}");
+    assert_eq!(weeks[0]["severity"], "info");
+    assert_eq!(
+        weeks[0]["message"],
+        "Steps the guard refused, week of 2026-12-14"
+    );
+    assert!(weeks[0]["notice"].is_null(), "week record must be quiet");
+    let detail = weeks[0]["detail"].as_str().unwrap_or_default();
+    assert!(detail.contains("Total: 3."), "{detail}");
+    assert!(detail.contains("yq 2"), "{detail}");
+
+    w.record(
+        &prw_errors::ErrorLog,
+        next_mon,
+        Reason::UnknownProgram,
+        Some("jq"),
+    );
+    let weeks = week_records(&s);
+    assert_eq!(weeks.len(), 2, "{weeks:?}");
+    let w1 = weeks
+        .iter()
+        .find(|r| r["message"] == "Steps the guard refused, week of 2026-12-14")
+        .unwrap();
+    let w2 = weeks
+        .iter()
+        .find(|r| r["message"] == "Steps the guard refused, week of 2026-12-21")
+        .unwrap();
+    assert!(w1["detail"].as_str().unwrap().contains("Total: 3."));
+    assert!(w2["detail"].as_str().unwrap().contains("Total: 1."));
+    assert!(w2["detail"].as_str().unwrap().contains("jq 1"));
+
+    let (s2, _) = world();
+    let concurrent_day = prw_types::clock::parse("2026-12-16T12:00:00Z").unwrap();
+    std::thread::scope(|scope| {
+        for _ in 0..2 {
+            scope.spawn(|| {
+                let wc = WeekCount::on(&s2.state_dir);
+                for _ in 0..10 {
+                    wc.record(
+                        &prw_errors::ErrorLog,
+                        concurrent_day,
+                        Reason::UnknownProgram,
+                        Some("yq"),
+                    );
+                }
+            });
+        }
+    });
+    let concurrent_weeks = week_records(&s2);
+    assert_eq!(concurrent_weeks.len(), 1);
+    assert_eq!(concurrent_weeks[0]["count"], 20);
+    assert!(concurrent_weeks[0]["detail"]
+        .as_str()
+        .unwrap()
+        .contains("Total: 20."));
+    assert!(concurrent_weeks[0]["detail"]
+        .as_str()
+        .unwrap()
+        .contains("yq 20"));
 }

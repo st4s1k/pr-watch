@@ -16,6 +16,7 @@ mod shell;
 mod skillfolder;
 mod step;
 mod tools;
+mod week;
 mod words;
 
 pub use builds::starts_build;

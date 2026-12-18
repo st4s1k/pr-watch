@@ -1,7 +1,48 @@
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reason {
+    KeptOff,
+    UseInstead,
+    Quotes,
+    WrongForm,
+    Shell,
+    Unproved,
+    UnknownProgram,
+    UnknownOption,
+}
+
+impl Reason {
+    pub(crate) const fn word(self) -> &'static str {
+        match self {
+            Self::KeptOff => "kept off",
+            Self::UseInstead => "use instead",
+            Self::Quotes => "quotes",
+            Self::WrongForm => "wrong form",
+            Self::Shell => "shell",
+            Self::Unproved => "unproved",
+            Self::UnknownProgram => "unknown program",
+            Self::UnknownOption => "unknown option",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fault {
+    Refusal(Reason),
+    Broke,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("{0}")]
     Refused(String),
+    #[error("{message}")]
+    UnknownProgram { program: String, message: String },
+    #[error("{message}")]
+    UnknownOption {
+        program: String,
+        option: String,
+        message: String,
+    },
     #[error("{0}")]
     NoGap(String),
     #[error("{0}")]
@@ -24,6 +65,45 @@ pub enum Error {
     Limits(#[source] serde_json::Error),
     #[error("{kind} is no kind of session ({names})")]
     NoKind { kind: String, names: String },
+}
+
+impl Error {
+    pub(crate) fn fault(&self) -> Fault {
+        match self {
+            Self::KeptOff(_) | Self::DeniedOption(_) | Self::ChatOnly(_) => {
+                Fault::Refusal(Reason::KeptOff)
+            }
+            Self::NoGap(_) => Fault::Refusal(Reason::UseInstead),
+            Self::Expands => Fault::Refusal(Reason::Quotes),
+            Self::WrongForm(_) => Fault::Refusal(Reason::WrongForm),
+            Self::Shell(_) => Fault::Refusal(Reason::Shell),
+            Self::Refused(_) => Fault::Refusal(Reason::Unproved),
+            Self::UnknownProgram { .. } => Fault::Refusal(Reason::UnknownProgram),
+            Self::UnknownOption { .. } => Fault::Refusal(Reason::UnknownOption),
+            Self::Stdin(_) | Self::Call(_) | Self::Limits(_) | Self::NoKind { .. } => Fault::Broke,
+        }
+    }
+
+    pub(crate) fn missing(&self) -> Option<String> {
+        match self {
+            Self::UnknownProgram { program, .. } => Some(program.clone()),
+            Self::UnknownOption {
+                program, option, ..
+            } => Some(format!("{program} {option}")),
+            Self::Refused(_)
+            | Self::NoGap(_)
+            | Self::KeptOff(_)
+            | Self::DeniedOption(_)
+            | Self::ChatOnly(_)
+            | Self::WrongForm(_)
+            | Self::Expands
+            | Self::Shell(_)
+            | Self::Stdin(_)
+            | Self::Call(_)
+            | Self::Limits(_)
+            | Self::NoKind { .. } => None,
+        }
+    }
 }
 
 impl From<String> for Error {

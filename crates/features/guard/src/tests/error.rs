@@ -1,3 +1,4 @@
+use crate::error::{Fault, Reason};
 use crate::Error;
 
 #[test]
@@ -27,4 +28,19 @@ fn the_guards_errors_keep_their_words() {
         names: "a, b".into(),
     };
     assert_eq!(none.to_string(), "odd is no kind of session (a, b)");
+    let unknown_prog = Error::UnknownProgram {
+        program: "yq".into(),
+        message: "yq nope".into(),
+    };
+    assert_eq!(unknown_prog.to_string(), "yq nope");
+    assert_eq!(unknown_prog.fault(), Fault::Refusal(Reason::UnknownProgram));
+    assert_eq!(unknown_prog.missing().as_deref(), Some("yq"));
+    let unknown_opt = Error::UnknownOption {
+        program: "grep".into(),
+        option: "--bad".into(),
+        message: "grep --bad nope".into(),
+    };
+    assert_eq!(unknown_opt.to_string(), "grep --bad nope");
+    assert_eq!(unknown_opt.fault(), Fault::Refusal(Reason::UnknownOption));
+    assert_eq!(unknown_opt.missing().as_deref(), Some("grep --bad"));
 }

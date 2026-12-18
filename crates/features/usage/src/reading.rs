@@ -214,6 +214,8 @@ impl Current {
                                 detail: None,
                                 fix_hint: None,
                                 use_caller: false,
+                                quiet: false,
+                                key: None,
                             },
                         );
                     } else if now - since >= WAITING_FOR {
@@ -230,6 +232,8 @@ impl Current {
                                 detail: None,
                                 fix_hint: None,
                                 use_caller: false,
+                                quiet: false,
+                                key: None,
                             },
                         );
                     }

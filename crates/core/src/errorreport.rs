@@ -26,6 +26,8 @@ pub struct ErrorNote {
     pub detail: Option<String>,
     pub fix_hint: Option<String>,
     pub use_caller: bool,
+    pub quiet: bool,
+    pub key: Option<String>,
 }
 
 pub trait ErrorReporter {

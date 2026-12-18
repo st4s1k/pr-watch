@@ -142,3 +142,24 @@ fn same_failed_save_ten_times_keeps_one_row_count_ten() {
     assert_eq!(rows, 1);
     assert_eq!(count, 10);
 }
+
+#[test]
+fn explicit_key_keeps_two_weekly_guard_records_separate() {
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    for monday in ["2026-12-14", "2026-12-21"] {
+        let mut report = Report::new(
+            "background sessions",
+            "info",
+            &format!("Steps the guard refused, week of {monday}"),
+        );
+        report.quiet = true;
+        report.key = Some(format!("background sessions|guard-week|{monday}"));
+        let (_, _, said) = report.keep(&mut conn, NOON, 0, report.quiet, None).unwrap();
+        assert!(!said);
+    }
+    let rows: i64 = conn
+        .rx()
+        .query_row("SELECT COUNT(*) FROM errors", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(rows, 2);
+}

@@ -763,17 +763,32 @@ fn a_fix_sessions_old_word_passes_the_guard_so_prw_names_the_new_one() {
 
 fn refusal_records(s: &Sandbox) -> usize {
     let listed = s.prw(&["errors", "--json"]).json();
-    listed["errors"].as_array().map_or(0, Vec::len)
+    listed["errors"].as_array().map_or(0, |rows| {
+        rows.iter()
+            .filter(|record| {
+                !record["message"]
+                    .as_str()
+                    .is_some_and(|message| message.starts_with("Steps the guard refused"))
+            })
+            .count()
+    })
 }
 
 fn refusal_record(s: &Sandbox, step: &str) -> Value {
     let listed = s.prw(&["errors", "--json"]).json();
     let records = listed["errors"].as_array().expect("the records").clone();
-    let found = records.into_iter().find(|record| {
-        record["message"]
-            .as_str()
-            .is_some_and(|message| message.contains(step))
-    });
+    let found = records
+        .into_iter()
+        .filter(|record| {
+            !record["message"]
+                .as_str()
+                .is_some_and(|message| message.starts_with("Steps the guard refused"))
+        })
+        .find(|record| {
+            record["message"]
+                .as_str()
+                .is_some_and(|message| message.contains(step))
+        });
     found.unwrap_or_else(|| panic!("no record of {step}"))
 }
 
@@ -1061,7 +1076,7 @@ fn a_read_refused_in_a_package_cache_is_info_in_errors() {
     let plain = run("fix", "cat ~/other/c.pom");
     assert!(refused(&plain), "{}", plain.err);
     let gap = refusal_record(&s, "cat ~/other/c.pom");
-    assert_eq!(gap["severity"], "warning", "{gap}");
+    assert_eq!(gap["severity"], "info", "{gap}");
 }
 
 #[test]
@@ -1102,7 +1117,7 @@ fn a_read_refused_in_a_reference_repo_names_prw_read_refs_and_is_info() {
     assert!(refused(&other), "{}", other.err);
     assert!(!other.err.contains("pr-watch read refs"), "{}", other.err);
     let gap = refusal_record(&s, &format!("find {beside_bash}"));
-    assert_eq!(gap["severity"], "warning", "{gap}");
+    assert_eq!(gap["severity"], "info", "{gap}");
 }
 
 mod guard_own_output {
@@ -1474,7 +1489,7 @@ fn sed_in_place_names_edit_tool_and_is_info() {
     assert!(refused(&plain), "{}", plain.err);
     assert!(plain.err.contains("sed -n 'N,Mp'"), "{}", plain.err);
     let gap = refusal_record(&s, "sed 's/a/b/'");
-    assert_eq!(gap["severity"], "warning", "{gap}");
+    assert_eq!(gap["severity"], "info", "{gap}");
 }
 
 #[test]
@@ -2034,4 +2049,44 @@ fn every_skill_command_is_allowed_for_a_kind_that_loads_it() {
     }
 
     assert_eq!(review_sandbox.prw(&["review", "--help"]).code, 0);
+}
+
+#[test]
+fn two_concurrent_hook_processes_refusing_at_once_lose_no_week_count() {
+    let (s, folder) = world();
+    assert_eq!(s.prw(&["errors", "--json"]).code, 0);
+    let review = limits("review", &folder, &[]);
+    let call =
+        json!({"tool_name": "Bash", "tool_input": {"command": "yq ."}, "cwd": folder}).to_string();
+    std::thread::scope(|scope| {
+        for _ in 0..2 {
+            scope.spawn(|| {
+                for _ in 0..5 {
+                    let out = s.prw_with(
+                        &[("PRW_NOW", "2026-12-16T12:00:00Z")],
+                        &call,
+                        &["guard", &review],
+                    );
+                    assert!(refused(&out), "{}", out.err);
+                }
+            });
+        }
+    });
+    let listed = s.prw(&["errors", "--json"]).json();
+    let week = listed["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["message"].as_str() == Some("Steps the guard refused, week of 2026-12-14"))
+        .expect("week record");
+    assert_eq!(week["severity"], "info");
+    assert_eq!(week["count"], 10);
+    let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+    let raw: String = prw_store::keep::Keep::on(&db)
+        .serve_get("guard-week:2026-12-14")
+        .unwrap()
+        .unwrap();
+    let stats: Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(stats["total"], 10);
+    assert_eq!(stats["missing"]["yq"], 10);
 }

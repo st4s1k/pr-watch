@@ -32,6 +32,7 @@ pub struct Report {
     pub reporter: String,
     pub recovers: bool,
     pub quiet: bool,
+    pub key: Option<String>,
 }
 
 impl Report {
@@ -48,6 +49,7 @@ impl Report {
             reporter: "prw".into(),
             recovers: false,
             quiet: false,
+            key: None,
         }
     }
 
@@ -164,7 +166,10 @@ impl Report {
         let detail = Some(Redact(&given.detail.clone().unwrap_or_default()).text())
             .map(|detail| Self::shortened(detail.trim()))
             .filter(|detail| !detail.is_empty());
-        let key = Message(&message).key(&given.source, given.repo.as_deref());
+        let key = given
+            .key
+            .clone()
+            .unwrap_or_else(|| Message(&message).key(&given.source, given.repo.as_deref()));
         let id = Self::id_of(&key);
         let link = given
             .link
@@ -252,6 +257,8 @@ impl ErrorReporter for ErrorLog {
         let mut error = Report::new(&note.source, note.severity.word(), &note.message);
         error.detail = note.detail;
         error.fix_hint = note.fix_hint;
+        error.quiet = note.quiet;
+        error.key = note.key;
         if note.use_caller {
             error.reporter = Report::caller();
         }

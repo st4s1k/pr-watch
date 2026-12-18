@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use prw_core::cli::guardreply::GuardReply;
 use prw_core::cli::Cli;
 use prw_errors::Record;
 use prw_store::store;
@@ -8,7 +9,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::limits::{Limits, Locate, Place};
-use crate::pass::Pass;
+use crate::pass::{Hook, Pass};
 use crate::refused::Refused;
 use crate::tools::ToolCall;
 use crate::Error;
@@ -163,25 +164,91 @@ pub(crate) fn refused(said: &Said) -> bool {
     said.code == 2 && said.err.lines().count() == 1 && !said.err.trim().is_empty()
 }
 
-fn records(s: &World) -> Vec<Value> {
+pub(crate) fn raw_hook(
+    cli: Cli,
+    s: &World,
+    limits: &str,
+    reader: &mut dyn std::io::Read,
+) -> GuardReply {
+    Hook {
+        cli,
+        limits,
+        in_cache: no_cache,
+        locate: nowhere,
+        tracked: untracked,
+        errors: &prw_errors::ErrorLog,
+    }
+    .run(reader, Some(&s.state_dir))
+}
+
+pub(crate) fn raw_hook_panicking(
+    cli: Cli,
+    s: &World,
+    limits: &str,
+    reader: &mut dyn std::io::Read,
+) -> GuardReply {
+    Hook {
+        cli,
+        limits,
+        in_cache: no_cache,
+        locate: nowhere,
+        tracked: untracked,
+        errors: &prw_errors::ErrorLog,
+    }
+    .run_with_judge(reader, Some(&s.state_dir), |_, _, _| {
+        panic!("judge blew up");
+    })
+}
+
+pub(crate) fn records(s: &World) -> Vec<Value> {
     let conn = store::open(&s.state_dir.db()).unwrap();
     Record::list(&conn, true)
         .unwrap()
         .into_iter()
         .map(|record| {
-            json!({"severity": record.severity, "message": record.message,
-                "detail": record.detail, "fixHint": record.fix_hint})
+            json!({
+                "severity": record.severity,
+                "source": record.source,
+                "message": record.message,
+                "detail": record.detail,
+                "fixHint": record.fix_hint,
+                "count": record.count,
+                "notice": record.notice,
+            })
         })
         .collect()
 }
 
 pub(crate) fn refusal_records(s: &World) -> usize {
-    records(s).len()
+    records(s)
+        .into_iter()
+        .filter(|record| {
+            !record["message"]
+                .as_str()
+                .is_some_and(|message| message.starts_with("Steps the guard refused"))
+        })
+        .count()
+}
+
+pub(crate) fn week_records(s: &World) -> Vec<Value> {
+    records(s)
+        .into_iter()
+        .filter(|record| {
+            record["message"]
+                .as_str()
+                .is_some_and(|message| message.starts_with("Steps the guard refused"))
+        })
+        .collect()
 }
 
 pub(crate) fn refusal_record(s: &World, step: &str) -> Value {
     records(s)
         .into_iter()
+        .filter(|record| {
+            !record["message"]
+                .as_str()
+                .is_some_and(|message| message.starts_with("Steps the guard refused"))
+        })
         .find(|record| {
             record["message"]
                 .as_str()

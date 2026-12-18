@@ -1,34 +1,35 @@
 use crate::gatewords::GateWords;
 use crate::parts::{fact, Fact};
-use crate::read::{holds, runner as runner_of};
 use crate::reader::holds::{At, By, Holds};
 use crate::reader::runner::{Runner, State};
+use crate::snapshot::Snapshot;
 use crate::Error;
 use prw_ui::theme::Tone;
-use serde_json::Value;
 
 pub const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
 
 pub struct RowState;
 
 impl RowState {
-    pub fn top_paused(r: &Value) -> bool {
-        holds(r).pause.is_some_and(|p| p.by != By::Network)
+    pub fn top_paused(snap: &Snapshot) -> bool {
+        snap.holds
+            .pause
+            .as_ref()
+            .is_some_and(|p| p.by != By::Network)
     }
 
-    pub fn paused_by_you(r: &Value, lane: &str) -> Option<At> {
-        Self::paused_in(&holds(r), lane)
+    pub fn paused_by_you(snap: &Snapshot, lane: &str) -> Option<At> {
+        Self::paused_in(&snap.holds, lane)
     }
 
-    fn paused_in(held: &Holds, lane: &str) -> Option<At> {
+    pub(crate) fn paused_in(held: &Holds, lane: &str) -> Option<At> {
         held.by_you(lane).cloned()
     }
 
-    pub fn all_paused(r: &Value) -> bool {
-        let held = holds(r);
+    pub fn all_paused(snap: &Snapshot) -> bool {
         LANES
             .iter()
-            .all(|lane| Self::paused_in(&held, lane).is_some())
+            .all(|lane| Self::paused_in(&snap.holds, lane).is_some())
     }
 
     pub fn restart(runner: &Runner) -> Option<&'static str> {
@@ -49,10 +50,14 @@ impl RowState {
         }
     }
 
-    pub fn counts(r: &Value) -> Vec<Fact> {
+    pub fn counts(snap: &Snapshot) -> Vec<Fact> {
         let rows: Vec<(String, Tone, bool)> = LANES
             .iter()
-            .map(|lane| Self::of(r, lane, &runner_of(r, lane)))
+            .map(|lane| {
+                let err = Err(Error::Unread("not read".into()));
+                let runner = snap.lane(lane).map_or(&err, |l| &l.runner);
+                Self::of(snap, lane, runner)
+            })
             .collect();
         let working = rows
             .iter()
@@ -88,12 +93,12 @@ impl RowState {
         all
     }
 
-    pub fn of(r: &Value, lane: &str, runner: &Result<Runner, Error>) -> (String, Tone, bool) {
+    pub fn of(snap: &Snapshot, lane: &str, runner: &Result<Runner, Error>) -> (String, Tone, bool) {
         let runner = match runner {
             Ok(runner) => runner,
             Err(why) => return (why.to_string(), Tone::Red, false),
         };
-        let held = holds(r);
+        let held = &snap.holds;
         if !runner.running {
             return (
                 Self::with_why("Not running".into(), held.stop_why(lane)),
@@ -103,7 +108,7 @@ impl RowState {
         }
         let why = held.why_by_you(lane);
         let paused_by = format!("Paused by {}", held.who(lane));
-        match Self::paused_in(&held, lane) {
+        match Self::paused_in(held, lane) {
             Some(Ok(since)) if since.is_empty() => {
                 return (Self::with_why(paused_by, why), Tone::Amber, false)
             }

@@ -2,9 +2,6 @@ use crate::cards::{part, section, Head};
 use crate::controls::{dot, Controls, QuietTip};
 use crate::parts::Fact;
 use crate::pausewhy;
-use crate::read::{
-    job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, tests_job,
-};
 use crate::reader::holds::pause_id;
 use crate::reader::jobclock::LastTone;
 use crate::reader::jobrows::Job;
@@ -30,7 +27,7 @@ impl Jobs {
             ui,
             b,
             false,
-            &Head::new("JOBS", "Jobs").facts(Self::counts(&jobs_of(&b.read))),
+            &Head::new("JOBS", "Jobs").facts(Self::counts(&b.snap.jobs)),
             |_, _| {},
             |ui, b| {
                 Self::table(ui, b);
@@ -94,15 +91,24 @@ impl Jobs {
     }
 
     fn session_cell(ui: &mut Ui, b: &mut Board, key: &str) {
-        let tag = tests_job(&b.read).map(|t| t.tag).unwrap_or_default();
-        let live = job_session(&b.read, key);
+        let tag = b
+            .snap
+            .tests_job
+            .as_ref()
+            .as_ref()
+            .map(|t| t.tag.clone())
+            .unwrap_or_default();
+        let live = b.snap.job_session(key).cloned();
         let why = match key {
             "tests" => tag.is_empty().then(|| "No run yet.".to_string()),
             "release" | "systems" => Some("This job runs no session of its own.".to_string()),
             _ => match &live {
                 Some(_) => None,
-                None => sessions_of(&b.read)
+                None => b
+                    .snap
+                    .sessions
                     .ps
+                    .clone()
                     .or_else(|| Some("No session runs now.".into())),
             },
         };
@@ -122,13 +128,15 @@ impl Jobs {
 
     fn table(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
-        let has_shares = crate::runners::show_shares(&b.read);
-        let shares = shares_of(&b.read);
-        let rows: Vec<(Job, Share)> = jobs_of(&b.read)
-            .into_iter()
+        let has_shares = crate::runners::show_shares(&b.snap);
+        let shares = &b.snap.shares;
+        let rows: Vec<(Job, Share)> = b
+            .snap
+            .jobs
+            .iter()
             .map(|j| {
-                let s = share(&shares, &j.key);
-                (j, s)
+                let s = share(shares, &j.key);
+                (j.clone(), s)
             })
             .collect();
         let ctx = ui.ctx();

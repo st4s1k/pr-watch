@@ -128,7 +128,7 @@ fn the_file_keeps_the_newest_1000() {
     .unwrap();
     assert_eq!(kept.len(), 1000);
     assert!(!kept.contains(&key));
-    h.state_mut().read = std::sync::Arc::new(h.state().read.as_ref().clone());
+    h.state_mut().snap = std::sync::Arc::new((*h.state().snap).clone());
     common::settle(&mut h);
     h.get_by_label("Released v1.0.0 at today 05:47");
 }

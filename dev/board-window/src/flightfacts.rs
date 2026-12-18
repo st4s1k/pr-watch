@@ -1,9 +1,9 @@
 use crate::cards::{part, Head};
 use crate::markdown::Markdown;
-use crate::read::Lane;
 use crate::reader::items::{Priority, Size};
 use crate::reader::parts::head_of;
 use crate::reader::queue::QueueRow;
+use crate::snapshot::Lane;
 use crate::Board;
 use eframe::egui::Ui;
 use prw_ui::theme;

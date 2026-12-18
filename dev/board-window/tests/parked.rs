@@ -193,10 +193,7 @@ fn unpark_and_queue_it_take_the_row_off_at_once() {
     hover(&mut h, "Title of a");
     click(&mut h, "Unpark", 0);
     assert!(
-        h.state().read["parked"]["tools"]["rows"]
-            .as_array()
-            .unwrap()
-            .is_empty(),
+        h.state().snap.lane("tools").unwrap().parked.rows.is_empty(),
         "the row stays"
     );
     fold(&mut h, "Later");
@@ -204,10 +201,7 @@ fn unpark_and_queue_it_take_the_row_off_at_once() {
     hover(&mut h, "Title of l");
     click_in(&mut h, "TOOLS LATER", "Queue it");
     assert!(
-        h.state().read["later"]["tools"]["rows"]
-            .as_array()
-            .unwrap()
-            .is_empty(),
+        h.state().snap.lane("tools").unwrap().later.rows.is_empty(),
         "the row stays"
     );
 }

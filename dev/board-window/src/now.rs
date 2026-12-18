@@ -1,33 +1,24 @@
 use crate::queue::priority::{Setter, GROOM, MAINTAINER};
-use crate::read::{errors, holds, queue, usage};
 use crate::reader::gaterule::Gate;
 use crate::reader::holds::{now_hm, By, Holds, Pause};
 use crate::reader::items::{Listed, Priority};
 use crate::reader::queue::QueueRow;
 use crate::rowstate::LANES;
-use serde_json::{json, Value};
+use crate::snapshot::Snapshot;
+use serde_json::Value;
+use std::sync::Arc;
 
 pub struct Press;
 
 impl Press {
-    fn hold(read: &mut Value, change: impl FnOnce(&mut Holds)) {
-        let mut held = holds(read);
-        change(&mut held);
-        read["holds"] = json!(held);
+    fn hold(snap: &mut Snapshot, change: impl FnOnce(&mut Holds)) {
+        change(Arc::make_mut(&mut snap.holds));
     }
 
-    fn drop_rows(read: &mut Value, path: &str, gone: impl Fn(&Value) -> bool) {
-        if let Some(list) = read.pointer_mut(path).and_then(Value::as_array_mut) {
-            list.retain(|x| !gone(x));
-        }
-    }
-
-    fn rows(read: &mut Value, lane: &str, change: impl FnOnce(&mut Listed<QueueRow>)) {
-        let before = queue(read, lane);
-        let mut now = before.clone();
-        change(&mut now);
-        if now != before {
-            read["queues"][lane] = json!(now);
+    fn rows(snap: &mut Snapshot, lane: &str, change: impl FnOnce(&mut Listed<QueueRow>)) {
+        let lanes = Arc::make_mut(&mut snap.lanes);
+        if let Some(l) = lanes.iter_mut().find(|l| l.key == lane) {
+            change(&mut l.queue);
         }
     }
 
@@ -41,26 +32,29 @@ impl Press {
         q.rows.insert(to, row);
     }
 
-    fn gate(read: &mut Value, change: impl FnOnce(&mut Gate)) {
-        let mut u = usage(read);
-        let before = u.gate.clone();
-        change(&mut u.gate);
-        if u.gate != before {
-            read["usage"] = json!(u);
+    fn gate(snap: &mut Snapshot, change: impl FnOnce(&mut Gate)) {
+        let before = snap.usage.gate.clone();
+        let mut gate = before.clone();
+        change(&mut gate);
+        if gate != before {
+            Arc::make_mut(&mut snap.usage).gate = gate;
         }
     }
 
-    pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
-        let before = read.clone();
+    pub fn apply(snap: &mut Snapshot, args: &[String]) -> Option<Snapshot> {
+        let before = snap.clone();
         let word = |i: usize| args.get(i).map_or("", String::as_str);
         let lane = word(1);
         match word(0) {
             "lane-mark" if word(2) == "doneSeen" && LANES.contains(&lane) => {
-                if let Some(done) = read.pointer_mut(&format!("/done/{lane}")) {
-                    *done = json!({"Ok": []});
+                if let Some(l) = Arc::make_mut(&mut snap.lanes)
+                    .iter_mut()
+                    .find(|l| l.key == lane)
+                {
+                    l.done = Ok(vec![]);
                 }
             }
-            "pause" if args.len() == 1 || lane == "all" => Self::hold(read, |h| {
+            "pause" if args.len() == 1 || lane == "all" => Self::hold(snap, |h| {
                 let why = if lane == "all" { word(2) } else { "" };
                 h.pause = Some(Pause {
                     by: By::You,
@@ -69,8 +63,8 @@ impl Press {
                     why: why.to_string(),
                 });
             }),
-            "resume" if args.len() == 1 => Self::hold(read, |h| h.pause = None),
-            "pause" if LANES.contains(&lane) => Self::hold(read, |h| {
+            "resume" if args.len() == 1 => Self::hold(snap, |h| h.pause = None),
+            "pause" if LANES.contains(&lane) => Self::hold(snap, |h| {
                 h.lanes.insert(lane.to_string(), Ok(now_hm()));
                 let why = word(2);
                 if why.is_empty() {
@@ -79,7 +73,7 @@ impl Press {
                     h.lane_why.insert(lane.to_string(), why.to_string());
                 }
             }),
-            "resume" if LANES.contains(&lane) => Self::hold(read, |h| {
+            "resume" if LANES.contains(&lane) => Self::hold(snap, |h| {
                 if let Some((since, why)) = h
                     .pause
                     .as_ref()
@@ -100,7 +94,7 @@ impl Press {
                 h.lanes.remove(lane);
                 h.lane_why.remove(lane);
             }),
-            "pause-at" if LANES.contains(&lane) => Self::hold(read, |h| {
+            "pause-at" if LANES.contains(&lane) => Self::hold(snap, |h| {
                 if let Some(title) = args.get(2) {
                     h.here.insert(lane.to_string(), title.clone());
                     let why = word(3);
@@ -114,7 +108,7 @@ impl Press {
                     h.here_why.remove(lane);
                 }
             }),
-            "stop-all" if lane == "after" => Self::hold(read, |h| {
+            "stop-all" if lane == "after" => Self::hold(snap, |h| {
                 let why = word(2);
                 for l in LANES {
                     h.stops.insert(l.to_string(), why.to_string());
@@ -126,7 +120,7 @@ impl Press {
             "priority" if LANES.contains(&lane) => {
                 let want = word(3);
                 if want == GROOM {
-                    Self::rows(read, lane, |q| {
+                    Self::rows(snap, lane, |q| {
                         q.rows
                             .iter_mut()
                             .filter(|x| {
@@ -137,7 +131,7 @@ impl Press {
                             .for_each(|x| x.priority_by = Some(GROOM.to_string()));
                     });
                 } else if let Some(level) = Priority::of_word(want) {
-                    Self::rows(read, lane, |q| {
+                    Self::rows(snap, lane, |q| {
                         q.rows
                             .iter_mut()
                             .filter(|x| x.title == word(2))
@@ -148,35 +142,34 @@ impl Press {
                     });
                 }
             }
-            "priority-move" if LANES.contains(&lane) => Self::rows(read, lane, |q| {
+            "priority-move" if LANES.contains(&lane) => Self::rows(snap, lane, |q| {
                 Self::moved(q, word(2), word(3), word(4));
             }),
             "park" | "queuedir" if word(0) == "park" || word(1) == "park" => {
-                for l in LANES {
-                    Self::rows(read, l, |q| q.rows.retain(|x| x.title != word(3)));
+                for l in Arc::make_mut(&mut snap.lanes) {
+                    l.queue.rows.retain(|x| x.title != word(3));
                 }
             }
             "errorwatch" if word(1) == "--clear-shown" => {
-                if let Ok(mut now) = errors(read) {
-                    now.clear(&args[2..], &jiff::Zoned::now());
-                    read["errors"] = json!(Ok::<_, String>(now));
+                if let Ok(now) = snap.errors.as_ref().as_ref() {
+                    let mut updated = now.clone();
+                    updated.clear(&args[2..], &jiff::Zoned::now());
+                    snap.errors = Arc::new(Ok(updated));
                 }
             }
             "unpark" => {
-                for l in LANES {
-                    Self::drop_rows(read, &format!("/parked/{l}/rows"), |x| {
-                        x["title"] == word(2)
-                    });
+                for l in Arc::make_mut(&mut snap.lanes) {
+                    l.parked.rows.retain(|x| x.title != word(2));
                 }
             }
             "queuedir" if word(1) == "queue-it" => {
-                for l in LANES {
-                    Self::drop_rows(read, &format!("/later/{l}/rows"), |x| x["id"] == word(3));
+                for l in Arc::make_mut(&mut snap.lanes) {
+                    l.later.rows.retain(|x| x.id != word(3));
                 }
             }
             "gate-set" => {
                 let keys: Value = serde_json::from_str(word(1)).unwrap_or_default();
-                Self::gate(read, |g| {
+                Self::gate(snap, |g| {
                     let obj = keys.as_object();
                     let clearing =
                         obj.and_then(|o| o.get("spend")).and_then(Value::as_f64) == Some(0.0);
@@ -205,33 +198,33 @@ impl Press {
                     _ if word(2) == "--full" => "docsfull",
                     _ => "docsweep",
                 };
-                let mut jobs = crate::read::jobs(read);
-                if let Some(j) = jobs.iter_mut().find(|j| j.key == key) {
+                if let Some(j) = Arc::make_mut(&mut snap.jobs)
+                    .iter_mut()
+                    .find(|j| j.key == key)
+                {
                     j.running = true;
                     j.state = "Running".into();
                 }
-                read["jobs"] = json!(jobs);
             }
             "set-setting"
                 if word(2) == "workers" && crate::cmds::setsetting::RUNNERS.contains(&lane) =>
             {
                 if let Some(n) = word(3).parse::<u32>().ok().filter(|n| *n >= 1) {
                     let key = if lane == "runner" { "" } else { lane };
-                    let mut s = crate::read::settings(read);
-                    let before_n = s.lanes.get(key).map_or(1, |l| l.workers);
+                    let before_n = snap.settings.lanes.get(key).map_or(1, |l| l.workers);
                     if before_n != n {
+                        let s = Arc::make_mut(&mut snap.settings);
                         s.lanes
                             .entry(key.to_string())
                             .or_insert_with(|| {
                                 crate::reader::settings::lane(&serde_json::Map::new(), key)
                             })
                             .workers = n;
-                        read["settings"] = json!(s);
                     }
                 }
             }
             _ => {}
         }
-        (*read != before).then_some(before)
+        (!snap.same(&before)).then_some(before)
     }
 }

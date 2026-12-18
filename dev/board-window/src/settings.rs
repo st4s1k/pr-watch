@@ -1,6 +1,5 @@
 use crate::controls::{sized, widest_face, Barred, Controls};
 use crate::jobset::NO_EFFORT;
-use crate::read::settings as settings_of;
 use crate::reader::settings::{
     agy_claude_effort, agy_claude_model, review_model, Known, LaneSet, RunsWhere, Settings, Source,
     BY_SIZE, SIZE_EFFORTS,
@@ -31,7 +30,7 @@ struct LayoutPick {
 
 impl LayoutPick {
     fn of(ui: &Ui, b: &Board) -> Self {
-        let set = settings_of(&b.read);
+        let set = b.snap.settings.as_ref().clone();
         let by_size_step = picked_source(b, &set, BY_SIZE_SOURCE);
         let any_runs_on = RUNNERS.iter().any(|(k, _)| show_runs_on(&set, k));
         let any_workflows = RUNNERS.iter().any(|(k, _)| show_workflows(&set, k));

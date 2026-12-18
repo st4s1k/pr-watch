@@ -102,18 +102,18 @@ impl DevPanes {
 
     pub fn tray(&self) -> Option<DevShown> {
         let board = self.board.as_ref()?;
-        (!board.read.is_null()).then(|| DevShown::of(&board.read))
+        (!board.snap().is_empty()).then(|| DevShown::of(board.snap()))
     }
 
     pub fn builds_source(&self) -> Option<PanelCliSource> {
         let board = self.board.as_ref()?;
-        if board.read.is_null() {
+        if board.snap().is_empty() {
             return None;
         }
-        let settings = prw_dev::read::settings(&board.read);
+        let settings = &board.snap().settings;
         Some(PanelCliSource {
-            label: prw_dev::sources::Sources::builds_label(&settings),
-            hover: prw_dev::sources::Sources::builds_hover(&settings),
+            label: prw_dev::sources::Sources::builds_label(settings),
+            hover: prw_dev::sources::Sources::builds_hover(settings),
         })
     }
 
@@ -122,18 +122,17 @@ impl DevPanes {
             return None;
         }
         let board = self.board.as_ref()?;
-        if board.read.is_null() {
+        if board.snap().is_empty() {
             return None;
         }
-        let settings = prw_dev::read::settings(&board.read);
+        let settings = &board.snap().settings;
         if settings.on.none()
-            || prw_dev::sources::Sources::in_use(&settings)
+            || prw_dev::sources::Sources::in_use(settings)
                 != prw_dev::reader::sources::Step::Subscription
         {
             return None;
         }
-        let usage = prw_dev::read::usage(&board.read);
-        crate::usageline::UsageLine::from_usage(&usage)
+        crate::usageline::UsageLine::from_usage(&board.snap().usage)
     }
 
     pub fn tray_choose(&mut self, ctx: &egui::Context, press: DevPress) {
@@ -248,11 +247,11 @@ impl DevPanes {
     }
 
     pub fn has_board_read(&self) -> bool {
-        self.board.as_ref().is_some_and(|b| !b.read.is_null())
+        self.board.as_ref().is_some_and(|b| !b.snap().is_empty())
     }
 
     pub fn status_summary(&self) -> Option<(usize, prw_ui::theme::Tone)> {
-        let board = self.board.as_ref().filter(|b| !b.read.is_null())?;
+        let board = self.board.as_ref().filter(|b| !b.snap().is_empty())?;
         Some(prw_dev::summary(board))
     }
 
@@ -265,7 +264,7 @@ impl DevPanes {
     pub fn done_width(&self, ui: &Ui) -> f32 {
         self.board
             .as_ref()
-            .filter(|b| !b.read.is_null())
+            .filter(|b| !b.snap().is_empty())
             .map_or(0.0, |board| prw_dev::donebutton::width(ui, board))
     }
 

@@ -10,11 +10,13 @@ use crate::later::LaterPart;
 use crate::nextrelease::NextReleaseStrip;
 use crate::parts::{fact, Fact};
 use crate::queuecard::QueueCard;
-use crate::read::{item_costs, item_history, lanes, next_release, usage, workers, Lane};
+use crate::reader::done::DoneRow;
 use crate::reader::estimate::Estimate;
 use crate::reader::flight::InFlight;
+use crate::reader::parked::ParkedRow;
 use crate::run::Then;
 use crate::sessionview::View;
+use crate::snapshot::Lane;
 use crate::tables::{col, nothing, table, Cell, Col, Row, RowCut, Table};
 use crate::testruns::TestRuns;
 use crate::topicscard::TopicsCard;
@@ -56,14 +58,14 @@ pub struct Lanes;
 
 impl Lanes {
     pub fn body(ui: &mut Ui, b: &mut Board) {
-        let r = Arc::clone(&b.read);
-        let unit = usage(&r).week_unit;
-        if NextReleaseStrip::show(ui, b, &next_release(&r)) {
+        let snap = Arc::clone(&b.snap);
+        let unit = snap.usage.week_unit;
+        if NextReleaseStrip::show(ui, b, &snap.next_release) {
             ui.add_space(LANE_GAP);
         }
-        CostTable::show(ui, b, &item_costs(&r), &item_history(&r));
+        CostTable::show(ui, b, &snap.item_costs, &snap.item_history);
         ui.add_space(LANE_GAP);
-        for (i, l) in lanes(&r).iter().enumerate() {
+        for (i, l) in snap.lanes.iter().enumerate() {
             if i > 0 {
                 ui.add_space(LANE_GAP);
             }
@@ -72,13 +74,13 @@ impl Lanes {
     }
 
     pub fn show(ui: &mut Ui, b: &mut Board) {
-        let r = Arc::clone(&b.read);
+        let snap = Arc::clone(&b.snap);
         section(
             ui,
             b,
             false,
             &Head::new("QUEUES", "Lanes")
-                .facts(LaneHead::totals(&lanes(&r), &r))
+                .facts(LaneHead::totals(&snap.lanes, &snap))
                 .column(Column::Half),
             |_, _| {},
             Self::body,
@@ -88,22 +90,24 @@ impl Lanes {
     }
 
     fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
+        let head = LaneHead::of(l, &b.snap);
+        let workers: Vec<Lane> = b.snap.workers(l.key).to_vec();
         section(
             ui,
             b,
             first,
-            &LaneHead::of(l, &b.read),
+            &head,
             |ui, b| LaneCmd::worker_buttons(ui, b, l),
             |ui, b| {
                 ui.add_space(6.0);
                 FlightPart::show(ui, b, l, unit);
                 View::under(ui, b, l.key);
                 Open::under(ui, b, l.key);
-                for each in workers(&b.read, l.key, l.title, l.name) {
+                for each in &workers {
                     if each.runner.as_ref().is_ok_and(|r| r.running)
                         || matches!(each.flight, Ok(InFlight::Item(_)))
                     {
-                        FlightPart::show(ui, b, &each, unit);
+                        FlightPart::show(ui, b, each, unit);
                     }
                     View::under(ui, b, each.key);
                     Open::under(ui, b, each.key);
@@ -128,102 +132,97 @@ impl Lanes {
         }
     }
 
-    fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
-        let key = format!("{} DONE", l.title);
-        let all = match &l.done {
-            Ok(all) if all.is_empty() => return,
-            Ok(all) => all,
-            Err(why) => return Self::unread_done(ui, b, &key, why),
-        };
-        let rows = all
-            .iter()
-            .map(|x| {
-                let model = x.model.as_deref().unwrap_or("unknown").to_string();
-                let effort = x.effort.as_deref().unwrap_or("unknown").to_string();
-                let used = x
-                    .cost
-                    .as_ref()
-                    .and_then(|c| {
-                        if x.cost_is_estimate {
-                            c.table_text()
-                        } else {
-                            c.real_text()
-                        }
-                    })
-                    .unwrap_or_else(|| "unknown".to_string());
-                let unknown_why = || {
-                    x.unknown_why
-                        .clone()
-                        .unwrap_or_else(|| "No log entry for this build.".to_string())
-                };
-                let model_hover = x.model.is_none().then(unknown_why);
-                let effort_hover = x.effort.is_none().then(unknown_why);
-                let used_hover = if used != "unknown" {
-                    x.cost_hover.clone()
-                } else if let Some(c) = &x.cost {
-                    Some(c.short())
+    fn done_row(x: &DoneRow) -> Row {
+        let model = x.model.as_deref().unwrap_or("unknown").to_string();
+        let effort = x.effort.as_deref().unwrap_or("unknown").to_string();
+        let used = x
+            .cost
+            .as_ref()
+            .and_then(|c| {
+                if x.cost_is_estimate {
+                    c.table_text()
                 } else {
-                    Some(unknown_why())
-                };
-                let used_quiet = x.cost_is_estimate || used == "unknown";
-                Row {
-                    cells: vec![
-                        x.day.clone(),
-                        x.title.clone(),
-                        x.size.clone(),
-                        model,
-                        effort,
-                        used,
-                        x.sonar.clone(),
-                        x.sha.clone(),
-                    ],
-                    cell_hovers: vec![
-                        None,
-                        None,
-                        None,
-                        model_hover,
-                        effort_hover,
-                        used_hover,
-                        None,
-                        None,
-                    ],
-                    cell_quiet: vec![
-                        false,
-                        false,
-                        false,
-                        x.model.is_none(),
-                        x.effort.is_none(),
-                        used_quiet,
-                        false,
-                        false,
-                    ],
-                    title: x.title.clone(),
-                    priority: x.priority,
-                    more: [
-                        if x.priority.goes_first() {
-                            let level = x.priority.word();
-                            vec![format!("Built first as {level}: past the App bugs wait.")]
-                        } else {
-                            vec![]
-                        },
-                        if x.md.is_empty() {
-                            vec![NO_TEXT.into()]
-                        } else {
-                            vec![]
-                        },
-                    ]
-                    .concat(),
-                    md: x.md.clone(),
-                    link: None,
-                    ..Row::default()
+                    c.real_text()
                 }
             })
-            .collect();
-        let head = Head::new(&key, "Done").facts(vec![fact(
-            all.len(),
-            "since you last marked",
-            Tone::Green,
-        )]);
+            .unwrap_or_else(|| "unknown".to_string());
+        let unknown_why = || {
+            x.unknown_why
+                .clone()
+                .unwrap_or_else(|| "No log entry for this build.".to_string())
+        };
+        let model_hover = x.model.is_none().then(unknown_why);
+        let effort_hover = x.effort.is_none().then(unknown_why);
+        let used_hover = if used != "unknown" {
+            x.cost_hover.clone()
+        } else if let Some(c) = &x.cost {
+            Some(c.short())
+        } else {
+            Some(unknown_why())
+        };
+        let used_quiet = x.cost_is_estimate || used == "unknown";
+        Row {
+            cells: vec![
+                x.day.clone(),
+                x.title.clone(),
+                x.size.clone(),
+                model,
+                effort,
+                used,
+                x.sonar.clone(),
+                x.sha.clone(),
+            ],
+            cell_hovers: vec![
+                None,
+                None,
+                None,
+                model_hover,
+                effort_hover,
+                used_hover,
+                None,
+                None,
+            ],
+            cell_quiet: vec![
+                false,
+                false,
+                false,
+                x.model.is_none(),
+                x.effort.is_none(),
+                used_quiet,
+                false,
+                false,
+            ],
+            title: x.title.clone(),
+            priority: x.priority,
+            more: [
+                if x.priority.goes_first() {
+                    let level = x.priority.word();
+                    vec![format!("Built first as {level}: past the App bugs wait.")]
+                } else {
+                    vec![]
+                },
+                if x.md.is_empty() {
+                    vec![NO_TEXT.into()]
+                } else {
+                    vec![]
+                },
+            ]
+            .concat(),
+            md: x.md.clone(),
+            link: None,
+            ..Row::default()
+        }
+    }
+
+    fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
+        let key = format!("{} DONE", l.title);
+        let len = match &l.done {
+            Ok(all) if all.is_empty() => return,
+            Ok(all) => all.len(),
+            Err(why) => return Self::unread_done(ui, b, &key, why),
+        };
+        let head =
+            Head::new(&key, "Done").facts(vec![fact(len, "since you last marked", Tone::Green)]);
         let owner = l.name.to_lowercase();
         part(
             ui,
@@ -245,6 +244,8 @@ impl Lanes {
                 }
             },
             |ui, b| {
+                let all = l.done.as_deref().unwrap_or(&[]);
+                let rows: Vec<Row> = all.iter().map(Self::done_row).collect();
                 let t = Table {
                     key: &key,
                     columns: &DONE,
@@ -293,79 +294,76 @@ impl Lanes {
             .to_string()
     }
 
+    fn parked_row(l: &Lane, x: &ParkedRow, home: &Path) -> Row {
+        let name = Self::item_name(&x.file);
+        let (discuss, picture_url) = LaneCmd::parked_discuss(x, &name, home);
+        let model = x.model.as_deref().unwrap_or("unknown").to_string();
+        let effort = x.effort.as_deref().unwrap_or("unknown").to_string();
+        let est_text = x
+            .estimate
+            .as_ref()
+            .and_then(Estimate::table_text)
+            .unwrap_or_else(|| "unknown".to_string());
+        let unknown_why = || {
+            x.unknown_why.clone().unwrap_or_else(|| {
+                if x.size.is_none() {
+                    "No size on this item.".to_string()
+                } else {
+                    "Build settings were not read.".to_string()
+                }
+            })
+        };
+        let model_hover = x.model.is_none().then(unknown_why);
+        let effort_hover = x.effort.is_none().then(unknown_why);
+        let est_hover = if est_text != "unknown" {
+            x.estimate.as_ref().and_then(Estimate::hover)
+        } else if let Some(est) = &x.estimate {
+            Some(est.short())
+        } else {
+            Some(unknown_why())
+        };
+        Row {
+            cells: vec![
+                x.day.clone(),
+                name.clone(),
+                x.title.clone(),
+                model,
+                effort,
+                est_text,
+                x.why.clone(),
+            ],
+            cell_hovers: vec![None, None, None, model_hover, effort_hover, est_hover, None],
+            cell_quiet: vec![
+                false,
+                false,
+                false,
+                x.model.is_none(),
+                x.effort.is_none(),
+                x.estimate.as_ref().and_then(Estimate::table_text).is_none(),
+                false,
+            ],
+            title: x.title.clone(),
+            name,
+            more: [vec![x.why.clone()], Self::text_line(&x.md)].concat(),
+            md: x.md.clone(),
+            link: None,
+            discuss,
+            picture_url,
+            cut: x.cut.as_ref().map(|c| RowCut {
+                lane: l.key.to_string(),
+                id: c.id.clone(),
+                lost: c.lost.clone(),
+            }),
+            ..Row::default()
+        }
+    }
+
     fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
         let (all, bad) = (&l.parked.rows, &l.parked.bad);
         if all.is_empty() && bad.is_empty() {
             return;
         }
         let key = format!("{} PARKED", l.title);
-        let home = std::env::var("HOME").unwrap_or_default();
-        let rows = all
-            .iter()
-            .map(|x| {
-                let name = Self::item_name(&x.file);
-                let (discuss, picture_url) = LaneCmd::parked_discuss(x, &name, Path::new(&home));
-                let model = x.model.as_deref().unwrap_or("unknown").to_string();
-                let effort = x.effort.as_deref().unwrap_or("unknown").to_string();
-                let est_text = x
-                    .estimate
-                    .as_ref()
-                    .and_then(Estimate::table_text)
-                    .unwrap_or_else(|| "unknown".to_string());
-                let unknown_why = || {
-                    x.unknown_why.clone().unwrap_or_else(|| {
-                        if x.size.is_none() {
-                            "No size on this item.".to_string()
-                        } else {
-                            "Build settings were not read.".to_string()
-                        }
-                    })
-                };
-                let model_hover = x.model.is_none().then(unknown_why);
-                let effort_hover = x.effort.is_none().then(unknown_why);
-                let est_hover = if est_text != "unknown" {
-                    x.estimate.as_ref().and_then(Estimate::hover)
-                } else if let Some(est) = &x.estimate {
-                    Some(est.short())
-                } else {
-                    Some(unknown_why())
-                };
-                Row {
-                    cells: vec![
-                        x.day.clone(),
-                        name.clone(),
-                        x.title.clone(),
-                        model,
-                        effort,
-                        est_text,
-                        x.why.clone(),
-                    ],
-                    cell_hovers: vec![None, None, None, model_hover, effort_hover, est_hover, None],
-                    cell_quiet: vec![
-                        false,
-                        false,
-                        false,
-                        x.model.is_none(),
-                        x.effort.is_none(),
-                        x.estimate.as_ref().and_then(Estimate::table_text).is_none(),
-                        false,
-                    ],
-                    title: x.title.clone(),
-                    name,
-                    more: [vec![x.why.clone()], Self::text_line(&x.md)].concat(),
-                    md: x.md.clone(),
-                    link: None,
-                    discuss,
-                    picture_url,
-                    cut: x.cut.as_ref().map(|c| RowCut {
-                        lane: l.key.to_string(),
-                        id: c.id.clone(),
-                        lost: c.lost.clone(),
-                    }),
-                    ..Row::default()
-                }
-            })
-            .collect();
         let head =
             Head::new(&key, "Parked").facts(Self::count_facts(all.len(), bad.len(), Tone::Amber));
         part(
@@ -375,15 +373,21 @@ impl Lanes {
             &head,
             |_, _| {},
             |ui, b| {
-                let t = Table {
-                    key: &key,
-                    columns: &PARKED,
-                    actions: &[(Icon::Unpark, "Unpark")],
-                    menu: &[],
-                    act: &|_, row| LaneCmd::unpark_command(l, row),
-                    first: 4,
-                };
                 if !all.is_empty() {
+                    let home = std::env::var("HOME").unwrap_or_default();
+                    let home_path = Path::new(&home);
+                    let rows = all
+                        .iter()
+                        .map(|x| Self::parked_row(l, x, home_path))
+                        .collect();
+                    let t = Table {
+                        key: &key,
+                        columns: &PARKED,
+                        actions: &[(Icon::Unpark, "Unpark")],
+                        menu: &[],
+                        act: &|_, row| LaneCmd::unpark_command(l, row),
+                        first: 4,
+                    };
                     table(ui, b, t, rows);
                 }
                 Self::unread_lines(ui, bad);

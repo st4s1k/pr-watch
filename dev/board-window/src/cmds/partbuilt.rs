@@ -65,7 +65,8 @@ impl PartBuilt {
                 .map(|(_, lines)| lines)
                 .unwrap_or_default()
         };
-        let folder = crate::read::folder(if lane.is_empty() { "queue" } else { lane });
+        let folder =
+            crate::snapshot::Snapshot::folder(if lane.is_empty() { "queue" } else { lane });
         let parts = |title: &str| {
             let item = q
                 .find(folder, title, "queued", false)

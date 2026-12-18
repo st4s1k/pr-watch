@@ -3,8 +3,8 @@ use eframe::egui::{self, accesskit::Role, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use prw_dev::donebutton::{rows, since};
 use prw_dev::lanehead::LaneHead;
-use prw_dev::read::lanes;
 use prw_dev::reader::done::{DoneRow, LaneDone};
+use prw_dev::snapshot::Snapshot;
 use prw_dev::{donebutton, runners, Board};
 use serde_json::{json, Value};
 
@@ -30,19 +30,20 @@ fn world() -> Value {
 
 #[test]
 fn n_is_the_sum_of_the_lanes() {
-    assert_eq!(LaneHead::done_total(&lanes(&world())), Some(6));
+    assert_eq!(LaneHead::done_total(&Snapshot::lanes_of(&world())), Some(6));
 }
 
 #[test]
 fn one_lane_not_read_makes_it_unknown() {
     let mut r = world();
     r["done"]["bugs"] = Value::Null;
-    assert_eq!(LaneHead::done_total(&lanes(&r)), None);
+    assert_eq!(LaneHead::done_total(&Snapshot::lanes_of(&r)), None);
 }
 
 #[test]
 fn rows_are_in_lane_order_with_marks_in_words() {
-    let got = rows(&world(), &lanes(&world()), "2026-11-19");
+    let snap = Snapshot::of(&world());
+    let got = rows(&snap, &snap.lanes, "2026-11-19");
     let said: Vec<_> = got
         .iter()
         .map(|r| (r.lane, r.done, r.since.as_str()))

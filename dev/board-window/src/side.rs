@@ -4,7 +4,6 @@ use crate::lane::Lanes;
 use crate::links::Links;
 use crate::nosession::{ActionFace, NoSession};
 use crate::parts::{cut, fact};
-use crate::read::{log as log_of, released as released_of, sessions as sessions_of};
 use crate::reader::releases::Made;
 use crate::reader::sessions::{runner_words, Own};
 use crate::run::cmd;
@@ -30,7 +29,7 @@ impl Side {
     }
 
     fn sessions_actions(ui: &mut Ui, b: &mut Board) {
-        let s = sessions_of(&b.read);
+        let s = std::sync::Arc::clone(&b.snap.sessions);
         if Controls::log(ui, b, "", b.log) {
             b.log = !b.log;
         }
@@ -67,7 +66,7 @@ impl Side {
 
     fn sessions_rows(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
-        let s = sessions_of(&b.read);
+        let s = std::sync::Arc::clone(&b.snap.sessions);
         Self::subhead(ui, "Runners");
         for line in &s.bad {
             cut(ui, line, regular(BODY), t.red);
@@ -125,9 +124,9 @@ impl Side {
             false,
             &Head::new("LOG", "Log"),
             |_, _| {},
-            |ui, b| match log_of(&b.read) {
+            |ui, b| match b.snap.log.as_ref() {
                 Ok(lines) => {
-                    for x in &lines {
+                    for x in lines {
                         cut(ui, x, regular(SMALL), t.faint);
                     }
                 }
@@ -152,7 +151,7 @@ impl Side {
     }
 
     pub fn sessions(ui: &mut Ui, b: &mut Board) {
-        let s = sessions_of(&b.read);
+        let s = std::sync::Arc::clone(&b.snap.sessions);
         let head = Head::new("SESSIONS", "Sessions").facts(vec![
             fact(s.runner.len(), "runner", Tone::Plain),
             fact(s.yours.len(), "yours", Tone::Plain),
@@ -221,7 +220,7 @@ impl Side {
     }
 
     pub fn released_body(ui: &mut Ui, b: &mut Board) {
-        let all = released_of(&b.read);
+        let all = std::sync::Arc::clone(&b.snap.releases);
         let web = b.web.as_str();
         let rows: Vec<Row> = all
             .rows
@@ -261,7 +260,7 @@ impl Side {
     }
 
     pub fn released(ui: &mut Ui, b: &mut Board) {
-        let all = released_of(&b.read);
+        let all = std::sync::Arc::clone(&b.snap.releases);
         let mut facts = vec![fact(all.today, "today", Tone::Green)];
         if !all.bad.is_empty() {
             facts.push(fact(all.bad.len(), "not read", Tone::Red));

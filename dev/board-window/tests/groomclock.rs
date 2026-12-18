@@ -96,7 +96,7 @@ fn a_sweep_session_in_tmux_makes_it_running() {
 
 fn with_clock(running: bool) -> Value {
     let mut r = saved();
-    let mut jobs = prw_dev::read::jobs(&r);
+    let mut jobs = prw_dev::snapshot::Snapshot::of(&r).jobs.as_ref().clone();
     if let Some(j) = jobs.iter_mut().find(|j| j.key == "groom") {
         j.last = "02:32".into();
         j.next = "≤03:32".into();

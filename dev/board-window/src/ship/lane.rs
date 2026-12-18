@@ -48,7 +48,7 @@ impl Lane {
             tag: LaneWorker::tag(state, n),
             marks: LaneWorker::marks(own, state, n),
             folder: if folder.is_empty() {
-                crate::read::folder(state).to_string()
+                crate::snapshot::Snapshot::folder(state).to_string()
             } else {
                 folder.to_string()
             },

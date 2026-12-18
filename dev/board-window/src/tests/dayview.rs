@@ -54,7 +54,7 @@ fn day_view_and_week_chart_follow_the_charts_timezone() {
     let u = Usage { chart, ..u };
     let mut b = Board::new(json!({ "usage": u }));
     b.picks.insert("chart".into(), "Day".into());
-    let day = b.read["usage"]["chart"]["days"][0].clone();
+    let day = b.snap.usage.chart["days"][0].clone();
     assert_eq!(
         crate::weekchart::WeekChart::day_name(&u, &day),
         "Mon 26 Oct"
@@ -64,7 +64,7 @@ fn day_view_and_week_chart_follow_the_charts_timezone() {
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
             .with_size(egui::vec2(900.0, 600.0))
             .build_ui(move |ui| {
-                let usage = crate::read::usage(&b.read);
+                let usage = b.snap.usage.as_ref().clone();
                 DayView::day(ui, &mut b, &usage);
             });
     h.run_ok();

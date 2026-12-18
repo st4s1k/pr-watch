@@ -11,11 +11,11 @@ pub mod usagewords;
 
 use crate::cmds::devhome::DevHome;
 use crate::cmds::usage::World;
-use crate::read;
 use crate::reader::lanes::Stopped;
 use crate::reader::runner::{Runner, State};
 use crate::reader::{Kept, Moment};
 use crate::slow::{self, Calls};
+use crate::snapshot::Snapshot;
 use extra::Extra;
 use lines::Lines;
 use look::Look;
@@ -131,10 +131,10 @@ impl Progress {
     }
 
     fn text(&self) -> Vec<String> {
-        let claude = read::usage(&self.board);
-        let pace = crate::paceview::PaceView::of(&self.board);
-        let step = crate::sources::Sources::in_use(&read::settings(&self.board));
-        let needs = match &read::waiting(&self.board).needs {
+        let claude = Snapshot::usage_of(&self.board);
+        let pace = Snapshot::pace_of(&self.board);
+        let step = crate::sources::Sources::in_use(&Snapshot::settings_of(&self.board));
+        let needs = match &Snapshot::waiting_of(&self.board).needs {
             Ok(needs) => Lines::asked(needs),
             Err(why) => vec![format!("  unknown needs: {why}")],
         };
@@ -175,11 +175,11 @@ impl Progress {
     }
 
     fn queue(&self, key: &str) -> Value {
-        json!({"count": read::queue(&self.board, key).rows.len()})
+        json!({"count": Snapshot::queue_of(&self.board, key).rows.len()})
     }
 
     fn block(&self, key: &str) -> Value {
-        match read::runner(&self.board, key) {
+        match Snapshot::runner_of(&self.board, key) {
             Ok(Runner {
                 running,
                 stopped: s,
@@ -201,7 +201,7 @@ impl Progress {
             .as_ref()
             .ok()
             .and_then(Option::as_ref);
-        let runner = read::runner(&self.board, "tools").ok().map(|run| {
+        let runner = Snapshot::runner_of(&self.board, "tools").ok().map(|run| {
             let state = format!("{:?}", run.state).to_lowercase();
             let item = if run.state == State::Building { record.map_or(String::new(), |f| f.item.clone()) } else { String::new() };
             json!({"running": run.running, "state": state, "item": item, "stopped": Progress::stopped(run.stopped.as_ref())})
@@ -216,8 +216,11 @@ impl Progress {
     fn stuck(&self) -> Value {
         let r = &self.board;
         let mut rows = r["stuck"].as_array().cloned().unwrap_or_default();
-        let off = matches!(read::watchdog(r).running, Ok(false)) && !self.more.watchdog_restarting;
-        if off && read::runner(r, "queue").is_ok_and(|x| x.running) && read::holds(r).stop.is_none()
+        let off =
+            matches!(Snapshot::of(r).watchdog.running, Ok(false)) && !self.more.watchdog_restarting;
+        if off
+            && Snapshot::runner_of(r, "queue").is_ok_and(|x| x.running)
+            && Snapshot::holds_of(r).stop.is_none()
         {
             rows.push(json!({"key": "watchdog-off", "tone": "warning", "what": "the watchdog is not running", "since": ""}));
         }

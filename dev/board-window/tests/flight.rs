@@ -1049,8 +1049,8 @@ fn a_shipped_card_keeps_plan_done_after_its_lane_went_on() {
     );
 }
 
-fn lane_with_queue_row(item: &str) -> prw_dev::read::Lane {
-    let mut l = prw_dev::read::lanes(&common::saved())
+fn lane_with_queue_row(item: &str) -> prw_dev::snapshot::Lane {
+    let mut l = prw_dev::snapshot::Snapshot::lanes_of(&common::saved())
         .into_iter()
         .find(|l| l.key == "queue")
         .unwrap();

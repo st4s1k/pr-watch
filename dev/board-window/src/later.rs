@@ -1,7 +1,7 @@
 use crate::cards::{part, Head};
 use crate::lane::Lanes;
-use crate::read::{folder, Lane};
 use crate::run::cmd;
+use crate::snapshot::{Lane, Snapshot};
 use crate::tables::{col, table, Cell, Col, Row, Table};
 use crate::Board;
 use eframe::egui::Ui;
@@ -61,7 +61,7 @@ impl LaterPart {
                     columns: &LATER,
                     actions: &[(Icon::Unpark, "Queue it")],
                     act: &|_, row| match id_of(&row.title) {
-                        Some(id) => cmd(&["queuedir", "queue-it", folder(l.key), &id]),
+                        Some(id) => cmd(&["queuedir", "queue-it", Snapshot::folder(l.key), &id]),
                         None => vec![],
                     },
                     menu: &[],

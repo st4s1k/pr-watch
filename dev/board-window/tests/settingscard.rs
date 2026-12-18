@@ -305,7 +305,7 @@ fn source_pickers_default_to_in_use_show_notes_and_keep_a_user_pick() {
     assert_eq!(combo_value(&h, BY_SIZE_SOURCE), "Claude subscription");
 
     let r2 = with_sources(true, true, &[]);
-    h.state_mut().read = r2.into();
+    h.state_mut().snap = std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(&r2));
     settle(&mut h);
     assert_eq!(
         combo_value(&h, BY_SIZE_SOURCE),

@@ -4,8 +4,8 @@ use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
 use crate::parts::record;
 use crate::paths::Paths;
-use crate::read::{list, num, point, points};
 use crate::reader::usage::Usage;
+use crate::snapshot::Snapshot;
 use crate::usage::{money, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
 use crate::whole::Whole;
@@ -167,8 +167,8 @@ impl WeekChart {
             })
         });
         Some(SpendBand {
-            base: points(&v["base"]),
-            top: points(&v["top"]),
+            base: Snapshot::points(&v["base"]),
+            top: Snapshot::points(&v["top"]),
             label: v["label"].as_str().unwrap_or_default().to_string(),
             end,
         })
@@ -176,27 +176,35 @@ impl WeekChart {
 
     pub fn staircase(u: &Usage) -> Vec<[f64; 2]> {
         if u.gate.follow_line && u.follow.is_some() {
-            return points(&Self::chart(u)["week_line"]);
+            return Snapshot::points(&Self::chart(u)["week_line"]);
         }
-        list(&Self::chart(u)["steps"])
+        Snapshot::list(&Self::chart(u)["steps"])
             .iter()
-            .flat_map(|s| [[num(s, "from"), num(s, "y")], [num(s, "to"), num(s, "y")]])
+            .flat_map(|s| {
+                [
+                    [Snapshot::num(s, "from"), Snapshot::num(s, "y")],
+                    [Snapshot::num(s, "to"), Snapshot::num(s, "y")],
+                ]
+            })
             .collect()
     }
 
     pub fn allowed_piece(u: &Usage) -> Option<[[f64; 2]; 2]> {
-        let day = list(&Self::chart(u)["days"])
+        let day = Snapshot::list(&Self::chart(u)["days"])
             .iter()
             .find(|d| d["today"].as_bool() == Some(true))?;
-        let (start, end) = (point(&day["allowed"][0])?, point(&day["allowed"][1])?);
-        let base = num(day, "base");
+        let (start, end) = (
+            Snapshot::point(&day["allowed"][0])?,
+            Snapshot::point(&day["allowed"][1])?,
+        );
+        let base = Snapshot::num(day, "base");
         Some([[start[0], base], [end[0], base + end[1]]])
     }
 
     fn day_at(u: &Usage, x: f64) -> Option<&Value> {
-        list(&Self::chart(u)["days"])
+        Snapshot::list(&Self::chart(u)["days"])
             .iter()
-            .find(|d| x >= num(d, "from") && x < num(d, "to").min(100.0))
+            .find(|d| x >= Snapshot::num(d, "from") && x < Snapshot::num(d, "to").min(100.0))
     }
 
     pub fn day_name(u: &Usage, day: &Value) -> String {
@@ -210,7 +218,7 @@ impl WeekChart {
                     .to_string();
             }
         }
-        let d = Whole::of(((num(day, "from") + 0.01) / DAY_X).floor());
+        let d = Whole::of(((Snapshot::num(day, "from") + 0.01) / DAY_X).floor());
         WeekAxis::date(u.pace_line.as_ref().map_or("", |l| l.from.as_str()), d)
     }
 
@@ -231,25 +239,28 @@ impl WeekChart {
             top: Limits::top(u),
             week_colour: UsageCard::tone(u).colour(t),
             day_marks: Self::marks(u),
-            lit_day: lit
-                .as_ref()
-                .map(|d| [num(d, "from").max(0.0), num(d, "to").min(100.0)]),
+            lit_day: lit.as_ref().map(|d| {
+                [
+                    Snapshot::num(d, "from").max(0.0),
+                    Snapshot::num(d, "to").min(100.0),
+                ]
+            }),
             staircase: Self::staircase(u),
             plan_lines: vec![],
-            week_line: points(&chart["week_line"]),
+            week_line: Snapshot::points(&chart["week_line"]),
             quiet_from: limits["quiet"].as_f64(),
             free_at: None,
-            pause_line: points(&limits["pause"]),
-            go_on_line: points(&limits["go_on"]),
+            pause_line: Snapshot::points(&limits["pause"]),
+            go_on_line: Snapshot::points(&limits["go_on"]),
             spend: Self::spend_band(&limits["spend"]),
-            ring: point(&limits["ring"]),
+            ring: Snapshot::point(&limits["ring"]),
             extra,
             extra_label,
             allowed: Self::allowed_piece(u),
             prwatch: Self::series(u, "prwatch"),
             builds: Self::series(u, "builds"),
             used: Self::series(u, "points"),
-            ahead: points(&chart["zig"]),
+            ahead: Snapshot::points(&chart["zig"]),
             wait_dot: None,
             run_out: Self::runs_out(u).map(|x| RunOut {
                 x,
@@ -266,8 +277,8 @@ impl WeekChart {
         let was = ui
             .ctx()
             .data(|d| d.get_temp::<f64>(Self::lit_id()))
-            .and_then(|x| Self::day_at(u, x).map(|d| num(d, "start")));
-        let is = hovered.and_then(|x| Self::day_at(u, x).map(|d| num(d, "start")));
+            .and_then(|x| Self::day_at(u, x).map(|d| Snapshot::num(d, "start")));
+        let is = hovered.and_then(|x| Self::day_at(u, x).map(|d| Snapshot::num(d, "start")));
         ui.ctx().data_mut(|d| match hovered {
             Some(x) => {
                 d.insert_temp(Self::lit_id(), x);
@@ -396,7 +407,7 @@ impl WeekChart {
     fn limit_rows(u: &Usage, x: f64, tok: &Palette) -> Vec<(&'static str, String, egui::Color32)> {
         let (l, g) = (&u.chart["limits"], &u.gate);
         let at = |key: &str| {
-            Some(points(&l[key])).filter(|p| {
+            Some(Snapshot::points(&l[key])).filter(|p| {
                 p.first()
                     .zip(p.last())
                     .is_some_and(|(a, b)| a[0] <= x && x <= b[0])
@@ -439,7 +450,7 @@ impl WeekChart {
                 tok.muted,
             ));
         }
-        if let Some(ring) = point(&l["ring"]) {
+        if let Some(ring) = Snapshot::point(&l["ring"]) {
             rows.push(("Builds go on", Self::when(u, ring[0]), tok.green));
         }
         rows
@@ -449,9 +460,9 @@ impl WeekChart {
         let t = theme::tokens(ui.ctx());
         let used = d["who"]["total"]["all"]
             .as_f64()
-            .or_else(|| points(&d["used"]).last().map(|p| p[1]))
+            .or_else(|| Snapshot::points(&d["used"]).last().map(|p| p[1]))
             .unwrap_or(0.0);
-        let allowed = point(&d["allowed"][1]).map_or(0.0, |p| p[1]);
+        let allowed = Snapshot::point(&d["allowed"][1]).map_or(0.0, |p| p[1]);
         let (diff, over) = ((used - allowed).abs(), used > allowed);
         ui.label(
             RichText::new(Self::day_name(u, d))
@@ -497,7 +508,7 @@ impl WeekChart {
                             ui.label(RichText::new(name).font(regular(SMALL)).color(t.muted));
                         });
                         ui.label(
-                            RichText::new(format!("{:.1} %", num(total, key)))
+                            RichText::new(format!("{:.1} %", Snapshot::num(total, key)))
                                 .font(semibold(SMALL))
                                 .color(t.text),
                         );

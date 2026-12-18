@@ -3,8 +3,6 @@ use crate::cmds::usage::gate::GateRun;
 use crate::controls::Controls;
 use crate::fivehour::FiveHour;
 use crate::gatewords::GateWords;
-use crate::paceview::PaceView;
-use crate::read::{next_build, quota as quota_of, usage as usage_of};
 use crate::reader::gaterule::{Mode, MODES};
 use crate::reader::quota::{Quota, Span};
 use crate::reader::settings::Settings;
@@ -133,19 +131,13 @@ impl UsageCard {
     }
 
     pub fn usage(ui: &mut Ui, b: &mut Board) {
-        let s = crate::read::settings(&b.read);
-        let u = usage_of(&b.read);
-        let q = quota_of(&b.read);
-        let step = Sources::in_use(&s);
+        let step = Sources::in_use(&b.snap.settings);
+        let facts = Self::head_facts(&b.snap.usage, step, b.snap.quota.as_ref().as_ref());
         crate::cards::section(
             ui,
             b,
             true,
-            &crate::cards::Head::new("USAGE", "Usage").facts(Self::head_facts(
-                &u,
-                step,
-                q.as_ref(),
-            )),
+            &crate::cards::Head::new("USAGE", "Usage").facts(facts),
             |_, _| {},
             Self::body,
         );
@@ -172,23 +164,24 @@ impl UsageCard {
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let tok = theme::tokens(ui.ctx());
-        let claude = usage_of(&b.read);
-        let u = PaceView::of(&b.read);
-        let s = crate::read::settings(&b.read);
-        let q = quota_of(&b.read);
-        let pinned = Sources::effective_pinned(b, &s);
-        let step = pinned.unwrap_or_else(|| Sources::in_use(&s));
+        let snap = std::sync::Arc::clone(&b.snap);
+        let claude = &snap.usage;
+        let u = snap.pace_usage();
+        let s = &snap.settings;
+        let q = snap.quota.as_ref().as_ref();
+        let pinned = Sources::effective_pinned(b, s);
+        let step = pinned.unwrap_or_else(|| Sources::in_use(s));
         let pool = u.pool;
-        Self::use_row(ui, b, &s, step, pinned);
+        Self::use_row(ui, b, s, step, pinned);
         if step.is_api() {
-            Self::api_figures(ui, step, &claude);
+            Self::api_figures(ui, step, claude);
             let mut rows = Vec::new();
             if s.on.is_on(Step::Subscription) {
-                rows.push(Self::claude_row(&claude, tok));
+                rows.push(Self::claude_row(claude, tok));
             }
-            rows.extend(Self::agy_rows_except(s.on, q.as_ref(), None, tok));
+            rows.extend(Self::agy_rows_except(s.on, q, None, tok));
             rows.extend(Self::source_rows(
-                &claude,
+                claude,
                 false,
                 step != Step::Api && s.on.is_on(Step::Api),
                 tok,
@@ -196,9 +189,9 @@ impl UsageCard {
             Self::sources(ui, &rows);
             return;
         }
-        Self::figures(ui, &u);
+        Self::figures(ui, u);
         split(ui);
-        let five = FiveHour::of(&u, &WeekChart::zone(&u));
+        let five = FiveHour::of(u, &WeekChart::zone(u));
         let has_5h = five.is_some();
         if !has_5h && b.picks.get("chart").is_some_and(|p| p == "5h") {
             b.picks.insert("chart".into(), "Week".into());
@@ -213,39 +206,39 @@ impl UsageCard {
             ui.label(RichText::new(why).color(tok.red));
         }
         if u.series.is_err() || blank {
-            ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
+            ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, u));
         } else if view == "5h" {
             if let Some(fh) = &five {
                 ui.horizontal_wrapped(|ui| {
                     Self::chart_pick(ui, b, true);
-                    Self::mode_pick(ui, b, &u);
+                    Self::mode_pick(ui, b, u);
                 });
                 fh.show(ui);
             }
         } else if view == "Day" {
-            crate::dayview::DayView::day(ui, b, &u);
+            crate::dayview::DayView::day(ui, b, u);
         } else {
             ui.horizontal_wrapped(|ui| {
                 Self::chart_pick(ui, b, has_5h);
-                Self::mode_pick(ui, b, &u);
-                legend(ui, &WeekChart::legend(&u, tok));
+                Self::mode_pick(ui, b, u);
+                legend(ui, &WeekChart::legend(u, tok));
             });
-            WeekChart::week(ui, b, &u);
+            WeekChart::week(ui, b, u);
         }
         let mut rows = Vec::new();
         if step != Step::Subscription && s.on.is_on(Step::Subscription) {
-            rows.push(Self::claude_row(&claude, tok));
+            rows.push(Self::claude_row(claude, tok));
         }
-        rows.extend(Self::agy_rows_except(s.on, q.as_ref(), pool, tok));
+        rows.extend(Self::agy_rows_except(s.on, q, pool, tok));
         rows.extend(Self::source_rows(
-            &claude,
+            claude,
             step == Step::Subscription,
             step != Step::Api && s.on.is_on(Step::Api),
             tok,
         ));
         Self::sources(ui, &rows);
         split(ui);
-        Self::gate(ui, b, &u);
+        Self::gate(ui, b, u);
     }
 
     pub fn claude_row(u: &Usage, t: &Palette) -> SourceRow {
@@ -686,7 +679,7 @@ impl UsageCard {
         let t = theme::tokens(ui.ctx());
         let tz = TimeZone::system();
         let mode = u.gate.mode;
-        let next = next_build(&b.read);
+        let next = b.snap.next_build();
         if !next.is_empty() {
             ui.label(RichText::new(format!("Next build about {next}.")).color(t.muted));
         }

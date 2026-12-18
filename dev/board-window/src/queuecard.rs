@@ -5,11 +5,11 @@ use crate::links::Links;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::queue::pictures;
-use crate::read::{gate_wait, holds, Lane};
 use crate::reader::estimate::Estimate;
 use crate::reader::items::{Kind, Priority, Size};
 use crate::reader::queue::QueueRow;
 use crate::rowmenu::PRIORITY;
+use crate::snapshot::{Lane, Snapshot};
 use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
 use crate::Board;
 use eframe::egui::Ui;
@@ -91,9 +91,9 @@ impl QueueCard {
         if !l.queue.bad.is_empty() {
             facts.push(fact(l.queue.bad.len(), "not read", Tone::Red));
         }
-        let (wait, yours) = (gate_wait(l), LaneCmd::pause_at(l, &b.read, &next));
+        let (wait, yours) = (Snapshot::gate_wait(l), LaneCmd::pause_at(l, &b.snap, &next));
         let ids: Vec<&str> = next.iter().map(|x| x.id.as_str()).collect();
-        let held = holds(&b.read);
+        let held = &b.snap.holds;
         let left_out = held.left_out(l.key, &ids);
         let here_why = held.here_why(l.key).to_string();
         let first = Self::gate_row(&next);

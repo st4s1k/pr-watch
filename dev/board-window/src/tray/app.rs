@@ -1,8 +1,8 @@
 use super::icon;
 use super::menu::{Entry, Look, Press, Shown};
 use crate::reader::Kept;
+use crate::snapshot::Snapshot;
 use objc2_foundation::NSString;
-use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -35,7 +35,7 @@ pub fn run(tools: PathBuf) -> i32 {
     let mut app = App {
         tools,
         kept: Kept::default(),
-        read: Value::Null,
+        snap: Arc::new(Snapshot::empty()),
         shown: None,
         tray: None,
         looked: None,
@@ -48,7 +48,7 @@ pub fn run(tools: PathBuf) -> i32 {
 struct App {
     tools: PathBuf,
     kept: Kept,
-    read: Value,
+    snap: Arc<Snapshot>,
     shown: Option<Shown>,
     tray: Option<TrayIcon>,
     looked: Option<Instant>,
@@ -73,10 +73,10 @@ impl App {
 
     fn refresh(&mut self) {
         self.revive();
-        if let Ok(read) = crate::live::read(&self.tools, &mut self.kept) {
-            self.read = read;
+        if let Ok(snap) = crate::live::read(&self.tools, &mut self.kept) {
+            self.snap = snap;
         }
-        let now = Shown::of(&self.read);
+        let now = Shown::of(&self.snap);
         if self.shown.as_ref() == Some(&now) {
             return;
         }
@@ -114,7 +114,7 @@ impl App {
     }
 
     fn call(&self, press: Press) {
-        let (tools, calls) = (self.tools.clone(), press.calls(&self.read));
+        let (tools, calls) = (self.tools.clone(), press.calls(&self.snap));
         std::thread::spawn(move || {
             for call in calls {
                 if let Err(e) =
@@ -127,7 +127,7 @@ impl App {
     }
 
     fn confirm_stop_now(&self, button: &str) -> bool {
-        let (title, lines) = crate::runners::stop_now_words(&self.read);
+        let (title, lines) = crate::runners::stop_now_words(&self.snap);
         let answer = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Warning)
             .set_title(title)
@@ -141,7 +141,7 @@ impl App {
     }
 
     fn quit(&mut self, event_loop: &ActiveEventLoop) {
-        if Shown::of(&self.read).runs {
+        if Shown::of(&self.snap).runs {
             if !self.confirm_stop_now("Stop all and quit") {
                 return;
             }

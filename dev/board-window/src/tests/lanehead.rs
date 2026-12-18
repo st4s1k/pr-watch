@@ -1,5 +1,4 @@
 use super::LaneHead;
-use crate::read::Lane;
 use crate::reader::flight::{Flight, InFlight};
 use crate::reader::gateheld::GatePause;
 use crate::reader::items::{Listed, Priority};
@@ -7,9 +6,9 @@ use crate::reader::queue::QueueRow;
 use crate::reader::runner::{Runner, State};
 use crate::reader::shipping::StageState;
 use crate::reader::stages::{Stage, StageName};
+use crate::snapshot::Lane;
 use crate::Error;
 use prw_ui::theme::Tone;
-use serde_json::json;
 
 #[test]
 fn stuck_words_picks_stage_marked_stuck_over_earlier_running_stage() {
@@ -151,7 +150,7 @@ fn blocked_fact_is_zero_plain_without_tooltip_when_no_items_wait() {
         title: "Ready item".into(),
         ..QueueRow::default()
     }]);
-    let head = LaneHead::of(&lane, &json!({}));
+    let head = LaneHead::of(&lane, &crate::snapshot::Snapshot::empty());
     let blocked = head
         .facts
         .iter()
@@ -178,7 +177,7 @@ fn blocked_fact_counts_blocked_items_and_lists_their_titles_and_reasons_in_toolt
             ..QueueRow::default()
         },
     ]);
-    let head = LaneHead::of(&lane, &json!({}));
+    let head = LaneHead::of(&lane, &crate::snapshot::Snapshot::empty());
     let blocked = head
         .facts
         .iter()
@@ -216,7 +215,7 @@ fn blocked_tooltip_joins_multiple_blocked_items_with_newlines_and_skips_building
             ..QueueRow::default()
         },
     ]);
-    let head = LaneHead::of(&lane, &json!({}));
+    let head = LaneHead::of(&lane, &crate::snapshot::Snapshot::empty());
     let blocked = head
         .facts
         .iter()

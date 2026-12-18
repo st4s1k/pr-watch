@@ -59,7 +59,8 @@ impl GateAsk {
             return vec![priced.unwrap_or(Step::Subscription)];
         }
         let size = next.and_then(|row| row.size).map_or("", Size::word);
-        let steps = crate::read::settings(board).ready_steps(lane, "build", size, now);
+        let steps =
+            crate::snapshot::Snapshot::settings_of(board).ready_steps(lane, "build", size, now);
         if steps.is_empty() {
             return priced.into_iter().collect();
         }
@@ -84,7 +85,7 @@ impl GateAsk {
         claims: &Value,
         now: Timestamp,
     ) -> (Vec<String>, Option<Claim>) {
-        let Some(unit) = crate::read::usage(read)
+        let Some(unit) = crate::snapshot::Snapshot::usage_of(read)
             .week_unit
             .filter(|unit| *unit != 0.0)
         else {
@@ -212,7 +213,9 @@ impl GateAsk {
                     <[Step]>::to_vec,
                 );
                 let gate_fallback = !board["settings"].is_null()
-                    && crate::read::settings(&board).orders.gate_fallback;
+                    && crate::snapshot::Snapshot::settings_of(&board)
+                        .orders
+                        .gate_fallback;
                 let paced = if pools.is_some() {
                     chain.into_iter().filter(Step::paced).collect()
                 } else {

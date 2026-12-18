@@ -1,13 +1,12 @@
 use crate::controls::{Controls, Kind};
-use crate::read;
 use crate::reader::flight::InFlight;
 use crate::reader::runner::Runner;
 use crate::reader::shipping::StageState;
 use crate::run::Cmd;
+use crate::snapshot::Snapshot;
 use crate::{Board, Error};
 use eframe::egui::Ui;
 use prw_ui::icons::Icon;
-use serde_json::Value;
 
 pub struct NoSession;
 
@@ -39,12 +38,16 @@ impl NoSession {
         }
     }
 
-    pub fn flight_why(r: &Value, lane: &str, flight: &Result<InFlight, Error>) -> Option<String> {
-        if read::runner_session(r, lane).is_some() {
+    pub fn flight_why(
+        snap: &Snapshot,
+        lane: &str,
+        flight: &Result<InFlight, Error>,
+    ) -> Option<String> {
+        if snap.runner_session(lane).is_some() {
             return None;
         }
-        if let Some(ps) = read::sessions(r).ps {
-            return Some(ps);
+        if let Some(ps) = &snap.sessions.ps {
+            return Some(ps.clone());
         }
         if let Ok(InFlight::Item(f)) = flight {
             if let Some(s) = f.stages.iter().find(|s| s.state != StageState::Done) {
@@ -55,7 +58,7 @@ impl NoSession {
     }
 
     pub fn row_why(
-        r: &Value,
+        snap: &Snapshot,
         lane: &str,
         runner: &Result<Runner, Error>,
         building: bool,
@@ -66,6 +69,8 @@ impl NoSession {
         if !building {
             return Some("Nothing builds, so no session runs to open.".into());
         }
-        Self::flight_why(r, lane, &read::flight(r, lane))
+        let empty = Err(Error::Unread("not read".into()));
+        let flight = snap.lane(lane).map_or(&empty, |l| &l.flight);
+        Self::flight_why(snap, lane, flight)
     }
 }

@@ -1,9 +1,8 @@
 use crate::lanehead::LaneHead;
-use crate::read::Lane;
+use crate::snapshot::{Lane, Snapshot};
 use crate::widths::Widths;
 use eframe::egui::{self, Popup, PopupCloseBehavior, RichText, Ui};
 use prw_ui::theme::{regular, semibold, BODY};
-use serde_json::Value;
 
 #[derive(Debug, PartialEq)]
 pub struct Row {
@@ -20,13 +19,13 @@ pub fn since(mark: Option<&str>, today: &str) -> String {
     }
 }
 
-pub fn rows(r: &Value, lanes: &[Lane], today: &str) -> Vec<Row> {
+pub fn rows(snap: &Snapshot, lanes: &[Lane], today: &str) -> Vec<Row> {
     lanes
         .iter()
         .map(|l| Row {
             lane: l.name,
             done: l.done.as_ref().ok().map(Vec::len),
-            since: since(r["doneMarks"][l.key].as_str(), today),
+            since: since(snap.done_mark(l.key), today),
         })
         .collect()
 }
@@ -65,7 +64,7 @@ fn figure(
 }
 
 pub fn width(ui: &Ui, b: &crate::Board) -> f32 {
-    let total = LaneHead::done_total(&crate::read::lanes(&b.read));
+    let total = LaneHead::done_total(&b.snap.lanes);
     let n = total.map_or("?".to_string(), |n| n.to_string());
     Widths::text(ui.ctx(), "Done", regular(BODY))
         + Widths::text(ui.ctx(), &n, semibold(BODY))
@@ -74,8 +73,7 @@ pub fn width(ui: &Ui, b: &crate::Board) -> f32 {
 
 pub fn show(ui: &mut Ui, b: &crate::Board) {
     let t = prw_ui::theme::tokens(ui.ctx());
-    let lanes = crate::read::lanes(&b.read);
-    let (n, colour) = figure(LaneHead::done_total(&lanes), t, true);
+    let (n, colour) = figure(LaneHead::done_total(&b.snap.lanes), t, true);
     let mut atoms = egui::Atoms::new(
         RichText::new("Done")
             .font(regular(BODY))
@@ -94,7 +92,7 @@ pub fn show(ui: &mut Ui, b: &crate::Board) {
                 .striped(true)
                 .num_columns(3)
                 .show(ui, |ui| {
-                    for row in rows(&b.read, &lanes, &today) {
+                    for row in rows(&b.snap, &b.snap.lanes, &today) {
                         let (n, colour) = figure(row.done, t, false);
                         ui.label(RichText::new(row.lane).font(regular(BODY)).color(t.text));
                         ui.label(

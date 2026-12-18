@@ -341,7 +341,7 @@ fn dev_edition_pictures() {
 fn dev_tray_menu_lists_runner_rows_and_controls() {
     use prw_window::traymenu::{Choice, Entry, TrayMenu};
 
-    let shown = prw_dev::tray::menu::Shown::of(&board_fixture());
+    let shown = prw_dev::tray::menu::Shown::of(&prw_dev::snapshot::Snapshot::of(&board_fixture()));
     let menu = TrayMenu {
         answer: None,
         lost: None,
@@ -2569,15 +2569,16 @@ fn dev_tools_off_status_matches_standard_and_has_no_devboard_rows() {
 #[test]
 fn dev_tools_on_status_sums_app_and_board_counts_and_shows_both_groups() {
     let mut harness = open_with_board("dev-on-status.json");
-    let mut read = (*seeded_badge_board().read).clone();
-    read["stuck"] = json!([prw_dev::reader::stuck::StuckRow {
+    let mut snap = (*seeded_badge_board().snap).clone();
+    snap.stuck = std::sync::Arc::new(Ok(vec![prw_dev::reader::stuck::StuckRow {
         key: "stuck-1".into(),
         tone: prw_dev::reader::stuck::Tone::Error,
         what: "Build stuck".into(),
         since: String::new(),
         lane: "queue".into(),
-    }]);
-    let board = Board::new(read);
+    }]));
+    let mut board = seeded_badge_board();
+    board.snap = std::sync::Arc::new(snap);
     let (board_count, _) = prw_dev::summary(&board);
     assert!(board_count > 0);
     harness.state_mut().state.dev_panes.set_board(board);
@@ -2646,15 +2647,16 @@ fn top_bar_dev_after_pictures() {
     for (suffix, dark) in [("dark", true), ("light", false)] {
         for (tag, dev_on) in [("off", false), ("on", true)] {
             let mut h = open_with_board(&format!("after-dev-{tag}-{suffix}.json"));
-            let mut read = (*seeded_badge_board().read).clone();
-            read["stuck"] = json!([prw_dev::reader::stuck::StuckRow {
+            let mut snap = (*seeded_badge_board().snap).clone();
+            snap.stuck = std::sync::Arc::new(Ok(vec![prw_dev::reader::stuck::StuckRow {
                 key: "stuck-1".into(),
                 tone: prw_dev::reader::stuck::Tone::Error,
                 what: "Build stuck".into(),
                 since: String::new(),
                 lane: "queue".into(),
-            }]);
-            let board = Board::new(read);
+            }]));
+            let mut board = seeded_badge_board();
+            board.snap = std::sync::Arc::new(snap);
             let (board_count, _) = prw_dev::summary(&board);
             h.state_mut().state.dev_panes.set_board(board);
             h.state_mut().state.panel.answer = Some(panel.clone());

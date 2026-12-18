@@ -4,8 +4,8 @@ use crate::dayscale::DayScale;
 use crate::fivehour::{DayClip, FiveHour};
 use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
-use crate::read::{list, num, point, points};
 use crate::reader::usage::Usage;
+use crate::snapshot::Snapshot;
 use crate::usage::{legend, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
@@ -38,7 +38,7 @@ pub struct DayView;
 
 impl DayView {
     pub fn start(d: &Value) -> i64 {
-        Whole::of(num(d, "start"))
+        Whole::of(Snapshot::num(d, "start"))
     }
 
     fn start_hour(u: &Usage, d: &Value) -> usize {
@@ -57,7 +57,7 @@ impl DayView {
 
     pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
         let tok = theme::tokens(ui.ctx());
-        let days = list(&u.chart["days"]).to_vec();
+        let days = Snapshot::list(&u.chart["days"]).to_vec();
         let at = days
             .iter()
             .position(|d| b.day == Some(Self::start(d)))
@@ -70,9 +70,13 @@ impl DayView {
         };
         let d = &days[i];
         let five = FiveHour::of(u, &WeekChart::zone(u));
-        let clip = five
-            .as_ref()
-            .and_then(|fh| fh.day_clip(Self::start(d), num(d, "from"), num(d, "to")));
+        let clip = five.as_ref().and_then(|fh| {
+            fh.day_clip(
+                Self::start(d),
+                Snapshot::num(d, "from"),
+                Snapshot::num(d, "to"),
+            )
+        });
         Self::nav(ui, b, u, &days, i, five.is_some());
         ui.horizontal_wrapped(|ui| {
             let mut marks: Vec<Swatch> = if d["who"].is_object() {
@@ -96,11 +100,17 @@ impl DayView {
                     UsageCard::tone(u).colour(tok).gamma_multiply(0.8),
                 ));
             }
-            let high = num(d, "high");
-            if !DayScale::runs(&points(&d["extra"]), num(d, "floor"), high).is_empty() {
+            let high = Snapshot::num(d, "high");
+            if !DayScale::runs(
+                &Snapshot::points(&d["extra"]),
+                Snapshot::num(d, "floor"),
+                high,
+            )
+            .is_empty()
+            {
                 marks.push(Swatch::line(WeekChart::extra_name(u), tok.violet));
             }
-            if !DayScale::runs(&DayScale::steps(d), num(d, "floor"), high).is_empty() {
+            if !DayScale::runs(&DayScale::steps(d), Snapshot::num(d, "floor"), high).is_empty() {
                 marks.push(Swatch::dashed("Builds stop", tok.red));
             }
             legend(ui, &marks);
@@ -123,7 +133,12 @@ impl DayView {
 
     pub fn has_week_from_now(d: &Value) -> bool {
         d["today"].as_bool() == Some(true)
-            && !DayScale::runs(&points(&d["zig"]), num(d, "floor"), num(d, "high")).is_empty()
+            && !DayScale::runs(
+                &Snapshot::points(&d["zig"]),
+                Snapshot::num(d, "floor"),
+                Snapshot::num(d, "high"),
+            )
+            .is_empty()
     }
 
     pub fn calendar_under(u: &Usage, d: &Value) -> Option<String> {
@@ -199,7 +214,7 @@ impl DayView {
     fn pace(ui: &mut Ui, u: &Usage, d: &Value) {
         let t = theme::tokens(ui.ctx());
         let end = format!("{}:00", Self::hour(u, d, 0));
-        let words = match point(&d["cross"]) {
+        let words = match Snapshot::point(&d["cross"]) {
             Some(_) => "At this week's pace, the week runs out within this day.".to_string(),
             None => format!("At this week's pace, the week lasts past {end}, this day's end."),
         };
@@ -212,7 +227,7 @@ impl DayView {
         if !r.is_object() {
             return;
         }
-        let cost = num(r, "cost") + num(r, "running");
+        let cost = Snapshot::num(r, "cost") + Snapshot::num(r, "running");
         let took = match r["minutes"].as_f64() {
             Some(m) => format!(" and {m:.0}\u{a0}min"),
             None => String::new(),
@@ -264,20 +279,26 @@ impl DayView {
                             ui.label(RichText::new(name).color(t.muted));
                         });
                         ui.label(
-                            RichText::new(format!("{:.1} %", num(total, key)))
+                            RichText::new(format!("{:.1} %", Snapshot::num(total, key)))
                                 .font(semibold(BODY))
                                 .color(t.text),
                         );
-                        ui.label(RichText::new(format!("{:.1} %", num(most, key))).color(t.muted));
+                        ui.label(
+                            RichText::new(format!("{:.1} %", Snapshot::num(most, key)))
+                                .color(t.muted),
+                        );
                         ui.end_row();
                     }
                     ui.label(RichText::new("All").color(t.muted));
                     ui.label(
-                        RichText::new(format!("{:.1} %", num(total, "all")))
+                        RichText::new(format!("{:.1} %", Snapshot::num(total, "all")))
                             .font(semibold(BODY))
                             .color(t.text),
                     );
-                    ui.label(RichText::new(format!("{:.1} %", num(most, "all"))).color(t.muted));
+                    ui.label(
+                        RichText::new(format!("{:.1} %", Snapshot::num(most, "all")))
+                            .color(t.muted),
+                    );
                     ui.end_row();
                     if let Some(back) = d["who"]["gave_back"].as_f64() {
                         ui.label(RichText::new("Resets gave back").color(t.faint));
@@ -286,10 +307,10 @@ impl DayView {
                     }
                 });
         }
-        let (from, to) = (num(d, "from"), num(d, "to"));
-        let allowed = point(&d["allowed"][1]).map_or(0.0, |p| p[1]);
+        let (from, to) = (Snapshot::num(d, "from"), Snapshot::num(d, "to"));
+        let allowed = Snapshot::point(&d["allowed"][1]).map_or(0.0, |p| p[1]);
         let days = ((100.0 - from) / (to - from).max(1e-9)).round();
-        let left = 100.0 - num(d, "base");
+        let left = 100.0 - Snapshot::num(d, "base");
         ui.label(
             RichText::new(format!(
                 "The week allowed {allowed:.1}\u{a0}% that day: {left:.1}\u{a0}% left over {days:.0} days."
@@ -300,7 +321,7 @@ impl DayView {
 
     pub fn hover(ui: &mut Ui, u: &Usage, d: &Value, h: usize) {
         let t = theme::tokens(ui.ctx());
-        let row = &list(&d["who"]["hours"])
+        let row = &Snapshot::list(&d["who"]["hours"])
             .get(h)
             .cloned()
             .unwrap_or(Value::Null);
@@ -323,7 +344,7 @@ impl DayView {
                         ui.label(RichText::new(name).font(regular(SMALL)).color(t.muted));
                     });
                     ui.label(
-                        RichText::new(format!("{:.2} %", num(row, key)))
+                        RichText::new(format!("{:.2} %", Snapshot::num(row, key)))
                             .font(semibold(SMALL))
                             .color(t.text),
                     );
@@ -331,7 +352,7 @@ impl DayView {
                 }
                 ui.label(RichText::new("All").font(regular(SMALL)).color(t.muted));
                 ui.label(
-                    RichText::new(format!("{:.2} %", num(row, "all")))
+                    RichText::new(format!("{:.2} %", Snapshot::num(row, "all")))
                         .font(semibold(SMALL))
                         .color(t.text),
                 );
@@ -342,27 +363,31 @@ impl DayView {
     #[cfg(test)]
     fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
         let five = FiveHour::of(u, &WeekChart::zone(u));
-        let clip = five
-            .as_ref()
-            .and_then(|fh| fh.day_clip(Self::start(d), num(d, "from"), num(d, "to")));
+        let clip = five.as_ref().and_then(|fh| {
+            fh.day_clip(
+                Self::start(d),
+                Snapshot::num(d, "from"),
+                Snapshot::num(d, "to"),
+            )
+        });
         Self::chart_with(ui, u, d, five.as_ref().zip(clip));
     }
 
     fn chart_with(ui: &mut Ui, u: &Usage, d: &Value, active_5h: Option<(&FiveHour, DayClip)>) {
         let t = theme::tokens(ui.ctx());
-        let (from, to) = (num(d, "from"), num(d, "to"));
-        let high = num(d, "high").max(1.0);
+        let (from, to) = (Snapshot::num(d, "from"), Snapshot::num(d, "to"));
+        let high = Snapshot::num(d, "high").max(1.0);
         let hour_x = (to - from) / 24.0;
-        let base = num(d, "base");
+        let base = Snapshot::num(d, "base");
         let top = DayScale::hundred(base, high);
-        let floor = num(d, "floor");
+        let floor = Snapshot::num(d, "floor");
         let marks = DayScale::y_marks(base, floor, high);
         let labels = marks.clone();
         let tall = high - floor;
         let strip = tall * STRIP;
         let foot = floor - (strip + tall * 0.04);
         let week = UsageCard::tone(u).colour(t);
-        let used = points(&d["used"]);
+        let used = Snapshot::points(&d["used"]);
         let today = d["today"].as_bool() == Some(true);
         let start_h = Self::start_hour(u, d);
         ui.visuals_mut().override_text_color = Some(t.faint);
@@ -436,7 +461,7 @@ impl DayView {
                         ("prwatch", t.prwatch),
                         ("builds", t.builds),
                     ] {
-                        let band = points(&d["who"]["bands"][key]);
+                        let band = Snapshot::points(&d["who"]["bands"][key]);
                         Area::under(p, &band, floor, colour, 0.85);
                         for run in DayScale::runs(&band, floor, high) {
                             p.line(line(run).color(t.bg).width(1.0));
@@ -445,8 +470,8 @@ impl DayView {
                     Self::hours(p, t, d, from, hour_x, foot, strip);
                 }
                 for (path, colour, dashed) in [
-                    (points(&d["calendar"]), t.faint, false),
-                    (points(&d["allowed"]), t.muted, true),
+                    (Snapshot::points(&d["calendar"]), t.faint, false),
+                    (Snapshot::points(&d["allowed"]), t.muted, true),
                 ] {
                     for run in DayScale::runs(&path, floor, high) {
                         p.line(line(run.clone()).color(t.bg).width(4.0));
@@ -467,7 +492,7 @@ impl DayView {
                             .style(LineStyle::Dashed { length: 4.0 }),
                     );
                 }
-                for run in DayScale::runs(&points(&d["zig"]), floor, high) {
+                for run in DayScale::runs(&Snapshot::points(&d["zig"]), floor, high) {
                     p.line(
                         line(run)
                             .color(week.gamma_multiply(0.8))
@@ -485,7 +510,7 @@ impl DayView {
                 }
                 {
                     let (key, colour) = ("cross", week);
-                    if let Some(at) = point(&d[key]) {
+                    if let Some(at) = Snapshot::point(&d[key]) {
                         p.vline(
                             VLine::new("", at[0])
                                 .color(colour.gamma_multiply(0.7))
@@ -501,7 +526,7 @@ impl DayView {
                         );
                     }
                 }
-                for run in DayScale::runs(&points(&d["extra"]), floor, high) {
+                for run in DayScale::runs(&Snapshot::points(&d["extra"]), floor, high) {
                     p.line(line(run).color(t.violet).width(2.0));
                 }
                 p.line(line(used.clone()).color(week).width(2.0));
@@ -570,11 +595,15 @@ impl DayView {
         foot: f64,
         strip: f64,
     ) {
-        let rows = list(&d["who"]["hours"]);
+        let rows = Snapshot::list(&d["who"]["hours"]);
         let w = who(t);
         let most = rows
             .iter()
-            .map(|h| w.iter().map(|(_, key, _)| num(h, key)).sum::<f64>())
+            .map(|h| {
+                w.iter()
+                    .map(|(_, key, _)| Snapshot::num(h, key))
+                    .sum::<f64>()
+            })
             .fold(1e-9, f64::max);
         let mut base = vec![foot; rows.len()];
         for (name, key, colour) in w {
@@ -582,7 +611,7 @@ impl DayView {
                 .iter()
                 .enumerate()
                 .map(|(n, h)| {
-                    let tall = num(h, key) / most * strip;
+                    let tall = Snapshot::num(h, key) / most * strip;
                     let bar =
                         Bar::new(from + (n.to_f64().unwrap_or_default() + 0.5) * hour_x, tall)
                             .width(hour_x * 0.8)
@@ -608,7 +637,11 @@ impl DayView {
         if !room.is_object() {
             return;
         }
-        let ([x, y], running, cost) = (now, num(room, "running"), num(room, "cost"));
+        let ([x, y], running, cost) = (
+            now,
+            Snapshot::num(room, "running"),
+            Snapshot::num(room, "cost"),
+        );
         let fits = room["fits"].as_bool() == Some(true);
         let bar = |a: f64, b: f64| {
             Line::new("", PlotPoints::from(vec![[x, a], [x, b]]))
@@ -617,7 +650,7 @@ impl DayView {
         };
         plot.line(bar(y, y + running).color(week.gamma_multiply(0.7)));
         plot.line(bar(y + running, y + running + cost).color(if fits { t.green } else { t.red }));
-        if let Some(ring) = point(&day["ring"]) {
+        if let Some(ring) = Snapshot::point(&day["ring"]) {
             plot.line(
                 Line::new("", PlotPoints::from(vec![[x, y + running + cost], ring]))
                     .color(t.red)

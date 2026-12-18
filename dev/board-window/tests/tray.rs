@@ -1,9 +1,9 @@
 use crate::common;
 use common::saved;
 use prw_dev::lanehead::LaneHead;
-use prw_dev::read::lanes;
 use prw_dev::reader::holds::{At, By, Holds, How, Pause, Stop};
 use prw_dev::rowstate::LANES;
+use prw_dev::snapshot::Snapshot;
 #[cfg(target_os = "macos")]
 use prw_dev::tray::app::AUTOSAVE_NAME;
 #[cfg(target_os = "macos")]
@@ -51,7 +51,7 @@ fn top_pause(r: &mut Value) {
 
 #[test]
 fn all_running_gives_pause_all_and_stop_all() {
-    let s = Shown::of(&world(true));
+    let s = Shown::of(&Snapshot::of(&world(true)));
     assert!(s.runs && !s.all_paused);
     assert_eq!(s.look, Look::Lit);
     let menu = s.entries();
@@ -79,10 +79,11 @@ fn all_running_gives_pause_all_and_stop_all() {
 fn all_paused_gives_resume_all() {
     let mut r = world(true);
     top_pause(&mut r);
-    let s = Shown::of(&r);
+    let snap = Snapshot::of(&r);
+    let s = Shown::of(&snap);
     assert!(s.all_paused);
     assert_eq!(s.look, Look::Paused);
-    assert_eq!(Press::ResumeAll.calls(&r), [["resume"]]);
+    assert_eq!(Press::ResumeAll.calls(&snap), [["resume"]]);
     assert!(s
         .entries()
         .contains(&Entry::Item(Press::ResumeAll, "Resume all", true)));
@@ -100,7 +101,7 @@ fn nothing_running_gives_start_all_and_quit() {
         }),
         ..Holds::default()
     });
-    let s = Shown::of(&r);
+    let s = Shown::of(&Snapshot::of(&r));
     assert!(!s.runs);
     assert_eq!(s.look, Look::Dim);
     let menu = s.entries();
@@ -124,7 +125,7 @@ fn nothing_running_gives_start_all_and_quit() {
 
 #[test]
 fn each_press_calls_the_cards_words() {
-    let r = world(true);
+    let r = Snapshot::of(&world(true));
     assert_eq!(Press::PauseAll.calls(&r), [["pause"]]);
     assert_eq!(Press::StopAfter.calls(&r), [["stop-all", "after"]]);
     assert_eq!(Press::StartAll.calls(&r), [["start"]]);
@@ -143,14 +144,14 @@ fn each_press_calls_the_cards_words() {
         .iter()
         .map(|l| vec!["resume".to_string(), l.to_string()])
         .collect();
-    assert_eq!(Press::ResumeAll.calls(&own), want);
+    assert_eq!(Press::ResumeAll.calls(&Snapshot::of(&own)), want);
 }
 
 #[test]
 fn a_row_is_the_lane_heads_words() {
-    let r = world(true);
-    let bugs = lanes(&r).into_iter().find(|l| l.key == "bugs").unwrap();
-    let pill = LaneHead::of(&bugs, &r).pill.unwrap().0;
+    let r = Snapshot::of(&world(true));
+    let bugs = r.lanes.iter().find(|l| l.key == "bugs").unwrap();
+    let pill = LaneHead::of(bugs, &r).pill.unwrap().0;
     assert!(
         Shown::of(&r).rows.contains(&format!("App bugs · {pill}")),
         "{:?}",
@@ -158,6 +159,7 @@ fn a_row_is_the_lane_heads_words() {
     );
     let mut down = world(true);
     down["runners"]["bugs"] = runner(false);
+    let down = Snapshot::of(&down);
     assert!(
         Shown::of(&down)
             .rows
@@ -169,7 +171,7 @@ fn a_row_is_the_lane_heads_words() {
 
 #[test]
 fn runners_stopped_one_by_one_still_offer_stop_all() {
-    let s = Shown::of(&world(false));
+    let s = Shown::of(&Snapshot::of(&world(false)));
     assert!(s.runs);
 }
 

@@ -7,7 +7,7 @@ use crate::reader::releases::{self, Release};
 use crate::reader::tools::{self, Record};
 use crate::reader::{ship::ShipTimes, stuck, Kept, Moment};
 use crate::ship::cicheck::{CiUnavailable, UNAVAILABLE_FILE, UNAVAILABLE_LIMIT};
-use crate::{read, Error};
+use crate::{snapshot::Snapshot, Error};
 use serde_json::Value;
 use std::path::Path;
 
@@ -68,7 +68,7 @@ impl Extra {
                 )
             })
             .collect();
-        let building = |key: &str| read::runner(r, key).is_ok_and(|x| x.building.is_some());
+        let building = |key: &str| Snapshot::runner_of(r, key).is_ok_and(|x| x.building.is_some());
         let waiting = ["queue", "bugs", "testfix", "refactor"]
             .into_iter()
             .map(|key| (key, ShipTimes(lines(key)).built_waiting(building(key), "")))

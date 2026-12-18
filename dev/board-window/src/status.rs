@@ -1,8 +1,4 @@
 use crate::clock::Clock;
-use crate::read::{
-    build_lock, health, holds, runner as runner_of, settings as settings_of, stuck,
-    watchdog as watchdog_of,
-};
 use crate::reader::doctors::MOST;
 use crate::reader::originlock::BuildLock;
 use crate::reader::settings::Settings;
@@ -10,6 +6,7 @@ use crate::reader::sources::Step;
 use crate::reader::stuck::Tone as Weight;
 use crate::reader::watchdog::Watchdog;
 use crate::reader::when::When;
+use crate::snapshot::Snapshot;
 use crate::sources::Sources;
 use crate::watchdog::healthlook::Found;
 use crate::widths::Widths;
@@ -22,7 +19,6 @@ use eframe::egui::{
 use jiff::{Timestamp, Zoned};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, semibold, Tone, BODY};
-use serde_json::Value;
 use std::fmt::Write as _;
 
 const ICON: f32 = 16.0;
@@ -53,17 +49,17 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 }
 
 pub fn checks(b: &Board) -> Vec<Check> {
-    let r = &b.read;
-    if r.is_null() {
+    let snap = &b.snap;
+    if snap.is_empty() {
         return reading();
     }
     vec![
-        stuck_check(r),
-        watchdog_check(r),
-        builds(&build_lock(r), &Zoned::now()),
-        health_check(r, &Zoned::now()),
+        stuck_check(snap),
+        watchdog_check(snap),
+        builds(&snap.build_lock, &Zoned::now()),
+        health_check(snap, &Zoned::now()),
         read_check(b),
-        source_check(&settings_of(r)),
+        source_check(&snap.settings),
     ]
 }
 
@@ -89,7 +85,7 @@ fn reading() -> Vec<Check> {
     ]
 }
 
-fn stuck_check(r: &Value) -> Check {
+fn stuck_check(snap: &Snapshot) -> Check {
     let mut check = Check {
         name: "Stuck",
         tone: Tone::Green,
@@ -101,7 +97,7 @@ fn stuck_check(r: &Value) -> Check {
         note: String::new(),
         help: "",
     };
-    match stuck(r) {
+    match &*snap.stuck {
         Err(why) => {
             (check.tone, check.state, check.lines, check.things) =
                 (Tone::Red, "Not read".into(), vec![why.to_string()], 1);
@@ -114,11 +110,11 @@ fn stuck_check(r: &Value) -> Check {
             };
             check.state = format!("{} stuck", rows.len());
             check.things = rows.len();
-            check.lines = rows.into_iter().map(|x| x.what).collect();
+            check.lines = rows.iter().map(|x| x.what.clone()).collect();
         }
         Ok(_) => {}
     }
-    check.note = holds(r).paused_line().unwrap_or_default();
+    check.note = snap.holds.paused_line().unwrap_or_default();
     check
 }
 
@@ -134,13 +130,14 @@ pub fn watchdog_words(w: &Watchdog) -> (Icon, Tone, String) {
     }
 }
 
-fn watchdog_check(r: &Value) -> Check {
-    let w = watchdog_of(r);
-    let (_, mut tone, state) = watchdog_words(&w);
-    let held = holds(r);
-    let runs = ["queue", "bugs", "testfix", "tools", "refactor"]
+fn watchdog_check(snap: &Snapshot) -> Check {
+    let w = &snap.watchdog;
+    let (_, mut tone, state) = watchdog_words(w);
+    let held = &snap.holds;
+    let runs = snap
+        .lanes
         .iter()
-        .any(|lane| runner_of(r, lane).is_ok_and(|x| x.running));
+        .any(|lane| lane.runner.as_ref().is_ok_and(|x| x.running));
     let alarm = w.running == Ok(false)
         && runs
         && held.stop.is_none()
@@ -256,7 +253,7 @@ fn health_line(f: &Found, now: &Zoned) -> String {
     line
 }
 
-pub fn health_check(r: &Value, now: &Zoned) -> Check {
+pub fn health_check(snap: &Snapshot, now: &Zoned) -> Check {
     let mut check = Check {
         name: "Health",
         tone: Tone::Plain,
@@ -268,7 +265,7 @@ pub fn health_check(r: &Value, now: &Zoned) -> Check {
         note: String::new(),
         help: HEALTH,
     };
-    match health(r) {
+    match &*snap.health {
         Err(_) => (check.tone, check.state) = (Tone::Red, "Not read".into()),
         Ok(None) => check.state = "Not looked yet".into(),
         Ok(Some(found)) if found.is_empty() => {

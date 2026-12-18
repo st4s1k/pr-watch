@@ -330,7 +330,9 @@ fn the_tools_item_spent_is_its_session_s_cost_and_all_of_its_cost_in_its_check_w
             "state/tools-flight.json",
             &serde_json::json!({"item": "The tools item", "stage": stage}).to_string(),
         );
-        let row = prw_dev::read::queue(&case.read(), "tools").rows.remove(0);
+        let row = prw_dev::snapshot::Snapshot::queue_of(&case.read(), "tools")
+            .rows
+            .remove(0);
         (row.title, row.building, row.cost, row.spent)
     };
     assert_eq!(

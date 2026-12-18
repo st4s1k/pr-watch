@@ -147,8 +147,8 @@ impl TopicsCard {
                 .clone(),
             (None, None) => vec![],
         };
-        let minutes = crate::read::job_session(&b.read, "dig").map(|s| s.minutes);
-        let gate = crate::read::usage(&b.read).held;
+        let minutes = b.snap.job_session("dig").map(|s| s.minutes);
+        let gate = b.snap.usage.held.clone();
         let topics_head = Head::new("PANE TOPICS", "Topics").facts(Self::heading_facts(&topics));
         section(ui, b, true, &topics_head, |_, _| {}, Self::body);
         let digs_head = Head::new("PANE DIGS", "Digs")

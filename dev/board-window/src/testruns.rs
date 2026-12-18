@@ -1,7 +1,6 @@
 use crate::cards::{part, Head};
 use crate::lanecmd::LaneCmd;
 use crate::parts::{grid, row};
-use crate::read::tests_job;
 use crate::reader::testsjob::{JobState, Outcome, TestsJob};
 use crate::{Board, Error};
 use eframe::egui::{RichText, Ui};
@@ -18,7 +17,7 @@ impl TestRuns {
             false,
             &Head::new("TESTS TEST RUNS", "Test runs"),
             LaneCmd::tests_job,
-            |ui, b| Self::tests_rows(ui, &tests_job(&b.read)),
+            |ui, b| Self::tests_rows(ui, &b.snap.tests_job),
         );
     }
 

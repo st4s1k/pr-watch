@@ -13,8 +13,15 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+fn snap_now(now: impl Into<String>) -> Arc<prw_dev::snapshot::Snapshot> {
+    Arc::new(prw_dev::snapshot::Snapshot {
+        now: now.into(),
+        ..prw_dev::snapshot::Snapshot::empty()
+    })
+}
+
 fn n(r: Reading) -> i64 {
-    r.unwrap()["n"].as_i64().unwrap()
+    r.unwrap().now.parse().unwrap()
 }
 
 fn counting(fail: PathBuf) -> impl Fn(&Path, &mut Kept) -> Reading + Send + 'static {
@@ -23,7 +30,9 @@ fn counting(fail: PathBuf) -> impl Fn(&Path, &mut Kept) -> Reading + Send + 'sta
         if fail.exists() {
             return Err(Error::Failed("read broke".into()));
         }
-        Ok(json!({"n": runs.fetch_add(1, Ordering::SeqCst) + 1}))
+        Ok(snap_now(
+            (runs.fetch_add(1, Ordering::SeqCst) + 1).to_string(),
+        ))
     }
 }
 
@@ -72,7 +81,7 @@ fn a_change_just_after_a_read_waits_until_the_gap_has_passed() {
     let timed = move |_: &Path, _: &mut Kept| -> Reading {
         let mut all = seen.lock().unwrap();
         all.push(Instant::now());
-        Ok(json!({"n": all.len()}))
+        Ok(snap_now(all.len().to_string()))
     };
     let live = live::start_with(w.path(), None, timed);
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(20)).unwrap()), 1);
@@ -86,7 +95,7 @@ fn a_change_just_after_a_read_waits_until_the_gap_has_passed() {
     );
 }
 
-fn write_then_read(name: &str) -> (Duration, serde_json::Value) {
+fn write_then_read(name: &str) -> (Duration, Arc<prw_dev::snapshot::Snapshot>) {
     let t = Tools::new(name);
     t.file("state/queue.log", "2026-10-31 09:00 start: The item\n");
     t.file("ps.txt", "    1     0 20-00:00:00 /sbin/launchd\n");
@@ -102,9 +111,13 @@ fn write_then_read(name: &str) -> (Duration, serde_json::Value) {
         .expect("a first read")
         .unwrap();
     assert!(
-        first["log"]["Ok"].to_string().contains("The item"),
-        "the real read: {}",
-        first["log"]
+        first
+            .log
+            .as_ref()
+            .as_ref()
+            .is_ok_and(|lines| lines.iter().any(|l| l.contains("The item"))),
+        "the real read: {:?}",
+        first.log
     );
     std::thread::sleep(PAUSE.max(started.elapsed() * 2));
     let _ = live.rx.try_take();
@@ -124,7 +137,11 @@ fn write_then_read(name: &str) -> (Duration, serde_json::Value) {
 fn a_changed_file_brings_a_new_read_with_the_change_in_it() {
     let (_, second) = write_then_read("live-real");
     assert!(
-        second["log"]["Ok"].to_string().contains("A bug"),
+        second
+            .log
+            .as_ref()
+            .as_ref()
+            .is_ok_and(|lines| lines.iter().any(|l| l.contains("A bug"))),
         "the new line is in the read"
     );
 }
@@ -143,7 +160,7 @@ fn a_read_that_panics_is_a_failed_read_not_a_stopped_thread() {
         failed.unwrap_err().to_string(),
         "the read broke: a file was odd"
     );
-    assert_eq!(live::guarded(|| json!({"a": 1})).unwrap(), json!({"a": 1}));
+    assert_eq!(live::guarded(|| snap_now("1")).unwrap().now, "1");
 }
 
 #[test]
@@ -162,19 +179,15 @@ fn a_failed_read_keeps_the_board_and_says_so_until_a_read_works() {
         }
         assert!(ok(h.state()), "the board did not get there");
     };
-    until(&mut h, &|b| b.read["n"] == json!(1) && !b.read_failed);
+    until(&mut h, &|b| b.snap.now == "1" && !b.read_failed);
     fs::write(w.path().join("fail"), "").unwrap();
     w.touch("x");
     until(&mut h, &|b| b.read_failed);
-    assert_eq!(
-        h.state().read["n"],
-        json!(1),
-        "the board lost its last good read"
-    );
+    assert_eq!(h.state().snap.now, "1", "the board lost its last good read");
     fs::remove_file(w.path().join("fail")).unwrap();
     w.touch("y");
     until(&mut h, &|b| {
-        !b.read_failed && b.read["n"].as_i64() > Some(1)
+        !b.read_failed && b.snap.now.parse::<i64>().is_ok_and(|n| n > 1)
     });
 }
 
@@ -212,11 +225,11 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
 #[test]
 fn the_read_is_shared_not_copied_each_frame() {
     let mut h = common::board(1100.0);
-    let before = Arc::clone(&h.state().read);
+    let before = Arc::clone(&h.state().snap);
     h.hover_at(egui::pos2(300.0, 300.0));
     h.run_steps(10);
     assert!(
-        std::sync::Arc::ptr_eq(&before, &h.state().read),
+        std::sync::Arc::ptr_eq(&before, &h.state().snap),
         "the read was copied"
     );
 }
@@ -264,7 +277,7 @@ fn two_reads_are_never_closer_than_twice_what_a_read_took() {
         let n = all.len();
         drop(all);
         std::thread::sleep(Duration::from_millis(200));
-        Ok(json!({"n": n}))
+        Ok(snap_now(n.to_string()))
     };
     let live = live::start_with(w.path(), None, slow);
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 1);
@@ -301,13 +314,16 @@ fn board_reading_does_no_disk_reads_and_live_read_populates_topics_digs_chart() 
 
     let mut kept = Kept::default();
     let read = live::read(t.path(), &mut kept).expect("live read");
-    assert!(read["topics"].is_array(), "live::read fills topics: {read}");
-    assert_eq!(read["topics"].as_array().unwrap().len(), 1);
-    assert!(read["digs"].is_array(), "live::read fills digs: {read}");
-    assert!(
-        !read["usage"]["chart"].is_null(),
-        "live::read fills usage.chart"
+    assert_eq!(
+        read.topics.as_ref().as_ref().map(Vec::len),
+        Some(1),
+        "live::read fills topics"
     );
+    assert!(
+        read.digs.as_ref().as_ref().is_some_and(|d| !d.is_empty()),
+        "live::read fills digs"
+    );
+    assert!(!read.usage.chart.is_null(), "live::read fills usage.chart");
 
     let mut board = Board::new(json!({}));
     board.tools = Some(t.path().to_path_buf());
@@ -315,7 +331,9 @@ fn board_reading_does_no_disk_reads_and_live_read_populates_topics_digs_chart() 
     assert_eq!(board.topics.as_ref().map(Vec::len), Some(1));
 
     fs::remove_file(t.path().join("topics/alpha.md")).unwrap();
-    board.reading(Ok(common::saved()));
+    board.reading(Ok(Arc::new(prw_dev::snapshot::Snapshot::of(
+        &common::saved(),
+    ))));
     assert_eq!(
         board.topics.as_ref().map(Vec::len),
         Some(1),
@@ -328,9 +346,9 @@ fn board_reading_keeps_prefilled_chart_when_settings_differ_from_previous() {
     let mut read = common::saved();
     read["usage"]["chart"] = json!({"sentinel": true});
     let mut board = Board::new(serde_json::Value::Null);
-    board.reading(Ok(read));
+    board.reading(Ok(Arc::new(prw_dev::snapshot::Snapshot::of(&read))));
     assert_eq!(
-        board.read["usage"]["chart"],
+        board.snap.usage.chart,
         json!({"sentinel": true}),
         "Board::reading must not recompute a chart that live::read already filled"
     );
@@ -347,8 +365,10 @@ fn board_take_skips_stale_queued_readings() {
     let mut latest = common::saved();
     latest["usage"]["chart"] = json!({"from": "latest"});
 
-    tx.put(Ok(stale)).unwrap();
-    tx.put(Ok(latest)).unwrap();
+    tx.put(Ok(Arc::new(prw_dev::snapshot::Snapshot::of(&stale))))
+        .unwrap();
+    tx.put(Ok(Arc::new(prw_dev::snapshot::Snapshot::of(&latest))))
+        .unwrap();
 
     let mut board = Board::new(serde_json::Value::Null);
     board.tools = Some(std::path::PathBuf::from("/nonexistent"));
@@ -365,7 +385,7 @@ fn board_take_skips_stale_queued_readings() {
         )),
     });
     board.take();
-    assert_eq!(board.read["usage"]["chart"], json!({"from": "latest"}));
+    assert_eq!(board.snap.usage.chart, json!({"from": "latest"}));
     assert!(
         board.topics.is_none(),
         "Board::take must skip stale queued readings instead of applying each one"
@@ -377,12 +397,16 @@ fn board_reading_skips_chart_fill_when_series_is_absent() {
     let mut read = common::saved();
     read["usage"]["series"] = serde_json::Value::Null;
     read["usage"]["chart"] = serde_json::Value::Null;
-    read["pace"] = json!({"sentinel": true});
+    let sentinel = prw_dev::reader::usage::Usage {
+        line: Err("sentinel".into()),
+        ..Default::default()
+    };
+    read["pace"] = serde_json::json!(sentinel);
     let mut board = Board::new(serde_json::Value::Null);
-    board.reading(Ok(read));
+    board.reading(Ok(Arc::new(prw_dev::snapshot::Snapshot::of(&read))));
     assert_eq!(
-        board.read["pace"],
-        json!({"sentinel": true}),
+        board.snap.pace.as_ref().as_ref().map(|u| &u.line),
+        Some(&Err("sentinel".into())),
         "Board::reading must not rerun Chart::fill when usage.series is absent"
     );
 }
@@ -393,18 +417,25 @@ fn board_reading_checks_draft_spend_without_deserializing_usage() {
     read["usage"]["series"] = json!({"Err": "offline"});
     read["usage"]["chart"] = serde_json::Value::Null;
     read["usage"]["gate"]["spend"] = json!(0.0);
-    read["pace"] = json!({"sentinel": true});
+    let sentinel = prw_dev::reader::usage::Usage {
+        line: Err("sentinel".into()),
+        ..Default::default()
+    };
+    read["pace"] = serde_json::json!(sentinel);
     let mut board = Board::new(serde_json::Value::Null);
     board.picks.insert("spend until".into(), "tomorrow".into());
-    board.reading(Ok(read.clone()));
-    assert_eq!(board.read["pace"], json!({"sentinel": true}));
+    board.reading(Ok(Arc::new(prw_dev::snapshot::Snapshot::of(&read))));
+    assert_eq!(
+        board.snap.pace.as_ref().as_ref().map(|u| &u.line),
+        Some(&Err("sentinel".into())),
+    );
     assert_eq!(
         board.picks.get("spend until").map(String::as_str),
         Some("tomorrow")
     );
 
     read["usage"]["gate"]["spend"] = json!(5.0);
-    board.reading(Ok(read));
+    board.reading(Ok(Arc::new(prw_dev::snapshot::Snapshot::of(&read))));
     assert!(!board.picks.contains_key("spend until"));
 }
 
@@ -424,10 +455,9 @@ fn board_reading_skips_settings_reparse_when_pace_already_filled_as_null() {
         "lanes": { "": { "plan": { "source": { "Ok": "AgyClaude" } } } }
     });
     let mut board = Board::new(serde_json::Value::Null);
-    board.reading(Ok(read));
-    assert_eq!(
-        board.read.get("pace"),
-        Some(&serde_json::Value::Null),
+    board.reading(Ok(Arc::new(prw_dev::snapshot::Snapshot::of(&read))));
+    assert!(
+        board.snap.has_pace && board.snap.pace.is_none(),
         "Board::reading must not reparse settings or rerun Chart::fill when pace is already marked null"
     );
 }
@@ -450,13 +480,16 @@ impl Drop for Reached {
 
 #[test]
 fn a_new_reading_leaves_freeing_the_old_one_to_another_thread() {
-    let mut board = Board::new(json!({"n": 1}));
-    let old = Arc::downgrade(&board.read);
+    let mut board = Board::new(json!({"now": "1"}));
+    let old = Arc::downgrade(&board.snap);
     let (release, stalled) = channel();
     let (reached, freed) = channel();
     board.discard.later(Stall(stalled));
 
-    board.reading(Ok(json!({"n": 2})));
+    board.reading(Ok(Arc::new(prw_dev::snapshot::Snapshot {
+        now: "2".into(),
+        ..prw_dev::snapshot::Snapshot::empty()
+    })));
     assert!(
         old.upgrade().is_some(),
         "the frame freed the old reading itself"
@@ -529,7 +562,7 @@ fn unread_readings_do_not_pile_up_when_nobody_takes_them() {
     let seen = Arc::clone(&count);
     let live = live::start_with(w.path(), None, move |_, _| {
         let n = seen.fetch_add(1, Ordering::SeqCst) + 1;
-        Ok(json!({"n": n}))
+        Ok(snap_now(n.to_string()))
     });
     let deadline = Instant::now() + Duration::from_secs(20);
     while count.load(Ordering::SeqCst) < 20 && Instant::now() < deadline {
@@ -552,7 +585,7 @@ fn dropping_live_ends_the_reader_thread() {
     let live = live::start_with(w.path(), None, move |_, _| {
         let _keep = &guard;
         let n = runs.fetch_add(1, Ordering::SeqCst) + 1;
-        Ok(json!({"n": n}))
+        Ok(snap_now(n.to_string()))
     });
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 1);
     drop(live);
@@ -645,18 +678,18 @@ fn each_quiet_file_is_read_again_within_the_net() {
                 seen_for: Duration::MAX,
             },
             move |_: &Path, _: &mut Kept| -> Reading {
-                Ok(json!({"seen": fs::read_to_string(&file).unwrap_or_default()}))
+                Ok(snap_now(fs::read_to_string(&file).unwrap_or_default()))
             },
         );
         let first = live.rx.recv_timeout(Duration::from_secs(5)).unwrap();
-        assert_eq!(first.unwrap()["seen"], json!("old"));
+        assert_eq!(first.unwrap().now, "old");
         std::thread::sleep(PAUSE);
         put(&w, name, "new");
         let next = live
             .rx
             .recv_timeout(net * 4)
             .unwrap_or_else(|_| panic!("{name} is never read again"));
-        assert_eq!(next.unwrap()["seen"], json!("new"), "{name}");
+        assert_eq!(next.unwrap().now, "new", "{name}");
     }
 }
 

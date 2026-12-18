@@ -53,7 +53,7 @@ impl Worker {
     }
 
     fn shipping_titles(state: &Path, lane: &str) -> Vec<String> {
-        let folder = crate::read::folder(lane);
+        let folder = crate::snapshot::Snapshot::folder(lane);
         let path = state.join(format!("shipping-{folder}.json"));
         let Ok(text) = fs::read_to_string(path) else {
             return Vec::new();

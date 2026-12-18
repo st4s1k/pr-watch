@@ -5,9 +5,10 @@ use crate::curve::HOUR;
 use crate::gate::{now_ms, pace_ms};
 use crate::gatebox::tenth;
 use crate::queue::pairs::Pairs;
-use crate::read::queue;
 use crate::reader::gaterule::{Gate, Mode, SPEND_LANES};
+use crate::reader::queue::QueueRow;
 use crate::reader::usage::Usage;
+use crate::snapshot::Snapshot;
 use crate::zigzag::climb_rate;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -127,8 +128,7 @@ pub fn when_hm(ms: i64, tz: &TimeZone) -> String {
     )
 }
 
-pub fn lane_eta(read: &Value, u: &Usage, lane: &str, tz: &TimeZone) -> (usize, Option<i64>) {
-    let rows = queue(read, read_key(lane)).rows;
+fn eta_of_rows(rows: &[QueueRow], u: &Usage, tz: &TimeZone) -> (usize, Option<i64>) {
     let count = rows.len();
     if count == 0 {
         return (0, None);
@@ -161,7 +161,7 @@ pub fn lane_eta(read: &Value, u: &Usage, lane: &str, tz: &TimeZone) -> (usize, O
         None => rows
             .iter()
             .filter(|r| r.on_subscription())
-            .map(crate::reader::queue::QueueRow::claim_cost)
+            .map(QueueRow::claim_cost)
             .sum(),
     };
     let rate = u.series().and_then(|s| climb_rate(&s.points));
@@ -170,6 +170,24 @@ pub fn lane_eta(read: &Value, u: &Usage, lane: &str, tz: &TimeZone) -> (usize, O
         Some(now_ms(u, tz) + ms)
     });
     (count, eta)
+}
+
+pub fn lane_eta(read: &Value, u: &Usage, lane: &str, tz: &TimeZone) -> (usize, Option<i64>) {
+    let rows = Snapshot::queue_of(read, read_key(lane)).rows;
+    eta_of_rows(&rows, u, tz)
+}
+
+pub fn lane_eta_snap(
+    snap: &Snapshot,
+    u: &Usage,
+    lane: &str,
+    tz: &TimeZone,
+) -> (usize, Option<i64>) {
+    let rows = snap
+        .lane(read_key(lane))
+        .map(|l| l.queue.rows.as_slice())
+        .unwrap_or(&[]);
+    eta_of_rows(rows, u, tz)
 }
 
 #[derive(Clone, Debug)]
@@ -204,7 +222,11 @@ impl Lift {
     }
 }
 
-pub fn lift_of(read: &Value, u: &Usage, tz: &TimeZone) -> Option<Lift> {
+fn build_lift(
+    u: &Usage,
+    tz: &TimeZone,
+    eta_for: impl FnOnce(&str) -> (usize, Option<i64>),
+) -> Option<Lift> {
     if u.gate.mode != Mode::Calendar || u.gate.follow_line || u.gate.spend <= 0.0 {
         return None;
     }
@@ -224,7 +246,7 @@ pub fn lift_of(read: &Value, u: &Usage, tz: &TimeZone) -> Option<Lift> {
         (u.gate.spend_at, label)
     } else {
         let lane = until_lane(&u.gate.spend_until);
-        let (_, eta) = lane_eta(read, u, lane, tz);
+        let (_, eta) = eta_for(lane);
         let label = eta.map(|at| format!("Lane empty\nabout {}", when_hm(at, tz)));
         (eta, label)
     };
@@ -236,4 +258,12 @@ pub fn lift_of(read: &Value, u: &Usage, tz: &TimeZone) -> Option<Lift> {
         end_x,
         end_label,
     })
+}
+
+pub fn lift_of(read: &Value, u: &Usage, tz: &TimeZone) -> Option<Lift> {
+    build_lift(u, tz, |lane| lane_eta(read, u, lane, tz))
+}
+
+pub fn lift_of_snap(snap: &Snapshot, u: &Usage, tz: &TimeZone) -> Option<Lift> {
+    build_lift(u, tz, |lane| lane_eta_snap(snap, u, lane, tz))
 }

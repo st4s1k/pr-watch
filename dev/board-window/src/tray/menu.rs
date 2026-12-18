@@ -1,7 +1,6 @@
 use crate::lanehead::LaneHead;
-use crate::read::{holds, lanes};
 use crate::rowstate::RowState;
-use serde_json::Value;
+use crate::snapshot::Snapshot;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
@@ -48,10 +47,10 @@ impl Press {
         .find(|p| p.id() == id)
     }
 
-    pub fn calls(&self, r: &Value) -> Vec<Vec<String>> {
+    pub fn calls(&self, snap: &Snapshot) -> Vec<Vec<String>> {
         match self {
             Press::PauseAll => crate::run::cmd(&["pause"]),
-            Press::ResumeAll => crate::runners::resume_calls(r),
+            Press::ResumeAll => crate::runners::resume_calls(snap),
             Press::StopAfter => crate::run::cmd(&["stop-all", "after"]),
             Press::StartAll => crate::run::cmd(&["start"]),
             _ => vec![],
@@ -76,9 +75,9 @@ pub struct Shown {
 }
 
 impl Shown {
-    pub fn of(r: &Value) -> Shown {
-        let runs = holds(r).stop.is_none();
-        let all_paused = RowState::all_paused(r);
+    pub fn of(snap: &Snapshot) -> Shown {
+        let runs = snap.holds.stop.is_none();
+        let all_paused = RowState::all_paused(snap);
         let look = if !runs {
             Look::Dim
         } else if all_paused {
@@ -86,14 +85,15 @@ impl Shown {
         } else {
             Look::Lit
         };
-        let rows = lanes(r)
+        let rows = snap
+            .lanes
             .iter()
             .map(|l| {
                 let down = l.runner.as_ref().map_or(true, |x| !x.running);
                 let words = if down {
-                    RowState::of(r, l.key, &l.runner).0
+                    RowState::of(snap, l.key, &l.runner).0
                 } else {
-                    LaneHead::of(l, r).pill.map(|p| p.0).unwrap_or_default()
+                    LaneHead::of(l, snap).pill.map(|p| p.0).unwrap_or_default()
                 };
                 format!("{} · {words}", l.name)
             })

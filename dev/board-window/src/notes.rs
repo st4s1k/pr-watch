@@ -5,9 +5,6 @@ use crate::links::Links;
 use crate::nosession::{ActionFace, NoSession};
 use crate::parts::fact;
 use crate::queue::pictures;
-use crate::read::{
-    errors as errors_of, github_alerts, health, holds, lanes, released, systems, tests_job,
-};
 use crate::reader::errors::{ErrorRow, Errors, Kind as Decided, Outcome};
 use crate::reader::flight::InFlight;
 use crate::reader::queue::QueueRow;
@@ -70,7 +67,7 @@ fn part_key(item: &str) -> &str {
 }
 
 fn notes(b: &Board) -> Vec<Note> {
-    let r = &b.read;
+    let snap = &b.snap;
     let mut all: Vec<Note> = b
         .news
         .iter()
@@ -89,7 +86,10 @@ fn notes(b: &Board) -> Vec<Note> {
             Tone::Red,
         )
     }));
-    if let Some(job) = tests_job(r)
+    if let Some(job) = snap
+        .tests_job
+        .as_ref()
+        .as_ref()
         .ok()
         .filter(|j| j.result == Some(JobOutcome::Failed))
     {
@@ -114,7 +114,7 @@ fn notes(b: &Board) -> Vec<Note> {
         }
     }
     let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-    for l in lanes(r) {
+    for l in snap.lanes.iter() {
         all.extend(picture_notes(l.key, l.name, &l.queue.rows, &home));
         let Ok(InFlight::Item(f)) = &l.flight else {
             continue;
@@ -144,7 +144,7 @@ fn notes(b: &Board) -> Vec<Note> {
             });
         }
     }
-    let errors = errors_of(r);
+    let errors = &*snap.errors;
     let back = errors.as_ref().map_or(0, |e| e.counts.came_back);
     if back > 0 {
         let newest = errors
@@ -165,10 +165,10 @@ fn notes(b: &Board) -> Vec<Note> {
         ));
     }
     all.extend(release_notes(
-        &released(r).rows,
+        &snap.releases.rows,
         jiff::Timestamp::now().as_second(),
     ));
-    for s in systems(r) {
+    for s in snap.systems.iter() {
         let key = s.at.map(|at| format!("red:{}:{}:{at}", s.system, s.sha));
         all.push(Note::keyed(
             key,
@@ -179,18 +179,18 @@ fn notes(b: &Board) -> Vec<Note> {
             Tone::Amber,
         ));
     }
-    for alert in github_alerts(r) {
+    for alert in snap.github_alerts.iter() {
         let links = alert
             .url
-            .into_iter()
+            .iter()
             .map(|url| NoteLink {
                 label: url.clone(),
-                url,
+                url: url.clone(),
             })
             .collect();
         all.push(Note {
-            key: alert.key,
-            words: alert.words,
+            key: alert.key.clone(),
+            words: alert.words.clone(),
             tone: if alert.urgent { Tone::Red } else { Tone::Amber },
             lines: vec![],
             links,
@@ -393,14 +393,19 @@ fn check_now_why(b: &Board, found: &Result<Errors, Error>) -> Option<&'static st
     if found.as_ref().is_ok_and(|e| e.checking) {
         return Some("Checking PR Watch's errors now.");
     }
-    let h = holds(&b.read);
+    let h = &b.snap.holds;
     if h.stop.is_some() || h.off.iter().any(|x| x == "errors") {
         return Some("The errors loop is stopped.");
     }
     if h.pause.is_some() || h.job_paused("triage").is_some() {
         return Some("The errors loop is paused.");
     }
-    if health(&b.read).is_ok_and(|p| p.is_some_and(|list| !list.is_empty())) {
+    if b.snap
+        .health
+        .as_ref()
+        .as_ref()
+        .is_ok_and(|p| p.as_ref().is_some_and(|list| !list.is_empty()))
+    {
         return Some("The errors loop is held while health is red.");
     }
     None
@@ -490,8 +495,12 @@ fn errors_rows(ui: &mut Ui, b: &mut Board, found: &Result<Errors, Error>, done: 
 }
 
 pub fn alerts_body(ui: &mut Ui, b: &mut Board) {
-    let found = errors_of(&b.read);
-    let done = found.as_ref().map(Errors::finished).unwrap_or_default();
+    let found = std::sync::Arc::clone(&b.snap.errors);
+    let done = found
+        .as_ref()
+        .as_ref()
+        .map(Errors::finished)
+        .unwrap_or_default();
     let errors_open = !b.folded.contains("ALERTS ERRORS");
     let errors_head = Head::new("ALERTS ERRORS", "Errors").facts(facts(&found));
     section(
@@ -549,10 +558,14 @@ pub fn alerts_body(ui: &mut Ui, b: &mut Board) {
 }
 
 pub fn errors(ui: &mut Ui, b: &mut Board) {
-    let found = errors_of(&b.read);
+    let found = std::sync::Arc::clone(&b.snap.errors);
     let head = Head::new("ERRORS", "Errors").facts(facts(&found));
     let open = !b.folded.contains("ERRORS");
-    let done = found.as_ref().map(Errors::finished).unwrap_or_default();
+    let done = found
+        .as_ref()
+        .as_ref()
+        .map(Errors::finished)
+        .unwrap_or_default();
     section(
         ui,
         b,

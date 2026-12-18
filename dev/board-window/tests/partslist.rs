@@ -176,7 +176,8 @@ fn the_page_follows_the_part_in_hand() {
     let mut h = building(Some(hand_at(8)));
     fold(&mut h, "Part 8 of 20");
     assert!(says(&h, "1–8 of 20"));
-    h.state_mut().read = std::sync::Arc::new(read_of(Some(hand_at(20))));
+    h.state_mut().snap =
+        std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(&read_of(Some(hand_at(20)))));
     settle(&mut h);
     assert!(
         says(&h, "13–20 of 20"),

@@ -2,7 +2,6 @@ use crate::cards::{part, Head};
 use crate::controls::Controls;
 use crate::costchart::CostChart;
 use crate::parts::{fact, Fact};
-use crate::read;
 use crate::reader::estimate::Estimate;
 use crate::reader::itemcosts::{History, SizeRow};
 use crate::reader::sources::Step;
@@ -40,7 +39,7 @@ pub struct CostTable;
 
 impl CostTable {
     fn picked(b: &Board) -> Step {
-        let current = Sources::in_use(&read::settings(&b.read));
+        let current = Sources::in_use(&b.snap.settings);
         b.picks
             .get(ESTIMATES_SOURCE)
             .and_then(|name| Step::from_short_name(name))
@@ -84,7 +83,7 @@ impl CostTable {
             ui.label(RichText::new(NONE).color(tok.faint));
             return;
         }
-        let current = Sources::in_use(&read::settings(&b.read));
+        let current = Sources::in_use(&b.snap.settings);
         let mut picked = Self::picked(b);
         let mut options: Vec<&'static str> = Vec::new();
         let mut notes: Vec<String> = Vec::new();

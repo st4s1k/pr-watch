@@ -1,4 +1,4 @@
-use crate::read::{list, num};
+use crate::snapshot::Snapshot;
 use crate::whole::Whole;
 use num_traits::ToPrimitive;
 use serde_json::Value;
@@ -9,9 +9,14 @@ pub struct DayScale;
 
 impl DayScale {
     pub fn steps(d: &Value) -> Vec<[f64; 2]> {
-        list(&d["keep"])
+        Snapshot::list(&d["keep"])
             .iter()
-            .flat_map(|s| [[num(s, "from"), num(s, "y")], [num(s, "to"), num(s, "y")]])
+            .flat_map(|s| {
+                [
+                    [Snapshot::num(s, "from"), Snapshot::num(s, "y")],
+                    [Snapshot::num(s, "to"), Snapshot::num(s, "y")],
+                ]
+            })
             .collect()
     }
 

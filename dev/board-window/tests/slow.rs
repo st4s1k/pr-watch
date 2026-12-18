@@ -14,7 +14,12 @@ use std::time::{Duration, Instant};
 
 fn counting() -> impl Fn(&Path, &mut Kept) -> Reading + Send + 'static {
     let runs = AtomicI64::new(0);
-    move |_, _| Ok(json!({"n": runs.fetch_add(1, Ordering::SeqCst) + 1}))
+    move |_, _| {
+        Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot {
+            now: (runs.fetch_add(1, Ordering::SeqCst) + 1).to_string(),
+            ..prw_dev::snapshot::Snapshot::empty()
+        }))
+    }
 }
 
 const WAIT: &str = "while [ ! -e release ] && [ -e state ]; do sleep 0.1; done";
@@ -107,7 +112,7 @@ fn usage_figures_are_kept_whole_and_wake_the_read() {
     let mut most = 0;
     while most < 2 && Instant::now() < end {
         if let Ok(r) = live.rx.recv_timeout(Duration::from_millis(200)) {
-            most = most.max(r.unwrap()["n"].as_i64().unwrap());
+            most = most.max(r.unwrap().now.parse().unwrap());
         }
     }
     assert!(

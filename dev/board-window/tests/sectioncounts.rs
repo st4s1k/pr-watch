@@ -3,8 +3,8 @@ use common::{saved, Tools};
 use prw_dev::reader::{Kept, Moment};
 
 use prw_dev::jobs::Jobs;
-use prw_dev::read::jobs;
 use prw_dev::rowstate::{RowState, LANES};
+use prw_dev::snapshot::Snapshot;
 use serde_json::{json, Value};
 
 fn say(facts: &[prw_dev::parts::Fact]) -> String {
@@ -27,7 +27,10 @@ fn all_in(state: &str) -> Value {
 
 #[test]
 fn green_rows_read_as_working_and_nothing_more() {
-    assert_eq!(say(&RowState::counts(&all_in("Running"))), "5 working");
+    assert_eq!(
+        say(&RowState::counts(&Snapshot::of(&all_in("Running")))),
+        "5 working"
+    );
 }
 
 #[test]
@@ -38,14 +41,14 @@ fn one_paused_and_one_stopped_runner_read_two_working_one_paused_one_not_running
     r["runners"]["tools"]["Ok"]["state"] = "Stopped".into();
     r["runners"]["refactor"]["Ok"]["state"] = "Waiting".into();
     assert_eq!(
-        say(&RowState::counts(&r)),
+        say(&RowState::counts(&Snapshot::of(&r))),
         "2 working 1 paused 1 not running"
     );
 }
 
 #[test]
 fn jobs_with_one_running_and_one_paused_read_one_running_one_paused() {
-    let mut rows = jobs(&saved());
+    let mut rows = Snapshot::of(&saved()).jobs.as_ref().clone();
     for j in &mut rows {
         (j.running, j.paused) = (false, false);
     }

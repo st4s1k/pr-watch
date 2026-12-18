@@ -123,18 +123,18 @@ fn nothing_running_names_no_step() {
 mod saved_lanes {
     use super::*;
     use prw_dev::lanehead::LaneHead;
-    use prw_dev::read::Lane;
     use prw_dev::reader::building::Building;
     use prw_dev::reader::gateheld::GatePause;
     use prw_dev::reader::later::LaterRow;
     use prw_dev::reader::queue::QueueRow;
     use prw_dev::reader::runner::State;
     use prw_dev::reader::sessions::{RunnerSession, Sessions};
+    use prw_dev::snapshot::{Lane, Snapshot};
     use prw_ui::theme::Tone;
     use serde_json::json;
 
     fn lane(state: State) -> Lane {
-        let mut l = prw_dev::read::lanes(&common::saved())
+        let mut l = Snapshot::lanes_of(&common::saved())
             .into_iter()
             .find(|l| l.key == "tools")
             .unwrap();
@@ -157,7 +157,7 @@ mod saved_lanes {
     }
 
     fn words(l: &Lane) -> String {
-        LaneHead::of(l, &json!({})).pill.unwrap().0
+        LaneHead::of(l, &Snapshot::empty()).pill.unwrap().0
     }
 
     fn doctors_row(what: &str) -> prw_dev::reader::stuck::StuckRow {
@@ -190,7 +190,7 @@ mod saved_lanes {
     fn a_held_lane_says_held() {
         let mut l = lane(State::Waiting);
         l.runner.as_mut().unwrap().mac_held = "accounts-197 uses the Mac since 14:02".into();
-        let (said, tone, _) = LaneHead::of(&l, &json!({})).pill.unwrap();
+        let (said, tone, _) = LaneHead::of(&l, &Snapshot::empty()).pill.unwrap();
         assert_eq!(
             (said.as_str(), tone),
             ("Held · accounts-197 uses the Mac since 14:02", Tone::Muted)
@@ -210,7 +210,7 @@ mod saved_lanes {
     fn a_runner_in_the_release_suite_shows_release_suite() {
         let mut l = lane(State::Running);
         l.runner.as_mut().unwrap().release_suite = true;
-        let (said, tone, busy) = LaneHead::of(&l, &json!({})).pill.unwrap();
+        let (said, tone, busy) = LaneHead::of(&l, &Snapshot::empty()).pill.unwrap();
         assert_eq!(
             (said.as_str(), tone, busy),
             ("Release suite", Tone::Green, true)
@@ -222,7 +222,7 @@ mod saved_lanes {
         let mut l = lane(State::Running);
         l.runner.as_mut().unwrap().wait_for =
             "the runner's release suite of a5278c9 (since 23:52)".into();
-        let (said, tone, busy) = LaneHead::of(&l, &json!({})).pill.unwrap();
+        let (said, tone, busy) = LaneHead::of(&l, &Snapshot::empty()).pill.unwrap();
         assert_eq!(
             (said.as_str(), tone, busy),
             (
@@ -236,7 +236,7 @@ mod saved_lanes {
     #[test]
     fn a_runner_with_an_empty_queue_and_no_build_shows_idle() {
         let l = lane(State::Waiting);
-        let (said, tone, busy) = LaneHead::of(&l, &json!({})).pill.unwrap();
+        let (said, tone, busy) = LaneHead::of(&l, &Snapshot::empty()).pill.unwrap();
         assert_eq!((said.as_str(), tone, busy), ("Idle", Tone::Muted, false));
     }
 
@@ -246,7 +246,7 @@ mod saved_lanes {
         l.stuck = Some(doctors_row(
             "Tools: 3 of 3 doctors used, next free at 14:44",
         ));
-        let head = LaneHead::of(&l, &json!({}));
+        let head = LaneHead::of(&l, &Snapshot::empty());
         let (said, tone, _) = head.pill.unwrap();
         assert_eq!((said.as_str(), tone), ("Stuck · Push 26 min", Tone::Amber));
         assert_eq!(
@@ -254,7 +254,10 @@ mod saved_lanes {
             "Tools: 3 of 3 doctors used, next free at 14:44"
         );
         l.stuck.as_mut().unwrap().tone = prw_dev::reader::stuck::Tone::Error;
-        assert_eq!(LaneHead::of(&l, &json!({})).pill.unwrap().1, Tone::Red);
+        assert_eq!(
+            LaneHead::of(&l, &Snapshot::empty()).pill.unwrap().1,
+            Tone::Red
+        );
         l.flight = Ok(prw_dev::reader::flight::InFlight::Nothing);
         assert_eq!(words(&l), "Stuck");
     }
@@ -317,7 +320,7 @@ mod saved_lanes {
             waits_short: short.into(),
             ..QueueRow::default()
         }];
-        let head = LaneHead::of(&l, &json!({}));
+        let head = LaneHead::of(&l, &Snapshot::empty());
         assert_eq!(head.pill.unwrap().0, format!("Idle · {short}"));
         assert_eq!(head.pill_tip, format!("Idle · {full}"));
         assert_eq!(
@@ -326,7 +329,7 @@ mod saved_lanes {
             "the Runners card still says it in full"
         );
         assert_eq!(
-            LaneHead::of(&lane(State::Waiting), &json!({})).pill_tip,
+            LaneHead::of(&lane(State::Waiting), &Snapshot::empty()).pill_tip,
             "",
             "a pill with nothing cut has no hover of its own"
         );
@@ -351,11 +354,11 @@ mod saved_lanes {
             next_look: "11:46".into(),
         });
         assert_eq!(
-            prw_dev::read::gate_wait(&l).as_deref(),
+            prw_dev::snapshot::Snapshot::gate_wait(&l).as_deref(),
             Some("Waits for room · gate looks again 11:46")
         );
         l.runner.as_mut().unwrap().paused = None;
-        assert_eq!(prw_dev::read::gate_wait(&l), None);
+        assert_eq!(prw_dev::snapshot::Snapshot::gate_wait(&l), None);
     }
 
     #[test]
@@ -390,7 +393,7 @@ mod saved_lanes {
         for with in [None, Some(building())] {
             let mut l = lane(State::Restarting);
             l.runner.as_mut().unwrap().building = with;
-            let row = prw_dev::rowstate::RowState::of(&json!({}), "tools", &l.runner).0;
+            let row = prw_dev::rowstate::RowState::of(&Snapshot::empty(), "tools", &l.runner).0;
             assert_eq!(row, words(&l));
         }
     }
@@ -403,10 +406,10 @@ mod saved_lanes {
                 .unwrap()
         };
         l.done = Ok(vec![row(), row()]);
-        let head = LaneHead::of(&l, &json!({}));
+        let head = LaneHead::of(&l, &Snapshot::empty());
         assert!(common::by(&head, "done").lit);
         l.done = Ok(vec![]);
-        assert!(!common::by(&LaneHead::of(&l, &json!({})), "done").lit);
+        assert!(!common::by(&LaneHead::of(&l, &Snapshot::empty()), "done").lit);
     }
 
     fn costing(costs: &[(Option<f64>, bool)]) -> Lane {
@@ -423,7 +426,7 @@ mod saved_lanes {
     }
 
     fn facts(l: &Lane, read: &serde_json::Value) -> Vec<(String, String)> {
-        LaneHead::of(l, read)
+        LaneHead::of(l, &Snapshot::of(read))
             .facts
             .into_iter()
             .map(|f| (f.value, f.what))
@@ -538,8 +541,8 @@ mod saved_lanes {
         assert_eq!(week_sum(&[(Some(0.5), false)]), "under 0.1\u{a0}%");
     }
 
-    fn read_with(sessions: Vec<RunnerSession>) -> serde_json::Value {
-        json!({ "sessions": Sessions { runner: sessions, ..Sessions::default() } })
+    fn read_with(sessions: Vec<RunnerSession>) -> Snapshot {
+        Snapshot::of(&json!({ "sessions": Sessions { runner: sessions, ..Sessions::default() } }))
     }
 
     #[test]
@@ -782,17 +785,15 @@ fn worker_buttons_update_optimistically_and_roll_back_on_error() {
     let hold = rec.hold();
     let mut h = workers_board("bugs", 2, true, &rec);
     click(&mut h, "Add a worker", 1);
-    assert_eq!(
-        prw_dev::read::settings(&h.state().read).lanes["bugs"].workers,
-        3
-    );
+    assert_eq!(h.state().snap.settings.lanes["bugs"].workers, 3);
     drop(hold);
     wait_for(&mut h, &rec, 2);
 
     let mut read = saved();
     read["settings"]["lanes"][""]["workers"] = 1.into();
+    let mut snap = prw_dev::snapshot::Snapshot::of(&read);
     let old = prw_dev::now::Press::apply(
-        &mut read,
+        &mut snap,
         &[
             "set-setting".into(),
             "runner".into(),
@@ -801,24 +802,18 @@ fn worker_buttons_update_optimistically_and_roll_back_on_error() {
         ],
     );
     assert!(old.is_some());
-    assert_eq!(prw_dev::read::settings(&read).lanes[""].workers, 2);
+    assert_eq!(snap.settings.lanes[""].workers, 2);
 
     let rec = Recorder::new();
     rec.answers(Err("boom"));
     let hold = rec.hold();
     let mut h = workers_board("bugs", 2, true, &rec);
     click(&mut h, "Add a worker", 1);
-    assert_eq!(
-        prw_dev::read::settings(&h.state().read).lanes["bugs"].workers,
-        3
-    );
+    assert_eq!(h.state().snap.settings.lanes["bugs"].workers, 3);
     drop(hold);
     wait_for(&mut h, &rec, 1);
     settle(&mut h);
-    assert_eq!(
-        prw_dev::read::settings(&h.state().read).lanes["bugs"].workers,
-        2
-    );
+    assert_eq!(h.state().snap.settings.lanes["bugs"].workers, 2);
 }
 
 #[test]
@@ -915,9 +910,9 @@ mod grooming {
     use prw_dev::lanehead::LaneHead;
     use serde_json::json;
 
-    fn read(lane: &str) -> serde_json::Value {
+    fn read(lane: &str) -> prw_dev::snapshot::Snapshot {
         let s = json!({"label": "groom", "pid": "1", "minutes": 1, "lane": lane, "cost": {"Err": "x"}, "runs_on": {"Err": "x"}});
-        json!({"sessions": {"runner": [s]}})
+        prw_dev::snapshot::Snapshot::of(&json!({"sessions": {"runner": [s]}}))
     }
 
     #[test]
@@ -945,9 +940,12 @@ mod grooming {
 
 mod short_workers {
     use super::*;
-    use serde_json::{json, Value};
+    use serde_json::json;
 
-    fn read(running: [bool; 3], hand_stop: bool) -> (Value, prw_dev::read::Lane) {
+    fn read(
+        running: [bool; 3],
+        hand_stop: bool,
+    ) -> (prw_dev::snapshot::Snapshot, prw_dev::snapshot::Lane) {
         let mut r = common::saved();
         r["settings"]["lanes"]["tools"]["workers"] = json!(3);
         let base = r["runners"]["tools"].clone();
@@ -965,11 +963,14 @@ mod short_workers {
             r["runners"]["tools"]["Ok"]["stopped"] =
                 json!({"item": "", "why": "", "said": "", "time": ""});
         }
-        let lane = prw_dev::read::lanes(&r)
-            .into_iter()
+        let snap = prw_dev::snapshot::Snapshot::of(&r);
+        let lane = snap
+            .lanes
+            .iter()
             .find(|l| l.key == "tools")
-            .unwrap();
-        (r, lane)
+            .unwrap()
+            .clone();
+        (snap, lane)
     }
 
     #[test]

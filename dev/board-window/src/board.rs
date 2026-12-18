@@ -11,11 +11,12 @@ use crate::reader::stages::StageName;
 use crate::reader::suitelog::{self, SuiteLog};
 use crate::run::{self, Cmd, Done, Recorder, Runner, Then};
 use crate::sessionview::{self, Target};
+use crate::snapshot::Snapshot;
 use crate::sources::Sources;
 use crate::tablesort::Sorts;
 use crate::{
-    cards, chart, checklog, confirm, header, hold, live, notes, parts, pin, read, restart, runners,
-    seen, side, topics, usage, whatsnew, Error,
+    cards, chart, checklog, confirm, header, hold, live, notes, parts, pin, restart, runners, seen,
+    side, topics, usage, whatsnew, Error,
 };
 use eframe::egui::{self, style::ScrollAnimation, Context, Id, Key, Modifiers, Ui};
 use num_traits::ToPrimitive;
@@ -27,7 +28,7 @@ use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 
 pub struct Board {
-    pub read: Arc<Value>,
+    pub snap: Arc<Snapshot>,
     pub folded: HashSet<String>,
     pub touched: HashMap<String, bool>,
     pub sorts: Sorts,
@@ -67,7 +68,7 @@ pub struct Board {
     pending_jobs: VecDeque<Job>,
     answers: Receiver<Done>,
     logs: SuiteLogChannel,
-    undo: HashMap<String, Value>,
+    undo: HashMap<String, Arc<Snapshot>>,
     holds: hold::Holds,
     live: Option<live::Live>,
     pub(crate) ctx: Arc<Mutex<Option<egui::Context>>>,
@@ -168,7 +169,7 @@ impl Board {
             }
         });
         Board {
-            read: Arc::new(read),
+            snap: Arc::new(Snapshot::of(&read)),
             folded: FOLDED
                 .iter()
                 .map(std::string::ToString::to_string)
@@ -217,6 +218,10 @@ impl Board {
             ctx,
             ctx_set: false,
         }
+    }
+
+    pub fn snap(&self) -> &Snapshot {
+        &self.snap
     }
 
     pub fn keep_seen(&mut self, tools: &Path) {
@@ -287,12 +292,14 @@ impl Board {
 
     pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {
         if let Some(args) = steps.first() {
-            let read = Arc::make_mut(&mut self.read);
-            if let Some(old) = Press::apply(read, args) {
-                if old["usage"] != read["usage"] || old["settings"] != read["settings"] {
-                    chart::Chart::fill(read);
+            let snap = Arc::make_mut(&mut self.snap);
+            if let Some(old) = Press::apply(snap, args) {
+                if !Arc::ptr_eq(&old.usage, &snap.usage)
+                    || !Arc::ptr_eq(&old.settings, &snap.settings)
+                {
+                    chart::Chart::fill_snapshot(snap, &jiff::tz::TimeZone::system());
                 }
-                self.undo.insert(what.to_string(), old);
+                self.undo.insert(what.to_string(), Arc::new(old));
             }
             self.holds.note(what, args);
         }
@@ -318,13 +325,13 @@ impl Board {
         pick: &str,
         why: &str,
     ) {
-        let old = self.read.as_ref().clone();
-        let read = Arc::make_mut(&mut self.read);
-        if let Some(list) = read
-            .pointer_mut(&format!("/parked/{lane}/rows"))
-            .and_then(Value::as_array_mut)
+        let old = Arc::clone(&self.snap);
+        let snap = Arc::make_mut(&mut self.snap);
+        if let Some(l) = Arc::make_mut(&mut snap.lanes)
+            .iter_mut()
+            .find(|l| l.key == lane)
         {
-            list.retain(|x| x["title"].as_str() != Some(title));
+            l.parked.rows.retain(|x| x.title != title);
         }
         self.undo.insert(what.to_string(), old);
         self.enqueue_job(Job {
@@ -341,53 +348,48 @@ impl Board {
 
     pub fn reading(&mut self, reading: live::Reading) {
         match reading {
-            Ok(mut read) => {
+            Ok(mut next_arc) => {
                 let held_changed = if self.holds.any() {
-                    let usage_before = read.get("usage").cloned();
-                    let settings_before = read.get("settings").cloned();
-                    self.holds.over(&mut read);
-                    read.get("usage") != usage_before.as_ref()
-                        || read.get("settings") != settings_before.as_ref()
+                    let usage_before = Arc::clone(&next_arc.usage);
+                    let settings_before = Arc::clone(&next_arc.settings);
+                    self.holds.over(Arc::make_mut(&mut next_arc));
+                    !Arc::ptr_eq(&next_arc.usage, &usage_before)
+                        || !Arc::ptr_eq(&next_arc.settings, &settings_before)
                 } else {
                     false
                 };
                 if held_changed
-                    || (read["usage"]["chart"].is_null()
-                        && !read["usage"]["series"]["Ok"].is_null())
-                    || (read.get("pace").is_none()
-                        && crate::usage::UsageCard::active_pool(&read::settings(&read)).is_some())
+                    || (next_arc.usage.chart.is_null() && next_arc.usage.series().is_some())
+                    || (!next_arc.has_pace
+                        && crate::usage::UsageCard::active_pool(&next_arc.settings).is_some())
                 {
-                    chart::Chart::fill(&mut read);
+                    chart::Chart::fill_snapshot(
+                        Arc::make_mut(&mut next_arc),
+                        &jiff::tz::TimeZone::system(),
+                    );
                 }
                 if self.tools.is_some() {
-                    if let Some(v) = read
-                        .get("topics")
-                        .filter(|v| self.topics.is_none() || self.read.get("topics") != Some(*v))
+                    if next_arc.topics.is_some()
+                        && (self.topics.is_none() || self.snap.topics != next_arc.topics)
                     {
-                        if let Ok(t) = serde::Deserialize::deserialize(v) {
-                            self.topics = Some(t);
-                        }
+                        self.topics = (*next_arc.topics).clone();
                     }
-                    if let Some(v) = read
-                        .get("digs")
-                        .filter(|v| self.digs.is_none() || self.read.get("digs") != Some(*v))
+                    if next_arc.digs.is_some()
+                        && (self.digs.is_none() || self.snap.digs != next_arc.digs)
                     {
-                        if let Ok(d) = serde::Deserialize::deserialize(v) {
-                            self.digs = Some(d);
-                        }
+                        self.digs = (*next_arc.digs).clone();
                     }
                 } else {
                     self.topics = None;
                     self.digs = None;
                 }
                 self.discard
-                    .later(std::mem::replace(&mut self.read, Arc::new(read)));
+                    .later(std::mem::replace(&mut self.snap, next_arc));
                 self.discard.later(std::mem::take(&mut self.undo));
                 self.read_failed = false;
                 if !self.holds.any() {
                     self.switches.clear();
-                    let draft_spend =
-                        self.read["usage"]["gate"]["spend"].as_f64().unwrap_or(0.0) <= 0.0;
+                    let draft_spend = self.snap.usage.gate.spend <= 0.0;
                     self.picks.retain(|k, _| {
                         k == "chart"
                             || k == crate::settings::BY_SIZE_SOURCE
@@ -433,8 +435,7 @@ impl Board {
             match (d.answer, d.then) {
                 (Err(why), _) => {
                     if let Some(old) = old {
-                        self.discard
-                            .later(std::mem::replace(&mut self.read, Arc::new(old)));
+                        self.discard.later(std::mem::replace(&mut self.snap, old));
                     }
                     self.fail(
                         format!("{} failed: {}", d.what, run::failure_line(&why.to_string())),
@@ -527,11 +528,11 @@ impl Board {
         match press {
             Press::PauseAll => self.press("Pause all", run::cmd(&["pause"])),
             Press::ResumeAll => {
-                let steps = runners::resume_calls(&self.read);
+                let steps = runners::resume_calls(&self.snap);
                 self.run("Resume all", steps, run::Then::Nothing);
             }
             Press::StopNow => {
-                if self.read.is_null() {
+                if self.snap.is_empty() {
                     confirm::want_stop_now(ctx);
                 } else {
                     confirm::ask(ctx, runners::stop_now(self, run::cmd(&["stop-all", "now"])));
@@ -570,7 +571,7 @@ impl Board {
                         pin::pinned(ui, self);
                     });
             });
-        if !self.read.is_null() && confirm::take_stop_now(ui.ctx()) {
+        if !self.snap.is_empty() && confirm::take_stop_now(ui.ctx()) {
             confirm::ask(
                 ui.ctx(),
                 runners::stop_now(self, run::cmd(&["stop-all", "now"])),
@@ -598,7 +599,7 @@ impl Board {
     }
 
     pub fn unread(&self) -> Vec<String> {
-        let mut lines = read::unread(&self.read);
+        let mut lines = (*self.snap.unread).clone();
         lines.extend(
             self.suite
                 .as_ref()
@@ -668,12 +669,12 @@ impl Board {
                         && (!s.session.is_empty() || (s.agy && !s.live.as_os_str().is_empty()))
                 });
                 let label = name.word().to_lowercase();
-                match (over, read::runner_session(&self.read, at)) {
+                match (over, self.snap.runner_session(at)) {
                     (Some(s), _) => self.open_session(
                         at,
                         Target::of_ended(&s.session, &label, s.agy, s.live.clone()),
                     ),
-                    (None, Some(s)) => self.open_session(at, Target::of_runner(&s)),
+                    (None, Some(s)) => self.open_session(at, Target::of_runner(s)),
                     (None, None) => {}
                 }
             }

@@ -974,7 +974,7 @@ fn a_column_is_as_wide_as_its_widest_cell() {
     common::released(&mut read, |x| x.rows[0].when = "00:14".into());
     let mut h = common::running(read.clone(), &prw_dev::Recorder::new(), WIDE);
     common::released(&mut read, |x| x.rows[0].when = "yesterday 23:52".into());
-    h.state_mut().read = std::sync::Arc::new(read);
+    h.state_mut().snap = std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(&read));
     settle(&mut h);
     let when = h.get_by_label("yesterday 23:52").rect().min.x;
     let row = h.get_by_label("yesterday 23:52").rect().center().y;
@@ -1045,7 +1045,7 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     h.get_by_label("usage").click();
     settle(&mut h);
     assert!(
-        common::holds_of(&h.state().read).here.contains_key("queue"),
+        h.state().snap.holds.here.contains_key("queue"),
         "the mark shows before the answer"
     );
     fold(&mut h, "Errors");
@@ -1053,7 +1053,7 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     hover(&mut h, &id);
     click_in(&mut h, "ERRORS", "Clear");
     assert_eq!(
-        common::errors_of(&h.state().read).unwrap().rows.len(),
+        h.state().snap.errors.as_ref().as_ref().unwrap().rows.len(),
         errors - 1
     );
 
@@ -1067,7 +1067,7 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert!(
-        !common::holds_of(&h.state().read).here.contains_key("queue"),
+        !h.state().snap.holds.here.contains_key("queue"),
         "the row is back"
     );
     assert!(

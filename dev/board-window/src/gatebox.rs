@@ -5,11 +5,10 @@ use crate::gatewords::GateWords;
 use crate::limits::Limits;
 use crate::parts::fill;
 use crate::pause::PauseLine;
-use crate::read::queue;
 use crate::reader::gaterule::{Mode, SPEND_LANES};
 use crate::reader::usage::Usage;
 use crate::run::cmd;
-use crate::spend::{end_ms, lane_eta, read_key, sloping, spend_now, when_hm, SLOPE_MS};
+use crate::spend::{end_ms, lane_eta_snap, read_key, sloping, spend_now, when_hm, SLOPE_MS};
 use crate::whole::Whole;
 use crate::Board;
 use eframe::egui::{
@@ -455,7 +454,11 @@ fn write_spend(
         }
         return;
     }
-    if SPEND_LANES.contains(&until) && queue(&b.read, read_key(until)).rows.is_empty() {
+    if SPEND_LANES.contains(&until)
+        && b.snap
+            .lane(read_key(until))
+            .is_none_or(|l| l.queue.rows.is_empty())
+    {
         ui.ctx()
             .data_mut(|d| d.insert_temp(refused_id(), until.to_string()));
         return;
@@ -581,7 +584,7 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
     if let Some(why) = refused {
         ui.label(RichText::new(why).color(t.red));
     } else if active {
-        let (count, eta) = lane_eta(&b.read, u, &until, tz);
+        let (count, eta) = lane_eta_snap(&b.snap, u, &until, tz);
         let status = match eta {
             Some(at) => format!("{count} left, about {}", when_hm(at, tz)),
             None => format!("{count} left"),

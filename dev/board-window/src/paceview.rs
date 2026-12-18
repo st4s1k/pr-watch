@@ -5,17 +5,18 @@ use crate::cmds::usage::workday::Reserve;
 use crate::cmds::usage::World;
 use crate::curve::DAY_END;
 use crate::gate::FREE_MS;
-use crate::read::{quota, quota_history, settings, usage};
 use crate::reader::gaterule::Mode;
 use crate::reader::quota::{Limit, Quota, QuotaReading, Span};
 use crate::reader::series::{AgySplit, WeekSeries};
 use crate::reader::sources::{Pool, Step, Way};
 use crate::reader::usage::Usage;
+use crate::snapshot::Snapshot;
 use crate::usage::UsageCard;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use num_traits::ToPrimitive;
 use serde_json::Value;
+use std::sync::Arc;
 
 const WEEK: i64 = 7 * 24 * 3600;
 
@@ -112,33 +113,28 @@ fn said(at: i64, pattern: &str, tz: &TimeZone) -> String {
 }
 
 impl PaceView {
-    pub fn of(read: &Value) -> Usage {
-        match &read["pace"] {
-            Value::Null => usage(read),
-            v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Usage {
-                line: Err(format!("pace: {e}")),
-                ..Usage::default()
-            }),
-        }
+    pub fn fill(read: &mut Value, tz: &TimeZone) {
+        let mut snap = Snapshot::of(read);
+        Self::fill_snapshot(&mut snap, tz);
+        read["pace"] = serde_json::to_value(snap.pace.as_ref()).unwrap_or(Value::Null);
     }
 
-    pub fn fill(read: &mut Value, tz: &TimeZone) {
-        let Some(pool) = UsageCard::active_pool(&settings(read)) else {
-            read["pace"] = Value::Null;
+    pub fn fill_snapshot(snap: &mut Snapshot, tz: &TimeZone) {
+        let Some(pool) = UsageCard::active_pool(&snap.settings) else {
+            snap.pace = Arc::new(None);
             return;
         };
         let now = Zoned::now().with_time_zone(tz.clone());
-        let split: Option<AgySplit> = serde_json::from_value(read["agy_series"].clone()).ok();
         let mut u = Self::pool_with_split(
-            &usage(read),
+            &snap.usage,
             pool,
-            quota(read).as_ref(),
-            &quota_history(read),
-            split,
+            snap.quota.as_ref().as_ref(),
+            &snap.quota_history,
+            (*snap.agy_series).clone(),
             &now,
         );
-        u.chart = Chart::of(read, &u, tz);
-        read["pace"] = serde_json::to_value(&u).unwrap_or(Value::Null);
+        u.chart = Chart::of_snap(snap, &u, tz);
+        snap.pace = Arc::new(Some(u));
     }
 
     pub fn pool(

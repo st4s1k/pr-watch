@@ -506,7 +506,7 @@ fn runs_out_shows_a_time_in_share_mode_when_the_week_goes_past_100_before_the_re
 fn a_week_that_lasts_says_not_before_the_reset() {
     let mut r = saved();
     r["usage"]["chart"]["out"] = serde_json::Value::Null;
-    let u = prw_dev::read::usage(&r);
+    let u = prw_dev::snapshot::Snapshot::usage_of(&r);
     assert_eq!(
         prw_dev::usage::UsageCard::runs_words(&u, "Mon 09:00"),
         (
@@ -548,7 +548,7 @@ fn runs_out_says_out_at_100() {
     let mode = Mode::Workdays;
     let mut r = saved();
     paused_week(&mut r, mode, 100.0, 74.7);
-    let u = prw_dev::read::usage(&r);
+    let u = prw_dev::snapshot::Snapshot::usage_of(&r);
     assert_eq!(
         prw_dev::usage::UsageCard::runs_words(&u, "Mon 09:00"),
         ("Out".to_string(), prw_ui::theme::Tone::Red),
@@ -572,8 +572,10 @@ fn runs_out_finds_an_hour_with_the_builds_paused() {
         .as_f64()
         .unwrap_or_else(|| panic!("{mode:?}: no run-out found"));
     assert!((81.8..=82.6).contains(&out), "{mode:?}: out at {out}");
-    let (words, tone) =
-        prw_dev::usage::UsageCard::runs_words(&prw_dev::read::usage(&r), "Mon 09:00");
+    let (words, tone) = prw_dev::usage::UsageCard::runs_words(
+        &prw_dev::snapshot::Snapshot::usage_of(&r),
+        "Mon 09:00",
+    );
     assert_eq!(tone, prw_ui::theme::Tone::Red, "{mode:?}: {words}");
     assert!(
         words != "Out" && !words.starts_with("Not"),

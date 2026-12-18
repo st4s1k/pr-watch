@@ -3,11 +3,23 @@ use prw_dev::chart::Chart;
 use prw_dev::cmds::usage::chatroom::ChatRoom;
 use prw_dev::curve::{pause_y, shape_of};
 use prw_dev::limits::Limits;
-use prw_dev::read::{list, point, points};
 use prw_dev::reader::gaterule::{Mode, MODES};
 use prw_dev::reader::usage::Usage;
+use prw_dev::snapshot::Snapshot;
 use prw_dev::weekchart::WeekChart;
 use serde_json::{json, Value};
+
+fn list(v: &Value) -> &[Value] {
+    Snapshot::list(v)
+}
+
+fn point(v: &Value) -> Option<[f64; 2]> {
+    Snapshot::point(v)
+}
+
+fn points(v: &Value) -> Vec<[f64; 2]> {
+    Snapshot::points(v)
+}
 
 fn tz() -> TimeZone {
     TimeZone::get("Europe/Athens").expect("the zone")

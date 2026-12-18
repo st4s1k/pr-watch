@@ -146,7 +146,10 @@ fn a_fold_opened_by_the_maintainer_stays_open_after_a_board_read() {
     assert!(row(&h, "a").is_some());
     let mut next = saved();
     next["topics"] = serde_json::to_value(prw_dev::topics::open(&w.0)).unwrap();
-    h.state_mut().reading(Ok(next));
+    h.state_mut()
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &next,
+        ))));
     settle(&mut h);
     assert!(
         !h.state().folded.contains("TOPICS"),
@@ -218,7 +221,10 @@ fn the_folder_is_read_at_the_board_read_and_not_at_each_frame() {
     );
     let mut next = saved();
     next["topics"] = serde_json::to_value(prw_dev::topics::open(&w.0)).unwrap();
-    h.state_mut().reading(Ok(next));
+    h.state_mut()
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &next,
+        ))));
     settle(&mut h);
     assert!(
         row(&h, "a").is_none(),
@@ -270,8 +276,14 @@ fn a_board_read_with_the_same_topics_does_not_parse_them_again() {
     let mut h = board(&w);
     let mut next = saved();
     next["topics"] = serde_json::to_value(prw_dev::topics::open(&w.0)).unwrap();
-    h.state_mut().reading(Ok(next.clone()));
+    h.state_mut()
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &next,
+        ))));
     h.state_mut().topics = Some(Vec::new());
-    h.state_mut().reading(Ok(next));
+    h.state_mut()
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &next,
+        ))));
     assert_eq!(h.state().topics, Some(Vec::new()));
 }

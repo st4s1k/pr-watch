@@ -168,7 +168,7 @@ fn pause_resume_and_pause_here_show_at_once() {
     r["holds"] = json!(held);
     let rec = Recorder::new();
     let mut b = Board::running(r, Arc::new(rec.clone()));
-    let lanes = |b: &Board| serde_json::from_value::<Holds>(b.read["holds"].clone()).unwrap();
+    let lanes = |b: &Board| b.snap.holds.as_ref().clone();
     b.press("resume tools", cmd(&["resume", "tools"]));
     let h = lanes(&b);
     assert!(h.pause.is_none(), "the top Pause ends");

@@ -1,5 +1,4 @@
 use crate::controls::{sized, widest_face, Controls};
-use crate::read::settings as settings_of;
 use crate::reader::settings::{
     job, JobSet, Settings, Source, Stage, JOBS, JOB_EFFORTS, JOB_SETTINGS,
 };
@@ -44,7 +43,7 @@ fn name_width(ui: &Ui) -> f32 {
 
 pub fn settings(ui: &mut Ui, b: &mut Board) {
     let t = theme::tokens(ui.ctx());
-    let set = settings_of(&b.read);
+    let set = b.snap.settings.as_ref().clone();
     let room = ui.available_width();
     egui::ScrollArea::horizontal()
         .id_salt("jobs settings scroll")

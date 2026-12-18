@@ -778,13 +778,22 @@ fn park_and_a_priority_change_the_rows_at_once() {
         first(&r["queues"]["queue"]["rows"][0]),
     );
     let rows = |h: &common::H| -> Vec<(String, String)> {
-        let all = &h.state().read["queues"]["queue"]["rows"];
-        all.as_array()
+        h.state()
+            .snap
+            .lane("queue")
             .unwrap()
+            .queue
+            .rows
             .iter()
             .map(|x| {
-                let priority = x["priority"].as_str().unwrap_or("medium").to_string();
-                (common::title(&x["title"]), priority)
+                let priority = serde_json::to_value(x.priority)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .unwrap_or_else(|| "medium".into());
+                (
+                    common::title(&serde_json::Value::String(x.title.clone())),
+                    priority,
+                )
             })
             .collect()
     };

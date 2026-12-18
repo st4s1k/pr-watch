@@ -359,9 +359,14 @@ fn health_row_reads_the_saved_problems() {
     use prw_dev::status::health_check;
     let now = jiff::Zoned::now();
     let found = |source: &str, what: &str, clears: bool, who: &str| json!({"key": what, "source": source, "what": what, "since": "2026-12-03T14:00:00.000Z", "clears": clears, "who": who});
-    let row = |health: Value| health_check(&json!({"health": health}), &now);
+    let row = |health: Value| {
+        health_check(
+            &prw_dev::snapshot::Snapshot::of(&json!({"health": health})),
+            &now,
+        )
+    };
 
-    let none = health_check(&json!({}), &now);
+    let none = health_check(&prw_dev::snapshot::Snapshot::empty(), &now);
     assert_eq!((none.state.as_str(), none.things), ("Not looked yet", 0));
 
     let clear = row(json!({"Ok": []}));
@@ -424,7 +429,9 @@ fn a_red_health_row_names_who_moves_next() {
     let now = jiff::Zoned::now();
     let found = |what: &str, clears: bool, who: &str| json!({"key": what, "source": "Dev", "what": what, "since": "", "clears": clears, "who": who});
     let row = health_check(
-        &json!({"health": {"Ok": [found("a", false, "you"), found("b", true, "")]}}),
+        &prw_dev::snapshot::Snapshot::of(
+            &json!({"health": {"Ok": [found("a", false, "you"), found("b", true, "")]}}),
+        ),
         &now,
     );
     assert_eq!(row.state, "2 problems");

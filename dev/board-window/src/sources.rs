@@ -348,7 +348,7 @@ impl Sources {
     }
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
-        let s = crate::read::settings(&b.read);
+        let s = b.snap.settings.as_ref().clone();
         Self::use_row(ui, b, &s);
         Self::switches(ui, b, &s);
         OrdersTable::draw(ui, b, &s);

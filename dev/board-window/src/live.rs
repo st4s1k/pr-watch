@@ -1,10 +1,11 @@
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::{Kept, Moment};
+use crate::snapshot::Snapshot;
 use eframe::egui::Context;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use prw_types::seen::Seen;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -36,11 +37,11 @@ impl Pace {
     };
 }
 
-pub type Reading = Result<Value, Error>;
+pub type Reading = Result<Arc<Snapshot>, Error>;
 
 fn same(a: &Reading, b: &Reading) -> bool {
     match (a, b) {
-        (Ok(x), Ok(y)) => x == y,
+        (Ok(x), Ok(y)) => x.same(y),
         (Err(x), Err(y)) => x.to_string() == y.to_string(),
         _ => false,
     }
@@ -203,18 +204,15 @@ pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
     guarded(|| {
         let mut read = json!({});
         Moment::now(tools).overlay(kept, &mut read);
-        crate::chart::Chart::fill(&mut read);
-        if let Ok(v) = serde_json::to_value(crate::topics::open(tools)) {
-            read["topics"] = v;
-        }
-        if let Ok(v) = serde_json::to_value(crate::loops::digs::Real::at(tools).in_order()) {
-            read["digs"] = v;
-        }
-        read
+        let topics = crate::topics::open(tools);
+        let digs = crate::loops::digs::Real::at(tools).in_order();
+        let mut snap = Snapshot::from_read(&read, topics, digs, None);
+        crate::chart::Chart::fill_snapshot(&mut snap, &jiff::tz::TimeZone::system());
+        Arc::new(snap)
     })
 }
 
-pub fn guarded(read: impl FnOnce() -> Value) -> Reading {
+pub fn guarded(read: impl FnOnce() -> Arc<Snapshot>) -> Reading {
     catch_unwind(AssertUnwindSafe(read)).map_err(|e| {
         let why = e
             .downcast_ref::<String>()
@@ -356,7 +354,7 @@ fn run(
                 continue;
             }
             shown = Some(match &reading {
-                Ok(read) => Ok(read.clone()),
+                Ok(read) => Ok(Arc::clone(read)),
                 Err(why) => Err(why.again()),
             });
             if send.put(reading).is_err() {

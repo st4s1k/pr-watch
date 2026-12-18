@@ -770,13 +770,15 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     let rows = read()["done"]["queue"]["Ok"].as_array().unwrap().len();
     assert!(rows > 0);
     click_in(&mut h, "FEATURES DONE", "Mark all seen");
-    assert_eq!(
-        h.state().read["done"]["queue"]["Ok"]
-            .as_array()
-            .unwrap()
-            .as_slice(),
-        Vec::<serde_json::Value>::new()
-    );
+    assert!(h
+        .state()
+        .snap
+        .lane("queue")
+        .unwrap()
+        .done
+        .as_ref()
+        .unwrap()
+        .is_empty());
     assert!(rec.calls().len() <= 1);
 
     let rec = Recorder::new();
@@ -786,8 +788,12 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     click_in(&mut h, "FEATURES DONE", "Mark all seen");
     wait_for(&mut h, &rec, 1);
     assert_eq!(
-        h.state().read["done"]["queue"]["Ok"]
-            .as_array()
+        h.state()
+            .snap
+            .lane("queue")
+            .unwrap()
+            .done
+            .as_ref()
             .unwrap()
             .len(),
         rows
@@ -1090,7 +1096,7 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
     let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
     assert_eq!(
-        common::usage_of(&h.state().read).gate.keep_day,
+        h.state().snap.usage.gate.keep_day,
         9.0,
         "the press is not shown at once"
     );
@@ -1098,7 +1104,7 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
     let end = std::time::Instant::now() + Duration::from_secs(30);
     loop {
         settle(&mut h);
-        if (common::usage_of(&h.state().read).gate.keep_day - 8.0).abs() < 1e-9
+        if (h.state().snap.usage.gate.keep_day - 8.0).abs() < 1e-9
             || std::time::Instant::now() > end
         {
             break;
@@ -1106,7 +1112,7 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert_eq!(
-        common::usage_of(&h.state().read).gate.keep_day,
+        h.state().snap.usage.gate.keep_day,
         8.0,
         "the old number did not come back"
     );
@@ -1123,10 +1129,13 @@ fn a_read_within_the_hold_does_not_move_the_box_back() {
     drop(hold);
     std::thread::sleep(Duration::from_millis(20));
     h.state_mut().take();
-    h.state_mut().reading(Ok(read()));
+    h.state_mut()
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &read(),
+        ))));
     settle(&mut h);
     assert_eq!(
-        common::usage_of(&h.state().read).gate.keep_day,
+        h.state().snap.usage.gate.keep_day,
         9.0,
         "the read moved the box back"
     );
@@ -1152,10 +1161,13 @@ fn a_read_after_a_slow_command_still_keeps_the_pressed_number() {
     let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
     std::thread::sleep(Duration::from_millis(1700));
-    h.state_mut().reading(Ok(read()));
+    h.state_mut()
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &read(),
+        ))));
     settle(&mut h);
     assert_eq!(
-        common::usage_of(&h.state().read).gate.keep_day,
+        h.state().snap.usage.gate.keep_day,
         9.0,
         "a read moved the box back while its command ran"
     );

@@ -6,7 +6,6 @@ use crate::links::Links;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
 use crate::pausewhy;
 use crate::prioritypill::PriorityPill;
-use crate::read::{gate_wait, holds, runner_session, workers, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
 use crate::reader::items::Priority;
 use crate::reader::partsrow::PartsRow;
@@ -18,6 +17,7 @@ use crate::reader::stagelog::Want;
 use crate::reader::stages::{Stage, StageName};
 use crate::reader::stuck;
 use crate::run::cmd;
+use crate::snapshot::{Lane, Snapshot};
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
@@ -37,12 +37,10 @@ pub struct FlightPart;
 
 impl FlightPart {
     fn has_more_workers(b: &Board, l: &Lane) -> bool {
-        workers(&b.read, l.key, l.title, l.name)
-            .into_iter()
-            .any(|each| {
-                each.runner.as_ref().is_ok_and(|r| r.running)
-                    || matches!(each.flight, Ok(InFlight::Item(_)))
-            })
+        b.snap.workers(l.key).iter().any(|each| {
+            each.runner.as_ref().is_ok_and(|r| r.running)
+                || matches!(each.flight, Ok(InFlight::Item(_)))
+        })
     }
 
     fn is_building(l: &Lane) -> bool {
@@ -68,7 +66,7 @@ impl FlightPart {
             if let Some((words, tone, busy)) = l
                 .wait
                 .as_deref()
-                .and_then(|raw| LaneHead::wait_chip(raw, gate_wait(l)))
+                .and_then(|raw| LaneHead::wait_chip(raw, Snapshot::gate_wait(l)))
             {
                 part_head = part_head.pill(words, tone, busy);
             }
@@ -83,7 +81,7 @@ impl FlightPart {
                 if worker.is_some() {
                     return;
                 }
-                let held = holds(&b.read).lanes.contains_key(lane);
+                let held = b.snap.holds.lanes.contains_key(lane);
                 if held {
                     Controls::action(
                         ui,
@@ -115,7 +113,7 @@ impl FlightPart {
             },
             |ui, b| {
                 let tok = theme::tokens(ui.ctx());
-                if let Some(words) = gate_wait(l) {
+                if let Some(words) = Snapshot::gate_wait(l) {
                     quiet(ui, words, tok.muted);
                 }
                 if l.key == "tools" {
@@ -141,7 +139,7 @@ impl FlightPart {
                 match (&l.runner, &l.flight) {
                     (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), tok.red),
                     (_, Ok(InFlight::Item(f))) => {
-                        let session = runner_session(&b.read, l.key);
+                        let session = b.snap.runner_session(l.key).cloned();
                         if let Some(name) = Self::item(ui, b, l, f, unit, session, f.priority) {
                             b.press_stage(l.key, name, f);
                         }

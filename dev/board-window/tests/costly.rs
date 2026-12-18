@@ -31,7 +31,7 @@ fn long_costly() -> Value {
 }
 
 fn say(h: &mut H, title: &str, units: f64) {
-    h.state_mut().read = Arc::new(costly(units, title));
+    h.state_mut().snap = Arc::new(prw_dev::snapshot::Snapshot::of(&costly(units, title)));
     settle(h);
 }
 

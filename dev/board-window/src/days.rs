@@ -5,9 +5,9 @@ use crate::gate::At;
 use crate::keepsteps::{keep_steps, steps_in};
 use crate::limits::Limits;
 use crate::paths::Paths;
-use crate::read::points;
 use crate::reader::series::WeekSeries;
 use crate::reader::usage::Usage;
+use crate::snapshot::Snapshot;
 use crate::spend::Lift;
 use crate::whole::Whole;
 use crate::zigzag::{week_path_with, Zig};
@@ -75,7 +75,7 @@ fn lower(by: f64) -> impl Fn(&At) -> At {
 }
 
 fn line_in(w: &Week, key: &str, a: f64, to: f64, base: f64) -> Value {
-    let cut = Paths(&points(&w.limits[key])).cut(a, to);
+    let cut = Paths(&Snapshot::points(&w.limits[key])).cut(a, to);
     if cut.is_empty() {
         Value::Null
     } else {

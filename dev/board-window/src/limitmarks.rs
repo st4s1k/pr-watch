@@ -1,8 +1,8 @@
 use crate::dayscale::DayScale;
 use crate::gatebox::tenth;
 use crate::paths::Paths;
-use crate::read::{list, num, points};
 use crate::reader::usage::Usage;
+use crate::snapshot::Snapshot;
 use crate::weekchart::WeekChart;
 use egui_plot::PlotUi;
 use prw_ui::theme::Palette;
@@ -14,9 +14,9 @@ pub struct LimitMarks;
 
 impl LimitMarks {
     pub fn day(p: &mut PlotUi<'_>, d: &Value, high: f64, lit: Option<&str>) {
-        let floor = num(d, "floor");
-        let pause = DayScale::runs(&points(&d["pause"]), floor, high);
-        let go_on = DayScale::runs(&points(&d["go_on"]), floor, high);
+        let floor = Snapshot::num(d, "floor");
+        let pause = DayScale::runs(&Snapshot::points(&d["pause"]), floor, high);
+        let go_on = DayScale::runs(&Snapshot::points(&d["go_on"]), floor, high);
         prw_ui::weekchart::WeekChart::day_limits(p, &pause, &go_on, lit);
     }
 
@@ -27,7 +27,7 @@ impl LimitMarks {
         let l = &u.chart["limits"];
         let mut all = vec![];
         for (key, colour) in [("pause", t.amber), ("go_on", t.green)] {
-            let path = points(&l[key]);
+            let path = Snapshot::points(&l[key]);
             if path
                 .first()
                 .zip(path.last())
@@ -41,14 +41,14 @@ impl LimitMarks {
                 });
             }
         }
-        let step = list(&u.chart["steps"])
+        let step = Snapshot::list(&u.chart["steps"])
             .iter()
-            .find(|s| num(s, "from") <= now && now < num(s, "to"));
+            .find(|s| Snapshot::num(s, "from") <= now && now < Snapshot::num(s, "to"));
         if let Some(s) = step {
             all.push(Tag {
-                words: format!("{} %", tenth(num(s, "y"))),
+                words: format!("{} %", tenth(Snapshot::num(s, "y"))),
                 colour: t.red,
-                y: num(s, "y"),
+                y: Snapshot::num(s, "y"),
             });
         }
         if let Some(y) = u.chart["week_room"]["y"].as_f64() {

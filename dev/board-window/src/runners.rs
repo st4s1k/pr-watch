@@ -5,15 +5,15 @@ use crate::gatewords::GateWords;
 use crate::nosession::NoSession;
 use crate::parts::callout;
 use crate::pausewhy;
-use crate::read::{holds, runner as runner_of, runner_session, sessions, shares as shares_of};
 use crate::reader::runner::State;
 use crate::reader::shares::Shares;
 use crate::rowstate::RowState;
 use crate::run::{cmd, Cmd};
 use crate::sessionview::{Target, View};
 use crate::settings::settings;
+use crate::snapshot::Snapshot;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
-use crate::Board;
+use crate::{Board, Error};
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::Column;
 use jiff::tz::TimeZone;
@@ -21,7 +21,6 @@ use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
 use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH};
-use serde_json::Value;
 
 pub const APP_FEATURES: &str = "App features";
 pub const APP_BUGS: &str = "App bugs";
@@ -65,7 +64,7 @@ pub fn session_name(lane: &str, label: &str) -> String {
 
 pub fn auto_scale_switch(ui: &mut Ui, b: &mut Board, label: &str) {
     let t = theme::tokens(ui.ctx());
-    let auto = crate::read::settings(&b.read).auto_scale_workers;
+    let auto = b.snap.settings.auto_scale_workers;
     Controls::flip(ui, b, AUTO_SCALE, auto, |on| {
         cmd(&[
             "set-setting",
@@ -77,7 +76,7 @@ pub fn auto_scale_switch(ui: &mut Ui, b: &mut Board, label: &str) {
 }
 
 pub fn actions(ui: &mut Ui, b: &mut Board) {
-    if holds(&b.read).stop.is_none() {
+    if b.snap.holds.stop.is_none() {
         let ways = [
             ("Stop now", cmd(&["stop-all", "now"])),
             ("After the current items", cmd(&["stop-all", "after"])),
@@ -102,7 +101,7 @@ pub fn actions(ui: &mut Ui, b: &mut Board) {
             cmd(&["start"]),
         );
     }
-    if RowState::all_paused(&b.read) {
+    if RowState::all_paused(&b.snap) {
         Controls::action(
             ui,
             b,
@@ -110,7 +109,7 @@ pub fn actions(ui: &mut Ui, b: &mut Board) {
             "Resume all",
             "",
             Kind::Plain,
-            resume_calls(&b.read),
+            resume_calls(&b.snap),
         );
     } else if Controls::action(ui, b, Icon::Pause, "Pause all", "", Kind::Plain, vec![]) {
         pausewhy::ask(
@@ -137,7 +136,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
         ui,
         b,
         true,
-        &Head::new("RUNNERS", "Runners").facts(RowState::counts(&b.read)),
+        &Head::new("RUNNERS", "Runners").facts(RowState::counts(&b.snap)),
         actions,
         |ui, b| {
             now(ui, b);
@@ -154,8 +153,8 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
     );
 }
 
-pub fn resume_calls(r: &Value) -> Cmd {
-    if RowState::top_paused(r) {
+pub fn resume_calls(snap: &Snapshot) -> Cmd {
+    if RowState::top_paused(snap) {
         cmd(&["resume"])
     } else {
         crate::rowstate::LANES
@@ -166,12 +165,13 @@ pub fn resume_calls(r: &Value) -> Cmd {
 }
 
 pub(crate) fn stop_now(b: &Board, cmd: Cmd) -> Ask {
-    let (title, lines) = stop_now_words(&b.read);
+    let (title, lines) = stop_now_words(&b.snap);
     Ask::new(&title, lines, "Stop now", Icon::Stop, cmd)
 }
 
-pub fn stop_now_words(r: &Value) -> (String, Vec<String>) {
-    let ending: Vec<String> = sessions(r)
+pub fn stop_now_words(snap: &Snapshot) -> (String, Vec<String>) {
+    let ending: Vec<String> = snap
+        .sessions
         .runner
         .iter()
         .map(|x| session_name(&x.lane, &x.label))
@@ -218,28 +218,27 @@ type NowRow<'a> = (
     Option<String>,
 );
 
-pub(crate) fn show_shares(r: &Value) -> bool {
-    let step = crate::sources::Sources::in_use(&crate::read::settings(r));
+pub(crate) fn show_shares(snap: &Snapshot) -> bool {
+    let step = crate::sources::Sources::in_use(&snap.settings);
     match step {
         crate::reader::sources::Step::Subscription => true,
         crate::reader::sources::Step::Agy(_, crate::reader::sources::Way::Subscription) => {
-            matches!(shares_of(r), Ok(Some(_)))
+            matches!(&*snap.shares, Ok(Some(_)))
         }
         _ => false,
     }
 }
 
-fn idle_hover(r: &Value, lane: &str) -> String {
-    let step = crate::sources::Sources::in_use(&crate::read::settings(r));
-    let why = crate::read::lanes(r)
-        .iter()
-        .find(|l| l.key == lane)
+fn idle_hover(snap: &Snapshot, lane: &str) -> String {
+    let step = crate::sources::Sources::in_use(&snap.settings);
+    let why = snap
+        .lane(lane)
         .and_then(crate::lanehead::LaneHead::idle_words);
     if step.is_api() {
         return why.unwrap_or_default();
     }
-    let u = crate::paceview::PaceView::of(r);
-    let gate = GateWords::now_line(u.gate.mode, &u, &TimeZone::system())
+    let u = snap.pace_usage();
+    let gate = GateWords::now_line(u.gate.mode, u, &TimeZone::system())
         .into_iter()
         .map(|(w, _)| w)
         .collect::<Vec<_>>()
@@ -249,23 +248,24 @@ fn idle_hover(r: &Value, lane: &str) -> String {
 
 fn now(ui: &mut Ui, b: &mut Board) {
     let t = theme::tokens(ui.ctx());
-    let has_shares = show_shares(&b.read);
-    let shares = shares_of(&b.read);
+    let has_shares = show_shares(&b.snap);
+    let shares = &b.snap.shares;
     let rows: Vec<NowRow> = RUNNERS
         .iter()
         .map(|(key, name)| {
             let id = if key.is_empty() { "runner" } else { key };
             let lane = if key.is_empty() { "queue" } else { key };
-            let share = share(&shares, id);
-            let runner = runner_of(&b.read, lane);
-            let (words, tone, building) = RowState::of(&b.read, lane, &runner);
+            let share = share(shares, id);
+            let err = Err(Error::Unread("not read".into()));
+            let runner = b.snap.lane(lane).map_or(&err, |l| &l.runner);
+            let (words, tone, building) = RowState::of(&b.snap, lane, runner);
             let waits = runner.as_ref().is_ok_and(|r| r.state == State::Waiting)
                 && words.starts_with("Waiting");
-            let idle = waits.then(|| idle_hover(&b.read, lane));
+            let idle = waits.then(|| idle_hover(&b.snap, lane));
             let state = (
                 words,
                 tone,
-                NoSession::row_why(&b.read, lane, &runner, building),
+                NoSession::row_why(&b.snap, lane, runner, building),
             );
             let running = runner.as_ref().is_ok_and(|r| r.running);
             (*key, *name, state, share, running, idle)
@@ -418,11 +418,11 @@ pub(crate) fn share(shares: &Shares, lane: &str) -> Share {
 }
 
 pub fn band(ui: &mut Ui, b: &mut Board) {
-    if crate::sources::Sources::in_use(&crate::read::settings(&b.read)).is_api() {
+    if crate::sources::Sources::in_use(&b.snap.settings).is_api() {
         return;
     }
-    if let Some(p) = crate::paceview::PaceView::of(&b.read).held {
-        let (words, tone) = GateWords::hold(&p);
+    if let Some(p) = &b.snap.pace_usage().held {
+        let (words, tone) = GateWords::hold(p);
         callout(ui, tone, Icon::Pause, &words, "");
     }
 }
@@ -435,7 +435,7 @@ fn row_buttons(
     why: Option<&str>,
     running: bool,
 ) {
-    let held = RowState::paused_by_you(&b.read, lane).is_some();
+    let held = RowState::paused_by_you(&b.snap, lane).is_some();
     if !running {
         Controls::quiet(
             ui,
@@ -467,7 +467,7 @@ fn row_buttons(
         );
     }
     if Controls::session(ui, b, owner, why, false) {
-        if let Some(s) = runner_session(&b.read, lane) {
+        if let Some(s) = b.snap.runner_session(lane).cloned() {
             b.open_session("runners", Target::of_runner(&s));
         }
     }

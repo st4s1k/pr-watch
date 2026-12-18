@@ -271,7 +271,7 @@ impl<'a> Session<'a> {
             self.sessions.agy_note(),
         );
         let (lane, pauses, held) = (self.config.lane(), self.config.pauses(), self.config.held());
-        let folder = crate::read::folder(crate::ship::lane::Lane::state_of(&lane));
+        let folder = crate::snapshot::Snapshot::folder(crate::ship::lane::Lane::state_of(&lane));
         SessionSpan::stage(
             stage,
             (!lane.is_empty() || !opts.item.is_empty()).then_some(folder),

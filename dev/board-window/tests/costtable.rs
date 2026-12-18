@@ -271,7 +271,10 @@ fn default_pick_follows_current_source_and_holds_across_redraws() {
         Step::Subscription.short_name()
     );
 
-    h.state_mut().reading(Ok(make_read(true, false)));
+    h.state_mut()
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &make_read(true, false),
+        ))));
     settle(&mut h);
     assert_eq!(
         combo_value(&h, ESTIMATES_SOURCE),

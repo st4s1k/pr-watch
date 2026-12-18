@@ -24,17 +24,22 @@ fn chart_for(mode: &str) -> Value {
 #[test]
 fn a_gate_press_redraws_the_chart_before_any_new_reading() {
     let mut board = Board::new(filled());
-    let before = board.read["usage"]["chart"].clone();
+    let before = board.snap.usage.chart.clone();
     assert_ne!(before, chart_for("whole"), "the mode must change the chart");
     pressed(&mut board, "whole");
-    assert_eq!(board.read["usage"]["chart"], chart_for("whole"));
+    assert_eq!(board.snap.usage.chart, chart_for("whole"));
 }
 
 #[test]
 fn a_reading_that_still_has_the_old_gate_keeps_the_pressed_chart() {
     let mut board = Board::new(filled());
     pressed(&mut board, "whole");
-    board.reading(Ok(filled()));
-    assert_eq!(board.read["usage"]["gate"]["mode"], "whole");
-    assert_eq!(board.read["usage"]["chart"], chart_for("whole"));
+    board.reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+        &filled(),
+    ))));
+    assert_eq!(
+        board.snap.usage.gate.mode,
+        prw_dev::reader::gaterule::Mode::Whole
+    );
+    assert_eq!(board.snap.usage.chart, chart_for("whole"));
 }

@@ -2,7 +2,6 @@ use crate::cards::Head;
 use crate::gatewords::GateWords;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
-use crate::read::{gate_wait, Lane};
 use crate::reader::buildcosts;
 use crate::reader::estimate::{CostUnit, Estimate, SourceTotal};
 use crate::reader::flight::{Flight, InFlight};
@@ -14,6 +13,7 @@ use crate::reader::sources::Step;
 use crate::reader::stages::StageName;
 use crate::reader::stuck::Tone as Stuck;
 use crate::rowstate::RowState;
+use crate::snapshot::{Lane, Snapshot};
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
 
@@ -52,8 +52,8 @@ impl LaneHead {
         }
     }
 
-    pub fn grooming(r: &serde_json::Value, lane: &str) -> bool {
-        crate::read::sessions(r).runner.iter().any(|s| {
+    pub fn grooming(snap: &Snapshot, lane: &str) -> bool {
+        snap.sessions.runner.iter().any(|s| {
             s.label == "groom"
                 && (s.lane.is_empty()
                     || s.lane == crate::reader::sessions::SWEEP_LANE
@@ -251,8 +251,8 @@ impl LaneHead {
             .collect()
     }
 
-    fn with_totals(mut facts: Vec<Fact>, rows: &[QueueRow], r: &serde_json::Value) -> Vec<Fact> {
-        let unit = crate::read::usage(r).week_unit;
+    fn with_totals(mut facts: Vec<Fact>, rows: &[QueueRow], snap: &Snapshot) -> Vec<Fact> {
+        let unit = snap.usage.week_unit;
         for (i, total) in Self::source_totals(rows, unit).into_iter().enumerate() {
             facts.insert(1 + i, fact(total.value, total.what, Tone::Plain));
         }
@@ -263,7 +263,7 @@ impl LaneHead {
         lanes.iter().map(|l| Self::lane_counts(l).done).sum()
     }
 
-    pub fn totals(lanes: &[Lane], r: &serde_json::Value) -> Vec<Fact> {
+    pub fn totals(lanes: &[Lane], snap: &Snapshot) -> Vec<Fact> {
         let each: Vec<_> = lanes.iter().map(Self::lane_counts).collect();
         let in_flight_urgent = lanes
             .iter()
@@ -286,39 +286,31 @@ impl LaneHead {
             .iter()
             .flat_map(|l| l.queue.rows.iter().cloned())
             .collect();
-        Self::with_totals(counts, &rows, r)
+        Self::with_totals(counts, &rows, snap)
     }
 
-    pub fn running_workers(r: &serde_json::Value, l: &Lane) -> u32 {
+    pub fn running_workers(snap: &Snapshot, l: &Lane) -> u32 {
         let up = |l: &Lane| l.runner.as_ref().is_ok_and(|r| r.running);
         u32::from(up(l))
-            + u32::try_from(
-                crate::read::workers(r, l.key, l.title, l.name)
-                    .iter()
-                    .filter(|w| up(w))
-                    .count(),
-            )
-            .unwrap_or(u32::MAX)
+            + u32::try_from(snap.workers(l.key).iter().filter(|w| up(w)).count())
+                .unwrap_or(u32::MAX)
     }
 
-    pub fn short_workers(r: &serde_json::Value, l: &Lane) -> Option<String> {
+    pub fn short_workers(snap: &Snapshot, l: &Lane) -> Option<String> {
         let own = if l.key == "queue" { "" } else { l.key };
-        let set = crate::read::settings(r)
-            .lanes
-            .get(own)
-            .map_or(1, |s| s.workers);
-        let running = Self::running_workers(r, l);
-        let by_hand = RowState::paused_by_you(r, l.key).is_some()
+        let set = snap.settings.lanes.get(own).map_or(1, |s| s.workers);
+        let running = Self::running_workers(snap, l);
+        let by_hand = RowState::paused_by_you(snap, l.key).is_some()
             || l.runner.as_ref().is_ok_and(|r| r.stopped.is_some());
         (!by_hand && running > 0 && running < set)
             .then(|| format!("{running} of {set} workers running"))
     }
 
-    pub fn of(l: &Lane, r: &serde_json::Value) -> Head<'static> {
-        let held = crate::read::holds(r);
+    pub fn of(l: &Lane, snap: &Snapshot) -> Head<'static> {
+        let held = &snap.holds;
         let why = held.why_by_you(l.key);
         let paused_by = format!("Paused by {}", held.who(l.key));
-        let (words, tone, busy) = match RowState::paused_by_you(r, l.key) {
+        let (words, tone, busy) = match RowState::paused_by_you(snap, l.key) {
             Some(Ok(since)) if since.is_empty() => {
                 (RowState::with_why(paused_by, why), Tone::Amber, false)
             }
@@ -329,7 +321,7 @@ impl LaneHead {
             ),
             _ => match l.runner.as_ref().ok().and_then(RowState::restart) {
                 Some(words) => (words.into(), Tone::Amber, false),
-                None if Self::grooming(r, l.key) => ("Grooming".into(), Tone::Green, true),
+                None if Self::grooming(snap, l.key) => ("Grooming".into(), Tone::Green, true),
                 None => Self::state(l),
             },
         };
@@ -343,7 +335,7 @@ impl LaneHead {
                 .filter(|_| Self::idle_tag(l).as_deref() == Some(words.as_str()))
                 .filter(|full| *full != words)
         });
-        let facts = Self::with_totals(Self::counts(&Self::lane_counts(l)), &l.queue.rows, r);
+        let facts = Self::with_totals(Self::counts(&Self::lane_counts(l)), &l.queue.rows, snap);
         let urgent_flight = Self::item(l)
             .map(|f| f.priority)
             .filter(|p| *p == Priority::Urgent);
@@ -476,7 +468,7 @@ impl LaneHead {
         let Ok(runner) = &l.runner else {
             return ("Not read".into(), Tone::Red, false);
         };
-        if let Some(words) = gate_wait(l) {
+        if let Some(words) = Snapshot::gate_wait(l) {
             return (words, Tone::Muted, false);
         }
         if runner.state == State::Building {

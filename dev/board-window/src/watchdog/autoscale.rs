@@ -5,12 +5,11 @@ use crate::cmds::files::{object, Who};
 use crate::cmds::setsetting::SetSetting;
 use crate::control::World as ControlWorld;
 use crate::diskfull::DiskFull;
-use crate::paceview::PaceView;
 use crate::progress::Progress;
-use crate::read;
 use crate::reader::settings::Settings;
 use crate::rowstate::RowState;
 use crate::ship::world::Real as Ship;
+use crate::snapshot::Snapshot as BoardSnapshot;
 use crate::sources::Sources;
 use num_traits::ToPrimitive;
 use serde_json::Value;
@@ -316,7 +315,7 @@ impl AutoScale {
         if Sources::in_use(settings).is_api() {
             return false;
         }
-        let view = PaceView::of(board);
+        let view = BoardSnapshot::pace_of(board);
         if view.held.is_some() {
             return true;
         }
@@ -362,7 +361,7 @@ impl ScaleWorld for RealAutoScale<'_> {
 
     fn snapshot(&self) -> Option<Snapshot> {
         let board = Progress::read(&self.tools);
-        let settings = read::settings(&board);
+        let settings = BoardSnapshot::settings_of(&board);
         if !settings.auto_scale_workers {
             return Some(Snapshot {
                 enabled: false,
@@ -374,14 +373,15 @@ impl ScaleWorld for RealAutoScale<'_> {
                 source_gated: false,
             });
         }
-        let board_lanes = read::lanes(&board);
+        let board_lanes = BoardSnapshot::lanes_of(&board);
         let lanes = PRIORITY_LANES
             .iter()
             .map(|&info| {
                 let workers = info.workers(&settings);
                 let found = board_lanes.iter().find(|l| l.key == info.state);
                 let running = found.is_some_and(|l| l.runner.as_ref().is_ok_and(|r| r.running));
-                let paused = RowState::paused_by_you(&board, info.state).is_some();
+                let paused =
+                    RowState::paused_in(&BoardSnapshot::holds_of(&board), info.state).is_some();
                 let buildable_waiting = found.map_or(0, |l| {
                     u32::try_from(
                         l.queue

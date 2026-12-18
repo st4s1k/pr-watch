@@ -1,7 +1,6 @@
 use crate::cards::{header, Head, Level, TITLE_HIGH};
 use crate::lanehead::LaneHead;
 use crate::parts::{drawn, Drawn, Fact};
-use crate::read::lanes;
 use crate::tables::HEAD_HIGH;
 use crate::Board;
 use eframe::egui::{
@@ -102,8 +101,8 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
             .unwrap_or_default(),
     );
     let frame_of = |key: &str| cards.iter().find(|d| d.key == key);
-    let read = Arc::clone(&b.read);
-    let Some((l, lane)) = lanes(&read).into_iter().find_map(|l| {
+    let snap = Arc::clone(&b.snap);
+    let Some((l, lane)) = snap.lanes.iter().find_map(|l| {
         let d = frame_of(l.title)?;
         (d.frame.min.y < view.top() && d.frame.max.y > view.top()).then_some((d.frame, l))
     }) else {
@@ -111,7 +110,7 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
     };
     let y = view.top().min(l.max.y - TITLE_HIGH);
     bar(ui, view, y, TITLE_HIGH, tok.bg);
-    row(ui, b, Level::Section, LaneHead::of(&lane, &b.read), l, y);
+    row(ui, b, Level::Section, LaneHead::of(lane, &snap), l, y);
     let mut under = y + TITLE_HIGH;
     let prefix = format!("{} ", lane.title);
     let part = seen

@@ -1325,7 +1325,9 @@ fn api_source_shows_api_figures_hides_extra_credit_and_off_rows() {
         "usage": usage,
         "quota": quota,
     });
-    assert!(!crate::runners::show_shares(&read));
+    assert!(!crate::runners::show_shares(
+        &crate::snapshot::Snapshot::of(&read)
+    ));
 
     let facts = UsageCard::head_facts(&usage, Step::Api, Some(&quota));
     assert_eq!(facts[0].value, "Claude API credit");
@@ -1427,8 +1429,10 @@ fn board_reading_refills_pace_view_on_settings_change() {
     let next_settings = pool_order(&[GEMINI_POOL, Step::Subscription]);
     let mut updated = initial;
     updated["settings"] = serde_json::json!(next_settings);
-    board.reading(Ok(updated));
-    assert_eq!(PaceView::of(&board.read).pool, Some(Pool::Gemini));
+    board.reading(Ok(std::sync::Arc::new(crate::snapshot::Snapshot::of(
+        &updated,
+    ))));
+    assert_eq!(board.snap.pace_usage().pool, Some(Pool::Gemini));
 }
 
 #[test]

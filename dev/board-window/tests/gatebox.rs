@@ -406,7 +406,7 @@ fn spend_now_panels_and_pictures() {
     let usage = card(&h, "USAGE").frame;
     picture(&mut h, "usage-spend-now-light", Some(usage));
 
-    let u = prw_dev::read::usage(&read_in("calendar"));
+    let u = prw_dev::snapshot::Snapshot::usage_of(&read_in("calendar"));
     let now_t = u
         .pace_line
         .as_ref()
@@ -508,7 +508,9 @@ fn pending_spend_picks_survive_live_reading_while_off() {
         .expect("spend at picked");
 
     h.state_mut()
-        .reading(Ok(spend_read(0.0, "tools", None, None, 7)));
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &spend_read(0.0, "tools", None, None, 7),
+        ))));
     settle(&mut h);
     assert_eq!(
         h.state().picks.get("spend until").map(String::as_str),
@@ -522,7 +524,9 @@ fn pending_spend_picks_survive_live_reading_while_off() {
     );
 
     h.state_mut()
-        .reading(Ok(spend_read(4.0, "bugs", None, None, 7)));
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &spend_read(4.0, "bugs", None, None, 7),
+        ))));
     settle(&mut h);
     assert!(
         !h.state().picks.contains_key("spend until"),
@@ -545,7 +549,10 @@ fn refused_empty_lane_clears_when_live_tick_reverts_active_spend() {
         "empty lane refusal shown immediately: {:?}",
         said(&h)
     );
-    h.state_mut().reading(Ok(active));
+    h.state_mut()
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &active,
+        ))));
     settle(&mut h);
     assert_eq!(
         h.get_by_label("spend until")

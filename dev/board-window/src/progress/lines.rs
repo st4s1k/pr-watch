@@ -134,7 +134,7 @@ impl Lines {
             let proof = if why.is_empty() {
                 format!(
                     "See ~/.pr-watch-dev/queue/parked/{}/.",
-                    crate::read::folder(&n.lane)
+                    crate::snapshot::Snapshot::folder(&n.lane)
                 )
             } else {
                 why

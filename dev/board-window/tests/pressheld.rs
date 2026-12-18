@@ -2,7 +2,7 @@ use prw_dev::{Recorder, BUSY_AFTER};
 use std::time::{Duration, Instant};
 
 use crate::common;
-use common::{click, holds_of, running, saved, settle, WIDE};
+use common::{click, running, saved, settle, WIDE};
 
 #[test]
 fn a_read_that_began_before_a_press_does_not_paint_the_old_state_back() {
@@ -13,12 +13,15 @@ fn a_read_that_began_before_a_press_does_not_paint_the_old_state_back() {
     click(&mut h, "Pause all", 0);
     click(&mut h, "usage", 0);
     assert!(
-        holds_of(&h.state().read).pause.is_some(),
+        h.state().snap.holds.pause.is_some(),
         "the press shows at once"
     );
-    h.state_mut().reading(Ok(read));
+    h.state_mut()
+        .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
+            &read,
+        ))));
     assert!(
-        holds_of(&h.state().read).pause.is_some(),
+        h.state().snap.holds.pause.is_some(),
         "the press stays while its command runs"
     );
 }

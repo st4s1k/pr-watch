@@ -1,7 +1,6 @@
 use crate::digscard::DigsCard;
 use crate::notes;
 use crate::panes::DevCard;
-use crate::read;
 use crate::reader::errors::Status;
 use crate::reader::jobclock::LastTone;
 use crate::topics;
@@ -36,14 +35,20 @@ impl TabBadge {
     }
 
     fn alerts(board: &Board) -> Option<Self> {
-        let open_errors = read::errors(&board.read).ok().map_or(0, |errors| {
-            errors
-                .rows
-                .iter()
-                .filter(|row| !row.status.finished() && row.status != Status::Watching)
-                .count()
-                + errors.bad.len()
-        });
+        let open_errors = board
+            .snap
+            .errors
+            .as_ref()
+            .as_ref()
+            .ok()
+            .map_or(0, |errors| {
+                errors
+                    .rows
+                    .iter()
+                    .filter(|row| !row.status.finished() && row.status != Status::Watching)
+                    .count()
+                    + errors.bad.len()
+            });
         if open_errors > 0 {
             return Self::new(
                 open_errors,
@@ -66,20 +71,22 @@ impl TabBadge {
     }
 
     fn activity(board: &Board) -> Option<Self> {
-        let stopped_runners = read::lanes(&board.read)
-            .into_iter()
+        let stopped_runners = board
+            .snap
+            .lanes
+            .iter()
             .filter(|lane| {
                 lane.runner
                     .as_ref()
                     .is_ok_and(|runner| !runner.running && runner.stopped.is_some())
             })
             .count();
-        let jobs = read::jobs(&board.read);
+        let jobs = &board.snap.jobs;
         let failed_jobs = jobs
             .iter()
             .filter(|job| job.last_tone == LastTone::Bad)
             .count();
-        let sessions = read::sessions(&board.read);
+        let sessions = &board.snap.sessions;
         let bad_sessions = sessions.cleanup.len() + sessions.bad.len();
         let faults = stopped_runners + failed_jobs + bad_sessions;
         if faults > 0 {
@@ -115,8 +122,10 @@ impl TabBadge {
     }
 
     fn lanes(board: &Board) -> Option<Self> {
-        let count: usize = read::lanes(&board.read)
-            .into_iter()
+        let count: usize = board
+            .snap
+            .lanes
+            .iter()
             .map(|lane| lane.parked.rows.len())
             .sum();
         Self::new(count, Tone::Red, format!("Lanes: {count} parked"))

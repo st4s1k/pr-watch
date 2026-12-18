@@ -1,6 +1,5 @@
 use crate::controls::dot;
 use crate::loadmeter;
-use crate::read::text;
 use crate::restart;
 use crate::status;
 use crate::widths::Widths;
@@ -66,7 +65,7 @@ impl Header {
     pub fn show(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
         let ctx = ui.ctx().clone();
-        let now = text(&b.read, "now").to_string();
+        let now = b.snap.now.clone();
         let fixed = Widths::text(&ctx, "pr-watch dev", semibold(BODY))
             + Widths::text(&ctx, "Read failed", regular(BODY))
             + 8.0
@@ -97,7 +96,7 @@ impl Header {
                 }
                 let (words, colour) = if b.read_failed {
                     ("Read failed", t.red)
-                } else if b.read.is_null() {
+                } else if b.snap.is_empty() {
                     ("Reading", t.faint)
                 } else {
                     ("Live", t.green)
@@ -143,10 +142,10 @@ impl Header {
 
     fn week(ui: &mut Ui, b: &Board) {
         let tok = theme::tokens(ui.ctx());
-        let set = crate::read::settings(&b.read);
-        let step = crate::sources::Sources::in_use(&set);
-        let claude = crate::read::usage(&b.read);
-        let pace = crate::paceview::PaceView::of(&b.read);
+        let set = &b.snap.settings;
+        let step = crate::sources::Sources::in_use(set);
+        let claude = &b.snap.usage;
+        let pace = b.snap.pace_usage();
         let (name, figure, colour) = if step == crate::reader::sources::Step::Api {
             let (fig, col) = match &claude.credit {
                 Ok(Some(c)) => (crate::usage::money(c.week), tok.muted),
@@ -183,9 +182,9 @@ impl Header {
             .show(|ui| {
                 ui.set_max_width(420.0);
                 if step.is_api() {
-                    crate::usage::UsageCard::api_figures(ui, step, &claude);
+                    crate::usage::UsageCard::api_figures(ui, step, claude);
                 } else {
-                    crate::usage::UsageCard::figures(ui, &pace);
+                    crate::usage::UsageCard::figures(ui, pace);
                 }
             });
     }

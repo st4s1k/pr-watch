@@ -82,14 +82,14 @@ pub fn can_update(newer: bool, r: &Restart) -> bool {
 }
 
 pub fn auto(b: &Board) -> Option<bool> {
-    if b.read.is_null() {
+    if b.snap.is_empty() {
         return None;
     }
     Some(
         b.switches
             .get(AUTO)
             .copied()
-            .unwrap_or_else(|| crate::read::settings(&b.read).auto_update),
+            .unwrap_or(b.snap.settings.auto_update),
     )
 }
 

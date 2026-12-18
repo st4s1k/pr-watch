@@ -1,5 +1,5 @@
 use crate::now::Press;
-use serde_json::Value;
+use crate::snapshot::Snapshot;
 use std::time::{Duration, Instant};
 
 pub const HOLD: Duration = Duration::from_millis(1500);
@@ -46,11 +46,11 @@ impl Holds {
         }
     }
 
-    pub fn over(&mut self, read: &mut Value) {
+    pub fn over(&mut self, snap: &mut Snapshot) {
         self.0
             .retain(|h| h.answered.is_none_or(|at| at.elapsed() < HOLD));
         for h in &self.0 {
-            Press::apply(read, &h.args);
+            Press::apply(snap, &h.args);
         }
     }
 

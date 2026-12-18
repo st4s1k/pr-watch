@@ -18,22 +18,11 @@ fn the_window_reads_the_board_with_no_node() {
     );
     let read = live::read(case.path(), &mut Kept::default()).expect("a read with no node");
     for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
-        assert!(
-            read["runners"][lane]["Ok"].is_object(),
-            "{lane}'s runner: {}",
-            read["runners"][lane]
-        );
-        assert!(read["queues"][lane]["rows"].is_array(), "{lane}'s queue");
+        let l = read.lane(lane).unwrap();
+        assert!(l.runner.is_ok(), "{lane}'s runner: {:?}", l.runner);
     }
-    assert_eq!(read["runners"]["queue"]["Ok"]["running"], true);
-    assert_eq!(
-        read["queues"]["bugs"]["rows"].as_array().map(Vec::len),
-        Some(12)
-    );
-    assert_eq!(read["now"], "16:08");
-    assert!(
-        read["usage"]["gate"].is_object(),
-        "the usage: {}",
-        read["usage"]
-    );
+    assert!(read.lane("queue").unwrap().runner.as_ref().unwrap().running);
+    assert_eq!(read.lane("bugs").unwrap().queue.rows.len(), 12);
+    assert_eq!(read.now, "16:08");
+    assert!(!read.usage.gate.keep_day.is_nan());
 }

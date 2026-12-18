@@ -3,7 +3,6 @@ use super::holdwords::HoldWords;
 use super::jobwords::JobWords;
 use super::lanerow::LaneRow;
 use super::lines::{Lines, LINE};
-use crate::read;
 use crate::reader::building::Building;
 use crate::reader::errors::Kind;
 use crate::reader::flight::{Flight, InFlight};
@@ -11,6 +10,7 @@ use crate::reader::queue::QueueRow;
 use crate::reader::runner::{Runner, State};
 use crate::reader::shipping::StageState;
 use crate::reader::stages::{Stage, StageName};
+use crate::snapshot::Snapshot;
 use serde_json::Value;
 
 const LABEL: usize = 9;
@@ -122,7 +122,9 @@ impl RunningNow<'_> {
     }
 
     fn flight_of(&self, key: &str) -> Option<InFlight> {
-        read::flight(self.r, key).ok()
+        Snapshot::of(self.r)
+            .lane(key)
+            .and_then(|l| l.flight.as_ref().ok().cloned())
     }
 
     fn unknown(what: &str, why: &str) -> Vec<String> {
@@ -131,11 +133,11 @@ impl RunningNow<'_> {
 
     fn build(&self) -> Vec<String> {
         let (r, ex, by_you) = (self.r, self.ex, self.by_you);
-        let runner = match read::runner(r, "queue") {
+        let runner = match Snapshot::runner_of(r, "queue") {
             Ok(runner) => runner,
             Err(why) => return RunningNow::unknown("the feature runner", &why.to_string()),
         };
-        let queue = read::queue(r, "queue");
+        let queue = Snapshot::queue_of(r, "queue");
         let now = RunningNow::doing(
             runner.building.as_ref(),
             RunningNow::expected(&queue.rows),
@@ -159,7 +161,8 @@ impl RunningNow<'_> {
         } else {
             "waiting"
         };
-        let dog = read::watchdog(r);
+        let dog = Snapshot::of(r);
+        let dog = dog.watchdog.as_ref();
         let mut more = vec![];
         if let Some(said) = runner
             .stopped
@@ -214,7 +217,7 @@ impl RunningNow<'_> {
 
     fn tools(&self) -> Vec<String> {
         let (r, ex) = (self.r, self.ex);
-        let runner = match read::runner(r, "tools") {
+        let runner = match Snapshot::runner_of(r, "tools") {
             Ok(runner) => runner,
             Err(why) => return RunningNow::unknown("the tools runner", &why.to_string()),
         };
@@ -244,7 +247,7 @@ impl RunningNow<'_> {
                 &why.to_string(),
             )),
         }
-        let count = read::queue(r, "tools").rows.len();
+        let count = Snapshot::queue_of(r, "tools").rows.len();
         LaneRow {
             state: LaneRow::state_word(runner.state),
             stopped: runner.stopped.as_ref(),
@@ -259,13 +262,13 @@ impl RunningNow<'_> {
 
     fn bugs(&self, key: &str, noun: &str) -> Vec<String> {
         let (r, ex) = (self.r, self.ex);
-        let runner: Runner = match read::runner(r, key) {
+        let runner: Runner = match Snapshot::runner_of(r, key) {
             Ok(runner) => runner,
             Err(why) => {
                 return RunningNow::unknown(&format!("the {noun} runner"), &why.to_string())
             }
         };
-        let queue = read::queue(r, key);
+        let queue = Snapshot::queue_of(r, key);
         let now = RunningNow::doing(
             runner.building.as_ref(),
             RunningNow::expected(&queue.rows),
@@ -292,7 +295,7 @@ impl RunningNow<'_> {
     }
 
     fn came_back(&self) -> Vec<String> {
-        let errors = match read::errors(self.r) {
+        let errors = match Snapshot::errors_of(self.r) {
             Ok(errors) => errors,
             Err(why) => return RunningNow::unknown("errors", &why.to_string()),
         };
@@ -337,14 +340,15 @@ impl RunningNow<'_> {
     }
 
     pub fn lines(r: &Value, ex: &Extra) -> Vec<String> {
-        let holds = read::holds(r);
+        let holds = Snapshot::holds_of(r);
         let now = RunningNow {
             r,
             ex,
             by_you: holds.stop.is_some(),
         };
-        let tests = match read::tests_job(r) {
-            Ok(job) => JobWords(&job).lines(),
+        let snap = Snapshot::of(r);
+        let tests = match snap.tests_job.as_ref() {
+            Ok(job) => JobWords(job).lines(),
             Err(why) => RunningNow::unknown("tests job", &why.to_string()),
         };
         let words = HoldWords(&holds);

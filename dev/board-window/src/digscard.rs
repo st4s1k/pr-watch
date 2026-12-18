@@ -2,7 +2,6 @@ use crate::cards::{section, Head};
 use crate::controls::Controls;
 use crate::loops::digs::{Dig, Real};
 use crate::parts::{fact, Fact};
-use crate::read::{job_session, usage};
 use crate::reader::gateheld::GatePause;
 use crate::sessionview::{Target, View};
 use crate::side::Side;
@@ -66,9 +65,13 @@ impl DigsCard {
     }
 
     pub fn running_count(board: &Board) -> usize {
-        let all = board.digs.as_deref().unwrap_or(&[]);
-        let minutes = job_session(&board.read, "dig").map(|s| s.minutes);
-        let gate = usage(&board.read).held;
+        let all = board
+            .digs
+            .as_deref()
+            .or(board.snap.digs.as_deref())
+            .unwrap_or(&[]);
+        let minutes = board.snap.job_session("dig").map(|s| s.minutes);
+        let gate = &board.snap.usage.held;
         (0..all.len())
             .filter(|&at| {
                 Self::word_of(all, at, minutes, gate.as_ref())
@@ -120,9 +123,9 @@ impl DigsCard {
                 .clone(),
             (None, None) => vec![],
         };
-        let live = job_session(&b.read, "dig");
+        let live = b.snap.job_session("dig").cloned();
         let minutes = live.as_ref().map(|s| s.minutes);
-        let gate = usage(&b.read).held;
+        let gate = b.snap.usage.held.clone();
         ui.add_space(SMALL_GAP);
         if all.is_empty() {
             ui.add(Label::new(
@@ -148,9 +151,9 @@ impl DigsCard {
             .digs
             .get_or_insert_with(|| Real::at(&tools).in_order())
             .clone();
-        let live = job_session(&b.read, "dig");
+        let live = b.snap.job_session("dig").cloned();
         let minutes = live.as_ref().map(|s| s.minutes);
-        let gate = usage(&b.read).held;
+        let gate = b.snap.usage.held.clone();
         let head = Head::new(Self::KEY, "Digs")
             .facts(Self::heading_facts(&all, minutes, gate.as_ref()))
             .icon(Some(Icon::Logs));

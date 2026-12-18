@@ -4,9 +4,9 @@ use crate::cmds::setsetting::SetSetting;
 use crate::cmds::testsweep::TestSweep;
 use crate::control::holds::ALL;
 use crate::progress::Progress;
-use crate::read;
 use crate::reader::procs::{self, Proc};
 use crate::reader::sessions::work_of;
+use crate::snapshot::Snapshot;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -244,7 +244,7 @@ impl PressureWorld for RealPressure<'_> {
     }
 
     fn workers(&self) -> Vec<(LaneInfo, u32)> {
-        let settings = read::settings(&Progress::read(self.tools));
+        let settings = Snapshot::settings_of(&Progress::read(self.tools));
         PRIORITY_LANES
             .iter()
             .map(|&lane| (lane, lane.workers(&settings)))

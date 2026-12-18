@@ -5,18 +5,17 @@ use crate::lanehead::LaneHead;
 use crate::parts::{self, cut, quiet};
 use crate::pausewhy;
 use crate::queue::pictures;
-use crate::read::{folder, holds, tests_job as job_of, Lane};
 use crate::reader::items::Priority;
 use crate::reader::parked::ParkedRow;
 use crate::reader::queue::QueueRow;
 use crate::reader::testsjob::{JobState, Outcome};
 use crate::run::{cmd, now_iso, Cmd};
+use crate::snapshot::{Lane, Snapshot};
 use crate::tables::{PauseMark, Row};
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, semibold, Tone, BODY, SMALL};
-use serde_json::Value;
 use std::path::Path;
 
 const BY_YOU: &str = "parked by you";
@@ -25,15 +24,15 @@ pub struct LaneCmd;
 
 impl LaneCmd {
     pub fn tests_job(ui: &mut Ui, b: &mut Board) {
-        let (off, failed, tag) = match job_of(&b.read) {
+        let (off, failed, tag) = match &*b.snap.tests_job {
             Ok(job) => (
                 job.state == JobState::Off,
                 job.result == Some(Outcome::Failed),
-                job.tag,
+                job.tag.clone(),
             ),
             Err(_) => (false, false, String::new()),
         };
-        let held = holds(&b.read).lanes.contains_key("tests");
+        let held = b.snap.holds.lanes.contains_key("tests");
         if failed && Controls::log(ui, b, "tests job", false) {
             b.read_suite(&tag);
         }
@@ -90,7 +89,12 @@ impl LaneCmd {
         }) else {
             return;
         };
-        let live = job_of(&b.read).is_ok_and(|j| j.state == JobState::Running);
+        let live = b
+            .snap
+            .tests_job
+            .as_ref()
+            .as_ref()
+            .is_ok_and(|j| j.state == JobState::Running);
         part(
             ui,
             b,
@@ -136,18 +140,17 @@ impl LaneCmd {
         }
         match what {
             "Let groom decide" => cmd(&["priority", lane, title, "groom"]),
-            "Yes" if drawn => cmd(&["queuedir", "picture-yes", folder(lane), &row.name]),
+            "Yes" if drawn => cmd(&["queuedir", "picture-yes", Snapshot::folder(lane), &row.name]),
             "Park" if lane == "tools" => cmd(&["queuedir", "park", "tools", title, BY_YOU]),
-            "Park" => cmd(&["park", "-", BY_YOU, title, folder(lane)]),
+            "Park" => cmd(&["park", "-", BY_YOU, title, Snapshot::folder(lane)]),
             "Pause here" if row.pause == PauseMark::Yours => cmd(&["pause-at", lane]),
             "Pause here" => cmd(&["pause-at", lane, &row.name]),
             _ => vec![],
         }
     }
 
-    pub fn pause_at(l: &Lane, read: &Value, items: &[&QueueRow]) -> Option<usize> {
-        let here = holds(read).here;
-        let id = here.get(l.key).map_or("", String::as_str);
+    pub fn pause_at(l: &Lane, snap: &Snapshot, items: &[&QueueRow]) -> Option<usize> {
+        let id = snap.holds.here.get(l.key).map_or("", String::as_str);
         items.iter().position(|x| !id.is_empty() && x.id == id)
     }
 
@@ -161,7 +164,7 @@ impl LaneCmd {
         match (l.key, file) {
             ("tools", _) => cmd(&["unpark", "tools", &row.title]),
             (_, Some(file)) if !file.is_empty() => {
-                cmd(&["unpark", folder(l.key), &row.title, file])
+                cmd(&["unpark", Snapshot::folder(l.key), &row.title, file])
             }
             _ => vec![],
         }
@@ -193,7 +196,7 @@ impl LaneCmd {
     pub fn worker_buttons(ui: &mut Ui, b: &mut Board, l: &Lane) {
         let tokens = theme::tokens(ui.ctx());
         let own = if l.key == "queue" { "" } else { l.key };
-        let settings = crate::read::settings(&b.read);
+        let settings = &b.snap.settings;
         let count = settings.lanes.get(own).map_or(1, |s| s.workers);
         let auto_scale = b
             .switches
@@ -237,7 +240,7 @@ impl LaneCmd {
             b.switches.insert(crate::runners::AUTO_SCALE.into(), false);
         }
         if auto_scale {
-            let running = LaneHead::running_workers(&b.read, l);
+            let running = LaneHead::running_workers(&b.snap, l);
             if running > count {
                 ui.label(
                     RichText::new(format!("· {running} running")).color(Tone::Amber.colour(tokens)),
@@ -246,7 +249,7 @@ impl LaneCmd {
             ui.label(RichText::new(format!("Workers Auto · {count}")).color(tokens.muted));
         } else {
             ui.label(RichText::new("Workers").color(tokens.muted));
-            if let Some(words) = LaneHead::short_workers(&b.read, l) {
+            if let Some(words) = LaneHead::short_workers(&b.snap, l) {
                 ui.label(RichText::new(words).color(Tone::Amber.colour(tokens)));
             }
         }

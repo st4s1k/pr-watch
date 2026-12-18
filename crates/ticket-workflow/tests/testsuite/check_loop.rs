@@ -415,7 +415,7 @@ mod errors {
     use common::loopworld::{check_once, get, log, open_errors, pause, serve, world, CONFIG};
     use common::{wait, PRW};
     use serde_json::json;
-    use testkit::Sandbox;
+    use testkit::{FakeJira, Sandbox};
 
     #[test]
     fn a_drop_leaves_no_error_record_and_the_stuck_limit_never_counts_it() {
@@ -532,6 +532,115 @@ mod errors {
             .any(|line| line.ends_with("paused: can't reach GitHub"))));
         let health = get(&server, "/api/health");
         assert_eq!(health["green"], true, "{health}");
+    }
+
+    #[test]
+    fn a_github_answer_cut_in_the_middle_keeps_cards_pauses_once_and_recovers() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        s.world(&world(0, None));
+        check_once(&s);
+        let server = serve(&s, &[("PRW_TIME_SCALE", "120")]);
+        let has_pr = || {
+            get(&server, "/api/status")["repos"]
+                .as_array()
+                .is_some_and(|repos| {
+                    repos.iter().any(|repo| {
+                        repo["prs"]
+                            .as_array()
+                            .is_some_and(|prs| prs.iter().any(|pr| pr["number"] == 167))
+                    })
+                })
+        };
+        assert!(
+            has_pr(),
+            "first good round shows PR #167: {}",
+            get(&server, "/api/status")
+        );
+
+        let mut cut: serde_json::Value = serde_json::from_str(&world(0, None)).unwrap();
+        for entry in cut["answers"].as_array_mut().unwrap() {
+            if entry["call"] == "POST graphql" {
+                entry["cut_after_bytes"] = json!(12);
+            }
+        }
+        cut["answers"].as_array_mut().unwrap().push(json!({
+            "call": "GET rate_limit",
+            "body": {"resources": {}},
+            "cut_after_bytes": 5
+        }));
+        s.world(&cut.to_string());
+
+        let paused_lines = || {
+            log(&s, "actions")
+                .iter()
+                .filter(|line| line.ends_with("paused: can't reach GitHub"))
+                .count()
+        };
+        assert!(wait(|| paused_lines() == 1));
+        let status = get(&server, "/api/status");
+        assert_eq!(
+            status["watcher"]["paused"]["text"],
+            "paused: can't reach GitHub"
+        );
+        assert_eq!(paused_lines(), 1, "told once, not once per call");
+        assert!(has_pr(), "cards from the last good round stay");
+        assert_eq!(
+            get(&server, "/api/errors")["summary"],
+            json!({"open": 0, "worst": null})
+        );
+
+        s.world(&world(0, None));
+        assert!(wait(|| log(&s, "actions")
+            .iter()
+            .any(|line| line.ends_with("GitHub answers again"))));
+        assert!(wait(
+            || get(&server, "/api/status")["watcher"]["paused"].is_null()
+        ));
+        assert!(has_pr(), "next round works and keeps PR #167");
+    }
+
+    #[test]
+    fn jira_drop_then_silence_ends_the_check_and_keeps_pr_cards() {
+        let jira = FakeJira::start(&[
+            ("GET /rest/api/3/status", "drop"),
+            ("GET /rest/api/3/status", "sleep 500 []"),
+            ("GET /rest/api/3/myself", "drop"),
+            ("GET /rest/api/3/myself", "sleep 500 {}"),
+            ("POST /rest/api/3/search/jql", "drop"),
+            ("POST /rest/api/3/search/jql", "sleep 500 {}"),
+        ]);
+        let s = Sandbox::new(PRW);
+        s.jira_login();
+        s.config(
+            &json!({
+                "me": "me",
+                "repos": [{"repo": "acme/orders", "name": "orders"}],
+                "check_interval": 60,
+                "jira_site": jira.url
+            })
+            .to_string(),
+        );
+        s.world(&world(0, None));
+
+        for round in 0..2 {
+            let run = s.prw_with(&[("PRW_JIRA_LIMIT_MS", "150")], "", &["check", "--once"]);
+            assert_eq!(run.code, 0, "round {round}: {}", run.err);
+            let prs = s.prw(&["state", "list", "pr", "--json"]).json()["states"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            assert!(
+                prs.iter().any(|pr| pr["key"] == "orders#167"),
+                "round {round}: PR card still kept: {prs:?}"
+            );
+            assert!(
+                open_errors(&s).is_empty(),
+                "round {round}: network drop/silence leaves no error storm: {:?}",
+                open_errors(&s)
+            );
+        }
+        assert!(jira.seen().len() >= 2, "{:?}", jira.seen());
     }
 
     #[test]

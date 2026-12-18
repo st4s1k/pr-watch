@@ -89,6 +89,44 @@ fn a_dropped_answer_is_a_network_failure() {
 }
 
 #[test]
+fn a_cut_answer_is_a_network_failure_for_graphql_and_downloads() {
+    let _s = testkit::Sandbox::answering(&json!([
+        {
+            "call": "POST graphql",
+            "body": {"data": {"viewer": {"login": "me"}}},
+            "cut_after_bytes": 10
+        },
+        {
+            "call": "GET repos/acme/pr-watch/releases/assets/101",
+            "body": "0123456789abcdefghijklmnopqrstuvwxyz",
+            "cut_after_bytes": 8
+        }
+    ]));
+    let api = Api::new().expect("the client").with_sleep(|_| {});
+    let gql = api
+        .graphql(
+            "github.com",
+            "query($owner: String!) { viewer { login } }",
+            &json!({"owner": "acme"}),
+            LIMIT,
+        )
+        .expect_err("cut graphql");
+    assert!(gql.is_network(), "{gql:?}");
+    assert_eq!(gql.reach(), prw_core::reach::Reach::Lost, "{gql:?}");
+
+    let dl = api
+        .read_bytes(
+            "github.com",
+            "repos/acme/pr-watch/releases/assets/101",
+            &[("Accept", "application/octet-stream")],
+            LIMIT,
+        )
+        .expect_err("cut download");
+    assert!(dl.is_network(), "{dl:?}");
+    assert_eq!(dl.reach(), prw_core::reach::Reach::Lost, "{dl:?}");
+}
+
+#[test]
 fn a_refused_connection_is_offline() {
     let _s = testkit::Sandbox::answering(&json!([]));
     std::env::set_var("PRW_GITHUB_API", "http://127.0.0.1:1");

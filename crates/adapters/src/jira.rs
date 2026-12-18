@@ -219,8 +219,15 @@ impl Jira {
         }
     }
 
+    fn limit(default: Duration) -> Duration {
+        std::env::var("PRW_JIRA_LIMIT_MS")
+            .ok()
+            .and_then(|ms| ms.parse().ok())
+            .map_or(default, Duration::from_millis)
+    }
+
     fn read_answer(&self, request: RequestBuilder, limit: Duration) -> Result<JiraReply, JiraErr> {
-        let sent = request.timeout(limit).send().map_err(|why| {
+        let sent = request.timeout(Self::limit(limit)).send().map_err(|why| {
             let reach = if why.is_connect() {
                 Reach::Offline
             } else {

@@ -137,6 +137,10 @@ fn asset(name: &str) -> Value {
 }
 
 fn gh_world(s: &Sandbox, files: &(PathBuf, PathBuf)) {
+    gh_world_cut(s, files, None);
+}
+
+fn gh_world_cut(s: &Sandbox, files: &(PathBuf, PathBuf), cut_zip: Option<usize>) {
     let entry = |tag: &str, beta: bool, body: &str| {
         json!({"tag_name": tag, "draft": false, "prerelease": beta, "published_at": "2026-10-30T10:00:00Z",
             "body": body, "html_url": format!("https://example.test/{tag}"),
@@ -157,11 +161,19 @@ fn gh_world(s: &Sandbox, files: &(PathBuf, PathBuf)) {
             {"name": "PR-Watch-v1.1.0.zip.sha256", "url": "repos/acme/pr-watch/releases/assets/102"}
         ]
     });
+    let mut zip_entry = json!({
+        "call": "GET repos/acme/pr-watch/releases/assets/101",
+        "has": ["accept: application/octet-stream"],
+        "file": files.0
+    });
+    if let Some(bytes) = cut_zip {
+        zip_entry["cut_after_bytes"] = json!(bytes);
+    }
     s.world(
         &json!({"answers": [
             {"call": "GET repos/acme/pr-watch/releases?per_page=30", "body": list},
             {"call": "GET repos/acme/pr-watch/releases/tags/v1.1.0", "body": tag_release},
-            {"call": "GET repos/acme/pr-watch/releases/assets/101", "has": ["accept: application/octet-stream"], "file": files.0},
+            zip_entry,
             {"call": "GET repos/acme/pr-watch/releases/assets/102", "has": ["accept: application/octet-stream"], "file": files.1}
         ]})
         .to_string(),
@@ -289,6 +301,39 @@ fn update_skills_merges_the_installed_skills_again_and_names_a_skill_with_no_bas
         up.actions().contains("prw-pr-fix has no base"),
         "{}",
         up.actions()
+    );
+}
+
+#[test]
+fn an_update_download_cut_in_the_middle_leaves_nothing_changed_and_next_try_installs() {
+    let up = Setup::new(CONFIG);
+    let s = &up.w.s;
+    let files = put_archive(&s.root().join("assets"), false);
+
+    gh_world_cut(s, &files, Some(64));
+    let cut = up.prw(&["update", "apply", "--json"]).json();
+    assert_eq!(cut["ok"], false, "{cut}");
+    assert_eq!(up.marker(), "old");
+    assert_eq!(
+        fs::read_to_string(up.app.join(INSIDE).join("VERSION")).unwrap(),
+        "v1.0.0"
+    );
+    let left: Vec<_> = fs::read_dir(s.state())
+        .unwrap()
+        .flatten()
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(".update-"))
+        .collect();
+    assert!(left.is_empty(), "the half download is swept: {left:?}");
+    assert!(!s.root().join("Apps/.PR Watch.old.app").exists());
+
+    gh_world(s, &files);
+    let done = up.prw(&["update", "apply", "--json"]).json();
+    assert_eq!(done["ok"], true, "{done}");
+    assert_eq!(done["updated"], true, "{done}");
+    assert_eq!(up.marker(), "new");
+    assert_eq!(
+        fs::read_to_string(up.app.join(INSIDE).join("VERSION")).unwrap(),
+        "v1.1.0"
     );
 }
 

@@ -120,3 +120,45 @@ fn jira_call_span_records_status_ok_and_why() {
     assert_eq!(timeout_lines[0]["ok"], false);
     assert_eq!(timeout_lines[0]["why"], "timeout");
 }
+
+#[test]
+fn jira_drop_cut_and_timeout_are_network_failures() {
+    let fake = testkit::FakeJira::start(&[
+        ("GET /drop", "drop"),
+        ("GET /cut", r#"cut 5 {"ok":true,"more":"body"}"#),
+        ("GET /slow", r#"sleep 400 {"ok":true}"#),
+    ]);
+    let jira = Jira::with_client(
+        &fake.url,
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::client().unwrap(),
+    );
+    let cases = [
+        ("drop", "/drop", Duration::from_secs(5)),
+        ("cut", "/cut", Duration::from_secs(5)),
+        ("timeout", "/slow", Duration::from_millis(80)),
+    ];
+    for (name, path, limit) in cases {
+        let req = jira.asking(
+            jira.http.get(format!("{}{path}", jira.site())),
+            "application/json",
+        );
+        let err = jira
+            .answer_json(req, limit)
+            .expect_err(&format!("{name} must fail"));
+        assert!(err.is_network(), "{name}: {err:?}");
+        assert!(
+            matches!(
+                err,
+                Fail::Network {
+                    reach: Reach::Lost,
+                    ..
+                }
+            ),
+            "{name}: {err:?}"
+        );
+    }
+}

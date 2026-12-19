@@ -1,4 +1,5 @@
 pub mod agentspan;
+pub mod artifact;
 pub mod brokenlist;
 pub mod brokentests;
 pub mod buildcost;
@@ -134,6 +135,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("screenguard", "", "the runner sessions' PreToolUse hook for Claude (Bash, Monitor) and agy (run_command, schedule): its JSON on stdin; a screen command, docker run or agy schedule is refused (stderr and exit 2 for Claude; JSON decision on stdout and exit 0 for agy)."),
     ("egui-version", "[--accept]", "says whether the egui skill's references are for the latest egui crates (crates.io): one line, current or STALE. Always exit 0. --accept stamps the references with the latest versions, after they were rewritten for them."),
     ("github-release", githubrelease::ARGS, githubrelease::HELP),
+    ("artifact", artifact::ARGS, artifact::HELP),
     ("progress", "[--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]", "/progress outside the dev board, for the progress skill: the same read as the board in plain lines; --json: what the runner reads; --peek: leave the look as it was."),
     ("health-check", "[--cached N]", "GitHub and each installed provider checked at once, state/health.json written, one line printed. Exit 0 green, 1 red; --cached N: the file while it is younger than N s."),
     ("tools-flight", "<stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE] [--failed WHAT] [--to FILE]", "the tools item in flight, for the board: state/standing-tools.json written whole (a temp file, then a rename). Stage: build, check, merge, live, done or clear."),
@@ -298,6 +300,10 @@ fn early(name: &str, args: &[String]) -> Option<i32> {
         "github-release" => {
             crate::nowindow::NoWindow::stay_out_of_the_dock();
             Some(githubrelease::GithubRelease::main(&args[1..]))
+        }
+        "artifact" => {
+            crate::nowindow::NoWindow::stay_out_of_the_dock();
+            Some(artifact::Artifact::main(&args[1..]))
         }
         _ => None,
     }

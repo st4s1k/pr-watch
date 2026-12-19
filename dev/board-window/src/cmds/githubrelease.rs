@@ -453,7 +453,7 @@ fn lookup_release_by_tag(gh: &Github, repo: &Repo, tag: &str) -> Result<Option<V
     }
 }
 
-fn resolve_repo(host: Option<String>, repo: Option<String>) -> Result<Repo, Error> {
+pub fn resolve_repo(host: Option<String>, repo: Option<String>) -> Result<Repo, Error> {
     if let Some(slug) = repo {
         let mut parts = slug.split('/');
         let valid = parts.next().is_some_and(|s| !s.is_empty())

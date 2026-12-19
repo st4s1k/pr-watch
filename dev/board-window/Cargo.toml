@@ -65,6 +65,7 @@ tracing = "0.1.44"
 thiserror = "2.0.21"
 winit = "0.30" # the tray's event loop; the one eframe brings
 resvg = "0.45" # draws the icons from the SVGs
+zip = { version = "9.1", default-features = false, features = ["deflate"] } # the same crate the app's updater unzips with; reads a run's artifact
 
 [target.'cfg(target_os = "macos")'.dependencies]
 tray-icon = "0.28" # the menu bar icon (src/tray/)

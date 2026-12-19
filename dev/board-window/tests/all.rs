@@ -13,6 +13,7 @@ mod watchkit;
 mod agentspan;
 mod agy;
 mod agylog;
+mod artifact;
 mod autoscale;
 mod batch;
 mod board;

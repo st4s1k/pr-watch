@@ -48,7 +48,7 @@ impl Fakes {
         let count = self.dir.join(format!("{name}.count"));
         std::fs::write(
             &path,
-            format!("#!/bin/sh\necho x >> '{}'\n{body}\n", count.display()),
+            format!("#!/bin/sh\necho $$ >> '{}'\n{body}\n", count.display()),
         )
         .unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -58,6 +58,16 @@ impl Fakes {
         self.program("claude", body);
     }
 
+    fn held_claude(&self, then: &str) -> PathBuf {
+        let release = self.dir.join("release");
+        self.claude(&format!(
+            "while [ ! -e '{}' ] && [ -d '{}' ]; do sleep 0.05; done; {then}",
+            release.display(),
+            self.dir.display()
+        ));
+        release
+    }
+
     fn agy(&self, body: &str) {
         self.program("agy", body);
     }
@@ -65,6 +75,16 @@ impl Fakes {
     fn runs(&self, name: &str) -> usize {
         std::fs::read_to_string(self.dir.join(format!("{name}.count")))
             .map_or(0, |text| text.lines().count())
+    }
+
+    fn pid(&self, name: &str) -> Option<i32> {
+        std::fs::read_to_string(self.dir.join(format!("{name}.count")))
+            .ok()?
+            .lines()
+            .next()?
+            .trim()
+            .parse()
+            .ok()
     }
 
     fn settings(&self, raw: &serde_json::Value) {
@@ -244,13 +264,57 @@ fn a_program_that_is_not_installed_is_signed_out() {
 }
 
 #[test]
+fn a_held_fake_ends_once_its_test_is_gone() {
+    use std::panic::AssertUnwindSafe;
+    use std::sync::atomic::{AtomicI32, Ordering};
+    use std::time::{Duration, Instant};
+
+    let pid = AtomicI32::new(0);
+    let mut holder = None;
+    let outcome = std::panic::catch_unwind(AssertUnwindSafe(|| {
+        let fakes = Fakes::new("held-gone");
+        fakes.held_claude(CLAUDE_IN);
+        let state = fakes.state.clone();
+        holder = Some(std::thread::spawn(move || {
+            Providers::new(&state).standing_for(Cli::Claude)
+        }));
+        let child = loop {
+            if let Some(id) = fakes.pid("claude") {
+                break id;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        pid.store(child, Ordering::SeqCst);
+        panic!("simulated test failure");
+    }));
+    assert!(outcome.is_err());
+
+    let child = pid.load(Ordering::SeqCst);
+    assert!(child > 0);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut gone = false;
+    while Instant::now() < deadline {
+        if unsafe { libc::kill(child, 0) } != 0 {
+            gone = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    if !gone {
+        unsafe {
+            libc::kill(child, libc::SIGKILL);
+        }
+    }
+    if let Some(handle) = holder {
+        let _ = handle.join();
+    }
+    assert!(gone, "held fake claude {child} outlived its dropped test");
+}
+
+#[test]
 fn a_caller_during_a_running_look_gets_the_last_state_at_once() {
     let fakes = Fakes::new("running");
-    let release = fakes.dir.join("release");
-    fakes.claude(&format!(
-        "while [ ! -e '{}' ]; do sleep 0.05; done; {CLAUDE_IN}",
-        release.display()
-    ));
+    let release = fakes.held_claude(CLAUDE_IN);
     fakes.agy(AGY_IN);
     let state = fakes.state.clone();
     let holder = std::thread::spawn(move || Providers::new(&state).standing_for(Cli::Claude));
@@ -273,11 +337,7 @@ fn gone_waits_for_a_running_look_instead_of_saying_reachable() {
     use std::sync::Arc;
 
     let fakes = Fakes::new("gone-waits");
-    let release = fakes.dir.join("release");
-    fakes.claude(&format!(
-        "while [ ! -e '{}' ]; do sleep 0.05; done; {CLAUDE_OUT}",
-        release.display()
-    ));
+    let release = fakes.held_claude(CLAUDE_OUT);
     fakes.agy("echo 'unauthenticated' >&2; exit 1");
     std::env::set_var("PRW_CLAUDE_URL", "http://127.0.0.1:1/");
 
@@ -307,11 +367,7 @@ fn gone_waits_for_a_running_look_instead_of_saying_reachable() {
 #[test]
 fn a_clear_during_a_look_drops_the_old_answer() {
     let fakes = Fakes::new("cleared");
-    let release = fakes.dir.join("release");
-    fakes.claude(&format!(
-        "while [ ! -e '{}' ]; do sleep 0.05; done; {CLAUDE_IN}",
-        release.display()
-    ));
+    let release = fakes.held_claude(CLAUDE_IN);
     let state = fakes.state.clone();
     let holder = std::thread::spawn(move || Providers::new(&state).standing_for(Cli::Claude));
     while fakes.runs("claude") == 0 {

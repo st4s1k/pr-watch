@@ -41,14 +41,21 @@ impl Home {
     }
 }
 
+fn programs_answering(
+    ps: impl FnMut(&[String]) -> Result<String, Failed> + Send + 'static,
+) -> MockPrograms {
+    let mut programs = MockPrograms::new();
+    programs.expect_ps().returning(ps);
+    programs
+}
+
 #[test]
 fn the_old_folder_check_reads_no_other_apps_open_files() {
     let home = Home::new("scan");
     home.old();
     let asks: Arc<Mutex<Vec<Vec<String>>>> = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&asks);
-    let mut programs = MockPrograms::new();
-    programs.expect_ps().returning(move |args| {
+    let programs = programs_answering(move |args| {
         seen.lock().unwrap().push(args.to_vec());
         Ok(String::new())
     });
@@ -82,8 +89,7 @@ fn a_program_whose_command_names_the_old_folder_still_uses_it() {
         "  41 /Applications/Docker.app/com.docker.backend --mount src={}\n  42 /bin/zsh\n",
         folder.display()
     );
-    let mut programs = MockPrograms::new();
-    programs.expect_ps().returning(move |_| Ok(said.clone()));
+    let programs = programs_answering(move |_| Ok(said.clone()));
     let old = OldState {
         state_dir: &home.state,
         home: Some(home.folder.clone()),
@@ -111,8 +117,7 @@ fn a_program_that_quit_leaves_no_warning_that_it_still_uses_the_old_folder() {
     );
     let rounds = Arc::new(Mutex::new(0));
     let seen = Arc::clone(&rounds);
-    let mut programs = MockPrograms::new();
-    programs.expect_ps().returning(move |_| {
+    let programs = programs_answering(move |_| {
         let mut round = seen.lock().unwrap();
         *round += 1;
         Ok(if *round == 1 {
@@ -146,10 +151,7 @@ fn a_program_that_quit_leaves_no_warning_that_it_still_uses_the_old_folder() {
 fn a_folder_whose_users_could_not_be_read_is_not_called_unused() {
     let home = Home::new("psfail");
     let folder = home.old();
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_ps()
-        .returning(|_| Err(prw_core::process::Failed::TimedOut));
+    let programs = programs_answering(|_| Err(Failed::TimedOut));
     let old = OldState {
         state_dir: &home.state,
         home: Some(home.folder.clone()),

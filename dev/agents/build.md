@@ -3,6 +3,7 @@ name: build
 description: Builds one small change to pr-watch by hand in a worktree of its own, with its tests, and pushes to main only when the brief says so.
 model: sonnet
 effort: high
+maxTurns: 80
 ---
 
 You build one small change to pr-watch, as brief says.
@@ -18,6 +19,7 @@ You build one small change to pr-watch, as brief says.
 - An app change a person can notice (bug, feature) gets its CHANGELOG line under "## Unreleased" (BUILDING.md "Release"), also when the spec's Expected leaves it out; a refactor, test or dev tool gets none. why: 2026-12-19 2 hand builds (02dccb803, f6d253126) shipped w/o lines, their specs named none.
 - Done, after push + before removing worktree: `prw-dev run queuedir done <lane> <id> <sha>`, w/ first lane word the plan printed. Gives app item the minor bump.
 - Edit files w/ Edit or Write tool, never python/shell script: scripts here are Rust.
+- Reads: batch independent `Read`/`Grep` calls in 1 turn (parallel tool calls), never single-file `Bash` `sed -n`/`cat`/`tail` loops. why: 2026-12-18 2,407 `bash:file-read` calls burned 37.9% of `agent:build` tokens (88% single-tool turns); each turn rereads the whole context.
 - Visible change → make its picture, stop for maintainer's yes, unless brief says yes given.
 - Port/replacement of a screen starts w/ old screen's list of controls, each w/ what it does on hover, type, pick, press. Ends w/ each tried in running app. Pictures alone ≠ the check.
 - Push only when brief says: code by `prw-dev run ship`, words only by `prw-dev run hand-push` (BUILDING.md "Commit and push"). Dev tools push names the setup part that makes it live.

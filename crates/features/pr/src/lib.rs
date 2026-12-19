@@ -4,6 +4,7 @@ pub mod blockers;
 pub mod call;
 pub mod check;
 pub mod commentbefore;
+pub mod compare;
 pub mod condition;
 pub mod conversation;
 pub mod debate;

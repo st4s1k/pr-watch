@@ -13,6 +13,7 @@ use std::thread;
 use std::time::Duration;
 
 use crate::check::{Call, JiraStep, RepoRead, Report};
+use crate::compare::KeptCompare;
 use crate::engine::{Answer, Ctx, PR};
 use crate::opening::Opening;
 use crate::picture::Picture;
@@ -99,6 +100,7 @@ struct ReadBatch<'a> {
     github: Option<&'a dyn GitHost>,
     repos: &'a [settings::Repo],
     known: &'a [Vec<prw_types::PrNumber>],
+    kept: &'a HashMap<String, KeptCompare>,
     again: &'a [String],
     ticket_keys: &'a [prw_types::TicketKey],
     now: i64,
@@ -182,11 +184,22 @@ impl Repos {
             github,
             repos,
             known,
+            kept: &HashMap::new(),
             again,
             ticket_keys,
             now,
             clock: None,
         })
+    }
+
+    fn kept_compares(conn: &Db, open: &[String]) -> HashMap<String, KeptCompare> {
+        open.iter()
+            .filter_map(|key| {
+                let facts = keep::Keep::on(conn).picture(PR, key).ok()??;
+                let picture: Picture = serde_json::from_str(&facts).ok()?;
+                Some((key.clone(), picture.compared?))
+            })
+            .collect()
     }
 
     fn read_all_with_clock(batch: &ReadBatch<'_>) -> Vec<(Timed, Result<Got, Error>)> {
@@ -195,6 +208,7 @@ impl Repos {
             github,
             repos,
             known,
+            kept,
             again,
             ticket_keys,
             now,
@@ -252,6 +266,7 @@ impl Repos {
                                 let (timed, got) = Repo::new(host, repo, limit)
                                     .with_teams(mine)
                                     .with_ticket_keys(ticket_keys)
+                                    .with_kept(kept)
                                     .with_clock(clock)
                                     .read_probing(&wanted, probe);
                                 if let Err(ref err) = got {
@@ -355,12 +370,14 @@ impl Repos {
         let open = PullRequest::open_keys(ctx)?;
         let known: Vec<Vec<prw_types::PrNumber>> =
             repos.iter().map(|repo| numbers_of(&open, repo)).collect();
+        let kept = Self::kept_compares(ctx.conn, &open);
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
         let reads = Self::read_all_with_clock(&ReadBatch {
             conn: ctx.conn,
             github,
             repos,
             known: &known,
+            kept: &kept,
             again: &again,
             ticket_keys,
             now: ctx.now,

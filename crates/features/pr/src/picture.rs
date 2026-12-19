@@ -451,6 +451,8 @@ pub struct Picture {
     pub forked: Option<CommitSha>,
     #[serde(default, with = "OptionId")]
     pub tip: Option<CommitSha>,
+    #[serde(default)]
+    pub compared: Option<crate::compare::KeptCompare>,
     pub base_pr: prw_types::PrNumber,
     pub ticket_status: String,
     #[serde(skip)]

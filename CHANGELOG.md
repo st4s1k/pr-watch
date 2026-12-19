@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR that has not moved is not compared with main again
+
+- **Changed** A check asks GitHub how far a PR is behind its base once for each pair of base tip and PR head, and keeps the answer until either one moves.
+- **Fixed** A repo without a "Stale main" check no longer costs one GitHub call per open PR at every check.
+
 ### A card of your PRs keeps a refused merge, an open change and a line comment right
 
 - **Fixed** A merge GitHub refused stays on the card when Auto-merge is off: the Merge step says "refused" and the opened card says why, not "yours to merge".

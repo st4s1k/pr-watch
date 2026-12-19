@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+
+use crate::compare::KeptCompare;
 use crate::picture::Picture;
 use crate::Error;
 use prw_core::githost::remotepr::RemotePr;
@@ -16,13 +19,23 @@ struct CompareTarget {
     head: String,
 }
 
-pub(super) struct Behind {
+pub(super) struct Behind<'a> {
     pictures: Vec<Picture>,
+    kept: Option<&'a HashMap<String, KeptCompare>>,
 }
 
-impl Behind {
-    pub fn of(pictures: Vec<Picture>) -> Behind {
-        Behind { pictures }
+impl<'a> Behind<'a> {
+    pub fn of(pictures: Vec<Picture>) -> Behind<'a> {
+        Behind {
+            pictures,
+            kept: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_kept(mut self, kept: &'a HashMap<String, KeptCompare>) -> Self {
+        self.kept = Some(kept);
+        self
     }
 
     pub fn ran(pull: &RemotePr) -> Vec<String> {
@@ -109,6 +122,14 @@ impl Behind {
             };
             let pic = &mut self.pictures[at];
             pic.tip = Some(tip.short());
+            let kept = self
+                .kept
+                .and_then(|all| all.get(&pic.key))
+                .filter(|kept| kept.answers(&tip, pic.head.as_ref()));
+            if let Some(kept) = kept {
+                kept.put_on(pic);
+                continue;
+            }
             indices.push(at);
             items.push((
                 format!("{} compare", pic.key),
@@ -121,10 +142,13 @@ impl Behind {
         let compared = ask.timed_many(&items, |host, repo, target, left| {
             host.behind(repo, target.base.as_str(), &target.head, left)
         });
-        for (at, result) in indices.into_iter().zip(compared) {
+        for ((at, (_, target)), result) in indices.into_iter().zip(&items).zip(compared) {
             let pic = &mut self.pictures[at];
             match result {
                 Ok(found) => {
+                    if let Some(head) = &pic.head {
+                        pic.compared = Some(KeptCompare::read(&target.base, head, &found));
+                    }
                     pic.behind_by = found.behind;
                     pic.forked = Some(found.base.short());
                 }
@@ -207,3 +231,7 @@ fn cut(key: &str, what: &str, why: &serde_json::Error) {
 #[cfg(test)]
 #[path = "tests/behind.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/kept.rs"]
+mod kept_tests;

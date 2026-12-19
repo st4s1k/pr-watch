@@ -819,7 +819,48 @@ impl<'a> Shipping<'a> {
 }
 
 impl Shipping<'_> {
+    pub fn handoff(tools: &Path, args: &[String], err: &mut impl std::io::Write) -> Option<i32> {
+        if tools.parent().is_none_or(|top| !top.join(".git").is_file()) {
+            return None;
+        }
+        let env_set = |name: &str| std::env::var_os(name).is_some_and(|val| !val.is_empty());
+        if env_set("PR_WATCH_TOOLS") || env_set("PRW_DEV_TOOLS") {
+            return None;
+        }
+        let main = crate::program::Program::main_checkout(tools)?;
+        let program = crate::program::Program::of(&main.join("dev"));
+        if !program.is_file() {
+            let _ = writeln!(
+                err,
+                "ship: main checkout program missing at {}; build it with: prw-dev run setup board",
+                program.display()
+            );
+            return Some(1);
+        }
+        let _ = writeln!(
+            err,
+            "ship: worktree tools {}; handing off to {}",
+            tools.display(),
+            program.display()
+        );
+        let code = match std::process::Command::new(&program)
+            .args(["run", "ship"])
+            .args(args)
+            .status()
+        {
+            Ok(status) => status.code().unwrap_or(1),
+            Err(why) => {
+                let _ = writeln!(err, "ship: could not start {}: {why}", program.display());
+                1
+            }
+        };
+        Some(code)
+    }
+
     pub fn main(tools: &Path, args: &[String]) -> i32 {
+        if let Some(code) = Self::handoff(tools, args, &mut std::io::stderr()) {
+            return code;
+        }
         if !(1..=3).contains(&args.len()) {
             eprintln!("{USAGE}");
             return 2;

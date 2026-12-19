@@ -23,12 +23,7 @@ impl WindowTests {
         if let Some(path) = std::env::var_os("PRW_FLAKY_LOG").filter(|path| !path.is_empty()) {
             return PathBuf::from(path);
         }
-        let common = Setup::git(
-            tools,
-            &["rev-parse", "--path-format=absolute", "--git-common-dir"],
-        );
-        let checkout = common.as_deref().and_then(|dir| Path::new(dir).parent());
-        checkout.map_or_else(
+        Program::main_checkout(tools).map_or_else(
             || DevHome::of(tools).join("state/flaky.log"),
             |top| DevHome::of(top.join("dev")).join("state/flaky.log"),
         )

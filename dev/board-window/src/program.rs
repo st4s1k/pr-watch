@@ -52,4 +52,12 @@ impl Program {
             .is_file()
             .then(|| tools.to_path_buf())
     }
+
+    pub fn main_checkout(at: &Path) -> Option<PathBuf> {
+        let common = crate::cmds::devsetup::Setup::git(
+            at,
+            &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        )?;
+        Path::new(&common).parent().map(Path::to_path_buf)
+    }
 }

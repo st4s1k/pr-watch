@@ -99,7 +99,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 322bc6cdf`
   does; test fix or dev tools (`dev/`): none.
 - Mark the item done in the same commit, or a runner builds it again: its file moves to `~/.pr-watch-dev/queue/done/<lane>/`
-  (`./dev/board-window/target/release/prw-dev run queuedir done <lane> <name> <sha7>`); no Done line anywhere. `~/.pr-watch-dev/queue/` is the worktree of
+  (`prw-dev run queuedir done <lane> <name> <sha7>`); no Done line anywhere. `~/.pr-watch-dev/queue/` is the worktree of
   the `queue` branch: every lane's item file changes are committed and pushed there.
 - Commit messages plain; no Co-Authored-By or other AI attribution lines. The pre-commit check refuses personal or
   company names in shipped files (`prw-dev run strings`; its words are in `~/.pr-watch-dev/strings.txt`, in no repo): write "the maintainer", never a name. No personal or company

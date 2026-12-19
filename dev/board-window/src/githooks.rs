@@ -270,11 +270,10 @@ impl GitHooks {
         let Some(dir) = git_out(&["rev-parse", "--path-format=absolute", "--git-dir"]) else {
             return 0;
         };
-        let Some(common) = git_out(&["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        else {
+        let Some(main) = Program::main_checkout(Path::new(".")) else {
             return 0;
         };
-        if std::fs::canonicalize(&dir).ok() != std::fs::canonicalize(&common).ok() {
+        if std::fs::canonicalize(&dir).ok() != std::fs::canonicalize(main.join(".git")).ok() {
             return 0;
         }
         let Some(messages) = git_out(&["log", "--reverse", "--format=%B", "ORIG_HEAD..HEAD"])
@@ -294,10 +293,7 @@ impl GitHooks {
         if parts.is_empty() && !window_changed {
             return 0;
         }
-        let tools = Path::new(&common)
-            .parent()
-            .unwrap_or(Path::new("/"))
-            .join("dev");
+        let tools = main.join("dev");
         let log = DevHome::of(&tools).join("state/live-after.log");
         let sha = git_out(&["rev-parse", "--short", "HEAD"]).unwrap_or_default();
         let started = std::fs::OpenOptions::new()
@@ -605,14 +601,8 @@ fn ship_lock() -> PathBuf {
     if let Some(lock) = std::env::var_os("SHIP_LOCK") {
         return PathBuf::from(lock);
     }
-    let common = Command::new("git")
-        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .output()
-        .ok();
-    let common = common
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
-    DevHome::of(PathBuf::from(common).join("../dev")).join("state/.ship.lock")
+    let main = Program::main_checkout(Path::new(".")).unwrap_or_default();
+    DevHome::of(main.join("dev")).join("state/.ship.lock")
 }
 
 fn ancestor(pid: &str) -> bool {

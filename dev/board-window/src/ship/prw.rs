@@ -1,5 +1,4 @@
 use super::process::Process;
-use crate::cmds::devsetup::Setup;
 use crate::Error;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -86,11 +85,7 @@ impl Prw {
 
     fn built(tools: &Path) -> Option<PathBuf> {
         tools.parent().filter(|top| top.join(".git").exists())?;
-        let common = Setup::git(
-            tools,
-            &["rev-parse", "--path-format=absolute", "--git-common-dir"],
-        )?;
-        let dir = Path::new(&common).parent()?;
+        let dir = crate::program::Program::main_checkout(tools)?;
         ["bin/ticket-workflow", "bin/prw"]
             .into_iter()
             .map(|rel| dir.join(rel))

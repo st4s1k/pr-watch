@@ -14,7 +14,7 @@ use crate::file::ConfigFile;
 use crate::intervals::Intervals;
 use crate::table::{Kind, Part, Setting, SETTINGS};
 
-const OWN_SCREEN: [&str; 3] = ["github", "jira", "usage"];
+const OWN_SCREEN: [&str; 2] = ["accounts", "usage"];
 const CLAUDE_ONLY_ROWS: [&str; 4] = [
     "Show waiting PRs when you start Claude",
     "Ticket-workflow skill",
@@ -96,7 +96,8 @@ impl<'a> SectionView<'a> {
             .map(|part| self.part(part, raw, defaults, statuses, settings))
             .collect();
         json!({
-            "name": setting.name, "help": setting.help, "advanced": setting.advanced, "group": setting.group,
+            "name": setting.name, "help": setting.help, "more": setting.more,
+            "advanced": setting.advanced, "fold": setting.fold, "group": setting.group,
             "parts": parts,
         })
     }

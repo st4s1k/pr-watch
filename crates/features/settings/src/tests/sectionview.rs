@@ -47,7 +47,7 @@ fn a_text_shows_what_is_saved_and_its_default_as_the_hint() {
 #[test]
 fn a_switch_not_set_takes_its_default_and_one_set_shows_that() {
     let all = answer("switch", &json!({"auto_rebase": {"on": true}}));
-    let on = |name: &str| setting(&all, "automation", name)["parts"][0]["value"].clone();
+    let on = |name: &str| setting(&all, "mine", name)["parts"][0]["value"].clone();
     assert_eq!(on("Auto-rebase"), json!("true"));
     assert_eq!(on("Auto-fix"), json!("true"), "its default is on");
     assert_eq!(on("Auto-merge"), json!("false"), "its default is off");
@@ -56,7 +56,7 @@ fn a_switch_not_set_takes_its_default_and_one_set_shows_that() {
 #[test]
 fn an_interval_lists_its_presets_and_a_saved_value_no_preset_has() {
     let all = answer("time", &json!({"check_interval": 7200}));
-    let part = &setting(&all, "checking", "Check PRs every")["parts"][0];
+    let part = &setting(&all, "general", "Check PRs every")["parts"][0];
     assert_eq!(part["kind"], json!("time"));
     assert_eq!(part["value"], json!("7200"));
     assert_eq!(part["choices"][0], json!(["0", "Manual"]));
@@ -65,7 +65,7 @@ fn an_interval_lists_its_presets_and_a_saved_value_no_preset_has() {
         &json!(["7200", "2 h"])
     );
     let all = answer("time-default", &json!({}));
-    let part = &setting(&all, "checking", "Check PRs every")["parts"][0];
+    let part = &setting(&all, "general", "Check PRs every")["parts"][0];
     assert_eq!(part["value"], json!("60"), "left out, it is its default");
     assert_eq!(part["choices"].as_array().unwrap().len(), 6);
 }
@@ -75,7 +75,7 @@ fn a_pick_not_set_shows_its_default_and_a_model_row_starts_with_its_providers_de
     let all = answer("pick", &json!({}));
     let level = &setting(&all, "reviews", "What a review may do")["parts"][0];
     assert_eq!(level["value"], json!("comments"));
-    let model = &setting(&all, "reviews", "Full review of others' PRs")["parts"];
+    let model = &setting(&all, "claude", "Full review of others' PRs")["parts"];
     assert_eq!(model[0]["key"], json!("auto_review.models.full.model"));
     assert_eq!(model[0]["value"], json!("opus"));
     assert_eq!(model[1]["key"], json!("auto_review.models.full.effort"));
@@ -84,11 +84,11 @@ fn a_pick_not_set_shows_its_default_and_a_model_row_starts_with_its_providers_de
 }
 
 #[test]
-fn the_models_stand_in_the_advanced_fold_of_reviews() {
+fn the_models_stand_in_the_model_per_kind_fold_of_claude() {
     let all = answer("advanced", &json!({}));
-    let model = setting(&all, "reviews", "Full review of others' PRs");
-    assert_eq!(model["advanced"], json!(true));
-    assert_eq!(model["group"], json!("Model per kind of session"));
+    let model = setting(&all, "claude", "Full review of others' PRs");
+    assert_eq!(model["advanced"], json!(false));
+    assert_eq!(model["fold"], json!("Model per kind"));
     assert_eq!(
         setting(&all, "reviews", "What a review may do")["advanced"],
         json!(false)
@@ -98,7 +98,7 @@ fn the_models_stand_in_the_advanced_fold_of_reviews() {
 #[test]
 fn the_model_rows_say_their_help_once() {
     let all = answer("model-help", &json!({}));
-    let helps: Vec<&str> = all["sections"]["reviews"]
+    let rows: Vec<&Value> = all["sections"]["claude"]
         .as_array()
         .unwrap()
         .iter()
@@ -108,20 +108,28 @@ fn the_model_rows_say_their_help_once() {
                 .unwrap_or("")
                 .starts_with("auto_review.models.")
         })
-        .map(|s| s["help"].as_str().unwrap())
         .collect();
-    assert!(helps.len() > 1, "{helps:?}");
+    assert!(rows.len() > 1, "{rows:?}");
     assert!(
-        helps[0].contains("Each provider keeps its own values."),
-        "{helps:?}"
+        rows[0]["more"]
+            .as_str()
+            .unwrap()
+            .contains("Each provider keeps its own values."),
+        "{:?}",
+        rows[0]
     );
-    assert!(helps[1..].iter().all(|help| help.is_empty()), "{helps:?}");
+    assert!(
+        rows[1..]
+            .iter()
+            .all(|row| row["help"].as_str().unwrap().is_empty()),
+        "{rows:?}"
+    );
 }
 
 #[test]
 fn working_hours_are_live_only_while_their_switch_is_on() {
     let off = answer("hours-off", &json!({}));
-    let parts = &setting(&off, "checking", "Working hours")["parts"];
+    let parts = &setting(&off, "general", "Working hours")["parts"];
     assert_eq!(parts[0]["value"], json!("false"));
     assert_eq!(
         (parts[1]["live"].clone(), parts[2]["live"].clone()),
@@ -132,7 +140,7 @@ fn working_hours_are_live_only_while_their_switch_is_on() {
         "hours-on",
         &json!({"working_hours": {"on": true, "from": "09:30"}}),
     );
-    let parts = &setting(&on, "checking", "Working hours")["parts"];
+    let parts = &setting(&on, "general", "Working hours")["parts"];
     assert_eq!(parts[1]["live"], json!(true));
     assert_eq!(parts[1]["value"], json!("09:30"));
 }
@@ -141,15 +149,15 @@ fn working_hours_are_live_only_while_their_switch_is_on() {
 #[test]
 fn the_ticket_switches_wait_for_jira() {
     let all = answer("jira-out", &json!({}));
-    assert_eq!(setting(&all, "automation", "Plan by itself"), Value::Null);
-    assert_ne!(setting(&all, "automation", "Private review"), Value::Null);
+    assert_eq!(setting(&all, "tickets", "Plan by itself"), Value::Null);
+    assert_ne!(setting(&all, "mine", "Private review"), Value::Null);
 }
 
 #[test]
 fn the_sections_with_a_screen_of_their_own_and_the_look_are_left_out() {
     let all = answer("left-out", &json!({}));
     let sections: Vec<&String> = all["sections"].as_object().unwrap().keys().collect();
-    for gone in ["github", "jira", "usage"] {
+    for gone in ["accounts", "usage"] {
         assert!(!sections.iter().any(|s| *s == gone), "{gone}: {sections:?}");
     }
     assert_eq!(setting(&all, "general", "Theme"), Value::Null);
@@ -300,7 +308,7 @@ fn a_search_keeps_the_settings_whose_name_help_or_part_labels_have_every_word() 
 #[test]
 fn with_antigravity_picked_the_model_rows_list_agys_models_and_both_orchestrators() {
     let all = answer("agy-models", &json!({"sessions": {"cli": "agy"}}));
-    let model = &setting(&all, "reviews", "Full review of others' PRs")["parts"][0];
+    let model = &setting(&all, "claude", "Full review of others' PRs")["parts"][0];
     let ids: Vec<&str> = model["choices"]
         .as_array()
         .unwrap()
@@ -375,7 +383,7 @@ fn each_row_uses_its_providers_models_and_defaults() {
             }
         }),
     );
-    let full = &setting(&all, "reviews", "Full review of others' PRs")["parts"];
+    let full = &setting(&all, "claude", "Full review of others' PRs")["parts"];
     assert_eq!(full[0]["value"], json!("gemini-4-neon"));
     assert_eq!(full[1]["value"], json!("high"));
     for part in full.as_array().unwrap() {
@@ -392,7 +400,7 @@ fn each_row_uses_its_providers_models_and_defaults() {
         );
     }
 
-    let plan = &setting(&all, "reviews", "Planning a ticket")["parts"];
+    let plan = &setting(&all, "claude", "Planning a ticket")["parts"];
     assert_eq!(plan[0]["value"], json!("opus"));
     assert_eq!(plan[1]["value"], json!("high"));
     let plan_ids: Vec<&str> = plan[0]["choices"]
@@ -419,17 +427,17 @@ fn saved_values_stay_per_provider_across_switches() {
         })
     };
     let on_claude = answer("switch-claude", &config("claude"));
-    let parts = &setting(&on_claude, "reviews", "Full review of others' PRs")["parts"];
+    let parts = &setting(&on_claude, "claude", "Full review of others' PRs")["parts"];
     assert_eq!(parts[0]["value"], json!("fable"));
     assert_eq!(parts[1]["value"], json!("xhigh"));
 
     let on_agy = answer("switch-agy", &config("agy"));
-    let parts = &setting(&on_agy, "reviews", "Full review of others' PRs")["parts"];
+    let parts = &setting(&on_agy, "claude", "Full review of others' PRs")["parts"];
     assert_eq!(parts[0]["value"], json!("gemini-4-carbon"));
     assert_eq!(parts[1]["value"], json!("medium"));
 
     let back_on_claude = answer("switch-back", &config("claude"));
-    let parts = &setting(&back_on_claude, "reviews", "Full review of others' PRs")["parts"];
+    let parts = &setting(&back_on_claude, "claude", "Full review of others' PRs")["parts"];
     assert_eq!(parts[0]["value"], json!("fable"));
     assert_eq!(parts[1]["value"], json!("xhigh"));
 }
@@ -486,23 +494,23 @@ fn base_hides_plus_settings() {
     if cfg!(feature = "plus") {
         assert!(sections.contains_key("mine"));
         assert!(sections.contains_key("tickets"));
-        assert_ne!(setting(&all, "automation", "Auto-fix"), Value::Null);
-        assert_ne!(setting(&all, "automation", "Private review"), Value::Null);
+        assert_ne!(setting(&all, "mine", "Auto-fix"), Value::Null);
+        assert_ne!(setting(&all, "mine", "Private review"), Value::Null);
     } else {
         assert!(!sections.contains_key("mine"));
         assert!(!sections.contains_key("tickets"));
-        assert!(!sections.contains_key("jira"));
-        assert_eq!(setting(&all, "automation", "Auto-fix"), Value::Null);
-        assert_eq!(setting(&all, "automation", "Auto-push"), Value::Null);
-        assert_eq!(setting(&all, "automation", "Auto-rebase"), Value::Null);
-        assert_eq!(setting(&all, "automation", "Auto-merge"), Value::Null);
-        assert_eq!(setting(&all, "automation", "Private review"), Value::Null);
-        assert_eq!(setting(&all, "reviews", "My PRs workers"), Value::Null);
+        assert!(!sections.contains_key("accounts"));
+        assert_eq!(setting(&all, "mine", "Auto-fix"), Value::Null);
+        assert_eq!(setting(&all, "mine", "Auto-push"), Value::Null);
+        assert_eq!(setting(&all, "mine", "Auto-rebase"), Value::Null);
+        assert_eq!(setting(&all, "mine", "Auto-merge"), Value::Null);
+        assert_eq!(setting(&all, "mine", "Private review"), Value::Null);
+        assert_eq!(setting(&all, "mine", "My PRs workers"), Value::Null);
         assert_eq!(
             setting(&all, "claude", "Ticket-workflow skill"),
             Value::Null
         );
-        assert_ne!(setting(&all, "automation", "Automatic review"), Value::Null);
+        assert_ne!(setting(&all, "reviews", "Automatic review"), Value::Null);
         assert_ne!(
             setting(&all, "reviews", "What a review may do"),
             Value::Null
@@ -552,7 +560,7 @@ fn effort_choices_filter_by_selected_model() {
     prw_core::cli::providers::Providers::clear_cache();
     let _ = fs::remove_dir_all(&dir);
 
-    let effort = &setting(&all, "reviews", "Full review of others' PRs")["parts"][1];
+    let effort = &setting(&all, "claude", "Full review of others' PRs")["parts"][1];
     let ids: Vec<&str> = effort["choices"]
         .as_array()
         .unwrap()
@@ -562,4 +570,162 @@ fn effort_choices_filter_by_selected_model() {
     assert!(!ids.contains(&"xhigh"), "{ids:?}");
     assert!(!ids.contains(&"max"), "{ids:?}");
     assert!(ids.contains(&"medium"), "{ids:?}");
+}
+
+#[test]
+fn labels_has_eight_sections_in_plus_and_six_in_base_with_legacy_redirects() {
+    use crate::labels::{Labels, Redirect};
+    assert_eq!(Labels::ALL.len(), 8);
+    assert_eq!(Labels::BASE.len(), 6);
+    assert_eq!(
+        Labels::resolve("automation"),
+        Some(Redirect {
+            section: "reviews",
+            fold: None
+        })
+    );
+    assert_eq!(
+        Labels::resolve("checking"),
+        Some(Redirect {
+            section: "general",
+            fold: None
+        })
+    );
+    assert_eq!(
+        Labels::resolve("updates"),
+        Some(Redirect {
+            section: "general",
+            fold: None
+        })
+    );
+    assert_eq!(
+        Labels::resolve("appearance"),
+        Some(Redirect {
+            section: "general",
+            fold: None
+        })
+    );
+    assert_eq!(
+        Labels::resolve("github"),
+        Some(Redirect {
+            section: "accounts",
+            fold: None
+        })
+    );
+    assert_eq!(
+        Labels::resolve("jira"),
+        Some(Redirect {
+            section: "accounts",
+            fold: None
+        })
+    );
+    assert_eq!(
+        Labels::resolve("advanced"),
+        Some(Redirect {
+            section: "general",
+            fold: Some("advanced")
+        })
+    );
+    assert_eq!(
+        Labels::resolve("models"),
+        Some(Redirect {
+            section: "claude",
+            fold: Some("Model per kind")
+        })
+    );
+}
+
+#[test]
+fn every_config_key_remains_present_and_editable() {
+    use crate::fields::FIELDS;
+    use crate::table::{editable, SETTINGS};
+    let plain_count = SETTINGS
+        .iter()
+        .flat_map(|s| s.parts)
+        .filter(|p| p.kind.is_plain())
+        .count();
+    assert_eq!(plain_count, 97);
+    assert_eq!(SETTINGS.len(), 88);
+    for field in &FIELDS {
+        if field.key == "label" {
+            continue;
+        }
+        assert!(
+            editable(field.key).is_some(),
+            "missing editable key: {}",
+            field.key
+        );
+    }
+}
+
+#[test]
+fn every_setting_has_concise_one_line_subtitle_and_search_finds_folded_and_caveat_terms() {
+    use crate::table::SETTINGS;
+    for setting in SETTINGS {
+        assert!(
+            !setting.help.contains('\n'),
+            "multiline help: {}",
+            setting.name
+        );
+        let words = setting.help.split_whitespace().count();
+        assert!(
+            words <= 10,
+            "{} has {} words in help: {}",
+            setting.name,
+            words,
+            setting.help
+        );
+    }
+    let folder = std::env::temp_dir().join(format!("prw-sectionview-folds-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).unwrap();
+    let state_dir = StateDir::new(folder);
+    fs::write(state_dir.config(), "{}").unwrap();
+    let model_hit = SectionView::of(&state_dir).answer_found(true, &[], "full review");
+    assert_ne!(
+        setting(&model_hit, "claude", "Full review of others' PRs"),
+        Value::Null
+    );
+    let hook_hit = SectionView::of(&state_dir).answer_found(true, &[], "backup");
+    assert_ne!(
+        setting(&hook_hit, "claude", "Permission rules"),
+        Value::Null
+    );
+    let branch_hit = SectionView::of(&state_dir).answer_found(true, &[], "clone");
+    assert_ne!(
+        setting(&branch_hit, "general", "Update from branch"),
+        Value::Null
+    );
+    if cfg!(feature = "plus") {
+        let jira_hit = SectionView::of(&state_dir).answer_found(true, &[], "story done");
+        assert_ne!(setting(&jira_hit, "tickets", "Jira moves"), Value::Null);
+    }
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn claude_promotes_your_instructions_and_folds_models_and_skills_hooks() {
+    let all = answer("claude-folds", &json!({}));
+    let instructions = setting(&all, "claude", "Your instructions");
+    assert_eq!(instructions["advanced"], json!(false));
+    assert_eq!(instructions["fold"], json!(""));
+    let model_count = all["sections"]["claude"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["fold"] == json!("Model per kind"))
+        .count();
+    assert_eq!(model_count, 13);
+    for name in [
+        "Review skills",
+        "Ticket-workflow skill",
+        "Show waiting PRs when you start Claude",
+        "Permission rules",
+    ] {
+        assert_eq!(
+            setting(&all, "claude", name)["fold"],
+            json!("Skills & hooks"),
+            "{name}"
+        );
+    }
 }

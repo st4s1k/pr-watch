@@ -985,7 +985,7 @@ mod big {
     }
 
     #[test]
-    fn read_all_caps_concurrent_repos_at_four() {
+    fn read_all_caps_concurrent_repos_at_twelve() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         use std::sync::Arc;
 
@@ -1004,7 +1004,7 @@ mod big {
         };
 
         let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
-        let repos: Vec<settings::Repo> = (0..6)
+        let repos: Vec<settings::Repo> = (0..14)
             .map(|n| settings::Repo {
                 repo: format!("acme/r{n}").parse().unwrap(),
                 name: format!("r{n}").parse().unwrap(),
@@ -1013,10 +1013,10 @@ mod big {
                 folder: String::new(),
             })
             .collect();
-        let known = vec![Vec::new(); 6];
+        let known = vec![Vec::new(); 14];
         let reads = crate::read::Repos::read_all(&conn, Some(&host), &repos, &known, &[], &[], 0);
-        assert_eq!(reads.len(), 6);
-        assert_eq!(peak.load(Ordering::SeqCst), 4);
+        assert_eq!(reads.len(), 14);
+        assert_eq!(peak.load(Ordering::SeqCst), 12);
     }
 
     #[test]

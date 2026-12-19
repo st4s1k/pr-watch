@@ -40,7 +40,7 @@ use self::hostgate::{HostGate, Turn};
 use self::repo::{Got, Repo, Timed};
 
 pub const LIMIT_SECS: u64 = 8;
-const REPOS_AT_ONCE: usize = 4;
+const REPOS_AT_ONCE: usize = 12;
 const CACHE_TTL: i64 = 3600;
 const TEAMS_NOTE: &str = "github_teams";
 

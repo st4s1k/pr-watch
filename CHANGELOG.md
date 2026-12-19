@@ -20,6 +20,10 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** The My tickets list now reads your settings and the running sessions once for the whole list, not once for each ticket. Nothing changes in the menus. The list answers faster the more tickets you have.
 
+### A check reads 12 repos at once, not 4
+
+- **Changed** A check reads up to 12 repos side by side instead of 4, so the Read GitHub step is about 4 to 6 seconds shorter.
+
 ### A review that died in the middle is tried again
 
 - **Fixed** A review that died in the middle is tried again instead of counting as done. If it dies a second time, the card shows Stopped and why.

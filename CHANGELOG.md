@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Resume works after a new push, and a Resume that fails changes nothing
+
+- **Fixed** Resume on a stopped review after a push now starts a full pass, with Auto review off or on. Before, with Auto review off it said "not started", and with it on it started only a recheck.
+- **Fixed** A Resume that fails now leaves the Stop as it was. Before, the review you had stopped could start again by itself at the next check.
+
 ### A build that cannot start leaves the ticket ready to build, and a failed restart keeps its retry
 
 - **Fixed** When Build it cannot start a build session, the ticket returns to Plan ready and keeps Build it. You can press Build it again to build from the same plan and conversation.

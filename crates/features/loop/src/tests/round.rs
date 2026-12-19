@@ -64,14 +64,29 @@ impl Check for FourSteps {
 
 struct Scripted {
     cpu: Mutex<VecDeque<Option<Duration>>>,
+    child_cpu: Mutex<VecDeque<Option<Duration>>>,
     footprint: Option<u64>,
 }
 
 impl Scripted {
     fn gauge(cpu: &[Option<u64>], footprint: Option<u64>) -> Gauge {
+        Self::with_children(cpu, &[], footprint)
+    }
+
+    fn with_children(
+        cpu: &[Option<u64>],
+        child_cpu: &[Option<u64>],
+        footprint: Option<u64>,
+    ) -> Gauge {
         Gauge::with(Box::new(Scripted {
             cpu: Mutex::new(
                 cpu.iter()
+                    .map(|secs| secs.map(Duration::from_secs))
+                    .collect(),
+            ),
+            child_cpu: Mutex::new(
+                child_cpu
+                    .iter()
                     .map(|secs| secs.map(Duration::from_secs))
                     .collect(),
             ),
@@ -85,12 +100,17 @@ impl Meter for Scripted {
         self.cpu.lock().unwrap().pop_front().flatten()
     }
 
+    fn child_cpu(&self) -> Option<Duration> {
+        self.child_cpu.lock().unwrap().pop_front().flatten()
+    }
+
     fn footprint(&self) -> Option<u64> {
         self.footprint
     }
 }
 
-fn two_rounds(
+fn run_rounds(
+    count: usize,
     checker: &dyn Check,
     gauge: &Gauge,
 ) -> Vec<serde_json::Map<String, serde_json::Value>> {
@@ -99,7 +119,7 @@ fn two_rounds(
     std::fs::create_dir_all(&dir).unwrap();
     let state_dir = StateDir::new(&dir);
     let ((), lines) = Spans::caught(&state_dir, || {
-        for _ in 0..2 {
+        for _ in 0..count {
             Outcome::run(
                 &state_dir,
                 checker,
@@ -417,7 +437,7 @@ fn a_failed_round_writes_its_cpu_and_memory_and_the_second_its_rest() {
         &[Some(1), Some(3), Some(5), Some(6)],
         Some(100 * 1024 * 1024),
     );
-    let rounds = two_rounds(&Refusing, &gauge);
+    let rounds = run_rounds(2, &Refusing, &gauge);
     assert_eq!(rounds.len(), 2);
     assert_eq!(rounds[0]["cpu_ms"], 2000.0);
     assert_eq!(rounds[0]["mem_mb"], 100.0);
@@ -436,7 +456,7 @@ fn a_good_round_writes_the_same_numbers() {
         &[Some(1), Some(2), Some(2), Some(4)],
         Some(50 * 1024 * 1024),
     );
-    let rounds = two_rounds(&FourSteps, &gauge);
+    let rounds = run_rounds(2, &FourSteps, &gauge);
     assert_eq!(rounds[0]["cpu_ms"], 1000.0);
     assert!(!rounds[0].contains_key("rest_ms"));
     assert_eq!(rounds[1]["cpu_ms"], 2000.0);
@@ -447,14 +467,61 @@ fn a_good_round_writes_the_same_numbers() {
 #[test]
 fn a_reading_the_system_does_not_give_is_no_field_and_not_a_zero() {
     let gauge = Scripted::gauge(&[], None);
-    let rounds = two_rounds(&Refusing, &gauge);
+    let rounds = run_rounds(2, &Refusing, &gauge);
     for round in &rounds {
-        for field in ["cpu_ms", "mem_mb", "rest_cpu_ms"] {
+        for field in [
+            "cpu_ms",
+            "child_cpu_ms",
+            "mem_mb",
+            "rest_cpu_ms",
+            "rest_child_cpu_ms",
+        ] {
             assert!(!round.contains_key(field), "{field}: {round:?}");
         }
     }
     assert!(!rounds[0].contains_key("rest_ms"));
     assert!(rounds[1].contains_key("rest_ms"));
+}
+
+#[test]
+fn a_round_writes_child_cpu_and_rest_child_cpu() {
+    let gauge = Scripted::with_children(
+        &[Some(1), Some(2), Some(2), Some(3)],
+        &[Some(10), Some(14), Some(17), Some(19)],
+        None,
+    );
+    let rounds = run_rounds(2, &Refusing, &gauge);
+    assert_eq!(rounds[0]["child_cpu_ms"], 4000.0);
+    assert!(!rounds[0].contains_key("rest_child_cpu_ms"));
+    assert_eq!(rounds[1]["child_cpu_ms"], 2000.0);
+    assert_eq!(rounds[1]["rest_child_cpu_ms"], 3000.0);
+}
+
+#[cfg(unix)]
+#[test]
+#[allow(clippy::disallowed_methods)]
+fn a_round_records_child_cpu_of_a_program_it_runs_without_raising_own_cpu() {
+    struct RunsChild;
+
+    impl Check for RunsChild {
+        fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+            let status = std::process::Command::new("awk")
+                .arg("BEGIN { for (i = 0; i < 3000000; i++) s += i }")
+                .status()
+                .unwrap();
+            assert!(status.success());
+            Err(refused("done"))
+        }
+
+        fn offline(&self) {}
+    }
+
+    let rounds = run_rounds(1, &RunsChild, &Gauge::own());
+    let round = &rounds[0];
+    let child_ms = round["child_cpu_ms"].as_f64().unwrap();
+    let own_ms = round["cpu_ms"].as_f64().unwrap();
+    assert!(child_ms >= 50.0, "child_cpu_ms={child_ms}, round={round:?}");
+    assert!(own_ms < 50.0, "cpu_ms={own_ms}, round={round:?}");
 }
 
 fn first_then_second() -> String {
@@ -470,7 +537,7 @@ fn first_then_second() -> String {
 #[test]
 fn a_round_carries_the_version_that_was_running_at_the_start() {
     Started::keep(first_then_second);
-    let rounds = two_rounds(&Refusing, &Scripted::gauge(&[], None));
+    let rounds = run_rounds(2, &Refusing, &Scripted::gauge(&[], None));
     Started::keep(first_then_second);
     assert_eq!(rounds[0]["v"], "v1.442.1");
     assert_eq!(rounds[1]["v"], "v1.442.1");

@@ -23,6 +23,19 @@ fn the_own_cpu_grows_while_the_process_works() {
 }
 
 #[test]
+#[cfg(unix)]
+#[allow(clippy::disallowed_methods)]
+fn the_child_cpu_grows_after_a_child_program_works() {
+    let before = Computer::child_cpu().unwrap();
+    let status = std::process::Command::new("awk")
+        .arg("BEGIN { for (i = 0; i < 1000000; i++) s += i }")
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert!(Computer::child_cpu().unwrap() > before);
+}
+
+#[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn the_own_memory_is_there_and_not_nothing() {
     assert!(Computer::own_footprint().unwrap() > 0);

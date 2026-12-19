@@ -114,6 +114,25 @@ fn a_rest_of_no_time_is_skipped() {
 }
 
 #[test]
+fn weight_adds_child_cpu_to_round_and_rest_cpu_and_reads_old_lines_as_before() {
+    let with_child = round(
+        1000.0,
+        ",\"cpu_ms\":100.0,\"child_cpu_ms\":250.0,\"rest_ms\":1000.0,\"rest_cpu_ms\":10.0,\"rest_child_cpu_ms\":40.0",
+    );
+    let weight = SpanDay::read("2026-12-19", &with_child).weight.unwrap();
+    assert_eq!(weight.round_cpu_p95_ms, Some(350.0));
+    assert_eq!(weight.rest_cpu_pct, Some(5.0));
+
+    let without_child = round(
+        1000.0,
+        ",\"cpu_ms\":100.0,\"rest_ms\":1000.0,\"rest_cpu_ms\":10.0",
+    );
+    let old_weight = SpanDay::read("2026-12-19", &without_child).weight.unwrap();
+    assert_eq!(old_weight.round_cpu_p95_ms, Some(100.0));
+    assert_eq!(old_weight.rest_cpu_pct, Some(1.0));
+}
+
+#[test]
 fn an_old_day_has_no_weight_and_no_versions_in_its_json() {
     let day = SpanDay::read(
         "2026-12-08",

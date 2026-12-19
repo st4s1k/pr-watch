@@ -5,7 +5,14 @@ use crate::spanday::SpanDay;
 
 const WITHIN_MS: f64 = 20_000.0;
 const ROUND: &str = "check.round";
-const MEASURED: [&str; 4] = ["cpu_ms", "rest_ms", "rest_cpu_ms", "mem_mb"];
+const MEASURED: [&str; 6] = [
+    "cpu_ms",
+    "child_cpu_ms",
+    "rest_ms",
+    "rest_cpu_ms",
+    "rest_child_cpu_ms",
+    "mem_mb",
+];
 
 #[derive(Debug, Default, PartialEq, Serialize)]
 pub struct Weight {
@@ -33,7 +40,7 @@ impl Weight {
             .any(|round| MEASURED.iter().any(|field| round.contains_key(*field)));
         measured.then(|| Weight {
             rest_cpu_pct: Self::median(&Self::rests(&rounds)).map(Self::tenth),
-            round_cpu_p95_ms: Self::p95(&Self::values(&rounds, "cpu_ms")),
+            round_cpu_p95_ms: Self::p95(&Self::sums(&rounds, "cpu_ms", "child_cpu_ms")),
             mem_p95_mb: Self::p95(&Self::values(&rounds, "mem_mb")),
             mem_max_mb: Self::values(&rounds, "mem_mb").last().copied(),
             round_within_20s_pct: Self::within(&rounds),
@@ -49,6 +56,27 @@ impl Weight {
         found
     }
 
+    fn sums(rounds: &[&Map<String, Value>], own: &str, child: &str) -> Vec<f64> {
+        let mut found: Vec<f64> = rounds
+            .iter()
+            .filter_map(|round| Self::sum(round, own, child))
+            .collect();
+        found.sort_by(f64::total_cmp);
+        found
+    }
+
+    fn sum(round: &Map<String, Value>, own: &str, child: &str) -> Option<f64> {
+        match (
+            round.get(own).and_then(Value::as_f64),
+            round.get(child).and_then(Value::as_f64),
+        ) {
+            (Some(a), Some(b)) => Some(a + b),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        }
+    }
+
     fn p95(sorted: &[f64]) -> Option<f64> {
         (!sorted.is_empty()).then(|| SpanDay::nearest_rank(sorted, 95))
     }
@@ -58,7 +86,7 @@ impl Weight {
             .iter()
             .filter_map(|round| {
                 let rest_ms = round.get("rest_ms")?.as_f64().filter(|ms| *ms > 0.0)?;
-                Some(round.get("rest_cpu_ms")?.as_f64()? / rest_ms * 100.0)
+                Some(Self::sum(round, "rest_cpu_ms", "rest_child_cpu_ms")? / rest_ms * 100.0)
             })
             .collect();
         found.sort_by(f64::total_cmp);

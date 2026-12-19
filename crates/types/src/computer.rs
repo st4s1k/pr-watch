@@ -52,7 +52,25 @@ impl Computer {
     }
 
     pub fn own_cpu() -> Option<Duration> {
-        cpu_used()
+        #[cfg(unix)]
+        {
+            cpu_used(libc::RUSAGE_SELF)
+        }
+        #[cfg(not(unix))]
+        {
+            None
+        }
+    }
+
+    pub fn child_cpu() -> Option<Duration> {
+        #[cfg(unix)]
+        {
+            cpu_used(libc::RUSAGE_CHILDREN)
+        }
+        #[cfg(not(unix))]
+        {
+            None
+        }
     }
 
     pub fn own_footprint() -> Option<u64> {
@@ -102,9 +120,9 @@ fn parent(_pid: u32) -> Option<u32> {
 }
 
 #[cfg(unix)]
-fn cpu_used() -> Option<Duration> {
+fn cpu_used(who: libc::c_int) -> Option<Duration> {
     let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
-    let got = unsafe { libc::getrusage(libc::RUSAGE_SELF, &raw mut usage) };
+    let got = unsafe { libc::getrusage(who, &raw mut usage) };
     let spent = |time: libc::timeval| {
         Duration::new(
             u64::try_from(time.tv_sec).unwrap_or_default(),
@@ -114,11 +132,6 @@ fn cpu_used() -> Option<Duration> {
         )
     };
     (got == 0).then(|| spent(usage.ru_utime) + spent(usage.ru_stime))
-}
-
-#[cfg(not(unix))]
-fn cpu_used() -> Option<Duration> {
-    None
 }
 
 #[cfg(target_os = "macos")]

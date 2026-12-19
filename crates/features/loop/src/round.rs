@@ -125,8 +125,10 @@ impl Outcome {
             ok = tracing::field::Empty,
             v = Started::version(),
             cpu_ms = tracing::field::Empty,
+            child_cpu_ms = tracing::field::Empty,
             rest_ms = tracing::field::Empty,
             rest_cpu_ms = tracing::field::Empty,
+            rest_child_cpu_ms = tracing::field::Empty,
             mem_mb = tracing::field::Empty,
         )
         .entered();

@@ -140,5 +140,6 @@ mod waitruninchat;
 mod wake;
 mod welcome;
 mod widthmatrix;
+mod widthplan;
 #[cfg(feature = "dev")]
 mod windowhosts;

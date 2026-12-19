@@ -116,10 +116,10 @@ fn a_click_opens_a_document_and_shows_a_program_in_finder() {
     let dir = sandbox("click");
     let (log, urls) = logged(&file(&dir, "a.md"), &dir);
     assert_eq!(what(&log), "open");
-    assert!(urls.is_empty());
+    assert_eq!(urls, Vec::<String>::new());
     let (log, urls) = logged(&folder(&dir, "x.app"), &dir);
     assert_eq!(what(&log), "reveal");
-    assert!(urls.is_empty());
+    assert_eq!(urls, Vec::<String>::new());
     let (log, _) = logged(&file(&dir, "a.command"), &dir);
     assert_eq!(what(&log), "reveal");
 }

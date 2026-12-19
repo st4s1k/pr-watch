@@ -746,3 +746,93 @@ fn a_dropdown_draws_the_down_chevron() {
     harness.run_steps(2);
     assert!(harness.ctx.try_load_bytes("bytes://icon-Down.svg").is_ok());
 }
+
+#[test]
+fn two_dropdowns_with_one_name_and_different_faces_let_the_window_rest() {
+    let options = ["Not set", "Fixed", "Won't fix"];
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(320.0, 160.0))
+        .build_ui(move |ui| {
+            for (row, shown) in ["Not set", "Fixed"].into_iter().enumerate() {
+                let _ = controls::pick_response(
+                    ui,
+                    egui::IdSalt::new(("mark", row)),
+                    "Mark this finding",
+                    shown,
+                    &options,
+                );
+            }
+        });
+    let rested = harness.try_run().map_err(|err| err.to_string());
+    assert!(
+        rested.is_ok(),
+        "two finding rows, nothing changes, yet the window keeps asking to repaint: {rested:?}"
+    );
+}
+
+#[test]
+fn one_dropdown_keeps_its_face_width_and_rests() {
+    let options = ["1 min", "5 min", "15 min"];
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(320.0, 120.0))
+        .build_ui(move |ui| {
+            let _ = controls::dropdown_with(
+                ui,
+                "Every",
+                "1 min",
+                &options,
+                &[],
+                None,
+                &controls::Barred::default(),
+            );
+        });
+    harness.run();
+    let salt = egui::IdSalt::new("Every");
+    let wide = controls::face_width(&harness.ctx, salt).expect("face width recorded");
+    assert!(wide > 0.0, "face width should be positive, got {wide}");
+    let rect_before = harness
+        .get_by_role_and_label(Role::ComboBox, "Every")
+        .rect();
+    assert!((rect_before.width() - wide).abs() < 1.0);
+    harness.step();
+    assert!(!harness.ctx.has_requested_repaint());
+    let rect_after = harness
+        .get_by_role_and_label(Role::ComboBox, "Every")
+        .rect();
+    assert!((rect_after.width() - rect_before.width()).abs() < 0.1);
+}
+
+#[test]
+fn two_same_named_dropdowns_keep_separate_face_widths_and_name() {
+    let options = ["OK", "Won't fix right now"];
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(320.0, 160.0))
+        .build_ui(move |ui| {
+            for (row, shown) in ["OK", "Won't fix right now"].into_iter().enumerate() {
+                let _ = controls::pick_response(
+                    ui,
+                    egui::IdSalt::new(("mark", row)),
+                    "Mark this finding",
+                    shown,
+                    &options,
+                );
+            }
+        });
+    harness.run();
+    let short_key = egui::IdSalt::new(("mark", 0));
+    let long_key = egui::IdSalt::new(("mark", 1));
+    let short_w = controls::face_width(&harness.ctx, short_key).expect("first box width");
+    let long_w = controls::face_width(&harness.ctx, long_key).expect("second box width");
+    assert!(
+        long_w > short_w,
+        "longer face ({long_w}) should be wider than shorter face ({short_w})"
+    );
+    assert_eq!(
+        controls::widest_face(&harness.ctx, [short_key, long_key]),
+        Some(long_w)
+    );
+    let named = harness
+        .query_all_by_role_and_label(Role::ComboBox, "Mark this finding")
+        .count();
+    assert_eq!(named, 2);
+}

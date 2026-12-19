@@ -505,7 +505,7 @@ fn dropdown_core<S: AsRef<str>>(ui: &mut Ui, drop: &Dropdown<'_, S>) -> (Option<
     let words = egui::util::hash(face_text);
     let known = ui
         .ctx()
-        .data(|d| d.get_temp::<(u64, f32)>(face_id(name)))
+        .data(|d| d.get_temp::<(u64, f32)>(face_id(salt)))
         .is_some_and(|(kept, _)| kept == words);
     let width = if known { min } else { 0.0 };
     let hovered = theme::forced_hover(ui.ctx());
@@ -530,7 +530,7 @@ fn dropdown_core<S: AsRef<str>>(ui: &mut Ui, drop: &Dropdown<'_, S>) -> (Option<
     if !known {
         let natural = res.response.rect.width();
         ui.ctx()
-            .data_mut(|d| d.insert_temp(face_id(name), (words, natural)));
+            .data_mut(|d| d.insert_temp(face_id(salt), (words, natural)));
         ui.ctx().request_repaint();
     }
     res.response.widget_info(|| {
@@ -587,19 +587,19 @@ fn row(
     res.clicked()
 }
 
-fn face_id(name: &str) -> Id {
-    Id::unique(("board-window-face", name))
+fn face_id(salt: IdSalt) -> Id {
+    Id::unique(("board-window-face", salt))
 }
 
-pub fn face_width(ctx: &Context, name: &str) -> Option<f32> {
-    ctx.data(|d| d.get_temp::<(u64, f32)>(face_id(name)))
+pub fn face_width(ctx: &Context, salt: IdSalt) -> Option<f32> {
+    ctx.data(|d| d.get_temp::<(u64, f32)>(face_id(salt)))
         .map(|(_, w)| w)
 }
 
-pub fn widest_face(ctx: &Context, names: impl IntoIterator<Item = String>) -> Option<f32> {
-    names
+pub fn widest_face(ctx: &Context, salts: impl IntoIterator<Item = IdSalt>) -> Option<f32> {
+    salts
         .into_iter()
-        .try_fold(0.0f32, |most, name| Some(most.max(face_width(ctx, &name)?)))
+        .try_fold(0.0f32, |most, salt| Some(most.max(face_width(ctx, salt)?)))
 }
 
 fn min_id() -> Id {

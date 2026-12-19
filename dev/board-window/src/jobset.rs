@@ -12,7 +12,7 @@ use crate::settings::{
 use crate::sources::Sources;
 use crate::tables::{inset, HEAD_HIGH};
 use crate::Board;
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{self, IdSalt, RichText, Ui};
 use egui_extras::Column;
 use prw_ui::tables::TableParts;
 use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
@@ -21,14 +21,18 @@ pub const JOBS_SOURCE: &str = "jobs source";
 
 fn face_widths(ui: &Ui) -> Option<[f32; 3]> {
     let of =
-        |f: &dyn Fn(&str) -> String| widest_face(ui.ctx(), JOB_SETTINGS.iter().map(|(k, ..)| f(k)));
-    let sources = widest_face(ui.ctx(), JOBS.iter().map(|(k, ..)| format!("source {k}")))?;
+        |f: &dyn Fn(&str) -> IdSalt| widest_face(ui.ctx(), JOB_SETTINGS.iter().map(|(k, ..)| f(k)));
+    let sources = widest_face(
+        ui.ctx(),
+        JOBS.iter()
+            .map(|(k, ..)| IdSalt::new(format!("source {k}"))),
+    )?;
     let head = |face: f32, words: &str| {
         face.max(text_width(ui, words, regular(BODY)) + ui.spacing().button_padding.x)
     };
     Some([
-        head(of(&|k| format!("{k} model"))?, "Model"),
-        head(of(&|k| format!("{k} effort"))?, "Effort"),
+        head(of(&|k| IdSalt::new(format!("{k} model")))?, "Model"),
+        head(of(&|k| IdSalt::new(format!("{k} effort")))?, "Effort"),
         head(sources, "Source"),
     ])
 }

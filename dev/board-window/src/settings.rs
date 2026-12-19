@@ -162,19 +162,21 @@ fn size_cell_floor(ui: &Ui, s: &Settings, step: Step, size: &str) -> f32 {
 
 fn wide(ui: &Ui, s: &Settings, by_size_step: Step, any_runs_on: bool) -> Option<Wide> {
     let ctx = ui.ctx();
-    let widest = |names: Vec<String>| widest_face(ctx, names);
-    let runners =
-        |f: &dyn Fn(&str) -> String| RUNNERS.iter().map(|(k, _)| f(owner(k))).collect::<Vec<_>>();
+    let widest = |salts: Vec<egui::IdSalt>| widest_face(ctx, salts);
+    let runners = |f: &dyn Fn(&str) -> egui::IdSalt| {
+        RUNNERS.iter().map(|(k, _)| f(owner(k))).collect::<Vec<_>>()
+    };
     let size = |i: usize| {
-        let names = ["plan", "build", "review"]
+        let salts = ["plan", "build", "review"]
             .iter()
             .filter(|st| i > 0 || **st != "review")
             .flat_map(|st| {
-                ["model", "effort"]
-                    .map(|what| format!("by size {st} {} {what}", SIZES[i].to_lowercase()))
+                ["model", "effort"].map(|what| {
+                    egui::IdSalt::new(format!("by size {st} {} {what}", SIZES[i].to_lowercase()))
+                })
             })
             .collect();
-        Some(widest(names)?.max(size_cell_floor(ui, s, by_size_step, SIZES[i])))
+        Some(widest(salts)?.max(size_cell_floor(ui, s, by_size_step, SIZES[i])))
     };
     let sizes = [size(0)?, size(1)?, size(2)?, size(3)?];
     let runner = RUNNERS
@@ -183,22 +185,26 @@ fn wide(ui: &Ui, s: &Settings, by_size_step: Step, any_runs_on: bool) -> Option<
             m.max(text_width(ui, n, semibold(BODY)))
         });
     let runs_on = if any_runs_on {
-        let names = RUNNERS
+        let salts = RUNNERS
             .iter()
             .filter(|(k, _)| show_runs_on(s, k))
-            .map(|(k, _)| format!("runs on {}", owner(k)))
+            .map(|(k, _)| egui::IdSalt::new(format!("runs on {}", owner(k))))
             .collect();
-        widest(names)?
+        widest(salts)?
     } else {
         0.0
     };
     Some(Wide {
         runner,
-        plan_model: widest(runners(&|o| format!("{o} plan model")))?.max(sizes[0]),
-        plan_effort: widest(runners(&|o| format!("{o} plan effort")))?.max(sizes[1]),
-        build_model: widest(runners(&|o| format!("{o} build model")))?.max(sizes[2]),
-        build_effort: widest(runners(&|o| format!("{o} build effort")))?.max(sizes[3]),
-        source: widest(runners(&|o| format!("source {o}")))?,
+        plan_model: widest(runners(&|o| egui::IdSalt::new(format!("{o} plan model"))))?
+            .max(sizes[0]),
+        plan_effort: widest(runners(&|o| egui::IdSalt::new(format!("{o} plan effort"))))?
+            .max(sizes[1]),
+        build_model: widest(runners(&|o| egui::IdSalt::new(format!("{o} build model"))))?
+            .max(sizes[2]),
+        build_effort: widest(runners(&|o| egui::IdSalt::new(format!("{o} build effort"))))?
+            .max(sizes[3]),
+        source: widest(runners(&|o| egui::IdSalt::new(format!("source {o}"))))?,
         runs_on,
         sizes,
     })

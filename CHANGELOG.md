@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Choice boxes with the same name let the window rest
+
+- **Fixed** A pull request card with two findings or comments marked differently no longer repaints the window every frame.
+  Choice boxes now store their measured width under their own key instead of their label.
+
 ### A switch given by the full repo name turns off the card's own switch
 
 - **Fixed** Running `switch` with a full `owner/repo#pr` name now changes the card's own switch instead of storing a separate one.

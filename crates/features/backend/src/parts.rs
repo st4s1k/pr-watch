@@ -8,6 +8,7 @@ use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::tokens::Tokens;
 use prw_fix::Fixes;
 use prw_merge::MergeParts;
 use prw_push::PushParts;
@@ -29,6 +30,7 @@ pub trait BackendParts: Send + Sync {
     fn claude(&self) -> &dyn Provider;
     fn notifier(&self) -> &dyn Notifier;
     fn board(&self) -> &dyn TicketBoard;
+    fn tokens(&self) -> &dyn Tokens;
     fn watcher_clock(&self) -> Arc<dyn Clock>;
     fn watcher_notifier(&self) -> Arc<dyn Notifier>;
     fn watcher_host(&self) -> Option<Arc<dyn GitHost>>;
@@ -130,5 +132,19 @@ pub trait BackendParts: Send + Sync {
             notifier: self.notifier(),
             jira,
         })
+    }
+}
+
+#[cfg(test)]
+pub(crate) struct NoTokens;
+
+#[cfg(test)]
+impl Tokens for NoTokens {
+    fn forget_github(&self, _host: &str) -> Result<(), prw_core::process::Failed> {
+        Ok(())
+    }
+
+    fn forget_jira(&self) -> Result<(), prw_core::process::Failed> {
+        Ok(())
     }
 }

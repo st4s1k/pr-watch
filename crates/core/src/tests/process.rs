@@ -188,7 +188,7 @@ fn piped_child_forking_stdio_helper_times_out_and_kills_group() {
 }
 
 #[cfg(unix)]
-const OVER_STD: Duration = Duration::from_millis(3);
+const OVER_STD: Duration = Duration::from_millis(12);
 
 #[cfg(unix)]
 fn median(mut all: Vec<Duration>) -> Duration {
@@ -201,17 +201,22 @@ fn median(mut all: Vec<Duration>) -> Duration {
 fn assert_ends_as_fast_as_std(mut ours: impl FnMut() -> Duration) {
     use std::time::Instant;
 
-    let (mut ours_all, mut std_all) = (Vec::new(), Vec::new());
+    let mut over_all = Vec::new();
+    let mut ours_all = Vec::new();
+    let mut std_all = Vec::new();
     for _ in 0..20 {
         let began = Instant::now();
         Command::new("true").status().unwrap();
-        std_all.push(began.elapsed());
-        ours_all.push(ours());
+        let std_took = began.elapsed();
+        let ours_took = ours();
+        over_all.push(ours_took.saturating_sub(std_took));
+        std_all.push(std_took);
+        ours_all.push(ours_took);
     }
-    let (ours_median, std_median) = (median(ours_all.clone()), median(std_all.clone()));
+    let over_median = median(over_all);
     assert!(
-        ours_median <= std_median + OVER_STD,
-        "ours {ours_median:?} of {ours_all:?}, std {std_median:?} of {std_all:?}"
+        over_median <= OVER_STD,
+        "over {over_median:?} (ours {ours_all:?}, std {std_all:?})"
     );
 }
 

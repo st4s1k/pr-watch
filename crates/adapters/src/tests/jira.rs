@@ -243,3 +243,15 @@ fn saving_over_a_wider_login_file_leaves_it_readable_by_the_owner_only() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn forget_removes_the_saved_jira_file_and_ignores_a_missing_one() {
+    let _s = testkit::Sandbox::answering(&serde_json::json!([]));
+    let file = save("a@b.c", "made-up-jira-token").unwrap();
+    assert!(file.exists());
+
+    forget().expect("removed");
+    assert!(!file.exists());
+
+    forget().expect("missing file is done");
+}

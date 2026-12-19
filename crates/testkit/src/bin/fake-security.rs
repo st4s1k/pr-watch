@@ -42,6 +42,27 @@ fn main() -> ExitCode {
             None => ExitCode::from(NOT_FOUND),
         };
     }
+    if args
+        .first()
+        .is_some_and(|word| word == "delete-generic-password")
+    {
+        if let Some(why) = std::env::var("FAKE_SECURITY_FAIL")
+            .ok()
+            .filter(|text| !text.is_empty())
+        {
+            eprintln!("{why}");
+            return ExitCode::from(1);
+        }
+        let words: Vec<&str> = args.iter().map(String::as_str).collect();
+        let removed = key_of(&words).and_then(|key| items.remove(&key));
+        return match removed {
+            Some(_) => {
+                write(&store, &items);
+                ExitCode::SUCCESS
+            }
+            None => ExitCode::from(NOT_FOUND),
+        };
+    }
     ExitCode::from(NOT_FOUND)
 }
 

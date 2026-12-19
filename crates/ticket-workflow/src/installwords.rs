@@ -115,7 +115,8 @@ impl InstallWords<'_> {
         if !ask.dry {
             crate::appclient::AppClient::of(state_dir).quit()?;
         }
-        let done = Uninstall::new(state_dir, self.app.adapters().sessions(), &ask)
+        let adapters = self.app.adapters();
+        let done = Uninstall::new(state_dir, adapters.sessions(), adapters.tokens(), &ask)
             .run()
             .map_err(|why| refused(why.to_string()))?;
         if args.json() {

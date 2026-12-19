@@ -7,6 +7,7 @@ use prw_adapters::notify::HostNotifier;
 use prw_adapters::programs::HostPrograms;
 use prw_adapters::provider::HostProvider;
 use prw_adapters::session::sessionhost::SessionHost;
+use prw_adapters::tokens::HostTokens;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
@@ -17,6 +18,7 @@ use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::systemclock::SystemClock;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::tokens::Tokens;
 use prw_core::GitError;
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
@@ -35,6 +37,7 @@ pub struct Adapters {
     notifier: Arc<HostNotifier>,
     clock: Arc<SystemClock>,
     board: RestBoard,
+    tokens: HostTokens,
 }
 
 impl Adapters {
@@ -59,6 +62,7 @@ impl Adapters {
             notifier: Arc::new(HostNotifier),
             clock: Arc::new(SystemClock),
             board: RestBoard::new(state_dir),
+            tokens: HostTokens,
         }
     }
 
@@ -114,6 +118,10 @@ impl Adapters {
 
     pub fn board(&self) -> &dyn TicketBoard {
         &self.board
+    }
+
+    pub fn tokens(&self) -> &dyn Tokens {
+        &self.tokens
     }
 
     pub fn watcher_clock(&self) -> Arc<dyn Clock> {

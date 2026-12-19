@@ -220,8 +220,8 @@ menu-bar menu. Nothing of PR Watch keeps running after it. The watcher, every da
 sessions stop too, and a running pass gives up its lock. The skill links, the session hook and the login item are
 removed. One dialog says so first.
 
-- **Keep my settings** (ticked): your settings, your own team presets and review marks stay, so a reinstall picks up
-  where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder and the app's logs.
+- **Keep my settings** (ticked): your settings, your own team presets, review marks and saved tokens stay, so a reinstall picks up
+  where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder, the app's logs, the GitHub tokens saved in your keychain (`pr-watch-github`) and the Jira login file (`~/.config/jira/credentials`). A token stays valid at GitHub or Jira until you revoke it there.
 
 It ends with "Nothing of PR Watch is left running.", or with what still runs and why. The app then moves itself to
 the Trash and quits (a checkout's Desktop app is removed instead). Your own files stay: ticket notes, review records.
@@ -229,9 +229,9 @@ the Trash and quits (a checkout's Desktop app is removed instead). Your own file
 Or in a terminal:
 
 ```bash
-ticket-workflow uninstall --keep            # stops and removes all of the above, keeps config.json, the state folder and the logs
+ticket-workflow uninstall --keep            # stops and removes all of the above, keeps config.json, the state folder, the logs and saved tokens
 ticket-workflow uninstall --dry-run         # says what it would remove
-ticket-workflow uninstall                   # also deletes config.json, the state folder and the app's logs
+ticket-workflow uninstall                   # also deletes config.json, the state folder, the app's logs, saved GitHub tokens and the Jira login file
 ```
 
 - The app dragged to the Trash without Uninstall: only its login item stays; there is no launchd job.

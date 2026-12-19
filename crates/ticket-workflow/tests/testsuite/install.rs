@@ -651,3 +651,68 @@ mod the_waiting_prs_hook_of_the_real_home {
         assert!(!text.contains("session-start"), "{text}");
     }
 }
+
+#[test]
+fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
+    let w = World::new(&signed_in());
+    fs::write(
+        w.s.state().join("config.json"),
+        json!({
+            "repos": [
+                {"repo": "acme/api", "host": "github.com"},
+                {"repo": "corp/app", "host": "ghe.corp.example"}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    w.s.github_token("github.com", Some("tok-gh"));
+    w.s.github_token("ghe.corp.example", Some("tok-ghe"));
+    let jira_file = w.s.home().join(".config").join("jira").join("credentials");
+    fs::create_dir_all(jira_file.parent().unwrap()).unwrap();
+    fs::write(&jira_file, "JIRA_EMAIL=a@b.c\nJIRA_TOKEN=tok-jira\n").unwrap();
+
+    let kept = w.prw(&["uninstall", "--keep"]);
+    assert_eq!(kept.code, 0, "{}{}", kept.out, kept.err);
+    assert!(
+        w.s.security_calls().is_empty(),
+        "{:?}",
+        w.s.security_calls()
+    );
+    assert!(jira_file.exists());
+
+    let gone = w.prw(&["uninstall"]);
+    assert_eq!(gone.code, 0, "{}{}", gone.out, gone.err);
+    let deletes: Vec<Vec<String>> =
+        w.s.security_calls()
+            .into_iter()
+            .filter(|call| call.first().is_some_and(|w| w == "delete-generic-password"))
+            .collect();
+    assert_eq!(
+        deletes,
+        vec![
+            vec![
+                "delete-generic-password".to_string(),
+                "-s".into(),
+                "pr-watch-github".into(),
+                "-a".into(),
+                "ghe.corp.example".into(),
+            ],
+            vec![
+                "delete-generic-password".to_string(),
+                "-s".into(),
+                "pr-watch-github".into(),
+                "-a".into(),
+                "github.com".into(),
+            ],
+        ]
+    );
+    assert!(!jira_file.exists(), "Jira login file should be removed");
+    assert!(
+        gone.out
+            .contains("Tokens stay valid until you revoke them at GitHub and Jira."),
+        "{}",
+        gone.out
+    );
+    assert!(!w.s.state().exists());
+}

@@ -35,6 +35,17 @@ fn credentials_file() -> Option<PathBuf> {
     Computer::user_dir().map(|home| home.join(".config").join("jira").join("credentials"))
 }
 
+pub fn forget() -> io::Result<()> {
+    let Some(file) = credentials_file() else {
+        return Ok(());
+    };
+    match fs::remove_file(file) {
+        Ok(()) => Ok(()),
+        Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(why) => Err(why),
+    }
+}
+
 fn saved() -> Option<Login> {
     let text = fs::read_to_string(credentials_file()?).ok()?;
     let value = |name: &str| {

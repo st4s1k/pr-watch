@@ -16,6 +16,7 @@ use prw_core::sessions::{MockSessions, Sessions};
 use prw_core::systemclock::SystemClock;
 use prw_core::table::Who;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+use prw_core::tokens::Tokens;
 use prw_pr::check::{Check, Progress};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
@@ -245,6 +246,9 @@ impl BackendParts for Parts {
     }
     fn board(&self) -> &dyn TicketBoard {
         &self.board
+    }
+    fn tokens(&self) -> &dyn Tokens {
+        &crate::parts::NoTokens
     }
     fn watcher_clock(&self) -> Arc<dyn Clock> {
         Arc::new(SystemClock)

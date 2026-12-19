@@ -10,6 +10,7 @@ use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::tokens::Tokens;
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
@@ -60,6 +61,10 @@ impl BackendParts for AppParts {
 
     fn board(&self) -> &dyn TicketBoard {
         self.0.board()
+    }
+
+    fn tokens(&self) -> &dyn Tokens {
+        self.0.tokens()
     }
 
     fn watcher_clock(&self) -> Arc<dyn Clock> {

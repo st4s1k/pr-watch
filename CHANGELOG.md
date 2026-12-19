@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Uninstall with Keep my settings off removes the saved tokens
+
+- **Fixed** Uninstalling with "Keep my settings" off now also removes the GitHub tokens PR Watch saved in your keychain
+  and your Jira login file. A token stays valid at GitHub or Jira until you revoke it there.
+
 ### A reopened ticket needs a PR merged in its new round before its session can mark it done
 
 - **Fixed** When Jira sent a ticket back and its new PR was closed without a merge, its session could still mark it done because the first round's PR had merged. Now it is refused until a PR of the new round merges.

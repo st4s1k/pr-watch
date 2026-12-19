@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A typed Settings value is saved when you switch to another section or tab
+
+- **Fixed** A value you type in Settings now saves when you switch to another section or tab, close Settings, or hide the window. Before, typing in Working hours, Jira-move cells, Repo details, or Rule author and switching away kept the text on screen without saving it.
+
 ### A check reads each PR's facts with one database lock
 
 - **Fixed** A check read a PR's saved facts one row at a time, taking and dropping the database lock about 30 times for each PR, many times a check. Now it reads them all under one lock, so a check with many PRs uses less CPU.

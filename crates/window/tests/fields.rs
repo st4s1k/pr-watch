@@ -529,3 +529,119 @@ fn ai_provider_shows_your_instructions_top_level_and_folds_models_and_skills_hoo
     assert!(has(&harness, "Review skills"));
     assert!(has(&harness, "Permission rules"));
 }
+
+#[test]
+fn a_typed_working_hour_is_saved_when_you_leave_for_another_section() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("fields-hours-leave.json", Section::General, prw);
+    harness
+        .get_by_role_and_label(Role::TextInput, "From")
+        .scroll_to_me();
+    harness.run_steps(3);
+    let from = harness.get_by_role_and_label(Role::TextInput, "From");
+    from.click();
+    from.type_text("x");
+    harness.run_steps(2);
+    let typed = harness
+        .state()
+        .state
+        .settings
+        .drafts
+        .get("working_hours.from")
+        .cloned();
+    assert!(
+        typed.as_deref().is_some_and(|v| v.contains('x')),
+        "typed: {typed:?}"
+    );
+    harness
+        .get_by_role_and_label(Role::Button, "Accounts")
+        .click();
+    harness.run_steps(6);
+    let sent = saved(&seen);
+    assert!(
+        sent.iter()
+            .any(|(key, value)| key == "working_hours.from" && value.contains('x')),
+        "the typed hour is saved, sent: {sent:?}"
+    );
+}
+
+#[test]
+fn a_typed_working_hour_is_saved_once_when_settings_pane_closes() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("fields-hours-close.json", Section::General, prw);
+    harness
+        .get_by_role_and_label(Role::TextInput, "From")
+        .scroll_to_me();
+    harness.run_steps(3);
+    let from = harness.get_by_role_and_label(Role::TextInput, "From");
+    from.click();
+    from.type_text("x");
+    harness.run_steps(2);
+    harness.state_mut().close_pane(Pane::Settings);
+    harness.run_steps(6);
+    let sent = saved(&seen);
+    assert_eq!(sent.len(), 1, "sent once: {sent:?}");
+    assert_eq!(sent[0].0, "working_hours.from");
+    assert!(sent[0].1.contains('x'));
+}
+
+#[test]
+fn a_typed_working_hour_is_saved_once_when_the_window_hides() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("fields-hours-hide.json", Section::General, prw);
+    harness
+        .get_by_role_and_label(Role::TextInput, "From")
+        .scroll_to_me();
+    harness.run_steps(3);
+    let from = harness.get_by_role_and_label(Role::TextInput, "From");
+    from.click();
+    from.type_text("x");
+    harness.run_steps(2);
+    harness
+        .input_mut()
+        .viewports
+        .entry(eframe::egui::ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(eframe::egui::ViewportEvent::Close);
+    harness.run_steps(6);
+    let sent = saved(&seen);
+    assert_eq!(sent.len(), 1, "sent once: {sent:?}");
+    assert_eq!(sent[0].0, "working_hours.from");
+    assert!(sent[0].1.contains('x'));
+}
+
+#[test]
+fn an_unchanged_working_hour_draft_is_not_sent_on_section_switch() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("fields-hours-same.json", Section::General, prw);
+    harness
+        .get_by_role_and_label(Role::TextInput, "From")
+        .scroll_to_me();
+    harness.run_steps(3);
+    let from = harness.get_by_role_and_label(Role::TextInput, "From");
+    from.click();
+    harness.run_steps(2);
+    harness
+        .get_by_role_and_label(Role::Button, "Accounts")
+        .click();
+    harness.run_steps(6);
+    assert_eq!(saved(&seen), Vec::<(String, String)>::new());
+}
+
+#[test]
+fn pressing_escape_discards_a_typed_working_hour_and_switching_sends_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("fields-hours-esc.json", Section::General, prw);
+    harness
+        .get_by_role_and_label(Role::TextInput, "From")
+        .scroll_to_me();
+    harness.run_steps(3);
+    let from = harness.get_by_role_and_label(Role::TextInput, "From");
+    from.click();
+    from.type_text("x");
+    harness.run_steps(2);
+    harness.key_press(eframe::egui::Key::Escape);
+    harness.run_steps(6);
+    assert_eq!(saved(&seen), Vec::<(String, String)>::new());
+}

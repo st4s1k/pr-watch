@@ -1,10 +1,65 @@
+use crate::settings::SettingsAsk;
 use crate::toolfeed::Said;
-use eframe::egui::{IdSalt, RichText, Ui};
+use crate::tools::ToolAsk;
+use eframe::egui::{IdSalt, Key, RichText, Ui};
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub use prw_ui::controls::{pick_face, pick_response};
+
+struct PendingToolEdit {
+    saved: String,
+    build: Box<dyn FnOnce(String) -> ToolAsk + Send>,
+}
+
+#[derive(Default)]
+pub struct ToolEdits {
+    editing: BTreeMap<String, PendingToolEdit>,
+    focused: BTreeSet<String>,
+}
+
+impl ToolEdits {
+    pub fn begin_frame(&mut self) {
+        self.focused.clear();
+    }
+
+    pub fn cancel(&mut self, key: &str) {
+        self.editing.remove(key);
+    }
+
+    pub fn finish_frame(
+        &mut self,
+        drafts: &mut BTreeMap<String, String>,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
+        let left: Vec<String> = self
+            .editing
+            .keys()
+            .filter(|key| !self.focused.contains(*key))
+            .cloned()
+            .collect();
+        for key in left {
+            if let Some(ask) = self.flush_one(&key, drafts) {
+                asks.push(SettingsAsk::Tool(ask));
+            }
+        }
+    }
+
+    fn flush_one(&mut self, key: &str, drafts: &mut BTreeMap<String, String>) -> Option<ToolAsk> {
+        let pending = self.editing.remove(key)?;
+        let text = drafts.get(key)?.clone();
+        let kept = text.trim().to_string();
+        if kept == pending.saved.trim() {
+            drafts.remove(key);
+            None
+        } else {
+            drafts.insert(key.to_string(), kept.clone());
+            Some((pending.build)(kept))
+        }
+    }
+}
 
 pub fn pick<S: AsRef<str>>(ui: &mut Ui, name: &str, shown: &str, options: &[S]) -> Option<String> {
     pick_response(ui, IdSalt::new(name), name, shown, options).0
@@ -34,33 +89,33 @@ pub fn said(ui: &mut Ui, said: Option<&Said>) {
 
 pub fn typed(
     ui: &mut Ui,
-    drafts: &mut std::collections::BTreeMap<String, String>,
-    key: &str,
-    saved: &str,
-    hint: &str,
-    name: &str,
+    drafts: &mut BTreeMap<String, String>,
+    edits: &mut ToolEdits,
+    fields: [&str; 4],
     width: f32,
-) -> Option<String> {
-    typed_edit(ui, drafts, [key, saved, hint, name], Some(width))
+    build: impl FnOnce(String) -> ToolAsk + Send + 'static,
+) -> Option<ToolAsk> {
+    typed_edit(ui, drafts, edits, fields, Some(width), build)
 }
 
 pub fn typed_lines(
     ui: &mut Ui,
-    drafts: &mut std::collections::BTreeMap<String, String>,
-    key: &str,
-    saved: &str,
-    hint: &str,
-    name: &str,
-) -> Option<String> {
-    typed_edit(ui, drafts, [key, saved, hint, name], None)
+    drafts: &mut BTreeMap<String, String>,
+    edits: &mut ToolEdits,
+    fields: [&str; 4],
+    build: impl FnOnce(String) -> ToolAsk + Send + 'static,
+) -> Option<ToolAsk> {
+    typed_edit(ui, drafts, edits, fields, None, build)
 }
 
 fn typed_edit(
     ui: &mut Ui,
-    drafts: &mut std::collections::BTreeMap<String, String>,
+    drafts: &mut BTreeMap<String, String>,
+    edits: &mut ToolEdits,
     [key, saved, hint, name]: [&str; 4],
     width: Option<f32>,
-) -> Option<String> {
+    build: impl FnOnce(String) -> ToolAsk + Send + 'static,
+) -> Option<ToolAsk> {
     use eframe::egui::{accesskit::Role, TextEdit, WidgetInfo};
     let mut text = Cow::Borrowed(drafts.get(key).map_or(saved, String::as_str));
     let edit = match width {
@@ -75,21 +130,28 @@ fn typed_edit(
         info.current_text_value = Some(text.to_string());
         info
     });
-    let (changed, left) = (res.changed(), res.lost_focus());
-    if !changed && !left {
+    if res.lost_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
+        drafts.remove(key);
+        edits.cancel(key);
         return None;
     }
-    let text = text.into_owned();
-    if changed {
-        drafts.insert(key.to_string(), text.clone());
+    if res.changed() {
+        drafts.insert(key.to_string(), text.into_owned());
     }
-    if left {
-        let kept = text.trim().to_string();
-        if kept != saved.trim() {
-            drafts.insert(key.to_string(), kept.clone());
-            return Some(kept);
-        }
-        drafts.remove(key);
+    if res.has_focus() || res.changed() {
+        edits.editing.insert(
+            key.to_string(),
+            PendingToolEdit {
+                saved: saved.to_string(),
+                build: Box::new(build),
+            },
+        );
+    }
+    if res.has_focus() && !res.lost_focus() {
+        edits.focused.insert(key.to_string());
+    }
+    if res.lost_focus() || !res.has_focus() {
+        return edits.flush_one(key, drafts);
     }
     None
 }

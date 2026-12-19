@@ -3,6 +3,7 @@ use crate::prw::{Prw, Told};
 use crate::reponames::RepoNames;
 use crate::rulenames::RuleNames;
 use crate::toolfeed::{Feed, Presses};
+use crate::toolparts::ToolEdits;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -402,6 +403,7 @@ pub struct ReposState {
     pub feed: Feed<ReposAnswer>,
     pub presses: Presses,
     pub drafts: BTreeMap<String, String>,
+    pub edits: ToolEdits,
     pub new_rule: Option<RuleDraft>,
     pub sent_rule: Option<RuleDraft>,
     pub stopping: Option<String>,

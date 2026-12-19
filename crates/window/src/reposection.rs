@@ -145,19 +145,20 @@ impl ReposSection<'_> {
                     toolparts::muted(ui, label);
                     let draft = format!("{key} {field}");
                     let name = format!("{label} of {}", repo.repo);
-                    if let Some(value) = toolparts::typed(
+                    let ask_key = key.clone();
+                    let ask_repo = repo.repo.clone();
+                    if let Some(ask) = toolparts::typed(
                         ui,
                         &mut self.state.drafts,
-                        &draft,
-                        saved,
-                        hint,
-                        &name,
+                        &mut self.state.edits,
+                        [&draft, saved, hint, &name],
                         theme::KIT_PREVIEW_MIN,
+                        move |value| ToolAsk::Repos {
+                            key: ask_key,
+                            body: json!({"do": "repo.set", "repo": ask_repo, "key": field, "value": value}),
+                        },
                     ) {
-                        asks.push(ToolAsk::Repos {
-                            key: key.clone(),
-                            body: json!({"do": "repo.set", "repo": repo.repo, "key": field, "value": value}),
-                        });
+                        asks.push(ask);
                     }
                     ui.end_row();
                 }
@@ -166,19 +167,19 @@ impl ReposSection<'_> {
         toolparts::muted(ui, ENVIRONMENTS_LABEL);
         let draft = format!("{key} environments");
         let name = format!("Environments of {}", repo.repo);
-        let said = toolparts::typed_lines(
+        let ask_key = key.clone();
+        let ask_repo = repo.repo.clone();
+        if let Some(ask) = toolparts::typed_lines(
             ui,
             &mut self.state.drafts,
-            &draft,
-            &repo.environments,
-            ENVIRONMENTS_HINT,
-            &name,
-        );
-        if let Some(value) = said {
-            asks.push(ToolAsk::Repos {
-                key: key.clone(),
-                body: json!({"do": "repo.set", "repo": repo.repo, "key": "environments", "value": value}),
-            });
+            &mut self.state.edits,
+            [&draft, &repo.environments, ENVIRONMENTS_HINT, &name],
+            move |value| ToolAsk::Repos {
+                key: ask_key,
+                body: json!({"do": "repo.set", "repo": ask_repo, "key": "environments", "value": value}),
+            },
+        ) {
+            asks.push(ask);
         }
         ui.add_space(theme::ROW_GAP);
         if self.state.stopping.as_deref() == Some(repo.repo.as_str()) {

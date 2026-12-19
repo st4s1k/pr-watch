@@ -174,6 +174,12 @@ impl App {
         });
         self.knocked(knocked, ui.ctx());
         if self.presence.is_hidden() {
+            self.state.settings.begin_frame();
+            let mut asks = Vec::new();
+            self.state.settings.finish_frame(&mut asks);
+            for ask in asks {
+                self.state.settings_ask(ask, &*self.prw);
+            }
             self.timed("close_windows", Self::close_windows);
             let now = ui.ctx().input(|i| i.time);
             self.timed("poll_panel", |app| app.poll_panel(ui.ctx(), now));

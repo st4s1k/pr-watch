@@ -604,38 +604,15 @@ impl FieldsSection<'_> {
         width: f32,
         asks: &mut Vec<SettingsAsk>,
     ) {
-        let mut text = Cow::Borrowed(
-            self.settings
-                .drafts
-                .get(&part.key)
-                .map_or(part.value.as_str(), String::as_str),
-        );
-        let res = ui.add(
-            egui::TextEdit::singleline(&mut text)
-                .hint_text(&part.default)
-                .desired_width(width),
-        );
-        res.widget_info(|| {
-            let mut info =
-                egui::WidgetInfo::labeled(egui::accesskit::Role::TextInput, true, &part.label);
-            info.current_text_value = Some(text.to_string());
-            info
-        });
-        if res.changed() {
-            self.settings
-                .drafts
-                .insert(part.key.clone(), text.into_owned());
-        }
-        if res.lost_focus() {
-            if let Some(draft) = self.settings.drafts.get(&part.key) {
-                let trimmed = draft.trim().to_string();
-                if trimmed != part.value.trim() {
-                    asks.push(SettingsAsk::Set {
-                        key: part.key.clone(),
-                        value: trimmed,
-                    });
-                }
-            }
+        if let Some(ask) = self.settings.edit_labeled(
+            ui,
+            &part.key,
+            &part.value,
+            &part.default,
+            &part.label,
+            width,
+        ) {
+            asks.push(ask);
         }
     }
 }

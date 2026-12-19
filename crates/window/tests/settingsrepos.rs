@@ -819,3 +819,32 @@ fn repos_sub_strip_splits_tabs_and_drops_repeated_auto_review_labels() {
     assert!(has(&harness, "New preset"));
     assert!(!has(&harness, "+ Add rule"));
 }
+
+#[test]
+fn a_typed_detail_is_saved_when_you_switch_to_the_rules_tab() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("repos-details-tab.json", prw);
+    press(&mut harness, "Details");
+    type_in(&mut harness, Role::TextInput, "Short name of acme/api", "x");
+    let drafts = &harness.state().state.settings.tools.repos.drafts;
+    assert_eq!(
+        drafts.get("repo acme/api name").map(String::as_str),
+        Some("apix")
+    );
+    press(&mut harness, "Rules");
+    assert_eq!(
+        posts(&seen),
+        [json!({"do": "repo.set", "repo": "acme/api", "key": "name", "value": "apix"})]
+    );
+}
+
+#[test]
+fn pressing_escape_discards_a_typed_detail_and_switching_sends_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("repos-details-esc.json", prw);
+    press(&mut harness, "Details");
+    type_in(&mut harness, Role::TextInput, "Short name of acme/api", "x");
+    harness.key_press(eframe::egui::Key::Escape);
+    harness.run_steps(6);
+    assert_eq!(posts(&seen), Vec::<serde_json::Value>::new());
+}

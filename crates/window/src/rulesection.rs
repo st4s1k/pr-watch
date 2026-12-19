@@ -27,6 +27,7 @@ enum Word {
 #[derive(Default)]
 struct RowEdits<'a> {
     word: Option<(&'a RuleRow, Word)>,
+    ask: Option<ToolAsk>,
     moved: Option<(&'a RuleRow, &'static str)>,
     dropped: Option<&'a RuleRow>,
 }
@@ -438,8 +439,8 @@ impl RulesSection<'_> {
             }
         });
         r.cell(|ui| {
-            if let Some(who) = self.who_cell(ui, lists, row) {
-                edits.word = Some((row, Word::Who(who)));
+            if let Some(ask) = self.who_cell(ui, lists, row) {
+                edits.ask = Some(ask);
             }
         });
         r.cell(|ui| {
@@ -507,22 +508,29 @@ impl RulesSection<'_> {
         .inner
     }
 
-    fn who_cell(&mut self, ui: &mut Ui, lists: &RuleLists, row: &RuleRow) -> Option<String> {
+    fn who_cell(&mut self, ui: &mut Ui, lists: &RuleLists, row: &RuleRow) -> Option<ToolAsk> {
         let names = &row.names;
-        let mut changed = toolparts::typed(
+        let row_for_ask = row.clone();
+        let mut ask = toolparts::typed(
             ui,
             &mut self.state.drafts,
-            &names.who_key,
-            &row.who,
-            "anyone",
-            &names.who,
+            &mut self.state.edits,
+            [&names.who_key, &row.who, "anyone", &names.who],
             theme::RULE_AUTHOR_FIELD,
+            move |who| ToolAsk::Repos {
+                key: row_for_ask.names.key.clone(),
+                body: Self::change(&row_for_ask, Word::Who(who)),
+            },
         );
         if let Some(picked) = Self::who_pick(ui, lists, &names.pick) {
             self.state.drafts.remove(&names.who_key);
-            changed = Some(picked);
+            self.state.edits.cancel(&names.who_key);
+            ask = Some(ToolAsk::Repos {
+                key: names.key.clone(),
+                body: Self::change(row, Word::Who(picked)),
+            });
         }
-        changed
+        ask
     }
 
     fn tag_cell(ui: &mut Ui, row: &RuleRow) {
@@ -713,6 +721,9 @@ impl RulesSection<'_> {
                 key: row.names.key.clone(),
                 body: Self::change(row, word),
             });
+        }
+        if let Some(ask) = edits.ask {
+            asks.push(ask);
         }
         if let Some((row, dir)) = edits.moved {
             asks.push(ToolAsk::Repos {

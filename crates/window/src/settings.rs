@@ -667,6 +667,7 @@ impl SettingsState {
     pub fn begin_frame(&mut self) {
         self.focused.clear();
         self.keys.begin_frame();
+        self.tools.repos.edits.begin_frame();
     }
 
     pub fn finish_frame(&mut self, asks: &mut Vec<SettingsAsk>) {
@@ -682,6 +683,10 @@ impl SettingsState {
                 asks.insert(0, ask);
             }
         }
+        self.tools
+            .repos
+            .edits
+            .finish_frame(&mut self.tools.repos.drafts, asks);
         asks.sort_by_key(|ask| !matches!(ask, SettingsAsk::Set { .. }));
     }
 
@@ -778,28 +783,65 @@ impl SettingsState {
         label: egui::Id,
         width: f32,
     ) -> Option<SettingsAsk> {
+        self.edit_with(ui, key, saved, hint, width, |res, _| res.labelled_by(label))
+    }
+
+    pub(crate) fn edit_labeled(
+        &mut self,
+        ui: &mut Ui,
+        key: &str,
+        saved: &str,
+        hint: &str,
+        label: &str,
+        width: f32,
+    ) -> Option<SettingsAsk> {
+        self.edit_with(ui, key, saved, hint, width, |res, text| {
+            res.widget_info(|| {
+                let mut info =
+                    egui::WidgetInfo::labeled(egui::accesskit::Role::TextInput, true, label);
+                info.current_text_value = Some(text.to_string());
+                info
+            });
+            res
+        })
+    }
+
+    fn edit_with(
+        &mut self,
+        ui: &mut Ui,
+        key: &str,
+        saved: &str,
+        hint: &str,
+        width: f32,
+        attach: impl FnOnce(egui::Response, &str) -> egui::Response,
+    ) -> Option<SettingsAsk> {
         let saving = self.saving.iter().any(|(k, _)| k == key);
         let mut text = Cow::Borrowed(self.drafts.get(key).map_or(saved, String::as_str));
         let field = TextEdit::singleline(&mut text)
             .hint_text(hint)
             .desired_width(width);
-        let res = ui.add_enabled(!saving, field).labelled_by(label);
-        let mut ask = None;
+        let res = attach(ui.add_enabled(!saving, field), &text);
         let typed = res.changed().then(|| text.into_owned());
+        if res.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.drafts.remove(key);
+            self.editing.remove(key);
+            return None;
+        }
+        let changed = typed.is_some();
         if let Some(typed) = typed {
             self.drafts.insert(key.into(), typed);
             self.clear_field_error(key);
         }
-        if (res.has_focus() && self.field_error(key).is_none()) || res.changed() {
+        if (res.has_focus() && self.field_error(key).is_none()) || changed {
             self.editing.insert(key.into());
         }
         if res.has_focus() && !res.lost_focus() {
             self.focused.insert(key.into());
         }
         if !saving && (res.lost_focus() || !res.has_focus()) {
-            ask = self.flush_field(key);
+            return self.flush_field(key);
         }
-        ask
+        None
     }
 
     pub(crate) fn status(&self, ui: &mut Ui, key: &str) {

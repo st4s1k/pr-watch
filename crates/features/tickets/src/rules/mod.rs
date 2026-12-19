@@ -7,6 +7,7 @@ pub mod known;
 mod line;
 mod markdown;
 pub mod moves;
+pub mod movesdue;
 pub mod newcomments;
 mod notchanged;
 pub mod part;

@@ -13,7 +13,7 @@ use crate::points::{self, Story};
 use crate::prs::Pr;
 use crate::read;
 use crate::rules::standin::{OwnSubtaskRaw, Teammates};
-use crate::step::{Column, Step};
+use crate::step::Column;
 use crate::steps::Steps;
 
 pub(crate) const KIND: &str = "jira-move";
@@ -67,11 +67,6 @@ pub(crate) fn words(point: &str) -> &'static str {
 
 pub(crate) fn source(key: &str) -> String {
     format!("{KIND}:{key}")
-}
-
-pub(crate) fn column_of(step: Step) -> Option<Column> {
-    step.jira()
-        .or((step == Step::NotYours).then_some(Column::Merged))
 }
 
 #[derive(Clone, Copy)]

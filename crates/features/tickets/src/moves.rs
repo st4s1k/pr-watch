@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use prw_core::config::Settings;
@@ -13,22 +13,25 @@ use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::claims::Claims;
 use crate::columns::Columns;
 use crate::event::StepEvent;
 use crate::lefthand::LeftByHand;
-use crate::mover::{Mover, Qa, PAST, STUCK};
-use crate::path;
+use crate::mover::{Mover, Qa};
 use crate::points;
 use crate::prs::Pr;
 use crate::read::{self, Read};
 use crate::rules::moves::{
     before, lowered, Fact, Known, Left, Need, Owing, Row, Settle, Turn, Turned,
 };
+use crate::rules::movesdue::{
+    AnswerCheck, AnswerOutcome, CarryCheck, DeclineAction, DeclineCheck, Due, DuePlan, LeftAction,
+    LeftCheck, MoveLine, MoveRow,
+};
 use crate::rules::standin::StandInInput;
-use crate::standing::{column_of, source, stuck, Owed, Round, Slot, Standing, KIND};
+use crate::standing::{source, Owed, Round, Slot, Standing, KIND};
 use crate::step::{Column, Step};
 use crate::storywait::Wait;
 use crate::ticket::Ticket;
@@ -44,16 +47,6 @@ const DEFAULT: [(&str, &str, &str); 5] = [
     ("hand", "Pending", "auto"),
 ];
 pub const POINTS: [&str; 5] = ["start", "pr", "merge", "story", "hand"];
-
-#[derive(Clone, Copy)]
-struct Due<'a> {
-    key: &'a str,
-    step: Option<Step>,
-    column: Column,
-    owes: bool,
-    last: bool,
-    standin: bool,
-}
 
 fn failed(failure: prw_types::failure::Failure) -> Fail {
     Fail::Failed {
@@ -149,102 +142,33 @@ impl Moves<'_> {
     fn due<'r>(&self, conn: &Db, round: &'r Round, target: Option<&str>) -> Vec<Due<'r>> {
         let theirs = points::foreign(round.read);
         let steps = Ticket::with_steps(conn, &round.rows);
-        round
+        let snapshots: Vec<MoveRow<'_>> = round
             .rows
             .iter()
             .filter_map(|row| {
                 let key = row["key"].as_str()?;
-                let step = steps.get(key).and_then(Ticket::step);
                 let owes = row["mine"] == true
                     && !theirs.contains(key)
                     && !story_in(row).is_some_and(|story| theirs.contains(story));
-                match step {
-                    Some(Step::Done) => {
-                        let done = round.finished(key);
-                        let last = owes
-                            && done
-                            && round.story_of(key).is_some_and(|story| {
-                                Self::last_of(round, &steps, key, story, target)
-                            });
-                        let by_hand =
-                            owes && done && LeftByHand::left(self.state_dir, conn, key).is_some();
-                        let standin = owes
-                            && done
-                            && target.is_some_and(|status| {
-                                path::plain(&Standing::of(round.read, key).status)
-                                    == path::plain(status)
-                            });
-                        (last || by_hand || standin).then_some(Due {
-                            key,
-                            step,
-                            column: Column::Merged,
-                            owes,
-                            last,
-                            standin,
-                        })
-                    }
-                    Some(step) if owes => Some(Due {
-                        key,
-                        step: Some(step),
-                        column: column_of(step)?,
-                        owes,
-                        last: false,
-                        standin: false,
-                    }),
-                    Some(Step::MovingJira | Step::YourCall) => Some(Due {
-                        key,
-                        step,
-                        column: Column::Merged,
-                        owes,
-                        last: false,
-                        standin: false,
-                    }),
-                    Some(_) => None,
-                    None => (owes && round.finished(key)).then_some(Due {
-                        key,
-                        step,
-                        column: Column::Merged,
-                        owes,
-                        last: false,
-                        standin: false,
-                    }),
-                }
+                let step = steps.get(key).and_then(Ticket::step);
+                let finished = round.finished(key);
+                Some(MoveRow {
+                    key,
+                    owes,
+                    step,
+                    finished,
+                    story: round.story_of(key),
+                    left_by_hand: DuePlan::needs_left_by_hand(step, owes, finished)
+                        && LeftByHand::left(self.state_dir, conn, key).is_some(),
+                    status: row["status"].as_str().unwrap_or(""),
+                })
             })
-            .collect()
-    }
-
-    fn last_of(
-        round: &Round,
-        steps: &HashMap<String, Ticket>,
-        key: &str,
-        story: &str,
-        target: Option<&str>,
-    ) -> bool {
-        let key_at = target.is_some_and(|status| {
-            path::plain(&Standing::of(round.read, key).status) == path::plain(status)
-        });
-        round
-            .rows
-            .iter()
-            .filter_map(|row| row["key"].as_str())
-            .filter(|other| *other != key && round.story_of(other) == Some(story))
-            .all(|other| match steps.get(other).and_then(Ticket::step) {
-                Some(Step::Local | Step::MovingJira | Step::YourCall | Step::Over) => false,
-                Some(Step::Done) => {
-                    if !round.finished(other) {
-                        return true;
-                    }
-                    let other_at = target.is_some_and(|status| {
-                        path::plain(&Standing::of(round.read, other).status) == path::plain(status)
-                    });
-                    match (key_at, other_at) {
-                        (true, false) => true,
-                        (false, true) => false,
-                        _ => other > key,
-                    }
-                }
-                _ => true,
-            })
+            .collect();
+        DuePlan {
+            rows: &snapshots,
+            target,
+        }
+        .due()
     }
 
     pub fn follow(
@@ -302,8 +226,7 @@ impl Moves<'_> {
             step,
             column,
             owes,
-            last,
-            standin,
+            ..
         } = *due;
         let kept = Self::flag(conn, key);
         let before = before(kept.as_ref(), column);
@@ -313,12 +236,7 @@ impl Moves<'_> {
         } else {
             Vec::new()
         };
-        if step == Some(Step::Done) {
-            owed.retain(|one| {
-                (last && one.point == "story" && one.issue != key)
-                    || (standin && one.point == "merge" && one.issue == key)
-            });
-        }
+        owed.retain(|one| due.keeps_owed(one));
         let mut lines = Vec::new();
         let mut turns = Vec::new();
         let again = step == Some(Step::YourCall);
@@ -371,22 +289,27 @@ impl Moves<'_> {
         closed: bool,
     ) -> Option<String> {
         let at = Standing::of(check.round.read, key);
-        if closed || at.category == read::DONE {
-            LeftByHand::clear(check.claims, reg, conn, key, check.now);
-            return None;
+        match (LeftCheck {
+            closed,
+            done_in_jira: at.category == read::DONE,
+            hand_at: hand_at.as_deref(),
+            jira_status: &at.status,
         }
-        let left = LeftByHand {
-            state_dir: self.state_dir,
-            key,
-            prs: check.round.prs.get(key).map_or(&[], Vec::as_slice),
-        };
-        left.keep(
-            check.claims,
-            reg,
-            conn,
-            &hand_at.unwrap_or(at.status),
-            check.now,
-        )
+        .decide())
+        {
+            LeftAction::Clear => {
+                LeftByHand::clear(check.claims, reg, conn, key, check.now);
+                None
+            }
+            LeftAction::Keep(status) => {
+                let left = LeftByHand {
+                    state_dir: self.state_dir,
+                    key,
+                    prs: check.round.prs.get(key).map_or(&[], Vec::as_slice),
+                };
+                left.keep(check.claims, reg, conn, &status, check.now)
+            }
+        }
     }
 
     fn step_on(
@@ -507,9 +430,12 @@ impl Moves<'_> {
 
     fn carries(&self, conn: &Db, round: &Round, key: &str) -> bool {
         let block = Settings::of(self.state_dir).setting("tickets");
-        round.story_of(key).is_some()
-            && block["jira_moves"]["hand"]["subtask"] != "row"
-            && LeftByHand::left(self.state_dir, conn, key).is_some()
+        CarryCheck {
+            has_story: round.story_of(key).is_some(),
+            subtask_is_row: block["jira_moves"]["hand"]["subtask"] == "row",
+            has_left_by_hand: LeftByHand::left(self.state_dir, conn, key).is_some(),
+        }
+        .carries()
     }
 
     fn hand_over(
@@ -599,9 +525,7 @@ impl Moves<'_> {
     }
 
     fn asked_flag(conn: &Db, key: &str, point: &str) -> Option<Value> {
-        Self::flag(conn, key).filter(|flag| {
-            (flag["state"] == "asked" || flag["state"] == "stuck") && flag["point"] == point
-        })
+        Self::flag(conn, key).filter(|flag| DeclineCheck::asked_flag(flag, point))
     }
 
     fn declined(
@@ -609,34 +533,37 @@ impl Moves<'_> {
         reg: &Registry,
         conn: &mut Db,
         slot: Slot<'_>,
-        mut flag: Value,
+        flag: Value,
     ) -> (bool, String) {
         let Slot { key, point } = slot;
-        let issue = flag["issue"].as_str().unwrap_or("").to_string();
-        let moving = matches!(
-            Ticket::of(conn, key).step(),
-            Some(Step::MovingJira | Step::YourCall)
-        );
-        if moving && self.owes_one(conn, key) {
-            let moved = Ticket::of(conn, key).advance(
-                conn,
-                reg,
-                StepEvent::NotNow,
-                "you said not now",
-                Who::You,
-                clock::now(),
-            );
-            if let Err(why) = moved {
-                return (false, why.to_string());
-            }
-            self.clear(conn, key);
-            return (true, String::new());
+        match (DeclineCheck {
+            step: Ticket::of(conn, key).step(),
+            owes_one: self.owes_one(conn, key),
+            point,
+            flag: &flag,
         }
-        let mut declined = flag["declined"].as_array().cloned().unwrap_or_default();
-        declined.push(json!(format!("{issue}:{point}")));
-        flag = json!({"column": flag["column"], "step": flag["step"], "state": "declined", "declined": declined});
-        Self::put(conn, key, &flag);
-        (true, String::new())
+        .decide())
+        {
+            DeclineAction::NotNow => {
+                let moved = Ticket::of(conn, key).advance(
+                    conn,
+                    reg,
+                    StepEvent::NotNow,
+                    "you said not now",
+                    Who::You,
+                    clock::now(),
+                );
+                if let Err(why) = moved {
+                    return (false, why.to_string());
+                }
+                self.clear(conn, key);
+                (true, String::new())
+            }
+            DeclineAction::MarkDeclined(next) => {
+                Self::put(conn, key, &next);
+                (true, String::new())
+            }
+        }
     }
 
     pub(crate) fn answer_in(
@@ -708,21 +635,29 @@ impl Moves<'_> {
             Err(fail) => Err(fail),
         };
         let (state_dir, reg, key, _) = owned;
-        match moved {
-            Ok(said) if said.starts_with(STUCK) => {
-                let from = Standing::of(&read, &issue).status;
-                let stuck = stuck(flag, &said, &from);
-                lane.write(move |conn| Self::put(conn, &key, &stuck))?;
+        let from_status = Standing::of(&read, &issue).status;
+        match (AnswerCheck {
+            flag: &flag,
+            from_status: &from_status,
+            target: &target,
+            carry,
+        }
+        .decide(&moved))
+        {
+            AnswerOutcome::Stuck(stuck_flag) => {
+                lane.write(move |conn| Self::put(conn, &key, &stuck_flag))?;
                 Ok((true, String::new()))
             }
-            Ok(said) => {
-                if carry {
+            AnswerOutcome::Moved {
+                clear_left,
+                kept,
+                reply,
+            } => {
+                if clear_left {
                     LeftByHand::clear_in(claims, lane, &reg, &key, clock::now());
                 }
-                let declined = flag["declined"].clone();
                 lane.write(move |conn| {
-                    if declined.as_array().is_some_and(|list| !list.is_empty()) {
-                        let flag = json!({"column": flag["column"], "step": flag["step"], "state": "declined", "declined": declined});
+                    if let Some(flag) = kept {
                         Self::put(conn, &key, &flag);
                     } else {
                         Moves {
@@ -731,42 +666,15 @@ impl Moves<'_> {
                         .clear(conn, &key);
                     }
                 })?;
-                Ok((
-                    true,
-                    if said.starts_with(PAST) {
-                        said
-                    } else {
-                        String::new()
-                    },
-                ))
+                Ok((true, reply))
             }
-            Err(fail) => Ok((
-                false,
-                format!(
-                    "Move to {target} failed: {}",
-                    fail.to_string().chars().take(200).collect::<String>()
-                ),
-            )),
+            AnswerOutcome::Failed(msg) => Ok((false, msg)),
         }
     }
 
     pub fn line(conn: &Db, key: &str, step: Option<Step>) -> Option<Value> {
         let flag = Self::flag(conn, key)?;
-        let column = match step {
-            Some(Step::Done) | None => Column::Merged,
-            Some(step) => column_of(step)?,
-        };
-        if flag["state"] == "declined" || flag["column"] != column.word() {
-            return None;
-        }
-        let words = flag["said"].as_str().unwrap_or("");
-        let (text, hover) = words.split_once('\n').unwrap_or((words, ""));
-        let asked =
-            flag["state"] == "asked" || (flag["state"] == "stuck" && step == Some(Step::YourCall));
-        Some(json!({"text": text, "hover": hover,
-            "ask": if asked { json!({"point": flag["point"], "note": flag["note"] == true, "carry": flag["carry"] == true}) } else { Value::Null },
-            "failed": text.starts_with("Move to"), "waits": flag["state"] == "waits",
-            "href": flag["url"].as_str().filter(|url| !url.is_empty()), "stuck": text.starts_with(STUCK)}))
+        MoveLine::of(&flag, step)
     }
 }
 

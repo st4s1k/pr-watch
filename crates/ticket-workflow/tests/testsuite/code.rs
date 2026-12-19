@@ -201,11 +201,11 @@ mod shape_base {
                 .collect()
         }
 
-        fn working(&self) -> Vec<Keyed> {
+        fn working(&self, pick: &impl Fn(&str) -> Option<String>) -> Vec<Keyed> {
             self.listed()
                 .into_iter()
                 .filter_map(|path| {
-                    let key = key_of(&path)?;
+                    let key = pick(&path)?;
                     let text = std::fs::read_to_string(self.root.join(&path)).ok()?;
                     Some((key, path, text))
                 })
@@ -223,22 +223,22 @@ mod shape_base {
                 .is_some()
         }
 
-        fn counted_changes(&self, base: &str) -> Option<usize> {
+        fn counted_changes(
+            &self,
+            base: &str,
+            pick: &impl Fn(&str) -> Option<String>,
+        ) -> Option<usize> {
             let diff = self.git(&["diff", "--name-only", "--no-renames", "-z", base])?;
             let diff = String::from_utf8(diff).ok()?;
-            Some(
-                diff.split('\0')
-                    .filter(|path| key_of(path).is_some())
-                    .count(),
-            )
+            Some(diff.split('\0').filter(|path| pick(path).is_some()).count())
         }
 
-        fn blobs(&self, base: &str) -> Option<Vec<Blob>> {
+        fn blobs(&self, base: &str, pick: &impl Fn(&str) -> Option<String>) -> Option<Vec<Blob>> {
             let tree = String::from_utf8(self.git(&["ls-tree", "-r", "-z", base])?).ok()?;
             let mut found = Vec::new();
             for entry in tree.split('\0').filter(|entry| !entry.is_empty()) {
                 let (meta, path) = entry.split_once('\t')?;
-                if let Some(key) = key_of(path) {
+                if let Some(key) = pick(path) {
                     let sha = meta.split(' ').nth(2)?.to_string();
                     found.push(Blob {
                         key,
@@ -250,8 +250,12 @@ mod shape_base {
             Some(found)
         }
 
-        fn at_base(&self, base: &str) -> Option<Vec<Keyed>> {
-            let blobs = self.blobs(base)?;
+        fn at_base(
+            &self,
+            base: &str,
+            pick: &impl Fn(&str) -> Option<String>,
+        ) -> Option<Vec<Keyed>> {
+            let blobs = self.blobs(base, pick)?;
             let mut child = self
                 .command(&["cat-file", "--batch"])
                 .stdin(Stdio::piped())
@@ -290,32 +294,47 @@ mod shape_base {
             handed: Option<&str>,
             count: impl Fn(&[Keyed]) -> Table,
         ) -> Judged {
+            self.judge_with(handed, key_of, count)
+        }
+
+        pub(crate) fn judge_with(
+            &self,
+            handed: Option<&str>,
+            pick: impl Fn(&str) -> Option<String>,
+            count: impl Fn(&[Keyed]) -> Table,
+        ) -> Judged {
             let base = match handed {
-            Some(sha) if self.readable(sha) => sha.to_string(),
-            Some(sha) => {
-                return Judged::red(format!(
-                    "the base `{sha}` handed over in {BASE_ENV} is not readable here: nothing was compared"
-                ))
-            }
-            None => match self.merge_base() {
-                Some(sha) => sha,
-                None => {
-                    return Judged::said(
-                        "no main to compare with in this copy: the guard did not compare".into(),
-                    )
+                Some(sha) if self.readable(sha) => sha.to_string(),
+                Some(sha) => {
+                    return Judged::red(format!(
+                        "the base `{sha}` handed over in {BASE_ENV} is not readable here: nothing was compared"
+                    ))
                 }
-            },
-        };
-            match self.counted_changes(&base) {
+                None => match self.merge_base() {
+                    Some(sha) => sha,
+                    None => {
+                        return Judged::said(
+                            "no main to compare with in this copy: the guard did not compare"
+                                .into(),
+                        )
+                    }
+                },
+            };
+            match self.counted_changes(&base, &pick) {
                 None => Judged::red(format!("git could not compare the files with {base}")),
                 Some(0) => Judged::said(format!("no counted file differs from base {base}")),
-                Some(_) => self.compared(&base, &count),
+                Some(_) => self.compared(&base, &pick, &count),
             }
         }
 
-        fn compared(&self, base: &str, count: &impl Fn(&[Keyed]) -> Table) -> Judged {
-            let now = count(&self.working());
-            match self.at_base(base).map(|files| count(&files)) {
+        fn compared(
+            &self,
+            base: &str,
+            pick: &impl Fn(&str) -> Option<String>,
+            count: &impl Fn(&[Keyed]) -> Table,
+        ) -> Judged {
+            let now = count(&self.working(pick));
+            match self.at_base(base, pick).map(|files| count(&files)) {
                 None => Judged::red(format!("the files of base {base} could not be read")),
                 Some(was) => Judged {
                     red: rises(&now, &was),
@@ -943,6 +962,17 @@ mod code_shape {
         (in_src && !is_test_path(rest)).then(|| name.to_string())
     }
 
+    pub(crate) fn crate_all_rust(path: &str) -> Option<String> {
+        let parts: Vec<&str> = path.split('/').collect();
+        let (["crates", "features", name, ..] | ["crates", name, ..]) = parts.as_slice() else {
+            return None;
+        };
+        Path::new(path)
+            .extension()
+            .is_some_and(|e| e == "rs")
+            .then(|| (*name).to_string())
+    }
+
     pub(crate) fn is_test_path(parts: &[&str]) -> bool {
         parts
             .iter()
@@ -1079,7 +1109,7 @@ mod code_shape {
         c.len()
     }
 
-    pub(crate) fn code(text: &str) -> String {
+    pub(crate) fn blank_literals(text: &str) -> String {
         let mut bytes = text.as_bytes().to_vec();
         let source = bytes.clone();
         let mut i = 0;
@@ -1092,6 +1122,11 @@ mod code_shape {
                 None => i += 1,
             }
         }
+        String::from_utf8(bytes).expect("blanking keeps whole characters")
+    }
+
+    pub(crate) fn code(text: &str) -> String {
+        let mut bytes = blank_literals(text).into_bytes();
         let mut from = 0;
         while let Some(at) = find(&bytes, b"#[cfg(test)]", from) {
             let end = item_end(&bytes, at + 12);
@@ -3001,6 +3036,101 @@ mod layers {
         assert!(
             ported.is_empty(),
             "{ported:?} reach a port: a rule takes plain values"
+        );
+    }
+
+    fn count_mocks(path: &str, text: &str) -> Vec<String> {
+        let mut places = Vec::new();
+        for (line_idx, line) in super::code_shape::blank_literals(text).lines().enumerate() {
+            let bytes = line.as_bytes();
+            let mut pos = 0;
+            while let Some(rel) = line[pos..].find("::new") {
+                let at = pos + rel;
+                let after_ok = !bytes
+                    .get(at + 5)
+                    .is_some_and(|b| super::code_shape::is_ident(*b));
+                let mut start = at;
+                while start > 0 && super::code_shape::is_ident(bytes[start - 1]) {
+                    start -= 1;
+                }
+                if after_ok && line[start..at].starts_with("Mock") {
+                    places.push(format!("{path}:{}", line_idx + 1));
+                }
+                pos = at + 5;
+            }
+        }
+        places
+    }
+
+    fn mocks_table(files: &[super::shape_base::Keyed]) -> super::shape_base::Table {
+        let mut table = super::shape_base::Table::new();
+        for (key, path, text) in files {
+            let places = count_mocks(path, text);
+            if places.is_empty() {
+                continue;
+            }
+            let cell = table
+                .entry(key.clone())
+                .or_default()
+                .entry("mocks")
+                .or_insert(super::shape_base::Cell {
+                    count: 0,
+                    places: Vec::new(),
+                });
+            cell.count += places.len();
+            cell.places.extend(places);
+        }
+        table
+    }
+
+    #[test]
+    fn a_planted_mock_is_counted() {
+        let text = r#"
+let a = MockGit::new();
+let b = "MockGit::new()";
+let c = NotMockGit::new();
+// MockGit::new()
+let d = foo::MockBoard::new();
+"#;
+        assert_eq!(count_mocks("x.rs", text), vec!["x.rs:2", "x.rs:6"]);
+        let planted = super::planted::Planted::new();
+        planted.write("crates/x/src/a.rs", "pub struct A;\n");
+        let base = planted.commit("base");
+        planted.main_is(&base);
+        planted.write(
+            "crates/x/src/tests/a.rs",
+            "fn t() { let _ = MockGit::new(); }\n",
+        );
+        planted.commit("add mock");
+        let judged = super::shape_base::Repo::at(planted.root()).judge_with(
+            None,
+            super::code_shape::crate_all_rust,
+            mocks_table,
+        );
+        assert!(
+            judged
+                .red
+                .iter()
+                .any(|line| line.contains("`x` has 1 `mocks`, base 0")),
+            "{:?}",
+            judged.red
+        );
+    }
+
+    #[test]
+    fn mocks_per_crate_only_fall() {
+        let judged = super::shape_base::Repo::here().judge_with(
+            super::shape_base::Repo::handed().as_deref(),
+            super::code_shape::crate_all_rust,
+            mocks_table,
+        );
+        eprintln!("mock guard: {}", judged.note);
+        assert!(
+            judged.red.is_empty(),
+            "{}\n{}\n{}",
+            judged.red.join("\n"),
+            super::code_shape::NOBODY,
+            judged.note
         );
     }
 

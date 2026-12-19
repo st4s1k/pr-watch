@@ -1,0 +1,280 @@
+use prw_core::jira::Fail;
+use serde_json::{json, Value};
+
+use crate::mover::{PAST, STUCK};
+use crate::path;
+use crate::standing::{stuck, Owed};
+use crate::step::{Column, Step};
+
+#[derive(Clone, Copy)]
+pub struct MoveRow<'a> {
+    pub key: &'a str,
+    pub owes: bool,
+    pub step: Option<Step>,
+    pub finished: bool,
+    pub story: Option<&'a str>,
+    pub left_by_hand: bool,
+    pub status: &'a str,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Due<'a> {
+    pub key: &'a str,
+    pub step: Option<Step>,
+    pub column: Column,
+    pub owes: bool,
+    pub last: bool,
+    pub standin: bool,
+}
+
+impl Due<'_> {
+    pub fn keeps_owed(&self, owed: &Owed) -> bool {
+        if self.step != Some(Step::Done) {
+            return true;
+        }
+        (self.last && owed.point == "story" && owed.issue != self.key)
+            || (self.standin && owed.point == "merge" && owed.issue == self.key)
+    }
+}
+
+pub struct DuePlan<'s, 'r, 't> {
+    pub rows: &'s [MoveRow<'r>],
+    pub target: Option<&'t str>,
+}
+
+impl<'r> DuePlan<'_, 'r, '_> {
+    pub fn column_of(step: Step) -> Option<Column> {
+        step.jira()
+            .or((step == Step::NotYours).then_some(Column::Merged))
+    }
+
+    pub fn needs_left_by_hand(step: Option<Step>, owes: bool, finished: bool) -> bool {
+        step == Some(Step::Done) && owes && finished
+    }
+
+    pub fn due(&self) -> Vec<Due<'r>> {
+        self.rows
+            .iter()
+            .filter_map(|row| match row.step {
+                Some(Step::Done) => {
+                    let last = row.owes
+                        && row.finished
+                        && row.story.is_some_and(|story| self.last_of(row.key, story));
+                    let by_hand = row.owes && row.finished && row.left_by_hand;
+                    let standin = row.owes
+                        && row.finished
+                        && self
+                            .target
+                            .is_some_and(|status| path::plain(row.status) == path::plain(status));
+                    (last || by_hand || standin).then_some(Due {
+                        key: row.key,
+                        step: row.step,
+                        column: Column::Merged,
+                        owes: row.owes,
+                        last,
+                        standin,
+                    })
+                }
+                Some(step) if row.owes => Some(Due {
+                    key: row.key,
+                    step: Some(step),
+                    column: Self::column_of(step)?,
+                    owes: row.owes,
+                    last: false,
+                    standin: false,
+                }),
+                Some(Step::MovingJira | Step::YourCall) => Some(Due {
+                    key: row.key,
+                    step: row.step,
+                    column: Column::Merged,
+                    owes: row.owes,
+                    last: false,
+                    standin: false,
+                }),
+                Some(_) => None,
+                None => (row.owes && row.finished).then_some(Due {
+                    key: row.key,
+                    step: None,
+                    column: Column::Merged,
+                    owes: row.owes,
+                    last: false,
+                    standin: false,
+                }),
+            })
+            .collect()
+    }
+
+    fn last_of(&self, key: &str, story: &str) -> bool {
+        let key_at = self.target.is_some_and(|status| {
+            self.rows
+                .iter()
+                .find(|row| row.key == key)
+                .is_some_and(|row| path::plain(row.status) == path::plain(status))
+        });
+        self.rows
+            .iter()
+            .filter(|other| other.key != key && other.story == Some(story))
+            .all(|other| match other.step {
+                Some(Step::Local | Step::MovingJira | Step::YourCall | Step::Over) => false,
+                Some(Step::Done) => {
+                    if !other.finished {
+                        return true;
+                    }
+                    let other_at = self
+                        .target
+                        .is_some_and(|status| path::plain(other.status) == path::plain(status));
+                    match (key_at, other_at) {
+                        (true, false) => true,
+                        (false, true) => false,
+                        _ => other.key > key,
+                    }
+                }
+                _ => true,
+            })
+    }
+}
+
+pub struct CarryCheck {
+    pub has_story: bool,
+    pub subtask_is_row: bool,
+    pub has_left_by_hand: bool,
+}
+
+impl CarryCheck {
+    pub fn carries(&self) -> bool {
+        self.has_story && !self.subtask_is_row && self.has_left_by_hand
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum LeftAction {
+    Clear,
+    Keep(String),
+}
+
+pub struct LeftCheck<'a> {
+    pub closed: bool,
+    pub done_in_jira: bool,
+    pub hand_at: Option<&'a str>,
+    pub jira_status: &'a str,
+}
+
+impl LeftCheck<'_> {
+    pub fn decide(&self) -> LeftAction {
+        if self.closed || self.done_in_jira {
+            LeftAction::Clear
+        } else {
+            LeftAction::Keep(self.hand_at.unwrap_or(self.jira_status).to_string())
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum DeclineAction {
+    NotNow,
+    MarkDeclined(Value),
+}
+
+pub struct DeclineCheck<'a> {
+    pub step: Option<Step>,
+    pub owes_one: bool,
+    pub point: &'a str,
+    pub flag: &'a Value,
+}
+
+impl DeclineCheck<'_> {
+    pub fn asked_flag(flag: &Value, point: &str) -> bool {
+        (flag["state"] == "asked" || flag["state"] == "stuck") && flag["point"] == point
+    }
+
+    pub fn decide(&self) -> DeclineAction {
+        if matches!(self.step, Some(Step::MovingJira | Step::YourCall)) && self.owes_one {
+            return DeclineAction::NotNow;
+        }
+        let issue = self.flag["issue"].as_str().unwrap_or("");
+        let mut declined = self.flag["declined"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        declined.push(json!(format!("{issue}:{}", self.point)));
+        DeclineAction::MarkDeclined(
+            json!({"column": self.flag["column"], "step": self.flag["step"], "state": "declined", "declined": declined}),
+        )
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum AnswerOutcome {
+    Stuck(Value),
+    Moved {
+        clear_left: bool,
+        kept: Option<Value>,
+        reply: String,
+    },
+    Failed(String),
+}
+
+pub struct AnswerCheck<'a> {
+    pub flag: &'a Value,
+    pub from_status: &'a str,
+    pub target: &'a str,
+    pub carry: bool,
+}
+
+impl AnswerCheck<'_> {
+    pub fn decide(&self, moved: &Result<String, Fail>) -> AnswerOutcome {
+        match moved {
+            Ok(said) if said.starts_with(STUCK) => {
+                AnswerOutcome::Stuck(stuck(self.flag.clone(), said, self.from_status))
+            }
+            Ok(said) => {
+                let declined = &self.flag["declined"];
+                let kept = declined
+                    .as_array()
+                    .is_some_and(|list| !list.is_empty())
+                    .then(|| json!({"column": self.flag["column"], "step": self.flag["step"], "state": "declined", "declined": declined}));
+                let reply = if said.starts_with(PAST) {
+                    said.clone()
+                } else {
+                    String::new()
+                };
+                AnswerOutcome::Moved {
+                    clear_left: self.carry,
+                    kept,
+                    reply,
+                }
+            }
+            Err(fail) => AnswerOutcome::Failed(format!(
+                "Move to {} failed: {}",
+                self.target,
+                fail.to_string().chars().take(200).collect::<String>()
+            )),
+        }
+    }
+}
+
+pub struct MoveLine;
+
+impl MoveLine {
+    pub fn of(flag: &Value, step: Option<Step>) -> Option<Value> {
+        let column = match step {
+            Some(Step::Done) | None => Column::Merged,
+            Some(step) => DuePlan::column_of(step)?,
+        };
+        if flag["state"] == "declined" || flag["column"] != column.word() {
+            return None;
+        }
+        let words = flag["said"].as_str().unwrap_or("");
+        let (text, hover) = words.split_once('\n').unwrap_or((words, ""));
+        let asked =
+            flag["state"] == "asked" || (flag["state"] == "stuck" && step == Some(Step::YourCall));
+        Some(json!({"text": text, "hover": hover,
+            "ask": if asked { json!({"point": flag["point"], "note": flag["note"] == true, "carry": flag["carry"] == true}) } else { Value::Null },
+            "failed": text.starts_with("Move to"), "waits": flag["state"] == "waits",
+            "href": flag["url"].as_str().filter(|url| !url.is_empty()), "stuck": text.starts_with(STUCK)}))
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/movesdue.rs"]
+mod tests;

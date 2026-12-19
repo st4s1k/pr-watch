@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The GitHub token is read from the keychain once a minute
+
+- **Fixed** PR Watch now reads your GitHub token from the keychain at most once a minute for each GitHub server, not for every GitHub call. A check with many PRs starts far fewer programs and uses less CPU.
+
 ### Fixed three guard tests that failed on Linux
 
 - **Fixed** Nothing changes for you, only three tests. `a_refused_cp_in_part_4_is_info`,

@@ -218,6 +218,9 @@ impl BugWorld for Real {
     fn flaky(&mut self, line: &str) {
         Bugs(&self.ship).flaky(line);
     }
+    fn fixed_after(&mut self, test: &str, run: &str) -> Option<String> {
+        Bugs(&self.ship).fixed_after(test, run)
+    }
 }
 
 impl TestsWorld for Real {

@@ -15,7 +15,7 @@ use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::ship::park::Park;
 use prw_dev::ship::parsed::Parsed;
 use prw_dev::ship::push::{Landing, Push, Who};
-use prw_dev::ship::queue::ShipQueue;
+use prw_dev::ship::queue::{QueuedFailures, ShipQueue};
 use prw_dev::ship::release::{ReleaseCut, ScanStop, ShipRelease};
 use prw_dev::ship::sessionend::SessionEnd;
 use prw_dev::ship::shipped::Shipped;
@@ -32,6 +32,7 @@ pub struct Kit {
     pub steps: Vec<String>,
     pub adds: Vec<String>,
     pub matched: Vec<String>,
+    pub skipped_fixes: Vec<String>,
     pub trail: Vec<String>,
     pub said: Vec<String>,
     pub slept: Vec<u64>,
@@ -130,6 +131,7 @@ pub fn kit() -> Kit {
         steps: vec![],
         adds: vec![],
         matched: vec![],
+        skipped_fixes: vec![],
         trail: vec![],
         said: vec![],
         slept: vec![],
@@ -637,7 +639,7 @@ impl ShipQueue for Roles {
                 .step(format!("high {folder} {}", ids.join(" ")));
         }
     }
-    fn queue_failures(&self, sha: &str, _log: &str, failed: &[String]) -> Vec<String> {
+    fn queue_failures(&self, sha: &str, _log: &str, failed: &[String]) -> QueuedFailures {
         let mut w = self.borrow_mut();
         w.step(format!("queue {} failures of {sha} in tests", failed.len()));
         let adds = w.adds.clone();
@@ -651,7 +653,8 @@ impl ShipQueue for Roles {
                 ids.push(id.clone());
             }
         }
-        ids
+        let skipped = w.skipped_fixes.clone();
+        QueuedFailures { ids, skipped }
     }
     fn parked_text(&self, _folder: &str, id: &str) -> Option<(String, String)> {
         self.borrow().parked.get(id).cloned()

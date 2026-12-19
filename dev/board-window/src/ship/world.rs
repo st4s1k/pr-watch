@@ -985,16 +985,23 @@ impl ShipQueue for Real {
         });
     }
 
-    fn queue_failures(&self, sha: &str, log: &str, failed: &[String]) -> Vec<String> {
+    fn queue_failures(
+        &self,
+        sha: &str,
+        log: &str,
+        failed: &[String],
+    ) -> super::queue::QueuedFailures {
         let tag = format!("main {}", short(sha));
-        Failed::queue_bugs(
+        let queued = Failed::queue_bugs(
             &mut testsjob::world::Real::at(&self.q.tools),
             &tag,
+            sha,
             log,
             failed,
         );
         let tests: Vec<String> = failed.iter().map(|line| Failed::of(line).test).collect();
-        self.q
+        let ids = self
+            .q
             .pairs
             .in_dir("tests")
             .into_iter()
@@ -1003,7 +1010,11 @@ impl ShipQueue for Real {
                 tests.iter().any(|test| Failed::matches_text(test, &text))
             })
             .map(|item| item.id)
-            .collect()
+            .collect();
+        super::queue::QueuedFailures {
+            ids,
+            skipped: queued.skipped,
+        }
     }
 
     fn parked_text(&self, folder: &str, id: &str) -> Option<(String, String)> {

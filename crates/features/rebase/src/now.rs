@@ -54,26 +54,28 @@ impl Pressed<'_> {
     fn one(&self, lane: &impl CtxLane, ask: bool) -> Outcome {
         let nice = self.nice;
         let lost = |why: Failure| Outcome::Refused(format!("{nice}: {}", why.line));
-        let under = match lane.beside(|ctx| self.under(ctx)) {
-            Ok(under) => under,
+        let under = self.under_in(lane);
+        let (refused, version) = match lane.read(|ctx| {
+            (
+                self.refusal(ctx, &under),
+                PullRequest::load(ctx, self.key).ok().map(|pr| pr.version()),
+            )
+        }) {
+            Ok(found) => found,
             Err(why) => return lost(why),
         };
-        match lane.read(|ctx| self.refusal(ctx, &under)) {
-            Ok(None) => {}
-            Ok(Some(why)) => return Outcome::Refused(format!("{nice}: {why}")),
-            Err(why) => return lost(why),
+        if let Some(why) = refused {
+            return Outcome::Refused(format!("{nice}: {why}"));
         }
         if ask {
-            return match lane.read(|ctx| self.facts(ctx)) {
-                Ok(Ok(fact)) => Outcome::Found(fact),
-                Ok(Err(why)) => Outcome::Refused(format!("{nice}: {why}")),
-                Err(why) => lost(why),
+            return match self.facts_in(lane) {
+                Ok(fact) => Outcome::Found(fact),
+                Err(why) => Outcome::Refused(format!("{nice}: {why}")),
             };
         }
-        match lane.beside(|ctx| self.rebased(ctx, under.ok().flatten())) {
-            Ok(Ok(line)) => Outcome::Said(line),
-            Ok(Err(line)) => Outcome::Refused(line.to_string()),
-            Err(why) => lost(why),
+        match self.rebased_in(lane, under.ok().flatten(), version) {
+            Ok(line) => Outcome::Said(line),
+            Err(line) => Outcome::Refused(line.to_string()),
         }
     }
 
@@ -152,19 +154,24 @@ impl Pressed<'_> {
         line
     }
 
-    fn rebased(&self, ctx: &mut Ctx, under: Option<Under>) -> Result<String, Error> {
+    fn rebased_in(
+        &self,
+        lane: &impl CtxLane,
+        under: Option<Under>,
+        version: Option<i64>,
+    ) -> Result<String, Error> {
         let (key, nice) = (self.key, self.nice);
         Ok(
             match self
-                .lift(ctx, under.is_some())
-                .and_then(|()| self.rebases.run_under(ctx, key, under, By::Press))
+                .lift_in(lane, under.is_some(), version)
+                .and_then(|()| self.rebases.run_under_in(lane, key, under, By::Press, true))
             {
                 Ok(Ran::Done(_, "rebased")) => format!("Rebased {nice}"),
                 Ok(Ran::Done(_, "conflict")) => {
                     let conflict = ConflictJob {
                         rebases: self.rebases,
                     };
-                    match conflict.start(ctx, key) {
+                    match conflict.start_in(lane, key) {
                         Ok(started) => format!("{nice}: {started}"),
                         Err(why) => {
                             return Err(Error::NoConflictSession {
@@ -177,6 +184,9 @@ impl Pressed<'_> {
                 Ok(Ran::Done(..)) => format!("{nice}: someone pushed meanwhile, nothing pushed"),
                 Ok(Ran::Waits(why)) => format!("{nice} waits: {why}"),
                 Ok(Ran::Skipped(why)) => format!("{nice}: not rebased: {why}"),
+                Err(why) if why.is_stale() => {
+                    return Err(Error::Stored(format!("{nice}: {}", why.line)));
+                }
                 Err(why) => format!("{nice}: {}", why.line),
             },
         )
@@ -238,21 +248,28 @@ impl Pressed<'_> {
         }
     }
 
-    fn under(&self, ctx: &mut Ctx) -> Result<Option<Under>, Failure> {
-        let Ok(pr) = PullRequest::load(ctx, self.key) else {
-            return Ok(None);
-        };
-        let picture = ctx.picture(self.key)?;
-        if pr.state() != Pr::ConflictsWithMain || !picture.mine || picture.merged || picture.closed
-        {
+    fn under_in(&self, lane: &impl CtxLane) -> Result<Option<Under>, Failure> {
+        let key = self.key;
+        let eligible = lane.read(|ctx| {
+            let Ok(pr) = PullRequest::load(ctx, key) else {
+                return Ok::<_, Failure>(false);
+            };
+            let picture = ctx.picture(key)?;
+            if pr.state() != Pr::ConflictsWithMain
+                || !picture.mine
+                || picture.merged
+                || picture.closed
+            {
+                return Ok(false);
+            }
+            let held = prw_sessions::record::Record::of_pr(ctx.conn, key)
+                .map_err(prw_types::failure::usage)?;
+            Ok(held.is_none())
+        })??;
+        if !eligible {
             return Ok(None);
         }
-        let held = prw_sessions::record::Record::of_pr(ctx.conn, self.key)
-            .map_err(prw_types::failure::usage)?;
-        if held.is_some() {
-            return Ok(None);
-        }
-        Under::in_history(ctx, self.rebases, self.key)
+        Under::in_history_in(lane, self.rebases, key)
     }
 
     fn what_to_press(state: Pr) -> &'static str {
@@ -262,20 +279,34 @@ impl Pressed<'_> {
         }
     }
 
-    fn lift(&self, ctx: &mut Ctx, merged: bool) -> Result<(), Failure> {
-        let key = self.key;
-        let pr = PullRequest::load(ctx, key)?;
-        let in_conflict = merged && pr.state() == Pr::ConflictsWithMain;
-        if pr.is_your_call() || pr.is_merge_refused() || pr.is_waiting() || in_conflict {
-            pr.fall_behind(ctx, Who::You, "Rebase now")?;
-        }
-        Ok(())
+    fn lift_in(
+        &self,
+        lane: &impl CtxLane,
+        merged: bool,
+        version: Option<i64>,
+    ) -> Result<(), Failure> {
+        let key = self.key.to_string();
+        lane.write(move |ctx| {
+            if let Some(expected) = version {
+                PullRequest::assert_version(ctx, &key, expected)?;
+            }
+            let pr = PullRequest::load(ctx, &key)?;
+            let in_conflict = merged && pr.state() == Pr::ConflictsWithMain;
+            if pr.is_your_call() || pr.is_merge_refused() || pr.is_waiting() || in_conflict {
+                pr.fall_behind(ctx, Who::You, "Rebase now")?;
+            }
+            Ok(())
+        })?
     }
 
-    fn facts(&self, ctx: &Ctx) -> Result<Value, Error> {
+    fn facts_in(&self, lane: &impl CtxLane) -> Result<Value, Error> {
         let (state_dir, git) = (self.rebases.state_dir, self.rebases.git);
         let key = self.key;
-        let picture = ctx.picture(key)?;
+        let (picture, follow) = lane.read(|ctx| {
+            let picture = ctx.picture(key)?;
+            let follow = Self::follow(ctx, &picture);
+            Ok::<_, Failure>((picture, follow))
+        })??;
         let (repo, _) = Rebase::repo_of(state_dir, key, Some(self.rebases.host))?;
         let clone = self
             .rebases
@@ -293,7 +324,7 @@ impl Pressed<'_> {
             "key": key, "repo": name, "number": number,
             "branch": picture.branch, "head": Rebase::short(picture.head_str()), "base": picture.base,
             "main": Rebase::short(main.as_str()), "behind": behind,
-            "approvals": Self::approvals(&picture), "follow": Self::follow(ctx, &picture),
+            "approvals": Self::approvals(&picture), "follow": follow,
         }))
     }
 

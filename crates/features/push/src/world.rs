@@ -1,13 +1,26 @@
+use std::path::PathBuf;
+
 use prw_core::git::Git;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::CtxLane;
 use prw_pr::reread::World;
 use prw_sessions::record::Record;
 use prw_store::checkouts::Checkouts;
 use prw_store::claimed;
+use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
+use prw_types::CommitSha;
 
 use crate::checkout::Checkout;
+
+struct WorldDb {
+    owner_alive: bool,
+    owner_began: bool,
+    in_folder: Option<String>,
+    folder: PathBuf,
+    head: Option<CommitSha>,
+}
 
 pub struct WorldOf<'a> {
     pub pr: &'a PrKey,
@@ -44,13 +57,13 @@ impl WorldOf<'_> {
         one.kind == Kind::Build || one.began >= since
     }
 
-    pub fn read(&self, ctx: &Ctx, owner: Option<Kind>, since: i64) -> World {
-        let key = self.pr.to_string();
+    fn read_db(ctx: &Ctx, pr: &PrKey, owner: Option<Kind>, since: i64) -> WorldDb {
+        let key = pr.to_string();
         let tickets = Self::tickets_of(ctx, &key);
         let of_owner = |one: &&Record| Self::works(one, owner, &key, &tickets);
-        let folder = ctx.state_dir.pr_worktree(self.pr);
+        let folder = ctx.state_dir.pr_worktree(pr);
         let head = ctx.picture(&key).ok().and_then(|picture| picture.head);
-        World {
+        WorldDb {
             owner_alive: Record::live(ctx.conn)
                 .unwrap_or_default()
                 .iter()
@@ -62,25 +75,50 @@ impl WorldOf<'_> {
             in_folder: Checkout::session_in(ctx, &folder)
                 .filter(|one| !of_owner(&one))
                 .map(|one| format!("{} session {}", one.kind.word(), one.id)),
+            folder,
+            head,
+        }
+    }
+
+    fn finish(&self, db: WorldDb) -> World {
+        let folder = &db.folder;
+        World {
+            owner_alive: db.owner_alive,
+            owner_began: db.owner_began,
+            in_folder: db.in_folder,
             stopped_from: folder
                 .exists()
-                .then(|| self.git.rebasing_from(&folder))
+                .then(|| self.git.rebasing_from(folder))
                 .flatten(),
             folder_head: folder
                 .join(".git")
                 .exists()
-                .then(|| self.git.head(&folder).ok())
+                .then(|| self.git.head(folder).ok())
                 .flatten()
                 .map(|sha| sha.to_string()),
             unsaved: self
                 .checkouts
                 .leftovers(
                     self.pr,
-                    head.as_ref(),
+                    db.head.as_ref(),
                     prw_store::checkouts::Leftovers::OffHead,
                 )
                 .len(),
         }
+    }
+
+    pub fn read(&self, ctx: &Ctx, owner: Option<Kind>, since: i64) -> World {
+        self.finish(Self::read_db(ctx, self.pr, owner, since))
+    }
+
+    pub fn read_in(
+        &self,
+        lane: &impl CtxLane,
+        owner: Option<Kind>,
+        since: i64,
+    ) -> Result<World, Failure> {
+        let db = lane.read(|ctx| Self::read_db(ctx, self.pr, owner, since))?;
+        Ok(self.finish(db))
     }
 }
 

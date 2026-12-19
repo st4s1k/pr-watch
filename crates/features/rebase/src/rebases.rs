@@ -7,6 +7,7 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::launch::Launcher;
@@ -116,26 +117,42 @@ impl<'a> Rebases<'a> {
         under: Option<Under>,
         by: By,
     ) -> Result<Ran, Failure> {
+        self.run_under_in(&DirectCtx::on(ctx), key, under, by, false)
+    }
+
+    pub fn run_under_in(
+        &self,
+        lane: &impl CtxLane,
+        key: &str,
+        under: Option<Under>,
+        by: By,
+        pin_version: bool,
+    ) -> Result<Ran, Failure> {
         let Some(_turn) = Turn::take(self.state_dir, key, by)? else {
             return Ok(Ran::Waits("another rebase runs".into()));
         };
-        let pr = PullRequest::load(ctx, key)?;
-        if !pr.is_rebasing() {
-            return Err(refused(format!(
-                "no rebase runs on {key}: it is {}",
-                ctx.word(&pr.kept().state)
-            )));
-        }
-        let kept = pr.into_kept();
-        let picture = ctx.picture(key)?;
-        let built_on = Rebase::base_of(ctx, &picture)?;
-        if let Some(why) = Self::waits_on(ctx, &picture, built_on.as_ref(), by)? {
+        let (kept, picture, built_on, waits) = lane.read(|ctx| {
+            let pr = PullRequest::load(ctx, key)?;
+            if !pr.is_rebasing() {
+                return Err(refused(format!(
+                    "no rebase runs on {key}: it is {}",
+                    ctx.word(&pr.kept().state)
+                )));
+            }
+            let kept = pr.into_kept();
+            let picture = ctx.picture(key)?;
+            let built_on = Rebase::base_of(ctx, &picture)?;
+            let waits = Self::waits_on(ctx, &picture, built_on.as_ref(), by)?;
+            Ok((kept, picture, built_on, waits))
+        })??;
+        if let Some(why) = waits {
             return Ok(Ran::Waits(why));
         }
+        let version = pin_version.then_some(kept.version);
         let (repo, pr) = Rebase::repo_of(self.state_dir, key, Some(self.host))?;
         let folder = self
             .worktree(&pr)
-            .ensure(ctx, &repo, &picture)
+            .ensure_in(lane, &repo, &picture)
             .map_err(|why| refused(why.to_string()))?;
         let rebase = Rebase {
             rebases: *self,
@@ -145,23 +162,61 @@ impl<'a> Rebases<'a> {
             picture: &picture,
         };
         if let Some(skip) = Skip::before(&rebase).map_err(|why| refused(why.to_string()))? {
-            return rebase.skipped(ctx, &skip);
+            if let Some(expected) = version {
+                lane.read(|ctx| PullRequest::assert_version(ctx, key, expected))??;
+            }
+            return rebase.skipped_in(lane, &skip);
         }
-        let target = rebase.target(ctx, under, built_on.as_ref().map(|(k, _)| k.as_str()))?;
+        let target = rebase.target_in(
+            lane,
+            under,
+            built_on.as_ref().map(|(k, _)| k.as_str()),
+            version,
+        )?;
         let base = target.base.as_str();
         self.checkouts()
             .clone_fetch(&repo, &[base])
             .map_err(usage)?;
         let upstream = format!("refs/remotes/origin/{base}");
-        Start::keep_now(ctx, self.git, &folder, key, picture.head_str(), &upstream)?;
+        Start::keep_in(
+            lane,
+            self.git,
+            &folder,
+            key,
+            picture.head_str(),
+            &upstream,
+            version,
+        )?;
         let tried = Attempt::start(self.git, &folder, &upstream, target.since.as_deref())
             .map_err(|why| usage(why.to_string()))?;
+        Self::finish_attempt_in(
+            lane,
+            &rebase,
+            &kept.job,
+            built_on.as_ref().map(|(other, _)| other.as_str()),
+            &target,
+            tried,
+            version,
+        )
+    }
+
+    fn finish_attempt_in(
+        lane: &impl CtxLane,
+        rebase: &Rebase<'_>,
+        job: &str,
+        built_on: Option<&str>,
+        target: &crate::rebase::Target,
+        tried: Attempt,
+        version: Option<i64>,
+    ) -> Result<Ran, Failure> {
+        let key = rebase.picture.key.as_str();
+        let upstream = format!("refs/remotes/origin/{}", target.base);
         match tried {
             Attempt::Clean => {
-                let why = match (&target.under, &built_on) {
+                let why = match (&target.under, built_on) {
                     (Some(one), _) if one.base_set => Why::Merged(one.number),
                     (Some(one), _) => Why::Squashed(one.number),
-                    (None, Some((other, _))) => Why::Moved(
+                    (None, Some(other)) => Why::Moved(
                         other
                             .parse::<PrKey>()
                             .map_or(prw_types::PrNumber::default(), |one| one.number()),
@@ -170,17 +225,23 @@ impl<'a> Rebases<'a> {
                 };
                 let told = Pushed {
                     why,
-                    base: (base, &upstream),
+                    base: (target.base.as_str(), &upstream),
                     since: target.since.as_deref(),
                 };
-                rebase.ended(ctx, "rebase", &kept.job, Some(&told))
+                rebase.ended_in(lane, "rebase", job, Some(&told), version)
             }
             Attempt::Stopped(files) => {
                 log::action(&format!(
                     "{key}: the rebase stopped on {}: Conflicts with main",
                     files.join(", ")
                 ));
-                let answer = PullRequest::done(ctx, key, "conflict", &kept.job)?;
+                let (key_s, job_s) = (key.to_string(), job.to_string());
+                let answer = lane.write(move |ctx| {
+                    if let Some(expected) = version {
+                        PullRequest::assert_version(ctx, &key_s, expected)?;
+                    }
+                    PullRequest::done(ctx, &key_s, "conflict", &job_s)
+                })??;
                 Ok(Ran::Done(answer, "conflict"))
             }
         }

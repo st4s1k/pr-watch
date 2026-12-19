@@ -203,3 +203,30 @@ fn a_failed_remote_head_keeps_the_base_until_the_next_check_answers() {
     assert_eq!(found.number, prw_types::PrNumber::new(166));
     assert_eq!(world.pictured(KEY).base, "main");
 }
+
+#[test]
+fn stranded_in_stale_does_not_set_base() {
+    let mut world = stacked("stale-stranded", Pr::BehindMain);
+    let mut mocks = under_a_merged_pr(Some((166, "aaaa166")));
+    mocks.git.expect_remote_head().returning(|_, _| Ok(None));
+    mocks.host.expect_set_base().never();
+    let version = prw_pr::request::PullRequest::load(&world.ctx(NOW), KEY)
+        .unwrap()
+        .version();
+    prw_pr::request::PullRequest::load(&world.ctx(NOW), KEY)
+        .unwrap()
+        .enter(
+            &mut world.ctx(NOW),
+            Pr::ConflictsWithMain,
+            prw_core::table::Who::App,
+            "moved",
+        )
+        .unwrap();
+    let err = looked(&mut world, &mocks, |ctx, rebase| {
+        Under::stranded_in(&DirectCtx::on(ctx), rebase, Some(version))
+    })
+    .err()
+    .unwrap();
+    assert!(err.is_stale(), "{}", err.line);
+    assert_eq!(world.pictured(KEY).base, PARENT);
+}

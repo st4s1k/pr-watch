@@ -32,6 +32,7 @@ pub struct ConflictJob<'a> {
 
 struct Looked {
     job: String,
+    version: i64,
     picture: Picture,
 }
 
@@ -40,10 +41,10 @@ impl<'a> ConflictJob<'a> {
         ConflictJob { rebases }
     }
 
-    fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+    fn job_of(ctx: &Ctx, key: &str) -> Result<(String, i64), Failure> {
         let pr = PullRequest::load(ctx, key)?;
         if pr.is_solving_conflict() {
-            Ok(pr.into_kept().job)
+            Ok((pr.version(), pr.into_kept().job)).map(|(version, job)| (job, version))
         } else {
             Err(refused(format!(
                 "no conflict job runs on {key}: it is {}",
@@ -80,7 +81,7 @@ impl<'a> ConflictJob<'a> {
     }
 
     fn looked(&self, ctx: &Ctx, key: &str) -> Result<Result<Looked, String>, Error> {
-        let job = Self::job_of(ctx, key)?;
+        let (job, version) = Self::job_of(ctx, key)?;
         let picture = ctx.picture(key)?;
         let git = self.rebases.git;
         if let Some(claim) = Owner::of(key, picture.ticket.as_ref(), &picture.branch, Some(git))
@@ -91,19 +92,23 @@ impl<'a> ConflictJob<'a> {
         if let Some(session) = Self::live(ctx, key)? {
             return Ok(Err(format!("{} holds it already", session.id)));
         }
-        Ok(Ok(Looked { job, picture }))
+        Ok(Ok(Looked {
+            job,
+            version,
+            picture,
+        }))
     }
 
-    fn fresh(
+    fn fresh_in(
         &self,
-        ctx: &mut Ctx,
+        lane: &impl CtxLane,
         looked: &Looked,
         repo: &Repo,
         pr: &PrKey,
     ) -> Result<Result<(PathBuf, String), String>, Error> {
         let git = self.rebases.git;
         let (key, picture) = (looked.picture.key.as_str(), &looked.picture);
-        let folder = self.rebases.worktree(pr).ensure(ctx, repo, picture)?;
+        let folder = self.rebases.worktree(pr).ensure_in(lane, repo, picture)?;
         let rebase = Rebase {
             rebases: self.rebases,
             repo,
@@ -111,15 +116,28 @@ impl<'a> ConflictJob<'a> {
             folder: &folder,
             picture,
         };
-        let built_on = Rebase::base_of(ctx, picture)?;
-        let target = rebase.target(ctx, None, built_on.as_ref().map(|(k, _)| k.as_str()))?;
+        let built_on = lane.read(|ctx| Rebase::base_of(ctx, picture))??;
+        let target = rebase.target_in(
+            lane,
+            None,
+            built_on.as_ref().map(|(k, _)| k.as_str()),
+            Some(looked.version),
+        )?;
         self.rebases
             .checkouts()
             .clone_fetch(repo, &[target.base.as_str()])?;
         let upstream = format!("refs/remotes/origin/{}", target.base);
-        Start::keep_now(ctx, git, &folder, key, picture.head_str(), &upstream)?;
+        Start::keep_in(
+            lane,
+            git,
+            &folder,
+            key,
+            picture.head_str(),
+            &upstream,
+            Some(looked.version),
+        )?;
         if Attempt::start(git, &folder, &upstream, target.since.as_deref())? == Attempt::Clean {
-            let ran = rebase.ended(ctx, "conflict", &looked.job, None);
+            let ran = rebase.ended_in(lane, "conflict", &looked.job, None, Some(looked.version));
             return Ok(Err(match ran? {
                 Ran::Done(_, said) => format!("git replayed the resolution: {said}"),
                 Ran::Waits(why) | Ran::Skipped(why) => why,
@@ -134,6 +152,7 @@ impl<'a> ConflictJob<'a> {
             Ok(looked) => looked,
             Err(said) => return Ok(said),
         };
+        let version = looked.version;
         let picture = &looked.picture;
         let (repo, pr) = Rebase::repo_of(state_dir, key, Some(self.rebases.host))?;
         let folder = state_dir.pr_worktree(&pr);
@@ -144,7 +163,7 @@ impl<'a> ConflictJob<'a> {
                 .unwrap_or_else(|| picture.base.clone());
             (folder, base)
         } else {
-            match lane.beside(|ctx| self.fresh(ctx, &looked, &repo, &pr))?? {
+            match self.fresh_in(lane, &looked, &repo, &pr)? {
                 Ok(found) => found,
                 Err(said) => return Ok(said),
             }
@@ -155,6 +174,7 @@ impl<'a> ConflictJob<'a> {
             json!({"head": picture.head_str(), "files": files}).to_string(),
         );
         lane.write(move |ctx| {
+            PullRequest::assert_version(ctx, &own, version)?;
             keep::Keep::on(ctx.conn).note_put(CONFLICT_UNMERGED, &own, &unmerged)
         })??;
         let number_text = pr.number().to_string();
@@ -228,7 +248,7 @@ impl<'a> ConflictJob<'a> {
         let (state_dir, git) = (self.rebases.state_dir, self.rebases.git);
         let key = pr.to_string();
         let _turn = Turn::take(state_dir, &key, By::Press)?;
-        let job = Self::job_of(ctx, &key)?;
+        let (job, _) = Self::job_of(ctx, &key)?;
         let folder = Self::place(state_dir, &key, folder)?;
         let (repo, _) = Rebase::repo_of(state_dir, &key, Some(self.rebases.host))?;
         if !git.rebasing(&folder) {
@@ -288,7 +308,7 @@ impl<'a> ConflictJob<'a> {
         folder: Option<&str>,
     ) -> Result<String, Failure> {
         let key = pr.to_string();
-        let job = Self::job_of(ctx, &key)?;
+        let (job, _) = Self::job_of(ctx, &key)?;
         let folder = Self::place(state_dir, &key, folder)?;
         Rebase::repo_of(state_dir, &key, None)?;
         if git.rebasing(&folder) {

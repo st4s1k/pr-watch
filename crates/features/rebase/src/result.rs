@@ -2,6 +2,7 @@ use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::sessions::Sessions;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
 use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::{record::Record, tell::Tell};
@@ -76,20 +77,33 @@ impl Last {
         picture: &Picture,
         skip: &Skip,
     ) -> Result<(), Failure> {
-        let mut last = Self::started(
-            ctx,
-            &picture.key,
-            picture.head_str(),
-            picture
-                .tip
-                .as_ref()
-                .map_or("", prw_types::CommitSha::as_str),
-        );
+        Self::skipped_in(&DirectCtx::on(ctx), state_dir, sessions, picture, skip)
+    }
+
+    pub fn skipped_in(
+        lane: &impl CtxLane,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        picture: &Picture,
+        skip: &Skip,
+    ) -> Result<(), Failure> {
+        let mut last = lane.read(|ctx| {
+            Self::started(
+                ctx,
+                &picture.key,
+                picture.head_str(),
+                picture
+                    .tip
+                    .as_ref()
+                    .map_or("", prw_types::CommitSha::as_str),
+            )
+        })?;
         last.state = "skipped".into();
         last.why = skip.why.into();
         last.text = format!("not rebased: {}", skip.text);
         last.detail.clone_from(&skip.detail);
-        Self::put(ctx, &picture.key, &last)?;
+        let key_s = picture.key.clone();
+        lane.write(move |ctx| Self::put(ctx, &key_s, &last))??;
         let again = if skip.why == "lease" && Settings::of(state_dir).auto_rebase() {
             "PR Watch tries again at its next check"
         } else {
@@ -99,7 +113,7 @@ impl Last {
             "PR Watch did not rebase {}: {}, {again}",
             picture.key, skip.text
         );
-        Self::tell_ticket(ctx, state_dir, sessions, picture, &line);
+        Self::tell_ticket_in(lane, state_dir, sessions, picture, &line);
         Ok(())
     }
 
@@ -169,6 +183,84 @@ impl Last {
             )),
         }
     }
+
+    pub(crate) fn tell_ticket_in(
+        lane: &impl CtxLane,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        picture: &Picture,
+        line: &str,
+    ) {
+        enum TellCheck {
+            Clear,
+            Off,
+            Send(Record),
+        }
+        let key = picture.key.as_str();
+        let Some(ref ticket) = picture.ticket else {
+            return;
+        };
+        let Ok(check) = lane.read(|ctx| {
+            let Some(session) =
+                Record::of_ticket(ctx.conn, ticket)
+                    .ok()
+                    .flatten()
+                    .filter(|session| {
+                        session.state != "ended"
+                            && !Tell::of(session.id.as_str(), key).stopped(ctx.conn)
+                    })
+            else {
+                return TellCheck::Clear;
+            };
+            if !keep::Keep::on(ctx.conn)
+                .switch(key, "auto_fix")
+                .ok()
+                .flatten()
+                .unwrap_or(true)
+            {
+                return TellCheck::Off;
+            }
+            TellCheck::Send(session)
+        }) else {
+            return;
+        };
+        let key_s = key.to_string();
+        let session = match check {
+            TellCheck::Clear => {
+                lane.write(move |ctx| {
+                    keep::Keep::on(ctx.conn)
+                        .note_del(HELD, &key_s)
+                        .or_log("held rebase note");
+                })
+                .or_log("held rebase note");
+                return;
+            }
+            TellCheck::Off => return,
+            TellCheck::Send(session) => session,
+        };
+        match Sender::new(state_dir, sessions).send(&session, line) {
+            Ok(Sent::Typed) => lane
+                .write(move |ctx| {
+                    keep::Keep::on(ctx.conn)
+                        .note_del(HELD, &key_s)
+                        .or_log("held rebase note");
+                })
+                .or_log("held rebase note"),
+            Ok(Sent::NotNow(_)) => {
+                let line_s = line.to_string();
+                lane.write(move |ctx| {
+                    keep::Keep::on(ctx.conn)
+                        .note_put(HELD, &key_s, &line_s)
+                        .or_log("held rebase note");
+                })
+                .or_log("held rebase note");
+            }
+            Err(why) => log::action(&format!(
+                "{key}: the session {} was not told of the rebase: {why}",
+                session.id
+            )),
+        }
+    }
 }
 
 impl Rebased<'_> {
@@ -178,8 +270,17 @@ impl Rebased<'_> {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
     ) -> Result<(), Failure> {
+        self.keep_in(&DirectCtx::on(ctx), state_dir, sessions)
+    }
+
+    pub fn keep_in(
+        self,
+        lane: &impl CtxLane,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+    ) -> Result<(), Failure> {
         let (key, head) = (self.picture.key.as_str(), self.picture.head_str());
-        let mut last = Last::started(ctx, key, head, self.onto);
+        let mut last = lane.read(|ctx| Last::started(ctx, key, head, self.onto))?;
         last.state = "rebased".into();
         last.text = self.text;
         last.new_head = self.new_head.into();
@@ -189,8 +290,9 @@ impl Rebased<'_> {
             .push([head.into(), self.new_head.into(), self.onto.into()]);
         let from = last.pushes.len().saturating_sub(PUSHES);
         last.pushes.drain(..from);
-        Last::put(ctx, key, &last)?;
-        Last::tell_ticket(ctx, state_dir, sessions, self.picture, &self.told);
+        let key_s = key.to_string();
+        lane.write(move |ctx| Last::put(ctx, &key_s, &last))??;
+        Last::tell_ticket_in(lane, state_dir, sessions, self.picture, &self.told);
         Ok(())
     }
 }

@@ -5,6 +5,8 @@ use std::path::Path;
 
 use prw_core::log;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::{CtxLane, DirectCtx};
+use prw_pr::request::PullRequest;
 use prw_types::failure::{refused, Failure};
 
 use crate::guards::Skip;
@@ -23,6 +25,14 @@ pub struct Under {
 
 impl Under {
     pub fn stranded(ctx: &mut Ctx, rebase: &Rebase) -> Result<Option<Under>, Failure> {
+        Self::stranded_in(&DirectCtx::on(ctx), rebase, None)
+    }
+
+    pub fn stranded_in(
+        lane: &impl CtxLane,
+        rebase: &Rebase,
+        version: Option<i64>,
+    ) -> Result<Option<Under>, Failure> {
         let Rebase {
             rebases,
             repo,
@@ -66,6 +76,9 @@ impl Under {
                 picture.key, picture.base
             )));
         }
+        if let Some(expected) = version {
+            lane.read(|ctx| PullRequest::assert_version(ctx, &picture.key, expected))??;
+        }
         if let Err(why) = rebases.host.set_base(repo, own, &default).landed() {
             let text = format!(
                 "#{number} merged, but its base stays {}: {why}",
@@ -73,10 +86,16 @@ impl Under {
             );
             let mut skip = Skip::new("base", text.clone());
             skip.detail = why.to_string();
-            Last::skipped(ctx, state_dir, rebases.sessions, picture, &skip)?;
+            Last::skipped_in(lane, state_dir, rebases.sessions, picture, &skip)?;
             return Err(refused(format!("{}: {text}", picture.key)));
         }
-        prw_pr::picture::Picture::set_base(ctx, &picture.key, &default)?;
+        let (key_s, default_s) = (picture.key.clone(), default.clone());
+        lane.write(move |ctx| {
+            if let Some(expected) = version {
+                PullRequest::assert_version(ctx, &key_s, expected)?;
+            }
+            prw_pr::picture::Picture::set_base(ctx, &key_s, &default_s)
+        })??;
         log::action(&format!(
             "{}: base set to {default} after #{number} merged",
             picture.key
@@ -126,13 +145,32 @@ impl Under {
         rebases: Rebases,
         key: &str,
     ) -> Result<Option<Under>, Failure> {
-        Self::on(ctx, rebases, key, |_, rebase, on_main| {
-            if on_main {
-                Self::squashed(rebase)
-            } else {
-                Ok(None)
-            }
-        })
+        Self::in_history_in(&DirectCtx::on(ctx), rebases, key)
+    }
+
+    pub fn in_history_in(
+        lane: &impl CtxLane,
+        rebases: Rebases,
+        key: &str,
+    ) -> Result<Option<Under>, Failure> {
+        let (repo, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.host))?;
+        let picture = lane.read(|ctx| ctx.picture(key))??;
+        let folder = rebases
+            .worktree(&pr_key)
+            .ensure_in(lane, &repo, &picture)
+            .map_err(|why| refused(why.to_string()))?;
+        let rebase = Rebase {
+            rebases,
+            repo: &repo,
+            pr: &pr_key,
+            folder: &folder,
+            picture: &picture,
+        };
+        if picture.base == rebases.git.default_branch(&folder) {
+            Self::squashed(&rebase)
+        } else {
+            Ok(None)
+        }
     }
 
     fn on(

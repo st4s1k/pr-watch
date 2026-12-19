@@ -37,6 +37,11 @@ use prw_types::statedir::StateDir;
 use crate::acts::Acts;
 use crate::parts::BackendParts;
 
+#[cfg(test)]
+static OPENS: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, usize>>,
+> = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+
 pub struct Checker {
     pub state_dir: StateDir,
     pub registry: Arc<Registry>,
@@ -284,12 +289,29 @@ impl Checker {
     }
 
     pub(crate) fn open_for(state_dir: &StateDir) -> Result<Db, Failure> {
+        #[cfg(test)]
+        {
+            let mut opens = OPENS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *opens.entry(state_dir.db()).or_insert(0) += 1;
+        }
         match Store::process_role() {
             Some(Role::App) => Store::open_app(state_dir),
             Some(role) => Store::open_cli(state_dir, role),
             None => Store::open_cli(state_dir, Role::TicketWorkflow),
         }
         .map_err(usage)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn opens_for(state_dir: &StateDir) -> usize {
+        OPENS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&state_dir.db())
+            .copied()
+            .unwrap_or(0)
     }
 
     fn open(&self) -> Result<Db, Failure> {

@@ -31,6 +31,7 @@ use serde_json::{json, Value};
 use super::PressLane;
 use crate::cardbuttons::CardButtons;
 use crate::chatundo::ChatUndo;
+use crate::checker::Checker;
 use crate::fixpress::FixPress;
 use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
@@ -93,6 +94,12 @@ impl Parts {
             host,
             live,
         }
+    }
+
+    pub(super) fn pair(live: bool, setup: impl FnOnce(&mut MockGitHost, &mut MockGit)) -> Self {
+        let (mut github, mut git) = (MockGitHost::new(), MockGit::new());
+        setup(&mut github, &mut git);
+        Self::of(github, git, live)
     }
 }
 
@@ -363,26 +370,49 @@ async fn held_press(
     gated(name, Seed::of(state), &gate, Parts::with(github), press).await
 }
 
+async fn held_live_counted(
+    name: &str,
+    seed: Seed,
+    calls: impl FnOnce(&mut MockGitHost, &mut MockGit, Inside),
+    press: fn(&AppRuntime) -> (u16, Value),
+) -> (bool, usize, (u16, Value)) {
+    let (gate, inside) = Gate::pair();
+    let parts = Parts::pair(true, |github, git| {
+        github
+            .expect_login()
+            .returning(|_| Ok("me".parse().unwrap()));
+        calls(github, git, inside);
+    });
+    Box::pin(gated_counted(name, seed, &gate, parts, press)).await
+}
+
+async fn gated_counted(
+    name: &str,
+    seed: Seed,
+    gate: &Gate,
+    parts: Parts,
+    press: fn(&AppRuntime) -> (u16, Value),
+) -> (bool, usize, (u16, Value)) {
+    let lean = Lean::start(name, parts).await;
+    lean.seed_as(seed).await;
+    let pressed = lean.press(press);
+    gate.wait_inside();
+    let free = a_second_write_comes_back_at_once(&lean.runtime).await;
+    gate.let_go();
+    let answer = pressed.await.unwrap();
+    let opens = Checker::opens_for(&lean.runtime.state_dir);
+    lean.end().await;
+    (free, opens, answer)
+}
+
 async fn held_live(
     name: &str,
     seed: Seed,
     calls: impl FnOnce(&mut MockGitHost, &mut MockGit, Inside),
     press: fn(&AppRuntime) -> (u16, Value),
 ) -> (bool, (u16, Value)) {
-    let (gate, inside) = Gate::pair();
-    let (mut github, mut git) = (MockGitHost::new(), MockGit::new());
-    github
-        .expect_login()
-        .returning(|_| Ok("me".parse().unwrap()));
-    calls(&mut github, &mut git, inside);
-    Box::pin(gated(
-        name,
-        seed,
-        &gate,
-        Parts::of(github, git, true),
-        press,
-    ))
-    .await
+    let (free, _, answer) = held_live_counted(name, seed, calls, press).await;
+    (free, answer)
 }
 
 async fn gated(
@@ -392,14 +422,7 @@ async fn gated(
     parts: Parts,
     press: fn(&AppRuntime) -> (u16, Value),
 ) -> (bool, (u16, Value)) {
-    let lean = Lean::start(name, parts).await;
-    lean.seed_as(seed).await;
-    let pressed = lean.press(press);
-    gate.wait_inside();
-    let free = a_second_write_comes_back_at_once(&lean.runtime).await;
-    gate.let_go();
-    let answer = pressed.await.unwrap();
-    lean.end().await;
+    let (free, _, answer) = gated_counted(name, seed, gate, parts, press).await;
     (free, answer)
 }
 
@@ -532,6 +555,13 @@ fn rebase_ask(rt: &AppRuntime) -> (u16, Value) {
     )
 }
 
+fn rebase_run(rt: &AppRuntime) -> (u16, Value) {
+    card(
+        rt,
+        &json!({"action": "rebase-now", "prs": [KEY], "ask": false}),
+    )
+}
+
 fn conflict_solve(rt: &AppRuntime) -> (u16, Value) {
     card(
         rt,
@@ -616,7 +646,7 @@ async fn card_calls_do_not_block_writer_rebase_now() {
         |picture| picture.main_diff.behind_main = true,
         false,
     );
-    let (free, answer) = held_live(
+    let (free, opens, answer) = held_live_counted(
         "rebase",
         seed,
         |github, _, inside| clone_held(github, inside),
@@ -624,11 +654,112 @@ async fn card_calls_do_not_block_writer_rebase_now() {
     )
     .await;
     assert!(free, "the writer waited on the fetch: {answer:?}");
+    assert_eq!(opens, 0, "opened {opens} extra DB conn(s): {answer:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn card_calls_do_not_block_writer_rebase_now_run() {
+    let seed = shaped(
+        Pr::BehindMain,
+        |picture| {
+            picture.main_diff.behind_main = true;
+            picture.head = "a000167".parse().ok();
+            picture.base = "main".into();
+        },
+        false,
+    );
+    let (free, opens, answer) = held_live_counted(
+        "rebase-run",
+        seed,
+        |github, git, inside| {
+            git.expect_rebasing().returning(|_| false);
+            clone_held(github, inside);
+        },
+        rebase_run,
+    )
+    .await;
+    assert!(free, "the writer waited on the rebase fetch: {answer:?}");
+    assert_eq!(opens, 0, "opened {opens} extra DB conn(s): {answer:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn rebase_now_stale_writes_nothing() {
+    let (gate, inside) = Gate::pair();
+    let parts = Parts::pair(true, |github, git| {
+        github
+            .expect_login()
+            .returning(|_| Ok("me".parse().unwrap()));
+        github.expect_clone_repo().returning(|_, _| Ok(()));
+        github.expect_commits().returning(move |_, _| {
+            inside.hold();
+            Ok(Vec::new())
+        });
+        git.expect_rebasing().returning(|_| false);
+        git.expect_fetch().returning(|_, _| Ok(()));
+        git.expect_has_commit().returning(|_, _| true);
+        git.expect_prune_worktrees().returning(|_| ());
+        git.expect_add_worktree().returning(|_, _, _| Ok(()));
+        git.expect_files().returning(|_, _| Ok(Vec::new()));
+        git.expect_default_branch().returning(|_| "main".into());
+        git.expect_resolve()
+            .returning(|_, _| "b000167".parse().ok());
+        git.expect_rebase_onto()
+            .returning(|_, _, _| Err(Failed::Said("rebase stopped".into())));
+    });
+    let lean = Lean::start("rebase-stale", parts).await;
+    let seed = shaped(
+        Pr::BehindMain,
+        |picture| {
+            picture.main_diff.behind_main = true;
+            picture.head = "a000167".parse().ok();
+            picture.base = "main".into();
+        },
+        false,
+    );
+    lean.seed_as(seed).await;
+
+    let pressed = lean.press(rebase_run);
+    gate.wait_inside();
+    let rt = Arc::clone(&lean.runtime);
+    tokio::task::spawn_blocking(move || {
+        PressLane::on(&rt)
+            .write(|ctx| {
+                PullRequest::load(ctx, KEY)
+                    .unwrap()
+                    .enter(ctx, Pr::YourCall, Who::App, "moved")
+                    .unwrap();
+            })
+            .unwrap();
+    })
+    .await
+    .unwrap();
+    gate.let_go();
+    let answer = pressed.await.unwrap();
+    assert_eq!(answer.0, 0, "{answer:?}");
+    let message = answer.1["message"].as_str().unwrap_or_default();
+    assert!(message.contains("it changed"), "{answer:?}");
+    let rt = Arc::clone(&lean.runtime);
+    let (state, start_note) = tokio::task::spawn_blocking(move || {
+        PressLane::on(&rt)
+            .read(|ctx| {
+                (
+                    PullRequest::load(ctx, KEY).map(|pr| pr.state()),
+                    keep::Keep::on(ctx.conn).note_get("rebase-start", KEY),
+                )
+            })
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(state.unwrap(), Pr::YourCall);
+    assert_eq!(start_note.unwrap(), None);
+    assert_eq!(Checker::opens_for(&lean.runtime.state_dir), 0);
+    lean.end().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn card_calls_do_not_block_writer_conflict_solve() {
-    let (free, answer) = held_live(
+    let (free, opens, answer) = held_live_counted(
         "conflict",
         Seed::of(Pr::ConflictsWithMain),
         |github, git, inside| {
@@ -647,6 +778,7 @@ async fn card_calls_do_not_block_writer_conflict_solve() {
     )
     .await;
     assert!(free, "the writer waited on git: {answer:?}");
+    assert_eq!(opens, 0, "opened {opens} extra DB conn(s): {answer:?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

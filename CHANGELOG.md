@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A reopened ticket needs a PR merged in its new round before its session can mark it done
+
+- **Fixed** When Jira sent a ticket back and its new PR was closed without a merge, its session could still mark it done because the first round's PR had merged. Now it is refused until a PR of the new round merges.
+
 ### Chat quick-prompt chips show your message right away
 
 - **Fixed** Clicking a quick-prompt chip in Chat now shows your message at once while the session restarts.

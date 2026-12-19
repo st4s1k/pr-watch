@@ -328,6 +328,30 @@ impl Git for GitCli {
         self.holds(dir, &["cat-file", "-e", &format!("{sha}^{{commit}}")])
     }
 
+    fn missing(&self, dir: &Path, shas: &[CommitSha]) -> Result<Vec<CommitSha>, Failed> {
+        if shas.is_empty() {
+            return Ok(Vec::new());
+        }
+        let asked: String = shas
+            .iter()
+            .flat_map(|sha| [sha.as_str(), "^{commit}\n"])
+            .collect();
+        let said = prw_core::process::run_with_input(
+            self.command(dir, &["cat-file", "--batch-check=%(objecttype)"]),
+            "git",
+            LIMIT,
+            &asked,
+        )
+        .map_err(Self::classify)?;
+        let kinds: Vec<&str> = said.out.lines().collect();
+        Ok(shas
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| kinds.get(*at) != Some(&"commit"))
+            .map(|(_, sha)| sha.clone())
+            .collect())
+    }
+
     fn is_ancestor(&self, dir: &Path, old: &str, new: &str) -> bool {
         self.holds(dir, &["merge-base", "--is-ancestor", old, new])
     }

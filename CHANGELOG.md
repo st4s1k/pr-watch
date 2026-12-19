@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The trial merge asks git fewer times for each of your PRs
+
+- **Fixed** A check compares your open PRs with main faster. Each repo's shared facts are read once, and each PR takes two or three git calls instead of six to eight. The cards show the same.
+
 ### Kept owed ticket messages until delivered and accepted a late done
 
 - **Fixed** PR Watch now keeps a rebase note while a build session is at a prompt or working.

@@ -1,3 +1,6 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
 use prw_core::config::Settings;
 use prw_core::git::Failed;
 use prw_core::git::MockGit;
@@ -27,8 +30,8 @@ fn clone_of_main() -> MockGit {
 
 fn merging(clean: bool) -> MockGit {
     let mut git = clone_of_main();
-    git.expect_has_commit().returning(|_, _| true);
-    git.expect_is_ancestor().returning(|_, _, _| true);
+    git.expect_missing().returning(|_, _| Ok(Vec::new()));
+    git.expect_count().returning(|_, _, _| Ok(0));
     git.expect_merges().returning(move |_, _, _| Ok(clean));
     git
 }
@@ -40,16 +43,24 @@ fn stopped(from: &'static str) -> MockGit {
     git
 }
 
-fn filled(world: &World, git: &MockGit, picture: &mut Picture) {
+fn filled_all(
+    world: &World,
+    git: &MockGit,
+    main_shas: &HashMap<String, CommitSha>,
+    pictures: Vec<&mut Picture>,
+) {
     let branches = MockGitHost::new();
-    let main_shas = HashMap::new();
     let trial = Trial {
         state_dir: &world.state_dir,
         git,
         branches: &branches,
-        main_shas: &main_shas,
+        main_shas,
     };
-    trial.fill_all(&Settings::of(&world.state_dir), vec![picture]);
+    trial.fill_all(&Settings::of(&world.state_dir), pictures);
+}
+
+fn filled(world: &World, git: &MockGit, picture: &mut Picture) {
+    filled_all(world, git, &HashMap::new(), vec![picture]);
 }
 
 fn world(name: &str) -> World {
@@ -73,8 +84,7 @@ fn the_trial_merge_finds_a_conflict_github_has_not_seen() {
 fn a_pr_behind_main_gets_the_base_head_how_far_and_the_fork() {
     let world = world("behind-facts");
     let mut git = clone_of_main();
-    git.expect_has_commit().returning(|_, _| true);
-    git.expect_is_ancestor().returning(|_, _, _| false);
+    git.expect_missing().returning(|_, _| Ok(Vec::new()));
     git.expect_merges().returning(|_, _, _| Ok(true));
     git.expect_resolve()
         .withf(|_, name| name == UPSTREAM)
@@ -104,7 +114,7 @@ fn a_head_not_fetched_is_named() {
     let world = World::new("not-fetched");
     std::fs::create_dir_all(world.state_dir.checkouts().join(".repos/orders/.git")).unwrap();
     let mut git = clone_of_main();
-    git.expect_has_commit().returning(|_, _| false);
+    git.expect_missing().returning(|_, shas| Ok(shas.to_vec()));
     let mut seen = card();
     let ((), lines) = log::captured(|| filled(&world, &git, &mut seen));
     assert!(
@@ -179,8 +189,8 @@ fn a_clone_with_four_pr_branches_gets_one_fetch() {
         })
         .returning(|_, _| Ok(()));
     git.expect_default_branch().returning(|_| "main".into());
-    git.expect_has_commit().returning(|_, _| true);
-    git.expect_is_ancestor().returning(|_, _, _| true);
+    git.expect_missing().returning(|_, _| Ok(Vec::new()));
+    git.expect_count().returning(|_, _, _| Ok(0));
     git.expect_merges().returning(|_, _, _| Ok(true));
     git.expect_rebasing_from().returning(|_| None);
     let mut four: Vec<Picture> = (0..4)
@@ -189,15 +199,7 @@ fn a_clone_with_four_pr_branches_gets_one_fetch() {
             ..card()
         })
         .collect();
-    let branches = MockGitHost::new();
-    let main_shas = HashMap::new();
-    let trial = Trial {
-        state_dir: &world.state_dir,
-        git: &git,
-        branches: &branches,
-        main_shas: &main_shas,
-    };
-    trial.fill_all(&Settings::of(&world.state_dir), four.iter_mut().collect());
+    filled_all(&world, &git, &HashMap::new(), four.iter_mut().collect());
 }
 
 #[test]
@@ -212,8 +214,8 @@ fn one_gone_branch_loses_only_its_own_trial_merge() {
         }
     });
     git.expect_default_branch().returning(|_| "main".into());
-    git.expect_has_commit().returning(|_, _| true);
-    git.expect_is_ancestor().returning(|_, _, _| false);
+    git.expect_missing().returning(|_, _| Ok(Vec::new()));
+    git.expect_count().returning(|_, _, _| Ok(1));
     git.expect_merges().returning(|_, _, _| Ok(true));
     git.expect_resolve().returning(|_, _| None);
     git.expect_remote_url().returning(|_| None);
@@ -226,15 +228,7 @@ fn one_gone_branch_loses_only_its_own_trial_merge() {
             ..card()
         })
         .collect();
-    let branches = MockGitHost::new();
-    let main_shas = HashMap::new();
-    let trial = Trial {
-        state_dir: &world.state_dir,
-        git: &git,
-        branches: &branches,
-        main_shas: &main_shas,
-    };
-    trial.fill_all(&Settings::of(&world.state_dir), four.iter_mut().collect());
+    filled_all(&world, &git, &HashMap::new(), four.iter_mut().collect());
     let behind: Vec<bool> = four.iter().map(|one| one.main_diff.behind_main).collect();
     assert_eq!(behind, [true, true, false, true]);
 }
@@ -252,20 +246,15 @@ fn trial_skips_fetch_when_clone_has_base_and_head() {
     present_git
         .expect_default_branch()
         .returning(|_| "main".into());
-    present_git.expect_has_commit().returning(|_, _| true);
-    present_git.expect_is_ancestor().returning(|_, _, _| true);
+    present_git
+        .expect_missing()
+        .returning(|_, _| Ok(Vec::new()));
+    present_git.expect_count().returning(|_, _, _| Ok(0));
     present_git.expect_merges().returning(|_, _, _| Ok(true));
     present_git.expect_rebasing_from().returning(|_| None);
 
-    let branches = MockGitHost::new();
     let mut seen = card();
-    let trial = Trial {
-        state_dir: &world.state_dir,
-        git: &present_git,
-        branches: &branches,
-        main_shas: &main_shas,
-    };
-    trial.fill_all(&Settings::of(&world.state_dir), vec![&mut seen]);
+    filled_all(&world, &present_git, &main_shas, vec![&mut seen]);
     assert!(!seen.main_diff.conflicts);
 
     let mut missing_head_git = MockGit::new();
@@ -276,25 +265,26 @@ fn trial_skips_fetch_when_clone_has_base_and_head() {
     missing_head_git
         .expect_default_branch()
         .returning(|_| "main".into());
-    missing_head_git
-        .expect_has_commit()
-        .returning(|_, rev| rev.as_str() != "0000111");
-    missing_head_git
-        .expect_is_ancestor()
-        .returning(|_, _, _| true);
+    missing_head_git.expect_missing().returning(|_, shas| {
+        Ok(shas
+            .iter()
+            .filter(|rev| rev.as_str() == "0000111")
+            .cloned()
+            .collect())
+    });
+    missing_head_git.expect_count().returning(|_, _, _| Ok(0));
     missing_head_git
         .expect_merges()
         .returning(|_, _, _| Ok(true));
     missing_head_git.expect_rebasing_from().returning(|_| None);
 
     let mut missing_head = card();
-    let trial = Trial {
-        state_dir: &world.state_dir,
-        git: &missing_head_git,
-        branches: &branches,
-        main_shas: &main_shas,
-    };
-    trial.fill_all(&Settings::of(&world.state_dir), vec![&mut missing_head]);
+    filled_all(
+        &world,
+        &missing_head_git,
+        &main_shas,
+        vec![&mut missing_head],
+    );
 
     let mut missing_base_git = MockGit::new();
     missing_base_git
@@ -304,25 +294,116 @@ fn trial_skips_fetch_when_clone_has_base_and_head() {
     missing_base_git
         .expect_default_branch()
         .returning(|_| "main".into());
-    missing_base_git
-        .expect_has_commit()
-        .returning(move |_, rev| *rev != base_sha);
-    missing_base_git
-        .expect_is_ancestor()
-        .returning(|_, _, _| true);
+    missing_base_git.expect_missing().returning(move |_, shas| {
+        Ok(shas
+            .iter()
+            .filter(|rev| **rev == base_sha)
+            .cloned()
+            .collect())
+    });
+    missing_base_git.expect_count().returning(|_, _, _| Ok(0));
     missing_base_git
         .expect_merges()
         .returning(|_, _, _| Ok(true));
     missing_base_git.expect_rebasing_from().returning(|_| None);
 
     let mut missing_base = card();
-    let trial = Trial {
-        state_dir: &world.state_dir,
-        git: &missing_base_git,
-        branches: &branches,
-        main_shas: &main_shas,
-    };
-    trial.fill_all(&Settings::of(&world.state_dir), vec![&mut missing_base]);
+    filled_all(
+        &world,
+        &missing_base_git,
+        &main_shas,
+        vec![&mut missing_base],
+    );
+}
+
+fn counted<T>(calls: &Arc<AtomicUsize>, answer: T) -> T {
+    calls.fetch_add(1, Ordering::SeqCst);
+    answer
+}
+
+fn four_prs_checked(behind: bool) -> (usize, Vec<Picture>) {
+    let world = world(if behind {
+        "calls-behind"
+    } else {
+        "calls-level"
+    });
+    let main: CommitSha = "aaaa111122223333444455556666777788889999".parse().unwrap();
+    let main_shas = HashMap::from([("orders".to_string(), main.clone())]);
+    let clashing = ["0002111", "0003111"];
+    let calls = Arc::new(AtomicUsize::new(0));
+    let mut git = MockGit::new();
+    git.expect_fetch().times(0);
+    let seen = Arc::clone(&calls);
+    git.expect_default_branch()
+        .returning(move |_| counted(&seen, "main".into()));
+    let seen = Arc::clone(&calls);
+    git.expect_has_commit()
+        .returning(move |_, _| counted(&seen, true));
+    let seen = Arc::clone(&calls);
+    git.expect_missing()
+        .returning(move |_, _| counted(&seen, Ok(Vec::new())));
+    let seen = Arc::clone(&calls);
+    git.expect_is_ancestor()
+        .returning(move |_, _, _| counted(&seen, !behind));
+    let seen = Arc::clone(&calls);
+    git.expect_count()
+        .returning(move |_, _, _| counted(&seen, Ok(if behind { 3 } else { 0 })));
+    let seen = Arc::clone(&calls);
+    git.expect_merge_base()
+        .returning(move |_, _, _| counted(&seen, Ok("bbbb222233334444".parse().unwrap())));
+    let seen = Arc::clone(&calls);
+    git.expect_resolve()
+        .returning(move |_, _| counted(&seen, None));
+    let seen = Arc::clone(&calls);
+    git.expect_merges()
+        .returning(move |_, _, head| counted(&seen, Ok(!behind || !clashing.contains(&head))));
+    git.expect_rebasing_from().returning(|_| None);
+    let mut four: Vec<Picture> = (0..4)
+        .map(|n| Picture {
+            key: format!("orders#{}", 170 + n),
+            branch: format!("PRJ-{n}-work"),
+            head: format!("000{n}111").parse().ok(),
+            ..card()
+        })
+        .collect();
+    filled_all(&world, &git, &main_shas, four.iter_mut().collect());
+    (calls.load(Ordering::SeqCst), four)
+}
+
+#[test]
+fn the_trial_merge_asks_git_at_most_three_times_per_pr() {
+    let (calls, level) = four_prs_checked(false);
+    assert!(
+        calls <= 3 * 4 + 2,
+        "{calls} git calls for 4 PRs level with main"
+    );
+    for pr in &level {
+        assert!(!pr.main_diff.behind_main, "{}", pr.key);
+        assert!(!pr.main_diff.conflicts, "{}", pr.key);
+        assert_eq!(
+            (pr.tip.clone(), pr.behind_by, pr.forked.clone()),
+            (None, 0, None),
+            "{}",
+            pr.key
+        );
+    }
+
+    let (calls, behind) = four_prs_checked(true);
+    assert!(
+        calls <= 3 * 4 + 2,
+        "{calls} git calls for 4 PRs behind main"
+    );
+    let short = |sha: &str| sha.parse::<CommitSha>().ok();
+    for (n, pr) in behind.iter().enumerate() {
+        assert!(pr.main_diff.behind_main, "{}", pr.key);
+        assert_eq!(pr.main_diff.conflicts, n >= 2, "{}", pr.key);
+        assert_eq!(
+            (pr.tip.clone(), pr.behind_by, pr.forked.clone()),
+            (short("aaaa111"), 3, short("bbbb222")),
+            "{}",
+            pr.key
+        );
+    }
 }
 
 #[test]
@@ -448,7 +529,7 @@ fn a_repo_that_cannot_be_cloned_is_tried_once_and_each_pr_keeps_its_error() {
     let mut git = MockGit::new();
     git.expect_fetch().never();
     git.expect_default_branch().returning(|_| "main".into());
-    git.expect_has_commit().returning(|_, _| true);
+    git.expect_missing().returning(|_, _| Ok(Vec::new()));
     git.expect_rebasing_from().returning(|_| None);
     let mut host = MockGitHost::new();
     host.expect_clone_repo()

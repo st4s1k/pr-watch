@@ -1,11 +1,12 @@
 use std::collections::{HashMap, HashSet};
 
+use prw_types::outside::{Outside, RULE};
 use serde_json::{json, Value};
 
 pub const SORTING: &str = "Sorting · yours or someone else's";
 pub const UNSURE: &str = "Unsure if yours: assign it in Jira if it is";
 
-const ASK: &str = "You sort the subtasks of {story}, a story of the person you work for that nobody has worked on.\n\n\
+const ASK: &str = "You sort the subtasks of {story}, a story of the person you work for that nobody has worked on.\n{outside_rule}\n\n\
 Story: {title}\n{description}\n\nSubtasks to sort:\n{due}\n\nAll its subtasks, for \"after\":\n{siblings}\n\n\
 {folder}For each subtask to sort say whose work it is: \"you\" (the person you work for), \"other\" (someone else: name who \
 in \"who\", such as devops or another team) or \"unsure\". Also say in \"after\" which of its subtasks it needs done \
@@ -70,15 +71,29 @@ impl TriagePlan {
         let siblings: Vec<String> = story
             .subs
             .iter()
-            .map(|one| format!("- {}: {}", one.key, one.title))
+            .map(|one| {
+                format!(
+                    "- {}: {}",
+                    one.key,
+                    Outside::wrap("Jira title", None, one.title)
+                )
+            })
             .collect();
         let due: Vec<String> = due
             .iter()
-            .map(|one| format!("- {}: {}\n  {}", one.key, one.title, one.description))
+            .map(|one| {
+                let title = Outside::wrap("Jira title", None, one.title);
+                let desc = Outside::wrap("Jira description", None, &one.description);
+                format!("- {}: {title}\n  {desc}", one.key)
+            })
             .collect();
-        ASK.replace("{story}", story.key)
-            .replace("{title}", story.title)
-            .replace("{description}", &story.description)
+        ASK.replace("{outside_rule}", RULE)
+            .replace("{story}", story.key)
+            .replace("{title}", &Outside::wrap("Jira title", None, story.title))
+            .replace(
+                "{description}",
+                &Outside::wrap("Jira description", None, &story.description),
+            )
             .replace("{due}", &due.join("\n"))
             .replace("{siblings}", &siblings.join("\n"))
             .replace("{rules}", rules)

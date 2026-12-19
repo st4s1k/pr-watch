@@ -278,7 +278,8 @@ impl Handover {
                     LogWho::Result | LogWho::Other => return None,
                 };
                 let text = entry.text.trim();
-                (!text.is_empty()).then(|| (who, text.chars().take(TURN_CHARS).collect()))
+                (!text.is_empty())
+                    .then(|| (who, prw_types::outside::Outside::cut(text, TURN_CHARS)))
             })
             .collect();
         let start = turns.len().saturating_sub(TURNS);

@@ -336,7 +336,9 @@ mod news {
         assert_eq!(state(&w), "in_review", "a pass for the resolved thread");
         let out = start_pass(&w, T1_5);
         assert!(
-            out.contains("new: lena, resolved thread, \"Rename it.\""),
+            out.contains(
+                "new: lena, resolved thread, <outside-text from=\"PR comment\" by=\"lena\">Rename it.</outside-text>"
+            ),
             "{out}"
         );
         end_pass(&w, T1_5);
@@ -3033,7 +3035,10 @@ mod reviews_out_of_date {
             "{again}"
         );
         assert!(
-            again.contains("title: ORD-5 Add the thing") && again.contains("Tests: in a_test."),
+            again.contains("title: <outside-text from=\"PR title\">ORD-5 Add the thing</outside-text>")
+                && again.contains(
+                    "<outside-text from=\"PR description\">Adds the thing. Tests: in a_test.</outside-text>"
+                ),
             "{again}"
         );
         assert!(

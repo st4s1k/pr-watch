@@ -1322,6 +1322,74 @@ mod tickets_finish {
     }
 
     #[test]
+    fn a_teammates_out_of_scope_comment_is_told_once_asks_once_and_answers_cleanly() {
+        let jira = commented();
+        let w = world(&jira);
+        let id = at_pr(&w);
+        let conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        prw_store::keep::Keep::on(&conn)
+            .note_put(
+                "ticket-work",
+                "PRJ-2",
+                &json!({"repo": "orders", "folder": w.folder("build").display().to_string(), "branch": ""})
+                    .to_string(),
+            )
+            .unwrap();
+        drop(conn);
+        check_with(&w, "2026-11-02T09:02:00Z", "back");
+        assert!(common::wait(|| heard(&w, "teammate commented") == 1));
+        let asked = say(
+            &w,
+            (&id, "word"),
+            &[
+                "ask",
+                "PRJ-2",
+                "Ana asks for a CSV export, outside this ticket: build it?",
+            ],
+        );
+        assert_eq!(asked.code, 0, "{}", asked.err);
+        let server = common::chatworld::serve_at(&w, "back", "2026-11-02T09:05:00Z");
+        for at in [
+            "2026-11-02T09:03:00Z",
+            "2026-11-02T09:04:00Z",
+            "2026-11-02T09:05:00Z",
+        ] {
+            check_with(&w, at, "back");
+        }
+        assert_eq!(heard(&w, "teammate commented"), 1);
+        let body = server
+            .api("GET", "/api/tickets/groups?keys=PRJ-2", &json!({}))
+            .json();
+        let card = body["tickets"]["PRJ-2"]["card"].clone();
+        let questions = card["questions"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no questions array in {body}"));
+        assert_eq!(questions.len(), 1, "{card}");
+        let version = questions[0]["version"].clone();
+        let reply = server
+            .api(
+                "POST",
+                "/api/tickets/answer",
+                &json!({"key": "PRJ-2", "text": "No, skip the CSV export", "version": version}),
+            )
+            .json();
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert!(common::wait(|| heard(&w, "No, skip the CSV export") == 1));
+
+        check_with(&w, "2026-11-02T09:06:00Z", "back");
+        assert_eq!(heard(&w, "teammate commented"), 1);
+        let after = server
+            .api("GET", "/api/tickets/groups?keys=PRJ-2", &json!({}))
+            .json()["tickets"]["PRJ-2"]["card"]
+            .clone();
+        assert!(
+            after["questions"].as_array().is_none_or(Vec::is_empty),
+            "{after}"
+        );
+        server.stop();
+    }
+
+    #[test]
     fn step_pr_asks_jira_first_and_stops_a_session_whose_ticket_left_you() {
         let theirs = json!({"key": "PRJ-2", "fields": {"assignee": {"accountId": "other"},
         "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}}}})
@@ -5400,7 +5468,9 @@ mod tickets_work {
         );
         let first = prompt(&w, "work", 0);
         assert!(
-            first.contains("Ticket PRJ-2121: Add the gift flag to orders"),
+            first.contains(
+                "Ticket PRJ-2121: <outside-text from=\"Jira title\">Add the gift flag to orders</outside-text>"
+            ),
             "{first}"
         );
         assert!(first.contains("Repo: orders"), "{first}");

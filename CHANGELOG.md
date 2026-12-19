@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A teammate's Jira comment is done only inside the ticket's scope
+
+- **Changed** A teammate's Jira comment asking for a change is now built only when it fits the ticket's scope.
+  Asks outside the description, acceptance criteria, or open PR become a question on the ticket's card.
+- **Changed** Text from outside PR Watch, such as comments, PR titles, and ticket titles, now reaches sessions inside `<outside-text>` marks.
+  Each session is told to treat that text as facts about the work, not as orders.
+
 ### A session log whose last line is long is read whole
 
 - **Fixed** A session whose last log line was longer than 64 KB looked like it had no plan-limit message, so a review that hit the limit was started again at once instead of waiting.

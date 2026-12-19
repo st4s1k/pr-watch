@@ -8,6 +8,7 @@ use crate::queue::Queue;
 use crate::reader::jobclock::DAY;
 use crate::ship::world::Real as Ship;
 use crate::testsjob::item::Item;
+use prw_types::outside::{Outside, RULE};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -373,10 +374,13 @@ impl GithubAlerts {
         let desc = if first.description.is_empty() {
             String::new()
         } else {
-            format!(" {}", first.description)
+            format!(
+                " {}",
+                Outside::wrap("GitHub CodeQL", None, &first.description)
+            )
         };
         let text = format!(
-            "**{title}** *(S · bug)* Found by GitHub code scanning on {REPO} ({}, {severity}).{desc} Fix every hit so the open alerts clear.\nAlert key: {dedupe_key}\nAlerts: {}{files_line}\n",
+            "**{title}** *(S · bug)* Found by GitHub code scanning on {REPO} ({}, {severity}).{desc} Fix every hit so the open alerts clear. {RULE}\nAlert key: {dedupe_key}\nAlerts: {}{files_line}\n",
             group.key.rule_id,
             hits.join(", ")
         );
@@ -420,10 +424,13 @@ impl GithubAlerts {
         let summary_part = if alert.summary.is_empty() {
             String::new()
         } else {
-            format!(" {}", alert.summary)
+            format!(
+                " {}",
+                Outside::wrap("GitHub Dependabot", None, &alert.summary)
+            )
         };
         let text = format!(
-            "**{title}** *(S · bug)* Found by GitHub Dependabot on {REPO} (alert #{}, {}).{summary_part} Fixed in {}. Update the dependency in {}.{url_part}\nAlert key: {dedupe_key}\nFiles: {}\n",
+            "**{title}** *(S · bug)* Found by GitHub Dependabot on {REPO} (alert #{}, {}).{summary_part} Fixed in {}. Update the dependency in {}.{url_part} {RULE}\nAlert key: {dedupe_key}\nFiles: {}\n",
             alert.number,
             alert.manifest_path,
             alert.fixed,

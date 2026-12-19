@@ -6,6 +6,7 @@ use prw_pr::picture::{Picture, Thread};
 use prw_store::keep;
 use prw_store::story::Story;
 use prw_types::failure::Failure;
+use prw_types::outside::Outside;
 use std::fmt::Write as _;
 
 use prw_pr::items::{ItemRow, PrItem};
@@ -124,7 +125,7 @@ impl Open {
                     say.id,
                     say.who(),
                     say.at,
-                    Self::fold(&say.text)
+                    Outside::wrap("PR comment", Some(say.who()), &Self::fold(&say.text))
                 )
             })
     }
@@ -145,7 +146,11 @@ impl Open {
             thread.at,
             thread.path,
             thread.line,
-            Self::fold(&thread.body)
+            Outside::wrap(
+                "PR comment",
+                Some(Self::author(thread)),
+                &Self::fold(&thread.body)
+            )
         );
         for later in Self::later(thread) {
             let _ = write!(line, "; then {later}");
@@ -163,7 +168,10 @@ impl Open {
     }
 
     pub fn work(&self, ctx: &Ctx, key: &str, picture: &Picture, folder: Option<&str>) -> String {
-        let mut text = format!("PR Watch: {key} ({}) has work for you.", picture.title);
+        let mut text = format!(
+            "PR Watch: {key} ({}) has work for you.",
+            Outside::wrap("PR title", None, &picture.title)
+        );
         if let Some(folder) = folder {
             let _ = write!(text, " Work in {folder}.");
         }
@@ -249,7 +257,7 @@ impl Open {
         let comments: Vec<String> = picture.threads.iter().map(Self::comment).collect();
         format!(
             "PR Watch: {key} ({}) is MERGED. A teammate commented after the merge: {}. Ask your user first: the PR is merged, change nothing before they answer.",
-            picture.title,
+            Outside::wrap("PR title", None, &picture.title),
             comments.join("; ")
         )
     }

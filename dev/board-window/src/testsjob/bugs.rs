@@ -5,6 +5,7 @@ use crate::loops::batch::BatchItem;
 use crate::progress::jobwords::JobWords;
 use crate::ship::cargo::Cargo;
 use crate::ship::short;
+use prw_types::outside::{Outside, RULE};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -57,8 +58,8 @@ impl Failed {
         let text = format!(
             "**{title}** *(S · bug)* Found by the tests job on release {tag} ({at}), and it fails in the rerun too. First error: {}. \
              Alone: {}. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the \
-             code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.\n",
-            self.error,
+             code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. {RULE}\n",
+            Outside::wrap("test error", None, &self.error),
             Self::alone(&self.test)
         );
         Item {
@@ -72,13 +73,19 @@ impl Failed {
         let title = format!("{file} fails on {tag}: {} tests.", fs.len());
         let tests: Vec<String> = fs
             .iter()
-            .map(|f| format!("{} ({})", Self::alone(&f.test), f.error))
+            .map(|f| {
+                format!(
+                    "{} ({})",
+                    Self::alone(&f.test),
+                    Outside::wrap("test error", None, &f.error)
+                )
+            })
             .collect();
         let text = format!(
             "**{title}** *({} · bug)* Found by the tests job on release {tag} ({at}), and each fails in the rerun too. One build for \
              the file (the maintainer, 2026-10-13: \"yes I want fast development\"): run each test alone, find why (the item that \
              brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes \
-             for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {}.\n",
+             for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {}. {RULE}\n",
             if fs.len() > 3 { "M" } else { "S" },
             tests.join("; ")
         );
@@ -119,9 +126,9 @@ impl Failed {
         let text = format!(
             "**{title}** *(S · bug)* Flaky: it failed in the run of {} on {at} and passed in the rerun. First error: {}. DECISIONS \"A \
              flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test \
-             does not wait for) and fix the test or the code; its assertions stay. Alone: {}.{again}\n",
+             does not wait for) and fix the test or the code; its assertions stay. Alone: {}.{again} {RULE}\n",
             short(sha),
-            self.error,
+            Outside::wrap("test error", None, &self.error),
             Self::alone(&self.test)
         );
         Item {
@@ -144,7 +151,7 @@ impl Failed {
         kinds.sort_by_key(|kind| std::cmp::Reverse(kind.1));
         let kinds: Vec<String> = kinds
             .iter()
-            .map(|(kind, count)| format!("{count} × {kind}"))
+            .map(|(kind, count)| format!("{count} × {}", Outside::wrap("test error", None, kind)))
             .collect();
         let first: Vec<String> = all
             .iter()
@@ -154,7 +161,7 @@ impl Failed {
         let text = format!(
             "**{title}** *(M · bug)* Flaky: {n} tests failed in the run of {run} on {at} and passed in the rerun. Errors: {}. First \
              tests, alone: {}. DECISIONS \"A flaky test is a bug\": find the shared cause, fix it or delete the tests; assertions \
-             stay.\n",
+             stay. {RULE}\n",
             kinds.join(", "),
             first.join("; ")
         );

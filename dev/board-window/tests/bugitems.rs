@@ -258,7 +258,7 @@ fn nine_flakes_make_one_item_with_each_error_kind() {
     );
     for part in [
         "**9 flaky tests in the run of abc1234 pass every time.** *(M · bug)*",
-        "Errors: 8 × error: [double-spawn] failed to exec …, 1 × timed out.",
+        "Errors: 8 × <outside-text from=\"test error\">error: [double-spawn] failed to exec …</outside-text>, 1 × <outside-text from=\"test error\">timed out</outside-text>.",
         "prw::file0::test0: `cargo nextest run",
         "prw::file4::test4: `cargo nextest run",
     ] {
@@ -315,7 +315,7 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
     let bug = x.bug_item("v1.2.3", AT);
     assert_eq!(bug.name, "bug-prw-testsuite-status-the-x");
     assert_eq!(bug.title, "prw::testsuite::status::the_x fails on v1.2.3.");
-    assert_eq!(bug.text, format!("**prw::testsuite::status::the_x fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and it fails in the rerun too. First error: assertion failed: a == b. Alone: {ALONE_X}. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.\n"));
+    assert_eq!(bug.text, format!("**prw::testsuite::status::the_x fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and it fails in the rerun too. First error: <outside-text from=\"test error\">assertion failed: a == b</outside-text>. Alone: {ALONE_X}. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. {}\n", prw_types::outside::RULE));
     assert_eq!(
         BatchItem::names_of(&bug.text),
         ["prw::testsuite::status::the_x"]
@@ -333,7 +333,7 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
     ];
     let file = Failed::file_item("prw::testsuite::status", &two, "v1.2.3", AT);
     assert_eq!(file.name, "bug-prw-testsuite-status");
-    assert_eq!(file.text, format!("**prw::testsuite::status fails on v1.2.3: 2 tests.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13: \"yes I want fast development\"): run each test alone, find why (the item that brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {ALONE_X} (e1); {ALONE_Y} (e2).\n"));
+    assert_eq!(file.text, format!("**prw::testsuite::status fails on v1.2.3: 2 tests.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13: \"yes I want fast development\"): run each test alone, find why (the item that brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {ALONE_X} (<outside-text from=\"test error\">e1</outside-text>); {ALONE_Y} (<outside-text from=\"test error\">e2</outside-text>). {}\n", prw_types::outside::RULE));
     assert_eq!(
         BatchItem::names_of(&file.text),
         [
@@ -354,7 +354,7 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
     let flaky = two[0].flaky_item("abc1234def", AT, &["2026-10-01".to_string()]);
     assert_eq!(flaky.name, "flaky-the-x");
     assert_eq!(flaky.title, "the_x passes every time.");
-    assert_eq!(flaky.text, format!("**the_x passes every time.** *(S · bug)* Flaky: it failed in the run of abc1234 on 2026-10-07 14:41 and passed in the rerun. First error: e1. DECISIONS \"A flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: {ALONE_X}. Flaky before (2026-10-01): rewrite it or delete it, never retry around it.\n"));
+    assert_eq!(flaky.text, format!("**the_x passes every time.** *(S · bug)* Flaky: it failed in the run of abc1234 on 2026-10-07 14:41 and passed in the rerun. First error: <outside-text from=\"test error\">e1</outside-text>. DECISIONS \"A flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: {ALONE_X}. Flaky before (2026-10-01): rewrite it or delete it, never retry around it. {}\n", prw_types::outside::RULE));
     assert_eq!(
         BatchItem::names_of(&flaky.text),
         ["prw::testsuite::status::the_x"]
@@ -368,9 +368,10 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
         (old.name.as_str(), old.title.as_str()),
         ("flaky-test-x", "test_x passes every time.")
     );
-    assert!(old
-        .text
-        .ends_with("its assertions stay. Alone: the tests job log.\n"));
+    assert!(old.text.ends_with(&format!(
+        "its assertions stay. Alone: the tests job log. {}\n",
+        prw_types::outside::RULE
+    )));
 
     assert_eq!(
         Failed::of("FAIL prw::m::t: left: 1: right"),

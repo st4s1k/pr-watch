@@ -72,3 +72,7 @@ pub use instructionserror::InstructionsError;
 pub use messengererror::MessengerError;
 pub use session::{register, Session, SessionEvent};
 pub use sessionkey::SessionKey;
+
+#[cfg(test)]
+#[path = "tests/outside.rs"]
+mod outside_tests;

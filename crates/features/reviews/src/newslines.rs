@@ -1,4 +1,5 @@
 use prw_pr::picture::Told;
+use prw_types::outside::Outside;
 use std::fmt::Write as _;
 
 const MOST: usize = 10;
@@ -32,7 +33,12 @@ impl NewsLines<'_> {
         let threads = told.resolved.iter().map(|one| {
             let first = one.text.lines().next().unwrap_or("");
             let first: String = first.chars().take(80).collect();
-            format!("new: {}, resolved thread, \"{first}\", {}", one.by, one.url)
+            format!(
+                "new: {}, resolved thread, {}, {}",
+                one.by,
+                Outside::wrap("PR comment", Some(&one.by), &first),
+                one.url
+            )
         });
         let all: Vec<String> = words.chain(threads).collect();
         let mut out = format!(

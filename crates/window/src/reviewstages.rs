@@ -1,5 +1,5 @@
 use crate::reviewrow::ReviewRowView;
-use crate::reviews::{ReviewCard, ReviewRow, RowKind};
+use crate::reviews::{ReviewCard, ReviewRow, ReviewStage, RowKind, StageAt};
 use eframe::egui::{Frame, Margin, RichText, Stroke, Ui};
 use prw_ui::controls;
 use prw_ui::theme::{self, Tone};
@@ -73,7 +73,34 @@ impl ReviewStages<'_> {
             });
     }
 
-    fn stages(&self) -> (&'static str, [StageState; 4]) {
+    fn stages(&self) -> (&str, [StageState; 4]) {
+        if let Some(stage) = &self.card.stage {
+            return Self::from_card(stage);
+        }
+        self.fallback_stages()
+    }
+
+    fn from_card(stage: &ReviewStage) -> (&str, [StageState; 4]) {
+        let verdict = if stage.verdict.is_empty() {
+            "Approved"
+        } else {
+            stage.verdict.as_str()
+        };
+        let active = if stage.done {
+            StageState::Done
+        } else {
+            StageState::Active(stage.tone.tone(), stage.live)
+        };
+        let states = match stage.at {
+            StageAt::Queued => [active, StageState::Wait, StageState::Wait, StageState::Wait],
+            StageAt::Review => [StageState::Done, active, StageState::Wait, StageState::Wait],
+            StageAt::Verdict => [StageState::Done, StageState::Done, active, StageState::Wait],
+            StageAt::Merge => [StageState::Done, StageState::Done, StageState::Done, active],
+        };
+        (verdict, states)
+    }
+
+    fn fallback_stages(&self) -> (&'static str, [StageState; 4]) {
         let tag = self.row.tag.as_ref().map_or("", |t| t.words.as_str());
         let changes_asked =
             self.row.mark == RowKind::Fix || !self.card.gone.is_empty() || tag.contains("Changes");
@@ -82,10 +109,10 @@ impl ReviewStages<'_> {
                 tag,
                 "Ready to approve" | "Ready" | "Approved" | "All handled" | "Nothing found"
             ) || self.card.approve.is_some());
-        let verdict = if approved {
-            "Approved"
-        } else {
+        let verdict = if changes_asked {
             "Changes asked"
+        } else {
+            "Approved"
         };
         let states = if self.card.run.is_some() || self.row.mark == RowKind::Run {
             [
@@ -113,16 +140,18 @@ impl ReviewStages<'_> {
                 verdict_state,
                 StageState::Wait,
             ]
-        } else if self.row.mark == RowKind::Fix
-            || !self.card.stops.is_empty()
-            || !self.card.pills.is_empty()
-            || !self.card.line.is_empty()
-            || tag.contains("Changes")
-        {
+        } else if changes_asked {
             [
                 StageState::Done,
                 StageState::Done,
                 StageState::Active(Tone::Red, false),
+                StageState::Wait,
+            ]
+        } else if matches!(tag, "New commits" | "Asked again" | "Stopped") {
+            [
+                StageState::Done,
+                StageState::Active(Tone::Amber, false),
+                StageState::Wait,
                 StageState::Wait,
             ]
         } else {

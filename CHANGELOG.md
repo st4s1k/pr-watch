@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that found nothing no longer shows "Changes asked" in red after a new push
+
+- **Fixed** A teammate's PR reviewed clean no longer shows "Changes asked" in red on the stage bar after a new push.
+  The server now sets each review card's stage from its result. The window draws that stage instead of guessing from the card's text.
+
 ### Messages typed into a session's terminal arrive as plain text
 
 - **Fixed** Messages PR Watch types into a session now arrive as plain text.

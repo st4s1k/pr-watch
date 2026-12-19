@@ -753,3 +753,52 @@ fn stopped_twice_shows_both_reasons() {
     let shown = card(&one, "me");
     assert_eq!(shown["stops"], json!(notes.stops));
 }
+
+#[test]
+fn stage_follows_the_review_result_and_never_turns_red_after_nothing_found() {
+    let mut clean_push = pr("author");
+    clean_push["tag"] = json!({"words": "New commits", "tone": "amber"});
+    clean_push["past"] = json!({"at": clock::stamp(now() - 3600), "head": "3f9c2a1"});
+    clean_push["readyAt"] = json!(clock::stamp(now() - 3600));
+    let shown = card(&clean_push, "author");
+    assert_eq!(
+        shown["stage"],
+        json!({"at": "review", "verdict": "Approved", "tone": "amber", "live": false, "done": false}),
+        "nothing found followed by a new push waits for review, never red Changes asked"
+    );
+
+    let mut findings = pr("author");
+    findings["tag"] = json!({"words": "New commits", "tone": "amber"});
+    findings["past"] = json!({"at": clock::stamp(now() - 3600), "head": "3f9c2a1"});
+    findings["myOpenThreads"] = json!(2);
+    let shown = card(&findings, "author");
+    assert_eq!(
+        shown["stage"],
+        json!({"at": "verdict", "verdict": "Changes asked", "tone": "red", "live": false, "done": false}),
+        "open findings keep the stage red on Changes asked"
+    );
+
+    let ready = card(&pr("ready"), "ready");
+    assert_eq!(
+        ready["stage"],
+        json!({"at": "verdict", "verdict": "Approved", "tone": "green", "live": false, "done": false})
+    );
+
+    let approved = ReviewCard::of(&pr("author"), &answer(), "approved", IDLE, now());
+    assert_eq!(
+        approved["stage"],
+        json!({"at": "verdict", "verdict": "Approved", "tone": "green", "live": false, "done": true})
+    );
+
+    let live = ReviewCard::of(&running(), &answer(), "in_review", RUNNING, now());
+    assert_eq!(
+        live["stage"],
+        json!({"at": "review", "verdict": "Approved", "tone": "blue", "live": true, "done": false})
+    );
+
+    let queued = card(&pr("queued"), "queued");
+    assert_eq!(
+        queued["stage"],
+        json!({"at": "queued", "verdict": "Approved", "tone": "amber", "live": false, "done": false})
+    );
+}

@@ -1567,3 +1567,82 @@ fn review_detail_shows_others_pr_stages_open_blockers_and_collapsed_secondary_fo
         );
     }
 }
+
+#[test]
+fn a_new_push_after_a_review_that_found_nothing_never_shows_changes_asked() {
+    let found_nothing = Reviews::parse(
+        r#"{"band":{"bands":[{"name":"in_review","title":"In review","count":1,"rows":[
+            {"key":"shop#41","repo":"shop","number":41,"title":"Show the delivery date",
+             "author":"lena","mark":"idle","tag":{"words":"New commits","tone":"amber"},
+             "card":{"line":[{"words":"Nothing found","tone":"green"},{"words":"3f9c2a1"}]}}
+        ]}]}}"#,
+    )
+    .unwrap();
+    let (prw, _) = Watching::new();
+    let mut harness = reviews_window(
+        "reviews-new-push-after-nothing-found.json",
+        prw.review_answers(vec![Ok(found_nothing.clone()), Ok(found_nothing)]),
+    );
+    harness.run_steps(4);
+    open_detail(&mut harness, "shop#41");
+    let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+    let said: Vec<String> = harness
+        .query_all_by_label_contains("Changes")
+        .filter(|n| detail.contains_rect(n.rect()))
+        .map(|n| {
+            let node = n.accesskit_node();
+            node.label().or_else(|| node.value()).unwrap_or_default()
+        })
+        .collect();
+    assert!(
+        said.is_empty(),
+        "the last review found nothing and no one asked for changes: {said:?}"
+    );
+}
+
+#[test]
+fn review_detail_draws_the_servers_stage_for_findings_and_clean_new_commits() {
+    let world = Reviews::parse(
+        r#"{"band":{"bands":[{"name":"in_review","title":"In review","count":2,"rows":[
+            {"key":"shop#41","repo":"shop","number":41,"title":"Show the delivery date",
+             "author":"lena","mark":"idle","tag":{"words":"New commits","tone":"amber"},
+             "card":{"line":[{"words":"Nothing found","tone":"green"},{"words":"3f9c2a1"}],
+                     "stage":{"at":"review","verdict":"Approved","tone":"amber","live":false,"done":false}}},
+            {"key":"shop#42","repo":"shop","number":42,"title":"Check the shipping fee",
+             "author":"omar","mark":"idle","tag":{"words":"New commits","tone":"amber"},
+             "card":{"line":[{"words":"2 findings","tone":"amber"},{"words":"7a1b2c3"}],
+                     "stage":{"at":"verdict","verdict":"Changes asked","tone":"red","live":false,"done":false}}}
+        ]}]}}"#,
+    )
+    .unwrap();
+    let (prw, _) = Watching::new();
+    let mut harness = reviews_window(
+        "reviews-server-stage.json",
+        prw.review_answers(vec![Ok(world.clone()), Ok(world)]),
+    );
+    harness.run_steps(4);
+
+    open_detail(&mut harness, "shop#41");
+    let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+    assert!(
+        !harness
+            .query_all_by_label_contains("Changes")
+            .any(|n| detail.contains_rect(n.rect())),
+        "clean review followed by new commits must not show Changes asked"
+    );
+    assert!(
+        harness
+            .query_all_by_label("Approved")
+            .any(|n| detail.contains_rect(n.rect())),
+        "clean review followed by new commits keeps Approved as the verdict stage"
+    );
+
+    open_detail(&mut harness, "shop#42");
+    let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+    assert!(
+        harness
+            .query_all_by_label("Changes asked")
+            .any(|n| detail.contains_rect(n.rect())),
+        "review with findings still shows Changes asked"
+    );
+}

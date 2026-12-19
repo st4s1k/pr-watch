@@ -262,6 +262,32 @@ pub struct CardRun {
     pub run: Run,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StageAt {
+    Review,
+    Verdict,
+    Merge,
+    #[default]
+    #[serde(other)]
+    Queued,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct ReviewStage {
+    #[serde(deserialize_with = "null_default")]
+    pub at: StageAt,
+    #[serde(deserialize_with = "null_default")]
+    pub verdict: String,
+    #[serde(deserialize_with = "null_default")]
+    pub tone: CardTone,
+    #[serde(deserialize_with = "null_default")]
+    pub live: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub done: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct ReviewCard {
@@ -291,6 +317,7 @@ pub struct ReviewCard {
     pub auto_review: Option<AutoReviewLine>,
     #[serde(rename = "mergeAfter")]
     pub merge_after: Option<BlockedLine>,
+    pub stage: Option<ReviewStage>,
 }
 
 impl ReviewCard {

@@ -37,6 +37,59 @@ impl Outcome {
     }
 }
 
+struct Stage {
+    at: &'static str,
+    verdict: &'static str,
+    tone: &'static str,
+    live: bool,
+    done: bool,
+}
+
+impl Stage {
+    fn active(at: &'static str, verdict: &'static str, tone: &'static str) -> Value {
+        Self {
+            at,
+            verdict,
+            tone,
+            live: false,
+            done: false,
+        }
+        .json()
+    }
+
+    fn live() -> Value {
+        Self {
+            at: "review",
+            verdict: "Approved",
+            tone: "blue",
+            live: true,
+            done: false,
+        }
+        .json()
+    }
+
+    fn done() -> Value {
+        Self {
+            at: "verdict",
+            verdict: "Approved",
+            tone: "green",
+            live: false,
+            done: true,
+        }
+        .json()
+    }
+
+    fn json(self) -> Value {
+        json!({
+            "at": self.at,
+            "verdict": self.verdict,
+            "tone": self.tone,
+            "live": self.live,
+            "done": self.done,
+        })
+    }
+}
+
 fn item(words: impl Into<String>, tone: &str, tip: impl Into<String>) -> Value {
     json!({"words": words.into(), "tone": tone, "tip": tip.into()})
 }
@@ -85,15 +138,19 @@ impl<'a> ReviewCard<'a> {
                 "did": Value::Null, "go": go.go(), "resume": Value::Null, "queued": Value::Null,
                 "quiet": Value::Null, "stamp": go.stamp(), "stops": [], "autoReview": pr["autoReview"],
                 "mergeAfter": pr["mergeAfter"],
+                "stage": Stage::active("queued", "Approved", "amber"),
             });
         }
         let (pills, more) = card.pills();
+        let queued = go.queued();
+        let stage = card.stage(&queued);
         json!({
             "pills": pills, "more": more, "notes": card.notes(), "line": card.line(),
             "session": card.session(), "gone": card.gone(), "approve": card.approve(), "run": card.run(),
             "did": card.did(),
-            "go": go.go(), "resume": go.resume(), "queued": go.queued(), "quiet": go.quiet(), "stamp": go.stamp(),
+            "go": go.go(), "resume": go.resume(), "queued": queued, "quiet": go.quiet(), "stamp": go.stamp(),
             "stops": pr["stops"], "autoReview": pr["autoReview"], "mergeAfter": pr["mergeAfter"],
+            "stage": stage,
         })
     }
 
@@ -291,6 +348,38 @@ impl<'a> ReviewCard<'a> {
             tone: "green",
             words: words.to_string(),
         })
+    }
+
+    fn stage(&self, queued: &Value) -> Value {
+        let pr = self.pr;
+        let tag = text(&pr["tag"]["words"]);
+        if self.runs.shown || matches!(tag, "Reviewing" | "Asks you") {
+            return Stage::live();
+        }
+        if !queued.is_null() || tag == "Queued" {
+            return Stage::active("queued", "Approved", "amber");
+        }
+        let dropped = !text(&pr["approvalDropped"]).is_empty();
+        if !dropped && (self.band == "approved" || tag == "Approved") {
+            return Stage::done();
+        }
+        if !dropped && tag == "Ready to approve" {
+            return Stage::active("verdict", "Approved", "green");
+        }
+        let changes_asked = dropped
+            || tag == "Changes asked"
+            || pr["reviewDecision"] == "CHANGES_REQUESTED"
+            || self.result().is_some_and(|outcome| outcome.tone != "green");
+        if changes_asked {
+            return Stage::active("verdict", "Changes asked", "red");
+        }
+        if matches!(tag, "Ready" | "All handled" | "Nothing found") || !self.approve().is_null() {
+            return Stage::active("verdict", "Approved", "green");
+        }
+        if matches!(tag, "New commits" | "Asked again" | "Stopped") {
+            return Stage::active("review", "Approved", "amber");
+        }
+        Stage::active("queued", "Approved", "amber")
     }
 
     fn line(&self) -> Vec<Value> {

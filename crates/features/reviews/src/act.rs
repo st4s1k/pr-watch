@@ -291,6 +291,7 @@ impl Act {
                 keep::Keep::on(ctx.conn).note_del(NOT_STARTED, &key)?;
             }
         }
+        let paused = ReviewPass::keys_in(ctx, "paused")?;
         for key in open {
             if !Self::reviewable_for(ctx, &key, include_mine) {
                 continue;
@@ -298,7 +299,7 @@ impl Act {
             let pr = PullRequest::load(ctx, &key)?;
             let in_review = pr.is_in_review() && pr.kept().job.starts_with("review-");
             let picture = ctx.picture(&key)?;
-            let free = picture.mine && !close.at_work(ctx, &key)?;
+            let free = picture.mine && !close.at_work(ctx, &key, &paused)?;
             let waiting = !picture.reviewed() && if picture.mine { free } else { pr.is_waiting() };
             let marked = free && Self::text_or_sources_changed(ctx, &key);
             if !in_review && !waiting && !marked {

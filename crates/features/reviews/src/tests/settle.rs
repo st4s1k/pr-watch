@@ -454,6 +454,7 @@ mod paused {
     use prw_store::check::{AutoBranch, AutoWork, FailedRepo, Round};
     use prw_store::door::Call;
     use prw_store::pass::PassEvent;
+    use prw_types::loads::{Load, Loads};
 
     const ID: &str = "orders-301-review";
 
@@ -520,6 +521,50 @@ mod paused {
         );
         assert!(Entry::get(&w.conn, KEY).unwrap().is_none());
         assert_eq!(Hold::kept(&w.conn, KEY).unwrap(), Vec::<Hold>::new());
+    }
+
+    fn open_mine(w: &mut World, prs: usize) {
+        for number in 0..prs {
+            let key = format!("orders#{}", 400 + number);
+            for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+                Call {
+                    tbl: "pr",
+                    key: &key,
+                    event,
+                    by,
+                    version: None,
+                    why: Some(event),
+                    job_kind: None,
+                }
+                .send(&mut w.conn, &w.reg, NOW)
+                .unwrap();
+            }
+            w.picture(&Picture {
+                key: key.clone(),
+                head: "abc1230".parse().ok(),
+                mine: true,
+                ..Picture::default()
+            });
+        }
+    }
+
+    fn pass_state_lists_over(prs: usize) -> usize {
+        let mut w = World::new(&format!("paused-lists-{prs}"));
+        open_mine(&mut w, prs);
+        Loads::reset();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let close = Close::of(state_dir, sessions, programs);
+            let hung = crate::hung::Hung::of(state_dir, sessions, programs);
+            Act::discover(ctx, state_dir, &close, &hung, true).unwrap();
+        });
+        Loads::count(Load::PassStates)
+    }
+
+    #[test]
+    fn a_round_lists_the_pass_states_once_whatever_the_number_of_prs() {
+        let few = pass_state_lists_over(3);
+        let many = pass_state_lists_over(12);
+        assert_eq!(many, few);
     }
 
     #[test]

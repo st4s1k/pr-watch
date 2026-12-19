@@ -208,12 +208,11 @@ impl<'a> Close<'a> {
         })
     }
 
-    pub fn at_work(&self, ctx: &Ctx, key: &str) -> Result<bool, Failure> {
-        let paused = ReviewPass::keys_in(ctx, "paused")?;
+    pub fn at_work(&self, ctx: &Ctx, key: &str, paused: &[String]) -> Result<bool, Failure> {
         Ok(self
             .holders(ctx, key)?
             .iter()
-            .any(|holder| holder.at_work() && holder.takes_worker(&paused, key)))
+            .any(|holder| holder.at_work() && holder.takes_worker(paused, key)))
     }
 
     pub fn holder(&self, ctx: &Ctx, key: &str) -> Result<Option<Holder>, Failure> {

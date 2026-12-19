@@ -16,6 +16,7 @@ use prw_store::registry::Registry;
 use prw_store::shell::{Shell, ShellError};
 use prw_store::store::Db;
 use prw_types::failure::{refused, stale, Failure};
+use prw_types::loads::{Load, Loads};
 
 use crate::claim::Claim;
 use crate::closes::Close;
@@ -85,6 +86,7 @@ impl<'a> ReviewPass<'a> {
     }
 
     pub fn keys_in(ctx: &Ctx, state: &str) -> Result<Vec<String>, Failure> {
+        Loads::note(Load::PassStates);
         Ok(door::KeyState::list(ctx.conn, ctx.reg, Some(PASS))?
             .into_iter()
             .filter(|kept| kept.state == state)

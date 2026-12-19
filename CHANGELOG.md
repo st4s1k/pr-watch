@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Review discovery reads the paused reviews once, not once per PR
+
+- **Fixed** Looking for PRs to review, a check read the list of paused reviews again for every PR, so the work grew with the square of the number of PRs. Now it reads the list once per check. A check with many PRs uses less CPU.
+
 ### A ticket's rows are read in one read transaction
 
 - **Fixed** Each ticket step and each PR of a ticket was read from the database on its own, taking the database's read lock every time, about a quarter of the Jira step's reads with many PRs. Now the rows of all tickets, and the PRs of all tickets, are read in one go. A check with many PRs uses less CPU.

@@ -47,6 +47,25 @@ mod parts {
     }
 
     #[test]
+    fn a_working_review_session_is_at_work_unless_its_pr_is_in_the_paused_list_given() {
+        for (paused, at_work) in [(vec![], true), (vec![KEY.to_string()], false)] {
+            let mut w = World::new("at-work");
+            w.picture(&Picture {
+                key: KEY.into(),
+                ..Picture::default()
+            });
+            w.live(ID, Kind::Review, "working", NOW - 30);
+            attached(&mut w, false);
+            let found = w.ctx(|state_dir, sessions, programs, ctx| {
+                Close::of(state_dir, sessions, programs)
+                    .at_work(ctx, KEY, &paused)
+                    .unwrap()
+            });
+            assert_eq!(found, at_work, "{paused:?}");
+        }
+    }
+
+    #[test]
     fn an_older_idle_review_is_closed_once_and_the_log_says_it_was_replaced() {
         let mut w = World::new("replace");
         w.live(ID, Kind::Review, "idle", NOW - 300);

@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use prw_core::log::OrLog;
 use serde_json::json;
 use tokio::io::{split, AsyncWriteExt};
 use tokio::sync::mpsc::{channel, Sender};
@@ -275,9 +276,7 @@ impl<'a> Host<'a> {
     }
 
     fn meta_path(&self, id: &str) -> std::path::PathBuf {
-        Endpoint::new(self.state)
-            .folder()
-            .join(format!("{id}.meta.json"))
+        Endpoint::new(self.state).meta(id)
     }
 
     fn write_meta(&self, id: &str, child_pid: Option<u32>) {
@@ -285,7 +284,6 @@ impl<'a> Host<'a> {
         let host_pid = std::process::id();
         let pid = child_pid.unwrap_or(host_pid);
         let body = json!({"name": id, "pid": pid, "host_pid": host_pid}).to_string();
-        use prw_core::log::OrLog;
         prw_core::safefile::SafeFile::write(&path, body.as_bytes()).or_log("session meta");
     }
 

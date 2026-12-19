@@ -291,8 +291,7 @@ fn fallback_swap_replaces_app_and_restores_old_if_second_step_fails() {
 
     let missing_fresh = root.join("gone.app");
     let err = AppSwap::swap_in_with(&app, &missing_fresh, &old, |_, _| Ok(Exchange::Unsupported))
-        .err()
-        .expect("missing fresh fails second step");
+        .unwrap_err();
     assert_eq!(err.step, "swap");
     assert_eq!(fs::read_to_string(app.join("v")).unwrap(), "new");
     let _ = fs::remove_dir_all(&root);

@@ -255,7 +255,14 @@ impl AppSwap<'_> {
     }
 
     fn swap_in(target: &Path, fresh: &Path, old: &Path) -> Result<(), Refusal> {
-        Self::swap_in_with(target, fresh, old, Self::exchange_dirs)
+        #[cfg(unix)]
+        {
+            Self::swap_in_with(target, fresh, old, Self::exchange_dirs)
+        }
+        #[cfg(not(unix))]
+        {
+            Self::swap_in_with(target, fresh, old, |_, _| Ok(Exchange::Unsupported))
+        }
     }
 
     fn swap_in_with(
@@ -276,6 +283,7 @@ impl AppSwap<'_> {
             return Ok(());
         }
         match exchange(target, fresh).map_err(not_changed)? {
+            #[cfg(unix)]
             Exchange::Swapped => {
                 let _ = fs::rename(fresh, old);
                 Ok(())
@@ -309,14 +317,10 @@ impl AppSwap<'_> {
             Err(err) => Err(std::io::Error::from(err)),
         }
     }
-
-    #[cfg(not(unix))]
-    fn exchange_dirs(_target: &Path, _fresh: &Path) -> Result<Exchange, std::io::Error> {
-        Ok(Exchange::Unsupported)
-    }
 }
 
 enum Exchange {
+    #[cfg(unix)]
     Swapped,
     Unsupported,
 }

@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Every saved file goes through one safe save, and an update swaps the app in one step
+
+- **Fixed** A sudden stop during a save or an update no longer leaves a half-written file or a missing app.
+- **Changed** Every state file now writes through one safe save that syncs to disk, cleans up temp files, and renames last.
+- **Fixed** Two settings changes at the same moment now lock `config.json` so neither change is lost.
+- **Changed** App updates on macOS and Linux now swap the app bundle in one system call, and fall back to two renames when unsupported.
+- **Fixed** Forgetting a stopped session now removes its `.meta.json` file beside its `.sock` marker.
+
 ### A PR's text says when its diff could not be read, never leaves it out
 
 - **Fixed** When GitHub refused the diff of a large PR, the text a review session got had no diff part and no note, so the session took the PR for one without a diff. Now the text says the diff was not read, gives the reason, and names the command that reads one changed file.

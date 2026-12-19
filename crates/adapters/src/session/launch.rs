@@ -202,7 +202,7 @@ impl<'a> Launch<'a> {
 
     fn clean_timed_out(&self, id: &SessionId, host_pid: u32) {
         let endpoint = Endpoint::new(self.state);
-        let meta_path = endpoint.folder().join(format!("{}.meta.json", id.as_str()));
+        let meta_path = endpoint.meta(id.as_str());
         if let Ok(text) = std::fs::read_to_string(&meta_path) {
             if let Ok(meta) = serde_json::from_str::<serde_json::Value>(&text) {
                 if meta["host_pid"].as_u64() == Some(u64::from(host_pid)) {

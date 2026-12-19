@@ -2,6 +2,7 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
 
+use crate::log::OrLog;
 use prw_types::clock;
 use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
@@ -20,7 +21,6 @@ impl<'a> LastScreens<'a> {
         last["ended"] = clock::stamp(ended).into();
         last["how"] = how.into();
         let file = self.state.session_screen(id);
-        use crate::log::OrLog;
         crate::safefile::SafeFile::write(&file, last.to_string().as_bytes()).or_log("last screen");
     }
 

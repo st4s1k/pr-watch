@@ -1,6 +1,6 @@
 use prw_core::log::OrLog;
 use prw_window::layout::LayoutStore;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 type LayoutSlot = Arc<(Mutex<(Option<String>, bool)>, Condvar)>;
@@ -62,6 +62,6 @@ impl Drop for FileLayoutStore {
     }
 }
 
-fn write_atomic(file: &PathBuf, json: &str) -> std::io::Result<()> {
+fn write_atomic(file: &Path, json: &str) -> std::io::Result<()> {
     prw_core::safefile::SafeFile::write(file, json.as_bytes())
 }

@@ -21,6 +21,7 @@ pub trait Accept {
 }
 
 const SUFFIX: &str = ".sock";
+const META_SUFFIX: &str = ".meta.json";
 
 pub const SOCKET_PATH_MAX: usize = 100;
 
@@ -70,7 +71,16 @@ impl<'a> Endpoint<'a> {
         ids
     }
 
+    pub fn meta(&self, id: &str) -> PathBuf {
+        self.folder().join(format!("{id}{META_SUFFIX}"))
+    }
+
     pub fn forget(&self, id: &str) {
         let _ = std::fs::remove_file(self.marker(id));
+        let _ = std::fs::remove_file(self.meta(id));
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/endpoint.rs"]
+mod tests;

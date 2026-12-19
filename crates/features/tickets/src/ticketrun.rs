@@ -579,35 +579,7 @@ impl TicketRun<'_> {
         });
     }
 
-    pub fn build_session(&self, conn: &mut Db, key: &str) -> Result<String, Error> {
-        self.build_session_in(&Direct::on(conn), key)
-    }
-
-    pub fn build_session_in(&self, lane: &impl Lane, key: &str) -> Result<String, Error> {
-        let state_dir = self.state_dir;
-        let Some(session) = lane.read(|conn| Ticket::of(conn, key).last_session(conn))? else {
-            return Ok(format!(
-                "{key}: building; no session of PR Watch's is on it to go on"
-            ));
-        };
-        let input = self.build_input_in(lane, key, &session)?;
-        let input = input.as_str();
-        let end = End::of(state_dir, self.sessions, self.programs);
-        for live in lane.read(|conn| Ticket::of(conn, key).sessions(conn))? {
-            end.close_in(lane, &live)?;
-        }
-        if session.kind == Kind::Build {
-            Launcher::resume_only(state_dir, self.sessions, self.programs, &session.id, input)?;
-            return Ok(format!("{key}: building, session {} goes on", session.id));
-        }
-        let id = self.build_from(&session, input)?;
-        Ok(format!(
-            "{key}: building, session {id} goes on from {}",
-            session.id
-        ))
-    }
-
-    fn build_input_in(
+    pub(crate) fn build_input_in(
         &self,
         lane: &impl Lane,
         key: &str,
@@ -637,7 +609,7 @@ impl TicketRun<'_> {
         ))
     }
 
-    fn build_from(&self, plan: &Record, input: &str) -> Result<String, Error> {
+    pub(crate) fn build_from(&self, plan: &Record, input: &str) -> Result<String, Error> {
         let key = plan.key.to_string();
         let job = Job {
             kind: Kind::Build,

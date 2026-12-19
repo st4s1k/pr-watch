@@ -9,6 +9,7 @@ events!(StepEvent {
     OnIt = "on_it",
     Changes = "changes",
     BuildIt = "build_it",
+    NotBuilt = "not_built",
     Test = "test",
     Fix = "fix",
     PrOpened = "pr_opened",

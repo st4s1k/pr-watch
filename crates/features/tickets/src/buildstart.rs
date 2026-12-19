@@ -1,0 +1,141 @@
+use std::sync::Arc;
+
+use prw_core::log::{self, OrLog};
+use prw_core::session::Kind;
+use prw_core::state::State;
+use prw_core::table::Who;
+use prw_sessions::end::End;
+use prw_sessions::lane::{Direct, Lane};
+use prw_sessions::launch::Launcher;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
+use serde_json::Value;
+
+use crate::event::StepEvent;
+use crate::steps::Steps;
+use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
+use crate::Error;
+
+pub(crate) struct BuildStart<'a> {
+    pub run: &'a TicketRun<'a>,
+    pub reg: &'a Arc<Registry>,
+    pub key: &'a str,
+    pub who: Who<'static>,
+    pub version: &'a Value,
+    pub why: &'a str,
+    pub now: i64,
+}
+
+impl BuildStart<'_> {
+    pub(crate) fn start(&self, conn: &mut Db) -> Result<String, Error> {
+        self.start_in(&Direct::on(conn))
+    }
+
+    pub(crate) fn start_in(&self, lane: &impl Lane) -> Result<String, Error> {
+        let pinned = lane.read(|conn| {
+            let ticket = Ticket::of(conn, self.key);
+            if self.who == Who::You && !ticket.takes(self.reg, StepEvent::BuildIt, Who::You) {
+                let at = ticket.step().map_or("not started", |step| step.def().word);
+                return Err(Error::Refused(format!(
+                    "{} is {at}: Build it takes a plan that is ready",
+                    self.key
+                )));
+            }
+            Steps::builds(self.run.state_dir, conn, self.key)?;
+            ticket.pinned(self.version)
+        })??;
+        let (own, shared, who, why, now) = (
+            self.key.to_string(),
+            Arc::clone(self.reg),
+            self.who,
+            self.why.to_string(),
+            self.now,
+        );
+        lane.write(move |conn| {
+            if who == Who::You {
+                Ticket::of(conn, &own).move_as(conn, &shared, StepEvent::BuildIt, who, pinned, now)
+            } else {
+                Ticket::of(conn, &own)
+                    .advance(conn, &shared, StepEvent::BuildIt, &why, who, now)
+                    .map(drop)
+            }
+        })??;
+        match self.session_in(lane) {
+            Ok(said) => {
+                let (own, who, now) = (self.key.to_string(), self.who, self.now);
+                lane.write(move |conn| {
+                    crate::mirror::Mirror { key: &own, now }.built(conn, who);
+                })
+                .or_log("mirror built");
+                Ok(said)
+            }
+            Err(why) => {
+                self.move_back_not_built(lane);
+                Err(why)
+            }
+        }
+    }
+
+    fn move_back_not_built(&self, lane: &impl Lane) {
+        let (own, shared, now) = (self.key.to_string(), Arc::clone(self.reg), self.now);
+        if let Err(err) = lane.write(move |conn| {
+            let ticket = Ticket::of(conn, &own);
+            if ticket
+                .sessions(conn)
+                .iter()
+                .any(|one| one.kind == Kind::Build)
+            {
+                return;
+            }
+            if let Err(back) = ticket.advance(
+                conn,
+                &shared,
+                StepEvent::NotBuilt,
+                "build session could not start",
+                Who::App,
+                now,
+            ) {
+                log::action(&format!(
+                    "tickets: {own}: move back after failed build start refused: {back}"
+                ));
+            }
+        }) {
+            log::action(&format!(
+                "tickets: {}: move back after failed build start failed: {err}",
+                self.key
+            ));
+        }
+    }
+
+    fn session_in(&self, lane: &impl Lane) -> Result<String, Error> {
+        let state_dir = self.run.state_dir;
+        let key = self.key;
+        let Some(session) = lane.read(|conn| Ticket::of(conn, key).last_session(conn))? else {
+            return Ok(format!(
+                "{key}: building; no session of PR Watch's is on it to go on"
+            ));
+        };
+        let input = self.run.build_input_in(lane, key, &session)?;
+        let input = input.as_str();
+        let end = End::of(state_dir, self.run.sessions, self.run.programs);
+        for live in lane.read(|conn| Ticket::of(conn, key).sessions(conn))? {
+            end.close_in(lane, &live)?;
+        }
+        if session.kind == Kind::Build {
+            Launcher::resume_only(
+                state_dir,
+                self.run.sessions,
+                self.run.programs,
+                &session.id,
+                input,
+            )?;
+            return Ok(format!("{key}: building, session {} goes on", session.id));
+        }
+        let id = self.run.build_from(&session, input)?;
+        Ok(format!(
+            "{key}: building, session {id} goes on from {}",
+            session.id
+        ))
+    }
+}

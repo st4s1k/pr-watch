@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A build that cannot start leaves the ticket ready to build, and a failed restart keeps its retry
+
+- **Fixed** When Build it cannot start a build session, the ticket returns to Plan ready and keeps Build it. You can press Build it again to build from the same plan and conversation.
+- **Fixed** Build by itself leaves a ticket at Plan ready after a failed start and tries again after 10 minutes. The ticket chat shows "Building it." only after a build session starts.
+- **Fixed** When an automatic restart cannot start an ended session, PR Watch keeps its retry and tries again after 10 minutes. "Ended a second time" appears only after a restart that ran, and Resume starts at once.
+
 ### Manual after hours no longer promises a check
 
 - **Fixed** With working hours on and after-hours checks set to Manual, the panel and the cards now say "press Check now" at night, as in Manual by day. Before, they said a check would come at the next check, and the panel showed a next check time that had already passed. The morning goes back to the daytime words.

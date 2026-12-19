@@ -417,6 +417,18 @@ impl<'a> End<'a> {
             session.go_on_words()
         };
         if let Err(why) = host.restart(&session.id, words) {
+            if !matches!(why, Error::RunsAlready(_)) {
+                let id = session.id.clone();
+                if let Err(give_back) = lane
+                    .write(move |db| Record::set_restarted(db, &id, false))
+                    .and_then(|inner| inner)
+                {
+                    log::action(&format!(
+                        "{}: giving back restart retry failed: {give_back}",
+                        session.id
+                    ));
+                }
+            }
             log::action(&format!("{}: starting it again failed: {why}", session.id));
         }
         Ok(())

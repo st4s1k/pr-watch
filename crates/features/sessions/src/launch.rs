@@ -43,6 +43,14 @@ use crate::skillcheck;
 use crate::watchlog::WatchLog;
 use crate::Session;
 
+struct StartAs<'a> {
+    resumes: bool,
+    from: Option<&'a ConversationId>,
+    own: Option<&'a SessionId>,
+    named: Option<&'a str>,
+    drop_placed: bool,
+}
+
 pub(crate) struct RunArgs<'a> {
     pub(crate) job: &'a Job<'a>,
     pub(crate) session: &'a Record,
@@ -125,11 +133,29 @@ impl<'a> Launcher<'a> {
     }
 
     pub fn start(&self, job: &Job) -> Result<Started, Error> {
-        self.start_as(job, prw_guard::spec(job.kind).resumes, None, None, None)
+        self.start_as(
+            job,
+            &StartAs {
+                resumes: prw_guard::spec(job.kind).resumes,
+                from: None,
+                own: None,
+                named: None,
+                drop_placed: false,
+            },
+        )
     }
 
     pub fn start_resuming(&self, job: &Job) -> Result<Started, Error> {
-        self.start_as(job, true, None, None, None)
+        self.start_as(
+            job,
+            &StartAs {
+                resumes: true,
+                from: None,
+                own: None,
+                named: None,
+                drop_placed: false,
+            },
+        )
     }
 
     pub fn start_from(
@@ -137,7 +163,16 @@ impl<'a> Launcher<'a> {
         job: &Job,
         conversation: Option<&ConversationId>,
     ) -> Result<Started, Error> {
-        self.start_as(job, false, conversation, None, None)
+        self.start_as(
+            job,
+            &StartAs {
+                resumes: false,
+                from: conversation,
+                own: None,
+                named: None,
+                drop_placed: true,
+            },
+        )
     }
 
     pub fn start_chat(
@@ -148,36 +183,25 @@ impl<'a> Launcher<'a> {
     ) -> Result<Started, Error> {
         self.start_as(
             job,
-            false,
-            None,
-            own,
-            Some(name).filter(|name| !name.is_empty()),
+            &StartAs {
+                resumes: false,
+                from: None,
+                own,
+                named: Some(name).filter(|name| !name.is_empty()),
+                drop_placed: false,
+            },
         )
     }
 
-    fn start_as(
-        &self,
-        job: &Job,
-        resumes: bool,
-        from: Option<&ConversationId>,
-        own: Option<&SessionId>,
-        named: Option<&str>,
-    ) -> Result<Started, Error> {
+    fn start_as(&self, job: &Job, mode: &StartAs<'_>) -> Result<Started, Error> {
         let span = tracing::info_span!(target: "spans", "session.start", kind = job.kind.word(), ok = tracing::field::Empty)
             .entered();
-        let started = self.begin(job, resumes, from, own, named);
+        let started = self.begin(job, mode);
         span.record("ok", started.is_ok());
         started
     }
 
-    fn begin(
-        &self,
-        job: &Job,
-        resumes: bool,
-        from: Option<&ConversationId>,
-        own: Option<&SessionId>,
-        named: Option<&str>,
-    ) -> Result<Started, Error> {
+    fn begin(&self, job: &Job, mode: &StartAs<'_>) -> Result<Started, Error> {
         let state_dir = self.state_dir;
         let mut conn = store::open(&state_dir.db())?;
         self.end().reap(&mut conn)?;
@@ -197,17 +221,17 @@ impl<'a> Launcher<'a> {
         } else {
             pick
         };
-        let from_same = match from {
+        let from_same = match mode.from {
             Some(conv) => match Record::of_conversation(&conn, conv)? {
                 Some(existing) if existing.cli != pick.cli => None,
                 _ => Some(conv),
             },
             None => None,
         };
-        let wanted = Self::wanted_record(job, from_same, named, &pick)?;
-        let claimed = match own {
-            None => Record::claim(&mut conn, &wanted, resumes)?,
-            Some(_) => Record::claim_chat(&mut conn, &wanted, own)?,
+        let wanted = Self::wanted_record(job, from_same, mode.named, &pick)?;
+        let claimed = match mode.own {
+            None => Record::claim(&mut conn, &wanted, mode.resumes)?,
+            Some(_) => Record::claim_chat(&mut conn, &wanted, mode.own)?,
         };
         let (id, resume, placed) = match claimed {
             Claim::Has(id) => return Ok(Started::Has(id)),
@@ -256,8 +280,12 @@ impl<'a> Launcher<'a> {
             resume,
             pick: &pick,
         };
-        self.go(&mut conn, &args)
-            .map_err(|failure| self.told_with_look(failure, session.cli))?;
+        if let Err(failure) = self.go(&mut conn, &args) {
+            if mode.drop_placed && placed {
+                let _ = Record::remove(&mut conn, &session.id);
+            }
+            return Err(self.told_with_look(failure, session.cli));
+        }
         Ok(Started::Started(id))
     }
 

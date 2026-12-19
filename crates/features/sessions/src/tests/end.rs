@@ -1325,6 +1325,14 @@ fn reap_keeps_going_and_logs_once_when_restart_fails() {
             Record::get(&conn, &sid("a-fails")).unwrap().unwrap().state,
             "ended"
         );
+        assert!(
+            !Record::get(&conn, &sid("a-fails"))
+                .unwrap()
+                .unwrap()
+                .restarted,
+            "{}",
+            cli.word()
+        );
         assert_eq!(
             Record::get(&conn, &sid("b-already"))
                 .unwrap()

@@ -9,6 +9,8 @@ fn ending(restarted: Option<bool>, noted: bool) -> Ending<'static> {
         noted,
         again: true,
         parked: false,
+        failed_at: None,
+        now: 1000,
     }
 }
 
@@ -94,4 +96,24 @@ fn a_ticket_with_no_ended_session_clears_its_note_and_its_error() {
         }
     );
     assert_eq!(ending(None, false).decide(), Decision::default());
+}
+
+#[test]
+fn a_failed_restart_waits_ten_minutes_before_trying_again() {
+    let mut waiting = ending(Some(false), false);
+    waiting.failed_at = Some(500);
+    waiting.now = 500 + crate::rules::auto::RETRY_WAIT - 1;
+    assert_eq!(waiting.decide(), Decision::default());
+
+    waiting.now = 500 + crate::rules::auto::RETRY_WAIT;
+    assert_eq!(
+        waiting.decide(),
+        Decision {
+            changes: Vec::new(),
+            actions: vec![Action::StartSession {
+                key: KEY.into(),
+                start: Start::Again,
+            }],
+        }
+    );
 }

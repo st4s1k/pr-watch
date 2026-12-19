@@ -74,12 +74,12 @@ impl Handover {
 
     pub fn agy_out_until(state_dir: &StateDir, model: &str, now: i64) -> Option<i64> {
         let mut conn = store::open(&state_dir.db()).ok()?;
-        let answer = AgyAnswer::last(&mut conn, state_dir, &RealAgyUsage, clock::now()).ok()?;
+        let answer = AgyAnswer::last(&mut conn, state_dir, &RealAgyUsage, now).ok()?;
         Self::agy_groups_reset(&answer.groups, model, now)
     }
 
     pub fn agy_out(state_dir: &StateDir, model: &str) -> bool {
-        Self::agy_out_until(state_dir, model, 0).is_some()
+        Self::agy_out_until(state_dir, model, clock::now()).is_some()
     }
 
     fn exhausted(
@@ -109,7 +109,9 @@ impl Handover {
         {
             return Ok(Some(held));
         }
-        if !cli.provider().info().has_local_usage_hold() && Self::agy_out(state_dir, &chosen) {
+        if !cli.provider().info().has_local_usage_hold()
+            && Self::agy_out_until(state_dir, &chosen, now).is_some()
+        {
             return Ok(Some(format!("{} reached its usage limit", cli.name())));
         }
         Ok(None)
@@ -150,7 +152,9 @@ impl Handover {
         if cli.provider().info().has_local_usage_hold() {
             return None;
         }
-        Self::agy_out(state_dir, &chosen).then_some(out)
+        Self::agy_out_until(state_dir, &chosen, now)
+            .is_some()
+            .then_some(out)
     }
 
     pub fn starts_on(conn: &Db, state_dir: &StateDir, pick: Pick, kind: Kind, now: i64) -> Pick {

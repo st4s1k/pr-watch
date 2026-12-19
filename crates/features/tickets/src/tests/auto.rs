@@ -147,6 +147,137 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
 }
 
 #[test]
+fn build_by_itself_waits_ten_minutes_after_a_failed_start_then_builds() {
+    use prw_core::session::StartError;
+
+    let path = std::env::temp_dir().join(format!("prw-auto-build-retry-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    std::env::set_var("HOME", &path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+    let dir = StateDir::new(&path);
+    std::fs::write(
+        dir.config(),
+        json!({
+            "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
+            "tickets": {"auto_build": true}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    for event in ["plan", "written"] {
+        Call {
+            tbl: TABLE,
+            key: "PRJ-15",
+            event,
+            by: "session:PRJ-15-orders-plan",
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_000)
+        .unwrap();
+    }
+    let folder = path.join("checkout");
+    std::fs::create_dir_all(&folder).unwrap();
+    let project_name: String = folder
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let project = path.join("claude/projects").join(project_name);
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("claude-plan-15.jsonl"), "{}\n").unwrap();
+    let sid: prw_types::SessionId = "PRJ-15-orders-plan".parse().unwrap();
+    let record = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse("PRJ-15"),
+        host: Some(sid.clone()),
+        folder: folder.display().to_string(),
+        conversation: "claude-plan-15".parse().ok(),
+        ..Record::new(sid)
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    let data = json!({"rows": [{"key": "PRJ-15", "mine": true, "category": "indeterminate"}]});
+    let morning = clock::parse("2026-11-02T09:00:00Z").unwrap();
+
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let auto = Auto { state_dir: &dir };
+
+    let mut sessions_fail = MockSessions::new();
+    sessions_fail.expect_list().returning(Vec::new);
+    sessions_fail.expect_end().returning(|_| Ok(()));
+    sessions_fail
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions_fail
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("exit 1".into())));
+    let run_fail = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions_fail,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+
+    let first = auto.follow(&reg, &mut conn, &run_fail, &data, morning);
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert_eq!(Ticket::of(&conn, "PRJ-15").kept_state(), Some("plan_ready"));
+
+    let soon = auto.follow(&reg, &mut conn, &run_fail, &data, morning + 120);
+    assert!(soon.is_empty(), "{soon:?}");
+
+    let mut sessions_ok = MockSessions::new();
+    sessions_ok.expect_list().returning(Vec::new);
+    sessions_ok.expect_end().returning(|_| Ok(()));
+    sessions_ok
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions_ok
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let run_ok = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions_ok,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let later = auto.follow(&reg, &mut conn, &run_ok, &data, morning + 600);
+    assert_eq!(later.len(), 1, "{later:?}");
+    assert_eq!(Ticket::of(&conn, "PRJ-15").kept_state(), Some("build"));
+
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
 fn plan_by_itself_skips_in_progress_ticket_when_origin_has_a_branch_naming_it() {
     use prw_core::githost::MockGitHost;
 

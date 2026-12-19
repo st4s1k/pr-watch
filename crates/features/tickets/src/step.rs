@@ -113,6 +113,7 @@ const STOPPERS: &[Who] = &[Who::App, Who::Check, Who::You];
 const RESUMERS: &[Who] = &[Who::App, Who::You];
 const BACK: &[Who] = &[Who::Check, Who::You, Who::ANY_SESSION];
 
+const APP: &[Who] = &[Who::App];
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
 
 const STARTERS: &[Who] = &[Who::You, Who::App, Who::ANY_SESSION];
@@ -181,6 +182,12 @@ impl Column {
     }
 }
 
+const BUILD_LINKS: &[Link<Step>] = &[
+    link(StepEvent::Test, Step::Test, SESSION),
+    link(StepEvent::PrOpened, Step::Pr, CHECK),
+    link(StepEvent::NotBuilt, Step::PlanReady, APP).quiet(),
+];
+
 impl State for Step {
     type Event = StepEvent;
     const TABLE: &'static str = TABLE;
@@ -218,14 +225,7 @@ impl State for Step {
                     ]
                 }
             }
-            Step::Build => {
-                const {
-                    &[
-                        link(StepEvent::Test, Step::Test, SESSION),
-                        link(StepEvent::PrOpened, Step::Pr, CHECK),
-                    ]
-                }
-            }
+            Step::Build => BUILD_LINKS,
             Step::Test => {
                 const {
                     &[

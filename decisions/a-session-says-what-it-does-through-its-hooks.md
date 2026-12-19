@@ -48,3 +48,7 @@ heard, or no words for a chat). At most one such start runs per 30 seconds acros
 window is not an end: the `start` hook switches the session to the new conversation id and saves any unlogged time from
 the old conversation as owed. Why: starting from inside SessionEnd raced with the dying host, emptied the prompt, and
 left Antigravity's crashed sessions unstarted.
+Then (2026-12-19): a restart that cannot start does not spend the one automatic restart. Both the ticket check and the
+gone-host look give the retry back on failure, leaving the record ended, and the ticket check waits 10 minutes before
+trying again; Resume never waits. Why: a usage limit or a missing skill left `restarted` set with nothing started, so
+the next check reported "ended a second time" and never tried again.

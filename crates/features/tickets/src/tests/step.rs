@@ -164,3 +164,16 @@ fn the_check_may_send_pr_opened_from_hand_pr_steps() {
     assert!(may(Step::Test, Who::Session("S-test")));
     assert!(!may(Step::Build, Who::Session("S-build")));
 }
+
+#[test]
+fn not_built_moves_build_back_to_plan_ready_for_app_only() {
+    let table = table();
+    let row = table.row(Some("build"), "not_built", Who::App);
+    assert_eq!(row.map(|row| row.to), Some("plan_ready"));
+    assert!(row.is_some_and(|row| !row.drawn));
+    assert!(table.row(Some("build"), "not_built", Who::You).is_none());
+    assert!(table
+        .row(Some("build"), "not_built", Who::Session("S-build"))
+        .is_none());
+    assert!(table.row(Some("test"), "not_built", Who::App).is_none());
+}

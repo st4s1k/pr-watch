@@ -183,6 +183,277 @@ mod build_it {
         assert_eq!(ready.press("PRJ-1"), Ok(BUILDING.into()));
         assert_eq!(ready.kept("PRJ-1").unwrap().state, "build");
     }
+
+    fn plant_live_plan(
+        ready: &mut Ready,
+        key: &str,
+        sid_str: &str,
+        conv: &str,
+    ) -> std::path::PathBuf {
+        let folder = ready.path.join("checkout");
+        std::fs::create_dir_all(&folder).unwrap();
+        let project_name: String = folder
+            .to_string_lossy()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        let project = ready.path.join("claude/projects").join(project_name);
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join(format!("{conv}.jsonl")), "{}\n").unwrap();
+        let sid: prw_types::SessionId = sid_str.parse().unwrap();
+        let record = prw_sessions::record::Record {
+            kind: prw_core::session::Kind::Plan,
+            key: prw_sessions::SessionKey::parse(key),
+            host: Some(sid.clone()),
+            folder: folder.display().to_string(),
+            conversation: conv.parse().ok(),
+            ..prw_sessions::record::Record::new(sid)
+        };
+        prw_sessions::record::Record::claim(&mut ready.conn, &record, false).unwrap();
+        folder
+    }
+
+    fn plant_skill(ready: &Ready) {
+        let skill = ready.dir.session_skills().join("skills/prw-pr-implement");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    }
+
+    #[test]
+    fn failed_build_it_returns_to_plan_ready_and_second_press_builds_from_same_plan() {
+        use prw_core::session::{ClientError, Kind, StartError};
+
+        let mut ready = Ready::new("fail-then-ok", &["PRJ-31"]);
+        std::env::set_var("HOME", &ready.path);
+        std::env::set_var("CLAUDE_CONFIG_DIR", ready.path.join("claude"));
+        plant_skill(&ready);
+        plant_live_plan(&mut ready, "PRJ-31", "PRJ-31-orders-plan", "claude-plan-31");
+
+        let mut sessions = MockSessions::new();
+        sessions.expect_list().returning(Vec::new);
+        sessions.expect_end().returning(|_| Ok(()));
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+        sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Err(StartError::EndedAtOnce("exit 1".into())));
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| std::path::PathBuf::from("/fake/claude")));
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+        let first = StoryStart {
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &ready.dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
+            reg: &ready.reg,
+            now: 100,
+        }
+        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-31", &Value::Null);
+
+        let why = first.unwrap_err().to_string();
+        assert!(why.contains("exit 1"), "{why}");
+        assert_eq!(ready.kept("PRJ-31").unwrap().state, "plan_ready");
+        let chat = Chat::find_open(&ready.conn, &json!({"key": "PRJ-31"}));
+        let lines = chat
+            .map(|c| Chat::messages(&ready.conn, &c.id, 0))
+            .unwrap_or_default();
+        assert!(
+            !lines.iter().any(|m| m["text"] == "Building it."),
+            "{lines:?}"
+        );
+        let last = Ticket::of(&ready.conn, "PRJ-31")
+            .last_session(&ready.conn)
+            .unwrap();
+        assert_eq!(last.kind, Kind::Plan);
+        assert_eq!(last.id.as_str(), "PRJ-31-orders-plan");
+
+        let mut sessions_ok = MockSessions::new();
+        sessions_ok.expect_list().returning(Vec::new);
+        sessions_ok.expect_end().returning(|_| Ok(()));
+        sessions_ok
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+        sessions_ok
+            .expect_start()
+            .times(1)
+            .withf(|id, _, _, cmd| {
+                id.as_str() == "PRJ-31-build"
+                    && cmd.iter().any(|arg| arg == "--resume")
+                    && cmd.iter().any(|arg| arg == "claude-plan-31")
+            })
+            .returning(|_, _, _, _| Ok(()));
+        let second = StoryStart {
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &ready.dir,
+                sessions: &sessions_ok,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
+            reg: &ready.reg,
+            now: 200,
+        }
+        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-31", &Value::Null);
+
+        assert!(second.is_ok(), "{second:?}");
+        assert_eq!(ready.kept("PRJ-31").unwrap().state, "build");
+        let live = Ticket::of(&ready.conn, "PRJ-31").sessions(&ready.conn);
+        assert_eq!(live.len(), 1, "{live:?}");
+        assert_eq!(live[0].kind, Kind::Build);
+    }
+
+    #[test]
+    fn missing_skill_and_usage_hold_move_back_but_live_build_stays_build() {
+        use prw_core::session::ClientError;
+        use prw_sessions::record::Record;
+        use prw_types::clock;
+
+        let mut ready = Ready::new("skill-held-live", &["PRJ-32", "PRJ-33", "PRJ-34"]);
+        std::fs::write(
+            ready.dir.config(),
+            r#"{"sessions":{"cli":"claude","usage_fallback":false}}"#,
+        )
+        .unwrap();
+        std::env::set_var("HOME", &ready.path);
+        std::env::set_var("CLAUDE_CONFIG_DIR", ready.path.join("claude"));
+        std::env::set_var("PRW_RELEASE_DIR", ready.path.join("no-release"));
+        plant_live_plan(&mut ready, "PRJ-32", "PRJ-32-orders-plan", "claude-plan-32");
+
+        let mut sessions = MockSessions::new();
+        sessions.expect_list().returning(Vec::new);
+        sessions.expect_end().returning(|_| Ok(()));
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| std::path::PathBuf::from("/fake/claude")));
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+        let err = StoryStart {
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &ready.dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
+            reg: &ready.reg,
+            now: 100,
+        }
+        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-32", &Value::Null);
+        assert!(err.is_err());
+        assert_eq!(ready.kept("PRJ-32").unwrap().state, "plan_ready");
+        assert_eq!(
+            Record::get(&ready.conn, &"PRJ-32-orders-plan".parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended"
+        );
+
+        plant_skill(&ready);
+        plant_live_plan(&mut ready, "PRJ-33", "PRJ-33-orders-plan", "claude-plan-33");
+        prw_store::keep::Keep::on(&ready.conn)
+            .note_put("plan-until", "claude", &(clock::now() + 3600).to_string())
+            .unwrap();
+        let held = StoryStart {
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &ready.dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
+            reg: &ready.reg,
+            now: 100,
+        }
+        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-33", &Value::Null);
+        assert!(held.is_err());
+        assert_eq!(ready.kept("PRJ-33").unwrap().state, "plan_ready");
+        assert_eq!(
+            Record::get(&ready.conn, &"PRJ-33-orders-plan".parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended"
+        );
+        prw_store::keep::Keep::on(&ready.conn)
+            .note_del("plan-until", "claude")
+            .unwrap();
+
+        plant_live_plan(&mut ready, "PRJ-34", "PRJ-34-orders-plan", "claude-plan-34");
+        let db_path = ready.dir.db();
+        let mut sessions_race = MockSessions::new();
+        sessions_race.expect_list().returning(Vec::new);
+        sessions_race.expect_end().returning(|_| Ok(()));
+        sessions_race
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+        sessions_race
+            .expect_start()
+            .times(1)
+            .returning(move |_, _, _, _| {
+                let db = store::open(&db_path).unwrap();
+                db.write(|tx| {
+                    tx.exec(
+                        "INSERT INTO sessions (id, kind, key, pr, job, host, claude, state, since, began) VALUES ('PRJ-34-orders-build', 'build', 'PRJ-34', '', 'build', 'PRJ-34-orders-build', 'claude-build-34', 'starting', 100, 100)",
+                        [],
+                    )
+                })
+                .unwrap();
+                Err(prw_core::session::StartError::EndedAtOnce(
+                    "concurrent start".into(),
+                ))
+            });
+        let kept_build = StoryStart {
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &ready.dir,
+                sessions: &sessions_race,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
+            reg: &ready.reg,
+            now: 100,
+        }
+        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-34", &Value::Null);
+        assert!(kept_build.is_err());
+        assert_eq!(ready.kept("PRJ-34").unwrap().state, "build");
+    }
 }
 
 #[test]

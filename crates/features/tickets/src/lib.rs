@@ -7,6 +7,7 @@ mod auto;
 mod autofix;
 mod back;
 mod branches;
+mod buildstart;
 mod button;
 mod card;
 mod check;

@@ -66,11 +66,13 @@ fn a_ticket_started_by_hand_asks_whether_it_is_idle_and_starts_only_then() {
 }
 
 #[test]
-fn a_ready_plan_is_built_unless_a_claim_holds_it() {
+fn a_ready_plan_is_built_unless_a_claim_holds_it_or_a_failed_start_waits() {
     assert_eq!(
         Ready {
             key: KEY,
-            held: false
+            held: false,
+            failed_at: None,
+            now: 1000,
         }
         .decide(),
         starts(Start::Build)
@@ -78,9 +80,31 @@ fn a_ready_plan_is_built_unless_a_claim_holds_it() {
     assert_eq!(
         Ready {
             key: KEY,
-            held: true
+            held: true,
+            failed_at: None,
+            now: 1000,
         }
         .decide(),
         Decision::default()
+    );
+    assert_eq!(
+        Ready {
+            key: KEY,
+            held: false,
+            failed_at: Some(500),
+            now: 500 + RETRY_WAIT - 1,
+        }
+        .decide(),
+        Decision::default()
+    );
+    assert_eq!(
+        Ready {
+            key: KEY,
+            held: false,
+            failed_at: Some(500),
+            now: 500 + RETRY_WAIT,
+        }
+        .decide(),
+        starts(Start::Build)
     );
 }

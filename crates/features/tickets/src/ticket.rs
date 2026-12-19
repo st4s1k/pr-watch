@@ -193,7 +193,7 @@ impl Ticket {
                 Error::from(failure)
             }
         })?;
-        if event == StepEvent::BuildIt {
+        if event == StepEvent::BuildIt && matches!(who, Who::Session(_)) {
             crate::mirror::Mirror {
                 key: self.key(),
                 now,

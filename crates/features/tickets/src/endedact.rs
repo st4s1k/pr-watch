@@ -1,12 +1,14 @@
 use std::path::Path;
 
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_sessions::record::Record;
+use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
 use crate::decision::{Action, Start};
+use crate::rules::auto::FAILED_START_NOTE;
 use crate::shell::Act;
 use crate::ticketrun::TicketRun;
 use crate::Error;
@@ -21,26 +23,39 @@ pub struct EndedAct<'a> {
 impl EndedAct<'_> {
     fn again(&self, conn: &mut Db, key: &str, session: &Record) -> String {
         let has = session.has_conversation(Path::new(&session.folder));
-        let before = if has {
-            Record::set_restarted(conn, &session.id, true).map_err(Error::from)
+        let went = if has {
+            Record::set_restarted(conn, &session.id, true)
+                .map_err(Error::from)
+                .and_then(|()| match self.run.pick_up(conn, key, session) {
+                    Ok(_) => Ok(()),
+                    Err(why) => {
+                        Record::set_restarted(conn, &session.id, false)
+                            .or_log("give back restart retry");
+                        Err(why)
+                    }
+                })
         } else {
-            Ok(())
+            self.run
+                .pick_up(conn, key, session)
+                .and_then(|_| Record::set_restarted(conn, &session.id, true).map_err(Error::from))
         };
-        let went = before.and_then(|()| self.run.pick_up(conn, key, session).map(drop));
-        let kept = if has {
-            Ok(())
-        } else {
-            Record::set_restarted(conn, &session.id, true).map_err(Error::from)
-        };
-        let said = went.and(kept).map_or_else(
-            |why| format!("{key}: its session ended; starting it again failed: {why}"),
-            |()| {
+        let said = match went {
+            Ok(()) => {
+                keep::Keep::on(conn)
+                    .note_del(FAILED_START_NOTE, key)
+                    .or_log("clear failed start note");
                 format!(
                     "{key}: its session ended; started again at {}",
                     clock::stamp(self.now)
                 )
-            },
-        );
+            }
+            Err(why) => {
+                keep::Keep::on(conn)
+                    .note_put(FAILED_START_NOTE, key, &self.now.to_string())
+                    .or_log("keep failed start note");
+                format!("{key}: its session ended; starting it again failed: {why}")
+            }
+        };
         log::action(&said);
         said
     }

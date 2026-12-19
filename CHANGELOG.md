@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A reopened ticket needs a PR merged in its new round before its session can mark it done
+
+- **Fixed** When Jira sent a ticket back and its new PR was closed without a merge, its session could still mark it done because the first round's PR had merged. Now it is refused until a PR of the new round merges.
+
 ### A stopped review is no longer shown as Changes requested
 
 - **Fixed** A PR where your own PR Watch review is stopped, running or finished no longer shows "Changes requested", a Changes asked tag or a "changes requested" notice from that review alone. A real change request still does.

@@ -135,7 +135,7 @@ impl Words<'_> {
             return Ok(format!("{key}: step {word}"));
         }
         let event = if word == "done" && at.as_deref() == Some("over") {
-            if !TicketPrs::read(conn).delivered(key) {
+            if !TicketPrs::read(conn).delivered_in_round(conn, key) {
                 return Err(Error::Refused(format!(
                     "{key} is in over: no PR of it merged, so done does not apply"
                 )));

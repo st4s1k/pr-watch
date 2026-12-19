@@ -450,6 +450,7 @@ impl Record {
     }
 
     pub fn live(conn: &impl AsRx) -> Result<Vec<Record>, Error> {
+        Loads::note(Load::Live);
         conn.as_rx()
             .query_map(
                 &format!(

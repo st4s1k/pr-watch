@@ -14,6 +14,7 @@ use crate::card::Card;
 use crate::children::Children;
 use crate::ended::Ended;
 use crate::family::{self, Family};
+use crate::menufacts::MenuFacts;
 use crate::moves::Moves;
 use crate::mysession::MySession;
 use crate::newcomment::NewComment;
@@ -109,6 +110,7 @@ struct Kept<'a> {
     family: Family<'a>,
     stand: Option<String>,
     teammate: Option<&'a TeammateWait>,
+    menu: &'a MenuFacts,
 }
 
 pub(crate) struct PrRows<'a> {
@@ -231,7 +233,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), kept.all_prs, ButtonFlags { head: kept.head, nested: kept.nested && row["subtask"] == true, by_itself: kept.by_itself }), "card": card, "menu": MySession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, &Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
+        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), kept.all_prs, ButtonFlags { head: kept.head, nested: kept.nested && row["subtask"] == true, by_itself: kept.by_itself }), "card": card, "menu": MySession::menu(kept.menu, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, &Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
     });
     let waits_for = kept
         .blocker
@@ -803,6 +805,7 @@ impl Page<'_> {
         let children = Children::of(rows);
         let heads = Tab::heads_of(rows);
         let auto = Auto { state_dir };
+        let menu = MenuFacts::read(state_dir, conn);
         let (queue, most) = (auto.queue(conn, &prs, self.data), auto.most());
         let sorted = Triage::words(conn, &prs, self.data);
         let families = family::all(rows);
@@ -831,6 +834,7 @@ impl Page<'_> {
                     family,
                     stand: family.pr_line(conn, prs.own()),
                     teammate: teammates.get(&key),
+                    menu: &menu,
                 };
                 let said = Moves::line(conn, &key, self.steps.get(&key).and_then(Ticket::step));
                 (key.clone(), line(row, said.as_ref(), &kept))

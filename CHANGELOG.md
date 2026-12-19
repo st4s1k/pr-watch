@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets reads your settings and sessions once per answer
+
+- **Fixed** The My tickets list now reads your settings and the running sessions once for the whole list, not once for each ticket. Nothing changes in the menus. The list answers faster the more tickets you have.
+
 ### A review that died in the middle is tried again
 
 - **Fixed** A review that died in the middle is tried again instead of counting as done. If it dies a second time, the card shows Stopped and why.

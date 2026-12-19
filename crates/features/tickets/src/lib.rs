@@ -50,6 +50,7 @@ mod localworkerror;
 pub use localworkerror::LocalWorkError;
 #[cfg(test)]
 mod looks;
+mod menufacts;
 mod mergeafters;
 mod mergedlines;
 mod mirror;

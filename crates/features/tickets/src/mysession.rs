@@ -3,8 +3,6 @@ use std::sync::Arc;
 use crate::read::Read;
 use crate::ticketrun::TicketRun;
 use crate::Error;
-use prw_core::cli::providers::Providers;
-use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
@@ -15,10 +13,10 @@ use prw_sessions::record::Record;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::claim::Holder;
-use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::claims::Claims;
+use crate::menufacts::MenuFacts;
 use crate::read;
 use crate::ticket::Ticket;
 use crate::work::Work;
@@ -33,37 +31,33 @@ pub struct MySession<'a> {
 }
 
 impl MySession<'_> {
-    fn yours(conn: &Db, key: &str) -> Option<Record> {
-        Record::live(conn)
-            .unwrap_or_default()
-            .into_iter()
+    fn yours<'a>(live: &'a [Record], key: &str) -> Option<&'a Record> {
+        live.iter()
             .find(|one| one.kind == Kind::Mine && one.key.to_string() == key)
     }
 
-    pub fn menu(state_dir: &StateDir, conn: &Db, row: &Value, nested: bool) -> Value {
-        if !Providers::new(state_dir).used_clis().contains(&Cli::Claude) {
+    pub fn menu(facts: &MenuFacts, row: &Value, nested: bool) -> Value {
+        if !facts.claude {
             return json!([]);
         }
         let key = row["key"].as_str().unwrap_or("");
         if nested || read::done(row) {
             return json!([]);
         }
-        if let Some(yours) = Self::yours(conn, key) {
+        if let Some(yours) = Self::yours(&facts.live, key) {
             let session = json!({"id": yours.id, "name": format!("{key}: your session on it")});
             return json!([{"label": "Open terminal", "act": TERM, "session": session}]);
         }
         let story = row["parent"]["key"].as_str();
-        if (Instructions { state_dir }).mine_usable().is_ok()
-            && Self::refusal(conn, key, story).is_none()
-        {
+        if facts.startable && Self::refusal(&facts.live, key, story).is_none() {
             return json!([{"label": BY, "act": PRESS}]);
         }
         json!([])
     }
 
-    fn refusal(conn: &Db, key: &str, story: Option<&str>) -> Option<String> {
+    fn refusal(live: &[Record], key: &str, story: Option<&str>) -> Option<String> {
         [Some(key), story].into_iter().flatten().find_map(|one| {
-            (!Ticket::of(conn, one).sessions(conn).is_empty())
+            (!Ticket::sessions_in(live, one).is_empty())
                 .then(|| format!("PR Watch's session is on {one}: Stop it on its card first"))
         })
     }
@@ -77,12 +71,13 @@ impl MySession<'_> {
             .find(|row| row["key"] == key)
             .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
         let story = row["parent"]["key"].as_str();
-        if Self::yours(conn, key).is_some() {
+        let live = Record::live(conn).unwrap_or_default();
+        if Self::yours(&live, key).is_some() {
             return Err(Error::Refused(
                 "Your session on it runs already: Open terminal is in its row's menu".into(),
             ));
         }
-        if let Some(why) = Self::refusal(conn, key, story) {
+        if let Some(why) = Self::refusal(&live, key, story) {
             return Err(Error::Refused(why));
         }
         let kept_repo = Work::of(conn, story.unwrap_or(key)).map(|one| one.repo);

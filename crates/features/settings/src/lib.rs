@@ -48,3 +48,7 @@ pub use error::Error;
 #[cfg(test)]
 #[path = "tests/refworld.rs"]
 mod refworld;
+
+#[cfg(test)]
+#[path = "tests/standins.rs"]
+mod standins;

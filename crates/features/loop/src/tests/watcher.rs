@@ -489,7 +489,7 @@ fn bounded(watcher: &mut Arc<Watcher>, unwind: Duration) {
         unwind,
         answer: Duration::from_secs(30),
     };
-    watcher.daily_work = Arc::new(|_, _, _| Ok(()));
+    watcher.mark().daily = clock::day(watcher.clock.now());
 }
 
 fn counted() -> (Restart, tokio::sync::mpsc::Receiver<()>) {
@@ -608,6 +608,7 @@ async fn a_daily_cleanup_that_still_runs_after_its_stop_asks_for_a_restart_and_n
     let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
     let mut watcher = restarting(&dir, Arc::<Held>::clone(&held), clock, restart);
     bounded(&mut watcher, Duration::ZERO);
+    watcher.mark().daily.clear();
     let (let_go, holding) = std::sync::mpsc::sync_channel::<()>(1);
     let holding = Mutex::new(holding);
     Arc::get_mut(&mut watcher).unwrap().daily_work = Arc::new(move |_, _, _| {

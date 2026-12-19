@@ -1,10 +1,17 @@
 use super::SectionView;
+use crate::standins::StandIns;
+use prw_core::cli::Cli;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
 
 fn answer(name: &str, config: &Value) -> Value {
+    answer_with_clis(name, config, &[Cli::Claude, Cli::Agy])
+}
+
+fn answer_with_clis(name: &str, config: &Value, clis: &[Cli]) -> Value {
+    let _standins = StandIns::signed_in(clis);
     let folder =
         std::env::temp_dir().join(format!("prw-sectionview-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
@@ -226,6 +233,7 @@ fn reference_repos_follows_repos_outside_advanced() {
 
 #[cfg(feature = "plus")]
 fn with_jira(config: &Value, statuses: &[&str]) -> Value {
+    let _standins = StandIns::both_signed_in();
     let folder = std::env::temp_dir().join(format!("prw-sectionview-jira-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
@@ -282,6 +290,7 @@ fn a_status_the_project_no_longer_has_stays_as_gone_and_none_read_leaves_only_th
 #[cfg(feature = "plus")]
 #[test]
 fn a_search_keeps_the_settings_whose_name_help_or_part_labels_have_every_word() {
+    let _standins = StandIns::both_signed_in();
     let folder = std::env::temp_dir().join(format!("prw-sectionview-find-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
@@ -444,34 +453,7 @@ fn saved_values_stay_per_provider_across_switches() {
 
 #[test]
 fn claude_only_rows_hide_when_claude_unused() {
-    let dir = std::env::temp_dir().join(format!("prw-sv-hide-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    let empty_bin = dir.join("empty-bin");
-    fs::create_dir_all(&empty_bin).unwrap();
-    let prev_path = std::env::var_os("PATH");
-    let prev_places = std::env::var_os("PRW_PLACES");
-    let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
-    std::env::set_var("PATH", &empty_bin);
-    std::env::set_var("PRW_PLACES", &empty_bin);
-    std::env::set_var("CLAUDE_CONFIG_DIR", dir.join("claude"));
-    prw_core::cli::providers::Providers::clear_cache();
-
-    let agy_only = answer("agy-only-rows", &json!({"sessions": {"cli": "agy"}}));
-
-    match prev_path {
-        Some(v) => std::env::set_var("PATH", v),
-        None => std::env::remove_var("PATH"),
-    }
-    match prev_places {
-        Some(v) => std::env::set_var("PRW_PLACES", v),
-        None => std::env::remove_var("PRW_PLACES"),
-    }
-    match prev_claude {
-        Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
-        None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
-    }
-    prw_core::cli::providers::Providers::clear_cache();
-    let _ = fs::remove_dir_all(&dir);
+    let agy_only = answer_with_clis("agy-only-rows", &json!({"sessions": {"cli": "agy"}}), &[]);
 
     for name in [
         "Show waiting PRs when you start Claude",
@@ -521,19 +503,7 @@ fn base_hides_plus_settings() {
 
 #[test]
 fn effort_choices_filter_by_selected_model() {
-    let dir = std::env::temp_dir().join(format!("prw-sv-effort-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    let empty_bin = dir.join("empty-bin");
-    fs::create_dir_all(&empty_bin).unwrap();
-    let prev_path = std::env::var_os("PATH");
-    let prev_places = std::env::var_os("PRW_PLACES");
-    let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
-    std::env::set_var("PATH", &empty_bin);
-    std::env::set_var("PRW_PLACES", &empty_bin);
-    std::env::set_var("CLAUDE_CONFIG_DIR", dir.join("claude"));
-    prw_core::cli::providers::Providers::clear_cache();
-
-    let all = answer(
+    let all = answer_with_clis(
         "effort-filter",
         &json!({
             "sessions": {"cli": "agy"},
@@ -543,22 +513,8 @@ fn effort_choices_filter_by_selected_model() {
                 }
             }
         }),
+        &[],
     );
-
-    match prev_path {
-        Some(v) => std::env::set_var("PATH", v),
-        None => std::env::remove_var("PATH"),
-    }
-    match prev_places {
-        Some(v) => std::env::set_var("PRW_PLACES", v),
-        None => std::env::remove_var("PRW_PLACES"),
-    }
-    match prev_claude {
-        Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
-        None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
-    }
-    prw_core::cli::providers::Providers::clear_cache();
-    let _ = fs::remove_dir_all(&dir);
 
     let effort = &setting(&all, "claude", "Full review of others' PRs")["parts"][1];
     let ids: Vec<&str> = effort["choices"]
@@ -676,6 +632,7 @@ fn every_setting_has_concise_one_line_subtitle_and_search_finds_folded_and_cavea
             setting.help
         );
     }
+    let _standins = StandIns::both_signed_in();
     let folder = std::env::temp_dir().join(format!("prw-sectionview-folds-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();

@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
+#[cfg(unix)]
 use prw_core::cli::providers::Providers;
 use prw_core::githost::MockGitHost;
 use prw_core::programs::MockPrograms;
@@ -20,15 +21,10 @@ fn programs() -> MockPrograms {
 
 #[test]
 fn github_lists_one_row_per_repo_host() {
+    let _standins = crate::standins::StandIns::signed_out();
     let dir = std::env::temp_dir().join(format!("prw-accounts-hosts-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
-    let empty_bin = dir.join("empty-bin");
-    fs::create_dir_all(&empty_bin).unwrap();
-    let prev_path = std::env::var_os("PATH");
-    let prev_places = std::env::var_os("PRW_PLACES");
-    std::env::set_var("PATH", &empty_bin);
-    std::env::set_var("PRW_PLACES", &empty_bin);
-    Providers::clear_cache();
+    fs::create_dir_all(&dir).unwrap();
 
     let state_dir = StateDir::new(&dir);
     fs::write(
@@ -58,16 +54,6 @@ fn github_lists_one_row_per_repo_host() {
     let sign_ins = BTreeMap::new();
     let answered =
         Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&sign_ins);
-
-    match prev_path {
-        Some(v) => std::env::set_var("PATH", v),
-        None => std::env::remove_var("PATH"),
-    }
-    match prev_places {
-        Some(v) => std::env::set_var("PRW_PLACES", v),
-        None => std::env::remove_var("PRW_PLACES"),
-    }
-    Providers::clear_cache();
 
     assert_eq!(
         answered["github"]["hosts"],

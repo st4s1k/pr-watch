@@ -107,3 +107,46 @@ fn shown_reads_project_statuses_caches_them_and_keeps_them_on_error() {
     assert!(failed["error"].as_str().unwrap().contains("403"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_testing_read_a_day_later_leaves_the_statuses_row_whole() {
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let at = 1_000_000;
+    let found = json!({
+        "at": at,
+        "site": "https://j.test",
+        "projects": ["ABC"],
+        "names": ["Open", "Done"],
+        "ids": {"1": "Open"},
+        "cats": {"Done": "done"},
+    });
+    keep::Keep::on(&conn)
+        .serve_put(KEY, &found.to_string())
+        .unwrap();
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_all_statuses().returning(|| {
+        Ok(["Open", "Done", "Elsewhere"]
+            .into_iter()
+            .map(|name| StatusSpec {
+                name: name.into(),
+                ..StatusSpec::default()
+            })
+            .collect())
+    });
+    let dir = std::env::temp_dir().join(format!("prw-statuses-own-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let (_, put) = crate::testing::Testing::fetch(
+        &state_dir,
+        &crate::testing::Testing::kept(&conn),
+        &board,
+        at + 86_400 + 1,
+    );
+    crate::testing::Testing::keep(&conn, &put.unwrap());
+    assert_eq!(Statuses::categories(&conn)["Done"], "done");
+    assert!(!Statuses::kept_names(&conn).contains(&"Elsewhere".to_string()));
+}

@@ -7,7 +7,7 @@ use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-const KEPT: &str = "tickets-statuses";
+const KEPT: &str = "tickets-testing-statuses";
 const DAY: i64 = 86_400;
 
 #[derive(Default)]

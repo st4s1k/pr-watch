@@ -220,6 +220,8 @@ impl CardRoutes {
                     .map_err(Read::from)
             })
             .map(|mut answer| {
+                answer["manual"] =
+                    json!(Timing::read(state_dir).manual(clock::local_minutes(clock::now())));
                 let offered = prw_updates::Updates::of(
                     state_dir,
                     parts.git(),

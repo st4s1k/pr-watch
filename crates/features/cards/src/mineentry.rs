@@ -108,10 +108,10 @@ pub(crate) fn said(stamp: &Value, now: i64) -> String {
     at.map_or_else(String::new, |at| clock::when(at, now))
 }
 
-pub(crate) fn minutes_since(since: &Value, now: i64) -> i64 {
-    let at = since.as_str().and_then(clock::parse);
-    let seconds = (now - at.unwrap_or(0)).max(0).to_f64().unwrap_or_default();
-    Whole::of((seconds / 60.0).round())
+pub(crate) fn minutes_since(since: &Value, now: i64) -> Option<i64> {
+    let at = since.as_str().and_then(clock::parse)?;
+    let seconds = (now - at).max(0).to_f64().unwrap_or_default();
+    Some(Whole::of((seconds / 60.0).round()))
 }
 
 pub(crate) fn unmarked(finding: &Value) -> bool {

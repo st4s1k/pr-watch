@@ -44,7 +44,7 @@ fn a_pause_from_before_leaves_a_note_that_offers_the_old_interval_while_manual()
     assert!(bar(&quiet())["pauseNote"].is_null(), "no pause: no note");
     let mut paused = quiet();
     paused["watcher"]["pauseNote"] = json!({"interval": 300});
-    paused["watcher"]["interval"] = json!(0);
+    paused["watcher"]["manual"] = json!(true);
     let note = &bar(&paused)["pauseNote"];
     assert_eq!(
         note["text"],
@@ -55,12 +55,12 @@ fn a_pause_from_before_leaves_a_note_that_offers_the_old_interval_while_manual()
         json!({"seconds": 300, "text": "Back to 5 min"})
     );
 
-    paused["watcher"]["interval"] = json!(60);
+    paused["watcher"]["manual"] = json!(false);
     assert!(
         bar(&paused)["pauseNote"]["back"].is_null(),
         "the interval is back already: only OK"
     );
-    paused["watcher"]["interval"] = json!(0);
+    paused["watcher"]["manual"] = json!(true);
     paused["watcher"]["pauseNote"] = json!({"interval": 7});
     assert!(bar(&paused)["pauseNote"]["back"].is_null(), "a preset only");
 }

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Manual after hours no longer promises a check
+
+- **Fixed** With working hours on and after-hours checks set to Manual, the panel and the cards now say "press Check now" at night, as in Manual by day. Before, they said a check would come at the next check, and the panel showed a next check time that had already passed. The morning goes back to the daytime words.
+- **Fixed** A check owner with no known start no longer says "stuck" for about 29 million minutes. The minutes are left out of its line.
+- **Fixed** A re-run that ended after it was asked now shows as ended whatever the form of the two times, for example with a time zone offset or with fractions of a second.
+
 ### Settings shows a change made outside the window
 
 - **Fixed** Settings now shows the file as it is every time you open it. Before, a repo added or removed outside the window, by the command line or an editor, showed only after a restart. A change made while Settings is open shows within about ten seconds, and a half-typed entry stays as typed.

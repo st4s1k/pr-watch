@@ -541,7 +541,7 @@ impl ReviewQueue<'_> {
             format!("Can't start yet: {}", text(&background["failing"]["why"]))
         } else if background["active"] == false {
             format!("Nothing starts by itself: {why}")
-        } else if watcher["interval"].as_f64() == Some(0.0) {
+        } else if truthy(&watcher["manual"]) {
             "Manual: the next one starts at a Check now".to_string()
         } else {
             String::new()

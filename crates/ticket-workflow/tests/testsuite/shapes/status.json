@@ -101,6 +101,7 @@
  "watcher.lastEnd",
  "watcher.secondsAgo",
  "watcher.interval",
+ "watcher.manual",
  "watcher.checking",
  "watcher.afterHours",
  "watcher.intervalRules.check",

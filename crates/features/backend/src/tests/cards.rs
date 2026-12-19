@@ -515,3 +515,23 @@ fn a_provider_without_an_answer_writes_no_first_look_and_no_default_program() {
     prw_core::cli::providers::Providers::clear_cache();
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn the_summary_says_manual_from_the_timing_that_decides_the_checks() {
+    let (state_dir, _conn) = world("summary-manual");
+    let manual = |config: &str| {
+        fs::write(state_dir.config(), config).unwrap();
+        let (code, answer) = CardRoutes::summary(
+            &state_dir,
+            &crate::checker::Checker::default_registry(),
+            &FakeParts::new(),
+        );
+        assert_eq!(code, 200, "{answer}");
+        answer["manual"].clone()
+    };
+
+    assert_eq!(manual(r#"{"check_interval": 0}"#), true);
+    assert_eq!(manual(r#"{"check_interval": 60}"#), false);
+    assert_eq!(manual("{}"), false);
+    let _ = fs::remove_dir_all(&state_dir);
+}

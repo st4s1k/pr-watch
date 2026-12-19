@@ -531,7 +531,7 @@ fn notes(answer: &Value) -> Vec<String> {
 #[test]
 fn manual_says_the_next_one_starts_at_a_check_now() {
     let mut status = answer();
-    status["watcher"]["interval"] = json!(0);
+    status["watcher"]["manual"] = json!(true);
     with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
     assert_eq!(
         notes(&status),

@@ -62,7 +62,7 @@ impl Cover {
                 "spin": true,
             }));
         }
-        let next = if watcher["interval"].as_i64() == Some(0) {
+        let next = if truthy(&watcher["manual"]) {
             "press Check now"
         } else {
             "checked again at the next check"

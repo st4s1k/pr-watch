@@ -121,7 +121,7 @@ fn the_icon_look_is_a_badge_a_dot_and_grey() {
     assert_eq!(look["grey"], true);
 
     let mut manual = state(&[], &[]);
-    manual["watcher"]["interval"] = json!(0);
+    manual["watcher"]["manual"] = json!(true);
     let look = &Panel::of(&manual, now())["look"];
     assert_eq!(look["grey"], true, "Manual only greys it");
     assert!(look["badge"].is_null());
@@ -149,7 +149,7 @@ fn the_tip_names_the_state_in_full() {
     assert!(tip.starts_with("PR Watch: shut down since "), "{tip}");
 
     let mut manual = state(&[pr(1, "me")], &[]);
-    manual["watcher"]["interval"] = json!(0);
+    manual["watcher"]["manual"] = json!(true);
     manual["errors"] = json!({"open": 1, "worst": "critical"});
     assert_eq!(
         Panel::of(&manual, now())["tip"],
@@ -584,4 +584,22 @@ fn the_counts_agree() {
     assert_eq!(in_review["needs"], 2);
     assert_eq!(panel["yourTurn"], 2);
     assert_eq!(summary["yourTurn"], 2);
+}
+
+#[test]
+fn the_panel_is_manual_by_the_watchers_own_answer_not_its_daytime_interval() {
+    let mut night = state(&[], &[]);
+    night["watcher"]["interval"] = json!(60);
+    night["watcher"]["manual"] = json!(true);
+    let panel = Panel::of(&night, now());
+    assert_eq!(panel["manual"], true);
+    assert_eq!(panel["look"]["grey"], true);
+    assert_eq!(panel["interval"], 60);
+
+    let mut day = state(&[], &[]);
+    day["watcher"]["interval"] = json!(0);
+    day["watcher"]["manual"] = json!(false);
+    let panel = Panel::of(&day, now());
+    assert_eq!(panel["manual"], false);
+    assert_eq!(panel["look"]["grey"], false);
 }

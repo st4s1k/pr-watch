@@ -184,7 +184,7 @@ impl<'a> BehindBody<'a> {
             } else {
                 "when the working hours start".to_string()
             }
-        } else if watcher["interval"].as_f64() == Some(0.0) {
+        } else if truthy(&watcher["manual"]) {
             "at the next Check now".to_string()
         } else {
             "at the next check".to_string()

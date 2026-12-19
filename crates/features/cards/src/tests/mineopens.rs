@@ -868,7 +868,7 @@ fn a_skipped_rebase_says_why_with_its_details_and_auto_rebase_says_when_it_comes
         auto(answer(hours))["text"],
         "Auto-rebase is on: rebased when the working hours start (09:00)."
     );
-    let manual = auto(answer(json!({"watcher": {"interval": 0}})));
+    let manual = auto(answer(json!({"watcher": {"interval": 60, "manual": true}})));
     assert_eq!(
         manual["text"],
         "Auto-rebase is on: rebased at the next Check now."
@@ -993,5 +993,62 @@ fn a_reply_to_a_comment_in_the_conversation_or_a_review_says_it_goes_to_the_conv
             "{kind}"
         );
         assert_eq!(opens["place"]["title"], "This comment on GitHub", "{kind}");
+    }
+}
+
+#[test]
+fn a_rerun_ends_by_time_whatever_the_form_of_the_stamps() {
+    let state = |asked: &str, ended: &str| -> Value {
+        let mut check = red_test(json!({"at": ended}));
+        check["rerun"] = json!({"at": asked, "ok": true, "by": "you"});
+        let fold = open_fold(&failing_card(check, json!({})));
+        row(&fold, "check:test")["opens"]["rerun"]["state"].clone()
+    };
+    assert_eq!(
+        state("2026-12-17T10:00:00Z", "2026-12-17T12:30:00+02:00"),
+        "button",
+        "10:30 in UTC is after 10:00"
+    );
+    assert_eq!(
+        state("2026-12-17T10:00:00Z", "2026-12-17T11:30:00+02:00"),
+        "running",
+        "09:30 in UTC is before 10:00"
+    );
+    assert_eq!(
+        state("2026-12-17T10:00:00Z", "2026-12-17T09:59:59.500Z"),
+        "running"
+    );
+    assert_eq!(
+        state("2026-12-17T10:00:05.123Z", "2026-12-17T10:00:05Z"),
+        "running",
+        "the same second is not after"
+    );
+    assert_eq!(
+        state("2026-12-17T10:00:05Z", "2026-12-17T10:00:06.100Z"),
+        "button"
+    );
+    assert_eq!(state("2026-12-17T10:00:05Z", "garbage"), "running");
+}
+
+#[test]
+fn a_stuck_owner_with_no_known_start_says_no_minutes() {
+    for since in [json!(null), json!(""), json!("garbage")] {
+        for kind in ["stuck", "review stuck"] {
+            let owner = json!({"kind": kind, "who": "API-12-orders", "since": since, "acts": "stuck",
+                "ids": ["f1"], "nudged": "2026-11-02T09:48:00Z"});
+            let more = json!({"thread": {"tell": {"state": "started", "session": "s1", "name": "API-12-orders"},
+                "owners": {"f1": owner}}});
+            let pr = card(json!([finding("f1", json!({}))]), findings_point(), more);
+            let fold = open_fold(&pr);
+            let line = row(&fold, "f1")["opens"]["owner"].to_string();
+            assert!(!line.contains("29"), "{line}");
+            assert!(!line.to_lowercase().contains(" min"), "{line}");
+            assert!(!line.contains("\"text\":\"\""), "{line}");
+            let shown = fold.to_string();
+            assert!(!shown.contains("min"), "{shown}");
+            assert!(!shown.contains("  "), "{shown}");
+            assert!(!shown.contains("told  "), "{shown}");
+            assert!(!shown.contains("asked  "), "{shown}");
+        }
     }
 }

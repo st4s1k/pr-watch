@@ -32,8 +32,10 @@ impl Facts {
             .and_then(clock::parse)
             .map(|at| (now - at).max(0));
         let night = timing.interval() != 0 && !timing.working(minutes);
-        let next = ended.and_then(clock::parse).map_or(now, |end| {
-            end + i64::try_from(timing.after_hours()).unwrap_or(0)
+        let next = (timing.after_hours() != 0).then(|| {
+            ended.and_then(clock::parse).map_or(now, |end| {
+                end + i64::try_from(timing.after_hours()).unwrap_or(0)
+            })
         });
         let finished = facts.last.as_ref().is_none_or(|(_, _, ok)| *ok);
         json!({
@@ -43,8 +45,8 @@ impl Facts {
             "checks": facts.checks,
             "running": !facts.off, "installed": true, "elsewhere": false,
             "lastCheck": started, "lastFinished": ended.filter(|_| finished), "lastEnd": ended, "secondsAgo": ago,
-            "interval": timing.interval(), "checking": facts.checking,
-            "afterHours": night.then(|| json!({"every": timing.after_hours(), "next": clock::stamp(next), "from": timing.hours_from()})),
+            "interval": timing.interval(), "manual": timing.manual(minutes), "checking": facts.checking,
+            "afterHours": night.then(|| json!({"every": timing.after_hours(), "next": next.map(clock::stamp), "from": timing.hours_from()})),
             "steps": round,
             "off": facts.off.then(|| json!({"since": clock::stamp(Power::of(state_dir).off_since().unwrap_or(now))})),
             "pauseNote": null, "asked": facts.asked, "notify": Settings::of(state_dir).notifications_on(),

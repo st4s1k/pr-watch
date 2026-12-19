@@ -185,7 +185,10 @@ fn a_queued_pr_says_where_it_waits() {
         "#12 · waits until you stop pushing · starts 10:07"
     );
     assert_eq!(
-        when(pushing(json!({})), json!({"watcher": {"interval": 0}})),
+        when(
+            pushing(json!({})),
+            json!({"watcher": {"interval": 60, "manual": true}})
+        ),
         "#12 · waits until you stop pushing · starts at a Check now from 10:07"
     );
     assert_eq!(

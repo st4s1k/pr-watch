@@ -68,7 +68,7 @@ fn auth_says_gh_is_not_logged_in() {
         "loading": false,
         "repos": [{"name": "orders", "error": "401 bad credentials"}],
         "github": {"kind": "auth", "hosts": ["github.example"]},
-        "watcher": {"checking": false, "interval": 0},
+        "watcher": {"checking": false, "interval": 60, "manual": true},
     });
     let cover = Cover::of(&answer, now()).expect("auth cover");
     assert_eq!(cover["line"], "GitHub is not signed in for github.example");

@@ -67,6 +67,10 @@ impl Timing {
         }
     }
 
+    pub fn manual(&self, minutes: u32) -> bool {
+        self.mode(minutes) == Mode::Manual
+    }
+
     pub fn secs(&self, minutes: u32) -> u64 {
         match self.mode(minutes) {
             Mode::Manual => 0,

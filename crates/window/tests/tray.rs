@@ -682,3 +682,80 @@ mod panel {
         assert_eq!(state.pick, "queued");
     }
 }
+
+mod night {
+    use super::panelled::Panelled;
+    use prw_window::panel::PanelAfterHours;
+    use prw_window::panelstate::{PanelGo, PanelState};
+
+    const WORLD: &str = include_str!("worlds/panel.json");
+
+    #[test]
+    fn at_night_the_daytime_pick_keeps_manual_and_the_after_hours_pick_sets_it() {
+        let (prw, _) = Panelled::new(&[WORLD]);
+        let mut state = PanelState::default();
+        state.poll(&prw, 0.0);
+        state.poll(&prw, 0.0);
+        let answer = state.answer.as_mut().expect("the panel read its world");
+        answer.manual = false;
+        answer.interval = 60;
+        answer.after_hours = Some(PanelAfterHours {
+            every: 3600,
+            next: "2026-11-02T23:00:00Z".into(),
+            from: "08:00".into(),
+        });
+
+        state.go(
+            PanelGo::Every {
+                after: false,
+                seconds: 0,
+            },
+            &prw,
+        );
+        let answer = state.answer.as_ref().unwrap();
+        assert!(!answer.manual, "the daytime pick is not tonight's rule");
+        assert_eq!(answer.interval, 0);
+
+        state.go(
+            PanelGo::Every {
+                after: true,
+                seconds: 0,
+            },
+            &prw,
+        );
+        let answer = state.answer.as_ref().unwrap();
+        assert!(answer.manual);
+        let night = answer.after_hours.as_ref().unwrap();
+        assert_eq!(night.every, 0);
+        assert_eq!(night.next, "", "no next check in Manual");
+
+        state.go(
+            PanelGo::Every {
+                after: true,
+                seconds: 300,
+            },
+            &prw,
+        );
+        assert!(!state.answer.as_ref().unwrap().manual);
+    }
+
+    #[test]
+    fn by_day_the_pick_sets_manual() {
+        let (prw, _) = Panelled::new(&[WORLD]);
+        let mut state = PanelState::default();
+        state.poll(&prw, 0.0);
+        state.poll(&prw, 0.0);
+        let answer = state.answer.as_mut().expect("the panel read its world");
+        answer.after_hours = None;
+        answer.manual = false;
+
+        state.go(
+            PanelGo::Every {
+                after: false,
+                seconds: 0,
+            },
+            &prw,
+        );
+        assert!(state.answer.as_ref().unwrap().manual);
+    }
+}

@@ -69,7 +69,7 @@ impl ReviewBand {
         let watcher = &answer["watcher"];
         let words = if truthy(&watcher["checking"]) {
             "Checking GitHub for the first time…"
-        } else if watcher["interval"].as_i64() == Some(0) {
+        } else if truthy(&watcher["manual"]) {
             "No cards yet · press Check now"
         } else {
             "No cards yet · they come with the first check"

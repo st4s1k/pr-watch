@@ -255,18 +255,25 @@ impl<'a> Groups<'a> {
     fn kind(&self, owner: &Value) -> Option<Kind> {
         let since = &owner["since"];
         let (mut since_out, mut tone) = (Value::Null, "blue");
-        let stuck = || format!("stuck {} min", minutes_since(since, self.now));
+        let stuck = || {
+            minutes_since(since, self.now)
+                .map_or_else(String::new, |minutes| format!("stuck {minutes} min"))
+        };
+        let no_answer = |word: &str| match self.when(since).as_str() {
+            "" => "no answer".to_string(),
+            when => format!("{word} {when} · no answer"),
+        };
         let on_it = || format!("on it {}", span(text(since), self.now));
         let idle = || format!("idle {}", span(text(since), self.now));
         let told = || format!("told {}", self.when(&owner["at"]));
         let (head, clock) = match text(&owner["kind"]) {
             "stuck" => {
                 tone = "red";
-                (format!("told {} · no answer", self.when(since)), stuck())
+                (no_answer("told"), stuck())
             }
             "review stuck" => {
                 tone = "red";
-                (format!("asked {} · no answer", self.when(since)), stuck())
+                (no_answer("asked"), stuck())
             }
             "approval" => {
                 tone = "amber";

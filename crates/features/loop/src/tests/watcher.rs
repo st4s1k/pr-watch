@@ -140,6 +140,56 @@ fn the_status_says_after_hours_from_the_clock() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+fn manual_at_night(name: &str, interval: u64, after_hours: u64) -> PathBuf {
+    let dir = hourly_after_hours(name);
+    std::fs::write(
+        dir.join("config.json"),
+        format!(
+            r#"{{"check_interval": {interval}, "after_hours_interval": {after_hours}, "auto_review": {{"on": false}},
+                "working_hours": {{"on": true, "from": "08:00", "to": "19:00"}}}}"#
+        ),
+    )
+    .unwrap();
+    dir
+}
+
+#[test]
+fn manual_after_hours_says_manual_with_no_next_check() {
+    let dir = manual_at_night("manual-night", 60, 0);
+
+    let night = status_at(&dir, OUTSIDE);
+    assert_eq!(night["manual"], true, "{night}");
+    assert!(night["afterHours"]["next"].is_null(), "{night}");
+    assert_eq!(night["afterHours"]["every"], 0);
+    assert_eq!(night["afterHours"]["from"], "08:00");
+    assert_eq!(night["interval"], 60);
+    let day = status_at(&dir, "2026-11-02T10:00:00Z");
+    assert_eq!(day["manual"], false, "{day}");
+    assert!(day["afterHours"].is_null(), "{day}");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn manual_by_day_is_manual_in_the_hours() {
+    let dir = manual_at_night("manual-day", 0, 3600);
+
+    assert_eq!(status_at(&dir, "2026-11-02T10:00:00Z")["manual"], true);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_hourly_night_is_not_manual() {
+    let dir = hourly_after_hours("not-manual");
+
+    let night = status_at(&dir, OUTSIDE);
+    assert_eq!(night["manual"], false, "{night}");
+    assert!(night["afterHours"]["next"].is_string(), "{night}");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[tokio::test]
 async fn after_hours_the_next_check_comes_an_hour_later_on_the_clock() {
     let dir = hourly_after_hours("wait");

@@ -254,7 +254,7 @@ fn a_queued_pr_waits_for_its_author() {
     );
 
     let mut manual = answer();
-    manual["watcher"]["interval"] = json!(0);
+    manual["watcher"]["manual"] = json!(true);
     let said = ReviewCard::of(&one, &manual, "queued", IDLE, now());
     assert_eq!(
         said["notes"],

@@ -448,7 +448,7 @@ impl<'a> Status<'a> {
             .count();
         Ok(json!({
             "configured": self.state_dir.config().is_file(), "off": false, "paused": false, "since": null,
-            "manual": interval == 0, "checking": false, "critical": false,
+            "checking": false, "critical": false,
             "interval": interval, "presets": CHECK_PRESETS.map(|seconds| json!({"seconds": seconds, "text": interval_text(seconds)})),
             "yourTurn": your_turn, "needsYou": needs, "update": null, "running": [],
         }))

@@ -30,10 +30,7 @@ impl<'a> Panel<'a> {
     fn json(&self) -> Value {
         let (turn, needs) = (self.your_turn(), self.needs_you());
         let watcher = &self.answer["watcher"];
-        let (off, manual) = (
-            truthy(&watcher["off"]),
-            watcher["interval"].as_i64() == Some(0),
-        );
+        let (off, manual) = (truthy(&watcher["off"]), truthy(&watcher["manual"]));
         let paused = truthy(&watcher["paused"]);
         let critical = self.answer["errors"]["worst"] == "critical";
         let line = self.line(turn, needs, false);

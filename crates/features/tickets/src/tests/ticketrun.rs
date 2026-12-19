@@ -526,3 +526,225 @@ fn resume_and_rework_wire_git_fetch_pr_stop_and_rollback() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+fn stopped_world(
+    name: &str,
+    words: &[(&str, &str)],
+    kind: Kind,
+    conversation: bool,
+) -> (PathBuf, StateDir, Db, Arc<Registry>) {
+    let path = std::env::temp_dir().join(format!("prw-ticketrun-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::env::set_var("HOME", &path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+    let folder = path.join("checkout");
+    std::fs::create_dir_all(&folder).unwrap();
+    if conversation {
+        let project_name: String = folder
+            .to_string_lossy()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        let project = path.join("claude/projects").join(project_name);
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join("claude-stopped.jsonl"), "{}\n").unwrap();
+    }
+    let dir = StateDir::new(&path);
+    std::fs::write(
+        dir.config(),
+        json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    prw_pr::register(&mut reg);
+    Read::keep(
+        &mut conn,
+        &json!({"rows": [{"key": KEY, "title": "Fix it", "mine": true, "category": "indeterminate", "components": []}]}),
+    );
+    for (event, by) in words {
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, T0)
+        .unwrap();
+    }
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
+    let record = Record {
+        kind,
+        key: prw_sessions::SessionKey::parse(KEY),
+        host: Some(sid.clone()),
+        folder: folder.display().to_string(),
+        conversation: conversation.then(|| "claude-stopped".parse().unwrap()),
+        state: "ended".into(),
+        ..Record::new(sid)
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    session_state(&conn, "ended");
+    (path, dir, conn, Arc::new(reg))
+}
+
+const BUILDING: [(&str, &str); 3] = [
+    ("plan", "session:b"),
+    ("written", "session:b"),
+    ("build_it", "you"),
+];
+
+fn stop_and_resume(
+    dir: &StateDir,
+    conn: &mut Db,
+    reg: &Arc<Registry>,
+    start: Result<(), prw_core::session::StartError>,
+    stop_first: bool,
+) -> (Result<String, Error>, Vec<String>) {
+    let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = std::sync::Arc::clone(&sent);
+    let said = with_run(
+        dir,
+        None,
+        None,
+        move |sessions| {
+            sessions
+                .expect_info()
+                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+            let mut start = Some(start);
+            sessions.expect_start().returning(move |_, _, _, command| {
+                seen.lock().unwrap().push(command.join(" "));
+                start.take().unwrap_or(Ok(()))
+            });
+        },
+        |run| {
+            if stop_first {
+                run.stop_in(reg, &Direct::on(&mut *conn), KEY, &Value::Null, T0 + 10)
+                    .unwrap();
+            }
+            run.resume_in(reg, &Direct::on(&mut *conn), KEY, &Value::Null, T0 + 20)
+        },
+    );
+    let sent = sent.lock().unwrap().clone();
+    (said, sent)
+}
+
+#[test]
+fn a_ticket_stopped_in_build_resumes_in_build_and_its_session_has_its_next_word() {
+    let (path, dir, mut conn, reg) = stopped_world("resume-build", &BUILDING, Kind::Build, true);
+    let (said, _) = stop_and_resume(&dir, &mut conn, &reg, Ok(()), true);
+    said.unwrap();
+    let ticket = Ticket::of(&conn, KEY);
+    assert_eq!(ticket.step(), Some(Step::Build));
+    assert!(ticket.takes(&reg, StepEvent::Test, Who::Session("b")));
+    assert_eq!(ticket.left(&conn), None);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_ticket_stopped_in_test_resumes_in_test() {
+    let mut words = BUILDING.to_vec();
+    words.push(("test", "session:b"));
+    let (path, dir, mut conn, reg) = stopped_world("resume-test", &words, Kind::Build, true);
+    stop_and_resume(&dir, &mut conn, &reg, Ok(()), true)
+        .0
+        .unwrap();
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Test));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_ticket_stopped_in_plan_resumes_in_plan() {
+    let (path, dir, mut conn, reg) =
+        stopped_world("resume-plan", &[("plan", "session:b")], Kind::Plan, true);
+    stop_and_resume(&dir, &mut conn, &reg, Ok(()), true)
+        .0
+        .unwrap();
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Plan));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_resumed_build_session_hears_where_its_folder_moved() {
+    let (path, dir, mut conn, reg) = stopped_world("resume-base", &BUILDING, Kind::Build, true);
+    let ticket_key: prw_types::TicketKey = KEY.parse().unwrap();
+    let notes = dir.ticket_work(&ticket_key);
+    std::fs::create_dir_all(&notes).unwrap();
+    std::fs::write(notes.join("plan.md"), "Base: gone\n").unwrap();
+    Work {
+        repo: "orders".into(),
+        folder: path.join("checkout").display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, KEY)
+    .unwrap();
+    let (_, sent) = stop_and_resume(&dir, &mut conn, &reg, Ok(()), true);
+    let sent = sent.join("\n");
+    assert!(
+        sent.contains("Your folder was not put on origin/gone"),
+        "{sent}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_ticket_stopped_in_build_whose_session_has_no_conversation_resumes_in_read() {
+    let (path, dir, mut conn, reg) = stopped_world("resume-none", &BUILDING, Kind::Build, false);
+    Work {
+        repo: "orders".into(),
+        folder: path.join("checkout").display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, KEY)
+    .unwrap();
+    stop_and_resume(&dir, &mut conn, &reg, Ok(()), true)
+        .0
+        .unwrap();
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Read));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_resume_that_cannot_start_keeps_the_step_it_left_for_the_next_resume() {
+    let (path, dir, mut conn, reg) = stopped_world("resume-failed", &BUILDING, Kind::Build, true);
+    let boom = prw_core::session::StartError::EndedAtOnce("boom".into());
+    let (said, _) = stop_and_resume(&dir, &mut conn, &reg, Err(boom), true);
+    assert!(said.unwrap_err().to_string().contains("boom"));
+    let ticket = Ticket::of(&conn, KEY);
+    assert_eq!(ticket.step(), Some(Step::Stopped));
+    assert_eq!(ticket.left(&conn), Some(Step::Build));
+    stop_and_resume(&dir, &mut conn, &reg, Ok(()), false)
+        .0
+        .unwrap();
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Build));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_stop_by_the_check_keeps_the_step_it_left() {
+    let (path, _dir, mut conn, reg) = stopped_world("check-stop", &BUILDING, Kind::Build, true);
+    Ticket::of(&conn, KEY)
+        .advance(
+            &mut conn,
+            &reg,
+            StepEvent::Stop,
+            "no session",
+            Who::Check,
+            T0 + 5,
+        )
+        .unwrap();
+    let ticket = Ticket::of(&conn, KEY);
+    assert_eq!(ticket.step(), Some(Step::Stopped));
+    assert_eq!(ticket.left(&conn), Some(Step::Build));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

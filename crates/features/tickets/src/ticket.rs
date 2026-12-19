@@ -5,11 +5,13 @@ use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::log;
+use prw_core::state::State;
 use prw_core::table::{Owner, Who};
 use prw_pr::reread::Found;
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::record::Record;
 use prw_store::door::{self, Advance, Kept, Machine, Moved, Refused};
+use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::{AsRx, Db};
 use prw_store::story::Story;
@@ -32,6 +34,8 @@ use crate::who::OnTicket;
 use crate::Error;
 
 const JIRA_SAYS: &str = ", Jira still says yours, not done";
+
+const STOPPED_FROM: &str = "ticket-stopped-from";
 
 pub const STALE: &str = "This ticket changed: reload";
 
@@ -99,6 +103,22 @@ impl Ticket {
 
     pub fn has_step(&self) -> bool {
         self.kept().is_some_and(|kept| !kept.state.is_empty())
+    }
+
+    pub fn left(&self, conn: &impl AsRx) -> Option<Step> {
+        keep::Keep::on(conn)
+            .note_get(STOPPED_FROM, self.key())
+            .ok()
+            .flatten()
+            .and_then(|id| Step::parse(&id))
+    }
+
+    pub(crate) fn keep_left(&self, conn: &Db, step: Step) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(STOPPED_FROM, self.key(), step.def().id)
+    }
+
+    pub(crate) fn forget_left(&self, conn: &Db) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(STOPPED_FROM, self.key())
     }
 
     pub fn is_parked(&self) -> bool {
@@ -186,6 +206,9 @@ impl Ticket {
         now: i64,
     ) -> Result<Moved, Error> {
         let (event, who) = (advance.event(), advance.who());
+        let leaving = (event == StepEvent::Stop)
+            .then(|| Ticket::of(conn, self.key()).step())
+            .flatten();
         let moved = advance.send(conn, reg, now).map_err(|failure| {
             if failure.is_stale() {
                 Error::Stale
@@ -193,6 +216,14 @@ impl Ticket {
                 Error::from(failure)
             }
         })?;
+        if let Some(step) = leaving {
+            if let Err(why) = self.keep_left(conn, step) {
+                log::action(&format!(
+                    "tickets: {}: step left not kept: {why}",
+                    self.key()
+                ));
+            }
+        }
         if event == StepEvent::BuildIt && matches!(who, Who::Session(_)) {
             crate::mirror::Mirror {
                 key: self.key(),
@@ -277,6 +308,34 @@ impl Ticket {
         };
         let advance = self.machine.advance(event, who).pinned(version).why(why);
         self.send(conn, reg, advance, now).map(|_| ())
+    }
+
+    pub fn resume_at(
+        &self,
+        conn: &mut Db,
+        reg: &Registry,
+        step: Step,
+        version: Option<i64>,
+        now: i64,
+    ) -> Result<(), Error> {
+        let event = match step {
+            Step::Plan => StepEvent::Plan,
+            Step::Build => StepEvent::ChangeAsked,
+            Step::Test => StepEvent::Test,
+            Step::Read
+            | Step::Waits
+            | Step::PlanReady
+            | Step::Pr
+            | Step::Finishing
+            | Step::Local
+            | Step::MovingJira
+            | Step::YourCall
+            | Step::Done
+            | Step::Over
+            | Step::NotYours
+            | Step::Stopped => StepEvent::Resume,
+        };
+        self.move_as(conn, reg, event, Who::You, version, now)
     }
 
     pub fn wait(&self, conn: &mut Db, reg: &Registry, now: i64) -> Option<String> {

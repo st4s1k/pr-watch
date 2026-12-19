@@ -5603,7 +5603,7 @@ mod tickets_work {
             &json!({"key": "PRJ-2121", "version": version}),
         );
         assert_eq!(resumed["ok"], true, "{resumed}");
-        assert_eq!(kept(&w, "PRJ-2121")["state"], "read");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "build");
         assert!(wait(|| w.state_of(build_id()) == "working"));
         let third = w.launches("work", 3).remove(2);
         assert_eq!(

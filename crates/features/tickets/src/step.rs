@@ -113,6 +113,13 @@ const STOPPERS: &[Who] = &[Who::App, Who::Check, Who::You];
 const RESUMERS: &[Who] = &[Who::App, Who::You];
 const BACK: &[Who] = &[Who::Check, Who::You, Who::ANY_SESSION];
 
+const STOPPED: &[Link<Step>] = &[
+    link(StepEvent::Resume, Step::Read, RESUMERS),
+    link(StepEvent::ChangeAsked, Step::Build, RESUMERS),
+    link(StepEvent::Plan, Step::Plan, RESUMERS).quiet(),
+    link(StepEvent::Test, Step::Test, RESUMERS).quiet(),
+];
+
 const APP: &[Who] = &[Who::App];
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
 
@@ -288,14 +295,7 @@ impl State for Step {
                     ]
                 }
             }
-            Step::Stopped => {
-                const {
-                    &[
-                        link(StepEvent::Resume, Step::Read, RESUMERS),
-                        link(StepEvent::ChangeAsked, Step::Build, RESUMERS),
-                    ]
-                }
-            }
+            Step::Stopped => STOPPED,
         }
     }
 

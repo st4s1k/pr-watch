@@ -28,6 +28,15 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** Clicking a link in a chat opens documents, pictures and folders as before, and shows programs and scripts in Finder instead of starting them.
 
+### Resume puts a stopped ticket back in the step it left
+
+- **Fixed** Stop and then Resume on a ticket that was planning, building or testing now puts it back in that step, and its own session goes on with its next word. Before, the ticket went back to Reading, so the session's next word was refused and the ticket parked.
+- **Fixed** A ticket in two repos: after Stop and Resume the session in the second repo hears "Build it" again and builds, instead of waiting for ever.
+
+### Review now always starts the review or asks about the busy session
+
+- **Fixed** Pressing Review now on a PR that a check had just put on hold for working hours was answered "queued, held by hours". It now starts the review, or asks what to do about the busy session, at any hour.
+
 ### The trial merge asks git fewer times for each of your PRs
 
 - **Fixed** A check compares your open PRs with main faster. Each repo's shared facts are read once, and each PR takes two or three git calls instead of six to eight. The cards show the same.

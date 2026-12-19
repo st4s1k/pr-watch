@@ -29,7 +29,7 @@ use serde_json::Value;
 use crate::rules::flow::OWES_FINISH;
 use crate::rules::ticketrun::{
     BeginPlanGuard, BeginPlanOutcome, BuildPlan, FinishOutcome, FinishPlan, PickUp, PrFilter,
-    ReworkPlan, ReworkResume, RowGate, RowOwner, StartPlan, StepGate,
+    ResumeAt, ReworkPlan, ReworkResume, RowGate, RowOwner, StartPlan, StepGate,
 };
 use crate::ticket::{build_it_word, merged_word, Hearer, Ticket};
 use crate::{
@@ -495,6 +495,10 @@ impl TicketRun<'_> {
         now: i64,
     ) -> Result<String, Error> {
         let (ticket, session, was_stopped) = lane.read(|conn| self.rework_read(conn, key))??;
+        let left = match ticket.as_ref() {
+            Some(own) => lane.read(|conn| Ticket::of(conn, own.as_str()).left(conn))?,
+            None => None,
+        };
         let moves = |event: StepEvent| {
             let (own, shared) = (ticket.as_ref().map(ToString::to_string), Arc::clone(reg));
             lane.write(move |conn| match own {
@@ -537,6 +541,18 @@ impl TicketRun<'_> {
                 stopped.or_log("stop ticket");
             }
         }
+        if let (true, Some(own)) = (was_stopped, ticket.as_ref().map(ToString::to_string)) {
+            let rolled_back = outcome.is_err();
+            lane.write(move |conn| {
+                let ticket = Ticket::of(conn, &own);
+                match left.filter(|_| rolled_back) {
+                    Some(step) => ticket.keep_left(conn, step),
+                    None => ticket.forget_left(conn),
+                }
+                .or_log("keep the step left");
+            })
+            .or_log("keep the step left");
+        }
         outcome
     }
 
@@ -548,32 +564,47 @@ impl TicketRun<'_> {
         version: &Value,
         now: i64,
     ) -> Result<String, Error> {
-        let (pinned, session) = lane.read(|conn| {
+        let (pinned, session, left, target) = lane.read(|conn| {
             let ticket = Ticket::of(conn, key);
             let pinned = ticket.pinned(version)?;
             if let Some(line) = ticket.on_it(self.state_dir, conn, self.branches)? {
                 return Err(Error::Refused(line));
             }
-            Ok::<_, Error>((pinned, ticket.last_session(conn)))
+            let session = ticket.last_session(conn);
+            let left = ticket.left(conn);
+            let has_conversation = session
+                .as_ref()
+                .is_some_and(|one| one.has_conversation(Path::new(&one.folder)));
+            Ok::<_, Error>((
+                pinned,
+                session,
+                left,
+                ResumeAt::step(left, has_conversation),
+            ))
         })??;
         let (own, shared) = (key.to_string(), Arc::clone(reg));
         lane.write(move |conn| {
-            Ticket::of(conn, &own).move_as(conn, &shared, StepEvent::Resume, Who::You, pinned, now)
+            Ticket::of(conn, &own).resume_at(conn, &shared, target, pinned, now)
         })??;
         let resumed = match &session {
             Some(session) => self
-                .go_on_in(lane, key, session, session.go_on_words())
-                .map(|()| format!("{key}: resumed, session {} goes on", session.id)),
+                .pick_up_in(lane, key, session)
+                .map(|id| format!("{key}: resumed, session {id} goes on")),
             None => self.fresh_plan_in(lane, key),
         };
         let failed = resumed.is_err();
         let (own, shared, state_dir) = (key.to_string(), Arc::clone(reg), self.state_dir.clone());
         lane.write(move |conn| {
+            let ticket = Ticket::of(conn, &own);
             if failed {
-                Ticket::of(conn, &own)
+                ticket
                     .move_as(conn, &shared, StepEvent::Stop, Who::You, None, now)
                     .or_log("stop ticket");
+                ticket
+                    .keep_left(conn, left.unwrap_or(target))
+                    .or_log("keep the step left");
             } else {
+                ticket.forget_left(conn).or_log("forget the step left");
                 Self::each_open_pr(conn, &shared, &state_dir, &own, now, |ctx, card| {
                     if PrFilter::should_resume(card.is_stopped(), card.left(ctx).ok().flatten()) {
                         let pr_key = card.key().to_string();

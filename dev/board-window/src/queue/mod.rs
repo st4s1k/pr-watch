@@ -2,46 +2,43 @@ pub mod all;
 pub mod branch;
 pub mod checks;
 pub mod devbug;
+pub mod fold;
 pub mod found;
+pub mod history;
 pub mod joined;
 pub mod pairs;
 pub mod partfiles;
 pub mod pictures;
 pub mod priority;
+pub mod queuegit;
 pub mod ran;
 pub mod scrub;
 pub mod specs;
 pub mod text;
 
-use self::all::All;
 use self::branch::Branch;
+use self::fold::Fold;
 use self::found::Found;
+use self::history::History;
 use self::pairs::Pairs;
 use self::partfiles::PartFiles;
 use self::priority::{Priorities, Setter};
-use self::text::{from_text, no_dots, slug, slug_of, text_of, title_of_text};
+use self::queuegit::QueueGit;
+use self::text::{from_text, no_dots, slug, slug_of, title_of_text};
 use crate::cmds::devhome::DevHome;
-use crate::cmds::files;
-use crate::control::stopworld::RealEnds;
-use crate::control::worker::LaneWorker;
-use crate::reader::building::{held_item, open_start};
 use crate::reader::handorder::HandOrder;
-use crate::reader::items::{dots_off, is_version, lanes, same_title, Done, Item, Priority, Why};
-use crate::reader::lanes::{split, stamp_at, start_item};
+use crate::reader::items::{is_version, lanes, Done, Item, Priority, Why};
 use crate::reader::order::Order;
-use crate::reader::parts::{join_parts, lines_of, list_line, need_of, split_parts, total_of_item};
+use crate::reader::parts::{need_of, total_of_item};
 use crate::reader::Kept;
 use crate::Error;
-use std::collections::{HashMap, HashSet};
-use std::fmt::Write as _;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::Duration;
 
 pub const BRANCH: &str = "queue";
-const REPEAT_SECS: i64 = 12 * 3600;
-const MAX_STRAYS: usize = 5;
 
 static REPLACED: LazyLock<Option<fancy_regex::Regex>> = LazyLock::new(|| {
     fancy_regex::Regex::new(r"(?i)queued in the same commit|merged in the|merged into|folded into|split into|^split\b|move-out items dropped|re-planned|^unparked\b|passes on main|passes in|done, no session|^done\b|^fixed\b|\bbuilt (?:as|in [0-9a-f])\b|^built\b|(?<!drops a |\(|never |not )\bshipped\b|^in [0-9a-f]{7,40}\b")
@@ -56,12 +53,14 @@ pub struct Queue {
     pub tools: PathBuf,
     pub branch: Branch,
     pub pairs: Pairs,
+    pub(crate) history: History,
+    pub(crate) git: QueueGit,
+    pub(crate) fold: Fold,
 }
 
 impl Queue {
     pub fn save_locked(&self, message: &str) -> bool {
-        let lock = DevHome::of(&self.tools).join("state/queue-folder.lock.d");
-        files::with_lock(&lock, || self.branch.save(message)).unwrap_or(false)
+        self.git.save_locked(message)
     }
 
     pub fn at(tools: &Path) -> Queue {
@@ -83,16 +82,33 @@ impl Queue {
 
     pub fn new(tools: &Path, repo: PathBuf, git_bin: PathBuf, timeout: Duration) -> Queue {
         let root = DevHome::of(tools).join(BRANCH);
+        let branch = Branch {
+            tools: tools.to_path_buf(),
+            repo,
+            root: root.clone(),
+            bin: git_bin,
+            timeout,
+        };
+        let pairs = Pairs { root };
+        let history = History {
+            tools: tools.to_path_buf(),
+            branch: branch.clone(),
+        };
+        let git = QueueGit {
+            tools: tools.to_path_buf(),
+            branch: branch.clone(),
+            pairs: pairs.clone(),
+        };
+        let fold = Fold {
+            pairs: pairs.clone(),
+        };
         Queue {
             tools: tools.to_path_buf(),
-            branch: Branch {
-                tools: tools.to_path_buf(),
-                repo,
-                root: root.clone(),
-                bin: git_bin,
-                timeout,
-            },
-            pairs: Pairs { root },
+            branch,
+            pairs,
+            history,
+            git,
+            fold,
         }
     }
 
@@ -112,21 +128,11 @@ impl Queue {
     }
 
     pub fn say(&self, line: &str) {
-        self.branch.say(line);
+        self.history.say(line);
     }
 
     pub fn not_queued(&self, line: &str) {
-        let text = format!("  not queued: {line}");
-        let log = fs::read_to_string(DevHome::of(&self.tools).join("state/queue.log"))
-            .unwrap_or_default();
-        let now = jiff::Timestamp::now().as_second();
-        let said = log.lines().rev().take(300).any(|l| {
-            l.get(16..).is_some_and(|t| t.trim() == text.trim())
-                && stamp_at(l).is_some_and(|at| now - at.as_second() < REPEAT_SECS)
-        });
-        if !said {
-            files::say(&self.tools, &text);
-        }
+        self.history.not_queued(line);
     }
 
     pub fn is_replaced(why: &str) -> bool {
@@ -150,44 +156,6 @@ impl Queue {
             retry: None,
             ..i
         }
-    }
-
-    fn in_needs_order(parts: &[Item]) -> Vec<usize> {
-        fn place(parts: &[Item], at: usize, order: &mut Vec<usize>, seen: &mut Vec<bool>) {
-            if std::mem::replace(&mut seen[at], true) {
-                return;
-            }
-            for need in &parts[at].needs {
-                if let Some(owner) = parts.iter().position(|p| p.id == need_of(need).0) {
-                    place(parts, owner, order, seen);
-                }
-            }
-            order.push(at);
-        }
-        let (mut order, mut seen) = (vec![], vec![false; parts.len()]);
-        for at in 0..parts.len() {
-            place(parts, at, &mut order, &mut seen);
-        }
-        order
-    }
-
-    fn no_parts_line(text: &str) -> String {
-        text.lines()
-            .filter(|l| !(l.starts_with("Built in ") && l.contains(" parts")))
-            .fold(String::new(), |mut out, l| {
-                let _ = writeln!(out, "{l}");
-                out
-            })
-    }
-
-    fn part_index(id: &str, part: &str, total: usize) -> Result<usize, Error> {
-        let n = (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| part.parse::<usize>().ok())
-            .flatten()
-            .filter(|&n| n >= 1 && n <= total);
-        n.map(|n| n - 1).ok_or_else(|| {
-            Error::Refused(format!("{id}: no part '{part}' (its parts: 1..={total})"))
-        })
     }
 
     pub fn add(&self, lane: &str, text: &str) -> Result<String, Error> {
@@ -319,44 +287,7 @@ impl Queue {
     }
 
     pub fn replace(&self, lane: &str, name: &str, text: &str, state: &str) -> Result<(), Error> {
-        let rel = self.pair_at(state, lane, name)?;
-        let legacy = self.pairs.named_by(&rel);
-        let old = self.pairs.read(&rel)?;
-        let headed = if Self::is_titled(text) {
-            text.to_string()
-        } else {
-            text_of(&old, "") + text
-        };
-        let got = from_text(name, lane, &headed, &self.titles_of(lane))?;
-        if let Some(fault) = self.part_fault_of(&got.item.needs) {
-            return Err(Error::Refused(format!("{name}: {fault}")));
-        }
-        let item = Item {
-            queued: got.item.queued.or(old.queued),
-            valuable: got.item.valuable.or(old.valuable),
-            later_by: got.item.later_by.or(old.later_by),
-            parked: got.item.parked.or(old.parked),
-            cut: got.item.cut.or(old.cut),
-            done: got.item.done.or(old.done),
-            group: old.group,
-            priority: old.priority,
-            priority_by: old.priority_by,
-            vip: old.vip,
-            steps: old.steps,
-            ..got.item
-        };
-        self.pairs.write_pair(state, &item, &got.md)?;
-        self.remove_legacy(&item.id, &legacy);
-        Ok(())
-    }
-
-    fn remove_legacy(&self, id: &str, legacy: &[String]) {
-        let keep = Pairs::md_rel(id);
-        for path in legacy {
-            if path != &keep {
-                let _ = std::fs::remove_file(self.pairs.root.join(path));
-            }
-        }
+        self.fold.replace(self, lane, name, text, state)
     }
 
     pub fn replace_part(
@@ -367,160 +298,15 @@ impl Queue {
         text: &str,
         state: &str,
     ) -> Result<(), Error> {
-        let rel = self.pair_at(state, lane, name)?;
-        let legacy = self.pairs.named_by(&rel);
-        let old = self.pairs.read(&rel)?;
-        let mut parts = split_parts(&self.pairs.md(&old));
-        if parts.is_empty() {
-            parts.push(String::new());
-        }
-        let at = Queue::part_index(&old.id, part, parts.len())?;
-        parts[at] = text.to_string();
-        self.pairs.write_pair(state, &old, &join_parts(&parts))?;
-        self.remove_legacy(&old.id, &legacy);
-        Ok(())
+        self.fold.replace_part(self, lane, name, part, text, state)
     }
 
     pub fn drop_part(&self, lane: &str, name: &str, part: &str, state: &str) -> Result<(), Error> {
-        let rel = self.pair_at(state, lane, name)?;
-        let legacy = self.pairs.named_by(&rel);
-        let old = self.pairs.read(&rel)?;
-        let md = self.pairs.md(&old);
-        let mut parts = split_parts(&md);
-        let old_len = parts.len();
-        let at = Queue::part_index(&old.id, part, old_len.max(1))?;
-        if old_len < 2 {
-            return Err(Error::Refused(format!(
-                "{}: '{part}' is its last part; remove the item instead",
-                old.id
-            )));
-        }
-        parts.remove(at);
-        for p in &mut parts {
-            *p = Queue::no_parts_line(p);
-        }
-        if !list_line(&md).is_empty() && parts.len() >= 2 {
-            let own: Vec<String> = lines_of(&md).into_iter().map(|l| l.words).collect();
-            let line = if own.len() == old_len && own.iter().any(|t| !t.is_empty()) {
-                let list: Vec<String> = own
-                    .into_iter()
-                    .enumerate()
-                    .filter(|(i, _)| *i != at)
-                    .enumerate()
-                    .map(|(n, (_, t))| format!("({}) {t}", n + 1))
-                    .collect();
-                format!("Built in {} parts: {}.\n", parts.len(), list.join("; "))
-            } else {
-                format!("Built in {} parts.\n", parts.len())
-            };
-            parts[0].push_str(&line);
-        }
-        self.pairs.write_pair(state, &old, &join_parts(&parts))?;
-        self.remove_legacy(&old.id, &legacy);
-        Ok(())
+        self.fold.drop_part(self, lane, name, part, state)
     }
 
     pub fn fold(&self, lane: &str, size: &str, title: &str, ids: &[&str]) -> Result<String, Error> {
-        if ids.iter().collect::<HashSet<_>>().len() != ids.len() {
-            return Err(Error::Refused("fold: an item named twice".to_string()));
-        }
-        let asked = ids
-            .iter()
-            .map(|id| self.pairs.read(&Pairs::rel_of("queued", lane, id)))
-            .collect::<Result<Vec<_>, _>>()?;
-        let parts: Vec<Item> = Queue::in_needs_order(&asked)
-            .into_iter()
-            .map(|at| asked[at].clone())
-            .collect();
-        if let Some(building) = parts.iter().find(|p| self.is_building(lane, &p.title)) {
-            return Err(Error::Refused(format!(
-                "{}: building now, fold it after the build ends",
-                building.id
-            )));
-        }
-        let id = self.fresh_id(&slug(title));
-        let joined = |key: fn(&Item) -> Vec<String>| parts.iter().flat_map(key).collect::<Vec<_>>();
-        let mut needs: Vec<String> = vec![];
-        for need in joined(|p| p.needs.clone())
-            .into_iter()
-            .filter(|n| !ids.contains(&need_of(n).0))
-        {
-            if !needs.contains(&need) {
-                needs.push(need);
-            }
-        }
-        let size = serde_json::from_value(serde_json::json!(size))
-            .map_err(|e| Error::Unread(format!("{}: {e}", Pairs::rel_of("queued", lane, &id))))?;
-        let top = parts
-            .iter()
-            .max_by_key(|p| (p.priority(), p.priority_by.as_deref() == Some("maintainer")))
-            .map(|p| p.clone().modern());
-        let made = Item {
-            id: id.clone(),
-            title: title.to_string(),
-            size,
-            kind: parts[0].kind.clone(),
-            lane: lane.to_string(),
-            queued: parts.iter().filter_map(|p| p.queued.clone()).min(),
-            retry: None,
-            confirmed: joined(|p| p.confirmed.clone()),
-            waits: joined(|p| p.waits.clone()),
-            needs,
-            group: None,
-            steps: parts.iter().flat_map(|p| p.steps.clone()).collect(),
-            valuable: None,
-            later_by: None,
-            parked: None,
-            cut: None,
-            done: None,
-            priority: top.as_ref().and_then(|p| p.priority),
-            priority_by: top.and_then(|p| p.priority_by),
-            vip: None,
-            legacy_content: vec![],
-        };
-        let merged = self.merged_md(&parts);
-        self.pairs.write_pair("queued", &made, &merged)?;
-        for part in ids {
-            self.pairs.delete(&Pairs::rel_of("queued", lane, part));
-        }
-        self.retarget(ids, Some(&id), &format!("folded into {title}"));
-        self.say(&format!(
-            "{lane}: folded {} items into {title} by {}",
-            ids.len(),
-            Queue::by()
-        ));
-        Ok(id)
-    }
-
-    fn merged_md(&self, parts: &[Item]) -> String {
-        let mut titles: Vec<String> = vec![];
-        let mut segments: Vec<String> = vec![];
-        for p in parts {
-            let md = self.pairs.md(p);
-            let mut segs = split_parts(&md);
-            if segs.is_empty() {
-                segs.push(String::new());
-            }
-            let own: Vec<String> = lines_of(&md).into_iter().map(|l| l.words).collect();
-            if segs.len() > 1 && own.len() == segs.len() {
-                titles.extend(own);
-            } else {
-                titles.extend((0..segs.len()).map(|_| dots_off(&p.title)));
-            }
-            for s in segs {
-                segments.push(Queue::no_parts_line(&s));
-            }
-        }
-        let list: Vec<String> = titles
-            .iter()
-            .enumerate()
-            .map(|(i, t)| format!("({}) {t}", i + 1))
-            .collect();
-        let line = format!("Built in {} parts: {}.\n", titles.len(), list.join("; "));
-        if let Some(first) = segments.first_mut() {
-            first.push_str(&line);
-        }
-        join_parts(&segments)
+        self.fold.fold(self, lane, size, title, ids)
     }
 
     pub(crate) fn items_in(&self, state: &str, lane: &str) -> Vec<Found> {
@@ -595,39 +381,15 @@ impl Queue {
             .unwrap_or_else(|| name.to_string())
     }
 
-    fn any_lane_log(&self, lane: &str, check: impl Fn(&[String]) -> bool) -> bool {
-        let Ok(log) = fs::read_to_string(DevHome::of(&self.tools).join("state/queue.log")) else {
-            return false;
-        };
-        let log: Vec<String> = log.split('\n').map(str::to_string).collect();
-        let state = match lane {
-            "tests" => "testfix",
-            "refactor" => "refactor",
-            "bugs" => "bugs",
-            "tools" => "tools",
-            _ => "queue",
-        };
-        split(&log)
-            .iter()
-            .filter(|(key, _)| {
-                *key == state || LaneWorker::of_key(key).is_some_and(|b| b.row.1 == state)
-            })
-            .any(|(_, lines)| check(lines))
-    }
-
     pub fn is_building(&self, lane: &str, title: &str) -> bool {
-        self.any_lane_log(lane, |lines| {
-            open_start(lines).is_some_and(|at| no_dots(&start_item(&lines[at])) == no_dots(title))
-        })
+        self.history.is_building(lane, title)
     }
 
     pub fn is_held(&self, lane: &str, title: &str) -> bool {
-        self.any_lane_log(lane, |lines| {
-            held_item(lines).is_some_and(|(item, _, _)| no_dots(&item) == no_dots(title))
-        })
+        self.history.is_held(lane, title)
     }
 
-    fn pair_at(&self, state: &str, lane: &str, name: &str) -> Result<String, Error> {
+    pub(crate) fn pair_at(&self, state: &str, lane: &str, name: &str) -> Result<String, Error> {
         let rel = Pairs::rel_of(state, lane, name);
         if self.pairs.root.join(&rel).exists() {
             Ok(rel)
@@ -648,10 +410,7 @@ impl Queue {
     }
 
     fn moved(&self, lane: &str, title: &str, from: &str, to: &str, why: &str) {
-        self.say(&format!(
-            "{lane}: {title}: {from} → {to} ({why}) by {}",
-            Queue::by()
-        ));
+        self.history.moved(lane, title, from, to, why);
     }
 
     fn mv(
@@ -684,40 +443,7 @@ impl Queue {
         title: &str,
         is_ours: impl Fn(&Path, i32) -> bool,
     ) -> Vec<i32> {
-        let Ok(entries) = fs::read_dir(DevHome::of(&self.tools).join("sessions")) else {
-            return vec![];
-        };
-        let mut files: Vec<PathBuf> = entries
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|e| e == "pid"))
-            .collect();
-        files.sort();
-        files
-            .into_iter()
-            .filter_map(|file| {
-                let item = fs::read_to_string(file.with_extension("item")).ok()?;
-                let mut lines = item.lines();
-                let item_lane = lines.next().unwrap_or("").trim();
-                let item_title = lines.next().unwrap_or("").trim();
-                if item_lane != lane || item_title.is_empty() || !same_title(item_title, title) {
-                    return None;
-                }
-                let pid = fs::read_to_string(&file)
-                    .ok()?
-                    .trim()
-                    .parse::<i32>()
-                    .ok()
-                    .filter(|p| *p > 0)?;
-                is_ours(&file, pid).then_some(pid)
-            })
-            .collect()
-    }
-
-    fn end_parked_sessions(&self, lane: &str, title: &str) {
-        for pid in self.parked_session_pids(lane, title, RealEnds::still_ours) {
-            unsafe { libc::kill(pid, libc::SIGTERM) };
-        }
+        self.history.parked_session_pids(lane, title, is_ours)
     }
 
     pub fn park(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
@@ -737,7 +463,7 @@ impl Queue {
             why,
         )?;
         let title = self.title_in(lane, name, "parked");
-        self.end_parked_sessions(lane, &title);
+        self.history.end_parked_sessions(lane, &title);
         PartFiles::new(&self.tools, lane, &title).clear();
         Ok(went)
     }
@@ -962,7 +688,7 @@ impl Queue {
         Ok(went)
     }
 
-    fn waiting(&self) -> Vec<(&'static str, Item)> {
+    pub(crate) fn waiting(&self) -> Vec<(&'static str, Item)> {
         let lanes: Vec<&str> = lanes().map(|(l, _)| l).collect();
         ["queued", "later", "parked"]
             .into_iter()
@@ -976,7 +702,7 @@ impl Queue {
             .collect()
     }
 
-    fn retarget(&self, ids: &[&str], to: Option<&str>, why: &str) -> Vec<String> {
+    pub(crate) fn retarget(&self, ids: &[&str], to: Option<&str>, why: &str) -> Vec<String> {
         let mut back = vec![];
         for (state, item) in self.waiting() {
             if !item.needs.iter().any(|n| ids.contains(&need_of(n).0)) {
@@ -1036,142 +762,18 @@ impl Queue {
     }
 
     pub fn shipped_shas(&self, lane: &str, title: &str) -> Vec<String> {
-        let log = self
-            .branch
-            .git(&["log", "--format=%s", "--", lane, &format!("done/{lane}")])
-            .stdout;
-        let done = |subject: &str| {
-            let (named, sha) = subject
-                .strip_prefix("done: ")?
-                .strip_suffix(')')?
-                .rsplit_once(" (")?;
-            let hex = !sha.is_empty() && sha.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'));
-            (hex && !named.is_empty() && no_dots(named) == no_dots(title)).then(|| sha.to_string())
-        };
-        log.lines().filter_map(done).collect()
+        self.history.shipped_shas(lane, title)
     }
 
     pub fn was_done(&self, lane: &str, start: &str) -> bool {
-        let file = Pairs::rel_of("done", lane, start);
-        !self.shipped_shas(lane, start).is_empty()
-            || !self
-                .branch
-                .git(&["log", "-1", "--format=%H", "--", &file])
-                .stdout
-                .trim()
-                .is_empty()
+        self.history.was_done(lane, start)
     }
 
     pub fn shipped(&self, lane: &str, name: &str, title: &str) -> Vec<String> {
-        let rel = Pairs::rel_of("done", lane, name);
-        let Ok(item) = self.pairs.read(&rel) else {
-            return vec![];
-        };
-        let listed: HashSet<String> = self
-            .waiting()
-            .iter()
-            .flat_map(|(_, w)| Pairs::files_of("", w))
-            .collect();
-        for file in Pairs::files_of(&rel, &item)
-            .iter()
-            .filter(|p| !listed.contains(*p))
-        {
-            let _ = fs::remove_file(self.pairs.root.join(file));
-        }
-        self.retarget(&[name], None, &format!("waits for {title} done"))
-    }
-
-    fn drop_strays(&self) -> usize {
-        if self.pairs.has_unknown_folder() {
-            return 0;
-        }
-        let found = self.pairs.all();
-        let owned: Vec<String> = found
-            .refused
-            .iter()
-            .flat_map(|l| self.pairs.named_by(All::file_of(l)))
-            .collect();
-        let strays: Vec<&str> = found
-            .orphans
-            .iter()
-            .filter_map(|l| l.strip_suffix(": no item names it"))
-            .filter(|md| {
-                md.starts_with("items/") && Path::new(md).extension().is_some_and(|e| e == "md")
-            })
-            .filter(|md| !owned.iter().any(|o| o == md))
-            .filter(|md| self.branch.git(&["ls-files", "--error-unmatch", md]).ok())
-            .collect();
-        if strays.is_empty() || strays.len() > MAX_STRAYS {
-            return 0;
-        }
-        for md in &strays {
-            drop(self.branch.git(&["rm", "-q", "-f", md]));
-        }
-        strays.len()
+        self.history.shipped(self, lane, name, title)
     }
 
     pub fn sync(&self) -> bool {
-        let there = self.pairs.root.join(".git").exists();
-        let gone = if there { self.drop_strays() } else { 0 };
-        if gone > 0 {
-            return self.branch.save(&format!(
-                "queue: {gone} items/ file(s) no item names removed"
-            ));
-        }
-        if there {
-            self.pairs.fix_lanes();
-        }
-        let found = self.pairs.all();
-        let mds: Vec<String> = found
-            .refused
-            .iter()
-            .flat_map(|f| self.pairs.named_by(All::file_of(f)))
-            .collect();
-        let faults: Vec<&String> = found
-            .refused
-            .iter()
-            .chain(
-                found
-                    .orphans
-                    .iter()
-                    .filter(|f| !mds.iter().any(|m| m == All::file_of(f))),
-            )
-            .collect();
-        for fault in &faults {
-            self.say(fault);
-            self.not_queued(&format!("queue check: {fault}; left out of the commit"));
-        }
-        let left: HashSet<&str> = faults
-            .iter()
-            .map(|f| All::file_of(f))
-            .chain(mds.iter().map(String::as_str))
-            .collect();
-        let mut names = vec![];
-        for path in self
-            .branch
-            .by_hand()
-            .into_iter()
-            .filter(|p| !left.contains(p.as_str()))
-        {
-            if Path::new(&path).extension().is_some_and(|e| e == "item") {
-                self.not_queued(&format!(
-                    "queue check: {path}: an old .item file is no item; add it with queue-add"
-                ));
-            } else {
-                names.push(path);
-            }
-        }
-        if names.is_empty() {
-            return self.branch.pull_push();
-        }
-        let mut add = vec!["add", "--"];
-        add.extend(names.iter().map(String::as_str));
-        self.branch.git(&add);
-        let list = names
-            .iter()
-            .map(|p| p.rsplit('/').next().unwrap_or(p))
-            .collect::<Vec<_>>()
-            .join(", ");
-        self.branch.commit(&format!("queue: added by hand: {list}")) && self.branch.pull_push()
+        self.git.sync(&self.history)
     }
 }

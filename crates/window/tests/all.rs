@@ -23,6 +23,7 @@ mod budget;
 #[cfg(feature = "plus")]
 mod cardpresses;
 mod chat;
+mod chataddress;
 mod chatattach;
 mod chatbox;
 mod chatdraft;

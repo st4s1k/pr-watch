@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat link to a program shows it in Finder and starts nothing
+
+- **Fixed** Clicking a link in a chat opens documents, pictures and folders as before, and shows programs and scripts in Finder instead of starting them.
+
 ### The trial merge asks git fewer times for each of your PRs
 
 - **Fixed** A check compares your open PRs with main faster. Each repo's shared facts are read once, and each PR takes two or three git calls instead of six to eight. The cards show the same.

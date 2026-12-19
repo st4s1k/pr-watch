@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket moved to another repo goes on with its conversation
+
+- **Fixed** A session moved to another repo started over with a blank conversation, so it forgot what it had found and asked. It now goes on with its whole conversation in the new repo.
+- **Fixed** A move whose session could not start left the ticket in the new repo, and the same answer was refused with "already there". The ticket now goes back to its old repo, and you can answer again.
+
 ### A chat link to a program shows it in Finder and starts nothing
 
 - **Fixed** Clicking a link in a chat opens documents, pictures and folders as before, and shows programs and scripts in Finder instead of starting them.

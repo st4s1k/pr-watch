@@ -1154,3 +1154,36 @@ fn a_tail_that_starts_inside_a_line_drops_that_line_and_keeps_the_rest() {
     let texts = tail_texts("mid-line", &lines, limit).expect("known");
     assert_eq!(texts, ["middle", "last"]);
 }
+
+#[test]
+fn claude_finds_a_conversation_kept_under_another_project_by_its_id() {
+    let home = claude_projects("elsewhere", &["-old-folder"]);
+    std::fs::write(home.join("projects/-old-folder/abc.jsonl"), "{}\n").unwrap();
+    let id: prw_types::conversationid::ConversationId = "abc".parse().unwrap();
+    let found = Cli::Claude.conversation_log(std::path::Path::new("/new/folder"), &id);
+    assert_eq!(found, Some(home.join("projects/-old-folder/abc.jsonl")));
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
+fn claude_prefers_the_log_under_the_folders_own_project() {
+    let home = claude_projects("own", &["-new-folder", "-old-folder"]);
+    for folder in ["-new-folder", "-old-folder"] {
+        std::fs::write(home.join("projects").join(folder).join("abc.jsonl"), "{}\n").unwrap();
+    }
+    let id: prw_types::conversationid::ConversationId = "abc".parse().unwrap();
+    let found = Cli::Claude.conversation_log(std::path::Path::new("/new/folder"), &id);
+    assert_eq!(found, Some(home.join("projects/-new-folder/abc.jsonl")));
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
+fn claude_has_no_log_for_a_conversation_kept_nowhere() {
+    let home = claude_projects("nowhere", &["-old-folder"]);
+    let id: prw_types::conversationid::ConversationId = "abc".parse().unwrap();
+    assert_eq!(
+        Cli::Claude.conversation_log(std::path::Path::new("/new/folder"), &id),
+        None
+    );
+    std::fs::remove_dir_all(home).unwrap();
+}

@@ -50,6 +50,9 @@ pub trait CliProvider: Send + Sync {
     fn scratchpad_folder(&self, cwd: &Path, session: Option<ConversationId>) -> Option<PathBuf>;
 
     fn conversation_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf>;
+    fn folder_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf> {
+        self.conversation_log(folder, id)
+    }
     fn parse_log(&self, text: &str) -> Vec<LogEntry>;
     fn parse_stream_line(&self, line: &str, parent: &str) -> Option<StreamEvent>;
     fn memory_folder(&self, start: &Path) -> Option<PathBuf>;

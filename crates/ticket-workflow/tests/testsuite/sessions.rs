@@ -610,7 +610,7 @@ mod session_events {
     }
 
     #[test]
-    fn a_conversation_kept_under_another_project_is_none_for_the_restart() {
+    fn a_conversation_kept_under_another_project_is_resumed_by_its_id_for_the_restart() {
         let w = World::new(CONFIG);
         *w.now.borrow_mut() = T0.into();
         assert_eq!(fix(&w, "a", "")["id"], the_id());
@@ -631,8 +631,8 @@ mod session_events {
         assert_eq!(told.code, 0, "{}", told.err);
         let second = w.launches("a", 2).remove(1);
         let args = second["args"].as_array().unwrap();
-        assert!(!args.iter().any(|arg| arg == "--resume"), "{args:?}");
-        assert_eq!(flag(args, "--session-id"), claude);
+        assert_eq!(flag(args, "--resume"), claude);
+        assert!(!args.iter().any(|arg| arg == "--session-id"), "{args:?}");
     }
 
     #[test]

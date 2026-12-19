@@ -27,11 +27,7 @@ pub struct SessionLog {
 
 impl SessionLog {
     pub fn of(cli: Cli, folder: &Path, id: &ConversationId) -> Option<Self> {
-        let path = cli.conversation_log(folder, id).or_else(|| {
-            (cli == Cli::Claude)
-                .then(|| Self::claude_by_id(id))
-                .flatten()
-        })?;
+        let path = cli.conversation_log(folder, id)?;
         Some(Self { cli, path })
     }
 
@@ -145,10 +141,6 @@ impl SessionLog {
 
     pub fn may_be_elsewhere(cli: Cli) -> bool {
         cli == Cli::Claude
-    }
-
-    fn claude_by_id(id: &ConversationId) -> Option<PathBuf> {
-        Self::claude_by_ids(&[id]).remove(id.as_str())
     }
 
     pub fn claude_by_ids(ids: &[&ConversationId]) -> HashMap<String, PathBuf> {

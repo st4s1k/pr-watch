@@ -119,112 +119,244 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
     let _ = std::fs::remove_dir_all(path);
 }
 
+struct Moved {
+    path: PathBuf,
+    dir: StateDir,
+    clone: PathBuf,
+    target: PathBuf,
+    old: PathBuf,
+}
+
+impl Moved {
+    fn new(tag: &str) -> Self {
+        use serde_json::json;
+
+        let path = std::env::temp_dir().join(format!("prw-repomove-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::env::set_var("HOME", &path);
+        std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+        let dir = StateDir::new(&path);
+        let clone = dir.checkouts().join(".repos").join("billing");
+        std::fs::create_dir_all(clone.join(".git")).unwrap();
+        let target = dir.ticket_worktree(&"billing".parse().unwrap(), &"PRJ-1".parse().unwrap());
+        std::fs::create_dir_all(&target).unwrap();
+        let old = path.join("old");
+        let project_name: String = old
+            .to_string_lossy()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        let project = path.join("claude/projects").join(project_name);
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join("claude-run-1.jsonl"), "{}\n").unwrap();
+        let skill = dir.session_skills().join("skills/prw-pr-implement");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+        std::fs::write(
+            dir.config(),
+            json!({
+                "repos": [
+                    {"repo": "acme/orders", "name": "orders"},
+                    {"repo": "acme/billing", "name": "billing"}
+                ]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut conn = store::open(&dir.db()).unwrap();
+        Work {
+            repo: "orders".into(),
+            folder: old.display().to_string(),
+            branch: "feature".into(),
+        }
+        .keep(&mut conn, "PRJ-1")
+        .unwrap();
+        let sid: prw_types::SessionId = "PRJ-1-orders-plan".parse().unwrap();
+        let record = Record {
+            kind: Kind::Plan,
+            key: prw_sessions::SessionKey::parse("PRJ-1"),
+            host: Some(sid.clone()),
+            folder: old.display().to_string(),
+            conversation: "claude-run-1".parse().ok(),
+            ..Record::new(sid)
+        };
+        Record::claim(&mut conn, &record, false).unwrap();
+        Self {
+            path,
+            dir,
+            clone,
+            target,
+            old,
+        }
+    }
+
+    fn git(&self, times: usize) -> prw_core::git::MockGit {
+        let mut git = prw_core::git::MockGit::new();
+        git.expect_fetch()
+            .times(times)
+            .with(eq(self.clone.clone()), eq(Vec::<String>::new()))
+            .returning(|_, _| Ok(()));
+        git.expect_default_branch().returning(|_| "main".into());
+        git.expect_prune_worktrees().return_const(());
+        git.expect_add_worktree()
+            .times(times)
+            .with(
+                eq(self.clone.clone()),
+                eq(self.target.clone()),
+                eq("origin/main"),
+            )
+            .returning(|_, _, _| Ok(()));
+        git
+    }
+
+    fn sessions() -> MockSessions {
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+        sessions
+    }
+
+    fn programs() -> MockPrograms {
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        programs
+    }
+
+    fn run(
+        &self,
+        conn: &mut Db,
+        git: &prw_core::git::MockGit,
+        sessions: &MockSessions,
+        programs: &MockPrograms,
+        how: &Restart,
+    ) -> Result<String, Error> {
+        let branches = prw_core::githost::MockGitHost::new();
+        RepoMove {
+            state_dir: &self.dir,
+            sessions,
+            programs,
+            jira: None,
+            git: Some(git),
+            branches: Some(&branches),
+        }
+        .run(conn, "PRJ-1", "billing", how)
+    }
+
+    fn is_put_back(&self, conn: &Db) {
+        let work = Work::of(conn, "PRJ-1").unwrap();
+        assert_eq!(work.repo, "orders");
+        assert_eq!(work.folder, self.old.display().to_string());
+        assert_eq!(work.branch, "feature");
+        let kept = Record::get(conn, &"PRJ-1-orders-plan".parse().unwrap())
+            .unwrap()
+            .unwrap();
+        assert_eq!(kept.folder, self.old.display().to_string());
+        assert!(Record::get(conn, &"PRJ-1-billing-plan".parse().unwrap())
+            .unwrap()
+            .is_none());
+    }
+}
+
 #[test]
 fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
-    use prw_core::git::MockGit;
-    use prw_core::githost::MockGitHost;
-    use serde_json::json;
-
-    let path = std::env::temp_dir().join(format!("prw-repomove-run-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::env::set_var("HOME", &path);
-    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
-    let dir = StateDir::new(&path);
-    let clone = dir.checkouts().join(".repos").join("billing");
-    std::fs::create_dir_all(clone.join(".git")).unwrap();
-    let target = dir.ticket_worktree(&"billing".parse().unwrap(), &"PRJ-1".parse().unwrap());
-    std::fs::create_dir_all(&target).unwrap();
-    let project_name: String = target
-        .to_string_lossy()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    let project = path.join("claude/projects").join(project_name);
-    std::fs::create_dir_all(&project).unwrap();
-    std::fs::write(project.join("claude-run-1.jsonl"), "{}\n").unwrap();
-    let skill = dir.session_skills().join("skills/prw-pr-implement");
-    std::fs::create_dir_all(&skill).unwrap();
-    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
-    std::fs::write(
-        dir.config(),
-        json!({
-            "repos": [
-                {"repo": "acme/orders", "name": "orders"},
-                {"repo": "acme/billing", "name": "billing"}
-            ]
-        })
-        .to_string(),
-    )
-    .unwrap();
-    let mut conn = store::open(&dir.db()).unwrap();
-    Work {
-        repo: "orders".into(),
-        folder: path.join("old").display().to_string(),
-        branch: String::new(),
-    }
-    .keep(&mut conn, "PRJ-1")
-    .unwrap();
-    let sid: prw_types::SessionId = "PRJ-1-orders-plan".parse().unwrap();
-    let record = Record {
-        kind: Kind::Plan,
-        key: prw_sessions::SessionKey::parse("PRJ-1"),
-        host: Some(sid.clone()),
-        folder: path.join("old").display().to_string(),
-        conversation: "claude-run-1".parse().ok(),
-        ..Record::new(sid)
-    };
-    Record::claim(&mut conn, &record, false).unwrap();
-
-    let mut git = MockGit::new();
-    git.expect_fetch()
-        .times(1)
-        .with(eq(clone.clone()), eq(Vec::<String>::new()))
-        .returning(|_, _| Ok(()));
-    git.expect_default_branch().returning(|_| "main".into());
-    git.expect_prune_worktrees().return_const(());
-    git.expect_add_worktree()
-        .times(1)
-        .with(eq(clone), eq(target.clone()), eq("origin/main"))
-        .returning(|_, _, _| Ok(()));
-    let branches = MockGitHost::new();
-    let mut sessions = MockSessions::new();
+    let moved = Moved::new("run");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    let git = moved.git(1);
+    let mut sessions = Moved::sessions();
     sessions.expect_end().times(1).returning(|_| Ok(()));
-    sessions
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    let target = moved.target.clone();
     sessions
         .expect_start()
         .times(1)
-        .withf(|id, _job, _setup, command| {
+        .withf(move |id, _job, setup, command| {
             id.as_str() == "PRJ-1-billing-plan"
-                && command.iter().any(|arg| arg.contains("Moved to billing"))
+                && setup.dir.as_deref() == Some(target.as_path())
+                && command
+                    .windows(2)
+                    .any(|pair| pair[0] == "--resume" && pair[1] == "claude-run-1")
+                && command
+                    .iter()
+                    .any(|arg| arg.contains("PRJ-1") && arg.contains("Moved to billing"))
         })
         .returning(|_, _, _, _| Ok(()));
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_find()
-        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-    programs
-        .expect_docker_prune()
-        .returning(|_| Ok(String::new()));
 
-    let line = RepoMove {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        jira: None,
-        git: Some(&git),
-        branches: Some(&branches),
-    }
-    .run(&mut conn, "PRJ-1", "billing", &Restart::Now)
-    .unwrap();
+    let line = moved
+        .run(
+            &mut conn,
+            &git,
+            &sessions,
+            &Moved::programs(),
+            &Restart::Now,
+        )
+        .unwrap();
 
     assert_eq!(line, "Moved to billing: its session starts there.");
     assert_eq!(Work::of(&conn, "PRJ-1").unwrap().repo, "billing");
     assert_eq!(
         Work::of(&conn, "PRJ-1").unwrap().folder,
-        target.display().to_string()
+        moved.target.display().to_string()
     );
     drop(conn);
-    let _ = std::fs::remove_dir_all(path);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn a_move_whose_session_cannot_start_puts_the_ticket_back_and_can_be_asked_again() {
+    let moved = Moved::new("startfails");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    let git = moved.git(2);
+    let mut sessions = Moved::sessions();
+    sessions.expect_end().times(2).returning(|_| Ok(()));
+    let mut calls = 0;
+    sessions
+        .expect_start()
+        .times(2)
+        .returning(move |_, _, _, _| {
+            calls += 1;
+            if calls == 1 {
+                Err(prw_core::session::StartError::NoCommand)
+            } else {
+                Ok(())
+            }
+        });
+    let programs = Moved::programs();
+
+    let first = moved.run(&mut conn, &git, &sessions, &programs, &Restart::Now);
+
+    assert!(first.is_err());
+    moved.is_put_back(&conn);
+    let again = moved.run(&mut conn, &git, &sessions, &programs, &Restart::Now);
+    assert_eq!(
+        again.unwrap(),
+        "Moved to billing: its session starts there."
+    );
+    assert_eq!(Work::of(&conn, "PRJ-1").unwrap().repo, "billing");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn a_move_whose_restart_cannot_be_spawned_puts_the_ticket_back() {
+    let moved = Moved::new("spawnfails");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    let git = moved.git(1);
+    let sessions = Moved::sessions();
+    let mut programs = Moved::programs();
+    programs
+        .expect_prw()
+        .times(1)
+        .returning(|_, _| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no prw")));
+
+    let first = moved.run(&mut conn, &git, &sessions, &programs, &Restart::Detached);
+
+    assert!(first.unwrap_err().to_string().contains("no prw"));
+    moved.is_put_back(&conn);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
 }

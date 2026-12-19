@@ -120,6 +120,20 @@ fn an_untouched_ticket_accepts_version_zero_and_refuses_stale_versions() {
     ));
 }
 
+#[test]
+fn the_steps_of_twenty_tickets_are_read_under_one_read_lock() {
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let rows: Vec<Value> = (1..=20)
+        .map(|number| serde_json::json!({"key": format!("PRJ-{number}")}))
+        .collect();
+    let refs: Vec<&Value> = rows.iter().collect();
+
+    let before = conn.read_locks();
+    Ticket::with_steps(&conn, &refs);
+
+    assert_eq!(conn.read_locks() - before, 1);
+}
+
 mod door_guards {
     use prw_pr::engine::PR;
     use prw_pr::picture::Picture;

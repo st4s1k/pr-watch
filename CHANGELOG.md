@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's rows are read in one read transaction
+
+- **Fixed** Each ticket step and each PR of a ticket was read from the database on its own, taking the database's read lock every time, about a quarter of the Jira step's reads with many PRs. Now the rows of all tickets, and the PRs of all tickets, are read in one go. A check with many PRs uses less CPU.
+
 ### Saving a setting that did not change leaves the settings file alone
 
 - **Fixed** Saving a setting to the value it already had still wrote the settings file again. The open dev chat did this every 3 seconds, so a quiet app kept writing to disk. Now the file is written only when a setting changes.

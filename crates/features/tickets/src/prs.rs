@@ -14,7 +14,7 @@ use prw_pr::pictures::MERGED_NOTE;
 use prw_pr::pr::Pr as PrState;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
-use prw_store::store::{AsRx, Db};
+use prw_store::store::{AsRx, Db, SqlError};
 use prw_store::{door, keep};
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::statedir::StateDir;
@@ -93,8 +93,9 @@ impl Pr {
         (&self.repo, self.number)
     }
 
-    pub(crate) fn by_ticket_as(conn: &impl AsRx, kept: bool) -> HashMap<String, Vec<Pr>> {
-        TicketPrs::walk(conn, kept).own
+    pub(crate) fn by_ticket_as(conn: &Db, kept: bool) -> HashMap<String, Vec<Pr>> {
+        conn.read(|conn| Ok::<_, SqlError>(TicketPrs::walk(conn, kept).own))
+            .unwrap_or_default()
     }
 
     pub(crate) fn repos_of<'a>(
@@ -214,7 +215,7 @@ impl Pr {
         }
     }
 
-    pub fn by_ticket(conn: &impl AsRx) -> HashMap<String, Vec<Pr>> {
+    pub fn by_ticket(conn: &Db) -> HashMap<String, Vec<Pr>> {
         Self::by_ticket_as(conn, true)
     }
 
@@ -248,7 +249,12 @@ pub struct TicketPrs {
 }
 
 impl TicketPrs {
-    pub fn read(conn: &impl AsRx) -> Self {
+    pub fn read(conn: &Db) -> Self {
+        conn.read(|conn| Ok::<_, SqlError>(Self::read_in(conn)))
+            .unwrap_or_default()
+    }
+
+    pub fn read_in(conn: &impl AsRx) -> Self {
         Self {
             merged: Pr::merged_notes(conn),
             ..Self::walk(conn, true)

@@ -33,6 +33,28 @@ fn a_kept_pr_row_reads_back_with_its_number() {
 }
 
 #[test]
+fn the_prs_of_twenty_tickets_are_read_under_one_read_lock() {
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    for number in 1..=20 {
+        let picture = Picture {
+            mine: true,
+            ticket: format!("SHOP-{number}").parse().ok(),
+            ..Picture::default()
+        };
+        let json = serde_json::to_string(&picture).unwrap();
+        keep::Keep::on(&conn)
+            .put_picture(PR, &format!("orders#{number}"), 1000, &json)
+            .unwrap();
+    }
+
+    let before = conn.read_locks();
+    let read = TicketPrs::read(&conn);
+
+    assert_eq!(read.of("SHOP-20").len(), 1);
+    assert_eq!(conn.read_locks() - before, 1);
+}
+
+#[test]
 fn an_open_pr_counts_and_a_merged_one_only_when_it_changed_code() {
     let prs = [
         pr("open", false, false),

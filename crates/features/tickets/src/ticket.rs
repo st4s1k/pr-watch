@@ -13,7 +13,7 @@ use prw_sessions::record::Record;
 use prw_store::door::{self, Advance, Kept, Machine, Moved, Refused};
 use prw_store::keep;
 use prw_store::registry::Registry;
-use prw_store::store::{AsRx, Db};
+use prw_store::store::{AsRx, Db, SqlError};
 use prw_store::story::Story;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -77,11 +77,16 @@ impl Ticket {
     }
 
     pub fn with_steps(conn: &Db, rows: &[&Value]) -> HashMap<String, Ticket> {
-        rows.iter()
-            .filter_map(|row| row["key"].as_str())
-            .map(|key| (key.to_string(), Ticket::of(conn, key)))
-            .filter(|(_, ticket)| ticket.has_step())
-            .collect()
+        conn.read(|conn| {
+            Ok::<_, SqlError>(
+                rows.iter()
+                    .filter_map(|row| row["key"].as_str())
+                    .map(|key| (key.to_string(), Ticket::of(conn, key)))
+                    .filter(|(_, ticket)| ticket.has_step())
+                    .collect(),
+            )
+        })
+        .unwrap_or_default()
     }
 
     pub fn unpark_claimed(conn: &mut Db) -> Result<usize, Failure> {
@@ -388,7 +393,7 @@ impl Ticket {
     }
 
     pub fn on_it_before_plan(&self, conn: &impl AsRx) -> Option<String> {
-        let prs = TicketPrs::read(conn);
+        let prs = TicketPrs::read_in(conn);
         if Reopen::delivered(&prs, self) || Reopen::fixing(conn, self.key()) {
             return self.on_it_now(&prs);
         }

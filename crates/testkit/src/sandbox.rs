@@ -368,9 +368,12 @@ impl Sandbox {
         let Some(mut stdin) = child.stdin.take() else {
             panic!("a stdin");
         };
-        stdin
-            .write_all(input.as_bytes())
-            .unwrap_or_else(|why| panic!("the input goes in: {why}"));
+        if let Err(why) = stdin.write_all(input.as_bytes()) {
+            assert!(
+                why.kind() == std::io::ErrorKind::BrokenPipe,
+                "the input goes in: {why}"
+            );
+        }
         drop(stdin);
         let output = child
             .wait_with_output()

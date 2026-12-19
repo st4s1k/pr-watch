@@ -1140,6 +1140,16 @@ fn git_credential_get_prints_nothing_without_one() {
 }
 
 #[test]
+fn git_credential_store_ends_without_reading_a_long_input() {
+    let s = Sandbox::new(PRW);
+    let input = "protocol=https\nhost=unknown.example.com\n".repeat(30_000);
+    assert!(input.len() > 1 << 20);
+    let run = s.prw_with(&[], &input, &["git-credential", "store"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(run.out, "");
+}
+
+#[test]
 fn signed_git_gets_the_token_from_prw() {
     use std::io::Write as _;
     let s = Sandbox::new(PRW);

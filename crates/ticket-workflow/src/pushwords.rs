@@ -120,7 +120,7 @@ impl PushWords<'_> {
     }
 
     pub fn pr_edit(&self, pr: Parsed<PrKey>) -> Reply {
-        let pr = self.as_watched(pr?);
+        let pr = self.app.as_watched(pr?);
         let (edit, reviewers) = predit::asked(self.args)?;
         let mut conn = self.app.open()?;
         let caller = Caller::of(&conn);
@@ -143,7 +143,7 @@ impl PushWords<'_> {
     }
 
     pub fn pr_comment(&self, pr: Parsed<PrKey>, id: Option<&str>) -> Reply {
-        let pr = self.as_watched(pr?);
+        let pr = self.app.as_watched(pr?);
         let Some(id) = id else {
             let file = self.args.flag("--body-file").ok_or_else(|| {
                 usage("usage: ticket-workflow pr-comment <repo#number> --body-file <file>")
@@ -233,7 +233,7 @@ impl PushWords<'_> {
         if matches!(Caller::of(&conn), Caller::Session(_)) {
             return Err(refused("a session PR Watch started does not run pr-base"));
         }
-        let pr = self.as_watched(pr?);
+        let pr = self.app.as_watched(pr?);
         let repo = self.app.watched(pr.repo())?;
         self.app
             .adapters()
@@ -277,13 +277,6 @@ impl PushWords<'_> {
         Ok(format!("{repo_name}: comment {id} deleted\n"))
     }
 
-    fn as_watched(&self, pr: PrKey) -> PrKey {
-        match self.app.watched(pr.repo()) {
-            Ok(repo) => PrKey::new(repo.name, pr.number()),
-            Err(_) => pr,
-        }
-    }
-
     pub fn reply_drop(&self, pr: Parsed<PrKey>, id: &str, text: &[&str]) -> Reply {
         if !text.is_empty() {
             return Err(usage(
@@ -310,14 +303,15 @@ impl PushWords<'_> {
                     "usage: ticket-workflow switch <repo#pr> auto_push|auto_fix|auto_rebase|auto_merge|solve_conflicts on|off",
                 )),
             };
-        let pr = key.parse::<PrKey>()?;
+        let pr = self.app.watched_pr(&key.parse::<PrKey>()?)?;
         let mut conn = self.app.open()?;
         let card = FixPress::card_switch(&self.app.ctx(&mut conn), &pr, name, on)?;
         if let Some(button) = card {
             let (app, args) = (self.app, self.args);
             return ButtonWords { app, args }.run(Ok(Button::Fix(button)));
         }
-        keep::Keep::on(&conn).put_switch(key, name, on)?;
+        let key = pr.to_string();
+        keep::Keep::on(&conn).put_switch(&key, name, on)?;
         Ok(format!("{key}: {name} {value}\n"))
     }
 }

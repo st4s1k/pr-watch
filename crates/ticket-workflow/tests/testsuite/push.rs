@@ -1609,8 +1609,8 @@ mod pr_push {
     #[test]
     fn what_prw_does_to_a_pr_part_one() {
         let s = Sandbox::new(PRW);
-        common::auto_on(&s, "orders#167");
         s.config(CONFIG);
+        common::auto_on(&s, "orders#167");
         let remote = remote(&s);
         github(&s, &remote, &json!({}));
 

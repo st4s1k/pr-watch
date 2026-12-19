@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A switch given by the full repo name turns off the card's own switch
+
+- **Fixed** Running `switch` with a full `owner/repo#pr` name now changes the card's own switch instead of storing a separate one.
+- **Fixed** `switch` now refuses an unwatched repo instead of saving a switch for it.
+- **Fixed** `open`, `ack`, and `waiting` now match the same PR rows when given a full `owner/repo#pr` name.
+
 ### Bottom-left Terminal panel and updated Sessions icon
 - **Added** You can open a **Terminal** panel at the bottom of the left icon bar for local shell tabs.
   Tabs open in the selected pull request folder or your home folder.

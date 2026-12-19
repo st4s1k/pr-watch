@@ -21,6 +21,7 @@ use prw_store::store::{Db, Store};
 use prw_store::Role;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure, Reply};
+use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use prw_types::window::Window;
@@ -147,6 +148,15 @@ impl App {
                 .named(repo, clock::now())
             })
             .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
+    }
+
+    pub fn watched_pr(&self, pr: &PrKey) -> Result<PrKey, Failure> {
+        let repo = self.watched(pr.repo())?;
+        Ok(PrKey::new(repo.name, pr.number()))
+    }
+
+    pub fn as_watched(&self, pr: PrKey) -> PrKey {
+        self.watched_pr(&pr).unwrap_or(pr)
     }
 
     pub fn run(self, args: &Args, command: &[String]) -> Reply {

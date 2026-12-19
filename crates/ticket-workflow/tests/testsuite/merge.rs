@@ -859,6 +859,36 @@ mod act_merge {
     }
 
     #[test]
+    fn a_switch_given_by_the_full_repo_turns_off_the_cards_own_switch() {
+        let s = start(ON);
+        github(&s, quiet, ("", 0));
+        let said = s.prw(&["switch", "acme/orders#167", "auto_merge", "off"]);
+        assert_eq!(said.code, 0, "{}", said.out);
+        check(&s);
+        assert!(
+            merges(&s).is_empty(),
+            "said {:?}, yet merged: {:?}",
+            said.out,
+            s.github_seen()
+        );
+    }
+
+    #[test]
+    fn a_switch_for_an_unknown_repo_is_refused_and_stores_nothing() {
+        let s = start(ON);
+        let said = s.prw(&["switch", "other/unknown#167", "auto_merge", "off"]);
+        assert_ne!(said.code, 0, "{}", said.out);
+        assert!(said.err.contains("not a repo prw watches"), "{}", said.err);
+        let conn = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        assert_eq!(
+            prw_store::keep::Keep::on(&conn)
+                .switch("other/unknown#167", "auto_merge")
+                .unwrap(),
+            None
+        );
+    }
+
+    #[test]
     fn a_refused_merge_is_tried_again_once_then_waits_for_you() {
         let s = start(ON);
         github(&s, quiet, POLICY);

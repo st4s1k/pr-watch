@@ -37,11 +37,12 @@ impl FixWords<'_> {
             prw_reviews::Close::of(state_dir, adapters.sessions(), adapters.programs());
         let said = said?;
         if let Fix::Ack { pr, .. } | Fix::Settled { pr, .. } | Fix::Claim(pr) = &said {
-            taken::Taken(pr).refuse_yours(&ctx)?;
+            let pr = self.app.as_watched(pr.clone());
+            taken::Taken(&pr).refuse_yours(&ctx)?;
         }
         match said {
-            Fix::Open(pr) => Items::open(&ctx, &pr.to_string()),
-            Fix::Ack { pr, ids } => Items::ack(&mut ctx, &pr.to_string(), ids),
+            Fix::Open(pr) => Items::open(&ctx, &self.app.as_watched(pr).to_string()),
+            Fix::Ack { pr, ids } => Items::ack(&mut ctx, &self.app.as_watched(pr).to_string(), ids),
             Fix::Settled {
                 pr,
                 ids,
@@ -70,7 +71,9 @@ impl FixWords<'_> {
                 let post = Post::of(adapters.host_or().map_err(usage)?).with_resolve_login(true);
                 Report::post_replies(&mut ctx, state_dir, &pr, post)
             }
-            Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),
+            Fix::Waiting(pr) => {
+                Self::waiting(&ctx, state_dir, &self.app.as_watched(pr).to_string())
+            }
             Fix::Threads(pr) => {
                 let host = adapters.host_or().map_err(refused)?;
                 ReviewParts {

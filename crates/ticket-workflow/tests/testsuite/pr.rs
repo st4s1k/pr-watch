@@ -817,10 +817,12 @@ mod pr_state {
 
     fn the_door() {
         let s = Sandbox::new(PRW);
+        s.config(
+            r#"{"auto_merge": {"on": true}, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+        );
         for number in 170..=176 {
             common::auto_on(&s, &format!("orders#{number}"));
         }
-        s.config(r#"{"auto_merge": {"on": true}}"#);
 
         let p = pic("orders#170", &json!({"findings": 1}));
         let first = send(&s, T0, std::slice::from_ref(&p));

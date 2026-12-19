@@ -143,6 +143,26 @@ pub(crate) mod pr_fix {
     }
 
     #[test]
+    fn open_ack_and_waiting_read_the_same_rows_with_the_full_repo_name() {
+        let (w, _) = auto_world();
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        let short_open = prw(&w, T1, &["open", "orders", "167"]);
+        let full_open = prw(&w, T1, &["open", "acme/orders", "167"]);
+        assert_eq!(short_open.code, 0, "{}", short_open.err);
+        assert_eq!(full_open.code, 0, "{}", full_open.err);
+        assert_eq!(full_open.out, short_open.out);
+        assert!(full_open.out.contains("t-1"), "{}", full_open.out);
+        let short_waiting = prw(&w, T1, &["waiting", "orders", "167"]);
+        let full_waiting = prw(&w, T1, &["waiting", "acme/orders", "167"]);
+        assert_eq!(short_waiting.code, 0, "{}", short_waiting.err);
+        assert_eq!(full_waiting.code, 0, "{}", full_waiting.err);
+        assert_eq!(full_waiting.out, short_waiting.out);
+        let ack = prw(&w, T1, &["ack", "acme/orders", "167", "t-1"]);
+        assert_eq!(ack.code, 0, "{}", ack.err);
+        assert!(ack.out.contains("t-1"), "{}", ack.out);
+    }
+
+    #[test]
     fn the_fix_session_answers_to_the_plan_session_of_the_story() {
         let (w, _) = auto_world();
         let plan = common::session_id(Kind::Plan, "ORD-5", "orders", "");

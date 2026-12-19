@@ -93,9 +93,17 @@ impl PrText<'_> {
         let _ = writeln!(out, "\n{}", pr.summary.body.trim());
         out.push_str(&Self::files(&pr));
         out.push_str(&Self::failing_checks(&pr));
-        if let Ok(diff) = self.reads.diff(self.repo, n) {
-            out.push_str("\ndiff:\n");
-            out.push_str(&self.page(&diff, 1, n));
+        out.push_str("\ndiff:\n");
+        match self.reads.diff(self.repo, n) {
+            Ok(diff) => out.push_str(&self.page(&diff, 1, n)),
+            Err(why) => {
+                let _ = writeln!(
+                    out,
+                    "  the diff was not read: {why}\n  read a changed file with `{} read pr {} {n} file <path>`",
+                    self.tool.binary(),
+                    self.name
+                );
+            }
         }
         out.push_str("\ncomments:\n");
         for comment in &pr.comments {

@@ -442,9 +442,8 @@ fn pr_and_comments_print_non_zero_comment_ids() {
     );
 }
 
-#[test]
-fn failed_line_comments_read_is_reported_never_empty() {
-    let (repo, mut reads) = (orders(), MockGitHost::new());
+fn a_pr_with_reads_that_fail(diff: Option<&str>, lines: Option<&str>) -> MockGitHost {
+    let mut reads = MockGitHost::new();
     let detail = Detail {
         summary: Summary {
             state: "OPEN".into(),
@@ -457,13 +456,29 @@ fn failed_line_comments_read_is_reported_never_empty() {
         head: "feat".into(),
         ..Detail::default()
     };
+    let (diff, lines) = (diff.map(str::to_owned), lines.map(str::to_owned));
     reads
         .expect_detail()
         .returning(move |_, _| Ok(detail.clone()));
-    reads.expect_diff().returning(|_, _| Ok(String::new()));
+    reads.expect_diff().returning(move |_, _| match &diff {
+        Some(why) => Err(prw_core::HostError::Said(why.clone())),
+        None => Ok(String::new()),
+    });
     reads
         .expect_line_comments()
-        .returning(|_, _| Err(prw_core::HostError::Said("502 Bad Gateway".into())));
+        .returning(move |_, _| match &lines {
+            Some(why) => Err(prw_core::HostError::Said(why.clone())),
+            None => Ok(Vec::new()),
+        });
+    reads
+}
+
+#[test]
+fn failed_line_comments_read_is_reported_never_empty() {
+    let (repo, reads) = (
+        orders(),
+        a_pr_with_reads_that_fail(None, Some("502 Bad Gateway")),
+    );
     let text = PrText {
         name: "orders",
         repo: &repo,
@@ -487,5 +502,29 @@ fn failed_line_comments_read_is_reported_never_empty() {
             .contains("the line comments were not read: 502 Bad Gateway"),
         "{}",
         err.line
+    );
+}
+
+#[test]
+fn a_diff_that_was_not_read_is_reported_never_left_out() {
+    let (repo, reads) = (
+        orders(),
+        a_pr_with_reads_that_fail(
+            Some("406 the diff exceeded the maximum number of lines"),
+            None,
+        ),
+    );
+    let text = PrText {
+        name: "orders",
+        repo: &repo,
+        reads: &reads,
+        tool: Tool::PrWatch,
+    };
+
+    let (pr, _) = text.pr("167").expect("pr");
+
+    assert!(
+        pr.contains("the diff was not read: 406 the diff exceeded the maximum number of lines"),
+        "a failed diff read left the diff out without a word:\n{pr}"
     );
 }

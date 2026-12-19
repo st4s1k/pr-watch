@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR's text says when its diff could not be read, never leaves it out
+
+- **Fixed** When GitHub refused the diff of a large PR, the text a review session got had no diff part and no note, so the session took the PR for one without a diff. Now the text says the diff was not read, gives the reason, and names the command that reads one changed file.
+
 ### The learned-rules pass asks the model once per batch and waits while the model is held
 
 - **Fixed** When the model's reply for your fixed review comments could not be read, or its turn failed, PR Watch asked again in every check round, up to about 120 paid turns an hour for the same comments. Now an unreadable reply is not asked again, a failed turn waits an hour, and no turn starts while the model is held for its usage limit.

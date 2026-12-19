@@ -228,7 +228,8 @@ impl Sidebar<'_> {
             ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::click());
         response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, picked, name));
         if picked {
-            ui.painter().rect_filled(rect, theme::corner(), t.selected);
+            ui.painter()
+                .add(prw_ui::widgets::picked_shape(t, rect, theme::corner()));
         } else if response.hovered() {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }

@@ -45,8 +45,12 @@ pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
     match mark {
         Mark::Ring(tone) => {
             let colour = t.mark(tone.colour(t));
-            p.circle_filled(c, 6.5, colour.gamma_multiply(0.28));
-            p.circle_filled(c, 4.0, colour);
+            if t.shapes.dot_halo {
+                p.circle_filled(c, 6.5, colour.gamma_multiply(0.28));
+                p.circle_filled(c, 4.0, colour);
+            } else {
+                p.circle_filled(c, theme::MARK_FULL_R, colour);
+            }
         }
         Mark::Diamond => {
             let r = 4.8;
@@ -59,7 +63,11 @@ pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
             p.add(Shape::convex_polygon(pts, t.red_mark, Stroke::NONE));
         }
         Mark::Hollow => {
-            p.circle_stroke(c, 3.8, Stroke::new(1.3, t.muted));
+            if t.shapes.dot_halo {
+                p.circle_stroke(c, 3.8, Stroke::new(1.3, t.muted));
+            } else {
+                p.circle_stroke(c, theme::MARK_HOLLOW_R, Stroke::new(1.3, t.text));
+            }
         }
     }
 }
@@ -81,6 +89,64 @@ pub fn rounded_path(rect: Rect, radius: f32) -> Vec<Pos2> {
     }
     points.push(points[0]);
     points
+}
+
+pub fn chosen(ui: &Ui, on: bool, response: Response) -> Response {
+    let t = theme::tokens(ui.ctx());
+    if on && t.shapes.chosen_mark == theme::ChosenMark::TopLine {
+        let r = response.rect;
+        let top = Rect::from_min_size(r.min, egui::vec2(r.width(), theme::CHOSEN_LINE));
+        ui.painter().rect_filled(top, theme::NO_GAP, t.brand);
+    }
+    response
+}
+
+pub fn radio_ink(ui: &mut Ui, on: bool) {
+    let t = theme::tokens(ui.ctx());
+    if on && t.shapes.radio_ink == theme::RadioInk::Brand {
+        let w = &mut ui.visuals_mut().widgets;
+        for state in [&mut w.inactive, &mut w.hovered, &mut w.active] {
+            state.fg_stroke.color = t.brand_edge;
+        }
+    }
+}
+
+pub fn picked_shape(t: &Palette, rect: Rect, corner: impl Into<egui::CornerRadius>) -> Shape {
+    if t.shapes.picked_row == theme::PickedRow::Bar {
+        let bar = Rect::from_min_size(rect.min, egui::vec2(theme::PICKED_BAR, rect.height()));
+        return Shape::Vec(vec![
+            Shape::rect_filled(rect, theme::NO_GAP, t.selected),
+            Shape::rect_filled(bar, theme::NO_GAP, t.brand),
+        ]);
+    }
+    Shape::rect_filled(rect, corner, t.selected)
+}
+
+pub fn picked_line(ui: &mut Ui, picked: bool, text: impl Into<egui::WidgetText>) -> Response {
+    let t = theme::tokens(ui.ctx());
+    if t.shapes.picked_row != theme::PickedRow::Bar {
+        return ui.selectable_label(picked, text);
+    }
+    ui.scope(|ui| {
+        let wide = ui.available_width();
+        let v = ui.visuals_mut();
+        v.widgets.hovered.bg_stroke = Stroke::NONE;
+        v.widgets.hovered.weak_bg_fill = t.hover;
+        if !picked {
+            return ui.selectable_label(false, text);
+        }
+        v.selection.bg_fill = Color32::TRANSPARENT;
+        for state in [&mut v.widgets.inactive, &mut v.widgets.hovered] {
+            state.bg_stroke = Stroke::NONE;
+            state.weak_bg_fill = Color32::TRANSPARENT;
+        }
+        let slot = ui.painter().add(Shape::Noop);
+        let hit = ui.selectable_label(true, text);
+        let row = Rect::from_min_size(hit.rect.min, egui::vec2(wide, hit.rect.height()));
+        ui.painter().set(slot, picked_shape(t, row, theme::NO_GAP));
+        hit
+    })
+    .inner
 }
 
 pub fn dot(ui: &Ui, c: Pos2, colour: Color32) {
@@ -110,6 +176,13 @@ fn badge_colours(t: &Palette, tone: Tone) -> BadgeColours {
             edge: t.raised_edge,
         },
         Tone::Plain | Tone::Blue | Tone::Amber | Tone::Green | Tone::Violet | Tone::Teal => {
+            if t.shapes.chip_style == theme::ChipStyle::Solid {
+                return BadgeColours {
+                    fill: t.chip_fill,
+                    ink: t.text,
+                    edge: t.chip_fill,
+                };
+            }
             BadgeColours {
                 fill: t.amber_mark.gamma_multiply(0.14),
                 ink: t.amber,
@@ -220,9 +293,9 @@ fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Res
     let on_fill = if on_chrome {
         t.on_chrome_tone(Tone::Green)
     } else {
-        t.green
+        t.brand_edge
     };
-    let off_fill = if on_chrome { t.chrome_active } else { t.raised };
+    let off_fill = if on_chrome { t.chrome_active } else { t.face };
     let off_edge = if on_chrome {
         t.on_chrome_muted
     } else {
@@ -230,6 +303,11 @@ fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Res
     };
     let hover_edge = if on_chrome { t.on_chrome } else { t.text };
     let off_knob = if on_chrome { t.on_chrome } else { t.muted };
+    let on_knob = if !on_chrome && t.shapes.switch_knob == theme::SwitchKnob::White {
+        t.knob
+    } else {
+        theme::ink_on(on_fill)
+    };
     let disabled = disabled_look(t);
     let track = if enabled {
         off_fill.lerp_to_gamma(on_fill, slide)
@@ -246,7 +324,7 @@ fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Res
         off_edge
     };
     let knob = if enabled {
-        off_knob.lerp_to_gamma(theme::ink_on(on_fill), slide)
+        off_knob.lerp_to_gamma(on_knob, slide)
     } else {
         disabled.ink
     };
@@ -393,7 +471,7 @@ fn paint_chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
     let fill = match (enabled, hovered) {
         (false, _) => disabled.fill,
         (true, true) => t.hover,
-        (true, false) => t.raised,
+        (true, false) => t.face,
     };
     let edge = if !enabled {
         disabled.edge
@@ -432,7 +510,7 @@ fn paint_main_button(ui: &mut Ui, words: &str) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
     let disabled = disabled_look(t);
-    let ink = if enabled { t.on_green } else { disabled.ink };
+    let ink = if enabled { t.main_ink } else { disabled.ink };
     let galley = ui
         .painter()
         .layout_no_wrap(words.to_owned(), theme::semibold(theme::BODY), ink);
@@ -450,8 +528,8 @@ fn paint_main_button(ui: &mut Ui, words: &str) -> Response {
     let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
     let fill = match (enabled, hovered) {
         (false, _) => disabled.fill,
-        (true, true) => t.green.lerp_to_gamma(t.text, 0.2),
-        (true, false) => t.green,
+        (true, true) => t.main_hover,
+        (true, false) => t.main_fill,
     };
     ui.painter().rect_filled(rect, theme::corner(), fill);
     if !enabled {
@@ -561,7 +639,9 @@ pub fn story_band(ui: &Ui, rect: Rect, hovered: bool) {
         if hovered { t.band_hover } else { t.story_band },
     );
     let stroke = Stroke::new(theme::KIT_STROKE, t.hair);
-    p.hline(rect.x_range(), rect.top(), stroke);
+    if t.shapes.head_line == theme::HeadLine::Top {
+        p.hline(rect.x_range(), rect.top(), stroke);
+    }
     p.hline(rect.x_range(), rect.bottom(), stroke);
 }
 
@@ -668,7 +748,12 @@ fn header_row(
     } else {
         let p = ui.painter();
         p.rect_filled(rect, 0.0, if hovered { t.hover } else { t.head });
-        p.hline(rect.x_range(), rect.top(), Stroke::new(1.0, t.edge));
+        let y = if t.shapes.head_line == theme::HeadLine::Bottom {
+            rect.bottom()
+        } else {
+            rect.top()
+        };
+        p.hline(rect.x_range(), y, Stroke::new(1.0, t.edge));
     }
     caret(
         ui,
@@ -686,7 +771,7 @@ fn header_row(
     }
     let meta = head_meta(ui, count, &note, (right - x).max(0.0));
     let name_room = (right - x - meta.size().x - theme::PAD).max(0.0);
-    let name = truncated(ui, title, theme::semibold(theme::BODY), t.text, name_room);
+    let name = truncated(ui, title, theme::semibold(t.head_size()), t.text, name_room);
     let at = |galley: &std::sync::Arc<egui::Galley>, left: f32| {
         Pos2::new(left, rect.center().y - galley.size().y / 2.0)
     };

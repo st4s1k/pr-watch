@@ -33,7 +33,7 @@ impl TopBar<'_> {
             .frame(frame)
             .show_separator_line(false)
             .show(ui, |ui| {
-                Bars::scope_chrome(ui);
+                Self::scope_and_chrome(ui, t);
                 #[cfg(feature = "dev")]
                 let dev_summary = self.dev_status_summary();
                 #[cfg(not(feature = "dev"))]
@@ -84,6 +84,35 @@ impl TopBar<'_> {
                     self.app.focus_pane(pane);
                 }
             });
+    }
+
+    fn scope_and_chrome(ui: &mut Ui, t: &Palette) {
+        Bars::scope_chrome(ui);
+        let strip = t.shapes.top_strip == theme::TopBarStrip::Accent;
+        if t.bar_line == t.chrome && !strip {
+            return;
+        }
+        let bar = ui.max_rect().expand2(egui::vec2(
+            f32::from(theme::BAR_PAD_X),
+            f32::from(theme::BAR_PAD_Y),
+        ));
+        if strip {
+            ui.painter().with_clip_rect(bar).rect_filled(
+                egui::Rect::from_min_size(bar.min, egui::vec2(bar.width(), theme::TOP_STRIP)),
+                theme::NO_GAP,
+                t.top_strip,
+            );
+        }
+        if t.bar_line != t.chrome {
+            ui.painter().with_clip_rect(bar).rect_filled(
+                egui::Rect::from_min_max(
+                    egui::pos2(bar.left(), bar.bottom() - theme::KIT_STROKE),
+                    bar.max,
+                ),
+                theme::NO_GAP,
+                t.bar_line,
+            );
+        }
     }
 
     fn status_chip(
@@ -213,8 +242,8 @@ impl TopBar<'_> {
         } else {
             ChromeLook {
                 ink: t.red,
-                fill: t.red_wash,
-                edge: t.red_edge,
+                fill: t.power_fill,
+                edge: t.power_edge,
                 hover_ink: t.on_chrome_tone(Tone::Red),
             }
         }

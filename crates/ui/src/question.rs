@@ -55,6 +55,6 @@ pub fn framed(ui: &mut Ui) {
     }
     let t = theme::tokens(ui.ctx());
     let widgets = &mut ui.style_mut().visuals.widgets;
-    widgets.inactive.weak_bg_fill = t.raised;
+    widgets.inactive.weak_bg_fill = t.face;
     widgets.inactive.bg_stroke = Stroke::new(1.0, t.raised_edge);
 }

@@ -3,7 +3,9 @@ use std::collections::BTreeSet;
 
 fn check_palette(palette: &Palette) {
     let named = palette.named();
-    let fields = std::mem::size_of::<Palette>() / std::mem::size_of::<egui::Color32>();
+    let color_bytes = std::mem::size_of::<Palette>() - std::mem::size_of::<prw_ui::theme::Shapes>();
+    assert_eq!(color_bytes % std::mem::size_of::<egui::Color32>(), 0);
+    let fields = color_bytes / std::mem::size_of::<egui::Color32>();
     assert_eq!(
         named.len(),
         fields,

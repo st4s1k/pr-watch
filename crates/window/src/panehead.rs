@@ -25,7 +25,7 @@ impl PaneHead<'_> {
         let t = theme::tokens(ui.ctx());
         let mut pressed = false;
         let bar = Frame::new()
-            .fill(t.head)
+            .fill(t.pane_head)
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::NO_MARGIN))
             .show(ui, |ui| {
                 ui.set_min_height(theme::HEAD_ROW);

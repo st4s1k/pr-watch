@@ -8,7 +8,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
 
 type Ground = (&'static str, fn(&Palette) -> Color32);
 
-const GROUNDS: [Ground; 13] = [
+const GROUNDS: [Ground; 17] = [
     ("chrome", |t| t.chrome),
     ("side", |t| t.side),
     ("bg", |t| t.bg),
@@ -22,6 +22,10 @@ const GROUNDS: [Ground; 13] = [
     ("hover", |t| t.hover),
     ("well", |t| t.well),
     ("code_bg", |t| t.code_bg),
+    ("card", |t| t.card),
+    ("pane_head", |t| t.pane_head),
+    ("foot", |t| t.foot),
+    ("face", |t| t.face),
 ];
 
 pub struct SurfacesPart;
@@ -69,7 +73,7 @@ impl Part for SurfacesPart {
                 let font = theme::regular(theme::BODY);
                 let row = rect.height() / 3.0;
                 let mut y = rect.top() + row / 2.0;
-                let (ink, muted, faint) = if name == "chrome" {
+                let (ink, muted, faint) = if name == "chrome" || name == "foot" {
                     (t.on_chrome, t.on_chrome_muted, t.on_chrome_muted)
                 } else {
                     (t.text, t.muted, t.faint)

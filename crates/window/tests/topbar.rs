@@ -546,7 +546,7 @@ fn top_bar_buttons_hover_for_the_chrome_and_power_is_green_off_red_on() {
             let t = theme::tokens(&harness.ctx);
             assert_eq!(t.chrome, scheme.palette.chrome, "{name} is the look");
             let (ink, ground) = if tone == Tone::Red {
-                (t.red, t.red_wash)
+                (t.red, t.power_fill)
             } else {
                 (t.on_chrome_tone(tone), t.chrome)
             };

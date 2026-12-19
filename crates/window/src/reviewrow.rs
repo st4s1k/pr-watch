@@ -53,7 +53,8 @@ impl ReviewRowView<'_> {
             ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, self.picked, row.label()));
         if self.picked {
-            ui.painter().rect_filled(rect, 0.0, t.selected);
+            ui.painter()
+                .add(prw_ui::widgets::picked_shape(t, rect, theme::NO_GAP));
         } else if response.hovered() {
             ui.painter().rect_filled(rect, 0.0, t.hover);
         }

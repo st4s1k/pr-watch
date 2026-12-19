@@ -327,12 +327,17 @@ impl SurfaceView<'_> {
             for (value, words) in shown {
                 let on = picked.contains(value);
                 let hit = if *chips {
-                    ui.selectable_label(on, words.as_str()).clicked()
+                    let hit = ui.selectable_label(on, words.as_str());
+                    crate::widgets::chosen(ui, on, hit).clicked()
                 } else if *many {
                     let mut tick = on;
                     controls::checkbox(ui, &mut tick, words).changed()
                 } else {
-                    ui.radio(on, words.as_str()).clicked()
+                    ui.scope(|ui| {
+                        crate::widgets::radio_ink(ui, on);
+                        ui.radio(on, words.as_str()).clicked()
+                    })
+                    .inner
                 };
                 if hit {
                     out = Some(Held::Picked(Self::toggled(picked, value, *many)));
@@ -404,7 +409,8 @@ impl SurfaceView<'_> {
             .min(tabs.len().saturating_sub(1));
         ui.horizontal(|ui| {
             for (at, (title, _)) in tabs.iter().enumerate() {
-                if ui.selectable_label(at == picked, title.as_str()).clicked() {
+                let tab = ui.selectable_label(at == picked, title.as_str());
+                if crate::widgets::chosen(ui, at == picked, tab).clicked() {
                     picked = at;
                 }
             }

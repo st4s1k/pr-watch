@@ -4,6 +4,87 @@ use egui::{
 use num_traits::ToPrimitive;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeadLine {
+    Top,
+    Bottom,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PickedRow {
+    Fill,
+    Bar,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TopBarStrip {
+    None,
+    Accent,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PanelHead {
+    Plain,
+    AccentTop,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChosenMark {
+    None,
+    TopLine,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RadioInk {
+    Text,
+    Brand,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChipStyle {
+    Tinted,
+    Solid,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SwitchKnob {
+    Contrast,
+    White,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shapes {
+    pub picked_row: PickedRow,
+    pub head_line: HeadLine,
+    pub head_bump: u8,
+    pub bold_buttons: bool,
+    pub top_strip: TopBarStrip,
+    pub panel_head: PanelHead,
+    pub chosen_mark: ChosenMark,
+    pub radio_ink: RadioInk,
+    pub dot_halo: bool,
+    pub chip_style: ChipStyle,
+    pub switch_knob: SwitchKnob,
+    pub line_parted: bool,
+}
+
+impl Shapes {
+    pub const DEFAULT: Self = Self {
+        picked_row: PickedRow::Fill,
+        head_line: HeadLine::Top,
+        head_bump: 0,
+        bold_buttons: false,
+        top_strip: TopBarStrip::None,
+        panel_head: PanelHead::Plain,
+        chosen_mark: ChosenMark::None,
+        radio_ink: RadioInk::Text,
+        dot_halo: true,
+        chip_style: ChipStyle::Tinted,
+        switch_knob: SwitchKnob::Contrast,
+        line_parted: false,
+    };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Palette {
     pub chrome: Color32,
     pub side: Color32,
@@ -61,6 +142,28 @@ pub struct Palette {
     pub builds_mark: Color32,
     pub prwatch_mark: Color32,
     pub sessions_mark: Color32,
+    pub brand: Color32,
+    pub brand_edge: Color32,
+    pub focus: Color32,
+    pub bar_line: Color32,
+    pub top_strip: Color32,
+    pub foot: Color32,
+    pub card: Color32,
+    pub pane_head: Color32,
+    pub face: Color32,
+    pub main_fill: Color32,
+    pub main_ink: Color32,
+    pub main_hover: Color32,
+    pub check_fill: Color32,
+    pub check_ink: Color32,
+    pub check_edge: Color32,
+    pub check_hover: Color32,
+    pub check_hover_ink: Color32,
+    pub power_fill: Color32,
+    pub power_edge: Color32,
+    pub chip_fill: Color32,
+    pub rail_ink: Color32,
+    pub shapes: Shapes,
 }
 
 pub const SPRING_NIGHT: Palette = Palette {
@@ -120,6 +223,28 @@ pub const SPRING_NIGHT: Palette = Palette {
     builds_mark: Color32::from_rgb(0x6c, 0xa9, 0xf8),
     prwatch_mark: Color32::from_rgb(0x46, 0xc4, 0xd8),
     sessions_mark: Color32::from_rgb(0xf0, 0x89, 0x61),
+    brand: Color32::from_rgb(0x86, 0xd6, 0x6a),
+    brand_edge: Color32::from_rgb(0x86, 0xd6, 0x6a),
+    focus: Color32::from_rgb(0x86, 0xd6, 0x6a),
+    bar_line: Color32::from_rgb(0x12, 0x14, 0x17),
+    top_strip: Color32::from_rgb(0x12, 0x14, 0x17),
+    foot: Color32::from_rgb(0x12, 0x14, 0x17),
+    card: Color32::from_rgb(0x21, 0x26, 0x2a),
+    pane_head: Color32::from_rgb(0x21, 0x26, 0x2a),
+    face: Color32::from_rgb(0x2b, 0x32, 0x37),
+    main_fill: Color32::from_rgb(0x86, 0xd6, 0x6a),
+    main_ink: Color32::from_rgb(0x0d, 0x1a, 0x08),
+    main_hover: Color32::from_rgb(0x9a, 0xdb, 0x84),
+    check_fill: Color32::from_rgb(0x28, 0x3d, 0x2a),
+    check_ink: Color32::from_rgb(0x86, 0xd6, 0x6a),
+    check_edge: Color32::from_rgb(0x3a, 0x5a, 0x3a),
+    check_hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
+    check_hover_ink: Color32::from_rgb(0x86, 0xd6, 0x6a),
+    power_fill: Color32::from_rgb(0x3b, 0x1c, 0x1b),
+    power_edge: Color32::from_rgb(0x8a, 0x4a, 0x47),
+    chip_fill: Color32::from_rgb(0x2b, 0x32, 0x37),
+    rail_ink: Color32::from_rgb(0xad, 0xb8, 0xbb),
+    shapes: Shapes::DEFAULT,
 };
 
 pub const DAY_HOVER: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
@@ -131,6 +256,7 @@ impl Palette {
     pub fn named(&self) -> Vec<(&'static str, Color32)> {
         let mut out = self.named_base();
         out.extend_from_slice(&self.named_marks());
+        out.extend_from_slice(&self.named_controls());
         out
     }
 
@@ -197,6 +323,32 @@ impl Palette {
             ("builds_mark", self.builds_mark),
             ("prwatch_mark", self.prwatch_mark),
             ("sessions_mark", self.sessions_mark),
+        ]
+    }
+
+    fn named_controls(&self) -> [(&'static str, Color32); 21] {
+        [
+            ("brand", self.brand),
+            ("brand_edge", self.brand_edge),
+            ("focus", self.focus),
+            ("bar_line", self.bar_line),
+            ("top_strip", self.top_strip),
+            ("foot", self.foot),
+            ("card", self.card),
+            ("pane_head", self.pane_head),
+            ("face", self.face),
+            ("main_fill", self.main_fill),
+            ("main_ink", self.main_ink),
+            ("main_hover", self.main_hover),
+            ("check_fill", self.check_fill),
+            ("check_ink", self.check_ink),
+            ("check_edge", self.check_edge),
+            ("check_hover", self.check_hover),
+            ("check_hover_ink", self.check_hover_ink),
+            ("power_fill", self.power_fill),
+            ("power_edge", self.power_edge),
+            ("chip_fill", self.chip_fill),
+            ("rail_ink", self.rail_ink),
         ]
     }
 }
@@ -397,83 +549,110 @@ impl Palette {
         [on_chrome, on_chrome_muted, chrome_hover, chrome_active]
     }
 
+    const fn from_roles_controls(mut p: Palette, r: Roles, inverted_chrome: bool) -> Palette {
+        p.brand = r.green;
+        p.brand_edge = r.green;
+        p.focus = r.green;
+        p.bar_line = r.chrome;
+        p.top_strip = r.chrome;
+        p.foot = r.chrome;
+        p.card = p.head;
+        p.pane_head = p.head;
+        p.face = r.raised;
+        p.main_fill = r.green;
+        p.main_ink = on_const(r.green);
+        p.main_hover = mix(r.green, r.text, 20);
+        p.check_fill = p.green_wash;
+        p.check_ink = r.green;
+        p.check_edge = p.green_edge;
+        p.check_hover = p.chrome_hover;
+        p.check_hover_ink = if inverted_chrome {
+            hex(0xd4_ff_de)
+        } else {
+            r.green
+        };
+        p.power_fill = p.red_wash;
+        p.power_edge = p.red_edge;
+        p.chip_fill = r.raised;
+        p.rail_ink = r.muted;
+        p.shapes = Shapes::DEFAULT;
+        p
+    }
+
     pub const fn from_roles(r: Roles) -> Palette {
         let dark = luma(r.bg) < 128_000;
-        let chrome_dark = luma(r.chrome) < 128_000;
+        let inverted_chrome = !dark && luma(r.chrome) < 128_000;
         let fill = mix(r.raised, r.text, if dark { 6 } else { 10 });
         let press = mix(r.raised, r.text, if dark { 11 } else { 16 });
-        let code_bg = mix(
+        let [on_chrome, on_chrome_muted, chrome_hover, chrome_active] =
+            Self::chrome_tokens(r, inverted_chrome);
+        let mut p = SPRING_NIGHT;
+        p.chrome = r.chrome;
+        p.side = r.side;
+        p.bg = r.bg;
+        p.head = mix(r.bg, r.text, if dark { 5 } else { 9 });
+        p.story_band = mix(r.bg, r.text, if dark { 8 } else { 13 });
+        p.stripe = mix(r.bg, r.text, 3);
+        p.panel = r.panel;
+        p.raised = r.raised;
+        p.code_bg = mix(
             r.bg,
             if dark { hex(0x00_00_00) } else { r.text },
             if dark { 28 } else { 14 },
         );
-        let well = mix(
+        p.well = mix(
             r.bg,
             if dark { hex(0x00_00_00) } else { r.text },
             if dark { 14 } else { 7 },
         );
-        let raised_edge =
+        p.edge = r.line;
+        p.hair = r.line;
+        p.raised_edge =
             derive_raised_edge(r.line, r.text, r.bg, r.panel, r.side, r.raised, r.selected);
-        let [on_chrome, on_chrome_muted, chrome_hover, chrome_active] =
-            Self::chrome_tokens(r, !dark && chrome_dark);
-        Palette {
-            chrome: r.chrome,
-            side: r.side,
-            bg: r.bg,
-            head: mix(r.bg, r.text, if dark { 5 } else { 9 }),
-            story_band: mix(r.bg, r.text, if dark { 8 } else { 13 }),
-            stripe: mix(r.bg, r.text, 3),
-            panel: r.panel,
-            raised: r.raised,
-            code_bg,
-            well,
-            edge: r.line,
-            hair: r.line,
-            raised_edge,
-            window_edge: r.line,
-            selected: r.selected,
-            hover: fill,
-            text: r.text,
-            muted: r.muted,
-            faint: r.faint,
-            dim: mix(r.bg, r.text, 35),
-            blue: r.blue,
-            amber: r.amber,
-            green: r.green,
-            red: r.red,
-            violet: r.violet,
-            builds: r.blue,
-            prwatch: r.teal,
-            sessions: r.orange,
-            on_green: on_const(r.green),
-            green_wash: mix(r.bg, r.green, 16),
-            green_edge: mix(r.bg, r.green, 42),
-            blue_wash: mix(r.bg, r.blue, 16),
-            blue_edge: mix(r.bg, r.blue, 42),
-            red_wash: mix(r.bg, r.red, 16),
-            red_edge: mix(r.bg, r.red, 42),
-            violet_wash: mix(r.side, r.violet, 8),
-            violet_press: mix(r.side, r.violet, 14),
-            hovered_fill: fill,
-            active_fill: press,
-            active_weak: press,
-            knob: hex(0xff_ff_ff),
-            on_chrome,
-            on_chrome_muted,
-            chrome_hover,
-            chrome_active,
-            guide: mix(r.line, r.faint, if dark { 60 } else { 62 }),
-            band_hover: fill,
-            picked: r.raised,
-            blue_mark: r.blue,
-            amber_mark: r.amber,
-            green_mark: r.green,
-            red_mark: r.red,
-            violet_mark: r.violet,
-            builds_mark: r.blue,
-            prwatch_mark: r.teal,
-            sessions_mark: r.orange,
-        }
+        p.window_edge = r.line;
+        p.selected = r.selected;
+        p.hover = fill;
+        p.text = r.text;
+        p.muted = r.muted;
+        p.faint = r.faint;
+        p.dim = mix(r.bg, r.text, 35);
+        p.blue = r.blue;
+        p.amber = r.amber;
+        p.green = r.green;
+        p.red = r.red;
+        p.violet = r.violet;
+        p.builds = r.blue;
+        p.prwatch = r.teal;
+        p.sessions = r.orange;
+        p.on_green = on_const(r.green);
+        p.green_wash = mix(r.bg, r.green, 16);
+        p.green_edge = mix(r.bg, r.green, 42);
+        p.blue_wash = mix(r.bg, r.blue, 16);
+        p.blue_edge = mix(r.bg, r.blue, 42);
+        p.red_wash = mix(r.bg, r.red, 16);
+        p.red_edge = mix(r.bg, r.red, 42);
+        p.violet_wash = mix(r.side, r.violet, 8);
+        p.violet_press = mix(r.side, r.violet, 14);
+        p.hovered_fill = fill;
+        p.active_fill = press;
+        p.active_weak = press;
+        p.knob = hex(0xff_ff_ff);
+        p.on_chrome = on_chrome;
+        p.on_chrome_muted = on_chrome_muted;
+        p.chrome_hover = chrome_hover;
+        p.chrome_active = chrome_active;
+        p.guide = mix(r.line, r.faint, if dark { 60 } else { 62 });
+        p.band_hover = fill;
+        p.picked = r.raised;
+        p.blue_mark = r.blue;
+        p.amber_mark = r.amber;
+        p.green_mark = r.green;
+        p.red_mark = r.red;
+        p.violet_mark = r.violet;
+        p.builds_mark = r.blue;
+        p.prwatch_mark = r.teal;
+        p.sessions_mark = r.orange;
+        Self::from_roles_controls(p, r, inverted_chrome)
     }
 
     pub const fn on_light(r: Roles, m: Marks) -> Palette {
@@ -511,6 +690,119 @@ impl Palette {
         p.builds_mark = m.blue;
         p.prwatch_mark = m.teal;
         p.sessions_mark = m.orange;
+        p.focus = r.text;
+        p.power_fill = p.red_wash;
+        p.power_edge = p.red_edge;
+        p.check_fill = p.green_wash;
+        p.check_edge = p.green_edge;
+        p.check_hover = p.chrome_hover;
+        p.card = p.head;
+        p.pane_head = p.head;
+        p
+    }
+
+    pub const fn spring_d2() -> Palette {
+        let white = hex(0xffffff);
+        let line = hex(0xd9e9e9);
+        let second = hex(0xf4f8fa);
+        let third = hex(0xebf2f2);
+        let mut p = SPRING_NIGHT;
+        p.chrome = white;
+        p.side = white;
+        p.bg = white;
+        p.panel = white;
+        p.head = white;
+        p.story_band = white;
+        p.pane_head = white;
+        p.face = white;
+        p.raised = second;
+        p.card = second;
+        p.foot = third;
+        p.code_bg = third;
+        p.well = hex(0xf8fbfc);
+        p.stripe = hex(0xfafcfd);
+        p.selected = hex(0xf1f6f9);
+        p.picked = p.selected;
+        p.hover = hex(0xf7fafb);
+        p.band_hover = p.hover;
+        p.hovered_fill = third;
+        p.active_fill = line;
+        p.active_weak = line;
+        p.edge = line;
+        p.hair = line;
+        p.window_edge = line;
+        p.bar_line = line;
+        p.raised_edge = hex(0x191e1e);
+        p.guide = hex(0xa3b3b1);
+        p.text = hex(0x191e1e);
+        p.rail_ink = hex(0x191e1e);
+        p.muted = hex(0x5a6865);
+        p.faint = hex(0x5f6d6a);
+        p.on_chrome = p.text;
+        p.on_chrome_muted = p.muted;
+        p.dim = mix(hex(0xf6f9f9), p.text, 35);
+        p.blue = hex(0x086dc3);
+        p.builds = p.blue;
+        p.amber = hex(0x9a5a06);
+        p.green = hex(0x2f7a17);
+        p.red = hex(0xb42318);
+        p.violet = hex(0x733fcd);
+        p.prwatch = hex(0x07727e);
+        p.sessions = hex(0xad3d0d);
+        p.on_green = on_const(p.green);
+        Self::spring_d2_controls(p)
+    }
+
+    const fn spring_d2_controls(mut p: Palette) -> Palette {
+        let white = hex(0xffffff);
+        p.blue_mark = hex(0x4090e2);
+        p.builds_mark = p.blue_mark;
+        p.amber_mark = hex(0xc07724);
+        p.green_mark = hex(0x53981e);
+        p.red_mark = hex(0xe75746);
+        p.violet_mark = hex(0x9a6bfc);
+        p.prwatch_mark = hex(0x0096a6);
+        p.sessions_mark = hex(0xd9653c);
+        p.green_wash = mix(white, p.green_mark, 14);
+        p.green_edge = mix(white, p.green_mark, 55);
+        p.blue_wash = mix(white, p.blue_mark, 12);
+        p.blue_edge = mix(white, p.blue_mark, 45);
+        p.red_wash = mix(white, p.red_mark, 12);
+        p.red_edge = mix(white, p.red_mark, 50);
+        p.violet_wash = mix(white, p.violet, 6);
+        p.violet_press = mix(white, p.violet, 12);
+        p.chrome_hover = hex(0xe4eded);
+        p.chrome_active = hex(0xdfebeb);
+        p.brand = hex(0x6db33f);
+        p.brand_edge = hex(0x4f941c);
+        p.focus = hex(0x3f8a1f);
+        p.top_strip = hex(0x6db33f);
+        p.chip_fill = hex(0x80ea6e);
+        p.main_fill = p.text;
+        p.main_ink = white;
+        p.main_hover = hex(0x3b4545);
+        p.check_fill = white;
+        p.check_ink = p.text;
+        p.check_edge = p.text;
+        p.check_hover = p.code_bg;
+        p.check_hover_ink = p.text;
+        p.power_fill = white;
+        p.power_edge = p.red;
+        p.knob = white;
+        p.shapes = Shapes {
+            picked_row: PickedRow::Bar,
+            head_line: HeadLine::Bottom,
+            head_bump: 2,
+            bold_buttons: true,
+            top_strip: TopBarStrip::Accent,
+            panel_head: PanelHead::AccentTop,
+            chosen_mark: ChosenMark::TopLine,
+            radio_ink: RadioInk::Brand,
+            dot_halo: false,
+            chip_style: ChipStyle::Solid,
+            switch_knob: SwitchKnob::White,
+            line_parted: true,
+        };
         p
     }
 
@@ -589,6 +881,11 @@ pub const RULE_EVERYONE_SWITCH: f32 = 90.0;
 pub const RULE_BAR_INDENT: f32 = 8.0;
 pub const REPO_DETAILS_COL: f32 = 76.0;
 pub const CARD_EDGE: f32 = 3.0;
+pub const PICKED_BAR: f32 = 4.0;
+pub const TOP_STRIP: f32 = 4.0;
+pub const CHOSEN_LINE: f32 = 3.0;
+pub const MARK_FULL_R: f32 = 5.0;
+pub const MARK_HOLLOW_R: f32 = 4.4;
 pub const HEAD_ROW: f32 = 24.0;
 pub const STEPS_WRAP: f32 = 340.0;
 pub const PILL_WASH: f32 = 0.14;
@@ -838,6 +1135,10 @@ impl Tone {
 }
 
 impl Palette {
+    pub fn head_size(&self) -> f32 {
+        BODY + f32::from(self.shapes.head_bump)
+    }
+
     pub fn on_chrome_tone(&self, tone: Tone) -> Color32 {
         if self.on_chrome == self.text {
             return tone.colour(self);
@@ -920,7 +1221,14 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         s.text_styles = [
             (TextStyle::Small, regular(BODY)),
             (TextStyle::Body, regular(BODY)),
-            (TextStyle::Button, regular(BODY)),
+            (
+                TextStyle::Button,
+                if p.shapes.bold_buttons {
+                    semibold(BODY)
+                } else {
+                    regular(BODY)
+                },
+            ),
             (TextStyle::Monospace, FontId::monospace(12.0)),
             (TextStyle::Heading, semibold(TITLE)),
         ]
@@ -957,7 +1265,7 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         v.selection.stroke = Stroke::new(1.0, p.green);
         if !dark {
             v.selection.bg_fill = p.selected;
-            v.selection.stroke = Stroke::new(1.0, p.text);
+            v.selection.stroke = Stroke::new(1.0, p.focus);
         }
         v.indent_has_left_vline = false;
 
@@ -971,9 +1279,9 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         };
         let w = &mut v.widgets;
         w.noninteractive = state(p.bg, p.hair);
-        w.inactive = state(p.raised, p.raised_edge);
+        w.inactive = state(p.face, p.raised_edge);
         w.hovered = state(p.hovered_fill, p.muted);
         w.active = state(p.active_fill, p.raised_edge);
-        w.open = state(p.raised, p.raised_edge);
+        w.open = state(p.face, p.raised_edge);
     });
 }

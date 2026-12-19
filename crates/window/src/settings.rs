@@ -883,8 +883,10 @@ impl Settings<'_> {
                         RichText::new(name).color(theme::tokens(ui.ctx()).dim)
                     } else {
                         RichText::new(name)
-                    };
-                    if ui.selectable_label(active, name).clicked() && self.state.section != section
+                    }
+                    .text_style(eframe::egui::TextStyle::Body);
+                    if widgets::picked_line(ui, active, name).clicked()
+                        && self.state.section != section
                     {
                         if let Some(id) = ui.ctx().memory(eframe::egui::Memory::focused) {
                             ui.ctx().memory_mut(|m| m.surrender_focus(id));

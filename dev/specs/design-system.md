@@ -79,7 +79,7 @@ Their source is "The app's look has one page of rules".
   See the sheets `main-button`, `link`, `plain-button`, `box-button`, `danger-button` and `dialog-foot`.
   My tickets keeps Start as its green box. In the window a row's one green box is Start, Resume, Move or Write the
   note; its lesser buttons are blue words, and Stop is the red word that asks first.
-- **Chip, status and switch rules.** `Stages` and action chips use neutral raised outlines with `text` words, separate from blue links. A Jira status paints its kind-coloured dot (`STATUS_DOT_BOX`) beside `text` (or `muted` when done), never bare link blue. Switches draw a 1 px 3:1 outline on all tracks and a `muted` off knob. Tooltips avoid any recorded pane header via `widgets::tooltip` and close on Escape. A disabled main button, chip, switch or link is `faint` words on a solid `raised` fill with a `faint` edge, never faded; a link has the words only.
+- **Chip, status and switch rules.** `Stages` and action chips use neutral raised outlines with `text` words, separate from blue links. A Jira status paints its kind-coloured dot (`STATUS_DOT_BOX`) beside `text` (or `muted` when done), never bare link blue. Switches draw a 1 px 3:1 outline on all tracks and a `muted` off knob. Tooltips avoid any recorded pane header via `widgets::tooltip` and close on Escape. A disabled main button, chip, switch or link is `faint` words on a solid `raised` fill with a `faint` edge, never faded; a link has the words only. A theme may set its own chip and switch shape.
 - **Who rules which area.** GitHub Primer's rules for PR rows and cards. Jira for a ticket's status colours.
   Apple HIG for the window, the keys and a dialog's button order. IntelliJ for the devboard and Settings'
   checkboxes. Material for nothing. A case the page has no rule for takes that area's system, and the mockup
@@ -93,7 +93,7 @@ Their source is "The app's look has one page of rules".
 - **Devboard table alignment.** Fixed-list columns (`Priority`, `Size`, `Model`, `Effort`, `Kind`, `Sonar`) sit centered. Free text sits left, and numbers (`#`, `Est.`, `Used`) sit right. Headers follow their cells.
 - **A tree draws faint lines.** On My tickets and My PRs, a tree's levels are joined by 1 px lines in the faint
   colour, with a 5 px round corner at the last child. A story head is `STORY_HEAD` (28 px) tall on `story_band`,
-  with 1 px hair lines between stories and no gap above them. Rows pad 2 px (`ROW_PAD`) at top and bottom. The UX
+  with 1 px hair lines between stories and no gap above them. Rows pad 2 px (`ROW_PAD`) at top and bottom. A theme may set its own section and story band line shape. The UX
   sweep, part 6, 2026-12-03.
 
 ## Components

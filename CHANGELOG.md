@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Light themes and Spring
+
+- **Changed** All six light themes now use light hover, head, and well shades, and their status dots and badges stand out better.
+- **Changed** The `Spring` theme now follows the Spring Boot page with a white background, thin borders, a green top strip, and near-black main buttons.
+- **Changed** All eight dark themes stay unchanged.
+
 ### A chat session working on a long reply is no longer ended as idle
 
 - **Fixed** A chat session still working on a long reply was ended after 30 minutes without a chat message, and its work was cut off. Now it stays while it gives signs of life. A working session with none for 2 hours still ends.

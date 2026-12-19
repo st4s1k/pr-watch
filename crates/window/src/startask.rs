@@ -77,11 +77,14 @@ impl StartAsk {
         ui.add_space(theme::SECTION_GAP);
         let indent = ui.spacing().icon_width + ui.spacing().icon_spacing;
         for (full, name, words) in CHOICES {
-            ui.radio_value(
-                &mut self.full,
-                full,
-                RichText::new(name).font(semibold(theme::BODY)),
-            );
+            ui.scope(|ui| {
+                prw_ui::widgets::radio_ink(ui, self.full == full);
+                ui.radio_value(
+                    &mut self.full,
+                    full,
+                    RichText::new(name).font(semibold(theme::BODY)),
+                );
+            });
             ui.horizontal_top(|ui| {
                 ui.add_space(indent);
                 ui.add(egui::Label::new(RichText::new(words).color(t.muted)).wrap());

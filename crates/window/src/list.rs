@@ -565,7 +565,7 @@ impl List<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
-        Self::edge(ui, rect, card);
+        Self::edge(ui, rect, card, is_selected);
 
         let cy = rect.center().y;
         let mark_x =
@@ -602,8 +602,10 @@ impl List<'_> {
             lines.wide(ui, num_w)
         };
         if is_selected {
-            ui.painter()
-                .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.selected));
+            ui.painter().set(
+                bg_slot,
+                prw_ui::widgets::picked_shape(t, rect, theme::NO_GAP),
+            );
         } else if response.hovered() || drawn.link_hovered {
             ui.painter()
                 .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.hover));
@@ -631,11 +633,19 @@ impl List<'_> {
         rect
     }
 
-    fn edge(ui: &Ui, rect: Rect, card: &Card) {
+    fn edge(ui: &Ui, rect: Rect, card: &Card, selected: bool) {
         let t = theme::tokens(ui.ctx());
         let tone = card.tone();
         if matches!(tone, Tone::Amber | Tone::Red) {
-            let edge = Rect::from_min_size(rect.min, egui::vec2(theme::CARD_EDGE, rect.height()));
+            let shift = if selected && t.shapes.picked_row == theme::PickedRow::Bar {
+                theme::PICKED_BAR + theme::KIT_STROKE
+            } else {
+                theme::NO_GAP
+            };
+            let edge = Rect::from_min_size(
+                rect.min + egui::vec2(shift, theme::NO_GAP),
+                egui::vec2(theme::CARD_EDGE, rect.height()),
+            );
             ui.painter().rect_filled(edge, 0.0, t.mark(tone.colour(t)));
         }
     }

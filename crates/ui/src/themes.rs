@@ -1,35 +1,6 @@
 use crate::theme::{hex, Marks, Palette, Roles, SPRING_NIGHT};
 
-pub const SPRING: Palette = Palette::on_light(
-    Roles {
-        chrome: hex(0xe3ecdd),
-        side: hex(0xedf4e9),
-        bg: hex(0xf7faf4),
-        panel: hex(0xffffff),
-        raised: hex(0xf2f7ee),
-        line: hex(0xd3dfcc),
-        selected: hex(0xe2f3d8),
-        text: hex(0x191e1e),
-        muted: hex(0x505e5b),
-        faint: hex(0x5a6865),
-        blue: hex(0x0766b8),
-        amber: hex(0x975801),
-        green: hex(0x2b7612),
-        red: hex(0xb42318),
-        violet: hex(0x733fcd),
-        teal: hex(0x07727e),
-        orange: hex(0xad3d0d),
-    },
-    Marks {
-        blue: hex(0x398adf),
-        amber: hex(0xc07724),
-        green: hex(0x4d9739),
-        red: hex(0xe75746),
-        violet: hex(0x9a6bfc),
-        teal: hex(0x0096a6),
-        orange: hex(0xd9653c),
-    },
-);
+pub const SPRING: Palette = Palette::spring_d2();
 
 pub const LIGHT: Palette = Palette::on_light(
     Roles {

@@ -338,8 +338,8 @@ fn chip_uses_neutral_button_look_and_red_badge_reads_on_every_theme() {
             })
             .expect("chip paints a rect");
         assert_eq!(
-            rect_fill, p.raised,
-            "{}: chip fill must be neutral p.raised",
+            rect_fill, p.face,
+            "{}: chip fill must be neutral p.face",
             scheme.name
         );
         assert_eq!(
@@ -443,6 +443,48 @@ fn status_draws_a_dot_and_body_or_muted_words() {
             "{}: text sits after dot",
             scheme.name
         );
+    }
+}
+
+#[test]
+fn spring_picked_shape_and_chip_match_d2() {
+    let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), vec2(120.0, 22.0));
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let shape = widgets::picked_shape(p, rect, 0.0);
+        if scheme.id == "spring" {
+            let Shape::Vec(items) = shape else {
+                panic!("Spring picked_shape must be Vec with ground + left bar");
+            };
+            assert_eq!(items.len(), 2);
+            let Shape::Rect(bar) = &items[1] else {
+                panic!("Spring picked bar must be Rect");
+            };
+            assert_eq!(bar.rect.width(), theme::PICKED_BAR);
+            assert_eq!(bar.fill, p.brand);
+        } else {
+            let Shape::Rect(fill) = shape else {
+                panic!("{}: picked_shape must be single Rect", scheme.name);
+            };
+            assert_eq!(fill.fill, p.selected);
+        }
+        let shapes = render_on_panel(p, |ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(24.0, 18.0), egui::Sense::hover());
+            widgets::badge(ui, r, "5", Tone::Amber);
+        });
+        let badge_rect = shapes
+            .iter()
+            .rev()
+            .find_map(|s| match s {
+                Shape::Rect(r) if r.rect.width() <= 24.5 => Some(r.clone()),
+                _ => None,
+            })
+            .expect("badge rect");
+        if scheme.id == "spring" {
+            assert_eq!(badge_rect.fill, p.chip_fill);
+        } else {
+            assert_ne!(badge_rect.fill, p.chip_fill);
+        }
     }
 }
 

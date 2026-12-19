@@ -113,7 +113,11 @@ impl MergedView<'_> {
         let rect = shown.response.rect;
         ui.painter().hline(
             rect.x_range(),
-            rect.top(),
+            if t.shapes.head_line == theme::HeadLine::Bottom {
+                rect.bottom()
+            } else {
+                rect.top()
+            },
             egui::Stroke::new(theme::KIT_STROKE, t.edge),
         );
         shown.inner
@@ -153,7 +157,7 @@ impl MergedView<'_> {
         job.append(
             &self.list.heading,
             0.0,
-            TextFormat::simple(theme::semibold(theme::BODY), t.text),
+            TextFormat::simple(theme::semibold(t.head_size()), t.text),
         );
         job.append(
             &format!(" {count}"),

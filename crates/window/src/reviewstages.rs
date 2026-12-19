@@ -21,7 +21,7 @@ impl ReviewStages<'_> {
         let (verdict, states) = self.stages();
         let names = ["Queued", "Review", verdict, "Merge"];
         Frame::new()
-            .fill(t.head)
+            .fill(t.card)
             .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
             .corner_radius(theme::corner())
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))

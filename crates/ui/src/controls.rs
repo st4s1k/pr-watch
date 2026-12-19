@@ -1,5 +1,5 @@
 use crate::icons::Icon;
-use crate::theme::{self, regular, Palette, Tone, BODY, CONTROL_HIGH, ICON_BOX, SMALL};
+use crate::theme::{self, regular, Palette, BODY, CONTROL_HIGH, ICON_BOX, SMALL};
 use crate::widgets::{disabled_look, solid_when_disabled};
 use egui::{
     self, accesskit::Role, pos2, vec2, AtomExt, Color32, Context, CursorIcon, Id, IdSalt, Image,
@@ -61,12 +61,14 @@ pub fn green_chrome_button(ui: &mut Ui, words: RichText, enabled: bool) -> Respo
     ui.scope(|ui| {
         let v = ui.visuals_mut();
         v.override_text_color = None;
-        v.widgets.inactive.weak_bg_fill = t.green_wash;
-        v.widgets.inactive.fg_stroke.color = t.green;
-        v.widgets.noninteractive.fg_stroke.color = t.green;
-        v.widgets.hovered.fg_stroke.color = t.on_chrome_tone(Tone::Green);
-        v.widgets.active.fg_stroke.color = t.on_chrome_tone(Tone::Green);
-        let edge = Stroke::new(theme::KIT_STROKE, t.green_edge);
+        v.widgets.inactive.weak_bg_fill = t.check_fill;
+        v.widgets.hovered.weak_bg_fill = t.check_hover;
+        v.widgets.active.weak_bg_fill = t.check_hover;
+        v.widgets.inactive.fg_stroke.color = t.check_ink;
+        v.widgets.noninteractive.fg_stroke.color = t.check_ink;
+        v.widgets.hovered.fg_stroke.color = t.check_hover_ink;
+        v.widgets.active.fg_stroke.color = t.check_hover_ink;
+        let edge = Stroke::new(theme::KIT_STROKE, t.check_edge);
         v.widgets.inactive.bg_stroke = edge;
         v.widgets.hovered.bg_stroke = edge;
         ui.add_enabled(enabled, face)
@@ -570,7 +572,8 @@ fn row(
     }
     let Some(note) = note.filter(|n| !n.is_empty()) else {
         let words = ink.map_or_else(|| RichText::new(name), |ink| RichText::new(name).color(ink));
-        return ui.selectable_label(selected, words).clicked();
+        let hit = ui.selectable_label(selected, words);
+        return crate::widgets::chosen(ui, selected, hit).clicked();
     };
     let words = (
         RichText::new(name).color(t.text),

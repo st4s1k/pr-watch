@@ -6,7 +6,9 @@ use std::collections::BTreeSet;
 
 fn check_palette(name: &str, palette: &Palette) {
     let named = palette.named();
-    let fields = std::mem::size_of::<Palette>() / std::mem::size_of::<Color32>();
+    let color_bytes = std::mem::size_of::<Palette>() - std::mem::size_of::<theme::Shapes>();
+    assert_eq!(color_bytes % std::mem::size_of::<Color32>(), 0);
+    let fields = color_bytes / std::mem::size_of::<Color32>();
     assert_eq!(named.len(), fields, "{name}: named() lists each token once");
     let names: BTreeSet<&str> = named.iter().map(|(token, _)| *token).collect();
     assert_eq!(
@@ -226,39 +228,43 @@ fn each_palettes_text_reads_on_its_ground() {
             short.push(format!("{}: selected == edge", scheme.name));
         }
         if !scheme.dark {
-            let panel_lum = theme::contrast(p.panel, Color32::BLACK);
-            let bg_lum = theme::contrast(p.bg, Color32::BLACK);
-            let side_lum = theme::contrast(p.side, Color32::BLACK);
-            if !(panel_lum > bg_lum && bg_lum > side_lum) {
-                short.push(format!(
-                    "{}: light surfaces must satisfy panel > bg > side",
-                    scheme.name
-                ));
+            if p.shapes.line_parted {
+                check(&mut short, scheme.name, "edge on bg", p.edge, p.bg, 1.2);
+            } else {
+                let panel_lum = theme::contrast(p.panel, Color32::BLACK);
+                let bg_lum = theme::contrast(p.bg, Color32::BLACK);
+                let side_lum = theme::contrast(p.side, Color32::BLACK);
+                if !(panel_lum > bg_lum && bg_lum > side_lum) {
+                    short.push(format!(
+                        "{}: light surfaces must satisfy panel > bg > side",
+                        scheme.name
+                    ));
+                }
+                check(
+                    &mut short,
+                    scheme.name,
+                    "panel vs bg step",
+                    p.panel,
+                    p.bg,
+                    1.05,
+                );
+                check(
+                    &mut short,
+                    scheme.name,
+                    "bg vs side step",
+                    p.bg,
+                    p.side,
+                    1.05,
+                );
+                check(
+                    &mut short,
+                    scheme.name,
+                    "panel vs side step",
+                    p.panel,
+                    p.side,
+                    1.12,
+                );
             }
-            check(
-                &mut short,
-                scheme.name,
-                "panel vs bg step",
-                p.panel,
-                p.bg,
-                1.05,
-            );
-            check(
-                &mut short,
-                scheme.name,
-                "bg vs side step",
-                p.bg,
-                p.side,
-                1.05,
-            );
-            check(
-                &mut short,
-                scheme.name,
-                "panel vs side step",
-                p.panel,
-                p.side,
-                1.12,
-            );
         }
     }
     assert!(short.is_empty(), "{}", short.join("\n"));
@@ -347,7 +353,9 @@ fn stripe_colours_violet_holds_contrast_in_every_theme() {
 fn each_palette_story_band_differs_and_reads() {
     for scheme in Scheme::ALL {
         let (name, p) = (scheme.name, scheme.palette);
-        assert_ne!(p.story_band, p.bg, "{name}: story_band != bg");
+        if p.shapes.head_line != theme::HeadLine::Bottom {
+            assert_ne!(p.story_band, p.bg, "{name}: story_band != bg");
+        }
         let got = theme::contrast(p.text, p.story_band);
         assert!(
             got >= 4.5,
@@ -1002,6 +1010,36 @@ fn dark_themes_keep_exact_tokens() {
             "{}: sessions_mark",
             scheme.name
         );
+        assert_eq!(p.shapes, theme::Shapes::DEFAULT, "{}: shapes", scheme.name);
+        assert_eq!(p.brand, p.green, "{}: brand", scheme.name);
+        assert_eq!(p.brand_edge, p.green, "{}: brand_edge", scheme.name);
+        assert_eq!(p.focus, p.green, "{}: focus", scheme.name);
+        assert_eq!(p.bar_line, p.chrome, "{}: bar_line", scheme.name);
+        assert_eq!(p.top_strip, p.chrome, "{}: top_strip", scheme.name);
+        assert_eq!(p.foot, p.chrome, "{}: foot", scheme.name);
+        assert_eq!(p.card, p.head, "{}: card", scheme.name);
+        assert_eq!(p.pane_head, p.head, "{}: pane_head", scheme.name);
+        assert_eq!(p.face, p.raised, "{}: face", scheme.name);
+        assert_eq!(p.main_fill, p.green, "{}: main_fill", scheme.name);
+        assert_eq!(p.main_ink, p.on_green, "{}: main_ink", scheme.name);
+        assert_eq!(p.check_fill, p.green_wash, "{}: check_fill", scheme.name);
+        assert_eq!(p.check_ink, p.green, "{}: check_ink", scheme.name);
+        assert_eq!(p.check_edge, p.green_edge, "{}: check_edge", scheme.name);
+        assert_eq!(
+            p.check_hover, p.chrome_hover,
+            "{}: check_hover",
+            scheme.name
+        );
+        assert_eq!(
+            p.check_hover_ink,
+            p.on_chrome_tone(Tone::Green),
+            "{}: check_hover_ink",
+            scheme.name
+        );
+        assert_eq!(p.power_fill, p.red_wash, "{}: power_fill", scheme.name);
+        assert_eq!(p.power_edge, p.red_edge, "{}: power_edge", scheme.name);
+        assert_eq!(p.chip_fill, p.raised, "{}: chip_fill", scheme.name);
+        assert_eq!(p.rail_ink, p.muted, "{}: rail_ink", scheme.name);
     }
 }
 
@@ -1010,9 +1048,57 @@ fn light_picked_rail_differs_from_side() {
     for scheme in Scheme::of_side(false) {
         let p = scheme.palette;
         let diff = (oklch_l(p.picked) - oklch_l(p.side)).abs();
+        let bar_diff = (oklch_l(p.brand) - oklch_l(p.side)).abs();
         assert!(
-            diff >= 3.0,
+            diff >= 3.0 || (p.shapes.picked_row == theme::PickedRow::Bar && bar_diff >= 20.0),
             "{}: |L(picked) - L(side)| is {diff:.2} (< 3.0)",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn spring_matches_d2_values_and_shapes() {
+    let spring = Scheme::pick("spring", false).palette;
+    assert_eq!(spring.panel, theme::hex(0xffffff));
+    assert_eq!(spring.bg, spring.panel);
+    assert_eq!(spring.side, spring.panel);
+    assert_eq!(spring.edge, theme::hex(0xd9e9e9));
+    assert_eq!(spring.selected, theme::hex(0xf1f6f9));
+    assert_eq!(spring.brand, theme::hex(0x6db33f));
+    assert_eq!(spring.brand_edge, theme::hex(0x4f941c));
+    assert_eq!(spring.chip_fill, theme::hex(0x80ea6e));
+    assert_eq!(spring.main_fill, theme::hex(0x191e1e));
+    assert_eq!(spring.main_ink, theme::hex(0xffffff));
+    assert_eq!(spring.main_hover, theme::hex(0x3b4545));
+    assert_eq!(spring.foot, theme::hex(0xebf2f2));
+    assert_eq!(spring.card, theme::hex(0xf4f8fa));
+    assert_eq!(spring.top_strip, theme::hex(0x6db33f));
+    assert_eq!(spring.check_fill, theme::hex(0xffffff));
+    assert_eq!(spring.check_ink, theme::hex(0x191e1e));
+    assert_eq!(spring.check_edge, theme::hex(0x191e1e));
+    assert_eq!(
+        spring.shapes,
+        theme::Shapes {
+            picked_row: theme::PickedRow::Bar,
+            head_line: theme::HeadLine::Bottom,
+            head_bump: 2,
+            bold_buttons: true,
+            top_strip: theme::TopBarStrip::Accent,
+            panel_head: theme::PanelHead::AccentTop,
+            chosen_mark: theme::ChosenMark::TopLine,
+            radio_ink: theme::RadioInk::Brand,
+            dot_halo: false,
+            chip_style: theme::ChipStyle::Solid,
+            switch_knob: theme::SwitchKnob::White,
+            line_parted: true,
+        }
+    );
+    for scheme in Scheme::ALL.iter().filter(|s| s.id != "spring") {
+        assert_eq!(
+            scheme.palette.shapes,
+            theme::Shapes::DEFAULT,
+            "{}: non-Spring keeps default shapes",
             scheme.name
         );
     }
@@ -1056,12 +1142,14 @@ fn marks_and_bar_dots_hold_three_to_one() {
             ("Green", Tone::Green),
             ("Red", Tone::Red),
         ] {
-            let got = theme::contrast(p.on_chrome_tone(tone), p.chrome);
-            if got < 3.0 {
-                short.push(format!(
-                    "{}: bar dot {tone_name} on chrome is {got:.2}:1 (< 3.0)",
-                    scheme.name
-                ));
+            for (bar_name, bar) in [("chrome", p.chrome), ("foot", p.foot)] {
+                let got = theme::contrast(p.on_chrome_tone(tone), bar);
+                if got < 3.0 {
+                    short.push(format!(
+                        "{}: bar dot {tone_name} on {bar_name} is {got:.2}:1 (< 3.0)",
+                        scheme.name
+                    ));
+                }
             }
         }
     }

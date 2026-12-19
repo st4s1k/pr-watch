@@ -113,9 +113,26 @@ impl Look<'_> {
         let t = theme::tokens(ui.ctx());
         let mut close = false;
         let bar = Frame::new()
-            .fill(t.head)
+            .fill(if t.shapes.panel_head == theme::PanelHead::AccentTop {
+                t.card
+            } else {
+                t.pane_head
+            })
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::NO_MARGIN))
             .show(ui, |ui| {
+                if t.shapes.panel_head == theme::PanelHead::AccentTop {
+                    let tab = ui
+                        .max_rect()
+                        .expand2(eframe::egui::vec2(f32::from(theme::COVER_PAD_X), 0.0));
+                    ui.painter().rect_filled(
+                        eframe::egui::Rect::from_min_size(
+                            tab.min,
+                            eframe::egui::vec2(tab.width(), theme::CHOSEN_LINE),
+                        ),
+                        theme::NO_GAP,
+                        t.brand,
+                    );
+                }
                 ui.set_height(theme::HEAD_ROW);
                 ui.set_width(ui.available_width());
                 Sides::new().shrink_left().truncate().show(

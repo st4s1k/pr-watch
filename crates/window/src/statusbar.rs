@@ -21,7 +21,7 @@ impl StatusBar<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let frame = Frame::new()
-            .fill(t.chrome)
+            .fill(t.foot)
             .inner_margin(Margin::symmetric(theme::BAR_PAD_X, theme::BAR_PAD_Y));
         Panel::bottom("status_bar")
             .exact_size(theme::STATUS)

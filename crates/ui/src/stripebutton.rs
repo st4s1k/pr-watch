@@ -1,6 +1,6 @@
 use crate::collision;
 use crate::icons::Icon;
-use crate::theme::{self, Palette, Tone};
+use crate::theme::{self, Palette, PickedRow, Tone};
 use crate::widgets;
 use egui::{Color32, Id, LayerId, Pos2, Rect, Response, Role, Sense, Ui, Vec2};
 
@@ -10,15 +10,17 @@ pub struct StripeColours {
     pub picked_ink: Color32,
     pub hover_fill: Color32,
     pub picked_fill: Color32,
+    pub picked_bar: bool,
 }
 
 impl StripeColours {
     pub fn plain(t: &Palette) -> Self {
         StripeColours {
-            ink: t.muted,
+            ink: t.rail_ink,
             picked_ink: t.text,
             hover_fill: t.hover,
             picked_fill: t.picked,
+            picked_bar: t.shapes.picked_row == PickedRow::Bar,
         }
     }
 
@@ -30,6 +32,7 @@ impl StripeColours {
             picked_ink: t.violet,
             hover_fill: Self::violet_fill(t, ink, if dark { 14 } else { 12 }),
             picked_fill: Self::violet_fill(t, t.violet, if dark { 24 } else { 20 }),
+            picked_bar: false,
         }
     }
 
@@ -71,7 +74,13 @@ impl StripeButton<'_> {
             ui.allocate_exact_size(Vec2::new(self.width, theme::TOOL_BUTTON), sense);
         response.widget_info(|| egui::WidgetInfo::selected(Role::Button, true, picked, self.name));
         let hovered = response.hovered() || theme::forced_hover(ui.ctx());
-        if picked || hovered {
+        if picked && self.colours.picked_bar {
+            ui.painter().add(widgets::picked_shape(
+                theme::tokens(ui.ctx()),
+                rect,
+                theme::NO_GAP,
+            ));
+        } else if picked || hovered {
             let fill = if picked {
                 self.colours.picked_fill
             } else {

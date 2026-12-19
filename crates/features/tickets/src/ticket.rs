@@ -136,10 +136,13 @@ impl Ticket {
     }
 
     pub fn sessions(&self, conn: &Db) -> Vec<Record> {
-        Record::live(conn)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|one| one.key.to_string() == self.key() && is_work(one))
+        Self::sessions_in(&Record::live(conn).unwrap_or_default(), self.key())
+    }
+
+    pub fn sessions_in(live: &[Record], key: &str) -> Vec<Record> {
+        live.iter()
+            .filter(|one| one.key.to_string() == key && is_work(one))
+            .cloned()
             .collect()
     }
 
@@ -190,7 +193,7 @@ impl Ticket {
                 Error::from(failure)
             }
         })?;
-        if event == StepEvent::BuildIt {
+        if event == StepEvent::BuildIt && matches!(who, Who::Session(_)) {
             crate::mirror::Mirror {
                 key: self.key(),
                 now,

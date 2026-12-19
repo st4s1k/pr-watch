@@ -28,7 +28,7 @@ Click the status to see what the check did. While a check runs it says **Checkin
 
 ![The status's panel open under the top bar: the check's four steps, with what each did](header-check-steps.png)
 
-- A row per step, in the order the check runs them: **Read GitHub** (4 repos at once, a bar per repo),
+- A row per step, in the order the check runs them: **Read GitHub** (12 repos at once, a bar per repo),
   **Write the cards**, **Act on each PR** (one line per switch: Auto-rebase, Reviews, Auto-merge, Auto-push, with what it did or
   what it waits for) and **Read Jira** (your tickets, or **not set up**). ✓ done, ● running, ○ waiting; its seconds
   on the right.

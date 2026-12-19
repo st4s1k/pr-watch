@@ -1003,7 +1003,8 @@ fn settings_gear_opens_a_modal_in_the_main_window() {
             .is_none(),
         "Settings opens inside the main window, not a standalone window"
     );
-    harness.get_by_label("Your GitHub host and login, and whether PR Watch can read each repo.");
+    harness
+        .get_by_label("Appearance, checking interval, working hours, notifications, and updates.");
     assert!(harness.state().on_screen(Pane::Settings));
     assert!(harness.state().on_screen(Pane::List));
     assert!(harness.state().pane_rect(Pane::List).is_some());

@@ -1392,8 +1392,14 @@ mod github_owner_reviews {
         let seen = s.github_seen();
         assert_eq!(seen.len(), 4);
         assert_eq!(seen[1], "GET repos/acme/orders/pulls/167");
-        assert_eq!(seen[2], "GET repos/acme/orders/pulls/167/files");
-        assert_eq!(seen[3], "GET repos/acme/orders/pulls/167/comments");
+        assert_eq!(
+            seen[2],
+            "GET repos/acme/orders/pulls/167/files?per_page=100"
+        );
+        assert_eq!(
+            seen[3],
+            "GET repos/acme/orders/pulls/167/comments?per_page=100"
+        );
     }
 
     #[test]
@@ -2100,5 +2106,116 @@ mod github_owner_reviews {
             let out = host.prs(&repo(), &[PrNumber::new(7)], Duration::from_secs(30));
             assert!(out.is_err(), "{failure}");
         }
+    }
+
+    #[test]
+    fn pr_list_reads_follow_next_page_links() {
+        let s = testkit::Sandbox::answering(&json!([
+            {
+                "call": "GET repos/acme/orders/pulls/167/comments?per_page=100&page=2",
+                "body": [{"id": 2, "path": "b.rs", "line": 20, "user": {"login": "bob"}, "body": "second"}]
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/167/comments?per_page=100",
+                "headers": {"Link": "</repos/acme/orders/pulls/167/comments?per_page=100&page=2>; rel=\"next\""},
+                "body": [{"id": 1, "path": "a.rs", "line": 10, "user": {"login": "ann"}, "body": "first"}]
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/167/files?per_page=100&page=2",
+                "body": [{"filename": "b.rs"}]
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/167/files?per_page=100",
+                "headers": {"Link": "</repos/acme/orders/pulls/167/files?per_page=100&page=2>; rel=\"next\""},
+                "body": [{"filename": "a.rs"}]
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/167/commits?per_page=100&page=2",
+                "body": [{"author": {"login": "bob"}, "commit": {"author": {"email": "bob@example"}}}]
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/167/commits?per_page=100",
+                "headers": {"Link": "</repos/acme/orders/pulls/167/commits?per_page=100&page=2>; rel=\"next\""},
+                "body": [{"author": {"login": "ann"}, "commit": {"author": {"email": "ann@example"}}}]
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/167/reviews?per_page=100&page=2",
+                "body": [{"id": 11, "user": {"login": "bob"}, "state": "APPROVED", "commit_id": "bbb", "submitted_at": "2026-12-01T01:00:00Z", "body": "two"}]
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/167/reviews?per_page=100",
+                "headers": {"Link": "</repos/acme/orders/pulls/167/reviews?per_page=100&page=2>; rel=\"next\""},
+                "body": [{"id": 10, "user": {"login": "ann"}, "state": "COMMENTED", "commit_id": "aaa", "submitted_at": "2026-12-01T00:00:00Z", "body": "one"}]
+            },
+            {
+                "call": "GET repos/acme/orders/issues/167/comments?per_page=100&page=2",
+                "body": [{"id": 21, "user": {"login": "bob"}, "body": "bye"}]
+            },
+            {
+                "call": "GET repos/acme/orders/issues/167/comments?per_page=100",
+                "headers": {"Link": "</repos/acme/orders/issues/167/comments?per_page=100&page=2>; rel=\"next\""},
+                "body": [{"id": 20, "user": {"login": "ann"}, "body": "hi"}]
+            }
+        ]));
+        let github = GithubApi::new();
+        let n = PrNumber::new(167);
+        let comments = github.line_comments(&repo(), n).expect("line comments");
+        assert_eq!(comments.len(), 2);
+        assert_eq!(comments[0].path, "a.rs");
+        assert_eq!(comments[1].path, "b.rs");
+
+        let files = github.files(&repo(), n).expect("files");
+        assert_eq!(files, ["a.rs", "b.rs"]);
+
+        let commits = github.commits(&repo(), n).expect("commits");
+        assert_eq!(commits.len(), 2);
+        assert_eq!(commits[1].email, "bob@example");
+
+        let reviews = github.reviews(&repo(), n).expect("reviews");
+        assert_eq!(reviews.len(), 2);
+        assert_eq!(reviews[1].state, "APPROVED");
+
+        let conversation = github.conversation(&repo(), n).expect("conversation");
+        assert_eq!(conversation.len(), 2);
+        assert_eq!(conversation[1].body, "bye");
+        assert_eq!(s.github_seen().len(), 10);
+    }
+
+    #[test]
+    fn comment_once_does_not_post_when_precheck_reads_fail() {
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "status": 502, "body": {"message": "Bad Gateway"}},
+            {"call": "POST repos/acme/orders/issues/167/comments", "status": 201, "body": {"id": 99}}
+        ]));
+        let github = GithubApi::new();
+        let n = PrNumber::new(167);
+        assert!(matches!(
+            github.comment_once(&repo(), n, "the note"),
+            prw_core::githost::Wrote::Unreached(_)
+        ));
+        assert!(
+            s.github_seen()
+                .iter()
+                .all(|call| !call.starts_with("POST repos/")),
+            "{:?}",
+            s.github_seen()
+        );
+
+        let s2 = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "has": ["mergeCommit"], "body": {"data": {"repository": {"pullRequest": {"state": "OPEN", "mergeCommit": null}}}}},
+            {"call": "POST graphql", "has": ["comments(last: 100)"], "status": 502, "body": {"message": "Bad Gateway"}},
+            {"call": "POST repos/acme/orders/issues/167/comments", "status": 201, "body": {"id": 100}}
+        ]));
+        assert!(matches!(
+            github.comment_once(&repo(), n, "the note"),
+            prw_core::githost::Wrote::Unreached(_)
+        ));
+        assert!(
+            s2.github_seen()
+                .iter()
+                .all(|call| !call.starts_with("POST repos/")),
+            "{:?}",
+            s2.github_seen()
+        );
     }
 }

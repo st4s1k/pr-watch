@@ -519,6 +519,62 @@ mod shape_base {
                 itself.note
             );
         }
+
+        fn n_lines(count: usize) -> String {
+            let mut out = String::from("pub struct A;\n");
+            for _ in 1..count {
+                out.push('\n');
+            }
+            out
+        }
+
+        #[test]
+        fn big_file_over_800_is_counted_800_is_not() {
+            let memo = Memo::default();
+            for (key, path) in [
+                ("x", "crates/x/src/a.rs"),
+                ("board-window", "dev/board-window/src/a.rs"),
+            ] {
+                let at_limit = vec![(key.to_string(), path.to_string(), n_lines(800))];
+                let t800 = table(&at_limit, &memo);
+                let count800 = t800
+                    .get(key)
+                    .and_then(|row| row.get("big_files"))
+                    .map_or(0, |cell| cell.count);
+                assert_eq!(count800, 0, "{key} at 800 lines");
+
+                let over_limit = vec![(key.to_string(), path.to_string(), n_lines(801))];
+                let t801 = table(&over_limit, &memo);
+                let cell = t801
+                    .get(key)
+                    .and_then(|row| row.get("big_files"))
+                    .unwrap_or_else(|| panic!("{key} missing big_files at 801 lines"));
+                assert_eq!(cell.count, 1, "{key} at 801 lines");
+                assert!(
+                    cell.places
+                        .iter()
+                        .any(|p| p.contains(path) && p.contains("801")),
+                    "{:?}",
+                    cell.places
+                );
+            }
+        }
+
+        #[test]
+        fn one_more_big_file_than_base_is_red() {
+            let (planted, _) = based(&n_lines(800));
+            planted.write("crates/x/src/a.rs", &n_lines(801));
+            planted.commit("over 800");
+            let found = judged(&planted, None);
+            assert!(
+                found
+                    .red
+                    .iter()
+                    .any(|line| line.contains("`x` has 1 `big_files`, base 0")),
+                "{:?}",
+                found.red
+            );
+        }
     }
 }
 
@@ -1075,6 +1131,8 @@ mod code_shape {
         }
     }
 
+    const BIG_FILE_LINES: usize = 800;
+
     #[derive(Default)]
     pub(crate) struct Counts {
         pub context_first: Vec<String>,
@@ -1086,6 +1144,7 @@ mod code_shape {
         pub fat_libs: Vec<String>,
         pub inline_tests: Vec<String>,
         pub allow_lines: Vec<String>,
+        pub big_files: Vec<String>,
         pub long_lines: usize,
         pub long_places: Vec<String>,
         pub near_same_lines: usize,
@@ -1103,6 +1162,7 @@ mod code_shape {
                 "inline_tests" => &self.inline_tests,
                 "string_errors" => &self.string_errors,
                 "allow_lines" => &self.allow_lines,
+                "big_files" => &self.big_files,
                 "long_lines" => &self.long_places,
                 "near_same_lines" => &self.near_same_places,
                 _ => &self.tuple_args,
@@ -1354,6 +1414,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
 
     struct Seen {
         allow: Vec<String>,
+        big_file: Option<String>,
         shape: Counts,
         declared: Option<Declared>,
         fns: Vec<Func>,
@@ -1364,11 +1425,16 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
             let blanked = code(text);
             let mut seen = Seen {
                 allow: Vec::new(),
+                big_file: None,
                 shape: Counts::default(),
                 declared: None,
                 fns: extract_fns(key, path, &blanked),
             };
             if key != "ticketboard" {
+                let lines = text.lines().count();
+                if lines > BIG_FILE_LINES {
+                    seen.big_file = Some(format!("{path} ({lines})"));
+                }
                 seen.allow = allow_lines(path, &blanked);
                 seen.declared = Some(declared_in(text, &blanked));
                 if key != "board-window" {
@@ -1461,6 +1527,9 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                     .push((path.clone(), parsed.clone()));
             }
             all.allow_lines.extend(seen.allow.iter().cloned());
+            if let Some(big) = &seen.big_file {
+                all.big_files.push(big.clone());
+            }
             all.context_first
                 .extend(seen.shape.context_first.iter().cloned());
             all.collection_aliases
@@ -1494,6 +1563,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                 } else if key == "board-window" {
                     BTreeMap::from([
                         ("allow_lines", c.allow_lines.len()),
+                        ("big_files", c.big_files.len()),
                         ("fat_libs", c.fat_libs.len()),
                         ("files_without_type", c.files_without_type.len()),
                         ("impls_outside_type_file", c.impls_outside_type_file.len()),
@@ -1512,6 +1582,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                         ("fat_libs", c.fat_libs.len()),
                         ("inline_tests", c.inline_tests.len()),
                         ("allow_lines", c.allow_lines.len()),
+                        ("big_files", c.big_files.len()),
                         ("long_lines", c.long_lines),
                         ("near_same_lines", c.near_same_lines),
                     ])
@@ -6964,29 +7035,19 @@ mod standing_owner {
         text.split("#[cfg(test)]").next().unwrap_or(text)
     }
 
-    fn allowed_is_stop(path: &str) -> bool {
-        matches!(
-            path,
-            "dev/board-window/src/watchdog/look.rs" | "dev/board-window/src/control/health.rs"
-        )
-    }
-
     fn allowed_pattern(path: &str, pat: &str) -> bool {
         if path == "dev/board-window/src/standing.rs" {
             return true;
         }
-        let fallbacks = [
-            "dev/board-window/src/reader/hang.rs",
+        let readers = [
             "dev/board-window/src/reader/lanes.rs",
             "dev/board-window/src/reader/errors.rs",
             "dev/board-window/src/reader/shipping.rs",
             "dev/board-window/src/reader/stagelog.rs",
             "dev/board-window/src/reader/stages.rs",
             "dev/board-window/src/errors/runner.rs",
-            "dev/board-window/src/watchdog/look.rs",
-            "dev/board-window/src/control/health.rs",
         ];
-        if fallbacks.contains(&path) {
+        if readers.contains(&path) {
             return true;
         }
         let writers = [
@@ -7027,16 +7088,14 @@ mod standing_owner {
                 continue;
             }
             let blanked = code(text);
-            if has_token(&blanked, "is_stop") && !allowed_is_stop(path) {
-                out.push(format!(
-                    "{path} defines or calls `is_stop` outside fallback"
-                ));
+            if has_token(&blanked, "is_stop") {
+                out.push(format!("{path} defines or calls `is_stop`"));
             }
             let shipped = without_cfg_test(text);
             for pat in patterns {
                 if shipped.contains(pat) && !allowed_pattern(path, pat) {
                     out.push(format!(
-                        "{path} matches `{pat}` outside Standing/writers/fallback"
+                        "{path} matches `{pat}` outside Standing/writers/readers"
                     ));
                 }
             }
@@ -7048,6 +7107,21 @@ mod standing_owner {
     fn only_standing_and_fallback_read_queue_log_standing() {
         let found = violations(&board_sources());
         assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn hang_rs_has_at_most_two_regexes() {
+        let files = board_sources();
+        let (_, _, text) = files
+            .iter()
+            .find(|(_, path, _)| path == "dev/board-window/src/reader/hang.rs")
+            .expect("hang.rs present");
+        let shipped = without_cfg_test(text);
+        let count = shipped.matches("Regex::new").count() + shipped.matches("regex!").count();
+        assert!(
+            count <= 2,
+            "hang.rs has {count} regexes, expected at most 2"
+        );
     }
 
     #[test]
@@ -7296,5 +7370,207 @@ mod bundle_ports {
         let found = violations(&files);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].contains("Extra"), "{found:?}");
+    }
+}
+
+mod writer_jobs {
+    use super::code_shape::{code, is_ident, sources};
+
+    const BACKEND: &str = "crates/features/backend/src/";
+    const CALLS_OUT: [&str; 12] = [
+        "parts",
+        "BackendParts",
+        "AppRuntime",
+        "sessions()",
+        "board()",
+        "claude()",
+        "programs()",
+        "notifier()",
+        "host()",
+        "host_or()",
+        "git()",
+        "Arc<dyn",
+    ];
+    const WRITES: [&str; 4] = [
+        ".write(",
+        ".write_quiet(",
+        ".write_blocking(",
+        ".write_blocking_quiet(",
+    ];
+    const OPENERS: [&str; 4] = [
+        "store::open(",
+        "Store::open_app(",
+        "Store::open_cli(",
+        "open_for(",
+    ];
+    const OWN_CONNECTIONS: [&str; 4] = ["checker.rs", "livework.rs", "presslane.rs", "writer.rs"];
+    const BRIDGES: [&str; 2] = ["lane.rs", "presslane.rs"];
+
+    fn at_word(text: &str, at: usize, word: &str) -> bool {
+        let bytes = text.as_bytes();
+        let before = at == 0 || !is_ident(bytes[at - 1]);
+        let last = word.as_bytes()[word.len() - 1];
+        let after = !is_ident(last) || bytes.get(at + word.len()).is_none_or(|b| !is_ident(*b));
+        before && after
+    }
+
+    fn named(text: &str, word: &str) -> bool {
+        text.match_indices(word)
+            .any(|(at, _)| at_word(text, at, word))
+    }
+
+    fn calls_out(text: &str) -> Vec<&'static str> {
+        CALLS_OUT
+            .into_iter()
+            .filter(|word| named(text, word))
+            .collect()
+    }
+
+    fn closing(text: &str, open: usize) -> usize {
+        let bytes = text.as_bytes();
+        let (up, down) = (bytes[open], if bytes[open] == b'(' { b')' } else { b'}' });
+        let mut depth = 0usize;
+        for (k, byte) in bytes.iter().enumerate().skip(open) {
+            if *byte == up {
+                depth += 1;
+            } else if *byte == down {
+                depth -= 1;
+                if depth == 0 {
+                    return k;
+                }
+            }
+        }
+        bytes.len()
+    }
+
+    fn ident_after(text: &str, from: usize) -> &str {
+        let bytes = text.as_bytes();
+        let start = (from..bytes.len())
+            .find(|k| !bytes[*k].is_ascii_whitespace())
+            .unwrap_or(bytes.len());
+        let end = (start..bytes.len())
+            .find(|k| !is_ident(bytes[*k]))
+            .unwrap_or(bytes.len());
+        &text[start..end]
+    }
+
+    fn body_of(text: &str, keyword: &str, name: &str) -> Option<String> {
+        text.match_indices(keyword)
+            .filter(|(at, _)| at_word(text, *at, keyword))
+            .find_map(|(at, _)| {
+                let open = at + text[at..].find(['{', ';'])?;
+                let header = &text[at..open];
+                let hit = if keyword == "struct" {
+                    ident_after(text, at + keyword.len()) == name
+                } else {
+                    header.contains("DbChange for")
+                        && ident_after(text, at + header.find("DbChange for")? + 12) == name
+                };
+                (hit && text.as_bytes()[open] == b'{')
+                    .then(|| text[open..=closing(text, open).min(text.len() - 1)].to_string())
+            })
+    }
+
+    fn changes(text: &str) -> Vec<String> {
+        text.match_indices("DbChange for")
+            .map(|(at, _)| ident_after(text, at + 12).to_string())
+            .collect()
+    }
+
+    fn violations(files: &[(String, String, String)]) -> Vec<String> {
+        let mut out = Vec::new();
+        for (_, path, text) in files {
+            let Some(file) = path.strip_prefix(BACKEND) else {
+                continue;
+            };
+            let blanked = code(text);
+            for name in changes(&blanked) {
+                let held = ["struct", "impl"]
+                    .into_iter()
+                    .filter_map(|keyword| body_of(&blanked, keyword, &name))
+                    .collect::<String>();
+                for word in calls_out(&held) {
+                    out.push(format!("{path}: the change {name} names `{word}`"));
+                }
+            }
+            for write in WRITES {
+                for (at, _) in blanked.match_indices(write) {
+                    let open = at + write.len() - 1;
+                    let job = &blanked[open..closing(&blanked, open).min(blanked.len())];
+                    for word in calls_out(job) {
+                        out.push(format!("{path}: a writer job names `{word}`"));
+                    }
+                }
+            }
+            if !BRIDGES.contains(&file) && named(&blanked, "LaneJob") {
+                out.push(format!(
+                    "{path}: hands the writer a closure through `LaneJob`"
+                ));
+            }
+            if !OWN_CONNECTIONS.contains(&file) {
+                for opener in OPENERS {
+                    if blanked.contains(opener) {
+                        out.push(format!("{path}: opens a writing connection by `{opener}`"));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn writer_jobs_are_plain_data_and_call_nothing_outside() {
+        let found = violations(&sources());
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_planted_job_that_calls_out_fails() {
+        let planted = |file: &str, text: &str| {
+            vec![(
+                "prw-backend".to_string(),
+                format!("{BACKEND}{file}"),
+                text.to_string(),
+            )]
+        };
+        let cases = [
+            planted(
+                "seen.rs",
+                "struct Seen { id: String }\nimpl DbChange for Seen { type Answer = (); fn apply(self, db: &mut Db) { rt.parts.board().read(); } }",
+            ),
+            planted(
+                "held.rs",
+                "struct Held { parts: Arc<dyn BackendParts> }\nimpl DbChange for Held { type Answer = (); fn apply(self, db: &mut Db) {} }",
+            ),
+            planted(
+                "press.rs",
+                "fn press(lane: &PressLane) { lane.write(move |ctx| runtime.parts.sessions().end(ctx)); }",
+            ),
+            planted(
+                "door.rs",
+                "fn door(rt: &AppRuntime) { rt.write(LaneJob(|db| keep(db))); }",
+            ),
+            planted(
+                "chips.rs",
+                "fn chips(rt: &AppRuntime) { let conn = store::open(&rt.state_dir.db()); }",
+            ),
+        ];
+        for case in &cases {
+            let found = violations(case);
+            assert!(
+                !found.is_empty() && found.iter().all(|line| line.starts_with(&case[0].1)),
+                "{case:?}: {found:?}"
+            );
+        }
+        let clean = planted(
+            "keep.rs",
+            "struct Keep { keys: KeyMap, now: i64 }\nimpl DbChange for Keep { type Answer = (); fn apply(self, db: &mut Db) { Memory::on(db).keep_keys(&self.keys, self.now) } }\nfn keep(rt: &AppRuntime) { rt.write_blocking(Keep { keys, now }); }",
+        );
+        assert_eq!(violations(&clean), Vec::<String>::new());
+        let bridge = planted(
+            "lane.rs",
+            "fn write(&self, job: F) { self.0.write_blocking_quiet(LaneJob(job)) }",
+        );
+        assert_eq!(violations(&bridge), Vec::<String>::new());
     }
 }

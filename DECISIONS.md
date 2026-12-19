@@ -397,7 +397,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A teammate's comment that comes after your PR merged, inside its ticket: the session asks you first, a new PR on the same ticket or a new ticket (2026-10-29).](decisions/a-teammates-comment-that-comes-after-your-pr.md)** — 2026-10-29
 - **[A ticket that needs a second watched repo gets PR Watch's own session there; its PRs keep their order by themselves (2026-10-22).](decisions/a-ticket-that-needs-a-second-watched-repo-gets-pr.md)** — 2026-10-22
 - **[My PRs groups PRs by ticket; a started ticket with no PR yet lives on My tickets, which keeps the switches (2026-10-16).](decisions/my-prs-groups-prs-by-ticket-a-started-ticket-with.md)** — 2026-10-16
-- **[A check reads 4 repos at once, each repo's PRs in one query, and times every call.](decisions/a-check-reads-4-repos-at-once-each-repos-prs-in.md)** — 2026-10-20
+- **[A check reads 12 repos at once, each repo's PRs in one query, and times every call.](decisions/a-check-reads-4-repos-at-once-each-repos-prs-in.md)** — 2026-10-20
 - **[A step whose session works breathes; one that waits on a person is still (2026-10-22).](decisions/a-step-whose-session-works-breathes-one-that-waits.md)** — 2026-10-22
 - **[The light themes set their own shades; the dark ones keep the mixes.](decisions/the-light-themes-set-their-own-shades-the-dark.md)** — 2026-10-21
 - **[A card's Map opens "Where it is": a state waits in amber and runs in blue, by one function.](decisions/a-cards-map-opens-where-it-is-a-state-waits-in.md)** — 2026-10-21

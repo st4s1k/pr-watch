@@ -67,17 +67,11 @@ impl Tools {
                 self.statuses.ensure(prw);
             }
             Section::ReposRules => self.repos.ensure(prw),
-            Section::Github
-            | Section::Jira
-            | Section::Shortcuts
-            | Section::General
-            | Section::Checking
-            | Section::Automation
+            Section::General
+            | Section::Accounts
             | Section::Reviews
             | Section::MyPrs
-            | Section::Updates
-            | Section::Advanced
-            | Section::Appearance => {}
+            | Section::Shortcuts => {}
         }
     }
 

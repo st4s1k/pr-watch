@@ -58,7 +58,7 @@ for a few seconds (a part changed when its colour did, or it came or went), or *
 
 - **Each repo**: it reads, or it is red.
 - **GitHub login on each host**: signed in as you, or red; **cannot reach github.com** while the network is out.
-- **Background reviews**, while on: whether one can start, and which one runs. Turns amber from a week before Claude Code's sign-in ends, with a button to sign in again.
+- **Background reviews**, while on: whether one can start, and which one runs. Turns amber from a week before Claude Code's sign-in ends, with a button to sign in again. Also amber when a program gave no answer to its sign-in check: **no answer since** the time, and why. PR Watch keeps what it knew and looks again at the next check; **Check again** looks now. Never red, with no sign-in button.
 - **State folder**: can it be written, also on a full disk.
 - **Config**: `config.json` checked as ⚙ Settings checks it.
 - **Updates**: the last look for a new release; goes amber when an update check fails.

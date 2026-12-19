@@ -621,13 +621,13 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
         json!({"title": "Marked.", "size": "L", "kind": "feature"}),
     );
     t.file(
-        "state/tools-flight.json",
-        r#"{"item": "In flight.", "stage": "check", "since": "2026-10-30T11:50:00"}"#,
+        "state/standing-tools.json",
+        &serde_json::json!({"version": 1, "lane": "tools", "worker": "tools", "item": "In flight.", "stage": "check", "since": now().as_second() - 600, "pid": 0, "at": now().as_second()}).to_string(),
     );
     let record = tools::record(
         &mut Kept::default(),
         &t.path().join("state"),
-        "tools-flight.json",
+        "standing-tools.json",
     );
     let all = [built(2.0, "S", "behaviour", Some(20.0))];
     let prices = Prices {
@@ -693,24 +693,24 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
         "in its check: all of its cost"
     );
     t.file(
-        "state/tools-flight.json",
-        r#"{"item": "In flight.", "stage": "merge", "since": "2026-10-30T11:50:00"}"#,
+        "state/standing-tools.json",
+        &serde_json::json!({"version": 1, "lane": "tools", "worker": "tools", "item": "In flight.", "stage": "merge", "since": now().as_second() - 600, "pid": 0, "at": now().as_second()}).to_string(),
     );
     assert_eq!(
         read(&tools::record(
             &mut Kept::default(),
             &t.path().join("state"),
-            "tools-flight.json"
+            "standing-tools.json"
         ))
         .rows
         .len(),
         1
     );
-    t.file("state/tools-flight.json", "{ not json");
+    t.file("state/standing-tools.json", "{ not json");
     let rows = read(&tools::record(
         &mut Kept::default(),
         &t.path().join("state"),
-        "tools-flight.json",
+        "standing-tools.json",
     ));
     assert_eq!(
         (rows.rows.len(), rows.rows.iter().any(|r| r.building)),

@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use prw_action::action::{TicketButton, TicketWord};
 use prw_core::log::OrLog;
 use prw_store::power::Power;
-use prw_store::store::Store;
+use prw_store::store::{Db, Store};
+use prw_store::DbChange;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -57,12 +58,12 @@ impl TicketRoutes {
             let run = Self::reading(&*runtime.parts, &runtime.state_dir);
             let check = prw_tickets::Check { run: &run, now };
             if let Some(fetched) = check.fetch_now(&kept, runtime.parts.board()) {
-                let state_dir = runtime.state_dir.clone();
-                runtime
-                    .write_blocking(move |conn| {
-                        prw_tickets::Check::apply_fetched_at(&state_dir, now, conn, fetched);
-                    })
-                    .or_log("apply fetched tickets");
+                let got = TicketsFetched {
+                    state_dir: runtime.state_dir.clone(),
+                    now,
+                    fetched,
+                };
+                runtime.write_blocking(got).or_log("apply fetched tickets");
             }
         }
         Self::tab(&runtime.state_dir, &*runtime.parts)
@@ -192,6 +193,20 @@ impl TicketRoutes {
             Err(_) => 400,
         };
         (code, said)
+    }
+}
+
+struct TicketsFetched {
+    state_dir: StateDir,
+    now: i64,
+    fetched: prw_tickets::Fetched,
+}
+
+impl DbChange for TicketsFetched {
+    type Answer = ();
+
+    fn apply(self, db: &mut Db) {
+        prw_tickets::Check::apply_fetched_at(&self.state_dir, self.now, db, self.fetched);
     }
 }
 

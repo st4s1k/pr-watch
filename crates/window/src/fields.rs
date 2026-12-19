@@ -78,7 +78,11 @@ pub struct FieldSetting {
     #[serde(deserialize_with = "null_default")]
     pub help: String,
     #[serde(deserialize_with = "null_default")]
+    pub more: String,
+    #[serde(deserialize_with = "null_default")]
     pub advanced: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub fold: String,
     #[serde(deserialize_with = "null_default")]
     pub group: String,
     #[serde(deserialize_with = "null_default")]
@@ -104,6 +108,8 @@ impl Default for FieldModels {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Fields {
+    #[serde(deserialize_with = "null_default")]
+    pub stamp: String,
     #[serde(deserialize_with = "null_default")]
     pub sections: BTreeMap<String, Vec<FieldSetting>>,
     pub models: FieldModels,

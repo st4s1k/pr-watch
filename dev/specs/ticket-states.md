@@ -89,9 +89,11 @@ never possible to happen").
 **T6. Out of the sprint goes to Left.** A ticket out of the active sprint it was in at its start stops before the
 push, as today.
 
-**T7. Planning to Plan ready to Building.** The session says `planned`. Build it, or Build by itself, tells it to
-build. Build by itself takes every ready plan, with no points cap (item 28). While it is on, the row has no Build it
-(inbox 05).
+**T7. Planning to Plan ready to Building.** The session says `planned`. Build it, or Build by itself, writes Building
+first and then starts the build session. If the build session cannot start (and no live build session is on the ticket),
+the app moves the ticket back to Plan ready (`not_built`, quiet) and removes the unstarted build record so the plan
+session stays last. Build by itself takes every ready plan, with no points cap (item 28), and waits 10 minutes after a
+failed start before trying again. While it is on, the row has no Build it (inbox 05).
 
 **T8. Building to Draft PR.** The session runs `step <KEY> pr`, and code checks the ticket is still yours. Code then
 gives the push a pass, and the guard lets only that push through (point 1 below).

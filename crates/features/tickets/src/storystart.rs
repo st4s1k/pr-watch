@@ -3,7 +3,6 @@ use crate::Error;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use prw_core::state::State;
 use prw_core::table::Who;
 use prw_sessions::lane::Lane;
 use prw_store::registry::Registry;
@@ -12,14 +11,14 @@ use serde_json::{json, Value};
 
 use crate::auto::ordinal;
 use crate::autofix::AutoFix;
+use crate::buildstart::BuildStart;
 use crate::button::Button;
 use crate::children::Children;
 use crate::order::{Needs, ENDED};
 use crate::prs::TicketPrs;
-use crate::steps::Steps;
+use crate::read;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
-use crate::{event, read};
 
 const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
 
@@ -149,30 +148,16 @@ impl StoryStart<'_> {
         key: &str,
         version: &Value,
     ) -> Result<String, Error> {
-        let Self { run, reg, now } = *self;
-        let pinned = lane.read(|conn| {
-            let ticket = Ticket::of(conn, key);
-            if !ticket.takes(reg, event::StepEvent::BuildIt, Who::You) {
-                let at = ticket.step().map_or("not started", |step| step.def().word);
-                return Err(Error::Refused(format!(
-                    "{key} is {at}: Build it takes a plan that is ready"
-                )));
-            }
-            Steps::builds(run.state_dir, conn, key)?;
-            ticket.pinned(version)
-        })??;
-        let (own, shared) = (key.to_string(), Arc::clone(reg));
-        lane.write(move |conn| {
-            Ticket::of(conn, &own).move_as(
-                conn,
-                &shared,
-                event::StepEvent::BuildIt,
-                Who::You,
-                pinned,
-                now,
-            )
-        })??;
-        run.build_session_in(lane, key)
+        BuildStart {
+            run: self.run,
+            reg: self.reg,
+            key,
+            who: Who::You,
+            version,
+            why: "pressed on My tickets",
+            now: self.now,
+        }
+        .start_in(lane)
     }
 
     pub(crate) fn shown(

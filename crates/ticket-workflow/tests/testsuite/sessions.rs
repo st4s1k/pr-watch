@@ -735,14 +735,26 @@ mod session_events {
         assert_eq!(w.event("b", the_id(), "stop", stop).code, 0);
         assert_eq!(w.session(the_id()).unwrap()["state"], "idle");
 
-        program_ends(&w);
         assert_eq!(w.event("c", the_id(), "end", "").code, 0);
+        assert_eq!(w.state_of(the_id()), "idle");
+        assert!(
+            w.session(the_id()).is_some(),
+            "end hook does not close or restart"
+        );
+
+        program_ends(&w);
+        w.reap("c");
         assert!(wait(|| w.session(the_id()).is_some()), "started again");
         let args = w.launched("c")["args"].clone();
         assert_eq!(flag(args.as_array().unwrap(), "--resume"), claude);
+        assert_eq!(
+            args.as_array().unwrap().last().unwrap(),
+            "Go on where you stopped."
+        );
         assert_eq!(w.session(the_id()).unwrap()["state"], "working");
+
         program_ends(&w);
-        assert_eq!(w.event("c", the_id(), "end", "").code, 0);
+        w.reap_at("c", "2026-11-02T10:15:00Z");
         assert_eq!(w.state_of(the_id()), "ended");
         assert!(w.sessions().is_empty(), "not started a second time");
     }
@@ -1656,13 +1668,7 @@ pub(crate) mod session_page {
         );
 
         assert_eq!(w.event("a", the_id(), "stop", "{}").code, 0);
-        w.s.prw(&["send", the_id(), "quit"]);
-        assert!(wait(|| w.sessions().is_empty()));
-        assert_eq!(w.event("a", the_id(), "end", "").code, 0);
-        w.s.prw(&["send", the_id(), "quit"]);
-        assert!(wait(|| w.sessions().is_empty()));
-        assert_eq!(w.event("a", the_id(), "end", "").code, 0);
-        assert_eq!(w.state_of(the_id()), "ended");
+        w.crash_end("a", the_id());
         server.stop();
     }
 

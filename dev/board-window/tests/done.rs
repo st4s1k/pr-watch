@@ -291,8 +291,8 @@ fn the_item_in_flight_that_is_live_is_not_in_done() {
     let r = Repo::new("live");
     r.done("tools", "t", "Going live.", &r.a, 5);
     fs::write(
-        r.tools().join("state/tools-flight.json"),
-        json!({"item": "Going live", "stage": "live"}).to_string(),
+        r.tools().join("state/standing-tools.json"),
+        json!({"version": 1, "lane": "tools", "worker": "tools", "item": "Going live", "stage": "live", "since": 1, "pid": 0, "at": 1}).to_string(),
     )
     .unwrap();
     assert_eq!(r.rows("tools"), []);

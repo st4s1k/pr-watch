@@ -557,3 +557,111 @@ fn group_save_repo_in_one_group_only() {
     assert_eq!(view["groups"][0]["repos"], json!([]), "{view}");
     assert_eq!(view["groups"][1]["repos"], json!(["acme/web"]), "{view}");
 }
+
+fn stamp(state_dir: &StateDir) -> String {
+    crate::file::ConfigFile::of(state_dir).stamp()
+}
+
+fn two_rules_of_orders() -> Value {
+    json!({
+        "me": "me",
+        "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/billing", "name": "billing"}],
+        "rules": [
+            {"author": "carl", "review_level": "none"},
+            {"author": "dora", "review_level": "full"},
+        ],
+    })
+}
+
+fn changed_outside(state_dir: &StateDir) {
+    let mut now = saved(state_dir);
+    now["rules"] = json!([
+        {"author": "ivy", "review_level": "full"},
+        {"author": "carl", "review_level": "none"},
+        {"author": "dora", "review_level": "full"},
+    ]);
+    now["reference_repos"] = json!(["/refs/billing"]);
+    fs::write(state_dir.config(), now.to_string()).unwrap();
+}
+
+const CHANGED: &str = "Settings changed outside this window. Showing the new values; try again.";
+
+#[test]
+fn a_drop_made_on_an_old_page_is_refused_and_the_file_stays_as_the_outside_change_left_it() {
+    let state_dir = world("stale-drop", &two_rules_of_orders());
+    let page = ReposTool::of(&state_dir, None, Err("no gh")).answer();
+    changed_outside(&state_dir);
+    let before = fs::read(state_dir.config()).unwrap();
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "rule.drop", "n": 1, "stamp": page["stamp"]}),
+    );
+    assert_eq!(code, 409, "{answer}");
+    assert_eq!(answer["ok"], json!(false));
+    assert_eq!(answer["message"], json!(CHANGED));
+    assert_eq!(fs::read(state_dir.config()).unwrap(), before);
+    assert_eq!(answer["view"]["stamp"], json!(stamp(&state_dir)));
+    assert_ne!(answer["view"]["stamp"], page["stamp"]);
+    assert_eq!(
+        rows(&answer["view"], "authors").len(),
+        3,
+        "the view shows the new rules"
+    );
+}
+
+#[test]
+fn every_press_that_acts_on_the_page_is_refused_on_an_old_page() {
+    let presses = [
+        json!({"do": "rule.move", "n": 1, "dir": "up"}),
+        json!({"do": "rule.save", "n": 0, "who": "zed", "level": "none"}),
+        json!({"do": "refs.add", "folder": "/refs/billing"}),
+        json!({"do": "refs.drop", "folder": "/refs/billing"}),
+        json!({"do": "repo.stop", "repo": "acme/billing"}),
+        json!({"do": "repo.set", "repo": "acme/billing", "key": "name", "value": "bills"}),
+        json!({"do": "group.save", "was": "", "name": "core", "logins": ["ann"]}),
+        json!({"do": "group.drop", "name": "core"}),
+    ];
+    for (at, mut press_body) in presses.into_iter().enumerate() {
+        let state_dir = world(&format!("stale-each-{at}"), &two_rules_of_orders());
+        let page = stamp(&state_dir);
+        changed_outside(&state_dir);
+        let before = fs::read(state_dir.config()).unwrap();
+        press_body["stamp"] = json!(page);
+        let (code, answer) = press(&state_dir, &press_body);
+        assert_eq!(code, 409, "{press_body}: {answer}");
+        assert_eq!(
+            fs::read(state_dir.config()).unwrap(),
+            before,
+            "{press_body}"
+        );
+    }
+}
+
+#[test]
+fn a_press_with_the_current_stamp_or_none_is_applied_as_before() {
+    let state_dir = world("stamp-now", &two_rules_of_orders());
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "rule.drop", "n": 0, "stamp": stamp(&state_dir)}),
+    );
+    assert_eq!(code, 200, "{answer}");
+    assert_eq!(rows(&answer["view"], "authors").len(), 1);
+    let (code, answer) = press(&state_dir, &json!({"do": "rule.drop", "n": 0}));
+    assert_eq!(code, 200, "{answer}");
+}
+
+#[test]
+fn the_view_of_a_press_carries_the_stamp_of_the_saved_file_and_the_next_press_with_it_works() {
+    let state_dir = world("stamp-chain", &two_rules_of_orders());
+    let (code, first) = press(
+        &state_dir,
+        &json!({"do": "rule.move", "n": 1, "dir": "up", "stamp": stamp(&state_dir)}),
+    );
+    assert_eq!(code, 200, "{first}");
+    assert_eq!(first["view"]["stamp"], json!(stamp(&state_dir)));
+    let (code, second) = press(
+        &state_dir,
+        &json!({"do": "rule.drop", "n": 0, "stamp": first["view"]["stamp"]}),
+    );
+    assert_eq!(code, 200, "{second}");
+}

@@ -191,6 +191,16 @@ fn a_build_three_times_past_its_usual_with_no_line_is_stuck_unless_its_session_s
     );
     the_item(&w, CHANGELOG);
     w.sessions.runner = vec![session("", "build", "201", 330, "")];
+    let mut s = prw_dev::standing::Standing::new(
+        "queue",
+        "queue",
+        prw_dev::standing::Stage::Build,
+        at("2026-10-30 05:00").as_second(),
+    );
+    s.item = "The item.".into();
+    s.pid = 200;
+    s.write(&w.t.path().join("state/standing-queue.json"))
+        .unwrap();
     let log = ["05:00 start: The item."];
     let build = stage(&item_of(&w.flights(&log), "queue"), StageName::Build);
     assert_eq!(
@@ -226,6 +236,9 @@ fn a_build_three_times_past_its_usual_with_no_line_is_stuck_unless_its_session_s
         "past its time and still building"
     );
     w.sessions.runner = vec![session("", "build", "201", 330, "")];
+    s.set_wait(prw_dev::standing::WaitWhy::Paused, None, w.now.as_second());
+    s.write(&w.t.path().join("state/standing-queue.json"))
+        .unwrap();
     w.held.pause = Some(prw_dev::reader::holds::Pause {
         by: prw_dev::reader::holds::By::You,
         since: Ok("09:00".into()),
@@ -243,21 +256,35 @@ fn a_night_of_sleep_does_not_count() {
     );
     the_item(&w, CHANGELOG);
     w.sessions.runner = vec![session("", "build", "201", 330, "")];
-    let (a, b, c) = (
+    let mut standing = prw_dev::standing::Standing::new(
+        "queue",
+        "queue",
+        prw_dev::standing::Stage::Build,
+        at("2026-10-30 05:00").as_second(),
+    );
+    standing.item = "The item.".into();
+    standing.pid = 200;
+    standing
+        .write(&w.t.path().join("state/standing-queue.json"))
+        .unwrap();
+    let (t0, t1, t2) = (
         at("2026-10-30 05:00").as_second(),
         at("2026-10-30 10:00").as_second(),
         at("2026-10-30 10:30").as_second(),
     );
     w.t.file(
         "state/.mac-sleep",
-        &format!("{a} 0\n{b} 18000\n{c} 18000\nnot a note\n"),
+        &format!("{t0} 0\n{t1} 18000\n{t2} 18000\nnot a note\n"),
     );
     let log = ["05:00 start: The item."];
     assert!(
         !stage(&item_of(&w.flights(&log), "queue"), StageName::Build).stuck,
         "5 h of 5 h 30 min asleep: 30 min awake"
     );
-    w.t.file("state/.mac-sleep", &format!("{a} 0\n{b} 3600\n{c} 3600\n"));
+    w.t.file(
+        "state/.mac-sleep",
+        &format!("{t0} 0\n{t1} 3600\n{t2} 3600\n"),
+    );
     assert!(
         stage(&item_of(&w.flights(&log), "queue"), StageName::Build).stuck,
         "1 h asleep: 4 h 30 min awake"

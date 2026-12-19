@@ -55,13 +55,31 @@ impl Orchestrator {
 pub const AGY_GOES_ON: &str =
     "A first session stopped partway: look at the folder's state, then go on.";
 
-static REFUSAL: LazyLock<&'static Regex> = LazyLock::new(|| {
-    lazy_regex::regex!(
-        r"(?i)(?:^AGY_ERROR:)|(?:\b(?:sign(?:ed)?|log(?:ged)?) ?in\b)|(?:\bunauthenticated\b)"
-    )
+static SIGN_IN: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"(?i)(?:\b(?:sign(?:ed)?|log(?:ged)?) ?in\b)|(?:\bunauthenticated\b)")
 });
+static CODE_TEXT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(?i)(?:\(code\s+(\d+)\)|\berror\s+(\d+)\b)"));
 static WAIT: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"(?i)\b(?:in|after)\s+([0-9])"));
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ServerError {
+    pub code: Option<u16>,
+}
+
+impl ServerError {
+    pub fn log_line(self, label: &str) -> String {
+        match self.code {
+            Some(code) => format!(
+                "  {label} session ended with an error of the server ({code}): it is tried again"
+            ),
+            None => {
+                format!("  {label} session ended with an error of the server: it is tried again")
+            }
+        }
+    }
+}
 
 pub struct Agy;
 
@@ -151,18 +169,69 @@ impl Agy {
             ))
     }
 
+    fn agy_error_body(line: &str) -> Option<&str> {
+        let prefix = line.get(..10)?;
+        prefix
+            .eq_ignore_ascii_case("AGY_ERROR:")
+            .then(|| line[10..].trim())
+    }
+
+    pub fn error_code(line: &str) -> Option<u16> {
+        if let Some(body) = Self::agy_error_body(line) {
+            if let Ok(value) = serde_json::from_str::<Value>(body) {
+                if let Some(code) = value
+                    .get("error_code")
+                    .and_then(Value::as_u64)
+                    .and_then(|n| u16::try_from(n).ok())
+                {
+                    return Some(code);
+                }
+            }
+        }
+        let caps = CODE_TEXT.captures(line)?;
+        let digits = caps.get(1).or_else(|| caps.get(2))?;
+        digits.as_str().parse().ok()
+    }
+
+    fn is_refusal_line(line: &str) -> bool {
+        if SIGN_IN.is_match(line) {
+            return true;
+        }
+        if Self::agy_error_body(line).is_none() {
+            return false;
+        }
+        if matches!(Self::error_code(line), Some(401 | 402 | 403 | 429)) {
+            return true;
+        }
+        let lower = line.to_lowercase();
+        ["resource_exhausted", "prepay", "failed_precondition"]
+            .iter()
+            .any(|word| lower.contains(word))
+    }
+
     pub fn refusal_line(err: &str) -> String {
         Ends::split_lines(err)
             .into_iter()
             .rev()
             .take(5)
-            .find(|l| REFUSAL.is_match(l))
+            .find(|l| Self::is_refusal_line(l))
             .unwrap_or("")
             .to_string()
     }
 
     pub fn refused(err: &str) -> bool {
         !Self::refusal_line(err).is_empty()
+    }
+
+    pub fn server_error(err: &str) -> Option<ServerError> {
+        let line = Ends::split_lines(err)
+            .into_iter()
+            .rev()
+            .take(5)
+            .find(|l| Self::agy_error_body(l).is_some() && !Self::is_refusal_line(l))?;
+        Some(ServerError {
+            code: Self::error_code(line),
+        })
     }
 
     pub fn refusal_why(line: &str) -> &'static str {

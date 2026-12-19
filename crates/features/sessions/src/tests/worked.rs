@@ -449,3 +449,53 @@ fn a_debt_whose_conversation_is_gone_is_cleared() {
     assert_eq!(jira.reads(), 0);
     assert_eq!(world.owed(), Vec::<String>::new());
 }
+
+#[test]
+fn time_before_and_after_clear_are_both_logged_once() {
+    use prw_core::programs::MockPrograms;
+    use prw_core::sessions::MockSessions;
+
+    let mut world = World::new("clear-worked");
+    let jira = Jira::default();
+    let session = world.session("PRJ-2", Kind::Build, &FIVE_MINUTES);
+    let slug: String = session
+        .folder
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let logs = world.root.join("claude").join("projects").join(slug);
+    let new_lines: String = ["10:10", "10:15"]
+        .iter()
+        .map(|at| {
+            let entry = serde_json::json!({"type": "user", "timestamp": format!("2026-11-04T{at}:00.000Z"), "message": {"content": "go"}});
+            entry.to_string() + "\n"
+        })
+        .collect();
+    std::fs::write(logs.join("conv-2.jsonl"), new_lines).unwrap();
+
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let event =
+        crate::event::Event::of(&world.state_dir, &sessions, &programs, session.id.as_str());
+    event
+        .apply(
+            "end",
+            &serde_json::json!({"session_id": "conv-1", "reason": "clear"}).to_string(),
+        )
+        .unwrap();
+    event
+        .apply(
+            "start",
+            &serde_json::json!({"session_id": "conv-2", "source": "clear"}).to_string(),
+        )
+        .unwrap();
+
+    world.end(&session);
+    Worked::of(&world.state_dir).pay(&mut world.conn, &jira.board());
+    Worked::of(&world.state_dir).pay(&mut world.conn, &jira.board());
+
+    assert_eq!(
+        jira.posted(),
+        [("PRJ-2".to_string(), 300), ("PRJ-2".to_string(), 300)]
+    );
+    assert_eq!(world.owed(), Vec::<String>::new());
+}

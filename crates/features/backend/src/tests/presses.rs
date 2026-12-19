@@ -34,6 +34,7 @@ use crate::chatundo::ChatUndo;
 use crate::fixpress::FixPress;
 use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
+use crate::runtime::tests::Jobs;
 use crate::runtime::AppRuntime;
 
 const KEY: &str = "orders#167";
@@ -290,7 +291,7 @@ impl Lean {
 
     async fn offer(&self, head: &'static str) {
         self.runtime
-            .write(move |conn| keep::Keep::on(conn).note_put(OFFER, KEY, head))
+            .job(move |conn| keep::Keep::on(conn).note_put(OFFER, KEY, head))
             .await
             .unwrap()
             .unwrap();
@@ -298,7 +299,7 @@ impl Lean {
 
     async fn offered(&self) -> Option<String> {
         self.runtime
-            .write(|conn| keep::Keep::on(conn).note_get(OFFER, KEY))
+            .job(|conn| keep::Keep::on(conn).note_get(OFFER, KEY))
             .await
             .unwrap()
             .unwrap()
@@ -319,7 +320,7 @@ impl Lean {
 }
 
 async fn a_second_write_comes_back_at_once(runtime: &Arc<AppRuntime>) -> bool {
-    let second = tokio::time::timeout(Duration::from_millis(100), runtime.write(|_| 7)).await;
+    let second = tokio::time::timeout(Duration::from_millis(100), runtime.job(|_| 7)).await;
     matches!(second, Ok(Ok(7)))
 }
 
@@ -714,7 +715,7 @@ async fn card_calls_do_not_block_writer_undo_comment() {
                     shown: false,
                 }],
             };
-            rt.write_blocking(move |conn| {
+            rt.job_blocking(move |conn| {
                 CommentBefore { pr: &pr, id: "55" }
                     .keep(conn, &kept)
                     .unwrap();

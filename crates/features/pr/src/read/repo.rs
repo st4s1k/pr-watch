@@ -1,6 +1,8 @@
+use std::collections::HashMap;
 use std::time::Duration;
 
 use crate::check::Call;
+use crate::compare::KeptCompare;
 use crate::picture::Picture;
 use prw_core::githost::remotepr::RemotePr;
 use prw_core::githost::{GitHost, Keyed, MainRuns, Note, Outdated, PrBatch};
@@ -98,6 +100,7 @@ pub struct Repo<'a> {
     teams: Option<&'a [String]>,
     ticket_keys: &'a [TicketKey],
     clock: Option<&'a dyn Clock>,
+    kept: Option<&'a HashMap<String, KeptCompare>>,
 }
 
 impl<'a> Repo<'a> {
@@ -109,6 +112,7 @@ impl<'a> Repo<'a> {
             teams: Some(&[]),
             ticket_keys: &[],
             clock: None,
+            kept: None,
         }
     }
 
@@ -121,6 +125,12 @@ impl<'a> Repo<'a> {
     #[must_use]
     pub fn with_ticket_keys(mut self, keys: &'a [TicketKey]) -> Self {
         self.ticket_keys = keys;
+        self
+    }
+
+    #[must_use]
+    pub fn with_kept(mut self, kept: &'a HashMap<String, KeptCompare>) -> Self {
+        self.kept = Some(kept);
         self
     }
 
@@ -323,6 +333,9 @@ impl<'a> Repo<'a> {
             .filter(|_| !main_branch.is_empty())
             .map(|sha| (main_branch.as_str(), sha));
         let mut behind = Behind::of(std::mem::take(&mut got.pictures));
+        if let Some(kept) = self.kept {
+            behind = behind.with_kept(kept);
+        }
         behind.fill_missing(&ran);
         if ask.expired() {
             return Err(ask.timed_out());

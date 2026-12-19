@@ -85,7 +85,7 @@ impl<'a> Queue<'a> {
         let until = &self.queued["quietUntil"];
         let end = until.as_str().and_then(clock::parse);
         let over = end.is_some_and(|end| end <= self.now);
-        let manual = self.answer["watcher"]["interval"].as_f64() == Some(0.0);
+        let manual = truthy(&self.answer["watcher"]["manual"]);
         let at = said(until, self.now);
         match (over, manual) {
             (true, _) => "starts next".to_string(),

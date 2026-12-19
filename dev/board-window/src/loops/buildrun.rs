@@ -218,6 +218,7 @@ impl<'a> Run<'a> {
 
     pub fn park_it(&mut self, sha: &str, why: &str, item: &str, cannot: &str) -> bool {
         if !self.ship.park(sha, why, item) {
+            self.pass.standing_stop(Stop::Error);
             self.pass.say(cannot);
             return false;
         }
@@ -719,6 +720,7 @@ impl<'a> Run<'a> {
                 .ship
                 .park("-", &format!("waits for the maintainer: {why}"), item)
             {
+                self.pass.standing_stop(Stop::Error);
                 self.pass.say(&could_not);
                 return STOPPING;
             }

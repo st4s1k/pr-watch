@@ -266,8 +266,13 @@ fn sibling_prs_beat_title_words_and_two_repos_or_non_code_merges_do_not_pick() {
             &serde_json::to_string(&merged_pic).unwrap(),
         )
         .unwrap();
+    let mut doc_reads = prw_core::githost::MockGitHost::new();
+    doc_reads
+        .expect_files()
+        .times(1)
+        .returning(|_, _| Ok(vec!["docs/guide.md".into()]));
     assert_eq!(
-        crate::work::Work::pick_repo(&state_dir, &conn, None, None, &subtask),
+        crate::work::Work::pick_repo(&state_dir, &conn, None, Some(&doc_reads), &subtask),
         "platform",
         "a merged PR that changed no code is skipped so title words decide"
     );

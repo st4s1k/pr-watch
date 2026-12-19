@@ -4,6 +4,7 @@ use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
+use crate::claim::EndAsk;
 use crate::lockbody::{Ended, LockBody, Running, StopCause};
 use crate::lockqa::{Plan, Source};
 use crate::note::Note;
@@ -17,10 +18,13 @@ pub const REFRESH: i64 = 60;
 pub(crate) const OFF: &str = "Lock off: this review no longer holds the merge.";
 const LOCK: &str = "review-lock";
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub enum Off {
     Early(StopCause),
-    Reviewed(Option<&'static str>),
+    Reviewed {
+        no_approval: Option<&'static str>,
+        ask: EndAsk,
+    },
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -119,13 +123,13 @@ impl Lock {
         key: &str,
         now: i64,
         state_dir: &StateDir,
-        off: Off,
+        off: &Off,
     ) -> Result<String, Error> {
         let plan = Plan::load(conn, key)?;
         let comments = Runs::counted(conn, key)?;
         let (cause, no_approval) = match off {
-            Off::Early(cause) => (Some(cause), None),
-            Off::Reviewed(why) => (None, why),
+            Off::Early(cause) => (Some(*cause), None),
+            Off::Reviewed { no_approval, .. } => (None, *no_approval),
         };
         let early = cause.is_some();
         let skipped = if early {

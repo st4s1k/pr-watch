@@ -130,6 +130,7 @@ fn a_text_read_before_the_pr_has_a_head_reads_back() {
         auto_branch: prw_store::check::AutoBranch::default(),
     };
     TextPass::begin(&mut ctx, "orders#7", false).unwrap();
+    TextPass::finish(&mut ctx, "orders#7").unwrap();
     prw_store::keep::Keep::on(&conn)
         .note_put(crate::textpass::CHANGED, "orders#7", "edited")
         .unwrap();
@@ -336,6 +337,33 @@ mod parts {
         switched(&w, false);
         assert_ne!(pushed(&mut w).as_deref(), Some("queued"));
         switched(&w, true);
+        assert_eq!(pushed(&mut w).as_deref(), Some("queued"));
+    }
+
+    fn text_marked(w: &World) {
+        prw_store::keep::Keep::on(&w.conn)
+            .note_put(crate::textpass::CHANGED, KEY, "title or description edited")
+            .unwrap();
+    }
+
+    #[test]
+    fn a_mark_that_stays_during_a_running_pass_does_not_queue_it_a_second_time() {
+        let mut w = World::new("mark-running");
+        w.watched();
+        w.running("s1");
+        text_marked(&w);
+        assert_eq!(pushed(&mut w).as_deref(), Some("running"));
+    }
+
+    #[test]
+    fn a_mark_does_not_queue_a_pass_you_stopped_at_that_head() {
+        let mut w = World::new("mark-stopped");
+        w.watched();
+        w.opened();
+        text_marked(&w);
+        crate::stops::Stops::hold(&w.conn, KEY, "abc1230").unwrap();
+        assert_ne!(pushed(&mut w).as_deref(), Some("queued"));
+        crate::stops::Stops::clear(&w.conn, KEY).unwrap();
         assert_eq!(pushed(&mut w).as_deref(), Some("queued"));
     }
 
@@ -864,6 +892,7 @@ mod parts {
         let mut w = World::new("pre-lock-reap-dead");
         setup_launch(&mut w, false);
         w.live(ID, Kind::Review, "working", NOW - 60);
+        Record::set_restarted(&mut w.conn, &ID.parse().unwrap(), true).unwrap();
         w.gone_on_end();
 
         let mut mocks = Mocks::default();

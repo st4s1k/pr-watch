@@ -208,7 +208,7 @@ fn go_first_only_while_no_free_worker_takes_it() {
     );
 
     let mut manual = free.clone();
-    manual["watcher"]["interval"] = json!(0);
+    manual["watcher"]["manual"] = json!(true);
     assert_eq!(
         words(&go_of(&in_line(1), &manual, IDLE).go()),
         "Go first",
@@ -246,7 +246,7 @@ fn the_queued_line_names_the_pr_before_it_and_the_workers() {
     );
 
     let mut manual = status.clone();
-    manual["watcher"]["interval"] = json!(0);
+    manual["watcher"]["manual"] = json!(true);
     assert_eq!(
         go_of(&asked(1), &manual, IDLE).queued()["words"],
         "Review queued · starts at the first Check now after web #7"

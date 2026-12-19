@@ -11,12 +11,11 @@ use super::priorityneeds;
 use super::sessions::{Cost, Sessions};
 use super::shipping::StageState;
 use super::stages::{self, Stage, StageName};
-use super::{text, Kept};
+use super::Kept;
 use crate::cmds::devhome::DevHome;
-use crate::control::worker::{standing_tools, tools_flight};
+use crate::control::worker::standing_tools;
 use crate::error::IoAt;
 use crate::standing::{Stage as StandingStage, Standing, SCHEMA_VERSION};
-use crate::whole::Whole;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -47,8 +46,6 @@ pub struct Record {
     pub branch: String,
 }
 
-const FILE: &str = "state/tools-flight.json";
-
 const STAGES: [(StageName, &str, &str, &str, f64); 4] = [
     (StageName::Build, "build", "", "built", 6.0),
     (
@@ -73,107 +70,6 @@ const STAGES: [(StageName, &str, &str, &str, f64); 4] = [
         1.0,
     ),
 ];
-
-fn time(what: &str, v: &Value) -> Result<Timestamp, Error> {
-    v.as_str()
-        .and_then(iso)
-        .ok_or_else(|| Error::Unread(format!("{FILE}: {what} {v} is not a time")))
-}
-
-fn seconds(stage: &str, v: &Value) -> Result<u64, Error> {
-    let given = v
-        .as_f64()
-        .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()));
-    given
-        .filter(|x| x.is_finite())
-        .map(Whole::unsigned)
-        .ok_or_else(|| {
-            Error::Unread(format!(
-                "{FILE}: held {stage} {v} is not a number of seconds"
-            ))
-        })
-}
-
-fn parse(said: &str) -> Result<Option<Record>, Error> {
-    let v: Value = serde_json::from_str(said)
-        .map_err(|e| Error::Unread(format!("{FILE} is not JSON: {e}")))?;
-    if !v.is_object() {
-        return Err(Error::Unread(format!("{FILE} is not a record")));
-    }
-    let item = text(&v, "item");
-    let stage = Some(text(&v, "stage"))
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "build".into());
-    if item.is_empty() || stage == "done" {
-        return Ok(None);
-    }
-    let word = |key: &str| Some(text(&v, key)).filter(|w| !w.is_empty());
-    let stage = STAGES
-        .iter()
-        .find(|s| s.1 == stage)
-        .map(|s| s.0)
-        .ok_or_else(|| {
-            Error::Unread(format!(
-                "{FILE}: stage \"{stage}\" is not build, check, merge, live or done"
-            ))
-        })?;
-    let size = word("size")
-        .map(|w| {
-            serde_json::from_value(Value::String(w.clone()))
-                .map_err(|_| Error::Unread(format!("{FILE}: size \"{w}\" is not S, M, L or XL")))
-        })
-        .transpose()?;
-    let kind = word("kind")
-        .map(|w| {
-            serde_json::from_value(Value::String(w.clone()))
-                .map_err(|_| Error::Unread(format!("{FILE}: kind \"{w}\" is not a kind")))
-        })
-        .transpose()?;
-    let by = match word("by").as_deref() {
-        None | Some("runner") => By::Runner,
-        Some("hand") => By::Hand,
-        Some(other) => {
-            return Err(Error::Unread(format!(
-                "{FILE}: by \"{other}\" is neither runner nor hand"
-            )))
-        }
-    };
-    let since = word("since")
-        .map(|_| time("since", &v["since"]))
-        .transpose()?;
-    let at = v["at"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .map(|(k, t)| Ok((k.clone(), time(&format!("at {k}"), t)?)))
-        .collect::<Result<_, Error>>()?;
-    let held = v["held"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .map(|(k, n)| Ok((k.clone(), seconds(k, n)?)))
-        .collect::<Result<_, Error>>()?;
-    let failed = match &v["failed"] {
-        Value::Object(_) => Some(Failed {
-            what: text(&v["failed"], "what"),
-            at: time("failed.at", &v["failed"]["at"])?,
-        }),
-        _ => None,
-    };
-    Ok(Some(Record {
-        item: dots_off(&item),
-        size,
-        kind,
-        by,
-        stage,
-        since,
-        note: text(&v, "note"),
-        at,
-        held,
-        failed,
-        branch: text(&v, "branch"),
-    }))
-}
 
 fn parse_standing(v: &Value, file: &str) -> Result<Option<Record>, Error> {
     let Some(version) = v.get("version").and_then(Value::as_u64) else {
@@ -267,23 +163,17 @@ pub fn record(kept: &mut Kept, state: &Path, file: &str) -> Result<Option<Record
     let Some(said) = kept.read(&state.join(file)) else {
         return Ok(None);
     };
+    let label = format!("state/{file}");
     let v: Value = serde_json::from_str(&said)
-        .map_err(|e| Error::Unread(format!("{FILE} is not JSON: {e}")))?;
+        .map_err(|e| Error::Unread(format!("{label} is not JSON: {e}")))?;
     if !v.is_object() {
-        return Err(Error::Unread(format!("{FILE} is not a record")));
+        return Err(Error::Unread(format!("{label} is not a record")));
     }
-    if v.get("version").is_some() {
-        return parse_standing(&v, file);
-    }
-    parse(&said)
+    parse_standing(&v, &label)
 }
 
 pub fn record_for(kept: &mut Kept, state: &Path, n: u32) -> Result<Option<Record>, Error> {
-    let file = standing_tools(n);
-    if kept.read(&state.join(&file)).is_some() {
-        return record(kept, state, &file);
-    }
-    record(kept, state, &tools_flight(n))
+    record(kept, state, &standing_tools(n))
 }
 
 fn minutes(

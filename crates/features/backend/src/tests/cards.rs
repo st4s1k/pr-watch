@@ -21,6 +21,7 @@ use serde_json::{json, Value};
 
 use super::CardRoutes;
 use crate::parts::BackendParts;
+use crate::runtime::tests::Jobs;
 use crate::runtime::AppRuntime;
 use crate::slices::Sent;
 
@@ -43,7 +44,9 @@ fn first_seen_single_provider_persists_default_cli_so_later_second_sign_in_keeps
     });
     assert_eq!(first, Value::Null);
     assert_eq!(
-        Cli::default_for(&Settings::of(&state_dir), &|_| true),
+        Cli::default_for(&Settings::of(&state_dir), &|_| {
+            prw_core::cli::standing::Standing::In
+        }),
         Cli::Agy
     );
 
@@ -55,7 +58,9 @@ fn first_seen_single_provider_persists_default_cli_so_later_second_sign_in_keeps
         json!({"other": "Claude Code", "default": "Antigravity"})
     );
     assert_eq!(
-        Cli::default_for(&Settings::of(&state_dir), &|_| true),
+        Cli::default_for(&Settings::of(&state_dir), &|_| {
+            prw_core::cli::standing::Standing::In
+        }),
         Cli::Agy
     );
     let _ = fs::remove_dir_all(&state_dir);
@@ -405,7 +410,13 @@ async fn history_network_fetch_does_not_hold_db_writer_lock() {
     let handle = std::thread::spawn(move || {
         let mut ask = std::collections::HashMap::new();
         ask.insert("open".into(), "true".into());
-        CardRoutes::history(&sd_bg, &rt_bg.registry, &*parts_bg, Some(&rt_bg), &ask)
+        crate::historyroutes::HistoryRoutes::history(
+            &sd_bg,
+            &rt_bg.registry,
+            &*parts_bg,
+            Some(&rt_bg),
+            &ask,
+        )
     });
 
     tokio::task::spawn_blocking(move || {
@@ -417,7 +428,7 @@ async fn history_network_fetch_does_not_hold_db_writer_lock() {
 
     let rt_probe = Arc::clone(&runtime);
     let write_res = tokio::task::spawn_blocking(move || {
-        rt_probe.write_blocking(|w| Keep::on(w).serve_put("lock-probe", "free"))
+        rt_probe.job_blocking(|w| Keep::on(w).serve_put("lock-probe", "free"))
     })
     .await
     .unwrap()
@@ -475,4 +486,52 @@ async fn recent_reads_cached_timeline_without_reading_state() {
 
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_provider_without_an_answer_writes_no_first_look_and_no_default_program() {
+    use std::os::unix::fs::PermissionsExt;
+    let (state_dir, conn) = world("provider-no-answer");
+    let bin = state_dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    for (program, body) in [("claude", "exit 1"), ("agy", "echo 'model-a  Model A'")] {
+        let path = bin.join(program);
+        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+    fs::write(state_dir.config(), "{}").unwrap();
+
+    let note = CardRoutes::provider_note(&state_dir, &conn, &|value| {
+        Keep::on(&conn).serve_put("providers_seen", value).unwrap();
+    });
+
+    assert_eq!(note, Value::Null);
+    assert_eq!(Keep::on(&conn).serve_get("providers_seen").unwrap(), None);
+    assert_eq!(fs::read_to_string(state_dir.config()).unwrap(), "{}");
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn the_summary_says_manual_from_the_timing_that_decides_the_checks() {
+    let (state_dir, _conn) = world("summary-manual");
+    let manual = |config: &str| {
+        fs::write(state_dir.config(), config).unwrap();
+        let (code, answer) = CardRoutes::summary(
+            &state_dir,
+            &crate::checker::Checker::default_registry(),
+            &FakeParts::new(),
+        );
+        assert_eq!(code, 200, "{answer}");
+        answer["manual"].clone()
+    };
+
+    assert_eq!(manual(r#"{"check_interval": 0}"#), true);
+    assert_eq!(manual(r#"{"check_interval": 60}"#), false);
+    assert_eq!(manual("{}"), false);
+    let _ = fs::remove_dir_all(&state_dir);
 }

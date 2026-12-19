@@ -226,30 +226,56 @@ impl Check<'_> {
             }};
         }
         tt!("keep", Read::keep(conn, &data));
-        tt!("columns", Columns::follow(state_dir, conn, board, &data, now));
+        tt!(
+            "columns",
+            Columns::follow(state_dir, conn, board, &data, now)
+        );
         tt!("keys", Keys { state_dir, conn }.renew(&data));
         prw_errors::Record::recovered(state_dir, SOURCE);
-        let mut lines = tt!("branches", Branches {
-            state_dir,
-            branches,
-        }
-        .look_with(conn, &data, branches_prefetched));
-        lines.extend(tt!("merged", StoryLines { state_dir, now }.follow(conn, board, &data, branches_prefetched)));
-        lines.extend(tt!("flow", flow::Flow { run, reg, now }.follow(conn, &data)));
+        let mut lines = tt!(
+            "branches",
+            Branches {
+                state_dir,
+                branches,
+            }
+            .look_with(conn, &data, branches_prefetched)
+        );
+        lines.extend(tt!(
+            "merged",
+            StoryLines { state_dir, now }.follow(conn, board, &data, branches_prefetched)
+        ));
+        lines.extend(tt!(
+            "flow",
+            flow::Flow { run, reg, now }.follow(conn, &data)
+        ));
         tt!("close_done", Others::close_done(state_dir, conn, &data));
         let claims = run.claims();
-        lines.extend(tt!("moves", Moves { state_dir }.follow(reg, conn, board, &claims, &data, now)));
-        lines.extend(tt!("auto", Auto { state_dir }.follow(reg, conn, run, &data, now)));
-        lines.extend(tt!("ended", Ended { state_dir }.follow(reg, conn, run, &data, now)));
+        lines.extend(tt!(
+            "moves",
+            Moves { state_dir }.follow(reg, conn, board, &claims, &data, now)
+        ));
+        lines.extend(tt!(
+            "auto",
+            Auto { state_dir }.follow(reg, conn, run, &data, now)
+        ));
+        lines.extend(tt!(
+            "ended",
+            Ended { state_dir }.follow(reg, conn, run, &data, now)
+        ));
         let launcher = run.launcher();
-        lines.extend(tt!("handover", Self::handover_limited(conn, &launcher, now)));
+        lines.extend(tt!(
+            "handover",
+            Self::handover_limited(conn, &launcher, now)
+        ));
         lines.extend(tt!("parts", Parts { run }.follow(conn, &data)));
         lines.extend(tt!("onbase", OnBase::follow(conn, run)));
         lines.extend(tt!("back", Back { board, data: &data }.follow(conn, run)));
-        lines.extend(tt!("triage", Triage::follow(
-            state_dir, conn, board, claude, notifier, &data, now,
-        )));
-        lines.extend(tt!("finishlate",
+        lines.extend(tt!(
+            "triage",
+            Triage::follow(state_dir, conn, board, claude, notifier, &data, now,)
+        ));
+        lines.extend(tt!(
+            "finishlate",
             FinishLate {
                 state_dir,
                 sessions,
@@ -259,7 +285,8 @@ impl Check<'_> {
             .run(reg, conn),
         ));
         lines.extend(tt!("reread", Reread { run, now }.run(reg, conn)));
-        lines.extend(tt!("strays",
+        lines.extend(tt!(
+            "strays",
             Strays {
                 sessions,
                 data: &data,
@@ -267,7 +294,8 @@ impl Check<'_> {
             }
             .end(conn),
         ));
-        lines.extend(tt!("newcomments",
+        lines.extend(tt!(
+            "newcomments",
             NewComments {
                 board,
                 data: &data,
@@ -278,7 +306,10 @@ impl Check<'_> {
         tt!("mergeafters", MergeAfters { board }.follow(conn));
         lines.extend(tt!("remind", Remind { run }.run(reg, conn, now)));
         let count = data["rows"].as_array().map_or(0, Vec::len);
-        log::action(&format!("tt-by-ticket {}", crate::prs::TT_BY_TICKET.load(std::sync::atomic::Ordering::Relaxed)));
+        log::action(&format!(
+            "tt-by-ticket {}",
+            crate::prs::TT_BY_TICKET.load(std::sync::atomic::Ordering::Relaxed)
+        ));
         log::action(&format!(
             "tickets: {count} tickets read from Jira, {} moves",
             lines.len()

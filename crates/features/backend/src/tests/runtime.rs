@@ -20,6 +20,7 @@ use prw_sessions::Session;
 use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, AskRow};
 use prw_store::chat::Chat;
+use prw_store::store::Db;
 use prw_types::clocks::{Clock, Sleeping};
 use prw_types::leave::Leave;
 use prw_types::statedir::StateDir;
@@ -27,8 +28,50 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
 use super::AppRuntime;
+use crate::error::Write;
+use crate::lane::LaneJob;
 use crate::parts::BackendParts;
 use crate::sessions::SessionRoutes;
+
+pub(crate) trait Jobs {
+    fn job<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> impl std::future::Future<Output = Result<T, Write>> + Send + '_;
+
+    fn job_quiet<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> impl std::future::Future<Output = Result<T, Write>> + Send + '_;
+
+    fn job_blocking<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, Write>;
+}
+
+impl Jobs for AppRuntime {
+    fn job<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> impl std::future::Future<Output = Result<T, Write>> + Send + '_ {
+        self.write(LaneJob(job))
+    }
+
+    fn job_quiet<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> impl std::future::Future<Output = Result<T, Write>> + Send + '_ {
+        self.write_quiet(LaneJob(job))
+    }
+
+    fn job_blocking<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, Write> {
+        self.write_blocking(LaneJob(job))
+    }
+}
 
 struct TestClock;
 
@@ -362,7 +405,7 @@ async fn a_quiet_write_that_changes_a_row_is_read_once() {
 
     idle.runtime.drawn();
     idle.runtime
-        .write_quiet(|db| {
+        .job_quiet(|db| {
             db.write(|tx| {
                 tx.exec(
                     "INSERT OR REPLACE INTO memory (key, value, at) VALUES ('other', 'x', 1)",
@@ -422,7 +465,7 @@ impl Lean {
             Session::Working
         };
         self.runtime
-            .write(move |db| {
+            .job(move |db| {
                 Record::claim(db, &record, false)?;
                 Record::set_state(db, &record.id, state)
             })
@@ -433,7 +476,7 @@ impl Lean {
 
     async fn record(&self) -> Record {
         self.runtime
-            .write(|db| Record::get(db, &SESSION.parse().unwrap()))
+            .job(|db| Record::get(db, &SESSION.parse().unwrap()))
             .await
             .unwrap()
             .unwrap()
@@ -501,18 +544,19 @@ fn asking_host(gone_after: bool) -> (TestParts, Gate) {
 }
 
 pub(crate) async fn a_second_write_comes_back_at_once(runtime: &Arc<AppRuntime>) -> bool {
-    let second = tokio::time::timeout(Duration::from_millis(100), runtime.write(|_| 7)).await;
+    let seven = LaneJob(|_: &mut Db| 7);
+    let second = tokio::time::timeout(Duration::from_millis(100), runtime.write(seven)).await;
     matches!(second, Ok(Ok(7)))
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_slow_job_names_the_line_that_wrote_it() {
     let lean = Lean::start("slow-name", TestParts::new()).await;
-    let job = || std::thread::sleep(Duration::from_millis(1100));
-    lean.runtime.write(move |_| job()).await.unwrap();
-    lean.runtime.write_quiet(move |_| job()).await.unwrap();
+    let job = || LaneJob(|_: &mut Db| std::thread::sleep(Duration::from_millis(1100)));
+    lean.runtime.write(job()).await.unwrap();
+    lean.runtime.write_quiet(job()).await.unwrap();
     let rt = Arc::clone(&lean.runtime);
-    tokio::task::spawn_blocking(move || rt.write_blocking(move |_| job()))
+    tokio::task::spawn_blocking(move || rt.write_blocking(job()))
         .await
         .unwrap()
         .unwrap();
@@ -557,7 +601,7 @@ async fn a_tick_whose_session_changed_while_it_looked_writes_nothing() {
     let moved = tokio::time::timeout(
         Duration::from_secs(2),
         lean.runtime
-            .write(|db| Record::set_state(db, &SESSION.parse().unwrap(), Session::Idle)),
+            .job(|db| Record::set_state(db, &SESSION.parse().unwrap(), Session::Idle)),
     )
     .await;
     gate.let_go();
@@ -575,6 +619,11 @@ async fn a_tick_ends_a_session_whose_host_is_gone_once() {
     let (parts, gate) = asking_host(true);
     let lean = Lean::start("tick-gone", parts).await;
     lean.keep("working").await;
+    lean.runtime
+        .job(|db| Record::set_restarted(db, &SESSION.parse().unwrap(), true))
+        .await
+        .unwrap()
+        .unwrap();
 
     let rt = Arc::clone(&lean.runtime);
     let tick = tokio::task::spawn_blocking(move || {
@@ -726,7 +775,7 @@ fn holding_once() -> (Gate, Arc<dyn Fn() + Send + Sync>) {
 
 async fn idle_chat(lean: &Lean, session: &'static str) -> String {
     lean.runtime
-        .write(move |db| {
+        .job(move |db| {
             let chat = Chat::open_record(db, &json!({"about": session}), 100).unwrap();
             let now = prw_types::clock::now();
             db.write(|tx| {
@@ -747,7 +796,7 @@ async fn idle_chat(lean: &Lean, session: &'static str) -> String {
 async fn chat_state(lean: &Lean, id: &str) -> String {
     let id = id.to_string();
     lean.runtime
-        .write(move |db| Chat::get(db, &id).unwrap().state)
+        .job(move |db| Chat::get(db, &id).unwrap().state)
         .await
         .unwrap()
 }
@@ -835,7 +884,7 @@ async fn chat_sweep_stale_chat_skipped() {
     let other = if swept == "chat-a" { second } else { first };
     let closed = other.clone();
     lean.runtime
-        .write(move |db| Chat::set(db, &closed, None, "ended", ""))
+        .job(move |db| Chat::set(db, &closed, None, "ended", ""))
         .await
         .unwrap()
         .unwrap();

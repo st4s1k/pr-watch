@@ -55,3 +55,32 @@ fn each_watched_host_is_asked_once_and_reachable_ones_pause_nothing() {
 fn with_no_gh_github_is_never_called_gone() {
     assert!(!Place::github_gone(&watching("nogh"), None));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_sign_in_check_that_gets_no_answer_while_the_servers_are_gone_still_pauses_the_check() {
+    use prw_core::cli::providers::Providers;
+    use std::os::unix::fs::PermissionsExt;
+
+    let state = watching("claude-gone");
+    let bin = state.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let claude = bin.join("claude");
+    std::fs::write(
+        &claude,
+        "#!/bin/sh\necho '{\"loggedIn\":true,\"email\":\"lena@acme.test\"}'\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    std::env::set_var("PRW_CLAUDE_URL", "http://127.0.0.1:1/");
+    Providers::clear_cache();
+    assert_eq!(Place::waiting_for(&state, None, false), None);
+
+    std::fs::write(&claude, "#!/bin/sh\nexit 1\n").unwrap();
+    Providers::look_again();
+
+    assert_eq!(Place::waiting_for(&state, None, false), Some(Place::Claude));
+    Providers::clear_cache();
+}

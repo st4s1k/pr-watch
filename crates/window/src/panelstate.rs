@@ -313,15 +313,7 @@ impl PanelState {
             }
             PanelGo::Every { after, seconds } => {
                 if let Some(answer) = &mut self.answer {
-                    if after {
-                        answer.hours.after_every = seconds;
-                        if let Some(night) = &mut answer.after_hours {
-                            night.every = seconds;
-                        }
-                    } else {
-                        answer.interval = seconds;
-                        answer.manual = seconds == 0;
-                    }
+                    answer.pick_every(after, seconds);
                 }
                 self.press(PanelPress::Interval { after, seconds }, prw);
             }

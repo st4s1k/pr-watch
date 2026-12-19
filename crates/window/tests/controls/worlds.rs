@@ -212,6 +212,7 @@ impl Worlds {
             why: "Not signed in".into(),
             account: String::new(),
             sign_in: Some(sign_in),
+            no_answer: None,
         });
         let mut fixed = Self::prs();
         fixed.accounts = Some(accounts);
@@ -234,6 +235,7 @@ impl Worlds {
                 },
                 ..Default::default()
             }),
+            no_answer: None,
         };
         let mut fixed = Self::prs();
         fixed.accounts = Some(accounts);

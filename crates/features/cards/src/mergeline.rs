@@ -51,7 +51,7 @@ impl<'a> MergeLine<'a> {
 
     pub(crate) fn json(&self, auto: bool, url: &str) -> Value {
         let line = self.line(auto && self.card.merge.auto, url);
-        if auto || line["kind"] == "merge-you" {
+        if auto || matches!(line["kind"].as_str(), Some("merge-you" | "refused")) {
             line
         } else {
             Value::Null

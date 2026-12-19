@@ -441,3 +441,51 @@ fn pr_and_comments_print_non_zero_comment_ids() {
         "[44] a.rs:12 bob: Why?\n"
     );
 }
+
+#[test]
+fn failed_line_comments_read_is_reported_never_empty() {
+    let (repo, mut reads) = (orders(), MockGitHost::new());
+    let detail = Detail {
+        summary: Summary {
+            state: "OPEN".into(),
+            author: "ann".into(),
+            base: "main".into(),
+            body: String::new(),
+            requested: Vec::new(),
+        },
+        title: "Add totals".into(),
+        head: "feat".into(),
+        ..Detail::default()
+    };
+    reads
+        .expect_detail()
+        .returning(move |_, _| Ok(detail.clone()));
+    reads.expect_diff().returning(|_, _| Ok(String::new()));
+    reads
+        .expect_line_comments()
+        .returning(|_, _| Err(prw_core::HostError::Said("502 Bad Gateway".into())));
+    let text = PrText {
+        name: "orders",
+        repo: &repo,
+        reads: &reads,
+        tool: Tool::PrWatch,
+    };
+
+    let (pr, _) = text.pr("167").expect("pr");
+    assert!(
+        pr.contains("the line comments were not read: 502 Bad Gateway"),
+        "{pr}"
+    );
+    let facts = text.facts("167").expect("facts");
+    assert!(
+        facts.contains("the line comments were not read: 502 Bad Gateway"),
+        "{facts}"
+    );
+    let err = text.comments("167").expect_err("comments err");
+    assert!(
+        err.line
+            .contains("the line comments were not read: 502 Bad Gateway"),
+        "{}",
+        err.line
+    );
+}

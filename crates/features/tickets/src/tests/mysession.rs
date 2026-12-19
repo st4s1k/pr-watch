@@ -8,6 +8,7 @@ use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
 use prw_sessions::lane::Direct;
 use prw_store::store;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::*;
@@ -229,7 +230,7 @@ fn menu_is_empty_when_claude_unused() {
     )
     .unwrap();
     let row = json!({"key": "PRJ-1", "title": "Orders task", "category": "new"});
-    let menu = MySession::menu(&dir, &conn, &row, false);
+    let menu = MySession::menu(&MenuFacts::read(&dir, &conn), &row, false);
     let usable = Instructions { state_dir: &dir }.mine_usable();
 
     match prev_path {
@@ -421,4 +422,27 @@ fn nothing_picked_still_refuses() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
     assert!(said.starts_with("Pick your skill first"), "{said}");
+}
+
+#[test]
+fn your_session_opens_its_terminal_though_no_skill_is_picked() {
+    let (path, dir, mut conn, _reg) = world("terminal-no-skill");
+    std::fs::remove_file(dir.join("instructions/mine.json")).unwrap();
+    let yours = Record {
+        kind: Kind::Mine,
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
+        state: "working".into(),
+        ..Record::new("PRJ-1-mine".parse().unwrap())
+    };
+    Record::claim(&mut conn, &yours, false).unwrap();
+    let row = json!({"key": "PRJ-1", "title": "Orders task", "category": "new"});
+    let facts = MenuFacts::read(&dir, &conn);
+    let menu = MySession::menu(&facts, &row, false);
+    let other = MySession::menu(&facts, &json!({"key": "PRJ-2", "category": "new"}), false);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+
+    assert!(!facts.startable);
+    assert_eq!(menu[0]["label"], "Open terminal");
+    assert_eq!(other, json!([]));
 }

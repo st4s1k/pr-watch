@@ -5,6 +5,7 @@ use prw_core::cli::providers::Providers;
 use prw_firstrun::login::{CliLogin, Target};
 use prw_settings::accounts::Accounts;
 use prw_settings::apply::Apply;
+use prw_settings::file::ConfigFile;
 use prw_settings::githubtoken::GithubToken;
 use prw_settings::jiralogin::JiraLogin;
 use prw_settings::sectionview::SectionView;
@@ -85,7 +86,10 @@ impl AccountRoutes {
         let key = request["key"].as_str().unwrap_or_default();
         let done = Apply::of(state_dir).set(key, &request["value"], "window: settings");
         if done["ok"] == json!(true) {
-            (200, json!({"ok": true, "message": "Saved."}))
+            (
+                200,
+                json!({"ok": true, "message": "Saved.", "stamp": ConfigFile::of(state_dir).stamp()}),
+            )
         } else {
             let message = done["errors"][key]
                 .as_str()

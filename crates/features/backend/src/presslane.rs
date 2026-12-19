@@ -9,6 +9,7 @@ use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
 use crate::checker::Checker;
+use crate::lane::LaneJob;
 use crate::runtime::AppRuntime;
 
 pub(crate) struct PressLane<'a> {
@@ -72,10 +73,10 @@ impl CtxLane for PressLane<'_> {
         let state_dir = self.runtime.state_dir.clone();
         let registry = std::sync::Arc::clone(&self.runtime.registry);
         self.runtime
-            .write_blocking(move |conn| {
+            .write_blocking(LaneJob(move |conn: &mut Db| {
                 let mut ctx = Ctx::new(conn, &registry, &state_dir, &Settings::of(&state_dir));
                 job(&mut ctx)
-            })
+            }))
             .map_err(usage)
     }
 

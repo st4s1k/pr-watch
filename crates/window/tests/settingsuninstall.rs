@@ -42,7 +42,7 @@ fn said(ok: bool, body: Value) -> Told {
 #[test]
 fn uninstall_asks_first_and_cancel_sends_nothing() {
     let (prw, seen) = Watching::new();
-    let mut harness = settings_window("uninstall-cancel.json", Section::Github, prw);
+    let mut harness = settings_window("uninstall-cancel.json", Section::Accounts, prw);
     press(&mut harness, "Uninstall PR Watch");
     assert!(has(&harness, "Uninstall PR Watch?"));
     assert!(
@@ -58,7 +58,7 @@ fn uninstall_asks_first_and_cancel_sends_nothing() {
 #[test]
 fn uninstall_keeps_your_settings_unless_the_box_is_unticked() {
     let (prw, seen) = Watching::new();
-    let mut harness = settings_window("uninstall-keep.json", Section::Github, prw);
+    let mut harness = settings_window("uninstall-keep.json", Section::Accounts, prw);
     press(&mut harness, "Uninstall PR Watch");
     harness.get_by_label("Uninstall").click();
     harness.run_steps(4);
@@ -68,7 +68,7 @@ fn uninstall_keeps_your_settings_unless_the_box_is_unticked() {
     );
 
     let (prw, seen) = Watching::new();
-    let mut harness = settings_window("uninstall-purge.json", Section::Github, prw);
+    let mut harness = settings_window("uninstall-purge.json", Section::Accounts, prw);
     press(&mut harness, "Uninstall PR Watch");
     harness
         .get_by_role_and_label(Role::CheckBox, "Keep my settings")
@@ -92,7 +92,7 @@ fn an_uninstall_that_finished_says_what_it_did_and_that_nothing_runs() {
             json!({"ok": true, "lines": ["The watcher is removed"], "left": [], "nothingLeft": true}),
         )],
     );
-    let mut harness = settings_window("uninstall-done.json", Section::Github, prw);
+    let mut harness = settings_window("uninstall-done.json", Section::Accounts, prw);
     press(&mut harness, "Uninstall PR Watch");
     harness.get_by_label("Uninstall").click();
     harness.run_steps(6);
@@ -111,7 +111,7 @@ fn an_uninstall_with_something_still_running_says_it_did_not_finish_and_what_run
             json!({"ok": true, "lines": ["The watcher is removed"], "left": ["a review session still runs"], "nothingLeft": false}),
         )],
     );
-    let mut harness = settings_window("uninstall-left.json", Section::Github, prw);
+    let mut harness = settings_window("uninstall-left.json", Section::Accounts, prw);
     press(&mut harness, "Uninstall PR Watch");
     harness.get_by_label("Uninstall").click();
     harness.run_steps(6);
@@ -130,7 +130,7 @@ fn an_uninstall_prw_refused_says_why_and_can_be_closed() {
             json!({"ok": false, "lines": ["the uninstall did not finish: no such folder"]}),
         )],
     );
-    let mut harness = settings_window("uninstall-refused.json", Section::Github, prw);
+    let mut harness = settings_window("uninstall-refused.json", Section::Accounts, prw);
     press(&mut harness, "Uninstall PR Watch");
     harness.get_by_label("Uninstall").click();
     harness.run_steps(6);

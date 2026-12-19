@@ -1,3 +1,4 @@
+use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy, Entry};
@@ -36,10 +37,10 @@ impl<'a> CheckBody<'a> {
     }
 
     fn ended_after(check: &Value) -> bool {
-        match (check["at"].as_str(), check["rerun"]["at"].as_str()) {
-            (Some(ended), Some(asked)) => !ended.is_empty() && ended > asked,
-            _ => false,
-        }
+        let stamp = |value: &Value| value.as_str().and_then(clock::parse_rfc3339);
+        stamp(&check["at"])
+            .zip(stamp(&check["rerun"]["at"]))
+            .is_some_and(|(ended, asked)| ended > asked)
     }
 
     fn rerunning(check: &Value) -> bool {

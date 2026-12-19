@@ -350,6 +350,24 @@ pub struct PanelAnswer {
 }
 
 impl PanelAnswer {
+    pub fn pick_every(&mut self, after: bool, seconds: i64) {
+        if !after {
+            self.interval = seconds;
+            if self.after_hours.is_none() {
+                self.manual = seconds == 0;
+            }
+            return;
+        }
+        self.hours.after_every = seconds;
+        if let Some(night) = &mut self.after_hours {
+            night.every = seconds;
+            self.manual = seconds == 0;
+            if seconds == 0 {
+                night.next.clear();
+            }
+        }
+    }
+
     pub fn parse(body: &str) -> Result<PanelAnswer, serde_json::Error> {
         serde_json::from_str(body)
     }

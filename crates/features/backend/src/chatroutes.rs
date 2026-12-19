@@ -15,13 +15,14 @@ use prw_sessions::sender::Sender;
 use prw_store::chat::Chat;
 use prw_store::store::{self, Store};
 use prw_tickets::question::Question;
-use prw_tickets::{CommentSeen, Others};
+use prw_tickets::Others;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::cardsources::CardSources;
 use crate::chatundo::ChatUndo;
+use crate::chatwrites::{ChatOpened, ChatWrite, ChipsClaimed, ChipsKept, Plain};
 use crate::inflight::FlightGuard;
 use crate::lane::RuntimeLane;
 use crate::parts::BackendParts;
@@ -85,30 +86,9 @@ impl ChatRoutes {
     }
 
     pub fn open(runtime: &Arc<AppRuntime>, request: &Value) -> (u16, Value) {
-        let registry = Arc::clone(&runtime.registry);
-        let body = request.clone();
-        let opened = runtime.write_blocking(move |conn| {
-            let now = clock::now();
-            let opened = Api::open_plain(conn, &body, now);
-            let chat = opened.1["chat"]["id"]
-                .as_str()
-                .and_then(|id| Chat::get(conn, id));
-            if let Some((id, key)) = chat
-                .as_ref()
-                .and_then(|chat| Some((&chat.id, chat.ticket()?)))
-            {
-                CommentSeen {
-                    reg: &registry,
-                    key,
-                    now,
-                }
-                .into_chat(conn, id);
-            }
-            let need_chips = chat
-                .as_ref()
-                .filter(|chat| Chips::claim(conn, chat))
-                .map(|chat| chat.id.clone());
-            (opened, need_chips)
+        let opened = runtime.write_blocking(ChatOpened {
+            body: request.clone(),
+            registry: Arc::clone(&runtime.registry),
         });
         match opened {
             Ok((answer, need_chips)) => {
@@ -147,18 +127,15 @@ impl ChatRoutes {
             if rt.cancel.is_cancelled() {
                 return;
             }
-            rt.write_blocking(move |conn| Chips::keep(conn, &id, &lines, clock::now()))
+            rt.write_blocking(ChipsKept { id, lines })
                 .or_log("chat chips");
         });
     }
 
     fn prepare_chips(rt: &AppRuntime, id: &str, card: &str) -> Option<PreparedChips> {
-        let mut conn = store::open(&rt.state_dir.db()).ok()?;
-        let chat = Chat::get(&conn, id)?;
-        Chips::prepare_claimed(
+        Chips::prepare_claimed_at(
             &rt.state_dir,
-            &mut conn,
-            &chat,
+            id,
             card,
             clock::now(),
             rt.parts.claude(),
@@ -332,11 +309,18 @@ impl ChatRoutes {
         answer
     }
 
-    pub fn widget_close(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let body = request.clone();
+    fn plain(runtime: &AppRuntime, plain: Plain, request: &Value) -> (u16, Value) {
+        let write = ChatWrite {
+            plain,
+            body: request.clone(),
+        };
         runtime
-            .write_blocking(move |conn| Api::widget_close_plain(conn, &body, clock::now()))
+            .write_blocking(write)
             .unwrap_or_else(|why| Self::failed(&why))
+    }
+
+    pub fn widget_close(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
+        Self::plain(runtime, Plain::WidgetClose, request)
     }
 
     fn finish(runtime: &AppRuntime, record: Record) {
@@ -393,16 +377,8 @@ impl ChatRoutes {
             .answered(|record| Self::finish(runtime, record));
         drop(flight);
         let clean = answer.1["chat"]["id"].as_str().map(str::to_string);
-        let need_chips = clean.and_then(|id| {
-            runtime
-                .write_blocking(move |conn| {
-                    Chat::get(conn, &id)
-                        .filter(|chat| Chips::claim(conn, chat))
-                        .map(|chat| chat.id)
-                })
-                .ok()
-                .flatten()
-        });
+        let need_chips =
+            clean.and_then(|id| runtime.write_blocking(ChipsClaimed { id }).ok().flatten());
         if let Some(id) = need_chips {
             Self::ask_chips(runtime, id, false);
         }
@@ -423,10 +399,7 @@ impl ChatRoutes {
     }
 
     pub fn seen(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let body = request.clone();
-        runtime
-            .write_blocking(move |conn| Api::seen_plain(conn, &body))
-            .unwrap_or_else(|why| Self::failed(&why))
+        Self::plain(runtime, Plain::Seen, request)
     }
 
     pub fn ticket_chats(
@@ -481,24 +454,15 @@ impl ChatRoutes {
     }
 
     pub fn unlink(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let body = request.clone();
-        runtime
-            .write_blocking(move |conn| NewTicketApi::unlink(conn, &body))
-            .unwrap_or_else(|why| Self::failed(&why))
+        Self::plain(runtime, Plain::Unlink, request)
     }
 
     pub fn title(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let body = request.clone();
-        runtime
-            .write_blocking(move |conn| NewTicketApi::title(conn, &body, clock::now()))
-            .unwrap_or_else(|why| Self::failed(&why))
+        Self::plain(runtime, Plain::Title, request)
     }
 
     pub fn discard(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let body = request.clone();
-        runtime
-            .write_blocking(move |conn| NewTicketApi::discard(conn, &body, clock::now()))
-            .unwrap_or_else(|why| Self::failed(&why))
+        Self::plain(runtime, Plain::Discard, request)
     }
 
     pub fn needed(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
@@ -519,10 +483,7 @@ impl ChatRoutes {
     }
 
     pub fn needed_dismiss(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let body = request.clone();
-        runtime
-            .write_blocking(move |conn| NewTicketApi::dismiss(conn, &body))
-            .unwrap_or_else(|why| Self::failed(&why))
+        Self::plain(runtime, Plain::Dismiss, request)
     }
 }
 

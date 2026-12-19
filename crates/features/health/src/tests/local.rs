@@ -313,3 +313,30 @@ fn claude_login_expiring_within_seven_days_shows_amber_health_row() {
         .unwrap();
     assert_eq!(row["level"], "green");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_sign_in_check_with_no_answer_is_an_amber_row_that_is_never_a_problem() {
+    let now = 1_797_500_000;
+    let silent = check_with_fake_claude("no-answer", "{}", "", now);
+    let row = silent["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "background")
+        .unwrap();
+    assert_eq!(row["level"], "amber");
+    assert_eq!(row["name"], "Background reviews (Claude Code)");
+    assert_eq!(
+        row["text"],
+        "no answer since 09:33: Claude Code gave no readable answer"
+    );
+    assert_eq!(
+        row["fix"],
+        "PR Watch looks again at its next check. Check again looks now."
+    );
+    assert_eq!(row["signIn"], "");
+    assert_eq!(row["command"], "");
+    assert_eq!(silent["green"], true);
+    assert_eq!(silent["problems"], serde_json::json!([]));
+}

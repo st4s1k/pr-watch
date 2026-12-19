@@ -4,6 +4,7 @@ use crate::cmds::sonar::{Real, Up};
 use crate::cmds::strings::Strings;
 use crate::which::Which;
 use lazy_regex::regex;
+use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::Cli;
 use prw_types::statedir::StateDir;
 use std::fs;
@@ -181,12 +182,15 @@ impl Machine {
                 continue;
             }
             installed += 1;
-            match cli.provider().login_status(&state).problem() {
-                None => {
+            match cli.provider().login_status(&state) {
+                LoginStatus::SignedIn(_, _) => {
                     logged_in += 1;
                     s.say(format!("{}: logged in", cli.name()));
                 }
-                Some(why) => {
+                LoginStatus::NoAnswer(why) => {
+                    s.say(format!("{}: no answer ({why})", cli.name()));
+                }
+                LoginStatus::SignedOut(why) => {
                     s.say(format!("{}: {why}", cli.name()));
                     missing_login
                         .push(format!("Run {} in a terminal.", cli.sign_in_command_text()));

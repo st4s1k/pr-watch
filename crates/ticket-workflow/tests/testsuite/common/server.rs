@@ -100,6 +100,7 @@ impl Server {
         for (key, _) in command.get_envs() {
             keys.insert(key.to_os_string());
         }
+        keys.insert(OsString::from("PRW_RELEASE_DIR"));
         for (key, _) in env {
             keys.insert(OsString::from(key));
         }
@@ -118,6 +119,7 @@ impl Server {
                 None => std::env::remove_var(key),
             }
         }
+        std::env::set_var("PRW_RELEASE_DIR", s.root().join("no-release"));
         for (key, value) in env {
             std::env::set_var(key, value);
         }

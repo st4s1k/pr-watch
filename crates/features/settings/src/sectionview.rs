@@ -14,7 +14,7 @@ use crate::file::ConfigFile;
 use crate::intervals::Intervals;
 use crate::table::{Kind, Part, Setting, SETTINGS};
 
-const OWN_SCREEN: [&str; 3] = ["github", "jira", "usage"];
+const OWN_SCREEN: [&str; 2] = ["accounts", "usage"];
 const CLAUDE_ONLY_ROWS: [&str; 4] = [
     "Show waiting PRs when you start Claude",
     "Ticket-workflow skill",
@@ -52,7 +52,7 @@ impl<'a> SectionView<'a> {
     }
 
     pub fn answer_found(&self, jira: bool, statuses: &[String], find: &str) -> Value {
-        let raw = ConfigFile::of(self.state_dir).read_or_empty();
+        let (stamp, raw) = ConfigFile::of(self.state_dir).read_or_empty_stamped();
         let defaults = Defaults::page();
         let settings = Settings::from(raw.clone());
         let used = Providers::new(self.state_dir).used_clis();
@@ -66,6 +66,7 @@ impl<'a> SectionView<'a> {
             sections.entry(setting.section).or_default().push(one);
         }
         json!({
+            "stamp": stamp,
             "sections": sections,
             "models": {
                 "claude": Models::claude(),
@@ -96,7 +97,8 @@ impl<'a> SectionView<'a> {
             .map(|part| self.part(part, raw, defaults, statuses, settings))
             .collect();
         json!({
-            "name": setting.name, "help": setting.help, "advanced": setting.advanced, "group": setting.group,
+            "name": setting.name, "help": setting.help, "more": setting.more,
+            "advanced": setting.advanced, "fold": setting.fold, "group": setting.group,
             "parts": parts,
         })
     }

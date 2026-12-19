@@ -14,9 +14,12 @@ use crate::cards::CardRoutes;
 use crate::chatroutes::ChatRoutes;
 use crate::exportpress::ExportPress;
 use crate::fixpress::FixPress;
+use crate::historyroutes::HistoryRoutes;
 use crate::installpress::InstallPress;
 use crate::instructroutes::InstructRoutes;
+use crate::keepwrites::ServePut;
 use crate::keyspress::KeyRoutes;
+use crate::maproutes::MapRoutes;
 use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
 use crate::reports::Reports;
@@ -25,6 +28,7 @@ use crate::runs::RunPicker;
 use crate::runtime::AppRuntime;
 use crate::sessions::SessionRoutes;
 use crate::settingspress::SettingsPress;
+use crate::slices::Slices;
 use crate::tickets::TicketRoutes;
 use crate::toolspress::ToolRoutes;
 use crate::updatepress::UpdatePress;
@@ -171,16 +175,19 @@ impl Backend {
                 ),
             },
             "/api/summary" => CardRoutes::summary(state_dir, registry, parts),
-            "/api/my-prs" => CardRoutes::my_prs(state_dir, registry, parts, runtime),
+            "/api/my-prs" => {
+                let (code, body) = CardRoutes::my_prs(state_dir, registry, parts, runtime);
+                (code, Slices::config_stamped(state_dir, body))
+            }
             "/api/reviews" => CardRoutes::reviews(state_dir, registry, parts, runtime),
             "/api/queue" => CardRoutes::queue(state_dir, registry, parts, runtime),
             "/api/panel" => CardRoutes::panel(state_dir, registry, parts, runtime),
             "/api/merged" => CardRoutes::merged(state_dir, registry, parts, runtime, ask),
-            "/api/history" => CardRoutes::history(state_dir, registry, parts, runtime, ask),
+            "/api/history" => HistoryRoutes::history(state_dir, registry, parts, runtime, ask),
             "/api/recent" => CardRoutes::recent(state_dir, registry, parts, runtime, ask),
-            "/api/map" => CardRoutes::map(state_dir, registry, ask, Which::Pr),
-            "/api/stages" => CardRoutes::stages(state_dir, registry, ask),
-            "/api/map/review" => CardRoutes::reviewed(state_dir, registry, ask),
+            "/api/map" => MapRoutes::map(state_dir, registry, ask, Which::Pr),
+            "/api/stages" => MapRoutes::stages(state_dir, registry, ask),
+            "/api/map/review" => MapRoutes::reviewed(state_dir, registry, ask),
             "/api/check-steps" => Buttons::steps(state_dir),
             "/api/settings" => {
                 AccountRoutes::settings(state_dir, parts, runtime.map(|r| &r.sign_in))
@@ -419,8 +426,11 @@ impl Backend {
         for (key, value) in given {
             ui[key] = json!(value);
         }
-        let saved = ui.to_string();
-        match runtime.write_blocking(move |db| keep::Keep::on(db).serve_put("ui", &saved)) {
+        let saved = ServePut {
+            name: "ui",
+            value: ui.to_string(),
+        };
+        match runtime.write_blocking(saved) {
             Ok(Ok(())) => (200, json!({"ok": true, "ui": ui})),
             Ok(Err(why)) => (
                 400,

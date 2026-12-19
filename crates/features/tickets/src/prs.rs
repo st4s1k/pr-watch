@@ -36,6 +36,13 @@ pub(crate) fn picture_parses() -> usize {
 
 pub static TT_BY_TICKET: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CodeChange {
+    Code,
+    NoCode,
+    NotRead,
+}
+
 #[derive(Clone, Debug)]
 pub struct Pr {
     pub repo: String,
@@ -94,16 +101,26 @@ impl Pr {
 
     pub(crate) fn repos_of<'a>(
         prs: impl Iterator<Item = &'a Pr>,
-        changes_code: impl Fn(&Pr) -> bool,
-    ) -> Vec<String> {
+        changes_code: impl Fn(&Pr) -> CodeChange,
+    ) -> Option<Vec<String>> {
         let mut found: Vec<String> = Vec::new();
         for pr in prs {
-            let counts = pr.open() || (pr.merged && changes_code(pr));
+            let counts = if pr.open() {
+                true
+            } else if pr.merged {
+                match changes_code(pr) {
+                    CodeChange::Code => true,
+                    CodeChange::NoCode => false,
+                    CodeChange::NotRead => return None,
+                }
+            } else {
+                false
+            };
             if counts && !found.contains(&pr.repo) {
                 found.push(pr.repo.clone());
             }
         }
-        found
+        Some(found)
     }
 
     pub(crate) fn short(&self) -> &str {
@@ -145,7 +162,7 @@ impl Pr {
             .to_string()
     }
 
-    pub fn changes_code(&self, state_dir: &StateDir, reads: Option<&dyn GitHost>) -> bool {
+    pub fn changes_code(&self, state_dir: &StateDir, reads: Option<&dyn GitHost>) -> CodeChange {
         let (Some(watched), Some(reads)) = (
             self.repo
                 .parse()
@@ -153,16 +170,23 @@ impl Pr {
                 .and_then(|name| Settings::of(state_dir).repo(&name)),
             reads,
         ) else {
-            return false;
+            return CodeChange::NotRead;
         };
-        reads.files(&watched, self.number).is_ok_and(|files| {
-            files.iter().any(|file| {
-                !(std::path::Path::new(file)
-                    .extension()
-                    .is_some_and(|e| e == "md" || e == "txt")
-                    || file.starts_with("docs/"))
-            })
-        })
+        match reads.files(&watched, self.number) {
+            Ok(files) => {
+                if files.iter().any(|file| {
+                    !(std::path::Path::new(file)
+                        .extension()
+                        .is_some_and(|e| e == "md" || e == "txt")
+                        || file.starts_with("docs/"))
+                }) {
+                    CodeChange::Code
+                } else {
+                    CodeChange::NoCode
+                }
+            }
+            Err(_) => CodeChange::NotRead,
+        }
     }
 
     pub(crate) fn leave_fixing(&self, ctx: &mut Ctx, why: &str) -> Vec<Record> {

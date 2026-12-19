@@ -20,6 +20,8 @@ use crate::rules::{self, Row as RuleRow};
 use crate::rulesview;
 
 const BY: &str = "window: Settings";
+pub const CHANGED_OUTSIDE: &str =
+    "Settings changed outside this window. Showing the new values; try again.";
 
 pub struct ReposTool<'a> {
     state_dir: &'a StateDir,
@@ -56,16 +58,13 @@ impl<'a> ReposTool<'a> {
         self
     }
 
-    fn raw(&self) -> Value {
-        ConfigFile::of(self.state_dir).read_or_empty()
-    }
-
     pub fn answer(&self) -> Value {
-        let raw = self.raw();
+        let (stamp, raw) = ConfigFile::of(self.state_dir).read_or_empty_stamped();
         let rows = rules::listed(&raw);
         let view = rulesview::build(&raw, &rows, &Map::new());
         let host = Settings::of(self.state_dir).github_host();
         json!({
+            "stamp": stamp,
             "host": host,
             "review_off": raw["auto_review"]["on"].as_bool() == Some(false),
             "repos": repos::listed(&raw).iter().map(Self::repo).collect::<Vec<_>>(),
@@ -220,12 +219,16 @@ impl<'a> ReposTool<'a> {
     }
 
     pub fn press(&self, request: &Value) -> (u16, Value) {
-        let raw = self.raw();
+        let (stamp, raw) = ConfigFile::of(self.state_dir).read_or_empty_stamped();
         let word = string(request, "do");
         let Some(act) = Act::of(&word) else {
             let done = refused(format!("not a press: {word}"));
             return self.finished(done);
         };
+        let seen = request["stamp"].as_str();
+        if act.acts_on_page() && seen.is_some_and(|seen| seen != stamp) {
+            return (409, self.said(false, CHANGED_OUTSIDE, &json!({})));
+        }
         let done = match act {
             Act::RepoSet => self.repo_set(&raw, request),
             Act::RepoStop => self.repo_stop(&raw, request),
@@ -568,6 +571,7 @@ impl<'a> ReposTool<'a> {
 
 type Done = Result<String, (String, Value)>;
 
+#[derive(PartialEq)]
 enum Act {
     RepoSet,
     RepoStop,
@@ -585,7 +589,19 @@ enum Act {
     RefsFetch,
 }
 
+const OFF_PAGE: &[Act] = &[
+    Act::PresetOpen,
+    Act::PresetSave,
+    Act::PresetUse,
+    Act::PresetDelete,
+    Act::RefsFetch,
+];
+
 impl Act {
+    fn acts_on_page(&self) -> bool {
+        !OFF_PAGE.contains(self)
+    }
+
     fn of(word: &str) -> Option<Act> {
         Some(match word {
             "repo.set" => Act::RepoSet,

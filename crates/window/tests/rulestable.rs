@@ -319,6 +319,7 @@ fn open(name: &str, dark: bool, answers: Vec<Told>) -> Harness<'static, App> {
     h.state_mut().close_pane(Pane::List);
     h.state_mut().close_pane(Pane::Detail);
     h.state_mut().state.settings.section = Section::ReposRules;
+    h.state_mut().state.settings.repos_tab = prw_window::settings::ReposTab::Rules;
     h.state_mut().focus_pane(Pane::Settings);
     let scheme: &Scheme = if dark {
         Scheme::pick("darcula", true)
@@ -598,6 +599,7 @@ fn save_picture(dir: &PathBuf, name: &str, dark: bool) {
     h.state_mut().close_pane(Pane::List);
     h.state_mut().close_pane(Pane::Detail);
     h.state_mut().state.settings.section = Section::ReposRules;
+    h.state_mut().state.settings.repos_tab = prw_window::settings::ReposTab::Rules;
     h.state_mut().focus_pane(Pane::Settings);
     let scheme: &Scheme = if dark {
         Scheme::pick("darcula", true)

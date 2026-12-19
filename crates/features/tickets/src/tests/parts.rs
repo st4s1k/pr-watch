@@ -180,6 +180,9 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
         ..Record::new(main_sid)
     };
     Record::claim(&mut conn, &main_session, false).unwrap();
+    for id in ["PRJ-1-billing-build", "PRJ-1-orders-plan"] {
+        Record::set_restarted(&mut conn, &id.parse().unwrap(), true).unwrap();
+    }
     let skill = dir.session_skills().join("skills/prw-pr-implement");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();

@@ -5,6 +5,7 @@ use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, Item};
 use crate::reader::parts;
 use crate::reader::Kept;
+use crate::standing::Standing;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -53,6 +54,7 @@ pub struct World {
     pub log: Vec<String>,
     pub holds: Holds,
     pub waits: BTreeMap<String, String>,
+    pub standings: BTreeMap<String, Standing>,
 }
 
 impl World {
@@ -209,6 +211,22 @@ pub fn load(tools: &Path) -> World {
         .map(|t| t.lines().map(str::to_string).collect())
         .unwrap_or_default();
     let holds = holds::read(&mut kept, &state);
+    World {
+        live,
+        fates,
+        notes,
+        repo,
+        tracked,
+        gone,
+        decisions,
+        log,
+        holds,
+        waits: load_waits(&mut kept, &state),
+        standings: load_standings(&state),
+    }
+}
+
+fn load_waits(kept: &mut Kept, state: &Path) -> BTreeMap<String, String> {
     let waiting = kept
         .json(&state.join("holds.json"))
         .and_then(|j| j.get("waiting").cloned());
@@ -220,22 +238,38 @@ pub fn load(tools: &Path) -> World {
         .filter_map(|(id, v)| Some((id.clone(), v.as_str()?.to_string())))
         .collect();
     for (folder, lane) in items::lanes() {
-        if !LaneMark::pause_here(&state, lane).is_empty() {
+        if !LaneMark::pause_here(state, lane).is_empty() {
             waits
                 .entry(folder.to_string())
                 .or_insert_with(|| "waits at a pause-here mark".into());
         }
     }
-    World {
-        live,
-        fates,
-        notes,
-        repo,
-        tracked,
-        gone,
-        decisions,
-        log,
-        holds,
-        waits,
+    waits
+}
+
+fn load_standings(state: &Path) -> BTreeMap<String, Standing> {
+    let mut standings = BTreeMap::new();
+    let Ok(entries) = fs::read_dir(state) else {
+        return standings;
+    };
+    for entry in entries.flatten() {
+        let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+            continue;
+        };
+        let path = entry.path();
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+            && stem.starts_with("standing-")
+            && !stem.ends_with("-ship")
+        {
+            if let Some(s) = Standing::read(&path) {
+                standings.insert(name, s);
+            }
+        }
     }
+    standings
 }

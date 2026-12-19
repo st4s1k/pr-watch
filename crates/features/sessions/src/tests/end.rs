@@ -40,15 +40,18 @@ impl Drop for Dir {
 
 struct FakeHost {
     running: RefCell<bool>,
+    live_ids: RefCell<std::collections::HashSet<SessionId>>,
     stays_alive: bool,
     lines: RefCell<Vec<String>>,
     trusted: RefCell<Vec<PathBuf>>,
     pressed: RefCell<Vec<Vec<u8>>>,
     ended: RefCell<usize>,
     restarted: RefCell<usize>,
+    restarted_calls: RefCell<Vec<(SessionId, String)>>,
     opened: RefCell<usize>,
     up_since: i64,
     restart_ok: bool,
+    claim_on_restart: bool,
     db: Option<PathBuf>,
 }
 
@@ -56,13 +59,16 @@ impl FakeHost {
     fn new(lines: &[&str]) -> Self {
         Self {
             running: RefCell::new(true),
+            live_ids: RefCell::new(std::collections::HashSet::new()),
             stays_alive: false,
             lines: RefCell::new(lines.iter().map(|s| (*s).to_string()).collect()),
             trusted: RefCell::new(Vec::new()),
             pressed: RefCell::new(Vec::new()),
             ended: RefCell::new(0),
             restarted: RefCell::new(0),
+            restarted_calls: RefCell::new(Vec::new()),
             restart_ok: true,
+            claim_on_restart: false,
             opened: RefCell::new(0),
             up_since: 0,
             db: None,
@@ -73,11 +79,20 @@ impl FakeHost {
         self.db = Some(db);
         self
     }
+
+    fn gone(db: PathBuf) -> Self {
+        let host = Self::new(&[]).with_db(db);
+        *host.running.borrow_mut() = false;
+        Self {
+            claim_on_restart: true,
+            ..host
+        }
+    }
 }
 
 impl Host for FakeHost {
     fn info(&self, host: &prw_types::SessionId) -> Result<serde_json::Value, ClientError> {
-        if *self.running.borrow() {
+        if *self.running.borrow() || self.live_ids.borrow().contains(host) {
             Ok(json!({
                 "id": host.as_str(),
                 "attached": false,
@@ -121,13 +136,24 @@ impl Host for FakeHost {
         Ok(())
     }
 
-    fn restart(&self, id: &prw_types::SessionId) -> Result<(), Error> {
+    fn restart(&self, id: &prw_types::SessionId, input: &str) -> Result<(), Error> {
         *self.restarted.borrow_mut() += 1;
+        self.restarted_calls
+            .borrow_mut()
+            .push((id.clone(), input.to_string()));
         if self.restart_ok {
-            *self.running.borrow_mut() = true;
-            if let Some(ref db) = self.db {
-                let mut conn = store::open(db)?;
-                Record::set_state(&mut conn, id, Session::Starting)?;
+            if self.claim_on_restart {
+                self.live_ids.borrow_mut().insert(id.clone());
+                if let Some(ref db) = self.db {
+                    let mut conn = store::open(db)?;
+                    let _ = Record::restart(&mut conn, id, clock::now())?;
+                }
+            } else {
+                *self.running.borrow_mut() = true;
+                if let Some(ref db) = self.db {
+                    let mut conn = store::open(db)?;
+                    Record::set_state(&mut conn, id, Session::Starting)?;
+                }
             }
             Ok(())
         } else {
@@ -458,7 +484,7 @@ fn a_prune_that_fails_ends_the_session_all_the_same_and_says_nothing() {
 }
 
 #[test]
-fn an_agy_session_whose_window_closed_is_ended() {
+fn an_agy_session_whose_window_closed_is_started_once_then_ended() {
     let dir = Dir::new("agy-gone");
     let state_dir = StateDir::new(&dir.0);
     let mut conn = store::open(&state_dir.db()).unwrap();
@@ -478,22 +504,25 @@ fn an_agy_session_whose_window_closed_is_ended() {
     };
     Record::claim(&mut conn, &rec, false).unwrap();
 
-    let mut sessions = MockSessions::new();
-    sessions
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
-    End::of(&state_dir, &sessions, &quiet_docker())
-        .reap(&mut conn)
+    let host = FakeHost::gone(state_dir.db());
+    reap_at(&state_dir, &mut conn, &host, began + 100);
+    let first = Record::get(&conn, &sid("orders-168-review"))
+        .unwrap()
         .unwrap();
-
+    assert_eq!(first.state, "starting");
+    assert!(first.restarted);
     assert_eq!(
-        Record::get(&conn, &sid("orders-168-review"))
-            .unwrap()
-            .unwrap()
-            .state,
-        "ended"
+        host.restarted_calls.borrow().as_slice(),
+        &[(sid("orders-168-review"), crate::record::GO_ON.to_string())]
     );
+
+    host.live_ids.borrow_mut().clear();
+    reap_at(&state_dir, &mut conn, &host, began + 200);
+    let second = Record::get(&conn, &sid("orders-168-review"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(second.state, "ended");
+    assert_eq!(*host.restarted.borrow(), 1);
 }
 
 #[test]
@@ -538,16 +567,35 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
         .is_none());
 
     put_agy(&mut conn, "T-11-plan");
-    let host_gone = FakeHost::new(&[]);
-    *host_gone.running.borrow_mut() = false;
-    std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
-        .reap_with(&mut conn, &host_gone)
-        .unwrap();
+    let host_gone = FakeHost::gone(state_dir.db());
+    reap_at(&state_dir, &mut conn, &host_gone, began + 100);
     assert!(keep::Keep::on(&conn)
         .note_get(crate::event::ASKING, "T-11-plan")
         .unwrap()
         .is_none());
+    assert_eq!(
+        Record::get(&conn, &sid("T-11-plan"))
+            .unwrap()
+            .unwrap()
+            .state,
+        "starting"
+    );
+    keep::Keep::on(&conn)
+        .note_put(crate::event::ASKING, "T-11-plan", r#"{"id":"q-2"}"#)
+        .unwrap();
+    host_gone.live_ids.borrow_mut().clear();
+    reap_at(&state_dir, &mut conn, &host_gone, began + 200);
+    assert!(keep::Keep::on(&conn)
+        .note_get(crate::event::ASKING, "T-11-plan")
+        .unwrap()
+        .is_none());
+    assert_eq!(
+        Record::get(&conn, &sid("T-11-plan"))
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
 
     put_agy(&mut conn, "T-12-plan");
     let host_live = FakeHost::new(&[]);
@@ -685,7 +733,7 @@ impl Host for SilentHost {
         Ok(())
     }
 
-    fn restart(&self, _id: &prw_types::SessionId) -> Result<(), Error> {
+    fn restart(&self, _id: &prw_types::SessionId, _input: &str) -> Result<(), Error> {
         Ok(())
     }
 }
@@ -1055,4 +1103,340 @@ fn the_time_of_a_live_session_is_logged_at_the_tickets_next_move() {
         seconds_logged_when_the_ticket_moves(&mut conn, &state_dir),
         300
     );
+}
+
+fn insert_live_cli(
+    conn: &mut Db,
+    id: &str,
+    cli: prw_core::cli::Cli,
+    kind: prw_core::session::Kind,
+    began: i64,
+    first: &str,
+) {
+    let rec = Record {
+        kind,
+        key: crate::sessionkey::SessionKey::parse(id),
+        job: kind.word().into(),
+        host: Some(sid(id)),
+        conversation: "conv-1".parse().ok(),
+        since: began,
+        began,
+        state: "working".into(),
+        folder: "/work".into(),
+        cli,
+        ..Record::new(sid(id))
+    };
+    Record::claim(conn, &rec, false).unwrap();
+    Record::set_first(conn, &sid(id), first).unwrap();
+    if first.is_empty() {
+        Record::set_state(conn, &sid(id), Session::Working).unwrap();
+    }
+}
+
+#[test]
+fn reap_restarts_gone_session_once_with_right_words_for_both_clis() {
+    let began = 1_000_000;
+    for cli in [prw_core::cli::Cli::Claude, prw_core::cli::Cli::Agy] {
+        let dir = Dir::new(&format!("gone-words-{}", cli.word()));
+        let state_dir = StateDir::new(&dir.0);
+        let mut conn = store::open(&state_dir.db()).unwrap();
+
+        insert_live_cli(
+            &mut conn,
+            "fix-heard",
+            cli,
+            prw_core::session::Kind::Fix,
+            began,
+            "",
+        );
+        let host = FakeHost::gone(state_dir.db());
+        reap_at(&state_dir, &mut conn, &host, began + 100);
+        assert_eq!(
+            host.restarted_calls.borrow().as_slice(),
+            &[(sid("fix-heard"), crate::record::GO_ON.to_string())]
+        );
+        assert!(
+            Record::get(&conn, &sid("fix-heard"))
+                .unwrap()
+                .unwrap()
+                .restarted
+        );
+
+        insert_live_cli(
+            &mut conn,
+            "fix-unheard",
+            cli,
+            prw_core::session::Kind::Fix,
+            began,
+            "fix orders#1",
+        );
+        reap_at(&state_dir, &mut conn, &host, began + 140);
+        assert_eq!(
+            host.restarted_calls.borrow().last().unwrap(),
+            &(sid("fix-unheard"), "fix orders#1".to_string())
+        );
+
+        insert_live_cli(
+            &mut conn,
+            "chat-1",
+            cli,
+            prw_core::session::Kind::Chat,
+            began,
+            "",
+        );
+        reap_at(&state_dir, &mut conn, &host, began + 180);
+        assert_eq!(
+            host.restarted_calls.borrow().last().unwrap(),
+            &(sid("chat-1"), String::new())
+        );
+    }
+}
+
+#[test]
+fn reap_ends_gone_session_when_restarted_done_mine_or_closed_and_ignores_timeout() {
+    let began = 1_000_000;
+    for cli in [prw_core::cli::Cli::Claude, prw_core::cli::Cli::Agy] {
+        let dir = Dir::new(&format!("gone-no-restart-{}", cli.word()));
+        let state_dir = StateDir::new(&dir.0);
+        let mut conn = store::open(&state_dir.db()).unwrap();
+
+        insert_live_cli(
+            &mut conn,
+            "was-restarted",
+            cli,
+            prw_core::session::Kind::Fix,
+            began,
+            "",
+        );
+        Record::set_restarted(&mut conn, &sid("was-restarted"), true).unwrap();
+
+        insert_live_cli(
+            &mut conn,
+            "was-done",
+            cli,
+            prw_core::session::Kind::Fix,
+            began,
+            "",
+        );
+        conn.write(|tx| {
+            tx.exec(
+                "INSERT INTO dones (key, job, outcome, at, taken) VALUES ('orders#1', 'was-done', 'staged', ?1, 1)",
+                [began + 10],
+            )
+        })
+        .unwrap();
+
+        insert_live_cli(
+            &mut conn,
+            "kind-mine",
+            cli,
+            prw_core::session::Kind::Mine,
+            began,
+            "",
+        );
+
+        insert_live_cli(
+            &mut conn,
+            "was-closed",
+            cli,
+            prw_core::session::Kind::Fix,
+            began,
+            "",
+        );
+        let closed_rec = Record::get(&conn, &sid("was-closed")).unwrap().unwrap();
+        End::of(&state_dir, &gone_host(), &quiet_docker())
+            .close(&mut conn, &closed_rec)
+            .unwrap();
+
+        let host = FakeHost::gone(state_dir.db());
+        reap_at(&state_dir, &mut conn, &host, began + 100);
+        assert_eq!(*host.restarted.borrow(), 0, "{}", cli.word());
+        for id in ["was-restarted", "was-done", "kind-mine", "was-closed"] {
+            assert_eq!(
+                Record::get(&conn, &sid(id)).unwrap().unwrap().state,
+                "ended",
+                "{} {id}",
+                cli.word()
+            );
+        }
+
+        insert_live_cli(
+            &mut conn,
+            "timed-out",
+            cli,
+            prw_core::session::Kind::Fix,
+            began,
+            "",
+        );
+        let slow = SilentHost(|id| ClientError::Session {
+            id: id.into(),
+            why: std::io::Error::new(std::io::ErrorKind::TimedOut, "slow"),
+        });
+        std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
+        End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+            .reap_with(&mut conn, &slow)
+            .unwrap();
+        assert_eq!(
+            Record::get(&conn, &sid("timed-out"))
+                .unwrap()
+                .unwrap()
+                .state,
+            "working",
+            "{}",
+            cli.word()
+        );
+    }
+}
+
+#[test]
+fn reap_keeps_going_and_logs_once_when_restart_fails() {
+    let began = 1_000_000;
+    for cli in [prw_core::cli::Cli::Claude, prw_core::cli::Cli::Agy] {
+        let dir = Dir::new(&format!("gone-fail-{}", cli.word()));
+        let state_dir = StateDir::new(&dir.0);
+        let mut conn = store::open(&state_dir.db()).unwrap();
+
+        insert_live_cli(
+            &mut conn,
+            "a-fails",
+            cli,
+            prw_core::session::Kind::Fix,
+            began,
+            "",
+        );
+        insert_live_cli(
+            &mut conn,
+            "b-already",
+            cli,
+            prw_core::session::Kind::Fix,
+            began + 1,
+            "",
+        );
+        Record::set_restarted(&mut conn, &sid("b-already"), true).unwrap();
+
+        let mut host = FakeHost::gone(state_dir.db());
+        host.restart_ok = false;
+        std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
+        let (res, said) = prw_core::log::captured(|| {
+            End::of(&state_dir, &MockSessions::new(), &quiet_docker()).reap_with(&mut conn, &host)
+        });
+        assert!(res.is_ok(), "{}", cli.word());
+        assert_eq!(
+            Record::get(&conn, &sid("a-fails")).unwrap().unwrap().state,
+            "ended"
+        );
+        assert!(
+            !Record::get(&conn, &sid("a-fails"))
+                .unwrap()
+                .unwrap()
+                .restarted,
+            "{}",
+            cli.word()
+        );
+        assert_eq!(
+            Record::get(&conn, &sid("b-already"))
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended"
+        );
+        let fail_logs: Vec<_> = said
+            .iter()
+            .filter(|line| line.contains("a-fails") && line.contains("boom"))
+            .collect();
+        assert_eq!(fail_logs.len(), 1, "{said:?}");
+    }
+}
+
+#[test]
+fn reap_starts_at_most_one_gone_session_per_thirty_seconds() {
+    let dir = Dir::new("gone-paced");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    for (offset, id) in [(0, "s-1"), (1, "s-2"), (2, "s-3")] {
+        insert_live_cli(
+            &mut conn,
+            id,
+            prw_core::cli::Cli::Claude,
+            prw_core::session::Kind::Fix,
+            began + offset,
+            "",
+        );
+    }
+
+    let host = FakeHost::gone(state_dir.db());
+    reap_at(&state_dir, &mut conn, &host, began + 100);
+    assert_eq!(*host.restarted.borrow(), 1);
+    assert_eq!(host.restarted_calls.borrow()[0].0, sid("s-1"));
+    assert_eq!(
+        Record::get(&conn, &sid("s-2")).unwrap().unwrap().state,
+        "working"
+    );
+    assert_eq!(
+        Record::get(&conn, &sid("s-3")).unwrap().unwrap().state,
+        "working"
+    );
+
+    reap_at(&state_dir, &mut conn, &host, began + 115);
+    assert_eq!(*host.restarted.borrow(), 1);
+    assert_eq!(
+        Record::get(&conn, &sid("s-2")).unwrap().unwrap().state,
+        "working"
+    );
+
+    reap_at(&state_dir, &mut conn, &host, began + 130);
+    assert_eq!(*host.restarted.borrow(), 2);
+    assert_eq!(host.restarted_calls.borrow()[1].0, sid("s-2"));
+    assert_eq!(
+        Record::get(&conn, &sid("s-3")).unwrap().unwrap().state,
+        "working"
+    );
+}
+
+#[test]
+fn reap_ends_gone_review_when_its_pass_is_paused_or_ended() {
+    let dir = Dir::new("gone-review-pass");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    for (id, pr, pass_state) in [
+        ("rev-paused", "orders#1", "paused"),
+        ("rev-ended", "orders#2", "ended"),
+    ] {
+        let rec = Record {
+            kind: prw_core::session::Kind::Review,
+            key: crate::sessionkey::SessionKey::parse(pr),
+            pr: pr.into(),
+            job: "review".into(),
+            host: Some(sid(id)),
+            conversation: "conv-1".parse().ok(),
+            since: began,
+            began,
+            state: "working".into(),
+            folder: "/work".into(),
+            ..Record::new(sid(id))
+        };
+        Record::claim(&mut conn, &rec, false).unwrap();
+        Record::set_state(&mut conn, &sid(id), Session::Working).unwrap();
+        conn.write(|tx| {
+            tx.exec(
+                "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+                 VALUES ('pass', ?1, ?2, 1, ?3, 'you', '')",
+                rusqlite::params![pr, pass_state, began],
+            )
+        })
+        .unwrap();
+    }
+
+    let host = FakeHost::gone(state_dir.db());
+    reap_at(&state_dir, &mut conn, &host, began + 100);
+    assert_eq!(*host.restarted.borrow(), 0);
+    for id in ["rev-paused", "rev-ended"] {
+        assert_eq!(
+            Record::get(&conn, &sid(id)).unwrap().unwrap().state,
+            "ended",
+            "{id}"
+        );
+    }
 }

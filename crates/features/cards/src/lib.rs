@@ -72,6 +72,9 @@ pub mod section;
 mod stagelit;
 mod stages;
 mod status;
+#[cfg(test)]
+#[path = "tests/stored.rs"]
+mod stored;
 pub mod tag;
 mod team;
 mod timeline;

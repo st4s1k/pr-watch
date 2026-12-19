@@ -914,14 +914,7 @@ mod status_header {
             json!(["orders#172"])
         );
 
-        for round in 0..2 {
-            w.s.prw(&["send", &id, "quit"]);
-            assert!(
-                common::wait(|| w.sessions().iter().all(|one| one["id"] != id)),
-                "{round}"
-            );
-            assert_eq!(w.event("conflict", &id, "end", "").code, 0);
-        }
+        w.crash_end("conflict", &id);
         assert_eq!(status(&server)["autoRebase"]["running"], json!([]));
     }
 
@@ -1809,15 +1802,7 @@ mod status_sessions {
     }
 
     fn end(w: &World, id: &str) {
-        for round in 0..2 {
-            w.s.prw(&["send", id, "quit"]);
-            assert!(
-                wait(|| w.sessions().iter().all(|one| one["id"] != id)),
-                "{round}"
-            );
-            assert_eq!(w.event("end", id, "end", "").code, 0);
-        }
-        assert_eq!(w.state_of(id), "ended");
+        w.crash_end("end", id);
     }
 
     #[test]
@@ -2152,6 +2137,11 @@ mod status_threads {
             open_list("acme/orders", &[301]),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             json!({"call": format!("GET {REVIEWS}/9001"), "body": {"state": "CHANGES_REQUESTED"}}),
+            json!({"call": format!("GET {REVIEWS}?"), "body": [
+                {"id": 1, "user": {"login": "me"}, "state": "APPROVED", "commit_id": "a000301", "body": ""},
+                {"id": 9001, "user": {"login": "me"}, "state": "DISMISSED", "commit_id": "a000301",
+                 "body": "**Reviewed** · a000301 · finished 10:00 UTC"},
+            ]}),
             pr_facts("acme/orders", 301, "open", "a000301", "ann", "main", "main"),
             json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
             json!({"call": format!("POST {REVIEWS}"), "has": ["event=APPROVE"], "body": {"id": 9003}}),
@@ -2214,7 +2204,7 @@ mod status_threads {
                 "--head",
                 "a000301",
                 "--verdict",
-                "none",
+                "request",
             ],
         );
         let lock = [

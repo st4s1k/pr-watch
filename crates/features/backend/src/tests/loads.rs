@@ -233,7 +233,7 @@ impl World {
     }
 }
 
-async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; 4]> {
+async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; 5]> {
     let world = World::build(name, size);
     let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
     let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();

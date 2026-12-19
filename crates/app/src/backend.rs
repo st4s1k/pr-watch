@@ -332,8 +332,19 @@ impl BackendPrw {
         what: &'static str,
         parse: fn(&str) -> Result<T, serde_json::Error>,
     ) -> Receiver<Result<T, String>> {
+        self.read_slice_fresh(pick, |_, slice| slice, fallback, what, parse)
+    }
+
+    fn read_slice_fresh<T: Send + 'static>(
+        &self,
+        pick: fn(&prw_backend::slices::Slices) -> Value,
+        fresh: fn(&StateDir, Value) -> Value,
+        fallback: &'static str,
+        what: &'static str,
+        parse: fn(&str) -> Result<T, serde_json::Error>,
+    ) -> Receiver<Result<T, String>> {
         self.on_thread(move |rt| {
-            let slice = pick(&rt.slices.load());
+            let slice = fresh(&rt.state_dir, pick(&rt.slices.load()));
             if !slice.is_null() {
                 return parse(&slice.to_string())
                     .map_err(|err| format!("could not read the {what} answer: {err}"));
@@ -398,7 +409,13 @@ impl Prw for BackendPrw {
     }
 
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
-        self.read_slice(|s| s.my_prs.clone(), "/api/my-prs", "My PRs", MyPrs::parse)
+        self.read_slice_fresh(
+            |s| s.my_prs.clone(),
+            prw_backend::slices::Slices::config_stamped,
+            "/api/my-prs",
+            "My PRs",
+            MyPrs::parse,
+        )
     }
 
     fn reviews(&self) -> Receiver<Result<Reviews, String>> {

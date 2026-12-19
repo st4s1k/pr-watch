@@ -114,7 +114,7 @@ impl<'a> ReviewGo<'a> {
             && self.active()
             && !truthy(&background["failing"])
             && !truthy(&watcher["off"])
-            && watcher["interval"].as_f64() != Some(0.0)
+            && !truthy(&watcher["manual"])
             && hours_on(self.answer)
             && queued["place"].as_i64().unwrap_or(0) <= free
     }
@@ -154,7 +154,7 @@ impl<'a> ReviewGo<'a> {
             let ahead = self.ahead(place, workers.free(), running);
             let note = workers.note();
             let first = Self::place_words(place);
-            let manual = self.answer["watcher"]["interval"].as_f64() == Some(0.0);
+            let manual = truthy(&self.answer["watcher"]["manual"]);
             if !ahead.is_empty() {
                 let check = if manual {
                     "at the first Check now "

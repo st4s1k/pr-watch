@@ -72,13 +72,17 @@ fn silent_fix_session_is_detected_even_when_other_workers_log_to_the_lane() {
         ),
         proc("103", "101", 70, "agy -p # Who does what"),
     ];
-    let s = seen(&lane, log, table);
+    let mut s = seen(&lane, log, table);
+    let mut standing = Standing::new("tools", "tools", crate::standing::Stage::Fix, NOW - 70 * 60);
+    standing.pid = 101;
+    standing.at = NOW;
+    s.standings.insert("standing-tools.json".into(), standing);
     let silent = Look::of(&lane, &s, &mut |_| String::new(), &mut |path| {
         (path == format!("{answer}.live")).then_some((NOW - 65 * 60) * 1000)
     });
     let stuck = silent.stuck_in(&lane).expect("silent fix session is stuck");
     assert_eq!(stuck.stage, "Fix");
-    assert_eq!(stuck.id, "102");
+    assert_eq!(stuck.id, format!("101 {}", NOW - 70 * 60));
     assert_eq!(silent.life_of(&stuck), Some(at(NOW - 65 * 60)));
 
     let active = Look::of(&lane, &s, &mut |_| String::new(), &mut |path| {
@@ -90,7 +94,10 @@ fn silent_fix_session_is_detected_even_when_other_workers_log_to_the_lane() {
 #[test]
 fn plan_and_review_sessions_are_tracked_by_their_own_start_and_live_mtime() {
     let lane = Lane::of("runner").unwrap();
-    for (label, expected_stage) in [("plan", "Plan"), ("review", "Review")] {
+    for (label, stage, expected_stage) in [
+        ("plan", crate::standing::Stage::Plan, "Plan"),
+        ("review", crate::standing::Stage::Review, "Review"),
+    ] {
         let answer = format!("/t/s/{label}-1.txt");
         let log = vec![ago(1, "start: Other item")];
         let table = vec![
@@ -102,7 +109,11 @@ fn plan_and_review_sessions_are_tracked_by_their_own_start_and_live_mtime() {
                 &format!("/t/board-window/target/release/prw-dev run live {answer} {label}"),
             ),
         ];
-        let s = seen(&lane, log, table);
+        let mut s = seen(&lane, log, table);
+        let mut standing = Standing::new("queue", "queue", stage, NOW - 50 * 60);
+        standing.pid = 101;
+        standing.at = NOW;
+        s.standings.insert("standing-queue.json".into(), standing);
         let k = Look::of(&lane, &s, &mut |_| String::new(), &mut |_| None);
         let stuck = k.stuck_in(&lane).expect("silent session is stuck");
         assert_eq!(stuck.stage, expected_stage);

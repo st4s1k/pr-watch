@@ -37,7 +37,7 @@ impl<'a> PanelBar<'a> {
             return Value::Null;
         };
         let gap = interval_text(seconds);
-        let back = watcher["interval"].as_i64() == Some(0) && CHECK_PRESETS.contains(&seconds);
+        let back = truthy(&watcher["manual"]) && CHECK_PRESETS.contains(&seconds);
         json!({
             "text": format!("Pause is now Manual: press Check now, or pick {gap} to check by itself again."),
             "back": back.then(|| json!({"seconds": seconds, "text": format!("Back to {gap}")})),

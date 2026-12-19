@@ -1146,6 +1146,9 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
     let mut sessions = MockSessions::new();
     sessions.expect_list().returning(Vec::new);
     sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
         .expect_start()
         .times(2)
         .returning(move |_, _, _, cmd| {
@@ -1678,4 +1681,86 @@ fn guarded_kinds_keep_read_write_skills_and_web_without_bash_rules() {
             "review missing {expected}: {review:?}"
         );
     }
+}
+
+#[test]
+fn start_from_removes_placed_record_on_host_failure_while_plain_start_keeps_ended() {
+    use prw_core::session::StartError;
+
+    let world = SessionWorld::new("start-from-fail");
+    let work_dir = world.dir.join("work");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    let skill = world.state.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    let mut conn = store::open(&world.state.db()).unwrap();
+    let plan = Record {
+        kind: Kind::Plan,
+        key: crate::sessionkey::SessionKey::parse("SHOP-70"),
+        job: "plan".into(),
+        conversation: "plan-conv-70".parse().ok(),
+        state: "ended".into(),
+        cli: Cli::Claude,
+        folder: work_dir.display().to_string(),
+        ..Record::new("SHOP-70-orders-plan".parse().unwrap())
+    };
+    Record::claim(&mut conn, &plan, false).unwrap();
+    Record::set_state(&mut conn, &plan.id, Session::Ended).unwrap();
+
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(2)
+        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("exit 1".into())));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
+
+    let build_job = Job {
+        kind: Kind::Build,
+        repo: "orders",
+        pr: "",
+        ticket: "SHOP-70",
+        folder: Some(work_dir.clone()),
+        input: "build it",
+        short: false,
+        pass: Pass::Full,
+        model: None,
+    };
+    assert!(launcher
+        .start_from(&build_job, plan.conversation.as_ref())
+        .is_err());
+    assert!(Record::get(&conn, &build_job.name().parse().unwrap())
+        .unwrap()
+        .is_none());
+    let kept_plan = Record::get(&conn, &plan.id).unwrap().unwrap();
+    assert_eq!(kept_plan.state, "ended");
+    assert_eq!(kept_plan.conversation, plan.conversation);
+
+    let plain_job = Job {
+        kind: Kind::Plan,
+        repo: "orders",
+        pr: "",
+        ticket: "SHOP-71",
+        folder: Some(work_dir),
+        input: "plan it",
+        short: false,
+        pass: Pass::Full,
+        model: None,
+    };
+    assert!(launcher.start(&plain_job).is_err());
+    let plain_rec = Record::get(&conn, &plain_job.name().parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(plain_rec.state, "ended");
 }

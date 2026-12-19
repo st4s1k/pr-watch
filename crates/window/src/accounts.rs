@@ -13,6 +13,8 @@ where
 #[serde(default, rename_all = "camelCase")]
 pub struct Accounts {
     #[serde(deserialize_with = "null_default")]
+    pub stamp: String,
+    #[serde(deserialize_with = "null_default")]
     pub github: GithubAccount,
     #[serde(deserialize_with = "null_default")]
     pub jira: JiraAccount,
@@ -145,9 +147,29 @@ pub struct Login {
     #[serde(deserialize_with = "null_default")]
     pub account: String,
     pub sign_in: Option<SignIn>,
+    pub no_answer: Option<NoAnswer>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct NoAnswer {
+    #[serde(deserialize_with = "null_default")]
+    pub since: String,
+    #[serde(deserialize_with = "null_default")]
+    pub why: String,
+}
+
+impl NoAnswer {
+    pub fn words(&self) -> String {
+        format!("no answer since {}", self.since)
+    }
 }
 
 impl Login {
+    pub fn signed_out(&self) -> bool {
+        !self.signed_in && self.no_answer.is_none()
+    }
+
     pub fn account_shown(&self) -> &str {
         if self.account.is_empty() {
             "Signed in"

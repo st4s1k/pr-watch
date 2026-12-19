@@ -41,3 +41,14 @@ plan's conversation does not read the plan's calls. `prw watch log` prints each 
 (2026-11-17 16:38): "this one doesn't seem to progress as well didn't check session terminal though". API-8145's
 build sat at a folder dialog before its first prompt for over 45 minutes, and its card said "it builds the change".
 The watch looked once and read the plan's last call, `prw step <key> planned`, as the build's own.
+Then (2026-12-19): the `end` hook only records that the hook ran and clears any asking note. It never ends or starts the
+session from inside the dying program. The look that finds the host gone (`NotRunning`, past the start grace) starts the
+session again once, for both Claude and Antigravity, with "Go on where you stopped." (or its own first prompt if never
+heard, or no words for a chat). At most one such start runs per 30 seconds across all callers. `/clear` in a session's
+window is not an end: the `start` hook switches the session to the new conversation id and saves any unlogged time from
+the old conversation as owed. Why: starting from inside SessionEnd raced with the dying host, emptied the prompt, and
+left Antigravity's crashed sessions unstarted.
+Then (2026-12-19): a restart that cannot start does not spend the one automatic restart. Both the ticket check and the
+gone-host look give the retry back on failure, leaving the record ended, and the ticket check waits 10 minutes before
+trying again; Resume never waits. Why: a usage limit or a missing skill left `restarted` set with nothing started, so
+the next check reported "ended a second time" and never tried again.

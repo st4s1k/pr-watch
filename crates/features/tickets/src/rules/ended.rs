@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use crate::decision::{Action, Change, Decision, Start};
+use crate::rules::auto::retry_waits;
 
 pub const NOTE: &str = "session-ended";
 
@@ -14,6 +15,8 @@ pub struct Ending<'a> {
     pub noted: bool,
     pub again: bool,
     pub parked: bool,
+    pub failed_at: Option<i64>,
+    pub now: i64,
 }
 
 impl Ending<'_> {
@@ -43,13 +46,15 @@ impl Ending<'_> {
                     ],
                 }
             }
-            Some(false) if self.again && !self.parked => Decision {
-                changes: Vec::new(),
-                actions: vec![Action::StartSession {
-                    key,
-                    start: Start::Again,
-                }],
-            },
+            Some(false) if self.again && !self.parked && !retry_waits(self.failed_at, self.now) => {
+                Decision {
+                    changes: Vec::new(),
+                    actions: vec![Action::StartSession {
+                        key,
+                        start: Start::Again,
+                    }],
+                }
+            }
             _ => Decision::default(),
         }
     }

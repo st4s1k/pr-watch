@@ -446,6 +446,21 @@ impl<'a> Apply<'a> {
         }
         kept
     }
+
+    pub fn persist_first_cli(&self, word: &str) {
+        let unset = Settings::of(self.state_dir)
+            .setting("sessions")
+            .get("cli")
+            .and_then(Value::as_str)
+            .and_then(prw_core::cli::Cli::parse)
+            .is_none();
+        if unset && prw_core::cli::Cli::parse(word).is_some() {
+            let saved = self.set("sessions.cli", &json!(word), "first signed-in provider");
+            if saved["ok"] != true {
+                prw_core::log::OrLog::or_log(Err::<(), _>(&saved), "first signed-in provider");
+            }
+        }
+    }
 }
 
 #[cfg(test)]

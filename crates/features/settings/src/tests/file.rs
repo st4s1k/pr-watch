@@ -96,3 +96,52 @@ fn a_config_that_does_not_parse_is_a_problem_with_or_without_its_backup() {
         "a fixed file: no bar"
     );
 }
+
+#[test]
+fn the_stamp_follows_the_bytes_of_the_file_and_not_its_time() {
+    let state_dir = world("stamp", &json!({"repos": [{"repo": "acme/orders"}]}));
+    let file = ConfigFile::of(&state_dir);
+    let first = file.stamp();
+    assert_eq!(first, file.stamp());
+    let before = fs::metadata(state_dir.config())
+        .unwrap()
+        .modified()
+        .unwrap();
+    fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/search"}]}).to_string(),
+    )
+    .unwrap();
+    fs::File::options()
+        .write(true)
+        .open(state_dir.config())
+        .unwrap()
+        .set_modified(before)
+        .unwrap();
+    assert_ne!(first, file.stamp());
+}
+
+#[test]
+fn a_missing_file_has_a_stamp_of_its_own() {
+    let state_dir = world("stamp-absent", &json!({}));
+    let file = ConfigFile::of(&state_dir);
+    let present = file.stamp();
+    fs::remove_file(state_dir.config()).unwrap();
+    let absent = file.stamp();
+    assert_ne!(present, absent);
+    assert_eq!(absent, ConfigFile::stamp_of(None));
+}
+
+#[test]
+fn the_answer_carries_the_stamp_of_the_bytes_it_was_read_from() {
+    let state_dir = world("stamp-answer", &json!({"repos": [{"repo": "acme/orders"}]}));
+    let file = ConfigFile::of(&state_dir);
+    let answer = file.answer(None);
+    assert_eq!(answer["stamp"], json!(file.stamp()));
+    let (stamp, raw) = file.read_stamped();
+    assert_eq!(stamp, file.stamp());
+    assert_eq!(
+        raw.unwrap().unwrap()["repos"][0]["repo"],
+        json!("acme/orders")
+    );
+}

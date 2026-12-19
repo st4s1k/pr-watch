@@ -128,6 +128,7 @@ impl MyPrsRead {
             let landed = match result {
                 Ok(data) => {
                     let signed_in = cfg!(feature = "plus") && data.jira_signed_in;
+                    state.settings.file_changed(&data.config_stamp, prw);
                     state.my_prs = Some(data);
                     state.read_failed = None;
                     state.set_jira_signed_in(signed_in);

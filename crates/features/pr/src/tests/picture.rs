@@ -566,6 +566,7 @@ fn pre_change_picture_sqlite_rows_roundtrip_commit_shas() {
         (&p2.head, &p2.merge_commit, &p2.tip, &p2.forked),
         (&None, &None, &None, &None)
     );
+    assert_eq!((&p1.compared, &p2.compared), (&None, &None));
     let head: CommitSha = "1234567abcdef".parse().unwrap();
     let tip: CommitSha = "aaaa111".parse().unwrap();
     assert_eq!(p3.head.as_ref(), Some(&head));

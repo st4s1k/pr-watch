@@ -1,0 +1,117 @@
+use std::collections::HashMap;
+
+use serde_json::{json, Value};
+
+use super::{Groups, Unit};
+use crate::statusfolds::Folds;
+
+#[test]
+fn place_classifies_sprint_and_progress_states() {
+    let cases = [
+        (
+            "active sprint",
+            json!({"category": "new", "sprint": {"id": 10, "state": "active"}}),
+            false,
+            "active",
+        ),
+        (
+            "done with past sprint",
+            json!({"category": "done", "past": {"id": 9, "state": "closed"}}),
+            false,
+            "past",
+        ),
+        (
+            "done without sprint",
+            json!({"category": "done"}),
+            false,
+            "done",
+        ),
+        (
+            "started outside sprint",
+            json!({"category": "indeterminate"}),
+            true,
+            "started",
+        ),
+        (
+            "future sprint",
+            json!({"category": "new", "sprint": {"id": 11, "state": "future"}}),
+            false,
+            "future",
+        ),
+        ("backlog", json!({"category": "new"}), false, "backlog"),
+    ];
+
+    for (name, row, began, want_kind) in cases {
+        let (kind, sprint) = Groups::place(&row, began);
+        assert_eq!(kind, want_kind, "{name}");
+        assert_eq!(
+            sprint.is_some(),
+            matches!(want_kind, "active" | "past" | "future"),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn build_handles_flat_and_sprint_modes_with_waiting_and_older_sprints() {
+    let rows = [
+        json!({"key": "T-1", "status": "In Progress", "category": "indeterminate", "mine": true,
+            "sprint": {"id": 20, "name": "Sprint 20", "state": "active"}}),
+        json!({"key": "T-2", "status": "To Do", "category": "new", "mine": true,
+            "sprint": {"id": 21, "name": "Sprint 21", "state": "future"}}),
+        json!({"key": "T-3", "status": "Done", "category": "done", "mine": true,
+            "past": {"id": 19, "name": "Sprint 19", "state": "closed", "end": "2026-10-10T12:00:00Z"}}),
+        json!({"key": "T-4", "status": "Done", "category": "done", "mine": true,
+            "past": {"id": 18, "name": "Sprint 18", "state": "closed", "end": "2026-10-03T12:00:00Z"}}),
+        json!({"key": "T-5", "status": "In Progress", "category": "indeterminate", "mine": true}),
+        json!({"key": "T-6", "status": "To Do", "category": "new", "mine": true}),
+        json!({"key": "T-7", "status": "Done", "category": "done", "mine": true}),
+    ];
+    let units: Vec<Unit> = rows
+        .iter()
+        .map(|head| Unit {
+            head,
+            subtasks: vec![],
+        })
+        .collect();
+    let lines: HashMap<String, Value> = rows
+        .iter()
+        .map(|r| {
+            let key = r["key"].as_str().unwrap();
+            let tone = if key == "T-1" { "you" } else { "run" };
+            (
+                key.to_string(),
+                json!({"key": key, "now": {"tone": tone, "text": "status"}}),
+            )
+        })
+        .collect();
+
+    let sprint_out = Groups::build(&units, &lines, &json!({"sprints": true}), &Folds::none());
+    let sprint_ids: Vec<&str> = sprint_out.iter().filter_map(|g| g["id"].as_str()).collect();
+    assert_eq!(
+        sprint_ids,
+        [
+            "waiting",
+            "started",
+            "future:21",
+            "backlog",
+            "past:19",
+            "older-sprints",
+            "done"
+        ]
+    );
+    assert_eq!(Groups::waiting(&sprint_out), 1);
+
+    let flat_out = Groups::build(&units, &lines, &json!({"sprints": false}), &Folds::none());
+    let flat_ids: Vec<&str> = flat_out.iter().filter_map(|g| g["id"].as_str()).collect();
+    assert_eq!(flat_ids, ["waiting", "open", "done"]);
+    assert_eq!(Groups::waiting(&flat_out), 1);
+
+    let empty = Groups::build(
+        &[],
+        &HashMap::new(),
+        &json!({"sprints": true}),
+        &Folds::none(),
+    );
+    assert_eq!(empty, Vec::<Value>::new());
+}

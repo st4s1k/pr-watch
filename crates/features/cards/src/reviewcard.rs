@@ -262,7 +262,7 @@ impl<'a> ReviewCard<'a> {
             (_, 1) => "waits: your comment unanswered".to_string(),
             (unanswered, open) => format!("waits: {unanswered} of your {open} comments unanswered"),
         };
-        if self.answer["watcher"]["interval"].as_f64() == Some(0.0) {
+        if truthy(&self.answer["watcher"]["manual"]) {
             format!("{what} · starts at a Check now once all are answered, or from {at}")
         } else {
             format!("{what} · starts by {at} at the latest")

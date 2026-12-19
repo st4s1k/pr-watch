@@ -11,6 +11,138 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The trial merge sorts PRs by repo once and clones each repo once a check
+
+- **Fixed** A check finds each PR's repo once instead of once per repo for every PR, so the trial merge costs the same time per PR however many repos you watch.
+- **Fixed** A repo that cannot be cloned (no access, server down) is tried once per check, not once for the repo and again for each of your PRs in it. Each PR still shows the clone error.
+
+### One ticket that cannot start no longer stops Plan by itself for the others
+
+- **Fixed** When Plan by itself cannot start one ticket, it now goes on with the next tickets of the sprint at the same check. Before, the first ticket that failed to start stopped the check, and every ticket behind it waited for ever.
+- **Fixed** The row of a ticket that could not start now says "Plan by itself could not start it" with the reason, instead of "Queued". PR Watch tries it again at the next check, and the line goes when it starts. A problem that hits the whole Mac, such as a missing Claude, still stops the check, and the rows keep "Queued".
+
+### Resume works after a new push, and a Resume that fails changes nothing
+
+- **Fixed** Resume on a stopped review after a push now starts a full pass, with Auto review off or on. Before, with Auto review off it said "not started", and with it on it started only a recheck.
+- **Fixed** A Resume that fails now leaves the Stop as it was. Before, the review you had stopped could start again by itself at the next check.
+
+### At night the panel says the after-hours checks when the day is Manual
+
+- **Fixed** With checks set to Manual by day and to every hour after hours, the panel and the cards now say the hourly after-hours checks at night. Before, they said "Manual: only Check now checks" while the checks ran every hour. By day nothing changes.
+
+### A build that cannot start leaves the ticket ready to build, and a failed restart keeps its retry
+
+- **Fixed** When Build it cannot start a build session, the ticket returns to Plan ready and keeps Build it. You can press Build it again to build from the same plan and conversation.
+- **Fixed** Build by itself leaves a ticket at Plan ready after a failed start and tries again after 10 minutes. The ticket chat shows "Building it." only after a build session starts.
+- **Fixed** When an automatic restart cannot start an ended session, PR Watch keeps its retry and tries again after 10 minutes. "Ended a second time" appears only after a restart that ran, and Resume starts at once.
+
+### Manual after hours no longer promises a check
+
+- **Fixed** With working hours on and after-hours checks set to Manual, the panel and the cards now say "press Check now" at night, as in Manual by day. Before, they said a check would come at the next check, and the panel showed a next check time that had already passed. The morning goes back to the daytime words.
+- **Fixed** A check owner with no known start no longer says "stuck" for about 29 million minutes. The minutes are left out of its line.
+- **Fixed** A re-run that ended after it was asked now shows as ended whatever the form of the two times, for example with a time zone offset or with fractions of a second.
+
+### Settings shows a change made outside the window
+
+- **Fixed** Settings now shows the file as it is every time you open it. Before, a repo added or removed outside the window, by the command line or an editor, showed only after a restart. A change made while Settings is open shows within about ten seconds, and a half-typed entry stays as typed.
+- **Fixed** A press on an older screen is no longer applied. Before, "Remove rule 2" on a list that had changed outside removed whichever rule stood at place 2 of the new file. Now nothing is saved, the line "Settings changed outside this window. Showing the new values; try again." shows under the rules, and the screen shows the new values.
+
+### A card that says "Your go" counts as waiting for you
+
+- **Fixed** A card that says "Your go" now counts under "need you", in the menu-bar icon and in the panel. A card that says "Waits for" a teammate never does, also when its PR is red.
+- **Fixed** The header of My PRs now has a pill for "findings" and one for "behind", so its counts add up to the number of PRs.
+
+### A review keeps its claim while the Mac sleeps or the review is paused
+
+- **Fixed** A Mac that sleeps for hours no longer makes a live review lose its claim. Before, the next tidy took its lock off GitHub as "stopped early", and ending the pass lost its verdict and note.
+- **Fixed** A paused review keeps its claim and its lock for as long as it is paused. Resuming it starts the three hours again.
+- **Fixed** Each heartbeat and each end ask starts the three hours of a claim again. A claim whose session is gone still runs out after three hours awake.
+
+### Seven big files split by job, and big files are now counted
+
+- **Changed** Nothing changes for you. Seven large source files now live in smaller files, one type per job.
+- **Changed** The code guard now counts source files over 800 lines per crate and refuses any change that raises the count.
+
+### A session that ends by itself starts again once, after its program is gone
+
+- **Fixed** A fix, conflict, check, plan or build session that crashes now starts again once on its own within about 30 seconds.
+  It goes on from where it stopped, on both Claude and Antigravity. A second crash stays ended.
+- **Fixed** After a Mac restart, live sessions come back one per 30-second look instead of all at once.
+- **Fixed** Typing `/clear` in a session window keeps the session open, avoids a rogue session, and follows the new conversation.
+
+### A sign-in check that gets no answer no longer counts as signed out
+
+- **Fixed** A sign-in check of Claude Code or Antigravity that gets no answer, for example on a bad network, no longer counts as signed out. PR Watch keeps what it knew: the program, the account and the settings page stay as they were. The Health row "Background reviews" turns amber with "no answer since" and the time, never red, and the next check looks again.
+- **Fixed** Claude Code installed in `~/.claude/local` or `~/.npm-global` is now found by the sign-in check too. Before, it read as not installed.
+
+### A review's end posts nothing when GitHub does not answer a read
+
+- **Fixed** `end-pass --verdict approve` no longer approves a PR into a branch other than the default one when GitHub does not answer the read of its base. The end now stops with the reason, nothing is noted or posted, and the same command runs again.
+- **Fixed** A request, or an approval with a note, stops the same way when GitHub does not answer the read of its threads. Before, it went on, or it was refused with the wrong reason.
+- **Fixed** The posting reads everything it needs from GitHub first. When a read fails, nothing is posted, the lock stays on and the end says why. The next try goes on from there.
+- **Fixed** When GitHub's answer to a triage note or an approval is lost, the end finds only what this end posted. It never takes an earlier pass's note for its own, and the next try does not post a note or an approval twice.
+
+### A PR that has not moved is not compared with main again
+
+- **Changed** A check asks GitHub how far a PR is behind its base once for each pair of base tip and PR head, and keeps the answer until either one moves.
+- **Fixed** A repo without a "Stale main" check no longer costs one GitHub call per open PR at every check.
+
+### A card of your PRs keeps a refused merge, an open change and a line comment right
+
+- **Fixed** A merge GitHub refused stays on the card when Auto-merge is off: the Merge step says "refused" and the opened card says why, not "yours to merge".
+- **Fixed** A change you handed over that is still open keeps the Fix step from saying "nothing to fix". A change in any other state, staged or pushed with no note too, shows in the settled list.
+- **Fixed** A reply to a comment on a line of code says it goes to that comment's thread, and its link says "This thread on GitHub".
+
+### Grouped Settings into 8 clear sections and folded model pickers
+
+- **Changed** Settings now has 8 sections in PR Watch Plus and 6 in base PR Watch.
+  The sections are `General`, `Accounts`, `Repos & rules`, `Reviews`, `My PRs`, `Tickets`, `AI provider`, and `Shortcuts`.
+- **Changed** Each setting row now shows its name, one short line, and a `(i)` tip on the left.
+  Its switch or input lines up on the right.
+- **Changed** `Repos & rules` now splits into `Repos`, `Rules`, and `Groups & presets` tabs.
+  Repo rows no longer repeat `Auto review` on each line.
+- **Changed** `Tickets` now shows its main switches first and folds `Jira moves` below them.
+- **Changed** `AI provider` now shows `Your instructions` at the top.
+  It folds the 13 session pickers under `Model per kind` and hooks under `Skills & hooks`.
+- **Changed** Existing `config.json` files need no change, and search still finds folded settings.
+  `Model per review ›` now opens `AI provider` with `Model per kind` open.
+
+### A typo in a review's findings no longer closes the open ones
+
+- **Fixed** A findings file the app refuses, a wrong severity for example, changes nothing. Fix the file and end again: the same kind of pass goes on and the open code findings stay open.
+- **Fixed** A review that dies, runs out of time or meets the usage limit is tried again as the same kind of pass: it shows the same "what changed" lines, a short pass stays short and a decision recheck stays a recheck.
+- **Fixed** The card keeps "Changed since its private review" until a pass ends, also while the pass runs, for a ticket or a text edit as well.
+
+### A review that cannot take its old lock off does not start
+
+- **Fixed** When the old "Reviewing" lock on a PR cannot be taken off at the start of a pass (GitHub fails or times out), the start is now refused with a line on the card. Before, a second lock went up and the first stayed on the PR, blocking the merge with no alert.
+- **Fixed** The next check tries the old lock again and puts it in Errors with a link if it still fails. Then the start goes through.
+
+### Your approval comes back whenever a review's lock goes off
+
+- **Fixed** A review's lock no longer leaves your approval gone. When the lock goes off on Comments only, with no verdict, after Stop, a crash, a time or plan limit, or a cancelled start, your approval of that commit counts again.
+- **Fixed** Your approval stays gone only when the review's findings stand. If GitHub does not take it back at once, each check tries again, and Errors says so until it lands.
+
+### My tickets reads your settings and sessions once per answer
+
+- **Fixed** The My tickets list now reads your settings and the running sessions once for the whole list, not once for each ticket. Nothing changes in the menus. The list answers faster the more tickets you have.
+
+### A check reads 12 repos at once, not 4
+
+- **Changed** A check reads up to 12 repos side by side instead of 4, so the Read GitHub step is about 4 to 6 seconds shorter.
+
+### A review that died in the middle is tried again
+
+- **Fixed** A review that died in the middle is tried again instead of counting as done. If it dies a second time, the card shows Stopped and why.
+
+### A session reads every comment and file of a PR, not only the first 30
+
+- **Fixed** PR Watch reads every comment and file of a pull request and never posts the same note twice.
+
+### Every save is a short, plain change
+
+- **Changed** Nothing changes for you. Each save the app's screens make is now plain data handed to the one database writer, and a check refuses a new save that calls GitHub, Jira or a session.
+
 ### Review queue buttons no longer hold up other saves
 
 - **Fixed** Review now, Auto review, Stop, Close, Pause, Resume, the busy answers, the queue order, Move and the worker count no longer make other saves wait while a review session answers.

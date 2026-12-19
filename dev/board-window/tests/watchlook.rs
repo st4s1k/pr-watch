@@ -2,10 +2,29 @@ use crate::watchkit;
 use num_traits::ToPrimitive;
 use prw_dev::control::holds::Stop;
 use prw_dev::session::limitwait::LimitWait;
+use prw_dev::standing::{CheckKind, Stage, Standing, Stop as StandingStop, WaitWhy};
 use prw_dev::watchdog::doctor::Doctor;
 use std::fs;
 use std::path::Path;
 use watchkit::*;
+
+fn put_standing(w: &mut Made, file: &str, s: &Standing) {
+    w.set(file, &serde_json::to_string(s).unwrap());
+}
+
+fn worker_standing(lane: &str, stage: Stage, mins_back: i64, pid: i32) -> Standing {
+    let mut s = Standing::new(lane, lane, stage, NOW - mins_back * 60);
+    s.pid = pid;
+    s.at = NOW;
+    s
+}
+
+fn stop_standing(lane: &str, stop: StandingStop, mins_back: i64) -> Standing {
+    let mut s = Standing::new(lane, lane, Stage::Idle, NOW - mins_back * 60);
+    s.set_stop(stop, NOW - mins_back * 60);
+    s.pid = 0;
+    s
+}
 
 fn watching(w: &mut Made, then: impl Fn(&mut Made) + 'static) {
     w.at_first_look = Some(Box::new(then));
@@ -41,6 +60,11 @@ fn a_stop_of_its_own_gets_one_doctor_and_ready_with_a_commit_starts_the_runner_a
     };
     watching(&mut w, |w| {
         w.log = vec![ago(1, "stopping: the build session did not finish")];
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 1),
+        );
     });
     assert_eq!(w.tasks, ["doctor"]);
     assert_eq!(w.started, ["pr-watch-queue FIRST=1234567890abc"]);
@@ -67,6 +91,16 @@ fn the_bug_runners_stop_gets_its_own_doctor_and_the_maintainers_stop_is_no_troub
             ago(2, "the queue is empty: nothing to build"),
             ago(1, "[bugs] stopping: x"),
         ];
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::EmptyQueue, 2),
+        );
+        put_standing(
+            w,
+            "standing-bugs.json",
+            &stop_standing("bugs", StandingStop::Error, 1),
+        );
     });
     assert_eq!(w.tasks, ["doctor"]);
     assert_eq!(
@@ -91,6 +125,16 @@ fn a_runner_paused_by_you_gets_no_doctor_until_resume_and_the_headers_pause_hold
         log: vec![ago(2, "stopping: x"), ago(1, "[bugs] stopping: y")],
         ..world()
     };
+    put_standing(
+        &mut w,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 2),
+    );
+    put_standing(
+        &mut w,
+        "standing-bugs.json",
+        &stop_standing("bugs", StandingStop::Error, 1),
+    );
     w.holds.paused.insert(
         "app".into(),
         prw_dev::control::holds::Pause {
@@ -119,6 +163,21 @@ fn a_runner_paused_by_you_gets_no_doctor_until_resume_and_the_headers_pause_hold
         ],
         ..world()
     };
+    put_standing(
+        &mut all,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 3),
+    );
+    put_standing(
+        &mut all,
+        "standing-bugs.json",
+        &stop_standing("bugs", StandingStop::Error, 2),
+    );
+    put_standing(
+        &mut all,
+        "standing-tools.json",
+        &stop_standing("tools", StandingStop::Error, 1),
+    );
     all.holds.paused.insert(
         "all".into(),
         prw_dev::control::holds::Pause {
@@ -165,6 +224,11 @@ fn a_stop_before_it_started_is_settled_by_whoever_started_it() {
         stop_at: 2,
         ..world()
     };
+    put_standing(
+        &mut w,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 5),
+    );
     watchkit::run_watch(&mut w);
     assert_eq!(w.tasks, Vec::<String>::new());
     assert_eq!(
@@ -351,6 +415,11 @@ fn hung() -> Made {
         ago(250, "[bugs] start: Fix x."),
         ago(241, "[bugs]   build session: READY 3cf1224abcdef Fix x."),
     ];
+    put_standing(
+        &mut w,
+        "standing-bugs-ship.json",
+        &worker_standing("bugs", Stage::Check, 240, 102),
+    );
     w
 }
 
@@ -519,6 +588,11 @@ fn a_release_within_its_usual_time_is_not_stuck() {
         ago(4, "[bugs]   3cf1224 parses"),
         ago(2, "[bugs]   pushed 3cf1224 to main"),
     ]);
+    put_standing(
+        &mut w,
+        "standing-bugs-ship.json",
+        &worker_standing("bugs", Stage::Release, 2, 102),
+    );
     assert!(!watchkit::look_once(&mut w));
     assert!(w.tasks.is_empty() && w.said.is_empty());
 }
@@ -539,7 +613,14 @@ fn the_usage_limit_stopping_the_doctor_is_no_try_and_the_same_stop_comes_again_o
         stop_at: 4,
         ..world()
     };
-    watching(&mut w, |w| w.log = vec![ago(1, "stopping: x")]);
+    watching(&mut w, |w| {
+        w.log = vec![ago(1, "stopping: x")];
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 1),
+        );
+    });
     assert_eq!(w.napped, [1500]);
     assert_eq!(w.tasks, ["doctor", "doctor"]);
     assert_eq!(
@@ -566,7 +647,14 @@ fn a_paused_doctor_starts_no_session_counts_no_try_and_comes_after_resume() {
             why: String::new(),
         },
     );
-    watching(&mut w, |w| w.log = vec![ago(1, "stopping: x")]);
+    watching(&mut w, |w| {
+        w.log = vec![ago(1, "stopping: x")];
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 1),
+        );
+    });
     assert!(
         w.tasks.is_empty(),
         "no doctor session while Doctors is paused"
@@ -593,6 +681,11 @@ fn a_paused_doctor_holds_no_other_lane() {
         ],
         ..world()
     };
+    put_standing(
+        &mut w,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 1),
+    );
     w.holds.paused.insert(
         "doctor".into(),
         prw_dev::control::holds::Pause {
@@ -635,7 +728,14 @@ fn the_login_failing_stops_the_doctor_with_no_try_and_the_same_stop_comes_again(
         stop_at: 4,
         ..world()
     };
-    watching(&mut w, |w| w.log = vec![ago(1, "stopping: x")]);
+    watching(&mut w, |w| {
+        w.log = vec![ago(1, "stopping: x")];
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 1),
+        );
+    });
     assert_eq!(w.tasks, ["doctor", "doctor"]);
     assert_eq!(
         without(&w.said, "is on it"),
@@ -661,6 +761,11 @@ fn a_lane_that_stopped_while_the_login_fails_gets_no_doctor_and_starts_again_to_
     w.set("login-failed", "17:32\n1000\n");
     watching(&mut w, |w| {
         w.log = vec![ago(1, "stopping: the build session did not finish")];
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 1),
+        );
     });
     assert_eq!(w.tasks, Vec::<String>::new());
     assert_eq!(w.started, ["pr-watch-queue FIRST="]);
@@ -683,14 +788,21 @@ fn a_limit_that_resets_more_than_30_min_away_brings_the_doctor_again_in_30_min()
         stop_at: 4,
         ..world()
     };
-    watching(&mut w, |w| w.log = vec![ago(1, "stopping: x")]);
+    watching(&mut w, |w| {
+        w.log = vec![ago(1, "stopping: x")];
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 1),
+        );
+    });
     assert_eq!(w.napped, [1800]);
     assert!(w.said.contains(&"watchdog: the runner stopped (stopping: x): the usage limit stopped the doctor: again in 30 min".to_string()));
 }
 
 #[test]
 fn a_ship_waits_for_the_ship_lock_while_its_holder_runs_and_is_stuck_when_the_holder_is_gone() {
-    let pushing = || {
+    let pushing = |waiting: bool| {
         let mut w = hung();
         w.pane("pr-watch-queue", "700");
         w.procs[2] = proc(
@@ -717,16 +829,21 @@ fn a_ship_waits_for_the_ship_lock_while_its_holder_runs_and_is_stuck_when_the_ho
             ago(59, "[bugs]   3cf1224 passes cargo"),
             ago(1, "  abc7777 passes cargo"),
         ]);
+        let mut s = worker_standing("bugs", Stage::Push, 59, 102);
+        if waiting {
+            s.set_wait(WaitWhy::Lock, None, NOW - 59 * 60);
+        }
+        put_standing(&mut w, "standing-bugs-ship.json", &s);
         w
     };
-    let mut w = pushing();
+    let mut w = pushing(true);
     w.set(".ship.lock/pid", "777\n");
     w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-queue"]);
     assert!(
         !watchkit::look_once(&mut w),
         "the feature runner's turn: the bug runner waits"
     );
-    let mut stray = pushing();
+    let mut stray = pushing(true);
     stray.set(".ship.lock/pid", "999\n");
     stray.procs.push(proc(
         "999",
@@ -737,7 +854,7 @@ fn a_ship_waits_for_the_ship_lock_while_its_holder_runs_and_is_stuck_when_the_ho
     assert!(!watchkit::look_once(&mut stray), "the release cut's turn");
     let mut gone = Made {
         results: [doc("READY - doctor · ended the cut")].into(),
-        ..pushing()
+        ..pushing(false)
     };
     gone.set(".ship.lock/pid", "999\n");
     gone.set(".ship.lock/for", "a doctor: release again\n");
@@ -748,7 +865,7 @@ fn a_ship_waits_for_the_ship_lock_while_its_holder_runs_and_is_stuck_when_the_ho
 
 #[test]
 fn a_ship_waiting_on_the_merge_train_lock_is_not_stuck_while_its_holder_runs() {
-    let waiting = || {
+    let waiting = |held: bool| {
         let mut w = hung();
         w.pane("pr-watch-queue", "700");
         w.procs.extend([
@@ -770,9 +887,14 @@ fn a_ship_waiting_on_the_merge_train_lock_is_not_stuck_while_its_holder_runs() {
             ago(240, "[bugs]   3cf1224 waits for the merge train"),
             ago(1, "  abc7777 runs cargo"),
         ]);
+        let mut s = worker_standing("bugs", Stage::Check, 240, 102);
+        if held {
+            s.set_wait(WaitWhy::MergeTrain, None, NOW - 240 * 60);
+        }
+        put_standing(&mut w, "standing-bugs-ship.json", &s);
         w
     };
-    let mut w = waiting();
+    let mut w = waiting(true);
     w.set(".train.lock/pid", "777\n");
     w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-queue"]);
     assert!(
@@ -781,7 +903,7 @@ fn a_ship_waiting_on_the_merge_train_lock_is_not_stuck_while_its_holder_runs() {
     );
     let mut gone = Made {
         results: [doc("READY - doctor · cleared stale train lock")].into(),
-        ..waiting()
+        ..waiting(false)
     };
     gone.set(".train.lock/pid", "999\n");
     assert!(
@@ -818,6 +940,10 @@ fn a_check_in_line_for_the_tools_runners_or_the_cuts_cargo_lock_is_not_stuck() {
     ]);
     w.log.extend([ago(239, "[bugs]   3cf1224 runs cargo"), ago(238, "[bugs]   waits for the tools runner's devboard window tests (since 04:17), then runs cargo tests of 3cf1224")]);
     w.cargo = vec!["888".into()];
+    let mut s = worker_standing("bugs", Stage::Check, 239, 102);
+    s.set_check(CheckKind::Cargo, NOW - 239 * 60);
+    s.set_wait(WaitWhy::CargoSlot, None, NOW - 238 * 60);
+    put_standing(&mut w, "standing-bugs-ship.json", &s);
     assert!(
         !watchkit::look_once(&mut w),
         "the tools runner holds the cargo lock"
@@ -854,16 +980,24 @@ fn a_ship_waiting_in_line_for_the_other_runners_cargo_tests_is_not_stuck() {
         ),
     ]);
     w.cargo = vec!["777".into()];
+    let mut s = worker_standing("bugs", Stage::Check, 239, 102);
+    s.set_check(CheckKind::Cargo, NOW - 239 * 60);
+    s.set_wait(WaitWhy::CargoSlot, None, NOW - 238 * 60);
+    put_standing(&mut w, "standing-bugs-ship.json", &s);
     assert!(
         !watchkit::look_once(&mut w),
         "the feature runner holds the cargo tests lock"
     );
     w.cargo = vec![];
+    s.waits = None;
+    put_standing(&mut w, "standing-bugs-ship.json", &s);
     assert!(
         !watchkit::look_once(&mut w),
         "the lock just freed: its turn comes"
     );
     w.now += 2 * 3600;
+    s.at = w.now;
+    put_standing(&mut w, "standing-bugs-ship.json", &s);
     w.results = [doc("READY - doctor · ended it")].into();
     assert!(watchkit::look_once(&mut w), "nobody held it for 2 h: stuck");
 }
@@ -883,6 +1017,11 @@ fn a_hung_push_is_stuck_while_another_lane_holds_a_cargo_slot() {
     ]);
     w.log.push(ago(238, "[bugs]   3cf1224 passes cargo"));
     w.cargo = vec!["777".into()];
+    put_standing(
+        &mut w,
+        "standing-bugs-ship.json",
+        &worker_standing("bugs", Stage::Push, 238, 102),
+    );
     w.results = [doc("READY - doctor · ended it")].into();
     assert!(
         watchkit::look_once(&mut w),
@@ -907,6 +1046,11 @@ fn the_same_commit_hanging_again_in_a_new_ship_gets_a_doctor_again() {
         240,
         "/t/board-window/target/release/prw-dev run ship 3cf1224abcdef /x/answer Fix x",
     ));
+    put_standing(
+        &mut w,
+        "standing-bugs-ship.json",
+        &worker_standing("bugs", Stage::Check, 240, 103),
+    );
     let pids = w.file(".watchdog-pids") + "103 0\n";
     w.set(".watchdog-pids", &pids);
     watchkit::look_once(&mut w);
@@ -921,7 +1065,14 @@ fn a_step_run_by_hand_holds_the_doctor_back_until_it_ends() {
         hand: |w| w.looks < 3,
         ..world()
     };
-    watching(&mut w, |w| w.log = vec![ago(1, "stopping: x")]);
+    watching(&mut w, |w| {
+        w.log = vec![ago(1, "stopping: x")];
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 1),
+        );
+    });
     assert_eq!(w.tasks, ["doctor"]);
     assert_eq!(w.looks, 5);
 }
@@ -955,6 +1106,11 @@ fn a_lane_gone_with_no_word_starts_again_once_one_lane_a_look_and_one_turned_off
         log: vec![ago(1, "[tools] stopped (STOP-tools file)")],
         ..world()
     };
+    put_standing(
+        &mut left,
+        "standing-tools.json",
+        &stop_standing("tools", StandingStop::ByYou, 1),
+    );
     left.set(".watchdog-up", "pr-watch-tools-runner\n");
     watchkit::look_once(&mut left);
     assert!(left.started.is_empty() && left.tasks.is_empty());
@@ -966,6 +1122,11 @@ fn a_lane_gone_with_no_word_starts_again_once_one_lane_a_look_and_one_turned_off
         ],
         ..world()
     };
+    put_standing(
+        &mut stopped,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::ByYou, 4),
+    );
     stopped.set(".watchdog-up", "pr-watch-queue\n");
     watchkit::look_once(&mut stopped);
     assert!(stopped.started.is_empty() && stopped.tasks.is_empty());
@@ -1045,7 +1206,14 @@ fn stop_ends_the_watch_and_starts_nothing() {
         stop_at: 1,
         ..world()
     };
-    watching(&mut w, |w| w.log = vec![ago(1, "stopping: x")]);
+    watching(&mut w, |w| {
+        w.log = vec![ago(1, "stopping: x")];
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 1),
+        );
+    });
     assert!(w.tasks.is_empty() && w.started.is_empty());
 }
 
@@ -1104,6 +1272,11 @@ fn building(minutes: i64) -> Made {
         ago(394, "  build session: READY abc1234 A."),
         ago(minutes, "start: B."),
     ];
+    put_standing(
+        &mut w,
+        "standing-queue.json",
+        &worker_standing("queue", Stage::Build, minutes, 101),
+    );
     w
 }
 
@@ -1178,6 +1351,11 @@ fn a_hung_antigravity_fix_session_is_ended_with_no_doctor() {
     w.pane("pr-watch-tools-runner", "100");
     w.mtimes
         .insert(format!("{answer}.live"), (NOW - 65 * 60) * 1000);
+    put_standing(
+        &mut w,
+        "standing-tools.json",
+        &worker_standing("tools", Stage::Fix, 70, 101),
+    );
     assert!(watchkit::look_once(&mut w));
     assert_eq!(w.tasks, Vec::<String>::new());
     assert_eq!(w.ended, ["103"]);
@@ -1223,6 +1401,11 @@ fn suite(minutes: i64) -> Made {
         ago(minutes + 332, "tests v1.79.0: passed"),
         ago(minutes, "tests v1.80.0: the full suite, beside the builds"),
     ];
+    put_standing(
+        &mut w,
+        "standing-tests.json",
+        &worker_standing("tests", Stage::Suite, minutes, 0),
+    );
     w
 }
 
@@ -1323,6 +1506,11 @@ fn a_suite_that_hangs_50_min_after_6_h_asleep_is_stuck_for_its_50_min_awake_in_i
 fn a_release_not_checked_out_ends_its_run_so_no_suite_is_stuck_and_no_doctor_comes() {
     let mut w = suite(60);
     w.log.push(ago(48, "tests v1.80.0: no checkout, trying again: fatal: Unable to create 'x/index.lock': File exists."));
+    put_standing(
+        &mut w,
+        "standing-tests.json",
+        &worker_standing("tests", Stage::Idle, 48, 0),
+    );
     assert!(!watchkit::look_once(&mut w));
     assert_eq!(w.tasks, Vec::<String>::new());
 }
@@ -1642,4 +1830,122 @@ fn a_lane_gone_after_its_own_word_of_a_signal_says_so_and_starts_again() {
         w.said,
         ["watchdog: the tools runner ended by SIGTERM from outside: its build session 321 ended too: started it again"]
     );
+}
+
+#[test]
+fn a_stop_in_the_same_minute_as_first_marks_or_release_still_gets_a_doctor() {
+    let mut first = Made {
+        log: vec![ago(0, "start: X.")],
+        results: [doc("READY - doctor · settled")].into(),
+        stop_at: 3,
+        ..world()
+    };
+    let active = Standing::new("queue", "queue", Stage::Build, NOW);
+    put_standing(&mut first, "standing-queue.json", &active);
+    watching(&mut first, |w| {
+        w.log.push(ago(0, "stopping: boom"));
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 0),
+        );
+    });
+    assert_eq!(first.tasks, ["doctor"]);
+    assert_eq!(first.started, ["pr-watch-queue FIRST="]);
+
+    let release_line = ago(0, "  release v1.0.0 failed (see x)");
+    let mut released = Made {
+        log: vec![release_line.clone(), ago(0, "stopping: boom")],
+        results: [doc("READY - doctor · settled")].into(),
+        ..world()
+    };
+    released.set_mark("runner", "seen", &format!("{release_line}\n"));
+    put_standing(
+        &mut released,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 0),
+    );
+    assert!(watchkit::look_once(&mut released));
+    assert_eq!(released.tasks, ["doctor"]);
+    assert_eq!(released.started, ["pr-watch-queue FIRST="]);
+}
+
+#[test]
+fn a_synthesized_stop_on_empty_log_or_after_started_fires_only_once() {
+    let mut empty = Made {
+        results: [doc(""), doc("")].into(),
+        ..world()
+    };
+    put_standing(
+        &mut empty,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 1),
+    );
+    assert!(watchkit::look_once(&mut empty));
+    assert_eq!(empty.tasks.len(), 1);
+    assert!(!watchkit::look_once(&mut empty));
+    assert_eq!(empty.tasks.len(), 1);
+
+    let mut started = Made {
+        log: vec![ago(5, "started: runner")],
+        results: [doc(""), doc("")].into(),
+        ..world()
+    };
+    put_standing(
+        &mut started,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 1),
+    );
+    assert!(watchkit::look_once(&mut started));
+    assert_eq!(started.tasks.len(), 1);
+    started.log.push(ago(1, "cleaned up"));
+    assert!(!watchkit::look_once(&mut started));
+    assert_eq!(started.tasks.len(), 1);
+}
+
+#[test]
+fn a_dead_or_stale_ship_standing_does_not_set_the_waited_mark() {
+    let mut w = world();
+    w.alive(&["pr-watch-queue"]);
+    w.pane("pr-watch-queue", "100");
+    w.procs = vec![proc(
+        "100",
+        "1",
+        600,
+        "/t/board-window/target/release/prw-dev run loop",
+    )];
+    let mut runner = worker_standing("queue", Stage::Build, 1, 100);
+    runner.at = NOW;
+    put_standing(&mut w, "standing-queue.json", &runner);
+
+    let mut ship = Standing::new("queue", "queue", Stage::Push, NOW - 60);
+    ship.set_wait(prw_dev::standing::WaitWhy::Lock, None, NOW - 60);
+    ship.pid = 999_999;
+    ship.at = NOW - 30;
+    put_standing(&mut w, "standing-queue-ship.json", &ship);
+    watchkit::look_once(&mut w);
+    assert_eq!(w.mark("runner", "waited"), "");
+
+    w.procs.push(proc(
+        "101",
+        "100",
+        1,
+        "/t/board-window/target/release/prw-dev run ship abc1234",
+    ));
+    ship.pid = 101;
+    ship.at = NOW - 120;
+    put_standing(&mut w, "standing-queue-ship.json", &ship);
+    watchkit::look_once(&mut w);
+    assert_eq!(w.mark("runner", "waited"), "");
+
+    ship.pid = 999_999;
+    ship.at = NOW - 30;
+    put_standing(&mut w, "standing-queue-ship.json", &ship);
+    watchkit::look_once(&mut w);
+    assert_eq!(w.mark("runner", "waited"), "");
+
+    ship.pid = 101;
+    put_standing(&mut w, "standing-queue-ship.json", &ship);
+    watchkit::look_once(&mut w);
+    assert_eq!(w.mark("runner", "waited"), format!("{NOW}\n"));
 }

@@ -467,6 +467,7 @@ pub const RULE_BUILTIN_SWITCH: f32 = 90.0;
 pub const RULE_EVERYONE_REVIEW: f32 = 150.0;
 pub const RULE_EVERYONE_SWITCH: f32 = 90.0;
 pub const RULE_BAR_INDENT: f32 = 8.0;
+pub const REPO_DETAILS_COL: f32 = 76.0;
 pub const CARD_EDGE: f32 = 3.0;
 pub const HEAD_ROW: f32 = 24.0;
 pub const STEPS_WRAP: f32 = 340.0;

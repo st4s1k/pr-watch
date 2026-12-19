@@ -1,5 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 mod act;
+mod approvalback;
 mod approve;
 mod checkspass;
 mod claim;
@@ -8,9 +9,11 @@ mod commentedit;
 mod conflictpass;
 mod criteria;
 mod endpass;
+mod endreads;
 mod error;
 mod findings;
 mod firstlook;
+mod floor;
 mod holds;
 mod hung;
 pub use prw_settings::level;

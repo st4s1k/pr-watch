@@ -13,6 +13,7 @@ use crate::ticketprint::TicketPrint;
 const READ: &str = "text-read";
 pub const CHANGED: &str = "text-changed";
 const START: &str = "text-start";
+const STAGED: &str = "text-staged";
 const SAID: &str = "title or description edited";
 const LONGEST: usize = 6000;
 
@@ -52,10 +53,9 @@ impl TextPass {
     pub fn begin(ctx: &mut Ctx, key: &str, other: bool) -> Result<bool, Failure> {
         let picture = ctx.picture(key)?;
         let only = Self::text_only(ctx.conn, key, picture.head_str(), other);
-        keep::Keep::on(ctx.conn).note_del(CHANGED, key)?;
         keep::Keep::on(ctx.conn).note_del(START, key)?;
         let read = json!({"head": picture.head_str(), "print": Self::print_of(&picture)});
-        keep::Keep::on(ctx.conn).note_put(READ, key, &read.to_string())?;
+        keep::Keep::on(ctx.conn).note_put(STAGED, key, &read.to_string())?;
         if only {
             keep::Keep::on(ctx.conn).note_put(START, key, "only")?;
         }
@@ -67,7 +67,12 @@ impl TextPass {
     }
 
     pub fn finish(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        keep::Keep::on(ctx.conn).note_del(START, key)
+        if let Some(staged) = keep::Keep::on(ctx.conn).note_get(STAGED, key)? {
+            keep::Keep::on(ctx.conn).note_put(READ, key, &staged)?;
+        }
+        keep::Keep::on(ctx.conn).note_del(CHANGED, key)?;
+        keep::Keep::on(ctx.conn).note_del(START, key)?;
+        keep::Keep::on(ctx.conn).note_del(STAGED, key)
     }
 
     pub fn check(found: &[Found]) -> Result<(), Failure> {

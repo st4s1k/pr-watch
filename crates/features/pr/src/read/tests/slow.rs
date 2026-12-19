@@ -543,6 +543,14 @@ fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
         repo("d", "acme/d"),
         repo("e", "acme/e"),
         repo("f", "acme/f"),
+        repo("g", "acme/g"),
+        repo("h", "acme/h"),
+        repo("i", "acme/i"),
+        repo("j", "acme/j"),
+        repo("k", "acme/k"),
+        repo("l", "acme/l"),
+        repo("m", "acme/m"),
+        repo("n", "acme/n"),
     ];
     let now = 1_800_000_000;
     cache_teams(&conn, now);
@@ -605,9 +613,9 @@ fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
     };
 
     assert_eq!(team_calls.load(Ordering::SeqCst), 0);
-    assert_eq!(doc_calls.load(Ordering::SeqCst), 4);
+    assert_eq!(doc_calls.load(Ordering::SeqCst), 12);
     assert!(prs_calls.load(Ordering::SeqCst) <= 2);
-    assert_eq!(read.skipped.len(), 6);
+    assert_eq!(read.skipped.len(), 14);
     assert_eq!(read.slow, Vec::new());
 
     drop(conn);

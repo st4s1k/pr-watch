@@ -5,8 +5,9 @@ use crate::reader::holds::PAUSE_ROWS;
 use serde_json::Value;
 use std::path::Path;
 
-const KINDS: [&str; 7] = [
+const KINDS: [&str; 8] = [
     "seen",
+    "stop-seen",
     "tries",
     "shipped",
     "doneSeen",

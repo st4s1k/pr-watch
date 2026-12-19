@@ -1273,12 +1273,20 @@ fn a_lane_waiting_for_quota_room_or_at_a_pause_here_mark_is_not_flagged() {
     };
     let room = idle_tools("gc-idle-room");
     assert!(idle(&room));
-    log_line(
-        &room,
-        30 * 60,
-        "[tools]   build session: the usage gate has no room: the session waits for room or another source (x)",
+    let mut s = prw_dev::standing::Standing::new(
+        "tools",
+        "tools",
+        prw_dev::standing::Stage::Build,
+        T0 - 30 * 60,
     );
+    s.set_wait(prw_dev::standing::WaitWhy::Gate, None, T0 - 30 * 60);
+    s.write(&room.path().join("state/standing-tools.json"))
+        .unwrap();
     assert!(!idle(&room));
+    s.pid = 999_999;
+    s.write(&room.path().join("state/standing-tools.json"))
+        .unwrap();
+    assert!(idle(&room));
     let marked = idle_tools("gc-idle-mark");
     marked.file(
         "state/lane-tools.json",

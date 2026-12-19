@@ -2,6 +2,7 @@ use serde::Serialize;
 
 use crate::cli::pick::Pick;
 use crate::cli::providers::Providers;
+use crate::cli::standing::Standing;
 use crate::cli::Cli;
 use crate::config::Settings;
 use crate::session::Kind;
@@ -20,29 +21,24 @@ impl SourceWords {
         starts: &dyn Fn(Kind, Pick) -> Pick,
     ) -> Self {
         let net = Providers::new(state_dir);
-        Self::resolve(
-            state_dir,
-            settings,
-            &|cli| net.login_state_for(cli).is_none(),
-            starts,
-        )
+        Self::resolve(state_dir, settings, &|cli| net.standing_for(cli), starts)
     }
 
     pub fn resolve(
         state_dir: &StateDir,
         settings: &Settings,
-        signed_in: &dyn Fn(Cli) -> bool,
+        standing: &dyn Fn(Cli) -> Standing,
         starts: &dyn Fn(Kind, Pick) -> Pick,
     ) -> Self {
         let default_cli = starts(
             Kind::Chat,
-            Pick::plain(Cli::default_for(settings, signed_in)),
+            Pick::plain(Cli::default_for(settings, standing)),
         )
         .cli;
         let mut has_other = false;
         let mut hover = Vec::with_capacity(Kind::STARTED.len());
         for kind in Kind::STARTED {
-            let pick = starts(kind, Pick::resolve(settings, kind, signed_in));
+            let pick = starts(kind, Pick::resolve(settings, kind, standing));
             if pick.cli != default_cli {
                 has_other = true;
             }

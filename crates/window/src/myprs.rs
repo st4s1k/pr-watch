@@ -48,6 +48,8 @@ pub struct MyPrs {
     pub auto_review: bool,
     #[serde(rename = "jiraSignedIn", deserialize_with = "null_default")]
     pub jira_signed_in: bool,
+    #[serde(rename = "configStamp", deserialize_with = "null_default")]
+    pub config_stamp: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

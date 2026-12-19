@@ -140,6 +140,50 @@ impl World {
         self.run(&tag_env(&args, &log), input, &["event", id, word])
     }
 
+    pub fn reap(&self, tag: &str) {
+        let (args, log) = (self.log(&format!("{tag}-args")), self.log(tag));
+        let _ = self.run(
+            &tag_env(&args, &log),
+            "",
+            &["sessions", "tell", "orders#0", "x"],
+        );
+    }
+
+    pub fn reap_at(&self, tag: &str, now: &str) {
+        let (args, log) = (self.log(&format!("{tag}-args")), self.log(tag));
+        let mut env = tag_env(&args, &log).to_vec();
+        env.push(("PRW_NOW", now));
+        let _ = self
+            .s
+            .prw_with(&env, "", &["sessions", "tell", "orders#0", "x"]);
+    }
+
+    fn clock_now(&self) -> i64 {
+        let now = self.now.borrow();
+        if now.is_empty() {
+            prw_types::clock::now()
+        } else {
+            prw_types::clock::parse(&now).unwrap_or_else(prw_types::clock::now)
+        }
+    }
+
+    pub fn crash_once(&self, tag: &str, id: &str, offset: i64) {
+        assert!(wait(|| {
+            let _ = self.s.prw(&["send", id, "quit"]);
+            self.sessions().iter().all(|one| one["id"] != id)
+        }));
+        let ended = self.event(tag, id, "end", "");
+        assert_eq!(ended.code, 0, "{}{}", ended.out, ended.err);
+        let later = prw_types::clock::stamp(self.clock_now() + offset);
+        self.reap_at(tag, &later);
+    }
+
+    pub fn crash_end(&self, tag: &str, id: &str) {
+        self.crash_once(tag, id, 120);
+        self.crash_once(tag, id, 240);
+        assert_eq!(self.state_of(id), "ended");
+    }
+
     pub fn launched(&self, tag: &str) -> Value {
         self.launches(tag, 1).remove(0)
     }

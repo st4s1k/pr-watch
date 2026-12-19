@@ -1,4 +1,3 @@
-use super::files;
 use crate::cmds::devhome::DevHome;
 use crate::reader::holds::iso;
 use crate::reader::{items, Kept};
@@ -357,7 +356,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     let existing = Standing::read(path);
     let old = existing
         .as_ref()
-        .map_or_else(|| files::object(path), record_from_standing);
+        .map_or_else(Map::new, record_from_standing);
     match moved(old, args, &find, &when) {
         Moved::Skip => 0,
         Moved::Refused(why) => {

@@ -137,19 +137,27 @@ impl RefsChange {
         Ok(Some((only, line)))
     }
 
+    fn started(conn: &Db, key: &str) -> Result<Value, Failure> {
+        Ok(keep::Keep::on(conn)
+            .note_get(START, key)?
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .unwrap_or_default())
+    }
+
+    pub fn only(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+        Ok(Self::started(ctx.conn, key)?["only"]
+            .as_bool()
+            .unwrap_or(false))
+    }
+
     pub fn finish(
         ctx: &mut Ctx,
         state_dir: &StateDir,
         key: &str,
         session: &str,
         head: &str,
-    ) -> Result<bool, Failure> {
-        let start = keep::Keep::on(ctx.conn)
-            .note_get(START, key)?
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-            .unwrap_or_default();
-        keep::Keep::on(ctx.conn).note_del(START, key)?;
-        let only = start["only"].as_bool().unwrap_or(false);
+    ) -> Result<(), Failure> {
+        let start = Self::started(ctx.conn, key)?;
         let checked: BTreeMap<String, String> =
             serde_json::from_value(start["to"].clone()).unwrap_or_default();
         let mut read = Self::reads(ctx.conn, key, session);
@@ -182,7 +190,7 @@ impl RefsChange {
                 &json!({"head": head, "reads": read}).to_string(),
             )?;
         }
-        Ok(only)
+        keep::Keep::on(ctx.conn).note_del(START, key)
     }
 
     fn changes(

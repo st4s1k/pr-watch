@@ -967,6 +967,7 @@ fn waiting_with_a_park_that_fails_stops_it() {
     assert_eq!(run(&mut w), LoopEnd::Stopping);
     assert!(w.has("park -: waits for the maintainer: no question given"));
     assert_eq!(w.said.last().unwrap(), "stopping: could not park A.");
+    assert_eq!(w.stops, [prw_dev::standing::Stop::Error]);
 }
 
 #[test]
@@ -1208,6 +1209,7 @@ fn an_already_built_item_still_queued_whose_park_fails_stops_it() {
     w.no_park = true;
     assert_eq!(run(&mut w), LoopEnd::Stopping);
     assert_eq!(w.said.last().unwrap(), "stopping: could not park A.");
+    assert_eq!(w.stops, [prw_dev::standing::Stop::Error]);
 }
 
 #[test]

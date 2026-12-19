@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# A check reads 4 repos at once, each repo's PRs in one query, and times every call.
+# A check reads 12 repos at once, each repo's PRs in one query, and times every call.
 
 The watcher reads
 `REPOS_AT_ONCE` = 4 repos side by side (a constant, no setting; `bin/reporead.py`). Each repo's look and cards run on
@@ -29,3 +29,5 @@ same check with 100, one query for all such PRs of the repo; a failed second rea
 batch does. A test counts the points of the query text by GitHub's formula (10 PRs at most 6; 100 threads cost 21,
 20 cost 5). Why: at 100 a day's checks passed the 5,000 points an hour. The dev chat added this; it is the topic
 github-calls-of-a-quiet-check.
+
+Then (2026-12-19): 12 repos at once, the maintainer's yes; est. 4 to 6 s off every check; up to 13 calls reach GitHub in the same second.

@@ -44,7 +44,7 @@ const PLACES: [&str; 3] = [
     ".claude/local/claude",
     ".npm-global/bin/claude",
 ];
-const LIMIT: Duration = Duration::from_secs(20);
+const LIMIT: Duration = Duration::from_secs(30);
 const MISSING: &str = "claude is not installed";
 const LOGGED_OUT: &str = "claude is not logged in";
 const ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"lent by a handed change"}}"#;
@@ -241,6 +241,23 @@ impl Claude {
         Some((label, expires_at))
     }
 
+    pub(crate) fn login_answer(out: &str) -> LoginStatus {
+        let Ok(val) = serde_json::from_str::<Value>(out.trim()) else {
+            return LoginStatus::NoAnswer("Claude Code gave no readable answer".into());
+        };
+        match val["loggedIn"].as_bool() {
+            Some(true) => {
+                let (label, expires_at) =
+                    Self::parse_account(out).unwrap_or_else(|| ("Signed in".to_string(), None));
+                LoginStatus::SignedIn(label, expires_at)
+            }
+            Some(false) => LoginStatus::SignedOut(LOGGED_OUT.into()),
+            None => {
+                LoginStatus::NoAnswer("Claude Code's answer did not say if it is signed in".into())
+            }
+        }
+    }
+
     pub fn parse_account_label(raw: &str) -> Option<String> {
         Self::parse_account(raw).map(|(label, _)| label)
     }
@@ -287,25 +304,21 @@ impl CliProvider for Claude {
     }
 
     fn login_status(&self, state: &StateDir) -> LoginStatus {
-        let Some(claude) = programs::find("claude") else {
+        let Ok(claude) = self.program() else {
             return LoginStatus::SignedOut(MISSING.into());
         };
         let mut command = Command::new(claude);
         env::quiet(&mut command)
             .args(["auth", "status"])
             .current_dir(state);
-        match process::run(command, "claude", LIMIT) {
-            Ok(reply) if reply.out.replace(' ', "").contains("\"loggedIn\":false") => {
-                LoginStatus::SignedOut(LOGGED_OUT.into())
-            }
-            Ok(reply) => {
-                let (label, expires_at) = Self::parse_account(&reply.out)
-                    .unwrap_or_else(|| ("Signed in".to_string(), None));
-                LoginStatus::SignedIn(label, expires_at)
-            }
-            Err(Failed::TimedOut) => LoginStatus::SignedOut("claude did not answer in time".into()),
+        match process::run_raw(command, "claude", LIMIT) {
+            Ok(raw) => Self::login_answer(&String::from_utf8_lossy(&raw.stdout)),
+            Err(Failed::TimedOut) => LoginStatus::NoAnswer(format!(
+                "Claude Code did not answer in {} s",
+                LIMIT.as_secs()
+            )),
             Err(Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why)) => {
-                LoginStatus::SignedOut(why.split_whitespace().collect::<Vec<_>>().join(" "))
+                LoginStatus::NoAnswer(why.split_whitespace().collect::<Vec<_>>().join(" "))
             }
         }
     }
@@ -347,12 +360,13 @@ impl CliProvider for Claude {
                 || payload.get("session_id").is_some()
                 || payload.get("transcript_path").is_some()
                 || payload.get("hook_event_name").is_some());
+        let session_id = payload["session_id"]
+            .as_str()
+            .and_then(|id| id.parse().ok());
         HookPayload {
             detected,
-            session_id: payload["session_id"]
-                .as_str()
-                .and_then(|id| id.parse().ok()),
-            conversation_id: None,
+            conversation_id: session_id.clone(),
+            session_id,
             transcript_path: payload["transcript_path"].as_str().map(String::from),
             tool_name: payload
                 .get("tool_name")

@@ -1204,6 +1204,140 @@ fn two_ends_with_no_result_rest_the_key() {
 }
 
 #[test]
+fn a_server_error_on_antigravity_retries_once_without_resting_the_source() {
+    let err_404 = include_str!("../fixtures/agy-error-404-stderr.txt");
+    let err_503 = include_str!("../fixtures/agy-error-503-stderr.txt");
+
+    let mut retried = Fake {
+        agy: true,
+        ..world(&[failed(err_404, "conv-1\n"), answered(READY)])
+    };
+    let end = run(&mut retried, "Do the task.", "build");
+    assert_eq!(
+        (
+            end.result.as_str(),
+            bins(&retried),
+            retried.refusals.len(),
+            retried.slept.len(),
+        ),
+        ("READY abc1234 build", vec!["agy", "agy"], 0, 0)
+    );
+    assert_eq!(after(&retried.calls[1], "--conversation"), None);
+    assert!(
+        retried.calls[1].args[1].starts_with(AGY_GOES_ON),
+        "{}",
+        retried.calls[1].args[1]
+    );
+    assert!(
+        retried.said.iter().any(|line| line
+            == "  build session ended with an error of the server (404): it is tried again"),
+        "{:?}",
+        retried.said
+    );
+    assert!(
+        retried.said.iter().all(|line| !line.contains("refused")),
+        "{:?}",
+        retried.said
+    );
+
+    let mut twice = Fake {
+        agy: true,
+        ..world(&[
+            failed(err_404, "conv-1\n"),
+            failed(err_404, "conv-2\n"),
+            answered(READY),
+        ])
+    };
+    let end = run(&mut twice, "Do the task.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&twice)),
+        ("READY abc1234 build", vec!["agy", "agy", "claude"])
+    );
+    assert_eq!(
+        twice.refusals,
+        [(
+            "two sessions in a row ended with no result".to_string(),
+            now_s() + 3600
+        )]
+    );
+
+    let mut cleared = Fake {
+        agy: true,
+        misses_at: [1, 1].into(),
+        ..world(&[
+            failed(err_404, "conv-1\n"),
+            failed(err_404, "conv-2\n"),
+            answered(READY),
+        ])
+    };
+    let end = run(&mut cleared, "Do the task.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&cleared), cleared.refusals.len()),
+        ("READY abc1234 build", vec!["agy", "agy", "claude"], 0)
+    );
+
+    let mut cap_503 = Fake {
+        agy: true,
+        ..world(&[failed(err_503, "conv-1\n"), answered(READY)])
+    };
+    let end = run(&mut cap_503, "Do the task.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&cap_503), cap_503.refusals.len()),
+        ("READY abc1234 build", vec!["agy", "agy"], 0)
+    );
+    assert!(
+        cap_503.said.iter().any(|line| line
+            == "  build session ended with an error of the server (503): it is tried again"),
+        "{:?}",
+        cap_503.said
+    );
+
+    let mut unknown = Fake {
+        agy: true,
+        ..world(&[
+            failed("AGY_ERROR: {\"status\":\"UNKNOWN\"}\n", "conv-1\n"),
+            answered(READY),
+        ])
+    };
+    let end = run(&mut unknown, "Do the task.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&unknown), unknown.refusals.len()),
+        ("READY abc1234 build", vec!["agy", "agy"], 0)
+    );
+    assert!(
+        unknown
+            .said
+            .iter()
+            .any(|line| line
+                == "  build session ended with an error of the server: it is tried again"),
+        "{:?}",
+        unknown.said
+    );
+
+    for (code, err) in [
+        (
+            401,
+            "AGY_ERROR: {\"short_error\":\"Error 401: Unauthorized\",\"error_code\":401}\n",
+        ),
+        (
+            403,
+            "AGY_ERROR: {\"short_error\":\"Error 403: Forbidden\",\"error_code\":403}\n",
+        ),
+    ] {
+        let mut refused = Fake {
+            agy: true,
+            ..world(&[failed(err, "conv-1\n"), answered(READY)])
+        };
+        let end = run(&mut refused, "Do the task.", "build");
+        assert_eq!(
+            (end.result.as_str(), bins(&refused), refused.refusals.len()),
+            ("READY abc1234 build", vec!["agy", "claude"], 1),
+            "code {code}"
+        );
+    }
+}
+
+#[test]
 fn a_gemini_cell_on_xhigh_runs_neon_on_xhigh() {
     let xhigh = prw_dev::reader::agy::cached(Some(
         r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
@@ -1584,16 +1718,28 @@ fn a_refusal_names_its_wait() {
     assert!(clock > now && clock.as_second() - now.as_second() <= 24 * 3600);
 
     assert!(Agy::refused(real) && Agy::refusal_line(real).starts_with("AGY_ERROR:"));
-    assert!(
-        Agy::refused("some noise\nAGY_ERROR: {\"status\":\"UNAVAILABLE\"}\n")
-            && Agy::refused("Please sign in to Antigravity first\n")
-    );
+    assert!(Agy::refused("Please sign in to Antigravity first\n"));
+    for refused_err in [
+        "AGY_ERROR: {\"short_error\":\"Error 401: Unauthorized\",\"error_code\":401}\n",
+        "AGY_ERROR: {\"short_error\":\"Error 403: Forbidden\",\"error_code\":403}\n",
+        "AGY_ERROR: {\"short_error\":\"Error 401: Unauthorized\"}\n",
+        "AGY_ERROR: {\"short_error\":\"FORBIDDEN (code 403): denied\"}\n",
+    ] {
+        assert!(Agy::refused(refused_err), "{refused_err}");
+    }
+    let err_404 = include_str!("../fixtures/agy-error-404-stderr.txt");
+    let err_503 = include_str!("../fixtures/agy-error-503-stderr.txt");
     for none in [
         "getaddrinfo ENOTFOUND api.example.com\n",
         "You've hit your usage limit · resets 9pm\n",
         "READY abc1234 build\n",
         "redesigning the cache\nauthentication cached\nblog in progress\n",
         "AGY_ERROR: {\"x\":1}\na\nb\nc\nd\ne\n",
+        "some noise\nAGY_ERROR: {\"status\":\"UNAVAILABLE\"}\n",
+        err_404,
+        err_503,
+        "AGY_ERROR: {\"short_error\":\"NOT_FOUND (code 404)\",\"error_code\":404,\"error_id\":\"42900403-429-403\"}\n",
+        "AGY_ERROR: {\"status\":\"UNKNOWN\"}\n",
     ] {
         assert!(!Agy::refused(none), "{none}");
     }
@@ -3039,18 +3185,34 @@ fn an_answer_with_a_result_line_is_not_cut_off_by_its_words() {
 
 #[test]
 fn a_session_that_waited_for_room_says_one_resume_line_and_the_watchdog_reads_both() {
-    use prw_dev::reader::hang;
-    let said = |w: &Fake, found: fn(&str) -> bool| w.said.iter().filter(|l| found(l)).count();
+    let said = |w: &Fake, pred: fn(&str) -> bool| w.said.iter().filter(|l| pred(l)).count();
     let mut waited = Fake {
         week_full_looks: 2,
         ..world(&[answered("READY groom\n")])
     };
     run(&mut waited, "Groom.", "groom");
-    assert_eq!(said(&waited, hang::room_wait), 1, "{:?}", waited.said);
-    assert_eq!(said(&waited, hang::room_again), 1, "{:?}", waited.said);
+    assert_eq!(
+        said(&waited, |l| l.contains(
+            "the Claude week is at 100 %: it waits for the reset"
+        )),
+        1,
+        "{:?}",
+        waited.said
+    );
+    assert_eq!(
+        said(&waited, |l| l.contains(prw_dev::session::ROOM_AGAIN)),
+        1,
+        "{:?}",
+        waited.said
+    );
     let mut free = world(&[answered(READY)]);
     run(&mut free, "Do it.", "build");
-    assert_eq!(said(&free, hang::room_again), 0, "{:?}", free.said);
+    assert_eq!(
+        said(&free, |l| l.contains(prw_dev::session::ROOM_AGAIN)),
+        0,
+        "{:?}",
+        free.said
+    );
 }
 
 #[test]

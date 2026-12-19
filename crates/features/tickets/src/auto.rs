@@ -1,9 +1,11 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use std::collections::HashMap;
+use std::sync::Arc;
 
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::table::Who;
+use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -11,13 +13,12 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::branches::Branches;
+use crate::buildstart::BuildStart;
 use crate::button::Button;
 use crate::children::Children;
 use crate::decision::Action;
-use crate::event::StepEvent;
 use crate::order::Needs;
-use crate::rules::auto::{NeedsIdle, Planned, Ready};
-use crate::steps::Steps;
+use crate::rules::auto::{NeedsIdle, Planned, Ready, FAILED_START_NOTE};
 use crate::ticket::Ticket;
 use crate::ticketclaims::TicketClaims;
 use crate::ticketrun::TicketRun;
@@ -26,6 +27,7 @@ use crate::{prs::TicketPrs, read};
 
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
 const DEFAULT_AT_ONCE: u64 = 1;
+const REFUSED: &str = "plan-refused";
 
 pub struct Auto<'a> {
     pub state_dir: &'a StateDir,
@@ -45,6 +47,11 @@ pub(crate) fn ordinal(n: usize) -> String {
 pub(crate) fn queued(place: usize, most: usize) -> Value {
     json!({"kind": "queued", "tone": "", "text": format!("Queued · {}", ordinal(place)),
         "title": format!("PR Watch plans it when a session is free (Sessions at once: {most})")})
+}
+
+pub(crate) fn refused(why: &str) -> Value {
+    json!({"kind": "waits", "tone": "", "text": format!("Plan by itself could not start it: {why}"),
+        "title": "PR Watch tries again at the next check"})
 }
 
 pub(crate) fn builds_by_itself(since: i64) -> String {
@@ -114,6 +121,17 @@ impl Auto<'_> {
             .is_ok_and(|found| found.is_empty())
     }
 
+    pub(crate) fn refusals(&self, conn: &Db) -> HashMap<String, String> {
+        if !self.switch("auto_plan") {
+            return HashMap::new();
+        }
+        keep::Keep::on(conn)
+            .notes(REFUSED)
+            .unwrap_or_default()
+            .into_iter()
+            .collect()
+    }
+
     pub fn queue(&self, conn: &Db, prs: &TicketPrs, data: &Value) -> Vec<String> {
         if !self.switch("auto_plan") || !data["failedAt"].is_null() {
             return Vec::new();
@@ -180,13 +198,21 @@ impl Auto<'_> {
                     Action::StartSession { key, .. } => {
                         match run.start_by(reg, conn, key, &Value::Null, Who::App, now) {
                             Ok(said) => {
+                                keep::Keep::on(conn)
+                                    .note_del(REFUSED, key)
+                                    .or_log("plan refused note");
                                 room -= 1;
                                 lines.push(format!("{key}: Plan by itself: {said}"));
                             }
                             Err(why) => {
                                 lines
                                     .push(format!("{key}: Plan by itself did not start it: {why}"));
-                                return lines;
+                                if why.whole_mac() {
+                                    return lines;
+                                }
+                                keep::Keep::on(conn)
+                                    .note_put(REFUSED, key, &why.to_string())
+                                    .or_log("plan refused note");
                             }
                         }
                     }
@@ -219,29 +245,45 @@ impl Auto<'_> {
         let claims = TicketClaims::read(conn);
         for ticket in ready {
             let key = ticket.key();
+            let failed_at = keep::Keep::on(conn)
+                .note_get(FAILED_START_NOTE, key)
+                .ok()
+                .flatten()
+                .and_then(|value| value.parse::<i64>().ok());
             let decision = Ready {
                 key,
                 held: claims.held(key),
+                failed_at,
+                now,
             }
             .decide();
             if decision.actions.is_empty() {
                 continue;
             }
-            let built = Steps::builds(run.state_dir, conn, key)
-                .and_then(|()| {
-                    ticket.advance(
-                        conn,
-                        reg,
-                        StepEvent::BuildIt,
-                        "Build by itself",
-                        Who::App,
-                        now,
-                    )
-                })
-                .and_then(|_| run.build_session(conn, key));
+            let shared = Arc::new(reg.clone());
+            let built = BuildStart {
+                run,
+                reg: &shared,
+                key,
+                who: Who::App,
+                version: &Value::Null,
+                why: "Build by itself",
+                now,
+            }
+            .start(conn);
             lines.push(match built {
-                Ok(said) => format!("{key}: Build by itself: {said}"),
-                Err(why) => format!("{key}: Build by itself did not build it: {why}"),
+                Ok(said) => {
+                    keep::Keep::on(conn)
+                        .note_del(FAILED_START_NOTE, key)
+                        .or_log("clear failed start note");
+                    format!("{key}: Build by itself: {said}")
+                }
+                Err(why) => {
+                    keep::Keep::on(conn)
+                        .note_put(FAILED_START_NOTE, key, &now.to_string())
+                        .or_log("keep failed start note");
+                    format!("{key}: Build by itself did not build it: {why}")
+                }
             });
         }
         lines

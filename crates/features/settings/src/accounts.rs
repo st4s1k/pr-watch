@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use prw_core::cli::login::Login;
 use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
@@ -41,7 +42,7 @@ impl<'a> Accounts<'a> {
     }
 
     pub fn answer(&self, sign_ins: &BTreeMap<String, Value>) -> Value {
-        let raw = ConfigFile::of(self.state_dir).read_or_empty();
+        let (stamp, raw) = ConfigFile::of(self.state_dir).read_or_empty_stamped();
         let note = self.programs.mac_name();
         let hosts: Vec<Value> = Settings::from(raw.clone())
             .hosts()
@@ -66,17 +67,8 @@ impl<'a> Accounts<'a> {
             })
             .collect();
         let net = Providers::new(self.state_dir);
-        let provider_row = |cli: Cli| match net.login_status_for(cli) {
-            LoginStatus::SignedIn(account, _) => {
-                json!({"signedIn": true, "why": "", "account": account, "signIn": null})
-            }
-            LoginStatus::SignedOut(why) => json!({
-                "signedIn": false,
-                "why": why,
-                "account": "",
-                "signIn": sign_ins.get(cli.word()),
-            }),
-        };
+        let provider_row =
+            |cli: Cli| Self::provider_row(&net.login_for(cli), sign_ins.get(cli.word()));
         let claude = provider_row(Cli::Claude);
         let agy = provider_row(Cli::Agy);
         let jira_site = raw["jira_site"]
@@ -91,6 +83,7 @@ impl<'a> Accounts<'a> {
         let token_saved = login.has_token;
         let jira_signed_in = self.board.signed_in();
         json!({
+            "stamp": stamp,
             "github": {
                 "hosts": hosts,
             },
@@ -105,6 +98,30 @@ impl<'a> Accounts<'a> {
                 "claude": claude,
                 "agy": agy,
             },
+        })
+    }
+
+    fn provider_row(login: &Login, sign_in: Option<&Value>) -> Value {
+        let no_answer = login
+            .no_answer
+            .as_ref()
+            .map(|miss| json!({"since": miss.since_time(), "why": miss.why}));
+        let (signed_in, why, account) = match &login.known {
+            Some(LoginStatus::SignedIn(account, _)) => (true, "", account.as_str()),
+            Some(LoginStatus::SignedOut(why)) => (false, why.as_str(), ""),
+            Some(LoginStatus::NoAnswer(_)) | None => (false, "", ""),
+        };
+        let sign_in = if no_answer.is_some() || signed_in {
+            None
+        } else {
+            sign_in
+        };
+        json!({
+            "signedIn": signed_in,
+            "why": why,
+            "account": account,
+            "signIn": sign_in,
+            "noAnswer": no_answer,
         })
     }
 

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use prw_cards::mergedlists::MergedLists;
 use prw_cards::mineband::MineBand;
@@ -7,7 +7,6 @@ use prw_cards::minegroups::MineGroups;
 use prw_cards::recent::Recent;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
-use prw_cards::Which;
 use prw_core::config::Settings;
 use prw_core::laststatus::LastStatus;
 use prw_core::log::OrLog;
@@ -19,12 +18,12 @@ use prw_store::power::Power;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
-use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::error::Read;
 use crate::errorslice::ErrorSlice;
+use crate::keepwrites::ServePut;
 use crate::parts::BackendParts;
 use crate::routes::Backend;
 use crate::runtime::AppRuntime;
@@ -32,23 +31,12 @@ use crate::runtime::AppRuntime;
 pub struct CardRoutes;
 
 impl CardRoutes {
-    fn failed(why: impl std::fmt::Display) -> (u16, Value) {
+    pub(crate) fn failed(why: impl std::fmt::Display) -> (u16, Value) {
         (500, json!({"error": "failed", "message": why.to_string()}))
     }
 
-    fn answered<E: std::fmt::Display>(read: Result<Value, E>) -> (u16, Value) {
+    pub(crate) fn answered<E: std::fmt::Display>(read: Result<Value, E>) -> (u16, Value) {
         read.map_or_else(Self::failed, |value| (200, value))
-    }
-
-    fn answered_map(read: Result<Option<Value>, Read>) -> (u16, Value) {
-        match read {
-            Ok(Some(found)) => (200, found),
-            Ok(None) => (
-                404,
-                json!({"ok": false, "message": "Nothing is kept for this PR."}),
-            ),
-            Err(why) => Self::failed(why),
-        }
     }
 
     pub fn status(runtime: &AppRuntime) -> (u16, Value) {
@@ -184,142 +172,6 @@ impl CardRoutes {
         Self::answered(read)
     }
 
-    pub fn history(
-        state_dir: &StateDir,
-        registry: &Registry,
-        parts: &dyn BackendParts,
-        runtime: Option<&AppRuntime>,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let open = ask
-            .get("open")
-            .is_some_and(|value| value == "1" || value == "true");
-        let now = clock::now();
-        let open_keys: HashSet<String> = Self::read_state(state_dir, registry, parts, runtime)
-            .ok()
-            .map(|(_, answer)| {
-                MineBand::window(&answer, now)["cards"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|card| card["key"].as_str().map(String::from))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let read = if open {
-            if let Some(rt) = runtime {
-                Self::read_history_live(state_dir, parts, rt, &open_keys, now)
-            } else {
-                Self::read_history(state_dir, parts, open, &open_keys, now)
-            }
-        } else {
-            Self::read_history(state_dir, parts, open, &open_keys, now)
-        };
-        Self::answered(read)
-    }
-
-    fn read_history_live(
-        state_dir: &StateDir,
-        parts: &dyn BackendParts,
-        rt: &AppRuntime,
-        open_keys: &HashSet<String>,
-        now: i64,
-    ) -> Result<Value, Read> {
-        let conn = prw_store::store::Store::open_read(&state_dir.db())?;
-        let round = prw_loop::Steps::new(state_dir).shown()["startedAt"]
-            .as_str()
-            .and_then(clock::parse)
-            .unwrap_or(0);
-        let hosts = Settings::of(state_dir).hosts();
-        let kept = prw_cards::historyfind::HistoryFind::kept(&conn);
-        let (found, changed) = match parts.host_or() {
-            Ok(account) => {
-                prw_cards::historyfind::HistoryFind::fetch_delta(kept, account, &hosts, round, now)
-            }
-            Err(_) => (kept, false),
-        };
-        let to_save = found.clone();
-        rt.write_blocking(move |w| {
-            if changed {
-                prw_cards::historyfind::HistoryFind::save(w, &to_save)?;
-            }
-            prw_cards::historylink::HistoryLink::sync_local(w, &to_save)
-        })
-        .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
-        if parts.board().signed_in() {
-            let missing = prw_cards::historylink::HistoryLink::missing_tickets(&conn)?;
-            if !missing.is_empty() {
-                let fills =
-                    prw_cards::historylink::HistoryLink::fetch_tickets(parts.board(), &missing);
-                if !fills.is_empty() {
-                    rt.write_blocking(move |w| {
-                        prw_cards::historylink::HistoryLink::apply_fills(w, &fills)
-                    })
-                    .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
-                }
-            }
-        }
-        let links = prw_cards::prlinks::PrLinks(&conn).all()?;
-        let read = prw_store::claimed::Claims(&conn).read();
-        Ok(prw_cards::historygroups::HistoryGroups::of(
-            &found,
-            &links,
-            read.as_ref(),
-            open_keys,
-            now,
-        ))
-    }
-
-    fn read_history(
-        state_dir: &StateDir,
-        parts: &dyn BackendParts,
-        open: bool,
-        open_keys: &HashSet<String>,
-        now: i64,
-    ) -> Result<Value, Read> {
-        let conn = prw_store::store::Store::open_read(&state_dir.db())?;
-        Self::read_history_on(state_dir, &conn, parts, open, open_keys, now)
-    }
-
-    fn read_history_on(
-        state_dir: &StateDir,
-        conn: &Db,
-        parts: &dyn BackendParts,
-        open: bool,
-        open_keys: &HashSet<String>,
-        now: i64,
-    ) -> Result<Value, Read> {
-        let round = prw_loop::Steps::new(state_dir).shown()["startedAt"]
-            .as_str()
-            .and_then(clock::parse)
-            .unwrap_or(0);
-        let hosts = Settings::of(state_dir).hosts();
-        let found = match parts.host_or() {
-            Ok(account) if open => prw_cards::historyfind::HistoryFind {
-                conn,
-                account,
-                hosts: &hosts,
-                round,
-                now,
-            }
-            .run(true)?,
-            _ => prw_cards::historyfind::HistoryFind::kept(conn),
-        };
-        if open {
-            let board = parts.board().signed_in().then(|| parts.board());
-            prw_cards::historylink::HistoryLink { conn, board }.run(&found)?;
-        }
-        let links = prw_cards::prlinks::PrLinks(conn).all()?;
-        let read = prw_store::claimed::Claims(conn).read();
-        Ok(prw_cards::historygroups::HistoryGroups::of(
-            &found,
-            &links,
-            read.as_ref(),
-            open_keys,
-            now,
-        ))
-    }
-
     pub fn recent(
         state_dir: &StateDir,
         registry: &Registry,
@@ -368,6 +220,8 @@ impl CardRoutes {
                     .map_err(Read::from)
             })
             .map(|mut answer| {
+                answer["manual"] =
+                    json!(Timing::read(state_dir).manual(clock::local_minutes(clock::now())));
                 let offered = prw_updates::Updates::of(
                     state_dir,
                     parts.git(),
@@ -414,13 +268,13 @@ impl CardRoutes {
 
     pub fn state_on(runtime: &AppRuntime, conn: &Db) -> Result<Value, Read> {
         let save_seen = |value: &str| {
-            let owned = value.to_string();
+            let seen = ServePut {
+                name: "providers_seen",
+                value: value.to_string(),
+            };
             runtime
-                .write_blocking(move |w| {
-                    prw_store::keep::Keep::on(w)
-                        .serve_put("providers_seen", &owned)
-                        .or_log("providers seen");
-                })
+                .write_blocking(seen)
+                .map(|kept| kept.or_log("providers seen"))
                 .or_log("providers seen");
         };
         let mut answer = Self::read_state_parts(
@@ -557,31 +411,19 @@ impl CardRoutes {
         save_seen: &dyn Fn(&str),
     ) -> Value {
         let net = prw_core::cli::providers::Providers::new(state_dir);
-        let signed: Vec<&str> = prw_core::cli::Cli::ALL
-            .into_iter()
-            .filter(|cli| net.login_state_for(*cli).is_none())
-            .map(prw_core::cli::Cli::word)
+        let standings = prw_core::cli::Cli::ALL.map(|cli| (cli, net.standing_for(cli)));
+        if standings
+            .iter()
+            .any(|(_, standing)| *standing == prw_core::cli::standing::Standing::Unknown)
+        {
+            return Value::Null;
+        }
+        let signed: Vec<&str> = standings
+            .iter()
+            .filter(|(_, standing)| standing.is_in())
+            .map(|(cli, _)| cli.word())
             .collect();
         Self::provider_note_for(state_dir, conn, &signed, save_seen)
-    }
-
-    fn persist_first_cli(state_dir: &StateDir, word: &str) {
-        let unset = Settings::of(state_dir)
-            .setting("sessions")
-            .get("cli")
-            .and_then(Value::as_str)
-            .and_then(prw_core::cli::Cli::parse)
-            .is_none();
-        if unset && prw_core::cli::Cli::parse(word).is_some() {
-            let saved = prw_settings::apply::Apply::of(state_dir).set(
-                "sessions.cli",
-                &json!(word),
-                "first signed-in provider",
-            );
-            if saved["ok"] != true {
-                Err::<(), _>(&saved).or_log("first signed-in provider");
-            }
-        }
     }
 
     pub(crate) fn provider_note_for(
@@ -602,7 +444,7 @@ impl CardRoutes {
                         if prw_core::cli::Cli::parse(first).is_some_and(|cli| {
                             cli != prw_core::cli::Cli::picked(&Settings::of(state_dir))
                         }) {
-                            Self::persist_first_cli(state_dir, first);
+                            prw_settings::apply::Apply::of(state_dir).persist_first_cli(first);
                         }
                     }
                     let note = json!({"seen": signed, "dismissed": signed.len() > 1});
@@ -621,7 +463,7 @@ impl CardRoutes {
                     .filter_map(Value::as_str)
                     .collect();
                 if let [first] = seen.as_slice() {
-                    Self::persist_first_cli(state_dir, first);
+                    prw_settings::apply::Apply::of(state_dir).persist_first_cli(first);
                 }
                 let new_cli = prw_core::cli::Cli::ALL
                     .into_iter()
@@ -647,100 +489,6 @@ impl CardRoutes {
                 answer.as_object_mut().map(|map| map.remove("status"));
             }
         }
-    }
-
-    pub fn reviewed(
-        state_dir: &StateDir,
-        registry: &Registry,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        Self::answered_map(Self::review_read(state_dir, registry, ask))
-    }
-
-    fn review_read(
-        state_dir: &StateDir,
-        registry: &Registry,
-        ask: &HashMap<String, String>,
-    ) -> Result<Option<Value>, Read> {
-        let number = ask
-            .get("number")
-            .and_then(|n| n.parse().ok())
-            .unwrap_or_default();
-        let key = ask
-            .get("repo")
-            .and_then(|repo| repo.parse().ok())
-            .map_or_else(|| PrKey::empty(number), |repo| PrKey::new(repo, number))
-            .to_string();
-        let conn = prw_store::store::Store::open_read(&state_dir.db())?;
-        prw_cards::Card::all_in(&conn, registry, state_dir)
-            .and_then(|cards| {
-                let card = cards.iter().find(|card| card.key == key);
-                card.map(|card| prw_cards::ReviewMap::new(card).json(&conn, &cards))
-                    .transpose()
-            })
-            .map_err(Read::from)
-    }
-
-    pub fn map(
-        state_dir: &StateDir,
-        registry: &Registry,
-        ask: &HashMap<String, String>,
-        which: Which,
-    ) -> (u16, Value) {
-        Self::answered_map(Self::map_read(state_dir, registry, ask, which))
-    }
-
-    pub fn stages(
-        state_dir: &StateDir,
-        registry: &Registry,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let map = if ask.contains_key("review") {
-            Self::review_read(state_dir, registry, ask)
-        } else {
-            Self::map_read(state_dir, registry, ask, Which::Pr)
-        };
-        let read =
-            map.map(|map| map.and_then(|map| prw_cards::Stages::of(&map, registry, clock::now())));
-        Self::answered_map(read)
-    }
-
-    fn map_read(
-        state_dir: &StateDir,
-        registry: &Registry,
-        ask: &HashMap<String, String>,
-        which: Which,
-    ) -> Result<Option<Value>, Read> {
-        let (key, which) = if let Some(ticket) = ask.get("ticket") {
-            (ticket.clone(), Which::Ticket)
-        } else {
-            let number = ask
-                .get("number")
-                .and_then(|n| n.parse().ok())
-                .unwrap_or_default();
-            let key = ask
-                .get("repo")
-                .and_then(|repo| repo.parse().ok())
-                .map_or_else(|| PrKey::empty(number), |repo| PrKey::new(repo, number))
-                .to_string();
-            (key, which)
-        };
-        let conn = prw_store::store::Store::open_read(&state_dir.db())?;
-        if let Some(story) = ask
-            .get("ticket")
-            .and_then(|ticket| (prw_tickets::StoryMap { story: ticket }).of(&conn))
-        {
-            return Ok(Some(story));
-        }
-        let stopped = matches!(which, Which::Ticket)
-            && prw_tickets::Button {
-                conn: &conn,
-                key: &key,
-            }
-            .stopped(state_dir, &prw_tickets::TicketPrs::read(&conn));
-        which
-            .map(&conn, registry, &key, stopped)
-            .map_err(Read::from)
     }
 }
 

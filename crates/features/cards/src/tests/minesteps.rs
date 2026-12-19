@@ -367,3 +367,43 @@ fn review_says_all_handled_when_every_finding_has_a_mark() {
         pair("done", "09:22 · all handled")
     );
 }
+
+fn fix_of(stored: &crate::stored::Stored) -> Value {
+    let steps = steps(&stored.shown());
+    step(&steps, "Fix").clone()
+}
+
+fn with_change(state: &[prw_pr::item::ItemEvent], said: &str) -> crate::stored::Stored {
+    let mut stored = crate::stored::Stored::new();
+    stored
+        .own_pr(&[prw_pr::pr::Pr::InReview], crate::stored::ready())
+        .item("change", "rename-column", state, said);
+    stored
+}
+
+#[test]
+fn fix_is_not_done_while_a_handed_change_is_open() {
+    let stored = with_change(&[], "");
+    let fix = fix_of(&stored);
+    assert_ne!(fix["state"], "done", "{fix}");
+    assert!(fix["fact"].as_str().unwrap().starts_with("0 of 1"), "{fix}");
+}
+
+#[test]
+fn fix_is_done_with_no_note_of_it_once_the_handed_change_is_done() {
+    use prw_pr::item::ItemEvent::MarkDone;
+    let stored = with_change(&[MarkDone], "renamed");
+    let fix = fix_of(&stored);
+    assert_eq!(fix["state"], "done", "{fix}");
+    assert_eq!(fix["fact"], "nothing to fix", "{fix}");
+}
+
+#[test]
+fn a_change_riding_an_open_finding_is_counted_once() {
+    let mut stored = with_change(&[], "");
+    stored
+        .item("finding", "f1", &[], "")
+        .ride("rename-column", "f1");
+    let fix = fix_of(&stored);
+    assert!(fix["fact"].as_str().unwrap().starts_with("0 of 1"), "{fix}");
+}

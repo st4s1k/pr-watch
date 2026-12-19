@@ -60,7 +60,7 @@ fn shut_down(name: &str) -> Harness<'static, App> {
 }
 
 fn uninstall(name: &str) -> Harness<'static, App> {
-    let mut harness = settings(name, Section::Github, vec2(1400.0, 900.0));
+    let mut harness = settings(name, Section::Accounts, vec2(1400.0, 900.0));
     click(&mut harness, "Uninstall PR Watch");
     harness
 }
@@ -279,10 +279,11 @@ fn buttons_keep_one_row_at_min_width() {
     one_row(&harness, &["Acknowledge all"]);
 
     let harness = settings("narrow-repos.json", Section::ReposRules, small);
-    one_row(
-        &harness,
-        &["Add repo\u{2026}", "+ Add group", "Undo last save"],
-    );
+    one_row(&harness, &["Add repo\u{2026}", "Undo last save"]);
+
+    let mut harness = settings("narrow-groups.json", Section::ReposRules, small);
+    click(&mut harness, "Groups & presets");
+    one_row(&harness, &["+ Add group"]);
 }
 
 #[test]

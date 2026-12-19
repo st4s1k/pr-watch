@@ -5,6 +5,7 @@ use crate::claimask::ClaimAskState;
 use crate::desk::{Desk, NoDesk};
 use crate::dialogs::Dialogs;
 use crate::did::DidView;
+use crate::folds::Folds;
 use crate::framelayout::FrameLayout;
 use crate::frames::Frames;
 use crate::heard::Heard;
@@ -396,6 +397,22 @@ impl App {
         self.focus_pane(Pane::Settings);
     }
 
+    pub fn open_setting_key(&mut self, key: &str) {
+        if let Some(target) = Section::resolve(key) {
+            if let Some(fold) = target.fold {
+                if let Some(table_key) = target.section.table_key() {
+                    let fold_key = if fold == "advanced" {
+                        Folds::advanced(table_key)
+                    } else {
+                        Folds::named(table_key, fold)
+                    };
+                    self.state.folds.keep(&fold_key, true);
+                }
+            }
+            self.open_setting(target.section);
+        }
+    }
+
     pub fn is_checking(&self) -> bool {
         self.my_prs.is_checking()
     }
@@ -574,6 +591,8 @@ impl App {
         if std::mem::take(&mut self.state.settings.github_tokens.saved) {
             self.state.welcome.read(&*self.prw);
         }
+        let shown = self.on_screen(Pane::Settings);
+        self.state.settings.opened(&*self.prw, shown);
         let mut refresh = false;
         if self.state.settings.poll(&*self.prw, now) {
             if let Some(accounts) = &self.state.settings.accounts {

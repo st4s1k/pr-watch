@@ -48,6 +48,10 @@ fn picking_a_reference(name: &str) -> (Harness<'static, App>, Arc<Mutex<Recorder
     harness.state_mut().state.settings.section = Section::ReposRules;
     harness.state_mut().focus_pane(Pane::Settings);
     harness.run_steps(8);
+    harness.get_by_label("Reference repos").scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_label("Reference repos").click();
+    harness.run_steps(4);
     harness.get_by_label("Add reference…").scroll_to_me();
     harness.run_steps(3);
     harness.get_by_label("Add reference…").click();

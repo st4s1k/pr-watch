@@ -981,3 +981,49 @@ fn support_bundle_hover_names_contents_and_asks_to_read_first() {
         "Support bundle tooltip should show {hover:?}"
     );
 }
+
+#[test]
+fn health_no_answer_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let background = |cli: &str, level: &str, text: &str, fix: &str| Check {
+        id: format!("background:{cli}"),
+        level: level.into(),
+        name: format!("Background reviews ({cli})"),
+        text: text.into(),
+        fix: fix.into(),
+        ..Default::default()
+    };
+    let checks = vec![
+        check("config", "green"),
+        background(
+            "Claude Code",
+            "amber",
+            "no answer since 11:39: Claude Code did not answer in 30 s",
+            "PR Watch looks again at its next check. Check again looks now.",
+        ),
+        background("Antigravity", "green", "ok", ""),
+    ];
+    for (palette, shade) in [
+        (&prw_ui::theme::SPRING_NIGHT, "dark"),
+        (&prw_ui::themes::LIGHT, "light"),
+    ] {
+        let calm = ErrorsAnswer::parse(r#"{"summary": {"open": 0, "worst": null}, "errors": []}"#)
+            .unwrap();
+        let (recorder, _) = Recorder::new(Ok(calm), vec![Ok(health(checks.clone()))]);
+        let layout = fresh(&format!("no-answer-picture-{shade}.json"));
+        let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
+            .with_size(egui::vec2(980.0, 470.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(recorder)));
+        harness.run_steps(3);
+        harness.state_mut().focus_pane(Pane::Errors);
+        harness.run_steps(6);
+        harness
+            .render()
+            .expect("draw Health")
+            .save(std::path::Path::new(&folder).join(format!("health-background-{shade}.png")))
+            .unwrap();
+    }
+}

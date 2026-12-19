@@ -209,21 +209,40 @@ fn a_lane_gone_is_a_problem_unless_you_stopped_it() {
     let mut stopped = gone();
     stopped.stopped = true;
     assert_eq!(lines(Facts::lanes_run, &stopped), none(), "STOPPED");
-    let with = |log: Vec<String>| Facts {
-        lines: log,
-        ..gone()
+    let with_stop = |log: Vec<String>, stop: prw_dev::standing::Stop, minutes: i64| {
+        let mut f = Facts {
+            lines: log,
+            ..gone()
+        };
+        let mut s = prw_dev::standing::Standing::new(
+            "tools",
+            "tools",
+            prw_dev::standing::Stage::Idle,
+            stamp(minutes).as_second(),
+        );
+        s.set_stop(stop, stamp(minutes).as_second());
+        f.standings.insert("standing-tools.json".into(), s);
+        f
     };
     assert_eq!(
         lines(
             Facts::lanes_run,
-            &with(vec![at(30, "[tools] the queue is empty")])
+            &with_stop(
+                vec![at(30, "[tools] the queue is empty")],
+                prw_dev::standing::Stop::EmptyQueue,
+                30,
+            )
         ),
         none()
     );
     assert_eq!(
         lines(
             Facts::lanes_run,
-            &with(vec![at(30, "[tools] stopped (STOP file)")])
+            &with_stop(
+                vec![at(30, "[tools] stopped (STOP file)")],
+                prw_dev::standing::Stop::ByYou,
+                30,
+            )
         ),
         none()
     );
@@ -233,23 +252,44 @@ fn a_lane_gone_is_a_problem_unless_you_stopped_it() {
         at(20, "queued: X (by hand)"),
     ];
     assert_eq!(
-        lines(Facts::lanes_run, &with(after.clone())),
+        lines(
+            Facts::lanes_run,
+            &with_stop(after.clone(), prw_dev::standing::Stop::ByYou, 40)
+        ),
         none(),
         "lines after the stop"
     );
+    let mut restarted = with_stop(
+        [
+            after,
+            vec![
+                at(10, "[tools] started: tools"),
+                at(10, "[tools] start: Y."),
+            ],
+        ]
+        .concat(),
+        prw_dev::standing::Stop::ByYou,
+        40,
+    );
+    restarted.standings.insert(
+        "standing-tools.json".into(),
+        prw_dev::standing::Standing::new(
+            "tools",
+            "tools",
+            prw_dev::standing::Stage::Build,
+            stamp(10).as_second(),
+        ),
+    );
     assert_eq!(
-        lines(
-            Facts::lanes_run,
-            &with([after, vec![at(10, "[tools] start: Y.")]].concat())
-        )
-        .len(),
+        lines(Facts::lanes_run, &restarted).len(),
         1,
         "started again, then gone"
     );
-    let failed = with(vec![at(
+    let failed = with_stop(
+        vec![at(30, "[tools] stopping: the loop failed in node (x)")],
+        prw_dev::standing::Stop::Error,
         30,
-        "[tools] stopping: the loop failed in node (x)",
-    )]);
+    );
     assert_eq!(
         lines(Facts::lanes_run, &failed),
         [format!(

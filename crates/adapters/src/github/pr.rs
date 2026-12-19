@@ -50,22 +50,20 @@ impl GithubPr<'_> {
             .write_graphql(self.repo, REPLY, &json!({"thread": thread, "body": body}))
     }
 
+    fn pages(&self, path: &str) -> Result<Vec<Value>, Error> {
+        let sep = if path.contains('?') { '&' } else { '?' };
+        let paged = format!("{path}{sep}per_page=100");
+        self.github
+            .api
+            .pages(&self.repo.host, &paged, LIMIT)
+            .map_err(Error::from_failed)
+    }
+
     pub(super) fn commits(&self) -> Result<Vec<CommitAuthor>, Error> {
-        let path = format!(
-            "repos/{}/pulls/{}/commits?per_page=100",
-            self.repo.repo, self.number
-        );
-        let listed: Value =
-            serde_json::from_str(&self.github.read(self.repo, &path)?).map_err(|why| {
-                Error::Json {
-                    step: "the commit list is not read",
-                    why,
-                }
-            })?;
+        let path = format!("repos/{}/pulls/{}/commits", self.repo.repo, self.number);
+        let listed = self.pages(&path)?;
         Ok(listed
-            .as_array()
-            .into_iter()
-            .flatten()
+            .iter()
             .map(|commit| CommitAuthor {
                 login: commit["author"]["login"]
                     .as_str()
@@ -109,29 +107,40 @@ impl GithubPr<'_> {
         self.view(ViewAnswer::REQUESTS).ok()
     }
 
-    pub(super) fn ended(&self) -> bool {
-        matches!(self.state(), PrState::Merged { .. } | PrState::Closed)
+    pub(super) fn ended(&self) -> Result<bool, Error> {
+        let pr = self.view(ViewAnswer::STATE)?;
+        Ok(matches!(
+            StateAnswer::parse(&pr),
+            PrState::Merged { .. } | PrState::Closed
+        ))
     }
 
     pub(super) fn comment_once(&self, body: &str) -> Wrote {
-        if self.ended() || self.said_already(body) {
-            return Wrote::Already;
+        match self.ended() {
+            Ok(true) => return Wrote::Already,
+            Ok(false) => {}
+            Err(why) => return Wrote::Unreached(Why(why.to_string())),
+        }
+        match self.said_already(body) {
+            Ok(true) => return Wrote::Already,
+            Ok(false) => {}
+            Err(why) => return Wrote::Unreached(Why(why.to_string())),
         }
         self.comment(body)
     }
 
-    fn said_already(&self, body: &str) -> bool {
+    fn said_already(&self, body: &str) -> Result<bool, Error> {
         let Some(me) = self.repo.me.as_ref() else {
-            return false;
+            return Ok(false);
         };
-        let found = self.posted().unwrap_or_default();
-        found.comments.iter().any(|one| {
+        let found = self.posted()?;
+        Ok(found.comments.iter().any(|one| {
             one.by
                 .as_deref()
                 .and_then(|raw| raw.parse::<GitLogin>().ok())
                 .is_some_and(|login| login.eq_ignore_ascii_case(me))
                 && one.body.trim() == body.trim()
-        })
+        }))
     }
 
     pub(super) fn approve(&self, head: &CommitSha) -> Wrote {
@@ -379,8 +388,8 @@ impl GithubPr<'_> {
     }
 
     fn reviews_out(&self) -> Result<String, Error> {
-        let path = format!("{}?per_page=100", self.reviews_path());
-        self.github.read(self.repo, &path)
+        let listed = self.pages(&self.reviews_path())?;
+        Ok(Value::Array(listed).to_string())
     }
 
     pub(super) fn posted(&self) -> Result<Posted, Error> {
@@ -466,27 +475,20 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn conversation(&self) -> Result<Vec<HostComment>, Error> {
-        let path = format!(
-            "repos/{}/issues/{}/comments?per_page=100",
-            self.repo.repo, self.number
-        );
-        let out = self.github.read(self.repo, &path)?;
+        let path = format!("repos/{}/issues/{}/comments", self.repo.repo, self.number);
+        let out = Value::Array(self.pages(&path)?).to_string();
         CommentList::read(&out).map_err(|_| Error::NotJson)
     }
 
     pub(super) fn line_comments(&self) -> Result<Vec<LineComment>, Error> {
         let path = format!("repos/{}/pulls/{}/comments", self.repo.repo, self.number);
-        let out = self.github.read(self.repo, &path)?;
+        let out = Value::Array(self.pages(&path)?).to_string();
         LineList::read(&out).map_err(|_| Error::NotJson)
     }
 
     pub(super) fn files(&self) -> Result<Vec<String>, Error> {
         let path = format!("repos/{}/pulls/{}/files", self.repo.repo, self.number);
-        let out = self.github.read(self.repo, &path)?;
-        let listed: Vec<Value> = serde_json::from_str(&out).map_err(|why| Error::Garbled {
-            what: "GitHub's PR files".into(),
-            why,
-        })?;
+        let listed = self.pages(&path)?;
         Ok(listed
             .iter()
             .filter_map(|one| one["filename"].as_str().map(String::from))

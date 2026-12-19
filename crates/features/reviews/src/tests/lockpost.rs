@@ -48,6 +48,18 @@ impl World {
         self
     }
 
+    fn closed(&mut self) {
+        self.host.expect_facts().returning(|_, _| {
+            Ok(prw_core::githost::Facts {
+                open: false,
+                head: "a000301".parse().unwrap(),
+                author: "ann".parse().unwrap(),
+                base: "main".into(),
+                default_branch: "main".into(),
+            })
+        });
+    }
+
     fn lock(&self) -> Option<Lock> {
         Lock::get(&self.conn, KEY).unwrap()
     }
@@ -133,6 +145,7 @@ fn a_lock_post_github_may_have_taken_keeps_its_row_to_look_for_later() {
 #[test]
 fn a_lock_that_is_active_is_edited_to_its_end_and_dismissed_once() {
     let mut w = World::new().with_lock("9001");
+    w.closed();
     w.host.expect_review_off().returning(|_, _, _| false);
     w.host
         .expect_edit_review()
@@ -156,7 +169,7 @@ fn a_lock_that_is_active_is_edited_to_its_end_and_dismissed_once() {
             &repo(),
             &pr(),
             NOW,
-            Off::Early(StopCause::Unknown),
+            &Off::Early(StopCause::Unknown),
         )
     })
     .unwrap();
@@ -168,7 +181,11 @@ fn a_lock_already_off_is_dropped_and_nothing_is_written() {
     let mut w = World::new().with_lock("9001");
     w.host.expect_review_off().returning(|_, _, _| true);
     let lock = w.lock().unwrap();
-    w.run(|post, conn| post.take_off(&lock, conn, &repo(), &pr(), NOW, Off::Reviewed(None)))
+    let off = Off::Reviewed {
+        no_approval: None,
+        ask: crate::claim::EndAsk::default(),
+    };
+    w.run(|post, conn| post.take_off(&lock, conn, &repo(), &pr(), NOW, &off))
         .unwrap();
     assert!(w.lock().is_none());
 }
@@ -185,7 +202,7 @@ fn a_lock_with_no_id_and_no_review_of_it_on_the_pr_is_dropped_and_nothing_is_dis
             &repo(),
             &pr(),
             NOW,
-            Off::Early(StopCause::Unknown),
+            &Off::Early(StopCause::Unknown),
         )
     })
     .unwrap();
@@ -195,6 +212,7 @@ fn a_lock_with_no_id_and_no_review_of_it_on_the_pr_is_dropped_and_nothing_is_dis
 #[test]
 fn a_lock_post_that_timed_out_but_landed_is_found_and_taken_off() {
     let mut w = World::new().with_lock("");
+    w.closed();
     w.host.expect_reviews().returning(|_, _| {
         let lock = |id: u64, login: &str| HostReview {
             id,
@@ -225,7 +243,7 @@ fn a_lock_post_that_timed_out_but_landed_is_found_and_taken_off() {
             &repo(),
             &pr(),
             NOW,
-            Off::Early(StopCause::Unknown),
+            &Off::Early(StopCause::Unknown),
         )
     })
     .unwrap();

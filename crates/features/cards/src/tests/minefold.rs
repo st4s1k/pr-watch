@@ -300,7 +300,7 @@ fn claimed_pr_names_session_and_hides_acts() {
         json!({
             "ci": {"state": "red", "failing": [{"name": "test", "required": true, "run": true}]},
             "behindMain": {"main": "3 commits", "behind": 3, "conflicts": true, "onMain": true},
-            "handed": [{"id": "h1", "what": "Rename it", "by": "ORD-734-orders", "at": "2026-11-02T09:30:00Z"}],
+            "handed": [{"id": "h1", "open": true, "what": "Rename it", "by": "ORD-734-orders", "at": "2026-11-02T09:30:00Z"}],
             "thread": {"tell": told_session()},
             "ticketClaim": claim,
         }),

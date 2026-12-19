@@ -4,6 +4,7 @@ use std::thread::JoinHandle;
 
 use prw_core::log;
 use prw_store::store::{Db, Store};
+use prw_store::DbChange;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use tokio::sync::{mpsc, oneshot};
@@ -20,29 +21,23 @@ pub struct WriteHandle {
 }
 
 impl WriteHandle {
-    pub async fn write<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> Result<T, Write> {
+    fn boxed<C: DbChange>(change: C) -> (Job, oneshot::Receiver<C::Answer>) {
         let (reply_tx, reply_rx) = oneshot::channel();
-        let boxed: Job = Box::new(move |db| {
-            let _ = reply_tx.send(job(db));
+        let job: Job = Box::new(move |db| {
+            let _ = reply_tx.send(change.apply(db));
         });
-        self.sender.send(boxed).await.map_err(|_| Write::Stopped)?;
+        (job, reply_rx)
+    }
+
+    pub async fn write<C: DbChange>(&self, change: C) -> Result<C::Answer, Write> {
+        let (job, reply_rx) = Self::boxed(change);
+        self.sender.send(job).await.map_err(|_| Write::Stopped)?;
         reply_rx.await.map_err(|_| Write::Dropped)
     }
 
-    pub fn write_blocking<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> Result<T, Write> {
-        let (reply_tx, reply_rx) = oneshot::channel();
-        let boxed: Job = Box::new(move |db| {
-            let _ = reply_tx.send(job(db));
-        });
-        self.sender
-            .blocking_send(boxed)
-            .map_err(|_| Write::Stopped)?;
+    pub fn write_blocking<C: DbChange>(&self, change: C) -> Result<C::Answer, Write> {
+        let (job, reply_rx) = Self::boxed(change);
+        self.sender.blocking_send(job).map_err(|_| Write::Stopped)?;
         reply_rx.blocking_recv().map_err(|_| Write::Dropped)
     }
 }
@@ -116,18 +111,12 @@ impl DbWriter {
         }
     }
 
-    pub async fn write<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> Result<T, Write> {
-        self.handle()?.write(job).await
+    pub async fn write<C: DbChange>(&self, change: C) -> Result<C::Answer, Write> {
+        self.handle()?.write(change).await
     }
 
-    pub fn write_blocking<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> Result<T, Write> {
-        self.handle()?.write_blocking(job)
+    pub fn write_blocking<C: DbChange>(&self, change: C) -> Result<C::Answer, Write> {
+        self.handle()?.write_blocking(change)
     }
 }
 

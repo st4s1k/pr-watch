@@ -1,4 +1,5 @@
 use super::*;
+use crate::lock::Lock;
 use crate::runs::Runs;
 use prw_core::session::Kind;
 use prw_store::door::Call;
@@ -148,40 +149,125 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
     assert_eq!(runs[0]["tone"], "red", "{runs:?}");
 }
 
+impl World {
+    fn ctx_at<'a>(&'a mut self, state_dir: &'a StateDir, now: i64) -> Ctx<'a> {
+        Ctx {
+            conn: &mut self.conn,
+            state_dir,
+            reg: &self.reg,
+            now,
+            auto_work: prw_store::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_store::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+        }
+    }
+
+    fn settle_at(&mut self, now: i64) {
+        let state_dir = StateDir::new(&self.dir);
+        let mut ctx = self.ctx_at(&state_dir, now);
+        Act::settle(
+            &mut ctx,
+            &state_dir,
+            &prw_core::sessions::MockSessions::new(),
+            &prw_core::programs::MockPrograms::new(),
+            &prw_core::cli::provider::MockProvider::new(),
+            &prw_core::notifier::MockNotifier::new(),
+        )
+        .unwrap();
+    }
+
+    fn move_pass(&mut self, event: PassEvent, who: Who) {
+        let state_dir = StateDir::new(&self.dir);
+        let mut ctx = self.ctx_at(&state_dir, BEGAN + 30);
+        ReviewPass::of(PR_KEY)
+            .advance(&mut ctx, event, who)
+            .unwrap();
+    }
+
+    fn ended_head(&mut self) -> Option<String> {
+        let state_dir = StateDir::new(&self.dir);
+        let ctx = self.ctx_at(&state_dir, BEGAN);
+        ReviewPass::of(PR_KEY).ended_head(&ctx).unwrap()
+    }
+
+    fn runs(&self) -> Vec<serde_json::Value> {
+        Runs::list(&self.conn, PR_KEY).unwrap()
+    }
+}
+
 #[test]
-fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
-    let mut w = World::new("worked");
+fn a_review_pass_whose_session_died_after_working_is_tried_again_not_ended_done() {
+    let mut w = World::new("died");
     w.setup_running_pass(BEGAN + 30);
+    w.settle_at(BEGAN + 60);
+
+    assert_eq!(Pass::kept(&w.conn, PR_KEY).unwrap(), Some(Pass::Queued));
+    assert_eq!(w.last_pass_move(), ("queue".to_string(), "app".to_string()));
+    assert_eq!(w.ended_head(), None);
+    let runs = w.runs();
+    assert_eq!(runs.len(), 1, "{runs:?}");
+    assert_eq!(runs[0]["outcome"], "stopped", "{runs:?}");
+    assert_eq!(runs[0]["tone"], "red", "{runs:?}");
+}
+
+#[test]
+fn a_review_pass_that_dies_twice_stops_and_shows_why() {
+    let mut w = World::new("died-twice");
+    w.setup_running_pass(BEGAN + 30);
+    w.settle_at(BEGAN + 60);
+    w.move_pass(PassEvent::Start, Who::App);
     let state_dir = StateDir::new(&w.dir);
-    let mut ctx = Ctx {
-        conn: &mut w.conn,
-        state_dir: &state_dir,
-        reg: &w.reg,
-        now: BEGAN + 60,
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-    };
-    Act::settle(
-        &mut ctx,
-        &state_dir,
-        &prw_core::sessions::MockSessions::new(),
-        &prw_core::programs::MockPrograms::new(),
-        &prw_core::cli::provider::MockProvider::new(),
-        &prw_core::notifier::MockNotifier::new(),
-    )
-    .unwrap();
+    let mut ctx = w.ctx_at(&state_dir, BEGAN + 70);
+    ReviewPass::of(PR_KEY)
+        .started(&mut ctx, SESSION_ID, false)
+        .unwrap();
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                &format!(
+                    "UPDATE sessions SET state = 'ended', event_at = {} WHERE id = '{SESSION_ID}'",
+                    BEGAN + 80
+                ),
+                [],
+            )
+        })
+        .unwrap();
+    w.settle_at(BEGAN + 90);
 
     assert_eq!(Pass::kept(&w.conn, PR_KEY).unwrap(), Some(Pass::Ended));
-    assert_eq!(
-        w.last_pass_move(),
-        ("done".to_string(), format!("session:{SESSION_ID}"))
+    assert_eq!(w.last_pass_move(), ("hung".to_string(), "app".to_string()));
+    let runs = w.runs();
+    assert_eq!(runs.len(), 2, "{runs:?}");
+    assert!(
+        runs.iter().all(|run| run["outcome"] == "stopped"
+            && run["why"]
+                .as_str()
+                .is_some_and(|why| why.contains("PR Watch quit"))),
+        "{runs:?}"
     );
+}
+
+#[test]
+fn a_session_that_ended_after_its_own_end_command_is_left_alone() {
+    for (event, after) in [
+        (PassEvent::End, Pass::Ending),
+        (PassEvent::Done, Pass::Ended),
+    ] {
+        let mut w = World::new("own-end");
+        w.setup_running_pass(BEGAN + 30);
+        w.move_pass(event, Who::Session(SESSION_ID));
+        let before = w.last_pass_move();
+        w.settle_at(BEGAN + 31);
+
+        assert_eq!(Pass::kept(&w.conn, PR_KEY).unwrap(), Some(after));
+        assert_eq!(w.last_pass_move(), before);
+        assert!(w.runs().is_empty(), "{:?}", w.runs());
+    }
 }
 
 #[test]

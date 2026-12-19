@@ -142,7 +142,7 @@ impl Screen {
             .in_view(),
             Screen::pane(
                 "Settings",
-                &[("ReposSection::repo", ROWS), ("RulesSection::row", ROWS)],
+                &[("ReposSection::repo", ROWS)],
                 settings,
                 |app| {
                     only(app, Pane::Settings);

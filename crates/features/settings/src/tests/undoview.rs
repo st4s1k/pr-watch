@@ -11,7 +11,7 @@ fn each_line_names_the_setting_and_words_its_values_in_settings_units() {
     let list = UndoView::view(&preview);
     let rows = list["rows"].as_array().unwrap();
     let line = |key: &str| rows.iter().find(|r| r["key"] == key).unwrap().clone();
-    assert_eq!(line("check_interval")["section"], "Checking");
+    assert_eq!(line("check_interval")["section"], "General");
     assert_eq!(line("check_interval")["label"], "Check PRs every");
     assert_eq!(line("check_interval")["what"], "15 min → 5 min");
     assert_eq!(line("check_interval2")["what"], "on → off");
@@ -21,10 +21,7 @@ fn each_line_names_the_setting_and_words_its_values_in_settings_units() {
         "Jira moves · Start · status"
     );
     assert_eq!(list["at"], "2026-11-05 14:32:00");
-    assert_eq!(
-        rows[0]["section"], "Checking",
-        "Settings' order of sections"
-    );
+    assert_eq!(rows[0]["section"], "General", "Settings' order of sections");
 }
 
 #[test]

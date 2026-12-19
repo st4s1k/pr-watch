@@ -402,6 +402,81 @@ fn resume_after_stop_on_moved_head_starts_a_fresh_pass() {
     assert_eq!(state(&mut w).as_deref(), Some("running"));
 }
 
+fn moved_head_resume_starts_a_full_pass_by_hand(name: &str, auto_review_on: bool) {
+    let mut w = World::new(name);
+    setup_stopped(&mut w);
+    w.picture(&Picture {
+        key: KEY.into(),
+        head: "def4560".parse().ok(),
+        ..Picture::default()
+    });
+    if !auto_review_on {
+        w.ctx(|state_dir, _, _, ctx| {
+            PrAutoSet {
+                key: KEY,
+                author: "",
+                mine: false,
+            }
+            .set(ctx, state_dir, false)
+            .unwrap();
+        });
+    }
+    w.sessions
+        .expect_start()
+        .withf(|_, _, _, command| !command.iter().any(|arg| arg == "--resume"))
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let said = pressed(&mut w, "resume");
+    assert!(said.ok, "{}", said.message);
+    assert!(
+        said.message.ends_with(": head moved, started a new pass"),
+        "{}",
+        said.message
+    );
+    assert_eq!(state(&mut w).as_deref(), Some("running"));
+    w.ctx(|_, _, _, ctx| {
+        assert!(ReviewPass::of(KEY).by_hand(ctx).unwrap());
+    });
+}
+
+#[test]
+fn resume_after_a_push_starts_a_full_pass_by_hand_with_auto_review_off() {
+    moved_head_resume_starts_a_full_pass_by_hand("resume-moved-auto-off", false);
+}
+
+#[test]
+fn resume_after_a_push_starts_a_full_pass_by_hand_with_auto_review_on() {
+    moved_head_resume_starts_a_full_pass_by_hand("resume-moved-auto-on", true);
+}
+
+#[test]
+fn a_resume_that_fails_to_start_leaves_the_stop_as_it_was() {
+    let mut w = World::new("resume-stopped-err-stops");
+    setup_stopped(&mut w);
+    let head = w.ctx(|_, _, _, ctx| ctx.picture(KEY).unwrap().head_str().to_string());
+    let note = keep::Keep::on(&w.conn)
+        .note_get(REVIEW_STOPPED, KEY)
+        .unwrap();
+    assert!(note.is_some());
+    w.sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Err(prw_core::session::StartError::EndedAtOnce("boom".into())));
+    let failed = pressed(&mut w, "resume");
+    assert!(!failed.ok, "{}", failed.message);
+    assert_eq!(state(&mut w).as_deref(), Some("ended"));
+    assert_eq!(
+        keep::Keep::on(&w.conn)
+            .note_get(REVIEW_STOPPED, KEY)
+            .unwrap(),
+        note
+    );
+    w.ctx(|_, _, _, ctx| {
+        assert!(crate::stops::Stops::waits(ctx.conn, KEY, &head).unwrap());
+        assert!(Entry::get(ctx.conn, KEY).unwrap().is_none());
+    });
+}
+
 #[test]
 fn resume_after_stop_asks_when_claimed_and_goes_on_with_force() {
     let mut w = World::new("resume-stopped-claimed");

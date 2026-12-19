@@ -58,6 +58,16 @@ fn press(harness: &mut Harness<'static, App>, name: &str) {
     harness.run_steps(4);
 }
 
+fn click_waiting_prs(harness: &mut Harness<'static, App>) {
+    let name = "Show waiting PRs when you start Claude";
+    harness
+        .get_by_role_and_label(Role::CheckBox, name)
+        .scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_role_and_label(Role::CheckBox, name).click();
+    harness.run_steps(4);
+}
+
 fn toggled(
     harness: &Harness<'static, App>,
     name: &str,
@@ -71,7 +81,8 @@ fn toggled(
 #[test]
 fn claude_code_lists_its_three_switches_each_with_the_line_prw_says() {
     let (prw, seen) = Watching::new();
-    let harness = settings_window("tools-claude.json", Section::Claude, prw);
+    let mut harness = settings_window("tools-claude.json", Section::Claude, prw);
+    press(&mut harness, "Skills & hooks");
     assert_eq!(reads(&seen, "/api/settings/ai-provider"), 1);
     assert!(has(&harness, "Installed as your copy: your edits stay."));
     assert!(has(&harness, "Off."));
@@ -98,10 +109,8 @@ fn a_claude_switch_sends_which_and_on_and_shows_what_prw_did_and_the_list_after_
         )],
     );
     let mut harness = settings_window("tools-claude-switch.json", Section::Claude, prw);
-    harness
-        .get_by_role_and_label(Role::CheckBox, "Show waiting PRs when you start Claude")
-        .click();
-    harness.run_steps(4);
+    press(&mut harness, "Skills & hooks");
+    click_waiting_prs(&mut harness);
     assert_eq!(
         posts(&seen),
         [(
@@ -124,10 +133,8 @@ fn a_refused_claude_switch_says_why_under_it() {
         vec![refused("~/.claude/settings.json does not read")],
     );
     let mut harness = settings_window("tools-claude-refused.json", Section::Claude, prw);
-    harness
-        .get_by_role_and_label(Role::CheckBox, "Show waiting PRs when you start Claude")
-        .click();
-    harness.run_steps(4);
+    press(&mut harness, "Skills & hooks");
+    click_waiting_prs(&mut harness);
     assert!(has(&harness, "~/.claude/settings.json does not read"));
 }
 
@@ -135,6 +142,7 @@ fn a_refused_claude_switch_says_why_under_it() {
 fn how_it_works_reads_the_skill_as_it_opens_and_again_for_another_one_picked() {
     let (prw, seen) = Watching::new();
     let mut harness = settings_window("tools-claude-how.json", Section::Claude, prw);
+    press(&mut harness, "Skills & hooks");
     assert_eq!(
         reads(&seen, "/api/settings/ai-provider/how"),
         0,
@@ -170,6 +178,7 @@ fn how_it_works_reads_the_skill_as_it_opens_and_again_for_another_one_picked() {
 fn open_skill_md_asks_prw_to_show_the_file_of_the_skill_on_screen() {
     let (prw, seen) = Watching::new();
     let mut harness = settings_window("tools-claude-reveal.json", Section::Claude, prw);
+    press(&mut harness, "Skills & hooks");
     press_nth(&mut harness, "How it works", 0);
     harness.run_steps(2);
     press(&mut harness, "Open SKILL.md");
@@ -185,8 +194,7 @@ fn open_skill_md_asks_prw_to_show_the_file_of_the_skill_on_screen() {
 #[test]
 fn your_instructions_list_where_what_and_a_gone_one_in_red_with_its_reason() {
     let (prw, _) = Watching::new();
-    let mut harness = settings_window("tools-instructions.json", Section::Claude, prw);
-    open_advanced(&mut harness);
+    let harness = settings_window("tools-instructions.json", Section::Claude, prw);
     harness.get_by_label("Be brief and kind.");
     harness.get_by_label("~/Notes/coding-rules.md");
     assert_eq!(harness.get_all_by_label("Edit").count(), 2);
@@ -199,7 +207,6 @@ fn your_instructions_list_where_what_and_a_gone_one_in_red_with_its_reason() {
 fn an_instruction_is_edited_in_its_row_and_saved_with_its_id_place_and_value() {
     let (prw, seen) = Watching::new();
     let mut harness = settings_window("tools-instruction-edit.json", Section::Claude, prw);
-    open_advanced(&mut harness);
     press_nth(&mut harness, "Edit", 1);
     let file = harness.get_by_role_and_label(Role::TextInput, "File");
     file.click();
@@ -224,7 +231,6 @@ fn a_refused_instruction_keeps_its_editor_open_and_says_why() {
         vec![refused("No file at ~/nope.md")],
     );
     let mut harness = settings_window("tools-instruction-refused.json", Section::Claude, prw);
-    open_advanced(&mut harness);
     press(&mut harness, "Add a file");
     let file = harness.get_by_role_and_label(Role::TextInput, "File");
     file.click();
@@ -239,7 +245,6 @@ fn a_refused_instruction_keeps_its_editor_open_and_says_why() {
 fn removing_an_instruction_asks_first_and_cancel_sends_nothing() {
     let (prw, seen) = Watching::new();
     let mut harness = settings_window("tools-instruction-remove.json", Section::Claude, prw);
-    open_advanced(&mut harness);
     press_nth(&mut harness, "Remove", 0);
     assert!(has(&harness, "Remove for good"));
     press(&mut harness, "Cancel");
@@ -267,9 +272,9 @@ fn permission_rules_show_the_rule_and_add_them_for_me_says_what_it_did() {
     let mut harness = settings_window("tools-rules.json", Section::Claude, prw);
     assert!(
         harness.query_by_label("Add them for me").is_none(),
-        "it stands under Advanced, closed at first"
+        "it stands under Skills & hooks, closed at first"
     );
-    open_advanced(&mut harness);
+    press(&mut harness, "Skills & hooks");
     harness.get_by_label("\"Bash(/Applications/PR Watch.app/Contents/MacOS/prw:*)\"");
     press(&mut harness, "Add them for me");
     assert_eq!(
@@ -330,9 +335,10 @@ fn open_advanced(harness: &mut Harness<'static, App>) {
 #[test]
 fn the_jira_moves_list_the_statuses_read_and_the_line_says_when() {
     let (prw, seen) = Watching::new();
-    let harness = settings_window("tools-statuses.json", Section::Tickets, prw);
+    let mut harness = settings_window("tools-statuses.json", Section::Tickets, prw);
     assert_eq!(reads(&seen, "/api/tickets/jiramoves"), 1);
-    assert!(has(&harness, "Jira moves"));
+    assert!(has(&harness, JIRA_MOVES_FOLD));
+    press(&mut harness, JIRA_MOVES_FOLD);
     assert!(has(&harness, "Open groups up to"));
     assert!(has(
         &harness,
@@ -353,6 +359,7 @@ fn the_jira_moves_list_the_statuses_read_and_the_line_says_when() {
 fn a_status_pick_saves_its_key_with_the_name_and_read_again_asks_jira_and_reads_the_lists_again() {
     let (prw, seen) = Watching::new();
     let mut harness = settings_window("tools-statuses-again.json", Section::Tickets, prw);
+    press(&mut harness, JIRA_MOVES_FOLD);
     let before = seen.lock().unwrap().fields;
     press(&mut harness, "Read again");
     assert_eq!(
@@ -390,7 +397,8 @@ fn a_failed_read_of_jira_says_why_in_red() {
             world
         });
     let prw = prw.tool_read_answers("/api/tickets/jiramoves", vec![done(failed.unwrap())]);
-    let harness = settings_window("tools-statuses-failed.json", Section::Tickets, prw);
+    let mut harness = settings_window("tools-statuses-failed.json", Section::Tickets, prw);
+    press(&mut harness, JIRA_MOVES_FOLD);
     assert!(has(
         &harness,
         "The read from Jira failed: 401. The lists keep the last read."
@@ -515,8 +523,11 @@ fn narrow_tickets(name: &str) -> Harness<'static, App> {
     harness.state_mut().state.settings.section = Section::Tickets;
     harness.state_mut().focus_pane(Pane::Settings);
     harness.run_steps(8);
+    press(&mut harness, JIRA_MOVES_FOLD);
     harness
 }
+
+const JIRA_MOVES_FOLD: &str = "Jira moves · 5 steps";
 
 #[cfg(feature = "plus")]
 #[test]
@@ -569,7 +580,7 @@ fn jira_moves_table_picture() {
         return;
     };
     let mut harness = narrow_tickets("tools-jira-moves-picture.json");
-    harness.get_by_label("Jira moves").scroll_to_me();
+    harness.get_by_label(JIRA_MOVES_FOLD).scroll_to_me();
     harness.run_steps(4);
     let image = harness.render().expect("draw the window");
     let folder = std::path::Path::new(&folder);
@@ -615,6 +626,7 @@ fn ai_provider_renders_rules_above_skill_switches() {
     let mut harness = settings_window("tools-ai-order.json", Section::Claude, prw);
     harness.state_mut().state.settings.accounts = Some(accounts_with(true, true));
     harness.run_steps(4);
+    press(&mut harness, "Skills & hooks");
     let rules_top = harness.get_by_label("Rules").rect().top();
     let skills_top = harness
         .get_by_role_and_label(Role::Label, "Review skills")

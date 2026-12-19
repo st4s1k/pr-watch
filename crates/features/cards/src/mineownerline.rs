@@ -44,7 +44,9 @@ impl<'a> OwnerLine<'a> {
             |who: &str| json!({"kind": "session", "text": who}),
         );
         let at = || said(&owner["at"], self.now);
-        let stuck = || format!("Stuck {} min: ", minutes_since(&owner["since"], self.now));
+        let stuck = || {
+            minutes_since(&owner["since"], self.now).map(|minutes| format!("Stuck {minutes} min: "))
+        };
         Some(match text(&owner["kind"]) {
             "sent" => (
                 vec![
@@ -90,20 +92,23 @@ impl<'a> OwnerLine<'a> {
                 vec![text_of("Waits for your approval in its window".into())],
                 "amber",
             ),
-            "stuck" => (
-                vec![
-                    text_of(stuck()),
+            "stuck" => {
+                let mut pieces = vec![
                     session_of(who),
                     text_of(format!(" has not answered{}", self.nudged(owner))),
-                ],
-                "red",
-            ),
+                ];
+                if let Some(minutes) = stuck() {
+                    pieces.insert(0, text_of(minutes));
+                }
+                (pieces, "red")
+            }
             "review stuck" => (
-                vec![text_of(format!(
-                    "{}the review has not answered{}",
-                    stuck(),
-                    self.nudged(owner)
-                ))],
+                vec![text_of(match stuck() {
+                    Some(minutes) => {
+                        format!("{minutes}the review has not answered{}", self.nudged(owner))
+                    }
+                    None => format!("The review has not answered{}", self.nudged(owner)),
+                })],
                 "red",
             ),
             "waits" => (vec![text_of("Waits for a session".into())], ""),

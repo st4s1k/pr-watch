@@ -20,7 +20,7 @@ use prw_types::ticketkey::TicketKey;
 use serde_json::{json, Value};
 
 use super::ChatRoutes;
-use crate::runtime::tests::{a_second_write_comes_back_at_once, Gate, Lean, TestParts};
+use crate::runtime::tests::{a_second_write_comes_back_at_once, Gate, Jobs, Lean, TestParts};
 use crate::sessions::SessionRoutes;
 
 type Route = fn(&Arc<crate::runtime::AppRuntime>, &str) -> (u16, Value);
@@ -93,7 +93,7 @@ pub(crate) fn claude_installed() {
 
 async fn chat_in(lean: &Lean, session: &'static str) -> String {
     lean.runtime
-        .write(move |db| {
+        .job(move |db| {
             let chat = Chat::open_record(db, &json!({}), 100).unwrap();
             if !session.is_empty() {
                 db.write(|tx| {
@@ -128,7 +128,7 @@ pub(crate) async fn call(
 async fn draft_in(lean: &Lean, chat: &str, draft: Value) {
     let (chat, data) = (chat.to_string(), draft.to_string());
     lean.runtime
-        .write(move |db| {
+        .job(move |db| {
             db.write(|tx| {
                 tx.exec(
                     "INSERT OR REPLACE INTO drafts (chat, data) VALUES (?1, ?2)",
@@ -144,7 +144,7 @@ async fn draft_in(lean: &Lean, chat: &str, draft: Value) {
 async fn draft_of(lean: &Lean, chat: &str) -> Option<Value> {
     let chat = chat.to_string();
     lean.runtime
-        .write(move |db| {
+        .job(move |db| {
             let data: Option<String> = db
                 .rx()
                 .query_opt("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
@@ -233,7 +233,7 @@ async fn a_widget_press_does_not_block_writer_while_the_session_is_told() {
     let kept = id.clone();
     let n = lean
         .runtime
-        .write(move |db| {
+        .job(move |db| {
             let chat = Chat::get(db, &kept).unwrap();
             Widget::new(db, &chat, 200).keep(&[SURFACE]).unwrap();
             Chat::messages(db, &kept, 0)
@@ -279,7 +279,7 @@ async fn an_undo_of_a_pr_edit_does_not_block_writer_while_github_answers() {
     let kept = id.clone();
     let n = lean
         .runtime
-        .write(move |db| {
+        .job(move |db| {
             Chat::add(
                 db,
                 &kept,
@@ -451,7 +451,7 @@ async fn create_crash_between_jira_and_finish_creates_once() {
 
     let other = lean
         .runtime
-        .write(|db| {
+        .job(|db| {
             Chat::open_record(db, &json!({"about": "again"}), 100)
                 .unwrap()
                 .id
@@ -507,7 +507,7 @@ async fn a_chat_restart_in_the_tick_does_not_block_writer_while_its_host_ends() 
     let id = chat_in(&lean, "idle").await;
     let kept = id.clone();
     lean.runtime
-        .write(move |db| {
+        .job(move |db| {
             db.write(|tx| {
                 tx.exec(
                     "UPDATE chats SET last = ?2, restart = 1 WHERE id = ?1",
@@ -528,7 +528,7 @@ async fn a_chat_restart_in_the_tick_does_not_block_writer_while_its_host_ends() 
 
     let after = lean
         .runtime
-        .write(move |db| Chat::get(db, &id).unwrap().state)
+        .job(move |db| Chat::get(db, &id).unwrap().state)
         .await
         .unwrap();
     lean.end().await;

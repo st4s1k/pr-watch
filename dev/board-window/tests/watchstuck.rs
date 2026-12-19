@@ -2,6 +2,7 @@ use crate::watchkit;
 use jiff::Timestamp;
 use prw_dev::reader::hang::Note;
 use prw_dev::reader::procs::Proc;
+use prw_dev::standing::{CheckKind, Stage, Standing, WaitWhy};
 use prw_dev::watchdog::lane::Lane;
 use prw_dev::watchdog::look::Look;
 use prw_dev::watchdog::seen::Seen;
@@ -14,6 +15,8 @@ struct Case {
     own: Vec<(&'static str, Vec<String>)>,
     procs: Vec<Proc>,
     asleep: Vec<Note>,
+    standing: Option<Standing>,
+    ship_standing: Option<Standing>,
 }
 
 fn case(log: &[String], procs: Vec<Proc>) -> Case {
@@ -22,7 +25,20 @@ fn case(log: &[String], procs: Vec<Proc>) -> Case {
         log: log.to_vec(),
         procs,
         asleep: vec![],
+        standing: None,
+        ship_standing: None,
     }
+}
+
+fn worker_s(lane: &str, stage: Stage, mins: i64, pid: i32) -> Standing {
+    let mut s = Standing::new(lane, lane, stage, mins_ago(mins).as_second());
+    s.pid = pid;
+    s.at = NOW;
+    s
+}
+
+fn ship_s(lane: &str, stage: Stage, mins: i64, pid: i32) -> Standing {
+    worker_s(lane, stage, mins, pid)
 }
 
 fn look<'a>(c: &'a Case, key: &str) -> Look<'a> {
@@ -32,8 +48,6 @@ fn look<'a>(c: &'a Case, key: &str) -> Look<'a> {
         now: at(NOW),
         table: &c.procs,
         tree: c.procs.iter().map(|p| p.pid.clone()).collect(),
-        held: false,
-        locks: prw_dev::watchdog::look::TheirLocks::default(),
         lock: "",
         steps: HashMap::new(),
         report: None,
@@ -44,8 +58,8 @@ fn look<'a>(c: &'a Case, key: &str) -> Look<'a> {
         waited_at: None,
         net_down: false,
         net_at: None,
-        standing: None,
-        ship_standing: None,
+        standing: c.standing.as_ref(),
+        ship_standing: c.ship_standing.as_ref(),
     }
 }
 
@@ -96,28 +110,6 @@ fn ship(minutes: u64) -> Vec<Proc> {
 }
 
 #[test]
-fn the_newest_stop_is_trouble_unless_it_is_the_maintainers_or_the_end_and_sub_lines_are_no_stop() {
-    let lines = vec![
-        ago(5, "stopping: x"),
-        ago(4, "  a sub-line, stopping"),
-        ago(3, "start: y"),
-    ];
-    assert_eq!(Look::stop_in(&lines, 0), Some((0, lines[0].clone())));
-    assert_eq!(Look::stop_in(&lines, 1), None, "handled already");
-    assert_eq!(
-        Look::stop_in(&with(lines.clone(), &[ago(1, "stopped (STOP file)")]), 0),
-        None
-    );
-    assert_eq!(
-        Look::stop_in(
-            &with(lines, &[ago(1, "the queue is empty: nothing to build")]),
-            0
-        ),
-        None
-    );
-}
-
-#[test]
 fn the_first_release_that_failed_from_the_line_given_on() {
     let lines = vec![
         ago(5, "  release v1.2.3 failed (see a)"),
@@ -138,7 +130,8 @@ fn the_first_release_that_failed_from_the_line_given_on() {
 #[test]
 fn a_ship_whose_check_runs_4_h_with_no_line_is_stuck_and_one_at_5_min_or_with_a_line_a_minute_ago_is_not(
 ) {
-    let hung = case(&ships(), ship(240));
+    let mut hung = case(&ships(), ship(240));
+    hung.ship_standing = Some(ship_s("queue", Stage::Check, 240, 102));
     let found = look(&hung, "runner").stuck_in(&Lane::of("runner").unwrap());
     assert_eq!(
         found,
@@ -147,30 +140,22 @@ fn a_ship_whose_check_runs_4_h_with_no_line_is_stuck_and_one_at_5_min_or_with_a_
             since: mins_ago(240),
             usual: 0.0,
             sha: "3cf1224abc".into(),
-            id: "102 3cf1224abc".into(),
+            id: format!("102 3cf1224abc {}", mins_ago(240).as_second()),
             step: None
         })
     );
-    assert_eq!(
-        stage("runner", &look(&case(&ships(), ship(5)), "runner")),
-        None
-    );
-    assert_eq!(
-        stage(
-            "runner",
-            &look(
-                &case(&with(ships(), &[ago(1, "start: Next.")]), ship(240)),
-                "runner"
-            )
-        ),
-        None
-    );
+    let mut fresh = case(&ships(), ship(5));
+    fresh.ship_standing = Some(ship_s("queue", Stage::Check, 5, 102));
+    assert_eq!(stage("runner", &look(&fresh, "runner")), None);
+    let mut active = case(&with(ships(), &[ago(1, "start: Next.")]), ship(240));
+    active.ship_standing = Some(ship_s("queue", Stage::Check, 240, 102));
+    assert_eq!(stage("runner", &look(&active, "runner")), None);
 }
 
 #[test]
 fn a_release_within_its_usual_time_is_not_stuck_one_far_past_it_is_and_a_push_waiting_for_github_never_is(
 ) {
-    let pushed = case(
+    let mut pushed = case(
         &with(
             ships(),
             &[
@@ -180,8 +165,9 @@ fn a_release_within_its_usual_time_is_not_stuck_one_far_past_it_is_and_a_push_wa
         ),
         ship(10),
     );
+    pushed.ship_standing = Some(ship_s("queue", Stage::Release, 8, 102));
     assert_eq!(stage("runner", &look(&pushed, "runner")), None);
-    let late = case(
+    let mut late = case(
         &with(
             ships(),
             &[
@@ -191,32 +177,18 @@ fn a_release_within_its_usual_time_is_not_stuck_one_far_past_it_is_and_a_push_wa
         ),
         ship(40),
     );
+    late.ship_standing = Some(ship_s("queue", Stage::Release, 38, 102));
     assert_eq!(stage("runner", &look(&late, "runner")), Some("Release"));
-    let waits = case(
-        &with(
-            ships(),
-            &[
-                ago(59, "  3cf1224 parses"),
-                ago(
-                    58,
-                    "  push failed (GitHub not reachable?): trying again every 1 min",
-                ),
-            ],
-        ),
-        ship(60),
-    );
+    let mut waits = case(&ships(), ship(60));
+    let mut s_retry = ship_s("queue", Stage::Push, 58, 102);
+    s_retry.set_wait(WaitWhy::PushRetry, None, mins_ago(58).as_second());
+    waits.ship_standing = Some(s_retry);
     assert_eq!(stage("runner", &look(&waits, "runner")), None);
+    let mut s_lock = ship_s("queue", Stage::Release, 38, 102);
+    s_lock.set_wait(WaitWhy::Lock, None, mins_ago(38).as_second());
+    late.ship_standing = Some(s_lock);
     assert_eq!(
-        stage(
-            "runner",
-            &Look {
-                locks: prw_dev::watchdog::look::TheirLocks {
-                    lock: true,
-                    cargo: false,
-                },
-                ..look(&late, "runner")
-            }
-        ),
+        stage("runner", &look(&late, "runner")),
         None,
         "the other's turn"
     );
@@ -225,26 +197,21 @@ fn a_release_within_its_usual_time_is_not_stuck_one_far_past_it_is_and_a_push_wa
 #[test]
 fn a_fix_session_after_a_failed_check_is_stuck_past_its_usual_time_not_while_the_sessions_are_held()
 {
-    let fixing = case(
+    let mut fixing = case(
         &with(ships(), &[ago(120, "  3cf1224 does not parse: a.py")]),
         ship(121),
     );
+    fixing.ship_standing = Some(ship_s("queue", Stage::Fix, 120, 102));
     assert_eq!(
         look(&fixing, "runner")
             .stuck_in(&Lane::of("runner").unwrap())
             .map(|s| s.usual),
         Some(20.0)
     );
-    assert_eq!(
-        stage(
-            "runner",
-            &Look {
-                held: true,
-                ..look(&fixing, "runner")
-            }
-        ),
-        None
-    );
+    let mut paused = ship_s("queue", Stage::Fix, 120, 102);
+    paused.set_wait(WaitWhy::Paused, None, mins_ago(10).as_second());
+    fixing.ship_standing = Some(paused);
+    assert_eq!(stage("runner", &look(&fixing, "runner")), None);
 }
 
 #[test]
@@ -261,7 +228,8 @@ fn the_next_fix_session_after_one_that_did_not_finish_is_a_session_too_its_steps
             ),
         ],
     );
-    let fixing = case(&again, ship(121));
+    let mut fixing = case(&again, ship(121));
+    fixing.ship_standing = Some(ship_s("queue", Stage::Fix, 60, 102));
     assert_eq!(
         look(&fixing, "runner")
             .stuck_in(&Lane::of("runner").unwrap())
@@ -279,23 +247,19 @@ fn the_next_fix_session_after_one_that_did_not_finish_is_a_session_too_its_steps
         ),
         None
     );
-    assert_eq!(
-        stage(
-            "runner",
-            &Look {
-                held: true,
-                ..look(&fixing, "runner")
-            }
-        ),
-        None
-    );
+    let mut paused = ship_s("queue", Stage::Fix, 60, 102);
+    paused.set_wait(WaitWhy::Paused, None, mins_ago(10).as_second());
+    fixing.ship_standing = Some(paused);
+    assert_eq!(stage("runner", &look(&fixing, "runner")), None);
 }
 
 #[test]
 fn a_ship_stuck_is_known_by_its_process_though_ps_says_a_second_more_at_each_look_and_the_next_ship_is_another(
 ) {
-    let id = |procs: Vec<Proc>| {
-        look(&case(&ships(), procs), "runner")
+    let id = |procs: Vec<Proc>, pid: i32| {
+        let mut c = case(&ships(), procs);
+        c.ship_standing = Some(ship_s("queue", Stage::Check, 240, pid));
+        look(&c, "runner")
             .stuck_in(&Lane::of("runner").unwrap())
             .map(|s| s.id)
     };
@@ -303,9 +267,14 @@ fn a_ship_stuck_is_known_by_its_process_though_ps_says_a_second_more_at_each_loo
     second[1].secs += 1;
     let mut next = ship(240);
     next[1].pid = "105".into();
+    let since = mins_ago(240).as_second();
     assert_eq!(
-        [id(ship(240)), id(second), id(next)].map(Option::unwrap),
-        ["102 3cf1224abc", "102 3cf1224abc", "105 3cf1224abc"]
+        [id(ship(240), 102), id(second, 102), id(next, 105)].map(Option::unwrap),
+        [
+            format!("102 3cf1224abc {since}"),
+            format!("102 3cf1224abc {since}"),
+            format!("105 3cf1224abc {since}")
+        ]
     );
 }
 
@@ -313,44 +282,22 @@ fn a_ship_stuck_is_known_by_its_process_though_ps_says_a_second_more_at_each_loo
 fn a_later_stage_keeps_its_lines_time_in_its_name_though_the_ship_began_in_that_same_minute() {
     let cargo = with(ships(), &[ago(240, "  3cf1224 runs cargo")]);
     let id = |procs: Vec<Proc>| {
-        look(&case(&cargo, procs), "runner")
+        let mut c = case(&cargo, procs);
+        let mut s = ship_s("queue", Stage::Check, 240, 102);
+        s.set_check(CheckKind::Cargo, mins_ago(240).as_second());
+        c.ship_standing = Some(s);
+        look(&c, "runner")
             .stuck_in(&Lane::of("runner").unwrap())
             .map(|s| s.id)
             .unwrap()
     };
     let mut second = ship(240);
     second[1].secs += 1;
-    let named = format!("102 3cf1224abc {}", mins_ago(240).as_millisecond());
+    let named = format!("102 3cf1224abc {}", mins_ago(240).as_second());
     assert_eq!(
         [id(ship(240)), id(second)],
         [named.clone(), named],
         "one hang, one name: one doctor"
-    );
-}
-
-#[test]
-fn a_runner_said_why_it_ended_when_its_newest_line_of_its_own_is_a_stop_and_the_steps_under_it_do_not_count(
-) {
-    assert!(Look::ended(&[
-        ago(5, "start: x"),
-        ago(4, "stopped (STOP file)"),
-        ago(2, "  pushed abc1234 to main")
-    ]));
-    assert!(!Look::ended(&[
-        ago(5, "stopping: old"),
-        ago(4, "start: x"),
-        ago(2, "  build session: READY abc1234 x")
-    ]));
-    assert!(
-        !Look::ended(&[
-            ago(5, "stopping: old"),
-            ago(4, "no bugs queued; looking again in 5 min")
-        ]),
-        "started since"
-    );
-    assert!(
-        !Look::ended(&[ago(4, "the tools' queue is empty: waiting for an item")]),
-        "idle, not ended"
     );
 }
 
@@ -360,7 +307,8 @@ fn the_bug_runners_ship_is_its_own_lanes_its_tag_taken_off() {
         .iter()
         .map(|l| format!("{}[bugs] {}", &l[..17], &l[17..]))
         .collect();
-    let c = case(&bugs, ship(240));
+    let mut c = case(&bugs, ship(240));
+    c.ship_standing = Some(ship_s("bugs", Stage::Check, 240, 102));
     assert_eq!(stage("runner", &look(&c, "bugs")), Some("Check"));
     assert_eq!(
         look(&c, "runner")
@@ -394,23 +342,17 @@ fn a_build_past_three_times_its_usual_time_is_stuck_beside_a_ship_that_waits_for
         ago(390, "  build session: READY abc1234 A."),
         ago(120, "start: B."),
     ];
-    let c = case(&lines, build.clone());
+    let mut c = case(&lines, build.clone());
+    c.standing = Some(worker_s("queue", Stage::Build, 120, 101));
     assert_eq!(stage("runner", &look(&c, "runner")), Some("Build"));
+    let mut paused = worker_s("queue", Stage::Build, 120, 101);
+    paused.set_wait(WaitWhy::Paused, None, mins_ago(10).as_second());
+    c.standing = Some(paused);
+    assert_eq!(stage("runner", &look(&c, "runner")), None);
+    let mut idle = case(&lines, build[..1].to_vec());
+    idle.standing = Some(worker_s("queue", Stage::Idle, 120, 101));
     assert_eq!(
-        stage(
-            "runner",
-            &Look {
-                held: true,
-                ..look(&c, "runner")
-            }
-        ),
-        None
-    );
-    assert_eq!(
-        stage(
-            "runner",
-            &look(&case(&lines, build[..1].to_vec()), "runner")
-        ),
+        stage("runner", &look(&idle, "runner")),
         None,
         "no build session runs"
     );
@@ -430,10 +372,12 @@ fn a_build_past_three_times_its_usual_time_is_stuck_beside_a_ship_that_waits_for
             "/t/board-window/target/release/prw-dev run ship abc1234def /x/a",
         ),
     );
-    assert_eq!(
-        stage("runner", &look(&case(&waits, both), "runner")),
-        Some("Build")
-    );
+    let mut c_both = case(&waits, both);
+    c_both.standing = Some(worker_s("queue", Stage::Build, 120, 101));
+    let mut ship_wait = ship_s("queue", Stage::Push, 118, 104);
+    ship_wait.set_wait(WaitWhy::PushRetry, None, mins_ago(118).as_second());
+    c_both.ship_standing = Some(ship_wait);
+    assert_eq!(stage("runner", &look(&c_both, "runner")), Some("Build"));
 }
 
 fn with_procs(mut procs: Vec<Proc>, one: Proc) -> Vec<Proc> {
@@ -455,32 +399,28 @@ fn suite(took: u32, minutes: i64) -> Vec<String> {
 
 #[test]
 fn the_tests_job_the_errors_triage_and_the_health_check_stuck() {
+    let mut running_tests = case(&suite(45, 200), vec![]);
+    running_tests.standing = Some(worker_s("tests", Stage::Suite, 200, 0));
     assert_eq!(
-        stage("tests", &look(&case(&suite(45, 200), vec![]), "tests")),
+        stage("tests", &look(&running_tests, "tests")),
         Some("suite")
     );
-    assert_eq!(
-        stage("tests", &look(&case(&suite(45, 200)[..3], vec![]), "tests")),
-        None
-    );
+    let mut idle_tests = case(&suite(45, 200)[..3], vec![]);
+    idle_tests.standing = Some(worker_s("tests", Stage::Idle, 200, 0));
+    assert_eq!(stage("tests", &look(&idle_tests, "tests")), None);
     let triage = vec![ago(60, "errors: 2 new: a, b")];
+    let mut running_triage = case(&triage, vec![]);
+    running_triage.standing = Some(worker_s("errors", Stage::Triage, 60, 0));
     assert_eq!(
-        stage("errors", &look(&case(&triage, vec![]), "errors")),
+        stage("errors", &look(&running_triage, "errors")),
         Some("triage")
     );
-    assert_eq!(
-        stage(
-            "errors",
-            &look(
-                &case(
-                    &with(triage, &[ago(50, "errors:   triage session: READY")]),
-                    vec![]
-                ),
-                "errors"
-            )
-        ),
-        None
+    let mut done_triage = case(
+        &with(triage, &[ago(50, "errors:   triage session: READY")]),
+        vec![],
     );
+    done_triage.standing = Some(worker_s("errors", Stage::Idle, 50, 0));
+    assert_eq!(stage("errors", &look(&done_triage, "errors")), None);
     let health = |minutes: u64| {
         vec![
             proc(
@@ -497,19 +437,19 @@ fn the_tests_job_the_errors_triage_and_the_health_check_stuck() {
             ),
         ]
     };
+    let mut h_stuck = case(&[], health(11));
+    h_stuck.standing = Some(worker_s("health", Stage::HealthCheck, 11, 102));
     assert_eq!(
-        stage("health", &look(&case(&[], health(11)), "health")),
+        stage("health", &look(&h_stuck, "health")),
         Some("health check")
     );
+    let mut h_ok = case(&[], health(1));
+    h_ok.standing = Some(worker_s("health", Stage::HealthCheck, 1, 102));
+    assert_eq!(stage("health", &look(&h_ok, "health")), None);
+    let mut h_idle = case(&[], health(11)[..1].to_vec());
+    h_idle.standing = Some(worker_s("health", Stage::Idle, 11, 101));
     assert_eq!(
-        stage("health", &look(&case(&[], health(1)), "health")),
-        None
-    );
-    assert_eq!(
-        stage(
-            "health",
-            &look(&case(&[], health(11)[..1].to_vec()), "health")
-        ),
+        stage("health", &look(&h_idle, "health")),
         None,
         "between two checks"
     );
@@ -528,7 +468,8 @@ fn a_suite_past_its_usual_time_whose_suite_log_grew_a_minute_ago_is_not_stuck_an
         Look::life_files(&procs, &HashSet::from(["101".to_string()])),
         ["/t/dev/sessions/suite-*.log"]
     );
-    let c = case(&suite(15, 60), procs);
+    let mut c = case(&suite(15, 60), procs);
+    c.standing = Some(worker_s("tests", Stage::Suite, 60, 101));
     assert_eq!(
         stage(
             "tests",
@@ -554,6 +495,7 @@ fn a_suite_past_its_usual_time_whose_suite_log_grew_a_minute_ago_is_not_stuck_an
 #[test]
 fn a_suite_52_min_old_with_48_min_of_sleep_is_not_stuck_and_the_same_suite_with_no_sleep_is() {
     let mut c = case(&suite(15, 52), vec![]);
+    c.standing = Some(worker_s("tests", Stage::Suite, 52, 0));
     assert_eq!(stage("tests", &look(&c, "tests")), Some("suite"));
     c.asleep = vec![
         Note {
@@ -627,10 +569,14 @@ fn written(s: &Seen, key: &str, path: &str, minutes: i64) -> Option<&'static str
 fn a_suite_60_min_old_whose_report_file_grew_1_min_ago_is_not_stuck_and_one_whose_file_stopped_is()
 {
     let file = "/var/folders/x/T/pr-watch-run.Ab12Cd34.report";
-    let s = seen(
+    let mut s = seen(
         &suite(15, 60),
         vec![proc("201", "200", 3600, &format!("tee {file}"))],
         "pr-watch-tests",
+    );
+    s.standings.insert(
+        "standing-tests.json".into(),
+        worker_s("tests", Stage::Suite, 60, 201),
     );
     assert_eq!(written(&s, "tests", file, 1), None);
     assert_eq!(written(&s, "tests", file, 50), Some("suite"));
@@ -658,7 +604,7 @@ fn a_build_18_min_old_with_a_step_1_min_ago_is_not_stuck_and_its_last_step_18_mi
         ),
         proc("103", "101", 18, "claude -p # Who does what"),
     ];
-    let c = case(
+    let mut c = case(
         &[
             ago(400, "start: A."),
             ago(394, "  build session: READY abc1234 A."),
@@ -666,6 +612,7 @@ fn a_build_18_min_old_with_a_step_1_min_ago_is_not_stuck_and_its_last_step_18_mi
         ],
         build,
     );
+    c.standing = Some(worker_s("queue", Stage::Build, 18, 101));
     assert_eq!(
         stage(
             "runner",
@@ -695,10 +642,11 @@ fn a_build_18_min_old_with_a_step_1_min_ago_is_not_stuck_and_its_last_step_18_mi
 #[test]
 fn a_fix_a_rebase_or_a_triage_sessions_steps_keep_it_from_stuck_and_another_sessions_steps_do_not()
 {
-    let fixing = case(
+    let mut fixing = case(
         &with(ships(), &[ago(120, "  3cf1224 does not parse: a.py")]),
         ship(121),
     );
+    fixing.ship_standing = Some(ship_s("queue", Stage::Fix, 120, 102));
     assert_eq!(
         stage(
             "runner",
@@ -717,10 +665,11 @@ fn a_fix_a_rebase_or_a_triage_sessions_steps_keep_it_from_stuck_and_another_sess
                 ..look(&fixing, "runner")
             }
         ),
-        Some("Check"),
+        Some("Fix"),
         "the build beside it is not its session"
     );
-    let parsing = case(&ships(), ship(240));
+    let mut parsing = case(&ships(), ship(240));
+    parsing.ship_standing = Some(ship_s("queue", Stage::Check, 240, 102));
     assert_eq!(
         stage(
             "runner",
@@ -732,7 +681,7 @@ fn a_fix_a_rebase_or_a_triage_sessions_steps_keep_it_from_stuck_and_another_sess
         Some("Check"),
         "a parse check is no session"
     );
-    let rebasing = case(
+    let mut rebasing = case(
         &with(
             ships(),
             &[
@@ -742,6 +691,7 @@ fn a_fix_a_rebase_or_a_triage_sessions_steps_keep_it_from_stuck_and_another_sess
         ),
         ship(121),
     );
+    rebasing.ship_standing = Some(ship_s("queue", Stage::Rebase, 119, 102));
     assert_eq!(
         stage(
             "runner",
@@ -762,7 +712,8 @@ fn a_fix_a_rebase_or_a_triage_sessions_steps_keep_it_from_stuck_and_another_sess
         ),
         Some("Push")
     );
-    let triage = case(&[ago(60, "errors: 2 new: a, b")], vec![]);
+    let mut triage = case(&[ago(60, "errors: 2 new: a, b")], vec![]);
+    triage.standing = Some(worker_s("errors", Stage::Triage, 60, 0));
     assert_eq!(
         stage(
             "errors",
@@ -797,7 +748,11 @@ fn a_ships_tests_60_min_old_its_report_gone_is_not_stuck_while_its_tests_log_was
             "/t/dev/sessions/cargo-abc1234.log"
         ]
     );
-    let s = seen(&log, table, "pr-watch-queue");
+    let mut s = seen(&log, table, "pr-watch-queue");
+    s.standings.insert(
+        "standing-queue-ship.json".into(),
+        ship_s("queue", Stage::Tests, 59, 101),
+    );
     assert_eq!(
         written(&s, "runner", "/t/dev/sessions/tests-abc1234-main.log", 1),
         None
@@ -833,15 +788,23 @@ fn a_ships_push_42_min_old_whose_tree_gained_a_process_1_min_ago_or_whose_cargo_
     ];
     let first_seen =
         |second: i64| HashMap::from([("101".to_string(), NOW - 3000), ("102".to_string(), second)]);
-    let new = Seen {
+    let mut new = Seen {
         first_seen: first_seen(NOW - 60),
         ..seen(&log, table.clone(), "pr-watch-queue")
     };
+    new.standings.insert(
+        "standing-queue-ship.json".into(),
+        ship_s("queue", Stage::Push, 42, 101),
+    );
     assert_eq!(written(&new, "runner", "none", 1), None, "a new process");
-    let old = Seen {
+    let mut old = Seen {
         first_seen: first_seen(NOW - 1800),
         ..seen(&log, table, "pr-watch-queue")
     };
+    old.standings.insert(
+        "standing-queue-ship.json".into(),
+        ship_s("queue", Stage::Push, 42, 101),
+    );
     assert_eq!(
         written(&old, "runner", "none", 1),
         Some("Push"),
@@ -856,7 +819,7 @@ fn a_ships_push_42_min_old_whose_tree_gained_a_process_1_min_ago_or_whose_cargo_
 
 #[test]
 fn a_triage_that_sat_held_is_stuck_only_when_quiet_past_its_time_after_the_hold_ended() {
-    let c = case(
+    let mut c = case(
         &[
             ago(140, "errors: 2 new: a, b"),
             ago(
@@ -866,6 +829,7 @@ fn a_triage_that_sat_held_is_stuck_only_when_quiet_past_its_time_after_the_hold_
         ],
         vec![],
     );
+    c.standing = Some(worker_s("errors", Stage::Triage, 140, 0));
     assert_eq!(
         stage(
             "errors",
@@ -897,18 +861,18 @@ fn a_triage_that_sat_held_is_stuck_only_when_quiet_past_its_time_after_the_hold_
 
 #[test]
 fn a_triage_waiting_for_quota_room_is_not_stuck_and_one_quiet_past_its_time_after_the_resume_is() {
-    let waiting = vec![
-        ago(140, "errors: 2 new: a, b"),
-        ago(
-            130,
-            "errors:   triage session: the Claude week is at 100 %: it waits for the reset",
-        ),
-    ];
-    let c = case(&waiting, vec![]);
+    let waiting = vec![ago(140, "errors: 2 new: a, b")];
+    let mut c = case(&waiting, vec![]);
+    let mut s = worker_s("errors", Stage::Triage, 140, 0);
+    s.set_wait(WaitWhy::WeekFull, None, mins_ago(130).as_second());
+    c.standing = Some(s.clone());
     assert_eq!(stage("errors", &look(&c, "errors")), None);
     let resumed = |minutes| {
-        let line = format!("errors:   triage session: {}", prw_dev::session::ROOM_AGAIN);
-        case(&with(waiting.clone(), &[ago(minutes, &line)]), vec![])
+        let mut next = s.clone();
+        next.clear_wait(mins_ago(minutes).as_second());
+        let mut c2 = case(&waiting, vec![]);
+        c2.standing = Some(next);
+        c2
     };
     assert_eq!(stage("errors", &look(&resumed(5), "errors")), None);
     assert_eq!(
@@ -921,7 +885,8 @@ fn a_triage_waiting_for_quota_room_is_not_stuck_and_one_quiet_past_its_time_afte
 fn a_push_whose_lock_wait_ended_a_minute_ago_is_not_stuck_and_one_quiet_past_its_time_after_it_is()
 {
     let log = with(ships(), &[ago(41, "  3cf1224 passes cargo")]);
-    let c = case(&log, ship(45));
+    let mut c = case(&log, ship(45));
+    c.ship_standing = Some(ship_s("queue", Stage::Push, 41, 102));
     let after = |minutes| {
         stage(
             "runner",
@@ -937,7 +902,8 @@ fn a_push_whose_lock_wait_ended_a_minute_ago_is_not_stuck_and_one_quiet_past_its
 
 #[test]
 fn a_lane_paused_for_the_network_is_not_stuck_and_its_clock_restarts_when_it_ends() {
-    let hung = case(&ships(), ship(240));
+    let mut hung = case(&ships(), ship(240));
+    hung.ship_standing = Some(ship_s("queue", Stage::Check, 240, 102));
     let mut k = look(&hung, "runner");
     let lane = Lane::of("runner").unwrap();
     assert!(k.stuck_in(&lane).is_some());
@@ -946,100 +912,4 @@ fn a_lane_paused_for_the_network_is_not_stuck_and_its_clock_restarts_when_it_end
     k.net_down = false;
     k.net_at = Some(mins_ago(1));
     assert_eq!(k.stuck_in(&lane), None);
-}
-
-#[test]
-fn a_build_or_triage_session_stays_open_across_skipped_source_and_fallback_notices() {
-    let notices = [
-        "Antigravity Claude API has no key in the keychain, so it is skipped",
-        "Antigravity dropped, gemini-3 is not in agy's model list",
-        "the API credit ran out: it goes on at once on Claude subscription",
-        "cloud https://claude.ai/code/session_1 on feat/x",
-        "the cloud build needs macOS (AppKit): it builds on this machine",
-        "the READY sha 1234567 is not a commit, its folder's HEAD 12345678 starts the same: used",
-    ];
-    let build_procs = vec![
-        proc(
-            "101",
-            "100",
-            7200,
-            "/t/board-window/target/release/prw-dev run loop",
-        ),
-        proc(
-            "102",
-            "101",
-            7200,
-            "/t/board-window/target/release/prw-dev run live /t/s/1-build.txt build",
-        ),
-        proc("103", "101", 7200, "claude -p"),
-    ];
-    let runner_lane = Lane::of("runner").unwrap();
-    let errors_lane = Lane::of("errors").unwrap();
-    for notice in notices {
-        let mut build_log = vec![
-            ago(120, "start: Fix something"),
-            ago(119, &format!("  build session: {notice}")),
-        ];
-        let c = case(&build_log, build_procs.clone());
-        let k = look(&c, "runner");
-        assert_eq!(
-            k.running(&runner_lane)
-                .iter()
-                .map(|s| s.stage)
-                .collect::<Vec<_>>(),
-            vec!["Build"],
-            "{notice}"
-        );
-        assert_eq!(
-            stage(
-                "runner",
-                &Look {
-                    steps: steps("build", 1),
-                    ..look(&c, "runner")
-                }
-            ),
-            None,
-            "{notice}"
-        );
-        assert_eq!(stage("runner", &k), Some("Build"), "{notice}");
-        build_log.push(ago(1, "  build session: READY abc1234 · 1 % · 5 min"));
-        let done = case(&build_log, build_procs.clone());
-        assert!(
-            look(&done, "runner").running(&runner_lane).is_empty(),
-            "{notice}"
-        );
-
-        let mut triage_log = vec![
-            ago(60, "errors: 2 new: a, b"),
-            ago(59, &format!("errors:   triage session: {notice}")),
-        ];
-        let c = case(&triage_log, vec![]);
-        let k = look(&c, "errors");
-        assert_eq!(
-            k.running(&errors_lane)
-                .iter()
-                .map(|s| s.stage)
-                .collect::<Vec<_>>(),
-            vec!["triage"],
-            "{notice}"
-        );
-        assert_eq!(
-            stage(
-                "errors",
-                &Look {
-                    steps: steps("triage", 1),
-                    ..look(&c, "errors")
-                }
-            ),
-            None,
-            "{notice}"
-        );
-        assert_eq!(stage("errors", &k), Some("triage"), "{notice}");
-        triage_log.push(ago(1, "errors:   triage session: READY · 1 % · 5 min"));
-        let done = case(&triage_log, vec![]);
-        assert!(
-            look(&done, "errors").running(&errors_lane).is_empty(),
-            "{notice}"
-        );
-    }
 }

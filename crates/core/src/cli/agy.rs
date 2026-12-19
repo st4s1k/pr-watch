@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use crate::process::{self, Failed};
 use crate::programs;
+use crate::reach;
 use crate::session::env;
 use crate::session::EnvError;
 use prw_types::computer::Computer;
@@ -143,6 +144,28 @@ impl Agy {
         Some(Self::dir()?.join("brain").join(session.as_str()))
     }
 
+    pub(crate) fn login_error(why: &str) -> LoginStatus {
+        let said = why
+            .lines()
+            .map(str::trim)
+            .rev()
+            .find(|line| !line.is_empty())
+            .unwrap_or("agy failed")
+            .to_string();
+        if reach::reach(why).is_network() {
+            return LoginStatus::NoAnswer(said);
+        }
+        let lower = why.to_lowercase().replace("authority", "");
+        if ["auth", "login", "sign in", "unauthenticated", "credential"]
+            .iter()
+            .any(|word| lower.contains(word))
+        {
+            LoginStatus::SignedOut(LOGGED_OUT.into())
+        } else {
+            LoginStatus::NoAnswer(said)
+        }
+    }
+
     pub fn parse_usage_json(raw: &str) -> Result<Vec<UsageGroup>, ProviderError> {
         let parsed: Value = serde_json::from_str(raw)
             .map_err(|why| ProviderError::Failed(format!("bad agy usage json: {why}")))?;
@@ -235,27 +258,29 @@ impl CliProvider for Agy {
     }
 
     fn login_status(&self, state: &StateDir) -> LoginStatus {
-        let Some(agy) = programs::find("agy") else {
+        let Ok(agy) = self.program() else {
             return LoginStatus::SignedOut(MISSING.into());
         };
         let mut command = Command::new(agy);
         env::quiet(&mut command).args(["models"]).current_dir(state);
-        match process::run(command, "agy", LIMIT) {
-            Ok(reply) if !reply.out.trim().is_empty() => {
+        match process::run_raw(command, "agy", LIMIT) {
+            Ok(raw) if raw.code == 0 && !raw.stdout.trim_ascii().is_empty() => {
                 LoginStatus::SignedIn("Signed in".to_string(), None)
             }
-            Ok(_) => LoginStatus::SignedOut(LOGGED_OUT.into()),
-            Err(Failed::TimedOut) => LoginStatus::SignedOut("agy did not answer in time".into()),
+            Ok(raw) if raw.code == 0 => {
+                LoginStatus::NoAnswer("Antigravity gave an empty list of models".into())
+            }
+            Ok(raw) => Self::login_error(&format!(
+                "{} {}",
+                String::from_utf8_lossy(&raw.stdout),
+                String::from_utf8_lossy(&raw.stderr)
+            )),
+            Err(Failed::TimedOut) => LoginStatus::NoAnswer(format!(
+                "Antigravity did not answer in {} s",
+                LIMIT.as_secs()
+            )),
             Err(Failed::Halted(why) | Failed::Reach { why, .. } | Failed::Said(why)) => {
-                let lower = why.to_lowercase();
-                if ["auth", "login", "sign in", "unauthenticated", "credential"]
-                    .iter()
-                    .any(|word| lower.contains(word))
-                {
-                    LoginStatus::SignedOut(LOGGED_OUT.into())
-                } else {
-                    LoginStatus::SignedOut(why.split_whitespace().collect::<Vec<_>>().join(" "))
-                }
+                Self::login_error(&why)
             }
         }
     }
@@ -572,7 +597,7 @@ impl CliProvider for Agy {
     }
 
     fn usage_groups(&self, state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError> {
-        let agy = programs::find("agy").ok_or(ProviderError::NotInstalled)?;
+        let agy = self.program().map_err(|_| ProviderError::NotInstalled)?;
         let mut command = Command::new(agy);
         env::quiet(&mut command)
             .args(["usage", "--json"])

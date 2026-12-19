@@ -13,9 +13,8 @@ use prw_types::statedir::StateDir;
 use prw_types::{clock, SessionId};
 use serde_json::{json, Value};
 
+use crate::debt::Debt;
 use crate::did::Done;
-use crate::images::Images;
-use crate::launch::Launcher;
 use crate::netstop::NetStop;
 use crate::now::Transcript;
 use crate::ownstop::OwnStop;
@@ -223,6 +222,9 @@ impl<'a> Event<'a> {
     ) -> Result<String, Error> {
         Self::clear_asking(conn, &session.id);
         if let Some(conv) = payload.conversation_id.as_ref() {
+            if let Some(old) = session.conversation.as_ref().filter(|old| *old != conv) {
+                conn.write(|tx| Debt::for_conversation(tx, session, old, at))?;
+            }
             Record::set_conversation(conn, &session.id, conv)?;
         }
         let started = Change {
@@ -373,12 +375,10 @@ impl<'a> Event<'a> {
                 restarted: Some(false),
                 ..base()
             },
-            _ => {
-                self.ended(conn, session, at)?;
-                return Ok(provider
-                    .hook_reply(&HookReply::Ok { id, word: "end" })
-                    .unwrap_or_default());
-            }
+            _ => Change {
+                event: "end",
+                ..Change::default()
+            },
         };
         Record::change(conn, &session.id, &change, at)?;
         if word == "idle" || word == "stop" {
@@ -408,34 +408,6 @@ impl<'a> Event<'a> {
         Ok(provider
             .hook_reply(&HookReply::Ok { id, word })
             .unwrap_or_default())
-    }
-
-    fn ended(&self, conn: &mut store::Db, session: &Record, at: i64) -> Result<(), Error> {
-        let gone = Change {
-            event: "end",
-            ..Change::default()
-        };
-        if session.done_since(conn)? || session.restarted {
-            Images::of(self.state_dir, self.programs).prune();
-            let over = Change {
-                state: Some(Session::Ended),
-                ..gone
-            };
-            return Record::change(conn, &session.id, &over, at);
-        }
-        let again = Change {
-            state: Some(Session::Ended),
-            restarted: Some(true),
-            ..gone
-        };
-        Record::change(conn, &session.id, &again, at)?;
-        Launcher::resume_only(
-            self.state_dir,
-            self.sessions,
-            self.programs,
-            &session.id,
-            "",
-        )
     }
 }
 

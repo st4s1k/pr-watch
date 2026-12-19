@@ -34,16 +34,25 @@ impl Planned<'_> {
     }
 }
 
+pub const RETRY_WAIT: i64 = 10 * 60;
+pub const FAILED_START_NOTE: &str = "start-failed";
+
+pub fn retry_waits(failed_at: Option<i64>, now: i64) -> bool {
+    failed_at.is_some_and(|at| now < at + RETRY_WAIT)
+}
+
 pub struct Ready<'a> {
     pub key: &'a str,
     pub held: bool,
+    pub failed_at: Option<i64>,
+    pub now: i64,
 }
 
 impl Ready<'_> {
     pub fn decide(&self) -> Decision {
         Decision {
             changes: Vec::new(),
-            actions: (!self.held)
+            actions: (!self.held && !retry_waits(self.failed_at, self.now))
                 .then(|| Action::StartSession {
                     key: self.key.to_string(),
                     start: Start::Build,

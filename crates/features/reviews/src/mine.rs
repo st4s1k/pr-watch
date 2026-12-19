@@ -278,9 +278,7 @@ impl<'a> PrivateReview<'a> {
             .ticket
             .as_ref()
             .map_or("", prw_types::TicketKey::as_str);
-        if !short {
-            TicketPrint::of(self.parts.board).take(ctx, key, ticket)?;
-        }
+        TicketPrint::of(self.parts.board).take(ctx, key, ticket, short)?;
         let rows = ItemRow::list(ctx, key)?;
         let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
         let mut said = format!(
@@ -390,7 +388,7 @@ impl<'a> PrivateReview<'a> {
                 written.head
             )));
         }
-        let refs_only = RefsChange::finish(ctx, state_dir, key, session, &head)?;
+        let refs_only = RefsChange::only(ctx, key)?;
         let text_only = TextPass::only(ctx, key)?;
         let read = match (text_only, refs_only) {
             (true, _) => Read::Text,
@@ -428,7 +426,6 @@ impl<'a> PrivateReview<'a> {
         if let Some(table) = &table {
             Criteria::keep_table(ctx, key, table)?;
         }
-        TextPass::finish(ctx, key)?;
         let asked = ask_architect(ctx.conn, ticket, key, (&written.decisions, ctx.now));
         match asked {
         Ok(ids) if !ids.is_empty() => prw_core::log::action(&format!(
@@ -454,6 +451,9 @@ impl<'a> PrivateReview<'a> {
             "findings"
         };
         PullRequest::done(ctx, key, word, &job)?;
+        RefsChange::finish(ctx, state_dir, key, session, &head)?;
+        TextPass::finish(ctx, key)?;
+        TicketPrint::finish(ctx, key)?;
         Runs::end(
             ctx,
             key,

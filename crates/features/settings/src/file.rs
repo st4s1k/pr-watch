@@ -1,5 +1,7 @@
+use std::collections::hash_map::DefaultHasher;
 use std::fmt::Write as _;
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 
 use prw_core::cli::Cli;
@@ -25,22 +27,58 @@ impl<'a> ConfigFile<'a> {
         Self { state_dir }
     }
 
-    pub fn read_raw(&self) -> Result<Option<Value>, Error> {
+    fn bytes(&self) -> std::io::Result<Option<Vec<u8>>> {
+        match fs::read(self.state_dir.config()) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(why) => Err(why),
+        }
+    }
+
+    pub fn stamp_of(bytes: Option<&[u8]>) -> String {
+        let mut hasher = DefaultHasher::new();
+        bytes.hash(&mut hasher);
+        format!("{:016x}", hasher.finish())
+    }
+
+    pub fn stamp(&self) -> String {
+        Self::stamp_of(self.bytes().ok().flatten().as_deref())
+    }
+
+    pub fn read_stamped(&self) -> (String, Result<Option<Value>, Error>) {
         Loads::note(Load::Config);
-        let text = match fs::read_to_string(self.state_dir.config()) {
-            Ok(text) => text,
-            Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(why) => return Err(Error::Unreadable(why)),
+        let bytes = self.bytes();
+        let stamp = Self::stamp_of(bytes.as_ref().ok().and_then(|found| found.as_deref()));
+        let raw = match bytes {
+            Ok(Some(bytes)) => Self::parsed(bytes).map(Some),
+            Ok(None) => Ok(None),
+            Err(why) => Err(Error::Unreadable(why)),
         };
+        (stamp, raw)
+    }
+
+    fn parsed(bytes: Vec<u8>) -> Result<Value, Error> {
+        let text = String::from_utf8(bytes).map_err(|why| {
+            Error::Unreadable(std::io::Error::new(std::io::ErrorKind::InvalidData, why))
+        })?;
         match serde_json::from_str::<Value>(&text) {
-            Ok(raw) if raw.is_object() => Ok(Some(raw)),
+            Ok(raw) if raw.is_object() => Ok(raw),
             Ok(_) => Err(Error::NotObject),
             Err(why) => Err(Error::NoParse(why)),
         }
     }
 
+    pub fn read_raw(&self) -> Result<Option<Value>, Error> {
+        self.read_stamped().1
+    }
+
     pub fn read_or_empty(&self) -> Value {
-        self.read_raw().ok().flatten().unwrap_or_default()
+        self.read_or_empty_stamped().1
+    }
+
+    pub fn read_or_empty_stamped(&self) -> (String, Value) {
+        let (stamp, raw) = self.read_stamped();
+        (stamp, raw.ok().flatten().unwrap_or_default())
     }
 
     pub fn problem(&self) -> Value {
@@ -283,7 +321,11 @@ impl<'a> ConfigFile<'a> {
     }
 
     pub fn answer(&self, git: Option<&dyn prw_core::git::Git>) -> Value {
-        let (broke, raw) = (self.broken(), self.read_raw().ok().flatten());
+        let (stamp, read) = self.read_stamped();
+        let (broke, raw) = match read {
+            Ok(raw) => (None, raw),
+            Err(why) => (Some(why.to_string()), None),
+        };
         let file = self.state_dir.config();
         let errors = raw.as_ref().map_or_else(
             || json!({}),
@@ -295,6 +337,7 @@ impl<'a> ConfigFile<'a> {
             "stateDir": self.state_dir, "hasBackup": file.with_extension("json.bak").exists(),
             "defaults": Defaults::page(), "rules": fields::page(), "rowRules": crate::rows::Rows::page(),
             "permissionRules": crate::permissions::Permissions::rules(), "errors": errors,
+            "stamp": stamp,
         })
     }
 

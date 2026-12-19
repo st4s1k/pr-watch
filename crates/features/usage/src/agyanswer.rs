@@ -30,10 +30,7 @@ pub struct RealAgyUsage;
 
 impl AgyUsage for RealAgyUsage {
     fn groups(&self, state_dir: &StateDir) -> Vec<UsageGroup> {
-        if Providers::new(state_dir)
-            .login_state_for(Cli::Agy)
-            .is_none()
-        {
+        if Providers::new(state_dir).standing_for(Cli::Agy).is_in() {
             Cli::Agy
                 .provider()
                 .usage_groups(state_dir)

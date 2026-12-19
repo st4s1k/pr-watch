@@ -1,3 +1,5 @@
+use prw_core::session::EnvError;
+
 use crate::{FirstPrError, InstructionsError, WorkError};
 
 #[derive(Debug, thiserror::Error)]
@@ -54,6 +56,24 @@ pub enum Error {
     Usage(&'static str),
     #[error("{0}")]
     Refused(String),
+}
+
+impl Error {
+    pub fn whole_mac(&self) -> bool {
+        if let Self::Sessions(why) | Self::Work(WorkError::Sessions(why)) = self {
+            return Self::mac_wide(why);
+        }
+        matches!(self, Self::Db(_) | Self::Store(_))
+    }
+
+    fn mac_wide(why: &prw_sessions::Error) -> bool {
+        matches!(
+            why,
+            prw_sessions::Error::Db(_)
+                | prw_sessions::Error::Store(_)
+                | prw_sessions::Error::Env(EnvError::NoClaude | EnvError::NoAgy)
+        )
+    }
 }
 
 impl From<prw_types::failure::Failure> for Error {

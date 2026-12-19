@@ -1,25 +1,37 @@
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use crate::cli::loginstatus::LoginStatus;
+use crate::cli::login::Login;
+use crate::cli::loginentry::LoginEntry;
 use crate::cli::providerrule::ProviderRule;
+use crate::cli::standing::Standing;
 use crate::cli::Cli;
 use crate::config::Settings;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
 const PROBE: Duration = Duration::from_secs(10);
-const KEPT_SECONDS: i64 = 600;
 
-struct CachedLogin {
+static BOOK: Mutex<Vec<LoginEntry>> = Mutex::new(Vec::new());
+static LOOKS: AtomicU64 = AtomicU64::new(1);
+static WAITING: AtomicBool = AtomicBool::new(false);
+
+struct Look {
     cli: Cli,
-    at: i64,
-    status: LoginStatus,
+    id: u64,
 }
 
-static LAST: Mutex<Vec<CachedLogin>> = Mutex::new(Vec::new());
-static WAITING: AtomicBool = AtomicBool::new(false);
+impl Drop for Look {
+    fn drop(&mut self) {
+        if let Some(entry) = Providers::book()
+            .iter_mut()
+            .find(|entry| entry.cli == self.cli && entry.running == Some(self.id))
+        {
+            entry.running = None;
+        }
+    }
+}
 
 pub struct Providers<'a> {
     state: &'a StateDir,
@@ -30,6 +42,10 @@ impl<'a> Providers<'a> {
         Self { state }
     }
 
+    fn book() -> MutexGuard<'static, Vec<LoginEntry>> {
+        BOOK.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     pub fn is_logged_out(why: &str) -> bool {
         Cli::ALL
             .into_iter()
@@ -37,9 +53,7 @@ impl<'a> Providers<'a> {
     }
 
     pub fn active_cli(&self) -> Cli {
-        Cli::default_for(&Settings::of(self.state), &|cli| {
-            self.login_state_for(cli).is_none()
-        })
+        Cli::default_for(&Settings::of(self.state), &|cli| self.standing_for(cli))
     }
 
     pub fn used_clis(&self) -> Vec<Cli> {
@@ -66,33 +80,71 @@ impl<'a> Providers<'a> {
 
     pub fn clear_cache() {
         WAITING.store(false, Ordering::SeqCst);
-        if let Ok(mut last) = LAST.lock() {
-            last.clear();
+        Self::book().clear();
+    }
+
+    pub fn look_again() {
+        for entry in Self::book().iter_mut() {
+            entry.again = true;
         }
     }
 
-    pub fn login_status_for(&self, cli: Cli) -> LoginStatus {
-        let now = clock::now();
-        let Ok(mut last) = LAST.lock() else {
-            return cli.provider().login_status(self.state);
-        };
-        if let Some(entry) = last.iter().find(|entry| entry.cli == cli) {
-            if now - entry.at < KEPT_SECONDS {
-                return entry.status.clone();
+    pub fn look_again_at_misses() {
+        for entry in Self::book().iter_mut() {
+            if entry.login.no_answer.is_some() {
+                entry.again = true;
             }
         }
+    }
+
+    pub fn login_for(&self, cli: Cli) -> Login {
+        let now = clock::now();
+        let id = {
+            let mut book = Self::book();
+            let index = book
+                .iter()
+                .position(|entry| entry.cli == cli)
+                .unwrap_or_else(|| {
+                    book.push(LoginEntry::new(cli));
+                    book.len() - 1
+                });
+            let entry = &mut book[index];
+            if entry.running.is_some() || !entry.due(now) {
+                return entry.login.clone();
+            }
+            let id = LOOKS.fetch_add(1, Ordering::SeqCst);
+            entry.running = Some(id);
+            id
+        };
+        let look = Look { cli, id };
         let status = cli.provider().login_status(self.state);
-        last.retain(|entry| entry.cli != cli);
-        last.push(CachedLogin {
-            cli,
-            at: now,
-            status: status.clone(),
-        });
-        status
+        let login = {
+            let mut book = Self::book();
+            match book
+                .iter_mut()
+                .find(|entry| entry.cli == cli && entry.running == Some(id))
+            {
+                Some(entry) => {
+                    entry.finish(status, now);
+                    entry.login.clone()
+                }
+                None => book
+                    .iter()
+                    .find(|entry| entry.cli == cli)
+                    .map(|entry| entry.login.clone())
+                    .unwrap_or_default(),
+            }
+        };
+        drop(look);
+        login
+    }
+
+    pub fn standing_for(&self, cli: Cli) -> Standing {
+        self.login_for(cli).standing()
     }
 
     pub fn login_state_for(&self, cli: Cli) -> Option<String> {
-        self.login_status_for(cli).problem()
+        self.login_for(cli).problem()
     }
 
     pub fn login_state(&self) -> Option<String> {
@@ -102,7 +154,7 @@ impl<'a> Providers<'a> {
     pub fn both_signed_in(&self) -> bool {
         Cli::ALL
             .into_iter()
-            .all(|cli| self.login_state_for(cli).is_none())
+            .all(|cli| self.standing_for(cli).is_in())
     }
 
     pub fn login_problem(&self) -> Option<String> {
@@ -160,14 +212,16 @@ impl<'a> Providers<'a> {
                 return true;
             }
             WAITING.store(false, Ordering::SeqCst);
-            Self::clear_cache();
+            Self::look_again();
             return false;
         }
-        let failing = self
-            .login_problem()
-            .is_some_and(|why| !why.ends_with("is not installed"));
+        let failing = self.wanted() && self.login_for(self.active_cli()).failing();
         let away = failing && !Self::servers_answer();
         WAITING.store(away, Ordering::SeqCst);
         away
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "../tests/providers.rs"]
+mod tests;

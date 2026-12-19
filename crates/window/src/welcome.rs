@@ -50,9 +50,9 @@ pub enum Go {
 impl MissingRow {
     pub fn go(&self) -> Option<Go> {
         if self.key == "login" || self.key.starts_with("login:") {
-            Some(Go::Settings(Section::Github))
+            Some(Go::Settings(Section::Accounts))
         } else if self.key == "jira" {
-            cfg!(feature = "plus").then_some(Go::Settings(Section::Jira))
+            cfg!(feature = "plus").then_some(Go::Settings(Section::Accounts))
         } else if self.key == "provider-none" {
             Some(Go::Settings(Section::Claude))
         } else if self.key == "repo" {

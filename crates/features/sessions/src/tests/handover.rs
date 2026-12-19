@@ -321,3 +321,59 @@ fn starts_on_with_switches_from_claude_to_agy_when_only_claude_wait_is_stored() 
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+fn limit_hit_world(
+    name: &str,
+    agy_body: &str,
+) -> (
+    std::path::PathBuf,
+    prw_types::statedir::StateDir,
+    prw_store::store::Db,
+) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (dir, state, conn) = starts_world(
+        name,
+        r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
+    );
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let agy = bin.join("agy");
+    std::fs::write(&agy, format!("#!/bin/sh\n{agy_body}\n")).unwrap();
+    std::fs::set_permissions(&agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-until", "claude", "9999999999")
+        .unwrap();
+    (dir, state, conn)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_limit_hit_with_the_other_program_not_known_holds_and_hands_nothing_over() {
+    let (dir, state, conn) = limit_hit_world(
+        "limit-unknown",
+        "echo 'cannot fetch oauth token: dial tcp: lookup auth.example.test: no such host' >&2; exit 1",
+    );
+
+    let picked = Handover::starts_on(&conn, &state, pick_of(Cli::Claude), Kind::Chat, 100);
+
+    assert_eq!(picked.cli, Cli::Claude);
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_limit_hit_with_the_other_program_signed_in_hands_over_as_today() {
+    let (dir, state, conn) = limit_hit_world("limit-in", "echo 'model-a  Model A'");
+
+    let picked = Handover::starts_on(&conn, &state, pick_of(Cli::Claude), Kind::Chat, 100);
+
+    assert_eq!(picked.cli, Cli::Agy);
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -354,10 +354,6 @@ pub(crate) fn room_note(lines: &[String]) -> Option<GatePause> {
     })
 }
 
-pub(crate) fn hold_wait(line: &str) -> bool {
-    WAITS.is_match(text(line))
-}
-
 #[cfg(test)]
 #[path = "tests/lanes.rs"]
 mod tests;

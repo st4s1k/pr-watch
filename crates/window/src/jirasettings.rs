@@ -110,14 +110,14 @@ impl JiraSection<'_> {
             "Site",
             &jira.site,
             "https://acme.atlassian.net",
-            "Your Jira address, such as https://acme.atlassian.net. My tickets and ticket reviews need it.",
+            "Your Jira address, e.g. https://acme.atlassian.net.",
         ) {
             asks.push(set);
         }
 
         let busy = self.settings.jira.is_busy();
-        self.email_field(ui, &jira, busy, t);
-        self.token_field(ui, &jira, busy, t);
+        self.email_field(ui, &jira, busy);
+        self.token_field(ui, &jira, busy);
         self.token_actions(ui, &jira, busy, t, asks);
         self.feedback(ui, t);
 
@@ -161,66 +161,61 @@ impl JiraSection<'_> {
         }
     }
 
-    fn email_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool, t: &Palette) {
+    fn email_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool) {
         ui.add_space(theme::KIT_SECTION_GAP);
-        let email_label = ui.label(
-            RichText::new("Work email")
-                .font(theme::semibold(theme::BODY))
-                .color(t.text),
-        );
-        ui.add_space(theme::ROW_GAP);
-        let mut email = self
-            .settings
-            .jira
-            .email_draft
-            .clone()
-            .unwrap_or_else(|| jira.email.clone());
-        let email_res = ui
-            .add_enabled(
-                !busy,
-                TextEdit::singleline(&mut email)
-                    .hint_text("you@your-company.com")
-                    .desired_width(theme::KIT_PREVIEW_MIN),
-            )
-            .labelled_by(email_label.id);
-        if email_res.changed() {
-            self.settings.jira.email_draft = Some(email);
-            self.settings.jira.result = None;
-        }
-        ui.add_space(theme::ROW_GAP);
-        ui.label(
-            RichText::new(
-                "The address you sign in to Jira with. Kept with the token, never in config.json.",
-            )
-            .color(t.muted),
+        Settings::field_row(
+            ui,
+            "Work email",
+            "The email address you sign in to Jira with.",
+            |ui, email_label_id| {
+                let mut email = self
+                    .settings
+                    .jira
+                    .email_draft
+                    .clone()
+                    .unwrap_or_else(|| jira.email.clone());
+                let email_res = ui
+                    .add_enabled(
+                        !busy,
+                        TextEdit::singleline(&mut email)
+                            .hint_text("you@your-company.com")
+                            .desired_width(theme::KIT_PREVIEW_MIN),
+                    )
+                    .labelled_by(email_label_id);
+                if email_res.changed() {
+                    self.settings.jira.email_draft = Some(email);
+                    self.settings.jira.result = None;
+                }
+            },
         );
     }
 
-    fn token_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool, t: &Palette) {
+    fn token_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool) {
         ui.add_space(theme::KIT_SECTION_GAP);
-        let token_label = ui.label(
-            RichText::new("API token")
-                .font(theme::semibold(theme::BODY))
-                .color(t.text),
-        );
-        ui.add_space(theme::ROW_GAP);
         let token_hint = if jira.token_saved {
             "saved (leave empty to keep)"
         } else {
             "API token"
         };
-        let token_res = ui
-            .add_enabled(
-                !busy,
-                TextEdit::singleline(&mut self.settings.jira.token)
-                    .password(true)
-                    .hint_text(token_hint)
-                    .desired_width(theme::KIT_PREVIEW_MIN),
-            )
-            .labelled_by(token_label.id);
-        if token_res.changed() {
-            self.settings.jira.result = None;
-        }
+        Settings::field_row(
+            ui,
+            "API token",
+            "Atlassian API token for Jira access.",
+            |ui, token_label_id| {
+                let token_res = ui
+                    .add_enabled(
+                        !busy,
+                        TextEdit::singleline(&mut self.settings.jira.token)
+                            .password(true)
+                            .hint_text(token_hint)
+                            .desired_width(theme::KIT_PREVIEW_MIN),
+                    )
+                    .labelled_by(token_label_id);
+                if token_res.changed() {
+                    self.settings.jira.result = None;
+                }
+            },
+        );
     }
 
     fn token_actions(

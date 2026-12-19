@@ -1,7 +1,6 @@
-use prw_types::clock;
 use serde_json::{json, Value};
 
-use crate::mineentry::{findings_word, list, said, text, truthy, Entry};
+use crate::mineentry::{findings_word, list, minutes_since, said, text, truthy, Entry};
 use crate::minefold::MineFold;
 use crate::minequeue::Queue;
 use crate::minesteps::MineSteps;
@@ -25,7 +24,20 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    fn name(self) -> &'static str {
+    pub(crate) const ALL: [Kind; 10] = [
+        Kind::Reviewing,
+        Kind::Queued,
+        Kind::Findings,
+        Kind::Behind,
+        Kind::BaseMoved,
+        Kind::Unreviewed,
+        Kind::Waiting,
+        Kind::Clean,
+        Kind::Checks,
+        Kind::Stopped,
+    ];
+
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Kind::Reviewing => "reviewing",
             Kind::Queued => "queued",
@@ -37,6 +49,24 @@ impl Kind {
             Kind::Checks => "checks",
             Kind::Waiting => "waiting",
             Kind::Stopped => "stopped",
+        }
+    }
+
+    pub(crate) fn named(name: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
+    pub(crate) fn count_word(self) -> Option<&'static str> {
+        match self {
+            Kind::Reviewing => Some("reviewing"),
+            Kind::Queued => Some("queued"),
+            Kind::Findings => Some("findings"),
+            Kind::Behind => Some("behind"),
+            Kind::BaseMoved => Some("base moved"),
+            Kind::Unreviewed => Some("not reviewed"),
+            Kind::Waiting => Some("waiting"),
+            Kind::Clean | Kind::Checks => Some("clean"),
+            Kind::Stopped => None,
         }
     }
 }
@@ -51,7 +81,7 @@ pub(crate) enum Colour {
 }
 
 impl Colour {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Colour::Blue => "blue",
             Colour::Grey => "grey",
@@ -69,7 +99,7 @@ pub(crate) enum Icon {
 }
 
 impl Icon {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Icon::Spinner => "spinner",
             Icon::Pause => "pause",
@@ -315,7 +345,10 @@ impl MineState {
             .into_iter()
             .flat_map(|owners| owners.values())
             .filter(|owner| STUCK.contains(&text(&owner["kind"])));
-        let Some(longest) = late.map(|owner| minutes(&owner["since"], now)).max() else {
+        let Some(longest) = late
+            .map(|owner| minutes_since(&owner["since"], now).unwrap_or(0))
+            .max()
+        else {
             return self;
         };
         if self.kind == Kind::Findings {
@@ -358,6 +391,7 @@ impl MineState {
         }
         let (who, what) = (text(&mark["who"]), text(&mark["what"]));
         let yours = truthy(&mark["yours"]);
+        self.needs = yours;
         self.kind = Kind::Waiting;
         self.colour = Colour::Amber;
         self.icon = None;
@@ -425,11 +459,6 @@ impl MineState {
         self.shut = false;
         self
     }
-}
-
-fn minutes(since: &Value, now: i64) -> i64 {
-    let at = since.as_str().and_then(clock::parse);
-    at.map_or(0, |at| ((now - at).max(0) + 30) / 60)
 }
 
 fn holds(mark: &Value) -> String {

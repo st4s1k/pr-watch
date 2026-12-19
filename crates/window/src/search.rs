@@ -160,7 +160,7 @@ impl Findable {
             .filter(|act| !act.opens_search())
             .chain(std::iter::once(Act::Ask))
             .map(Found::Action);
-        let settings = Section::ALL.into_iter().map(Found::Setting);
+        let settings = Section::visible().iter().copied().map(Found::Setting);
         let prs = cards.iter().map(|card| Found::Pr {
             key: card.key.clone(),
             number: card.number,

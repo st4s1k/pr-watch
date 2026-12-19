@@ -364,22 +364,6 @@ impl Facts {
             .map_or(&[], |(_, lines)| lines.as_slice())
     }
 
-    fn is_stop(words: &str) -> bool {
-        !words.starts_with(' ')
-            && [
-                "stopping",
-                "stopped (STOP",
-                "the queue is empty",
-                "no progress on",
-            ]
-            .iter()
-            .any(|w| words.contains(w))
-    }
-
-    fn is_maintainers(words: &str) -> bool {
-        words.contains("stopped (STOP") || words.contains("the queue is empty")
-    }
-
     fn title_of(start: &str) -> &str {
         start
             .strip_suffix(" (while the item before is tested)")
@@ -393,20 +377,12 @@ impl Facts {
 
     fn left_to_you(&self, l: &Lane, mine: &[String]) -> bool {
         let key = LoopSessions::key_of(l.tmux);
-        let standing_left = if l.runner {
-            Standing::usable(
+        let standing_left = l.runner
+            && Standing::usable(
                 self.standings.get(&Standing::worker_file(l.key)),
                 standing::runner_start(mine),
             )
-            .map(|s| s.stop.is_some_and(Stop::is_maintainers))
-        } else {
-            None
-        };
-        let stop_at = mine.iter().rposition(|x| Self::is_stop(said(x)));
-        let ended = |i: usize| {
-            Self::is_maintainers(said(&mine[i]))
-                && !mine[i..].iter().any(|x| said(x).starts_with("start: "))
-        };
+            .is_some_and(|s| s.stop.is_some_and(Stop::is_maintainers));
         self.holds.waiting.get(key).is_some_and(|w| w == OFF_WHY)
             || self.restarts.contains(l.tmux)
             || (l.runner && self.holds.held(false, key).held == "stopped")
@@ -414,7 +390,7 @@ impl Facts {
                 (l.runner && self.holds.paused.contains_key(ALL))
                     || self.holds.paused.contains_key(p)
             })
-            || standing_left.unwrap_or_else(|| l.runner && stop_at.is_some_and(ended))
+            || standing_left
     }
 
     pub fn watchdog_looks(&self) -> Vec<Problem> {

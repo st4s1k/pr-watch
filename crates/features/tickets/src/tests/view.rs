@@ -743,3 +743,211 @@ fn a_story_lists_its_subtasks_in_the_order_of_the_list() {
         ]
     );
 }
+
+fn menu_world(name: &str, rows: &[Value]) -> (std::path::PathBuf, StateDir, Db) {
+    let path = std::env::temp_dir().join(format!("prw-tickets-menu-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let claude = path.join(".claude");
+    std::fs::create_dir_all(claude.join("skills/my-skill")).unwrap();
+    std::fs::write(
+        claude.join("skills/my-skill/SKILL.md"),
+        "---\nname: my-skill\n---\n",
+    )
+    .unwrap();
+    std::env::set_var("HOME", &path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", &claude);
+    let dir = StateDir::new(&path);
+    std::fs::create_dir_all(dir.join("instructions")).unwrap();
+    std::fs::write(
+        dir.join("instructions/mine.json"),
+        json!({"skill": "my-skill"}).to_string(),
+    )
+    .unwrap();
+    std::fs::write(dir.config(), json!({"repos": []}).to_string()).unwrap();
+    let mut conn = prw_store::store::open(&dir.db()).unwrap();
+    Read::keep(
+        &mut conn,
+        &json!({"site": "https://jira.example", "me": "Me", "rows": rows, "sprints": true}),
+    );
+    (path, dir, conn)
+}
+
+fn open_row(key: &str, parent: Option<&str>) -> Value {
+    json!({"key": key, "title": "Orders task", "status": "Open", "category": "new", "mine": true,
+        "subtask": false, "parent": parent.map(|key| json!({"key": key, "title": "Main story"})),
+        "sprint": {"id": 1, "name": "Sprint 1", "state": "active"}, "components": []})
+}
+
+fn signed_in() -> prw_core::ticketboard::MockTicketBoard {
+    let mut board = prw_core::ticketboard::MockTicketBoard::new();
+    board
+        .expect_site()
+        .returning(|| "https://jira.example".into());
+    board.expect_signed_in().returning(|| true);
+    board
+}
+
+fn menus(answer: &Value) -> HashMap<String, Value> {
+    fn walk(at: &Value, found: &mut HashMap<String, Value>) {
+        match at {
+            Value::Object(map) => {
+                if let (Some(key), Some(menu)) =
+                    (map.get("key").and_then(Value::as_str), map.get("menu"))
+                {
+                    found.insert(key.to_string(), menu.clone());
+                }
+                map.values().for_each(|one| walk(one, found));
+            }
+            Value::Array(list) => list.iter().for_each(|one| walk(one, found)),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+        }
+    }
+    let mut found = HashMap::new();
+    walk(answer, &mut found);
+    found
+}
+
+fn reads_of_an_answer(rows: usize) -> [usize; 2] {
+    let list: Vec<Value> = (1..=rows)
+        .map(|n| open_row(&format!("PRJ-{n}"), None))
+        .collect();
+    let (path, dir, conn) = menu_world(&format!("count-{rows}"), &list);
+    prw_core::cli::providers::Providers::clear_cache();
+    prw_types::loads::Loads::reset();
+    let answer = Tab::answer(&dir, &conn, &signed_in());
+    let counts = [
+        prw_types::loads::Loads::count(prw_types::loads::Load::Live),
+        prw_types::loads::Loads::count(prw_types::loads::Load::Config),
+    ];
+    assert_eq!(menus(&answer).len(), rows);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    counts
+}
+
+#[test]
+fn an_answer_reads_sessions_and_settings_once_however_many_rows() {
+    let few = reads_of_an_answer(3);
+    let many = reads_of_an_answer(30);
+    assert_eq!(many, few, "reads of [live, config] at 30 rows against 3");
+}
+
+#[test]
+fn each_row_menu_follows_its_own_session_and_its_storys() {
+    let rows = [
+        open_row("PRJ-1", None),
+        open_row("PRJ-2", None),
+        open_row("PRJ-3", Some("PRJ-9")),
+    ];
+    let (path, dir, mut conn) = menu_world("menus", &rows);
+    let yours = prw_sessions::record::Record {
+        kind: prw_core::session::Kind::Mine,
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
+        state: "working".into(),
+        ..prw_sessions::record::Record::new("PRJ-1-mine".parse().unwrap())
+    };
+    prw_sessions::record::Record::claim(&mut conn, &yours, false).unwrap();
+    let story = prw_sessions::record::Record {
+        kind: prw_core::session::Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-9"),
+        job: "build".into(),
+        state: "working".into(),
+        ..prw_sessions::record::Record::new("PRJ-9-build".parse().unwrap())
+    };
+    prw_sessions::record::Record::claim(&mut conn, &story, false).unwrap();
+    let answer = Tab::answer(&dir, &conn, &signed_in());
+    let shown = menus(&answer);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    assert_eq!(shown["PRJ-1"][0]["label"], "Open terminal");
+    assert_eq!(shown["PRJ-1"][0]["session"]["id"], "PRJ-1-mine");
+    assert_eq!(shown["PRJ-2"][0]["label"], "Start in my session");
+    assert_eq!(shown["PRJ-3"], json!([]));
+}
+
+fn refused_row(name: &str, with_step: bool) -> Value {
+    let (path, dir, mut conn) = menu_world(name, &[open_row("PRJ-40", None)]);
+    std::fs::write(
+        dir.config(),
+        json!({"repos": [], "tickets": {"auto_plan": true}}).to_string(),
+    )
+    .unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-refused", "PRJ-40", "no repo of PRJ-40 is cloned")
+        .unwrap();
+    if with_step {
+        let mut reg = prw_store::registry::Registry::default();
+        crate::register(&mut reg);
+        prw_store::door::Call {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-40",
+            event: "read",
+            by: "you",
+            version: None,
+            why: Some("read"),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000)
+        .unwrap();
+    }
+    let answer = Tab::answer(&dir, &conn, &signed_in());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    lines_of(&answer)["PRJ-40"]["now"].clone()
+}
+
+fn lines_of(answer: &Value) -> HashMap<String, Value> {
+    fn walk(at: &Value, found: &mut HashMap<String, Value>) {
+        match at {
+            Value::Object(map) => {
+                if let (Some(key), true) = (
+                    map.get("key").and_then(Value::as_str),
+                    map.contains_key("now"),
+                ) {
+                    found.insert(key.to_string(), at.clone());
+                }
+                map.values().for_each(|one| walk(one, found));
+            }
+            Value::Array(list) => list.iter().for_each(|one| walk(one, found)),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+        }
+    }
+    let mut found = HashMap::new();
+    walk(answer, &mut found);
+    found
+}
+
+#[test]
+fn a_ticket_plan_by_itself_could_not_start_says_why_instead_of_queued() {
+    let now = refused_row("refused-shown", false);
+    assert_eq!(now["kind"], "waits");
+    assert_eq!(
+        now["text"],
+        "Plan by itself could not start it: no repo of PRJ-40 is cloned"
+    );
+    assert_eq!(now["title"], "PR Watch tries again at the next check");
+}
+
+#[test]
+fn a_ticket_with_a_step_shows_no_refused_line() {
+    let now = refused_row("refused-step", true);
+    assert!(
+        now["text"]
+            .as_str()
+            .is_none_or(|text| !text.starts_with("Plan by itself could not start it")),
+        "{now}"
+    );
+}
+
+#[test]
+fn a_refused_note_shows_nothing_while_plan_by_itself_is_off() {
+    let (path, dir, conn) = menu_world("refused-off", &[open_row("PRJ-40", None)]);
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-refused", "PRJ-40", "no repo of PRJ-40 is cloned")
+        .unwrap();
+    let answer = Tab::answer(&dir, &conn, &signed_in());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    let now = &lines_of(&answer)["PRJ-40"]["now"];
+    assert!(now.is_null(), "{now}");
+}

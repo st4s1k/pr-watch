@@ -51,6 +51,7 @@ impl FakeAgy {
         let prev_places = std::env::var_os("PRW_PLACES");
         std::env::set_var("PATH", &bin);
         std::env::set_var("PRW_PLACES", &bin);
+        prw_types::clock::fix(&prw_types::clock::stamp(NOW));
         prw_core::cli::providers::Providers::clear_cache();
         Self {
             _guard: guard,
@@ -485,7 +486,7 @@ fn respects_agy_quota_hold_and_falls_back_on_claude_hold() {
         .note_put("plan-until", "claude", &(NOW + 600).to_string())
         .unwrap();
     let (provider_fb, calls_fb) = FakeProvider::returning(&reply);
-    assert!(Chips::ask(
+    let asked = Chips::ask(
         &w_fb.state_dir,
         &mut w_fb.conn,
         &w_fb.chat,
@@ -493,7 +494,14 @@ fn respects_agy_quota_hold_and_falls_back_on_claude_hold() {
         NOW,
         &provider_fb,
         &MockNotifier::new(),
-    ));
+    );
+    let net = prw_core::cli::providers::Providers::new(&w_fb.state_dir);
+    assert!(
+        asked,
+        "claude {:?} agy {:?}",
+        net.login_for(Cli::Claude),
+        net.login_for(Cli::Agy)
+    );
     let recorded = calls_fb.lock().unwrap();
     assert_eq!(recorded.len(), 1);
     assert_eq!(recorded[0].cli, Cli::Agy);

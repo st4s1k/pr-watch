@@ -89,7 +89,7 @@ ticket that leaves your read with a comment at New gets `answer` from the check.
 | # | Session | Name | Owns | Starts when | Ends when | Skill | Model row |
 |---|---|---|---|---|---|---|---|
 | 1 | plan | `ABC-11-api-plan` | Reading, Planning | Start, or the Plan switch | plan written | pr-implement | Planning a ticket |
-| 2 | build | `ABC-11-api-build` (goes on in the conversation of 1) | Building, Testing, Finishing | Build it, or the Build switch | Done | pr-implement | Building a ticket |
+| 2 | build | `ABC-11-api-build` (goes on in the conversation of 1) | Building, Testing, Finishing | Build it, or the Build switch (failed start moves back to Plan ready by `not_built`, quiet, and drops the placed record) | Done | pr-implement | Building a ticket |
 | 3 | review | `ABC-11-api-201-review` | In review | PR opened, or a push | findings written | pr-review | Your first private review, Your private recheck |
 | 4 | fix | `ABC-11-api-201-fix` | Fixing (your own session first, this after 10 min) | findings or a comment, Auto-fix | fixes staged | pr-fix | new: Fixing a PR |
 | 5 | conflict | `ABC-11-api-201-conflict` | Conflicts with main | a trial merge conflicts and `git rerere` can't replay it, Solve conflicts | solved and staged, or Your call | new: pr-conflict | Conflict pass |

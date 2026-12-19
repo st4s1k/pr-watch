@@ -216,7 +216,7 @@ fn before_the_first_check_it_says_why_there_is_nothing() {
 
     let waiting = json!({
         "loading": true, "repos": [{"name": "api", "prs": []}],
-        "watcher": {"checking": false, "interval": 0},
+        "watcher": {"checking": false, "interval": 60, "manual": true},
     });
     let window = ReviewBand::window(&waiting, now());
     assert_eq!(window["loading"], "No cards yet · press Check now");

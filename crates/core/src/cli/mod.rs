@@ -13,7 +13,9 @@ pub mod limithit;
 pub mod log;
 pub mod logcall;
 pub mod logentry;
+pub mod login;
 pub mod loginends;
+pub mod loginentry;
 pub mod loginstatus;
 pub mod logresult;
 pub mod logtokens;
@@ -22,6 +24,7 @@ pub mod model;
 pub mod modeldefault;
 pub mod modelflags;
 pub mod models;
+pub mod noanswer;
 pub mod ownpath;
 pub mod pick;
 pub mod provider;
@@ -32,6 +35,7 @@ pub mod providers;
 pub mod runcommand;
 pub mod runson;
 pub mod sourcewords;
+pub mod standing;
 pub mod stream;
 pub mod streamusage;
 pub mod tools;
@@ -44,6 +48,7 @@ use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, 
 
 use crate::config::Settings;
 use crate::session::EnvError;
+use standing::Standing;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Cli {
@@ -85,14 +90,14 @@ impl Cli {
         Cli::ALL.into_iter().find(|cli| cli.word() == word)
     }
 
-    pub fn default_for(settings: &Settings, signed_in: &dyn Fn(Cli) -> bool) -> Cli {
+    pub fn default_for(settings: &Settings, standing: &dyn Fn(Cli) -> Standing) -> Cli {
         let cli = settings
             .setting("sessions")
             .get("cli")
             .and_then(|value| value.as_str())
             .and_then(Cli::parse)
             .unwrap_or(Cli::Claude);
-        if !signed_in(cli) && signed_in(cli.other()) {
+        if standing(cli).is_out() && standing(cli.other()).is_in() {
             cli.other()
         } else {
             cli
@@ -100,7 +105,7 @@ impl Cli {
     }
 
     pub fn picked(settings: &Settings) -> Cli {
-        Self::default_for(settings, &|_| true)
+        Self::default_for(settings, &|_| Standing::In)
     }
 
     pub fn usage_fallback(settings: &Settings) -> bool {

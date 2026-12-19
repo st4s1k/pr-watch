@@ -14,9 +14,10 @@ use prw_firstrun::login::CliLogin;
 use prw_loop::{Restart, Watcher};
 use prw_pr::check::Check;
 use prw_store::applock::AppLock;
-use prw_store::asks::{Ask, AskRow, Asks};
+use prw_store::asks::{Ask, AskRow};
 use prw_store::registry::Registry;
 use prw_store::store::{Db, Store};
+use prw_store::DbChange;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::leave::Leave;
@@ -25,6 +26,7 @@ use serde_json::json;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
+use crate::askwrites::{AskAnswered, AskDone, AsksBefore, AsksListed};
 use crate::cards::CardRoutes;
 use crate::checker::Checker;
 use crate::dbwatch::DbWatch;
@@ -225,13 +227,7 @@ impl AppRuntime {
     }
 
     async fn drop_asks_before(writer: &DbWriter, since: String) {
-        let swept = writer
-            .write(move |db| {
-                let asks = Asks::on(db);
-                asks.drop_asks_before(&since)?;
-                asks.sweep_answers(&since)
-            })
-            .await;
+        let swept = writer.write(AsksBefore { since }).await;
         match swept {
             Ok(Ok(_)) => {}
             Ok(Err(why)) => log::action(&format!("asks: not swept at the start: {}", why.line)),
@@ -274,11 +270,11 @@ impl AppRuntime {
     }
 
     #[track_caller]
-    pub fn write<T: Send + 'static>(
+    pub fn write<C: DbChange>(
         &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> impl Future<Output = Result<T, Write>> + '_ {
-        let quiet = self.write_quiet(job);
+        change: C,
+    ) -> impl Future<Output = Result<C::Answer, Write>> + '_ {
+        let quiet = self.write_quiet(change);
         async move {
             let result = quiet.await;
             self.nudge();
@@ -287,15 +283,15 @@ impl AppRuntime {
     }
 
     #[track_caller]
-    pub fn write_quiet<T: Send + 'static>(
+    pub fn write_quiet<C: DbChange>(
         &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> impl Future<Output = Result<T, Write>> + '_ {
+        change: C,
+    ) -> impl Future<Output = Result<C::Answer, Write>> + '_ {
         let loc = std::panic::Location::caller();
         async move {
             let handle = self.write_handle()?;
             let began = clock::begin();
-            let result = handle.write(job).await;
+            let result = handle.write(change).await;
             Slow::note(
                 &format!("DB job at {}:{}", loc.file(), loc.line()),
                 Duration::from_secs_f64(clock::elapsed(began)),
@@ -305,24 +301,18 @@ impl AppRuntime {
     }
 
     #[track_caller]
-    pub fn write_blocking<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> Result<T, Write> {
-        let result = self.write_blocking_quiet(job);
+    pub fn write_blocking<C: DbChange>(&self, change: C) -> Result<C::Answer, Write> {
+        let result = self.write_blocking_quiet(change);
         self.nudge();
         result
     }
 
     #[track_caller]
-    pub fn write_blocking_quiet<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> Result<T, Write> {
+    pub fn write_blocking_quiet<C: DbChange>(&self, change: C) -> Result<C::Answer, Write> {
         let loc = std::panic::Location::caller();
         let handle = self.write_handle()?;
         let began = clock::begin();
-        let result = handle.write_blocking(job);
+        let result = handle.write_blocking(change);
         Slow::note(
             &format!("DB job at {}:{}", loc.file(), loc.line()),
             Duration::from_secs_f64(clock::elapsed(began)),
@@ -389,7 +379,7 @@ impl AppRuntime {
         if !has_any {
             return;
         }
-        let Ok(Ok(asks)) = self.write_blocking(|conn| Asks::on(conn).list()) else {
+        let Ok(Ok(asks)) = self.write_blocking(AsksListed) else {
             return;
         };
         if asks.is_empty() {
@@ -405,18 +395,16 @@ impl AppRuntime {
         match row.kind {
             Ask::ShowWindow => {
                 self.wake_show();
-                self.write_blocking(move |conn| {
-                    Asks::on(conn).finish_no_answer(id).or_log("finish ask");
-                })
-                .or_log("finish ask");
+                self.write_blocking(AskDone { id }).or_log("finish ask");
             }
             Ask::Quit => {
                 let at = clock::stamp(clock::now());
                 let answer = json!({"ok": true, "draining": self.typer.left() > 0});
-                self.write_blocking(move |conn| {
-                    Asks::on(conn)
-                        .finish_ask(id, true, &answer, &at)
-                        .or_log("finish ask");
+                self.write_blocking(AskAnswered {
+                    id,
+                    ok: true,
+                    answer,
+                    at,
                 })
                 .or_log("finish ask");
                 self.request_quit();
@@ -444,13 +432,9 @@ impl AppRuntime {
             }
             let ok = answer["ok"] == true;
             let at = clock::stamp(clock::now());
-            rt.write(move |conn| {
-                Asks::on(conn)
-                    .finish_ask(id, ok, &answer, &at)
-                    .or_log("finish ask");
-            })
-            .await
-            .or_log("finish ask");
+            rt.write(AskAnswered { id, ok, answer, at })
+                .await
+                .or_log("finish ask");
             drop(flight);
         });
     }

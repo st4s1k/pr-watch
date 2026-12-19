@@ -765,14 +765,27 @@ fn status_never_says_running_for_a_held_runner() {
 
 #[test]
 fn resume_does_not_write_tools_standing_externally() {
-    let flight = json!({"item": "x", "stage": "build", "held": {"build": 60}}).to_string();
+    let flight = json!({
+        "version": 1,
+        "lane": "tools",
+        "worker": "tools",
+        "item": "x",
+        "stage": "build",
+        "since": 100,
+        "pid": 0,
+        "at": 100,
+        "tools": {"held": {"build": 60}}
+    })
+    .to_string();
     let held = |lab: &Lab| -> Value {
-        serde_json::from_str::<Value>(&fs::read_to_string(lab.state("tools-flight.json")).unwrap())
-            .unwrap()["held"]
+        serde_json::from_str::<Value>(
+            &fs::read_to_string(lab.state("standing-tools.json")).unwrap(),
+        )
+        .unwrap()["tools"]["held"]
             .clone()
     };
     let own = Lab::new("held-own", &[]);
-    own.put("tools-flight.json", &flight);
+    own.put("standing-tools.json", &flight);
     own.put(
         "holds.json",
         r#"{"paused": {"tools": "2026-10-07T17:32:00"}}"#,
@@ -1476,8 +1489,8 @@ fn the_end_keeps_each_work_folder_and_clears_the_tools_flight() {
     let lab = Lab::new("keeps", &[]);
     lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
     lab.put(
-        "tools-flight.json",
-        "{\n \"by\": \"runner\",\n \"stage\": \"check\"\n}\n",
+        "standing-tools.json",
+        r#"{"version":1,"lane":"tools","worker":"tools","item":"x","stage":"check","since":1,"pid":0,"at":1,"tools":{"by":"runner"}}"#,
     );
     lab.put("sessions.json", r#"{"refactor": {"workers": 2}}"#);
     lab.run(&["stop-wait"]);
@@ -1505,16 +1518,16 @@ fn the_end_keeps_each_work_folder_and_clears_the_tools_flight() {
         "{}",
         lab.log()
     );
-    assert!(lab.state("tools-flight.json").exists());
+    assert!(lab.state("standing-tools.json").exists());
     let merged = Lab::new("keeps-live", &[]);
     merged.put("STOPPED", "x now\n");
     merged.put(
-        "tools-flight.json",
-        "{\"by\": \"runner\", \"stage\": \"live\"}",
+        "standing-tools.json",
+        r#"{"version":1,"lane":"tools","worker":"tools","item":"x","stage":"live","since":1,"pid":0,"at":1,"tools":{"by":"runner"}}"#,
     );
     merged.run(&["stop-wait"]);
     assert!(
-        merged.state("tools-flight.json").exists(),
+        merged.state("standing-tools.json").exists(),
         "merged: it waits for the restart, not built again"
     );
 }

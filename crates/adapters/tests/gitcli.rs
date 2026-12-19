@@ -337,6 +337,11 @@ fn listing_the_changed_files_leaves_the_index_as_it_is() {
         git.files(&work, Files::Changed).expect("the changed"),
         ["b.txt", "notes.txt"]
     );
+    assert_eq!(
+        git.files(&work, Files::Tracked).expect("the tracked"),
+        ["b.txt"]
+    );
+    assert!(!git.clean(&work));
     assert!(
         std::fs::read(&index).expect("the index") == before,
         "the index changed"

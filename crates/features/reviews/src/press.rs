@@ -417,22 +417,7 @@ impl<'a> Press<'a> {
             Err(said) => return said,
         };
         if ReviewPass::of(&on.key).state(ctx).ok().flatten().as_deref() == Some("paused") {
-            let queue = Start::queue_of(ctx, &on.key);
-            let free = close.free(ctx, queue).unwrap_or(0) > 0;
-            let done = if free {
-                self.start.resume(ctx, &on.key)
-            } else {
-                ReviewPass::of(&on.key).resume_next(ctx, Some(""))
-            };
-            View::write(ctx, state_dir, &close).or_log("review view");
-            return match done {
-                Ok(()) if free => Said::new(true, format!("{}: goes on", on.toast)),
-                Ok(()) => Said::new(
-                    true,
-                    format!("{}: goes on first at the next free worker", on.toast),
-                ),
-                Err(why) => Self::failed(&on.toast, why.line),
-            };
+            return self.resume_paused(ctx, &on);
         }
         let Some(saved) = keep::Keep::on(ctx.conn)
             .note_get(REVIEW_STOPPED, &on.key)
@@ -452,35 +437,30 @@ impl<'a> Press<'a> {
                 };
             }
         }
-        let raw_saved = serde_json::to_string(&saved).unwrap_or_default();
-        if let Err(why) = Stops::clear(ctx.conn, &on.key).and_then(|()| {
-            keep::Keep::on(ctx.conn)
-                .note_del(REVIEW_STOPPED, &on.key)
-                .and_then(|()| ReviewPass::of(&on.key).queue(ctx))
-        }) {
-            Self::keep_stopped(ctx, &on.key, &raw_saved);
+        if let Err(why) = ReviewPass::of(&on.key).queue(ctx) {
             return Self::failed(&on.toast, why.line);
         }
         let same_head = on.picture.head_str() == saved.head && !saved.claude.is_empty();
         let queue = Start::queue_of(ctx, &on.key);
         let free = close.free(ctx, queue).unwrap_or(0) > 0;
+        let entry = Entry {
+            at: ctx.now,
+            lines: on.picture.size,
+            head: on.picture.head_str().to_string(),
+            resume_head: if same_head {
+                saved.head.clone()
+            } else {
+                String::new()
+            },
+            asked: Entry::next_ask(ctx.conn).ok(),
+            ..Entry::default()
+        };
+        if let Err(why) = entry.put(ctx.conn, &on.key) {
+            Self::rollback_resume(ctx, &on.key);
+            return Self::failed(&on.toast, why.line);
+        }
         if !free {
-            let entry = Entry {
-                at: ctx.now,
-                lines: on.picture.size,
-                head: on.picture.head_str().to_string(),
-                resume_head: if same_head {
-                    saved.head.clone()
-                } else {
-                    String::new()
-                },
-                asked: Entry::next_ask(ctx.conn).ok(),
-                ..Entry::default()
-            };
-            if let Err(why) = entry.put(ctx.conn, &on.key) {
-                Self::rollback_resume(ctx, &on.key, &raw_saved);
-                return Self::failed(&on.toast, why.line);
-            }
+            Self::lift_stop(ctx, &on.key);
             View::write(ctx, state_dir, &close).or_log("review view");
             return Said::new(
                 true,
@@ -493,20 +473,26 @@ impl<'a> Press<'a> {
             self.start.begin(ctx, &on.key)
         };
         let said = match started {
-            Ok(Some(_)) if same_head => Said::new(
-                true,
-                format!("{}: resumed in the same conversation", on.toast),
-            ),
-            Ok(Some(_)) => Said::new(
-                true,
-                format!("{}: head moved, started a new pass", on.toast),
-            ),
+            Ok(Some(_)) => {
+                Self::lift_stop(ctx, &on.key);
+                if same_head {
+                    Said::new(
+                        true,
+                        format!("{}: resumed in the same conversation", on.toast),
+                    )
+                } else {
+                    Said::new(
+                        true,
+                        format!("{}: head moved, started a new pass", on.toast),
+                    )
+                }
+            }
             Ok(None) => {
-                Self::rollback_resume(ctx, &on.key, &raw_saved);
+                Self::rollback_resume(ctx, &on.key);
                 Self::failed(&on.toast, "not started")
             }
             Err(why) => {
-                Self::rollback_resume(ctx, &on.key, &raw_saved);
+                Self::rollback_resume(ctx, &on.key);
                 Self::failed(&on.toast, why.to_string())
             }
         };
@@ -514,19 +500,41 @@ impl<'a> Press<'a> {
         said
     }
 
-    fn rollback_resume(ctx: &mut Ctx, key: &str, raw_saved: &str) {
+    fn resume_paused(&self, ctx: &mut Ctx, on: &Target) -> Said {
+        let state_dir = self.start.parts.state_dir;
+        let close = self.start.close();
+        let queue = Start::queue_of(ctx, &on.key);
+        let free = close.free(ctx, queue).unwrap_or(0) > 0;
+        let done = if free {
+            self.start.resume(ctx, &on.key)
+        } else {
+            ReviewPass::of(&on.key).resume_next(ctx, Some(""))
+        };
+        View::write(ctx, state_dir, &close).or_log("review view");
+        match done {
+            Ok(()) if free => Said::new(true, format!("{}: goes on", on.toast)),
+            Ok(()) => Said::new(
+                true,
+                format!("{}: goes on first at the next free worker", on.toast),
+            ),
+            Err(why) => Self::failed(&on.toast, why.line),
+        }
+    }
+
+    fn lift_stop(ctx: &Ctx, key: &str) {
+        Stops::clear(ctx.conn, key).or_log("clear stops");
+        keep::Keep::on(ctx.conn)
+            .note_del(REVIEW_STOPPED, key)
+            .or_log("review stopped note");
+    }
+
+    fn rollback_resume(ctx: &mut Ctx, key: &str) {
         if ReviewPass::of(key).state(ctx).ok().flatten().as_deref() == Some("queued") {
             ReviewPass::of(key)
                 .advance(ctx, PassEvent::Drop, Who::App)
                 .or_log("rollback review pass");
         }
-        Self::keep_stopped(ctx, key, raw_saved);
-    }
-
-    fn keep_stopped(ctx: &Ctx, key: &str, raw_saved: &str) {
-        keep::Keep::on(ctx.conn)
-            .note_put(REVIEW_STOPPED, key, raw_saved)
-            .or_log("review stopped note");
+        Entry::del(ctx.conn, key).or_log("rollback review entry");
     }
 
     fn claim_or_lock_warning(ctx: &Ctx, on: &Target) -> Option<String> {

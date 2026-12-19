@@ -17,6 +17,8 @@ use crate::Error;
 const READ: &str = "ticket-read";
 pub const CHANGED: &str = "ticket-changed";
 const DECIDED_AT: &str = "ticket-decided-at";
+const STAGED: &str = "ticket-staged";
+const NOTHING: &str = "null";
 
 pub struct Decided {
     story: String,
@@ -169,24 +171,36 @@ impl<'a> TicketPrint<'a> {
         }
     }
 
-    pub fn take(&self, ctx: &mut Ctx, key: &str, ticket: &str) -> Result<(), Failure> {
-        keep::Keep::on(ctx.conn).note_del(CHANGED, key)?;
-        keep::Keep::on(ctx.conn).note_del(DECIDED_AT, key)?;
-        keep::Keep::on(ctx.conn).note_del(READ, key)?;
-        if ticket.is_empty() {
-            return Ok(());
+    pub fn take(&self, ctx: &mut Ctx, key: &str, ticket: &str, short: bool) -> Result<(), Failure> {
+        if short {
+            return keep::Keep::on(ctx.conn).note_del(STAGED, key);
         }
-        let Ok(parsed) = ticket.parse::<TicketKey>() else {
-            return Ok(());
-        };
+        let staged = self.read_of(ctx, ticket).unwrap_or_else(|| NOTHING.into());
+        keep::Keep::on(ctx.conn).note_put(STAGED, key, &staged)
+    }
+
+    fn read_of(&self, ctx: &Ctx, ticket: &str) -> Option<String> {
+        let parsed = ticket.parse::<TicketKey>().ok()?;
         let found = self.read_tickets(ctx, ticket);
         let story = Story::of(ctx.conn, &parsed);
         let decisions = Self::decisions_print(ctx.conn, &story);
         if found.is_empty() && decisions.is_empty() {
-            return Ok(());
+            return None;
         }
-        let read = json!({"keys": found, "decisions": decisions, "story": story.key});
-        keep::Keep::on(ctx.conn).note_put(READ, key, &read.to_string())
+        Some(json!({"keys": found, "decisions": decisions, "story": story.key}).to_string())
+    }
+
+    pub fn finish(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let notes = keep::Keep::on(ctx.conn);
+        match notes.note_get(STAGED, key)?.as_deref() {
+            None => return Ok(()),
+            Some(NOTHING) => notes.note_del(READ, key)?,
+            Some(staged) => notes.note_put(READ, key, staged)?,
+        }
+        for kind in [CHANGED, DECIDED_AT, STAGED] {
+            notes.note_del(kind, key)?;
+        }
+        Ok(())
     }
 
     fn changes(read: &BTreeMap<String, Value>, now: &BTreeMap<String, Value>) -> String {

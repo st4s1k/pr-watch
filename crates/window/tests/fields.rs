@@ -85,12 +85,12 @@ fn the_world_parses_into_sections_of_settings_with_their_parts_kinds_and_choices
         (part.kind, part.value.as_str(), part.default.as_str()),
         (FieldKind::Text, "", "~/tickets")
     );
-    let check = &fields.section("checking")[0].parts[0];
+    let check = &fields.section("general")[0].parts[0];
     assert_eq!(check.kind, FieldKind::Time);
     assert_eq!(check.value, "300");
     assert_eq!(check.choices[0], ["0", "Manual"]);
     let hours = &fields
-        .section("checking")
+        .section("general")
         .iter()
         .find(|s| s.name == "Working hours")
         .expect("working hours")
@@ -140,19 +140,24 @@ fn settings_reads_the_fields_as_it_opens_and_not_again_while_it_stays() {
 #[cfg(feature = "plus")]
 #[test]
 fn every_section_the_page_has_is_listed_and_each_one_draws_its_settings() {
+    assert_eq!(Section::ALL.len(), 8);
+    assert_eq!(Section::BASE.len(), 6);
     for (section, name) in [
+        (Section::General, "Check PRs every"),
         (Section::General, "Merged PRs stay for"),
-        (Section::Checking, "Check PRs every"),
-        (Section::Automation, "Auto-fix"),
+        (Section::General, "Update from branch"),
+        (Section::Reviews, "Automatic review"),
         (Section::Reviews, "What a review may do"),
+        (Section::MyPrs, "Auto-fix"),
         (Section::MyPrs, "Merge my PRs with"),
         (Section::Tickets, "Sessions at once"),
-        (Section::Updates, "Install updates automatically"),
-        (Section::Advanced, "Update from branch"),
     ] {
         let (prw, _) = Watching::new();
         let mut harness = settings_window("fields-each.json", section, prw);
-        if matches!(section, Section::General | Section::Tickets) {
+        if matches!(
+            name,
+            "Merged PRs stay for" | "Update from branch" | "Sessions at once"
+        ) {
             open_advanced(&mut harness);
         }
         harness.run_steps(2);
@@ -162,15 +167,12 @@ fn every_section_the_page_has_is_listed_and_each_one_draws_its_settings() {
     let harness = settings_window("fields-index.json", Section::General, prw);
     for label in [
         "General",
-        "GitHub",
-        "Checking",
-        "Automation",
+        "Accounts",
+        "Repos & rules",
         "Reviews",
         "My PRs",
         "Tickets",
-        "Jira",
-        "Updates",
-        "Advanced",
+        "AI provider",
         "Shortcuts",
     ] {
         assert!(has(&harness, label), "{label}");
@@ -182,7 +184,7 @@ fn every_section_the_page_has_is_listed_and_each_one_draws_its_settings() {
 #[test]
 fn a_switch_saves_its_key_at_once_and_shows_what_was_picked_until_prw_answers() {
     let (prw, seen) = Watching::new();
-    let mut harness = settings_window("fields-switch.json", Section::Automation, prw);
+    let mut harness = settings_window("fields-switch.json", Section::MyPrs, prw);
     let on = |h: &Harness<'static, App>| {
         h.get_by_role_and_label(Role::CheckBox, "Auto-fix")
             .accesskit_node()
@@ -201,7 +203,7 @@ fn a_switch_saves_its_key_at_once_and_shows_what_was_picked_until_prw_answers() 
 fn a_refused_switch_shows_its_old_value_and_the_rule_prw_gave() {
     let (prw, seen) = Watching::new();
     let prw = prw.setting_answers(vec![Err("on or off".into())]);
-    let mut harness = settings_window("fields-switch-refused.json", Section::Automation, prw);
+    let mut harness = settings_window("fields-switch-refused.json", Section::MyPrs, prw);
     harness
         .get_by_role_and_label(Role::CheckBox, "Auto-fix")
         .click();
@@ -232,7 +234,7 @@ fn a_list_saves_the_value_of_the_pick_and_shows_what_prw_gave() {
 #[test]
 fn an_interval_lists_its_presets_and_saves_the_seconds_of_the_one_picked() {
     let (prw, seen) = Watching::new();
-    let mut harness = settings_window("fields-time.json", Section::Checking, prw);
+    let mut harness = settings_window("fields-time.json", Section::General, prw);
     assert_eq!(shown(&harness, "Check PRs every"), "5 min");
     pick(&mut harness, "Check PRs every", "15 min");
     assert_eq!(saved(&seen), [pair("check_interval", "900")]);
@@ -244,6 +246,10 @@ fn a_text_saves_on_enter_with_what_was_typed_and_a_refusal_keeps_it_under_its_ru
     let prw = prw.setting_answers(vec![Err("a whole number of minutes, 0 or more".into())]);
     let mut harness = settings_window("fields-text.json", Section::General, prw);
     open_advanced(&mut harness);
+    harness
+        .get_by_role_and_label(Role::TextInput, "Keep logs for")
+        .scroll_to_me();
+    harness.run_steps(3);
     let days = harness.get_by_role_and_label(Role::TextInput, "Keep logs for");
     days.click();
     days.type_text("x");
@@ -265,7 +271,8 @@ fn a_text_saves_on_enter_with_what_was_typed_and_a_refusal_keeps_it_under_its_ru
 #[test]
 fn a_text_left_unchanged_saves_nothing() {
     let (prw, seen) = Watching::new();
-    let mut harness = settings_window("fields-same.json", Section::Advanced, prw);
+    let mut harness = settings_window("fields-same.json", Section::General, prw);
+    open_advanced(&mut harness);
     let branch = harness.get_by_role_and_label(Role::TextInput, "Update from branch");
     branch.click();
     harness.key_press(Key::Enter);
@@ -276,7 +283,7 @@ fn a_text_left_unchanged_saves_nothing() {
 #[test]
 fn the_hours_are_greyed_while_their_switch_is_off() {
     let mut fields = fields_world();
-    for setting in fields.sections.get_mut("checking").unwrap() {
+    for setting in fields.sections.get_mut("general").unwrap() {
         if setting.name == "Working hours" {
             for part in &mut setting.parts {
                 part.live = part.kind == FieldKind::Switch;
@@ -287,7 +294,7 @@ fn the_hours_are_greyed_while_their_switch_is_off() {
     let (prw, _) = Watching::new();
     let harness = settings_window(
         "fields-gated.json",
-        Section::Checking,
+        Section::General,
         prw.field_answers(vec![Ok(fields)]),
     );
     assert!(harness
@@ -298,7 +305,7 @@ fn the_hours_are_greyed_while_their_switch_is_off() {
         .get_by_role_and_label(Role::CheckBox, "Working hours")
         .accesskit_node()
         .is_disabled());
-    let on = settings_window("fields-gated-on.json", Section::Checking, Watching::new().0);
+    let on = settings_window("fields-gated-on.json", Section::General, Watching::new().0);
     assert!(!on
         .get_by_role_and_label(Role::TextInput, "From")
         .accesskit_node()
@@ -331,11 +338,14 @@ fn what_the_page_keeps_under_advanced_is_folded_at_first_and_stays_as_it_was_lef
 }
 
 #[test]
-fn the_model_of_each_kind_of_session_is_a_pair_of_lists_under_reviews_advanced() {
+fn the_model_of_each_kind_of_session_is_a_pair_of_lists_under_ai_provider_model_per_kind() {
     let (prw, seen) = Watching::new();
-    let mut harness = settings_window("fields-models.json", Section::Reviews, prw);
-    open_advanced(&mut harness);
-    harness.get_by_label("Model per kind of session");
+    let mut harness = settings_window("fields-models.json", Section::Claude, prw);
+    assert!(harness
+        .query_by_label("Full review of others' PRs")
+        .is_none());
+    harness.get_by_label("Model per kind").click();
+    harness.run_steps(3);
     assert_eq!(
         shown(&harness, "Full review of others' PRs, Model"),
         "Sonnet"
@@ -366,12 +376,27 @@ fn a_failed_read_says_why_and_retry_reads_again() {
         Err("prw serve is not running".into()),
         Ok(fields_world()),
     ]);
-    let mut harness = settings_window("fields-failed.json", Section::Advanced, prw);
+    let mut harness = settings_window("fields-failed.json", Section::Reviews, prw);
     harness.get_by_label("prw serve is not running");
     harness.get_by_label("Retry").click();
     harness.run_steps(4);
     assert_eq!(reads(&seen), 2);
-    assert!(has(&harness, "Update from branch"));
+    assert!(has(&harness, "Automatic review"));
+}
+
+#[test]
+fn a_failed_read_in_general_says_why_and_retry_reads_again() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.field_answers(vec![
+        Err("prw serve is not running".into()),
+        Ok(fields_world()),
+    ]);
+    let mut harness = settings_window("fields-failed-general.json", Section::General, prw);
+    harness.get_by_label("prw serve is not running");
+    harness.get_by_label("Retry").click();
+    harness.run_steps(4);
+    assert_eq!(reads(&seen), 2);
+    assert!(has(&harness, "Check PRs every"));
 }
 
 #[test]
@@ -395,7 +420,7 @@ fn usage_keeps_resume_in_its_pace_gate_grid() {
 }
 
 #[test]
-fn model_per_review_opens_reviews_with_its_advanced_fold_open() {
+fn model_per_review_opens_ai_provider_with_model_per_kind_fold_open() {
     let (prw, _) = Watching::new();
     let mut harness = window("fields-model-per-review.json", prw);
     harness.state_mut().close_pane(Pane::List);
@@ -406,6 +431,101 @@ fn model_per_review_opens_reviews_with_its_advanced_fold_open() {
     harness.run_steps(3);
     harness.get_by_label("Model per review ›").click();
     harness.run_steps(8);
-    assert_eq!(harness.state().state.settings.section, Section::Reviews);
-    harness.get_by_label("Model per kind of session");
+    assert_eq!(harness.state().state.settings.section, Section::Claude);
+    assert!(harness
+        .state()
+        .state
+        .folds
+        .open(&Folds::named("claude", "Model per kind"), false));
+    assert!(has(&harness, "Full review of others' PRs"));
+}
+
+#[test]
+fn two_column_rows_right_align_controls_without_overlap() {
+    let (prw, _) = Watching::new();
+    let harness = settings_window("fields-layout.json", Section::Reviews, prw);
+    let label_rect = harness
+        .get_by_role_and_label(Role::Label, "Automatic review")
+        .rect();
+    let switch_rect = harness
+        .get_by_role_and_label(Role::CheckBox, "Automatic review")
+        .rect();
+    assert!(
+        switch_rect.left() >= label_rect.right(),
+        "switch {switch_rect:?} overlaps label {label_rect:?}"
+    );
+    let approve_rect = harness
+        .get_by_role_and_label(Role::CheckBox, "Approve when clear")
+        .rect();
+    assert!(
+        (switch_rect.right() - approve_rect.right()).abs() <= 2.0,
+        "switches not right-aligned: {switch_rect:?} vs {approve_rect:?}"
+    );
+}
+
+#[test]
+fn legacy_section_redirects_open_the_right_section_and_fold() {
+    let (prw, _) = Watching::new();
+    let mut harness = window("fields-redirects.json", prw);
+    for (legacy, expected) in [
+        ("automation", Section::Reviews),
+        ("checking", Section::General),
+        ("updates", Section::General),
+        ("appearance", Section::General),
+        ("github", Section::Accounts),
+        ("jira", Section::Accounts),
+    ] {
+        harness.state_mut().open_setting_key(legacy);
+        assert_eq!(harness.state().state.settings.section, expected, "{legacy}");
+    }
+    harness.state_mut().open_setting_key("advanced");
+    assert_eq!(harness.state().state.settings.section, Section::General);
+    assert!(harness
+        .state()
+        .state
+        .folds
+        .open(&Folds::advanced("general"), false));
+    harness.state_mut().open_setting_key("models");
+    assert_eq!(harness.state().state.settings.section, Section::Claude);
+    assert!(harness
+        .state()
+        .state
+        .folds
+        .open(&Folds::named("claude", "Model per kind"), false));
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn tickets_shows_everyday_switches_above_folded_jira_moves() {
+    let (prw, _) = Watching::new();
+    let mut harness = settings_window("fields-tickets.json", Section::Tickets, prw);
+    let plan = harness.get_by_label("Plan by itself").rect();
+    let build = harness.get_by_label("Build by itself").rect();
+    let full = harness.get_by_label("Fully automatic").rect();
+    let moves_fold = harness.get_by_label("Jira moves · 5 steps").rect();
+    assert!(plan.bottom() < build.top());
+    assert!(build.bottom() < full.top());
+    assert!(full.bottom() < moves_fold.top());
+    assert!(harness.query_by_label("Read again").is_none());
+    harness.get_by_label("Jira moves · 5 steps").click();
+    harness.run_steps(4);
+    assert!(has(&harness, "Read again"));
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn ai_provider_shows_your_instructions_top_level_and_folds_models_and_skills_hooks() {
+    let (prw, _) = Watching::new();
+    let mut harness = settings_window("fields-claude.json", Section::Claude, prw);
+    assert!(has(&harness, "Your instructions"));
+    assert!(has(&harness, "Model per kind"));
+    assert!(has(&harness, "Skills & hooks"));
+    assert!(harness
+        .query_by_label("Full review of others' PRs")
+        .is_none());
+    assert!(harness.query_by_label("Review skills").is_none());
+    harness.get_by_label("Skills & hooks").click();
+    harness.run_steps(4);
+    assert!(has(&harness, "Review skills"));
+    assert!(has(&harness, "Permission rules"));
 }

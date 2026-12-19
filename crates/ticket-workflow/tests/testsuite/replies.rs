@@ -2285,13 +2285,27 @@ mod waiting_reply_ends {
             .count()
     }
 
+    fn note_reads() -> [Value; 2] {
+        [
+            json!({"call": "POST graphql", "has": ["again: pullRequest"],
+                "body": {"data": {"repository": {"again": {"state": "OPEN"}}}}}),
+            json!({"call": "POST graphql", "has": ["reviews(last: 100)"],
+            "body": {"data": {"repository": {"pullRequest": {
+                "reviews": {"nodes": []},
+                "comments": {"nodes": []}
+            }}}}}),
+        ]
+    }
+
     fn note_pushed(s: &Sandbox, take_it: bool) -> String {
         s.config(CONFIG);
         let remote = remote(s);
         let no = json!({"call": format!("POST repos/acme/orders/{NOTE_POST}"), "status": 502, "body": {"message": "Bad Gateway"}});
         let yes =
             json!({"call": format!("POST repos/acme/orders/{NOTE_POST}"), "body": {"id": 7001}});
-        s.world(&json!({"answers": [if take_it { yes } else { no }]}).to_string());
+        let mut answers = vec![if take_it { yes } else { no }];
+        answers.extend(note_reads());
+        s.world(&json!({"answers": answers}).to_string());
         send(s, &[picture(&remote.head, &json!({}))]);
         stage(s, "fix.txt", "the fix\n");
         let note = s.home().join("note.md");
@@ -2325,6 +2339,7 @@ mod waiting_reply_ends {
             json!({"call": format!("POST repos/acme/orders/{NOTE_POST}"), "body": {"id": 7001}});
         let mut world = common::ghworld::before_a_push(&[167]);
         world.insert(0, yes);
+        world.extend(note_reads());
         let mine = common::ghworld::mine(167, (&head, common::gitworld::BRANCH, "main"), "clean");
         common::ghworld::open_prs_with(&s, &[mine], world);
         assert_eq!(s.prw(&["check", "--once"]).code, 0);

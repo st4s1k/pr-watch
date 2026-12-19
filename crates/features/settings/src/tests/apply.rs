@@ -183,6 +183,7 @@ fn a_key_the_usage_block_does_not_have_is_not_a_setting() {
 }
 
 fn set_part(state_dir: &StateDir, key: &str, value: &Value) -> Value {
+    let _standins = crate::standins::StandIns::both_signed_in();
     Apply::of(state_dir).set(key, value, "test: part")
 }
 

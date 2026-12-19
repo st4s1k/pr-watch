@@ -165,6 +165,7 @@ struct WalkChain {
     skip_told: bool,
     start_at: usize,
     picked: Option<usize>,
+    agy_retried: bool,
 }
 
 impl WalkChain {
@@ -555,6 +556,7 @@ impl<'a> Session<'a> {
             skip_told: false,
             start_at: 0,
             picked: None,
+            agy_retried: false,
         };
         if masters.any_agy() {
             for step in Chain::api_agy(&chain.src(), masters) {
@@ -900,28 +902,42 @@ impl<'a> Session<'a> {
         run: &mut Run,
         turn: &StepTurn,
     ) -> Option<String> {
-        if !turn.outcome.signed_in
-            && (Agy::refused(turn.err) || self.sources.agy_missed(&turn.step) >= 2)
-        {
-            let line = Some(Agy::refusal_line(turn.err))
-                .filter(|line| !line.is_empty())
-                .unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
-            run.out_till = Agy::refusal_until(&line, self.clock.now());
-            if turn.step.is_agy_signin() {
-                chain.quota.last = self.sources.read_quota(true);
-                chain.quota.checked = true;
-                chain.quota.rested[turn.at] = true;
-            }
-            if let Some(until) = chain
-                .quota
-                .last
-                .as_ref()
-                .and_then(|q| PoolQuota::step_refill_at(q, turn.step, self.clock.now()))
-            {
-                run.out_till = run.out_till.max(until);
-                self.sources.agy_exhausted(&turn.step, run.out_till);
+        if !turn.outcome.signed_in {
+            let refused = Agy::refused(turn.err);
+            let misses = if refused {
+                0
             } else {
-                self.sources.agy_refused(&turn.step, &line, run.out_till);
+                self.sources.agy_missed(&turn.step)
+            };
+            if refused || misses >= 2 {
+                let line = Some(Agy::refusal_line(turn.err))
+                    .filter(|line| !line.is_empty())
+                    .unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
+                run.out_till = Agy::refusal_until(&line, self.clock.now());
+                if turn.step.is_agy_signin() {
+                    chain.quota.last = self.sources.read_quota(true);
+                    chain.quota.checked = true;
+                    chain.quota.rested[turn.at] = true;
+                }
+                if let Some(until) = chain
+                    .quota
+                    .last
+                    .as_ref()
+                    .and_then(|q| PoolQuota::step_refill_at(q, turn.step, self.clock.now()))
+                {
+                    run.out_till = run.out_till.max(until);
+                    self.sources.agy_exhausted(&turn.step, run.out_till);
+                } else {
+                    self.sources.agy_refused(&turn.step, &line, run.out_till);
+                }
+            } else if !chain.agy_retried {
+                if let Some(err) = Agy::server_error(turn.err) {
+                    chain.agy_retried = true;
+                    self.state.say(&err.log_line(turn.label));
+                    run.afresh(turn.prompt_tpl);
+                    chain.picked = Some(turn.at);
+                    return None;
+                }
             }
         }
         chain.tried[turn.at] = true;

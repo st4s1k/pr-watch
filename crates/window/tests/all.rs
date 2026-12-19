@@ -110,6 +110,7 @@ mod search;
 mod sessions;
 mod settings;
 mod settingsrepos;
+mod settingsstale;
 mod settingstools;
 mod settingsuninstall;
 mod sheets;
@@ -140,5 +141,6 @@ mod waitruninchat;
 mod wake;
 mod welcome;
 mod widthmatrix;
+mod widthplan;
 #[cfg(feature = "dev")]
 mod windowhosts;

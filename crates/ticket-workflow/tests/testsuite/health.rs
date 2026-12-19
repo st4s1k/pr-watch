@@ -368,7 +368,7 @@ mod health_red_rows {
 
     #[cfg(unix)]
     #[test]
-    fn a_check_that_fails_with_no_answer_gives_open_logs_and_a_logout_still_gives_the_login() {
+    fn a_check_that_gets_no_answer_is_amber_and_a_logout_still_gives_the_login() {
         let s = setup();
         let broken = s.bin().join("claude");
         s.remove("claude");
@@ -376,8 +376,19 @@ mod health_red_rows {
         let mut perms = std::fs::metadata(&broken).unwrap().permissions();
         std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o755);
         std::fs::set_permissions(&broken, perms).unwrap();
-        let red = background(&s.prw(&["health", "--json"]).json()).expect("a red row");
-        assert_eq!(red["fix"], "Open Logs.", "{red}");
+        let health: Value = s.prw(&["health", "--json"]).json();
+        assert_eq!(background(&health), None, "{health}");
+        let amber = health["checks"]
+            .as_array()
+            .and_then(|rows| {
+                rows.iter()
+                    .find(|one| one["id"] == "background" && one["level"] == "amber")
+            })
+            .expect("an amber row");
+        assert_eq!(
+            amber["fix"], "PR Watch looks again at its next check. Check again looks now.",
+            "{amber}"
+        );
 
         let s = setup();
         let out = s.prw_with(

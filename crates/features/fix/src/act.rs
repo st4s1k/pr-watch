@@ -292,7 +292,11 @@ impl Act<'_> {
         picture: &Picture,
         open: &Open,
     ) -> Result<(), Failure> {
-        let started = Self::started(ctx, &kept.job)?;
+        let restarted = Record::last_of_pr(ctx.conn, key, Kind::Fix)
+            .ok()
+            .flatten()
+            .is_some_and(|session| session.state == "ended" && session.restarted);
+        let started = Self::started(ctx, &kept.job)? + u32::from(restarted);
         if started >= STARTS {
             let because = format!("{started} {ENDED_FIXES}");
             log::action(&format!("{key}: {because}"));

@@ -1188,15 +1188,7 @@ mod tickets_finish {
     }
 
     fn end(w: &World, id: &str) {
-        for _ in 0..2 {
-            w.s.prw(&["send", id, "quit"]);
-            assert!(common::wait(|| w
-                .sessions()
-                .iter()
-                .all(|one| one["id"] != id)));
-            assert_eq!(w.event("b", id, "end", "").code, 0);
-        }
-        assert_eq!(w.state_of(id), "ended");
+        w.crash_end("b", id);
     }
 
     fn heard(w: &World, word: &str) -> usize {
@@ -5268,7 +5260,7 @@ mod tickets_story_card {
     use common::ticketworld::{
         check, check_with, github, jira_of, post, row, say, serve, setup_with, sub, world,
     };
-    use common::{wait, World};
+    use common::World;
     use serde_json::{json, Value};
 
     const STORY: &str = "PRJ-1";
@@ -5299,16 +5291,8 @@ mod tickets_story_card {
         assert_eq!(started["ok"], true, "{started}");
         w.launches(TAG, 1);
         assert_eq!(say(&w, (the_id(), TAG), &["step", SUB, "plan"]).code, 0);
-        for _ in 0..2 {
-            w.s.prw(&["send", the_id(), "quit"]);
-            assert!(wait(|| w
-                .sessions()
-                .iter()
-                .all(|one| one["id"] != the_id())));
-            let ended = w.event(TAG, the_id(), "end", "");
-            assert_eq!(ended.code, 0, "{}{}", ended.out, ended.err);
-            check_with(&w, "2026-11-02T09:01:00Z", TAG);
-        }
+        w.crash_end(TAG, the_id());
+        check_with(&w, "2026-11-02T09:01:00Z", TAG);
         std::thread::sleep(std::time::Duration::from_millis(300));
         assert_eq!(w.state_of(the_id()), "ended");
         (w, server)

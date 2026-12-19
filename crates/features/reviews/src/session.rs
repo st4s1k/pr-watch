@@ -15,6 +15,7 @@ use serde_json::Value;
 use std::fmt::Write as _;
 
 use crate::act::Act;
+use crate::approvalback::{ApprovalBack, Tried};
 use crate::claim::Claim;
 use crate::closes::Close;
 use crate::endpass::EndPass;
@@ -187,16 +188,13 @@ impl<'a> SessionWords<'a> {
                 let cause = Self::stop_cause(ctx.conn, &key, &stale);
                 if let Err(why) =
                     self.locks()
-                        .take_off(&stale, ctx.conn, repo, pr, ctx.now, Off::Early(cause))
+                        .take_off(&stale, ctx.conn, repo, pr, ctx.now, &Off::Early(cause))
                 {
-                    log::action(&format!("{key}: could not take off older lock: {why}"));
+                    Claim::release(ctx.conn, &key, session)?;
+                    return Err(refused(format!(
+                        "{key}: the older lock is still on: {why}; the next check tries again"
+                    )));
                 }
-            }
-            let approved = ctx
-                .picture(&key)
-                .is_ok_and(|pic| pic.approved_by_me() && pic.head.as_ref() == Some(&facts.head));
-            if approved && !level.comments_only() {
-                Claim::drop_approval(ctx.conn, &key, Some(facts.head.as_str()))?;
             }
             Plan::clear(ctx.conn, &key)?;
             let lock = match self
@@ -262,6 +260,7 @@ impl<'a> SessionWords<'a> {
         let session = beat.session;
         let key = pr.to_string();
         Self::held(ctx, &key, session)?;
+        Claim::refresh(ctx.conn, &key, ctx.now)?;
         let mut lock = Lock::get(ctx.conn, &key)?
             .filter(|lock| lock.session == session)
             .ok_or_else(|| refused(format!("{key} has no lock of session {session}")))?;
@@ -490,7 +489,8 @@ impl<'a> SessionWords<'a> {
             Some(lock) => {
                 let cause = cause.unwrap_or(StopCause::Unknown);
                 self.locks()
-                    .take_off(&lock, ctx.conn, repo, pr, ctx.now, Off::Early(cause))
+                    .take_off(&lock, ctx.conn, repo, pr, ctx.now, &Off::Early(cause))
+                    .map(|_| ())
             }
             None => Ok(()),
         };
@@ -518,7 +518,7 @@ impl<'a> SessionWords<'a> {
                     repo,
                     pr,
                     ctx.now,
-                    Off::Early(StopCause::AppError),
+                    &Off::Early(StopCause::AppError),
                 ) {
                     prw_core::log::action(&format!(
                         "{key}: could not take off pre-start lock: {why}"
@@ -568,16 +568,12 @@ impl<'a> SessionWords<'a> {
         let mut off = 0;
         let settings = Settings::of(state_dir);
         let running = ctx.reg.running();
+        let mut tried = Vec::new();
         for (key, lock) in Lock::all(ctx.conn).unwrap_or_default() {
             if running.contains(&key) {
                 continue;
             }
-            let Some((repo, pr)) = key.parse::<PrKey>().ok().and_then(|pr| {
-                Some((
-                    settings.repo_with_login(&pr.repo_name()?, self.parts.account())?,
-                    pr,
-                ))
-            }) else {
+            let Some((repo, pr)) = self.watched(&settings, &key) else {
                 continue;
             };
             let live = Claim::held(ctx.conn, &key, ctx.now)
@@ -593,20 +589,54 @@ impl<'a> SessionWords<'a> {
                 }
             } else if !live {
                 let cause = Self::stop_cause(ctx.conn, &key, &lock);
-                match self
-                    .locks()
-                    .take_off(&lock, ctx.conn, &repo, &pr, ctx.now, Off::Early(cause))
-                {
-                    Ok(()) => {
+                match self.locks().take_off(
+                    &lock,
+                    ctx.conn,
+                    &repo,
+                    &pr,
+                    ctx.now,
+                    &Off::Early(cause),
+                ) {
+                    Ok(_) => {
                         Self::lock_recovered(state_dir, &key);
+                        tried.push(key);
                         off += 1;
                     }
                     Err(why) => Self::lock_still_on(state_dir, &repo, &pr, &why.to_string()),
                 }
             }
         }
+        self.approvals(ctx, &settings, &tried);
         self.end().resume(ctx);
         off
+    }
+
+    fn watched(&self, settings: &Settings, key: &str) -> Option<(Repo, PrKey)> {
+        let pr = key.parse::<PrKey>().ok()?;
+        Some((
+            settings.repo_with_login(&pr.repo_name()?, self.parts.account())?,
+            pr,
+        ))
+    }
+
+    fn approvals(&self, ctx: &mut Ctx, settings: &Settings, tried: &[String]) {
+        let state_dir = self.parts.state_dir;
+        for key in ApprovalBack::keys(ctx.conn) {
+            let busy = tried.contains(&key)
+                || !matches!(Lock::get(ctx.conn, &key), Ok(None))
+                || !matches!(Claim::held(ctx.conn, &key, ctx.now), Ok(None));
+            if busy {
+                continue;
+            }
+            let Some((repo, pr)) = self.watched(settings, &key) else {
+                continue;
+            };
+            if let Tried::Refused(why) =
+                ApprovalBack::settle(ctx.conn, state_dir, self.host, &repo, &pr)
+            {
+                ApprovalBack::not_back(state_dir, &repo, &pr, &why);
+            }
+        }
     }
 
     pub fn tidy(&self, ctx: &mut Ctx) -> String {

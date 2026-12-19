@@ -118,6 +118,9 @@ impl<'a> Approve<'a> {
     }
 
     fn refusal(ctx: &Ctx, key: &str, head: &str) -> Option<String> {
+        if Lock::get(ctx.conn, key).ok().flatten().is_some() {
+            return Some(format!("{key}: a review is running on it: not approved"));
+        }
         let offered = Claim::offered(ctx.conn, key).ok().flatten();
         let dropped = Claim::dropped(ctx.conn, key).ok().flatten();
         match (offered, dropped) {
@@ -133,9 +136,6 @@ impl<'a> Approve<'a> {
                     "{key} has no approval offered: no pass found it ready"
                 ))
             }
-        }
-        if Lock::get(ctx.conn, key).ok().flatten().is_some() {
-            return Some(format!("{key}: a review is running on it: not approved"));
         }
         ctx.picture(key)
             .is_ok_and(|pic| pic.asks_changes_by_me())

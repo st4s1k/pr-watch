@@ -90,6 +90,7 @@ pub struct Fake {
     pub commit: fn(&str) -> String,
     pub came: fn(&str, usize) -> bool,
     pub misses: u32,
+    pub misses_at: VecDeque<u32>,
     pub keys: VecDeque<bool>,
     pub signed_in: VecDeque<bool>,
     pub login: String,
@@ -154,6 +155,7 @@ pub fn world(runs: &[Run]) -> Fake {
         commit: |sha| sha.to_string(),
         came: |_, _| false,
         misses: 0,
+        misses_at: VecDeque::new(),
         keys: VecDeque::new(),
         signed_in: VecDeque::new(),
         login: String::new(),
@@ -515,7 +517,11 @@ impl SessionSources for Roles {
     }
     fn agy_missed(&self, _: &Step) -> u32 {
         let mut w = self.borrow_mut();
-        w.misses += 1;
+        if let Some(count) = w.misses_at.pop_front() {
+            w.misses = count;
+        } else {
+            w.misses += 1;
+        }
         w.misses
     }
     fn agy_ok(&self, _: &Step) {

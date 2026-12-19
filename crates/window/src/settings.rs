@@ -25,55 +25,68 @@ use std::sync::mpsc::Receiver;
 
 pub const SIGN_IN_EVERY: f64 = 1.0;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ReposTab {
+    #[default]
+    Repos,
+    Rules,
+    GroupsPresets,
+}
+
+impl ReposTab {
+    pub const ALL: [(ReposTab, &'static str); 3] = [
+        (ReposTab::Repos, "Repos"),
+        (ReposTab::Rules, "Rules"),
+        (ReposTab::GroupsPresets, "Groups & presets"),
+    ];
+
+    pub fn includes(self, name: &str) -> bool {
+        match self {
+            ReposTab::Repos => matches!(name, "Repos" | "Reference repos"),
+            ReposTab::Rules => matches!(name, "Rules" | "Effective settings"),
+            ReposTab::GroupsPresets => matches!(name, "Groups" | "Team presets"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SectionTarget {
+    pub section: Section,
+    pub fold: Option<&'static str>,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Section {
     #[default]
-    Github,
-    Jira,
-    Shortcuts,
     General,
-    Checking,
-    Automation,
+    Accounts,
+    ReposRules,
     Reviews,
     MyPrs,
     Tickets,
-    ReposRules,
-    Updates,
     Claude,
-    Advanced,
-    Appearance,
+    Shortcuts,
 }
 
 impl Section {
-    pub const ALL: [Section; 14] = [
+    pub const ALL: [Section; 8] = [
         Section::General,
-        Section::Github,
-        Section::Checking,
-        Section::Automation,
+        Section::Accounts,
+        Section::ReposRules,
         Section::Reviews,
         Section::MyPrs,
         Section::Tickets,
-        Section::ReposRules,
-        Section::Jira,
-        Section::Updates,
         Section::Claude,
-        Section::Advanced,
         Section::Shortcuts,
-        Section::Appearance,
     ];
 
-    pub const BASE: [Section; 11] = [
+    pub const BASE: [Section; 6] = [
         Section::General,
-        Section::Github,
-        Section::Checking,
-        Section::Automation,
-        Section::Reviews,
+        Section::Accounts,
         Section::ReposRules,
-        Section::Updates,
+        Section::Reviews,
         Section::Claude,
-        Section::Advanced,
         Section::Shortcuts,
-        Section::Appearance,
     ];
 
     pub fn visible() -> &'static [Section] {
@@ -84,98 +97,123 @@ impl Section {
         }
     }
 
+    pub fn resolve(key: &str) -> Option<SectionTarget> {
+        let target = match key {
+            "general" | "checking" | "updates" | "appearance" => SectionTarget {
+                section: Section::General,
+                fold: None,
+            },
+            "advanced" => SectionTarget {
+                section: Section::General,
+                fold: Some("advanced"),
+            },
+            "accounts" | "github" | "jira" => SectionTarget {
+                section: Section::Accounts,
+                fold: None,
+            },
+            "repos" => SectionTarget {
+                section: Section::ReposRules,
+                fold: None,
+            },
+            "reviews" | "automation" => SectionTarget {
+                section: Section::Reviews,
+                fold: None,
+            },
+            "mine" => SectionTarget {
+                section: Section::MyPrs,
+                fold: None,
+            },
+            "tickets" => SectionTarget {
+                section: Section::Tickets,
+                fold: None,
+            },
+            "claude" => SectionTarget {
+                section: Section::Claude,
+                fold: None,
+            },
+            "models" => SectionTarget {
+                section: Section::Claude,
+                fold: Some("Model per kind"),
+            },
+            "shortcuts" => SectionTarget {
+                section: Section::Shortcuts,
+                fold: None,
+            },
+            _ => return None,
+        };
+        Some(target)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
-            Section::Github => "GitHub",
-            Section::Jira => "Jira",
-            Section::Shortcuts => "Shortcuts",
             Section::General => "General",
-            Section::Checking => "Checking",
-            Section::Automation => "Automation",
+            Section::Accounts => "Accounts",
+            Section::ReposRules => "Repos & rules",
             Section::Reviews => "Reviews",
             Section::MyPrs => "My PRs",
             Section::Tickets => "Tickets",
-            Section::Updates => "Updates",
-            Section::Advanced => "Advanced",
-            Section::Appearance => "Appearance",
-            Section::ReposRules => "Repos & rules",
             Section::Claude => "AI provider",
+            Section::Shortcuts => "Shortcuts",
         }
     }
 
     pub fn table_key(self) -> Option<&'static str> {
         match self {
             Section::General => Some("general"),
-            Section::Checking => Some("checking"),
-            Section::Automation => Some("automation"),
+            Section::ReposRules => Some("repos"),
             Section::Reviews => Some("reviews"),
             Section::MyPrs => Some("mine"),
             Section::Tickets => Some("tickets"),
-            Section::Updates => Some("updates"),
-            Section::Advanced => Some("advanced"),
-            Section::ReposRules => Some("repos"),
             Section::Claude => Some("claude"),
-            Section::Github | Section::Jira | Section::Shortcuts | Section::Appearance => None,
+            Section::Accounts | Section::Shortcuts => None,
         }
     }
 
     fn needs_accounts(self) -> bool {
-        matches!(self, Section::Github | Section::Jira | Section::Claude)
+        matches!(self, Section::Accounts | Section::Claude)
     }
 
     pub fn search_words(self) -> &'static str {
         match self {
-            Section::Claude => "claude antigravity sign in",
-            Section::Github
-            | Section::Jira
-            | Section::Shortcuts
-            | Section::General
-            | Section::Checking
-            | Section::Automation
+            Section::General => {
+                "appearance theme dark light checking interval notifications updates logs branch"
+            }
+            Section::Accounts => {
+                if cfg!(feature = "plus") {
+                    "github jira token sign in"
+                } else {
+                    "github token sign in"
+                }
+            }
+            Section::Claude => "claude antigravity sign in model effort skills hooks instructions",
+            Section::ReposRules
             | Section::Reviews
             | Section::MyPrs
             | Section::Tickets
-            | Section::Updates
-            | Section::Advanced
-            | Section::Appearance
-            | Section::ReposRules => "",
+            | Section::Shortcuts => "",
         }
     }
 
     pub fn about(self) -> &'static str {
         match self {
-            Section::Github => {
-                "Your GitHub host and login, and whether PR Watch can read each repo."
-            }
-            Section::Jira => "Your Jira site, API token, and team for My tickets.",
-            Section::Shortcuts => "Every action of the window and its key.",
-            Section::Appearance => "Dark, light or the system's look, and the theme of each.",
             Section::General => {
-                "How long merged PRs and logs stay."
+                "Appearance, checking interval, working hours, notifications, and updates."
             }
-            Section::Checking => "How often PR Watch looks at GitHub, and when it tells you.",
-            Section::Automation => {
-                "What PR Watch does by itself, in the order it happens. Turn off a step to do it by hand."
+            Section::Accounts => {
+                if cfg!(feature = "plus") {
+                    "Your GitHub and Jira sign-ins and repo access."
+                } else {
+                    "Your GitHub sign-in and repo access."
+                }
             }
+            Section::ReposRules => "The repos you watch, review rules, groups, and team presets.",
             Section::Reviews => {
-                "What a review may do, its limits, and the model per kind of session. Automation turns reviews on and off."
+                "Automatic review switches, review level, and limits for teammates' PRs."
             }
-            Section::MyPrs => {
-                "How Auto-merge merges your PRs. The switches for your PRs are in Automation."
-            }
-            Section::Tickets => {
-                "The Jira moves, testing statuses and how many sessions work at once. The ticket switches are in Automation."
-            }
-            Section::ReposRules => {
-                "The repos you watch, the rules for how their PRs are reviewed, your groups, and the repos reviews read for decisions and contracts."
-            }
-            Section::Claude => {
-                "The AI CLIs PR Watch's sessions run on, their sign-ins, and the skills and instructions they work with."
-            }
-            Section::Updates => "How new releases of PR Watch come in.",
-            Section::Advanced => {
-                "For a copy of PR Watch run from a git clone. Nobody needs it day to day."
-            }
+            Section::MyPrs => "Automatic review, fix, push, rebase, and merge for your own PRs.",
+            Section::Tickets => "Ticket automation, Jira moves, and session limits.",
+            Section::Claude => "AI providers, sign-ins, your instructions, models, and skills.",
+            Section::Shortcuts => "Every action of the window and its key.",
         }
     }
 }
@@ -225,6 +263,7 @@ struct AfterSave {
 #[derive(Default)]
 pub struct SettingsState {
     pub section: Section,
+    pub repos_tab: ReposTab,
     pub repos_changed: bool,
     pub accounts: Option<Accounts>,
     pub read_failed: Option<String>,
@@ -243,6 +282,7 @@ pub struct SettingsState {
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
     started: bool,
+    pub(crate) shown: crate::shown::Shown,
     read_at: Option<f64>,
     reread: bool,
     reading: Option<Receiver<Result<Accounts, String>>>,
@@ -362,6 +402,48 @@ impl SettingsState {
         }
         self.reread = false;
         self.reading = Some(prw.accounts());
+    }
+
+    pub fn opened(&mut self, prw: &dyn Prw, shown: bool) {
+        if self.shown.just_opened(shown) {
+            if self.accounts.is_some() {
+                self.read_fresh(prw);
+            }
+            if self.fields.answer.is_some() {
+                self.fields.read(prw);
+            }
+            self.tools.repos.refresh(prw);
+        }
+    }
+
+    pub fn file_changed(&mut self, stamp: &str, prw: &dyn Prw) {
+        if stamp.is_empty() {
+            return;
+        }
+        if self
+            .accounts
+            .as_ref()
+            .is_some_and(|shown| shown.stamp != stamp)
+        {
+            self.read_fresh(prw);
+        }
+        if self
+            .fields
+            .answer
+            .as_ref()
+            .is_some_and(|shown| shown.stamp != stamp)
+        {
+            self.fields.read(prw);
+        }
+        let repos = &mut self.tools.repos;
+        if repos
+            .feed
+            .answer
+            .as_ref()
+            .is_some_and(|shown| shown.stamp != stamp)
+        {
+            repos.reread(prw);
+        }
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> bool {
@@ -839,7 +921,9 @@ impl Settings<'_> {
                 ui.add_space(theme::KIT_SECTION_GAP);
 
                 let needs_accounts = self.state.section.needs_accounts();
-                let (unread, failed) = if self.state.section.table_key().is_some() {
+                let (unread, failed) = if self.state.section == Section::General {
+                    (false, None)
+                } else if self.state.section.table_key().is_some() {
                     (
                         self.state.fields.answer.is_none(),
                         self.state.fields.failed.as_ref(),
@@ -851,22 +935,7 @@ impl Settings<'_> {
                     )
                 };
                 if unread {
-                    if let Some(why) = failed {
-                        ui.label(RichText::new(why.as_str()).color(t.red));
-                        ui.add_space(theme::ROW_GAP);
-                        if controls::plain_button(
-                            ui,
-                            Icon::Refresh.image(theme::ICON),
-                            "Retry",
-                            Kind::Plain,
-                        )
-                        .clicked()
-                        {
-                            asks.push(SettingsAsk::Read);
-                        }
-                    } else {
-                        Self::busy(ui, "Reading settings…");
-                    }
+                    Self::unread(ui, failed, asks);
                     return;
                 }
 
@@ -876,19 +945,16 @@ impl Settings<'_> {
                 }
 
                 match self.state.section {
-                    Section::Github => self.github(ui, asks),
-                    Section::Jira => JiraSection {
-                        settings: self.state,
-                    }
-                    .ui(ui, asks),
+                    Section::Accounts => self.accounts_page(ui, asks),
                     Section::Shortcuts => KeysSection {
                         settings: self.state,
                     }
                     .ui(ui, asks),
-                    Section::Appearance => AppearanceSection {
-                        settings: self.state,
+                    Section::General => {
+                        if !self.general_page(ui, asks) {
+                            return;
+                        }
                     }
-                    .ui(ui, asks),
                     table => {
                         FieldsSection {
                             settings: self.state,
@@ -896,12 +962,6 @@ impl Settings<'_> {
                             key: table.table_key().unwrap_or_default(),
                         }
                         .ui(ui, asks);
-                        if table == Section::Updates {
-                            ui.add_space(theme::SECTION_GAP);
-                            if self.state.update_check.ui(ui) {
-                                asks.push(SettingsAsk::CheckUpdates);
-                            }
-                        }
                     }
                 }
                 ui.add_space(theme::KIT_SECTION_GAP);
@@ -914,6 +974,60 @@ impl Settings<'_> {
                     asks.push(SettingsAsk::Tool(ToolAsk::Undo));
                 }
             });
+    }
+
+    fn accounts_page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+        let t = theme::tokens(ui.ctx());
+        self.github(ui, asks);
+        if cfg!(feature = "plus") {
+            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.separator();
+            ui.add_space(theme::ROW_GAP);
+            ui.label(
+                RichText::new("Jira")
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            );
+            ui.add_space(theme::ROW_GAP);
+            JiraSection {
+                settings: self.state,
+            }
+            .ui(ui, asks);
+        }
+    }
+
+    fn general_page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) -> bool {
+        let find = self.state.find.trim().to_lowercase();
+        let show_look = find.is_empty()
+            || find
+                .split_whitespace()
+                .all(|word| "appearance theme dark light mode look".contains(word));
+        if show_look {
+            AppearanceSection {
+                settings: self.state,
+            }
+            .ui(ui, asks);
+            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.separator();
+        }
+        if self.state.fields.answer.is_none() {
+            ui.add_space(theme::ROW_GAP);
+            Self::unread(ui, self.state.fields.failed.as_ref(), asks);
+            return false;
+        }
+        FieldsSection {
+            settings: self.state,
+            folds: self.folds,
+            key: "general",
+        }
+        .ui(ui, asks);
+        if find.is_empty() {
+            ui.add_space(theme::SECTION_GAP);
+            if self.state.update_check.ui(ui) {
+                asks.push(SettingsAsk::CheckUpdates);
+            }
+        }
+        true
     }
 
     fn find_field(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
@@ -1008,6 +1122,44 @@ impl Settings<'_> {
         }
     }
 
+    pub(crate) fn field_row<R>(
+        ui: &mut Ui,
+        name: &str,
+        help: &str,
+        control: impl FnOnce(&mut Ui, egui::Id) -> R,
+    ) -> R {
+        let t = theme::tokens(ui.ctx());
+        let total = ui.available_width().max(theme::KIT_PREVIEW_MIN);
+        let left_w = (total * 0.48)
+            .max(theme::KEY_LABEL_WIDTH)
+            .min((total - theme::KIT_PREVIEW_MIN - theme::SECTION_GAP).max(120.0));
+        let mut label_id = ui.scope_id();
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(left_w, 0.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.set_min_width(left_w);
+                    label_id = ui
+                        .label(
+                            RichText::new(name)
+                                .font(theme::semibold(theme::BODY))
+                                .color(t.text),
+                        )
+                        .id;
+                    if !help.is_empty() {
+                        ui.label(RichText::new(help).color(t.muted));
+                    }
+                },
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                control(ui, label_id)
+            })
+            .inner
+        })
+        .inner
+    }
+
     pub(crate) fn text_field(
         state: &mut SettingsState,
         ui: &mut Ui,
@@ -1017,18 +1169,26 @@ impl Settings<'_> {
         hint: &str,
         help: &str,
     ) -> Option<SettingsAsk> {
-        let t = theme::tokens(ui.ctx());
-        let label = ui.label(
-            RichText::new(name)
-                .font(theme::semibold(theme::BODY))
-                .color(t.text),
-        );
-        ui.add_space(theme::ROW_GAP);
-        let ask = state.edit(ui, key, saved, hint, label.id, theme::KIT_PREVIEW_MIN);
+        let ask = Self::field_row(ui, name, help, |ui, label_id| {
+            state.edit(ui, key, saved, hint, label_id, theme::KIT_PREVIEW_MIN)
+        });
         state.status(ui, key);
-        ui.add_space(theme::ROW_GAP);
-        ui.label(RichText::new(help).color(t.muted));
         ask
+    }
+
+    fn unread(ui: &mut Ui, failed: Option<&String>, asks: &mut Vec<SettingsAsk>) {
+        let t = theme::tokens(ui.ctx());
+        let Some(why) = failed else {
+            Self::busy(ui, "Reading settings…");
+            return;
+        };
+        ui.label(RichText::new(why.as_str()).color(t.red));
+        ui.add_space(theme::ROW_GAP);
+        if controls::plain_button(ui, Icon::Refresh.image(theme::ICON), "Retry", Kind::Plain)
+            .clicked()
+        {
+            asks.push(SettingsAsk::Read);
+        }
     }
 
     pub(crate) fn busy(ui: &mut Ui, words: &str) {

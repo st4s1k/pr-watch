@@ -1,61 +1,79 @@
 use super::buildcosts::round;
-use super::lanes::{hold_wait, stamp_at, text};
+use super::lanes::{stamp_at, text};
 use super::ship::ShipTimes;
 use crate::whole::Whole;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use num_traits::ToPrimitive;
-use regex::Regex;
-use std::sync::LazyLock;
 
 const TIMES: f64 = 3.0;
 const LEAST: f64 = 10.0;
 const AHEAD: i64 = 5 * 60;
-const SYSTEMS_MINUTES: f64 = 70.0;
-const LINUX_CI_MINUTES: f64 = 15.0;
 
-static NOT_A_LANE: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"^.{17}(watchdog|groom|docs sweep): "));
-static CHECK_FAILED: LazyLock<&'static Regex> = LazyLock::new(|| {
-    lazy_regex::regex!(
-        r"  \w{7} (?:does not parse|fails test_docs|fails cargo|fails on \w|fails its changed files' tests)"
-    )
-});
-static ONE_MORE: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"  the fix session did not finish: one more"));
-static CLASHES: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} clashes with main"));
-static TESTS_RUN: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} runs its changed files' tests"));
-static SYSTEMS: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} runs on the three systems"));
-static LINUX_CI: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} pushes to Linux CI"));
-static CARGO_RUN: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} runs cargo"));
-static JOB_WAIT: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"  waits for the runner's tests job run of"));
-static ROOM_WAIT: LazyLock<&'static Regex> = LazyLock::new(|| {
-    lazy_regex::regex!(
-        r"  \w+ session: (?:the Claude week is at 100 %: it waits for the reset|the Claude week is full: no session takes the subscription|the usage gate has no room: the session waits|the API credit ran out: it waits for a source)"
-    )
-});
-static TRAIN_WAIT: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} waits for the merge train"));
-static CHECKED_ON: LazyLock<&'static Regex> = LazyLock::new(|| {
-    lazy_regex::regex!(
-        r"  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} (?:replayed over|rebased onto) main"
-    )
-});
-static PUSH_WAIT: LazyLock<&'static Regex> = LazyLock::new(|| {
-    lazy_regex::regex!(r"  push failed \(GitHub|the usage limit stopped the fix session")
-});
-static READY: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"build session: READY (\w{7})"));
-static PARSED: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"  (\w{7}) (?:parses|does not parse)"));
-static TESTED: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"  (\w{7}) (runs|passes|fails) its changed files' tests"));
+fn is_word_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn sha7_after<'a>(line: &'a str, marker: &str) -> Option<&'a str> {
+    let (_, rest) = line.split_once(marker)?;
+    (rest.len() >= 7
+        && rest.is_char_boundary(7)
+        && rest.as_bytes()[..7].iter().all(|b| is_word_byte(*b)))
+    .then(|| &rest[..7])
+}
+
+fn sha7_before<'a>(
+    line: &'a str,
+    prefixes: &[&'static str],
+    tail_end: &str,
+) -> Option<(&'a str, &'static str)> {
+    let mut rest = line;
+    while let Some(pos) = rest.find("  ") {
+        let after = &rest[pos + 2..];
+        if after.len() >= 7
+            && after.is_char_boundary(7)
+            && after.as_bytes()[..7].iter().all(|b| is_word_byte(*b))
+        {
+            let tail = &after[7..];
+            if let Some(&prefix) = prefixes.iter().find(|p| {
+                tail.strip_prefix(**p)
+                    .is_some_and(|r| r.starts_with(tail_end))
+            }) {
+                return Some((&after[..7], prefix));
+            }
+        }
+        rest = &rest[pos + 1..];
+    }
+    None
+}
+
+fn is_not_a_lane(line: &str) -> bool {
+    let Some((idx, _)) = line.char_indices().nth(17) else {
+        return false;
+    };
+    let tail = &line[idx..];
+    tail.starts_with("watchdog: ")
+        || tail.starts_with("groom: ")
+        || tail.starts_with("docs sweep: ")
+}
+
+fn matches_watchdog_stuck(s: &str, name: &str) -> bool {
+    let prefix = format!("watchdog: {name} ");
+    let mut rest = s;
+    while let Some(pos) = rest.find(&prefix) {
+        let after = &rest[pos + prefix.len()..];
+        if let Some((word, tail)) = after.split_once(' ') {
+            if !word.is_empty()
+                && word.bytes().all(is_word_byte)
+                && (tail.starts_with("stuck") || tail.starts_with("unstuck"))
+            {
+                return true;
+            }
+        }
+        rest = &rest[pos + 1..];
+    }
+    false
+}
 
 fn secs(milliseconds: i64) -> f64 {
     milliseconds.to_f64().unwrap_or_default() / 1000.0
@@ -134,7 +152,7 @@ pub fn last_at(lines: &[String]) -> Option<Timestamp> {
     lines
         .iter()
         .rev()
-        .filter(|l| !NOT_A_LANE.is_match(l))
+        .filter(|l| !is_not_a_lane(l))
         .find_map(|l| stamp_at(l))
 }
 
@@ -187,99 +205,70 @@ fn middle(xs: &[f64], none: f64) -> f64 {
     }
 }
 
-pub(crate) fn session_minutes(lines: &[String], label: &str, none: f64) -> f64 {
-    let Ok(said) = Regex::new(&format!(
-        r"  {label} session: .* since (\d{{4}}-\d\d-\d\dT[\d:]+Z)"
-    )) else {
-        return none;
-    };
+fn session_minutes(lines: &[String], label: &str, none: f64) -> f64 {
+    let prefix = format!("  {label} session: ");
     let took: Vec<f64> = lines
         .iter()
         .filter_map(|l| {
-            let began: Timestamp = said.captures(l)?[1].parse().ok()?;
+            let (_, rest) = l.split_once(&prefix)?;
+            let began = rest.rmatch_indices(" since ").find_map(|(i, _)| {
+                let after = &rest[i + 7..];
+                let token = after
+                    .split(|c: char| !c.is_ascii_digit() && !matches!(c, '-' | 'T' | ':' | 'Z'))
+                    .next()?;
+                token
+                    .ends_with('Z')
+                    .then(|| token.parse::<Timestamp>().ok())
+                    .flatten()
+            })?;
             Some(seconds(began, stamp_at(l)?).max(0.0) / 60.0)
         })
         .collect();
     middle(&took, none)
 }
 
-fn check_minutes(lines: &[String]) -> f64 {
-    let mut ready: Vec<(String, Timestamp)> = vec![];
-    let mut took = vec![];
-    for l in lines {
-        let Some(at) = stamp_at(l) else { continue };
-        if let Some(r) = READY.captures(l) {
-            ready.push((r[1].to_string(), at));
-        } else if let Some(p) = PARSED.captures(l) {
-            if let Some((_, was)) = ready.iter().rev().find(|(sha, _)| *sha == p[1]) {
-                took.push(seconds(*was, at) / 60.0);
-            }
-        }
-    }
-    middle(&took, 1.0)
-}
-
-fn cargo_minutes(lines: &[String]) -> f64 {
-    let (runs, ends) = (
-        lazy_regex::regex!(r"  (\w{7}) runs cargo"),
-        lazy_regex::regex!(r"  (\w{7}) (?:passes|fails) cargo"),
-    );
+fn sha_minutes(lines: &[String], none: f64, event: impl Fn(&str) -> Option<(&str, bool)>) -> f64 {
     let mut began: Vec<(String, Timestamp)> = vec![];
     let mut took = vec![];
     for l in lines {
-        let Some(at) = stamp_at(l) else { continue };
-        if let Some(m) = runs.captures(l) {
-            began.push((m[1].to_string(), at));
-        } else if let Some(m) = ends.captures(l) {
-            if let Some((_, was)) = began.iter().rev().find(|(sha, _)| *sha == m[1]) {
-                took.push(seconds(*was, at) / 60.0);
-            }
-        }
-    }
-    middle(&took, 25.0)
-}
-
-fn tests_minutes(lines: &[String]) -> f64 {
-    let mut began: Vec<(String, Timestamp)> = vec![];
-    let mut took = vec![];
-    for l in lines {
-        let (Some(at), Some(m)) = (stamp_at(l), TESTED.captures(l)) else {
+        let (Some(at), Some((sha, started))) = (stamp_at(l), event(l)) else {
             continue;
         };
-        if &m[2] == "runs" {
-            began.push((m[1].to_string(), at));
-        } else if let Some((_, was)) = began.iter().rev().find(|(sha, _)| *sha == m[1]) {
+        if started {
+            began.push((sha.to_string(), at));
+        } else if let Some((_, was)) = began.iter().rev().find(|(prev, _)| *prev == sha) {
             took.push(seconds(*was, at) / 60.0);
         }
     }
-    middle(&took, 5.0)
+    middle(&took, none)
 }
 
-pub fn room_wait(said: &str) -> bool {
-    ROOM_WAIT.is_match(said)
+fn check_minutes(lines: &[String]) -> f64 {
+    sha_minutes(lines, 1.0, |l| {
+        sha7_after(l, "build session: READY ")
+            .map(|sha| (sha, true))
+            .or_else(|| {
+                sha7_before(l, &[" parses", " does not parse"], "").map(|(sha, _)| (sha, false))
+            })
+    })
 }
 
-pub fn room_again(said: &str) -> bool {
-    said.contains(crate::session::ROOM_AGAIN)
+fn cargo_minutes(lines: &[String]) -> f64 {
+    sha_minutes(lines, 25.0, |l| {
+        sha7_before(l, &[" runs", " passes", " fails"], " cargo")
+            .map(|(sha, verb)| (sha, verb == " runs"))
+    })
 }
 
-fn session_notice(rest: &str) -> bool {
-    rest.ends_with("so it is skipped")
-        || rest.contains("is not in agy's model list")
-        || rest.contains("it goes on at once")
-        || rest.starts_with("cloud ")
-        || rest.ends_with("it builds on this machine")
-        || rest.ends_with("starts the same: used")
-}
-
-pub fn session_end(line: &str, label: &str) -> bool {
-    let prefix = format!("  {label} session: ");
-    line.split_once(&prefix)
-        .is_some_and(|(_, rest)| !session_notice(rest))
-}
-
-pub fn turn(l: &str) -> bool {
-    l.contains(crate::ship::hold::TURN)
+fn tests_minutes(lines: &[String]) -> f64 {
+    sha_minutes(lines, 5.0, |l| {
+        sha7_before(
+            l,
+            &[" runs", " passes", " fails"],
+            " its changed files' tests",
+        )
+        .map(|(sha, verb)| (sha, verb == " runs"))
+    })
 }
 
 pub fn waited_at(mark: &str) -> Option<Timestamp> {
@@ -342,130 +331,10 @@ pub fn usuals(lines: &[String], all: &[String]) -> Usual {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Step {
-    Check,
-    Tests,
-    Push,
-    Release,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Running {
-    pub step: Step,
-    pub since: Timestamp,
-    pub usual: f64,
-    pub session: Option<&'static str>,
-    pub waiting: Waiting,
-    pub train: bool,
-    pub first: bool,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Waiting {
-    pub queued: bool,
-    pub told: bool,
-    pub room: bool,
-}
-
-impl Running {
-    fn marked(mut self, mark: impl FnOnce(&mut Waiting)) -> Self {
-        mark(&mut self.waiting);
-        self
-    }
-
-    fn resumed(self, at: Timestamp, mark: impl FnOnce(&mut Waiting)) -> Self {
-        Self {
-            since: at,
-            first: false,
-            ..self.marked(mark)
-        }
-    }
-}
-
-pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Running> {
-    let from = start.as_millisecond().div_euclid(60_000) * 60_000;
-    let mut r = Some(Running {
-        step: Step::Check,
-        since: start,
-        usual: u.check,
-        session: None,
-        waiting: Waiting::default(),
-        train: false,
-        first: true,
-    });
-    for l in lines {
-        let Some(at) = stamp_at(l).filter(|t| t.as_millisecond() >= from) else {
-            continue;
-        };
-        let now = |step, usual, session| {
-            Some(Running {
-                step,
-                since: at,
-                usual,
-                session,
-                waiting: Waiting::default(),
-                train: false,
-                first: false,
-            })
-        };
-        if CHECK_FAILED.is_match(l) || ONE_MORE.is_match(l) {
-            r = now(Step::Check, u.fix, Some("fix"));
-        } else if room_wait(l) {
-            r = r.map(|x| x.marked(|w| w.room = true));
-        } else if room_again(l) {
-            r = r.map(|x| x.resumed(at, |w| w.room = false));
-        } else if session_end(l, "fix") {
-            r = now(Step::Check, u.check, None);
-        } else if CLASHES.is_match(l) {
-            r = now(Step::Push, u.fix, Some("rebase"));
-        } else if TESTS_RUN.is_match(l) {
-            r = now(Step::Tests, u.tests, None);
-        } else if SYSTEMS.is_match(l) {
-            r = now(Step::Check, SYSTEMS_MINUTES, None);
-        } else if LINUX_CI.is_match(l) {
-            r = now(Step::Check, LINUX_CI_MINUTES, None);
-        } else if CARGO_RUN.is_match(l) {
-            r = now(Step::Check, u.cargo, None);
-        } else if JOB_WAIT.is_match(l) {
-            r = r.map(|x| x.marked(|w| w.told = true));
-        } else if TRAIN_WAIT.is_match(l) {
-            if let Some(x) = r.as_mut() {
-                x.train = true;
-            }
-        } else if hold_wait(l) {
-            r = r.map(|x| x.marked(|w| w.queued = true));
-        } else if turn(l) {
-            r = r.map(|x| x.resumed(at, |w| (w.queued, w.told) = (false, false)));
-        } else if CHECKED_ON.is_match(l) {
-            r = now(Step::Push, u.push, None);
-        } else if ShipTimes::pushed_sha(l).is_some() {
-            r = now(Step::Release, u.release, None);
-        } else if PUSH_WAIT.is_match(l) {
-            r = None;
-        }
-    }
-    r
-}
-
-pub fn waits(r: &Running, held: bool, theirs: bool, cargo: bool) -> bool {
-    (r.session.is_some() && held) || lock_waits(r, theirs, cargo) || r.waiting.room
-}
-
-pub fn lock_waits(r: &Running, theirs: bool, cargo: bool) -> bool {
-    (theirs && (r.step != Step::Check || r.train)) || (r.waiting.queued && cargo) || r.waiting.told
-}
-
 pub fn gave_up(log: &[String], name: &str) -> bool {
-    let Ok(said) = Regex::new(&format!(
-        r"watchdog: {} \w+ (un)?stuck",
-        regex::escape(name)
-    )) else {
-        return false;
-    };
     log.iter()
         .rev()
-        .find(|l| said.is_match(text(l)) || said.is_match(l))
+        .find(|l| matches_watchdog_stuck(text(l), name) || matches_watchdog_stuck(l, name))
         .is_some_and(|l| l.contains("left for the maintainer"))
 }
 

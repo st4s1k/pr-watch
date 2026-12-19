@@ -1,8 +1,11 @@
 use prw_core::session::Kind;
+use prw_pr::picture::{Picture, Thread};
+use prw_pr::pr::Pr;
 use prw_sessions::options::{Job, Pass};
 
 use crate::minefold::MineFold;
 use crate::mineopens::opened;
+use crate::team::Team;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -646,7 +649,7 @@ const SOLVE: &str = "Rebase on main and solve the conflicts. It conflicts in src
 
 #[test]
 fn a_handed_change_opens_to_its_words_files_and_command() {
-    let change = json!({"id": "h1", "what": SOLVE, "by": "API-10-orders", "at": "2026-11-02T09:20:00Z", "why": "https://chat.example/p1"});
+    let change = json!({"id": "h1", "open": true, "what": SOLVE, "by": "API-10-orders", "at": "2026-11-02T09:20:00Z", "why": "https://chat.example/p1"});
     let fold = open_fold(&handed_card(change));
     let opens = &row(&fold, "h1")["opens"];
     assert_eq!(opens["kind"], "change");
@@ -675,7 +678,7 @@ fn a_handed_change_opens_to_its_words_files_and_command() {
 
 #[test]
 fn any_other_change_is_said_as_it_is() {
-    let change = json!({"id": "h2", "what": "Name the key after the order", "by": "API-10-orders",
+    let change = json!({"id": "h2", "open": true, "what": "Name the key after the order", "by": "API-10-orders",
         "at": "2026-11-02T09:20:00Z", "why": "the lock waits"});
     let fold = open_fold(&handed_card(change));
     let opens = &row(&fold, "h2")["opens"];
@@ -687,8 +690,7 @@ fn any_other_change_is_said_as_it_is() {
         json!({"text": "the lock waits", "link": false})
     );
     assert!(opens.get("open").is_none());
-    let bare =
-        json!({"id": "h3", "what": "Drop it", "by": "API-10-orders", "at": "2026-11-02T09:20:00Z"});
+    let bare = json!({"id": "h3", "open": true, "what": "Drop it", "by": "API-10-orders", "at": "2026-11-02T09:20:00Z"});
     let fold = open_fold(&handed_card(bare));
     assert!(row(&fold, "h3")["opens"]["why"].is_null());
 }
@@ -866,7 +868,7 @@ fn a_skipped_rebase_says_why_with_its_details_and_auto_rebase_says_when_it_comes
         auto(answer(hours))["text"],
         "Auto-rebase is on: rebased when the working hours start (09:00)."
     );
-    let manual = auto(answer(json!({"watcher": {"interval": 0}})));
+    let manual = auto(answer(json!({"watcher": {"interval": 60, "manual": true}})));
     assert_eq!(
         manual["text"],
         "Auto-rebase is on: rebased at the next Check now."
@@ -947,4 +949,106 @@ fn a_merge_row_opens_to_merges_line() {
     );
     let opens = &opens_of(&quiet, "merge-Merge · GitHub");
     assert_eq!(opens["line"], Value::Null, "no words, no line");
+}
+
+fn produced_fold(kind: &str) -> Value {
+    let pic = Picture {
+        threads: vec![Thread {
+            id: "PRRT_1".into(),
+            by: "Lena".into(),
+            path: "src/a.rs".into(),
+            line: 8,
+            url: "https://github.example/c1".into(),
+            kind: kind.into(),
+            body: "Why not reuse it?".into(),
+            ..Thread::default()
+        }],
+        teammate_comments: 1,
+        ..Picture::default()
+    };
+    let mut made = crate::onecard::card(Pr::InReview, "", pic);
+    made.said = json!({"PRRT_1": {"state": "fixed", "why": "it reuses it now", "reply": "Reused it.", "pushed": "4a1b2c3d4e"}});
+    let items = json!([point(2, "comments", "1 comment · you", "you")]);
+    let more = json!({"fromReviewers": Team::new(&made).json()});
+    open_fold(&card(json!([]), items, more))
+}
+
+#[test]
+fn a_reply_to_a_comment_on_a_line_of_code_says_it_goes_to_the_comments_thread() {
+    let opens = row(&produced_fold(""), "c1")["opens"].clone();
+    assert_eq!(
+        opens["draft"]["post"]["title"],
+        "Posts this reply on GitHub in your name, in this comment's thread"
+    );
+    assert_eq!(opens["place"]["title"], "This thread on GitHub");
+}
+
+#[test]
+fn a_reply_to_a_comment_in_the_conversation_or_a_review_says_it_goes_to_the_conversation() {
+    for kind in ["conversation", "review"] {
+        let opens = row(&produced_fold(kind), "c1")["opens"].clone();
+        assert_eq!(
+            opens["draft"]["post"]["title"],
+            "Posts this reply on GitHub in your name, in the PR's conversation",
+            "{kind}"
+        );
+        assert_eq!(opens["place"]["title"], "This comment on GitHub", "{kind}");
+    }
+}
+
+#[test]
+fn a_rerun_ends_by_time_whatever_the_form_of_the_stamps() {
+    let state = |asked: &str, ended: &str| -> Value {
+        let mut check = red_test(json!({"at": ended}));
+        check["rerun"] = json!({"at": asked, "ok": true, "by": "you"});
+        let fold = open_fold(&failing_card(check, json!({})));
+        row(&fold, "check:test")["opens"]["rerun"]["state"].clone()
+    };
+    assert_eq!(
+        state("2026-12-17T10:00:00Z", "2026-12-17T12:30:00+02:00"),
+        "button",
+        "10:30 in UTC is after 10:00"
+    );
+    assert_eq!(
+        state("2026-12-17T10:00:00Z", "2026-12-17T11:30:00+02:00"),
+        "running",
+        "09:30 in UTC is before 10:00"
+    );
+    assert_eq!(
+        state("2026-12-17T10:00:00Z", "2026-12-17T09:59:59.500Z"),
+        "running"
+    );
+    assert_eq!(
+        state("2026-12-17T10:00:05.123Z", "2026-12-17T10:00:05Z"),
+        "running",
+        "the same second is not after"
+    );
+    assert_eq!(
+        state("2026-12-17T10:00:05Z", "2026-12-17T10:00:06.100Z"),
+        "button"
+    );
+    assert_eq!(state("2026-12-17T10:00:05Z", "garbage"), "running");
+}
+
+#[test]
+fn a_stuck_owner_with_no_known_start_says_no_minutes() {
+    for since in [json!(null), json!(""), json!("garbage")] {
+        for kind in ["stuck", "review stuck"] {
+            let owner = json!({"kind": kind, "who": "API-12-orders", "since": since, "acts": "stuck",
+                "ids": ["f1"], "nudged": "2026-11-02T09:48:00Z"});
+            let more = json!({"thread": {"tell": {"state": "started", "session": "s1", "name": "API-12-orders"},
+                "owners": {"f1": owner}}});
+            let pr = card(json!([finding("f1", json!({}))]), findings_point(), more);
+            let fold = open_fold(&pr);
+            let line = row(&fold, "f1")["opens"]["owner"].to_string();
+            assert!(!line.contains("29"), "{line}");
+            assert!(!line.to_lowercase().contains(" min"), "{line}");
+            assert!(!line.contains("\"text\":\"\""), "{line}");
+            let shown = fold.to_string();
+            assert!(!shown.contains("min"), "{shown}");
+            assert!(!shown.contains("  "), "{shown}");
+            assert!(!shown.contains("told  "), "{shown}");
+            assert!(!shown.contains("asked  "), "{shown}");
+        }
+    }
 }

@@ -10,8 +10,8 @@ use prw_backend::{AppRuntime, Backend};
 use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, Asks};
 use prw_store::keep::Keep;
-use prw_store::store::Store;
-use prw_store::Role;
+use prw_store::store::{Db, Store};
+use prw_store::{DbChange, Role};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use prw_window::prw::Prw;
@@ -355,6 +355,20 @@ fn a_quit_left_from_before_the_start_does_not_run() {
     tokio.block_on(runtime.shutdown("test"));
 }
 
+struct Busy {
+    busy: std::sync::mpsc::Sender<()>,
+    held: std::sync::mpsc::Receiver<()>,
+}
+
+impl DbChange for Busy {
+    type Answer = ();
+
+    fn apply(self, _: &mut Db) {
+        let _ = self.busy.send(());
+        let _ = self.held.recv();
+    }
+}
+
 #[test]
 fn the_usage_read_answers_while_the_writer_is_busy() {
     Store::set_process_role(Role::App);
@@ -365,9 +379,9 @@ fn the_usage_read_answers_while_the_writer_is_busy() {
     let (busy_tx, busy) = std::sync::mpsc::channel::<()>();
     let writer = runtime.write_handle().unwrap();
     let holder = std::thread::spawn(move || {
-        writer.write_blocking(move |_| {
-            let _ = busy_tx.send(());
-            let _ = held.recv();
+        writer.write_blocking(Busy {
+            busy: busy_tx,
+            held,
         })
     });
     busy.recv().unwrap();

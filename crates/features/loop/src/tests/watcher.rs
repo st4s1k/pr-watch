@@ -140,6 +140,69 @@ fn the_status_says_after_hours_from_the_clock() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+fn manual_at_night(name: &str, interval: u64, after_hours: u64) -> PathBuf {
+    let dir = hourly_after_hours(name);
+    std::fs::write(
+        dir.join("config.json"),
+        format!(
+            r#"{{"check_interval": {interval}, "after_hours_interval": {after_hours}, "auto_review": {{"on": false}},
+                "working_hours": {{"on": true, "from": "08:00", "to": "19:00"}}}}"#
+        ),
+    )
+    .unwrap();
+    dir
+}
+
+#[test]
+fn manual_after_hours_says_manual_with_no_next_check() {
+    let dir = manual_at_night("manual-night", 60, 0);
+
+    let night = status_at(&dir, OUTSIDE);
+    assert_eq!(night["manual"], true, "{night}");
+    assert!(night["afterHours"]["next"].is_null(), "{night}");
+    assert_eq!(night["afterHours"]["every"], 0);
+    assert_eq!(night["afterHours"]["from"], "08:00");
+    assert_eq!(night["interval"], 60);
+    let day = status_at(&dir, "2026-11-02T10:00:00Z");
+    assert_eq!(day["manual"], false, "{day}");
+    assert!(day["afterHours"].is_null(), "{day}");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn manual_by_day_is_manual_in_the_hours() {
+    let dir = manual_at_night("manual-day", 0, 3600);
+
+    assert_eq!(status_at(&dir, "2026-11-02T10:00:00Z")["manual"], true);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_hourly_night_after_a_manual_day_says_after_hours() {
+    let dir = manual_at_night("manual-day-hourly-night", 0, 3600);
+
+    let night = status_at(&dir, OUTSIDE);
+    assert_eq!(night["manual"], false, "{night}");
+    assert_eq!(night["afterHours"]["every"], 3600, "{night}");
+    assert!(night["afterHours"]["next"].is_string(), "{night}");
+    assert_eq!(night["afterHours"]["from"], "08:00");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_hourly_night_is_not_manual() {
+    let dir = hourly_after_hours("not-manual");
+
+    let night = status_at(&dir, OUTSIDE);
+    assert_eq!(night["manual"], false, "{night}");
+    assert!(night["afterHours"]["next"].is_string(), "{night}");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[tokio::test]
 async fn after_hours_the_next_check_comes_an_hour_later_on_the_clock() {
     let dir = hourly_after_hours("wait");
@@ -210,7 +273,7 @@ async fn watcher_reads_account_fresh_on_each_check() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("config.json"),
-        r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
+        r#"{"github_host": "github.com", "auto_review": {"on": false}, "repos": [{"repo": "acme/orders"}]}"#,
     )
     .unwrap();
     let checker = Arc::new(OfflineCheck {
@@ -299,7 +362,11 @@ fn manual(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("prw-watcher-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("config.json"), r#"{"check_interval": 0}"#).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"check_interval": 0, "auto_review": {"on": false}}"#,
+    )
+    .unwrap();
     dir
 }
 
@@ -478,7 +545,11 @@ impl Check for Halting {
 
 fn every_minute(name: &str) -> PathBuf {
     let dir = manual(name);
-    std::fs::write(dir.join("config.json"), r#"{"check_interval": 60}"#).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"check_interval": 60, "auto_review": {"on": false}}"#,
+    )
+    .unwrap();
     dir
 }
 
@@ -489,7 +560,7 @@ fn bounded(watcher: &mut Arc<Watcher>, unwind: Duration) {
         unwind,
         answer: Duration::from_secs(30),
     };
-    watcher.daily_work = Arc::new(|_, _, _| Ok(()));
+    watcher.mark().daily = clock::day(watcher.clock.now());
 }
 
 fn counted() -> (Restart, tokio::sync::mpsc::Receiver<()>) {
@@ -608,6 +679,7 @@ async fn a_daily_cleanup_that_still_runs_after_its_stop_asks_for_a_restart_and_n
     let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
     let mut watcher = restarting(&dir, Arc::<Held>::clone(&held), clock, restart);
     bounded(&mut watcher, Duration::ZERO);
+    watcher.mark().daily.clear();
     let (let_go, holding) = std::sync::mpsc::sync_channel::<()>(1);
     let holding = Mutex::new(holding);
     Arc::get_mut(&mut watcher).unwrap().daily_work = Arc::new(move |_, _, _| {
@@ -632,4 +704,19 @@ async fn a_daily_cleanup_that_still_runs_after_its_stop_asks_for_a_restart_and_n
     );
     drop((let_go, release));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_check_that_enters_after_shutdown_starts_nothing() {
+    let dir = every_minute("shutdown-race");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+
+    let down = watcher.act(LoopButton::Shutdown).await;
+    assert_eq!(down["ok"], true, "{down}");
+    watcher.check().await;
+
+    assert_eq!(watcher.mark().begun, 0, "a check ran while shut down");
+    assert_eq!(*watcher.ended.borrow(), 0);
+    std::fs::remove_dir_all(&dir).unwrap();
 }

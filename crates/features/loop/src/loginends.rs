@@ -1,5 +1,4 @@
 use prw_core::cli::loginends::LoginEnds;
-use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::log::OrLog;
@@ -24,7 +23,7 @@ impl LoginEndsNotice {
         if !net.wanted() || !net.used_clis().contains(&Cli::Claude) {
             return;
         }
-        let LoginStatus::SignedIn(_, Some(end)) = net.login_status_for(Cli::Claude) else {
+        let Some(end) = net.login_for(Cli::Claude).end() else {
             return;
         };
         let Some(words) = LoginEnds::words(end, now) else {

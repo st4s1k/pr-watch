@@ -6,8 +6,10 @@ use prw_cards::cover::Cover;
 use prw_cards::panel::Panel;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
+use prw_settings::file::ConfigFile;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
 
 use crate::cards::CardRoutes;
@@ -42,6 +44,16 @@ pub struct Slices {
 impl Slices {
     pub fn new_store() -> Arc<ArcSwap<Slices>> {
         Arc::new(ArcSwap::from_pointee(Slices::default()))
+    }
+
+    pub fn config_stamped(state_dir: &StateDir, mut found: Value) -> Value {
+        if let Some(map) = found.as_object_mut() {
+            map.insert(
+                "configStamp".into(),
+                json!(ConfigFile::of(state_dir).stamp()),
+            );
+        }
+        found
     }
 
     #[must_use]
@@ -111,7 +123,10 @@ impl Sent {
         let found = Self::read_marked(runtime, &mut last);
         let spent = prw_core::spans::thread_cpu_ms() - began;
         TT_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        TT_READ_CPU_US.fetch_add((spent * 1000.0) as u64, std::sync::atomic::Ordering::Relaxed);
+        TT_READ_CPU_US.fetch_add(
+            (spent * 1000.0) as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         found
     }
 

@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::config::Settings;
 use prw_core::log::OrLog;
+use prw_core::process::Failed;
 use prw_core::programs::Programs;
 use prw_store::check::Round;
 use prw_store::keep;
@@ -55,7 +56,7 @@ impl OldState<'_> {
         }
     }
 
-    fn users(&self, folder: &str) -> Vec<(u32, String)> {
+    fn users(&self, folder: &str) -> Result<Vec<(u32, String)>, Failed> {
         let mut found = Vec::new();
         let held = format!("={folder}");
         let args = [
@@ -63,7 +64,7 @@ impl OldState<'_> {
             "-o".to_string(),
             "pid=,command=".to_string(),
         ];
-        for line in self.programs.ps(&args).unwrap_or_default().lines() {
+        for line in self.programs.ps(&args)?.lines() {
             let mut words = line.split_whitespace();
             let (Some(number), Some(command)) = (words.next(), words.next()) else {
                 continue;
@@ -83,7 +84,7 @@ impl OldState<'_> {
         }
         found.sort();
         found.dedup();
-        found
+        Ok(found)
     }
 
     fn programs(found: &[(u32, String)]) -> String {
@@ -98,10 +99,12 @@ impl OldState<'_> {
             .join(", ")
     }
 
-    fn name(&self, folder: &Path) {
+    fn name(&self, folder: &Path) -> bool {
         let shown = folder.display();
-        let found = self.users(&shown.to_string());
-        let line = if found.is_empty() {
+        let Ok(found) = self.users(&shown.to_string()) else {
+            return false;
+        };
+        let mut line = if found.is_empty() {
             let mut line = Report::new(
                 SOURCE,
                 "info",
@@ -119,7 +122,9 @@ impl OldState<'_> {
                 ),
             )
         };
+        line.key = Some(format!("{SOURCE}|{shown}"));
         line.send(self.state_dir);
+        true
     }
 }
 
@@ -139,11 +144,12 @@ pub fn look(round: &mut Round, programs: &dyn Programs) {
         programs,
     };
     let folders = old.old_folders();
-    for folder in &folders {
-        old.name(folder);
-    }
+    let unread = folders.iter().filter(|folder| !old.name(folder)).count();
     if folders.is_empty() {
         Record::recovered(state_dir, SOURCE);
+    }
+    if unread > 0 {
+        return;
     }
     keep::Keep::on(conn)
         .note_put("oldstate", "at", &now.to_string())

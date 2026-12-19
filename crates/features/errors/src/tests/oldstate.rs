@@ -90,8 +90,81 @@ fn a_program_whose_command_names_the_old_folder_still_uses_it() {
         programs: &programs,
     };
     assert_eq!(
-        old.users(&folder.display().to_string()),
+        old.users(&folder.display().to_string()).unwrap(),
         vec![(41, DOCKER.to_string())]
+    );
+    let _ = fs::remove_dir_all(&home.folder);
+}
+
+fn open_lines(home: &Home) -> Vec<Record> {
+    let conn = prw_store::store::open(&home.state.db()).unwrap();
+    Record::list(&conn, false).unwrap()
+}
+
+#[test]
+fn a_program_that_quit_leaves_no_warning_that_it_still_uses_the_old_folder() {
+    let home = Home::new("quit");
+    let folder = home.old();
+    let said = format!(
+        "  41 /Applications/Docker.app/com.docker.backend --mount src={}\n",
+        folder.display()
+    );
+    let rounds = Arc::new(Mutex::new(0));
+    let seen = Arc::clone(&rounds);
+    let mut programs = MockPrograms::new();
+    programs.expect_ps().returning(move |_| {
+        let mut round = seen.lock().unwrap();
+        *round += 1;
+        Ok(if *round == 1 {
+            said.clone()
+        } else {
+            String::new()
+        })
+    });
+    let old = OldState {
+        state_dir: &home.state,
+        home: Some(home.folder.clone()),
+        programs: &programs,
+    };
+
+    old.name(&folder);
+    old.name(&folder);
+
+    let warnings: Vec<String> = open_lines(&home)
+        .into_iter()
+        .filter(|record| record.severity == "warning")
+        .map(|record| record.message)
+        .collect();
+    assert!(
+        warnings.is_empty(),
+        "Docker quit, yet the Errors panel still warns: {warnings:?}"
+    );
+    let _ = fs::remove_dir_all(&home.folder);
+}
+
+#[test]
+fn a_folder_whose_users_could_not_be_read_is_not_called_unused() {
+    let home = Home::new("psfail");
+    let folder = home.old();
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_ps()
+        .returning(|_| Err(prw_core::process::Failed::TimedOut));
+    let old = OldState {
+        state_dir: &home.state,
+        home: Some(home.folder.clone()),
+        programs: &programs,
+    };
+
+    old.name(&folder);
+
+    let said: Vec<String> = open_lines(&home)
+        .into_iter()
+        .map(|record| format!("{} · fix: {:?}", record.message, record.fix_hint))
+        .collect();
+    assert!(
+        !said.iter().any(|line| line.contains("nothing uses it")),
+        "ps did not answer, yet the folder is called unused and rm -rf is offered: {said:?}"
     );
     let _ = fs::remove_dir_all(&home.folder);
 }

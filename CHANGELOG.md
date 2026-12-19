@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The old-folder warning clears when its program quits and never calls a folder unused when its users could not be read
+
+- **Fixed** The Errors warning that an old PR Watch folder is still used by a program (for example Docker Desktop) stayed open after that program quit. Now the next look replaces it with the note that nothing uses the folder.
+- **Fixed** When PR Watch could not read which programs use an old folder, it said that nothing uses it and offered to delete it. Now it says nothing and looks again in the next check.
+
 ### A check with no new commits asks git nothing about a repo's copy it already knows
 
 - **Fixed** Each check asked git, for every watched repo, for its main branch and whether its copy held your PRs' commits, even when nothing had changed. Now a check asks only about new commits, and asks again when the repo's copy is made again. A check with many repos uses less CPU.

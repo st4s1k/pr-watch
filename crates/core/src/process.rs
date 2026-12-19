@@ -8,9 +8,11 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use wait_timeout::ChildExt;
+
 use crate::reach::Reach;
 
-const LOOK: Duration = Duration::from_millis(20);
+const SLICE: Duration = Duration::from_millis(100);
 const OUTPUT_LIMIT: Duration = Duration::from_secs(10);
 
 static HALTED: AtomicBool = AtomicBool::new(false);
@@ -145,18 +147,32 @@ pub fn wait_child(
         return Err(halted(name));
     }
     let began = Instant::now();
+    wait_for(
+        &mut child,
+        name,
+        || began.elapsed() >= limit,
+        || limit.saturating_sub(began.elapsed()),
+    )
+}
+
+fn wait_for(
+    child: &mut std::process::Child,
+    name: &str,
+    mut timed_out: impl FnMut() -> bool,
+    left: impl Fn() -> Duration,
+) -> Result<std::process::ExitStatus, Failed> {
     loop {
-        match child.try_wait() {
+        match child.wait_timeout(left().min(SLICE)) {
             Ok(Some(status)) => return Ok(status),
             Ok(None) if is_halted() => {
-                kill_group(&mut child);
+                kill_group(child);
                 return Err(halted(name));
             }
-            Ok(None) if began.elapsed() >= limit => {
-                kill_group(&mut child);
+            Ok(None) if timed_out() => {
+                kill_group(child);
                 return Err(Failed::TimedOut);
             }
-            Ok(None) => thread::sleep(LOOK),
+            Ok(None) => {}
             Err(why) => return Err(Failed::Said(format!("{name} cannot be waited for: {why}"))),
         }
     }
@@ -279,21 +295,7 @@ fn spawn_and_wait_until(
     }
     let out = drain(child.stdout.take());
     let err = drain(child.stderr.take());
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if is_halted() => {
-                kill_group(&mut child);
-                return Err(halted(name));
-            }
-            Ok(None) if timed_out(began) => {
-                kill_group(&mut child);
-                return Err(Failed::TimedOut);
-            }
-            Ok(None) => thread::sleep(LOOK),
-            Err(why) => return Err(Failed::Said(format!("{name} cannot be waited for: {why}"))),
-        }
-    };
+    let status = wait_for(&mut child, name, || timed_out(began), || remaining(began))?;
     let stdout = match out.recv_timeout(remaining(began)) {
         Ok(bytes) => bytes,
         Err(RecvTimeoutError::Timeout) => {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A program PR Watch starts is seen to end at once
+
+- **Fixed** Each git and GitHub call returns as soon as its program ends, not up to 20 ms later. Checks with many calls, such as the trial merge, finish sooner.
+
 ### Updated docs and skill notes to match the app
 - **Changed** Updated 12 documentation pages to match the app. They now cover Repos dots, Settings sections, card Detail layout, job folders, menu-bar switches, and tray labels.
 - **Changed** Updated `prw-pr-implement` and `prw-pr-review` skill notes. Guarded sessions allow `git grep` and `git -C` in readable folders, and refuse `git fetch`.

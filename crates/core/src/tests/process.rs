@@ -188,6 +188,131 @@ fn piped_child_forking_stdio_helper_times_out_and_kills_group() {
 }
 
 #[cfg(unix)]
+fn median(mut took: impl FnMut() -> Duration) -> (Duration, Vec<Duration>) {
+    let mut all: Vec<Duration> = (0..20).map(|_| took()).collect();
+    all.sort();
+    (all[all.len() / 2], all)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_program_that_ends_at_once_is_seen_ended_at_once() {
+    let (median, all) = median(|| {
+        super::run_raw(Command::new("true"), "true", Duration::from_secs(5))
+            .unwrap()
+            .took
+    });
+    assert!(median < Duration::from_millis(5), "{median:?} of {all:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_quiet_program_that_ends_at_once_is_seen_ended_at_once() {
+    use std::time::Instant;
+
+    let (median, all) = median(|| {
+        let began = Instant::now();
+        super::run_quiet(Command::new("true"), "true", Duration::from_secs(5)).unwrap();
+        began.elapsed()
+    });
+    assert!(median < Duration::from_millis(5), "{median:?} of {all:?}");
+}
+
+#[cfg(unix)]
+fn hanging(name: &str) -> (std::path::PathBuf, std::path::PathBuf, Command) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-proc-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let tmp_file = dir.join("child.pid.tmp");
+    let pid_file = dir.join("child.pid");
+    let script = dir.join("hang.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nsleep 3600 &\necho $! > '{}' && mv '{}' '{}'\nwait\n",
+            tmp_file.display(),
+            tmp_file.display(),
+            pid_file.display()
+        ),
+    )
+    .unwrap();
+    let mut perms = std::fs::metadata(&script).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&script, perms).unwrap();
+    (dir, pid_file, Command::new(&script))
+}
+
+#[cfg(unix)]
+fn ran(pid_file: &std::path::Path) -> u32 {
+    while !pid_file.exists() {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    std::fs::read_to_string(pid_file)
+        .expect("child pid written")
+        .trim()
+        .parse()
+        .expect("numeric pid")
+}
+
+#[cfg(unix)]
+fn ends(pid: u32) -> bool {
+    use std::time::Instant;
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let mut ps = Command::new("ps");
+        ps.args(["-p", &pid.to_string(), "-o", "pid="]);
+        let ps_out = super::run_raw(ps, "ps", Duration::from_secs(5)).unwrap();
+        if String::from_utf8_lossy(&ps_out.stdout).trim().is_empty() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_halt_stops_a_running_program_at_once() {
+    let (dir, pid_file, command) = hanging("halt");
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = tx.send(run(command, "sleeper", Duration::from_secs(3600)));
+    });
+    let pid = ran(&pid_file);
+    halt(true);
+    let result = rx.recv_timeout(Duration::from_secs(2));
+    halt(false);
+    let gone = ends(pid);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        matches!(result, Ok(Err(super::Failed::Halted(_)))),
+        "{result:?}"
+    );
+    assert!(gone, "descendant process {pid} still alive");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_quiet_program_past_its_limit_is_stopped_with_its_group() {
+    use std::os::unix::process::CommandExt;
+
+    let (dir, pid_file, mut command) = hanging("quiet");
+    command.process_group(0);
+    let child = command.spawn().unwrap();
+    let pid = ran(&pid_file);
+    let result = super::wait_child(child, "sleeper", Duration::from_millis(80));
+    let gone = ends(pid);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(matches!(result, Err(super::Failed::TimedOut)), "{result:?}");
+    assert!(gone, "descendant process {pid} still alive");
+}
+
+#[cfg(unix)]
 #[test]
 fn run_raw_reads_five_megabytes_whole_and_returns_exit_code_one() {
     let mut command = Command::new("sh");

@@ -621,6 +621,10 @@ pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
 }
 
 pub fn dot(ui: &mut Ui, colour: Color32, filled: bool) {
+    raw_dot(ui, theme::tokens(ui.ctx()).mark(colour), filled);
+}
+
+pub fn raw_dot(ui: &mut Ui, colour: Color32, filled: bool) {
     let (r, _) = ui.allocate_exact_size(theme::DOT_BOX, Sense::hover());
     if filled {
         ui.painter().circle_filled(r.center(), 3.0, colour);
@@ -638,6 +642,7 @@ pub fn breath_alpha(time: f64, reduced: bool) -> f32 {
 }
 
 pub fn breathing_dot(ui: &mut Ui, colour: Color32) {
+    let colour = theme::tokens(ui.ctx()).mark(colour);
     let (r, _) = ui.allocate_exact_size(theme::DOT_BOX, Sense::hover());
     let reduced = theme::reduced_motion(ui.ctx());
     let alpha = breath_alpha(ui.input(|i| i.time), reduced);

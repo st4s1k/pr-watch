@@ -51,6 +51,16 @@ pub struct Palette {
     pub chrome_hover: Color32,
     pub chrome_active: Color32,
     pub guide: Color32,
+    pub band_hover: Color32,
+    pub picked: Color32,
+    pub blue_mark: Color32,
+    pub amber_mark: Color32,
+    pub green_mark: Color32,
+    pub red_mark: Color32,
+    pub violet_mark: Color32,
+    pub builds_mark: Color32,
+    pub prwatch_mark: Color32,
+    pub sessions_mark: Color32,
 }
 
 pub const SPRING_NIGHT: Palette = Palette {
@@ -100,6 +110,16 @@ pub const SPRING_NIGHT: Palette = Palette {
     chrome_hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
     chrome_active: Color32::from_rgb(0x2b, 0x32, 0x37),
     guide: Color32::from_rgb(0x75, 0x7f, 0x81),
+    band_hover: Color32::from_rgb(0x34, 0x3c, 0x42),
+    picked: Color32::from_rgb(0x2b, 0x32, 0x37),
+    blue_mark: Color32::from_rgb(0x6c, 0xb8, 0xff),
+    amber_mark: Color32::from_rgb(0xf0, 0xb9, 0x5a),
+    green_mark: Color32::from_rgb(0x86, 0xd6, 0x6a),
+    red_mark: Color32::from_rgb(0xff, 0x8a, 0x80),
+    violet_mark: Color32::from_rgb(0xb4, 0x9a, 0xff),
+    builds_mark: Color32::from_rgb(0x6c, 0xa9, 0xf8),
+    prwatch_mark: Color32::from_rgb(0x46, 0xc4, 0xd8),
+    sessions_mark: Color32::from_rgb(0xf0, 0x89, 0x61),
 };
 
 pub const DAY_HOVER: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
@@ -109,6 +129,12 @@ pub const INHERITED: Color32 = Color32::PLACEHOLDER;
 
 impl Palette {
     pub fn named(&self) -> Vec<(&'static str, Color32)> {
+        let mut out = self.named_base();
+        out.extend_from_slice(&self.named_marks());
+        out
+    }
+
+    fn named_base(&self) -> Vec<(&'static str, Color32)> {
         vec![
             ("chrome", self.chrome),
             ("side", self.side),
@@ -158,6 +184,21 @@ impl Palette {
             ("guide", self.guide),
         ]
     }
+
+    fn named_marks(&self) -> [(&'static str, Color32); 10] {
+        [
+            ("band_hover", self.band_hover),
+            ("picked", self.picked),
+            ("blue_mark", self.blue_mark),
+            ("amber_mark", self.amber_mark),
+            ("green_mark", self.green_mark),
+            ("red_mark", self.red_mark),
+            ("violet_mark", self.violet_mark),
+            ("builds_mark", self.builds_mark),
+            ("prwatch_mark", self.prwatch_mark),
+            ("sessions_mark", self.sessions_mark),
+        ]
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -172,6 +213,17 @@ pub struct Roles {
     pub text: Color32,
     pub muted: Color32,
     pub faint: Color32,
+    pub blue: Color32,
+    pub amber: Color32,
+    pub green: Color32,
+    pub red: Color32,
+    pub violet: Color32,
+    pub teal: Color32,
+    pub orange: Color32,
+}
+
+#[derive(Clone, Copy)]
+pub struct Marks {
     pub blue: Color32,
     pub amber: Color32,
     pub green: Color32,
@@ -321,24 +373,7 @@ const fn luma(c: Color32) -> u32 {
 }
 
 impl Palette {
-    pub const fn from_roles(r: Roles) -> Palette {
-        let dark = luma(r.bg) < 128_000;
-        let chrome_dark = luma(r.chrome) < 128_000;
-        let inverted_chrome = !dark && chrome_dark;
-        let fill = mix(r.raised, r.text, if dark { 6 } else { 10 });
-        let press = mix(r.raised, r.text, if dark { 11 } else { 16 });
-        let code_bg = if dark {
-            mix(r.bg, hex(0x00_00_00), 28)
-        } else {
-            mix(r.bg, r.text, 14)
-        };
-        let well = if dark {
-            mix(r.bg, hex(0x00_00_00), 14)
-        } else {
-            mix(r.bg, r.text, 7)
-        };
-        let raised_edge =
-            derive_raised_edge(r.line, r.text, r.bg, r.panel, r.side, r.raised, r.selected);
+    const fn chrome_tokens(r: Roles, inverted_chrome: bool) -> [Color32; 4] {
         let on_chrome = if inverted_chrome {
             hex(0xff_ff_ff)
         } else {
@@ -359,6 +394,28 @@ impl Palette {
         } else {
             mix(r.chrome, r.text, 12)
         };
+        [on_chrome, on_chrome_muted, chrome_hover, chrome_active]
+    }
+
+    pub const fn from_roles(r: Roles) -> Palette {
+        let dark = luma(r.bg) < 128_000;
+        let chrome_dark = luma(r.chrome) < 128_000;
+        let fill = mix(r.raised, r.text, if dark { 6 } else { 10 });
+        let press = mix(r.raised, r.text, if dark { 11 } else { 16 });
+        let code_bg = mix(
+            r.bg,
+            if dark { hex(0x00_00_00) } else { r.text },
+            if dark { 28 } else { 14 },
+        );
+        let well = mix(
+            r.bg,
+            if dark { hex(0x00_00_00) } else { r.text },
+            if dark { 14 } else { 7 },
+        );
+        let raised_edge =
+            derive_raised_edge(r.line, r.text, r.bg, r.panel, r.side, r.raised, r.selected);
+        let [on_chrome, on_chrome_muted, chrome_hover, chrome_active] =
+            Self::chrome_tokens(r, !dark && chrome_dark);
         Palette {
             chrome: r.chrome,
             side: r.side,
@@ -406,7 +463,70 @@ impl Palette {
             chrome_hover,
             chrome_active,
             guide: mix(r.line, r.faint, if dark { 60 } else { 62 }),
+            band_hover: fill,
+            picked: r.raised,
+            blue_mark: r.blue,
+            amber_mark: r.amber,
+            green_mark: r.green,
+            red_mark: r.red,
+            violet_mark: r.violet,
+            builds_mark: r.blue,
+            prwatch_mark: r.teal,
+            sessions_mark: r.orange,
         }
+    }
+
+    pub const fn on_light(r: Roles, m: Marks) -> Palette {
+        let mut p = Palette::from_roles(r);
+        let hover = mix(r.bg, r.line, 34);
+        let press = mix(r.bg, r.line, 70);
+        p.head = r.side;
+        p.story_band = mix(r.side, r.line, 18);
+        p.stripe = mix(r.bg, r.side, 50);
+        p.well = r.side;
+        p.code_bg = mix(r.side, r.line, 18);
+        p.hover = hover;
+        p.hovered_fill = hover;
+        p.active_fill = press;
+        p.active_weak = press;
+        p.band_hover = mix(r.bg, r.line, 50);
+        p.picked = press;
+        if luma(r.chrome) >= 128_000 {
+            p.chrome_hover = mix(r.chrome, r.line, 30);
+            p.chrome_active = mix(r.chrome, r.line, 60);
+        }
+        p.green_wash = mix(r.panel, m.green, 14);
+        p.blue_wash = mix(r.panel, m.blue, 14);
+        p.red_wash = mix(r.panel, m.red, 12);
+        p.violet_wash = mix(r.side, r.violet, 6);
+        p.violet_press = mix(r.side, r.violet, 12);
+        p.green_edge = mix(r.panel, m.green, 55);
+        p.blue_edge = mix(r.panel, m.blue, 45);
+        p.red_edge = mix(r.panel, m.red, 50);
+        p.blue_mark = m.blue;
+        p.amber_mark = m.amber;
+        p.green_mark = m.green;
+        p.red_mark = m.red;
+        p.violet_mark = m.violet;
+        p.builds_mark = m.blue;
+        p.prwatch_mark = m.teal;
+        p.sessions_mark = m.orange;
+        p
+    }
+
+    pub fn mark(&self, ink: Color32) -> Color32 {
+        [
+            (self.blue, self.blue_mark),
+            (self.amber, self.amber_mark),
+            (self.green, self.green_mark),
+            (self.red, self.red_mark),
+            (self.violet, self.violet_mark),
+            (self.prwatch, self.prwatch_mark),
+            (self.sessions, self.sessions_mark),
+        ]
+        .into_iter()
+        .find(|(from, _)| *from == ink)
+        .map_or(ink, |(_, to)| to)
     }
 }
 
@@ -835,6 +955,10 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         v.selection.bg_fill =
             Color32::from_rgba_unmultiplied(p.green.r(), p.green.g(), p.green.b(), 60);
         v.selection.stroke = Stroke::new(1.0, p.green);
+        if !dark {
+            v.selection.bg_fill = p.selected;
+            v.selection.stroke = Stroke::new(1.0, p.text);
+        }
         v.indent_has_left_vline = false;
 
         let state = |bg: Color32, edge: Color32| egui::style::WidgetVisuals {

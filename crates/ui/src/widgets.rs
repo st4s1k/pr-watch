@@ -44,7 +44,7 @@ pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
     let p = ui.painter();
     match mark {
         Mark::Ring(tone) => {
-            let colour = tone.colour(t);
+            let colour = t.mark(tone.colour(t));
             p.circle_filled(c, 6.5, colour.gamma_multiply(0.28));
             p.circle_filled(c, 4.0, colour);
         }
@@ -56,7 +56,7 @@ pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
                 c + egui::vec2(0.0, r),
                 c + egui::vec2(-r, 0.0),
             ];
-            p.add(Shape::convex_polygon(pts, t.red, Stroke::NONE));
+            p.add(Shape::convex_polygon(pts, t.red_mark, Stroke::NONE));
         }
         Mark::Hollow => {
             p.circle_stroke(c, 3.8, Stroke::new(1.3, t.muted));
@@ -84,6 +84,10 @@ pub fn rounded_path(rect: Rect, radius: f32) -> Vec<Pos2> {
 }
 
 pub fn dot(ui: &Ui, c: Pos2, colour: Color32) {
+    raw_dot(ui, c, theme::tokens(ui.ctx()).mark(colour));
+}
+
+pub fn raw_dot(ui: &Ui, c: Pos2, colour: Color32) {
     ui.painter().circle_filled(c, 3.5, colour);
 }
 
@@ -107,9 +111,13 @@ fn badge_colours(t: &Palette, tone: Tone) -> BadgeColours {
         },
         Tone::Plain | Tone::Blue | Tone::Amber | Tone::Green | Tone::Violet | Tone::Teal => {
             BadgeColours {
-                fill: t.amber.gamma_multiply(0.14),
+                fill: t.amber_mark.gamma_multiply(0.14),
                 ink: t.amber,
-                edge: t.amber.gamma_multiply(0.65),
+                edge: if theme::is_dark(t) {
+                    t.amber.gamma_multiply(0.65)
+                } else {
+                    t.amber_mark
+                },
             }
         }
     }
@@ -550,11 +558,7 @@ pub fn story_band(ui: &Ui, rect: Rect, hovered: bool) {
     p.rect_filled(
         rect,
         theme::NO_GAP,
-        if hovered {
-            t.hovered_fill
-        } else {
-            t.story_band
-        },
+        if hovered { t.band_hover } else { t.story_band },
     );
     let stroke = Stroke::new(theme::KIT_STROKE, t.hair);
     p.hline(rect.x_range(), rect.top(), stroke);
@@ -816,7 +820,7 @@ pub fn status_in(ui: &mut Ui, rect: Rect, text: &str, dot_colour: Color32, muted
     ui.painter().circle_filled(
         Pos2::new(rect.left() + theme::STATUS_DOT_BOX / 2.0, rect.center().y),
         radius,
-        dot_colour,
+        t.mark(dot_colour),
     );
     let room = (rect.width() - theme::STATUS_DOT_BOX - theme::STATUS_DOT_GAP).max(0.0);
     let galley = truncated(ui, text, theme::regular(theme::BODY), ink, room);

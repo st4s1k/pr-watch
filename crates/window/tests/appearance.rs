@@ -533,7 +533,7 @@ fn repos_list_and_detail_paint_distinct_surfaces_in_light_and_dark_themes() {
             assert_ne!(palette.side, palette.panel);
         }
         if id == "oceanbreezelight" {
-            assert_eq!(palette.bg, egui::Color32::from_rgb(0xee, 0xf6, 0xfb));
+            assert_eq!(palette.bg, egui::Color32::from_rgb(0xf4, 0xf9, 0xfd));
             window.harness.state_mut().state.jira_signed_in = true;
             window
                 .harness
@@ -543,7 +543,7 @@ fn repos_list_and_detail_paint_distinct_surfaces_in_light_and_dark_themes() {
             assert_eq!(
                 panel_fill(&window.harness, Pane::Tickets),
                 palette.bg,
-                "Ocean Breeze Light My tickets uses #eef6fb page ground"
+                "Ocean Breeze Light My tickets uses #f4f9fd page ground"
             );
         }
     }

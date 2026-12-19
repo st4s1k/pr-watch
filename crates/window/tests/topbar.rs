@@ -714,3 +714,25 @@ fn check_steps_timeline_bar_does_not_overlap_long_error_lines() {
         timeline_left
     );
 }
+
+#[test]
+fn interval_arrow_uses_on_chrome_ink() {
+    for scheme in Scheme::ALL {
+        let harness = open_in(scheme, WORLD);
+        let t = theme::tokens(&harness.ctx);
+        let rect = harness
+            .get_by_role_and_label(Role::ComboBox, "Every")
+            .rect();
+        assert_eq!(
+            icon_ink(&harness, rect),
+            Some(t.on_chrome),
+            "{}",
+            scheme.name
+        );
+        assert!(
+            theme::contrast(t.on_chrome, t.chrome) >= 3.0,
+            "{}: on_chrome on chrome",
+            scheme.name
+        );
+    }
+}

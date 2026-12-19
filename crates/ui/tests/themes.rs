@@ -484,3 +484,618 @@ fn inline_code_words_read_on_the_wash_and_the_edge_is_quiet_in_every_theme() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+fn srgb_to_linear(c: u8) -> f64 {
+    let v = f64::from(c) / 255.0;
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn oklab(c: Color32) -> (f64, f64, f64) {
+    let (red, green, blue) = (
+        srgb_to_linear(c.r()),
+        srgb_to_linear(c.g()),
+        srgb_to_linear(c.b()),
+    );
+    let long = (0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue).cbrt();
+    let mid = (0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue).cbrt();
+    let short = (0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue).cbrt();
+    (
+        0.2104542553 * long + 0.7936177850 * mid - 0.0040720468 * short,
+        1.9779984951 * long - 2.4285922050 * mid + 0.4505937099 * short,
+        0.0259040371 * long + 0.7827717662 * mid - 0.8086757660 * short,
+    )
+}
+
+fn oklch_l(c: Color32) -> f64 {
+    oklab(c).0 * 100.0
+}
+
+fn oklab_dist_100(a: Color32, b: Color32) -> f64 {
+    let (l1, a1, b1) = oklab(a);
+    let (l2, a2, b2) = oklab(b);
+    100.0 * ((l1 - l2).powi(2) + (a1 - a2).powi(2) + (b1 - b2).powi(2)).sqrt()
+}
+
+fn apca_y(c: Color32) -> f64 {
+    let ch = |v: u8| (f64::from(v) / 255.0).powf(2.4);
+    let y = 0.2126729 * ch(c.r()) + 0.7151522 * ch(c.g()) + 0.0721750 * ch(c.b());
+    if y < 0.022 {
+        y + (0.022 - y).powf(1.414)
+    } else {
+        y
+    }
+}
+
+fn apca_lc(fg: Color32, bg: Color32) -> f64 {
+    let yt = apca_y(fg);
+    let yb = apca_y(bg);
+    if (yb - yt).abs() < 0.0005 {
+        return 0.0;
+    }
+    if yb > yt {
+        let sapc = (yb.powf(0.56) - yt.powf(0.57)) * 1.14;
+        if sapc < 0.1 {
+            0.0
+        } else {
+            (sapc - 0.027) * 100.0
+        }
+    } else {
+        let sapc = (yb.powf(0.65) - yt.powf(0.62)) * 1.14;
+        if sapc > -0.1 {
+            0.0
+        } else {
+            -(sapc + 0.027) * 100.0
+        }
+    }
+}
+
+type TokenSnap = (&'static str, [u8; 3]);
+type ThemeSnap = (&'static str, &'static [TokenSnap]);
+
+const DARK_SNAPSHOT: &[ThemeSnap] = &[
+    (
+        "springnight",
+        &[
+            ("chrome", [18, 20, 23]),
+            ("side", [22, 25, 29]),
+            ("bg", [27, 31, 35]),
+            ("head", [33, 38, 42]),
+            ("story_band", [39, 45, 50]),
+            ("stripe", [30, 35, 39]),
+            ("panel", [35, 41, 45]),
+            ("raised", [43, 50, 55]),
+            ("code_bg", [19, 22, 25]),
+            ("well", [22, 26, 30]),
+            ("edge", [44, 51, 55]),
+            ("hair", [48, 56, 60]),
+            ("raised_edge", [124, 135, 140]),
+            ("window_edge", [48, 56, 60]),
+            ("selected", [45, 62, 47]),
+            ("hover", [38, 43, 47]),
+            ("text", [232, 237, 237]),
+            ("muted", [173, 184, 187]),
+            ("faint", [162, 173, 175]),
+            ("dim", [94, 103, 106]),
+            ("blue", [108, 184, 255]),
+            ("amber", [240, 185, 90]),
+            ("green", [134, 214, 106]),
+            ("red", [255, 138, 128]),
+            ("violet", [180, 154, 255]),
+            ("builds", [108, 169, 248]),
+            ("prwatch", [70, 196, 216]),
+            ("sessions", [240, 137, 97]),
+            ("on_green", [13, 26, 8]),
+            ("green_wash", [40, 61, 42]),
+            ("green_edge", [58, 90, 58]),
+            ("blue_wash", [31, 51, 69]),
+            ("blue_edge", [47, 82, 114]),
+            ("red_wash", [59, 28, 27]),
+            ("red_edge", [138, 74, 71]),
+            ("violet_wash", [35, 35, 47]),
+            ("violet_press", [44, 43, 61]),
+            ("hovered_fill", [52, 60, 66]),
+            ("active_fill", [60, 69, 75]),
+            ("active_weak", [60, 69, 75]),
+            ("knob", [255, 255, 255]),
+            ("on_chrome", [232, 237, 237]),
+            ("on_chrome_muted", [173, 184, 187]),
+            ("chrome_hover", [38, 43, 47]),
+            ("chrome_active", [43, 50, 55]),
+            ("guide", [117, 127, 129]),
+        ],
+    ),
+    (
+        "darcula",
+        &[
+            ("chrome", [50, 53, 55]),
+            ("side", [48, 51, 53]),
+            ("bg", [43, 43, 43]),
+            ("head", [52, 52, 52]),
+            ("story_band", [57, 57, 57]),
+            ("stripe", [48, 48, 48]),
+            ("panel", [52, 55, 57]),
+            ("raised", [60, 63, 65]),
+            ("code_bg", [31, 31, 31]),
+            ("well", [37, 37, 37]),
+            ("edge", [78, 82, 84]),
+            ("hair", [78, 82, 84]),
+            ("raised_edge", [140, 142, 143]),
+            ("window_edge", [78, 82, 84]),
+            ("selected", [35, 59, 82]),
+            ("hover", [69, 72, 74]),
+            ("text", [216, 216, 216]),
+            ("muted", [192, 196, 201]),
+            ("faint", [180, 184, 189]),
+            ("dim", [104, 104, 104]),
+            ("blue", [136, 190, 255]),
+            ("amber", [240, 190, 96]),
+            ("green", [119, 207, 132]),
+            ("red", [255, 156, 156]),
+            ("violet", [210, 179, 230]),
+            ("builds", [136, 190, 255]),
+            ("prwatch", [124, 203, 237]),
+            ("sessions", [245, 166, 98]),
+            ("on_green", [11, 20, 29]),
+            ("green_wash", [55, 69, 57]),
+            ("green_edge", [75, 112, 80]),
+            ("blue_wash", [58, 67, 77]),
+            ("blue_edge", [82, 105, 132]),
+            ("red_wash", [77, 61, 61]),
+            ("red_edge", [132, 90, 90]),
+            ("violet_wash", [61, 61, 67]),
+            ("violet_press", [71, 69, 78]),
+            ("hovered_fill", [69, 72, 74]),
+            ("active_fill", [77, 80, 82]),
+            ("active_weak", [77, 80, 82]),
+            ("knob", [255, 255, 255]),
+            ("on_chrome", [216, 216, 216]),
+            ("on_chrome_muted", [192, 196, 201]),
+            ("chrome_hover", [60, 63, 65]),
+            ("chrome_active", [70, 73, 74]),
+            ("guide", [139, 143, 147]),
+        ],
+    ),
+    (
+        "gruvboxdark",
+        &[
+            ("chrome", [29, 32, 33]),
+            ("side", [40, 40, 40]),
+            ("bg", [50, 48, 47]),
+            ("head", [59, 57, 54]),
+            ("story_band", [65, 62, 57]),
+            ("stripe", [56, 53, 51]),
+            ("panel", [57, 53, 51]),
+            ("raised", [66, 61, 58]),
+            ("code_bg", [36, 35, 34]),
+            ("well", [43, 41, 40]),
+            ("edge", [84, 77, 72]),
+            ("hair", [84, 77, 72]),
+            ("raised_edge", [152, 141, 120]),
+            ("window_edge", [84, 77, 72]),
+            ("selected", [47, 62, 56]),
+            ("hover", [76, 70, 65]),
+            ("text", [235, 219, 178]),
+            ("muted", [210, 195, 170]),
+            ("faint", [197, 183, 159]),
+            ("dim", [115, 108, 93]),
+            ("blue", [163, 204, 189]),
+            ("amber", [250, 189, 47]),
+            ("green", [194, 198, 56]),
+            ("red", [255, 155, 141]),
+            ("violet", [230, 165, 182]),
+            ("builds", [163, 204, 189]),
+            ("prwatch", [156, 208, 139]),
+            ("sessions", [255, 156, 69]),
+            ("on_green", [11, 20, 29]),
+            ("green_wash", [73, 72, 48]),
+            ("green_edge", [110, 111, 51]),
+            ("blue_wash", [68, 73, 70]),
+            ("blue_edge", [97, 114, 107]),
+            ("red_wash", [83, 65, 62]),
+            ("red_edge", [136, 93, 86]),
+            ("violet_wash", [55, 50, 51]),
+            ("violet_press", [67, 58, 60]),
+            ("hovered_fill", [76, 70, 65]),
+            ("active_fill", [85, 78, 71]),
+            ("active_weak", [85, 78, 71]),
+            ("knob", [255, 255, 255]),
+            ("on_chrome", [235, 219, 178]),
+            ("on_chrome_muted", [210, 195, 170]),
+            ("chrome_hover", [41, 43, 42]),
+            ("chrome_active", [54, 54, 50]),
+            ("guide", [152, 141, 124]),
+        ],
+    ),
+    (
+        "githubdark",
+        &[
+            ("chrome", [1, 4, 9]),
+            ("side", [22, 27, 34]),
+            ("bg", [13, 17, 23]),
+            ("head", [24, 28, 34]),
+            ("story_band", [30, 35, 41]),
+            ("stripe", [20, 24, 30]),
+            ("panel", [22, 27, 34]),
+            ("raised", [33, 38, 45]),
+            ("code_bg", [9, 12, 17]),
+            ("well", [11, 15, 20]),
+            ("edge", [48, 54, 61]),
+            ("hair", [48, 54, 61]),
+            ("raised_edge", [112, 118, 125]),
+            ("window_edge", [48, 54, 61]),
+            ("selected", [23, 43, 69]),
+            ("hover", [45, 50, 57]),
+            ("text", [230, 237, 243]),
+            ("muted", [163, 172, 183]),
+            ("faint", [151, 160, 171]),
+            ("dim", [89, 94, 100]),
+            ("blue", [114, 182, 255]),
+            ("amber", [224, 168, 50]),
+            ("green", [78, 201, 96]),
+            ("red", [255, 132, 124]),
+            ("violet", [188, 148, 255]),
+            ("builds", [114, 182, 255]),
+            ("prwatch", [75, 208, 218]),
+            ("sessions", [238, 138, 74]),
+            ("on_green", [11, 20, 29]),
+            ("green_wash", [23, 46, 35]),
+            ("green_edge", [40, 94, 54]),
+            ("blue_wash", [29, 43, 60]),
+            ("blue_edge", [55, 86, 120]),
+            ("red_wash", [52, 35, 39]),
+            ("red_edge", [115, 65, 65]),
+            ("violet_wash", [35, 37, 52]),
+            ("violet_press", [45, 44, 65]),
+            ("hovered_fill", [45, 50, 57]),
+            ("active_fill", [55, 60, 67]),
+            ("active_weak", [55, 60, 67]),
+            ("knob", [255, 255, 255]),
+            ("on_chrome", [230, 237, 243]),
+            ("on_chrome_muted", [163, 172, 183]),
+            ("chrome_hover", [15, 18, 23]),
+            ("chrome_active", [28, 32, 37]),
+            ("guide", [110, 118, 127]),
+        ],
+    ),
+    (
+        "frappe",
+        &[
+            ("chrome", [35, 38, 52]),
+            ("side", [41, 44, 60]),
+            ("bg", [48, 52, 70]),
+            ("head", [56, 61, 79]),
+            ("story_band", [61, 66, 85]),
+            ("stripe", [53, 57, 76]),
+            ("panel", [56, 60, 79]),
+            ("raised", [64, 69, 90]),
+            ("code_bg", [35, 37, 50]),
+            ("well", [41, 45, 60]),
+            ("edge", [82, 88, 112]),
+            ("hair", [82, 88, 112]),
+            ("raised_edge", [141, 148, 176]),
+            ("window_edge", [82, 88, 112]),
+            ("selected", [45, 59, 87]),
+            ("hover", [73, 78, 100]),
+            ("text", [213, 222, 254]),
+            ("muted", [200, 209, 239]),
+            ("faint", [189, 198, 227]),
+            ("dim", [106, 112, 134]),
+            ("blue", [173, 197, 255]),
+            ("amber", [236, 210, 160]),
+            ("green", [178, 220, 151]),
+            ("red", [255, 172, 174]),
+            ("violet", [218, 182, 244]),
+            ("builds", [173, 197, 255]),
+            ("prwatch", [145, 214, 204]),
+            ("sessions", [246, 177, 140]),
+            ("on_green", [11, 20, 29]),
+            ("green_wash", [69, 79, 83]),
+            ("green_edge", [103, 123, 104]),
+            ("blue_wash", [68, 75, 100]),
+            ("blue_edge", [101, 113, 148]),
+            ("red_wash", [81, 71, 87]),
+            ("red_edge", [135, 102, 114]),
+            ("violet_wash", [55, 55, 75]),
+            ("violet_press", [66, 63, 86]),
+            ("hovered_fill", [73, 78, 100]),
+            ("active_fill", [80, 86, 108]),
+            ("active_weak", [80, 86, 108]),
+            ("knob", [255, 255, 255]),
+            ("on_chrome", [213, 222, 254]),
+            ("on_chrome_muted", [200, 209, 239]),
+            ("chrome_hover", [46, 49, 64]),
+            ("chrome_active", [56, 60, 76]),
+            ("guide", [146, 154, 181]),
+        ],
+    ),
+    (
+        "macchiato",
+        &[
+            ("chrome", [24, 25, 38]),
+            ("side", [30, 32, 48]),
+            ("bg", [36, 39, 58]),
+            ("head", [45, 48, 68]),
+            ("story_band", [50, 54, 74]),
+            ("stripe", [41, 44, 64]),
+            ("panel", [48, 52, 72]),
+            ("raised", [58, 62, 84]),
+            ("code_bg", [26, 28, 42]),
+            ("well", [31, 34, 50]),
+            ("edge", [76, 81, 106]),
+            ("hair", [76, 81, 106]),
+            ("raised_edge", [138, 144, 172]),
+            ("window_edge", [76, 81, 106]),
+            ("selected", [40, 55, 84]),
+            ("hover", [67, 72, 94]),
+            ("text", [213, 222, 253]),
+            ("muted", [197, 206, 239]),
+            ("faint", [184, 192, 220]),
+            ("dim", [98, 103, 126]),
+            ("blue", [163, 192, 255]),
+            ("amber", [240, 216, 165]),
+            ("green", [173, 224, 156]),
+            ("red", [255, 164, 177]),
+            ("violet", [209, 177, 250]),
+            ("builds", [163, 192, 255]),
+            ("prwatch", [146, 220, 209]),
+            ("sessions", [247, 178, 140]),
+            ("on_green", [11, 20, 29]),
+            ("green_wash", [58, 69, 74]),
+            ("green_edge", [94, 117, 99]),
+            ("blue_wash", [56, 63, 90]),
+            ("blue_edge", [89, 103, 141]),
+            ("red_wash", [71, 59, 77]),
+            ("red_edge", [128, 92, 108]),
+            ("violet_wash", [44, 44, 64]),
+            ("violet_press", [55, 52, 76]),
+            ("hovered_fill", [67, 72, 94]),
+            ("active_fill", [75, 80, 103]),
+            ("active_weak", [75, 80, 103]),
+            ("knob", [255, 255, 255]),
+            ("on_chrome", [213, 222, 253]),
+            ("on_chrome_muted", [197, 206, 239]),
+            ("chrome_hover", [35, 37, 51]),
+            ("chrome_active", [47, 49, 64]),
+            ("guide", [141, 148, 174]),
+        ],
+    ),
+    (
+        "mocha",
+        &[
+            ("chrome", [17, 17, 27]),
+            ("side", [24, 24, 37]),
+            ("bg", [30, 30, 46]),
+            ("head", [39, 39, 56]),
+            ("story_band", [44, 45, 62]),
+            ("stripe", [35, 36, 52]),
+            ("panel", [42, 43, 60]),
+            ("raised", [54, 56, 75]),
+            ("code_bg", [22, 22, 33]),
+            ("well", [26, 26, 40]),
+            ("edge", [73, 76, 97]),
+            ("hair", [73, 76, 97]),
+            ("raised_edge", [126, 131, 156]),
+            ("window_edge", [73, 76, 97]),
+            ("selected", [36, 51, 80]),
+            ("hover", [63, 65, 85]),
+            ("text", [205, 214, 244]),
+            ("muted", [190, 198, 226]),
+            ("faint", [176, 182, 208]),
+            ("dim", [91, 94, 115]),
+            ("blue", [150, 190, 255]),
+            ("amber", [249, 226, 175]),
+            ("green", [166, 227, 161]),
+            ("red", [246, 152, 179]),
+            ("violet", [207, 174, 249]),
+            ("builds", [150, 190, 255]),
+            ("prwatch", [148, 226, 213]),
+            ("sessions", [250, 179, 135]),
+            ("on_green", [11, 20, 29]),
+            ("green_wash", [52, 62, 64]),
+            ("green_edge", [87, 113, 94]),
+            ("blue_wash", [49, 56, 79]),
+            ("blue_edge", [80, 97, 134]),
+            ("red_wash", [65, 50, 67]),
+            ("red_edge", [121, 81, 102]),
+            ("violet_wash", [39, 36, 54]),
+            ("violet_press", [50, 45, 67]),
+            ("hovered_fill", [63, 65, 85]),
+            ("active_fill", [71, 73, 94]),
+            ("active_weak", [71, 73, 94]),
+            ("knob", [255, 255, 255]),
+            ("on_chrome", [205, 214, 244]),
+            ("on_chrome_muted", [190, 198, 226]),
+            ("chrome_hover", [28, 29, 40]),
+            ("chrome_active", [40, 41, 53]),
+            ("guide", [135, 140, 164]),
+        ],
+    ),
+    (
+        "oceanbreezedark",
+        &[
+            ("chrome", [21, 27, 32]),
+            ("side", [26, 31, 36]),
+            ("bg", [15, 20, 25]),
+            ("head", [25, 31, 36]),
+            ("story_band", [32, 37, 42]),
+            ("stripe", [21, 26, 31]),
+            ("panel", [26, 32, 38]),
+            ("raised", [37, 47, 61]),
+            ("code_bg", [11, 14, 18]),
+            ("well", [13, 17, 22]),
+            ("edge", [50, 63, 80]),
+            ("hair", [50, 63, 80]),
+            ("raised_edge", [120, 130, 143]),
+            ("window_edge", [50, 63, 80]),
+            ("selected", [22, 51, 72]),
+            ("hover", [48, 58, 72]),
+            ("text", [224, 230, 237]),
+            ("muted", [180, 194, 201]),
+            ("faint", [158, 176, 189]),
+            ("dim", [88, 94, 99]),
+            ("blue", [92, 201, 245]),
+            ("amber", [255, 184, 77]),
+            ("green", [68, 204, 104]),
+            ("red", [255, 130, 130]),
+            ("violet", [221, 160, 221]),
+            ("builds", [92, 201, 245]),
+            ("prwatch", [64, 224, 208]),
+            ("sessions", [255, 160, 122]),
+            ("on_green", [11, 20, 29]),
+            ("green_wash", [23, 49, 38]),
+            ("green_edge", [37, 97, 58]),
+            ("blue_wash", [27, 49, 60]),
+            ("blue_edge", [47, 96, 117]),
+            ("red_wash", [53, 38, 42]),
+            ("red_edge", [116, 66, 69]),
+            ("violet_wash", [42, 41, 51]),
+            ("violet_press", [53, 49, 62]),
+            ("hovered_fill", [48, 58, 72]),
+            ("active_fill", [58, 67, 80]),
+            ("active_weak", [58, 67, 80]),
+            ("knob", [255, 255, 255]),
+            ("on_chrome", [224, 230, 237]),
+            ("on_chrome_muted", [180, 194, 201]),
+            ("chrome_hover", [33, 39, 44]),
+            ("chrome_active", [45, 51, 57]),
+            ("guide", [115, 131, 145]),
+        ],
+    ),
+];
+
+#[test]
+fn dark_themes_keep_exact_tokens() {
+    let dark: Vec<_> = Scheme::of_side(true).collect();
+    assert_eq!(dark.len(), DARK_SNAPSHOT.len());
+    for (scheme, (snap_id, expected)) in dark.iter().zip(DARK_SNAPSHOT) {
+        assert_eq!(scheme.id, *snap_id);
+        let p = scheme.palette;
+        let named = p.named();
+        for (token, rgb) in *expected {
+            let got = named
+                .iter()
+                .find(|(n, _)| n == token)
+                .unwrap_or_else(|| panic!("{}: missing {token}", scheme.id))
+                .1;
+            assert_eq!(
+                [got.r(), got.g(), got.b()],
+                *rgb,
+                "{}: {token} drifted",
+                scheme.name
+            );
+        }
+        assert_eq!(p.band_hover, p.hovered_fill, "{}: band_hover", scheme.name);
+        assert_eq!(p.picked, p.raised, "{}: picked", scheme.name);
+        assert_eq!(p.blue_mark, p.blue, "{}: blue_mark", scheme.name);
+        assert_eq!(p.amber_mark, p.amber, "{}: amber_mark", scheme.name);
+        assert_eq!(p.green_mark, p.green, "{}: green_mark", scheme.name);
+        assert_eq!(p.red_mark, p.red, "{}: red_mark", scheme.name);
+        assert_eq!(p.violet_mark, p.violet, "{}: violet_mark", scheme.name);
+        assert_eq!(p.builds_mark, p.builds, "{}: builds_mark", scheme.name);
+        assert_eq!(p.prwatch_mark, p.prwatch, "{}: prwatch_mark", scheme.name);
+        assert_eq!(
+            p.sessions_mark, p.sessions,
+            "{}: sessions_mark",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn light_picked_rail_differs_from_side() {
+    for scheme in Scheme::of_side(false) {
+        let p = scheme.palette;
+        let diff = (oklch_l(p.picked) - oklch_l(p.side)).abs();
+        assert!(
+            diff >= 3.0,
+            "{}: |L(picked) - L(side)| is {diff:.2} (< 3.0)",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn marks_and_bar_dots_hold_three_to_one() {
+    let mut short = vec![];
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        for (mark_name, mark) in [
+            ("blue_mark", p.blue_mark),
+            ("amber_mark", p.amber_mark),
+            ("green_mark", p.green_mark),
+            ("red_mark", p.red_mark),
+            ("violet_mark", p.violet_mark),
+            ("prwatch_mark", p.prwatch_mark),
+            ("sessions_mark", p.sessions_mark),
+        ] {
+            for (ground_name, ground) in [
+                ("panel", p.panel),
+                ("bg", p.bg),
+                ("side", p.side),
+                ("selected", p.selected),
+                ("hover", p.hover),
+            ] {
+                let got = theme::contrast(mark, ground);
+                if got < 3.0 {
+                    short.push(format!(
+                        "{}: {mark_name} on {ground_name} is {got:.2}:1 (< 3.0)",
+                        scheme.name
+                    ));
+                }
+            }
+        }
+        for (tone_name, tone) in [
+            ("Plain", Tone::Plain),
+            ("Muted", Tone::Muted),
+            ("Blue", Tone::Blue),
+            ("Amber", Tone::Amber),
+            ("Green", Tone::Green),
+            ("Red", Tone::Red),
+        ] {
+            let got = theme::contrast(p.on_chrome_tone(tone), p.chrome);
+            if got < 3.0 {
+                short.push(format!(
+                    "{}: bar dot {tone_name} on chrome is {got:.2}:1 (< 3.0)",
+                    scheme.name
+                ));
+            }
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+}
+
+#[test]
+fn light_hover_is_nearer_bg_than_selected() {
+    for scheme in Scheme::of_side(false) {
+        let p = scheme.palette;
+        let hover_d = oklab_dist_100(p.hover, p.bg);
+        let sel_d = oklab_dist_100(p.selected, p.bg);
+        assert!(
+            hover_d < sel_d,
+            "{}: hover ({hover_d:.2}) must be nearer bg than selected ({sel_d:.2})",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn light_muted_steps_under_text() {
+    for scheme in Scheme::of_side(false) {
+        let p = scheme.palette;
+        let step = apca_lc(p.text, p.bg) - apca_lc(p.muted, p.bg);
+        let least = if scheme.id == "gruvboxlight" {
+            5.0
+        } else {
+            10.0
+        };
+        assert!(
+            step >= least,
+            "{}: muted step under text is {step:.2} Lc (< {least})",
+            scheme.name
+        );
+    }
+}

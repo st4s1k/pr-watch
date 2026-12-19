@@ -304,7 +304,7 @@ impl StatusBar<'_> {
         let at = Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0);
         ui.painter().galley(at, galley, words);
         let dot = Pos2::new(rect.right() - dot_box / 2.0, rect.center().y);
-        widgets::dot(ui, dot, t.on_chrome_tone(bar.tone.tone()));
+        widgets::raw_dot(ui, dot, t.on_chrome_tone(bar.tone.tone()));
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     }
 }

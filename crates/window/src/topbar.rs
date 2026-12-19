@@ -104,7 +104,7 @@ impl TopBar<'_> {
         {
             ui.ctx().request_repaint_after(wait);
         }
-        controls::dot(ui, colour, true);
+        controls::raw_dot(ui, colour, true);
         let raw_w = Self::cached_text_width(
             ui.ctx(),
             egui::Id::unique("top-bar-chip-w"),

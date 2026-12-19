@@ -636,7 +636,7 @@ impl List<'_> {
         let tone = card.tone();
         if matches!(tone, Tone::Amber | Tone::Red) {
             let edge = Rect::from_min_size(rect.min, egui::vec2(theme::CARD_EDGE, rect.height()));
-            ui.painter().rect_filled(edge, 0.0, tone.colour(t));
+            ui.painter().rect_filled(edge, 0.0, t.mark(tone.colour(t)));
         }
     }
 }

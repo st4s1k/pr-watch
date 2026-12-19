@@ -18,7 +18,7 @@ impl StripeColours {
             ink: t.muted,
             picked_ink: t.text,
             hover_fill: t.hover,
-            picked_fill: t.raised,
+            picked_fill: t.picked,
         }
     }
 

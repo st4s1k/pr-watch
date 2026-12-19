@@ -8,14 +8,16 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
 
 type Ground = (&'static str, fn(&Palette) -> Color32);
 
-const GROUNDS: [Ground; 11] = [
+const GROUNDS: [Ground; 13] = [
     ("chrome", |t| t.chrome),
     ("side", |t| t.side),
     ("bg", |t| t.bg),
     ("panel", |t| t.panel),
     ("head", |t| t.head),
     ("story_band", |t| t.story_band),
+    ("band_hover", |t| t.band_hover),
     ("raised", |t| t.raised),
+    ("picked", |t| t.picked),
     ("selected", |t| t.selected),
     ("hover", |t| t.hover),
     ("well", |t| t.well),

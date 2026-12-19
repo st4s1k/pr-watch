@@ -397,19 +397,19 @@ fn status_draws_a_dot_and_body_or_muted_words() {
         let prog_dot = shapes
             .iter()
             .find_map(|shape| match shape {
-                Shape::Circle(circle) if circle.fill == p.prwatch => Some(*circle),
+                Shape::Circle(circle) if circle.fill == p.prwatch_mark => Some(*circle),
                 _ => None,
             })
             .expect("In Progress status dot");
         let done_dot = shapes
             .iter()
             .find_map(|shape| match shape {
-                Shape::Circle(circle) if circle.fill == p.green => Some(*circle),
+                Shape::Circle(circle) if circle.fill == p.green_mark => Some(*circle),
                 _ => None,
             })
             .expect("Done status dot");
-        assert!(theme::contrast(prog_dot.fill, p.panel) >= 4.5);
-        assert!(theme::contrast(done_dot.fill, p.panel) >= 4.5);
+        assert!(theme::contrast(prog_dot.fill, p.panel) >= 3.0);
+        assert!(theme::contrast(done_dot.fill, p.panel) >= 3.0);
         let prog_text = shapes
             .iter()
             .find_map(|shape| match shape {
@@ -436,6 +436,8 @@ fn status_draws_a_dot_and_body_or_muted_words() {
         };
         assert_eq!(text_ink(&prog_text), p.text, "{}: body ink", scheme.name);
         assert_eq!(text_ink(&done_text), p.muted, "{}: muted ink", scheme.name);
+        assert!(theme::contrast(text_ink(&prog_text), p.panel) >= 4.5);
+        assert!(theme::contrast(text_ink(&done_text), p.panel) >= 4.5);
         assert!(
             prog_text.pos.x >= prog_dot.center.x + prog_dot.radius,
             "{}: text sits after dot",

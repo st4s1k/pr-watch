@@ -30,6 +30,14 @@ impl Bars<'_> {
         v.widgets.open.bg_fill = t.chrome_active;
         v.widgets.open.weak_bg_fill = t.chrome_active;
         v.widgets.open.bg_stroke = Stroke::NONE;
+        for state in [
+            &mut v.widgets.inactive,
+            &mut v.widgets.hovered,
+            &mut v.widgets.active,
+            &mut v.widgets.open,
+        ] {
+            state.fg_stroke.color = t.on_chrome;
+        }
     }
 
     pub fn top(&mut self, ui: &mut Ui) {

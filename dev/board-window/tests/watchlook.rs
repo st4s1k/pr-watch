@@ -338,6 +338,34 @@ fn a_scan_stopped_release_starts_no_doctor_and_no_release_again() {
 }
 
 #[test]
+fn a_scan_stopped_release_holds_the_watchdog_cut_even_after_main_moves() {
+    let mut w = Made {
+        unreleased: true,
+        tag_at: 0,
+        fix_at: Some(0),
+        ..world()
+    };
+    w.holds.paused.insert(
+        "release".into(),
+        prw_dev::control::holds::Pause {
+            at: "2026-12-19T10:00:00".into(),
+            why: "STOP: found token".into(),
+        },
+    );
+    w.alive(&["pr-watch-tests", "pr-watch-queue"]);
+    watchkit::look_once(&mut w);
+    assert!(
+        !w.started.iter().any(|s| s.contains("release")),
+        "{:?}",
+        w.started
+    );
+    assert_eq!(
+        w.holds.paused.get("release").map(|p| p.why.as_str()),
+        Some("STOP: found token")
+    );
+}
+
+#[test]
 fn a_third_workers_failed_release_is_cut_again_as_worker_3() {
     let mut w = Made {
         results: [doc("READY - doctor · ok")].into(),

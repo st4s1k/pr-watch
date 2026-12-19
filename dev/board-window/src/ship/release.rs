@@ -17,8 +17,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub trait ScanStop {
-    fn scan_stopped(&self) -> String;
-    fn keep_scan_stopped(&self, sha: &str);
+    fn scan_pause(&self, why: &str);
+    fn lift_scan_pause(&self);
 }
 
 pub trait ShipRelease: LandingTurn + CutLock + ScanStop {
@@ -133,10 +133,6 @@ impl ReleaseCut {
         release: &dyn ShipRelease,
         look: bool,
     ) -> Option<String> {
-        let stopped = release.scan_stopped();
-        if !stopped.is_empty() && stopped == git.main_head() {
-            return Some("  nothing to release: the scan stopped this commit".into());
-        }
         Freeze::hold(clock, queue, release, look)
             .or_else(|| Suite::waits(clock, git, queue, release, look))
     }
@@ -176,13 +172,6 @@ impl ReleaseCut {
         let mut checked_waits = false;
         let (passed, next, kind) = loop {
             let kind = release.kind_left();
-            let stopped = release.scan_stopped();
-            if !stopped.is_empty() {
-                if stopped == head {
-                    return release.say("  nothing to release: the scan stopped this commit");
-                }
-                release.keep_scan_stopped("");
-            }
             if git.shipped_since(&head).is_empty() {
                 Self::spend(release, &kind);
                 return release.say("  nothing to release: no file the app ships changed");
@@ -241,11 +230,12 @@ impl ReleaseCut {
                 CutEnd::Released => {
                     Self::spend(release, kind);
                     Freeze::reset(queue);
+                    release.lift_scan_pause();
                     return release.say(&format!("  released {next}"));
                 }
                 CutEnd::ScanStopped(said) => {
                     let log = release.keep_failed(next);
-                    release.keep_scan_stopped(&cut_at);
+                    release.scan_pause(&said);
                     return release.say(&format!(
                         "  release {next} stopped by the scan of its files: {said} (see {log})"
                     ));
@@ -259,6 +249,7 @@ impl ReleaseCut {
             if out {
                 Self::spend(release, kind);
                 Freeze::reset(queue);
+                release.lift_scan_pause();
             }
             if moved == seen_head || out || recuts == RECUTS {
                 return release.say(&format!("  release {next} failed (see {log})"));

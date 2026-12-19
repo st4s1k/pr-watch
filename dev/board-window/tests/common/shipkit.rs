@@ -48,7 +48,7 @@ pub struct Kit {
     pub landing_kind: Option<String>,
     pub second_cuts: usize,
     pub cuts: Vec<CutEnd>,
-    pub scan_stopped: String,
+    pub release_pause: Option<(String, bool)>,
     pub heads: Vec<String>,
     pub item: (String, String),
     pub matches: fn(&str) -> bool,
@@ -147,7 +147,7 @@ pub fn kit() -> Kit {
         landing_kind: None,
         second_cuts: 0,
         cuts: vec![],
-        scan_stopped: String::new(),
+        release_pause: None,
         heads: vec![],
         item: ("First item.".into(), "first-item".into()),
         matches: |_| true,
@@ -710,11 +710,17 @@ impl CutLock for Roles {
 }
 
 impl ScanStop for Roles {
-    fn scan_stopped(&self) -> String {
-        self.borrow().scan_stopped.clone()
+    fn scan_pause(&self, why: &str) {
+        self.borrow_mut().release_pause = Some((why.trim().to_string(), true));
     }
-    fn keep_scan_stopped(&self, sha: &str) {
-        self.borrow_mut().scan_stopped = sha.into();
+    fn lift_scan_pause(&self) {
+        let mut w = self.borrow_mut();
+        if w.release_pause
+            .as_ref()
+            .is_some_and(|(_, by_scan)| *by_scan)
+        {
+            w.release_pause = None;
+        }
     }
 }
 

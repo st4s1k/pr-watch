@@ -163,6 +163,16 @@ impl Holds {
         Self::parse(&std::fs::read_to_string(state.join("holds.json")).unwrap_or_default())
     }
 
+    pub fn paused_by_scan(state: &Path, key: &str) -> bool {
+        let text = std::fs::read_to_string(state.join("holds.json")).unwrap_or_default();
+        let json: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        json.get("paused")
+            .and_then(|p| p.get(key))
+            .and_then(|v| v.get("by"))
+            .and_then(Value::as_str)
+            == Some("scan")
+    }
+
     pub fn held(&self, stopped: bool, lane: &str) -> Held {
         let is_runner = LANES.iter().take(RUNNERS).any(|l| l.0 == lane);
         let held = |held, by_you, why: &str| Held {

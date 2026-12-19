@@ -72,7 +72,6 @@ pub(crate) const LOCK: &str = ".ship.lock";
 pub(crate) const LANDING: &str = ".landing.lock";
 pub(crate) const KIND: &str = ".release-kind";
 const CUT: &str = ".release.lock";
-pub(crate) const SCAN_STOPPED: &str = ".release-scan-stopped";
 const SCAN_STOPPED_EXIT: i32 = 3;
 const ASK_LIMIT: Duration = Duration::from_secs(10);
 const LOOK: Duration = Duration::from_secs(30);
@@ -1089,19 +1088,26 @@ impl CutLock for Real {
 }
 
 impl ScanStop for Real {
-    fn scan_stopped(&self) -> String {
-        fs::read_to_string(self.state(SCAN_STOPPED))
-            .unwrap_or_default()
-            .trim()
-            .to_string()
+    fn scan_pause(&self, why: &str) {
+        let stamp = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
+        crate::control::holds::Holds::set(
+            &DevHome::of(&self.q.tools).join("state"),
+            crate::control::holds::Kind::Paused,
+            "release",
+            &serde_json::json!({"at": stamp, "why": why.trim(), "by": "scan"}),
+        );
     }
 
-    fn keep_scan_stopped(&self, sha: &str) {
-        let _ = if sha.is_empty() {
-            fs::remove_file(self.state(SCAN_STOPPED))
-        } else {
-            fs::write(self.state(SCAN_STOPPED), format!("{sha}\n"))
-        };
+    fn lift_scan_pause(&self) {
+        let state = DevHome::of(&self.q.tools).join("state");
+        if crate::control::holds::Holds::paused_by_scan(&state, "release") {
+            crate::control::holds::Holds::set_text(
+                &state,
+                crate::control::holds::Kind::Paused,
+                "release",
+                "",
+            );
+        }
     }
 }
 

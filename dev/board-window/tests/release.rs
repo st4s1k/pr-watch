@@ -530,7 +530,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
 }
 
 #[test]
-fn a_scan_stop_while_main_moves_is_not_cut_again_and_keeps_the_stopped_sha() {
+fn a_scan_stop_while_main_moves_is_not_cut_again_and_pauses_the_release() {
     let mut w = kit();
     w.heads = vec!["main0".into(), "main1abcdef".into()];
     w.cuts = vec![CutEnd::ScanStopped("STOP: secret in DMG".into())];
@@ -551,32 +551,78 @@ fn a_scan_stop_while_main_moves_is_not_cut_again_and_keeps_the_stopped_sha() {
             "  release v1.3.0 stopped by the scan of its files: STOP: secret in DMG (see /t/sessions/release-v1.3.0-failed-1146.log)"
         ]
     );
-    assert_eq!(w.scan_stopped, "main0");
+    assert_eq!(w.release_pause, Some(("STOP: secret in DMG".into(), true)));
 }
 
 #[test]
-fn cut_main_skips_the_scan_stopped_commit_and_clears_it_on_a_newer_head() {
-    let mut skipped = kit();
-    skipped.heads = vec!["main0".into()];
-    skipped.scan_stopped = "main0".into();
-    shipkit::release_cut(&mut skipped);
-    assert_eq!(skipped.steps, ["fetch"]);
+fn hand_start_on_the_stopped_commit_builds_and_lifts_only_a_scan_pause() {
+    let mut scan = kit();
+    scan.heads = vec!["main0".into()];
+    scan.release_pause = Some(("STOP: secret in DMG".into(), true));
+    shipkit::release_left(&mut scan);
     assert_eq!(
-        told(&skipped),
-        ["  nothing to release: the scan stopped this commit"]
+        scan.steps,
+        ["fetch", "suite at main0", "cut v1.3.0 at main0"]
     );
-    assert_eq!(skipped.scan_stopped, "main0");
+    assert_eq!(told(&scan), ["  released v1.3.0"]);
+    assert_eq!(scan.release_pause, None);
 
-    let mut moved = kit();
-    moved.heads = vec!["main1".into()];
-    moved.scan_stopped = "main0".into();
-    shipkit::release_cut(&mut moved);
+    let mut hand = kit();
+    hand.heads = vec!["main0".into()];
+    hand.release_pause = Some(("waiting for a fix".into(), false));
+    shipkit::release_left(&mut hand);
+    assert_eq!(told(&hand), ["  released v1.3.0"]);
     assert_eq!(
-        moved.steps,
-        ["fetch", "suite at main1", "cut v1.3.0 at main1"]
+        hand.release_pause,
+        Some(("waiting for a fix".into(), false))
     );
-    assert_eq!(told(&moved), ["  released v1.3.0"]);
-    assert_eq!(moved.scan_stopped, "");
+}
+
+#[test]
+fn real_scan_pause_writes_holds_and_lifts_only_scan_set_pause() {
+    use prw_dev::cmds::devhome::DevHome;
+    use prw_dev::control::holds::{Holds, Kind};
+    use prw_dev::reader::{holds as reader_holds, Kept};
+    use prw_dev::ship::release::ScanStop;
+    use prw_dev::ship::world::Real;
+
+    let queueworld::World { clone, .. } = queueworld::world("real-scan-pause");
+    let tools = clone.join("dev");
+    let state = DevHome::of(&tools).join("state");
+    fs::create_dir_all(&tools).unwrap();
+    fs::create_dir_all(&state).unwrap();
+    let w = Real::at(&tools, "");
+
+    w.scan_pause("STOP: secret in DMG");
+    assert!(Holds::paused_by_scan(&state, "release"));
+    let got = Holds::read(&state);
+    assert_eq!(
+        got.paused.get("release").map(|p| p.why.as_str()),
+        Some("STOP: secret in DMG")
+    );
+    let mut kept = Kept::default();
+    let shown = reader_holds::read(&mut kept, &state);
+    assert!(shown.jobs.contains_key("release"));
+    assert_eq!(shown.job_why("release"), "STOP: secret in DMG");
+
+    w.lift_scan_pause();
+    assert!(!Holds::read(&state).paused.contains_key("release"));
+
+    Holds::set(
+        &state,
+        Kind::Paused,
+        "release",
+        &serde_json::json!({"at": "2026-12-19T10:00:00", "why": "by hand"}),
+    );
+    assert!(!Holds::paused_by_scan(&state, "release"));
+    w.lift_scan_pause();
+    assert_eq!(
+        Holds::read(&state)
+            .paused
+            .get("release")
+            .map(|p| p.why.as_str()),
+        Some("by hand")
+    );
 }
 
 #[test]

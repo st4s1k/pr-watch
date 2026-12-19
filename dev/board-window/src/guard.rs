@@ -21,6 +21,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time more than 5 minutes later than the clock: take the time from `date` in the same command (notetime.rs)"),
     ("topic-time", "a line added to a file under ~/.pr-watch-dev/topics/ that starts with a time typed by hand, or an Edit or Write there with a time today later than the clock: take it from `date` (notetime.rs)"),
     ("wait-loop", "an until or while loop with sleep and no timeout before it runs until the session ends: bound it with `timeout 170 zsh -c 'until <check>; do sleep 10; done'`"),
+    ("sleep-poll", "a bare sleep of 30s or more wastes turns polling: run the slow command with run_in_background: true and end the turn instead of sleeping and tailing /tmp/claude-*"),
     ("session-message", "a message to a PR Watch session is held once when the session's own guard refuses a command or path in it (held.rs)"),
 ];
 
@@ -95,6 +96,9 @@ fn bash(cmd: &str) -> Option<String> {
     }
     if wait_loop(cmd) {
         return Some("wait-loop: an until or while loop with sleep and no time limit runs until the session ends. Bound it with `timeout 170 zsh -c 'until <check>; do sleep 10; done'`.".into());
+    }
+    if sleep_poll(cmd) {
+        return Some("sleep-poll: do not poll with sleep >= 30s. Run the slow command with run_in_background: true and end the turn instead of sleeping and tailing /tmp/claude-*.".into());
     }
     segments(cmd).iter().find_map(|words| {
         let first = words.iter().find(|w| !w.contains('='))?.as_str();
@@ -428,4 +432,32 @@ fn strip_heredocs(cmd: &str) -> String {
         }
     }
     out.join("\n")
+}
+
+fn sleep_poll(cmd: &str) -> bool {
+    let stripped = strip_heredocs(cmd);
+    segments(&stripped).iter().any(|words| {
+        let mut rest = words
+            .iter()
+            .map(String::as_str)
+            .skip_while(|w| w.contains('=') || matches!(*w, "do" | "then" | "else" | "elif" | "!"));
+        if rest.next() != Some("sleep") {
+            return false;
+        }
+        let total: f64 = rest.filter_map(parse_sleep_secs).sum();
+        total >= 30.0
+    })
+}
+
+fn parse_sleep_secs(arg: &str) -> Option<f64> {
+    let (num, mult) = match arg.as_bytes().last() {
+        Some(b's') => (&arg[..arg.len() - 1], 1.0),
+        Some(b'm') => (&arg[..arg.len() - 1], 60.0),
+        Some(b'h') => (&arg[..arg.len() - 1], 3600.0),
+        Some(b'd') => (&arg[..arg.len() - 1], 86400.0),
+        _ => (arg, 1.0),
+    };
+    let value: f64 = num.parse().ok()?;
+    let secs = value * mult;
+    (secs.is_finite() && secs >= 0.0).then_some(secs)
 }

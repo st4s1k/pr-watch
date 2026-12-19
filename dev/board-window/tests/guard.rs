@@ -498,7 +498,7 @@ fn a_heredoc_body_does_not_trigger_wait_loop() {
     let md_heredoc = "cat > item.md <<'EOF'\nwhile the window is not seen, events do not wake it\nno sleep, done\nEOF";
     assert!(Guard::refusal(&bash(md_heredoc)).is_none());
 
-    let py_then_for = "cat > tot.py <<'E'\nwhile time.time() < 540:\n    time.sleep(0.4)\nE\nfor i in 1 2 3; do sleep 45; done";
+    let py_then_for = "cat > tot.py <<'E'\nwhile time.time() < 540:\n    time.sleep(0.4)\nE\nfor i in 1 2 3; do sleep 10; done";
     assert!(Guard::refusal(&bash(py_then_for)).is_none());
 
     let tabbed = "cat <<-EOF\n\twhile true; do sleep 1; done\n\tEOF";
@@ -509,4 +509,32 @@ fn a_heredoc_body_does_not_trigger_wait_loop() {
 
     let herestring = "grep -q x <<< \"foo\"\nuntil test -f ok; do sleep 5; done";
     assert!(Guard::refusal(&bash(herestring)).is_some_and(|why| why.starts_with("wait-loop:")));
+}
+
+#[test]
+fn a_long_sleep_poll_is_refused() {
+    for cmd in [
+        "sleep 30",
+        "sleep 60 && tail -20 /tmp/claude-1",
+        "sleep 30.5",
+        "sleep 1m",
+        "for i in 1 2 3; do sleep 45; done",
+        "FOO=1 sleep 30",
+    ] {
+        let said = Guard::refusal(&bash(cmd)).unwrap();
+        assert!(said.starts_with("sleep-poll:"), "{cmd}: {said}");
+    }
+    for cmd in [
+        "sleep 29",
+        "sleep 0.5",
+        "sleep 10",
+        "timeout 170 zsh -c 'until test -f ok; do sleep 30; done'",
+        "cat <<'EOF'\nsleep 60\nEOF",
+        "git commit -m 'no sleep 60'",
+        "grep 'sleep 60' a.sh",
+    ] {
+        assert!(Guard::refusal(&bash(cmd)).is_none(), "{cmd}");
+    }
+    assert!(Guard::refusal(&bash("until test -f ok; do sleep 60; done"))
+        .is_some_and(|why| why.starts_with("wait-loop:")));
 }

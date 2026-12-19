@@ -217,6 +217,8 @@ fn one_gone_branch_loses_only_its_own_trial_merge() {
     git.expect_merges().returning(|_, _, _| Ok(true));
     git.expect_resolve().returning(|_, _| None);
     git.expect_remote_url().returning(|_| None);
+    git.expect_expanded_url()
+        .returning(|_| Some("https://github.com/acme/orders.git".into()));
     git.expect_rebasing_from().returning(|_| None);
     let mut four: Vec<Picture> = (0..4)
         .map(|n| Picture {

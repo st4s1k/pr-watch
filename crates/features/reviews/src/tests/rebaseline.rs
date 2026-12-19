@@ -192,6 +192,9 @@ fn a_fetch_that_fails_is_not_compared_with_its_words() {
         .expect_fetch()
         .returning(|_, _| Err(Failed::Said("could not read from remote".into())));
     w.git.expect_remote_url().returning(|_| None);
+    w.git
+        .expect_expanded_url()
+        .returning(|_| Some("https://github.com/acme/orders.git".into()));
     let line = w.line().unwrap();
     assert!(
         line.starts_with("after the rebase: not compared (orders: could not read from remote"),

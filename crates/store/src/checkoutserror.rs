@@ -27,6 +27,8 @@ pub enum CheckoutsError {
         #[source]
         why: std::io::Error,
     },
+    #[error("{} is in the way: it holds files and no git folder", .0.display())]
+    InTheWay(PathBuf),
     #[error(transparent)]
     Lock(#[from] FileLockError),
     #[error(transparent)]

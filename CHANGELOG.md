@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A repo's copy that was cut while it was made is made again
+
+- **Fixed** A copy of a repo that was cut while it was made (the app quit, the Mac restarted, power went) no longer blocks every later check of that repo. The next check sees it has no origin and makes it again.
+- **Fixed** A work folder left empty by a cut checkout is made again. A folder that holds a file is never touched: the card names it and says it is in the way.
+
 ### Ticket flow decisions moved to pure rules and mocks are now counted
 
 - **Changed** Nothing changes for you. The rest of the ticket flow now decides in pure rule types with unit tests and fewer mock tests.

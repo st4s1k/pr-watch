@@ -41,14 +41,20 @@ impl World {
     }
 
     fn fetches(mut self) -> World {
-        self.branches.expect_clone_repo().returning(|_, _| Ok(()));
+        self.branches.expect_clone_repo().returning(|_, to| {
+            std::fs::create_dir_all(to).unwrap();
+            Ok(())
+        });
         self.git.expect_fetch().returning(|_, _| Ok(()));
         self
     }
 
     fn fetches_pr_head(mut self, n: u64) -> World {
         let head = [format!("+refs/pull/{n}/head:refs/remotes/pr/{n}")];
-        self.branches.expect_clone_repo().returning(|_, _| Ok(()));
+        self.branches.expect_clone_repo().returning(|_, to| {
+            std::fs::create_dir_all(to).unwrap();
+            Ok(())
+        });
         self.git
             .expect_fetch()
             .withf(move |_, refs| refs == head)
@@ -266,7 +272,10 @@ fn a_prs_picture_is_saved_from_the_prs_head_into_the_named_file() {
 #[test]
 fn a_pass_reads_its_diff_at_its_locked_head_after_the_pr_moves() {
     let mut world = World::new("lockeddiff");
-    world.branches.expect_clone_repo().returning(|_, _| Ok(()));
+    world.branches.expect_clone_repo().returning(|_, to| {
+        std::fs::create_dir_all(to).unwrap();
+        Ok(())
+    });
     world
         .git
         .expect_fetch()

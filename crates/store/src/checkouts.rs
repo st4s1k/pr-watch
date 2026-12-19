@@ -21,6 +21,7 @@ use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
 
 const PUSHED: &str = "pushed";
+const HALF: &str = "#new-";
 
 fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
     GitError::Git(format!("{repo}: {}", said(why))).into()
@@ -192,18 +193,96 @@ impl<'a> Checkouts<'a> {
         if reading && self.fresh(&clone, tracking) {
             return Ok(clone);
         }
-        if !clone.join(".git").exists() {
-            let _ = fs::remove_dir_all(&clone);
-            let target = clone.to_string_lossy().into_owned();
-            self.branches.clone_repo(repo, &target).map_err(broken)?;
+        Self::sweep_half_made(repo, &clone);
+        let made = !clone.join(".git").exists();
+        if made {
+            self.made_whole(repo, &clone)?;
         }
         let started = SystemTime::now();
-        self.git.fetch(&clone, tracking).map_err(broken)?;
+        let mut fetch = self.git.fetch(&clone, tracking);
+        if fetch.is_err() && !made && self.git.expanded_url(&clone).is_none() {
+            self.made_whole(repo, &clone)?;
+            fetch = self.git.fetch(&clone, tracking);
+        }
+        fetch.map_err(broken)?;
         let stamps = Stamps::of(&clone);
         for spec in tracking {
             stamps.touch(Stamps::dest(spec), started);
         }
         Ok(clone)
+    }
+
+    fn half_made(clone: &Path, repo: &Repo) -> PathBuf {
+        clone.with_file_name(format!("{}{HALF}{}", repo.name, std::process::id()))
+    }
+
+    fn sweep_half_made(repo: &Repo, clone: &Path) {
+        let Some(Ok(entries)) = clone.parent().map(fs::read_dir) else {
+            return;
+        };
+        let prefix = format!("{}{HALF}", repo.name);
+        for entry in entries.filter_map(Result::ok) {
+            if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+
+    fn made_whole(&self, repo: &Repo, clone: &Path) -> Result<(), CheckoutsError> {
+        let half = Self::half_made(clone, repo);
+        let _ = fs::remove_dir_all(&half);
+        let target = half.to_string_lossy().into_owned();
+        let moved = self
+            .branches
+            .clone_repo(repo, &target)
+            .map_err(|why| repo_said(repo.name.as_str(), why))
+            .and_then(|()| {
+                let _ = fs::remove_dir_all(clone);
+                fs::rename(&half, clone).map_err(|why| CheckoutsError::NotMade {
+                    folder: clone.to_path_buf(),
+                    why,
+                })
+            });
+        if moved.is_err() {
+            let _ = fs::remove_dir_all(&half);
+        }
+        moved
+    }
+
+    fn holds_file(folder: &Path) -> bool {
+        let Ok(entries) = fs::read_dir(folder) else {
+            return true;
+        };
+        entries.into_iter().any(|entry| match entry {
+            Ok(entry) => match entry.file_type() {
+                Ok(kind) if kind.is_dir() => Self::holds_file(&entry.path()),
+                _ => true,
+            },
+            Err(_) => true,
+        })
+    }
+
+    fn worktree_added(
+        &self,
+        repo: &Repo,
+        clone: &Path,
+        place: &Path,
+        target: &str,
+    ) -> Result<(), CheckoutsError> {
+        if place.exists() {
+            if Self::holds_file(place) {
+                return Err(CheckoutsError::InTheWay(place.to_path_buf()));
+            }
+            fs::remove_dir_all(place).map_err(|why| CheckoutsError::NotRemoved {
+                at: place.to_string_lossy().into_owned(),
+                why,
+            })?;
+        }
+        self.git.prune_worktrees(clone);
+        self.git
+            .add_worktree(clone, place, target)
+            .map_err(|why| repo_said(repo.name.as_str(), why))?;
+        Ok(())
     }
 
     fn target_of(&self, clone: &Path, branch: &str, head: Option<&CommitSha>) -> String {
@@ -238,10 +317,7 @@ impl<'a> Checkouts<'a> {
             }
             return Ok(place);
         }
-        self.git.prune_worktrees(&clone);
-        self.git
-            .add_worktree(&clone, &place, &target)
-            .map_err(broken)?;
+        self.worktree_added(repo, &clone, &place, &target)?;
         Ok(place)
     }
 
@@ -361,12 +437,8 @@ impl<'a> Checkouts<'a> {
         if place.join(".git").exists() {
             return Ok(place);
         }
-        let broken = |why| repo_said(repo.name.as_str(), why);
         let target = format!("origin/{}", self.git.default_branch(&clone));
-        self.git.prune_worktrees(&clone);
-        self.git
-            .add_worktree(&clone, &place, &target)
-            .map_err(broken)?;
+        self.worktree_added(repo, &clone, &place, &target)?;
         Ok(place)
     }
 

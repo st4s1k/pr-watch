@@ -77,6 +77,7 @@ impl<'a> Checkout<'a> {
                 | prw_store::CheckoutsError::Clash(_)
                 | prw_store::CheckoutsError::NotRemoved { .. }
                 | prw_store::CheckoutsError::NotMade { .. }
+                | prw_store::CheckoutsError::InTheWay(_)
                 | prw_store::CheckoutsError::Lock(_)
                 | prw_store::CheckoutsError::Git(_)) => Error::Checkouts(why),
             })

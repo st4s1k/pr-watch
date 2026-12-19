@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use prw_core::config::Settings;
 use prw_core::git::Git;
@@ -54,6 +55,62 @@ struct BaseFacts {
     tip: prw_types::CommitSha,
     behind_by: u32,
     forked: prw_types::CommitSha,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Looked {
+    behind: bool,
+    conflicts: bool,
+    base_facts: Option<BaseFacts>,
+}
+
+impl Looked {
+    fn whole(&self) -> bool {
+        !self.behind || self.base_facts.is_some()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct Seen {
+    clone: PathBuf,
+    base: CommitSha,
+    head: CommitSha,
+}
+
+#[derive(Default)]
+struct Looks {
+    kept: HashMap<Seen, Looked>,
+    used: HashMap<Seen, Looked>,
+}
+
+impl Looks {
+    fn shared() -> MutexGuard<'static, Looks> {
+        static LOOKS: OnceLock<Mutex<Looks>> = OnceLock::new();
+        LOOKS
+            .get_or_init(Mutex::default)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn known(&mut self, seen: &Seen) -> Option<Looked> {
+        let looked = self
+            .used
+            .get(seen)
+            .or_else(|| self.kept.get(seen))
+            .cloned()?;
+        self.used.insert(seen.clone(), looked.clone());
+        Some(looked)
+    }
+
+    fn keep(&mut self, seen: Seen, looked: &Looked) {
+        if looked.whole() {
+            self.used.insert(seen, looked.clone());
+        }
+    }
+
+    fn round_ended(&mut self) {
+        self.kept = std::mem::take(&mut self.used);
+    }
 }
 
 pub struct Trial<'a> {
@@ -222,6 +279,7 @@ impl Trial<'_> {
                 self.fill_from(picture, &pr, &repo, &clones);
             }
         }
+        Looks::shared().round_ended();
     }
 
     fn fill_from(&self, picture: &mut Picture, pr: &PrKey, repo: &Repo, clones: &Clones) {
@@ -247,10 +305,10 @@ impl Trial<'_> {
         let level = picture.forked.is_some() && picture.behind_by == 0;
         picture.merge_facts.not_compared = looked.is_err() && !level;
         match looked {
-            Ok(Some((behind, conflicts, base_facts))) => {
-                picture.main_diff.behind_main = behind;
-                picture.main_diff.conflicts = conflicts;
-                if let Some(facts) = base_facts.filter(|_| picture.tip.is_none()) {
+            Ok(Some(looked)) => {
+                picture.main_diff.behind_main = looked.behind;
+                picture.main_diff.conflicts = looked.conflicts;
+                if let Some(facts) = looked.base_facts.filter(|_| picture.tip.is_none()) {
                     picture.tip = Some(facts.tip);
                     picture.behind_by = facts.behind_by;
                     picture.forked = Some(facts.forked);
@@ -277,7 +335,7 @@ impl Trial<'_> {
         fetched: &Fetched,
         repo_name: &str,
         picture: &Picture,
-    ) -> Result<Option<(bool, bool, Option<BaseFacts>)>, Error> {
+    ) -> Result<Option<Looked>, Error> {
         if picture.base != fetched.default_branch {
             return Ok(None);
         }
@@ -291,15 +349,42 @@ impl Trial<'_> {
         let Some(head) = picture.head.as_ref().filter(|head| fetched.holds(head)) else {
             return Err(Error::NotFetched);
         };
+        let Some(known) = known else {
+            return self.compare(clone, base, None, head).map(Some);
+        };
+        let seen = Seen {
+            clone: clone.to_path_buf(),
+            base: known.clone(),
+            head: head.clone(),
+        };
+        if let Some(looked) = Looks::shared().known(&seen) {
+            return Ok(Some(looked));
+        }
+        let looked = self.compare(clone, base, Some(known), head)?;
+        Looks::shared().keep(seen, &looked);
+        Ok(Some(looked))
+    }
+
+    fn compare(
+        &self,
+        clone: &Path,
+        base: &str,
+        known: Option<&CommitSha>,
+        head: &CommitSha,
+    ) -> Result<Looked, Error> {
         let lacks = self.git.count(clone, head.as_str(), base);
         let behind = !lacks.as_ref().is_ok_and(|lacks| *lacks == 0);
         let merges = self.git.merges(clone, base, head.as_str())?;
-        let facts = if behind {
+        let base_facts = if behind {
             self.base_facts(clone, base, known, head.as_str(), lacks.ok())
         } else {
             None
         };
-        Ok(Some((behind, !merges, facts)))
+        Ok(Looked {
+            behind,
+            conflicts: !merges,
+            base_facts,
+        })
     }
 
     fn base_facts(

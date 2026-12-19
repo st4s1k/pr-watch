@@ -406,6 +406,155 @@ fn the_trial_merge_asks_git_at_most_three_times_per_pr() {
     }
 }
 
+const MAIN: &str = "aaaa111122223333444455556666777788889999";
+const NEXT_MAIN: &str = "dddd111122223333444455556666777788889999";
+
+fn asking(calls: &Arc<AtomicUsize>, failing: usize) -> MockGit {
+    let mut git = clone_of_main();
+    git.expect_missing().returning(|_, _| Ok(Vec::new()));
+    git.expect_rebasing_from().returning(|_| None);
+    let seen = Arc::clone(calls);
+    git.expect_count()
+        .returning(move |_, _, _| counted(&seen, Ok(3)));
+    let seen = Arc::clone(calls);
+    let merged = AtomicUsize::new(0);
+    git.expect_merges().returning(move |_, _, _| {
+        let failed = merged.fetch_add(1, Ordering::SeqCst) < failing;
+        counted(
+            &seen,
+            if failed {
+                Err(prw_core::GitError::Git("merge-tree died".into()))
+            } else {
+                Ok(true)
+            },
+        )
+    });
+    let seen = Arc::clone(calls);
+    git.expect_merge_base()
+        .returning(move |_, _, _| counted(&seen, Ok("bbbb222233334444".parse().unwrap())));
+    let seen = Arc::clone(calls);
+    git.expect_resolve()
+        .returning(move |_, _| counted(&seen, "cccc333344445555".parse().ok()));
+    git
+}
+
+fn checked(world: &World, git: &MockGit, main: Option<&str>, head: &str) -> Picture {
+    let main_shas: HashMap<String, CommitSha> = main
+        .map(|sha| ("orders".to_string(), sha.parse().unwrap()))
+        .into_iter()
+        .collect();
+    let mut seen = Picture {
+        head: head.parse().ok(),
+        ..card()
+    };
+    filled_all(world, git, &main_shas, vec![&mut seen]);
+    seen
+}
+
+fn asked(calls: &Arc<AtomicUsize>) -> usize {
+    calls.swap(0, Ordering::SeqCst)
+}
+
+fn merge_facts(pr: &Picture) -> (bool, bool, Option<CommitSha>, u32, Option<CommitSha>) {
+    (
+        pr.main_diff.behind_main,
+        pr.main_diff.conflicts,
+        pr.tip.clone(),
+        pr.behind_by,
+        pr.forked.clone(),
+    )
+}
+
+#[test]
+fn a_second_check_with_the_same_tips_runs_no_trial_merge_git() {
+    let world = world("same-tips");
+    let calls = Arc::new(AtomicUsize::new(0));
+    let git = asking(&calls, 0);
+    let first = checked(&world, &git, Some(MAIN), "0000111");
+    let first_asked = asked(&calls);
+    let second = checked(&world, &git, Some(MAIN), "0000111");
+    assert_eq!((first_asked, asked(&calls)), (3, 0));
+    let short = |sha: &str| sha.parse::<CommitSha>().ok();
+    assert_eq!(
+        merge_facts(&first),
+        (true, false, short("aaaa111"), 3, short("bbbb222"))
+    );
+    assert_eq!(merge_facts(&second), merge_facts(&first));
+}
+
+#[test]
+fn a_new_head_or_a_new_base_is_looked_at_again() {
+    let world = world("new-tips");
+    let calls = Arc::new(AtomicUsize::new(0));
+    let git = asking(&calls, 0);
+    let mut seen = Vec::new();
+    for (main, head) in [
+        (MAIN, "0000111"),
+        (MAIN, "0000222"),
+        (NEXT_MAIN, "0000222"),
+        (NEXT_MAIN, "0000222"),
+    ] {
+        checked(&world, &git, Some(main), head);
+        seen.push(asked(&calls));
+    }
+    assert_eq!(seen, [3, 3, 3, 0]);
+}
+
+#[test]
+fn a_check_keeps_only_the_answers_it_used() {
+    let world = world("used-tips");
+    let calls = Arc::new(AtomicUsize::new(0));
+    let git = asking(&calls, 0);
+    let mut seen = Vec::new();
+    for head in ["0000111", "0000222", "0000111"] {
+        checked(&world, &git, Some(MAIN), head);
+        seen.push(asked(&calls));
+    }
+    assert_eq!(seen, [3, 3, 3]);
+}
+
+#[test]
+fn a_base_known_only_by_its_name_is_looked_at_every_time() {
+    let world = world("named-base");
+    let calls = Arc::new(AtomicUsize::new(0));
+    let git = asking(&calls, 0);
+    checked(&world, &git, None, "0000111");
+    let first_asked = asked(&calls);
+    checked(&world, &git, None, "0000111");
+    assert_eq!((first_asked, asked(&calls)), (4, 4));
+}
+
+#[test]
+fn a_failed_look_is_tried_again_in_the_next_check() {
+    let world = world("failed-look");
+    let calls = Arc::new(AtomicUsize::new(0));
+    let git = asking(&calls, 1);
+    let failed = checked(&world, &git, Some(MAIN), "0000111");
+    let first_asked = asked(&calls);
+    let again = checked(&world, &git, Some(MAIN), "0000111");
+    assert_eq!((first_asked, asked(&calls)), (2, 3));
+    assert_eq!(
+        (
+            failed.merge_facts.not_compared,
+            again.merge_facts.not_compared
+        ),
+        (true, false)
+    );
+}
+
+#[test]
+fn two_clone_folders_with_the_same_shas_do_not_share_answers() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let git = asking(&calls, 0);
+    let mut seen = Vec::new();
+    for name in ["clone-one", "clone-two"] {
+        let world = world(name);
+        checked(&world, &git, Some(MAIN), "0000111");
+        seen.push(asked(&calls));
+    }
+    assert_eq!(seen, [3, 3]);
+}
+
 #[test]
 fn a_pr_not_compared_with_main_is_not_ready_to_merge() {
     let fact = |name: &str, mut git: MockGit| {

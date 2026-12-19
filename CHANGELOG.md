@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check with no new commits does not compare your PRs with main again
+
+- **Fixed** When neither your PR nor its base branch got a new commit, a check now reuses the last comparison with the base branch instead of running git again for each of your PRs. A check with many PRs uses less CPU.
+
 ### Update pressed again after a half-done update no longer says "Changed in Jira"
 
 - **Fixed** When Jira took the text of a ticket edit but the sprint move failed, pressing Update again said "Changed in Jira" because of PR Watch's own edit. Now the second press moves the sprint, and a real change by someone else still says "Changed in Jira".

@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use prw_core::jira::ticket::Person;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::MockTicketBoard;
@@ -5,17 +7,42 @@ use prw_types::statedir::StateDir;
 
 use super::JiraLogin;
 
-fn asked(answer: fn() -> Result<Person, Fail>) -> (bool, String) {
+fn tested(
+    site: &str,
+    kept: Option<&str>,
+    answer: Option<fn() -> Result<Person, Fail>>,
+) -> (bool, String) {
+    static RUNS: AtomicUsize = AtomicUsize::new(0);
+    let root = std::env::temp_dir().join(format!(
+        "prw-jiralogin-{}-{}",
+        std::process::id(),
+        RUNS.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let state_dir = StateDir::new(root.clone());
+    if let Some(kept) = kept {
+        std::fs::write(
+            state_dir.config(),
+            serde_json::json!({"jira_site": kept}).to_string(),
+        )
+        .unwrap();
+    }
     let mut board = MockTicketBoard::new();
-    board.expect_test_login().returning(move |_, _, _| answer());
-    let state_dir = StateDir::new(std::env::temp_dir().join("prw-jiralogin-test"));
-    JiraLogin::test(
-        &state_dir,
-        &board,
-        "https://acme.example",
-        "a@b.test",
-        "tok",
-    )
+    match answer {
+        Some(answer) => board
+            .expect_test_login()
+            .times(1)
+            .returning(move |_, _, _| answer()),
+        None => board.expect_test_login().never(),
+    };
+    let said = JiraLogin::test(&state_dir, &board, site, "a@b.test", "tok");
+    let _ = std::fs::remove_dir_all(&root);
+    said
+}
+
+fn asked(answer: fn() -> Result<Person, Fail>) -> (bool, String) {
+    tested("https://acme.example", None, Some(answer))
 }
 
 #[test]
@@ -86,4 +113,26 @@ fn a_jira_that_could_not_be_built_says_why() {
         JiraLogin::who(Err(&fail)),
         (false, "no Jira login saved".into())
     );
+}
+
+#[test]
+fn a_site_that_is_not_https_is_refused_and_nothing_is_sent() {
+    for site in ["http://jira.example", "jira.example", "ftp://x"] {
+        let (ok, line) = tested(site, None, None);
+        assert!(!ok, "{site}");
+        assert_eq!(line, "The Jira site must start with https://", "{site}");
+    }
+    let (ok, line) = tested("", Some("http://kept.example"), None);
+    assert!(!ok);
+    assert_eq!(line, "The Jira site must start with https://");
+}
+
+#[test]
+fn an_https_site_is_asked_once() {
+    let said = tested(
+        "https://acme.atlassian.net",
+        None,
+        Some(|| Ok(Person::default())),
+    );
+    assert_eq!(said, (true, "Connected as token works".into()));
 }

@@ -1,6 +1,6 @@
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use reqwest::blocking::{Client, RequestBuilder};
@@ -56,22 +56,27 @@ fn save(email: &str, token: &str) -> io::Result<PathBuf> {
     if let Some(folder) = file.parent() {
         fs::create_dir_all(folder)?;
     }
+    write_login(&file, email, token)?;
+    Ok(file)
+}
+
+fn write_login(file: &Path, email: &str, token: &str) -> io::Result<()> {
     let body = format!("JIRA_EMAIL={email}\nJIRA_TOKEN={token}\n");
     #[cfg(unix)]
     {
         use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
         let mut out = fs::OpenOptions::new()
             .write(true)
             .create(true)
             .truncate(true)
             .mode(0o600)
-            .open(&file)?;
-        out.write_all(body.as_bytes())?;
+            .open(file)?;
+        out.set_permissions(fs::Permissions::from_mode(0o600))?;
+        out.write_all(body.as_bytes())
     }
     #[cfg(not(unix))]
-    fs::write(&file, body)?;
-    Ok(file)
+    fs::write(file, body)
 }
 
 const LOGIN_HINT: &str = "paste a token in Settings › Jira";

@@ -4,6 +4,8 @@ use prw_core::jira::Fail;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
 
+use crate::pattern;
+
 pub struct JiraLogin;
 
 impl JiraLogin {
@@ -70,6 +72,9 @@ impl JiraLogin {
                 false,
                 "Write the Jira site first, e.g. https://acme.atlassian.net.",
             );
+        }
+        if !pattern::HTTPS.fits(&site) {
+            return Self::said(false, "The Jira site must start with https://");
         }
         let me = board.test_login(&site, email, token);
         Self::answered(me.as_ref())

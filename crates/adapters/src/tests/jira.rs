@@ -212,3 +212,34 @@ fn jira_drop_cut_and_timeout_are_network_failures() {
         );
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn saving_over_a_wider_login_file_leaves_it_readable_by_the_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = std::env::temp_dir().join(format!("prw-jira-save-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    for mode in [0o644, 0o640, 0o666] {
+        let file = root.join(format!("credentials-{mode:o}"));
+        fs::write(&file, "JIRA_EMAIL=old@b.c\nJIRA_TOKEN=old\n").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(mode)).unwrap();
+        write_login(&file, "a@b.c", "new").unwrap();
+        assert_eq!(
+            fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o600,
+            "{mode:o}"
+        );
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            "JIRA_EMAIL=a@b.c\nJIRA_TOKEN=new\n"
+        );
+    }
+    let fresh = root.join("credentials-new");
+    write_login(&fresh, "a@b.c", "new").unwrap();
+    assert_eq!(
+        fs::metadata(&fresh).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    let _ = fs::remove_dir_all(&root);
+}

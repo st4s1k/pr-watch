@@ -816,10 +816,6 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
         "GET /rest/api/3/myself",
         r#"{"displayName": "Octo Reviewer"}"#,
     )]);
-    let refusing = testkit::FakeJira::start(&[(
-        "GET /rest/api/3/myself",
-        r#"401 {"errorMessages": ["Unauthorized"]}"#,
-    )]);
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
     world(&s);
@@ -879,26 +875,14 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
         "/api/settings/jira/test",
         &json!({"site": jira.url, "email": "octo@work.test", "token": "tok-1"}),
     );
-    assert_eq!(tested.code, 200, "{}", tested.body);
-    assert_eq!(tested.json()["ok"], true);
-    assert_eq!(tested.json()["message"], "Connected as Octo Reviewer");
+    assert_eq!(tested.code, 400, "{}", tested.body);
+    assert_eq!(tested.json()["ok"], false);
+    assert_eq!(
+        tested.json()["message"],
+        "The Jira site must start with https://"
+    );
     assert!(!creds.exists(), "Test saves nothing");
-
-    let refused = server.api(
-        "POST",
-        "/api/settings/jira/test",
-        &json!({"site": refusing.url, "email": "me@mail.test", "token": "tok-1"}),
-    );
-    assert_eq!(refused.code, 400, "{}", refused.body);
-    assert_eq!(refused.json()["ok"], false);
-    assert!(
-        refused.json()["message"]
-            .as_str()
-            .unwrap_or("")
-            .contains("HTTP 401: Jira refused this email and token"),
-        "{}",
-        refused.body
-    );
+    assert!(jira.seen().is_empty(), "a site without https is not asked");
 
     let no_email = server.api(
         "POST",
@@ -955,8 +939,12 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
         "/api/settings/jira/test",
         &json!({"site": jira.url, "email": "", "token": ""}),
     );
-    assert_eq!(test_saved.code, 200, "{}", test_saved.body);
-    assert_eq!(test_saved.json()["message"], "Connected as Octo Reviewer");
+    assert_eq!(test_saved.code, 400, "{}", test_saved.body);
+    assert_eq!(
+        test_saved.json()["message"],
+        "The Jira site must start with https://"
+    );
+    assert!(jira.seen().is_empty(), "a site without https is not asked");
 
     let clear_site = server.api(
         "POST",

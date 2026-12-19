@@ -21,6 +21,7 @@ Dialogue, not yes. Why: 2026-10-27 a decision = result of an honest debate; conv
 - Ask a question as soon as ready, workday too, never held back for later (2026-12-07). Each comes w/ a picture or 1 real case (2026-11-10).
 - No quiz in away mode or on a settle-mod "resume" turn: take my Recommended pick if undoable, say "Went with <pick>, <why>"; irreversible waits in topic file + hand-over. No hook holds it since 2026-11-19, rule is mine (2026-11-02; 2026-11-06 hours lost on an unanswered one).
 - Quiz answer = not understood, or asks for more → plain explanation + same question again, never my pick (2026-11-14 [source-switch-stays-2]: I added the line to the item alone, never explained).
+- A question that needs a typed yes carries its plain explanation every time it is asked, re-asks too: what was found, why harmless, the change as a before/after table, the downside (2026-12-19 [scan-2]: "elaborate please" twice, 13:4x and 20:4x, because re-asks were one line).
 
 ## Away mode
 

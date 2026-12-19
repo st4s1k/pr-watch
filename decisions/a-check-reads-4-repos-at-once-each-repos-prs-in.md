@@ -31,3 +31,6 @@ batch does. A test counts the points of the query text by GitHub's formula (10 P
 github-calls-of-a-quiet-check.
 
 Then (2026-12-19): 12 repos at once, the maintainer's yes; est. 4 to 6 s off every check; up to 13 calls reach GitHub in the same second.
+Measured on v1.448.0 the same night: reading GitHub took 7.4 s, not 9.4 s, which is 2 s off and not 4 to 6. With 13 queries
+at once the company's server answered each in 5.1 s, against 2.5 s with 4 at once. More queries at once cut little
+more: smaller queries are the next lever.

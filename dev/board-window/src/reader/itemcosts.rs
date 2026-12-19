@@ -1,10 +1,14 @@
-use super::buildcosts::{self, Built, SessionSpan, TimeWindow};
+use super::buildcosts::{self, Built, SessionSpan};
 use super::estimate::{CostUnit, Estimate};
 use super::items::Item;
-use super::kept::BackfillMark;
+use super::prices::Prices;
 use super::quota;
+use super::quotabackfill::QuotaBackfill;
+use super::sessionlog::{MeasureDirs, SessionLog};
 use super::ship::ShipTimes;
-use super::sources::{Pool, Step, Way};
+#[cfg(test)]
+use super::sources::Pool;
+use super::sources::{Step, Way};
 use super::usage;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
@@ -16,6 +20,8 @@ use std::path::{Path, PathBuf};
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 const DAYS: i64 = 14;
 const NONE: &str = "–";
+const SHOWN: usize = 30;
+const RECENT: usize = 10;
 
 pub type Costs = BTreeMap<String, ItemCost>;
 
@@ -26,7 +32,7 @@ pub struct Spent<'a> {
 
 impl Spent<'_> {
     pub fn estimate(&self, source: Step, size: &str, kind: &str, by: (&str, &str)) -> Option<f64> {
-        estimate(self.items, self.built, source, size, kind, by)
+        Estimate::item_units(self.items, self.built, source, size, kind, by)
     }
 }
 
@@ -125,7 +131,7 @@ pub fn start_on(
             .then(|| {
                 cost.units
                     .zip(cost.unit)
-                    .map(|(e, u)| buildcosts::window_pct(e, u))
+                    .map(|(e, u)| Prices::window_pct(e, u))
             })
             .flatten(),
         estimate_usd: cost.usd,
@@ -165,11 +171,11 @@ pub fn ship(
     row.shipped = now.to_string();
     row.real_units = total
         .filter(|_| !sids.is_empty())
-        .map(|t| buildcosts::round(t.iter().sum(), 2));
+        .map(|t| Prices::round(t.iter().sum(), 2));
     row.real_pct = row
         .real_units
         .zip(unit)
-        .map(|(r, u)| buildcosts::window_pct(r, u));
+        .map(|(r, u)| Prices::window_pct(r, u));
 }
 
 pub fn estimate(
@@ -180,78 +186,7 @@ pub fn estimate(
     kind: &str,
     by: (&str, &str),
 ) -> Option<f64> {
-    let mut done: Vec<&ItemCost> = rec
-        .values()
-        .filter(|r| r.step() == source && !r.shipped.is_empty() && measured(r.real_units).is_some())
-        .collect();
-    done.sort_by(|a, b| a.shipped.cmp(&b.shipped));
-    let est = (0..3)
-        .find_map(|level| {
-            let xs: Vec<f64> = done
-                .iter()
-                .filter(|r| buildcosts::like((&r.size, &r.kind), size, kind, level))
-                .filter_map(|r| r.real_units)
-                .collect();
-            buildcosts::middle(&xs)
-        })
-        .map(|m| buildcosts::round(m, 2))
-        .or_else(|| buildcosts::expected(built, source, size, kind, by));
-    let Some(floor) = size_floor(&done, size) else {
-        return est;
-    };
-    Some(est.map_or(floor, |e| e.max(floor)))
-}
-
-struct EstimateQuery<'a> {
-    rec: &'a Costs,
-    built: &'a [Built],
-    source: Step,
-    size: &'a str,
-    kind: &'a str,
-    by: (&'a str, &'a str),
-}
-
-fn estimate_field(
-    q: &EstimateQuery<'_>,
-    item_val: impl Fn(&ItemCost) -> Option<f64>,
-    built_val: impl Fn(&Built) -> Option<f64>,
-    places: i32,
-) -> Option<f64> {
-    let mut done: Vec<&ItemCost> = q
-        .rec
-        .values()
-        .filter(|r| {
-            r.step() == q.source && !r.shipped.is_empty() && measured(item_val(r)).is_some()
-        })
-        .collect();
-    done.sort_by(|a, b| a.shipped.cmp(&b.shipped));
-    let from_items = (0..3)
-        .find_map(|level| {
-            let xs: Vec<f64> = done
-                .iter()
-                .filter(|r| buildcosts::like((&r.size, &r.kind), q.size, q.kind, level))
-                .filter_map(|r| item_val(r))
-                .collect();
-            buildcosts::middle(&xs)
-        })
-        .map(|m| buildcosts::round(m, places));
-    if from_items.is_some() {
-        return from_items;
-    }
-    let from_built: Vec<Built> = q
-        .built
-        .iter()
-        .filter(|b| b.source == q.source)
-        .filter_map(|b| {
-            let value = built_val(b)?;
-            Some(Built {
-                units: value,
-                ..b.clone()
-            })
-        })
-        .collect();
-    buildcosts::expected(&from_built, q.source, q.size, q.kind, q.by)
-        .map(|m| buildcosts::round(m, places))
+    Estimate::item_units(rec, built, source, size, kind, by)
 }
 
 pub fn estimate_usd(
@@ -262,15 +197,7 @@ pub fn estimate_usd(
     kind: &str,
     by: (&str, &str),
 ) -> Option<f64> {
-    let q = EstimateQuery {
-        rec,
-        built,
-        source,
-        size,
-        kind,
-        by,
-    };
-    estimate_field(&q, |r| r.real_usd, |b| b.usd.filter(|u| *u > 0.0), 2)
+    Estimate::item_usd(rec, built, source, size, kind, by)
 }
 
 pub fn estimate_quota_pct(
@@ -281,39 +208,7 @@ pub fn estimate_quota_pct(
     kind: &str,
     by: (&str, &str),
 ) -> Option<f64> {
-    let q = EstimateQuery {
-        rec,
-        built,
-        source,
-        size,
-        kind,
-        by,
-    };
-    estimate_field(
-        &q,
-        |r| r.real_quota_pct,
-        |b| b.quota_pct.filter(|p| *p >= 0.0),
-        1,
-    )
-}
-
-const SHOWN: usize = 30;
-const RECENT: usize = 10;
-const MIN_SHIPPED: usize = 5;
-
-fn size_floor(done: &[&ItemCost], size: &str) -> Option<f64> {
-    if size.is_empty() {
-        return None;
-    }
-    let of_size: Vec<f64> = done
-        .iter()
-        .filter(|r| buildcosts::like((&r.size, &r.kind), size, "", 1))
-        .filter_map(|r| r.real_units)
-        .collect();
-    if of_size.len() >= MIN_SHIPPED {
-        return None;
-    }
-    buildcosts::middle(&of_size).map(|m| buildcosts::round(m, 2))
+    Estimate::item_quota_pct(rec, built, source, size, kind, by)
 }
 
 fn measured(x: Option<f64>) -> Option<f64> {
@@ -321,13 +216,12 @@ fn measured(x: Option<f64>) -> Option<f64> {
 }
 
 pub fn error_pct(estimate: Option<f64>, real: Option<f64>) -> Option<f64> {
-    let (est, real) = (measured(estimate)?, measured(real)?);
-    Some((real - est) / est * 100.0)
+    Estimate::error_pct(estimate, real)
 }
 
 fn pct(units: Option<f64>, stored: Option<f64>, unit: Option<f64>) -> Option<f64> {
     match unit.filter(|u| *u > 0.0) {
-        Some(u) => measured(units).map(|x| buildcosts::round(x / u, 2)),
+        Some(u) => measured(units).map(|x| Prices::round(x / u, 2)),
         None => measured(stored),
     }
 }
@@ -338,10 +232,10 @@ fn format_source_middle(source: Step, xs: &[f64], is_quota: bool) -> String {
     }
     let m = ShipTimes::median(xs);
     match source {
-        Step::Subscription => format!("{} %", buildcosts::round(m, 2)),
-        s if s.is_api() => format!("${:.2}", buildcosts::round(m, 2)),
-        _ if is_quota => format!("{} %", super::estimate::Estimate::whole_or_tenth(m)),
-        _ => super::estimate::Estimate::format_tokens(m),
+        Step::Subscription => format!("{} %", Prices::round(m, 2)),
+        s if s.is_api() => format!("${:.2}", Prices::round(m, 2)),
+        _ if is_quota => format!("{} %", Estimate::whole_or_tenth(m)),
+        _ => Estimate::format_tokens(m),
     }
 }
 
@@ -509,7 +403,7 @@ pub fn table(rec: &Costs, now: Timestamp, unit: Option<f64>) -> Vec<SizeRow> {
     out
 }
 
-fn file(tools: &Path) -> PathBuf {
+pub(super) fn file(tools: &Path) -> PathBuf {
     DevHome::of(tools).join("state/item-costs.json")
 }
 
@@ -519,7 +413,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Costs {
         .unwrap_or_default()
 }
 
-fn save(tools: &Path, rec: &Costs) {
+pub(super) fn save(tools: &Path, rec: &Costs) {
     super::kept::save(
         &file(tools),
         &serde_json::to_string(rec).unwrap_or_default(),
@@ -551,7 +445,7 @@ pub fn started_now(
     let _ = locked(tools, || started(tools, folder, title, answer, source, by));
 }
 
-fn locked(tools: &Path, work: impl FnOnce()) -> Result<(), crate::error::Error> {
+pub(super) fn locked(tools: &Path, work: impl FnOnce()) -> Result<(), crate::error::Error> {
     crate::cmds::files::with_lock(&DevHome::of(tools).join("state/item-costs.lock"), work)
 }
 
@@ -568,8 +462,8 @@ fn started(
         return;
     };
     let mut rec = read(&mut kept, tools);
-    backfill_sources(&mut kept, tools, &mut rec);
-    backfill_quota(&mut kept, tools, &mut rec);
+    QuotaBackfill::backfill_sources(&mut kept, tools, &mut rec);
+    QuotaBackfill::backfill_quota(&mut kept, tools, &mut rec);
     let now = Timestamp::now();
     let answer = name_of(answer);
     if rec.contains_key(&item.id) {
@@ -616,14 +510,14 @@ fn started(
                 let state = DevHome::of(tools).join("state");
                 let answers = DevHome::of(tools).join("sessions");
                 let history = quota::read_history_kept(&mut kept, &state);
-                let pu = buildcosts::history_window(&history).and_then(|win| {
-                    let all = buildcosts::pool_spans_in(&mut kept, &answers, source, win);
+                let pu = SessionLog::history_window(&history).and_then(|win| {
+                    let all = SessionLog::pool_spans_in(&mut kept, &answers, source, win);
                     let weighted: Vec<quota::WeightedSpan> =
                         all.iter().map(SessionSpan::weighted).collect();
                     quota::pool_unit(&history, pool, &weighted)
                 });
                 est.zip(pu)
-                    .map(|(e, u)| buildcosts::round(e / u, 2))
+                    .map(|(e, u)| Prices::round(e / u, 2))
                     .or_else(|| {
                         estimate_quota_pct(
                             &rec,
@@ -677,410 +571,8 @@ pub fn shipped_now(tools: &Path, id: &str) {
     let _ = locked(tools, || shipped(tools, id));
 }
 
-fn item_spans_of(
-    kept: &mut Kept,
-    answers: &Path,
-    sessions: &[String],
-    source: Step,
-) -> Vec<SessionSpan> {
-    let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
-    for name in sessions {
-        let answer = answers.join(name);
-        if buildcosts::infer_source_of(kept, name, &answer) != source {
-            continue;
-        }
-        let sid = buildcosts::last_line(
-            &kept
-                .read(&answers.join(format!("{name}.sid")))
-                .unwrap_or_default(),
-        );
-        if sid.is_empty() || !seen.insert(sid) {
-            continue;
-        }
-        if let Some((began, ended)) = buildcosts::span(&answer) {
-            out.push(SessionSpan {
-                name: name.clone(),
-                began: began.as_second(),
-                ended: ended.as_second(),
-                tokens: buildcosts::read_tokens(kept, &answer),
-            });
-        }
-    }
-    out
-}
-
-fn item_quota_pct(
-    history: &[quota::QuotaReading],
-    all: &[SessionSpan],
-    pool: Pool,
-    spans: &[SessionSpan],
-) -> Option<f64> {
-    if history.is_empty() || spans.is_empty() {
-        return None;
-    }
-    let mut sum = 0.0;
-    let mut all_ok = true;
-    for span in spans {
-        let own = span.weighted();
-        let mut weighted_all: Vec<quota::WeightedSpan> = all
-            .iter()
-            .filter(|s| s.name != span.name)
-            .map(SessionSpan::weighted)
-            .collect();
-        weighted_all.push(own);
-        if let Some(pct) = quota::share_pct(history, pool, own, &weighted_all) {
-            sum += pct;
-        } else {
-            all_ok = false;
-            break;
-        }
-    }
-    if all_ok && (spans.len() < 2 || sum > 0.0) {
-        return Some(buildcosts::round(sum, 2));
-    }
-    if spans.len() < 2 {
-        return None;
-    }
-    let began = spans.iter().map(|s| s.began).min()?;
-    let ended = spans.iter().map(|s| s.ended).max()?;
-    let weight: f64 = spans.iter().map(|s| s.tokens).sum();
-    let own = quota::WeightedSpan {
-        began,
-        ended,
-        weight,
-    };
-    let mut weighted_all: Vec<quota::WeightedSpan> = all
-        .iter()
-        .filter(|s| !spans.iter().any(|own_s| own_s.name == s.name))
-        .map(SessionSpan::weighted)
-        .collect();
-    weighted_all.push(own);
-    quota::share_pct(history, pool, own, &weighted_all).map(|p| buildcosts::round(p, 2))
-}
-
-fn bracket_window(
-    history: &[quota::QuotaReading],
-    spans: &[SessionSpan],
-    checked_at: Option<i64>,
-) -> Option<TimeWindow> {
-    if history.is_empty() || spans.is_empty() {
-        return None;
-    }
-    let cutoff = checked_at.unwrap_or(i64::MIN);
-    let mut win: Option<TimeWindow> = None;
-    let mut has_new = false;
-    let mut consider = |began: i64, ended: i64| {
-        if let Some(b) = quota::bracket_bounds(history, began, ended) {
-            let tw = TimeWindow::from_bracket(b);
-            match &mut win {
-                Some(w) => w.include(tw),
-                None => win = Some(tw),
-            }
-            if b.after > cutoff {
-                has_new = true;
-            }
-        }
-    };
-    for s in spans {
-        consider(s.began, s.ended);
-    }
-    if spans.len() >= 2 {
-        if let (Some(b), Some(e)) = (
-            spans.iter().map(|s| s.began).min(),
-            spans.iter().map(|s| s.ended).max(),
-        ) {
-            consider(b, e);
-        }
-    }
-    has_new.then_some(win).flatten()
-}
-
-struct ItemBackfill {
-    id: String,
-    pool: Pool,
-    own: Vec<SessionSpan>,
-}
-
-struct SourceItemBackfill {
-    window: TimeWindow,
-    items: Vec<ItemBackfill>,
-}
-
-fn collect_item_brackets(
-    kept: &mut Kept,
-    dirs: &MeasureDirs<'_>,
-    history: &[quota::QuotaReading],
-    max_hist: i64,
-    rec: &mut Costs,
-) -> (BTreeMap<Step, SourceItemBackfill>, bool) {
-    let mut by_source: BTreeMap<Step, SourceItemBackfill> = BTreeMap::new();
-    let mut changed = false;
-    for (id, row) in rec.iter_mut() {
-        let upgrading = row.quota_version < buildcosts::QUOTA_VERSION;
-        if row.shipped.is_empty()
-            || (!upgrading
-                && (row.real_quota_pct.is_some()
-                    || row.quota_checked_at.is_some_and(|t| t >= max_hist)))
-        {
-            continue;
-        }
-        let source = row.step();
-        let Step::Agy(pool, Way::Subscription) = source else {
-            continue;
-        };
-        if upgrading {
-            let cost = measure_sessions(kept, dirs, &row.sessions, source, None);
-            if cost.units.is_some() && row.real_units != cost.units {
-                row.real_units = cost.units;
-                changed = true;
-            }
-        }
-        let own = item_spans_of(kept, dirs.answers, &row.sessions, source);
-        let checked_at = if upgrading {
-            None
-        } else {
-            row.quota_checked_at
-        };
-        let Some(win) = bracket_window(history, &own, checked_at) else {
-            row.quota_checked_at = Some(max_hist);
-            row.quota_version = buildcosts::QUOTA_VERSION;
-            changed = true;
-            continue;
-        };
-        let group = by_source
-            .entry(source)
-            .or_insert_with(|| SourceItemBackfill {
-                window: win,
-                items: Vec::new(),
-            });
-        group.window.include(win);
-        group.items.push(ItemBackfill {
-            id: id.clone(),
-            pool,
-            own,
-        });
-    }
-    (by_source, changed)
-}
-
-fn backfill_quota(kept: &mut Kept, tools: &Path, rec: &mut Costs) -> bool {
-    let needs = rec.values().any(|r| {
-        !r.shipped.is_empty()
-            && r.step().is_agy_signin()
-            && (r.real_quota_pct.is_none() || r.quota_version < buildcosts::QUOTA_VERSION)
-    });
-    if !needs {
-        return false;
-    }
-    let state = DevHome::of(tools).join("state");
-    let history = quota::read_history_kept(kept, &state);
-    let Some(max_hist) = history
-        .iter()
-        .filter(|r| !r.limits.is_empty())
-        .map(|r| r.at)
-        .max()
-    else {
-        return false;
-    };
-    let answers = DevHome::of(tools).join("sessions");
-    let claude = crate::cmds::files::claude_dir();
-    let brain = buildcosts::brain_dir();
-    let dirs = MeasureDirs {
-        answers: &answers,
-        claude: &claude,
-        brain: &brain,
-    };
-    let (by_source, mut changed) = collect_item_brackets(kept, &dirs, &history, max_hist, rec);
-    let hist_win = buildcosts::history_window(&history);
-    for (source, group) in by_source {
-        let mut win = group.window;
-        if let Some(hw) = hist_win {
-            win.include(hw);
-        }
-        let all = buildcosts::pool_spans_in(kept, &answers, source, win);
-        let all_weighted: Vec<quota::WeightedSpan> =
-            all.iter().map(SessionSpan::weighted).collect();
-        let pool_unit = match source {
-            Step::Agy(pool, Way::Subscription) => quota::pool_unit(&history, pool, &all_weighted),
-            _ => None,
-        };
-        for item in group.items {
-            if let Some(row) = rec.get_mut(&item.id) {
-                let real_pct = match (measured(row.real_units), pool_unit) {
-                    (Some(u), Some(pu)) => Some(buildcosts::round(u / pu, 2)),
-                    _ => item_quota_pct(&history, &all, item.pool, &item.own),
-                };
-                if let Some(pct) = real_pct {
-                    row.real_quota_pct = Some(pct);
-                }
-                if let (Some(eu), Some(pu)) = (measured(row.estimate_units), pool_unit) {
-                    row.estimate_quota_pct = Some(buildcosts::round(eu / pu, 2));
-                }
-                row.quota_checked_at = Some(max_hist);
-                row.quota_version = buildcosts::QUOTA_VERSION;
-                changed = true;
-            }
-        }
-    }
-    changed
-}
-
-struct MeasureDirs<'a> {
-    answers: &'a Path,
-    claude: &'a Path,
-    brain: &'a Path,
-}
-
-struct MeasuredCost {
-    units: Option<f64>,
-    pct: Option<f64>,
-    usd: Option<f64>,
-}
-
-fn infer_item_source(kept: &mut Kept, answers: &Path, sessions: &[String]) -> Option<Step> {
-    sessions
-        .iter()
-        .find_map(|name| buildcosts::logged_source_of(kept, name, &answers.join(name)))
-}
-
-fn measure_sessions(
-    kept: &mut Kept,
-    dirs: &MeasureDirs<'_>,
-    sessions: &[String],
-    source: Step,
-    unit: Option<f64>,
-) -> MeasuredCost {
-    let mut seen = std::collections::HashSet::new();
-    let mut all_units = Vec::new();
-    let mut total_usd = 0.0;
-    let mut has_usd = false;
-    let mut missing = false;
-    for name in sessions {
-        let answer = dirs.answers.join(name);
-        if buildcosts::infer_source_of(kept, name, &answer) != source {
-            continue;
-        }
-        let sid = buildcosts::last_line(
-            &kept
-                .read(&dirs.answers.join(format!("{name}.sid")))
-                .unwrap_or_default(),
-        );
-        if sid.is_empty() || !seen.insert(sid) {
-            continue;
-        }
-        let model = kept
-            .read(&dirs.answers.join(format!("{name}.source")))
-            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-            .and_then(|j| j["model"].as_str().map(str::to_string))
-            .unwrap_or_default();
-        match buildcosts::session_cost(kept, &answer, dirs.claude, dirs.brain, source, &model) {
-            Some((u, d)) => {
-                all_units.push(u);
-                if let Some(d) = d {
-                    total_usd += d;
-                    has_usd = true;
-                }
-            }
-            None => missing = true,
-        }
-    }
-    let units =
-        (!missing && !all_units.is_empty()).then(|| buildcosts::round(all_units.iter().sum(), 2));
-    let pct = units.zip(unit).map(|(r, u)| buildcosts::window_pct(r, u));
-    let usd = (source.is_api() && !missing && has_usd).then(|| buildcosts::round(total_usd, 4));
-    MeasuredCost { units, pct, usd }
-}
-
-fn backfill_sources(kept: &mut Kept, tools: &Path, rec: &mut Costs) -> bool {
-    let needs = rec
-        .values()
-        .any(|r| r.source.is_empty() && !r.sessions.is_empty());
-    if !needs {
-        return false;
-    }
-    let answers = DevHome::of(tools).join("sessions");
-    let claude = crate::cmds::files::claude_dir();
-    let brain = buildcosts::brain_dir();
-    let dirs = MeasureDirs {
-        answers: &answers,
-        claude: &claude,
-        brain: &brain,
-    };
-    let mut sub_unit: Option<Option<f64>> = None;
-    let mut changed = false;
-    for row in rec.values_mut() {
-        if !row.source.is_empty() || row.sessions.is_empty() {
-            continue;
-        }
-        let Some(source) = infer_item_source(kept, &answers, &row.sessions) else {
-            continue;
-        };
-        row.source = source.word().into();
-        changed = true;
-        if row.shipped.is_empty() {
-            continue;
-        }
-        let missing_cost = row.real_units.is_none()
-            || (source == Step::Subscription && row.real_pct.is_none())
-            || (source.is_api() && row.real_usd.is_none());
-        if !missing_cost {
-            continue;
-        }
-        let unit = if source == Step::Subscription {
-            *sub_unit.get_or_insert_with(|| week_unit(kept, tools))
-        } else {
-            None
-        };
-        let cost = measure_sessions(kept, &dirs, &row.sessions, source, unit);
-        if row.real_units.is_none() {
-            row.real_units = cost.units;
-        }
-        if row.real_pct.is_none() {
-            row.real_pct = cost.pct;
-        }
-        if row.real_usd.is_none() {
-            row.real_usd = cost.usd;
-        }
-    }
-    changed
-}
-
 pub fn backfill_quota_now(kept: &mut Kept, tools: &Path, rec: &mut Costs) {
-    let needs = rec.values().any(|r| {
-        (r.source.is_empty() && !r.sessions.is_empty())
-            || (!r.shipped.is_empty()
-                && r.step().is_agy_signin()
-                && (r.real_quota_pct.is_none() || r.quota_version < buildcosts::QUOTA_VERSION))
-    });
-    if !needs {
-        return;
-    }
-    let state = DevHome::of(tools).join("state");
-    let mark_of = || BackfillMark {
-        history: super::kept::mark(&state.join(quota::HISTORY_FILE)),
-        costs: super::kept::mark(&file(tools)),
-    };
-    let mark = mark_of();
-    if kept.quota_backfill == Some(mark) {
-        return;
-    }
-    let sources_changed = backfill_sources(kept, tools, rec);
-    let quota_changed = backfill_quota(kept, tools, rec);
-    if !sources_changed && !quota_changed {
-        kept.quota_backfill = Some(mark);
-        return;
-    }
-    let _ = locked(tools, || {
-        let mut inner = Kept::default();
-        let mut fresh = read(&mut inner, tools);
-        let fresh_sources = backfill_sources(&mut inner, tools, &mut fresh);
-        let fresh_quota = backfill_quota(&mut inner, tools, &mut fresh);
-        if fresh_sources || fresh_quota {
-            save(tools, &fresh);
-        }
-    });
-    kept.quota_backfill = Some(mark_of());
+    QuotaBackfill::backfill_quota_now(kept, tools, rec);
 }
 
 fn shipped(tools: &Path, id: &str) {
@@ -1092,13 +584,13 @@ fn shipped(tools: &Path, id: &str) {
     let sessions = row.sessions.clone();
     let answers = DevHome::of(tools).join("sessions");
     let inferred = if row.source.is_empty() {
-        infer_item_source(&mut kept, &answers, &sessions)
+        SessionLog::infer_item_source(&mut kept, &answers, &sessions)
     } else {
         None
     };
     let source = inferred.unwrap_or_else(|| row.step());
     let claude = crate::cmds::files::claude_dir();
-    let brain = buildcosts::brain_dir();
+    let brain = SessionLog::brain_dir();
     let dirs = MeasureDirs {
         answers: &answers,
         claude: &claude,
@@ -1107,7 +599,7 @@ fn shipped(tools: &Path, id: &str) {
     let unit = (source == Step::Subscription)
         .then(|| week_unit(&mut kept, tools))
         .flatten();
-    let cost = measure_sessions(&mut kept, &dirs, &sessions, source, unit);
+    let cost = SessionLog::measure_sessions(&mut kept, &dirs, &sessions, source, unit);
     let (real_quota, max_hist) = match source {
         Step::Agy(pool, Way::Subscription) => {
             let history = quota::read_history_kept(&mut kept, &DevHome::of(tools).join("state"));
@@ -1116,10 +608,10 @@ fn shipped(tools: &Path, id: &str) {
                 .filter(|r| !r.limits.is_empty())
                 .map(|r| r.at)
                 .max();
-            let own = item_spans_of(&mut kept, &answers, &sessions, source);
+            let own = QuotaBackfill::item_spans_of(&mut kept, &answers, &sessions, source);
             let win = match (
-                buildcosts::history_window(&history),
-                bracket_window(&history, &own, None),
+                SessionLog::history_window(&history),
+                QuotaBackfill::bracket_window(&history, &own, None),
             ) {
                 (Some(mut hw), Some(bw)) => {
                     hw.include(bw);
@@ -1129,13 +621,13 @@ fn shipped(tools: &Path, id: &str) {
                 (None, None) => None,
             };
             let pct = win.and_then(|win| {
-                let all = buildcosts::pool_spans_in(&mut kept, &answers, source, win);
+                let all = SessionLog::pool_spans_in(&mut kept, &answers, source, win);
                 let all_weighted: Vec<quota::WeightedSpan> =
                     all.iter().map(SessionSpan::weighted).collect();
                 let pu = quota::pool_unit(&history, pool, &all_weighted);
                 match (measured(cost.units), pu) {
-                    (Some(u), Some(pu)) => Some(buildcosts::round(u / pu, 2)),
-                    _ => item_quota_pct(&history, &all, pool, &own),
+                    (Some(u), Some(pu)) => Some(Prices::round(u / pu, 2)),
+                    _ => QuotaBackfill::item_quota_pct(&history, &all, pool, &own),
                 }
             });
             (pct, max_hist)
@@ -1161,7 +653,7 @@ fn shipped(tools: &Path, id: &str) {
     save(tools, &rec);
 }
 
-fn week_unit(kept: &mut Kept, tools: &Path) -> Option<f64> {
+pub(super) fn week_unit(kept: &mut Kept, tools: &Path) -> Option<f64> {
     usage::read(kept, tools, &jiff::Zoned::now())
         .week_unit
         .filter(|u| *u != 0.0)

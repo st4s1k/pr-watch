@@ -10,6 +10,7 @@ use super::call::Call;
 use crate::keychain::Keychain;
 use prw_core::process::{self, Failed};
 use prw_core::reach::Reach;
+use prw_core::HostError;
 
 const REASON: usize = 300;
 const PAGES: usize = 100;
@@ -80,7 +81,7 @@ impl Answer {
 
     pub fn ok(self) -> Result<Answer, Failed> {
         match self.status {
-            304 => Err(Failed::Said("HTTP 304".into())),
+            304 => Err(Failed::Said(HostError::status_line("Not Modified", 304))),
             400.. => {
                 let said = serde_json::from_str::<Value>(&self.body)
                     .ok()
@@ -90,7 +91,7 @@ impl Answer {
                 let turned = matches!(self.status, 401 | 429 | 500..=599)
                     || low.contains("rate limit")
                     || low.contains("try again");
-                let line = format!("{said} (HTTP {})", self.status);
+                let line = HostError::status_line(&said, self.status);
                 if turned {
                     Err(Failed::Reach {
                         reach: Reach::Turned,

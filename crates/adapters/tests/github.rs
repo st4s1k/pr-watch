@@ -1176,6 +1176,20 @@ mod github_owner_reviews {
     }
 
     #[test]
+    fn a_refused_delete_naming_404_is_not_done() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "DELETE repos/acme/orders/issues/comments/9", "status": 403, "body": {"message": "Resource acme/orders#404 is locked"}}
+        ]));
+        let github = GithubApi::new();
+        assert_eq!(
+            github.delete_comment(&repo(), "9"),
+            Wrote::Refused(prw_core::githost::Why(
+                "Resource acme/orders#404 is locked (HTTP 403)".into()
+            ))
+        );
+    }
+
+    #[test]
     fn a_summary_asks_its_fields_and_a_detail_more() {
         let s = testkit::Sandbox::answering(&json!([again(&json!({"state": "OPEN"}))]));
         let github = GithubApi::new();

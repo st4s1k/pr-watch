@@ -14,7 +14,7 @@ use prw_store::pass::{Pass, PassEvent};
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
-use prw_types::failure::{refused, Failure};
+use prw_types::failure::{refused, stale, Failure};
 
 use crate::claim::Claim;
 use crate::closes::Close;
@@ -105,6 +105,21 @@ impl<'a> ReviewPass<'a> {
 
     pub fn state_in(&self, conn: &Db) -> Result<Option<String>, Failure> {
         Ok(door::Kept::read(conn, PASS, self.key)?.map(|kept| kept.state))
+    }
+
+    pub fn version(&self, ctx: &Ctx) -> Result<i64, Failure> {
+        Ok(door::Kept::read(ctx.conn, PASS, self.key)?.map_or(0, |kept| kept.version))
+    }
+
+    pub fn assert_version(&self, ctx: &Ctx, expected: i64) -> Result<(), Failure> {
+        let actual = self.version(ctx)?;
+        if actual != expected {
+            return Err(stale(format!(
+                "{}: it changed meanwhile (was v{expected}, now v{actual}): read it again",
+                self.key
+            )));
+        }
+        Ok(())
     }
 
     pub fn advance(&self, ctx: &mut Ctx, event: PassEvent, who: Who) -> Result<Moved, Failure> {

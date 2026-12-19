@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_pr::engine::{Ctx, REBASED_SAME};
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::rangediff::Span;
 use prw_push::carry::Carry;
 use prw_store::keep;
@@ -26,6 +27,10 @@ impl Pushed<'_> {
     }
 
     pub fn after(&self, ctx: &mut Ctx, rebase: &Rebase) -> Result<(), Failure> {
+        self.after_in(&DirectCtx::on(ctx), rebase)
+    }
+
+    pub fn after_in(&self, lane: &impl CtxLane, rebase: &Rebase) -> Result<(), Failure> {
         let Rebase {
             rebases,
             repo,
@@ -65,8 +70,10 @@ impl Pushed<'_> {
         };
         let compared = carry.compared();
         if compared.same == Some(true) {
-            Self::same_as_before(ctx, key, picture.head_str(), &now)?;
-            carry.review(ctx, &compared)?;
+            let (key_s, old_s, now_s) =
+                (key.to_string(), picture.head_str().to_string(), now.clone());
+            lane.write(move |ctx| Self::same_as_before(ctx, &key_s, &old_s, &now_s))??;
+            carry.review_in(lane, &compared)?;
         }
         let words = self.why.words(self.base.0, &onto, picture.head_str(), &now);
         let patches = self.why.patches(&compared);
@@ -81,7 +88,7 @@ impl Pushed<'_> {
                 .why
                 .session_line(key, self.base.0, &onto, &now, &compared),
         };
-        rebased.keep(ctx, state_dir, rebase.rebases.sessions)?;
+        rebased.keep_in(lane, state_dir, rebase.rebases.sessions)?;
         let check = Settings::of(state_dir).rebase_check(&repo.name);
         let body = Why::text(&words, &patches, &check);
         let pr_key: PrKey = key.parse()?;

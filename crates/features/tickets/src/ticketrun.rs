@@ -269,7 +269,11 @@ impl TicketRun<'_> {
     }
 
     fn work_for_in(&self, lane: &impl Lane, key: &str, row: &Value) -> Result<Work, Error> {
-        if let Some(work) = lane.read(|conn| Work::of(conn, key))? {
+        if let Some(mut work) = lane.read(|conn| Work::of(conn, key))? {
+            if work.ensure_folder(self.state_dir, self.git, self.branches, key)? {
+                let (own, kept) = (key.to_string(), work.clone());
+                lane.write(move |conn| kept.keep(conn, &own))??;
+            }
             return Ok(work);
         }
         let work = lane.read(|conn| {

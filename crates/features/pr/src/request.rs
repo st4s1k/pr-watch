@@ -5,7 +5,7 @@ use prw_store::checkouts;
 use prw_store::door::{self, Kept, Machine, Moved};
 use prw_store::keep::{self, Done};
 use prw_store::prjob::{Enqueued, PrWork};
-use prw_types::failure::{refused, usage, Failure};
+use prw_types::failure::{refused, stale, usage, Failure};
 use prw_types::loads::{Load, Loads};
 
 use crate::engine::{
@@ -70,6 +70,20 @@ impl PullRequest {
 
     pub fn into_kept(self) -> Kept {
         self.kept
+    }
+
+    pub fn version(&self) -> i64 {
+        self.kept.version
+    }
+
+    pub fn assert_version(ctx: &Ctx, key: &str, expected: i64) -> Result<(), Failure> {
+        let actual = door::Kept::read(ctx.conn, PR, key)?.map_or(0, |kept| kept.version);
+        if actual != expected {
+            return Err(stale(format!(
+                "{key}: it changed meanwhile (was v{expected}, now v{actual}): read it again"
+            )));
+        }
+        Ok(())
     }
 
     pub fn id(&self) -> &'static str {

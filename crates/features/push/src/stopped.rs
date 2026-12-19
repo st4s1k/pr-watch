@@ -4,10 +4,17 @@ use prw_core::git::{self, Files, Git};
 use prw_core::log::OrLog;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::CtxLane;
 use prw_pr::request::PullRequest;
 
 use crate::checkout::Checkout;
 use crate::Error;
+
+enum Holder {
+    Stopped,
+    Free,
+    Held(Kind),
+}
 
 pub struct Stopped<'a> {
     folder: &'a Path,
@@ -57,24 +64,45 @@ impl<'a> Stopped<'a> {
             .all(|which| self.files(which).is_ok_and(|files| files.is_empty()))
     }
 
-    pub fn give_up(&self, ctx: &Ctx, key: &str) {
-        if !self.is() {
-            return;
-        }
+    fn holder_kind(ctx: &Ctx, folder: &Path, key: &str) -> Holder {
         if PullRequest::read(ctx, key)
             .ok()
             .flatten()
             .is_some_and(|pr| pr.is_stopped())
         {
-            return;
+            return Holder::Stopped;
         }
-        let ours_to_give_up = match Checkout::session_in(ctx, self.folder).map(|one| one.kind) {
-            None => true,
-            Some(Kind::Conflict | Kind::Mine) => false,
-            Some(_) => self.holds_only_the_rebase(),
+        match Checkout::session_in(ctx, folder).map(|one| one.kind) {
+            Some(kind) => Holder::Held(kind),
+            None => Holder::Free,
+        }
+    }
+
+    fn abort_if_ours(&self, holder: &Holder) {
+        let ours_to_give_up = match holder {
+            Holder::Stopped => return,
+            Holder::Free => true,
+            Holder::Held(Kind::Conflict | Kind::Mine) => false,
+            Holder::Held(_) => self.holds_only_the_rebase(),
         };
         if ours_to_give_up {
             self.git.rebase_abort(self.folder).or_log("rebase abort");
+        }
+    }
+
+    pub fn give_up(&self, ctx: &Ctx, key: &str) {
+        if !self.is() {
+            return;
+        }
+        self.abort_if_ours(&Self::holder_kind(ctx, self.folder, key));
+    }
+
+    pub fn give_up_in(&self, lane: &impl CtxLane, key: &str) {
+        if !self.is() {
+            return;
+        }
+        if let Ok(holder) = lane.read(|ctx| Self::holder_kind(ctx, self.folder, key)) {
+            self.abort_if_ours(&holder);
         }
     }
 }

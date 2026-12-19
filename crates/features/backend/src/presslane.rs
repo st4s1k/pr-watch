@@ -8,7 +8,6 @@ use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
-use crate::checker::Checker;
 use crate::lane::LaneJob;
 use crate::runtime::AppRuntime;
 
@@ -78,10 +77,6 @@ impl CtxLane for PressLane<'_> {
                 job(&mut ctx)
             }))
             .map_err(usage)
-    }
-
-    fn beside<T>(&self, job: impl FnOnce(&mut Ctx) -> T) -> Result<T, Failure> {
-        self.opened(Checker::open_for(&self.runtime.state_dir), job)
     }
 }
 

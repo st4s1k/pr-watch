@@ -179,10 +179,25 @@ impl Worktree<'_> {
     }
 
     pub fn ensure(&self, ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<PathBuf, Error> {
+        self.ensure_in(&DirectCtx::on(ctx), repo, picture)
+    }
+
+    pub fn ensure_in(
+        &self,
+        lane: &impl CtxLane,
+        repo: &Repo,
+        picture: &Picture,
+    ) -> Result<PathBuf, Error> {
         let found = Checkout::of(self.state_dir, self.git, self.branches)
-            .ensure(ctx, repo, self.pr, picture)
+            .ensure_in(lane, repo, self.pr, picture)
             .and_then(|place| {
-                if !picture.staged.fixes && Checkout::session_in(ctx, &place).is_none() {
+                let no_session = if picture.staged.fixes {
+                    false
+                } else {
+                    lane.read(|ctx| Checkout::session_in(ctx, &place).is_none())
+                        .map_err(prw_push::Error::from)?
+                };
+                if no_session {
                     let dirty = self.git.files(&place, Files::Changed).map_err(|why| {
                         prw_push::Error::Checkouts(GitError::Git(said(why)).into())
                     })?;
@@ -199,7 +214,9 @@ impl Worktree<'_> {
             return found;
         };
         let key = picture.key.as_str();
-        if let Ok(kept) = PullRequest::load(ctx, key).map(PullRequest::into_kept) {
+        if let Ok(Ok(kept)) =
+            lane.read(|ctx| PullRequest::load(ctx, key).map(PullRequest::into_kept))
+        {
             let because = format!("{REBASE_STOPPED}: {err}. Keep or Throw away");
             YourCall {
                 key,
@@ -208,7 +225,7 @@ impl Worktree<'_> {
                 because: &because,
                 moves: true,
             }
-            .send(ctx, self.git, self.branches)
+            .send_in(lane, self.git, self.branches)
             .or_log("your call");
         }
         found

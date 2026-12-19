@@ -319,11 +319,46 @@ fn gh_answers_are_sorted() {
         HostError::from_failed(Failed::TimedOut),
         HostError::TimedOut
     ));
-    assert!(matches!(sorted("HTTP 404: Not Found"), HostError::Gone(_)));
+    assert!(matches!(sorted("Not Found (HTTP 404)"), HostError::Gone(_)));
     let line = "GraphQL: Could not resolve to a node with the global id of 'x'";
     assert!(matches!(sorted(line), HostError::NoNode(_)));
     assert_eq!(sorted(line).to_string(), line);
-    assert!(matches!(sorted("gh: HTTP 304"), HostError::NotModified(_)));
+    assert!(matches!(
+        sorted("Not Modified (HTTP 304)"),
+        HostError::NotModified(_)
+    ));
     assert!(matches!(sorted("HTTP 500"), HostError::Said(_)));
     assert_eq!(sorted("HTTP 500").to_string(), "HTTP 500");
+}
+
+#[test]
+fn digits_in_the_words_never_make_a_kind() {
+    let sorted = |line: &str| HostError::from_line(line.into());
+    let refused = "Resource acme/orders#404 is locked (HTTP 403)";
+    assert!(matches!(sorted(refused), HostError::Said(_)));
+    assert_eq!(sorted(refused).to_string(), refused);
+    assert!(matches!(
+        sorted("Server error at 3041a2b (HTTP 500)"),
+        HostError::Said(_)
+    ));
+    assert!(matches!(sorted("Not Found"), HostError::Said(_)));
+    assert!(matches!(
+        sorted("request 404 failed (HTTP 404) later"),
+        HostError::Said(_)
+    ));
+}
+
+#[test]
+fn a_status_number_makes_the_kind() {
+    assert!(matches!(
+        HostError::from_status(404, "Not Found".into()),
+        HostError::Gone(_)
+    ));
+    assert!(matches!(
+        HostError::from_status(304, String::new()),
+        HostError::NotModified(_)
+    ));
+    let refused = HostError::from_status(403, "orders#404 (HTTP 403)".into());
+    assert!(matches!(refused, HostError::Said(_)));
+    assert_eq!(refused.to_string(), "orders#404 (HTTP 403)");
 }

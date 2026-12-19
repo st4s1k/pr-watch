@@ -5,6 +5,8 @@ use prw_core::githost::{Facts, Inline, Thread};
 use prw_core::log::{self, OrLog};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::{CtxLane, DirectCtx};
+use prw_sessions::lane::OfCtx;
 use prw_settings::prauto::PrAuto;
 use prw_store::store::Db;
 use prw_types::failure::{refused, usage, Failure};
@@ -38,6 +40,13 @@ use crate::stops::Stops;
 use crate::wordsread::WordsRead;
 
 type Said = Result<String, Failure>;
+
+#[derive(Clone, Copy)]
+struct LockSpec<'a> {
+    facts: &'a Facts,
+    take_anyway: bool,
+    now: i64,
+}
 
 pub struct Beat<'a> {
     pub session: &'a str,
@@ -97,7 +106,13 @@ impl<'a> SessionWords<'a> {
             .map(|claim| claim.head)
     }
 
-    fn reviewable(&self, conn: &Db, repo: &Repo, pr: &PrKey, full: bool) -> Result<Facts, Failure> {
+    fn reviewable_in(
+        &self,
+        lane: &impl CtxLane,
+        repo: &Repo,
+        pr: &PrKey,
+        full: bool,
+    ) -> Result<Facts, Failure> {
         let key = pr.to_string();
         let facts = self
             .host
@@ -115,14 +130,18 @@ impl<'a> SessionWords<'a> {
                 "{key} is your own PR: its review is private"
             )));
         }
-        if !full
-            && (PrAuto::switched_off(conn, &key)
-                || Level::of_pr(conn, self.parts.state_dir, &key, facts.author.as_str()).level
-                    == "none")
-        {
-            return Err(refused(format!(
-                "{key} is not reviewed: only Review now reviews it"
-            )));
+        if !full {
+            let blocked = lane.read(|ctx| {
+                PrAuto::switched_off(ctx.conn, &key)
+                    || Level::of_pr(ctx.conn, self.parts.state_dir, &key, facts.author.as_str())
+                        .level
+                        == "none"
+            })?;
+            if blocked {
+                return Err(refused(format!(
+                    "{key} is not reviewed: only Review now reviews it"
+                )));
+            }
         }
         Ok(facts)
     }
@@ -137,7 +156,7 @@ impl<'a> SessionWords<'a> {
         full: bool,
     ) -> Said {
         let key = pr.to_string();
-        let facts = self.reviewable(ctx.conn, repo, pr, full)?;
+        let facts = self.reviewable_in(&DirectCtx::on(ctx), repo, pr, full)?;
         let head = head.unwrap_or(facts.head.as_str());
         Claim::take(
             ctx.conn,
@@ -157,68 +176,62 @@ impl<'a> SessionWords<'a> {
         session: &str,
         full: bool,
     ) -> Said {
+        self.start_pass_in(&DirectCtx::on(ctx), repo, pr, session, full)
+    }
+
+    pub fn start_pass_in(
+        &self,
+        lane: &impl CtxLane,
+        repo: &Repo,
+        pr: &PrKey,
+        session: &str,
+        full: bool,
+    ) -> Said {
         let key = pr.to_string();
-        let facts = self.reviewable(ctx.conn, repo, pr, full)?;
-        let since = ReviewPass::of(&key).news(ctx)?;
-        let news = since.is_some();
-        let retry = Entry::get(ctx.conn, &key)?.is_some_and(|e| e.retry);
-        let picture = ctx.picture(&key).ok();
-        let out_of_date = Act::out_of_date(ctx, &key, picture.as_ref());
-        let level = Level::of_pr(ctx.conn, self.parts.state_dir, &key, facts.author.as_str());
-        let existing = match Claim::held(ctx.conn, &key, ctx.now)? {
-            Some(claim) if claim.session == session && claim.head == facts.head.as_str() => {
-                Lock::get(ctx.conn, &key)?.filter(|lock| {
-                    lock.session == session
-                        && lock.head == facts.head.as_str()
-                        && !lock.id.is_empty()
-                })
-            }
-            _ => None,
-        };
+        let facts = self.reviewable_in(lane, repo, pr, full)?;
+        let (since, news, retry, out_of_date, level, existing, now) = lane.read(|ctx| {
+            let since = ReviewPass::of(&key).news(ctx)?;
+            let news = since.is_some();
+            let retry = Entry::get(ctx.conn, &key)?.is_some_and(|e| e.retry);
+            let picture = ctx.picture(&key).ok();
+            let out_of_date = Act::out_of_date(ctx, &key, picture.as_ref());
+            let level = Level::of_pr(ctx.conn, self.parts.state_dir, &key, facts.author.as_str());
+            let existing = match Claim::held(ctx.conn, &key, ctx.now)? {
+                Some(claim) if claim.session == session && claim.head == facts.head.as_str() => {
+                    Lock::get(ctx.conn, &key)?.filter(|lock| {
+                        lock.session == session
+                            && lock.head == facts.head.as_str()
+                            && !lock.id.is_empty()
+                    })
+                }
+                _ => None,
+            };
+            Ok::<_, Failure>((since, news, retry, out_of_date, level, existing, ctx.now))
+        })??;
         let lock = if let Some(lock) = existing {
             lock
         } else {
-            Claim::take(
-                ctx.conn,
-                &key,
-                &Claim::new(session, facts.head.as_str(), facts.author.as_str(), ctx.now),
-                full || news || retry || out_of_date,
-            )?;
-            if let Some(stale) = Lock::get(ctx.conn, &key)? {
-                let cause = Self::stop_cause(ctx.conn, &key, &stale);
-                if let Err(why) =
-                    self.locks()
-                        .take_off(&stale, ctx.conn, repo, pr, ctx.now, &Off::Early(cause))
-                {
-                    Claim::release(ctx.conn, &key, session)?;
-                    return Err(refused(format!(
-                        "{key}: the older lock is still on: {why}; the next check tries again"
-                    )));
-                }
-            }
-            Plan::clear(ctx.conn, &key)?;
-            let lock = match self
-                .locks()
-                .put_up(ctx.conn, repo, pr, session, &facts.head, ctx.now)
-            {
-                Ok(lock) => lock,
-                Err(line) => {
-                    Claim::release(ctx.conn, &key, session)?;
-                    return Err(refused(format!("{key}: the lock did not go up: {line}")));
-                }
-            };
-            if let Err(why) = self.host.fold_old_reviews(repo, pr.number(), &lock.id) {
-                prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
-            }
-            Runs::begin(ctx, &key, session, 1).or_log("begin review run");
-            Runs::moved(ctx, &key, 2).or_log("move review run");
-            lock
+            self.ensure_lock_in(
+                lane,
+                repo,
+                pr,
+                session,
+                &LockSpec {
+                    facts: &facts,
+                    take_anyway: full || news || retry || out_of_date,
+                    now,
+                },
+            )?
         };
-        let picture = ctx.picture(&key).unwrap_or_default();
+        let (picture, old_head) = lane.read(|ctx| {
+            let picture = ctx.picture(&key).unwrap_or_default();
+            let old_head = ReviewPass::of(&key).ended_head(ctx)?;
+            Ok::<_, Failure>((picture, old_head))
+        })??;
         let told = since.map_or_else(String::new, |since| {
             NewsLines(&picture.told_since(&picture.counted_from(since))).printed()
         });
-        let rebase = match ReviewPass::of(&key).ended_head(ctx)? {
+        let rebase = match old_head {
             Some(old) if !full && old != facts.head.as_str() => self
                 .parts
                 .git
@@ -244,6 +257,83 @@ impl<'a> SessionWords<'a> {
             level.verdict_line(),
             if full { "a full review" } else { "a review" },
         ))
+    }
+
+    fn ensure_lock_in(
+        &self,
+        lane: &impl CtxLane,
+        repo: &Repo,
+        pr: &PrKey,
+        session: &str,
+        spec: &LockSpec<'_>,
+    ) -> Result<Lock, Failure> {
+        let &LockSpec {
+            facts,
+            take_anyway,
+            now,
+        } = spec;
+        let key = pr.to_string();
+        let (key_s, ses, head_s, author_s) = (
+            key.clone(),
+            session.to_string(),
+            facts.head.to_string(),
+            facts.author.clone(),
+        );
+        let stale = lane.write(move |ctx| -> Result<Option<(Lock, StopCause)>, Failure> {
+            Claim::take(
+                ctx.conn,
+                &key_s,
+                &Claim::new(&ses, &head_s, author_s.as_str(), ctx.now),
+                take_anyway,
+            )?;
+            Ok(Lock::get(ctx.conn, &key_s)?.map(|lock| {
+                let cause = Self::stop_cause(ctx.conn, &key_s, &lock);
+                (lock, cause)
+            }))
+        })??;
+        if let Some((stale, cause)) = stale {
+            if let Err(why) =
+                self.locks()
+                    .take_off_in(&stale, &OfCtx(lane), repo, pr, now, &Off::Early(cause))
+            {
+                let (key_s, ses) = (key, session.to_string());
+                lane.write(move |ctx| -> Result<(), Failure> {
+                    Claim::release(ctx.conn, &key_s, &ses)?;
+                    Ok(())
+                })??;
+                return Err(refused(format!(
+                    "{pr}: the older lock is still on: {why}; the next check tries again"
+                )));
+            }
+        }
+        let key_s = key.clone();
+        lane.write(move |ctx| -> Result<(), Failure> {
+            Plan::clear(ctx.conn, &key_s)?;
+            Ok(())
+        })??;
+        let lock = match self
+            .locks()
+            .put_up_in(&OfCtx(lane), repo, pr, session, &facts.head, now)
+        {
+            Ok(lock) => lock,
+            Err(line) => {
+                let (key_s, ses) = (key, session.to_string());
+                lane.write(move |ctx| -> Result<(), Failure> {
+                    Claim::release(ctx.conn, &key_s, &ses)?;
+                    Ok(())
+                })??;
+                return Err(refused(format!("{pr}: the lock did not go up: {line}")));
+            }
+        };
+        if let Err(why) = self.host.fold_old_reviews(repo, pr.number(), &lock.id) {
+            prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
+        }
+        let (key_s, ses) = (key, session.to_string());
+        lane.write(move |ctx| {
+            Runs::begin(ctx, &key_s, &ses, 1).or_log("begin review run");
+            Runs::moved(ctx, &key_s, 2).or_log("move review run");
+        })?;
+        Ok(lock)
     }
 
     fn skip_of(word: &str) -> Result<(usize, String), Failure> {
@@ -509,15 +599,24 @@ impl<'a> SessionWords<'a> {
     }
 
     pub fn cancel_start(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) {
+        self.cancel_start_in(&DirectCtx::on(ctx), repo, pr, session);
+    }
+
+    pub fn cancel_start_in(&self, lane: &impl CtxLane, repo: &Repo, pr: &PrKey, session: &str) {
         let key = pr.to_string();
-        if let Ok(Some(lock)) = Lock::get(ctx.conn, &key) {
+        if let Ok(Some((lock, now))) = lane.read(|ctx| {
+            Lock::get(ctx.conn, &key)
+                .ok()
+                .flatten()
+                .map(|l| (l, ctx.now))
+        }) {
             if lock.session == session {
-                if let Err(why) = self.locks().take_off(
+                if let Err(why) = self.locks().take_off_in(
                     &lock,
-                    ctx.conn,
+                    &OfCtx(lane),
                     repo,
                     pr,
-                    ctx.now,
+                    now,
                     &Off::Early(StopCause::AppError),
                 ) {
                     prw_core::log::action(&format!(
@@ -526,8 +625,12 @@ impl<'a> SessionWords<'a> {
                 }
             }
         }
-        Claim::release(ctx.conn, &key, session).or_log("release review claim");
-        Runs::clear(ctx.conn, &key, session).or_log("clear review run");
+        let (key_s, ses) = (key, session.to_string());
+        lane.write(move |ctx| {
+            Claim::release(ctx.conn, &key_s, &ses).or_log("release review claim");
+            Runs::clear(ctx.conn, &key_s, &ses).or_log("clear review run");
+        })
+        .or_log("cancel review start");
     }
 
     pub fn rebind_start(conn: &mut Db, key: &str, from: &str, to: &str) -> Result<(), Failure> {

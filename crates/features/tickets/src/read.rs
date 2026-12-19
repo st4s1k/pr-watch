@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 #[cfg(test)]
 use std::cell::Cell;
 
@@ -134,6 +136,21 @@ pub(crate) fn kept_parses() -> usize {
     KEPT_PARSES.get()
 }
 
+#[cfg(test)]
+thread_local! {
+    static KEY_LOOKUPS: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn reset_key_lookups() {
+    KEY_LOOKUPS.set(0);
+}
+
+#[cfg(test)]
+pub(crate) fn key_lookups() -> usize {
+    KEY_LOOKUPS.get()
+}
+
 pub struct Read;
 
 impl Read {
@@ -170,31 +187,12 @@ impl Read {
                 one
             })
             .collect();
-        let mut parents: Vec<TicketKey> = Vec::new();
-        for one in &mine {
-            if one["category"] == DONE {
-                continue;
-            }
-            let key = if one["subtask"] == false {
-                one["key"].as_str()
-            } else {
-                prw_store::claimed::story_in(one)
-            };
-            if let Some(parsed) = key.and_then(|key| key.parse::<TicketKey>().ok()) {
-                if !parents.contains(&parsed) {
-                    parents.push(parsed);
-                }
-            }
-        }
-        let mut family = Vec::new();
-        if !parents.is_empty() {
-            for ticket in board.subtasks_of(&parents)? {
-                let one = row(&site, &ticket, me_id);
-                if !mine.iter().any(|have| have["key"] == one["key"]) {
-                    family.push(one);
-                }
-            }
-        }
+        let parents = Self::parents_of(&mine);
+        let family = if parents.is_empty() {
+            Vec::new()
+        } else {
+            Self::family_of(&site, me_id, &mine, &board.subtasks_of(&parents)?)
+        };
         let had = kept["rows"].as_array().map_or(0, Vec::len);
         if had > 0 && mine.is_empty() {
             return Err(Fail::Failed {
@@ -212,6 +210,54 @@ impl Read {
             "sprints": list.has_sprints,
             "points": list.has_points
         }))
+    }
+
+    fn parents_of(mine: &[Value]) -> Vec<TicketKey> {
+        let mut parents: Vec<TicketKey> = Vec::new();
+        let mut seen: HashSet<TicketKey> = HashSet::new();
+        for one in mine {
+            if one["category"] == DONE {
+                continue;
+            }
+            let key = if one["subtask"] == false {
+                one["key"].as_str()
+            } else {
+                prw_store::claimed::story_in(one)
+            };
+            if let Some(parsed) = key.and_then(|key| key.parse::<TicketKey>().ok()) {
+                #[cfg(test)]
+                KEY_LOOKUPS.set(KEY_LOOKUPS.get() + 1);
+                if seen.insert(parsed.clone()) {
+                    parents.push(parsed);
+                }
+            }
+        }
+        parents
+    }
+
+    fn family_of(
+        site: &str,
+        me_id: Option<&prw_types::AccountId>,
+        mine: &[Value],
+        found: &[Ticket],
+    ) -> Vec<Value> {
+        let have: HashSet<&str> = mine
+            .iter()
+            .filter_map(|one| {
+                #[cfg(test)]
+                KEY_LOOKUPS.set(KEY_LOOKUPS.get() + 1);
+                one["key"].as_str()
+            })
+            .collect();
+        found
+            .iter()
+            .map(|ticket| row(site, ticket, me_id))
+            .filter(|one| {
+                #[cfg(test)]
+                KEY_LOOKUPS.set(KEY_LOOKUPS.get() + 1);
+                !one["key"].as_str().is_some_and(|key| have.contains(key))
+            })
+            .collect()
     }
 
     pub fn kept(conn: &Db) -> Value {

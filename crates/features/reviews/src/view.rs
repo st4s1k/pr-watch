@@ -1,6 +1,7 @@
 use prw_core::cli::models::Models;
 use prw_core::config::Settings;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_sessions::modelnote::ModelNote;
 use prw_store::pass::PassEvent;
 use prw_store::{door, keep};
@@ -38,6 +39,17 @@ struct Queued<'a> {
     waits: bool,
     late: bool,
     blocker: Option<Value>,
+}
+
+struct QueuedDraft {
+    key: String,
+    note: Value,
+    needs_blocker: bool,
+}
+
+struct Drafts {
+    queued: Vec<QueuedDraft>,
+    cards: Vec<(String, Value)>,
 }
 
 pub struct View;
@@ -150,7 +162,7 @@ impl View {
         }
     }
 
-    pub(crate) fn write(ctx: &mut Ctx, state_dir: &StateDir, close: &Close) -> Result<(), Failure> {
+    fn read_drafts(ctx: &Ctx, state_dir: &StateDir, working: &[String]) -> Result<Drafts, Failure> {
         let waiting = ReviewPass::keys_in(ctx, "queued")?;
         let entries: Vec<_> = Entry::all(ctx.conn)?
             .into_iter()
@@ -159,9 +171,16 @@ impl View {
         let rules = Rules::read(state_dir);
         let order = Entry::in_order(entries.clone(), ctx.now, rules.max_wait);
         let ordered = entries.iter().any(|(_, entry)| entry.placed.is_some());
-        let working = close.workers(ctx)?;
+        let mut free_by_queue = std::collections::HashMap::<&str, usize>::new();
+        for (name, _) in QUEUES {
+            let busy = working
+                .iter()
+                .filter(|key| Start::queue_of(ctx, key) == name)
+                .count();
+            free_by_queue.insert(name, Rules::at_once(state_dir, name).saturating_sub(busy));
+        }
         let mut places = std::collections::HashMap::<&str, usize>::new();
-        let mut cards: Vec<(String, Value)> = Vec::new();
+        let mut drafts = Vec::new();
         for (index, key) in order.iter().enumerate() {
             let Some((_, entry)) = entries.iter().find(|(name, _)| name == key) else {
                 continue;
@@ -171,17 +190,13 @@ impl View {
             }
             let held = Hold::kept(ctx.conn, key)?;
             let queue = Start::queue_of(ctx, key);
-            let waits = held.is_empty() && !working.contains(key) && close.free(ctx, queue)? == 0;
+            let free = free_by_queue.get(queue).copied().unwrap_or(0);
+            let waits = held.is_empty() && !working.contains(key) && free == 0;
             let place = held.is_empty().then(|| {
                 let count = places.entry(queue).or_default();
                 *count += 1;
                 *count
             });
-            let blocker = if held.is_empty() && !waits {
-                close.holder(ctx, key)?.map(|holder| holder.card())
-            } else {
-                None
-            };
             let note = Self::queued(Queued {
                 key,
                 entry,
@@ -191,14 +206,28 @@ impl View {
                 order: ordered.then_some(index),
                 waits,
                 late: entry.late(ctx.now, rules.max_wait),
-                blocker,
+                blocker: None,
             });
-            cards.push((
-                key.clone(),
-                json!({"queued": Self::with_short(ctx, key, note)}),
-            ));
+            drafts.push(QueuedDraft {
+                key: key.clone(),
+                note: Self::with_short(ctx, key, note),
+                needs_blocker: held.is_empty() && !waits,
+            });
         }
-        let mut running: Vec<String> = Vec::new();
+        let cards = Self::read_active(ctx, state_dir, working)?;
+        Ok(Drafts {
+            queued: drafts,
+            cards,
+        })
+    }
+
+    fn read_active(
+        ctx: &Ctx,
+        state_dir: &StateDir,
+        working: &[String],
+    ) -> Result<Vec<(String, Value)>, Failure> {
+        let mut cards = Vec::new();
+        let mut running = Vec::new();
         let session_minutes = Settings::of(state_dir).session_minutes();
         for (state, paused) in [("running", false), ("ending", false), ("paused", true)] {
             for key in ReviewPass::keys_in(ctx, state)? {
@@ -221,8 +250,9 @@ impl View {
                     ("queuedAt", PassEvent::Queue),
                     ("begunAt", PassEvent::Start),
                 ] {
-                    let moved = door::MoveRow::newest(ctx.conn, pass::PASS, &key, event.as_str())?;
-                    if let Some(moved) = moved {
+                    if let Some(moved) =
+                        door::MoveRow::newest(ctx.conn, pass::PASS, &key, event.as_str())?
+                    {
                         phase[field] = json!(moved.at);
                     }
                 }
@@ -249,25 +279,52 @@ impl View {
                 .collect();
             runs.insert(name.into(), json!(keys));
         }
-        keep::Keep::on(ctx.conn).note_put(
-            RUNNING,
-            "all",
-            &json!({"running": running, "runs": runs}).to_string(),
-        )?;
-        for (key, why) in keep::Keep::on(ctx.conn).notes(NOT_STARTED)? {
-            if !cards.iter().any(|(name, _)| *name == key) {
-                cards.push((key, json!({"notStarted": why})));
+        cards.push((RUNNING.into(), json!({"running": running, "runs": runs})));
+        Ok(cards)
+    }
+
+    pub(crate) fn write(ctx: &mut Ctx, state_dir: &StateDir, close: &Close) -> Result<(), Failure> {
+        Self::write_in(&DirectCtx::on(ctx), state_dir, close)
+    }
+
+    pub(crate) fn write_in(
+        lane: &impl CtxLane,
+        state_dir: &StateDir,
+        close: &Close,
+    ) -> Result<(), Failure> {
+        let working = close.workers_in_lane(lane)?;
+        let Drafts {
+            queued: drafts,
+            cards: mut rest,
+        } = lane.read(|ctx| Self::read_drafts(ctx, state_dir, &working))??;
+        let running_val = rest.pop().map_or_else(|| json!({}), |(_, v)| v);
+        let mut cards = Vec::new();
+        for mut draft in drafts {
+            if draft.needs_blocker {
+                if let Some(holder) = close.holder_in(lane, &draft.key)? {
+                    draft.note["blockedBy"] = holder.card();
+                }
             }
+            cards.push((draft.key, json!({"queued": draft.note})));
         }
-        for (key, _) in keep::Keep::on(ctx.conn).notes(CARD)? {
-            if !cards.iter().any(|(name, _)| *name == key) {
-                keep::Keep::on(ctx.conn).note_del(CARD, &key)?;
+        cards.extend(rest);
+        lane.write(move |ctx| {
+            keep::Keep::on(ctx.conn).note_put(RUNNING, "all", &running_val.to_string())?;
+            for (key, why) in keep::Keep::on(ctx.conn).notes(NOT_STARTED)? {
+                if !cards.iter().any(|(name, _)| *name == key) {
+                    cards.push((key, json!({"notStarted": why})));
+                }
             }
-        }
-        for (key, card) in cards {
-            keep::Keep::on(ctx.conn).note_put(CARD, &key, &card.to_string())?;
-        }
-        Ok(())
+            for (key, _) in keep::Keep::on(ctx.conn).notes(CARD)? {
+                if !cards.iter().any(|(name, _)| *name == key) {
+                    keep::Keep::on(ctx.conn).note_del(CARD, &key)?;
+                }
+            }
+            for (key, card) in cards {
+                keep::Keep::on(ctx.conn).note_put(CARD, &key, &card.to_string())?;
+            }
+            Ok::<_, Failure>(())
+        })?
     }
 
     pub fn held_prompt(conn: &prw_store::store::Db, key: &str) -> Option<String> {

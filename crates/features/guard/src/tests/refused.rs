@@ -221,11 +221,12 @@ fn a_refused_git_fetch_is_info_and_names_the_read_of_origin_main() {
 #[test]
 fn a_refused_cp_in_part_4_is_info() {
     let (s, folder) = world();
+    let outside = crate::world::outside_dir();
     let cp = bash(
         &s,
         &limits("fix", &folder, &[]),
         &folder,
-        "cp a.sh /tmp/x/a.sh",
+        &format!("cp a.sh {outside}/x/a.sh"),
     );
     assert!(refused(&cp), "{}", cp.err);
     let rec = refusal_record(&s, "A fix session: a step was refused: cp");
@@ -235,11 +236,12 @@ fn a_refused_cp_in_part_4_is_info() {
 #[test]
 fn a_refused_git_option_that_writes_a_file_is_info() {
     let (s, folder) = world();
+    let outside = crate::world::outside_dir();
     let show = bash(
         &s,
         &limits("fix", &folder, &[]),
         &folder,
-        "git show HEAD~1:a.sh --output=/tmp/old.sh",
+        &format!("git show HEAD~1:a.sh --output={outside}/old.sh"),
     );
     assert!(refused(&show), "{}", show.err);
     assert!(show.err.contains("outside"), "{}", show.err);

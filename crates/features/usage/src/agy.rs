@@ -7,6 +7,7 @@ use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
 pub use crate::agyanswer::{AgyAnswer, AgyUsage, RealAgyUsage};
+use crate::lane::{DirectDb, UsageLane};
 use crate::share::Span;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -150,7 +151,16 @@ impl AgyPoolReading {
         agy: &dyn AgyUsage,
         now: i64,
     ) -> Result<Vec<AgyPoolReading>, Failure> {
-        let answer = AgyAnswer::last(conn, state_dir, agy, now)?;
+        Self::cached_in(&DirectDb::on(conn), state_dir, agy, now)
+    }
+
+    pub fn cached_in(
+        lane: &impl UsageLane,
+        state_dir: &StateDir,
+        agy: &dyn AgyUsage,
+        now: i64,
+    ) -> Result<Vec<AgyPoolReading>, Failure> {
+        let answer = AgyAnswer::last_in(lane, state_dir, agy, now)?;
         Ok(Self::from_groups(&answer.groups, answer.at))
     }
 }

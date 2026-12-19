@@ -6,6 +6,7 @@ use std::path::Path;
 
 use prw_core::log;
 use prw_pr::engine::{Answer, Ctx};
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::lease::Leased;
@@ -69,11 +70,22 @@ impl Rebase<'_> {
         Ok((repo, pr))
     }
 
+    #[cfg(test)]
     pub(crate) fn target(
         &self,
         ctx: &mut Ctx,
         under: Option<Under>,
         built_on: Option<&str>,
+    ) -> Result<Target, Failure> {
+        self.target_in(&DirectCtx::on(ctx), under, built_on, None)
+    }
+
+    pub(crate) fn target_in(
+        &self,
+        lane: &impl CtxLane,
+        under: Option<Under>,
+        built_on: Option<&str>,
+        version: Option<i64>,
     ) -> Result<Target, Failure> {
         let git = self.rebases.git;
         let under = match (under, built_on) {
@@ -85,7 +97,7 @@ impl Rebase<'_> {
                     None
                 }
             }
-            (None, None) => Under::stranded(ctx, self)?,
+            (None, None) => Under::stranded_in(lane, self, version)?,
             (None, Some(_)) => None,
         };
         let base = under
@@ -96,20 +108,22 @@ impl Rebase<'_> {
             (Some(one), _) => {
                 Under::shared(git, self.folder, self.picture.head_str(), one.head.as_str())
             }
-            (None, Some(base)) => keep::Keep::on(ctx.conn)
-                .note_get(FROM, base)
-                .ok()
-                .flatten()
-                .filter(|old| git.is_ancestor(self.folder, old, "HEAD")),
+            (None, Some(base)) => {
+                let base_s = base.to_string();
+                lane.read(|ctx| keep::Keep::on(ctx.conn).note_get(FROM, &base_s))?
+                    .ok()
+                    .flatten()
+                    .filter(|old| git.is_ancestor(self.folder, old, "HEAD"))
+            }
             (None, None) => None,
         };
         Ok(Target { under, base, since })
     }
 
-    pub(crate) fn skipped(&self, ctx: &mut Ctx, skip: &Skip) -> Result<Ran, Failure> {
+    pub(crate) fn skipped_in(&self, lane: &impl CtxLane, skip: &Skip) -> Result<Ran, Failure> {
         log::action(&format!("{}: not rebased: {}", self.picture.key, skip.text));
-        Last::skipped(
-            ctx,
+        Last::skipped_in(
+            lane,
             self.rebases.state_dir,
             self.rebases.sessions,
             self.picture,
@@ -118,11 +132,18 @@ impl Rebase<'_> {
         Ok(Ran::Skipped(skip.text.clone()))
     }
 
-    fn stays_here(&self, ctx: &mut Ctx) -> Result<Option<Ran>, Failure> {
+    fn stays_here_in(
+        &self,
+        lane: &impl CtxLane,
+        version: Option<i64>,
+    ) -> Result<Option<Ran>, Failure> {
         let (rebases, key) = (self.rebases, self.picture.key.as_str());
         let command = Settings::of(rebases.state_dir).rebase_check(&self.repo.name);
         if let Some(skip) = Skip::check(rebases.programs, &command, self.folder) {
-            return self.skipped(ctx, &skip).map(Some);
+            if let Some(expected) = version {
+                lane.read(|ctx| PullRequest::assert_version(ctx, key, expected))??;
+            }
+            return self.skipped_in(lane, &skip).map(Some);
         }
         let target = prw_push::target::Target {
             reads: rebases.host,
@@ -133,7 +154,13 @@ impl Rebase<'_> {
             return Ok(None);
         };
         log::action(&format!("{key}: {why}"));
-        Start::clear(ctx, key)?;
+        let key_s = key.to_string();
+        lane.write(move |ctx| {
+            if let Some(expected) = version {
+                PullRequest::assert_version(ctx, &key_s, expected)?;
+            }
+            Start::clear(ctx, &key_s)
+        })??;
         Ok(Some(Ran::Waits(why.into())))
     }
 
@@ -144,6 +171,17 @@ impl Rebase<'_> {
         job: &str,
         told: Option<&Pushed>,
     ) -> Result<Ran, Failure> {
+        self.ended_in(&DirectCtx::on(ctx), kind, job, told, None)
+    }
+
+    pub fn ended_in(
+        &self,
+        lane: &impl CtxLane,
+        kind: &str,
+        job: &str,
+        told: Option<&Pushed>,
+        version: Option<i64>,
+    ) -> Result<Ran, Failure> {
         let Rebase {
             rebases,
             repo,
@@ -153,32 +191,41 @@ impl Rebase<'_> {
         } = *self;
         let git = rebases.git;
         let key = picture.key.as_str();
-        let Some(from) = Start::read(ctx, key) else {
+        let Some(from) = lane.read(|ctx| Start::read(ctx, key))? else {
             let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
-            return Self::parked(ctx, key, job, "no start head", why);
+            return Self::parked_in(lane, key, job, "no start head", why, version);
         };
         if kind == "rebase" {
             if let Ok(head) = git.head(folder) {
                 if head.as_str() == from.head {
                     log::action(&format!("{key}: already on its base"));
-                    Picture::moved(ctx, key, &head, true)?;
-                    Start::clear(ctx, key)?;
-                    let answer = PullRequest::done(ctx, key, "rebased", job)?;
+                    let (key_s, job_s) = (key.to_string(), job.to_string());
+                    let answer = lane.write(move |ctx| {
+                        if let Some(expected) = version {
+                            PullRequest::assert_version(ctx, &key_s, expected)?;
+                        }
+                        Picture::moved(ctx, &key_s, &head, true)?;
+                        Start::clear(ctx, &key_s)?;
+                        PullRequest::done(ctx, &key_s, "rebased", &job_s)
+                    })??;
                     return Ok(Ran::Done(answer, "already on its base"));
                 }
             }
         }
         if from.base_moved(git, folder) {
             let why = "the base moved while the conflict was solved; the next check rebases again";
-            return Self::parked(ctx, key, job, "base moved", why);
+            return Self::parked_in(lane, key, job, "base moved", why, version);
         }
         if !rebases.login(repo).confirmed() {
             return Ok(Ran::Waits(
                 "GitHub token does not post as you: nothing is pushed".into(),
             ));
         }
-        if let Some(ran) = self.stays_here(ctx)? {
+        if let Some(ran) = self.stays_here_in(lane, version)? {
             return Ok(ran);
+        }
+        if let Some(expected) = version {
+            lane.read(|ctx| PullRequest::assert_version(ctx, key, expected))??;
         }
         let read = from
             .head
@@ -197,24 +244,11 @@ impl Rebase<'_> {
             (Leased::Lost, _) => ("lease_lost", "conflict lease lost"),
         };
         if pushed == Leased::Pushed {
-            rebases.checkouts().pushed(repo);
-            if let Ok(head) = git.head(folder) {
-                Picture::moved(ctx, key, &head, true)?;
-                if Local::follow(git, repo, &picture.branch, &from.head, &head) {
-                    log::action(&format!(
-                        "{key}: your local branch {} moved to the pushed head",
-                        picture.branch
-                    ));
-                }
-            }
-            keep::Keep::on(ctx.conn).note_put(FROM, key, &from.head)?;
-            if let Some(told) = told {
-                told.after(ctx, self)?;
-            }
+            self.finish_pushed_in(lane, &from.head, told, version)?;
         } else {
             let meanwhile = "pushed meanwhile: the branch moved on GitHub, nothing was overwritten";
-            Last::skipped(
-                ctx,
+            Last::skipped_in(
+                lane,
                 rebases.state_dir,
                 rebases.sessions,
                 picture,
@@ -222,21 +256,76 @@ impl Rebase<'_> {
             )?;
         }
         log::action(&format!("{key}: {said}"));
-        Start::clear(ctx, key)?;
-        let answer = PullRequest::done(ctx, key, word, job)?;
+        let (key_s, job_s) = (key.to_string(), job.to_string());
+        let answer = lane.write(move |ctx| {
+            if let Some(expected) = version {
+                PullRequest::assert_version(ctx, &key_s, expected)?;
+            }
+            Start::clear(ctx, &key_s)?;
+            PullRequest::done(ctx, &key_s, word, &job_s)
+        })??;
         Ok(Ran::Done(answer, said))
     }
 
-    fn parked(
-        ctx: &mut Ctx,
+    fn finish_pushed_in(
+        &self,
+        lane: &impl CtxLane,
+        from_head: &str,
+        told: Option<&Pushed>,
+        version: Option<i64>,
+    ) -> Result<(), Failure> {
+        let Rebase {
+            rebases,
+            repo,
+            folder,
+            picture,
+            ..
+        } = *self;
+        let git = rebases.git;
+        let key = picture.key.as_str();
+        rebases.checkouts().pushed(repo);
+        let head = git.head(folder).ok();
+        if let Some(head) = &head {
+            if Local::follow(git, repo, &picture.branch, from_head, head) {
+                log::action(&format!(
+                    "{key}: your local branch {} moved to the pushed head",
+                    picture.branch
+                ));
+            }
+        }
+        let (key_s, from_s) = (key.to_string(), from_head.to_string());
+        lane.write(move |ctx| {
+            if let Some(expected) = version {
+                PullRequest::assert_version(ctx, &key_s, expected)?;
+            }
+            if let Some(head) = &head {
+                Picture::moved(ctx, &key_s, head, true)?;
+            }
+            keep::Keep::on(ctx.conn).note_put(FROM, &key_s, &from_s)
+        })??;
+        if let Some(told) = told {
+            told.after_in(lane, self)?;
+        }
+        Ok(())
+    }
+
+    fn parked_in(
+        lane: &impl CtxLane,
         key: &str,
         job: &str,
         said: &'static str,
         why: &str,
+        version: Option<i64>,
     ) -> Result<Ran, Failure> {
         log::action(&format!("{key}: {why}"));
-        Start::clear(ctx, key)?;
-        let answer = PullRequest::done(ctx, key, "lease_lost", job)?;
+        let (key_s, job_s) = (key.to_string(), job.to_string());
+        let answer = lane.write(move |ctx| {
+            if let Some(expected) = version {
+                PullRequest::assert_version(ctx, &key_s, expected)?;
+            }
+            Start::clear(ctx, &key_s)?;
+            PullRequest::done(ctx, &key_s, "lease_lost", &job_s)
+        })??;
         Ok(Ran::Done(answer, said))
     }
 

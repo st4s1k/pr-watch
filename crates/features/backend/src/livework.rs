@@ -19,7 +19,7 @@ pub(crate) struct LiveWork {
 impl JobWork for LiveWork {
     fn run(&self, key: &str, work: PrWork) -> Result<(), Failure> {
         let (dir, parts) = (&self.state_dir, &*self.parts);
-        let mut conn = Checker::open_for(dir)?;
+        let mut conn = Checker::open_private(dir)?;
         let registry = Checker::default_registry();
         let ctx = &mut Ctx::new(&mut conn, &registry, dir, &Settings::of(dir));
         match work {

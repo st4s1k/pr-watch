@@ -33,15 +33,15 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 
 ## When you may take an item
 
-- Only while `./dev/board-window/target/release/prw-dev run status` says every runner is stopped and `~/.pr-watch-dev/state/.ship.lock` does not exist. Check
+- Only while `prw-dev run status` says every runner is stopped and `~/.pr-watch-dev/state/.ship.lock` does not exist. Check
   before each item and before each push. If one starts, finish or drop your commit and stop.
 - Or an item the maintainer names to you.
 - Each item is a queued item. A request with no item gets one first, through `prw-dev run queue-add`.
 - Or a lane the maintainer hands to you ("work the bugs lane"). Then you are that lane's runner, by hand:
-  - At the start, run `./dev/board-window/target/release/prw-dev run pause <lane> "worked by hand"`, so the dev board's runner does
+  - At the start, run `prw-dev run pause <lane> "worked by hand"`, so the dev board's runner does
     not build beside you. At the end, run `... run resume <lane>`. These commands (`pause`, `resume`, `say`), and
     `plan` and `queuedir` below, are the only writes to `~/.pr-watch-dev/state/` you make.
-  - At each step, run `./dev/board-window/target/release/prw-dev run say <lane> --by agy "<step>"`. The steps: item started (its id and title), test red, built, checks green, pushed (the sha), parked (why).
+  - At each step, run `prw-dev run say <lane> --by agy "<step>"`. The steps: item started (its id and title), test red, built, checks green, pushed (the sha), parked (why).
   - The order: the items in `~/.pr-watch-dev/state/vip-<lane>.json` first, then by the `queued` time in each item's
     JSON, oldest first. The item's text is its `content` field.
   - Per item: plan, build with tests first, review your own diff, check, push. Do all of it in this session. Start no

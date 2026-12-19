@@ -12,6 +12,7 @@ use serde_json::json;
 
 use crate::agy::{AgyPoolReading, AgyUsage, SourceId};
 use crate::held::Held;
+use crate::lane::{DirectDb, UsageLane};
 use crate::limits::{self, Limits, Mode};
 use crate::reading::{Current, Reading};
 use crate::series::Series;
@@ -108,9 +109,9 @@ impl<'a> Hold<'a> {
         self
     }
 
-    fn periods_for(
+    fn periods_for_in(
         &self,
-        conn: &mut Db,
+        lane: &impl UsageLane,
         source: SourceId,
         now: i64,
         kind: &str,
@@ -120,7 +121,7 @@ impl<'a> Hold<'a> {
             let Some(agy) = self.agy else {
                 return Ok(None);
             };
-            let pools = AgyPoolReading::cached(conn, self.state_dir, agy, now)?;
+            let pools = AgyPoolReading::cached_in(lane, self.state_dir, agy, now)?;
             let Some(reading) = pools.into_iter().find(|pool| pool.source == source) else {
                 return Ok(None);
             };
@@ -143,18 +144,20 @@ impl<'a> Hold<'a> {
             return Ok(Some([week, window]));
         }
         let Current::Read(found) =
-            Current::now(conn, self.state_dir, self.link, now, passes, self.errors)?
+            Current::now_in(lane, self.state_dir, self.link, now, passes, self.errors)?
         else {
             return Ok(None);
         };
         let rows = passes.by_kind(now - Span::Week.length());
         let (owed, one) = (owed_units(passes, &rows), average(&rows, kind));
+        let per_points = lane.read(|conn| {
+            Ok::<_, Failure>([Span::Week.learned(conn)?, Span::Window.learned(conn)?])
+        })??;
         let mut made = [None, None];
-        for (slot, span) in made.iter_mut().zip(Span::ALL) {
+        for ((slot, span), per_point) in made.iter_mut().zip(Span::ALL).zip(per_points) {
             let Some(plan) = found.used(span) else {
                 continue;
             };
-            let per_point = span.learned(conn)?;
             let start = span.start_of(&found);
             let (running, one_cost) = match per_point {
                 Some(per_point) => (owed / per_point, one / per_point),
@@ -198,8 +201,20 @@ impl<'a> Hold<'a> {
         }))
     }
 
-    fn calendar_hold(
-        conn: &mut Db,
+    fn set_source_week_in(
+        lane: &impl UsageLane,
+        source: SourceId,
+        on: bool,
+        dry_run: bool,
+    ) -> Result<(), Failure> {
+        if !dry_run {
+            lane.write(move |conn| Held::set_source_week(conn, source, on))??;
+        }
+        Ok(())
+    }
+
+    fn calendar_hold_in(
+        lane: &impl UsageLane,
         source: SourceId,
         limits: &Limits,
         week: &Period,
@@ -207,35 +222,34 @@ impl<'a> Hold<'a> {
         dry_run: bool,
     ) -> Result<Option<Held>, Failure> {
         let (Some(reset), Some(start)) = (week.reset, week.start) else {
-            if !dry_run {
-                Held::set_source_week(conn, source, false)?;
-            }
+            Self::set_source_week_in(lane, source, false, dry_run)?;
             return Ok(None);
         };
-        let was = Held::source_week(conn, source)?;
+        let follow = limits.follow_line;
+        let plan = week.plan;
+        let (was, anchor) = lane.read(|conn| {
+            let was = Held::source_week(conn, source)?;
+            let anchor = if follow {
+                Self::follow_anchor(conn, source, start, reset, now, plan)?
+            } else {
+                None
+            };
+            Ok::<_, Failure>((was, anchor))
+        })??;
         let cal_now = ((now - start).to_f64().unwrap_or_default()
             / (reset - start).max(1).to_f64().unwrap_or(WEEK_SECS))
             * 100.0;
-        let anchor = if limits.follow_line {
-            Self::follow_anchor(conn, source, start, reset, now, week.plan)?
-        } else {
-            None
-        };
         let pause_line = limits.pause_cal(cal_now, now, anchor, 0.0);
         let need = if limits.resume {
             let gap = limits.pace_gap();
             let stopped = week.plan >= pause_line || (was && week.plan >= pause_line - gap);
-            if !dry_run {
-                Held::set_source_week(conn, source, stopped)?;
-            }
+            Self::set_source_week_in(lane, source, stopped, dry_run)?;
             if !stopped {
                 return Ok(None);
             }
             week.plan + gap
         } else {
-            if !dry_run {
-                Held::set_source_week(conn, source, false)?;
-            }
+            Self::set_source_week_in(lane, source, false, dry_run)?;
             if limits::fits(week.plan, week.running, week.one, pause_line) {
                 return Ok(None);
             }
@@ -248,9 +262,9 @@ impl<'a> Hold<'a> {
         }))
     }
 
-    fn decide_for(
+    fn decide_for_in(
         &self,
-        conn: &mut Db,
+        lane: &impl UsageLane,
         source: SourceId,
         kind: &str,
         now: i64,
@@ -264,7 +278,7 @@ impl<'a> Hold<'a> {
             return Ok(None);
         }
         let limits = Limits::of(&Settings::of(self.state_dir).setting("usage"));
-        let Some([week, window]) = self.periods_for(conn, source, now, kind, passes)? else {
+        let Some([week, window]) = self.periods_for_in(lane, source, now, kind, passes)? else {
             return Ok(None);
         };
         if let Some(held) = week
@@ -280,22 +294,16 @@ impl<'a> Hold<'a> {
             return Ok(Some(held));
         }
         if last_hours(week.as_ref(), now) {
-            if !dry_run {
-                Held::set_source_week(conn, source, false)?;
-            }
+            Self::set_source_week_in(lane, source, false, dry_run)?;
             return Ok(None);
         }
         if let Some(week_p) = &week {
             match limits.mode {
                 Mode::Whole => {
-                    if !dry_run {
-                        Held::set_source_week(conn, source, false)?;
-                    }
+                    Self::set_source_week_in(lane, source, false, dry_run)?;
                 }
                 Mode::Workdays => {
-                    if !dry_run {
-                        Held::set_source_week(conn, source, false)?;
-                    }
+                    Self::set_source_week_in(lane, source, false, dry_run)?;
                     if let Some(reset) = week_p.reset {
                         let cap = (100.0 - limits.workdays_kept(now, reset)).max(0.0);
                         let need = week_p.plan + week_p.running + week_p.one;
@@ -309,7 +317,7 @@ impl<'a> Hold<'a> {
                 }
                 Mode::Calendar => {
                     if let Some(held) =
-                        Self::calendar_hold(conn, source, &limits, week_p, now, dry_run)?
+                        Self::calendar_hold_in(lane, source, &limits, week_p, now, dry_run)?
                     {
                         return Ok(Some(held));
                     }
@@ -327,10 +335,21 @@ impl<'a> Hold<'a> {
         now: i64,
         passes: &[Pass],
     ) -> Result<Option<Held>, Failure> {
+        self.peek_for_in(&DirectDb::on(conn), source, kind, now, passes)
+    }
+
+    pub fn peek_for_in(
+        &self,
+        lane: &impl UsageLane,
+        source: SourceId,
+        kind: &str,
+        now: i64,
+        passes: &[Pass],
+    ) -> Result<Option<Held>, Failure> {
         if kind == "mine" || (source == SourceId::Claude && !Reading::on(self.state_dir)) {
             return Ok(None);
         }
-        self.decide_for(conn, source, kind, now, &Passes::of(passes), true)
+        self.decide_for_in(lane, source, kind, now, &Passes::of(passes), true)
     }
 
     pub fn check_for(
@@ -341,17 +360,31 @@ impl<'a> Hold<'a> {
         now: i64,
         passes: &[Pass],
     ) -> Result<Option<Held>, Failure> {
+        self.check_for_in(&DirectDb::on(conn), source, kind, now, passes)
+    }
+
+    pub fn check_for_in(
+        &self,
+        lane: &impl UsageLane,
+        source: SourceId,
+        kind: &str,
+        now: i64,
+        passes: &[Pass],
+    ) -> Result<Option<Held>, Failure> {
+        let kind_s = kind.to_string();
         if kind == "mine" || (source == SourceId::Claude && !Reading::on(self.state_dir)) {
-            Held::del_wait(conn, source, kind)?;
+            lane.write(move |conn| Held::del_wait(conn, source, &kind_s))??;
             return Ok(None);
         }
-        let answer = self.decide_for(conn, source, kind, now, &Passes::of(passes), false)?;
-        match &answer {
-            Some(held) => {
-                Held::put_wait(conn, source, kind, held.limit, held.until)?;
-                self.tell(conn, held, now)?;
-            }
-            None => Held::del_wait(conn, source, kind)?,
+        let answer = self.decide_for_in(lane, source, kind, now, &Passes::of(passes), false)?;
+        let held_c = answer.clone();
+        let kind_s = kind.to_string();
+        lane.write(move |conn| match &held_c {
+            Some(held) => Held::put_wait(conn, source, &kind_s, held.limit, held.until),
+            None => Held::del_wait(conn, source, &kind_s),
+        })??;
+        if let Some(held) = &answer {
+            self.tell_in(lane, held, now)?;
         }
         Ok(answer)
     }
@@ -366,13 +399,21 @@ impl<'a> Hold<'a> {
         self.check_for(conn, SourceId::Claude, kind, now, passes)
     }
 
+    #[cfg(test)]
     fn tell(&self, conn: &mut Db, held: &Held, now: i64) -> Result<(), Failure> {
+        self.tell_in(&DirectDb::on(conn), held, now)
+    }
+
+    fn tell_in(&self, lane: &impl UsageLane, held: &Held, now: i64) -> Result<(), Failure> {
         let day = clock::day(now);
-        if TOLD_DAY.get(conn)? == json!(day) {
-            return Ok(());
-        }
-        TOLD_DAY.put(conn, &json!(day))?;
-        if Settings::of(self.state_dir).notifications_on() {
+        let should_tell = lane.write(move |conn| {
+            if TOLD_DAY.get(conn)? == json!(day) {
+                return Ok::<_, Failure>(false);
+            }
+            TOLD_DAY.put(conn, &json!(day))?;
+            Ok(true)
+        })??;
+        if should_tell && Settings::of(self.state_dir).notifications_on() {
             let notice = Notice {
                 message: UsageWords::waits_told(held, now),
                 ..Notice::default()

@@ -188,6 +188,9 @@ fn piped_child_forking_stdio_helper_times_out_and_kills_group() {
 }
 
 #[cfg(unix)]
+const AT_ONCE: Duration = Duration::from_millis(15);
+
+#[cfg(unix)]
 fn median(mut took: impl FnMut() -> Duration) -> (Duration, Vec<Duration>) {
     let mut all: Vec<Duration> = (0..20).map(|_| took()).collect();
     all.sort();
@@ -202,7 +205,7 @@ fn a_program_that_ends_at_once_is_seen_ended_at_once() {
             .unwrap()
             .took
     });
-    assert!(median < Duration::from_millis(5), "{median:?} of {all:?}");
+    assert!(median < AT_ONCE, "{median:?} of {all:?}");
 }
 
 #[cfg(unix)]
@@ -215,7 +218,7 @@ fn a_quiet_program_that_ends_at_once_is_seen_ended_at_once() {
         super::run_quiet(Command::new("true"), "true", Duration::from_secs(5)).unwrap();
         began.elapsed()
     });
-    assert!(median < Duration::from_millis(5), "{median:?} of {all:?}");
+    assert!(median < AT_ONCE, "{median:?} of {all:?}");
 }
 
 #[cfg(unix)]

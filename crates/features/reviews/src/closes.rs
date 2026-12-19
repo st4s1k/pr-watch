@@ -5,7 +5,8 @@ use prw_core::sessions::Sessions;
 use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::items::ItemRow;
-use prw_sessions::{end::End, record::Record};
+use prw_pr::lane::{CtxLane, DirectCtx};
+use prw_sessions::{end::End, lane::OfCtx, record::Record};
 use prw_store::keep;
 use prw_types::failure::{refused, Failure};
 use prw_types::statedir::StateDir;
@@ -117,23 +118,36 @@ impl<'a> Close<'a> {
     }
 
     pub fn replace(&self, ctx: &mut Ctx, key: &str, id: &str) -> Result<bool, Failure> {
+        self.replace_in(&DirectCtx::on(ctx), key, id)
+    }
+
+    pub fn replace_in(&self, lane: &impl CtxLane, key: &str, id: &str) -> Result<bool, Failure> {
         let Some(sid) = id.parse().ok() else {
             return Ok(false);
         };
-        let Some(session) = Record::get(ctx.conn, &sid)
-            .map_err(refused)?
-            .filter(|session| session.pr == key)
-        else {
+        let found = lane.read(|ctx| {
+            let Some(session) = Record::get(ctx.conn, &sid)
+                .map_err(refused)?
+                .filter(|session| session.pr == key)
+            else {
+                return Ok::<_, Failure>(None);
+            };
+            let ended = Self::ended(ctx, key)?.unwrap_or_default();
+            Ok(Some((session, ended)))
+        })??;
+        let Some((session, ended)) = found else {
             return Ok(false);
         };
-        let ended = Self::ended(ctx, key)?.unwrap_or_default();
         if self.blocked(&session, ended).is_some() {
             return Ok(false);
         }
-        End::of(self.state_dir, self.sessions, self.programs)
-            .close(ctx.conn, &session)
-            .map_err(refused)?;
-        let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind.noun);
+        if !End::of(self.state_dir, self.sessions, self.programs)
+            .close_in(&OfCtx(lane), &session)
+            .map_err(refused)?
+        {
+            return Ok(false);
+        }
+        let short = lane.read(|ctx| crate::short::Kind::of(ctx.conn, key).map(|(k, _)| k.noun))?;
         log::action(&format!(
             "{key}: {id} closed: {}",
             Self::why_closed(session.kind, short)
@@ -159,19 +173,39 @@ impl<'a> Close<'a> {
         )
         .map_err(refused)?
         .into_iter()
-        .filter_map(|session| {
-            self.blocked(&session, ended).map(|state| Holder {
-                kind: session.kind,
-                state,
-                at: if session.event_at > 0 {
-                    session.event_at
-                } else {
-                    session.began
-                },
-                id: session.id.to_string(),
-            })
-        })
+        .filter_map(|session| self.holder_from(&session, ended))
         .collect())
+    }
+
+    pub fn holders_in(&self, lane: &impl CtxLane, key: &str) -> Result<Vec<Holder>, Failure> {
+        let (ended, holding) = lane.read(|ctx| {
+            let ended = Self::ended(ctx, key)?.unwrap_or_default();
+            let holding = Record::holding(
+                ctx.conn,
+                key,
+                &prw_sessions::SessionKey::Empty,
+                Kind::Review,
+            )
+            .map_err(refused)?;
+            Ok::<_, Failure>((ended, holding))
+        })??;
+        Ok(holding
+            .iter()
+            .filter_map(|session| self.holder_from(session, ended))
+            .collect())
+    }
+
+    fn holder_from(&self, session: &Record, ended: i64) -> Option<Holder> {
+        self.blocked(session, ended).map(|state| Holder {
+            kind: session.kind,
+            state,
+            at: if session.event_at > 0 {
+                session.event_at
+            } else {
+                session.began
+            },
+            id: session.id.to_string(),
+        })
     }
 
     pub fn at_work(&self, ctx: &Ctx, key: &str) -> Result<bool, Failure> {
@@ -186,28 +220,48 @@ impl<'a> Close<'a> {
         Ok(self.holders(ctx, key)?.into_iter().next())
     }
 
+    pub fn holder_in(&self, lane: &impl CtxLane, key: &str) -> Result<Option<Holder>, Failure> {
+        Ok(self.holders_in(lane, key)?.into_iter().next())
+    }
+
     pub fn check(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        let Some(ended) = Self::ended(ctx, key)? else {
+        self.check_in(&DirectCtx::on(ctx), key)
+    }
+
+    pub fn check_in(&self, lane: &impl CtxLane, key: &str) -> Result<(), Failure> {
+        let found = lane.read(|ctx| {
+            let Some(ended) = Self::ended(ctx, key)? else {
+                return Ok::<_, Failure>(None);
+            };
+            let Some(session) = Record::of_pr(ctx.conn, key)
+                .map_err(refused)?
+                .filter(|session| session.kind == Kind::Review)
+            else {
+                return Ok(None);
+            };
+            if ended < session.began {
+                return Ok(None);
+            }
+            Ok(Some((ended, session)))
+        })??;
+        let Some((ended, session)) = found else {
             return Ok(());
         };
-        let Some(session) = Record::of_pr(ctx.conn, key)
-            .map_err(refused)?
-            .filter(|session| session.kind == Kind::Review)
-        else {
-            return Ok(());
-        };
-        if ended < session.began {
+        if self.held(&session, ended) {
             return Ok(());
         }
-        if self.held(&session, ended)
-            || !ctx.picture(key)?.mine
-            || !ItemRow::open_findings(ctx, key)?.is_empty()
-            || !Debate::of(key).debating(ctx)?.is_empty()
-        {
+        let open_work = lane.read(|ctx| {
+            Ok::<_, Failure>(
+                !ctx.picture(key)?.mine
+                    || !ItemRow::open_findings(ctx, key)?.is_empty()
+                    || !Debate::of(key).debating(ctx)?.is_empty(),
+            )
+        })??;
+        if open_work {
             return Ok(());
         }
         End::of(self.state_dir, self.sessions, self.programs)
-            .close(ctx.conn, &session)
+            .close_in(&OfCtx(lane), &session)
             .map_err(refused)?;
         log::action(&format!("{key}: {} closed: nothing to answer", session.id));
         Ok(())
@@ -232,6 +286,29 @@ impl<'a> Close<'a> {
         Ok(prs)
     }
 
+    pub fn workers_in_lane(&self, lane: &impl CtxLane) -> Result<Vec<String>, Failure> {
+        let (mut prs, paused, live) = lane.read(|ctx| {
+            let prs = ReviewPass::keys_in(ctx, "running")?;
+            let paused = ReviewPass::keys_in(ctx, "paused")?;
+            let live = Record::live(ctx.conn).map_err(refused)?;
+            Ok::<_, Failure>((prs, paused, live))
+        })??;
+        for session in live {
+            let pr = session.pr;
+            if !pr.is_empty()
+                && !prs.contains(&pr)
+                && self
+                    .holders_in(lane, &pr)?
+                    .iter()
+                    .any(|holder| holder.takes_worker(&paused, &pr))
+            {
+                prs.push(pr);
+            }
+        }
+        prs.sort();
+        Ok(prs)
+    }
+
     pub fn workers_in(&self, ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
         Ok(self
             .workers(ctx)?
@@ -240,11 +317,30 @@ impl<'a> Close<'a> {
             .collect())
     }
 
+    pub fn workers_in_queue_in(
+        &self,
+        lane: &impl CtxLane,
+        queue: &str,
+    ) -> Result<Vec<String>, Failure> {
+        let working = self.workers_in_lane(lane)?;
+        lane.read(|ctx| {
+            working
+                .into_iter()
+                .filter(|key| Start::queue_of(ctx, key) == queue)
+                .collect()
+        })
+    }
+
     pub fn free(&self, ctx: &Ctx, queue: &str) -> Result<usize, Failure> {
         Ok(
             Rules::at_once(self.state_dir, queue)
                 .saturating_sub(self.workers_in(ctx, queue)?.len()),
         )
+    }
+
+    pub fn free_in(&self, lane: &impl CtxLane, queue: &str) -> Result<usize, Failure> {
+        Ok(Rules::at_once(self.state_dir, queue)
+            .saturating_sub(self.workers_in_queue_in(lane, queue)?.len()))
     }
 
     pub fn run(&self, ctx: &mut Ctx) -> Result<(), Failure> {

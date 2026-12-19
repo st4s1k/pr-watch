@@ -7500,9 +7500,13 @@ mod bundle_ports {
 
 mod writer_jobs {
     use super::code_shape::{code, is_ident, sources};
+    use super::planted::Planted;
+    use super::shape_base::{Cell, Keyed, Repo, Table};
+    use std::path::Path;
 
+    const FEATURES: &str = "crates/features/";
     const BACKEND: &str = "crates/features/backend/src/";
-    const CALLS_OUT: [&str; 12] = [
+    const CALLS_OUT: [&str; 27] = [
         "parts",
         "BackendParts",
         "AppRuntime",
@@ -7515,6 +7519,21 @@ mod writer_jobs {
         "host_or()",
         "git()",
         "Arc<dyn",
+        "Rebases",
+        "PushParts",
+        "ReviewParts",
+        "MergeParts",
+        "Fixes",
+        "Checkouts::",
+        "Launcher::",
+        "Sender::",
+        "End::",
+        "git.",
+        "host.",
+        "sessions.",
+        "programs.",
+        "notifier.",
+        "claude.",
     ];
     const WRITES: [&str; 4] = [
         ".write(",
@@ -7522,13 +7541,18 @@ mod writer_jobs {
         ".write_blocking(",
         ".write_blocking_quiet(",
     ];
-    const OPENERS: [&str; 4] = [
+    const OPENERS: [&str; 5] = [
         "store::open(",
         "Store::open_app(",
         "Store::open_cli(",
         "open_for(",
+        "open_private(",
     ];
-    const OWN_CONNECTIONS: [&str; 4] = ["checker.rs", "livework.rs", "presslane.rs", "writer.rs"];
+    const OWN_CONNECTIONS: [&str; 3] = ["checker.rs", "livework.rs", "writer.rs"];
+    const PRIVATE_OPENERS: [&str; 2] = [
+        "crates/features/chat/src/session.rs",
+        "crates/features/sessions/src/launch.rs",
+    ];
     const BRIDGES: [&str; 2] = ["lane.rs", "presslane.rs"];
 
     fn at_word(text: &str, at: usize, word: &str) -> bool {
@@ -7602,12 +7626,57 @@ mod writer_jobs {
             .collect()
     }
 
+    fn beside_call(text: &str) -> bool {
+        text.contains(".beside(") || text.contains("CtxLane::beside(") || named(text, "fn beside")
+    }
+
+    fn feature_opener_crate(path: &str) -> Option<String> {
+        let rest = path.strip_prefix(FEATURES)?;
+        let (crate_name, tail) = rest.split_once('/')?;
+        if crate_name == "backend" || PRIVATE_OPENERS.contains(&path) {
+            return None;
+        }
+        let is_test = path.contains("/tests/") || path.ends_with("/tests.rs");
+        let in_src =
+            tail.starts_with("src/") && Path::new(path).extension().is_some_and(|e| e == "rs");
+        (in_src && !is_test).then(|| crate_name.to_string())
+    }
+
+    fn openers_table(files: &[Keyed]) -> Table {
+        let mut table = Table::new();
+        for (crate_name, path, text) in files {
+            let blanked = code(text);
+            let mut places = Vec::new();
+            for (idx, line) in blanked.lines().enumerate() {
+                for opener in OPENERS {
+                    if line.contains(opener) {
+                        places.push(format!("{path}:{}", idx + 1));
+                    }
+                }
+            }
+            if places.is_empty() {
+                continue;
+            }
+            let cell = table
+                .entry(crate_name.clone())
+                .or_default()
+                .entry("openers")
+                .or_insert(Cell {
+                    count: 0,
+                    places: Vec::new(),
+                });
+            cell.count += places.len();
+            cell.places.extend(places);
+        }
+        table
+    }
+
     fn violations(files: &[(String, String, String)]) -> Vec<String> {
         let mut out = Vec::new();
         for (_, path, text) in files {
-            let Some(file) = path.strip_prefix(BACKEND) else {
+            if !path.starts_with(FEATURES) || !path.contains("/src/") {
                 continue;
-            };
+            }
             let blanked = code(text);
             for name in changes(&blanked) {
                 let held = ["struct", "impl"]
@@ -7627,15 +7696,20 @@ mod writer_jobs {
                     }
                 }
             }
-            if !BRIDGES.contains(&file) && named(&blanked, "LaneJob") {
-                out.push(format!(
-                    "{path}: hands the writer a closure through `LaneJob`"
-                ));
+            if beside_call(&blanked) {
+                out.push(format!("{path}: runs a `beside` DB connection"));
             }
-            if !OWN_CONNECTIONS.contains(&file) {
-                for opener in OPENERS {
-                    if blanked.contains(opener) {
-                        out.push(format!("{path}: opens a writing connection by `{opener}`"));
+            if let Some(file) = path.strip_prefix(BACKEND) {
+                if !BRIDGES.contains(&file) && named(&blanked, "LaneJob") {
+                    out.push(format!(
+                        "{path}: hands the writer a closure through `LaneJob`"
+                    ));
+                }
+                if !OWN_CONNECTIONS.contains(&file) {
+                    for opener in OPENERS {
+                        if blanked.contains(opener) {
+                            out.push(format!("{path}: opens a writing connection by `{opener}`"));
+                        }
                     }
                 }
             }
@@ -7650,6 +7724,23 @@ mod writer_jobs {
     }
 
     #[test]
+    fn feature_crate_openers_only_fall() {
+        let judged = Repo::here().judge_with(
+            Repo::handed().as_deref(),
+            feature_opener_crate,
+            openers_table,
+        );
+        eprintln!("opener guard: {}", judged.note);
+        assert!(
+            judged.red.is_empty(),
+            "{}\n{}\n{}",
+            judged.red.join("\n"),
+            super::code_shape::NOBODY,
+            judged.note
+        );
+    }
+
+    #[test]
     fn a_planted_job_that_calls_out_fails() {
         let planted = |file: &str, text: &str| {
             vec![(
@@ -7657,6 +7748,9 @@ mod writer_jobs {
                 format!("{BACKEND}{file}"),
                 text.to_string(),
             )]
+        };
+        let feature_planted = |crate_name: &str, path: &str, text: &str| {
+            vec![(crate_name.to_string(), path.to_string(), text.to_string())]
         };
         let cases = [
             planted(
@@ -7679,6 +7773,34 @@ mod writer_jobs {
                 "chips.rs",
                 "fn chips(rt: &AppRuntime) { let conn = store::open(&rt.state_dir.db()); }",
             ),
+            planted(
+                "presslane.rs",
+                "fn open(dir: &StateDir) { let _ = Checker::open_for(dir); }",
+            ),
+            planted(
+                "presslane.rs",
+                "fn open(dir: &StateDir) { Checker::open_private(dir).unwrap(); }",
+            ),
+            feature_planted(
+                "prw-rebase",
+                "crates/features/rebase/src/now.rs",
+                "fn press(lane: &impl CtxLane) { lane.write(move |ctx| Rebases::run(ctx)); }",
+            ),
+            feature_planted(
+                "prw-reviews",
+                "crates/features/reviews/src/start.rs",
+                "fn step(lane: &impl CtxLane) { lane.write(move |ctx| self.sessions.info(&id)); }",
+            ),
+            feature_planted(
+                "prw-rebase",
+                "crates/features/rebase/src/now.rs",
+                "fn press(lane: &impl CtxLane) { lane.beside(|ctx| run(ctx)); }",
+            ),
+            feature_planted(
+                "prw-pr",
+                "crates/features/pr/src/lane.rs",
+                "pub trait CtxLane { fn beside<T>(&self, job: impl FnOnce(&mut Ctx) -> T); }",
+            ),
         ];
         for case in &cases {
             let found = violations(case);
@@ -7692,10 +7814,39 @@ mod writer_jobs {
             "struct Keep { keys: KeyMap, now: i64 }\nimpl DbChange for Keep { type Answer = (); fn apply(self, db: &mut Db) { Memory::on(db).keep_keys(&self.keys, self.now) } }\nfn keep(rt: &AppRuntime) { rt.write_blocking(Keep { keys, now }); }",
         );
         assert_eq!(violations(&clean), Vec::<String>::new());
+        let clean_feature = feature_planted(
+            "prw-updates",
+            "crates/features/updates/src/appswap.rs",
+            "fn ok() { let _ = here::beside(); let beside = 1; }",
+        );
+        assert_eq!(violations(&clean_feature), Vec::<String>::new());
         let bridge = planted(
             "lane.rs",
             "fn write(&self, job: F) { self.0.write_blocking_quiet(LaneJob(job)) }",
         );
         assert_eq!(violations(&bridge), Vec::<String>::new());
+
+        let planted_repo = Planted::new();
+        planted_repo.write(
+            "crates/features/guard/src/week.rs",
+            "fn old() { let _ = store::open(&dir); }\n",
+        );
+        let base = planted_repo.commit("base");
+        planted_repo.main_is(&base);
+        planted_repo.write(
+            "crates/features/guard/src/week.rs",
+            "fn old() { let _ = store::open(&dir); }\nfn extra() { let _ = store::open(&dir); }\n",
+        );
+        planted_repo.commit("add opener");
+        let judged =
+            Repo::at(planted_repo.root()).judge_with(None, feature_opener_crate, openers_table);
+        assert!(
+            judged
+                .red
+                .iter()
+                .any(|line| line.contains("`guard` has 2 `openers`, base 1")),
+            "{:?}",
+            judged.red
+        );
     }
 }

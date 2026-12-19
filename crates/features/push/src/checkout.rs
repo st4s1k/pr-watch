@@ -7,6 +7,7 @@ use prw_types::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_pr::engine::Ctx;
+use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
@@ -49,6 +50,21 @@ impl<'a> Checkout<'a> {
             .find(|session| session.folder == place)
     }
 
+    fn map_checkout_err(why: prw_store::CheckoutsError) -> Error {
+        match why {
+            prw_store::CheckoutsError::Unsaved(_) => Error::Unsaved(why.to_string()),
+            why @ (prw_store::CheckoutsError::OwnerWorking(_)
+            | prw_store::CheckoutsError::NoCheckout(_)
+            | prw_store::CheckoutsError::NothingToKeep(_)
+            | prw_store::CheckoutsError::Clash(_)
+            | prw_store::CheckoutsError::NotRemoved { .. }
+            | prw_store::CheckoutsError::NotMade { .. }
+            | prw_store::CheckoutsError::InTheWay(_)
+            | prw_store::CheckoutsError::Lock(_)
+            | prw_store::CheckoutsError::Git(_)) => Error::Checkouts(why),
+        }
+    }
+
     pub fn ensure(
         &self,
         ctx: &Ctx,
@@ -69,18 +85,36 @@ impl<'a> Checkout<'a> {
         let live = Self::session_in(ctx, &place).is_some();
         self.checkouts()
             .ensure(repo, pr, &picture.branch, picture.head.as_ref(), live)
-            .map_err(|why| match why {
-                prw_store::CheckoutsError::Unsaved(_) => Error::Unsaved(why.to_string()),
-                why @ (prw_store::CheckoutsError::OwnerWorking(_)
-                | prw_store::CheckoutsError::NoCheckout(_)
-                | prw_store::CheckoutsError::NothingToKeep(_)
-                | prw_store::CheckoutsError::Clash(_)
-                | prw_store::CheckoutsError::NotRemoved { .. }
-                | prw_store::CheckoutsError::NotMade { .. }
-                | prw_store::CheckoutsError::InTheWay(_)
-                | prw_store::CheckoutsError::Lock(_)
-                | prw_store::CheckoutsError::Git(_)) => Error::Checkouts(why),
+            .map_err(Self::map_checkout_err)
+    }
+
+    pub fn ensure_in(
+        &self,
+        lane: &impl CtxLane,
+        repo: &Repo,
+        pr: &PrKey,
+        picture: &Picture,
+    ) -> Result<PathBuf, Error> {
+        let key = pr.to_string();
+        let stopped = lane
+            .read(|ctx| {
+                PullRequest::read(ctx, &key)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|one| one.is_stopped())
             })
+            .map_err(Error::from)?;
+        if stopped {
+            return Err(Error::Refused("stopped by you".into()));
+        }
+        let place = self.state_dir.pr_worktree(pr);
+        Stopped::at(&place, self.git).give_up_in(lane, &key);
+        let live = lane
+            .read(|ctx| Self::session_in(ctx, &place).is_some())
+            .map_err(Error::from)?;
+        self.checkouts()
+            .ensure(repo, pr, &picture.branch, picture.head.as_ref(), live)
+            .map_err(Self::map_checkout_err)
     }
 
     pub fn run(&self, ctx: &Ctx, pr: &PrKey) -> Result<PathBuf, Failure> {

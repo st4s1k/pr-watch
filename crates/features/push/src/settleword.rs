@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 
 use prw_core::log;
 use prw_core::session::Kind;
+use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_sessions::tell::Tell;
@@ -58,6 +59,7 @@ pub struct SettleWord<'a> {
 }
 
 impl SettleWord<'_> {
+    #[cfg(test)]
     pub fn after_push(&self, conn: &Db, key: &str, head: &str, ids: &[String]) {
         let Ok(named) = key.parse::<PrKey>() else {
             return;
@@ -65,6 +67,88 @@ impl SettleWord<'_> {
         if let Err(why) = self.say(conn, &named, head, ids) {
             log::action(&format!("{key}: no session was told of the push: {why}"));
         }
+    }
+
+    pub fn after_push_in(&self, lane: &impl CtxLane, key: &str, head: &str, ids: &[String]) {
+        let Ok(named) = key.parse::<PrKey>() else {
+            return;
+        };
+        if let Err(why) = self.say_in(lane, &named, head, ids) {
+            log::action(&format!("{key}: no session was told of the push: {why}"));
+        }
+    }
+
+    fn say_in(
+        &self,
+        lane: &impl CtxLane,
+        named: &PrKey,
+        head: &str,
+        ids: &[String],
+    ) -> Result<(), Error> {
+        enum DeliveryTarget {
+            Tell(Record),
+            Reopen(Record),
+        }
+        let key_s = named.to_string();
+        let prepared = lane
+            .write(move |ctx| {
+                let holder = Tell::holder(ctx.conn, &key_s);
+                let fallback = if holder.is_none() {
+                    Record::last_of_pr(ctx.conn, &key_s, Kind::Fix)?
+                } else {
+                    None
+                };
+                let claimed = Self::claim(ctx.conn, &key_s)?;
+                if holder.is_none() && claimed.is_empty() {
+                    return Ok::<_, Error>(None);
+                }
+                let target = match (holder, fallback) {
+                    (Some(session), _) => DeliveryTarget::Tell(session),
+                    (None, Some(session)) => DeliveryTarget::Reopen(session),
+                    (None, None) => {
+                        Self::unclaim(ctx.conn, &key_s, &claimed)?;
+                        return Err(Error::Refused("it has no fix session".into()));
+                    }
+                };
+                let pending = Self::pending(ctx.conn, &key_s);
+                Ok(Some((target, claimed, pending)))
+            })
+            .map_err(|why| Error::Stored(why.line))??;
+        let Some((target, claimed, pending)) = prepared else {
+            return Ok(());
+        };
+        let open: Vec<&str> = claimed.iter().map(|one| one.thread.as_str()).collect();
+        let text = Self::text(named, head, ids, &open, &pending);
+        let held = format!("{head}\n{}", ids.join(","));
+        let said = match target {
+            DeliveryTarget::Tell(session) => self.hears.tell(&session, &text),
+            DeliveryTarget::Reopen(session) => {
+                self.hears.reopen(&session, &text).map(|()| Sent::Typed)
+            }
+        };
+        let (typed, not_now, err) = match said {
+            Ok(Sent::Typed) => (true, false, None),
+            Ok(Sent::NotNow(_)) => (false, true, None),
+            Err(why) => (false, false, Some(why)),
+        };
+        let (key_s, held_s) = (named.to_string(), held);
+        lane.write(move |ctx| {
+            if !typed {
+                Self::unclaim(ctx.conn, &key_s, &claimed)?;
+            }
+            let notes = keep::Keep::on(ctx.conn);
+            if typed {
+                notes.note_del(HELD, &key_s)?;
+            } else if not_now {
+                notes.note_put(HELD, &key_s, &held_s)?;
+            }
+            Ok::<_, Error>(())
+        })
+        .map_err(|why| Error::Stored(why.line))??;
+        if let Some(why) = err {
+            return Err(why);
+        }
+        Ok(())
     }
 
     pub fn after_replies(&self, conn: &Db, key: &str) {

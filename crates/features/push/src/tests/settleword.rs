@@ -214,3 +214,60 @@ fn a_reopen_that_finds_the_session_runs_already_unclaims_its_threads() {
     assert!(reopened[0].1.contains("thread-one"));
     assert!(reopened[0].1.contains("thread-two"));
 }
+
+#[test]
+fn after_push_in_with_no_fix_session_leaves_threads_unclaimed() {
+    let mut world = World::new("settle-no-fix");
+    let threads = ["thread-one", "thread-two"]
+        .iter()
+        .map(|id| Thread {
+            id: (*id).into(),
+            ..Thread::default()
+        })
+        .collect();
+    world.pr(
+        KEY,
+        Pr::WaitsForApproval,
+        Picture {
+            threads,
+            ..picture("pushed")
+        },
+    );
+    post(&world, "thread-one");
+    post(&world, "thread-two");
+    let heard = Heard::default();
+    {
+        let mut ctx = world.ctx(crate::pushworld::NOW);
+        SettleWord { hears: &heard }.after_push_in(
+            &prw_pr::lane::DirectCtx::on(&mut ctx),
+            KEY,
+            "pushed",
+            &[],
+        );
+    }
+    assert!(heard.reopened.borrow().is_empty());
+    assert!(keep::Keep::on(&world.conn)
+        .note_get(TOLD, &format!("{KEY}/thread-one"))
+        .unwrap()
+        .is_none());
+    assert!(keep::Keep::on(&world.conn)
+        .note_get(TOLD, &format!("{KEY}/thread-two"))
+        .unwrap()
+        .is_none());
+
+    world.session("fix-1", Kind::Fix);
+    world.end("fix-1");
+    {
+        let mut ctx = world.ctx(crate::pushworld::NOW);
+        SettleWord { hears: &heard }.after_push_in(
+            &prw_pr::lane::DirectCtx::on(&mut ctx),
+            KEY,
+            "pushed",
+            &[],
+        );
+    }
+    let reopened = heard.reopened.borrow();
+    assert_eq!(reopened.len(), 1);
+    assert!(reopened[0].1.contains("thread-one"));
+    assert!(reopened[0].1.contains("thread-two"));
+}

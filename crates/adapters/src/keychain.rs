@@ -1,14 +1,29 @@
+use std::collections::HashMap;
 use std::fmt::Write;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use prw_core::process::Failed;
+use prw_types::clock;
 
 const SERVICE: &str = "pr-watch-github";
 const LIMIT: Duration = Duration::from_secs(15);
 
+struct Kept {
+    at: i64,
+    token: String,
+}
+
+fn kept() -> &'static Mutex<HashMap<String, Kept>> {
+    static KEPT: OnceLock<Mutex<HashMap<String, Kept>>> = OnceLock::new();
+    KEPT.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
 pub struct Keychain;
 
 impl Keychain {
+    pub const TTL: i64 = 60;
+
     fn account(host: &str) -> &str {
         if host.is_empty() {
             "github.com"
@@ -17,12 +32,48 @@ impl Keychain {
         }
     }
 
+    fn keep(account: &str, token: &str) {
+        let mut guard = kept()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if token.is_empty() {
+            guard.remove(account);
+        } else {
+            guard.insert(
+                account.to_string(),
+                Kept {
+                    at: clock::now(),
+                    token: token.to_string(),
+                },
+            );
+        }
+    }
+
+    fn fresh(account: &str) -> Option<String> {
+        let guard = kept()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        guard
+            .get(account)
+            .filter(|copy| clock::now() - copy.at < Self::TTL)
+            .map(|copy| copy.token.clone())
+    }
+
     pub fn get(host: &str) -> Option<String> {
-        item(Self::account(host)).filter(|token| !token.is_empty())
+        let account = Self::account(host);
+        if let Some(token) = Self::fresh(account) {
+            return Some(token);
+        }
+        let token = item(account).filter(|token| !token.is_empty())?;
+        Self::keep(account, &token);
+        Some(token)
     }
 
     pub fn put(host: &str, token: &str) -> Result<(), Failed> {
-        store(Self::account(host), token)
+        let account = Self::account(host);
+        store(account, token)?;
+        Self::keep(account, token);
+        Ok(())
     }
 }
 

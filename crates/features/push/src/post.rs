@@ -4,6 +4,7 @@ use prw_core::githost::Wrote;
 use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::named::Comment;
 use prw_pr::picture::Thread;
 use prw_pr::readers::Readers;
@@ -63,15 +64,11 @@ impl<'a> Post<'a> {
         self.resolve_login.then_some(self.host)
     }
 
-    pub(crate) fn signed(&self, ctx: &Ctx, repo: &Repo) -> Repo {
-        Self::noted(ctx, self.resolved(repo))
-    }
-
     pub fn resolved(&self, repo: &Repo) -> Repo {
         Settings::resolve_login(repo.clone(), self.account())
     }
 
-    fn noted(ctx: &Ctx, mut repo: Repo) -> Repo {
+    pub(crate) fn noted(ctx: &Ctx, mut repo: Repo) -> Repo {
         if repo.me.is_none() {
             repo.me = keep::Keep::on(ctx.conn)
                 .note_get("github_login", repo.host_or_default())
@@ -83,17 +80,32 @@ impl<'a> Post<'a> {
     }
 
     pub fn one(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Sent {
-        self.claimed(ctx, repo, key, reply)
+        self.one_in(&DirectCtx::on(ctx), repo, key, reply)
+    }
+
+    pub fn one_in(&self, lane: &impl CtxLane, repo: &Repo, key: &str, reply: &Reply) -> Sent {
+        self.claimed_in(lane, repo, key, reply)
             .unwrap_or_else(|why| Sent::Failed(why.to_string()))
     }
 
-    fn claimed(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
-        let claimed = match Self::claim(ctx, self.resolved(repo), key, reply)? {
-            Ok(claimed) => claimed,
-            Err(sent) => return Ok(sent),
-        };
+    fn claimed_in(
+        &self,
+        lane: &impl CtxLane,
+        repo: &Repo,
+        key: &str,
+        reply: &Reply,
+    ) -> Result<Sent, Error> {
+        let resolved = self.resolved(repo);
+        let (key_s, reply_c) = (key.to_string(), reply.clone());
+        let claimed =
+            match lane.write(move |ctx| Self::claim(ctx, resolved, &key_s, &reply_c))?? {
+                Ok(claimed) => claimed,
+                Err(sent) => return Ok(sent),
+            };
+        let before = claimed.before;
         let delivered = self.deliver(&claimed, reply);
-        Self::settle(ctx, key, reply, claimed.before, delivered)
+        let (key_s, reply_c) = (key.to_string(), reply.clone());
+        lane.write(move |ctx| Self::settle(ctx, &key_s, &reply_c, before, delivered))?
     }
 
     pub fn claim(
@@ -259,13 +271,17 @@ impl<'a> Post<'a> {
     }
 
     pub fn due(&self, ctx: &mut Ctx, repo: &Repo, key: &str) -> usize {
-        let Ok(replies) = keep::Replies::on(ctx.conn).due(key) else {
+        self.due_in(&DirectCtx::on(ctx), repo, key)
+    }
+
+    pub fn due_in(&self, lane: &impl CtxLane, repo: &Repo, key: &str) -> usize {
+        let Ok(Ok(replies)) = lane.read(|ctx| keep::Replies::on(ctx.conn).due(key)) else {
             return 0;
         };
         let mut posted = 0;
         for reply in replies {
             let thread = &reply.thread;
-            match self.one(ctx, repo, key, &reply) {
+            match self.one_in(lane, repo, key, &reply) {
                 Sent::Posted => {
                     posted += 1;
                     log::action(&format!("{key}: replied in {thread}"));

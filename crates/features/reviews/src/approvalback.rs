@@ -1,6 +1,7 @@
 use prw_core::githost::{GitHost, HostReview, Thread, Wrote};
 use prw_core::log::{self, OrLog};
 use prw_errors::Report;
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::commitsha::CommitSha;
@@ -86,12 +87,6 @@ impl ApprovalBack {
         Note::write(conn, DUE, key, self)
     }
 
-    fn gone(conn: &mut Db, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
-        keep::Keep::on(conn).note_del(DUE, key)?;
-        prw_errors::Record::recovered(state_dir, &Self::source(key));
-        Ok(())
-    }
-
     pub(crate) fn settle(
         conn: &mut Db,
         state_dir: &StateDir,
@@ -99,31 +94,53 @@ impl ApprovalBack {
         repo: &Repo,
         pr: &PrKey,
     ) -> Tried {
-        let key = &pr.to_string();
-        let due = match Self::due(conn, key) {
-            Ok(Some(due)) => due,
-            Ok(None) => return Tried::Nothing,
-            Err(why) => return Tried::Due(why.line),
+        Self::settle_in(&Direct::on(conn), state_dir, host, repo, pr)
+    }
+
+    pub(crate) fn settle_in(
+        lane: &impl Lane,
+        state_dir: &StateDir,
+        host: &dyn GitHost,
+        repo: &Repo,
+        pr: &PrKey,
+    ) -> Tried {
+        let key = pr.to_string();
+        let due = match lane.read(|conn| Self::due(conn, &key)) {
+            Ok(Ok(Some(due))) => due,
+            Ok(Ok(None)) => return Tried::Nothing,
+            Ok(Err(why)) => return Tried::Due(why.line),
+            Err(why) => return Tried::Due(why.to_string()),
         };
-        let tried = due.tried(conn, host, repo, pr);
-        let kept = match &tried {
-            Tried::Back => {
-                Claim::drop_approval(conn, key, None).and_then(|()| Claim::offer(conn, key, None))
-            }
-            Tried::Kept => Claim::drop_approval(conn, key, Some(&due.head)),
-            Tried::Nothing => Ok(()),
-            Tried::Due(why) | Tried::Refused(why) => {
+        let tried = due.tried_in(lane, host, repo, pr);
+        if matches!(&tried, Tried::Due(_) | Tried::Refused(_)) {
+            if let Tried::Due(why) | Tried::Refused(why) = &tried {
                 log::action(&format!("{key}: approval not put back yet: {why}"));
-                return tried;
             }
-        };
-        kept.and_then(|()| Self::gone(conn, state_dir, key))
-            .or_log("settle the dropped approval");
+            return tried;
+        }
+        let (key_s, due_head, tried_c) = (key.clone(), due.head.clone(), tried.clone());
+        let kept = lane.write(move |conn| -> Result<(), Failure> {
+            match &tried_c {
+                Tried::Back => {
+                    Claim::drop_approval(conn, &key_s, None)?;
+                    Claim::offer(conn, &key_s, None)?;
+                }
+                Tried::Kept => Claim::drop_approval(conn, &key_s, Some(&due_head))?,
+                Tried::Nothing => {}
+                Tried::Due(_) | Tried::Refused(_) => return Ok(()),
+            }
+            keep::Keep::on(conn).note_del(DUE, &key_s)
+        });
+        match kept {
+            Ok(Ok(())) => prw_errors::Record::recovered(state_dir, &Self::source(&key)),
+            Ok(Err(why)) => Err::<(), _>(why).or_log("settle the dropped approval"),
+            Err(why) => Err::<(), _>(why).or_log("settle the dropped approval"),
+        }
         tried
     }
 
-    fn tried(&self, conn: &Db, host: &dyn GitHost, repo: &Repo, pr: &PrKey) -> Tried {
-        let head = match self.ruled(conn, host, repo, pr) {
+    fn tried_in(&self, lane: &impl Lane, host: &dyn GitHost, repo: &Repo, pr: &PrKey) -> Tried {
+        let head = match self.ruled_in(lane, host, repo, pr) {
             Ok(head) => head,
             Err(tried) => return tried,
         };
@@ -140,9 +157,9 @@ impl ApprovalBack {
         }
     }
 
-    fn ruled(
+    fn ruled_in(
         &self,
-        conn: &Db,
+        lane: &impl Lane,
         host: &dyn GitHost,
         repo: &Repo,
         pr: &PrKey,
@@ -165,13 +182,15 @@ impl ApprovalBack {
             .reviews(repo, pr.number())
             .map_err(|why| not_read("the reviews", &why))?;
         self.walk(&reviews, me)?;
-        if self.findings_stand(conn, host, repo, pr, me)? {
+        if self.findings_stand_in(lane, host, repo, pr, me)? {
             return Err(Tried::Kept);
         }
-        if Lock::get(conn, &pr.to_string())
-            .map_err(|why| not_read("the lock", &why.line))?
-            .is_some()
-        {
+        let key_s = pr.to_string();
+        let locked = lane
+            .read(|conn| Lock::get(conn, &key_s))
+            .map_err(|why| not_read("the lock", &why))?
+            .map_err(|why| not_read("the lock", &why.line))?;
+        if locked.is_some() {
             return Err(Tried::Due("a review is running on it".into()));
         }
         Ok(facts.head)
@@ -213,9 +232,9 @@ impl ApprovalBack {
         Err(Tried::Nothing)
     }
 
-    fn findings_stand(
+    fn findings_stand_in(
         &self,
-        conn: &Db,
+        lane: &impl Lane,
         host: &dyn GitHost,
         repo: &Repo,
         pr: &PrKey,
@@ -225,7 +244,11 @@ impl ApprovalBack {
             return Ok(true);
         }
         let finished = self.verdict == "comment";
-        let dropped = Claim::dropped(conn, &pr.to_string()).map_err(|why| Tried::Due(why.line))?;
+        let key_s = pr.to_string();
+        let dropped = lane
+            .read(|conn| Claim::dropped(conn, &key_s))
+            .map_err(|why| Tried::Due(why.to_string()))?
+            .map_err(|why| Tried::Due(why.line))?;
         if !finished && dropped.as_deref() == Some(self.head.as_str()) {
             return Ok(true);
         }

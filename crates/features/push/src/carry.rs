@@ -6,6 +6,7 @@ use prw_core::githost::GitHost;
 use prw_core::log::{self, OrLog};
 use prw_pr::engine::{Ctx, PrivateHead, CARRIED};
 use prw_pr::items::PrItem;
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::pictures::Pictures;
 use prw_pr::rangediff::{Compared, Span};
 use prw_store::check::Round;
@@ -43,43 +44,74 @@ impl Carry<'_> {
     }
 
     pub fn review(&self, ctx: &mut Ctx, compared: &Compared) -> Result<bool, Failure> {
+        self.review_in(&DirectCtx::on(ctx), compared)
+    }
+
+    pub fn review_in(&self, lane: &impl CtxLane, compared: &Compared) -> Result<bool, Failure> {
         let (key, old, new) = (self.key, self.old.head, self.new.head);
-        if compared.same != Some(true) || PrivateHead::get(ctx.conn, key)?.as_deref() != Some(old) {
+        if compared.same != Some(true) {
             return Ok(false);
         }
+        let found: Option<Vec<(String, serde_json::Value)>> = lane.read(|ctx| {
+            if PrivateHead::get(ctx.conn, key)?.as_deref() != Some(old) {
+                return Ok::<_, Failure>(None);
+            }
+            let mut details = Vec::new();
+            for (item, kind) in keep::Keep::on(ctx.conn).items_of(key)? {
+                if kind != "finding" {
+                    continue;
+                }
+                if let Some(detail) = PrItem::of(key, &item)
+                    .detail(ctx.conn)?
+                    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                {
+                    details.push((item, detail));
+                }
+            }
+            Ok(Some(details))
+        })??;
+        let Some(details) = found else {
+            return Ok(false);
+        };
         let map = LineMap {
             git: self.git,
             folder: self.folder,
             old,
             new,
         };
-        for (item, kind) in keep::Keep::on(ctx.conn).items_of(key)? {
-            if kind != "finding" {
-                continue;
+        let updates: Vec<(String, String)> = details
+            .into_iter()
+            .filter_map(|(item, mut found)| {
+                let file = found["file"].as_str().unwrap_or_default().to_string();
+                let line = found["line"].as_u64().and_then(|l| u32::try_from(l).ok());
+                if let (false, Some(line)) = (file.is_empty(), line) {
+                    found["line"] = map.moved(&file, line).into();
+                    Some((item, found.to_string()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let (key_s, old_s, new_s) = (key.to_string(), old.to_string(), new.to_string());
+        let carried =
+            json!({"from": old, "to": new, "base": self.base, "main": self.new.base}).to_string();
+        let moved = lane.write(move |ctx| {
+            if PrivateHead::get(ctx.conn, &key_s)?.as_deref() != Some(old_s.as_str()) {
+                return Ok::<_, Failure>(false);
             }
-            let pr_item = PrItem::of(key, &item);
-            let Some(mut found) = pr_item
-                .detail(ctx.conn)?
-                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-            else {
-                continue;
-            };
-            let (file, line) = (
-                found["file"].as_str().unwrap_or_default().to_string(),
-                found["line"].as_u64().and_then(|l| u32::try_from(l).ok()),
-            );
-            if let (false, Some(line)) = (file.is_empty(), line) {
-                found["line"] = map.moved(&file, line).into();
-                pr_item.set_detail(ctx.conn, &found.to_string())?;
+            for (item, text) in &updates {
+                PrItem::of(&key_s, item).set_detail(ctx.conn, text)?;
             }
+            PrivateHead::set(ctx.conn, &key_s, &new_s)?;
+            keep::Keep::on(ctx.conn).note_put(CARRIED, &key_s, &carried)?;
+            Ok(true)
+        })??;
+        if moved {
+            log::action(&format!(
+                "{key}: no patch changed: its private review moved to the new head"
+            ));
         }
-        PrivateHead::set(ctx.conn, key, new)?;
-        let carried = json!({"from": old, "to": new, "base": self.base, "main": self.new.base});
-        keep::Keep::on(ctx.conn).note_put(CARRIED, key, &carried.to_string())?;
-        log::action(&format!(
-            "{key}: no patch changed: its private review moved to the new head"
-        ));
-        Ok(true)
+        Ok(moved)
     }
 
     pub fn run(round: &mut Round, git: Option<&dyn Git>, branches: Option<&dyn GitHost>) {
@@ -138,8 +170,8 @@ impl Carry<'_> {
         }
     }
 
-    pub(crate) fn after_push(
-        ctx: &mut Ctx,
+    pub(crate) fn after_push_in(
+        lane: &impl CtxLane,
         git: &dyn Git,
         folder: &Path,
         key: &str,
@@ -149,10 +181,10 @@ impl Carry<'_> {
         if base.is_empty() || new.is_empty() {
             return;
         }
-        let old = match Self::due(ctx, key, new) {
-            Ok(Some(old)) => old,
-            Ok(None) => return,
-            Err(why) => {
+        let old = match lane.read(|ctx| Self::due(ctx, key, new)) {
+            Ok(Ok(Some(old))) => old,
+            Ok(Ok(None)) => return,
+            Ok(Err(why)) | Err(why) => {
                 log::action(&why.line);
                 return;
             }
@@ -163,7 +195,7 @@ impl Carry<'_> {
             old: &old,
             new,
         };
-        if let Err(why) = Self::check_in(ctx, git, folder, &heads) {
+        if let Err(why) = Self::check_on(lane, git, folder, &heads) {
             log::action(&format!("{key}: no carry of its private review: {why}"));
         }
     }
@@ -192,23 +224,23 @@ impl Carry<'_> {
         let clone = checkouts
             .clone_fetch(repo, &[heads.base])
             .and_then(|_| checkouts.clone_fetch_pr(repo, number))?;
-        Self::check_in(ctx, git, &clone, heads)
+        Self::check_on(&DirectCtx::on(ctx), git, &clone, heads)
     }
 
-    fn check_in(
-        ctx: &mut Ctx,
+    fn check_on(
+        lane: &impl CtxLane,
         git: &dyn Git,
         folder: &Path,
         heads: &Heads<'_>,
     ) -> Result<(), Error> {
-        let (key, new) = (heads.key, heads.new);
-        let carried = Self::compare_in(ctx, git, folder, heads);
-        keep::Keep::on(ctx.conn).note_put(CARRY_TRIED, key, new)?;
+        let (key_s, new_s) = (heads.key.to_string(), heads.new.to_string());
+        let carried = Self::compare_on(lane, git, folder, heads);
+        lane.write(move |ctx| keep::Keep::on(ctx.conn).note_put(CARRY_TRIED, &key_s, &new_s))??;
         carried
     }
 
-    fn compare_in(
-        ctx: &mut Ctx,
+    fn compare_on(
+        lane: &impl CtxLane,
         git: &dyn Git,
         folder: &Path,
         heads: &Heads<'_>,
@@ -251,7 +283,7 @@ impl Carry<'_> {
             },
         };
         let compared = carry.compared();
-        carry.review(ctx, &compared)?;
+        carry.review_in(lane, &compared)?;
         Ok(())
     }
 }

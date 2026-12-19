@@ -11,7 +11,6 @@ use prw_core::githost::{
     PrBatch, PrState, RepoDocument, ReviewEvent, RunFilter, RunJob, SignInRefused, Standing,
     Summary, Thread, ThreadTalk, Unread, VisibleRepo, WorkflowRun, Wrote,
 };
-use prw_core::hosterror::says_gone;
 use prw_core::process::Failed;
 use prw_core::reach::Reach;
 use prw_core::releasefeed::ReleaseFeed;
@@ -822,7 +821,9 @@ impl GitHost for GithubApi {
     fn delete_comment(&self, repo: &Repo, id: &str) -> Wrote {
         let path = format!("repos/{}/issues/comments/{id}", repo.repo);
         match self.write_rest(repo, "DELETE", &path, None) {
-            Wrote::Refused(why) if says_gone(&why.0) => Wrote::Already,
+            Wrote::Refused(why) if matches!(Error::from_line(why.0.clone()), Error::Gone(_)) => {
+                Wrote::Already
+            }
             other => other,
         }
     }

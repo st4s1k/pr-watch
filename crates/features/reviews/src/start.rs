@@ -8,8 +8,10 @@ use prw_types::settings::Repo;
 use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PASS};
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
+use prw_sessions::lane::OfCtx;
 use prw_sessions::launch::Started;
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
@@ -102,9 +104,42 @@ struct RoundHolds {
     other_ready: bool,
 }
 
+struct UsageOfCtx<'l, L: CtxLane>(&'l L);
+
+#[derive(Clone, Copy)]
+struct OtherCheck<'a> {
+    settings: &'a Settings,
+    cli: prw_core::cli::Cli,
+    now: i64,
+    passes: &'a [prw_usage::Pass],
+}
+
+#[derive(Clone, Copy)]
+struct StartTarget<'a> {
+    pr_key: &'a PrKey,
+    picture: &'a Picture,
+    words: &'a str,
+    pass: Pass,
+    short: Option<&'static crate::short::Kind>,
+    resuming: bool,
+    by_hand: bool,
+}
+
+impl<L: CtxLane> prw_usage::lane::UsageLane for UsageOfCtx<'_, L> {
+    fn read<T>(&self, job: impl FnOnce(&prw_store::store::Db) -> T) -> Result<T, Failure> {
+        self.0.read(|ctx| job(ctx.conn))
+    }
+
+    fn write<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut prw_store::store::Db) -> T + Send + 'static,
+    ) -> Result<T, Failure> {
+        self.0.write(move |ctx| job(ctx.conn))
+    }
+}
+
 impl RoundHolds {
-    fn of(start: &Start<'_>, ctx: &mut Ctx, rules: &Rules) -> Result<Self, Failure> {
-        let now = ctx.now;
+    fn of_in(start: &Start<'_>, lane: &impl CtxLane, rules: &Rules) -> Result<Self, Failure> {
         let state_dir = start.parts.state_dir;
         let settings = Settings::of(state_dir);
         let pick = prw_core::cli::pick::Pick::for_state(state_dir, &settings, Kind::Review);
@@ -114,8 +149,12 @@ impl RoundHolds {
         } else {
             pick.model
         };
-        let passes = prw_sessions::usage::SessionUsage::passes(ctx.conn)?;
-        let plan_reset = PlanLimit::until(ctx.conn, cli, now)?;
+        let (now, passes, plan_reset) = lane.read(|ctx| {
+            let now = ctx.now;
+            let passes = prw_sessions::usage::SessionUsage::passes(ctx.conn)?;
+            let plan_reset = PlanLimit::until(ctx.conn, cli, now)?;
+            Ok::<_, Failure>((now, passes, plan_reset))
+        })??;
         let local_usage = cli.provider().info().has_local_usage_hold();
         let agy_reset = if plan_reset.is_none() && !local_usage {
             prw_sessions::handover::Handover::agy_out_until(state_dir, &model, now)
@@ -123,6 +162,7 @@ impl RoundHolds {
             None
         };
         let source = prw_usage::agy::SourceId::of_model(cli, &model);
+        let usage = UsageOfCtx(lane);
         let usage_held = prw_usage::hold::Hold::new(
             state_dir,
             start.parts.claude,
@@ -130,16 +170,25 @@ impl RoundHolds {
             &prw_errors::ErrorLog,
         )
         .with_agy(&prw_usage::answer::RealAgyUsage)
-        .check_for(ctx.conn, source, "review", now, &passes)?
+        .check_for_in(&usage, source, "review", now, &passes)?
         .map(|held| (held.until, held.limit.into()));
         let needs_other = plan_reset.is_some() || agy_reset.is_some() || usage_held.is_some();
         let other_ready = if needs_other {
-            Self::other_ready(start, ctx, &settings, cli, &passes)?
+            Self::other_ready_in(
+                start,
+                lane,
+                &OtherCheck {
+                    settings: &settings,
+                    cli,
+                    now,
+                    passes: &passes,
+                },
+            )?
         } else {
             false
         };
         let day_started = if rules.max_per_day.is_some() {
-            Some(Day::started(ctx.conn, now)?)
+            Some(lane.read(|ctx| Day::started(ctx.conn, now))??)
         } else {
             None
         };
@@ -153,6 +202,7 @@ impl RoundHolds {
         })
     }
 
+    #[cfg(test)]
     fn other_ready(
         start: &Start<'_>,
         ctx: &mut Ctx,
@@ -160,6 +210,30 @@ impl RoundHolds {
         cli: prw_core::cli::Cli,
         passes: &[prw_usage::Pass],
     ) -> Result<bool, Failure> {
+        let now = ctx.now;
+        Self::other_ready_in(
+            start,
+            &DirectCtx::on(ctx),
+            &OtherCheck {
+                settings,
+                cli,
+                now,
+                passes,
+            },
+        )
+    }
+
+    fn other_ready_in(
+        start: &Start<'_>,
+        lane: &impl CtxLane,
+        check: &OtherCheck<'_>,
+    ) -> Result<bool, Failure> {
+        let &OtherCheck {
+            settings,
+            cli,
+            now,
+            passes,
+        } = check;
         if !prw_core::cli::Cli::usage_fallback(settings) {
             return Ok(false);
         }
@@ -170,11 +244,15 @@ impl RoundHolds {
         {
             return Ok(false);
         }
-        if PlanLimit::until(ctx.conn, other, ctx.now)?.is_some() {
+        if lane
+            .read(|ctx| PlanLimit::until(ctx.conn, other, now))??
+            .is_some()
+        {
             return Ok(false);
         }
         let other_model = settings.model_of(other, "full").0;
         let other_source = prw_usage::agy::SourceId::of_model(other, &other_model);
+        let usage = UsageOfCtx(lane);
         if prw_usage::hold::Hold::new(
             start.parts.state_dir,
             start.parts.claude,
@@ -182,7 +260,7 @@ impl RoundHolds {
             &prw_errors::ErrorLog,
         )
         .with_agy(&prw_usage::answer::RealAgyUsage)
-        .peek_for(ctx.conn, other_source, "review", ctx.now, passes)?
+        .peek_for_in(&usage, other_source, "review", now, passes)?
         .is_some()
         {
             return Ok(false);
@@ -191,7 +269,7 @@ impl RoundHolds {
             && prw_sessions::handover::Handover::agy_out_until(
                 start.parts.state_dir,
                 &other_model,
-                ctx.now,
+                now,
             )
             .is_some()
         {
@@ -333,7 +411,7 @@ impl<'a> Start<'a> {
         rules: &Rules,
         entry: &Entry,
     ) -> Result<Vec<Hold>, Failure> {
-        Ok(RoundHolds::of(self, ctx, rules)?.for_entry(rules, entry))
+        Ok(RoundHolds::of_in(self, &DirectCtx::on(ctx), rules)?.for_entry(rules, entry))
     }
 
     pub fn running(ctx: &Ctx) -> Result<Vec<String>, Failure> {
@@ -374,28 +452,49 @@ impl<'a> Start<'a> {
     }
 
     pub fn begin(&self, ctx: &mut Ctx, key: &str) -> Result<Option<String>, Error> {
-        self.begin_as(ctx, key, false)
+        self.begin_as_in(&DirectCtx::on(ctx), key, false)
     }
 
     pub fn begin_resuming(&self, ctx: &mut Ctx, key: &str) -> Result<Option<String>, Error> {
-        self.begin_as(ctx, key, true)
+        self.begin_as_in(&DirectCtx::on(ctx), key, true)
     }
 
-    fn begin_as(&self, ctx: &mut Ctx, key: &str, resuming: bool) -> Result<Option<String>, Error> {
+    pub(crate) fn begin_in(&self, lane: &impl CtxLane, key: &str) -> Result<Option<String>, Error> {
+        self.begin_as_in(lane, key, false)
+    }
+
+    pub(crate) fn begin_resuming_in(
+        &self,
+        lane: &impl CtxLane,
+        key: &str,
+    ) -> Result<Option<String>, Error> {
+        self.begin_as_in(lane, key, true)
+    }
+
+    fn begin_as_in(
+        &self,
+        lane: &impl CtxLane,
+        key: &str,
+        resuming: bool,
+    ) -> Result<Option<String>, Error> {
         let state_dir = self.parts.state_dir;
         let pr_key = key.parse::<PrKey>()?;
         let repo = pr_key.repo();
-        let number = pr_key.number().to_string();
-        let picture = ctx.picture(key)?;
-        let by_hand =
-            resuming || Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
-        let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind);
-        if !by_hand && short.is_none() && !Act::by_itself(ctx, state_dir, key) {
-            Self::drop_pass(ctx, key)?;
+        let (picture, by_hand, short, by_itself, pass) = lane.read(|ctx| {
+            let picture = ctx.picture(key)?;
+            let by_hand =
+                resuming || Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
+            let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind);
+            let by_itself = by_hand || short.is_some() || Act::by_itself(ctx, state_dir, key);
+            let pass = Self::seen(ctx, key, &picture, by_hand, short.is_some())?.pass();
+            Ok::<_, Error>((picture, by_hand, short, by_itself, pass))
+        })??;
+        if !by_itself {
+            let key_s = key.to_string();
+            lane.write(move |ctx| Self::drop_pass(ctx, &key_s))??;
             return Ok(None);
         }
         let gh_repo = crate::checkspass::ChecksPass::gh_repo(state_dir, repo);
-        let pass = Self::seen(ctx, key, &picture, by_hand, short.is_some())?.pass();
         Job {
             kind: Kind::Review,
             repo,
@@ -405,7 +504,7 @@ impl<'a> Start<'a> {
         .ready(state_dir)
         .map_err(prw_sessions::Error::from)?;
         let (pre_locked, pass_info) = if !picture.mine && short.is_none() {
-            match self.pre_lock(ctx, key, &pr_key, pass, resuming, by_hand)? {
+            match self.pre_lock_in(lane, &pr_key, pass, resuming, by_hand)? {
                 PreLock::None => (None, None),
                 PreLock::Blocked => return Ok(None),
                 PreLock::Locked {
@@ -417,22 +516,56 @@ impl<'a> Start<'a> {
         } else {
             (None, None)
         };
-        let words = Self::input_words(
-            ctx,
-            key,
-            &InputWords {
+        let words = lane.read(|ctx| {
+            Self::input_words(
+                ctx,
+                key,
+                &InputWords {
+                    pr_key: &pr_key,
+                    picture: &picture,
+                    gh_repo: &gh_repo,
+                    short,
+                    resuming,
+                    by_hand,
+                    pass_info: pass_info.as_deref(),
+                },
+            )
+        })??;
+        self.finish_start_in(
+            lane,
+            &StartTarget {
                 pr_key: &pr_key,
                 picture: &picture,
-                gh_repo: &gh_repo,
+                words: &words,
+                pass,
                 short,
                 resuming,
                 by_hand,
-                pass_info: pass_info.as_deref(),
             },
-        )?;
+            pre_locked,
+        )
+    }
+
+    fn finish_start_in(
+        &self,
+        lane: &impl CtxLane,
+        target: &StartTarget<'_>,
+        pre_locked: Option<(Repo, String)>,
+    ) -> Result<Option<String>, Error> {
+        let &StartTarget {
+            pr_key,
+            picture,
+            words,
+            pass,
+            short,
+            resuming,
+            by_hand,
+        } = target;
+        let key = pr_key.to_string();
+        let number = pr_key.number().to_string();
         let job = Job {
             kind: Kind::Review,
-            repo,
+            repo: pr_key.repo(),
             pr: &number,
             ticket: picture
                 .ticket
@@ -440,24 +573,33 @@ impl<'a> Start<'a> {
                 .filter(|_| picture.mine)
                 .map_or("", prw_types::TicketKey::as_str),
             folder: None,
-            input: &words,
+            input: words,
             short: short.is_some(),
             pass,
             model: None,
         };
-        match self.launch_session(ctx, key, &job, resuming || picture.mine) {
+        match self.launch_session_in(lane, &key, &job, resuming || picture.mine) {
             Ok(Started::Started(id)) => {
-                if let Some((_, session_id)) = &pre_locked {
-                    if session_id != id.as_str() {
-                        SessionWords::rebind_start(ctx.conn, key, session_id, id.as_str())?;
+                let (key_s, id_c, mine) = (key, id.clone(), picture.mine);
+                let session_pre = pre_locked.map(|(_, s)| s);
+                lane.write(move |ctx| -> Result<(), Error> {
+                    if let Some(session_id) = session_pre {
+                        if session_id != id_c.as_str() {
+                            SessionWords::rebind_start(
+                                ctx.conn,
+                                &key_s,
+                                &session_id,
+                                id_c.as_str(),
+                            )?;
+                        }
                     }
-                }
-                Self::record_started(ctx, key, &id, picture.mine, by_hand, short)?;
+                    Self::record_started(ctx, &key_s, &id_c, mine, by_hand, short)
+                })??;
                 Ok(Some(id.to_string()))
             }
             Ok(Started::Has(id)) => {
                 if let Some((repo_cfg, session_id)) = &pre_locked {
-                    self.cancel_pre_lock(ctx, repo_cfg, &pr_key, session_id);
+                    self.cancel_pre_lock_in(lane, repo_cfg, pr_key, session_id);
                 }
                 prw_core::log::action(&format!(
                     "{key}: the review did not start: {id} holds {key}"
@@ -466,7 +608,7 @@ impl<'a> Start<'a> {
             }
             Err(why) => {
                 if let Some((repo_cfg, session_id)) = &pre_locked {
-                    self.cancel_pre_lock(ctx, repo_cfg, &pr_key, session_id);
+                    self.cancel_pre_lock_in(lane, repo_cfg, pr_key, session_id);
                 }
                 Err(why)
             }
@@ -481,10 +623,9 @@ impl<'a> Start<'a> {
         Ok(())
     }
 
-    fn pre_lock(
+    fn pre_lock_in(
         &self,
-        ctx: &mut Ctx,
-        key: &str,
+        lane: &impl CtxLane,
         pr_key: &PrKey,
         pass: Pass,
         resuming: bool,
@@ -493,6 +634,7 @@ impl<'a> Start<'a> {
         let Some(host) = self.parts.host else {
             return Ok(PreLock::None);
         };
+        let key = pr_key.to_string();
         let repo = pr_key.repo();
         let Some(repo_cfg) = pr_key.repo_name().and_then(|name| {
             Settings::of(self.parts.state_dir).repo_with_login(&name, self.parts.account())
@@ -504,17 +646,19 @@ impl<'a> Start<'a> {
             self.parts.sessions,
             self.parts.programs,
         )
-        .reap(ctx.conn)
+        .reap_in(&OfCtx(lane))
         .map_err(refused)?;
-        for older in Record::holding(
-            ctx.conn,
-            key,
-            &prw_sessions::SessionKey::Empty,
-            Kind::Review,
-        )
-        .map_err(refused)?
-        {
-            if !self.close().replace(ctx, key, older.id.as_str())? {
+        let holding = lane.read(|ctx| {
+            Record::holding(
+                ctx.conn,
+                &key,
+                &prw_sessions::SessionKey::Empty,
+                Kind::Review,
+            )
+            .map_err(refused)
+        })??;
+        for older in holding {
+            if !self.close().replace_in(lane, &key, older.id.as_str())? {
                 prw_core::log::action(&format!(
                     "{key}: the review did not start: {} holds {key}",
                     older.id
@@ -535,11 +679,12 @@ impl<'a> Start<'a> {
             model: None,
         }
         .name();
-        let session_id =
-            Record::next_id(ctx.conn, &base_id, key, Kind::Review, resuming).map_err(refused)?;
+        let session_id = lane.read(|ctx| {
+            Record::next_id(ctx.conn, &base_id, &key, Kind::Review, resuming).map_err(refused)
+        })??;
         let close = self.close();
-        let info = self.parts.session_words(host, &close).start_pass(
-            ctx,
+        let info = self.parts.session_words(host, &close).start_pass_in(
+            lane,
             &repo_cfg,
             pr_key,
             &session_id,
@@ -591,9 +736,9 @@ impl<'a> Start<'a> {
         ))
     }
 
-    fn launch_session(
+    fn launch_session_in(
         &self,
-        ctx: &mut Ctx,
+        lane: &impl CtxLane,
         key: &str,
         job: &Job<'_>,
         resuming: bool,
@@ -608,7 +753,7 @@ impl<'a> Start<'a> {
         };
         let mut started = go()?;
         if let Started::Has(older) = &started {
-            if self.close().replace(ctx, key, older.as_str())? {
+            if self.close().replace_in(lane, key, older.as_str())? {
                 started = go()?;
             }
         }
@@ -646,14 +791,14 @@ impl<'a> Start<'a> {
         Ok(())
     }
 
-    fn cancel_pre_lock(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) {
+    fn cancel_pre_lock_in(&self, lane: &impl CtxLane, repo: &Repo, pr: &PrKey, session: &str) {
         let Some(host) = self.parts.host else {
             return;
         };
         let close = self.close();
         self.parts
             .session_words(host, &close)
-            .cancel_start(ctx, repo, pr, session);
+            .cancel_start_in(lane, repo, pr, session);
     }
 
     fn waits_for_network(&self, ctx: &Ctx, key: &str) -> bool {
@@ -666,11 +811,27 @@ impl<'a> Start<'a> {
     }
 
     pub fn resume(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        let pass = ReviewPass::of(key);
-        pass.advance(ctx, PassEvent::Resume, Who::App)?;
-        Hold::clear(ctx.conn, key)?;
-        pass.resume_next(ctx, None)?;
-        self.go_on(ctx, key);
+        self.resume_in(&DirectCtx::on(ctx), key, None)
+    }
+
+    pub(crate) fn resume_in(
+        &self,
+        lane: &impl CtxLane,
+        key: &str,
+        version: Option<i64>,
+    ) -> Result<(), Failure> {
+        let key_s = key.to_string();
+        let host = lane.write(move |ctx| -> Result<Option<SessionId>, Failure> {
+            let pass = ReviewPass::of(&key_s);
+            if let Some(expected) = version {
+                pass.assert_version(ctx, expected)?;
+            }
+            pass.advance(ctx, PassEvent::Resume, Who::App)?;
+            Hold::clear(ctx.conn, &key_s)?;
+            pass.resume_next(ctx, None)?;
+            Ok(Self::host_of(ctx, &key_s))
+        })??;
+        self.go_on_host_in(lane, key, host);
         Ok(())
     }
 
@@ -684,23 +845,56 @@ impl<'a> Start<'a> {
         session.and_then(|session| session.host)
     }
 
-    fn go_on(&self, ctx: &Ctx, key: &str) {
-        let Some(host) = Self::host_of(ctx, key) else {
+    #[cfg(test)]
+    fn go_on(&self, ctx: &mut Ctx, key: &str) {
+        let host = Self::host_of(ctx, key);
+        self.go_on_host_in(&DirectCtx::on(ctx), key, host);
+    }
+
+    fn go_on_host_in(&self, lane: &impl CtxLane, key: &str, host: Option<SessionId>) {
+        let Some(host) = host else {
             return;
         };
         match Sender::new(self.parts.state_dir, self.parts.sessions).to_host(&host, GO_ON) {
-            Ok(Sent::NotNow(_)) => keep::Keep::on(ctx.conn)
-                .note_put(CONTINUE_HELD, key, GO_ON)
-                .or_log("held continue note"),
+            Ok(Sent::NotNow(_)) => {
+                let key_s = key.to_string();
+                lane.write(move |ctx| {
+                    keep::Keep::on(ctx.conn)
+                        .note_put(CONTINUE_HELD, &key_s, GO_ON)
+                        .or_log("held continue note");
+                })
+                .or_log("held continue note");
+            }
             sent => sent.or_log("tell review session"),
         }
     }
 
     pub fn escape(&self, ctx: &Ctx, key: &str) {
-        keep::Keep::on(ctx.conn)
-            .note_del(CONTINUE_HELD, key)
-            .or_log("held continue note");
-        if let Some(host) = Self::host_of(ctx, key) {
+        let host = {
+            keep::Keep::on(ctx.conn)
+                .note_del(CONTINUE_HELD, key)
+                .or_log("held continue note");
+            Self::host_of(ctx, key)
+        };
+        self.escape_host(host);
+    }
+
+    pub(crate) fn escape_in(&self, lane: &impl CtxLane, key: &str) {
+        let key_s = key.to_string();
+        let host = lane
+            .write(move |ctx| {
+                keep::Keep::on(ctx.conn)
+                    .note_del(CONTINUE_HELD, &key_s)
+                    .or_log("held continue note");
+                Self::host_of(ctx, &key_s)
+            })
+            .ok()
+            .flatten();
+        self.escape_host(host);
+    }
+
+    fn escape_host(&self, host: Option<SessionId>) {
+        if let Some(host) = host {
             self.parts
                 .sessions
                 .press(&host, b"\x1b")
@@ -708,56 +902,83 @@ impl<'a> Start<'a> {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn send_held(&self, ctx: &mut Ctx) {
-        for (key, _) in keep::Keep::on(ctx.conn)
-            .notes(CONTINUE_HELD)
-            .unwrap_or_default()
-        {
-            let running =
-                ReviewPass::of(&key).state(ctx).ok().flatten().as_deref() == Some("running");
-            let host = Self::host_of(ctx, &key).filter(|_| running);
+        self.send_held_in(&DirectCtx::on(ctx));
+    }
+
+    pub(crate) fn send_held_in(&self, lane: &impl CtxLane) {
+        let Ok(items) = lane.read(|ctx| {
+            keep::Keep::on(ctx.conn)
+                .notes(CONTINUE_HELD)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(key, _)| {
+                    let running = ReviewPass::of(&key).state(ctx).ok().flatten().as_deref()
+                        == Some("running");
+                    let host = Self::host_of(ctx, &key).filter(|_| running);
+                    (key, host)
+                })
+                .collect::<Vec<_>>()
+        }) else {
+            return;
+        };
+        let mut drop_keys = Vec::new();
+        let sender = Sender::new(self.parts.state_dir, self.parts.sessions);
+        for (key, host) in items {
             let Some(host) = host else {
-                keep::Keep::on(ctx.conn)
-                    .note_del(CONTINUE_HELD, &key)
-                    .or_log("held continue note");
+                drop_keys.push(key);
                 continue;
             };
-            let sent = Sender::new(self.parts.state_dir, self.parts.sessions).to_host(&host, GO_ON);
-            if matches!(sent, Ok(Sent::Typed)) {
-                keep::Keep::on(ctx.conn)
-                    .note_del(CONTINUE_HELD, &key)
-                    .or_log("held continue note");
+            if matches!(sender.to_host(&host, GO_ON), Ok(Sent::Typed)) {
+                drop_keys.push(key);
             }
+        }
+        if !drop_keys.is_empty() {
+            lane.write(move |ctx| {
+                for key in drop_keys {
+                    keep::Keep::on(ctx.conn)
+                        .note_del(CONTINUE_HELD, &key)
+                        .or_log("held continue note");
+                }
+            })
+            .or_log("held continue note");
         }
     }
 
     pub fn next(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        self.send_held(ctx);
+        self.next_in(&DirectCtx::on(ctx))
+    }
+
+    pub fn next_in(&self, lane: &impl CtxLane) -> Result<(), Failure> {
+        self.send_held_in(lane);
         let rules = Rules::read(self.parts.state_dir);
-        let round_holds = self.round_holds_if_due(ctx, &rules)?;
+        let round_holds = self.round_holds_if_due_in(lane, &rules)?;
         let span = tracing::info_span!(target: "spans", "queue.step", ok = tracing::field::Empty)
             .entered();
-        let planned = self.plan_with(ctx, &rules, round_holds);
+        let planned = self.plan_with_in(lane, &rules, round_holds);
         span.record("ok", planned.is_ok());
         drop(span);
         let (mut free, due) = planned?;
         for step in due {
-            self.start_due(ctx, &mut free, step);
+            self.start_due_in(lane, &mut free, step);
         }
         Ok(())
     }
 
-    fn round_holds_if_due(
+    fn round_holds_if_due_in(
         &self,
-        ctx: &mut Ctx,
+        lane: &impl CtxLane,
         rules: &Rules,
     ) -> Result<Option<RoundHolds>, Failure> {
-        let queued = ReviewPass::free_in(ctx, "queued")?;
-        let any_eligible = Entry::all(ctx.conn)?.into_iter().any(|(key, entry)| {
-            queued.contains(&key) && (rules.background || entry.asked.is_some())
-        });
+        let any_eligible = lane.read(|ctx| {
+            let queued = ReviewPass::free_in(ctx, "queued")?;
+            Ok::<_, Failure>(Entry::all(ctx.conn)?.into_iter().any(|(key, entry)| {
+                queued.contains(&key) && (rules.background || entry.asked.is_some())
+            }))
+        })??;
         if any_eligible {
-            Ok(Some(RoundHolds::of(self, ctx, rules)?))
+            Ok(Some(RoundHolds::of_in(self, lane, rules)?))
         } else {
             Ok(None)
         }
@@ -768,94 +989,146 @@ impl<'a> Start<'a> {
         &self,
         ctx: &mut Ctx,
     ) -> Result<(std::collections::HashMap<&'static str, usize>, Vec<Due>), Failure> {
+        let lane = DirectCtx::on(ctx);
         let rules = Rules::read(self.parts.state_dir);
-        let round_holds = self.round_holds_if_due(ctx, &rules)?;
-        self.plan_with(ctx, &rules, round_holds)
+        let round_holds = self.round_holds_if_due_in(&lane, &rules)?;
+        self.plan_with_in(&lane, &rules, round_holds)
     }
 
-    fn plan_with(
+    fn plan_with_in(
         &self,
-        ctx: &mut Ctx,
+        lane: &impl CtxLane,
         rules: &Rules,
         mut round_holds: Option<RoundHolds>,
     ) -> Result<(std::collections::HashMap<&'static str, usize>, Vec<Due>), Failure> {
         let close = self.close();
-        let running = ctx.reg.running();
-        let mut starting = ReviewPass::keys_in(ctx, "queued")?;
-        starting.retain(|key| running.contains(key));
-        let mut working = close.workers(ctx)?;
-        starting.retain(|key| !working.contains(key));
-        working.append(&mut starting);
-        let mut free = std::collections::HashMap::new();
-        for queue in [PRS, MINE] {
-            let busy = working
+        let mut all_working = close.workers_in_lane(lane)?;
+        let (mut free, paused_due) = lane.read(|ctx| {
+            let running = ctx.reg.running();
+            for key in ReviewPass::keys_in(ctx, "queued")? {
+                if running.contains(&key) && !all_working.contains(&key) {
+                    all_working.push(key);
+                }
+            }
+            let mut free = std::collections::HashMap::new();
+            for queue in [PRS, MINE] {
+                let busy = all_working
+                    .iter()
+                    .filter(|key| Self::queue_of(ctx, key) == queue)
+                    .count();
+                free.insert(
+                    queue,
+                    Rules::at_once(self.parts.state_dir, queue).saturating_sub(busy),
+                );
+            }
+            let mut paused_due = Vec::new();
+            for key in ReviewPass::free_in(ctx, "paused")? {
+                if self.waits_for_network(ctx, &key) {
+                    continue;
+                }
+                let queue = Self::queue_of(ctx, &key);
+                if free.get(queue).copied().unwrap_or(0) > 0
+                    && ReviewPass::of(&key).resumes_next(ctx)?
+                {
+                    paused_due.push((key, queue));
+                }
+            }
+            Ok::<_, Failure>((free, paused_due))
+        })??;
+        for (key, queue) in paused_due {
+            let workers = free.entry(queue).or_default();
+            if *workers > 0 {
+                self.resume_in(lane, &key, None)?;
+                *workers -= 1;
+            }
+        }
+        self.due_entries_in(lane, rules, &all_working, &mut round_holds)
+            .map(|due| (free, due))
+    }
+
+    fn due_entries_in(
+        &self,
+        lane: &impl CtxLane,
+        rules: &Rules,
+        working: &[String],
+        round_holds: &mut Option<RoundHolds>,
+    ) -> Result<Vec<Due>, Failure> {
+        let (ordered, entries, heads) = lane.read(|ctx| {
+            let queued = ReviewPass::free_in(ctx, "queued")?;
+            let entries: Vec<_> = Entry::all(ctx.conn)?
+                .into_iter()
+                .filter(|(key, _)| queued.contains(key))
+                .collect();
+            let ordered = Entry::in_order(entries.clone(), ctx.now, rules.max_wait);
+            let heads: std::collections::HashMap<String, String> = ordered
                 .iter()
-                .filter(|key| Self::queue_of(ctx, key) == queue)
-                .count();
-            free.insert(
-                queue,
-                Rules::at_once(self.parts.state_dir, queue).saturating_sub(busy),
-            );
-        }
-        for key in ReviewPass::free_in(ctx, "paused")? {
-            if self.waits_for_network(ctx, &key) {
-                continue;
-            }
-            let workers = free.entry(Self::queue_of(ctx, &key)).or_default();
-            if *workers > 0 && ReviewPass::of(&key).resumes_next(ctx)? {
-                self.resume(ctx, &key)?;
-                *free.entry(Self::queue_of(ctx, &key)).or_default() -= 1;
-            }
-        }
-        let queued = ReviewPass::free_in(ctx, "queued")?;
-        let entries: Vec<_> = Entry::all(ctx.conn)?
-            .into_iter()
-            .filter(|(key, _)| queued.contains(key))
-            .collect();
+                .filter_map(|key| {
+                    ctx.picture(key)
+                        .ok()
+                        .map(|p| (key.clone(), p.head_str().to_string()))
+                })
+                .collect();
+            Ok::<_, Failure>((ordered, entries, heads))
+        })??;
+        let mut held_updates = Vec::new();
         let mut due = Vec::new();
-        for key in Entry::in_order(entries.clone(), ctx.now, rules.max_wait) {
+        for key in ordered {
             let Some((_, entry)) = entries.iter().find(|(name, _)| *name == key) else {
                 continue;
             };
             if !rules.background && entry.asked.is_none() {
                 continue;
             }
-            let holds = if let Some(cached) = &round_holds {
-                cached.for_entry(rules, entry)
-            } else {
-                let cached = RoundHolds::of(self, ctx, rules)?;
-                let holds = cached.for_entry(rules, entry);
-                round_holds = Some(cached);
-                holds
+            let cached = match round_holds {
+                Some(cached) => cached,
+                None => round_holds.insert(RoundHolds::of_in(self, lane, rules)?),
             };
-            Hold::put(ctx.conn, &key, holds.clone())?;
-            if !holds.is_empty() {
+            let holds = cached.for_entry(rules, entry);
+            let empty = holds.is_empty();
+            held_updates.push((key.clone(), holds));
+            if !empty {
                 continue;
             }
             let resuming = !entry.resume_head.is_empty()
-                && ctx
-                    .picture(&key)
-                    .is_ok_and(|picture| picture.head_str() == entry.resume_head);
+                && heads
+                    .get(&key)
+                    .is_some_and(|head| head == &entry.resume_head);
             let has = working.contains(&key);
             due.push(Due { key, resuming, has });
         }
-        Ok((free, due))
+        if !held_updates.is_empty() {
+            lane.write(move |ctx| {
+                for (key, holds) in held_updates {
+                    Hold::put(ctx.conn, &key, holds)?;
+                }
+                Ok::<_, Failure>(())
+            })??;
+        }
+        Ok(due)
     }
 
-    fn start_due(
+    fn start_due_in(
         &self,
-        ctx: &mut Ctx,
+        lane: &impl CtxLane,
         free: &mut std::collections::HashMap<&'static str, usize>,
         step: Due,
     ) {
         let Due { key, resuming, has } = step;
-        let queue = Self::queue_of(ctx, &key);
+        let Ok(queue) = lane.read(|ctx| Self::queue_of(ctx, &key)) else {
+            return;
+        };
         if *free.entry(queue).or_default() == 0 && !has {
             return;
         }
-        let started = match PullRequest::handed_over(ctx, &key, PrWork::Review { resuming }) {
+        let key_s = key.clone();
+        let Ok(handed_over) = lane
+            .write(move |ctx| PullRequest::handed_over(ctx, &key_s, PrWork::Review { resuming }))
+        else {
+            return;
+        };
+        let started = match handed_over {
             Some(handed) => handed == Enqueued::Started,
-            None => self.start_one(ctx, &key, resuming),
+            None => self.start_one_in(lane, &key, resuming),
         };
         if started && !has {
             *free.entry(queue).or_default() -= 1;
@@ -863,10 +1136,14 @@ impl<'a> Start<'a> {
     }
 
     pub(crate) fn start_one(&self, ctx: &mut Ctx, key: &str, resuming: bool) -> bool {
+        self.start_one_in(&DirectCtx::on(ctx), key, resuming)
+    }
+
+    pub(crate) fn start_one_in(&self, lane: &impl CtxLane, key: &str, resuming: bool) -> bool {
         let started = if resuming {
-            self.begin_resuming(ctx, key)
+            self.begin_resuming_in(lane, key)
         } else {
-            self.begin(ctx, key)
+            self.begin_in(lane, key)
         };
         match started {
             Ok(None) => false,
@@ -876,7 +1153,7 @@ impl<'a> Start<'a> {
             }
             Err(why) => {
                 prw_core::log::action(&format!("{key}: the review did not start: {why}"));
-                self.note_fault(ctx, key, &why.to_string());
+                self.note_fault_in(lane, key, &why.to_string());
                 false
             }
         }
@@ -886,20 +1163,22 @@ impl<'a> Start<'a> {
         now - since >= FAULT_WAIT && reported != Some(since)
     }
 
-    fn note_fault(&self, ctx: &mut Ctx, key: &str, why: &str) {
-        let Some(since) = door::Kept::read(ctx.conn, PASS, key)
-            .ok()
-            .flatten()
-            .map(|kept| kept.since)
-        else {
+    fn note_fault_in(&self, lane: &impl CtxLane, key: &str, why: &str) {
+        let Ok(Some((since, now, reported))) = lane.read(|ctx| {
+            let since = door::Kept::read(ctx.conn, PASS, key)
+                .ok()
+                .flatten()
+                .map(|kept| kept.since)?;
+            let reported = keep::Keep::on(ctx.conn)
+                .note_get(FAULT_KIND, key)
+                .ok()
+                .flatten()
+                .and_then(|text| text.parse().ok());
+            Some((since, ctx.now, reported))
+        }) else {
             return;
         };
-        let reported = keep::Keep::on(ctx.conn)
-            .note_get(FAULT_KIND, key)
-            .ok()
-            .flatten()
-            .and_then(|text| text.parse().ok());
-        if !Self::fault_due(since, ctx.now, reported) {
+        if !Self::fault_due(since, now, reported) {
             return;
         }
         let mut error = Report::new(
@@ -909,9 +1188,13 @@ impl<'a> Start<'a> {
         );
         error.detail = Some(why.to_string());
         error.send(self.parts.state_dir);
-        keep::Keep::on(ctx.conn)
-            .note_put(FAULT_KIND, key, &since.to_string())
-            .or_log("review fault note");
+        let key_s = key.to_string();
+        lane.write(move |ctx| {
+            keep::Keep::on(ctx.conn)
+                .note_put(FAULT_KIND, &key_s, &since.to_string())
+                .or_log("review fault note");
+        })
+        .or_log("review fault note");
     }
 }
 

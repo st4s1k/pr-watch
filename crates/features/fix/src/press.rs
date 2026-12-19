@@ -605,28 +605,31 @@ impl Press {
             Ok(fixes) => fixes,
             Err(why) => return (false, format!("{toast}: {why}")),
         };
-        lane.beside(|ctx| Self::pushed(ctx, fixes, &key, &toast, &pulled))
-            .unwrap_or_else(|why| (false, format!("{toast}: {}", why.line)))
-    }
-
-    fn pushed(ctx: &mut Ctx, fixes: Fixes, key: &str, toast: &str, pulled: &PullRequest) -> Said {
-        let state_dir = fixes.state_dir;
         let push = fixes.push();
         if pulled.state() == Pr::Staged || pulled.is_pushing() {
-            match push.held(ctx, state_dir, key) {
+            match push.held_in(lane, state_dir, &key) {
                 Ok(Some(why)) => return (false, format!("{toast}: push held: {why}")),
                 Ok(None) => {}
                 Err(why) => return (false, format!("{toast}: {}", why.line)),
             }
         }
-        let answer = match pulled.push_now(ctx, "pushed from the card") {
-            Ok(answer) => answer,
-            Err(why) => return (false, format!("{toast}: {}", why.line)),
+        let expected = pulled.version();
+        let key_s = key.clone();
+        let prepared = lane.write(move |ctx| {
+            PullRequest::assert_version(ctx, &key_s, expected)?;
+            let pr = PullRequest::load(ctx, &key_s)?;
+            let answer = pr.push_now(ctx, "pushed from the card")?;
+            let version = PullRequest::load(ctx, &key_s)?.version();
+            Ok::<_, Failure>((answer, version))
+        });
+        let (answer, new_version) = match prepared {
+            Ok(Ok(found)) => found,
+            Ok(Err(why)) | Err(why) => return (false, format!("{toast}: {}", why.line)),
         };
         let Some(start) = answer.start else {
             return (false, format!("{toast}: no push job to run"));
         };
-        match push.run(ctx, state_dir, key, &start.job) {
+        match push.run_in(lane, state_dir, &key, &start.job, Some(new_version)) {
             Ok((PushOutcome::Pushed, _)) => (true, format!("{toast}: pushed")),
             Ok((PushOutcome::LeaseLost, _)) => (
                 false,

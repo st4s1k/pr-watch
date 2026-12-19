@@ -923,7 +923,7 @@ fn front_ignores_hours_hold_and_asks_when_worker_is_busy() {
     let said = w.ctx(|state_dir, sessions, programs, ctx| {
         let mocks = Mocks::default();
         let press = mocks.reviews(state_dir, sessions, programs).press();
-        press.front(ctx, KEY, "orders #301")
+        press.front_in(&DirectCtx::on(ctx), KEY, "orders #301")
     });
     assert!(said.ok, "{}", said.message);
     assert_eq!(
@@ -989,7 +989,7 @@ fn front_still_answers_limit_hold_when_hours_hold_is_also_present() {
     let said = w.ctx(|state_dir, sessions, programs, ctx| {
         let mocks = Mocks::default();
         let press = mocks.reviews(state_dir, sessions, programs).press();
-        press.front(ctx, KEY, "orders #301")
+        press.front_in(&DirectCtx::on(ctx), KEY, "orders #301")
     });
     assert!(said.ok, "{}", said.message);
     assert_eq!(said.message, "orders #301: queued, held by limit");

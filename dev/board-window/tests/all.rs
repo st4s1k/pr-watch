@@ -167,6 +167,7 @@ mod settle;
 mod shares;
 mod ship;
 mod shipdocs;
+mod shiphandoff;
 mod shiplock;
 mod shipmark;
 mod shipping;

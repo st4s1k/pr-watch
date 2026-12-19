@@ -87,3 +87,86 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
     );
     assert_eq!(own, Value::Null);
 }
+
+#[test]
+fn reopened_plan_offers_start_before_a_session_and_resume_when_its_session_ended() {
+    use prw_core::session::Kind;
+    use prw_store::door::Call;
+    use prw_store::registry::Registry;
+
+    let mut conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let row =
+        json!({"key": "PRJ-4", "mine": true, "category": "indeterminate", "status": "In Progress"});
+    crate::read::Read::keep(&mut conn, &json!({"rows": [row]}));
+    for (event, by, t) in [
+        ("plan", "session:p", 100),
+        ("written", "session:p", 110),
+        ("build_it", "you", 120),
+        ("test", "session:b", 130),
+        ("pr_opened", "session:b", 140),
+        ("merged", "check", 150),
+        ("delivered", "session:b", 155),
+        ("in_jira", "check", 160),
+        ("reopened", "check", 900),
+    ] {
+        Call {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-4",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, t)
+        .unwrap();
+    }
+    crate::work::Work {
+        repo: "orders".into(),
+        folder: String::new(),
+        branch: "PRJ-4-fix".into(),
+    }
+    .keep(&mut conn, "PRJ-4")
+    .unwrap();
+
+    let state_dir = StateDir::new("/nowhere");
+    let btn = Button {
+        conn: &conn,
+        key: "PRJ-4",
+    };
+    let before = btn.of(
+        &state_dir,
+        &row,
+        Some("plan"),
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_eq!(before["label"], "Start");
+
+    let sid: prw_types::SessionId = "PRJ-4-orders-plan".parse().unwrap();
+    let rec = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse("PRJ-4"),
+        host: Some(sid.clone()),
+        began: 1000,
+        since: 1000,
+        ..Record::new(sid.clone())
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
+
+    let after = Button {
+        conn: &conn,
+        key: "PRJ-4",
+    }
+    .of(
+        &state_dir,
+        &row,
+        Some("plan"),
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_eq!(after["label"], "Resume");
+}

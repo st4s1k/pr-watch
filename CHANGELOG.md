@@ -11,6 +11,42 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The GitHub token is read from the keychain once a minute
+
+- **Fixed** PR Watch now reads your GitHub token from the keychain at most once a minute for each GitHub server, not for every GitHub call. A check with many PRs starts far fewer programs and uses less CPU.
+
+### Fixed three guard tests that failed on Linux
+
+- **Fixed** Nothing changes for you, only three tests. `a_refused_cp_in_part_4_is_info`,
+  `a_refused_git_option_that_writes_a_file_is_info`, and
+  `w3_read_rows_pass_across_review_plan_and_build_and_dangerous_options_stay_refused` wrote to
+  `/tmp`, which is the temp folder on Linux. They now use `outside_dir()`.
+
+### A GitHub refusal is read by its status, not its words
+
+- **Fixed** A refused comment delete counted as done when GitHub's message held the digits 404, and a failed read could count as unchanged when it held 304. Only GitHub's real status now says gone or unchanged.
+- **Fixed** Your open review threads are found when your login's letter case in the settings differs from GitHub's.
+
+### Rebase, push and review presses write through the database writer
+
+- **Changed** Nothing changes for you. Rebase, conflict, push, and review card presses now read and call out without holding
+  the database writer. Each press then saves short updates through the one writer. This removes `CtxLane::beside` from all
+  five press paths and expands the `writer_jobs` guard to all feature crates.
+
+### A reopened ticket uses its new session and PR
+
+- **Fixed** A ticket reopened from testing now builds, answers, and resumes on its new session.
+  PR Watch no longer wakes the old build session from before the reopen.
+- **Fixed** When a reopened ticket's session ends early, PR Watch shows "Its session ended" and
+  restarts it once. You can also press Resume without the old merged PR blocking it.
+- **Fixed** A reopened ticket in two repos now starts its second repo session on the fix branch.
+  Its fix PR merges after the first repo's fix PR.
+- **Fixed** Closing a fix PR without merging now moves the ticket to Over instead of Finishing.
+
+### The Jira read stays quick with many tickets
+
+- **Fixed** The Jira read finds your tickets' sub-tasks by key, so it no longer slows down fast as your ticket count grows.
+
 ### The Jira login file keeps its private rights
 
 - **Fixed** Saving your Jira login again keeps the file readable by you only, and Test connection now asks for an https address, as Save does.

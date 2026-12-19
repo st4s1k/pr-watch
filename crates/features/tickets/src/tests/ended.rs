@@ -570,3 +570,152 @@ fn resume_press_starts_at_once_even_right_after_failed_automatic_restart() {
     let resumed = ended.resume_in(&Direct::on(&mut env.conn), &run_ok, KEY);
     assert!(resumed.is_ok(), "{resumed:?}");
 }
+
+#[test]
+fn reopened_ticket_with_old_merged_pr_or_merged_note_still_restarts_and_resumes_ended_session() {
+    use prw_pr::engine::PR;
+    use prw_pr::picture::Picture;
+    use prw_pr::pictures::MERGED_NOTE;
+
+    let data = default_rows();
+    let mut env = Env::new("reopen-ended", true, &data);
+    for (event, by, t) in [
+        ("read", "you", T0),
+        ("plan", "session:p", T0 + 10),
+        ("written", "session:p", T0 + 20),
+        ("build_it", "you", T0 + 30),
+        ("test", "session:b", T0 + 40),
+        ("pr_opened", "session:b", T0 + 50),
+        ("merged", "check", T0 + 200),
+        ("delivered", "session:b", T0 + 205),
+        ("in_jira", "check", T0 + 210),
+        ("reopened", "check", T0 + 900),
+        ("written", "session:p2", T0 + 950),
+        ("build_it", "you", T0 + 960),
+    ] {
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut env.conn, &env.reg, t)
+        .unwrap();
+    }
+    let old_pr = Picture {
+        mine: true,
+        ticket: KEY.parse().ok(),
+        merged: true,
+        closed: true,
+        ..Picture::default()
+    };
+    keep::Keep::on(&env.conn)
+        .put_picture(
+            PR,
+            "orders#167",
+            T0,
+            &serde_json::to_string(&old_pr).unwrap(),
+        )
+        .unwrap();
+    env.conn
+        .write(|tx| {
+            tx.exec(
+                "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, 'merged', 1, ?3, 'check', 'merged')",
+                prw_store::store::params![PR, "orders#167", T0 + 200],
+            )
+        })
+        .unwrap();
+    keep::Keep::on(&env.conn)
+        .note_put(MERGED_NOTE, KEY, "1")
+        .unwrap();
+    Work {
+        repo: "orders".into(),
+        folder: env.folder.display().to_string(),
+        branch: format!("{KEY}-fix"),
+    }
+    .keep(&mut env.conn, KEY)
+    .unwrap();
+    let sid: prw_types::SessionId = format!("{KEY}-orders-build-2").parse().unwrap();
+    let rec = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse(KEY),
+        host: Some(sid.clone()),
+        folder: env.folder.display().to_string(),
+        conversation: CLAUDE.parse().ok(),
+        state: "ended".into(),
+        began: T0 + 1000,
+        since: T0 + 1000,
+        ..Record::new(sid.clone())
+    };
+    Record::claim(&mut env.conn, &rec, false).unwrap();
+    Record::set_state(&mut env.conn, &sid, prw_sessions::Session::Ended).unwrap();
+    env.plant_conversation(CLAUDE);
+
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+    let prs = TicketPrs::read(&env.conn);
+    assert_eq!(
+        ended.of(&env.conn, &prs, KEY).map(|r| r.id),
+        Some(sid.clone())
+    );
+    assert!(ended.line(&env.conn, &prs, KEY).is_some());
+
+    let programs = programs_with_claude();
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(2)
+        .returning(|_, _, _, _| Ok(()));
+    let run = TicketRun {
+        state_dir: &env.dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let resumed = ended.resume_in(&Direct::on(&mut env.conn), &run, KEY);
+    assert!(resumed.is_ok(), "{resumed:?}");
+    Record::set_state(&mut env.conn, &sid, prw_sessions::Session::Ended).unwrap();
+    let lines = ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 1060);
+    assert!(!lines.is_empty(), "{lines:?}");
+
+    let new_pr = Picture {
+        mine: true,
+        ticket: KEY.parse().ok(),
+        merged: true,
+        closed: true,
+        ..Picture::default()
+    };
+    keep::Keep::on(&env.conn)
+        .put_picture(
+            PR,
+            "orders#168",
+            T0 + 1200,
+            &serde_json::to_string(&new_pr).unwrap(),
+        )
+        .unwrap();
+    env.conn
+        .write(|tx| {
+            tx.exec(
+                "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, 'merged', 1, ?3, 'check', 'merged')",
+                prw_store::store::params![PR, "orders#168", T0 + 1200],
+            )
+        })
+        .unwrap();
+    Record::set_state(&mut env.conn, &sid, prw_sessions::Session::Ended).unwrap();
+    let prs_after = TicketPrs::read(&env.conn);
+    assert!(ended.of(&env.conn, &prs_after, KEY).is_none());
+}

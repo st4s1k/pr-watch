@@ -72,6 +72,28 @@ fn a_404_whose_body_says_timed_out_is_not_offline() {
     assert_eq!(err.reach(), prw_core::reach::Reach::Answered, "{err:?}");
 }
 
+fn sorted(status: u16, message: &str) -> HostError {
+    let answer = Answer {
+        status,
+        headers: HeaderMap::new(),
+        body: json!({ "message": message }).to_string(),
+    };
+    let Err(failed) = answer.ok() else {
+        panic!("{status} fails");
+    };
+    HostError::from_failed(failed)
+}
+
+#[test]
+fn only_the_status_number_says_gone_or_unchanged() {
+    assert!(matches!(sorted(404, "Not Found"), HostError::Gone(_)));
+    assert!(matches!(sorted(304, ""), HostError::NotModified(_)));
+    let refused = sorted(403, "Resource acme/orders#404 is locked");
+    assert!(matches!(refused, HostError::Said(_)), "{refused:?}");
+    let broken = sorted(422, "Commit 304a1b2 is not on the branch");
+    assert!(matches!(broken, HostError::Said(_)), "{broken:?}");
+}
+
 #[test]
 fn a_dropped_answer_is_a_network_failure() {
     let _s = testkit::Sandbox::answering(&json!([{"call": "POST graphql", "drop": true}]));

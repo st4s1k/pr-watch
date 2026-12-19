@@ -4,7 +4,16 @@ use prw_core::jira::ticket::{Person, Ticket};
 use prw_core::ticketboard::{BatchItem, MockTicketBoard};
 use prw_pr::picture::Picture;
 
-fn reading(summary: &'static str) -> MockTicketBoard {
+#[test]
+fn ticketprint_shell_takes_finishes_and_watches_edits_once() {
+    let mut world = World::new("print-edited");
+    world.picture(&Picture {
+        key: KEY.into(),
+        head: "abc1230".parse().ok(),
+        ticket: Some("ORD-5".parse().unwrap()),
+        ..Picture::default()
+    });
+    let mut seq = mockall::Sequence::new();
     let mut board = MockTicketBoard::new();
     board.expect_me().returning(|| {
         Ok(Person {
@@ -14,12 +23,14 @@ fn reading(summary: &'static str) -> MockTicketBoard {
     });
     board
         .expect_read_tickets()
+        .times(1)
+        .in_sequence(&mut seq)
         .withf(|_, scope| *scope == TicketScope::Print)
-        .returning(move |_, _| {
+        .returning(|_, _| {
             vec![BatchItem {
                 key: "ORD-5".parse().unwrap(),
                 result: Ok(Some(Ticket {
-                    summary: summary.into(),
+                    summary: "Add the thing".into(),
                     description: Value::Null,
                     comment_total: Some(0),
                     ..Ticket::stub("ORD-5".parse().unwrap())
@@ -27,56 +38,37 @@ fn reading(summary: &'static str) -> MockTicketBoard {
             }]
         });
     board
-}
-
-fn reviewed(name: &str, board: Option<&MockTicketBoard>) -> World {
-    let mut world = World::new(name);
-    world.picture(&Picture {
-        key: KEY.into(),
-        head: "abc1230".parse().ok(),
-        ticket: Some("ORD-5".parse().unwrap()),
-        ..Picture::default()
-    });
+        .expect_read_tickets()
+        .times(1)
+        .in_sequence(&mut seq)
+        .withf(|_, scope| *scope == TicketScope::Print)
+        .returning(|_, _| {
+            vec![BatchItem {
+                key: "ORD-5".parse().unwrap(),
+                result: Ok(Some(Ticket {
+                    summary: "Add the thing, with a flag".into(),
+                    description: Value::Null,
+                    comment_total: Some(0),
+                    ..Ticket::stub("ORD-5".parse().unwrap())
+                })),
+            }]
+        });
     world.ctx(|_, _, _, ctx| {
-        TicketPrint::of(board.map(|board| board as &dyn TicketBoard))
+        TicketPrint::of(Some(&board))
             .take(ctx, KEY, "ORD-5", false)
             .unwrap();
         TicketPrint::finish(ctx, KEY).unwrap();
         PrivateHead::set(ctx.conn, KEY, "abc1230").unwrap();
     });
-    world
-}
-
-fn watch(world: &mut World, board: &MockTicketBoard) {
-    world.ctx(|_, _, _, ctx| TicketPrint::of(Some(board)).watch(ctx).unwrap());
-}
-
-#[test]
-fn a_ticket_edited_after_the_review_marks_it_once() {
-    let mut world = reviewed("print-edited", Some(&reading("Add the thing")));
-    watch(&mut world, &reading("Add the thing, with a flag"));
+    world.ctx(|_, _, _, ctx| TicketPrint::of(Some(&board)).watch(ctx).unwrap());
     assert_eq!(
         TicketPrint::marked(&world.conn, KEY).as_deref(),
         Some("ORD-5 edited")
     );
     assert_eq!(PrivateHead::get(&world.conn, KEY).unwrap(), None);
-    watch(&mut world, &MockTicketBoard::new());
+    world.ctx(|_, _, _, ctx| TicketPrint::of(Some(&board)).watch(ctx).unwrap());
     assert_eq!(
         TicketPrint::marked(&world.conn, KEY).as_deref(),
         Some("ORD-5 edited")
     );
-}
-
-#[test]
-fn a_ticket_as_it_was_read_marks_nothing() {
-    let mut world = reviewed("print-same", Some(&reading("Add the thing")));
-    watch(&mut world, &reading("Add the thing"));
-    assert_eq!(TicketPrint::marked(&world.conn, KEY), None);
-}
-
-#[test]
-fn with_no_jira_the_review_keeps_no_print_and_reads_nothing_later() {
-    let mut world = reviewed("print-no-jira", None);
-    watch(&mut world, &MockTicketBoard::new());
-    assert_eq!(TicketPrint::marked(&world.conn, KEY), None);
 }

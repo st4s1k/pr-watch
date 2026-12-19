@@ -412,10 +412,7 @@ impl Trial<'_> {
                     .base_facts
                     .as_ref()
                     .map_or(0, |facts| facts.behind_by),
-                forked: looked
-                    .base_facts
-                    .as_ref()
-                    .map(|facts| facts.forked.clone()),
+                forked: looked.base_facts.as_ref().map(|facts| facts.forked.clone()),
             })),
             Ok(None) => Ok(None),
             Err(why) => {

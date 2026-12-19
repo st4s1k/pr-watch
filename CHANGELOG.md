@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR flow pure rules and state movers
+
+- **Changed** Nothing changes for you.
+  Every non-final PR and ticket state now names who moves it next in `Mover`.
+- **Changed** All six PR flow crates decide transitions in pure `rules/` modules behind `Shell` in `crates/store`.
+  The affected crates are `prw-pr`, `prw-push`, `prw-merge`, `prw-fix`, `prw-rebase`, and `prw-reviews`.
+  Head-pinned checks take `ReadAt<T>` so each decision matches the commit read.
+- **Changed** Added a no-person PR liveness proof and replaced pure decision mock tests with rule unit tests.
+  Mock setups across those six crates dropped from 210 to 100.
+
 ### A check with sessions uses less CPU to ask them
 
 - **Fixed** Each question PR Watch asked a running session started a new thread and set up its connection machinery from scratch, about a fifth of a check's CPU with many PRs. Now one shared helper asks every session, with the same 10-second limit and the same errors.

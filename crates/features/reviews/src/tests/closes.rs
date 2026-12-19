@@ -169,7 +169,7 @@ mod parts {
                 (
                     close.workers(ctx).unwrap(),
                     close.free(ctx, "prs").unwrap(),
-                    crate::rules::Rules::at_once(state_dir, "prs"),
+                    crate::reviewrules::Rules::at_once(state_dir, "prs"),
                 )
             });
             assert_eq!(found, workers, "{state}");

@@ -3,23 +3,23 @@ use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
+use prw_pr::readat::ReadAt;
 use prw_store::checkouts;
+use prw_store::decision::Change;
 use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
-use std::fmt::Write as _;
 
+use crate::rules::conflictpass::{
+    ConflictFileDiff, ConflictPassRule, ConflictStartSnap, CONFLICT_BASE, CONFLICT_FILES,
+};
 use crate::short::{Kind, CONFLICT};
 use crate::shortpost::ShortPost;
 
 const FILE: &str = "conflicts.md";
-const FILES: &str = "conflict-files";
-const BASE: &str = "conflict-base";
-const CONTEXT: usize = 6;
-const MAX_PRINT: usize = 400;
-const MARKER: &str = "<!-- pr-watch:conflict-suggestions -->";
 
 pub struct ConflictPass<'a> {
     state_dir: &'a StateDir,
@@ -40,62 +40,21 @@ impl<'a> ConflictPass<'a> {
         &CONFLICT
     }
 
-    fn hunks(text: &str) -> String {
-        let lines: Vec<&str> = text.lines().collect();
-        let mut keep = std::collections::BTreeSet::new();
-        for (at, line) in lines.iter().enumerate() {
-            if line.starts_with("<<<<<<<") {
-                let end = (at..lines.len())
-                    .find(|n| lines[*n].starts_with(">>>>>>>"))
-                    .unwrap_or(lines.len() - 1);
-                keep.extend(at.saturating_sub(CONTEXT)..(end + CONTEXT + 1).min(lines.len()));
-            }
-        }
-        let mut shown: Vec<String> = Vec::new();
-        let mut last: Option<usize> = None;
-        for at in keep {
-            if last.is_some_and(|before| at != before + 1) {
-                shown.push("...".into());
-            }
-            shown.push(format!("{:>5}  {}", at + 1, lines[at]));
-            last = Some(at);
-        }
-        shown.join("\n")
-    }
-
-    fn cut(text: &str) -> String {
-        let lines: Vec<&str> = text.lines().collect();
-        if lines.len() <= MAX_PRINT {
-            return text.trim_end().to_string();
-        }
-        format!(
-            "{}\n... {} more lines",
-            lines[..MAX_PRINT].join("\n"),
-            lines.len() - MAX_PRINT
-        )
-    }
-
-    fn or_none(text: String) -> String {
-        if text.trim().is_empty() {
-            "(none)".into()
-        } else {
-            text
-        }
-    }
-
     fn base(&self, repo: &Repo, picture: &Picture) -> Result<String, Failure> {
-        if picture.main.is_empty() || picture.base == picture.main {
-            return Ok(picture.base.clone());
-        }
-        let merged = self
-            .branches
-            .base_merged(repo, &picture.base)
-            .map_err(|why| refused(format!("no answer about {}: {why}", picture.base)))?;
-        Ok(if merged {
-            picture.main.clone()
+        let base_merged = if picture.main.is_empty() || picture.base == picture.main {
+            None
         } else {
-            picture.base.clone()
-        })
+            Some(
+                self.branches
+                    .base_merged(repo, &picture.base)
+                    .map_err(|why| refused(format!("no answer about {}: {why}", picture.base)))?,
+            )
+        };
+        Ok(ConflictPassRule::choose_base(
+            &picture.base,
+            &picture.main,
+            base_merged,
+        ))
     }
 
     fn head(
@@ -128,9 +87,9 @@ impl<'a> ConflictPass<'a> {
         Self::kind().running(ctx, &key)?;
         let picture = ctx.picture(&key)?;
         let stop = format!(
-        "PR {number} has no conflict with main now: stop with `pr-watch review conflict-end {} {number} --none`.\n",
-        repo.name
-    );
+            "PR {number} has no conflict with main now: stop with `pr-watch review conflict-end {} {number} --none`.\n",
+            repo.name
+        );
         if !picture.main_diff.conflicts {
             return Ok(stop);
         }
@@ -151,47 +110,63 @@ impl<'a> ConflictPass<'a> {
         if files.is_empty() {
             return Ok(stop);
         }
-        let keep = keep::Keep::on(ctx.conn);
-        keep.note_put(FILES, &key, &files.join("\n"))?;
-        keep.note_put(BASE, &key, &onto)?;
+        let Some(read) = ReadAt::of(Some(head_sha.clone()), 0, files.clone()) else {
+            return Ok(stop);
+        };
+        let decision = ConflictPassRule::decide_start_notes(&read, &key, &onto);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         let file = Kind::file_of(self.state_dir, session, FILE);
         if let Some(folder) = file.parent() {
             std::fs::create_dir_all(folder).or_log("conflict folder");
         }
         let _ = std::fs::remove_file(&file);
-        let short_sha = |sha: &str| sha[..sha.len().min(12)].to_string();
+        let diffs = Self::collect_diffs(git, &clone, &tree, base.as_str(), head, &main, &files)?;
         let resolved = git.resolve(&clone, &main);
-        let mut out = format!(
-        "PR {number} of {}: head {}, {onto} {}, the PR's base on {onto} {}.\nIn conflict: {}.\nWrite the suggestions to: {}\n\n",
-        repo.repo,
-        short_sha(head),
-        short_sha(resolved.as_ref().map_or("", prw_types::CommitSha::as_str)),
-        short_sha(base.as_str()),
-        files.join(", "),
-        file.display()
-    );
-        for name in &files {
+        Ok(ConflictPassRule::format_start_output(&ConflictStartSnap {
+            number,
+            repo_slug: repo.repo.to_string(),
+            head_sha: head.to_string(),
+            onto,
+            onto_sha: resolved.map_or_else(String::new, |sha| sha.to_string()),
+            base_sha: base.to_string(),
+            head_short: head_sha.short().to_string(),
+            base_short: base.short().to_string(),
+            file_path: file.display().to_string(),
+            files: diffs,
+        }))
+    }
+
+    fn collect_diffs(
+        git: &dyn Git,
+        clone: &std::path::Path,
+        tree: &str,
+        base: &str,
+        head: &str,
+        main: &str,
+        files: &[String],
+    ) -> Result<Vec<ConflictFileDiff>, Failure> {
+        let mut diffs = Vec::with_capacity(files.len());
+        for name in files {
             let theirs = git
-                .path_diff(&clone, base.as_str(), head, name)
+                .path_diff(clone, base, head, name)
                 .map_err(|why| refused(said(why)))?;
             let ours = git
-                .path_diff(&clone, base.as_str(), &main, name)
+                .path_diff(clone, base, main, name)
                 .map_err(|why| refused(said(why)))?;
-            let merged = git.show(&clone, &tree, name).unwrap_or_default();
-            let hunk = Self::hunks(&merged);
-            let _ = writeln!(out, "=== {name}\n--- the PR's change (git diff {}..{})\n{}\n--- {onto}'s change since the PR's base (git diff {}..{onto})\n{}\n--- the merge's conflict hunks (line numbers of the merged file)\n{}\n",
-            base.short(),
-            head_sha.short(),
-            Self::or_none(Self::cut(&theirs)),
-            base.short(),
-            Self::or_none(Self::cut(&ours)),
-            if hunk.is_empty() {
-                "(the file itself conflicts: deleted on one side, or added on both)".to_string()
-            } else {
-                Self::cut(&hunk)
+            let merged = git.show(clone, tree, name).unwrap_or_default();
+            diffs.push(ConflictFileDiff {
+                name: name.clone(),
+                theirs,
+                ours,
+                merged,
             });
         }
-        Ok(out)
+        Ok(diffs)
     }
 
     pub fn end(
@@ -217,49 +192,56 @@ impl<'a> ConflictPass<'a> {
     ) -> Result<String, Failure> {
         let key = pr.to_string();
         Self::kind().running(ctx, &key)?;
-        if none {
-            return Ok("conflict pass ended; nothing posted\n".into());
-        }
-        let Some(files) = keep::Keep::on(ctx.conn).note_get(FILES, &key)? else {
-            if ctx.picture(&key)?.main_diff.conflicts {
-                return Err(refused(
-                    "no conflicting files recorded: run conflict-start first, or pass --none",
-                ));
-            }
-            return Ok("no conflict with main any more: nothing posted\n".into());
+        let files = keep::Keep::on(ctx.conn).note_get(CONFLICT_FILES, &key)?;
+        let conflicts = if files.is_none() && !none {
+            ctx.picture(&key)?.main_diff.conflicts
+        } else {
+            false
         };
+        let onto = keep::Keep::on(ctx.conn).note_get(CONFLICT_BASE, &key)?;
         let file = Kind::file_of(post.state_dir, session, FILE);
-        let text = std::fs::read_to_string(&file)
-            .map_err(|_| refused(format!("no file {}: write it first", file.display())))?;
-        let text = text.trim();
-        if text.is_empty() {
-            return Err(refused("the suggestions file is empty"));
-        }
-        let named: Vec<String> = text
-            .lines()
-            .filter_map(|line| line.strip_prefix("## "))
-            .map(|name| name.trim().trim_matches('`').to_string())
-            .collect();
-        let missing: Vec<&str> = files
-            .lines()
-            .filter(|name| !named.iter().any(|n| n == name))
-            .collect();
-        if !missing.is_empty() {
-            return Err(refused(format!(
-                "no \"## <path>\" section for {}",
-                missing.join(", ")
-            )));
-        }
-        let onto = keep::Keep::on(ctx.conn)
-            .note_get(BASE, &key)?
-            .unwrap_or_else(|| "main".into());
-        let body = format!(
-        "{MARKER}\n**Conflicts with {onto}**: suggestions to resolve them; the author decides.\n\n{text}"
-    );
+        let text = if !none && files.is_some() {
+            Some(
+                std::fs::read_to_string(&file)
+                    .map_err(|_| format!("no file {}: write it first", file.display())),
+            )
+        } else {
+            None
+        };
+        let text_ref = match &text {
+            Some(Ok(raw)) => Ok(raw.as_str()),
+            Some(Err(why)) => Err(why.clone()),
+            None => Err(String::new()),
+        };
+        let body = match ConflictPassRule::decide_end_body(
+            none,
+            files.as_deref(),
+            conflicts,
+            text_ref,
+            onto.as_deref(),
+        )? {
+            Ok(body) => body,
+            Err(early) => return Ok(early),
+        };
         let said = post.replace(Self::kind(), ctx, repo, pr, &body)?;
-        let keep = keep::Keep::on(ctx.conn);
-        keep.note_del(FILES, &key)?;
-        keep.note_del(BASE, &key)?;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(
+            ctx.conn,
+            &[
+                Change::Clear {
+                    kind: CONFLICT_FILES,
+                    key: key.clone(),
+                },
+                Change::Clear {
+                    kind: CONFLICT_BASE,
+                    key,
+                },
+            ],
+        )
+        .map_err(ShellError::into_failure)?;
         Ok(said)
     }
 }

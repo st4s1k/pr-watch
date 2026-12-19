@@ -3018,15 +3018,25 @@ mod layers {
 
     #[test]
     fn a_ticket_rule_names_no_mock_and_no_port() {
-        let prefixes = [
-            "crates/features/tickets/src/rules/",
-            "crates/features/pr/src/rules/",
-            "crates/features/push/src/rules/",
-            "crates/features/merge/src/rules/",
-            "crates/features/fix/src/rules/",
-            "crates/features/rebase/src/rules/",
-        ];
         let sources = super::code_shape::sources();
+        let mut prefixes = std::collections::BTreeSet::new();
+        for (_, path, _) in &sources {
+            if let Some((name, _)) = path
+                .strip_prefix("crates/features/")
+                .and_then(|rest| rest.split_once("/src/rules/"))
+            {
+                prefixes.insert(format!("crates/features/{name}/src/rules/"));
+            }
+        }
+        for required in ["tickets", "pr", "push", "merge", "fix", "rebase", "reviews"] {
+            assert!(
+                prefixes
+                    .iter()
+                    .any(|p| p.contains(&format!("/{required}/"))),
+                "missing rules/ folder for {required}: {prefixes:?}"
+            );
+        }
+        let prefixes: Vec<&str> = prefixes.iter().map(String::as_str).collect();
         for prefix in prefixes {
             let rules: Vec<(String, String)> = sources
                 .iter()
@@ -3877,6 +3887,7 @@ mod table_senders {
         let by_tbl = [
             ("PR", "pr"),
             ("ITEM", "item"),
+            ("Item::TABLE", "item"),
             ("TABLE", "step"),
             ("\"step\"", "step"),
             ("\"question\"", "question"),
@@ -3905,23 +3916,25 @@ mod table_senders {
                     sites.push((table, word.to_string(), file.clone()));
                 }
             }
-            for part in code.split("Call {").skip(1) {
-                let block = part.split('}').next().unwrap_or_default();
-                let field = |name: &str| {
-                    block
-                        .split(name)
-                        .nth(1)
-                        .map(|rest| rest.split(',').next().unwrap_or_default().trim())
-                };
-                let table = field("tbl:").and_then(|tbl| {
-                    by_tbl
-                        .iter()
-                        .find(|(name, _)| *name == tbl)
-                        .map(|(_, table)| *table)
-                });
-                let word = field("event:").and_then(|event| quoted(event).first().copied());
-                if let (Some(table), Some(word)) = (table, word) {
-                    sites.push((table, word.to_string(), file.clone()));
+            for marker in ["Call {", "Move {"] {
+                for part in code.split(marker).skip(1) {
+                    let block = part.split('}').next().unwrap_or_default();
+                    let field = |name: &str| {
+                        block
+                            .split(name)
+                            .nth(1)
+                            .map(|rest| rest.split(',').next().unwrap_or_default().trim())
+                    };
+                    let table = field("tbl:").and_then(|tbl| {
+                        by_tbl
+                            .iter()
+                            .find(|(name, _)| *name == tbl)
+                            .map(|(_, table)| *table)
+                    });
+                    let word = field("event:").and_then(|event| quoted(event).first().copied());
+                    if let (Some(table), Some(word)) = (table, word) {
+                        sites.push((table, word.to_string(), file.clone()));
+                    }
                 }
             }
         }

@@ -16,6 +16,7 @@ const SESSION_ID: &str = "orders-201-review";
 const BEGAN: i64 = 1_000_000;
 
 struct World {
+    sw: crate::sessionworld::World,
     conn: prw_store::store::Db,
     reg: Registry,
     dir: PathBuf,
@@ -35,7 +36,8 @@ impl World {
         let mut reg = Registry::default();
         prw_pr::register(&mut reg);
         crate::register(&mut reg);
-        Self { conn, reg, dir }
+        let sw = crate::sessionworld::World::new(name);
+        Self { sw, conn, reg, dir }
     }
 
     fn setup_running_pass(&mut self, event_at: i64) {
@@ -131,13 +133,14 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
             rebase: false,
         },
     };
+    let mocks = crate::sessionworld::Mocks::default();
     Act::settle(
         &mut ctx,
         &state_dir,
-        &prw_core::sessions::MockSessions::new(),
-        &prw_core::programs::MockPrograms::new(),
-        &prw_core::cli::provider::MockProvider::new(),
-        &prw_core::notifier::MockNotifier::new(),
+        &w.sw.sessions,
+        &w.sw.programs,
+        &mocks.claude,
+        &mocks.notifier,
     )
     .unwrap();
 
@@ -169,14 +172,28 @@ impl World {
 
     fn settle_at(&mut self, now: i64) {
         let state_dir = StateDir::new(&self.dir);
-        let mut ctx = self.ctx_at(&state_dir, now);
+        let mut ctx = Ctx {
+            conn: &mut self.conn,
+            state_dir: &state_dir,
+            reg: &self.reg,
+            now,
+            auto_work: prw_store::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_store::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+        };
+        let mocks = crate::sessionworld::Mocks::default();
         Act::settle(
             &mut ctx,
             &state_dir,
-            &prw_core::sessions::MockSessions::new(),
-            &prw_core::programs::MockPrograms::new(),
-            &prw_core::cli::provider::MockProvider::new(),
-            &prw_core::notifier::MockNotifier::new(),
+            &self.sw.sessions,
+            &self.sw.programs,
+            &mocks.claude,
+            &mocks.notifier,
         )
         .unwrap();
     }

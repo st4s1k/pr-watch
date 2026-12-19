@@ -1,21 +1,21 @@
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 use prw_core::jira::ticket::Ticket;
 use prw_core::ticketboard::{RoundMe, TicketBoard, TicketScope};
 use prw_jira::OwnComments;
 use prw_pr::engine::{Ctx, PrivateHead};
 use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_store::story::Story;
 use prw_types::failure::Failure;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 
+use crate::rules::ticketprint::TicketPrintRule;
 use crate::Error;
 
 const READ: &str = "ticket-read";
-pub const CHANGED: &str = "ticket-changed";
+pub const CHANGED: &str = crate::rules::ticketprint::CHANGED;
 const DECIDED_AT: &str = "ticket-decided-at";
 const STAGED: &str = "ticket-staged";
 const NOTHING: &str = "null";
@@ -71,11 +71,7 @@ impl<'a> TicketPrint<'a> {
     }
 
     pub(crate) fn short_hash(value: &Value) -> String {
-        let sum = Sha256::digest(value.to_string().as_bytes());
-        sum.iter().take(6).fold(String::new(), |mut out, byte| {
-            let _ = write!(out, "{byte:02x}");
-            out
-        })
+        TicketPrintRule::short_hash(value)
     }
 
     fn print_of(ticket: &Ticket, own: &OwnComments) -> Value {
@@ -204,18 +200,7 @@ impl<'a> TicketPrint<'a> {
     }
 
     fn changes(read: &BTreeMap<String, Value>, now: &BTreeMap<String, Value>) -> String {
-        let mut said = Vec::new();
-        for (key, was) in read {
-            let Some(found) = now.get(key) else { continue };
-            if found["text"] != was["text"] {
-                said.push(format!("{key} edited"));
-            } else if found["count"].as_i64() > was["count"].as_i64() {
-                said.push(format!("{key} new comment"));
-            } else if found["comments"] != was["comments"] {
-                said.push(format!("{key} comment changed"));
-            }
-        }
-        said.join(", ")
+        TicketPrintRule::changes(read, now)
     }
 
     pub fn marked(conn: &prw_store::store::Db, key: &str) -> Option<String> {
@@ -223,8 +208,13 @@ impl<'a> TicketPrint<'a> {
     }
 
     fn mark(ctx: &mut Ctx, key: &str, said: &str) -> Result<(), Failure> {
-        keep::Keep::on(ctx.conn).note_put(CHANGED, key, said)?;
-        PrivateHead::clear(ctx.conn, key)?;
+        let decision = TicketPrintRule::mark_decision(key, said, false);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         prw_core::log::action(&format!("{key}: private review out of date ({said})"));
         Ok(())
     }

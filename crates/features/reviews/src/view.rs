@@ -17,8 +17,8 @@ use crate::holds::Hold;
 use crate::pass;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
-use crate::rules::Rules;
-use crate::rules::{self, QUEUES};
+use crate::reviewrules::Rules;
+use crate::reviewrules::{self, QUEUES};
 use crate::short::Kind;
 use crate::start::Start;
 use crate::start::MINE;
@@ -353,7 +353,7 @@ impl View {
             "why": if wanted { Value::Null } else { json!("automatic review is off") },
             "running": kept.get("running").cloned().unwrap_or_else(|| json!([])),
             "runs": kept.get("runs").cloned().unwrap_or_else(|| json!({"prs": [], "mine": []})),
-            "atOnce": at_once, "atOnceMost": rules::MOST, "raiseQuiet": null,
+            "atOnce": at_once, "atOnceMost": reviewrules::MOST, "raiseQuiet": null,
         })
     }
 }

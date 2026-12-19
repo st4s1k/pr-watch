@@ -3,7 +3,7 @@ use prw_pr::items::ItemRow;
 use prw_pr::picture::Picture;
 use prw_store::keep;
 use prw_store::store::Db;
-use prw_types::failure::{refused, Failure};
+use prw_types::failure::Failure;
 use prw_types::outside::Outside;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
@@ -74,16 +74,6 @@ impl TextPass {
         keep::Keep::on(ctx.conn).note_del(CHANGED, key)?;
         keep::Keep::on(ctx.conn).note_del(START, key)?;
         keep::Keep::on(ctx.conn).note_del(STAGED, key)
-    }
-
-    pub fn check(found: &[Found]) -> Result<(), Failure> {
-        if found
-            .iter()
-            .any(|one| !one.file.is_empty() || one.area.is_empty())
-        {
-            return Err(refused(ONLY_TEXT));
-        }
-        Ok(())
     }
 
     pub fn start_lines(ctx: &Ctx, key: &str, earlier: &[&ItemRow]) -> Result<String, Failure> {

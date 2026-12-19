@@ -7,27 +7,27 @@ use prw_pr::engine::{
 };
 use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
+use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_store::door::{self, Machine, MoveRow, Moved};
 use prw_store::keep;
 use prw_store::pass::{Pass, PassEvent};
 use prw_store::registry::Registry;
+use prw_store::shell::{Shell, ShellError};
 use prw_store::store::Db;
-use prw_types::clock;
 use prw_types::failure::{refused, stale, Failure};
 
 use crate::claim::Claim;
 use crate::closes::Close;
 use crate::plan::PlanLimit;
+use crate::rules::pass::{
+    PassRule, PassStartSnap, BY_HAND, NEWS_NOTE as NEWS, READ_NOTE as READ, RESUME_NOTE as RESUME,
+};
 use crate::runs::{Ended, How, Runs};
 use crate::wordsread::WordsRead;
 use crate::wrongs::Wrongs;
 
 pub use prw_pr::engine::PASS;
-const BY_HAND: &str = "pass-asked";
-const READ: &str = "pass-head";
-const RESUME: &str = "pass-resume";
-const NEWS: &str = "pass-news";
 
 pub(crate) const CARRIED: &str = "carried";
 
@@ -174,49 +174,52 @@ impl<'a> ReviewPass<'a> {
 
     pub fn started(&self, ctx: &mut Ctx, id: &str, by_hand: bool) -> Result<(), Failure> {
         let key = self.key;
-        keep::Keep::on(ctx.conn).note_put(PASS_SESSION, key, id)?;
         let picture = ctx.picture(key)?;
-        let head = picture.head;
-        let head_str = head.as_ref().map_or("", prw_types::CommitSha::as_str);
-        keep::Keep::on(ctx.conn).note_put(READ, key, head_str)?;
         let before = keep::Keep::on(ctx.conn)
             .note_get(PASS_MARK, key)?
             .and_then(|mark| serde_json::from_str::<Mark>(&mark).ok())
             .unwrap_or_default();
-        for one in Wrongs::resolved_unchanged(&before, head_str, &picture.resolved) {
+        let head_str = picture.head_str().to_string();
+        for one in Wrongs::resolved_unchanged(&before, &head_str, &picture.resolved) {
             crate::wrongs::Wrong {
                 pr: key,
-                head: head_str,
+                head: &head_str,
                 finding: &one.text,
                 how: "resolved by the author",
             }
             .add(ctx.conn, ctx.now);
         }
-        let mark = Mark {
-            head,
-            at: clock::stamp(ctx.now),
-            resolved: picture
-                .resolved
-                .into_iter()
-                .chain(picture.others_resolved)
-                .map(|one| one.id)
-                .collect(),
-            others: true,
-            read: Vec::new(),
+        let resolved_ids = picture
+            .resolved
+            .into_iter()
+            .chain(picture.others_resolved)
+            .map(|one| one.id)
+            .collect();
+        let snap = PassStartSnap {
+            session_id: id.into(),
+            resolved_ids,
+            by_hand,
+            now: ctx.now,
         };
-        keep::Keep::on(ctx.conn).note_put(
-            PASS_MARK,
-            key,
-            &serde_json::to_string(&mark).unwrap_or_default(),
-        )?;
-        keep::Keep::on(ctx.conn).note_del(RESUME, key)?;
+        let decision = match picture.head {
+            Some(head) => PassRule::decide_started(
+                &ReadAt {
+                    head,
+                    version: 0,
+                    value: snap,
+                },
+                key,
+            ),
+            None => PassRule::decide_started_without_head(&snap, key),
+        };
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         WordsRead::of(key).forget(ctx.conn)?;
         PlanLimit::forget(ctx.conn, key)?;
-        if by_hand {
-            keep::Keep::on(ctx.conn).note_put(BY_HAND, key, "1")?;
-        } else {
-            keep::Keep::on(ctx.conn).note_del(BY_HAND, key)?;
-        }
         Ok(())
     }
 
@@ -247,11 +250,18 @@ impl<'a> ReviewPass<'a> {
 
     fn finish_cleanup(&self, ctx: &mut Ctx, head: Option<&str>) -> Result<(), Failure> {
         let key = self.key;
-        if keep::Keep::on(ctx.conn)
+        let has_short = keep::Keep::on(ctx.conn)
             .note_get(PASS_SHORT, key)?
-            .is_some()
-        {
-            return keep::Keep::on(ctx.conn).note_del(PASS_SHORT, key);
+            .is_some();
+        let decision = PassRule::decide_finish_cleanup(key, has_short, head);
+        if decision.actions.first().copied() == Some(true) {
+            return Shell {
+                reg: ctx.reg,
+                now: ctx.now,
+            }
+            .apply_changes(ctx.conn, &decision.changes)
+            .map(|_| ())
+            .map_err(ShellError::into_failure);
         }
         StagedUnread::clear(ctx.conn, key)?;
         let began = keep::Keep::on(ctx.conn)
@@ -262,8 +272,13 @@ impl<'a> ReviewPass<'a> {
         if let Some(head) = head {
             PassEnded::keep(ctx.conn, key, head, ctx.now)?;
         }
-        keep::Keep::on(ctx.conn).note_del(NEWS, key)?;
-        keep::Keep::on(ctx.conn).note_del(RESUME, key)
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map(|_| ())
+        .map_err(ShellError::into_failure)
     }
 
     pub fn news_put(&self, ctx: &mut Ctx, since: &Mark) -> Result<(), Failure> {
@@ -403,22 +418,21 @@ impl ReviewPass<'_> {
             WordsRead::of(self.key).onto_mark(ctx.conn)?;
             self.ended_on(ctx, head)?;
             Close::pass_ended(ctx, self.key())?;
-            let word = if Runs::posted(ctx.conn, self.key())? > 0 {
-                "findings"
-            } else {
-                "nothing"
-            };
-            self.review_over(ctx, word)?;
+            let posted = Runs::posted(ctx.conn, self.key())?;
+            self.review_over(ctx, posted)?;
         }
         Ok(())
     }
 
-    fn review_over(&self, ctx: &mut Ctx, word: &str) -> Result<(), Failure> {
+    fn review_over(&self, ctx: &mut Ctx, posted_count: usize) -> Result<(), Failure> {
         let Ok(pr) = PullRequest::load(ctx, self.key()) else {
             return Ok(());
         };
+        let mine = ctx.picture(self.key())?.mine;
         let kept = pr.kept();
-        if pr.is_in_review() && kept.job.starts_with("review-") && !ctx.picture(self.key())?.mine {
+        if let Some(word) =
+            PassRule::review_over_word(pr.is_in_review(), &kept.job, mine, posted_count)
+        {
             PullRequest::done(ctx, self.key(), word, &kept.job)?;
         }
         Ok(())

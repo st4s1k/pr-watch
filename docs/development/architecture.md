@@ -23,12 +23,12 @@ crates/
                  Antigravity, the state folder), each with a stand-in for tests; its three ports are `Provider` for
                  the model, `TicketBoard` for the tickets and `GitHost` for the git host, which names no host, with
                  `ReleaseFeed` for the app's releases; `CliProvider` holds each CLI's hooks, logs, commands and folders
-  features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps (`prw-backend` holds the pure-Rust in-process `Backend`, `AppRuntime`, `DbWriter` and `DbWatch`); it uses only the
+  features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; `tickets` and the six PR flow crates (`pr`, `push`, `merge`, `fix`, `rebase`, `reviews`) decide in pure `rules/` modules behind `Shell`, with head-dependent PR rules taking `ReadAt<T>`; (`prw-backend` holds the pure-Rust in-process `Backend`, `AppRuntime`, `DbWriter` and `DbWatch`); it uses only the
                  crates its Cargo.toml names, so a circle does not build
                  `DbWatch` reads the pages after a commit at once; while no window was drawn in the last 2 s it reads once, 30 s after the first change at the latest (a press or a drawn frame reads at once)
   host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-adapters' session module; on macOS the app starts each host as a launchd job of its own (`session/launchd.rs`, the job leaves launchd when its host ends; only a host that launchd started, one that finds its handoff file, leaves a job, so a label inherited from a runner never ends that runner), so a host does not keep the old app's icon in the Dock after an update; Linux and Windows start it as a child; macOS then asks for Documents, Desktop and Downloads in the host's own name
   pr-watch/      the Reviews binary: review passes, review reads and shared review-session words, with zero Delivery crate dependencies; its integration tests (tests/all.rs) check binary word parity
-  store/         prw-store: pr-watch.db, the door, and the rows kept in it; one write path, `Store::write`; it names
+  store/         prw-store: pr-watch.db, the door, shared `Decision`, `Change` and `Shell` types, and the rows kept in it; one write path, `Store::write`; it names
                  prw-types and prw-core
   testkit/       the tests' kit: the sandbox and the fakes (GitHub HTTP server, claude, agy, tmux, launchctl, Jira); depends on no prw crate
   ticket-workflow/ the Delivery CLI binary: all Delivery commands, `App` (src/app.rs), and `AppClient` (`status`, `run`, `shutdown`, `quit` through `asks`); its tests (tests/testsuite) are one program
@@ -57,7 +57,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | the clock | `Clock` (`prw_types::clock`) | types | `Instant::now`, `SystemTime::now` calls, see clippy | app-root |
 | session kind | `Kind` (`core::session::Kind`; `frame` is in adapters) | core | text matches, see `owners.json` | kind-in-core |
 | PR key | `PrKey` (`prw_types::prkey`) | types | 6 functions that take `repo, number` as a pair and use only the number with a repo: `Checkouts::clone_fetch_pr`, `reread` (2), `oldguard::tidy`, `ask::request`, `changes::pr` | none queued |
-| PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`); each state names its `Mover` in `crates/core/src/table.rs` (`Session`, `Timer`, `Check`, `You`, `Itself`, `End`) | pr | not counted | pull-request-everywhere |
+| PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`); each state names its `Mover` in `crates/core/src/table.rs` (`Session`, `Timer`, `Check`, `You`, `Itself`, `End`), head-pinned `ReadAt` and pure `rules/` across the PR flow | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | action | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | ticket-workflow | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
 | look | `Palette` (`theme.rs`) | ui | 0 raw colours, 90 raw sizes and 0 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |

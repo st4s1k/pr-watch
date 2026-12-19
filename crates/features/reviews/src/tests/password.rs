@@ -4,10 +4,7 @@ use prw_action::action::{Pass, PassMove};
 use prw_action::wire::Args;
 use prw_core::config::Settings;
 use prw_core::githost::{Facts, MockGitHost, Wrote};
-use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
-use prw_core::sessions::MockSessions;
-use prw_core::ticketboard::MockTicketBoard;
 use prw_pr::engine::Ctx;
 use prw_sessions::record::Record;
 use prw_store::registry::Registry;
@@ -27,13 +24,11 @@ const SESSION_ID: &str = "rev-orders-301";
 const NOW: i64 = 1_000_000;
 
 struct World {
+    sw: crate::sessionworld::World,
     dir: PathBuf,
     conn: Db,
     reg: Registry,
     host: MockGitHost,
-    sessions: MockSessions,
-    programs: MockPrograms,
-    board: MockTicketBoard,
 }
 
 impl World {
@@ -59,13 +54,11 @@ impl World {
         prw_pr::register(&mut reg);
         crate::register(&mut reg);
         Self {
+            sw: crate::sessionworld::World::new(name),
             dir,
             conn,
             reg,
             host: MockGitHost::new(),
-            sessions: MockSessions::new(),
-            programs: MockPrograms::new(),
-            board: MockTicketBoard::new(),
         }
     }
 
@@ -99,9 +92,9 @@ impl World {
             state_dir: &state_dir,
             host: Some(&self.host),
             git: None,
-            board: Some(&self.board),
-            sessions: &self.sessions,
-            programs: &self.programs,
+            board: None,
+            sessions: &self.sw.sessions,
+            programs: &self.sw.programs,
             claude: &mocks.claude,
             notifier: &mocks.notifier,
             resolve_login: true,

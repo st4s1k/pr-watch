@@ -1,52 +1,19 @@
 use prw_core::log;
-use prw_core::table::Who;
-use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
-use prw_pr::item::ItemEvent;
 use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::request::PullRequest;
 use prw_store::keep;
-use prw_types::failure::{refused, usage, Failure};
+use prw_store::shell::{Shell, ShellError};
+use prw_types::failure::Failure;
 
-const LIMIT: usize = 300;
-const WAITING: [&str; 3] = ["open", "asked", "debating"];
+use crate::rules::settle::{SettleRule, VerdictSnap};
+
 const HEARD: &str = "heard";
-
-const VERDICTS: [(&str, &[&str]); 5] = [
-    ("agreed", &["the fix in a few words"]),
-    ("not a problem", &["why it is not a problem"]),
-    ("left as is", &["what stays open"]),
-    (
-        "round",
-        &["the review's position", "your session's position"],
-    ),
-    (
-        "repeated",
-        &["the review's position", "your session's position"],
-    ),
-];
 const SIDES: [&str; 2] = ["review", "session"];
 
 pub struct Settle;
 
 impl Settle {
-    fn one_line(text: &str) -> String {
-        text.split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .chars()
-            .take(LIMIT)
-            .collect()
-    }
-
-    fn plain(text: &str) -> String {
-        text.split(|c: char| !c.is_alphanumeric() && c != '_')
-            .filter(|word| !word.is_empty())
-            .map(str::to_lowercase)
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
-
     fn heard(ctx: &Ctx, at: &str, side: &str) -> Result<Vec<String>, Failure> {
         Ok(keep::Keep::on(ctx.conn)
             .note_get(HEARD, &format!("{at}/{side}"))?
@@ -54,42 +21,6 @@ impl Settle {
             .lines()
             .map(String::from)
             .collect())
-    }
-
-    fn said_again(ctx: &mut Ctx, at: &str, texts: &[String]) -> Result<bool, Failure> {
-        let mut again = false;
-        for (side, text) in SIDES.iter().zip(texts) {
-            let mut before = Self::heard(ctx, at, side)?;
-            let now = Self::plain(text);
-            again |= before.contains(&now);
-            before.push(now);
-            keep::Keep::on(ctx.conn).note_put(
-                HEARD,
-                &format!("{at}/{side}"),
-                &before.join("\n"),
-            )?;
-        }
-        Ok(again)
-    }
-
-    fn waiting(ctx: &Ctx, key: &str, id: &str) -> Result<ItemRow, Failure> {
-        let row = ItemRow::list(ctx, key)?
-            .into_iter()
-            .find(|row| row.item == id && row.kind == "finding")
-            .ok_or_else(|| refused(format!("{key} has no finding {id}")))?;
-        if row.state == "your_call" {
-            let why = PrItem::of(key, id).said(ctx.conn)?.unwrap_or_default();
-            return Err(refused(format!(
-                "{id} went to you ({why}): you pick on the card"
-            )));
-        }
-        if !WAITING.contains(&row.state.as_str()) {
-            return Err(refused(format!(
-                "{id} is {}: it takes no verdict",
-                row.word
-            )));
-        }
-        Ok(row)
     }
 
     pub fn verdict(
@@ -100,59 +31,55 @@ impl Settle {
         word: &str,
         texts: &[&str],
     ) -> Result<String, Failure> {
-        let (_, wants) = VERDICTS
-            .iter()
-            .find(|(name, _)| *name == word)
-            .ok_or_else(|| {
-                let names: Vec<&str> = VERDICTS.iter().map(|(name, _)| *name).collect();
-                usage(format!("not a verdict: {word} ({})", names.join(", ")))
-            })?;
-        let texts: Vec<String> = texts.iter().map(|text| Self::one_line(text)).collect();
-        if texts.len() != wants.len() || texts.iter().any(String::is_empty) {
-            return Err(usage(format!("{word} takes {}", wants.join(" and "))));
+        let row = ItemRow::list(ctx, key)?
+            .into_iter()
+            .find(|row| row.item == id && row.kind == "finding");
+        let (row_found, row_version, row_state, row_word) = match &row {
+            Some(row) => (true, row.version, row.state.clone(), row.word.clone()),
+            None => (false, 0, String::new(), String::new()),
+        };
+        let row_said = if row_state == "your_call" {
+            PrItem::of(key, id).said(ctx.conn)?.unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let pr = PullRequest::load(ctx, key)?;
+        let state_word = ctx.word(&pr.kept().state);
+        let kept_job = pr.into_kept().job;
+        let item_owners = keep::Keep::on(ctx.conn).item_owners(id)?;
+        let at = format!("{key}/{id}");
+        let heard_before = [
+            Self::heard(ctx, &at, SIDES[0])?,
+            Self::heard(ctx, &at, SIDES[1])?,
+        ];
+        let outcome = SettleRule::decide_verdict(
+            &VerdictSnap {
+                key: key.into(),
+                id: id.into(),
+                row_found,
+                row_version,
+                row_state,
+                row_word,
+                row_said,
+                state_word,
+                kept_job,
+                session: session.into(),
+                item_owners,
+                heard_before,
+            },
+            word,
+            texts,
+        )?;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
         }
-        let row = Self::waiting(ctx, key, id)?;
-        let (by, job) = (
-            Who::Session(session),
-            PullRequest::load(ctx, key)?.into_kept().job,
-        );
-        Debate::of(key).read(ctx.conn, id)?;
-        let ends = |ctx: &mut Ctx, event: ItemEvent| {
-            let item = PrItem::of(key, id);
-            item.advance(ctx, event, by, &job)?;
-            item.set_said(ctx.conn, &texts[0])
-        };
-        let said = match word {
-            "agreed" => {
-                ends(ctx, ItemEvent::Agree)?;
-                format!("agreed: {}", texts[0])
-            }
-            "not a problem" => {
-                ends(ctx, ItemEvent::NotRelevant)?;
-                crate::wrongs::Wrongs(ctx).ended(key, id, word);
-                format!("not a problem: {}", texts[0])
-            }
-            "left as is" => {
-                ends(ctx, ItemEvent::Leave)?;
-                crate::wrongs::Wrongs(ctx).ended(key, id, word);
-                format!("left as is: {}", texts[0])
-            }
-            _ => {
-                let at = format!("{key}/{id}");
-                let again = Self::said_again(ctx, &at, &texts)? || word == "repeated";
-                if again {
-                    let why = "a position repeated";
-                    Debate::of(key).to_you(ctx, id, why, by, &job)?;
-                    format!("your call ({why}): it is yours now, answer it no more")
-                } else {
-                    if row.state != "debating" {
-                        PrItem::of(key, id).advance(ctx, ItemEvent::Debate, by, &job)?;
-                    }
-                    "debating".to_string()
-                }
-            }
-        };
-        log::action(&format!("{key}: the review settled {id}: {said}"));
-        Ok(format!("{key}: {id}: {said}\n"))
+        .apply_changes(ctx.conn, &outcome.decision.changes)
+        .map_err(ShellError::into_failure)?;
+        if outcome.ended_wrong {
+            crate::wrongs::Wrongs(ctx).ended(key, id, word);
+        }
+        log::action(&format!("{key}: the review settled {id}: {}", outcome.said));
+        Ok(format!("{key}: {id}: {}\n", outcome.said))
     }
 }

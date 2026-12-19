@@ -6,15 +6,16 @@ use prw_errors::Report;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
+use crate::rules::shortclear::{KeptComment, ShortClearRule, HIDE_REFUSED_SEEN};
 use crate::short::{Kind, Left, COMMENT, KINDS};
 
 const OUT_OF_DATE: &str = "<!-- pr-watch:out-of-date -->";
-const HIDE_REFUSED_SEEN: &str = "hide-refused-seen";
 
 struct Stale<'a> {
     kind: &'a Kind,
@@ -102,30 +103,38 @@ impl<'a> Clear<'a> {
     }
 
     fn report_hide_refused(
-        ctx: &Ctx,
+        ctx: &mut Ctx,
         state_dir: &StateDir,
         repo: &Repo,
         picture: &Picture,
     ) -> Result<(), Failure> {
-        let Some(why) = picture.hide_refused.first() else {
+        let pr = &picture.key;
+        let at = keep::Keep::on(ctx.conn).picture_at(PR, pr)?.unwrap_or(0);
+        let seen = keep::Keep::on(ctx.conn).note_get(HIDE_REFUSED_SEEN, pr)?;
+        let Some((decision, why)) = ShortClearRule::decide_hide_refused_report(
+            pr,
+            picture.hide_refused.first().map(String::as_str),
+            at,
+            seen.as_deref(),
+        ) else {
             return Ok(());
         };
-        let pr = &picture.key;
-        let keep = keep::Keep::on(ctx.conn);
-        let at = keep.picture_at(PR, pr)?.unwrap_or(0).to_string();
-        if keep.note_get(HIDE_REFUSED_SEEN, pr)?.as_deref() == Some(at.as_str()) {
-            return Ok(());
-        }
         let mut error = Report::new(
             "old notes",
             "warning",
             &format!("an old note of PR Watch on {pr} could not be hidden"),
         );
-        error.detail = Some(why.clone());
+        error.detail = Some(why);
         error.repo = Some(repo.name.to_string());
         error.pr = i64::try_from(PrKey::parts_of(pr).1.get()).ok();
         error.send(state_dir);
-        keep.note_put(HIDE_REFUSED_SEEN, pr, &at)
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map(|_| ())
+        .map_err(ShellError::into_failure)
     }
 
     fn clear(
@@ -136,19 +145,19 @@ impl<'a> Clear<'a> {
         kind: &Kind,
         picture: &Picture,
     ) -> Result<(), Failure> {
-        if !(picture.merged || picture.closed || (kind.gone)(picture)) {
+        if !ShortClearRule::should_clear(picture.merged, picture.closed, (kind.gone)(picture)) {
             return Ok(());
         }
         let at = format!("{}/{}", kind.key, picture.key);
         let kept = keep::Keep::on(ctx.conn)
             .note_get(COMMENT, &at)?
             .map(|raw| Left::read(&raw).id);
-        let mut ids: Vec<String> = kept.iter().cloned().collect();
-        for (id, marker) in &picture.kept_comments {
-            if marker == kind.marker && !ids.contains(id) {
-                ids.push(id.clone());
-            }
-        }
+        let kept_refs: Vec<KeptComment<'_>> = picture
+            .kept_comments
+            .iter()
+            .map(|(id, marker)| KeptComment { id, marker })
+            .collect();
+        let ids = ShortClearRule::collect_ids(kept.as_deref(), &kept_refs, kind.marker);
         if ids.is_empty() {
             return Ok(());
         }
@@ -159,10 +168,17 @@ impl<'a> Clear<'a> {
         for id in ids {
             down &= Stale { kind, id }.take_down(writes, repo, picture, state_dir);
         }
-        if down && kept.is_some() {
-            keep::Keep::on(ctx.conn).note_del(COMMENT, &at)?;
+        let decision = ShortClearRule::decide_clear_note(COMMENT, &at, kept.is_some(), down);
+        if decision.changes.is_empty() {
+            return Ok(());
         }
-        Ok(())
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map(|_| ())
+        .map_err(ShellError::into_failure)
     }
 }
 

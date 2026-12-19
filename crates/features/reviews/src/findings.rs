@@ -1,13 +1,12 @@
 use prw_core::log::OrLog;
 use prw_core::session::Kind;
-use prw_core::table::Who;
 use prw_pr::engine::Ctx;
-use prw_pr::item::ItemEvent;
-use prw_pr::items::{mark_of, ItemRow, PrItem, DETAIL};
+use prw_pr::items::{mark_of, ItemRow, DETAIL};
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::lastpass::LastPass;
 use prw_pr::request::PullRequest;
 use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -16,7 +15,7 @@ use std::fmt::Write as _;
 
 use crate::closes::Close;
 use crate::press::{Press, Said};
-use crate::textpass::TextPass;
+use crate::rules::findings::{FindingRowSnap, FindingsRule, FindingsSnap, MarkSnap};
 use prw_sessions::record::Record;
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -49,10 +48,6 @@ pub enum Read {
     References,
     Text,
 }
-
-const NARROWS: &str = "a fix that only narrows the problem is not the fix: write the one that closes it in \"fix\" (a smaller one may go in \"fallback\", with what it leaves open in \"stays\")";
-const NO_STAYS: &str = "a \"fallback\" needs \"stays\": what it leaves open";
-const ALONE: &str = "a \"fallback\" goes only beside the full fix: write that in \"fix\"";
 
 impl Found {
     fn place(&self) -> String {
@@ -115,40 +110,6 @@ impl Found {
         Ok(text)
     }
 
-    fn check(&self, at: usize) -> Result<(), Failure> {
-        let which = at + 1;
-        if self.title.trim().is_empty() || self.problem.trim().is_empty() {
-            return Err(refused(format!(
-                "finding {which}: it needs a title and a problem"
-            )));
-        }
-        if !["critical", "minor"].contains(&self.severity.as_str()) {
-            return Err(refused(format!(
-                "finding {which}: its severity is critical or minor"
-            )));
-        }
-        if let Some(problem) = self.fix_problem() {
-            return Err(refused(format!("finding {which}: {problem}")));
-        }
-        Ok(())
-    }
-
-    fn fix_problem(&self) -> Option<&'static str> {
-        let (fallback, fix) = (
-            !self.fallback.trim().is_empty(),
-            !self.fix.trim().is_empty(),
-        );
-        if self.closes == Some(false) {
-            Some(NARROWS)
-        } else if fallback && !fix {
-            Some(ALONE)
-        } else if fallback && self.stays.trim().is_empty() {
-            Some(NO_STAYS)
-        } else {
-            None
-        }
-    }
-
     pub fn keep_all(
         ctx: &mut Ctx,
         key: &str,
@@ -156,64 +117,49 @@ impl Found {
         found: &[Found],
         read: Read,
     ) -> Result<LastPass, Failure> {
-        for (at, one) in found.iter().enumerate() {
-            one.check(at)?;
-        }
-        if read == Read::Text {
-            TextPass::check(found)?;
-        }
-        let by = Who::Session(job);
-        let owner = PullRequest::load(ctx, key)?.into_kept().job;
-        let rows: Vec<ItemRow> = ItemRow::list(ctx, key)?
+        let pr = PullRequest::load(ctx, key)?;
+        let state_word = ctx.word(&pr.kept().state);
+        let owner = pr.into_kept().job;
+        let rows_raw: Vec<ItemRow> = ItemRow::list(ctx, key)?
             .into_iter()
             .filter(|row| row.kind == "finding")
             .collect();
-        let (mut named, mut count) = (Vec::new(), rows.len());
-        let mut pass = LastPass::default();
-        for one in found {
-            let earlier = rows.iter().find(|row| row.item == one.earlier);
-            let id = match earlier {
-                Some(row)
-                    if matches!(row.state.as_str(), "done" | "not_relevant" | "left_as_is") =>
-                {
-                    named.push(row.item.clone());
-                    continue;
-                }
-                Some(row) => row.item.clone(),
-                None => {
-                    count += 1;
-                    let id = format!("{}-f{count}", key.replace('#', "-"));
-                    PrItem::of(key, &id).of_kind(Some("finding")).advance(
-                        ctx,
-                        ItemEvent::Found,
-                        by,
-                        &owner,
-                    )?;
-                    pass.new.push(id.clone());
-                    id
-                }
+        let waits = if read == Read::References {
+            false
+        } else {
+            ctx.picture(key)?.staged.fixes || Self::worked_on(ctx, key)?
+        };
+        let mut rows = Vec::with_capacity(rows_raw.len());
+        for row in &rows_raw {
+            let detail_has_area = if read == Read::Text {
+                !Self::detail(ctx, key, &row.item)?.area.is_empty()
+            } else {
+                false
             };
-            let text = serde_json::to_string(one).unwrap_or_default();
-            PrItem::of(key, &id).set_detail(ctx.conn, &text)?;
-            named.push(id);
+            rows.push(FindingRowSnap {
+                item: row.item.clone(),
+                state: row.state.clone(),
+                version: row.version,
+                detail_has_area,
+                owners: keep::Keep::on(ctx.conn).item_owners(&row.item)?,
+            });
         }
-        if read == Read::References {
-            return Ok(pass);
+        let (decision, pass) = FindingsRule::decide_keep_all(&FindingsSnap {
+            key: key.into(),
+            state_word,
+            job: job.into(),
+            owner: owner.clone(),
+            read,
+            waits,
+            rows,
+            found: found.to_vec(),
+        })?;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
         }
-        let waits = ctx.picture(key)?.staged.fixes || Self::worked_on(ctx, key)?;
-        for row in rows.iter().filter(|row| !named.contains(&row.item)) {
-            if read == Read::Text && Self::detail(ctx, key, &row.item)?.area.is_empty() {
-                continue;
-            }
-            let event = match row.state.as_str() {
-                "open" | "asked" | "debating" | "agreed" => ItemEvent::NotFound,
-                "fixed_locally" if !waits => ItemEvent::NotFound,
-                "pushed" => ItemEvent::Read,
-                _ => continue,
-            };
-            PrItem::of(key, &row.item).advance(ctx, event, by, &owner)?;
-            pass.fixed.push(row.item.clone());
-        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         Ok(pass)
     }
 
@@ -231,24 +177,6 @@ impl Found {
             PullRequest::load(ctx, key)?.leave_a_settled_call(ctx)?;
         }
         Ok(())
-    }
-
-    const MARKS: [(&'static str, ItemEvent); 6] = [
-        ("done", ItemEvent::MarkDone),
-        ("not relevant", ItemEvent::NotRelevant),
-        ("left as is", ItemEvent::Leave),
-        ("pick:review", ItemEvent::Pick),
-        ("pick:session", ItemEvent::Pick),
-        ("", ItemEvent::Reopen),
-    ];
-
-    fn marks_said() -> String {
-        Self::MARKS
-            .iter()
-            .filter(|(mark, _)| !mark.is_empty())
-            .map(|(mark, _)| format!("{mark:?}"))
-            .collect::<Vec<_>>()
-            .join(", ")
     }
 
     pub fn mark(
@@ -276,13 +204,6 @@ impl Found {
             Ok(named) => named,
             Err(said) => return said,
         };
-        let Some((_, event)) = Self::MARKS.iter().find(|(known, _)| *known == mark) else {
-            return Said::no(format!(
-                "{toast}: {mark:?} is not a mark, the marks are {}, or \"\" to open it again",
-                Self::marks_said()
-            ));
-        };
-        let event = *event;
         let (key_s, toast_s, id_s, mark_s, why_s) = (
             key.clone(),
             toast.clone(),
@@ -293,28 +214,40 @@ impl Found {
         let outcome = lane.write(move |ctx| {
             let yours = PullRequest::is_open_at(ctx, &key_s)
                 && ctx.picture(&key_s).is_ok_and(|picture| picture.mine);
-            if !yours {
-                return Err(Said::no(format!("{toast_s} is not one of your open PRs")));
-            }
-            if keep::Keep::on(ctx.conn)
+            let has_detail = keep::Keep::on(ctx.conn)
                 .note_get(DETAIL, &format!("{key_s}/{id_s}"))
-                .is_ok_and(|found| found.is_none())
-            {
-                return Err(Said::no(format!("{toast_s}: no finding {id_s}")));
+                .is_ok_and(|found| found.is_some());
+            let item_version = ItemRow::list(ctx, &key_s)
+                .ok()
+                .and_then(|rows| rows.into_iter().find(|r| r.item == id_s))
+                .map_or(0, |r| r.version);
+            let item_owners = keep::Keep::on(ctx.conn)
+                .item_owners(&id_s)
+                .unwrap_or_default();
+            let (state_word, kept_job) = PullRequest::load(ctx, &key_s)
+                .map(|pr| (ctx.word(&pr.kept().state), pr.into_kept().job))
+                .unwrap_or_default();
+            let decision = FindingsRule::decide_mark(&MarkSnap {
+                key: key_s.clone(),
+                toast: toast_s.clone(),
+                id: id_s.clone(),
+                mark: mark_s.clone(),
+                why: why_s,
+                yours,
+                has_detail,
+                item_version,
+                item_owners,
+                state_word,
+                kept_job,
+            })?;
+            Shell {
+                reg: ctx.reg,
+                now: ctx.now,
             }
-            if let Err(why) = PrItem::of(&key_s, &id_s).advance(ctx, event, Who::You, "") {
-                return Err(Said::no(format!("{toast_s}: {}", why.line)));
-            }
-            let kept = match (mark_s.strip_prefix("pick:"), why_s.as_str()) {
-                (Some(side), _) => {
-                    keep::Keep::on(ctx.conn).note_put("picked", &format!("{key_s}/{id_s}"), side)
-                }
-                (None, "") => Ok(()),
-                (None, why) => PrItem::of(&key_s, &id_s).set_said(ctx.conn, why),
-            };
-            if let Err(why) = kept {
-                return Err(Said::no(format!("{toast_s}: {}", why.line)));
-            }
+            .apply_changes(ctx.conn, &decision.changes)
+            .map_err(|why| {
+                Said::no(format!("{toast_s}: {}", ShellError::into_failure(why).line))
+            })?;
             crate::wrongs::Wrongs(ctx).ended(&key_s, &id_s, &mark_s);
             if let Err(why) = Self::leave_after_change(ctx, &key_s, &id_s) {
                 return Err(Said::no(format!(

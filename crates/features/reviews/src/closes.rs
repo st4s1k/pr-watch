@@ -12,7 +12,7 @@ use prw_types::failure::{refused, Failure};
 use prw_types::statedir::StateDir;
 
 use crate::pass::ReviewPass;
-use crate::rules::Rules;
+use crate::reviewrules::Rules;
 use crate::start::Start;
 
 const ENDED: &str = "private-ended";

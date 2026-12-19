@@ -19,6 +19,7 @@ use crate::conflictpass::ConflictPass;
 use crate::endpass::{Ask, EndPass};
 use crate::lockqa::Plan;
 use crate::parts::ReviewParts;
+use crate::rules::password::PassWordRule;
 use crate::session::{Beat, SessionWords};
 use crate::settle::Settle;
 use crate::shortpost::ShortPost;
@@ -99,29 +100,25 @@ impl<'a> PassWord<'a> {
     }
 
     fn own_pr(conn: &prw_store::store::Db, session_id: &str, pr: &PrKey) -> Result<(), Failure> {
-        if session_id.is_empty() {
-            return Ok(());
-        }
         let key = pr.to_string();
-        match Self::session_record(conn, session_id)? {
-            Some(one) if one.pr == key => Ok(()),
-            _ => Err(refused(format!("{key} is not your PR"))),
-        }
+        let record = if session_id.is_empty() {
+            None
+        } else {
+            Self::session_record(conn, session_id)?
+        };
+        PassWordRule::check_own_pr(session_id, record.as_ref().map(|r| r.pr.as_str()), &key)
     }
 
     fn own_repo(conn: &prw_store::store::Db, session_id: &str, repo: &Repo) -> Result<(), Failure> {
-        if session_id.is_empty() {
-            return Ok(());
-        }
-        let matches = Self::session_record(conn, session_id)?
-            .and_then(|one| one.pr.parse::<PrKey>().ok())
-            .and_then(|pr| pr.repo_name())
-            .is_some_and(|name| name == repo.name);
-        if matches {
-            Ok(())
+        let record_repo = if session_id.is_empty() {
+            None
         } else {
-            Err(refused(format!("{} is not your PR", repo.name)))
-        }
+            Self::session_record(conn, session_id)?
+                .and_then(|one| one.pr.parse::<PrKey>().ok())
+                .and_then(|pr| pr.repo_name())
+                .map(|name| name.to_string())
+        };
+        PassWordRule::check_own_repo(session_id, record_repo.as_deref(), repo.name.as_str())
     }
 
     pub fn run(&self, ctx: &mut Ctx, said: Parsed<Pass>) -> Reply {
@@ -289,15 +286,9 @@ impl<'a> PassWord<'a> {
     fn end_pass(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, id: &str, close: &Close) -> Reply {
         let args = self.args;
         let no_mark = args.has("--no-mark");
-        let verdict = match (args.flag("--verdict"), no_mark) {
-            (Some(verdict), _) => verdict,
-            (None, true) => "none",
-            (None, false) => {
-                return Err(usage(
-                    "end-pass needs --verdict approve|request|comment|none, or --no-mark",
-                ))
-            }
-        };
+        let parsed =
+            PassWordRule::parse_end_args(args.flag("--verdict"), no_mark, args.flag("--head"))?;
+        let (verdict, head) = (parsed.verdict, parsed.head);
         let note = args
             .flag("--note")
             .map(|file| {
@@ -305,9 +296,6 @@ impl<'a> PassWord<'a> {
                     .map_err(|why| usage(format!("{file} cannot be read: {why}")))
             })
             .transpose()?;
-        let head = args
-            .flag("--head")
-            .ok_or_else(|| usage("end-pass needs --head, the head you read"))?;
         self.end(close)?.run(
             ctx,
             repo,

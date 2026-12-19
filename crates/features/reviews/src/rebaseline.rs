@@ -6,7 +6,8 @@ use prw_pr::rangediff::{Compared, Span};
 use prw_store::checkouts;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
-use std::fmt::Write as _;
+
+use crate::rules::rebaseline::RebaselineRule;
 
 pub(crate) struct RebaseLine<'a> {
     state_dir: &'a StateDir,
@@ -37,7 +38,7 @@ impl<'a> RebaseLine<'a> {
             .and_then(|_| checkouts.clone_fetch_pr(repo, number))
         {
             Ok(clone) => clone,
-            Err(why) => return Some(Self::not_compared(&why.to_string())),
+            Err(why) => return Some(RebaselineRule::not_compared(&why.to_string())),
         };
         let new = &facts.head;
         if !old.parse().is_ok_and(|sha| git.has_commit(&clone, &sha)) {
@@ -52,7 +53,12 @@ impl<'a> RebaseLine<'a> {
         let pr_ref = format!("refs/remotes/pr/{number}");
         if let Some(now) = git.resolve(&clone, &pr_ref) {
             if &now != new && !before(now.as_str(), new.as_str()) {
-                return Some(Self::moved(repo, number, new.as_str(), now.as_str()));
+                return Some(RebaselineRule::moved_line(
+                    repo.name.as_str(),
+                    number,
+                    new.as_str(),
+                    now.as_str(),
+                ));
             }
         }
         if before(old, new.as_str()) {
@@ -76,35 +82,9 @@ impl<'a> RebaseLine<'a> {
             (Err(why), _) | (_, Err(why)) => Err(why),
         };
         Some(match pairs {
-            Err(why) => Self::not_compared(&said(why)),
-            Ok(pairs) if pairs.is_empty() => Self::not_compared("no commits to compare"),
-            Ok(pairs) if pairs.iter().all(|(mark, _)| *mark == '=') => {
-                Self::lines("after the rebase: no patch changed", &pairs, |_| true)
-            }
-            Ok(pairs) => Self::lines("after the rebase: these patches changed", &pairs, |mark| {
-                mark != '='
-            }),
+            Err(why) => RebaselineRule::not_compared(&said(why)),
+            Ok(pairs) => RebaselineRule::format_pairs(&pairs),
         })
-    }
-
-    fn lines(head: &str, pairs: &[(char, String)], show: impl Fn(char) -> bool) -> String {
-        let mut out = format!("{head}\n");
-        for (_, line) in pairs.iter().filter(|(mark, _)| show(*mark)) {
-            let _ = writeln!(out, "  {line}");
-        }
-        out
-    }
-
-    fn moved(repo: &Repo, number: prw_types::PrNumber, locked: &str, now: &str) -> String {
-        format!(
-            "the head moved to {now}: stop reading and end this pass now with `pr-watch review end-pass {} {number} \
-             --head {locked} --no-mark`; the next pass reads the new head\n",
-            repo.name
-        )
-    }
-
-    fn not_compared(why: &str) -> String {
-        format!("after the rebase: not compared ({why})\n")
     }
 }
 

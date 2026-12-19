@@ -36,14 +36,11 @@ fn background(conn: &mut store::Db, reg: &Registry, dir: &std::path::Path) -> Va
             rebase: false,
         },
     };
-    let (sessions, programs) = (
-        prw_core::sessions::MockSessions::new(),
-        prw_core::programs::MockPrograms::new(),
-    );
+    let w = crate::sessionworld::World::new("view");
     View::write(
         &mut ctx,
         &state_dir,
-        &Close::of(&state_dir, &sessions, &programs),
+        &Close::of(&state_dir, &w.sessions, &w.programs),
     )
     .unwrap();
     let card = keep::Keep::on(ctx.conn)

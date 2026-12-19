@@ -45,11 +45,9 @@ impl Worktree<'_> {
 
     pub fn stopped_at(&self, head: &str) -> bool {
         let folder = self.folder();
-        TrialRule::stopped_at(
-            folder.exists(),
-            self.git.rebasing_from(&folder).as_deref(),
-            head,
-        )
+        let exists = folder.exists();
+        let rebasing = exists.then(|| self.git.rebasing_from(&folder)).flatten();
+        TrialRule::stopped_at(exists, rebasing.as_deref(), head)
     }
 
     fn owner_kind(&self, ctx: &Ctx) -> Option<Kind> {

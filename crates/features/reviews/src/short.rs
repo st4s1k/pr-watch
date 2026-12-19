@@ -13,7 +13,7 @@ use crate::act::Act;
 use crate::level::Level;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
-use crate::rules::Rules;
+use crate::reviewrules::Rules;
 use prw_pr::request::PullRequest;
 
 const DONE: &str = "short-done";

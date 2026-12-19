@@ -10,6 +10,7 @@ use prw_core::session::Tool;
 use prw_core::table::Who;
 use prw_core::HostError;
 use prw_pr::engine::Ctx;
+use prw_pr::readat::ReadAt;
 use prw_store::pass::PassEvent;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -28,6 +29,7 @@ use crate::lockpost::LockPost;
 use crate::lockqa::Plan;
 use crate::parts::ReviewParts;
 use crate::pass::{Ending, ReviewPass, CARRIED};
+use crate::rules::endpass::{EndHostSnap, EndLocalSnap, EndPassRule};
 use crate::stops::Stops;
 use crate::view::View;
 use crate::Error;
@@ -74,11 +76,7 @@ impl<'a> EndPass<'a> {
             .filter(|claim| claim.session == ask.session)
             .ok_or_else(|| refused(format!("session {} holds no claim on {key}", ask.session)))?;
         Claim::refresh(ctx.conn, &key, ctx.now)?;
-        if ask.no_mark && (ask.verdict != "none" || ask.note.is_some()) {
-            return Err(refused(
-                "--no-mark ends a pass early: it takes no verdict and no note",
-            ));
-        }
+        EndPassRule::validate_ask(ask.no_mark, ask.verdict, ask.note.is_some())?;
         if !ask.no_mark {
             self.ready(ctx.conn, repo, pr, &claim, ask)?;
         }
@@ -96,21 +94,15 @@ impl<'a> EndPass<'a> {
                 && end.note == new_ask.note
                 && end.no_mark == new_ask.no_mark
         });
-        match ending {
-            None => {
-                Claim::ask_end(ctx.conn, &key, &claim.session, &new_ask)?;
-                pass.advance(ctx, PassEvent::End, Who::Session(&claim.session))?;
-            }
-            Some(ending) if !same && ending.failed.is_some() => {
-                Claim::ask_end(ctx.conn, &key, &claim.session, &new_ask)?;
-                pass.advance(ctx, PassEvent::End, Who::Session(&claim.session))?;
-            }
-            Some(_) if !same => {
-                return Err(refused(format!(
-                    "{key}: the end is posting with its first ask: wait for it, then end again"
-                )));
-            }
-            Some(_) => {}
+        let should_ask = EndPassRule::decide_ask_state(
+            &key,
+            same,
+            ending.is_some(),
+            ending.as_ref().is_some_and(|e| e.failed.is_some()),
+        )?;
+        if should_ask {
+            Claim::ask_end(ctx.conn, &key, &claim.session, &new_ask)?;
+            pass.advance(ctx, PassEvent::End, Who::Session(&claim.session))?;
         }
         let began = pass.ending(ctx)?.map_or(0, |ending| ending.version);
         let mut posting = self.start(pr)?;
@@ -153,42 +145,44 @@ impl<'a> EndPass<'a> {
         ask: &Ask,
     ) -> Result<(), Failure> {
         let key = pr.to_string();
-        if ask.head != claim.head {
-            return Err(refused(format!(
-            "{key}: this pass read {}, not {}: end it with --head {}, or start a new pass for the new head",
-            claim.head, ask.head, claim.head
-        )));
-        }
         let plan = Plan::load(conn, &key)?;
-        if plan.questions.is_empty() && plan.limits.is_empty() {
-            return Err(refused(
-                "record what this pass checked first: pr-watch review ask/answer, or pr-watch review limit",
-            ));
-        }
-        if let Some(why) =
-            Level::of_pr(conn, self.parts.state_dir, &key, &claim.author).refuses(ask.verdict)
-        {
-            return Err(refused(why));
-        }
-        let threads = || Self::answered(&key, self.host.threads(repo, pr.number()));
-        if ask.verdict == "approve" {
-            if let Some(note) = ask.note.as_deref() {
-                if Self::holds_approval(Some(note), &threads()?) {
-                    return Err(refused(format!(
-                        "{key}: the note lists an open ask: it holds the approval: end with --verdict comment; another reviewer's question goes under Other reviewers"
-                    )));
-                }
-            }
-            if !Self::answered(&key, self.host.facts(repo, pr.number()))?.to_default() {
-                return Err(refused(Self::off_default(&key)));
-            }
-        }
-        if ask.verdict == "request" && Thread::only_existing(&threads()?, EndReads::me(repo)) {
+        let level_refusal =
+            Level::of_pr(conn, self.parts.state_dir, &key, &claim.author).refuses(ask.verdict);
+        let Some(local_read) = ReadAt::of(
+            ask.head.parse().ok(),
+            0,
+            EndLocalSnap {
+                claim_head: claim.head.clone(),
+                plan_empty: plan.questions.is_empty() && plan.limits.is_empty(),
+                level_refusal,
+            },
+        ) else {
             return Err(refused(format!(
-                "{key}: every open finding of yours is Already there and holds no approval: end with --verdict comment, or approve while Approve by itself is on"
+                "{key}: this pass read {}, not {}: end it with --head {}, or start a new pass for the new head",
+                claim.head, ask.head, claim.head
             )));
-        }
-        Ok(())
+        };
+        EndPassRule::check_local_ready(&local_read, &key)?;
+        let needs_threads =
+            (ask.verdict == "approve" && ask.note.is_some()) || ask.verdict == "request";
+        let threads = if needs_threads {
+            Self::answered(&key, self.host.threads(repo, pr.number()))?
+        } else {
+            Vec::new()
+        };
+        let to_default = if ask.verdict == "approve" {
+            Self::answered(&key, self.host.facts(repo, pr.number()))?.to_default()
+        } else {
+            true
+        };
+        let host_read = local_read.map(|_| EndHostSnap {
+            verdict: ask.verdict.into(),
+            note: ask.note.clone(),
+            threads,
+            to_default,
+            me: EndReads::me(repo).to_string(),
+        });
+        EndPassRule::check_host_ready(&host_read, &key)
     }
 
     fn answered<T>(key: &str, read: Result<T, HostError>) -> Result<T, Failure> {
@@ -200,15 +194,11 @@ impl<'a> EndPass<'a> {
     }
 
     pub(crate) fn off_default(key: &str) -> String {
-        format!("{key}: Base is not the default branch: no approval: end with --verdict comment")
+        EndPassRule::off_default(key)
     }
 
     pub(crate) fn event(verdict: &str) -> Option<ReviewEvent> {
-        match verdict {
-            "comment" => Some(ReviewEvent::Comment),
-            "approve" => Some(ReviewEvent::Approve),
-            _ => None,
-        }
+        EndPassRule::event(verdict)
     }
 
     fn start(&self, pr: &PrKey) -> Result<Child, Failure> {
@@ -233,8 +223,7 @@ impl<'a> EndPass<'a> {
         let Some(mut ending) = pass.ending(ctx)? else {
             return Ok(());
         };
-        let open =
-            matches!(ending.last.as_str(), "end" | "fail") || ending.since + ABANDONED < ctx.now;
+        let open = EndPassRule::is_open_ending(&ending.last, ending.since, ABANDONED, ctx.now);
         if !open {
             return Ok(());
         }
@@ -378,33 +367,16 @@ impl<'a> EndPass<'a> {
     }
 
     fn no_approval(level: &Level, ask: &EndAsk, to_default: bool) -> Option<&'static str> {
-        if ask.verdict != "comment" {
-            return None;
-        }
-        if !level.comments_only() && !to_default {
-            return Some("Base is not the default branch: no approval");
-        }
-        level.no_approval()
+        EndPassRule::no_approval(
+            level.comments_only(),
+            level.no_approval(),
+            &ask.verdict,
+            to_default,
+        )
     }
 
     pub(crate) fn holds_approval(note: Option<&str>, threads: &[Thread]) -> bool {
-        note.is_some_and(|text| Self::lists(&Self::without_resolved(text, threads), &Self::OURS))
-    }
-
-    const OURS: [&'static str; 3] = ["spec", "standards", "still open"];
-    const OTHERS: &'static str = "other reviewers";
-
-    fn lists(text: &str, heads: &[&str]) -> bool {
-        text.lines().any(|line| {
-            let plain = line.trim_start_matches(['*', '#', '_', ' ']).to_lowercase();
-            heads
-                .iter()
-                .filter_map(|head| plain.strip_prefix(head))
-                .any(|rest| {
-                    let rest = rest.trim_matches(['*', '_', ' ']);
-                    rest.is_empty() || rest.starts_with(':')
-                })
-        })
+        EndPassRule::holds_approval(note, threads)
     }
 
     fn verdict(
@@ -462,78 +434,17 @@ impl<'a> EndPass<'a> {
     }
 
     fn note_body(head: &str, threads: &[Thread], me: &str, text: &str) -> String {
-        let text = Self::without_resolved(text, threads);
-        let open = Thread::any_open(threads, me)
-            || Self::lists(&text, &Self::OURS)
-            || Self::lists(&text, &[Self::OTHERS]);
-        Self::framed(head, open, &text)
+        EndPassRule::note_body(head, threads, me, text)
     }
 
+    #[cfg(test)]
     fn without_resolved(text: &str, threads: &[Thread]) -> String {
-        let is_head =
-            |line: &str| Self::lists(line, &Self::OURS) || Self::lists(line, &[Self::OTHERS]);
-        let mut kept: Vec<&str> = Vec::new();
-        let mut head: Option<(usize, bool)> = None;
-        let emptied = |kept: &mut Vec<&str>, head: Option<(usize, bool)>| {
-            if let Some((at, true)) = head {
-                if kept[at + 1..].iter().all(|line| line.trim().is_empty()) {
-                    kept.truncate(at);
-                }
-            }
-        };
-        for line in text.lines() {
-            if is_head(line) {
-                emptied(&mut kept, head);
-                head = Some((kept.len(), false));
-            } else if Thread::all_resolved(threads, line) {
-                if let Some((_, lost)) = head.as_mut() {
-                    *lost = true;
-                }
-                continue;
-            }
-            kept.push(line);
-        }
-        emptied(&mut kept, head);
-        kept.join("\n")
+        EndPassRule::without_resolved(text, threads)
     }
 
+    #[cfg(test)]
     fn framed(head: &str, open: bool, text: &str) -> String {
-        let short: String = head.chars().take(7).collect();
-        let first = if open {
-            format!("**Triage: head `{short}`.**")
-        } else {
-            format!("**Triage: head `{short}`.** Nothing outstanding.")
-        };
-        let text = Self::without_head_line(text.trim());
-        let text = if open {
-            text
-        } else {
-            text.strip_prefix("Nothing outstanding.")
-                .map_or(text, str::trim_start)
-        };
-        match text {
-            "" => first,
-            under => format!("{first}\n\n{under}"),
-        }
-    }
-
-    fn without_head_line(text: &str) -> &str {
-        let first = text.lines().next().unwrap_or_default();
-        let plain = first.trim_start_matches(['*', '_', ' ']).to_lowercase();
-        let rest = plain
-            .strip_prefix("triage: head")
-            .or_else(|| plain.strip_prefix("head"));
-        let names_head = rest.is_some_and(|rest| {
-            rest.trim_start_matches([':', ' ', '*', '_'])
-                .starts_with(|c: char| c.is_ascii_hexdigit() || c == '`' || c == '[')
-                && !rest.starts_with(|c: char| c.is_alphabetic())
-        });
-        if names_head {
-            text.split_once('\n')
-                .map_or("", |(_, rest)| rest.trim_start())
-        } else {
-            text
-        }
+        EndPassRule::framed(head, open, text)
     }
 
     fn triage_note(

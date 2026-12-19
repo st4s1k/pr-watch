@@ -1,8 +1,5 @@
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostReview, ReviewEvent, Standing, Why, Wrote};
-use prw_core::programs::MockPrograms;
-use prw_core::session::ClientError;
-use prw_core::sessions::MockSessions;
 use prw_core::table::Who;
 use prw_store::door::Call;
 use prw_store::keep;
@@ -22,12 +19,11 @@ const KEY: &str = "orders#301";
 const NOW: i64 = 1_000_000;
 
 struct World {
+    sw: crate::sessionworld::World,
     dir: PathBuf,
     conn: Db,
     reg: Registry,
     host: MockGitHost,
-    programs: MockPrograms,
-    sessions: MockSessions,
     now: i64,
 }
 
@@ -43,13 +39,16 @@ impl World {
         let mut reg = Registry::default();
         prw_pr::register(&mut reg);
         crate::register(&mut reg);
+        let mut sw = crate::sessionworld::World::new("session");
+        sw.sessions
+            .expect_info()
+            .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
         Self {
+            sw,
             dir,
             conn,
             reg,
             host: MockGitHost::new(),
-            programs: MockPrograms::new(),
-            sessions: Self::sessions(),
             now: NOW,
         }
     }
@@ -172,21 +171,13 @@ impl World {
             .count()
     }
 
-    fn sessions() -> MockSessions {
-        let mut sessions = MockSessions::new();
-        sessions
-            .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-        sessions
-    }
-
     fn run<T>(&mut self, act: impl FnOnce(&SessionWords, &mut Ctx) -> T) -> T {
         let state_dir = StateDir::new(&self.dir);
         let mocks = Mocks::default();
-        let close = Close::of(&state_dir, &self.sessions, &self.programs);
+        let close = Close::of(&state_dir, &self.sw.sessions, &self.sw.programs);
         let parts = ReviewParts {
             host: Some(&self.host),
-            ..mocks.reviews(&state_dir, &self.sessions, &self.programs)
+            ..mocks.reviews(&state_dir, &self.sw.sessions, &self.sw.programs)
         };
         let words = parts.session_words(&self.host, &close);
         let mut ctx = Ctx {
@@ -1098,4 +1089,67 @@ fn a_resume_starts_the_three_hours_of_the_claim_again() {
     });
     assert!(holds(&w, NOW + 7 * HOURS));
     assert!(!holds(&w, NOW + 8 * HOURS + 1));
+}
+
+#[test]
+fn started_without_head_still_persists_mark_clears_resume_and_updates_by_hand() {
+    let mut w = World::new();
+    for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+        Call {
+            tbl: "pr",
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut w.conn, &w.reg, NOW)
+        .unwrap();
+    }
+    w.run(|_, ctx| {
+        let pass = ReviewPass::of(KEY);
+        pass.queue(ctx).unwrap();
+        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+        keep::Keep::on(ctx.conn)
+            .note_put(crate::rules::pass::RESUME_NOTE, KEY, "1")
+            .unwrap();
+        keep::Keep::on(ctx.conn)
+            .note_put(crate::rules::pass::BY_HAND, KEY, "1")
+            .unwrap();
+        pass.started(ctx, "s1", false).unwrap();
+    });
+    let kept = keep::Keep::on(&w.conn);
+    assert_eq!(
+        kept.note_get(prw_pr::engine::PASS_SESSION, KEY).unwrap(),
+        Some("s1".into())
+    );
+    assert_eq!(
+        kept.note_get(crate::rules::pass::READ_NOTE, KEY).unwrap(),
+        Some(String::new())
+    );
+    assert_eq!(
+        kept.note_get(crate::rules::pass::RESUME_NOTE, KEY).unwrap(),
+        None
+    );
+    assert_eq!(
+        kept.note_get(crate::rules::pass::BY_HAND, KEY).unwrap(),
+        None
+    );
+    let raw_mark = kept
+        .note_get(prw_pr::engine::PASS_MARK, KEY)
+        .unwrap()
+        .expect("PASS_MARK missing when head is None");
+    let mark: prw_pr::picture::Mark = serde_json::from_str(&raw_mark).unwrap();
+    assert_eq!(mark.head, None);
+
+    w.run(|_, ctx| {
+        ReviewPass::of(KEY).started(ctx, "s1", true).unwrap();
+    });
+    assert_eq!(
+        keep::Keep::on(&w.conn)
+            .note_get(crate::rules::pass::BY_HAND, KEY)
+            .unwrap(),
+        Some("1".into())
+    );
 }

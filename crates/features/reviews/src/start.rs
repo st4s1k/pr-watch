@@ -31,7 +31,8 @@ use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
 use crate::refschange::RefsChange;
-use crate::rules::Rules;
+use crate::reviewrules::Rules;
+use crate::rules::start::{RoundHoldsSnap, Seen, StartHeadSnap, StartRule};
 use crate::session::SessionWords;
 use crate::textpass::TextPass;
 use crate::ticketprint::{Decided, TicketPrint};
@@ -53,30 +54,6 @@ const FAULT_WAIT: i64 = 600;
 pub struct Start<'a> {
     pub(crate) parts: ReviewParts<'a>,
     unread: Vec<String>,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) enum Seen {
-    Short,
-    Mine { text_only: bool, recheck: bool },
-    Others { ended: bool, by_hand: bool },
-}
-
-impl Seen {
-    fn pass(self) -> Pass {
-        match self {
-            Seen::Mine {
-                text_only: true, ..
-            } => Pass::Description,
-            Seen::Mine { recheck: true, .. } => Pass::MineRecheck,
-            Seen::Mine { .. } => Pass::MineFirst,
-            Seen::Others {
-                ended: true,
-                by_hand: false,
-            } => Pass::Recheck,
-            Seen::Short | Seen::Others { .. } => Pass::Full,
-        }
-    }
 }
 
 struct Due {
@@ -279,41 +256,18 @@ impl RoundHolds {
     }
 
     fn for_entry(&self, rules: &Rules, entry: &Entry) -> Vec<Hold> {
-        let now = self.now;
-        let hold = |reason: &str, until| Hold {
-            reason: reason.into(),
-            since: now,
-            until: Some(until),
-            limit: None,
-        };
-        let mut holds = Vec::new();
-        if !self.other_ready {
-            if let Some(reset) = self.plan_reset.or(self.agy_reset) {
-                holds.push(hold("plan", reset));
-            }
-        }
-        if entry.asked.is_none() {
-            if let Some(begins) = Day::hours_begin(rules.hours, now) {
-                holds.push(hold("hours", begins));
-            }
-        }
-        if let Some(until) = entry.quiet_until(rules.quiet).filter(|until| *until > now) {
-            holds.push(hold("quiet", until));
-        }
-        if let (Some(max), Some(started)) = (rules.max_per_day, self.day_started) {
-            if started >= max {
-                holds.push(hold("limit", Day::midnight(now)));
-            }
-        }
-        if !self.other_ready {
-            if let Some((until, limit)) = &self.usage_held {
-                holds.push(Hold {
-                    limit: Some(limit.clone()),
-                    ..hold("usage", *until)
-                });
-            }
-        }
-        holds
+        StartRule::holds_for_entry(
+            &RoundHoldsSnap {
+                now: self.now,
+                plan_reset: self.plan_reset,
+                agy_reset: self.agy_reset,
+                usage_held: self.usage_held.clone(),
+                day_started: self.day_started,
+                other_ready: self.other_ready,
+            },
+            rules,
+            entry,
+        )
     }
 }
 
@@ -486,7 +440,8 @@ impl<'a> Start<'a> {
                 resuming || Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
             let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind);
             let by_itself = by_hand || short.is_some() || Act::by_itself(ctx, state_dir, key);
-            let pass = Self::seen(ctx, key, &picture, by_hand, short.is_some())?.pass();
+            let pass =
+                StartRule::seen_pass(Self::seen(ctx, key, &picture, by_hand, short.is_some())?);
             Ok::<_, Error>((picture, by_hand, short, by_itself, pass))
         })??;
         if !by_itself {
@@ -1089,10 +1044,20 @@ impl<'a> Start<'a> {
             if !empty {
                 continue;
             }
-            let resuming = !entry.resume_head.is_empty()
-                && heads
-                    .get(&key)
-                    .is_some_and(|head| head == &entry.resume_head);
+            let resuming = heads
+                .get(&key)
+                .and_then(|head| {
+                    prw_pr::readat::ReadAt::of(
+                        head.parse().ok(),
+                        0,
+                        StartHeadSnap {
+                            resume_head: entry.resume_head.clone(),
+                            background: rules.background,
+                            asked: entry.asked.is_some(),
+                        },
+                    )
+                })
+                .is_some_and(|read| StartRule::is_resuming(&read));
             let has = working.contains(&key);
             due.push(Due { key, resuming, has });
         }

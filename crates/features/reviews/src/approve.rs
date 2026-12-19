@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use crate::claim::Claim;
 use crate::lock::Lock;
+use crate::rules::approve::{ApproveRefusalSnap, ApproveRule};
 
 pub struct Asked {
     repo: prw_types::settings::Repo,
@@ -66,7 +67,7 @@ impl<'a> Approve<'a> {
             return Err(Self::said(
                 400,
                 false,
-                format!("{name} #{number} is not a PR of a repo prw watches"),
+                ApproveRule::invalid_pr_message(name, number.get()),
             ));
         };
         let key = PrKey::new(repo.name.clone(), number).to_string();
@@ -91,13 +92,7 @@ impl<'a> Approve<'a> {
             (Ok(_), Err(why)) => Some(why.to_string()),
             (Err(missing), _) => Some(missing.to_string()),
         };
-        refused.map(|line| {
-            Self::said(
-                502,
-                false,
-                format!("GitHub did not take the approval: {line}"),
-            )
-        })
+        refused.map(|line| Self::said(502, false, ApproveRule::land_error_message(&line)))
     }
 
     pub fn keep(ctx: &mut Ctx, asked: &Asked) -> (u16, Value) {
@@ -118,32 +113,18 @@ impl<'a> Approve<'a> {
     }
 
     fn refusal(ctx: &Ctx, key: &str, head: &str) -> Option<String> {
-        if Lock::get(ctx.conn, key).ok().flatten().is_some() {
-            return Some(format!("{key}: a review is running on it: not approved"));
-        }
+        let running = Lock::get(ctx.conn, key).ok().flatten().is_some();
         let offered = Claim::offered(ctx.conn, key).ok().flatten();
         let dropped = Claim::dropped(ctx.conn, key).ok().flatten();
-        match (offered, dropped) {
-            (Some(offered), _) if offered == head => {}
-            (_, Some(dropped)) if dropped == head => {}
-            (Some(offered), _) => {
-                return Some(format!(
-                    "{key} was offered for approval at {offered}, not {head}: it changed"
-                ))
-            }
-            _ => {
-                return Some(format!(
-                    "{key} has no approval offered: no pass found it ready"
-                ))
-            }
-        }
-        ctx.picture(key)
-            .is_ok_and(|pic| pic.asks_changes_by_me())
-            .then(|| {
-                format!(
-                "{key}: your change request stands on it; an approval would lift it: not approved"
-            )
-            })
+        let asks_changes_by_me = ctx.picture(key).is_ok_and(|pic| pic.asks_changes_by_me());
+        ApproveRule::refusal(&ApproveRefusalSnap {
+            key: key.into(),
+            head: head.into(),
+            running,
+            offered,
+            dropped,
+            asks_changes_by_me,
+        })
     }
 }
 

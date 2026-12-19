@@ -8,12 +8,14 @@ use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, StagedUnread};
+use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_sessions::{end::End, launch::Launcher, record::Record};
 use prw_settings::prauto::PrAuto;
 use prw_store::check::Round;
 use prw_store::keep;
 use prw_store::pass::PassEvent;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
@@ -22,7 +24,6 @@ use crate::closes::Close;
 use crate::firstlook::FirstLook;
 use crate::holds::Hold;
 use crate::hung::Hung;
-use crate::lockbody::StopCause;
 use crate::netcut::NetCut;
 use crate::newslines::NewsLines;
 use crate::oldguard::OldGuard;
@@ -32,7 +33,8 @@ use crate::plan::PlanLimit;
 use crate::queue::Entry;
 use crate::refschange::RefsChange;
 use crate::reported::Reported;
-use crate::rules::Rules;
+use crate::reviewrules::Rules;
+use crate::rules::act::{ActRule, QueueBlocks, QueueSnap, QueueStep, ReviewableSnap};
 use crate::screen::Screen;
 use crate::short::Kind;
 use crate::shortclear::Clear;
@@ -43,7 +45,7 @@ use crate::textpass::TextPass;
 use crate::ticketprint::TicketPrint;
 use crate::view::View;
 
-pub const NOT_STARTED: &str = "notstarted";
+pub use crate::rules::act::NOT_STARTED;
 
 pub struct Act;
 
@@ -192,11 +194,7 @@ impl Act {
                         Claim::release(ctx.conn, &held, &id)?;
                     }
                     if state == "running" {
-                        let cause = if never_began {
-                            StopCause::AppError
-                        } else {
-                            StopCause::Interrupted
-                        };
+                        let cause = ActRule::dead_session_cause(never_began);
                         let retried =
                             hung.end_running(ctx, &key, PassEvent::Hung, Who::App, cause)?;
                         if !retried {
@@ -226,14 +224,17 @@ impl Act {
         let Ok(pr) = PullRequest::load(ctx, key) else {
             return false;
         };
-        pr.is_open()
-            && ctx.picture(key).is_ok_and(|p| {
-                if p.mine {
-                    include_mine
-                } else {
-                    !p.flags.draft && !pr.is_held()
-                }
-            })
+        ctx.picture(key).is_ok_and(|p| {
+            ActRule::reviewable_for(
+                &ReviewableSnap {
+                    is_open: pr.is_open(),
+                    mine: p.mine,
+                    draft: p.flags.draft,
+                },
+                pr.is_held(),
+                include_mine,
+            )
+        })
     }
 
     pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, key: &str) -> bool {
@@ -319,8 +320,11 @@ impl Act {
         key: &str,
         picture: Option<&prw_pr::picture::Picture>,
     ) -> bool {
-        Self::text_or_sources_changed(ctx, key)
-            || picture.is_some_and(|p| p.staged.unread || p.talk.debate_unread)
+        ActRule::out_of_date(
+            Self::text_or_sources_changed(ctx, key),
+            picture.is_some_and(|p| p.staged.unread),
+            picture.is_some_and(|p| p.talk.debate_unread),
+        )
     }
 
     pub(crate) fn queue_if_needed(
@@ -329,36 +333,58 @@ impl Act {
         rules: &Rules,
         key: &str,
     ) -> Result<(), Failure> {
-        if matches!(
-            ReviewPass::of(key).state(ctx)?.as_deref(),
-            Some("queued" | "running" | "paused" | "ending")
-        ) {
-            return Ok(());
-        }
-        if FirstLook::holds(ctx, key)? {
-            return Ok(());
-        }
+        let pass_state = ReviewPass::of(key).state(ctx)?;
+        let first_look_holds = FirstLook::holds(ctx, key)?;
         let picture = ctx.picture(key)?;
-        if Stops::waits(ctx.conn, key, picture.head_str())? {
-            return Ok(());
-        }
+        let stops_waits = Stops::waits(ctx.conn, key, picture.head_str())?;
         let out_of_date = Self::out_of_date(ctx, key, Some(&picture));
         let told = picture.told();
         let news = told.names();
-        if !out_of_date
-            && news.is_empty()
-            && ReviewPass::of(key).ended_head(ctx)?.as_deref() == Some(picture.head_str())
-        {
+        let ended_head = ReviewPass::of(key).ended_head(ctx)?;
+        let by_itself = Self::by_itself(ctx, state_dir, key);
+        let too_big = rules.too_big(picture.size);
+        let Some(read) = ReadAt::of(
+            picture.head.clone(),
+            0,
+            QueueSnap {
+                pass_state,
+                blocks: QueueBlocks {
+                    first_look_holds,
+                    stops_waits,
+                },
+                out_of_date,
+                has_news: !news.is_empty(),
+                ended_head,
+                by_itself,
+                too_big,
+            },
+        ) else {
             return Ok(());
+        };
+        let (decision, step) = ActRule::decide_queue_if_needed(&read, key);
+        match step {
+            QueueStep::Skip => return Ok(()),
+            QueueStep::ForgetAndClear => {
+                prw_pr::debate::Debate::of(key).forget(ctx.conn)?;
+                return StagedUnread::clear(ctx.conn, key);
+            }
+            QueueStep::TooBig => {
+                return Shell {
+                    reg: ctx.reg,
+                    now: ctx.now,
+                }
+                .apply_changes(ctx.conn, &decision.changes)
+                .map(|_| ())
+                .map_err(ShellError::into_failure);
+            }
+            QueueStep::Queue => {}
         }
-        if !Self::by_itself(ctx, state_dir, key) {
-            prw_pr::debate::Debate::of(key).forget(ctx.conn)?;
-            return StagedUnread::clear(ctx.conn, key);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
         }
-        if let Some(why) = rules.too_big(picture.size) {
-            return keep::Keep::on(ctx.conn).note_put(NOT_STARTED, key, &why);
-        }
-        keep::Keep::on(ctx.conn).note_del(NOT_STARTED, key)?;
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         let pass = ReviewPass::of(key);
         pass.queue(ctx)?;
         if !news.is_empty() {

@@ -855,6 +855,41 @@ fn a_rereview_with_findings_holding_approval_keeps_the_dropped_approval() {
 }
 
 #[test]
+fn local_refusal_does_not_call_host_threads_or_facts() {
+    let mut wrong_head = World::new();
+    wrong_head.host.expect_threads().never();
+    wrong_head.host.expect_facts().never();
+    let err = wrong_head
+        .run(|end, ctx| {
+            end.run(
+                ctx,
+                &repo(),
+                &pr(),
+                &Ask {
+                    session: "s1",
+                    head: "bbbb222",
+                    verdict: "approve",
+                    note: Some("looks good".into()),
+                    no_mark: false,
+                },
+            )
+        })
+        .unwrap_err();
+    assert!(err.line.contains("--head a000301"), "{}", err.line);
+
+    let mut empty_plan = World::new();
+    Plan::default().save(&mut empty_plan.conn, KEY).unwrap();
+    empty_plan.host.expect_threads().never();
+    empty_plan.host.expect_facts().never();
+    let err = empty_plan.ask("approve", Some("looks good")).unwrap_err();
+    assert!(
+        err.line.contains("record what this pass checked"),
+        "{}",
+        err.line
+    );
+}
+
+#[test]
 fn a_clean_rereview_on_a_moved_head_does_not_restore_the_dropped_approval() {
     let mut w = World::new();
     std::fs::write(

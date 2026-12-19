@@ -25,8 +25,9 @@ use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::prautoset::PrAutoSet;
 use crate::queue::Entry;
-use crate::rules::Rules;
-use crate::rules::{self, QUEUES};
+use crate::reviewrules::Rules;
+use crate::reviewrules::{self, QUEUES};
+use crate::rules::press::{BusyFrontChoice, PressRule, TargetSnap};
 use crate::start::Start;
 use crate::start::MINE;
 use crate::stops::Stops;
@@ -42,6 +43,7 @@ struct StoppedNote {
     claude: String,
 }
 
+#[derive(Debug)]
 pub struct Said {
     pub ok: bool,
     pub message: String,
@@ -100,28 +102,36 @@ impl<'a> Press<'a> {
     }
 
     pub(crate) fn named(state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Said> {
-        if pr
+        let ok = pr
             .repo_name()
             .and_then(|name| Settings::of(state_dir).repo(&name))
-            .is_none()
-            || pr.number().get() == 0
-        {
-            return Err(Said::no("which PR?"));
-        }
+            .is_some()
+            && pr.number().get() > 0;
+        PressRule::decide_target(
+            &TargetSnap {
+                repo_and_number_ok: ok,
+                open: true,
+                draft: false,
+            },
+            true,
+            "",
+        )?;
         Ok((pr.to_string(), pr.shown()))
     }
 
     fn target(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<Target, Said> {
         let (key, toast) = Self::named(state_dir, pr)?;
         let open = PullRequest::is_open_at(ctx, &key);
-        let Some(picture) = ctx.picture(&key).ok().filter(|_| open) else {
-            return Err(Said::no(format!("{toast} is not an open PR")));
-        };
-        if picture.flags.draft && !picture.mine {
-            return Err(Said::no(format!(
-                "{toast} is a draft: nothing to review yet"
-            )));
-        }
+        let picture = ctx.picture(&key).ok().unwrap_or_default();
+        PressRule::decide_target(
+            &TargetSnap {
+                repo_and_number_ok: true,
+                open,
+                draft: picture.flags.draft,
+            },
+            picture.mine,
+            &toast,
+        )?;
         Ok(Target {
             key,
             toast,
@@ -162,11 +172,7 @@ impl<'a> Press<'a> {
         if let Err(why) = View::write_in(lane, state_dir, &self.start.close()) {
             return Self::failed(&at.toast, why.line);
         }
-        let words = if on {
-            "Auto review on: a push or a reply starts its next review by itself"
-        } else {
-            "Auto review off: a new push waits for you"
-        };
+        let words = PressRule::auto_message(on);
         Said::new(true, format!("{}: {words}", at.toast))
     }
 
@@ -298,24 +304,21 @@ impl<'a> Press<'a> {
             Ok(read) => read,
             Err(why) => return Self::failed(toast, why.line),
         };
-        if state == "running" {
+        let holder_id = close
+            .holder_in(lane, key)
+            .ok()
+            .flatten()
+            .map(|session| session.id.clone());
+        let free = close.free_in(lane, queue).unwrap_or(0);
+        if let Some(said) = PressRule::front_early(
+            toast,
+            &state,
+            Hold::latest(&held).map(|h| h.reason.as_str()),
+            holder_id.as_deref(),
+            free,
+        ) {
             done();
-            return Said::new(true, format!("{toast}: review started"));
-        }
-        if let Some(hold) = Hold::latest(&held) {
-            done();
-            return Said::new(true, format!("{toast}: queued, held by {}", hold.reason));
-        }
-        if let Ok(Some(session)) = close.holder_in(lane, key) {
-            done();
-            return Said::new(
-                true,
-                format!("{toast}: queued, waits for {} to close", session.id),
-            );
-        }
-        if close.free_in(lane, queue).unwrap_or(0) > 0 {
-            done();
-            return Said::new(true, format!("{toast}: waits at the front"));
+            return said;
         }
         let asked = match lane.read(|ctx| self.question(ctx, key)) {
             Ok(Ok(asked)) => asked,
@@ -326,23 +329,26 @@ impl<'a> Press<'a> {
         };
         let how = Rules::when_busy(state_dir);
         let now = Rules::at_once(state_dir, queue) as u64;
-        let answer = if how == "wait"
-            || (how != "ask"
-                && !asked[&how].is_null()
-                && !(how == "add" && now >= rules::ALWAYS_PAST))
-        {
-            self.busy_answer_in(lane, key, &how)
-        } else {
-            let mut busy = asked.clone();
-            if how == "add" && !asked["add"].is_null() {
-                busy["kept"] = json!("add");
+        let answer = match PressRule::decide_busy_front(
+            &how,
+            asked[&how].is_null(),
+            asked["add"].is_null(),
+            now,
+            reviewrules::ALWAYS_PAST,
+        ) {
+            BusyFrontChoice::StartBusyAction(chosen) => self.busy_answer_in(lane, key, &chosen),
+            BusyFrontChoice::ReturnWaitingWithQuestion { add_kept } => {
+                let mut busy = asked.clone();
+                if add_kept {
+                    busy["kept"] = json!("add");
+                }
+                done();
+                return Said {
+                    ok: true,
+                    message: format!("{toast}: waits at the front, its queue's workers are busy"),
+                    extra: json!({"busy": busy}),
+                };
             }
-            done();
-            return Said {
-                ok: true,
-                message: format!("{toast}: waits at the front, its queue's workers are busy"),
-                extra: json!({"busy": busy}),
-            };
         };
         done();
         match answer {
@@ -363,10 +369,10 @@ impl<'a> Press<'a> {
             }
             "add" => {
                 let now = Rules::at_once(state_dir, queue) as u64;
-                if now >= rules::MOST {
+                if now >= reviewrules::MOST {
                     return Err(Error::Refused(format!(
                         "{} workers is the most",
-                        rules::MOST
+                        reviewrules::MOST
                     )));
                 }
                 Self::set_at_once(state_dir, queue, now + 1)?;
@@ -707,9 +713,9 @@ impl<'a> Press<'a> {
             Ok(read) => read,
             Err(why) => return Self::failed(&toast, why.line),
         };
-        let ended = match state.as_str() {
-            "queued" => Self::stop_queued_in(lane, &key, version, info),
-            "running" | "paused" | "ending" => {
+        let ended = match PressRule::decide_stop(&state, &toast) {
+            Ok(true) => Self::stop_queued_in(lane, &key, version, info),
+            Ok(false) => {
                 let res = Hung::of(
                     state_dir,
                     self.start.parts.sessions,
@@ -728,7 +734,7 @@ impl<'a> Press<'a> {
                     Err(why) => Err(why),
                 }
             }
-            _ => return Self::failed(&toast, "no review to stop"),
+            Err(said) => return said,
         };
         if let Err(why) = ended {
             return Self::failed(&toast, why.line);
@@ -948,15 +954,15 @@ impl<'a> Press<'a> {
                 QUEUES.map(|(name, _)| name).join(" or ")
             ));
         };
-        let Some(n) = n.filter(|n| (1..=rules::MOST).contains(n)) else {
-            return Said::no(format!("workers are 1 to {}", rules::MOST));
+        let Some(n) = n.filter(|n| (1..=reviewrules::MOST).contains(n)) else {
+            return Said::no(format!("workers are 1 to {}", reviewrules::MOST));
         };
         let state_dir = self.start.parts.state_dir;
         let now = Rules::at_once(state_dir, queue) as u64;
         if n > now && !ack {
             let title = format!("Add another {worker} worker?");
             let sub = format!("{n} reviews would run at the same time, each using your usage.");
-            let past = n > rules::ALWAYS_PAST;
+            let past = n > reviewrules::ALWAYS_PAST;
             let costs = if past {
                 json!([{"reviews": Rules::reviews_in(queue), "mb": null, "of": null}])
             } else {
@@ -968,7 +974,7 @@ impl<'a> Press<'a> {
                 extra: json!({"ask": {
                     "title": title, "sub": sub, "text": sub,
                     "queue": queue, "n": n, "yes": "Add a worker",
-                    "costs": costs, "least": rules::COST_LEAST, "always": past, "past": rules::ALWAYS_PAST,
+                    "costs": costs, "least": reviewrules::COST_LEAST, "always": past, "past": reviewrules::ALWAYS_PAST,
                 }}),
             };
         }
@@ -999,7 +1005,7 @@ impl<'a> Press<'a> {
         } else {
             format!("The {worker} worker is busy")
         };
-        let add = (n as u64) < rules::MOST;
+        let add = (n as u64) < reviewrules::MOST;
         Ok(json!({
             "key": key, "queue": queue, "title": title, "sub": format!("Start {repo} #{number} now?"),
             "pause": Self::pause_answer(ctx, queue),

@@ -1,3 +1,4 @@
+use super::devhome::DevHome;
 use crate::devchat::DevChat;
 use crate::reader::buildcosts::usd_of_tokens;
 use crate::whole::Whole;
@@ -5,9 +6,10 @@ use prw_core::cli::log::SessionLog;
 use prw_core::cli::logentry::LogEntry;
 use prw_core::cli::logwho::LogWho;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::io::Read;
+use std::path::Path;
 use tracing::field::Empty;
 use tracing::Span;
 
@@ -47,6 +49,31 @@ impl TokenSum {
         sum
     }
 
+    pub(crate) fn after<'a>(
+        entries: &'a [LogEntry],
+        last_key: Option<&str>,
+    ) -> (&'a [LogEntry], bool) {
+        if let Some(key) = last_key.filter(|k| !k.is_empty()) {
+            if let Some(at) = entries
+                .iter()
+                .rposition(|e| e.tokens.as_ref().is_some_and(|t| t.message_key == key))
+            {
+                return (&entries[at + 1..], true);
+            }
+        }
+        (entries, false)
+    }
+
+    pub(crate) fn last_message_key(entries: &[LogEntry]) -> Option<String> {
+        entries
+            .iter()
+            .rev()
+            .filter_map(|e| e.tokens.as_ref())
+            .map(|t| t.message_key.as_str())
+            .find(|k| !k.is_empty())
+            .map(str::to_string)
+    }
+
     pub(crate) fn record(&self, span: &Span) {
         span.record("turns", self.turns);
         span.record("tokens_in", self.input);
@@ -79,7 +106,20 @@ impl AgentSpan {
         ))
     }
 
-    pub fn write(hook: &Value, transcript: &str) {
+    fn state_key(hook: &Value) -> Option<String> {
+        let sid = DevChat::session_id(hook)?;
+        let agent_id = hook["agent_id"].as_str()?;
+        Some(format!("{}:{agent_id}", sid.as_str()))
+    }
+
+    pub fn write_after(hook: &Value, transcript: &str, last_key: Option<&str>) -> Option<String> {
+        let entries = SessionLog::parse_any(transcript);
+        let (delta, matched) = TokenSum::after(&entries, last_key);
+        let new_key = TokenSum::last_message_key(delta).or_else(|| last_key.map(str::to_string));
+        let sum = TokenSum::of(delta);
+        if matched && sum.turns == 0 {
+            return new_key;
+        }
         let span = tracing::info_span!(
             "agent",
             sid = Empty,
@@ -102,7 +142,34 @@ impl AgentSpan {
                 span.record(key, value);
             }
         }
-        TokenSum::of(&SessionLog::parse_any(transcript)).record(&span);
+        sum.record(&span);
+        new_key
+    }
+
+    pub fn write_at(hook: &Value, transcript: &str, state_dir: &Path) {
+        let key = Self::state_key(hook);
+        let file = state_dir.join("agent-last.json");
+        let mut seen: BTreeMap<String, String> = fs::read_to_string(&file)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        let last_key = key.as_deref().and_then(|k| seen.get(k)).map(String::as_str);
+        let new_key = Self::write_after(hook, transcript, last_key);
+        if let (Some(k), Some(mk)) = (key, new_key) {
+            if seen.get(&k).map(String::as_str) != Some(mk.as_str()) {
+                seen.insert(k, mk);
+                if let Some(dir) = file.parent() {
+                    let _ = fs::create_dir_all(dir);
+                }
+                if let Ok(text) = serde_json::to_string(&seen) {
+                    let _ = fs::write(&file, text);
+                }
+            }
+        }
+    }
+
+    pub fn write(hook: &Value, transcript: &str) {
+        Self::write_after(hook, transcript, None);
     }
 
     pub fn main() -> i32 {
@@ -117,7 +184,7 @@ impl AgentSpan {
         if let Some(transcript) =
             Self::transcript_of(&hook).and_then(|path| fs::read_to_string(path).ok())
         {
-            Self::write(&hook, &transcript);
+            Self::write_at(&hook, &transcript, &DevHome::mac().join("state"));
         }
         0
     }

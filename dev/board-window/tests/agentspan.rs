@@ -90,3 +90,71 @@ fn reply_check_does_not_double_count_on_second_stop() {
     assert_eq!(lines3[0].fields["tokens"], json!(555));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn agent_span_records_only_delta_on_resumed_stop() {
+    let dir =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("agent-last-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let hook = json!({"session_id": "s1", "agent_type": "Explore", "agent_id": "a7"});
+    let first_text = transcript("trace-agent.jsonl");
+
+    let ((), lines1) = traced("agent-stop-1", || {
+        AgentSpan::write_at(&hook, &first_text, &dir);
+    });
+    assert_eq!(lines1.len(), 1);
+    assert_eq!(lines1[0].fields["turns"], json!(2));
+    assert_eq!(lines1[0].fields["tokens"], json!(1344));
+
+    let ((), lines2) = traced("agent-stop-2", || {
+        AgentSpan::write_at(&hook, &first_text, &dir);
+    });
+    assert!(lines2.is_empty(), "second Stop logged again: {lines2:?}");
+
+    let third_text = format!(
+        "{first_text}\n{}",
+        r#"{"type":"assistant","timestamp":"2026-12-08T11:03:00.000Z","requestId":"ra3","message":{"id":"a3","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"more"}],"usage":{"input_tokens":5,"output_tokens":50,"cache_read_input_tokens":500,"cache_creation_input_tokens":0}}}"#
+    );
+    let ((), lines3) = traced("agent-stop-3", || {
+        AgentSpan::write_at(&hook, &third_text, &dir);
+    });
+    assert_eq!(lines3.len(), 1);
+    assert_eq!(lines3[0].fields["turns"], json!(1));
+    assert_eq!(lines3[0].fields["tokens"], json!(555));
+    let usd = lines3[0].fields.get("usd").and_then(Value::as_f64);
+    assert!(usd.is_some_and(|u| u > 0.0), "{usd:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn agent_span_tracks_agents_separately_per_session_and_agent_id() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("agent-last-keys-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let text = transcript("trace-agent.jsonl");
+
+    let hook_s1_a7 = json!({"session_id": "s1", "agent_type": "Explore", "agent_id": "a7"});
+    let hook_s1_a8 = json!({"session_id": "s1", "agent_type": "Explore", "agent_id": "a8"});
+    let hook_s2_a7 = json!({"session_id": "s2", "agent_type": "Explore", "agent_id": "a7"});
+
+    let ((), l1) = traced("agent-s1-a7", || {
+        AgentSpan::write_at(&hook_s1_a7, &text, &dir);
+    });
+    let ((), l2) = traced("agent-s1-a8", || {
+        AgentSpan::write_at(&hook_s1_a8, &text, &dir);
+    });
+    let ((), l3) = traced("agent-s2-a7", || {
+        AgentSpan::write_at(&hook_s2_a7, &text, &dir);
+    });
+    assert_eq!(l1.len(), 1);
+    assert_eq!(l2.len(), 1);
+    assert_eq!(l3.len(), 1);
+
+    let ((), l1_again) = traced("agent-s1-a7-again", || {
+        AgentSpan::write_at(&hook_s1_a7, &text, &dir);
+    });
+    assert!(l1_again.is_empty(), "same agent logged again: {l1_again:?}");
+    let _ = fs::remove_dir_all(&dir);
+}

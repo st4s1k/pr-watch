@@ -32,26 +32,7 @@ impl ReplyCheck {
         entries: &'a [LogEntry],
         last_key: Option<&str>,
     ) -> (&'a [LogEntry], bool) {
-        let reply = Self::since_prompt(entries);
-        if let Some(key) = last_key.filter(|k| !k.is_empty()) {
-            if let Some(at) = reply
-                .iter()
-                .rposition(|e| e.tokens.as_ref().is_some_and(|t| t.message_key == key))
-            {
-                return (&reply[at + 1..], true);
-            }
-        }
-        (reply, false)
-    }
-
-    fn last_message_key(entries: &[LogEntry]) -> Option<String> {
-        entries
-            .iter()
-            .rev()
-            .filter_map(|e| e.tokens.as_ref())
-            .map(|t| t.message_key.as_str())
-            .find(|k| !k.is_empty())
-            .map(str::to_string)
+        TokenSum::after(Self::since_prompt(entries), last_key)
     }
 
     pub fn checked_after(
@@ -61,7 +42,7 @@ impl ReplyCheck {
     ) -> (Vec<String>, Option<String>) {
         let entries = SessionLog::parse_any(transcript);
         let (reply, matched) = Self::since_prompt_after(&entries, last_key);
-        let new_key = Self::last_message_key(reply).or_else(|| last_key.map(str::to_string));
+        let new_key = TokenSum::last_message_key(reply).or_else(|| last_key.map(str::to_string));
         if matched && reply.is_empty() {
             return (Vec::new(), new_key);
         }
